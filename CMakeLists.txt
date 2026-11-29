@@ -38,6 +38,8 @@ if(NOT IS_DIRECTORY "${PSX_PRELOADED_MODS}")
     set(PSX_PRELOADED_MODS "NONE")
 endif()
 
+# Local experiment: player count overridable per build dir (-DMM_MAX_PLAYERS=8).
+set(MM_MAX_PLAYERS 5 CACHE STRING "Players the runtime can host (5 = one multitap, 8 = two)")
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
     ENABLE_NETPLAY_IF_PRESENT
@@ -45,7 +47,7 @@ psxrecomp_add_game_runtime(psx-runtime
     ENABLE_SETUP_WIZARD
     WINDOW_TITLE "Micro Maniacs  Recompiled"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
-    MAX_PLAYERS 5
+    MAX_PLAYERS ${MM_MAX_PLAYERS}
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Game C from the player's own disc (psxrecomp_cli.py generate / setup
