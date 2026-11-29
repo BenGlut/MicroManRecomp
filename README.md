@@ -167,7 +167,8 @@ Then run the commands above and start the game with
 `./build-release/Micro_Maniacs__Recompiled --game game.toml --disc disc/<your>.cue`,
 or double-click `scripts/macos/play.command` (it picks the first `.cue` in `disc/`).
 For up to 8 players, build `build-8p` and use `scripts/macos/play-8p.command`; the
-build command and controller settings are at the top of that script.
+build command is at the top of that script, and it fills in the controller settings
+(multitap and players 1-8 on "auto") in `build-8p/settings.toml`, keeping any you set.
 
 **Controllers.** A wired Xbox Series controller (USB) is not reported through
 Apple's GameController framework, so SDL sees no joystick. Start the game with
