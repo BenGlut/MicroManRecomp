@@ -9,20 +9,43 @@
 A native PC port of **Micro Maniacs** (PlayStation, 2000) with online
 multiplayer, built by static recompilation of your own disc.
 
+<p align="center">
+  <img src="docs/screenshots.jpg" alt="Main menu, character select, track select and a Vs race, running natively on an Apple M1 Mac" width="900">
+</p>
+
+## About this fork
+
+This is BenGlut's fork of [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp),
+the original port; all credit for the port itself goes to Taktloss. This fork
+adds, on top of upstream `master`:
+
+| | |
+|---|---|
+| **macOS** | Native build on Apple Silicon, tested end to end on an M1 ([notes](#macos)), double-click launchers in `scripts/macos/` |
+| **Controllers on Mac** | Wired Xbox Series pad working (`SDL_JOYSTICK_MFI=0`) |
+| **8 players** (experimental) | Optional build with two multitaps (`-DMM_MAX_PLAYERS=8`, `game8.toml`); the second tap is attached after the intro, which otherwise freezes ([BenGlut/psxrecomp `mac-8p`](https://github.com/BenGlut/psxrecomp/tree/mac-8p)) |
+| **Data tools** | `tools/mung.py` (MUNG containers, byte-identical repack) and `tools/mm_model.py` (models, animations, circuits, collision, racing line) — see [`tools/README.md`](tools/README.md) |
+| **README** | Reorganised into player and developer sections |
+
+The pieces that fit upstream are offered back as small pull requests.
+The 8-player change works around an intro freeze instead of fixing its cause
+in psxrecomp's CD path, so it stays in this fork for now.
+
 | | |
 |---|---|
 | Game | Micro Maniacs, Codemasters, 2000 |
 | Disc | Europe (PAL), SLES-01921 |
-| Players | 1–5 (local multitap, online netplay) |
+| Players | 1–5 (local multitap, online netplay); 8 with the experimental build |
 | Release kits | Windows x64, Linux x64 |
 | macOS | Apple Silicon, build from source ([notes](#macos)) |
-| Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) ([Taktloss/psxrecomp](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs), with this title's framework changes) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
+| Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) ([BenGlut/psxrecomp `mac-8p`](https://github.com/BenGlut/psxrecomp/tree/mac-8p), built on [Taktloss/psxrecomp `micro-maniacs`](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs) with this title's framework changes) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
 
 > You must own the original game. This repository contains no game code or
 > data: the game is generated from your own disc on first start. See [Legal](#legal).
 
 ## Contents
 
+- [About this fork](#about-this-fork)
 - [Features](#features)
 - [Playing](#playing)
 - [Retro Launcher](#retro-launcher)
@@ -141,7 +164,10 @@ brew install cmake ninja
 ```
 
 Then run the commands above and start the game with
-`./build-release/Micro_Maniacs__Recompiled --game game.toml --disc disc/<your>.cue`.
+`./build-release/Micro_Maniacs__Recompiled --game game.toml --disc disc/<your>.cue`,
+or double-click `scripts/macos/play.command` (it picks the first `.cue` in `disc/`).
+For up to 8 players, build `build-8p` and use `scripts/macos/play-8p.command`; the
+build command and controller settings are at the top of that script.
 
 **Controllers.** A wired Xbox Series controller (USB) is not reported through
 Apple's GameController framework, so SDL sees no joystick. Start the game with
