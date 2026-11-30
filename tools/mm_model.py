@@ -44,9 +44,19 @@ polygons {u16 kind, u16 count, records} ended by FFFF FFFF. Coordinates are abso
   kinds 0 (32 bytes) and 4 (40 bytes) carry only vertices and a unit normal: invisible
          surfaces for collision only (inside objects, and a large ground plane that is the
          lawn/floor you drive on in some circuits).
-  surface flags (the u16 after every normal): bits 14-15 (0 or 3) and bits 6-11 (0-63)
-         change with the surface (rim, walls, tiles, decals, floor plane). Their meaning
-         (grip, sound, wall...) is not confirmed yet; the collision OBJ groups by them.
+  surface flags (the u16 after every normal): bits 6-11 = index into the circuit's material
+         table (chunk 14; on all 41 circuits every index used is below its entry count),
+         bits 14-15 = 3 when a material is set, 0 for plain surfaces (index 0). The low 6 bits
+         are almost always 0. The collision OBJ groups by these flags.
+Chunk 14: materials, 16 bytes {u8 sound[4], u8 base_sound, u8 0xFF, u8 f1, f2, f3,
+         u8 special, u8 0xFF 0xFF, u8 r, g, b, u8 particle}. Sound numbers (0xFF = none) index
+         the circuit's sound table (chunk -3; below its count on all 41 circuits); the four
+         are often 2 variants repeated. f1-f3 are factors around 128 (f1: 90-255, f2: 128-250,
+         f3: 128 or 25), most likely grip / bounce / speed, not confirmed in game; special is
+         100/150/200 on one material per circuit at most. r, g, b, particle: a dust colour on
+         a few materials (50 38 28 02 = brown earth), else 00 00 00 FF.
+Chunk -3: the sound table, 8 bytes {u32 offset in the entry's sound block, u16 11025 (Hz),
+         u16 0}.
 Chunk 9: racing line, one lap checkpoint per 20 bytes {s16 x, y, z, u16, u16 index, s16,
          u32 distance, u16, u16}; the first node's distance is the lap length.
 Chunk 6 (probable): pickups, 16 bytes {s16 x, y, z, u16 item, 8 zero bytes}. The four bonus
@@ -272,6 +282,16 @@ def pickups(data):
     """Chunk 6 (probable): {x, y, z, item} per pickup."""
     return [{"x": x, "y": y, "z": z, "item": "0x%04X" % item}
             for x, y, z, item, *_ in _chunk_rows(data, 6, 16, "<hhhHHHHH")]
+
+
+def materials(data):
+    """Chunk 14: the material table that surface flags bits 6-11 point into."""
+    out = []
+    for row in _chunk_rows(data, 14, 16, "<16B"):
+        out.append({"sounds": [s for s in row[0:4] if s != 0xFF], "base_sound": None if row[4] == 0xFF else row[4],
+                    "factors": list(row[6:9]), "special": None if row[9] == 0xFF else row[9],
+                    "dust_rgb": list(row[12:15]) if row[15] != 0xFF else None})
+    return out
 
 
 def track_markers(data):
@@ -609,8 +629,9 @@ def cmd_track(a):
             fh.write("l %s 1\n" % " ".join(str(i + 1) for i in range(len(line))))
     items, marks = pickups(data), track_markers(data)
     with open(os.path.join(a.out, name + "_objects.json"), "w") as fh:
-        json.dump({"pickups": items, "track_markers": marks,
-                   "note": "chunks 6 and 11; meaning probable, not confirmed in game"}, fh, indent=1)
+        json.dump({"pickups": items, "track_markers": marks, "materials": materials(data),
+                   "note": "chunks 6, 11 and 14; field meanings probable, not confirmed in game"},
+                  fh, indent=1)
     if not a.no_preview:
         xs = [p[0] for t in tris for p in t[0]]
         ys = [p[1] for t in tris for p in t[0]]
