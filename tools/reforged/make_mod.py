@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Reforged sandbox: build a test mod that replaces one game file with an edited copy.
+
+The file is read from the player's own disc image, edited, and written into a local mod
+package (<build>/mods/installed/<id>/<version>/) as a disc overlay: the runtime serves the
+edited bytes when the game reads that file; the disc image itself is never changed.
+Nothing derived from the disc belongs in git: the package lives in the build folder only.
+
+  make_mod.py --track1 "disc/... (Track 1).bin" --file /MANIACS/DATA/FE.MNG --edit vram-swap-rb
+  make_mod.py ... --file /MANIACS/DATA/RUN.GC --edit model-scale --part 0 --factor 1.8
+  make_mod.py ... --file /MANIACS/TRACK/BARBEQUE.GT --edit vram-swap-rb
+
+Edits (all keep the file size, so the overlay covers the same sectors):
+  vram-swap-rb   swap the red and blue channels of every VRAM halfword of every entry
+                 (direct-colour images and palettes change colour; indexed images change
+                 their indices too, so they look scrambled: a visible test, not a mod)
+  clut-swap-rb   swap red and blue only in the 16-colour palettes the character models use
+                 (a clean recolour of every character in the file)
+  model-scale    scale the vertices of one model part (--part, high detail set) of every
+                 character model in the file around the part's centre (--factor)
+  mung-identity  unpack + repack only (proves an unchanged rebuild boots)
+
+Standard library only.
+"""
+import argparse
+import hashlib
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import mung  # noqa: E402
+import mm_model  # noqa: E402
+
+RAW, USER, OFS = 2352, 2048, 24
+
+
+class Disc:
+    """ISO 9660 reader over a MODE2/2352 data track."""
+
+    def __init__(self, path):
+        self.fh = open(path, "rb")
+
+    def sector(self, lba):
+        self.fh.seek(lba * RAW + OFS)
+        return self.fh.read(USER)
+
+    def read(self, lba, size):
+        out = bytearray()
+        for i in range((size + USER - 1) // USER):
+            out += self.sector(lba + i)
+        return bytes(out[:size])
+
+    def find(self, wanted):
+        pvd = self.sector(16)
+        stack = [("", struct.unpack_from("<I", pvd, 158)[0], struct.unpack_from("<I", pvd, 166)[0])]
+        while stack:
+            path, lba, size = stack.pop()
+            data = self.read(lba, size)
+            i = 0
+            while i < len(data):
+                ln = data[i]
+                if ln == 0:
+                    i = (i // USER + 1) * USER
+                    continue
+                elba, esize = struct.unpack_from("<I", data, i + 2)[0], struct.unpack_from("<I", data, i + 10)[0]
+                flags, nl = data[i + 25], data[i + 32]
+                name = data[i + 33:i + 33 + nl].decode("ascii", "replace").split(";")[0]
+                i += ln
+                if name in ("\x00", "\x01"):
+                    continue
+                full = path + "/" + name
+                if flags & 2:
+                    stack.append((full, elba, esize))
+                elif full.upper() == wanted.upper():
+                    return elba, esize
+        raise SystemExit("%s not found on the disc" % wanted)
+
+
+def swap_rb(block):
+    out = bytearray(block)
+    for i in range(0, len(out) - 1, 2):
+        v = out[i] | out[i + 1] << 8
+        r, g, b, s = v & 31, (v >> 5) & 31, (v >> 10) & 31, v & 0x8000
+        v = s | r << 10 | g << 5 | b
+        out[i], out[i + 1] = v & 255, v >> 8
+    return bytes(out)
+
+
+def model_cluts(data):
+    """Every CLUT id used by the character models (chunk 2) of one data block."""
+    cluts = set()
+    if any(c[0] == 0 for c in mung.data_chunks(data)):          # a circuit (.GT): its polygons
+        cluts.update(t[2] for t in mm_model.track_polygons(data) if t[2] is not None)
+    for t, cnt, off, ln in mung.data_chunks(data):
+        if t != 2:
+            continue
+        P = off + 12
+        try:
+            parts, _ = mm_model.part_table(data, P)
+            for o, pid, e in parts:
+                prims, _ = mm_model.primitives(data, P + o, P + e)
+                cluts.update(p[2] for p in prims)
+        except Exception:  # noqa: BLE001 - not a character model chunk
+            continue
+    return cluts
+
+
+def recolour_cluts(vram, tiles, cluts):
+    """Swap red and blue in the 16-entry palettes the models use (colour 0 = transparent kept).
+    Tile t holds VRAM x = (t & 0xFF) * 32, y = (t >> 8) * 32, 32x32 halfwords row by row."""
+    out = bytearray(vram)
+    where = {t: i for i, t in enumerate(tiles)}
+    done = 0
+    for c in cluts:
+        x, y = (c & 0x3F) * 16, c >> 6
+        t = (y // 32) << 8 | (x // 32)
+        if t not in where:
+            continue
+        base = where[t] * 2048 + ((y % 32) * 32 + x % 32) * 2
+        old = bytes(out[base:base + 32])
+        new = old[:2] + swap_rb(old[2:])
+        out[base:base + 32] = new
+        changed[old] = new
+        done += 1
+    return bytes(out), done
+
+
+changed = {}  # original palette bytes -> recoloured, to patch the copies kept in data blocks
+
+
+def patch_palette_copies(data):
+    """The game rewrites character palettes at race time (player colours) from copies kept in
+    the data block; recolour those copies the same way."""
+    out, hits = bytearray(data), 0
+    for old, new in changed.items():
+        i = out.find(old)
+        while i >= 0:
+            out[i:i + 32] = new
+            hits += 1
+            i = out.find(old, i + 32)
+    return bytes(out), hits
+
+
+def scale_part(data, part, factor):
+    """Scale one high-detail part of the model chunk (type 2) in a data block, in place."""
+    out = bytearray(data)
+    hit = 0
+    for t, cnt, off, ln in mung.data_chunks(data):
+        if t != 2:
+            continue
+        P = off + 12
+        try:
+            parts, _ = mm_model.part_table(data, P)
+        except Exception:  # noqa: BLE001 - not a character model chunk
+            continue
+        if part >= len(parts):
+            continue
+        q, end, verts = P + parts[part][0], P + parts[part][2], []
+        while q < end:
+            kind, n = struct.unpack_from("<HH", data, q)
+            q += 4
+            if (kind, n) == (0xFFFF, 0xFFFF) or kind not in mm_model.KINDS:
+                break
+            size = mm_model.KINDS[kind][0]
+            for k in range(n):
+                verts += [q + k * size + 8 * i for i in range(3)]
+            q += n * size
+        if not verts:
+            continue
+        pts = [struct.unpack_from("<hhh", data, a) for a in verts]
+        cx, cy, cz = (sum(p[k] for p in pts) / len(pts) for k in range(3))
+        for a, (x, y, z) in zip(verts, pts):
+            nx, ny, nz = (max(-32768, min(32767, int(round(c + (v - c) * factor))))
+                          for v, c in ((x, cx), (y, cy), (z, cz)))
+            struct.pack_into("<hhh", out, a, nx, ny, nz)
+        hit += 1
+    return bytes(out), hit
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
+    ap.add_argument("--file", required=True, help="path on the disc, e.g. /MANIACS/DATA/FE.MNG")
+    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "mung-identity"])
+    ap.add_argument("--part", type=int, default=0)
+    ap.add_argument("--factor", type=float, default=1.8)
+    ap.add_argument("--build", default="build-release", help="game build folder (mods/installed is written)")
+    ap.add_argument("--id", default=None, help="package id (default derived from file and edit)")
+    a = ap.parse_args(argv)
+
+    disc = Disc(a.track1)
+    lba, size = disc.find(a.file)
+    orig = disc.read(lba, size)
+    m = mung.parse(orig, a.file)
+    blocks = [list(b) for b in m["blocks"]]
+    note = ""
+    if a.edit == "vram-swap-rb":
+        for b in blocks:
+            b[0] = swap_rb(b[0])
+        note = "red/blue swapped in %d entries" % len(blocks)
+    elif a.edit == "clut-swap-rb":
+        # tiles are listed for the whole file, entry by entry, in VRAM-block order
+        k, total = 0, 0
+        for b in blocks:
+            n = len(b[0]) // 2048
+            b[0], done = recolour_cluts(b[0], m["tiles"][k:k + n], model_cluts(b[2]))
+            k += n
+            total += done
+        if not total:
+            raise SystemExit("no model palette found in %s" % a.file)
+        copies = 0
+        for b in blocks:
+            b[2], hits = patch_palette_copies(b[2])
+            copies += hits
+        note = "red/blue swapped in %d model palettes and %d copies in data" % (total, copies)
+    elif a.edit == "model-scale":
+        total = 0
+        for b in blocks:
+            b[2], hit = scale_part(b[2], a.part, a.factor)
+            total += hit
+        if not total:
+            raise SystemExit("no character model part %d found in %s" % (a.part, a.file))
+        note = "part %d scaled x%.2f in %d model(s)" % (a.part, a.factor, total)
+    new = mung.build(m["version"], [tuple(b) for b in blocks], m["tiles"], m["slack"])
+    if len(new) != len(orig):
+        raise SystemExit("rebuilt file is %d bytes, the original %d: refusing" % (len(new), len(orig)))
+    if a.edit != "mung-identity" and new == orig:
+        raise SystemExit("the edit changed nothing")
+
+    base = os.path.basename(a.file).replace(".", "-").lower()
+    pid = a.id or "reforged.test.%s.%s" % (base, a.edit)
+    pdir = os.path.join(a.build, "mods", "installed", pid, "0.1.0")
+    os.makedirs(os.path.join(pdir, "assets"), exist_ok=True)
+    asset = "assets/" + os.path.basename(a.file)
+    with open(os.path.join(pdir, asset), "wb") as fh:
+        fh.write(new)
+    h = hashlib.sha256()
+    with open(a.track1, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    manifest = """format_version = 11
+id = "{pid}"
+version = "0.1.0"
+name = "Reforged test: {file} ({edit})"
+author = "local sandbox"
+description = "Local test only: replaces {file} with an edited copy ({note}). Not for distribution."
+license = "LicenseRef-local-test"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+disc_sha256 = "{disc}"
+
+[[feature]]
+id = "test"
+name = "{file} ({edit})"
+description = "{note}"
+group = "Reforged sandbox"
+channel = "experimental"
+default_enabled = false
+
+[[overlay]]
+feature = "test"
+target = "disc_user"
+offset = {offset}
+file = "{asset}"
+sha256 = "{sha}"
+expected_sha256 = "{orig}"
+""".format(pid=pid, file=a.file, edit=a.edit, note=note, disc=h.hexdigest(), offset=lba * USER,
+           asset=asset, sha=hashlib.sha256(new).hexdigest(), orig=hashlib.sha256(orig).hexdigest())
+    with open(os.path.join(pdir, "manifest.toml"), "w") as fh:
+        fh.write(manifest)
+    print("%s: LBA %d, %d bytes; %s -> %s" % (a.file, lba, size, note or "unchanged rebuild", pdir))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
