@@ -27,16 +27,30 @@ Netplay peers need identical mod states.
 | `model-scale` | `--part N --factor F` | scale one part of every character model |
 | `block-move` | `--block N ... --dx --dy --dz` | move whole circuit objects |
 | `camera-zones` | `--factor F --turn T` | race camera distance / yaw |
-| `box-add` | `--at X Y --size W D H [--no-collision]` | new solid box object |
+| `box-add` | `--at X Y --size W D H [--no-collision] [--count N --step DX DY]` | new solid box object(s); with DX != 0 the boxes alternate between y and y + DY (slalom) |
 | `mung-identity` | | rebuild unchanged (sanity) |
 
 Library functions for new edits: `make_block`, `edge_volume`, `quad`, `floor_below`,
-`surface_z`, `add_block`, `move_blocks`, `camera_zones`, `is_circuit`.
+`surface_z`, `add_block`, `move_blocks`, `camera_zones`, `is_circuit`; packaging:
+`plan_growth`, `dir_patch`, `verify_writes`, `PatchedDisc`, `write_package`.
+
+## Growing a file (`--grow`)
+
+Without `--grow` the edited file must keep its sector count. With it, `plan_growth`:
+1. writes the grown file at the end of the data track, over the last files before the free
+   tail (the .TT ghosts) and the tail;
+2. writes those files back to back into the grown file's old slot;
+3. patches each moved file's directory record (LBA, size) with a guarded `[[patch]]`.
+`verify_writes` then re-reads the whole disc through the patched directory (`PatchedDisc`)
+and refuses the package unless every other file is unchanged and nothing overlaps.
+Assets are named `NN_<lba>.bin`; `00_` is the edited file.
 
 ## Limits
 
-- Same file size: additions must fit in the data block padding (GREENHOU: 1644 bytes per
-  entry; a solid 10-quad box = 848). See STATUS.md item 1.
+- RAM: the circuit data lives in a linked-list heap (block headers {u32 size, prev, next})
+  right before other race data; about 100 KB stay free before the stack during the demo
+  race. Measured: +16,960 bytes left 101 KB. Keep growth well below.
+- Disc: up to about 300 KB more per file with the current plan (tail + .TT area).
 - A new block holds at most 2047 units per side (one grid cell).
 - Collision is generated for one convex region (the box top) only.
 - Texture upgrades are better done as runtime HD texture packs than as disc edits.

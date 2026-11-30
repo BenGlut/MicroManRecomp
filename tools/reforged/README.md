@@ -25,6 +25,7 @@ must keep the original size (same sectors).
 | Move an object | `TRACK/GREENHOU.GT`, `block-move --block 15 --dx 6940 --dy 4947 --dz 41` | the green planter stands on the start line at the countdown; racers drive onto it (its floor grid moved with it) |
 | Race camera | `TRACK/GREENHOU.GT`, `camera-zones --factor 1.8` | the camera is pulled back over the whole bench from the countdown on |
 | Add an object | `TRACK/GREENHOU.GT`, `box-add --at 16400 19300` | a new yellow and magenta box (a new chunk 0 block built from scratch) stands by the start line |
+| Bigger file | `box-add ... --count 20 --step 260 900 --grow` | a 20-box slalom (+16,960 bytes): the file moves to the end of the track, its directory entry is patched, the race runs |
 | Solid added object | `box-add --at 16900 19650 --size 500 600 200` | racers are stopped by the box and one drives on top; with `--no-collision` they drive through it |
 
 The demo race (idle at the main menu) loads `RUN.GC` and `GREENHOU.GT`, so these can be
@@ -63,7 +64,7 @@ the player's own disc (found in `disc/` or given with `MM_TRACK1`, skipped other
 every MUNG file rebuilds byte-identical, all 41 circuits pass the format checks, the floor
 is found under the racing line (cell byte 2 = nearest node for 90% of the nodes), camera
 zones are in range, every character loads, and each sandbox edit builds a same-size package
-with a correct manifest. 24 tests, about 5 seconds. Full guide: docs/agent/README.md.
+with a correct manifest. 26 tests, about 20 seconds. Full guide: docs/agent/README.md.
 
 ## Next
 

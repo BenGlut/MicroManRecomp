@@ -31,11 +31,18 @@ Edits (all keep the file size, so the overlay covers the same sectors):
                  Must fit in the data block's sector padding.
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
+--grow lets an edited file get bigger: it is written at the end of the data track (over the
+last files there and the free tail), those files go into its old slot, and the directory
+records (LBA, size) are patched. The game finds files through the ISO directory, so this
+works (proven with GREENHOU.GT +16 sectors). The game's heap then has about 100 KB to spare
+during a race: keep circuit growth well below that.
+
 Standard library only.
 """
 import argparse
 import hashlib
 import os
+import shutil
 import struct
 import sys
 
@@ -65,6 +72,35 @@ class Disc:
         for i in range((size + USER - 1) // USER):
             out += self.sector(lba + i)
         return bytes(out[:size])
+
+    def entries(self):
+        """Every file with its directory record: (path, lba, size, record offset in user data)."""
+        pvd = self.sector(16)
+        stack = [("", struct.unpack_from("<I", pvd, 158)[0], struct.unpack_from("<I", pvd, 166)[0])]
+        while stack:
+            path, lba, size = stack.pop()
+            data = self.read(lba, size)
+            i = 0
+            while i < len(data):
+                ln = data[i]
+                if ln == 0:
+                    i = (i // USER + 1) * USER
+                    continue
+                elba, esize = struct.unpack_from("<I", data, i + 2)[0], struct.unpack_from("<I", data, i + 10)[0]
+                flags, nl = data[i + 25], data[i + 32]
+                name = data[i + 33:i + 33 + nl].decode("ascii", "replace").split(";")[0]
+                at = lba * USER + i
+                i += ln
+                if name in ("\x00", "\x01"):
+                    continue
+                if flags & 2:
+                    stack.append((path + "/" + name, elba, esize))
+                else:
+                    yield path + "/" + name, elba, esize, at
+
+    def sectors(self):
+        import os as _os
+        return _os.path.getsize(self.fh.name) // RAW
 
     def files(self):
         """Every file on the disc: (path, lba, size)."""
@@ -386,6 +422,149 @@ def add_block(data, blk):
     raise SystemExit("no chunk 0 here")
 
 
+def secs(n):
+    return (n + USER - 1) // USER
+
+
+def plan_growth(disc, path, new_size):
+    """A file cannot grow in place (the next file follows it). Plan: put the grown file at the
+    end of the data track, over the last files before the free tail (the .TT ghosts), and
+    move those files into the grown file's old slot. Returns (writes, patches):
+    writes = [(user offset, bytes)], patches = [(user offset, expected, replace)] on the
+    directory records (LBA and size, both byte orders)."""
+    ents = sorted(disc.entries(), key=lambda e: e[1])
+    me = next(e for e in ents if e[0].upper() == path.upper())
+    track = disc.sectors()
+    old_lba, old_secs, need = me[1], secs(me[2]), secs(new_size)
+    run = [e for e in ents if e[1] > old_lba]                 # files after it, by LBA
+    moved, new_lba = [], max(l + secs(sz) for _, l, sz, _ in ents)
+    while track - new_lba < need:                             # free the end of the track
+        if not run:
+            raise SystemExit("no room on the disc for %d sectors" % need)
+        moved.append(run.pop())
+        new_lba = moved[-1][1]
+    if sum(secs(e[2]) for e in moved) > old_secs:
+        raise SystemExit("the %d files to move do not fit in the old slot of %s" % (len(moved), path))
+    writes, patches, at = [], [], old_lba
+    for name, lba, size, rec in reversed(moved):              # moved files into the old slot
+        writes.append((at * USER, disc.read(lba, size)))
+        patches.append(dir_patch(disc, rec, at, size))
+        at += secs(size)
+    patches.append(dir_patch(disc, me[3], new_lba, new_size))
+    return new_lba, writes, patches, [m[0] for m in moved]
+
+
+def dir_patch(disc, rec, lba, size):
+    """Directory record bytes 2-17: extent LBA and data length, little then big endian."""
+    sector = disc.sector(rec // USER)
+    old = sector[rec % USER + 2:rec % USER + 18]
+    new = struct.pack("<I", lba) + struct.pack(">I", lba) + struct.pack("<I", size) + struct.pack(">I", size)
+    return rec + 2, old, new
+
+
+def stock_bytes(disc, offset, n):
+    out = bytearray()
+    while len(out) < n:
+        lba, within = divmod(offset + len(out), USER)
+        out += disc.sector(lba)[within:within + n - len(out)]
+    return bytes(out)
+
+
+class PatchedDisc(Disc):
+    """The disc as the game will see it with a set of user-data writes applied."""
+
+    def __init__(self, path, writes):
+        super().__init__(path)
+        self.writes = writes
+
+    def sector(self, lba):
+        out = bytearray(super().sector(lba))
+        lo_s, hi_s = lba * USER, lba * USER + USER
+        for off, data in self.writes:
+            a, z = max(off, lo_s), min(off + len(data), hi_s)
+            if a < z:
+                out[a - lo_s:z - lo_s] = data[a - off:z - off]
+        return bytes(out)
+
+
+def verify_writes(track1, path, new, writes, patches):
+    """Every file reads back as before through the patched directory, except `path`, which
+    reads back as `new`; no two files overlap; all fit in the data track."""
+    stock = Disc(track1)
+    pd = PatchedDisc(track1, list(writes) + [(o, n) for o, _, n in patches])
+    before = {p: (l, s) for p, l, s in stock.files()}
+    after = {p: (l, s) for p, l, s in pd.files()}
+    if set(before) != set(after):
+        raise SystemExit("verification: the file list changed")
+    for p in after:
+        got = pd.read(*after[p])
+        want = new if p.upper() == path.upper() else stock.read(*before[p])
+        if got != want:
+            raise SystemExit("verification: %s does not read back as expected" % p)
+    ext = sorted((l, l + secs(s), p) for p, (l, s) in after.items())
+    if any(x[1] > y[0] for x, y in zip(ext, ext[1:])) or ext[-1][1] > stock.sectors():
+        raise SystemExit("verification: files overlap or run past the data track")
+
+
+def write_package(a, disc, pid, note, writes, patches):
+    """A mod package: one overlay per write, one guarded patch per directory change."""
+    pdir = os.path.join(a.build, "mods", "installed", pid, "0.1.0")
+    if os.path.isdir(pdir):
+        shutil.rmtree(pdir)
+    os.makedirs(os.path.join(pdir, "assets"))
+    h = hashlib.sha256()
+    with open(a.track1, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    text = """format_version = 11
+id = "{pid}"
+version = "0.1.0"
+name = "Reforged test: {file} ({edit})"
+author = "local sandbox"
+description = "Local test only: {file} edited ({note}). Not for distribution."
+license = "LicenseRef-local-test"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+disc_sha256 = "{disc}"
+
+[[feature]]
+id = "test"
+name = "{file} ({edit})"
+description = "{note}"
+group = "Reforged sandbox"
+channel = "experimental"
+default_enabled = false
+""".format(pid=pid, file=a.file, edit=a.edit, note=note, disc=h.hexdigest())
+    for k, (offset, data) in enumerate(writes):
+        asset = "assets/%02d_%d.bin" % (k, offset // USER)
+        with open(os.path.join(pdir, asset), "wb") as fh:
+            fh.write(data)
+        text += """
+[[overlay]]
+feature = "test"
+target = "disc_user"
+offset = {offset}
+file = "{asset}"
+sha256 = "{sha}"
+expected_sha256 = "{orig}"
+""".format(offset=offset, asset=asset, sha=hashlib.sha256(data).hexdigest(),
+           orig=hashlib.sha256(stock_bytes(disc, offset, len(data))).hexdigest())
+    for offset, old, new in patches:
+        text += """
+[[patch]]
+feature = "test"
+target = "disc_user"
+offset = {offset}
+expected = "{old}"
+replace = "{new}"
+""".format(offset=offset, old=" ".join("%02x" % b for b in old), new=" ".join("%02x" % b for b in new))
+    with open(os.path.join(pdir, "manifest.toml"), "w") as fh:
+        fh.write(text)
+    return pdir
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
@@ -394,6 +573,11 @@ def main(argv=None):
     ap.add_argument("--at", type=int, nargs=2, metavar=("X", "Y"), help="box-add: corner")
     ap.add_argument("--size", type=int, nargs=3, metavar=("W", "D", "H"), default=(500, 500, 300))
     ap.add_argument("--no-collision", action="store_true", help="box-add: no collision volume")
+    ap.add_argument("--count", type=int, default=1, help="box-add: number of boxes")
+    ap.add_argument("--step", type=int, nargs=2, default=(0, 0), metavar=("DX", "DY"),
+                    help="box-add: offset between boxes (DY alternates sign: a slalom)")
+    ap.add_argument("--grow", action="store_true",
+                    help="allow a bigger file: it is moved to the end of the data track")
     ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
     ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
     ap.add_argument("--dx", type=int, default=0)
@@ -461,71 +645,46 @@ def main(argv=None):
     elif a.edit == "box-add":
         if not a.at:
             raise SystemExit("box-add needs --at X Y")
-        total = 0
+        total = added = 0
         for b in blocks:
             if is_circuit(b[2]):
-                blk, zt, under, n = box_block(b[2], a.at[0], a.at[1], *a.size,
-                                              top_rgb=(250, 220, 0), side_rgb=(230, 40, 200),
-                                              solid=not a.no_collision)
-                b[2] = add_block(b[2], blk)
+                for k in range(a.count):
+                    x = a.at[0] + k * a.step[0]
+                    y = a.at[1] + (k * a.step[1] if a.step[0] == 0 else (a.step[1] if k % 2 else 0))
+                    blk, zt, under, n = box_block(b[2], x, y, *a.size, top_rgb=(250, 220, 0),
+                                                  side_rgb=(230, 40, 200), solid=not a.no_collision)
+                    b[2] = add_block(b[2], blk)
+                    added += len(blk)
                 total += 1
-        note = "a %dx%dx%d box at (%d, %d), top z %d, on block %d: %d bytes, %d quads, in %d place(s)" % (
-            a.size[0], a.size[1], a.size[2], a.at[0], a.at[1], zt, under, len(blk), n, total)
+        note = "%d box(es) %dx%dx%d from (%d, %d), %d bytes added per copy, in %d place(s)" % (
+            a.count, a.size[0], a.size[1], a.size[2], a.at[0], a.at[1], added // max(total, 1), total)
     for b, ob in zip(blocks, m["blocks"]):                    # never ship an inconsistent circuit
         if is_circuit(ob[2]) and not mm_model.track_problems(ob[2]):
             bad = mm_model.track_problems(b[2])
             if bad:
                 raise SystemExit("edited circuit fails the format checks: %s" % "; ".join(bad[:5]))
     new = mung.build(m["version"], [tuple(b) for b in blocks], m["tiles"], m["slack"])
-    if len(new) != len(orig):
-        raise SystemExit("rebuilt file is %d bytes, the original %d: refusing" % (len(new), len(orig)))
     if a.edit != "mung-identity" and new == orig:
         raise SystemExit("the edit changed nothing")
-
+    writes, patches, where = [(lba * USER, new)], [], ""
+    if secs(len(new)) > secs(len(orig)):
+        if not a.grow:
+            raise SystemExit("rebuilt file needs %d sectors, the original %d: use --grow to move it"
+                             % (secs(len(new)), secs(len(orig))))
+        new_lba, moved_writes, patches, moved = plan_growth(disc, a.file, len(new))
+        writes = [(new_lba * USER, new)] + moved_writes
+        where = "; moved to LBA %d (+%d sectors), %d file(s) moved into its old slot (%s)" % (
+            new_lba, secs(len(new)) - secs(len(orig)), len(moved), ", ".join(os.path.basename(x) for x in moved))
+    elif len(new) != len(orig):
+        if not a.grow:
+            raise SystemExit("rebuilt file is %d bytes, the original %d: refusing (use --grow)" % (len(new), len(orig)))
+        ent = next(e for e in disc.entries() if e[0].upper() == a.file.upper())
+        patches = [dir_patch(disc, ent[3], lba, len(new))]            # same place, new length
+    verify_writes(a.track1, a.file, new, writes, patches)
     base = os.path.basename(a.file).replace(".", "-").lower()
     pid = a.id or "reforged.test.%s.%s" % (base, a.edit)
-    pdir = os.path.join(a.build, "mods", "installed", pid, "0.1.0")
-    os.makedirs(os.path.join(pdir, "assets"), exist_ok=True)
-    asset = "assets/" + os.path.basename(a.file)
-    with open(os.path.join(pdir, asset), "wb") as fh:
-        fh.write(new)
-    h = hashlib.sha256()
-    with open(a.track1, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    manifest = """format_version = 11
-id = "{pid}"
-version = "0.1.0"
-name = "Reforged test: {file} ({edit})"
-author = "local sandbox"
-description = "Local test only: replaces {file} with an edited copy ({note}). Not for distribution."
-license = "LicenseRef-local-test"
-resolver = "declarative"
-
-[[target]]
-game_id = "SLES-01921"
-disc_sha256 = "{disc}"
-
-[[feature]]
-id = "test"
-name = "{file} ({edit})"
-description = "{note}"
-group = "Reforged sandbox"
-channel = "experimental"
-default_enabled = false
-
-[[overlay]]
-feature = "test"
-target = "disc_user"
-offset = {offset}
-file = "{asset}"
-sha256 = "{sha}"
-expected_sha256 = "{orig}"
-""".format(pid=pid, file=a.file, edit=a.edit, note=note, disc=h.hexdigest(), offset=lba * USER,
-           asset=asset, sha=hashlib.sha256(new).hexdigest(), orig=hashlib.sha256(orig).hexdigest())
-    with open(os.path.join(pdir, "manifest.toml"), "w") as fh:
-        fh.write(manifest)
-    print("%s: LBA %d, %d bytes; %s -> %s" % (a.file, lba, size, note or "unchanged rebuild", pdir))
+    pdir = write_package(a, disc, pid, note + where, writes, patches)
+    print("%s: LBA %d, %d bytes; %s%s -> %s" % (a.file, lba, size, note or "unchanged rebuild", where, pdir))
     return 0
 
 

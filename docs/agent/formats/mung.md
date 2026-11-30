@@ -30,7 +30,11 @@ rebuilds byte-identical.
 | `BIN/*.MNG` | data-only MUNG (DOB_BIN 32 entries, SA_BIN 12), layout open |
 | `BIN/*.BIN` | code overlays (not MUNG): {u32 id, u32 0} + code, loaded whole at 0x80084B40 (GAME.BIN and others) or 0x800C1B60 (PRERACE, RESULTS) |
 
-## Size limit
+## Size limit and growth
 
-A file sits between other files on the disc: an edited file must keep its sector count.
-Free room = sector padding at the end of each block (`mung.pad(n) - n`).
+Files sit back to back on the disc (circuits LBA 190167-216854, then the 37 .TT files,
+then 150 free sectors up to the end of the data track at 217929). The game finds files
+through the ISO directory (CdSearchFile, names like `\MANIACS\TRACK\GREENHOU.GT;1`), so a
+file can move: overlay its bytes elsewhere and patch its directory record (bytes 2-17:
+LBA and size, little then big endian). `make_mod --grow` does this (modding.md).
+Free room without moving = sector padding at the end of each block (`mung.pad(n) - n`).

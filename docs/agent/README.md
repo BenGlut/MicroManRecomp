@@ -48,7 +48,7 @@ Every file is short and covers one topic; read only what the task needs.
 ## Quick commands
 
 ```bash
-python3 -m unittest discover -s tools/tests -v          # 24 tests, ~5 s (needs disc/ for half)
+python3 -m unittest discover -s tools/tests -v          # 26 tests, ~20 s (needs disc/ for half)
 python3 tools/mm_model.py track <unpacked>/00_data.bin --out out/   # circuit export
 python3 tools/re/mips.py dis 0x800278AC 40               # read game code
 python3 tools/reforged/make_mod.py --help                # build a test mod

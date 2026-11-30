@@ -135,7 +135,8 @@ class Mods(unittest.TestCase):
         self.assertEqual(make_mod.main(args), 0)
         pid = os.listdir(os.path.join(self.tmp, "mods", "installed"))[0]
         pdir = os.path.join(self.tmp, "mods", "installed", pid, "0.1.0")
-        with open(os.path.join(pdir, "assets", os.path.basename(path)), "rb") as fh:
+        main = sorted(os.listdir(os.path.join(pdir, "assets")))[0]   # 00_<lba>.bin: the edited file
+        with open(os.path.join(pdir, "assets", main), "rb") as fh:
             new = fh.read()
         with open(os.path.join(pdir, "manifest.toml")) as fh:
             man = fh.read()
@@ -181,6 +182,27 @@ class Mods(unittest.TestCase):
         self.build("/MANIACS/DATA/RUN.GC", "--edit", "clut-swap-rb")
         new, old = self.build("/MANIACS/DATA/RUN.GC", "--edit", "model-scale", "--part", "0", "--factor", "2")
         self.assertEqual(len(new["blocks"]), len(old["blocks"]))
+
+    def test_grow_moves_the_file(self):
+        args = ["--track1", TRACK1, "--file", "/MANIACS/TRACK/GREENHOU.GT", "--build", self.tmp,
+                "--edit", "box-add", "--at", "16700", "19350", "--size", "220", "220", "150",
+                "--count", "20", "--step", "260", "900", "--grow", "--id", "t.grow"]
+        self.assertEqual(make_mod.main(args), 0)     # make_mod verifies the patched disc itself
+        pdir = os.path.join(self.tmp, "mods", "installed", "t.grow", "0.1.0")
+        with open(os.path.join(pdir, "manifest.toml")) as fh:
+            man = fh.read()
+        self.assertEqual(man.count("[[overlay]]"), man.count("[[patch]]"))   # one entry per moved file
+        self.assertGreater(man.count("[[patch]]"), 1)
+        big = [f for f in os.listdir(os.path.join(pdir, "assets")) if os.path.getsize(os.path.join(pdir, "assets", f)) > 1_000_000]
+        with open(os.path.join(pdir, "assets", big[0]), "rb") as fh:
+            m = mung.parse(fh.read())
+        self.assertEqual(len(mm_model.track_blocks(m["blocks"][0][2])), 18 + 20)
+
+    def test_growth_refused_without_flag(self):
+        args = ["--track1", TRACK1, "--file", "/MANIACS/TRACK/GREENHOU.GT", "--build", self.tmp,
+                "--edit", "box-add", "--at", "16700", "19350", "--count", "20", "--step", "260", "900"]
+        with self.assertRaises(SystemExit):
+            make_mod.main(args)
 
     def test_unchanged_rebuild(self):
         args = ["--track1", TRACK1, "--file", "/MANIACS/DATA/FE.MNG", "--build", self.tmp, "--edit", "mung-identity"]

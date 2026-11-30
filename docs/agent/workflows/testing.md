@@ -13,7 +13,8 @@ python3 -m unittest discover -s tools/tests -v
   otherwise. Every MUNG file rebuilds byte-identical; all 41 circuits pass
   `track_problems` (blocks, grid, floor bytes, collision trees); floor under the racing
   line; camera zone ranges; every character loads; every make_mod edit builds a same-size
-  package with a correct manifest and a consistent circuit.
+  package with a correct manifest and a consistent circuit; `--grow` moves a grown circuit
+  and the patched disc reads back right (and growth is refused without the flag).
 - `make_mod.py` itself refuses to write an edited circuit that fails `track_problems`.
 
 ## In-game tests (headless, on a test copy)

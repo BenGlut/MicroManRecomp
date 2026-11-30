@@ -53,3 +53,4 @@
 | 0x800700A8 | current camera zone record |
 | 0x800C10E0 / 0x800C10A8 | BSP walk: polygon list base / node base |
 | racer +0x2E0, +0x36A, +0x374, +0x375 | floor cell, sub-cell, trigger code, material |
+| heap | linked blocks {u32 size, u32 prev, u32 next, ...}; the circuit data block is allocated first (about 0x8016084C), other race data follows; about 100 KB free before the stack (0x801FF000) |
