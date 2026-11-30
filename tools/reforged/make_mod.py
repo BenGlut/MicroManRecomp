@@ -21,6 +21,9 @@ Edits (all keep the file size, so the overlay covers the same sectors):
   block-move     move whole circuit objects (chunk 0 blocks, --block, repeatable) by
                  --dx --dy --dz (z up is negative): their polygons, frame, box and
                  collision-volume boxes move; the grids are local to the block and follow
+  camera-zones   race camera of a circuit: chunk 5 records {s16 a, s16 b, u16 yaw, u16 0},
+                 one per camera zone painted on the floor grid (cell byte 4); --factor
+                 scales (a, b), i.e. the camera distance, --turn adds to the yaw (4096 = turn)
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
 Standard library only.
@@ -217,11 +220,26 @@ def move_blocks(data, wanted, d):
     return bytes(out), moved
 
 
+def camera_zones(data, factor, turn):
+    out, n = bytearray(data), 0
+    for t, cnt, off, ln in mung.data_chunks(data):
+        if t != 5:
+            continue
+        for i in range(cnt):
+            q = off + 12 + 8 * i
+            a, b, yaw, pad = struct.unpack_from("<hhHH", out, q)
+            a, b = (max(-32768, min(32767, int(round(v * factor)))) for v in (a, b))
+            struct.pack_into("<hhHH", out, q, a, b, (yaw + turn) & 0xFFFF, pad)
+            n += 1
+    return bytes(out), n
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
     ap.add_argument("--file", required=True, help="path on the disc, e.g. /MANIACS/DATA/FE.MNG")
-    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "mung-identity"])
+    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "mung-identity"])
+    ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
     ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
     ap.add_argument("--dx", type=int, default=0)
     ap.add_argument("--dy", type=int, default=0)
@@ -277,6 +295,14 @@ def main(argv=None):
             raise SystemExit("no block %s in %s" % (a.block, a.file))
         note = "blocks %s moved by (%d, %d, %d) in %d place(s)" % (
             ",".join(map(str, a.block)), a.dx, a.dy, a.dz, total)
+    elif a.edit == "camera-zones":
+        total = 0
+        for b in blocks:
+            b[2], n = camera_zones(b[2], a.factor, a.turn)
+            total += n
+        if not total:
+            raise SystemExit("no camera zone (chunk 5) in %s" % a.file)
+        note = "%d camera zones: distance x%.2f, yaw %+d" % (total, a.factor, a.turn)
     new = mung.build(m["version"], [tuple(b) for b in blocks], m["tiles"], m["slack"])
     if len(new) != len(orig):
         raise SystemExit("rebuilt file is %d bytes, the original %d: refusing" % (len(new), len(orig)))

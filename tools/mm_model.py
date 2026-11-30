@@ -67,7 +67,7 @@ tables, toys). Read through the game's loader (0x8002740C) and lookups (0x800276
     byte 2 the racing-line node (chunk 9) this cell is nearest to: race position
     byte 3 pattern of chunk 20: a trigger code (0-63) per sub-cell, handled by a 64-way
          switch in the racer update (0 = nothing)
-    byte 4 record of chunk 5 (8 bytes: two 4.12 factors, two s8; meaning open)
+    byte 4 camera zone: record of chunk 5 used by the race camera while the racer is here
     byte 5 copied to the racer (+0x382) in some states; byte 6 copied to its model (+0x6F),
          0-7 or 255; meanings open
     byte 7 pattern of chunk 21: a material (chunk 14 index) per sub-cell
@@ -94,6 +94,13 @@ Chunk 14: materials, 16 bytes {u8 sound[4], u8 base_sound, u8 0xFF, u8 f1, f2, f
          a few materials (50 38 28 02 = brown earth), else 00 00 00 FF.
 Chunk -3: the sound table, 8 bytes {u32 offset in the entry's sound block, u16 11025 (Hz),
          u16 0}.
+Chunk 5: race camera zones, 8 bytes {s16 a, s16 b, u16 yaw, u16 0}, selected by floor cell
+         byte 4 (0x80023668 stores the current one; camera preset 1 at 0x8002255C uses it):
+         the camera sits at offset (0, a, b) from its target, i.e. distance sqrt(a^2 + b^2)
+         and pitch atan2(a, b) (on all 41 circuits: 2531-11727, 3-80 degrees), looking along
+         the world yaw 2048 - yaw (4096 per turn). Entering a new zone blends the camera to it
+         (duration 2400). Not a rail: the camera follows the racers, the zones set its angle.
+         Proven in game: scaling (a, b) by 1.8 pulls the camera back.
 Chunk 9: racing line, one lap checkpoint per 20 bytes {s16 x, y, z, u16, u16 index, s16,
          u32 distance, u16, u16}; the first node's distance is the lap length.
 Chunk 6 (probable): pickups, 16 bytes {s16 x, y, z, u16 item, 8 zero bytes}. The four bonus

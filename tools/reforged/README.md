@@ -23,6 +23,7 @@ must keep the original size (same sectors).
 | Character 3D model | `DATA/RUN.GC`, `model-scale --part 0 --factor 2` | the 4 racers loaded in RAM carry the edited vertices, no stock copy |
 | Circuit recolour | `TRACK/GREENHOU.GT`, `clut-swap-rb` | wood and soil of the demo circuit turn blue |
 | Move an object | `TRACK/GREENHOU.GT`, `block-move --block 15 --dx 6940 --dy 4947 --dz 41` | the green planter stands on the start line at the countdown; racers drive onto it (its floor grid moved with it) |
+| Race camera | `TRACK/GREENHOU.GT`, `camera-zones --factor 1.8` | the camera is pulled back over the whole bench from the countdown on |
 
 The demo race (idle at the main menu) loads `RUN.GC` and `GREENHOU.GT`, so these can be
 checked without driving the menus.
