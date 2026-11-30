@@ -18,6 +18,9 @@ Edits (all keep the file size, so the overlay covers the same sectors):
                  (a clean recolour of every character in the file)
   model-scale    scale the vertices of one model part (--part, high detail set) of every
                  character model in the file around the part's centre (--factor)
+  block-move     move whole circuit objects (chunk 0 blocks, --block, repeatable) by
+                 --dx --dy --dz (z up is negative): their polygons, frame, box and
+                 collision-volume boxes move; the grids are local to the block and follow
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
 Standard library only.
@@ -179,11 +182,50 @@ def scale_part(data, part, factor):
     return bytes(out), hit
 
 
+def move_blocks(data, wanted, d):
+    """Translate chunk 0 blocks of one data block by d = (dx, dy, dz), in place."""
+    out = bytearray(data)
+    moved = 0
+
+    def shift3(at, fmt="<3h"):
+        v = struct.unpack_from(fmt, out, at)
+        n = [a + b for a, b in zip(v, d)]
+        if fmt == "<3h" and not all(-32768 <= x <= 32767 for x in n):
+            raise SystemExit("moved coordinate out of range at %d" % at)
+        struct.pack_into(fmt, out, at, *n)
+
+    for b in mm_model.track_blocks(data):
+        if b["index"] not in wanted:
+            continue
+        q = b["offset"]
+        for _, recs in mm_model.grid_lists(data, b):
+            for kind, r in recs:
+                for i in range(mm_model.TRACK_KINDS[kind][1]):
+                    shift3(r + 8 * i)
+        shift3(q + 0x30, "<3i")                                   # local -> world position
+        m, t = b["inverse"], b["inverse_position"]                # world -> local: t -= M.d
+        struct.pack_into("<3i", out, q + 0x50, *[t[i] - (m[3 * i] * d[0] + m[3 * i + 1] * d[1] + m[3 * i + 2] * d[2]) // 4096
+                                                  for i in range(3)])
+        for k in range(8):
+            shift3(q + 0x5C + 8 * k)
+        if b["volumes"]:
+            for k in range(b["volume_count"]):
+                r = b["volumes"] + struct.unpack_from("<I", data, b["volumes"] + 4 * k)[0]
+                shift3(r)
+                shift3(r + 8)
+        moved += 1
+    return bytes(out), moved
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
     ap.add_argument("--file", required=True, help="path on the disc, e.g. /MANIACS/DATA/FE.MNG")
-    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "mung-identity"])
+    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "mung-identity"])
+    ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
+    ap.add_argument("--dx", type=int, default=0)
+    ap.add_argument("--dy", type=int, default=0)
+    ap.add_argument("--dz", type=int, default=0)
     ap.add_argument("--part", type=int, default=0)
     ap.add_argument("--factor", type=float, default=1.8)
     ap.add_argument("--build", default="build-release", help="game build folder (mods/installed is written)")
@@ -223,6 +265,18 @@ def main(argv=None):
         if not total:
             raise SystemExit("no character model part %d found in %s" % (a.part, a.file))
         note = "part %d scaled x%.2f in %d model(s)" % (a.part, a.factor, total)
+    elif a.edit == "block-move":
+        if not a.block:
+            raise SystemExit("block-move needs at least one --block")
+        total = 0
+        for b in blocks:
+            if any(c[0] == 0 for c in mung.data_chunks(b[2])):
+                b[2], n = move_blocks(b[2], set(a.block), (a.dx, a.dy, a.dz))
+                total += n
+        if not total:
+            raise SystemExit("no block %s in %s" % (a.block, a.file))
+        note = "blocks %s moved by (%d, %d, %d) in %d place(s)" % (
+            ",".join(map(str, a.block)), a.dx, a.dy, a.dz, total)
     new = mung.build(m["version"], [tuple(b) for b in blocks], m["tiles"], m["slack"])
     if len(new) != len(orig):
         raise SystemExit("rebuilt file is %d bytes, the original %d: refusing" % (len(new), len(orig)))

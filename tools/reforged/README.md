@@ -22,6 +22,7 @@ must keep the original size (same sectors).
 | Character recolour | `DATA/RUN.GC`, `clut-swap-rb` | runners in the demo race turn blue |
 | Character 3D model | `DATA/RUN.GC`, `model-scale --part 0 --factor 2` | the 4 racers loaded in RAM carry the edited vertices, no stock copy |
 | Circuit recolour | `TRACK/GREENHOU.GT`, `clut-swap-rb` | wood and soil of the demo circuit turn blue |
+| Move an object | `TRACK/GREENHOU.GT`, `block-move --block 15 --dx 6940 --dy 4947 --dz 41` | the green planter stands on the start line at the countdown; racers drive onto it (its floor grid moved with it) |
 
 The demo race (idle at the main menu) loads `RUN.GC` and `GREENHOU.GT`, so these can be
 checked without driving the menus.
@@ -32,12 +33,17 @@ checked without driving the menus.
   each entry's data block: a recolour must patch the VRAM palette **and** those copies.
 - Palette ids in models and circuits map to VRAM tiles through the MUNG tile list
   (tile t = VRAM x (t & 0xFF) * 32, y (t >> 8) * 32).
-- Vertex edits that keep the polygon count work as-is. New or moved geometry on circuits
-  also needs the circuit's spatial index (chunk 0), which is only partly decoded: see
-  `tools/mm_model.py`.
+- Vertex edits that keep the polygon count work as-is.
+- A circuit is a chain of object blocks (`tools/mm_model.py` notes). Moving a whole block
+  only needs its polygons, frame, box and collision-volume boxes shifted: both grids are
+  local to the block. The demo race's AI differs from run to run, so compare at the start
+  countdown, whose camera is fixed.
+- Not checked yet: whether the moved object's collision trees (block +0xAC) follow it, and
+  the lawn's fall-off cells under a raised object that moved.
 
 ## Next
 
 - Texture upgrades are better done with the runtime's HD texture packs (no disc edit).
 - Model replacement with the same vertex count (import from OBJ), then new polygon counts.
-- Circuit edits: finish the spatial index, then rebuild it from edited geometry.
+- Circuit edits: rebuild the coarse grid from edited geometry (new polygon counts), then
+  the floor grid for new drivable surfaces; decode the collision trees.
