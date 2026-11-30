@@ -67,7 +67,9 @@ psxrecomp_add_game_runtime(psx-runtime
 # widescreen: mmr.widescreen.
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_cheats.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_widescreen.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_widescreen.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp_core.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp.c")
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.

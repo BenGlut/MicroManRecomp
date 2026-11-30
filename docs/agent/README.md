@@ -43,12 +43,14 @@ Every file is short and covers one topic; read only what the task needs.
 | How to find things in the game code | `workflows/reverse-engineering.md` |
 | Unit tests and in-game tests | `workflows/testing.md` |
 | Building mods from edited files | `workflows/modding.md` |
+| Rewriting game functions in C (decompilation) | `workflows/decompilation.md` |
+| Plan: detailed models drawn by the engine | `plans/model-replacement.md` |
 | Git, branches, upstream, machines | `workflows/project.md` |
 
 ## Quick commands
 
 ```bash
-python3 -m unittest discover -s tools/tests -v          # 28 tests, ~15-20 s (needs disc/ for half)
+python3 -m unittest discover -s tools/tests -v          # 30 tests, ~20 s (needs disc/ and a C compiler for some)
 python3 tools/mm_model.py track <unpacked>/00_data.bin --out out/   # circuit export
 python3 tools/re/mips.py dis 0x800278AC 40               # read game code
 python3 tools/reforged/make_mod.py --help                # build a test mod

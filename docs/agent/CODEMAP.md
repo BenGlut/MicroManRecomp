@@ -12,6 +12,9 @@
 | `tools/re/testgame.py` | Test copy, enable mods, headless demo race with screenshots / RAM dump, PNG tiling |
 | `tools/tests/test_synthetic.py` | Tests on a circuit built in memory (no game data) |
 | `tools/tests/test_disc.py` | Tests on the player's disc: all files, all circuits, every edit |
+| `mods/plugins/mmr_decomp_core.c` + `mmr_decomp.c` | Hand-decompiled game functions (pure C core + plugin that installs them); package `mods/preloaded/packages/mmr.decomp` |
+| `mods/plugins/mmr_cheats.c`, `mmr_widescreen.c` | Upstream title plugins (examples of the plugin API) |
+| `tools/tests/test_decomp.py` | Builds the C core and checks it against every circuit |
 | `aot/overlays.json` | Upstream: overlay slots (GAME.BIN at 0x80084B40, slot 1 at 0x800C1B60) |
 | `generated/*.c` | Recompiled code (do not edit). Loads/stores are annotated with the MIPS word |
 | `psxrecomp/` | Framework submodule; debug server in `runtime/src/debug_server.c` |

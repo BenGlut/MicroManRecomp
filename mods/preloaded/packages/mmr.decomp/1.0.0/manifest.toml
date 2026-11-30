@@ -1,0 +1,23 @@
+format_version = 11
+id = "mmr.decomp"
+version = "1.0.0"
+name = "Micro Maniacs Decompiled Functions"
+author = "MicroManRecomp"
+description = "Runs hand-decompiled C versions of some game functions instead of the recompiled originals. Same results; a step towards a fully readable game. Experimental."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "floor"
+name = "Floor grid lookups in C"
+description = "Trigger code and material of the floor under each racer (0x80029330, 0x800293AC), from mods/plugins/mmr_decomp_core.c."
+group = "Decompilation"
+channel = "experimental"
+default_enabled = false
+
+[[plugin]]
+feature = "floor"
+id = "mmr.decomp.floor"

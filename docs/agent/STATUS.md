@@ -12,6 +12,7 @@
 | 8 | New object added (box built from scratch) | `box-add --at 16400 19300` |
 | 9 | Collision of an added object: racers blocked, top drivable | `box-add --at 16900 19650 --size 500 600 200` (vs `--no-collision`: they drive through) |
 | 11 | 8 MB RAM: 160 boxes (+135,680 bytes) race fine, circuit data at 0x80296B4C | `box-add --scatter 160 --size 160 160 120 --grow --big-heap` (without `--big-heap` the game crashes: out of heap) |
+| 12 | First decompiled game function running in game (C instead of MIPS) | package `mmr.decomp` (test copy regenerated with `mod_function_entry_funcs`), counters via `mod_cmd mmr_decomp_stats` |
 | 10 | Bigger circuit file: 20-box slalom (+16,960 bytes, +16 sectors) | `box-add --at 16700 19350 --size 220 220 150 --count 20 --step 260 900 --grow` (file moved to the end of the track, directory patched) |
 
 ## Decoded and checked on all 41 circuits (unit tests in tools/tests)
@@ -39,12 +40,14 @@
    (1 MB, textures) and the SPU (512 KB, sounds), both untouched so far.
 2. Collision for arbitrary geometry: build BSP trees for any convex/concave shape (only one
    convex region is generated today), and walls between floor heights.
-3. New polygon counts for characters (model import from OBJ), then new characters (game
+3. Engine-side detailed models: plan in `plans/model-replacement.md`. Decompilation: grow
+   `mmr_decomp_core.c` function by function (`workflows/decompilation.md`).
+4. New polygon counts for characters (model import from OBJ), then new characters (game
    tables in code).
-4. Floor bytes 5 and 6, header 0xA0-0xAB, volume types 2/3/4/5, trigger codes (64-way switch
+5. Floor bytes 5 and 6, header 0xA0-0xAB, volume types 2/3/4/5, trigger codes (64-way switch
    in the racer update), chunks 10, 12 (moving props), 18, 22, 13, 15, 1.
-5. .TT per-frame layout; DOB_BIN.MNG / SA_BIN.MNG layout; item codes of pickups.
-6. Mobile port (iOS/Android): not started.
+6. .TT per-frame layout; DOB_BIN.MNG / SA_BIN.MNG layout; item codes of pickups.
+7. Mobile port (iOS/Android): not started.
 
 ## Where the history is
 
