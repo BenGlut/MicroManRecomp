@@ -49,6 +49,14 @@ polygons {u16 kind, u16 count, records} ended by FFFF FFFF. Coordinates are abso
          (grip, sound, wall...) is not confirmed yet; the collision OBJ groups by them.
 Chunk 9: racing line, one lap checkpoint per 20 bytes {s16 x, y, z, u16, u16 index, s16,
          u32 distance, u16, u16}; the first node's distance is the lap length.
+Chunk 6 (probable): pickups, 16 bytes {s16 x, y, z, u16 item, 8 zero bytes}. The four bonus
+         circuits hold 30 of item 0x1004 each (the collectibles); race circuits mostly 0x1001,
+         a few 0x9001/0x2001/0xA001/0x100C; the five vehicle-only circuits have no chunk 6.
+Chunk 11 (probable): track markers, 20 bytes {s16 x, y, z, s16 dx, dy, dz (unit vector,
+         4096 = 1, the track direction), u16 distance from the start, u16 768 or 256,
+         u16 0-1229, u16 0xCDCD}. 11-36 per circuit, fewer than the racing-line nodes.
+Chunk 19 (probable): the intro camera path, {u16 size, u16 0, u16 ?, u16 keys}, then key
+         points {s16 x, y, z, 0} with tangents; it starts high above the start line.
 
 Standard library only. Exit codes: 0 ok, 2 bad input.
 """
@@ -251,6 +259,25 @@ def racing_line(data):
                             "w1": w1, "w2": w2})
             return out
     return []
+
+
+def _chunk_rows(data, ctype, size, fmt):
+    for t, cnt, off, ln in data_chunks(data):
+        if t == ctype:
+            return [struct.unpack_from(fmt, data, off + 12 + size * i) for i in range(cnt)]
+    return []
+
+
+def pickups(data):
+    """Chunk 6 (probable): {x, y, z, item} per pickup."""
+    return [{"x": x, "y": y, "z": z, "item": "0x%04X" % item}
+            for x, y, z, item, *_ in _chunk_rows(data, 6, 16, "<hhhHHHHH")]
+
+
+def track_markers(data):
+    """Chunk 11 (probable): points along the track with its direction and distance."""
+    return [{"x": x, "y": y, "z": z, "dir": [dx, dy, dz], "distance": dist, "a": a, "b": b}
+            for x, y, z, dx, dy, dz, dist, a, b, _ in _chunk_rows(data, 11, 20, "<hhhhhhHHHH")]
 
 
 def track_polygons(data):
@@ -530,6 +557,21 @@ def overlay_line(img, W, H, bounds, pts, colour):
         dot(px, py, (255, 255, 255) if i == 0 else colour, 4)
 
 
+def overlay_points(img, W, H, bounds, pts, colour, r):
+    """Square outlines (r > 4) or filled dots at circuit points, same framing as overlay_line."""
+    x0, y0, x1, y1 = bounds
+    sc = 0.92 * min(W / ((x1 - x0) or 1), H / ((y1 - y0) or 1))
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    for x, y in pts:
+        px, py = int((x - mx) * sc + W / 2), int((y - my) * sc + H / 2)
+        for yy in range(py - r, py + r + 1):
+            for xx in range(px - r, px + r + 1):
+                if r > 4 and abs(yy - py) < r - 1 and abs(xx - px) < r - 1:
+                    continue
+                if 0 <= xx < W and 0 <= yy < H:
+                    img[(yy * W + xx) * 3:(yy * W + xx) * 3 + 3] = bytes(colour)
+
+
 MATERIAL_COLOURS = [(230, 70, 70), (70, 200, 90), (80, 130, 240), (240, 200, 40), (200, 90, 220),
                     (40, 210, 210), (250, 140, 40), (160, 240, 120), (240, 120, 170), (120, 90, 200),
                     (200, 200, 120), (90, 160, 160), (255, 255, 255), (150, 110, 60), (110, 220, 255),
@@ -565,6 +607,10 @@ def cmd_track(a):
             for p in line:
                 fh.write("v %d %d %d\n" % (p["x"], p["y"], p["z"]))
             fh.write("l %s 1\n" % " ".join(str(i + 1) for i in range(len(line))))
+    items, marks = pickups(data), track_markers(data)
+    with open(os.path.join(a.out, name + "_objects.json"), "w") as fh:
+        json.dump({"pickups": items, "track_markers": marks,
+                   "note": "chunks 6 and 11; meaning probable, not confirmed in game"}, fh, indent=1)
     if not a.no_preview:
         xs = [p[0] for t in tris for p in t[0]]
         ys = [p[1] for t in tris for p in t[0]]
@@ -574,6 +620,8 @@ def cmd_track(a):
         top = render(tris, V, 800, 800, overhead_view)
         if line:
             overlay_line(top, 800, 800, bounds, [(p["x"], p["y"]) for p in line], (255, 40, 40))
+        overlay_points(top, 800, 800, bounds, [(m["x"], m["y"]) for m in marks], (255, 230, 0), 3)
+        overlay_points(top, 800, 800, bounds, [(p["x"], p["y"]) for p in items], (0, 230, 255), 6)
         write_png(os.path.join(a.out, name + "_top.png"), 800, 800, top, 3)
         inside = [(pts, None, None, None, MATERIAL_COLOURS[m % len(MATERIAL_COLOURS)] if m >= 64 else (90, 90, 100))
                   for pts, m, vis in coll
