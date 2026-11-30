@@ -1,0 +1,185 @@
+"""Format tools against the player's own disc (skipped when it is not there).
+
+The data track is found in disc/ (".. (Track 1).bin") or given with MM_TRACK1. Nothing read
+from the disc is written anywhere except a temporary folder that is removed.
+
+  python3 -m unittest discover -s tools/tests -v
+"""
+import glob
+import hashlib
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "reforged"))
+import mung  # noqa: E402
+import mm_model  # noqa: E402
+import make_mod  # noqa: E402
+
+TRACK1 = os.environ.get("MM_TRACK1") or next(iter(glob.glob(os.path.join(REPO, "disc", "*Track 1*.bin"))), None)
+MOVING_FLOOR = {"TRAIN1"}  # raced on a moving train (chunk 12): no fixed floor under the line
+_cache = {}
+
+
+def disc():
+    if "disc" not in _cache:
+        d = make_mod.Disc(TRACK1)
+        _cache["disc"] = d
+        _cache["files"] = sorted(d.files())
+    return _cache["disc"], _cache["files"]
+
+
+def read(path):
+    d, files = disc()
+    for p, lba, size in files:
+        if p == path:
+            return d.read(lba, size)
+    raise KeyError(path)
+
+
+def circuits():
+    return [p for p, _, _ in disc()[1] if p.endswith(".GT")]
+
+
+@unittest.skipUnless(TRACK1 and os.path.exists(TRACK1), "the game's data track is not here")
+class Disc(unittest.TestCase):
+    def test_every_mung_file_rebuilds_byte_identical(self):
+        n = 0
+        for p, _, _ in disc()[1]:
+            if not p.endswith((".MNG", ".GC", ".GT", ".TT")):
+                continue
+            data = read(p)
+            if data[:4] != b"MUNG":
+                continue
+            with self.subTest(p):
+                m = mung.parse(data, p)
+                self.assertEqual(mung.build(m["version"], m["blocks"], m["tiles"], m["slack"]), data)
+                n += 1
+        self.assertGreater(n, 90)
+
+    def test_all_circuits_consistent(self):
+        names = circuits()
+        self.assertEqual(len(names), 41)
+        for p in names:
+            for e, blk in enumerate(mung.parse(read(p), p)["blocks"]):
+                with self.subTest(p, entry=e):
+                    data = blk[2]
+                    self.assertEqual(mm_model.track_problems(data), [])
+                    self.assertGreater(len(mm_model.track_records(data)), 2000)
+                    mats = len(mm_model.materials(data))
+                    for kind, r in mm_model.track_records(data):
+                        self.assertLess(mm_model.surface(data, kind, r)[1], max(mats, 1))
+
+    def test_floor_under_the_racing_line(self):
+        found = agree = total = 0
+        for p in circuits():
+            name = os.path.basename(p)[:-3]
+            data = mung.parse(read(p), p)["blocks"][0][2]
+            line = mm_model.racing_line(data)
+            hits = 0
+            for node in line:
+                _, cell = make_mod.floor_below(data, node["x"], node["y"], node["z"] - 30)
+                if cell is None:
+                    continue
+                hits += 1
+                d = (cell[2] - node["index"]) % len(line)
+                agree += cell[2] != 255 and min(d, len(line) - d) <= 2
+            if name not in MOVING_FLOOR:
+                with self.subTest(name):
+                    self.assertGreaterEqual(hits, 0.95 * len(line))
+            found += hits
+            total += len(line)
+        self.assertGreaterEqual(agree, 0.85 * total)      # cell byte 2 = the nearest node
+
+    def test_camera_zones(self):
+        import math
+        for p in circuits():
+            for a, b, yaw, pad in mm_model._chunk_rows(mung.parse(read(p), p)["blocks"][0][2], 5, 8, "<hhHH"):
+                with self.subTest(p):
+                    self.assertEqual(pad, 0)
+                    self.assertTrue(2000 <= math.hypot(a, b) <= 12000)
+                    self.assertTrue(0 < math.degrees(math.atan2(a, b)) < 90)
+
+    def test_characters_load(self):
+        n = 0
+        for p, _, _ in disc()[1]:
+            if not p.endswith(".GC"):
+                continue
+            for e, blk in enumerate(mung.parse(read(p), p)["blocks"]):
+                if not any(c[0] == 2 for c in mung.data_chunks(blk[2])):
+                    continue
+                with self.subTest(p, entry=e):
+                    self.assertGreater(len(mm_model.load_model(blk[2])), 50)
+                    n += 1
+        self.assertGreater(n, 10)
+
+
+@unittest.skipUnless(TRACK1 and os.path.exists(TRACK1), "the game's data track is not here")
+class Mods(unittest.TestCase):
+    """Every sandbox edit, end to end: package written, same size, manifest right, re-read."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def build(self, path, *edit):
+        args = ["--track1", TRACK1, "--file", path, "--build", self.tmp] + list(edit)
+        self.assertEqual(make_mod.main(args), 0)
+        pid = next(os.scandir(os.path.join(self.tmp, "mods", "installed"))).name
+        pdir = os.path.join(self.tmp, "mods", "installed", pid, "0.1.0")
+        new = open(os.path.join(pdir, "assets", os.path.basename(path)), "rb").read()
+        man = open(os.path.join(pdir, "manifest.toml")).read()
+        orig = read(path)
+        lba = next(l for p, l, _ in disc()[1] if p == path)
+        self.assertEqual(len(new), len(orig))
+        self.assertNotEqual(new, orig)
+        self.assertIn('offset = %d' % (lba * 2048), man)
+        self.assertIn('sha256 = "%s"' % hashlib.sha256(new).hexdigest(), man)
+        self.assertIn('expected_sha256 = "%s"' % hashlib.sha256(orig).hexdigest(), man)
+        shutil.rmtree(os.path.join(self.tmp, "mods"))
+        return mung.parse(new, path), mung.parse(orig, path)
+
+    def test_box_add(self):
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "box-add", "--at", "16400", "19300")
+        for nb, ob in zip(new["blocks"], old["blocks"]):
+            self.assertEqual(len(mm_model.track_blocks(nb[2])), len(mm_model.track_blocks(ob[2])) + 1)
+            self.assertEqual(mm_model.track_problems(nb[2]), [])
+            self.assertEqual(nb[0], ob[0])                # textures untouched
+
+    def test_block_move(self):
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "block-move", "--block", "15",
+                              "--dx", "6940", "--dy", "4947", "--dz", "41")
+        nb, ob = mm_model.track_blocks(new["blocks"][0][2]), mm_model.track_blocks(old["blocks"][0][2])
+        self.assertEqual(nb[15]["position"], tuple(a + b for a, b in zip(ob[15]["position"], (6940, 4947, 41))))
+        self.assertEqual([b["position"] for b in nb[:15]], [b["position"] for b in ob[:15]])
+
+    def test_camera_zones(self):
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "camera-zones", "--factor", "1.8")
+        a = mm_model._chunk_rows(new["blocks"][0][2], 5, 8, "<hhHH")
+        b = mm_model._chunk_rows(old["blocks"][0][2], 5, 8, "<hhHH")
+        self.assertEqual([r[0] for r in a], [round(r[0] * 1.8) for r in b])
+
+    def test_circuit_recolour(self):
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "clut-swap-rb")
+        self.assertNotEqual(new["blocks"][0][0], old["blocks"][0][0])
+
+    def test_character_edits(self):
+        self.build("/MANIACS/DATA/RUN.GC", "--edit", "clut-swap-rb")
+        new, old = self.build("/MANIACS/DATA/RUN.GC", "--edit", "model-scale", "--part", "0", "--factor", "2")
+        self.assertEqual(len(new["blocks"]), len(old["blocks"]))
+
+    def test_unchanged_rebuild(self):
+        args = ["--track1", TRACK1, "--file", "/MANIACS/DATA/FE.MNG", "--build", self.tmp, "--edit", "mung-identity"]
+        self.assertEqual(make_mod.main(args), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

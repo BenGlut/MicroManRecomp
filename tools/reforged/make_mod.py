@@ -24,6 +24,10 @@ Edits (all keep the file size, so the overlay covers the same sectors):
   camera-zones   race camera of a circuit: chunk 5 records {s16 a, s16 b, u16 yaw, u16 0},
                  one per camera zone painted on the floor grid (cell byte 4); --factor
                  scales (a, b), i.e. the camera distance, --turn adds to the yaw (4096 = turn)
+  box-add        add a new object to a circuit: a coloured box (--at X Y, --size W D H,
+                 resting on the floor found under it), built as a new chunk 0 block (one
+                 grid cell, double-sided coloured quads, a one-cell floor copied from the
+                 floor below). Must fit in the data block's sector padding.
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
 Standard library only.
@@ -48,6 +52,9 @@ class Disc:
     def __init__(self, path):
         self.fh = open(path, "rb")
 
+    def __del__(self):
+        self.fh.close()
+
     def sector(self, lba):
         self.fh.seek(lba * RAW + OFS)
         return self.fh.read(USER)
@@ -58,7 +65,8 @@ class Disc:
             out += self.sector(lba + i)
         return bytes(out[:size])
 
-    def find(self, wanted):
+    def files(self):
+        """Every file on the disc: (path, lba, size)."""
         pvd = self.sector(16)
         stack = [("", struct.unpack_from("<I", pvd, 158)[0], struct.unpack_from("<I", pvd, 166)[0])]
         while stack:
@@ -76,12 +84,26 @@ class Disc:
                 i += ln
                 if name in ("\x00", "\x01"):
                     continue
-                full = path + "/" + name
                 if flags & 2:
-                    stack.append((full, elba, esize))
-                elif full.upper() == wanted.upper():
-                    return elba, esize
+                    stack.append((path + "/" + name, elba, esize))
+                else:
+                    yield path + "/" + name, elba, esize
+
+    def find(self, wanted):
+        for path, lba, size in self.files():
+            if path.upper() == wanted.upper():
+                return lba, size
         raise SystemExit("%s not found on the disc" % wanted)
+
+
+def is_circuit(data):
+    """True when the data block holds circuit geometry (a readable chunk 0 block chain)."""
+    if not any(c[0] == 0 for c in mung.data_chunks(data)):
+        return False
+    try:
+        return bool(mm_model.track_blocks(data))
+    except (mm_model.InputError, struct.error):
+        return False
 
 
 def swap_rb(block):
@@ -97,7 +119,7 @@ def swap_rb(block):
 def model_cluts(data):
     """Every CLUT id used by the character models (chunk 2) of one data block."""
     cluts = set()
-    if any(c[0] == 0 for c in mung.data_chunks(data)):          # a circuit (.GT): its polygons
+    if is_circuit(data):                                        # a circuit (.GT): its polygons
         cluts.update(t[2] for t in mm_model.track_polygons(data) if t[2] is not None)
     for t, cnt, off, ln in mung.data_chunks(data):
         if t != 2:
@@ -234,11 +256,116 @@ def camera_zones(data, factor, turn):
     return bytes(out), n
 
 
+def floor_below(data, x, y, z):
+    """The game's floor lookup (0x800278AC): the highest floor block whose local z <= 0 at
+    the point, then its cell. Returns (block, cell bytes) or (None, None)."""
+    best, cell, bz = None, None, -1 << 30
+    for b in mm_model.track_blocks(data):
+        if not (b["is_floor"] and b["floor_table"]):
+            continue
+        m, t, o = b["inverse"], b["inverse_position"], b["floor_offset"]
+        lx, ly, lz = ((m[3 * i] * x + m[3 * i + 1] * y + m[3 * i + 2] * z) // 4096 + t[i] + o[i] for i in range(3))
+        (sx, sy), (nx, ny) = b["floor_cell"], b["floor_dims"]
+        if lx < 0 or ly < 0 or lz > 0 or lx >= sx * nx or ly >= sy * ny or lz <= bz:
+            continue
+        k = (ly // sy) * nx + lx // sx
+        best, bz, cell = b, lz, data[b["floor_table"] + 8 * k:b["floor_table"] + 8 * k + 8]
+    return best, cell
+
+
+def surface_z(data, x, y):
+    """Height of the highest visible polygon under (x, y) (z up is negative)."""
+    top = None
+    for kind, r in mm_model.track_records(data):
+        v = [struct.unpack_from("<3h", data, r + 8 * i) for i in range(mm_model.TRACK_KINDS[kind][1])]
+        xs, ys = [p[0] for p in v], [p[1] for p in v]
+        if min(xs) <= x <= max(xs) and min(ys) <= y <= max(ys) and max(xs) - min(xs) > 0:
+            z = sum(p[2] for p in v) / len(v)
+            if top is None or z < top:
+                top = z
+    return int(round(top)) if top is not None else 0
+
+
+def quad(p0, p1, p2, p3, rgb, normal):
+    """A coloured Gouraud quad record (kind 20, 52 bytes): 4 vertices whose pads hold the 4th
+    colour, normal, 3 colours (the first with GPU code 0x38)."""
+    r, g, b = rgb
+    pads = [(r, g), (b, 0), (146, 1), (192, 192)]            # pads 2-3 copied from the game's quads
+    out = b"".join(struct.pack("<hhhBB", *p, *pd) for p, pd in zip((p0, p1, p2, p3), pads))
+    out += struct.pack("<hhhH", *normal, 0)
+    return out + bytes((r, g, b, 0x38, r, g, b, 0, r, g, b, 0))
+
+
+def make_block(origin, lists, extent, floor_cell, floor_size):
+    """A new chunk 0 block with an identity frame at `origin` (its top: z up is negative),
+    one coarse grid cell holding `lists` (bytes of {kind, count, records} lists, without the
+    end marker), an 8-corner box spanning `extent` = (w, d, h) from the origin, and a
+    one-cell floor grid of `floor_size` = (w, d) carrying the 8 bytes `floor_cell`."""
+    x0, y0, zt = origin
+    w, d, h = extent
+    if max(w, d, h) >= 2048:
+        raise SystemExit("one grid cell holds 2047 units at most per side")
+    lists = lists + b"\xff\xff\xff\xff"
+    head = bytearray(0xCC)
+    floor_at = 0xCC + 4 + len(lists)
+    length = floor_at + 8
+    struct.pack_into("<7I", head, 0, length, 0, 1, 1, 1, 1, 0xCC)
+    ident = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
+    struct.pack_into("<9hh3i", head, 0x1C, *ident, 151, x0, y0, zt)   # pads as in the game's blocks
+    struct.pack_into("<9hh3i", head, 0x3C, *ident, 4128, -x0, -y0, -zt)
+    k = 0
+    for z in (zt, zt + h):
+        for y in (y0, y0 + d):
+            for x in (x0, x0 + w):
+                struct.pack_into("<3hh", head, 0x5C + 8 * k, x, y, z, 0)
+                k += 1
+    struct.pack_into("<HH6hI", head, 0x9C, 2048, 0, 0, 0, -4, 32767, 4096, 0, 0)
+    struct.pack_into("<4HI3hh", head, 0xB0, floor_size[0], floor_size[1], 1, 1, floor_at, 0, 0, 0, 1)
+    blk = bytes(head) + struct.pack("<I", 4) + lists + bytes(floor_cell)
+    assert len(blk) == length and length % 4 == 0
+    return blk
+
+
+def box_block(data, x0, y0, w, d, h, top_rgb, side_rgb):
+    zb = surface_z(data, x0 + w // 2, y0 + d // 2)           # bottom on the surface below
+    zt = zb - h                                               # top above it
+    x1, y1 = x0 + w, y0 + d
+    faces = [  # 4 corners in quad order a b c d (triangles abc, bdc), colour, outward normal
+        (((x0, y0, zt), (x1, y0, zt), (x0, y1, zt), (x1, y1, zt)), top_rgb, (0, 0, -4096)),
+        (((x0, y0, zt), (x1, y0, zt), (x0, y0, zb), (x1, y0, zb)), side_rgb, (0, -4096, 0)),
+        (((x1, y1, zt), (x0, y1, zt), (x1, y1, zb), (x0, y1, zb)), side_rgb, (0, 4096, 0)),
+        (((x0, y1, zt), (x0, y0, zt), (x0, y1, zb), (x0, y0, zb)), side_rgb, (-4096, 0, 0)),
+        (((x1, y0, zt), (x1, y1, zt), (x1, y0, zb), (x1, y1, zb)), side_rgb, (4096, 0, 0)),
+    ]
+    recs = b""
+    for (a, b_, c, d_), rgb, n in faces:                      # both windings: no culling surprise
+        recs += quad(a, b_, c, d_, rgb, n)
+        recs += quad(b_, a, d_, c, rgb, tuple(-v for v in n))
+    count = len(recs) // 52
+    under, cell = floor_below(data, x0 + w // 2, y0 + d // 2, zt - 1)
+    if cell is None:
+        raise SystemExit("no floor under (%d, %d)" % (x0, y0))
+    blk = make_block((x0, y0, zt), struct.pack("<HH", 20, count) + recs, (w, d, h), cell, (w, d))
+    return blk, zt, under["index"], count
+
+
+def add_block(data, blk):
+    """Append a block to the chunk 0 chain; chunk count and length grow, later chunks shift."""
+    for t, cnt, off, ln in mung.data_chunks(data):
+        if t == 0:
+            out = bytearray(data[:off + ln]) + blk + data[off + ln:]
+            struct.pack_into("<iII", out, off, 0, cnt + 1, ln + len(blk))
+            return bytes(out)
+    raise SystemExit("no chunk 0 here")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
     ap.add_argument("--file", required=True, help="path on the disc, e.g. /MANIACS/DATA/FE.MNG")
-    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "mung-identity"])
+    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "box-add", "mung-identity"])
+    ap.add_argument("--at", type=int, nargs=2, metavar=("X", "Y"), help="box-add: corner")
+    ap.add_argument("--size", type=int, nargs=3, metavar=("W", "D", "H"), default=(500, 500, 300))
     ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
     ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
     ap.add_argument("--dx", type=int, default=0)
@@ -288,7 +415,7 @@ def main(argv=None):
             raise SystemExit("block-move needs at least one --block")
         total = 0
         for b in blocks:
-            if any(c[0] == 0 for c in mung.data_chunks(b[2])):
+            if is_circuit(b[2]):
                 b[2], n = move_blocks(b[2], set(a.block), (a.dx, a.dy, a.dz))
                 total += n
         if not total:
@@ -303,6 +430,23 @@ def main(argv=None):
         if not total:
             raise SystemExit("no camera zone (chunk 5) in %s" % a.file)
         note = "%d camera zones: distance x%.2f, yaw %+d" % (total, a.factor, a.turn)
+    elif a.edit == "box-add":
+        if not a.at:
+            raise SystemExit("box-add needs --at X Y")
+        total = 0
+        for b in blocks:
+            if is_circuit(b[2]):
+                blk, zt, under, n = box_block(b[2], a.at[0], a.at[1], *a.size,
+                                              top_rgb=(250, 220, 0), side_rgb=(230, 40, 200))
+                b[2] = add_block(b[2], blk)
+                total += 1
+        note = "a %dx%dx%d box at (%d, %d), top z %d, on block %d: %d bytes, %d quads, in %d place(s)" % (
+            a.size[0], a.size[1], a.size[2], a.at[0], a.at[1], zt, under, len(blk), n, total)
+    for b, ob in zip(blocks, m["blocks"]):                    # never ship an inconsistent circuit
+        if is_circuit(ob[2]) and not mm_model.track_problems(ob[2]):
+            bad = mm_model.track_problems(b[2])
+            if bad:
+                raise SystemExit("edited circuit fails the format checks: %s" % "; ".join(bad[:5]))
     new = mung.build(m["version"], [tuple(b) for b in blocks], m["tiles"], m["slack"])
     if len(new) != len(orig):
         raise SystemExit("rebuilt file is %d bytes, the original %d: refusing" % (len(new), len(orig)))

@@ -1,0 +1,152 @@
+"""Format tools on data built in memory: no game file needed.
+
+  python3 -m unittest discover -s tools/tests -v
+"""
+import os
+import struct
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "reforged"))
+import mung  # noqa: E402
+import mm_model  # noqa: E402
+import make_mod  # noqa: E402
+
+GROUND_CELL = bytes((0, 16, 0, 0, 0, 0, 255, 0))
+
+
+def chunk(ctype, count, payload):
+    return struct.pack("<iII", ctype, count, 12 + len(payload)) + payload
+
+
+def circuit(extra_blocks=()):
+    """A one-block circuit: a 1500 x 1500 ground quad at z = 0 with a one-cell floor, and the
+    tables the floor cell points into (one pattern each, two camera zones, two nodes)."""
+    ground = make_mod.quad((0, 0, 0), (1500, 0, 0), (0, 1500, 0), (1500, 1500, 0),
+                           (90, 120, 60), (0, 0, -4096))
+    blk = make_mod.make_block((0, 0, 0), struct.pack("<HH", 20, 1) + ground, (1500, 1500, 10),
+                              GROUND_CELL, (1500, 1500))
+    blocks = (blk,) + tuple(extra_blocks)
+    geo = chunk(0, len(blocks), b"".join(blocks))
+    return (geo + chunk(4, 1, bytes(64)) + chunk(20, 1, bytes(64)) + chunk(21, 1, bytes(64))
+            + chunk(5, 2, struct.pack("<hhHH", 1638, 3276, 0, 0) + struct.pack("<hhHH", 30000, 400, 4000, 0))
+            + chunk(9, 2, bytes(40)) + chunk(14, 1, bytes(16)) + struct.pack("<i", -1) + bytes(12))
+
+
+def vertices(data, r, kind):
+    return [struct.unpack_from("<3h", data, r + 8 * i) for i in range(mm_model.TRACK_KINDS[kind][1])]
+
+
+class CircuitReader(unittest.TestCase):
+    def setUp(self):
+        self.data = circuit()
+
+    def test_blocks_and_grid(self):
+        (b,) = mm_model.track_blocks(self.data)
+        self.assertEqual(b["grid"], (1, 1, 1))
+        self.assertEqual(b["position"], (0, 0, 0))
+        self.assertEqual(b["floor_dims"], (1, 1))
+        self.assertTrue(b["is_floor"])
+        ((cell, recs),) = mm_model.grid_lists(self.data, b)
+        self.assertEqual(cell, 0)
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(vertices(self.data, recs[0][1], recs[0][0])[3], (1500, 1500, 0))
+        self.assertEqual(mm_model.track_problems(self.data), [])
+
+    def test_floor_fields(self):
+        (b,) = mm_model.track_blocks(self.data)
+        (c,) = mm_model.floor_grid(self.data, b)
+        self.assertEqual((c["direction"], c["node"], c["b6"]), (16, 0, 255))
+        self.assertEqual(mm_model.floor_to_world(b, 1500, 1500), (1500, 1500, 0))
+
+    def test_floor_lookup(self):
+        b, cell = make_mod.floor_below(self.data, 700, 700, -1)
+        self.assertEqual(cell, GROUND_CELL)
+        self.assertEqual(make_mod.floor_below(self.data, 700, 700, 5), (None, None))    # below it
+        self.assertEqual(make_mod.floor_below(self.data, 1600, 700, -1), (None, None))  # beside it
+        self.assertEqual(make_mod.surface_z(self.data, 700, 700), 0)
+
+    def test_problems_are_found(self):
+        bad = bytearray(self.data)
+        b = mm_model.track_blocks(self.data)[0]
+        bad[b["floor_table"] + 4] = 9                     # camera zone 9 of 2
+        self.assertTrue(any("camera zone" in p for p in mm_model.track_problems(bytes(bad))))
+        bad = bytearray(self.data)
+        r = mm_model.grid_lists(self.data, b)[0][1][0][1]
+        for i in range(4):
+            struct.pack_into("<h", bad, r + 8 * i, 9000)  # polygon pushed out of its cell
+        self.assertTrue(any("outside" in p for p in mm_model.track_problems(bytes(bad))))
+
+
+class Edits(unittest.TestCase):
+    def setUp(self):
+        self.data = circuit()
+
+    def test_box_add(self):
+        blk, zt, under, n = make_mod.box_block(self.data, 500, 500, 300, 300, 200, (1, 2, 3), (4, 5, 6))
+        out = make_mod.add_block(self.data, blk)
+        bl = mm_model.track_blocks(out)
+        self.assertEqual((len(bl), zt, under, n), (2, -200, 0, 10))
+        self.assertEqual(bl[1]["position"], (500, 500, -200))
+        self.assertEqual(mm_model.floor_grid(out, bl[1])[0], mm_model.floor_grid(out, bl[0])[0])
+        self.assertEqual(mm_model.track_problems(out), [])
+        before = [(t, c, self.data[o + 12:o + ln]) for t, c, o, ln in mung.data_chunks(self.data)][1:]
+        after = [(t, c, out[o + 12:o + ln]) for t, c, o, ln in mung.data_chunks(out)][1:]
+        self.assertEqual(before, after)                   # the other chunks are untouched
+        b, cell = make_mod.floor_below(out, 650, 650, -300)
+        self.assertEqual(b["index"], 1)                   # above the box: the box is the floor
+
+    def test_make_block_limits(self):
+        with self.assertRaises(SystemExit):
+            make_mod.make_block((0, 0, 0), b"", (2048, 10, 10), GROUND_CELL, (10, 10))
+
+    def test_move(self):
+        blk, *_ = make_mod.box_block(self.data, 500, 500, 300, 300, 200, (1, 2, 3), (4, 5, 6))
+        data = make_mod.add_block(self.data, blk)
+        out, n = make_mod.move_blocks(data, {1}, (100, -50, -30))
+        self.assertEqual(n, 1)
+        b0, b1 = mm_model.track_blocks(out)
+        self.assertEqual(b1["position"], (600, 450, -230))
+        m, t, p = b1["inverse"], b1["inverse_position"], b1["position"]
+        self.assertEqual([(m[3 * i] * p[0] + m[3 * i + 1] * p[1] + m[3 * i + 2] * p[2]) // 4096 + t[i]
+                          for i in range(3)], [0, 0, 0])  # the inverse frame still maps it home
+        self.assertEqual(b1["corners"][0], (600, 450, -230))
+        self.assertEqual(b0, mm_model.track_blocks(data)[0])
+        self.assertEqual(mm_model.track_problems(out), [])
+
+    def test_camera_zones(self):
+        out, n = make_mod.camera_zones(self.data, 2.0, 4096 + 512)
+        self.assertEqual(n, 2)
+        rows = mm_model._chunk_rows(out, 5, 8, "<hhHH")
+        self.assertEqual(rows[0], (3276, 6552, 4608, 0))
+        self.assertEqual(rows[1][:3], (32767, 800, 8608))  # clamped to s16, yaw keeps 16 bits
+
+    def test_colour_swap(self):
+        block = bytes(range(64))
+        self.assertEqual(make_mod.swap_rb(make_mod.swap_rb(block)), block)
+        self.assertEqual(make_mod.swap_rb(struct.pack("<H", 0x001F)), struct.pack("<H", 0x7C00))
+
+
+class Container(unittest.TestCase):
+    def test_roundtrip(self):
+        data = circuit()
+        entries = [(bytes(2048), bytes(range(16)) * 2, data), (bytes(4096), b"", data[:100])]
+        built = mung.build([0, 4], entries, [0x0102, 0x0203, 0x0304], {})
+        m = mung.parse(built)
+        self.assertEqual([tuple(b) for b in m["blocks"]], entries)
+        self.assertEqual(m["tiles"], [0x0102, 0x0203, 0x0304])
+        self.assertEqual(mung.build(m["version"], m["blocks"], m["tiles"], m["slack"]), built)
+        self.assertEqual(len(built) % 2048, 0)
+
+    def test_slack_kept(self):
+        built = bytearray(mung.build([0, 4], [(b"", b"", b"abc")], [], {}))
+        built[2048 + 10] = 7                              # non-zero padding after the data
+        m = mung.parse(bytes(built))
+        self.assertIn("00_data", m["slack"])
+        self.assertEqual(mung.build(m["version"], m["blocks"], m["tiles"], m["slack"]), bytes(built))
+
+
+if __name__ == "__main__":
+    unittest.main()

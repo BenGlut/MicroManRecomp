@@ -24,6 +24,7 @@ must keep the original size (same sectors).
 | Circuit recolour | `TRACK/GREENHOU.GT`, `clut-swap-rb` | wood and soil of the demo circuit turn blue |
 | Move an object | `TRACK/GREENHOU.GT`, `block-move --block 15 --dx 6940 --dy 4947 --dz 41` | the green planter stands on the start line at the countdown; racers drive onto it (its floor grid moved with it) |
 | Race camera | `TRACK/GREENHOU.GT`, `camera-zones --factor 1.8` | the camera is pulled back over the whole bench from the countdown on |
+| Add an object | `TRACK/GREENHOU.GT`, `box-add --at 16400 19300` | a new yellow and magenta box (a new chunk 0 block built from scratch) stands by the start line |
 
 The demo race (idle at the main menu) loads `RUN.GC` and `GREENHOU.GT`, so these can be
 checked without driving the menus.
@@ -41,6 +42,26 @@ checked without driving the menus.
   countdown, whose camera is fixed.
 - Not checked yet: whether the moved object's collision trees (block +0xAC) follow it, and
   the lawn's fall-off cells under a raised object that moved.
+
+## Limits found
+
+- A file cannot grow: the next file starts right after it on the disc. An added object must
+  fit in the sector padding of the data block (1644 bytes on GREENHOU: a 10-quad box is 744).
+  Bigger additions need room made elsewhere in the same file.
+- The added box has no collision volume (block +0xAC): racers would drive through its sides.
+- `make_mod.py` re-checks every edited circuit with `mm_model.track_problems` and refuses to
+  write one that fails.
+
+## Tests
+
+    python3 -m unittest discover -s tools/tests -v
+
+`test_synthetic.py` builds a small circuit in memory (no game data). `test_disc.py` runs on
+the player's own disc (found in `disc/` or given with `MM_TRACK1`, skipped otherwise):
+every MUNG file rebuilds byte-identical, all 41 circuits pass the format checks, the floor
+is found under the racing line (cell byte 2 = nearest node for 90% of the nodes), camera
+zones are in range, every character loads, and each sandbox edit builds a same-size package
+with a correct manifest. 22 tests, about 4 seconds.
 
 ## Next
 

@@ -328,6 +328,50 @@ def floor_to_world(block, x, y):
     return tuple(p[i] + (m[3 * i] * lx + m[3 * i + 1] * ly + m[3 * i + 2] * lz) / 4096 for i in range(3))
 
 
+def track_problems(data):
+    """Check a circuit data block against everything known of chunk 0 and its tables.
+    Returns a list of problems (empty = consistent)."""
+    out = []
+    counts = {t: c for t, c, _, _ in data_chunks(data)}
+    try:
+        blocks = track_blocks(data)
+    except (InputError, struct.error) as e:
+        return ["chunk 0: %s" % e]
+    seen = set()
+    for b in blocks:
+        gx, gy, gz = b["grid"]
+        m, t = b["inverse"], b["inverse_position"]
+        try:
+            lists = grid_lists(data, b)
+        except (InputError, struct.error) as e:
+            out.append("block %d: %s" % (b["index"], e))
+            continue
+        for k, recs in lists:
+            cell = (k % gx, (k // gx) % gy, k // (gx * gy))
+            for kind, r in recs:
+                if r in seen:
+                    out.append("block %d: polygon at %d listed twice" % (b["index"], r))
+                seen.add(r)
+                v = [struct.unpack_from("<3h", data, r + 8 * i) for i in range(TRACK_KINDS[kind][1])]
+                c = [sum(p[j] for p in v) / len(v) for j in range(3)]
+                loc = [(m[3 * i] * c[0] + m[3 * i + 1] * c[1] + m[3 * i + 2] * c[2]) / 4096 + t[i] for i in range(3)]
+                for j in range(3):
+                    if not cell[j] * b["cell"] - 8 <= loc[j] <= (cell[j] + 1) * b["cell"] + 8:
+                        out.append("block %d: polygon at %d outside its grid cell %s" % (b["index"], r, cell))
+                        break
+        for n, c in enumerate(floor_grid(data, b)):
+            d = c["direction"]
+            bad = [(d >= 16 and d - 16 >= counts.get(4, 0), "direction pattern"),
+                   (c["node"] != 255 and c["node"] >= counts.get(9, 0), "racing-line node"),
+                   (c["trigger"] >= counts.get(20, 0), "trigger pattern"),
+                   (c["zone"] >= counts.get(5, 0), "camera zone"),
+                   (c["material"] >= counts.get(21, 0), "material pattern")]
+            for flag, what in bad:
+                if flag:
+                    out.append("block %d floor cell %d: %s out of range" % (b["index"], n, what))
+    return out
+
+
 def surface(data, kind, r):
     """The u16 after a polygon's normal: (bits 14-15, bits 6-11). Meaning not confirmed."""
     nv = TRACK_KINDS[kind][1]
