@@ -21,7 +21,15 @@ Layout (little-endian), every block padded to a 2048-byte CD sector:
   data   a chain of chunks {i32 type, u32 count, u32 length}, ended by type -1
          (.MNG/.GC/.GT). Known: -3 = sound table {u32 offset, u32 rate},
          -2 = texture-animation rects, 2 = 3D model (see mm_model.py).
-         .TT tables and BIN/*.MNG code overlays use other layouts.
+         .TT (one per race circuit, 37, always 51200 bytes, 2 entries of 24024 bytes): a single
+         chunk 0 holding {u16 ?, u16 frames} then per-frame samples; frames is proportional
+         to the lap length (45-130 units per frame, the vehicle circuits highest) and entry 0
+         is always shorter than entry 1: most likely two time-trial ghost laps (fast, slow).
+         BIN/*.MNG (DOB_BIN 32 entries, SA_BIN 12) hold data blocks only, no VRAM or sound,
+         layout not decoded. BIN/*.BIN are the code overlays, not MUNG files: an 8-byte
+         header {u32 id (6-18), u32 0}; their load addresses are not found yet (the pages the
+         runtime captured do not match the files byte for byte, so they are probably
+         relocated or unpacked when loaded).
 
 Standard library only. Exit codes: 0 ok, 1 mismatch found, 2 bad input.
 """

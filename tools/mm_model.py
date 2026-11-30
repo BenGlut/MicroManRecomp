@@ -41,6 +41,13 @@ polygons {u16 kind, u16 count, records} ended by FFFF FFFF. Coordinates are abso
          28 = 64, 16 = 40, 20 = 52 bytes. The lists are found by walking the chunk (the
          spatial index that points at them is not decoded); 77-89% of each chunk is
          polygons, the rest is that index.
+  Partly seen (BARBEQUE, not general yet): the chunk count is a number of blocks (25 there,
+         7 on CROQUET). The first block's header holds the matrices, the 8 bounding-box
+         corners and, at payload + 0xAC, the end of its polygon lists (0x164B4). There a
+         table of u32 offsets relative to itself (18 there, increasing, 0-ended) is followed
+         by small node records: probably the index (a tree or grid) for that block. Few u32
+         in the non-polygon areas equal a list start, so lists are not reached by plain
+         pointers.
   kinds 0 (32 bytes) and 4 (40 bytes) carry only vertices and a unit normal: invisible
          surfaces for collision only (inside objects, and a large ground plane that is the
          lawn/floor you drive on in some circuits).
