@@ -353,6 +353,38 @@ def edge_volume(bmin, bmax, poly, quad_poly=True):
     return bytes(rec) + nodes
 
 
+def scatter_spots(data, centre, n, size, pitch=None, clear=450):
+    """n box corners on a square grid spiralling out from `centre`, each with a floor under its
+    middle and at least `clear` units from the racing line."""
+    w, d = size[0], size[1]
+    pitch = pitch or max(w, d) + 150
+    line = [(p["x"], p["y"]) for p in mm_model.racing_line(data)]
+    segs = list(zip(line, line[1:] + line[:1]))
+
+    def far(x, y):
+        for (ax, ay), (bx, by) in segs:
+            vx, vy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / float(vx * vx + vy * vy or 1)))
+            if (ax + t * vx - x) ** 2 + (ay + t * vy - y) ** 2 < clear * clear:
+                return False
+        return True
+    out, ring = [], 0
+    while len(out) < n and ring < 60:
+        cells = [(i, j) for i in range(-ring, ring + 1) for j in range(-ring, ring + 1)
+                 if max(abs(i), abs(j)) == ring]
+        for i, j in cells:
+            x, y = centre[0] + i * pitch, centre[1] + j * pitch
+            cx, cy = x + w // 2, y + d // 2
+            if far(cx, cy) and floor_below(data, cx, cy, surface_z(data, cx, cy) - 1)[1] is not None:
+                out.append((x, y))
+                if len(out) == n:
+                    break
+        ring += 1
+    if len(out) < n:
+        raise SystemExit("only %d free spots found around %s" % (len(out), centre))
+    return out
+
+
 def make_block(origin, lists, extent, floor_cell, floor_size, volume=None):
     """A new chunk 0 block with an identity frame at `origin` (its top: z up is negative),
     one coarse grid cell holding `lists` (bytes of {kind, count, records} lists, without the
@@ -506,7 +538,36 @@ def verify_writes(track1, path, new, writes, patches):
         raise SystemExit("verification: files overlap or run past the data track")
 
 
-def write_package(a, disc, pid, note, writes, patches):
+# The game's heap (malloc 0x8004AB74, free check 0x8002B480): base 0x800C9878 built from
+# lui 0x800D + offset -26504, end = the word at 0x80050ECC (0x801FFF00). (0x80063324 also holds
+# 0x800C9878 but belongs to the overlay slot table: changing it crashes the boot; leave it.)
+# With the runtime's 8 MB RAM the heap moves to
+# 0x80200000 - 0x807FFF00 (6 MB instead of 1.2 MB); the stack stays where it is (the race
+# runs on the scratchpad stack; the startup frames sit at 0x801FFFxx).
+BIG_HEAP = [  # (address, stock word, new word)
+    (0x8002B480, 0x3C02800D, 0x3C028020), (0x8002B488, 0x24429878, 0x24420000),
+    (0x8004AB98, 0x3C03800D, 0x3C038020), (0x8004AB9C, 0x24629878, 0x24620000),
+    (0x8004ABB4, 0xAC649878, 0xAC640000), (0x8004ABB8, 0x3C09800D, 0x3C098020),
+    (0x8004ABBC, 0x25269878, 0x25260000), (0x8004ABDC, 0xAD249878, 0xAD240000),
+    (0x80050ECC, 0x801FFF00, 0x807FFF00),
+]
+
+
+def big_heap_patches(disc):
+    """main_exe patches for BIG_HEAP, each checked against the player's executable."""
+    lba, size = disc.find("/SLES_019.21")
+    exe = disc.read(lba, size)
+    base = struct.unpack_from("<I", exe, 0x18)[0]
+    out = []
+    for addr, old, new in BIG_HEAP:
+        got = struct.unpack_from("<I", exe, 0x800 + addr - base)[0]
+        if got != old:
+            raise SystemExit("big heap: 0x%08X holds 0x%08X, expected 0x%08X" % (addr, got, old))
+        out.append((addr, struct.pack("<I", old), struct.pack("<I", new)))
+    return out
+
+
+def write_package(a, disc, pid, note, writes, patches, exe_patches=()):
     """A mod package: one overlay per write, one guarded patch per directory change."""
     pdir = os.path.join(a.build, "mods", "installed", pid, "0.1.0")
     if os.path.isdir(pdir):
@@ -560,6 +621,22 @@ offset = {offset}
 expected = "{old}"
 replace = "{new}"
 """.format(offset=offset, old=" ".join("%02x" % b for b in old), new=" ".join("%02x" % b for b in new))
+    if exe_patches:
+        text += """
+[[requirement]]
+feature = "test"
+package = "psx.enhancement.8mb-ram"
+requires_feature = "8mb-ram"
+"""
+    for addr, old, new in exe_patches:
+        text += """
+[[patch]]
+feature = "test"
+target = "main_exe"
+address = 0x{addr:08X}
+expected = "{old}"
+replace = "{new}"
+""".format(addr=addr, old=" ".join("%02x" % b for b in old), new=" ".join("%02x" % b for b in new))
     with open(os.path.join(pdir, "manifest.toml"), "w") as fh:
         fh.write(text)
     return pdir
@@ -576,6 +653,10 @@ def main(argv=None):
     ap.add_argument("--count", type=int, default=1, help="box-add: number of boxes")
     ap.add_argument("--step", type=int, nargs=2, default=(0, 0), metavar=("DX", "DY"),
                     help="box-add: offset between boxes (DY alternates sign: a slalom)")
+    ap.add_argument("--big-heap", action="store_true",
+                    help="require the runtime's 8 MB RAM and move the game's heap there (6 MB)")
+    ap.add_argument("--scatter", type=int, default=0,
+                    help="box-add: N boxes on a grid around --at, on a floor, away from the racing line")
     ap.add_argument("--grow", action="store_true",
                     help="allow a bigger file: it is moved to the end of the data track")
     ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
@@ -648,16 +729,18 @@ def main(argv=None):
         total = added = 0
         for b in blocks:
             if is_circuit(b[2]):
-                for k in range(a.count):
-                    x = a.at[0] + k * a.step[0]
-                    y = a.at[1] + (k * a.step[1] if a.step[0] == 0 else (a.step[1] if k % 2 else 0))
+                spots = scatter_spots(b[2], a.at, a.scatter, a.size) if a.scatter else [
+                    (a.at[0] + k * a.step[0],
+                     a.at[1] + (k * a.step[1] if a.step[0] == 0 else (a.step[1] if k % 2 else 0)))
+                    for k in range(a.count)]
+                for x, y in spots:
                     blk, zt, under, n = box_block(b[2], x, y, *a.size, top_rgb=(250, 220, 0),
                                                   side_rgb=(230, 40, 200), solid=not a.no_collision)
                     b[2] = add_block(b[2], blk)
                     added += len(blk)
                 total += 1
         note = "%d box(es) %dx%dx%d from (%d, %d), %d bytes added per copy, in %d place(s)" % (
-            a.count, a.size[0], a.size[1], a.size[2], a.at[0], a.at[1], added // max(total, 1), total)
+            a.scatter or a.count, a.size[0], a.size[1], a.size[2], a.at[0], a.at[1], added // max(total, 1), total)
     for b, ob in zip(blocks, m["blocks"]):                    # never ship an inconsistent circuit
         if is_circuit(ob[2]) and not mm_model.track_problems(ob[2]):
             bad = mm_model.track_problems(b[2])
@@ -683,7 +766,10 @@ def main(argv=None):
     verify_writes(a.track1, a.file, new, writes, patches)
     base = os.path.basename(a.file).replace(".", "-").lower()
     pid = a.id or "reforged.test.%s.%s" % (base, a.edit)
-    pdir = write_package(a, disc, pid, note + where, writes, patches)
+    exe = big_heap_patches(disc) if a.big_heap else ()
+    if a.big_heap:
+        where += "; heap moved to 0x80200000-0x807FFF00 (needs 8 MB RAM)"
+    pdir = write_package(a, disc, pid, note + where, writes, patches, exe)
     print("%s: LBA %d, %d bytes; %s%s -> %s" % (a.file, lba, size, note or "unchanged rebuild", where, pdir))
     return 0
 

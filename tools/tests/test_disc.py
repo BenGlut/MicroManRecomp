@@ -198,6 +198,26 @@ class Mods(unittest.TestCase):
             m = mung.parse(fh.read())
         self.assertEqual(len(mm_model.track_blocks(m["blocks"][0][2])), 18 + 20)
 
+    def test_big_heap(self):
+        d = make_mod.Disc(TRACK1)
+        patches = make_mod.big_heap_patches(d)            # every stock word checked against the EXE
+        self.assertEqual(len(patches), len(make_mod.BIG_HEAP))
+        self.assertNotIn(0x80063324, [p[0] for p in patches])   # overlay table word: never touched
+        args = ["--track1", TRACK1, "--file", "/MANIACS/TRACK/GREENHOU.GT", "--build", self.tmp,
+                "--edit", "mung-identity", "--big-heap", "--id", "t.heap"]
+        self.assertEqual(make_mod.main(args), 0)
+        with open(os.path.join(self.tmp, "mods", "installed", "t.heap", "0.1.0", "manifest.toml")) as fh:
+            man = fh.read()
+        self.assertIn('package = "psx.enhancement.8mb-ram"', man)
+        self.assertEqual(man.count('target = "main_exe"'), len(make_mod.BIG_HEAP))
+        self.assertIn('expected = "00 ff 1f 80"', man)                  # heap end 0x801FFF00
+        self.assertIn('replace = "00 ff 7f 80"', man)                   # -> 0x807FFF00
+
+    def test_scatter_spots(self):
+        data = mung.parse(read("/MANIACS/TRACK/GREENHOU.GT"))["blocks"][0][2]
+        spots = make_mod.scatter_spots(data, (17500, 19900), 40, (160, 160, 120))
+        self.assertEqual(len(set(spots)), 40)
+
     def test_growth_refused_without_flag(self):
         args = ["--track1", TRACK1, "--file", "/MANIACS/TRACK/GREENHOU.GT", "--build", self.tmp,
                 "--edit", "box-add", "--at", "16700", "19350", "--count", "20", "--step", "260", "900"]

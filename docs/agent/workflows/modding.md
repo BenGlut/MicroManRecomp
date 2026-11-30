@@ -27,7 +27,7 @@ Netplay peers need identical mod states.
 | `model-scale` | `--part N --factor F` | scale one part of every character model |
 | `block-move` | `--block N ... --dx --dy --dz` | move whole circuit objects |
 | `camera-zones` | `--factor F --turn T` | race camera distance / yaw |
-| `box-add` | `--at X Y --size W D H [--no-collision] [--count N --step DX DY]` | new solid box object(s); with DX != 0 the boxes alternate between y and y + DY (slalom) |
+| `box-add` | `--at X Y --size W D H [--no-collision] [--count N --step DX DY] [--scatter N]` | new solid box object(s); with DX != 0 the boxes alternate between y and y + DY (slalom); `--scatter N` spreads N boxes on a grid around X Y, on a floor, 450+ units from the racing line |
 | `mung-identity` | | rebuild unchanged (sanity) |
 
 Library functions for new edits: `make_block`, `edge_volume`, `quad`, `floor_below`,
@@ -45,11 +45,19 @@ Without `--grow` the edited file must keep its sector count. With it, `plan_grow
 and refuses the package unless every other file is unchanged and nothing overlaps.
 Assets are named `NN_<lba>.bin`; `00_` is the edited file.
 
+## More RAM (`--big-heap`)
+
+Adds a `[[requirement]]` on the bundled `psx.enhancement.8mb-ram` package (the runtime then
+emulates 8 MB of main RAM, like the development kits) and guarded `main_exe` patches that
+move the game's heap base to 0x80200000 and its end to 0x807FFF00 (`BIG_HEAP` in
+make_mod.py; each stock word is checked against the player's executable). Patched code runs
+through the runtime's interpreter path, the rest stays native. Proven: a circuit 135 KB
+bigger races with its data at 0x80296B4C; without the flag the same circuit crashes.
+
 ## Limits
 
-- RAM: the circuit data lives in a linked-list heap (block headers {u32 size, prev, next})
-  right before other race data; about 100 KB stay free before the stack during the demo
-  race. Measured: +16,960 bytes left 101 KB. Keep growth well below.
+- RAM: without `--big-heap`, about 100 KB of heap stay free during the demo race
+  (+16,960 bytes left 101 KB; +135 KB crashes). With it, 6 MB.
 - Disc: up to about 300 KB more per file with the current plan (tail + .TT area).
 - A new block holds at most 2047 units per side (one grid cell).
 - Collision is generated for one convex region (the box top) only.

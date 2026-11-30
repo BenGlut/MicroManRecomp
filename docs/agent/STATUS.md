@@ -11,6 +11,7 @@
 | 7 | Race camera pulled back | `camera-zones --factor 1.8` |
 | 8 | New object added (box built from scratch) | `box-add --at 16400 19300` |
 | 9 | Collision of an added object: racers blocked, top drivable | `box-add --at 16900 19650 --size 500 600 200` (vs `--no-collision`: they drive through) |
+| 11 | 8 MB RAM: 160 boxes (+135,680 bytes) race fine, circuit data at 0x80296B4C | `box-add --scatter 160 --size 160 160 120 --grow --big-heap` (without `--big-heap` the game crashes: out of heap) |
 | 10 | Bigger circuit file: 20-box slalom (+16,960 bytes, +16 sectors) | `box-add --at 16700 19350 --size 220 220 150 --count 20 --step 260 900 --grow` (file moved to the end of the track, directory patched) |
 
 ## Decoded and checked on all 41 circuits (unit tests in tools/tests)
@@ -32,11 +33,10 @@
 
 ## Open, by priority for "Reforged"
 
-1. Room: disc room is solved (`--grow`, modding.md). The real limit is now RAM: about
-   100 KB of heap stay free during a race (measured on the demo, 4 racers). Check the
-   heap in other modes (Vs, 8 players) before bigger circuits; beyond it, data must be
-   made smaller elsewhere or the heap layout changed (code). Bigger still (whole new
-   circuits): a native psxrecomp plugin can append disc extents (`psx_mod_append_disc_extent`).
+1. Room: solved for disc (`--grow`, about 300 KB more per file) and RAM (`--big-heap`:
+   the runtime's 8 MB RAM, heap moved to 0x80200000-0x807FFF00 = 6 MB). Next limits: disc
+   room for files larger than +300 KB (native plugin `psx_mod_append_disc_extent`), VRAM
+   (1 MB, textures) and the SPU (512 KB, sounds), both untouched so far.
 2. Collision for arbitrary geometry: build BSP trees for any convex/concave shape (only one
    convex region is generated today), and walls between floor heights.
 3. New polygon counts for characters (model import from OBJ), then new characters (game

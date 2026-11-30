@@ -40,6 +40,9 @@
 | 0x80087320 | GAME | normal of a polygon given its word offset (contact normal -> racer +124) |
 | 0x80089100 | GAME | racer vs collision volumes of a block, switch on volume type |
 | 0x80094010 | GAME | racer floor update: cell -> racer +0x2E0, sub-cell -> +0x36A, block -> +0x1F0 |
+| 0x80050ED0 | EXE | startup (crt0): BIOS InitHeap (0x8005B128 = A(39h)) on 0x80084B44, SetMem(2) (0x8005B118 = A(9Fh)), stack to the scratchpad 0x1F800400, then main 0x800472DC |
+| 0x8004AB74 | EXE | game malloc: first fit, blocks {u32 size, prev, next} + data; base 0x800C9878 (lui 0x800D / -26504 at 0x8004AB98, 0x8004ABB8), end = word 0x80050ECC |
+| 0x8002B480 | EXE | heap pointer bounds check (base and end) |
 
 ## RAM globals (race running)
 
@@ -53,4 +56,6 @@
 | 0x800700A8 | current camera zone record |
 | 0x800C10E0 / 0x800C10A8 | BSP walk: polygon list base / node base |
 | racer +0x2E0, +0x36A, +0x374, +0x375 | floor cell, sub-cell, trigger code, material |
-| heap | linked blocks {u32 size, u32 prev, u32 next, ...}; the circuit data block is allocated first (about 0x8016084C), other race data follows; about 100 KB free before the stack (0x801FF000) |
+| heap | linked blocks {u32 size, u32 prev, u32 next, ...} from 0x800C9878 to the word at 0x80050ECC (0x801FFF00); the circuit data block comes early (about 0x8016084C), about 100 KB stay free in a race. With `--big-heap`: 0x80200000-0x807FFF00 |
+| 0x80063324 | holds 0x800C9878 but belongs to the overlay slot table (0x8006331C): do not change (boot crashes) |
+| sp in a race | scratchpad 0x1F8002xx; SYSTEM.CNF STACK=801FFFF0 only for startup |
