@@ -1,0 +1,17 @@
+# Other circuit tables (.GT data block chunks)
+
+Rows below are `_chunk_rows`-style fixed records. Status: (C) from code, (P) probable.
+
+| Chunk | Record | Meaning |
+|---|---|---|
+| 5 | 8: {s16 a, s16 b, u16 yaw, u16 0} | (C) race camera zones, picked by floor byte 4. Camera at offset (0, a, b) from its target: distance sqrt(a^2+b^2) (2531-11727), pitch atan2(a, b) (3-80 deg), world yaw 2048 - yaw. Blends to a new zone (duration 2400). Not a rail. Proven: scaling (a, b) pulls the camera back |
+| 9 | 20: {s16 x, y, z, u16, u16 index, s16, u32 distance, u16, u16} | (C) racing line; node 0's distance = lap length |
+| 4, 20, 21 | 64 | (C) floor patterns: directions, trigger codes, materials (floor-grid.md) |
+| 14 | 16: {u8 sound[4], base_sound, 0xFF, f1, f2, f3, special, 0xFF 0xFF, r, g, b, particle} | (C) materials (indexed by polygon flags bits 6-11 and chunk 21); f1-f3 (P) grip / bounce / speed; r g b particle = dust colour |
+| -3 | 8: {u32 offset, u16 11025, u16 0} | (C) sound table into the entry's sound block |
+| 6 | 16: {s16 x, y, z, u16 item, 8 x 0} | (P) pickups: bonus circuits 30 x item 0x1004 |
+| 11 | 20: {s16 x, y, z, s16 dx, dy, dz, u24 distance, u8 1 or 3, u16 0-1229, u16 0xCDCD} | (C partly) track markers; 0x8002A4B0 finds the marker for a distance (u24 at +12) |
+| 19 | {u16 size, 0, ?, keys} + keys {s16 x, y, z, 0} | (P) intro camera path |
+| 10, 12, 13, 15, 18, 22, 1, 2 | | open (12 = moving props, probable) |
+
+Registration globals (pointer, count) are listed in CODEMAP.md.

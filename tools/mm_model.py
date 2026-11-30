@@ -71,13 +71,25 @@ tables, toys). Read through the game's loader (0x8002740C) and lookups (0x800276
     byte 5 copied to the racer (+0x382) in some states; byte 6 copied to its model (+0x6F),
          0-7 or 255; meanings open
     byte 7 pattern of chunk 21: a material (chunk 14 index) per sub-cell
-  Collision volumes (at 0xAC): u16-counted table of u32 offsets (from the table) to typed
-         records shared with the character models: {s16 min x, y, z, u8 type, u8 ?} {s16 max
-         x, y, z, pad}, a MATRIX + position, then for types 1, 6 and 7 a node count (+0x30)
-         and offsets (+0x3C, +0x40, from the record) of trees of 8-byte nodes {u16 value,
-         u16 flags, s16 left, s16 right}: interior nodes have flags & 7 < 3 (an axis) and two
-         children, leaves have left = -1 and flags & 4; the node values are not coordinates
-         and the walker is not found yet.
+  Collision volumes (at 0xAC): u16 count at 0x9E, table of u32 offsets (from the table) to
+         typed records, type = byte 6 & 0x7F (bit 7 is a flag). Handled per type by
+         0x80089100 (GAME.BIN). Type 1 (most), 6, 7: {s16 min x, y, z, u8 type, u8 0}
+         {s16 max x, y, z, 0}, MATRIX diag(4096, 4096, -4096) pad 0xCDCD + 3 x s32 0, u32 node
+         count of both trees (+0x30), u32 0, u32 0xF000, u32 tree 1 (+0x3C) and tree 2 (+0x40)
+         offsets from the record (0 = none). Type 3 is a box with its own frame (+0x10,
+         width/depth at +8/+0xA). Other types (2, 4, 5) not decoded.
+  Collision trees: 2D BSP seen from above, walked by 0x80086990. Node = 8 bytes {u16 polygon,
+         u16 flags, u16 front, u16 back}. polygon = word offset (x 4 bytes) from the block's
+         first polygon list (grid table + its smallest cell offset). The splitting line is an
+         edge of that polygon: selector = (flags & 3) | (flags & 0x40) >> 4 picks vertex
+         pairs from the table at 0x8001ADA0: triangles 0-1, 1-2, 2-0, quads (0x40) 0-1, 1-3,
+         3-2, 2-0. A point is in front when cross(B - A, P - A) < 0 in x, y (on the right of
+         A->B). flags & 4: front is a leaf, `front` = a polygon or 0xFFFF (none); flags & 8: the
+         same for back. Game volumes are convex regions: one node per edge, outside = empty
+         leaf, inside = next edge, the last inside leaf = the region's polygon. Tree 1 leaves
+         are mostly upward faces and walls (the surface under the racer), tree 2 walls and
+         undersides. Checked on all 41 circuits (453,554 nodes). Proven in game: a box built
+         with one 4-edge region blocks the racers and can be driven on.
   kinds 0 (32 bytes) and 4 (40 bytes) carry only vertices and a unit normal: invisible
          surfaces for collision only (inside objects, and a large ground plane that is the
          lawn/floor you drive on in some circuits).
@@ -328,6 +340,41 @@ def floor_to_world(block, x, y):
     return tuple(p[i] + (m[3 * i] * lx + m[3 * i + 1] * ly + m[3 * i + 2] * lz) / 4096 for i in range(3))
 
 
+def collision_volumes(data, block):
+    """The block's collision volumes (table at block +0xAC): (record offset, type, trees,
+    node count) with trees = [[(index, polygon, flags, front, back), ...]] for types 1, 6, 7
+    (tree 1 at record +0x3C, tree 2 at +0x40, nodes reached from the root)."""
+    out = []
+    if not block["volumes"]:
+        return out
+    for k in range(block["volume_count"]):
+        r = block["volumes"] + struct.unpack_from("<I", data, block["volumes"] + 4 * k)[0]
+        kind = data[r + 6] & 0x7F
+        trees, total = [], 0
+        if kind in (1, 6, 7):
+            total, _, _, t1, t2 = struct.unpack_from("<5I", data, r + 0x30)
+            for off in (t1, t2):
+                if not off:
+                    continue
+                nodes, seen, stack = [], set(), [0]
+                while stack:
+                    i = stack.pop()
+                    if i in seen:
+                        continue
+                    if len(seen) > total or r + off + 8 * i + 8 > len(data):
+                        raise InputError("collision tree at %d runs past its data" % (r + off))
+                    seen.add(i)
+                    v, f, front, back = struct.unpack_from("<HHHH", data, r + off + 8 * i)
+                    nodes.append((i, v, f, front, back))
+                    if not f & 4:
+                        stack.append(front)
+                    if not f & 8:
+                        stack.append(back)
+                trees.append(sorted(nodes))
+        out.append((r, kind, trees, total))
+    return out
+
+
 def track_problems(data):
     """Check a circuit data block against everything known of chunk 0 and its tables.
     Returns a list of problems (empty = consistent)."""
@@ -359,6 +406,22 @@ def track_problems(data):
                     if not cell[j] * b["cell"] - 8 <= loc[j] <= (cell[j] + 1) * b["cell"] + 8:
                         out.append("block %d: polygon at %d outside its grid cell %s" % (b["index"], r, cell))
                         break
+        recs = {r for _, rr in lists for _, r in rr}
+        firsts = [struct.unpack_from("<I", data, b["grid_table"] + 4 * k)[0]
+                  for k in range(gx * gy * gz)] if b["grid_table"] else []
+        base = b["grid_table"] + min(o for o in firsts if o) if any(firsts) else None
+        for k, (rec, kind, trees, total) in enumerate(collision_volumes(data, b)):
+            reach = 0
+            for tree in trees:
+                for i, v, f, front, back in tree:
+                    reach += 1
+                    if base is None or base + 4 * v not in recs:
+                        out.append("block %d volume %d node %d: edge polygon %d is not a polygon" % (b["index"], k, i, v))
+                    for bit, x in ((4, front), (8, back)):
+                        if f & bit and x != 0xFFFF and (base is None or base + 4 * x not in recs):
+                            out.append("block %d volume %d node %d: leaf polygon %d is not a polygon" % (b["index"], k, i, x))
+            if trees and reach != total:
+                out.append("block %d volume %d: %d nodes reachable, header says %d" % (b["index"], k, reach, total))
         for n, c in enumerate(floor_grid(data, b)):
             d = c["direction"]
             bad = [(d >= 16 and d - 16 >= counts.get(4, 0), "direction pattern"),

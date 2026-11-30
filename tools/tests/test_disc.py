@@ -133,10 +133,12 @@ class Mods(unittest.TestCase):
     def build(self, path, *edit):
         args = ["--track1", TRACK1, "--file", path, "--build", self.tmp] + list(edit)
         self.assertEqual(make_mod.main(args), 0)
-        pid = next(os.scandir(os.path.join(self.tmp, "mods", "installed"))).name
+        pid = os.listdir(os.path.join(self.tmp, "mods", "installed"))[0]
         pdir = os.path.join(self.tmp, "mods", "installed", pid, "0.1.0")
-        new = open(os.path.join(pdir, "assets", os.path.basename(path)), "rb").read()
-        man = open(os.path.join(pdir, "manifest.toml")).read()
+        with open(os.path.join(pdir, "assets", os.path.basename(path)), "rb") as fh:
+            new = fh.read()
+        with open(os.path.join(pdir, "manifest.toml")) as fh:
+            man = fh.read()
         orig = read(path)
         lba = next(l for p, l, _ in disc()[1] if p == path)
         self.assertEqual(len(new), len(orig))
@@ -148,10 +150,14 @@ class Mods(unittest.TestCase):
         return mung.parse(new, path), mung.parse(orig, path)
 
     def test_box_add(self):
-        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "box-add", "--at", "16400", "19300")
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "box-add", "--at", "16900", "19650",
+                              "--size", "500", "600", "200")
         for nb, ob in zip(new["blocks"], old["blocks"]):
-            self.assertEqual(len(mm_model.track_blocks(nb[2])), len(mm_model.track_blocks(ob[2])) + 1)
+            blocks = mm_model.track_blocks(nb[2])
+            self.assertEqual(len(blocks), len(mm_model.track_blocks(ob[2])) + 1)
             self.assertEqual(mm_model.track_problems(nb[2]), [])
+            ((r, kind, (tree,), total),) = mm_model.collision_volumes(nb[2], blocks[-1])
+            self.assertEqual((kind, total, len(tree)), (1, 4, 4))   # one solid region, 4 edges
             self.assertEqual(nb[0], ob[0])                # textures untouched
 
     def test_block_move(self):

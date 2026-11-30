@@ -89,6 +89,10 @@ class Edits(unittest.TestCase):
         out = make_mod.add_block(self.data, blk)
         bl = mm_model.track_blocks(out)
         self.assertEqual((len(bl), zt, under, n), (2, -200, 0, 10))
+        ((r, kind, (tree,), total),) = mm_model.collision_volumes(out, bl[1])
+        self.assertEqual((kind, total), (1, 4))
+        self.assertEqual([f & 0x4F for _, _, f, _, _ in tree], [0x44, 0x45, 0x46, 0x4F])  # quad edges 0-3
+        self.assertEqual([(fr, bk) for _, _, _, fr, bk in tree], [(0xFFFF, 1), (0xFFFF, 2), (0xFFFF, 3), (0xFFFF, 1)])
         self.assertEqual(bl[1]["position"], (500, 500, -200))
         self.assertEqual(mm_model.floor_grid(out, bl[1])[0], mm_model.floor_grid(out, bl[0])[0])
         self.assertEqual(mm_model.track_problems(out), [])
@@ -97,6 +101,19 @@ class Edits(unittest.TestCase):
         self.assertEqual(before, after)                   # the other chunks are untouched
         b, cell = make_mod.floor_below(out, 650, 650, -300)
         self.assertEqual(b["index"], 1)                   # above the box: the box is the floor
+
+    def test_box_without_collision(self):
+        blk, *_ = make_mod.box_block(self.data, 500, 500, 300, 300, 200, (1, 2, 3), (4, 5, 6), solid=False)
+        out = make_mod.add_block(self.data, blk)
+        self.assertEqual(mm_model.collision_volumes(out, mm_model.track_blocks(out)[1]), [])
+
+    def test_bad_tree_is_found(self):
+        blk, *_ = make_mod.box_block(self.data, 500, 500, 300, 300, 200, (1, 2, 3), (4, 5, 6))
+        out = bytearray(make_mod.add_block(self.data, blk))
+        b = mm_model.track_blocks(bytes(out))[1]
+        r = mm_model.collision_volumes(bytes(out), b)[0][0]
+        struct.pack_into("<H", out, r + 0x44, 3)          # node 0's edge polygon: not a record
+        self.assertTrue(any("edge polygon" in p for p in mm_model.track_problems(bytes(out))))
 
     def test_make_block_limits(self):
         with self.assertRaises(SystemExit):

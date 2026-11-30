@@ -1,0 +1,36 @@
+# MUNG containers (.MNG .GC .GT .TT)
+
+Code: `tools/mung.py` (`parse`, `build`, `data_chunks`). Tests: every MUNG file on the disc
+rebuilds byte-identical.
+
+## Layout (little-endian, blocks padded to 2048-byte sectors)
+
+```
+0x000 "MUNG", u8 0, u8 4, u16 N entries
+0x008 N x {u32 vram, u32 sound, u32 data}   block sizes
+....  u16 tile[sum(vram)/2048]              VRAM placement of each 2048-byte VRAM sector
+0x800 per entry: vram block, sound block, data block (each padded to a sector)
+```
+
+- VRAM tile t = 32x32 halfwords at x = (t & 0xFF) * 32, y = (t >> 8) * 32.
+  A CLUT id c sits at x = (c & 0x3F) * 16, y = c >> 6.
+- Sound: raw SPU-ADPCM; offsets and rates in data chunk -3.
+- Data: chain of chunks {i32 type, u32 count, u32 length incl. 12-byte header}, ended by
+  type -1. Chunk payload = chunk start + 12.
+- Non-zero padding ("slack") exists in some files; `build` keeps it to stay identical.
+
+## Files
+
+| File | Content |
+|---|---|
+| `DATA/FE.MNG` etc. | menus (textures, sounds, data) |
+| `DATA/*.GC` | characters: chunk 2 = model (see characters.md) |
+| `TRACK/*.GT` (41) | circuits, 2 entries (two data copies, both must be edited) |
+| `TRACK/*.TT` (37) | probably time-trial ghosts: one chunk 0 {u16 ?, u16 frames} + samples |
+| `BIN/*.MNG` | data-only MUNG (DOB_BIN 32 entries, SA_BIN 12), layout open |
+| `BIN/*.BIN` | code overlays (not MUNG): {u32 id, u32 0} + code, loaded whole at 0x80084B40 (GAME.BIN and others) or 0x800C1B60 (PRERACE, RESULTS) |
+
+## Size limit
+
+A file sits between other files on the disc: an edited file must keep its sector count.
+Free room = sector padding at the end of each block (`mung.pad(n) - n`).

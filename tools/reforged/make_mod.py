@@ -27,7 +27,8 @@ Edits (all keep the file size, so the overlay covers the same sectors):
   box-add        add a new object to a circuit: a coloured box (--at X Y, --size W D H,
                  resting on the floor found under it), built as a new chunk 0 block (one
                  grid cell, double-sided coloured quads, a one-cell floor copied from the
-                 floor below). Must fit in the data block's sector padding.
+                 floor below, a collision volume over its top unless --no-collision).
+                 Must fit in the data block's sector padding.
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
 Standard library only.
@@ -296,7 +297,27 @@ def quad(p0, p1, p2, p3, rgb, normal):
     return out + bytes((r, g, b, 0x38, r, g, b, 0, r, g, b, 0))
 
 
-def make_block(origin, lists, extent, floor_cell, floor_size):
+def edge_volume(bmin, bmax, poly, quad_poly=True):
+    """A type 1 collision volume (record + its tree-1 BSP) for one convex region: the region
+    of polygon `poly` (word offset from the block's first polygon list, see mm_model notes),
+    whose vertices run counter-clockwise seen from above (x right, y up). One node per edge:
+    outside (front) = empty leaf, inside (back) = next edge; the last edge's inside leaf is
+    the polygon itself, as in the game's own volumes."""
+    q = 0x40 if quad_poly else 0
+    edges = 4 if quad_poly else 3
+    nodes = b""
+    for e in range(edges):
+        last = e == edges - 1
+        flags = q | e | 4 | ((8 | 0x20) if last else 0)
+        nodes += struct.pack("<HHHH", poly, flags, 0xFFFF, poly if last else e + 1)
+    rec = bytearray(0x44)
+    struct.pack_into("<3hBB3hh", rec, 0, *bmin, 1, 0, *bmax, 0)
+    struct.pack_into("<9hH3i", rec, 0x10, 4096, 0, 0, 0, 4096, 0, 0, 0, -4096, 0xCDCD, 0, 0, 0)
+    struct.pack_into("<5I", rec, 0x30, edges, 0, 0xF000, 0x44, 0)       # as in the game's records
+    return bytes(rec) + nodes
+
+
+def make_block(origin, lists, extent, floor_cell, floor_size, volume=None):
     """A new chunk 0 block with an identity frame at `origin` (its top: z up is negative),
     one coarse grid cell holding `lists` (bytes of {kind, count, records} lists, without the
     end marker), an 8-corner box spanning `extent` = (w, d, h) from the origin, and a
@@ -308,7 +329,8 @@ def make_block(origin, lists, extent, floor_cell, floor_size):
     lists = lists + b"\xff\xff\xff\xff"
     head = bytearray(0xCC)
     floor_at = 0xCC + 4 + len(lists)
-    length = floor_at + 8
+    vol_at = floor_at + 8
+    length = vol_at + (4 + len(volume) if volume else 0)
     struct.pack_into("<7I", head, 0, length, 0, 1, 1, 1, 1, 0xCC)
     ident = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
     struct.pack_into("<9hh3i", head, 0x1C, *ident, 151, x0, y0, zt)   # pads as in the game's blocks
@@ -319,14 +341,17 @@ def make_block(origin, lists, extent, floor_cell, floor_size):
             for x in (x0, x0 + w):
                 struct.pack_into("<3hh", head, 0x5C + 8 * k, x, y, z, 0)
                 k += 1
-    struct.pack_into("<HH6hI", head, 0x9C, 2048, 0, 0, 0, -4, 32767, 4096, 0, 0)
+    struct.pack_into("<HH6hI", head, 0x9C, 2048, 1 if volume else 0, 0, 0, -4, 32767, 4096, 0,
+                     vol_at if volume else 0)
     struct.pack_into("<4HI3hh", head, 0xB0, floor_size[0], floor_size[1], 1, 1, floor_at, 0, 0, 0, 1)
     blk = bytes(head) + struct.pack("<I", 4) + lists + bytes(floor_cell)
+    if volume:
+        blk += struct.pack("<I", 4) + volume                  # volume table: one offset
     assert len(blk) == length and length % 4 == 0
     return blk
 
 
-def box_block(data, x0, y0, w, d, h, top_rgb, side_rgb):
+def box_block(data, x0, y0, w, d, h, top_rgb, side_rgb, solid=True):
     zb = surface_z(data, x0 + w // 2, y0 + d // 2)           # bottom on the surface below
     zt = zb - h                                               # top above it
     x1, y1 = x0 + w, y0 + d
@@ -345,7 +370,9 @@ def box_block(data, x0, y0, w, d, h, top_rgb, side_rgb):
     under, cell = floor_below(data, x0 + w // 2, y0 + d // 2, zt - 1)
     if cell is None:
         raise SystemExit("no floor under (%d, %d)" % (x0, y0))
-    blk = make_block((x0, y0, zt), struct.pack("<HH", 20, count) + recs, (w, d, h), cell, (w, d))
+    # the top face (first record, word 1 after the list header) is the volume's region
+    vol = edge_volume((x0, y0, zt), (x1, y1, zb), 1) if solid else None
+    blk = make_block((x0, y0, zt), struct.pack("<HH", 20, count) + recs, (w, d, h), cell, (w, d), vol)
     return blk, zt, under["index"], count
 
 
@@ -366,6 +393,7 @@ def main(argv=None):
     ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "box-add", "mung-identity"])
     ap.add_argument("--at", type=int, nargs=2, metavar=("X", "Y"), help="box-add: corner")
     ap.add_argument("--size", type=int, nargs=3, metavar=("W", "D", "H"), default=(500, 500, 300))
+    ap.add_argument("--no-collision", action="store_true", help="box-add: no collision volume")
     ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
     ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
     ap.add_argument("--dx", type=int, default=0)
@@ -437,7 +465,8 @@ def main(argv=None):
         for b in blocks:
             if is_circuit(b[2]):
                 blk, zt, under, n = box_block(b[2], a.at[0], a.at[1], *a.size,
-                                              top_rgb=(250, 220, 0), side_rgb=(230, 40, 200))
+                                              top_rgb=(250, 220, 0), side_rgb=(230, 40, 200),
+                                              solid=not a.no_collision)
                 b[2] = add_block(b[2], blk)
                 total += 1
         note = "a %dx%dx%d box at (%d, %d), top z %d, on block %d: %d bytes, %d quads, in %d place(s)" % (
