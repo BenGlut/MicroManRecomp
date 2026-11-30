@@ -31,23 +31,53 @@ Chunk 2 (model), offsets relative to the chunk payload (chunk start + 12):
          Part i of the high-detail set belongs to joint i. The axis assignment (rx, ry, rz)
          and the X-then-Y-then-Z order are read from how the run cycle looks, not from code.
 
-Chunk 0 (circuit geometry, .GT), payload = chunk start + 12: two PS1 MATRIX (rotation 3x3
-s16 + s32 translation), the bounding box, then a spatial index and lists of world
-polygons {u16 kind, u16 count, records} ended by FFFF FFFF. Coordinates are absolute, z up.
+Chunk 0 (circuit geometry, .GT), payload = chunk start + 12: a chain of `count` blocks, each
+an object with its own frame (block 0 = the whole circuit, the others = raised pieces: planks,
+tables, toys). Read through the game's loader (0x8002740C) and lookups (0x800276AC,
+0x800278AC); checked on all 41 circuits. Offsets below are relative to the block start.
+  0x00 u32 length (next block = start + length; the loader turns it into a pointer)
+  0x04 u32 0
+  0x08 u32 gx, gy, gz   coarse grid size, 0x14 u32 gx*gy, 0x18 u32 offset of the grid table
+  0x1C PS1 MATRIX rotation (9 s16, s16 pad) + 0x30 3 x s32 position: local -> world
+  0x3C MATRIX + 0x50 3 x s32: world -> local (the inverse)
+  0x5C 8 corners {s16 x, y, z, pad}: the block's box in world coordinates
+  0x9C u16 coarse cell size (2048), 0x9E u16 number of collision volumes
+  0xA0-0xAB ?, 0xAC u32 offset of the collision volume table
+  0xB0 u16 floor cell size x, y, 0xB4 u16 floor grid nx, ny, 0xB8 u32 offset of the floor grid
+  0xBC 3 x s16 floor grid origin offset (local), 0xC2 s16 1 = this block is a floor
+  Coarse grid (at 0x18, gx*gy*gz u32, cell = x + y*gx + z*gx*gy over the local box from the
+         block's origin): offset (from the table) of that cell's polygon lists, 0 = empty
+         (the loader turns empty cells into skip counts at run time). Every polygon belongs to
+         exactly one cell, the one holding its centre.
+  Polygon lists: {u16 kind, u16 count, records} ended by FFFF FFFF; coordinates are absolute
+         world coordinates, z up is negative (the lawn is at about 0, objects above it < 0).
   kind bits: 4 = quad, 8 = textured, 16 = one colour per vertex.
   record = vertices {s16 x, y, z, u16 pad} (pads hold uv2/uv3 or the last colour),
          normal {s16 x, y, z, u16 flags}, colours+GPU code, then for textured kinds
          {u8 u0, v0, u16 clut} {u8 u1, v1, u16 tpage}. Sizes: 8 = 44, 24 = 52, 12 = 52,
-         28 = 64, 16 = 40, 20 = 52 bytes. The lists are found by walking the chunk (the
-         spatial index that points at them is not decoded); 77-89% of each chunk is
-         polygons, the rest is that index.
-  Partly seen (BARBEQUE, not general yet): the chunk count is a number of blocks (25 there,
-         7 on CROQUET). The first block's header holds the matrices, the 8 bounding-box
-         corners and, at payload + 0xAC, the end of its polygon lists (0x164B4). There a
-         table of u32 offsets relative to itself (18 there, increasing, 0-ended) is followed
-         by small node records: probably the index (a tree or grid) for that block. Few u32
-         in the non-polygon areas equal a list start, so lists are not reached by plain
-         pointers.
+         28 = 64, 16 = 40, 20 = 52 bytes.
+  Floor grid (at 0xB8, nx*ny cells of 8 bytes, row by row): the game finds the highest floor
+         block under a racer, then the cell and one of its 8x8 sub-cells. Per cell:
+    byte 0 flags: bits 0-1 race-progress state (0x800296DC returns 2 for bit 0, 1 for bit 1),
+         bit 5 = landing here means falling off (set on the lawn under raised track; the
+         racer is reset), bits 2-4 = rotation (0-7) applied to the direction pattern
+    byte 1 direction: 0-15 = a fixed direction (angle = 2048 - 256 * d, 4096 per turn);
+         16 + n = pattern n of chunk 4 (one direction per sub-cell), turned through the
+         game's 8 x 16 remap table at 0x800652B8
+    byte 2 the racing-line node (chunk 9) this cell is nearest to: race position
+    byte 3 pattern of chunk 20: a trigger code (0-63) per sub-cell, handled by a 64-way
+         switch in the racer update (0 = nothing)
+    byte 4 record of chunk 5 (8 bytes: two 4.12 factors, two s8; meaning open)
+    byte 5 copied to the racer (+0x382) in some states; byte 6 copied to its model (+0x6F),
+         0-7 or 255; meanings open
+    byte 7 pattern of chunk 21: a material (chunk 14 index) per sub-cell
+  Collision volumes (at 0xAC): u16-counted table of u32 offsets (from the table) to typed
+         records shared with the character models: {s16 min x, y, z, u8 type, u8 ?} {s16 max
+         x, y, z, pad}, a MATRIX + position, then for types 1, 6 and 7 a node count (+0x30)
+         and offsets (+0x3C, +0x40, from the record) of trees of 8-byte nodes {u16 value,
+         u16 flags, s16 left, s16 right}: interior nodes have flags & 7 < 3 (an axis) and two
+         children, leaves have left = -1 and flags & 4; the node values are not coordinates
+         and the walker is not found yet.
   kinds 0 (32 bytes) and 4 (40 bytes) carry only vertices and a unit normal: invisible
          surfaces for collision only (inside objects, and a large ground plane that is the
          lawn/floor you drive on in some circuits).
@@ -203,45 +233,92 @@ TRACK_KINDS = {8: (44, 3, 1, True), 24: (52, 3, 3, True), 12: (52, 4, 1, True),
                0: (32, 3, 0, False), 4: (40, 4, 0, False)}       # 0, 4: invisible, collision only
 
 
-def _track_lists(data, q, end):
-    """Walk lists from q; returns (records, end) or None when q is not a list chain."""
-    recs = []
-    while q + 4 <= end:
-        kind, n = struct.unpack_from("<HH", data, q)
-        if (kind, n) == (0xFFFF, 0xFFFF):
-            return (recs, q + 4) if recs else None
-        if kind not in TRACK_KINDS or n == 0:
-            return None
-        size, nv, nc, tex = TRACK_KINDS[kind]
-        if q + 4 + n * size > end:
-            return None
-        for i in range(n):
-            r = q + 4 + i * size
-            if nc == 0:                     # no GPU code to check: the normal must be unit (4096)
-                nx, ny, nz = struct.unpack_from("<hhh", data, r + nv * 8)
-                if abs(math.sqrt(nx * nx + ny * ny + nz * nz) - 4096) > 80:
-                    return None
-            elif not 0x20 <= data[r + nv * 8 + 8 + 3] <= 0x3F:
-                return None
-            recs.append((kind, r))
-        q += 4 + n * size
-    return None
+def _matrix(data, q):
+    return struct.unpack_from("<9h", data, q), struct.unpack_from("<3i", data, q + 20)
 
 
-def track_records(data):
+def track_blocks(data):
+    """Chunk 0 as its chain of blocks (see the module notes): one dict per block with its
+    frame, grids and the absolute offsets of its tables."""
     geo = [c for c in data_chunks(data) if c[0] == 0]
     if not geo:
         raise InputError("no circuit geometry (chunk 0) in this data block")
-    _, _, off, ln = geo[0]
-    q, end, recs = off + 12, off + ln, []
-    while q < end - 4:
-        w = _track_lists(data, q, end)
-        if not w:
-            q += 4
+    _, count, off, ln = geo[0]
+    q, end, out = off + 12, off + ln, []
+    for i in range(count):
+        length, _, gx, gy, gz, stride, table = struct.unpack_from("<7I", data, q)
+        if length == 0 or q + length > end:
+            raise InputError("block %d of chunk 0 runs past the chunk" % i)
+        rot, pos = _matrix(data, q + 0x1C)
+        inv, inv_pos = _matrix(data, q + 0x3C)
+        corners = [struct.unpack_from("<3h", data, q + 0x5C + 8 * k) for k in range(8)]
+        cell, nvol = struct.unpack_from("<HH", data, q + 0x9C)
+        vol_off = struct.unpack_from("<I", data, q + 0xAC)[0]
+        fsx, fsy, fnx, fny = struct.unpack_from("<4H", data, q + 0xB0)
+        fine_off = struct.unpack_from("<I", data, q + 0xB8)[0]
+        foff = struct.unpack_from("<3h", data, q + 0xBC)
+        floor = struct.unpack_from("<h", data, q + 0xC2)[0]
+        out.append({"index": i, "offset": q, "length": length, "grid": (gx, gy, gz), "cell": cell,
+                    "rotation": rot, "position": pos, "inverse": inv, "inverse_position": inv_pos,
+                    "corners": corners, "grid_table": q + table if gx * gy * gz else None,
+                    "volumes": q + vol_off if nvol else None, "volume_count": nvol,
+                    "floor_cell": (fsx, fsy), "floor_dims": (fnx, fny),
+                    "floor_table": q + fine_off if fnx * fny else None,
+                    "floor_offset": foff, "is_floor": floor != 0})
+        q += length
+    if q != end:
+        raise InputError("chunk 0 blocks end at %d, the chunk at %d" % (q, end))
+    return out
+
+
+def grid_lists(data, block):
+    """(cell index, records) of every non-empty coarse cell: cell = x + y*gx + z*gx*gy."""
+    gx, gy, gz = block["grid"]
+    if not block["grid_table"]:
+        return []
+    out = []
+    for k in range(gx * gy * gz):
+        o = struct.unpack_from("<I", data, block["grid_table"] + 4 * k)[0]
+        if not o:
             continue
-        recs += w[0]
-        q = w[1]
-    return recs
+        q, recs = block["grid_table"] + o, []
+        while True:
+            kind, n = struct.unpack_from("<HH", data, q)
+            if (kind, n) == (0xFFFF, 0xFFFF):
+                break
+            if kind not in TRACK_KINDS:
+                raise InputError("unknown polygon kind %d at %d" % (kind, q))
+            size = TRACK_KINDS[kind][0]
+            recs += [(kind, q + 4 + j * size) for j in range(n)]
+            q += 4 + n * size
+        out.append((k, recs))
+    return out
+
+
+def track_records(data):
+    """Every world polygon (kind, offset), read through the blocks' coarse grids."""
+    return [r for b in track_blocks(data) for _, recs in grid_lists(data, b) for r in recs]
+
+
+FLOOR_FIELDS = ("flags", "direction", "node", "trigger", "zone", "b5", "b6", "material")
+
+
+def floor_grid(data, block):
+    """The block's floor cells, row by row: one dict per cell (see the module notes for
+    what each byte selects). Patterns (chunks 4, 20, 21) give one value per 8x8 sub-cell."""
+    if not block["floor_table"]:
+        return []
+    fnx, fny = block["floor_dims"]
+    t = block["floor_table"]
+    return [dict(zip(FLOOR_FIELDS, data[t + 8 * k:t + 8 * k + 8])) for k in range(fnx * fny)]
+
+
+def floor_to_world(block, x, y):
+    """World position of a point (x, y, 0) of the block's floor grid."""
+    ox, oy, oz = block["floor_offset"]
+    lx, ly, lz = x - ox, y - oy, -oz
+    m, p = block["rotation"], block["position"]
+    return tuple(p[i] + (m[3 * i] * lx + m[3 * i + 1] * ly + m[3 * i + 2] * lz) / 4096 for i in range(3))
 
 
 def surface(data, kind, r):
@@ -396,7 +473,7 @@ def character_view(yaw=0.5, pitch=0.15):
 
 
 def overhead_view(p):
-    """z-up circuit seen from above."""
+    """Circuit seen from above (z up is negative: smaller z is drawn on top)."""
     x, y, z = p
     return x, y, z
 
@@ -613,7 +690,7 @@ def cmd_track(a):
     line = racing_line(data)
     V = vram_for(folder, entry)
     name = a.name or "track_%02d" % entry
-    n = write_obj(a.out, name, tris, V, "%s entry %d, z up" % (os.path.basename(folder), entry))
+    n = write_obj(a.out, name, tris, V, "%s entry %d, z up is negative" % (os.path.basename(folder), entry))
     with open(os.path.join(a.out, name + "_collision.obj"), "w") as fh:
         fh.write("# every surface, one group per surface flag; 'hidden' = invisible collision only\n")
         vi = 1
@@ -639,6 +716,17 @@ def cmd_track(a):
         json.dump({"pickups": items, "track_markers": marks, "materials": materials(data),
                    "note": "chunks 6, 11 and 14; field meanings probable, not confirmed in game"},
                   fh, indent=1)
+    blocks = track_blocks(data)
+    floors = []
+    for b in blocks:
+        if b["is_floor"] and b["floor_table"]:
+            floors.append({"block": b["index"], "cell": b["floor_cell"], "dims": b["floor_dims"],
+                           "cells": floor_grid(data, b)})
+    with open(os.path.join(a.out, name + "_floor.json"), "w") as fh:
+        json.dump({"blocks": [{k: v for k, v in b.items() if k not in ("corners",)} for b in blocks],
+                   "floors": floors,
+                   "note": "chunk 0 blocks and their floor grids; byte meanings in tools/mm_model.py"},
+                  fh)
     if not a.no_preview:
         xs = [p[0] for t in tris for p in t[0]]
         ys = [p[1] for t in tris for p in t[0]]
@@ -651,6 +739,28 @@ def cmd_track(a):
         overlay_points(top, 800, 800, bounds, [(m["x"], m["y"]) for m in marks], (255, 230, 0), 3)
         overlay_points(top, 800, 800, bounds, [(p["x"], p["y"]) for p in items], (0, 230, 255), 6)
         write_png(os.path.join(a.out, name + "_top.png"), 800, 800, top, 3)
+        nodes = max(len(line), 1)
+        cells = []
+        for b in blocks:
+            if not (b["is_floor"] and b["floor_table"]):
+                continue
+            (sx, sy), (nx, ny) = b["floor_cell"], b["floor_dims"]
+            for k, c in enumerate(floor_grid(data, b)):
+                x, y = (k % nx) * sx, (k // nx) * sy
+                q = [floor_to_world(b, x + dx, y + dy) for dx, dy in ((0, 0), (sx, 0), (0, sy), (sx, sy))]
+                if c["flags"] & 0x20:
+                    rgb = (90, 20, 20)
+                else:
+                    h = (c["node"] % nodes) / nodes * 6
+                    f = h - int(h)
+                    rgb = [(1, f, 0), (1 - f, 1, 0), (0, 1, f), (0, 1 - f, 1), (f, 0, 1), (1, 0, 1 - f)][int(h) % 6]
+                    rgb = tuple(int(40 + 200 * v) for v in rgb)
+                if all(bounds[0] <= p[0] <= bounds[2] and bounds[1] <= p[1] <= bounds[3] for p in q):
+                    cells += [([q[0], q[1], q[2]], None, None, None, rgb),
+                              ([q[1], q[3], q[2]], None, None, None, rgb)]
+        if cells:
+            write_png(os.path.join(a.out, name + "_floor.png"), 800, 800,
+                      render(cells + frame, V, 800, 800, overhead_view), 3)
         inside = [(pts, None, None, None, MATERIAL_COLOURS[m % len(MATERIAL_COLOURS)] if m >= 64 else (90, 90, 100))
                   for pts, m, vis in coll
                   if all(bounds[0] <= p[0] <= bounds[2] and bounds[1] <= p[1] <= bounds[3] for p in pts)]

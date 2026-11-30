@@ -27,9 +27,9 @@ Layout (little-endian), every block padded to a 2048-byte CD sector:
          is always shorter than entry 1: most likely two time-trial ghost laps (fast, slow).
          BIN/*.MNG (DOB_BIN 32 entries, SA_BIN 12) hold data blocks only, no VRAM or sound,
          layout not decoded. BIN/*.BIN are the code overlays, not MUNG files: an 8-byte
-         header {u32 id (6-18), u32 0}; their load addresses are not found yet (the pages the
-         runtime captured do not match the files byte for byte, so they are probably
-         relocated or unpacked when loaded).
+         header {u32 id (6-18), u32 0}, loaded whole (header included) at one of two fixed slots:
+         0x80084B40 (GAME.BIN and the others) or 0x800C1B60 (PRERACE, RESULTS); see
+         aot/overlays.json.
 
 Standard library only. Exit codes: 0 ok, 1 mismatch found, 2 bad input.
 """
