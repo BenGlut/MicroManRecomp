@@ -32,6 +32,11 @@
 - Material factors f1-f3 = grip / bounce / speed.
 - BSP tree 1 = ground under the racer, tree 2 = walls and undersides.
 
+## Decompilation progress
+
+`python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 37 named,
+26 understood or better, 2 in C, 1 live (2026-12-01). Plan: `decomp/README.md`.
+
 ## Open, by priority for "Reforged"
 
 1. Room: solved for disc (`--grow`, about 300 KB more per file) and RAM (`--big-heap`:

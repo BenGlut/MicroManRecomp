@@ -9,6 +9,8 @@
 | `tools/reforged/make_mod.py` | Edits a disc file and writes a disc-overlay mod package. Edits: `vram-swap-rb`, `clut-swap-rb`, `model-scale`, `block-move`, `camera-zones`, `box-add`, `mung-identity` |
 | `tools/reforged/README.md` | Sandbox results table (what was proven in game) and limits |
 | `tools/re/mips.py` | R3000 disassembler and xrefs over the EXE and GAME.BIN, read from the disc |
+| `tools/re/funcs.py` | Function inventory of every segment + progress from `symbols.toml` (status, list, callers, callees) |
+| `symbols.toml` → `psx_symbols.h` | Names, segment, subsystem and level of every identified function (`tools/sync_symbols.py`) |
 | `tools/re/testgame.py` | Test copy, enable mods, headless demo race with screenshots / RAM dump, PNG tiling |
 | `tools/tests/test_synthetic.py` | Tests on a circuit built in memory (no game data) |
 | `tools/tests/test_disc.py` | Tests on the player's disc: all files, all circuits, every edit |

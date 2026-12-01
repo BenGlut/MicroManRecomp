@@ -1,0 +1,65 @@
+# Decompilation campaign
+
+Goal: understand every game function well enough to modify the game completely
+("Reforged"). Progress is measured, not guessed:
+
+```bash
+python3 tools/re/funcs.py status            # per segment: functions, named, understood, C, live
+python3 tools/re/funcs.py list GAME.BIN --todo
+python3 tools/re/funcs.py callers 0x800278AC
+python3 tools/re/funcs.py callees 0x80094010
+```
+
+## Scale (2026-12-01)
+
+| Segment | Functions | Role |
+|---|---|---|
+| EXE (below 0x80049000) | 750 | engine: loading, circuits, floor, camera, models, memory |
+| EXE (from 0x80049000) | ~1000 | Sony SDK (libgte, libgpu, libcd, libspu, libc, BIOS stubs 1997-98): documented, **not** decompiled |
+| GAME.BIN | 606 | the race: racers, physics, collision, AI, items |
+| FRONTEND, TRACKSEL, TOURNSEL, CHARSEL | 131 + 98 + 47 + 45 | menus and selections |
+| PRERACE, RESULTS, INTRO, SCRIPT, MEMOIRS | 60 + 37 + 40 + 38 + 19 | before/after races, intro, scripted scenes, gallery |
+| **Game total** | **1871** | |
+
+Counts are found by scanning the code (calls, stack frames, returns); a few are data words
+or split functions. Refine as functions are read.
+
+## Levels (field `level` in `symbols.toml`)
+
+| Level | Meaning | Evidence required |
+|---|---|---|
+| named | role known | a caller or data use that shows it |
+| understood | arguments, return, side effects, data formats documented | notes + the format doc it touches |
+| c | rewritten in `mods/plugins/mmr_decomp_core.c` | offline test against data (`tools/tests/test_decomp.py`) |
+| live | the C runs in the game instead of the original | in-game run on the test copy, counters |
+
+Only "understood" and above count as done.
+
+## Order (what unlocks "Reforged" first)
+
+1. **Race core (GAME.BIN)**: racer structure (`racer-struct.md`), per-frame update, physics
+   (speed, grip from materials f1-f3), collision response, respawn. Unlocks handling changes,
+   new rules.
+2. **AI**: how racers follow the racing line and markers. Unlocks new circuits with AI.
+3. **Items and triggers**: the 64-way trigger switch, pickups (chunk 6), weapons.
+4. **Loading and tables**: which code lists characters, circuits, cups (needed to *add*
+   characters or circuits rather than replace them).
+5. **Drawing**: model and circuit drawing (prerequisite of `plans/model-replacement.md`).
+6. **Menus and progression**: FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, save data.
+7. Remaining engine functions, then sound and the rest.
+
+## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
+
+1. `funcs.py callees` / `callers` to place it; `mips.py dis` to read it.
+2. Name it in `symbols.toml` (segment, subsystem, level, note), then
+   `python3 tools/sync_symbols.py` (updates `psx_symbols.h`).
+3. Document the data it touches (formats/ or `racer-struct.md`).
+4. Rewrite in C when it is worth changing or when it clarifies the logic; test offline; put
+   it live through `mmr_decomp.c` (runtime limit: 64 replacements; the framework's
+   `func_override_add` allows 128 and can be raised in our psxrecomp copy).
+
+## Rate and honesty
+
+Reading a function well takes from minutes (accessors) to hours (the 9 KB collision
+handler). Expect weeks of sessions for the race core, months for everything. Keep each
+session's batch small, committed and measurable (`funcs.py status` before/after).

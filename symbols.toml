@@ -9,3 +9,393 @@ name = "BootEntry"
 emit = false
 status = "guessed"
 note = "SYSTEM.CNF / EXE entry PC (probe seed)"
+
+[[func]]
+pc = 0x800472DC
+name = "main"
+segment = "EXE"
+subsystem = "boot"
+level = "named"
+emit = false
+status = "guessed"
+note = "called by the startup code with sp on the scratchpad"
+
+[[func]]
+pc = 0x8001A7C0
+name = "MatrixApply"
+segment = "EXE"
+subsystem = "math"
+level = "named"
+emit = false
+status = "confirmed"
+note = "point * MATRIX + translation (GTE), used everywhere"
+
+[[func]]
+pc = 0x8001ADE0
+name = "BspNodeEdge"
+segment = "EXE"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "edge A,B of a BSP node's polygon (selector table 0x8001ADA0)"
+
+[[func]]
+pc = 0x8001AE7C
+name = "BspSegmentCross"
+segment = "EXE"
+subsystem = "collision"
+level = "named"
+emit = false
+status = "guessed"
+note = "segment / edge intersection"
+
+[[func]]
+pc = 0x80022410
+name = "CameraPresetUpdate"
+segment = "EXE"
+subsystem = "camera"
+level = "named"
+emit = false
+status = "guessed"
+note = "12-way camera preset switch; preset 1 uses the camera zone"
+
+[[func]]
+pc = 0x800228F4
+name = "CameraPresetSetTarget"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "set preset target position/angles and blend time (presets at 0x800700B0)"
+
+[[func]]
+pc = 0x80023668
+name = "CameraZoneSetCurrent"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "store the current chunk 5 record at 0x800700A8"
+
+[[func]]
+pc = 0x80023674
+name = "CameraShake"
+segment = "EXE"
+subsystem = "camera"
+level = "named"
+emit = false
+status = "guessed"
+note = "shake amplitudes (s8 x2) and duration"
+
+[[func]]
+pc = 0x80025B4C
+name = "ModelLoadParts"
+segment = "EXE"
+subsystem = "characters"
+level = "named"
+emit = false
+status = "guessed"
+note = "chunk 2 parts and typed volume records, pointer fix-ups"
+
+[[func]]
+pc = 0x8002740C
+name = "TrackLoadBlocks"
+segment = "EXE"
+subsystem = "circuit"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 0 loader: offsets to pointers, grid skip counts, volume trees"
+
+[[func]]
+pc = 0x800276AC
+name = "FloorCellInBlock"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "floor-grid cell and 8x8 sub-cell for a point in one block"
+
+[[func]]
+pc = 0x800278AC
+name = "FloorFind"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "highest floor block under a point, then its cell"
+
+[[func]]
+pc = 0x80029224
+name = "FloorDirPatternsSet"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 4"
+
+[[func]]
+pc = 0x80029258
+name = "FloorDirection"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "direction angle of a cell / sub-cell (remap 0x800652B8)"
+
+[[func]]
+pc = 0x80029300
+name = "FloorTriggerPatternsSet"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 20"
+
+[[func]]
+pc = 0x80029330
+name = "FloorTriggerAt"
+segment = "EXE"
+subsystem = "floor"
+level = "live"
+emit = false
+status = "confirmed"
+note = "trigger code of a sub-cell; C in mmr_decomp_core.c, runs in game"
+
+[[func]]
+pc = 0x8002937C
+name = "FloorMaterialPatternsSet"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 21"
+
+[[func]]
+pc = 0x800293AC
+name = "FloorMaterialAt"
+segment = "EXE"
+subsystem = "floor"
+level = "c"
+emit = false
+status = "confirmed"
+note = "material of a sub-cell; C in mmr_decomp_core.c"
+
+[[func]]
+pc = 0x800293F8
+name = "CameraZonesSet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 5"
+
+[[func]]
+pc = 0x80029428
+name = "CameraZoneGet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 5 record by index"
+
+[[func]]
+pc = 0x80029474
+name = "RacingLineSet"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 9"
+
+[[func]]
+pc = 0x800294C4
+name = "RacingLineNode"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 9 node by index (20 bytes)"
+
+[[func]]
+pc = 0x80029504
+name = "RacingNodeAt"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "racing-line node under a point (floor byte 2)"
+
+[[func]]
+pc = 0x8002963C
+name = "CellRacingNode"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "node of a cell + progress flag"
+
+[[func]]
+pc = 0x8002968C
+name = "RacingNodeIndex"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "node pointer to index"
+
+[[func]]
+pc = 0x800296DC
+name = "CellProgressState"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "floor byte 0 bits 0-1 -> 2/1/0"
+
+[[func]]
+pc = 0x8002A474
+name = "MarkersSet"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "register chunk 11"
+
+[[func]]
+pc = 0x8002A4B0
+name = "MarkerForDistance"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "last chunk 11 marker before a distance (u24 at +12)"
+
+[[func]]
+pc = 0x8002A570
+name = "MarkerGet"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 11 marker by index"
+
+[[func]]
+pc = 0x8002A678
+name = "MaterialGet"
+segment = "EXE"
+subsystem = "floor"
+level = "named"
+emit = false
+status = "confirmed"
+note = "chunk 14 material record by index"
+
+[[func]]
+pc = 0x8004AB74
+name = "HeapAlloc"
+segment = "EXE"
+subsystem = "memory"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "first-fit malloc, heap 0x800C9878..[0x80050ECC]"
+
+[[func]]
+pc = 0x8004AC74
+name = "HeapRealloc"
+segment = "EXE"
+subsystem = "memory"
+level = "named"
+emit = false
+status = "guessed"
+note = "(ptr, size): grow in place or move"
+
+[[func]]
+pc = 0x80086990
+name = "BspWalk"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "2D BSP walk of a segment, hits to 0x800C0928"
+
+[[func]]
+pc = 0x80087320
+name = "ContactNormal"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "normal of a polygon (word offset) -> racer +124"
+
+[[func]]
+pc = 0x8008746C
+name = "RacerVsVolumes"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "named"
+emit = false
+status = "confirmed"
+note = "racer against the block's collision volumes, switch on type"
+
+[[func]]
+pc = 0x8008E488
+name = "RacerRespawnFacing"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "uses FloorDirection when the trigger code is 31"
+
+[[func]]
+pc = 0x80093470
+name = "RacerSurfaceUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "trigger code and material under the racer (+0x374, +0x375)"
+
+[[func]]
+pc = 0x80094010
+name = "RacerFloorUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "floor cell, sub-cell and block of a racer (+0x2E0, +0x36A, +0x1F0)"
+
+[[func]]
+pc = 0x800A30E8
+name = "RacerPlaceOnTrack"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "puts a racer on a marker, sets the camera zone"

@@ -106,6 +106,24 @@ class Disc(unittest.TestCase):
                     self.assertTrue(2000 <= math.hypot(a, b) <= 12000)
                     self.assertTrue(0 < math.degrees(math.atan2(a, b)) < 90)
 
+    def test_function_inventory(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import funcs
+        segs = funcs.segments(TRACK1)
+        for name, base, img in segs:
+            if name == "EXE":
+                continue
+            for i in range(len(img) // 4):
+                x = struct.unpack_from("<I", img, 4 * i)[0]
+                if x >> 26 == 3:
+                    funcs._EXTRA.add((base & 0xF0000000) | ((x & 0x3FFFFFF) << 2))
+        starts = {name: set(funcs.functions(base, img)[0]) for name, base, img in segs}
+        game = sum(len([s for s in v if not (k == "EXE" and s >= funcs.LIB_START)]) for k, v in starts.items())
+        self.assertTrue(1500 < game < 2500)
+        for (seg, pc), f in funcs.load_symbols().items():
+            with self.subTest(f["name"]):
+                self.assertTrue(pc in starts[seg], "%s 0x%08X is not a function start" % (seg, pc))
+
     def test_characters_load(self):
         n = 0
         for p, _, _ in disc()[1]:

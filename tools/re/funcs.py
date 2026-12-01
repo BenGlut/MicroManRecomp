@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Decompilation campaign: every game function, and how far each one is understood.
+
+  funcs.py status                      progress per segment (from symbols.toml)
+  funcs.py list GAME.BIN [--todo]      functions of a segment (with names when known)
+  funcs.py callers 0x800278AC          who calls a function (all segments)
+  funcs.py callees 0x80094010          what a function calls
+
+Functions are found in the code read from the player's disc (never stored in the repo):
+`jal` targets, stack-frame prologues (addiu sp,sp,-N) and the first instruction after each
+`jr ra` + delay slot. Segments: EXE (SLES_019.21; Sony SDK libraries from LIB_START on) and
+the overlays BIN/*.BIN (loaded whole at 0x80084B40, PRERACE/RESULTS at 0x800C1B60).
+
+Knowledge lives in symbols.toml, one [[func]] per function:
+  pc, name (C identifier), segment ("EXE" or the overlay file name), subsystem,
+  level: named (role known) < understood (arguments, effects and data documented)
+         < c (rewritten in mods/plugins/mmr_decomp_core.c, tested) < live (runs in game),
+  status (framework field: guessed | confirmed), note.
+Standard library only.
+"""
+import argparse
+import glob
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "reforged"))
+sys.path.insert(0, HERE)
+
+LIB_START = 0x80049000          # approximate: Sony SDK (libgte, libgpu, libcd, libc, BIOS stubs)
+SLOT1 = {"PRERACE.BIN", "RESULTS.BIN"}
+LEVELS = ["named", "understood", "c", "live"]
+
+
+def segments(track1):
+    import make_mod
+    d = make_mod.Disc(track1)
+    lba, size = d.find("/SLES_019.21")
+    exe = d.read(lba, size)
+    out = [("EXE", struct.unpack_from("<I", exe, 0x18)[0], exe[0x800:])]
+    _EXTRA.add(struct.unpack_from("<I", exe, 0x10)[0])      # entry point (jumped to by the BIOS)
+    for path, lba, size in sorted(d.files()):
+        if path.endswith(".BIN") and "/BIN/" in path:
+            name = os.path.basename(path)
+            out.append((name, 0x800C1B60 if name in SLOT1 else 0x80084B40, d.read(lba, size)))
+    return out
+
+
+_EXTRA = set()                  # jal targets from the overlays into the EXE (overlays share
+                                # one address range, so only the EXE takes outside calls)
+
+
+def functions(base, img):
+    n = len(img) // 4
+    w = [struct.unpack_from("<I", img, 4 * i)[0] for i in range(n)]
+    end = base + 4 * n
+    starts = set()
+    for i, x in enumerate(w):
+        if x >> 26 == 3:                                   # jal
+            t = (base & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+            if base <= t < end:
+                starts.add(t)
+        elif x & 0xFFFF8000 == 0x27BD8000:                 # addiu sp,sp,-N
+            starts.add(base + 4 * i)
+        elif x == 0x03E00008 and i + 2 < n:                # jr ra ; delay ; next
+            j = i + 2
+            while j < n and w[j] == 0:
+                j += 1
+            if j < n:
+                starts.add(base + 4 * j)
+    if base < 0x80084B40:
+        starts |= {t for t in _EXTRA if base <= t < end}
+    if base == 0x80084B40 or base == 0x800C1B60:
+        starts.discard(base)                               # the 8-byte file header
+    return sorted(starts), w
+
+
+def load_symbols():
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        sys.exit("needs Python 3.11+ (tomllib)")
+    with open(os.path.join(REPO, "symbols.toml"), "rb") as fh:
+        data = tomllib.load(fh)
+    out = {}
+    for f in data.get("func", []):
+        pc = f["pc"] if isinstance(f["pc"], int) else int(f["pc"], 0)
+        out[(f.get("segment", "EXE"), pc)] = f
+    return out
+
+
+def seg_of(segs, addr):
+    for name, base, img in segs:
+        if base <= addr < base + len(img):
+            yield name, base, img
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--track1", default=os.environ.get("MM_TRACK1") or next(iter(glob.glob(os.path.join(REPO, "disc", "*Track 1*.bin"))), None))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    s = sub.add_parser("list")
+    s.add_argument("segment")
+    s.add_argument("--todo", action="store_true", help="only functions without a symbol")
+    sub.add_parser("callers").add_argument("addr")
+    sub.add_parser("callees").add_argument("addr")
+    a = ap.parse_args(argv)
+    if not a.track1:
+        sys.exit("no data track: put it in disc/ or pass --track1")
+    segs = segments(a.track1)
+    for name, base, img in segs:                           # calls from overlays into the EXE
+        if name == "EXE":
+            continue
+        for i in range(len(img) // 4):
+            x = struct.unpack_from("<I", img, 4 * i)[0]
+            if x >> 26 == 3:
+                _EXTRA.add((base & 0xF0000000) | ((x & 0x3FFFFFF) << 2))
+    syms = load_symbols()
+    if a.cmd == "status":
+        print("%-14s %6s %6s %6s %6s %6s %6s" % ("segment", "funcs", "named", "underst", "C", "live", "done%"))
+        tot = [0] * 5
+        for name, base, img in segs:
+            starts, _ = functions(base, img)
+            if name == "EXE":
+                lib = [s for s in starts if s >= LIB_START]
+                starts = [s for s in starts if s < LIB_START]
+                print("%-14s %6d   (Sony SDK, not decompiled)" % ("EXE libraries", len(lib)))
+            have = [syms.get((name, s)) for s in starts]
+            counts = [len(starts)] + [sum(1 for f in have if f and LEVELS.index(f.get("level", "named")) >= k)
+                                      for k in range(4)]
+            tot = [x + y for x, y in zip(tot, counts)]
+            print("%-14s %6d %6d %6d %6d %6d %5.1f%%" % (name, *counts, 100.0 * counts[2] / max(counts[0], 1)))
+        print("%-14s %6d %6d %6d %6d %6d %5.1f%%" % ("GAME TOTAL", *tot, 100.0 * tot[2] / max(tot[0], 1)))
+        print("done% = understood or better")
+    elif a.cmd == "list":
+        for name, base, img in segs:
+            if name != a.segment:
+                continue
+            starts, _ = functions(base, img)
+            for s in starts:
+                f = syms.get((name, s))
+                if a.todo and f:
+                    continue
+                print("%08X %-12s %-28s %s" % (s, f.get("level", "named") if f else "-", f["name"] if f else "",
+                                              f.get("subsystem", "") if f else ""))
+    else:
+        target = int(a.addr, 16)
+        for name, base, img in segs:
+            starts, w = functions(base, img)
+            for i, x in enumerate(w):
+                if x >> 26 != 3:
+                    continue
+                t = (base & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                here = base + 4 * i
+                fn = max([s for s in starts if s <= here], default=base)
+                if a.cmd == "callers" and t == target:
+                    f = syms.get((name, fn)) or syms.get(("EXE", fn))
+                    print("%-12s call at %08X in %08X %s" % (name, here, fn, f["name"] if f else ""))
+                if a.cmd == "callees" and fn == target:
+                    f = syms.get(("EXE", t)) or syms.get((name, t))
+                    print("%-12s %08X -> %08X %s" % (name, here, t, f["name"] if f else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
