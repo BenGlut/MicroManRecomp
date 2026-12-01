@@ -24,6 +24,7 @@ must keep the original size (same sectors).
 | Circuit recolour | `TRACK/GREENHOU.GT`, `clut-swap-rb` | wood and soil of the demo circuit turn blue |
 | Move an object | `TRACK/GREENHOU.GT`, `block-move --block 15 --dx 6940 --dy 4947 --dz 41` | the green planter stands on the start line at the countdown; racers drive onto it (its floor grid moved with it) |
 | Race camera | `TRACK/GREENHOU.GT`, `camera-zones --factor 1.8` | the camera is pulled back over the whole bench from the countdown on |
+| Handling | `TRACK/GREENHOU.GT`, `race-tuning --set speed=3360 --set accel=137` | racers' top speed 1701 -> 2552, acceleration and turn rate 69 -> 104; mean speed +23% over the first 15 s; one racer overshoots corners |
 | Add an object | `TRACK/GREENHOU.GT`, `box-add --at 16400 19300` | a new yellow and magenta box (a new chunk 0 block built from scratch) stands by the start line |
 | 8 MB RAM | `box-add --scatter 160 --size 160 160 120 --grow --big-heap` | 160 boxes (+135 KB): the heap moves above 2 MB, the race runs (crashes without `--big-heap`) |
 | Bigger file | `box-add ... --count 20 --step 260 900 --grow` | a 20-box slalom (+16,960 bytes): the file moves to the end of the track, its directory entry is patched, the race runs |

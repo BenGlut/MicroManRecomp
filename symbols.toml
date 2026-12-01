@@ -632,13 +632,13 @@ note = "wanted velocity +0x1E0 = heading direction in the floor plane (normal +0
 
 [[func]]
 pc = 0x80038F3C
-name = "RacerSetAnim"
+name = "RacerApplyTuning"
 segment = "EXE"
-subsystem = "animation"
-level = "named"
+subsystem = "race"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "(racer, anim) sets the motion parameters +0x114..+0x148 from the animation"
+note = "(racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot]"
 
 [[func]]
 pc = 0x8002E500
@@ -768,3 +768,32 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "Sqrt(self dot 0x8001A71C)"
+[[func]]
+pc = 0x80029910
+name = "RaceTuningLoad"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record, words) chunk 18 handler: 44 values converted in place by type (0x80065414: raw, /128, /360, x1000/4096, >>12), pointer at 0x80065440"
+
+[[func]]
+pc = 0x800299F8
+name = "RaceTuningDefault"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race settings pointer = built-in default record 0x80065364"
+
+[[func]]
+pc = 0x800395A4
+name = "RacerSetSpeedFactors"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2"

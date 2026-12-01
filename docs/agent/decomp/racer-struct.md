@@ -12,7 +12,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 |---|---|---|
 | +0x00 | 4 collision probe segments, stride 0x2C | `RacerProbeSegments`, every frame |
 | +0xCC | AI block ("A") | `AiAimRacingLine`, `AiSteerToTarget`, `RacerTrackNodeUpdate` |
-| +0x108 | motion block ("P"): speed, acceleration, heading | `RacerSpeedUpdate`; parameters from `RacerSetAnim` |
+| +0x108 | motion block ("P"): speed, acceleration, heading | `RacerSpeedUpdate`; parameters from `RacerApplyTuning` |
 | +0x45C.. | skeleton / model matrices: 3x3 s16 rotation (4096 = 1) + translation | animation code 0x8002491C, 0x80020280, 0x80020788 |
 
 ## Fields
@@ -34,16 +34,16 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0xF8 | s32 | A: distance to the target point | W `AiSteerToTarget` |
 | +0x108..+0x110 | 3 x s32 | P+0: force sum of this frame, cleared then filled by 0x80033320, 0x800B89D0, 0x800334B8, added to both velocities | C `RacerMotion` |
 | +0x114 | s32 | P+0x0C: speed scale (quartered when 0x8002FB10(4) is true) | C `RacerSpeedUpdate`, `RacerAiControl` |
-| +0x11C | s32 | P+0x14: animation speed parameter (?) | W `RacerSetAnim` |
+| +0x11C | s32 | P+0x14: base top speed after factors (copied to +0x114) | W `RacerApplyTuning` |
 | +0x120 | s32 | **P+0x18: speed** (about 1200-1400 cruising in the demo) | W `RacerSpeedUpdate`, `RacerMotion` |
 | +0x124 | s32 | P+0x1C: top-speed factor (top speed = FixMul(+0x114, +0x124)) | C `RacerSpeedUpdate` |
 | +0x128 | s32 | P+0x20: **grip limit**: below this velocity error the racer grips fully (demo 170-183) | W surface step 0x800932D4; C `RacerMotion` |
-| +0x12C, +0x130 | s32 | P+0x24, P+0x28: acceleration parameters | W `RacerSetAnim` |
+| +0x12C, +0x130 | s32 | P+0x24: settings[5] scaled (?), P+0x28: acceleration | W `RacerApplyTuning` |
 | +0x134 | s32 | P+0x2C: second top-speed factor (acceleration curve) | C `RacerSpeedUpdate` |
-| +0x13C | s16 | P+0x34: **turn rate**: max turn per logic frame = FixMul(turn rate, dt) (demo 69) | W `RacerSetAnim`; C `RacerTurn` |
+| +0x13C | s16 | P+0x34: **turn rate**: max turn per logic frame = FixMul(turn rate, dt) (demo 69) | W `RacerApplyTuning`; C `RacerTurn` |
 | +0x140 | s16 | P+0x38: last platform angle (moving floor) | C `RacerTurn` |
 | +0x144 | s32 | P+0x3C: **grip**: max velocity correction per frame while skidding (demo 148-159) | W surface step 0x800932D4; C `RacerMotion` |
-| +0x148 | s32 | P+0x40: animation parameter (?) | W `RacerSetAnim` |
+| +0x148 | s32 | P+0x40: animation parameter (?) | W `RacerApplyTuning` |
 | +0x13E | u16 | **P+0x36: heading** (0-4095); copied to the model's +0x10 | W `AiSteerToTarget`, 0x8008EFB0 |
 | +0x14C | s32 | P+0x44: deceleration when above the top speed | C `RacerSpeedUpdate` |
 | +0x150 | s32 | P+0x48: speed lost per frame while skidding (demo 40) | C `RacerMotion` |
@@ -122,10 +122,11 @@ switch movement mode (+0x368):
      speed += FixMul(P.accel * (4096 - speed*4096 / FixMul(P.scale, P.top2)) >> 12, dt)
 ```
 
-The acceleration fades as the speed nears the top speed. The parameters come from the current
-animation: `RacerSetAnim` 0x80038F3C is called with the straight or the turning animation of
-the character (table at [0x80065440] +0xA0 / +0xA4), the turning one when
-|wanted heading - heading| >= 226.
+The acceleration fades as the speed nears the top speed. The parameters come from the
+circuit's race settings (chunk 18, pointer at EXE 0x80065440): `RacerApplyTuning` 0x80038F3C
+scales them by the straight (+0xA0) or turning (+0xA4) factor, the turning one when
+|wanted heading - heading| >= 226, and by the racer's speed factor (EXE 0x80065D78[slot]).
+Details: `racer-physics.md` section 3.
 
 ## How the AI steers
 

@@ -1,4 +1,4 @@
-# Status (2026-11-30)
+# Status (2026-12-01)
 
 ## Proven in game (headless demo race, test copy; images in console/screenshots/reforged/)
 
@@ -13,9 +13,12 @@
 | 9 | Collision of an added object: racers blocked, top drivable | `box-add --at 16900 19650 --size 500 600 200` (vs `--no-collision`: they drive through) |
 | 11 | 8 MB RAM: 160 boxes (+135,680 bytes) race fine, circuit data at 0x80296B4C | `box-add --scatter 160 --size 160 160 120 --grow --big-heap` (without `--big-heap` the game crashes: out of heap) |
 | 12 | First decompiled game function running in game (C instead of MIPS) | package `mmr.decomp` (test copy regenerated with `mod_function_entry_funcs`), counters via `mod_cmd mmr_decomp_stats` |
+| 13 | Handling changed: base top speed and acceleration/turn rate x1.5 on GREENHOU: racer stats 1701/69 -> 2552/104 as computed, mean speed +23%, track distance +17% in the first 15 s of racing | `race-tuning --set speed=3360 --set accel=137` |
 | 10 | Bigger circuit file: 20-box slalom (+16,960 bytes, +16 sectors) | `box-add --at 16700 19350 --size 220 220 150 --count 20 --step 260 900 --grow` (file moved to the end of the track, directory patched) |
 
 ## Decoded and checked on all 41 circuits (unit tests in tools/tests)
+
+- Chunk 18 = race settings (44 values, converted at load): base top speed 1920-3840, acceleration/turn 91, AI speed factor 3112-4505.
 
 - MUNG containers: every file rebuilds byte-identical.
 - Chunk 0: block chain, headers, frames, coarse grid (every polygon in exactly one cell).
@@ -34,8 +37,8 @@
 
 ## Decompilation progress
 
-`python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 74 named,
-51 understood or better, 2 in C, 1 live (2026-12-01). Plan: `decomp/README.md`; game
+`python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 77 named,
+55 understood or better, 2 in C, 1 live (2026-12-01). Plan: `decomp/README.md`; game
 structure (main loop, states, overlays, race tree): `decomp/game-structure.md`; driving
 model (steering, grip, skid, bumps) and where to change the handling: `decomp/racer-physics.md`.
 

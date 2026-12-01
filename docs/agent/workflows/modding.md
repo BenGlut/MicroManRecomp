@@ -27,6 +27,7 @@ Netplay peers need identical mod states.
 | `model-scale` | `--part N --factor F` | scale one part of every character model |
 | `block-move` | `--block N ... --dx --dy --dz` | move whole circuit objects |
 | `camera-zones` | `--factor F --turn T` | race camera distance / yaw |
+| `race-tuning` | `--set speed=N --set accel=N --set ai=N` (or `--set 0-43=N`), game units | a circuit's race settings (chunk 18): top speed, acceleration and turn rate, AI speed factor |
 | `box-add` | `--at X Y --size W D H [--no-collision] [--count N --step DX DY] [--scatter N]` | new solid box object(s); with DX != 0 the boxes alternate between y and y + DY (slalom); `--scatter N` spreads N boxes on a grid around X Y, on a floor, 450+ units from the racing line |
 | `mung-identity` | | rebuild unchanged (sanity) |
 

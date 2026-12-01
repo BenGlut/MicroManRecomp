@@ -12,6 +12,7 @@ Rows below are `_chunk_rows`-style fixed records. Status: (C) from code, (P) pro
 | 6 | 16: {s16 x, y, z, u16 item, 8 x 0} | (P) pickups: bonus circuits 30 x item 0x1004 |
 | 11 | 20: {s16 x, y, z, s16 dx, dy, dz, u24 distance, u8 1 or 3, u16 0-1229, u16 0xCDCD} | (C partly) track markers; 0x8002A4B0 finds the marker for a distance (u24 at +12) |
 | 19 | {u16 size, 0, ?, keys} + keys {s16 x, y, z, 0} | (P) intro camera path |
-| 10, 12, 13, 15, 18, 22, 1, 2 | | open (12 = moving props, probable) |
+| 18 | 44 x s32, one record | (C) race settings, converted at load by 0x80029910 with the type table 0x80065414 (0 raw, 1 /128, 2 /360, 3 x1000/4096, 4 >>12). Known: [1] base top speed (x128 on disc; 1920-3840), [4] acceleration and turn rate (x360; 91), [35] AI speed factor (raw, 4096 = 1; 3112-4505). Default record in the EXE at 0x80065364. Edit: `make_mod --edit race-tuning` |
+| 10, 12, 13, 15, 22, 1, 2 | | open (12 = moving props, probable) |
 
 Registration globals (pointer, count) are listed in CODEMAP.md.

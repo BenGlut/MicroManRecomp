@@ -62,7 +62,7 @@ RaceUpdate 0x800A3E1C
         AI mode +0xF6: AiAimRacingLine 0x8008E340 -> AiSteerToTarget 0x8008E050,
                        follow racer / side point / object / callback +0x3C4
         0x80093ED4, RacerSpeedUpdate 0x8008FC5C
-        RacerSetAnim 0x80038F3C (straight/turn) or 0x8008E864
+        RacerApplyTuning 0x80038F3C (straight/turn) or 0x8008E864
         RacerTurn 0x8008EFB0, 0x800915C8, RacerTrackNodeUpdate 0x8008FA38,
         RacerHeadingVector 0x8008DEF0, 0x8008EDB0 (safe point?), 0x8003976C
       else: RacerHumanControl(racer, player) 0x80090F3C  (same steps, input from PadAction)

@@ -106,6 +106,20 @@ class Disc(unittest.TestCase):
                     self.assertTrue(2000 <= math.hypot(a, b) <= 12000)
                     self.assertTrue(0 < math.degrees(math.atan2(a, b)) < 90)
 
+    def test_race_settings_every_circuit(self):
+        for p in circuits():
+            for entry in mung.parse(read(p), p)["blocks"]:
+                rows = [c for c in mung.data_chunks(entry[2]) if c[0] == 18]
+                with self.subTest(p):
+                    self.assertEqual([(c[1], c[3]) for c in rows], [(44, 12 + 44 * 4)])
+                    raw = struct.unpack_from("<44i", entry[2], rows[0][2] + 12)
+                    game = [make_mod.tuning_to_game(v, k) for v, k in zip(raw, make_mod.TUNING_TYPES)]
+                    self.assertTrue(1000 <= game[1] <= 5000)          # base top speed
+                    self.assertEqual(game[4], 91)                     # acceleration / turn rate
+                    self.assertTrue(2048 <= game[35] <= 8192)        # AI speed factor
+                    for v, k in zip(game, make_mod.TUNING_TYPES):     # writable back exactly
+                        self.assertEqual(make_mod.tuning_to_game(make_mod.tuning_to_disc(v, k), k), v)
+
     def test_function_inventory(self):
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
         import funcs
@@ -191,6 +205,19 @@ class Mods(unittest.TestCase):
         a = mm_model._chunk_rows(new["blocks"][0][2], 5, 8, "<hhHH")
         b = mm_model._chunk_rows(old["blocks"][0][2], 5, 8, "<hhHH")
         self.assertEqual([r[0] for r in a], [round(r[0] * 1.8) for r in b])
+
+    def test_race_tuning(self):
+        new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "race-tuning",
+                              "--set", "speed=3360", "--set", "accel=137", "--set", "ai=4096")
+        for nb, ob in zip(new["blocks"], old["blocks"]):          # both copies of the data
+            n = [c for c in mung.data_chunks(nb[2]) if c[0] == 18][0]
+            o = [c for c in mung.data_chunks(ob[2]) if c[0] == 18][0]
+            nv = struct.unpack_from("<44i", nb[2], n[2] + 12)
+            ov = struct.unpack_from("<44i", ob[2], o[2] + 12)
+            game = [make_mod.tuning_to_game(v, k) for v, k in zip(nv, make_mod.TUNING_TYPES)]
+            self.assertEqual((game[1], game[4], game[35]), (3360, 137, 4096))
+            self.assertEqual([i for i in range(44) if nv[i] != ov[i]], [1, 4, 35])   # nothing else
+            self.assertEqual(len(nb[2]), len(ob[2]))
 
     def test_circuit_recolour(self):
         new, old = self.build("/MANIACS/TRACK/GREENHOU.GT", "--edit", "clut-swap-rb")

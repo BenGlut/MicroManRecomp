@@ -57,6 +57,7 @@ Only "understood" and above count as done.
 | 1 | Main loop, state and overlay tables, racer table, race tree (`game-structure.md`) | 51 named, 29 understood |
 | 2 | Inside `RacerUpdate`: AI (racing line, jitter, 6 modes), speed curve, heading, laps, input action layer; ~70 racer fields (`racer-struct.md`), write-trace tool `fields.py` | 67 named, 43 understood |
 | 3 | Driving model: turning, grip and skid, locomotion states, move modes from actions, racer-vs-racer bumps and knocks (`racer-physics.md`) | 74 named, 51 understood |
+| 3b | In-game test: race settings (chunk 18) found and editable (`race-tuning`), handling changed and measured | 77 named, 55 understood |
 
 Next in batch order: `RacerVsVolumes` 0x8008746C (world collision response, 9 KB), the force
 functions 0x80033320 / 0x800B89D0 / 0x800334B8, locomotion states 1, 2, 4, 6-9, then the

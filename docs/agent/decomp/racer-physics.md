@@ -45,8 +45,19 @@ towards a fixed heading; it is set from the analog option (0x80039650, 0x800366B
 
 Speed +0x120 rises towards `top = FixMul(P.scale +0x114, P.top +0x124)` with an acceleration
 that fades near the top, and drops by P.decel +0x14C per dt above it (`racer-struct.md`).
-The parameters come from the animation (`RacerSetAnim` 0x80038F3C): demo values scale 1701,
-top 4096, accel 69, decel 163, turn rate 69.
+The parameters come from the circuit's race settings (chunk 18, `formats/tables.md`), applied
+every frame by `RacerApplyTuning(racer, factor)` 0x80038F3C:
+
+```
+scale +0x114 = settings[1] (base top speed) * factor * playerFactor     // also +0x11C
+accel +0x130 = turnRate +0x13C = settings[4] * factor * playerFactor
++0x12C = settings[5] * factor * playerFactor;  +0x148 = settings[6] * 2 * factor * playerFactor
+factor = settings[40] (straight, 3276) or settings[41] (turning, 2867), adjusted per player
+playerFactor = EXE 0x80065D78[slot]: 4096, or settings[35] (AI speed factor) for AI racers in
+               game mode 2 (+409 with option 7), set at race start by 0x800395A4
+```
+
+Demo (GREENHOU, all AI): scale 1701, top 4096, accel 69, decel 163, turn rate 69.
 
 ## 4. Velocity and grip (`RacerMotion` 0x800971F0)
 
@@ -101,9 +112,10 @@ surface (grip values for the next frame) -> model. Then `RaceUpdate`: pairs, lap
 
 | Want | Field or code |
 |---|---|
-| faster / slower racers | P.scale +0x114 or P.top +0x124 (from `RacerSetAnim`'s animation table) |
-| quicker acceleration | P.accel +0x130 |
-| sharper steering | P.turnRate +0x13C |
+| faster / slower racers | `make_mod --edit race-tuning --set speed=N` (per circuit; proven: x1.5 gives +23% mean speed) |
+| quicker acceleration and sharper steering | `--set accel=N` (one value drives both) |
+| stronger / weaker AI | `--set ai=N` (4096 = same as the player) |
+| one racer only (handicap) | EXE 0x80065D78[slot] after race start (proven live: x2 doubles its stats; the AI then overshoots corners) |
 | more or less drift | grip limit +0x128 and grip +0x144 (surface step 0x800932D4, materials) |
 | softer racer bumps | radius +0x160, bump threshold 700/1800 at 0x8008CEF0 |
 

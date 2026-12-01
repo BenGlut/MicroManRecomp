@@ -140,6 +140,14 @@
 #define PSX_FN_CellProgressState 0x800296DCu
 #define func_800296DC CellProgressState  /* alias */
 
+/* confirmed: (record, words) chunk 18 handler: 44 values converted in place by type (0x80065414: raw, /128, /360, x1000/4096, >>12), pointer at 0x80065440 */
+#define PSX_FN_RaceTuningLoad 0x80029910u
+#define func_80029910 RaceTuningLoad  /* alias */
+
+/* confirmed: race settings pointer = built-in default record 0x80065364 */
+#define PSX_FN_RaceTuningDefault 0x800299F8u
+#define func_800299F8 RaceTuningDefault  /* alias */
+
 /* confirmed: register chunk 11 */
 #define PSX_FN_MarkersSet 0x8002A474u
 #define func_8002A474 MarkersSet  /* alias */
@@ -164,13 +172,17 @@
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
 
-/* confirmed: (racer, anim) sets the motion parameters +0x114..+0x148 from the animation */
-#define PSX_FN_RacerSetAnim 0x80038F3Cu
-#define func_80038F3C RacerSetAnim  /* alias */
+/* confirmed: (racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot] */
+#define PSX_FN_RacerApplyTuning 0x80038F3Cu
+#define func_80038F3C RacerApplyTuning  /* alias */
 
 /* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
 #define PSX_FN_RacerSetMoveMode 0x80039204u
 #define func_80039204 RacerSetMoveMode  /* alias */
+
+/* confirmed: (aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2 */
+#define PSX_FN_RacerSetSpeedFactors 0x800395A4u
+#define func_800395A4 RacerSetSpeedFactors  /* alias */
 
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu

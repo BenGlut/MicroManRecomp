@@ -29,6 +29,11 @@ Edits (all keep the file size, so the overlay covers the same sectors):
                  grid cell, double-sided coloured quads, a one-cell floor copied from the
                  floor below, a collision volume over its top unless --no-collision).
                  Must fit in the data block's sector padding.
+  race-tuning    a circuit's race settings: chunk 18, 44 s32 stored in disc units and
+                 converted at load (0x80029910, type table 0x80065414). --set NAME=VALUE
+                 (repeatable, game units): speed (base top speed, 2240 on GREENHOU),
+                 accel (acceleration and turn rate, 91), ai (AI speed factor, 4096 = 1.0,
+                 3112 on GREENHOU), or a field index 0-43. Effects: decomp/racer-physics.md
   mung-identity  unpack + repack only (proves an unchanged rebuild boots)
 
 --grow lets an edited file get bigger: it is written at the end of the data track (over the
@@ -291,6 +296,44 @@ def camera_zones(data, factor, turn):
             struct.pack_into("<hhHH", out, q, a, b, (yaw + turn) & 0xFFFF, pad)
             n += 1
     return bytes(out), n
+
+
+# chunk 18 (race settings): conversion applied by the game at load, per field (0x80065414)
+TUNING_TYPES = [1, 1, 0, 1, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 2, 0,
+                2, 0, 3, 0, 3, 3, 0, 0, 3, 0, 3, 0, 0, 0, 0, 0, 0, 0, 4, 4]
+TUNING_NAMES = {"speed": 1, "accel": 4, "ai": 35}
+
+
+def tuning_to_game(v, kind):
+    if kind == 1:
+        return (v << 5) >> 12
+    if kind == 2:
+        return int(v / 360)
+    if kind == 3:
+        return (v * 1000) >> 12
+    if kind == 4:
+        return v >> 12
+    return v
+
+
+def tuning_to_disc(v, kind):
+    disc = {1: v * 128, 2: v * 360, 3: -(-v * 4096 // 1000), 4: v << 12}.get(kind, v)
+    assert tuning_to_game(disc, kind) == v, (v, kind)
+    return disc
+
+
+def race_tuning(data, sets):
+    """sets: {field index: value in game units}. Returns (data, [(index, old, new)])."""
+    out, changes = bytearray(data), []
+    for t, cnt, off, ln in mung.data_chunks(data):
+        if t != 18 or cnt != 44:
+            continue
+        for i, v in sorted(sets.items()):
+            q = off + 12 + 4 * i
+            old = tuning_to_game(struct.unpack_from("<i", out, q)[0], TUNING_TYPES[i])
+            struct.pack_into("<i", out, q, tuning_to_disc(v, TUNING_TYPES[i]))
+            changes.append((i, old, v))
+    return bytes(out), changes
 
 
 def floor_below(data, x, y, z):
@@ -646,7 +689,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--track1", required=True, help="the disc's data track (.bin, MODE2/2352)")
     ap.add_argument("--file", required=True, help="path on the disc, e.g. /MANIACS/DATA/FE.MNG")
-    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "box-add", "mung-identity"])
+    ap.add_argument("--edit", required=True, choices=["vram-swap-rb", "clut-swap-rb", "model-scale", "block-move", "camera-zones", "box-add", "race-tuning", "mung-identity"])
     ap.add_argument("--at", type=int, nargs=2, metavar=("X", "Y"), help="box-add: corner")
     ap.add_argument("--size", type=int, nargs=3, metavar=("W", "D", "H"), default=(500, 500, 300))
     ap.add_argument("--no-collision", action="store_true", help="box-add: no collision volume")
@@ -660,6 +703,8 @@ def main(argv=None):
     ap.add_argument("--grow", action="store_true",
                     help="allow a bigger file: it is moved to the end of the data track")
     ap.add_argument("--turn", type=int, default=0, help="camera-zones: yaw added (4096 = turn)")
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
+                    help="race-tuning: field (speed, accel, ai or 0-43) = value in game units")
     ap.add_argument("--block", type=int, action="append", default=[], help="block-move: block index")
     ap.add_argument("--dx", type=int, default=0)
     ap.add_argument("--dy", type=int, default=0)
@@ -723,6 +768,27 @@ def main(argv=None):
         if not total:
             raise SystemExit("no camera zone (chunk 5) in %s" % a.file)
         note = "%d camera zones: distance x%.2f, yaw %+d" % (total, a.factor, a.turn)
+    elif a.edit == "race-tuning":
+        sets = {}
+        for kv in a.set:
+            k, _, v = kv.partition("=")
+            i = TUNING_NAMES.get(k, None)
+            if i is None:
+                if not k.isdigit() or not 0 <= int(k) < 44:
+                    raise SystemExit("race-tuning: unknown field %r (speed, accel, ai or 0-43)" % k)
+                i = int(k)
+            sets[i] = int(v)
+        if not sets:
+            raise SystemExit("race-tuning needs --set NAME=VALUE")
+        changes = []
+        for b in blocks:
+            b[2], c = race_tuning(b[2], sets)
+            changes += c
+        if not changes:
+            raise SystemExit("no race settings (chunk 18) in %s" % a.file)
+        names = {v: k for k, v in TUNING_NAMES.items()}
+        note = "race settings in %d place(s): %s" % (len(changes) // len(sets), ", ".join(
+            "%s %d -> %d" % (names.get(i, str(i)), old, new) for i, old, new in changes[:len(sets)]))
     elif a.edit == "box-add":
         if not a.at:
             raise SystemExit("box-add needs --at X Y")
