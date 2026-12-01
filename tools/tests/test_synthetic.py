@@ -165,5 +165,32 @@ class Container(unittest.TestCase):
         self.assertEqual(mung.build(m["version"], m["blocks"], m["tiles"], m["slack"]), bytes(built))
 
 
+class FieldTrace(unittest.TestCase):
+    def test_summary(self):
+        import contextlib, io, json, tempfile
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import fields
+        base = 0x8015D9F0
+        writes = [[base + 0x120, 4, 1300 + k, 0x8008FC5C, 0x800903A4, k, 0x8008EC98] for k in range(5)]
+        writes.append([base + 0x13E, 2, 0xFFFF, 0x80049000, 0x80049010, 0, 0x8008E1A0])   # SDK copy
+        writes.append([base + 0xDC4, 4, 1, 0x8008FC5C, 0x800903A4, 0, 0])                   # next racer
+        samples = [{"t": 0, "racers": [bytes(0xDC4).hex()]}]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump({"racers": [base, 0, 0, 0, 0, 0, 0, 0], "slot": 0, "size": 0xDC4,
+                       "samples": samples, "writes": writes}, fh)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            fields.main(["summary", fh.name, "--no-disc"])
+        os.unlink(fh.name)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 2)                       # the next racer's write is ignored
+        self.assertTrue(lines[0].startswith("+120 w4  n=5"))
+        self.assertIn("min 1300", lines[0])
+        self.assertIn("max 1304", lines[0])
+        self.assertTrue(lines[1].startswith("+13E w2"))
+        self.assertIn("min -1", lines[1])                     # stored as a signed half
+        self.assertIn("8008E1A0", lines[1])                   # credited to the caller of the copy
+
+
 if __name__ == "__main__":
     unittest.main()

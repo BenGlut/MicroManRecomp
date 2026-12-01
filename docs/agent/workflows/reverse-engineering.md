@@ -36,6 +36,20 @@ python3 tools/re/trace.py summary out/t.json --racers
 
 Filter addresses are virtual (0x8...). EXE library code is logged per block, so helpers show
 several "functions". This is how `RacerUpdate` was found (the static graph had no path).
+
+Which function writes which field of a structure (here a racer, 0xDC4 bytes): the debug
+server's RAM-write trace keeps, for every store in a range, the function, pc, value and frame.
+
+```bash
+python3 tools/re/fields.py run <test-copy> out/f --seconds 3          # racer 0, ~64 logic frames
+python3 tools/re/fields.py summary out/f.json --only-changing
+```
+
+One line per field (offset, store width): writers (pc@function and name), value range,
+samples. Stores done by BIOS/SDK copies are credited to the game code that called them. The
+dump returns at most 2048 entries per call, so it pages frame by frame. This is how most of
+`decomp/racer-struct.md` was filled; confirm each guess in the writer's code.
+
 Note: `mips.py` reads the overlay first for addresses in the overlay slots (the EXE image
 reserves that range as zeros).
 

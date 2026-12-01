@@ -222,13 +222,13 @@ note = "register chunk 9"
 
 [[func]]
 pc = 0x800294C4
-name = "RacingLineNode"
+name = "NodeGet"
 segment = "EXE"
-subsystem = "race"
+subsystem = "track"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "chunk 9 node by index (20 bytes)"
+note = "(i) racing-line node pointer: base 0x80065350, count 0x80065354, 20-byte nodes (chunk 9); null when out of range"
 
 [[func]]
 pc = 0x80029504
@@ -445,10 +445,10 @@ pc = 0x800982D4
 name = "RacerUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "(slot) one racer per frame: control chain 0x8008E9EC, collisions 0x8008BFC8, floor, surface (traced in game)"
+note = "(slot) per racer per logic frame: probes, side points, AI or human control, collide, motion, floor, surface, model, events (racer-struct.md, game-structure.md)"
 
 [[func]]
 pc = 0x800B78DC
@@ -492,13 +492,13 @@ note = "same, fn+12; default 0x8002432C when no function"
 
 [[func]]
 pc = 0x8008E9EC
-name = "RacerControl"
+name = "RacerAiControl"
 segment = "GAME.BIN"
-subsystem = "race"
-level = "named"
+subsystem = "ai"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "per-racer chain: calls ~10 steps (0x8008E340 ... 0x8008EDB0); indirect call through racer +0x3C4"
+note = "AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress"
 
 [[func]]
 pc = 0x8008BFC8
@@ -512,30 +512,190 @@ note = "per-racer collision step: RacerVsVolumes, floor checks (traced)"
 
 [[func]]
 pc = 0x800971F0
-name = "RacerStep971F0"
+name = "RacerMotion"
 segment = "GAME.BIN"
 subsystem = "race"
 level = "named"
 emit = false
 status = "guessed"
-note = "per-racer step called by RacerUpdate (role to read)"
+note = "writes the velocity +0x1D4 and speed +0x120; large (1081 instructions), to read"
 
 [[func]]
 pc = 0x8009250C
-name = "RacerStep9250C"
+name = "RacerProbeSegments"
 segment = "GAME.BIN"
-subsystem = "race"
-level = "named"
+subsystem = "collision"
+level = "understood"
 emit = false
-status = "guessed"
-note = "first step of RacerUpdate (role to read)"
+status = "confirmed"
+note = "rebuilds the 4 collision probe segments at racer +0x00 (stride 0x2C) from position and heading (write trace)"
 
 [[func]]
 pc = 0x8009234C
-name = "RacerStep9234C"
+name = "RacerSidePoints"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "left/right points (-200/+200, 0, 0) turned by the heading, + position >> 5, at +0x3D8/+0x3E4"
+
+[[func]]
+pc = 0x80090F3C
+name = "RacerHumanControl"
 segment = "GAME.BIN"
 subsystem = "race"
 level = "named"
 emit = false
-status = "guessed"
-note = "second step of RacerUpdate (role to read)"
+status = "confirmed"
+note = "(racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl"
+
+[[func]]
+pc = 0x8008E58C
+name = "RacerNearbyRacers"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "named"
+emit = false
+status = "confirmed"
+note = "racer-vs-racer: flags +0x31C bits 1, 25-27 per probe touched, +0x320 bit 5; random AI attack (+0x35C = -1600)"
+
+[[func]]
+pc = 0x8008E340
+name = "AiAimRacingLine"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget"
+
+[[func]]
+pc = 0x8008E050
+name = "AiSteerToTarget"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0)"
+
+[[func]]
+pc = 0x8008FC5C
+name = "RacerSpeedUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects"
+
+[[func]]
+pc = 0x8008FA38
+name = "RacerTrackNodeUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234"
+
+[[func]]
+pc = 0x800A2044
+name = "RacerProgressUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "track distance +0x230 via NodeTrackDistance; last 30% -> first 30% of the lap = line crossed (bit 11), RacerLapDone"
+
+[[func]]
+pc = 0x800A1928
+name = "RacerLapDone"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "lap time = now - +0x238, last +0x23C, best +0x240, lap number +0x25A, records at EXE 0x80065A0C"
+
+[[func]]
+pc = 0x8008DEF0
+name = "RacerHeadingVector"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed"
+
+[[func]]
+pc = 0x80038F3C
+name = "RacerSetAnim"
+segment = "EXE"
+subsystem = "animation"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(racer, anim) sets the motion parameters +0x114..+0x148 from the animation"
+
+[[func]]
+pc = 0x8002E500
+name = "PadAction"
+segment = "EXE"
+subsystem = "input"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, action, edge) action table 21 bytes per player at 0x80076348, previous frame 0x80076308; edge = only on change"
+
+[[func]]
+pc = 0x8002E8F4
+name = "PadConfig"
+segment = "EXE"
+subsystem = "input"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) controller config: table 0x80076488[4 * 0x80076428[player]] +2"
+
+[[func]]
+pc = 0x80019CC0
+name = "FixMul"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "a*b >> 12 (64-bit product)"
+
+[[func]]
+pc = 0x80019CDC
+name = "FixDiv"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "a * (2^24 / b) >> 12 = a*4096/b"
+
+[[func]]
+pc = 0x80019D20
+name = "Sqrt"
+segment = "EXE"
+subsystem = "math"
+level = "named"
+emit = false
+status = "confirmed"
+note = "integer square root (GTE leading-zero count + table)"
+
+[[func]]
+pc = 0x8002958C
+name = "NodeTrackDistance"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node, pos) node distance (+12) minus |node - pos|, wrapped to the lap length 0x80065358"

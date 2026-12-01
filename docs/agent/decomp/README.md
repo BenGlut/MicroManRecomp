@@ -50,6 +50,17 @@ Only "understood" and above count as done.
 6. **Menus and progression**: FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, save data.
 7. Remaining engine functions, then sound and the rest.
 
+## Batches done
+
+| Batch | Result | Progress after |
+|---|---|---|
+| 1 | Main loop, state and overlay tables, racer table, race tree (`game-structure.md`) | 51 named, 29 understood |
+| 2 | Inside `RacerUpdate`: AI (racing line, jitter, 6 modes), speed curve, heading, laps, input action layer; ~70 racer fields (`racer-struct.md`), write-trace tool `fields.py` | 67 named, 43 understood |
+
+Next in batch order: `RacerMotion` 0x800971F0 (velocity, 1081 instructions), 0x8008EFB0
+(heading/turning), `RacerHumanControl` actions -> steering, `RacerCollide` response, then the
+item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch).
+
 ## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
 
 1. `funcs.py callees` / `callers` to place it; `mips.py dis` to read it.

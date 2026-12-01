@@ -46,22 +46,43 @@ Slot 0 loads at 0x80084B40, slot 1 at 0x800C1B60 (`aot/overlays.json`).
   weapons, props): to decode next.
 - Generic object system: type table at 0x800C0468 (16-byte rows {?, fnA, fnB, fnC}, < 100
   types, only 6 filled during the demo), type at object +0xC, dispatched by `ObjTypeCallA/B/C`.
-- Per-racer update, from an in-game trace (`tools/re/trace.py`):
+- Per-racer update, from an in-game trace (`tools/re/trace.py`) and the write trace of the racer
+  fields (`tools/re/fields.py`); fields in `racer-struct.md`:
 
 ```
 RaceUpdate 0x800A3E1C
-  RacerUpdate(slot) 0x800982D4            once per racer per logic frame
-    0x8009250C, 0x8009234C                first steps (to read)
-    RacerControl 0x8008E9EC               calls 0x8008E58C, 0x8008E340, 0x80093ED4, 0x8008FC5C,
-                                          0x8008E864, 0x8008EFB0, 0x800915C8, 0x8008FA38,
-                                          0x8008DEF0, 0x8008EDB0; indirect call via racer +0x3C4
-    0x800971F0                            (calls 0x80093DF0, 0x800B89D0)
-    RacerCollide 0x8008BFC8               RacerVsVolumes 0x8008746C -> BspWalk, ContactNormal
-    RacerFloorUpdate 0x80094010
-    RacerSurfaceUpdate 0x80093470         0x80093FD4, 0x80092EBC, 0x800932D4, 0x80093688
-    0x800B3DA4, 0x800A2D88
-RaceDraw 0x800A40E8                       0x80096D08 (per racer), 0x80099A00, 0x800B6668 ...
+  RacerUpdate(slot) 0x800982D4             once per racer per logic frame
+    PadConfig(player) 0x8002E8F4 -> +0x36B
+    if (flags & 0x140) == 0x40:            racing
+      RacerProbeSegments 0x8009250C        4 collision probe segments at +0x00
+      RacerSidePoints 0x8009234C           left/right points +0x3D8/+0x3E4
+      if flags bit 0: RacerAiControl 0x8008E9EC          (AI)
+        RacerNearbyRacers 0x8008E58C       racer-vs-racer flags, AI attack
+        AI mode +0xF6: AiAimRacingLine 0x8008E340 -> AiSteerToTarget 0x8008E050,
+                       follow racer / side point / object / callback +0x3C4
+        0x80093ED4, RacerSpeedUpdate 0x8008FC5C
+        RacerSetAnim 0x80038F3C (straight/turn) or 0x8008E864
+        0x8008EFB0 (heading), 0x800915C8, RacerTrackNodeUpdate 0x8008FA38,
+        RacerHeadingVector 0x8008DEF0, 0x8008EDB0 (safe point?), 0x8003976C
+      else: RacerHumanControl(racer, player) 0x80090F3C  (same steps, input from PadAction)
+      RacerCollide 0x8008BFC8              unless +0x320 bit 8; RacerVsVolumes -> BspWalk
+      bump sound 0x800B3B70 from the distance to the contact
+      RacerMotion 0x800971F0, 0x80034DBC   velocity, skipped on trigger 3
+    RacerFloorUpdate 0x80094010, RacerSurfaceUpdate 0x80093470
+    0x80037920, 0x80038B38                 model / animation
+    events under the racer 0x80029D48 (1-21) when +0x320 bit 17
+    0x8009DDDC(slot), 0x800A2D88
+  RacerProgressUpdate 0x800A2044 -> RacerLapDone 0x800A1928     (track distance, laps)
+RaceDraw 0x800A40E8                        0x80096D08 (per racer), 0x80099A00, 0x800B6668 ...
 ```
+
+- Input goes through an action layer, not raw buttons: `PadAction(player, action, edge)`
+  0x8002E500 reads a 21-byte action table per player at 0x80076348 (previous frame at
+  0x80076308); `RacerHumanControl` asks for actions 2, 3, 4, 9, 10, 11 and analog values
+  (0x8002E720). Remapping controls = changing the table that fills these actions.
+- Fixed-point helpers (EXE): `FixMul` 0x80019CC0 (a*b>>12), `FixDiv` 0x80019CDC (a*4096/b),
+  `Sqrt` 0x80019D20; SDK `ratan2` 0x80049EC8, `rand` 0x8004A09C. Sine table: 4096 s16 at
+  0x80017CC0 (cos = index + 1024).
 
   The logic runs at a fraction of the video rate (about 4 logic frames for 15 video frames in
   the debug build).

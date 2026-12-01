@@ -13,6 +13,7 @@
 | `symbols.toml` → `psx_symbols.h` | Names, segment, subsystem and level of every identified function (`tools/sync_symbols.py`) |
 | `tools/re/callgraph.py` | Static call graph EXE + one overlay: `path A B`, `tree A`, `reach A --refs GLOBAL` |
 | `tools/re/trace.py` | In-game function trace (debug-tools build): which functions run, callers, racer arguments |
+| `tools/re/fields.py` | In-game write trace of one racer: which function writes each field, value ranges (debug-tools build) |
 | `tools/re/testgame.py` | Test copy, enable mods, headless demo race with screenshots / RAM dump, PNG tiling |
 | `tools/tests/test_synthetic.py` | Tests on a circuit built in memory (no game data) |
 | `tools/tests/test_disc.py` | Tests on the player's disc: all files, all circuits, every edit |

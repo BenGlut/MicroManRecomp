@@ -4,6 +4,18 @@
  */
 #pragma once
 
+/* confirmed: a*b >> 12 (64-bit product) */
+#define PSX_FN_FixMul 0x80019CC0u
+#define func_80019CC0 FixMul  /* alias */
+
+/* confirmed: a * (2^24 / b) >> 12 = a*4096/b */
+#define PSX_FN_FixDiv 0x80019CDCu
+#define func_80019CDC FixDiv  /* alias */
+
+/* confirmed: integer square root (GTE leading-zero count + table) */
+#define PSX_FN_Sqrt 0x80019D20u
+#define func_80019D20 Sqrt  /* alias */
+
 /* confirmed: point * MATRIX + translation (GTE), used everywhere */
 #define PSX_FN_MatrixApply 0x8001A7C0u
 #define func_8001A7C0 MatrixApply  /* alias */
@@ -88,13 +100,17 @@
 #define PSX_FN_RacingLineSet 0x80029474u
 #define func_80029474 RacingLineSet  /* alias */
 
-/* confirmed: chunk 9 node by index (20 bytes) */
-#define PSX_FN_RacingLineNode 0x800294C4u
-#define func_800294C4 RacingLineNode  /* alias */
+/* confirmed: (i) racing-line node pointer: base 0x80065350, count 0x80065354, 20-byte nodes (chunk 9); null when out of range */
+#define PSX_FN_NodeGet 0x800294C4u
+#define func_800294C4 NodeGet  /* alias */
 
 /* confirmed: racing-line node under a point (floor byte 2) */
 #define PSX_FN_RacingNodeAt 0x80029504u
 #define func_80029504 RacingNodeAt  /* alias */
+
+/* confirmed: (node, pos) node distance (+12) minus |node - pos|, wrapped to the lap length 0x80065358 */
+#define PSX_FN_NodeTrackDistance 0x8002958Cu
+#define func_8002958C NodeTrackDistance  /* alias */
 
 /* confirmed: node of a cell + progress flag */
 #define PSX_FN_CellRacingNode 0x8002963Cu
@@ -123,6 +139,18 @@
 /* confirmed: chunk 14 material record by index */
 #define PSX_FN_MaterialGet 0x8002A678u
 #define func_8002A678 MaterialGet  /* alias */
+
+/* confirmed: (player, action, edge) action table 21 bytes per player at 0x80076348, previous frame 0x80076308; edge = only on change */
+#define PSX_FN_PadAction 0x8002E500u
+#define func_8002E500 PadAction  /* alias */
+
+/* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2 */
+#define PSX_FN_PadConfig 0x8002E8F4u
+#define func_8002E8F4 PadConfig  /* alias */
+
+/* confirmed: (racer, anim) sets the motion parameters +0x114..+0x148 from the animation */
+#define PSX_FN_RacerSetAnim 0x80038F3Cu
+#define func_80038F3C RacerSetAnim  /* alias */
 
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
@@ -160,21 +188,49 @@
 #define PSX_FN_RacerCollide 0x8008BFC8u
 #define func_8008BFC8 RacerCollide  /* alias */
 
+/* confirmed: wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed */
+#define PSX_FN_RacerHeadingVector 0x8008DEF0u
+#define func_8008DEF0 RacerHeadingVector  /* alias */
+
+/* confirmed: wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0) */
+#define PSX_FN_AiSteerToTarget 0x8008E050u
+#define func_8008E050 AiSteerToTarget  /* alias */
+
+/* confirmed: target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget */
+#define PSX_FN_AiAimRacingLine 0x8008E340u
+#define func_8008E340 AiAimRacingLine  /* alias */
+
 /* guessed: uses FloorDirection when the trigger code is 31 */
 #define PSX_FN_RacerRespawnFacing 0x8008E488u
 #define func_8008E488 RacerRespawnFacing  /* alias */
 
-/* confirmed: per-racer chain: calls ~10 steps (0x8008E340 ... 0x8008EDB0); indirect call through racer +0x3C4 */
-#define PSX_FN_RacerControl 0x8008E9ECu
-#define func_8008E9EC RacerControl  /* alias */
+/* confirmed: racer-vs-racer: flags +0x31C bits 1, 25-27 per probe touched, +0x320 bit 5; random AI attack (+0x35C = -1600) */
+#define PSX_FN_RacerNearbyRacers 0x8008E58Cu
+#define func_8008E58C RacerNearbyRacers  /* alias */
 
-/* guessed: second step of RacerUpdate (role to read) */
-#define PSX_FN_RacerStep9234C 0x8009234Cu
-#define func_8009234C RacerStep9234C  /* alias */
+/* confirmed: AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress */
+#define PSX_FN_RacerAiControl 0x8008E9ECu
+#define func_8008E9EC RacerAiControl  /* alias */
 
-/* guessed: first step of RacerUpdate (role to read) */
-#define PSX_FN_RacerStep9250C 0x8009250Cu
-#define func_8009250C RacerStep9250C  /* alias */
+/* confirmed: racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234 */
+#define PSX_FN_RacerTrackNodeUpdate 0x8008FA38u
+#define func_8008FA38 RacerTrackNodeUpdate  /* alias */
+
+/* confirmed: speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects */
+#define PSX_FN_RacerSpeedUpdate 0x8008FC5Cu
+#define func_8008FC5C RacerSpeedUpdate  /* alias */
+
+/* confirmed: (racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl */
+#define PSX_FN_RacerHumanControl 0x80090F3Cu
+#define func_80090F3C RacerHumanControl  /* alias */
+
+/* confirmed: left/right points (-200/+200, 0, 0) turned by the heading, + position >> 5, at +0x3D8/+0x3E4 */
+#define PSX_FN_RacerSidePoints 0x8009234Cu
+#define func_8009234C RacerSidePoints  /* alias */
+
+/* confirmed: rebuilds the 4 collision probe segments at racer +0x00 (stride 0x2C) from position and heading (write trace) */
+#define PSX_FN_RacerProbeSegments 0x8009250Cu
+#define func_8009250C RacerProbeSegments  /* alias */
 
 /* confirmed: trigger code and material under the racer (+0x374, +0x375) */
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
@@ -184,13 +240,21 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
-/* guessed: per-racer step called by RacerUpdate (role to read) */
-#define PSX_FN_RacerStep971F0 0x800971F0u
-#define func_800971F0 RacerStep971F0  /* alias */
+/* guessed: writes the velocity +0x1D4 and speed +0x120; large (1081 instructions), to read */
+#define PSX_FN_RacerMotion 0x800971F0u
+#define func_800971F0 RacerMotion  /* alias */
 
-/* confirmed: (slot) one racer per frame: control chain 0x8008E9EC, collisions 0x8008BFC8, floor, surface (traced in game) */
+/* confirmed: (slot) per racer per logic frame: probes, side points, AI or human control, collide, motion, floor, surface, model, events (racer-struct.md, game-structure.md) */
 #define PSX_FN_RacerUpdate 0x800982D4u
 #define func_800982D4 RacerUpdate  /* alias */
+
+/* confirmed: lap time = now - +0x238, last +0x23C, best +0x240, lap number +0x25A, records at EXE 0x80065A0C */
+#define PSX_FN_RacerLapDone 0x800A1928u
+#define func_800A1928 RacerLapDone  /* alias */
+
+/* confirmed: track distance +0x230 via NodeTrackDistance; last 30% -> first 30% of the lap = line crossed (bit 11), RacerLapDone */
+#define PSX_FN_RacerProgressUpdate 0x800A2044u
+#define func_800A2044 RacerProgressUpdate  /* alias */
 
 /* guessed: puts a racer on a marker, sets the camera zone */
 #define PSX_FN_RacerPlaceOnTrack 0x800A30E8u
