@@ -16,6 +16,10 @@
 #define PSX_FN_BspSegmentCross 0x8001AE7Cu
 #define func_8001AE7C BspSegmentCross  /* alias */
 
+/* guessed: state row 4 init (EXE-resident) */
+#define PSX_FN_ResultsInit 0x800211B4u
+#define func_800211B4 ResultsInit  /* alias */
+
 /* guessed: 12-way camera preset switch; preset 1 uses the camera zone */
 #define PSX_FN_CameraPresetUpdate 0x80022410u
 #define func_80022410 CameraPresetUpdate  /* alias */
@@ -124,6 +128,10 @@
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
 
+/* confirmed: state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame */
+#define PSX_FN_GameLoop 0x80047490u
+#define func_80047490 GameLoop  /* alias */
+
 /* confirmed: first-fit malloc, heap 0x800C9878..[0x80050ECC] */
 #define PSX_FN_HeapAlloc 0x8004AB74u
 #define func_8004AB74 HeapAlloc  /* alias */
@@ -148,9 +156,25 @@
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
+/* confirmed: per-racer collision step: RacerVsVolumes, floor checks (traced) */
+#define PSX_FN_RacerCollide 0x8008BFC8u
+#define func_8008BFC8 RacerCollide  /* alias */
+
 /* guessed: uses FloorDirection when the trigger code is 31 */
 #define PSX_FN_RacerRespawnFacing 0x8008E488u
 #define func_8008E488 RacerRespawnFacing  /* alias */
+
+/* confirmed: per-racer chain: calls ~10 steps (0x8008E340 ... 0x8008EDB0); indirect call through racer +0x3C4 */
+#define PSX_FN_RacerControl 0x8008E9ECu
+#define func_8008E9EC RacerControl  /* alias */
+
+/* guessed: second step of RacerUpdate (role to read) */
+#define PSX_FN_RacerStep9234C 0x8009234Cu
+#define func_8009234C RacerStep9234C  /* alias */
+
+/* guessed: first step of RacerUpdate (role to read) */
+#define PSX_FN_RacerStep9250C 0x8009250Cu
+#define func_8009250C RacerStep9250C  /* alias */
 
 /* confirmed: trigger code and material under the racer (+0x374, +0x375) */
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
@@ -160,6 +184,38 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
+/* guessed: per-racer step called by RacerUpdate (role to read) */
+#define PSX_FN_RacerStep971F0 0x800971F0u
+#define func_800971F0 RacerStep971F0  /* alias */
+
+/* confirmed: (slot) one racer per frame: control chain 0x8008E9EC, collisions 0x8008BFC8, floor, surface (traced in game) */
+#define PSX_FN_RacerUpdate 0x800982D4u
+#define func_800982D4 RacerUpdate  /* alias */
+
 /* guessed: puts a racer on a marker, sets the camera zone */
 #define PSX_FN_RacerPlaceOnTrack 0x800A30E8u
 #define func_800A30E8 RacerPlaceOnTrack  /* alias */
+
+/* confirmed: state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game) */
+#define PSX_FN_RaceUpdate 0x800A3E1Cu
+#define func_800A3E1C RaceUpdate  /* alias */
+
+/* confirmed: state row 2 second function: drawing (calls the Sony GPU library), racer views */
+#define PSX_FN_RaceDraw 0x800A40E8u
+#define func_800A40E8 RaceDraw  /* alias */
+
+/* guessed: called on racers[slot] right after RacerCreate */
+#define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
+#define func_800B78DC RacerSetupAfterCreate  /* alias */
+
+/* confirmed: calls type table 0x800C0468 [obj+0xC].fn+4 (types < 100) */
+#define PSX_FN_ObjTypeCallA 0x800BAD40u
+#define func_800BAD40 ObjTypeCallA  /* alias */
+
+/* confirmed: same, fn+8 */
+#define PSX_FN_ObjTypeCallB 0x800BAD90u
+#define func_800BAD90 ObjTypeCallB  /* alias */
+
+/* confirmed: same, fn+12; default 0x8002432C when no function */
+#define PSX_FN_ObjTypeCallC 0x800BADE0u
+#define func_800BADE0 ObjTypeCallC  /* alias */

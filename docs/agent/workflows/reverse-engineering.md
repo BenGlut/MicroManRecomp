@@ -22,6 +22,23 @@ MATRIX (checked). Probable from their use, not checked one by one: 0x80019CC0 fi
 multiply, 0x80049D54 normalise, 0x80049EC8 atan2, 0x80019D20 sqrt, 0x8001A520 cross
 product, 0x8001A60C / 0x8001A6A0 vector ops. `cop2` = GTE.
 
+## Watching the game run (function trace)
+
+Static call graphs miss calls through pointers. The debug server records every function
+entry (address, caller `ra`, a0-a3, s0-s3, depth, frame) in a debug-tools build:
+
+```bash
+cd <test-copy> && python3 psxrecomp/psxrecomp_cli.py rebuild --config game.toml --project-root . \
+    --build-dir build-debug --no-pgo --no-toolchain-download --cmake-extra=-DPSX_DEBUG_TOOLS=ON
+python3 tools/re/trace.py run <test-copy> out/t --seconds 0.5
+python3 tools/re/trace.py summary out/t.json --racers
+```
+
+Filter addresses are virtual (0x8...). EXE library code is logged per block, so helpers show
+several "functions". This is how `RacerUpdate` was found (the static graph had no path).
+Note: `mips.py` reads the overlay first for addresses in the overlay slots (the EXE image
+reserves that range as zeros).
+
 ## Method that worked (in this order)
 
 1. **Shape of the data first**: count records, look for offsets that point inside the file,

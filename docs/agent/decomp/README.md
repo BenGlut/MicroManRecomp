@@ -24,6 +24,8 @@ python3 tools/re/funcs.py callees 0x80094010
 Counts are found by scanning the code (calls, stack frames, returns); a few are data words
 or split functions. Refine as functions are read.
 
+Structure found so far: `game-structure.md` (main loop, states, overlays, race objects).
+
 ## Levels (field `level` in `symbols.toml`)
 
 | Level | Meaning | Evidence required |

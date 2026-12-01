@@ -8,6 +8,7 @@ cross-reference finder over the main executable (SLES_019.21) and the race overl
   mips.py refs 0x80065050             every lui+offset access to a global
   mips.py loads 0xAC [--op lw]        every load/store with that immediate offset
   mips.py word 0x8001ADA0 [count]     raw words (tables)
+  --overlay FRONTEND.BIN              read another overlay at its slot (default GAME.BIN)
 
 The disc track is found in disc/ or given with --track1 / MM_TRACK1. The code is cached in
 the system temp folder (never in the repo: it is game data). Standard library only.
@@ -36,12 +37,13 @@ LOADS = {32: 'lb', 33: 'lh', 34: 'lwl', 35: 'lw', 36: 'lbu', 37: 'lhu', 38: 'lwr
 class Code:
     """The EXE and GAME.BIN as two address ranges."""
 
-    def __init__(self, track1):
+    def __init__(self, track1, overlay="GAME.BIN"):
         cache = os.path.join(tempfile.gettempdir(), "mm-re-cache")
         os.makedirs(cache, exist_ok=True)
         files = {}
-        for name, path in (("EXE", "/SLES_019.21"), ("GAME", "/MANIACS/BIN/GAME.BIN")):
-            p = os.path.join(cache, name)
+        for name, path in (("EXE", "/SLES_019.21"), ("GAME", "/MANIACS/BIN/" + overlay)):
+            name = name if name == "EXE" else overlay
+            p = os.path.join(cache, name.replace(".", "_"))
             if not os.path.exists(p):
                 import make_mod
                 d = make_mod.Disc(track1)
@@ -51,8 +53,10 @@ class Code:
             with open(p, "rb") as fh:
                 files[name] = fh.read()
         exe = files["EXE"]
-        self.ranges = [("EXE", struct.unpack_from("<I", exe, 0x18)[0], exe[0x800:]),
-                       ("GAME", GAME_BASE, files["GAME"])]
+        base = 0x800C1B60 if overlay in ("PRERACE.BIN", "RESULTS.BIN") else GAME_BASE
+        # the overlay first: the EXE image reserves the overlay slots (zeros) in its range
+        self.ranges = [(overlay.replace(".BIN", ""), base, files[overlay]),
+                       ("EXE", struct.unpack_from("<I", exe, 0x18)[0], exe[0x800:])]
 
     def word(self, a):
         for _, base, img in self.ranges:
@@ -119,6 +123,7 @@ def dis(a, w):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--overlay", default="GAME.BIN", help="overlay mapped at its slot (default GAME.BIN)")
     ap.add_argument("--track1", default=os.environ.get("MM_TRACK1") or next(iter(glob.glob(os.path.join(REPO, "disc", "*Track 1*.bin"))), None))
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("dis", "word"):
@@ -133,7 +138,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not a.track1:
         sys.exit("no data track: put it in disc/ or pass --track1")
-    code = Code(a.track1)
+    code = Code(a.track1, a.overlay)
     if a.cmd in ("dis", "word"):
         start = int(a.addr, 16)
         for i in range(a.count):

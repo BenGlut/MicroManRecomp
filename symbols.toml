@@ -399,3 +399,143 @@ level = "named"
 emit = false
 status = "guessed"
 note = "puts a racer on a marker, sets the camera zone"
+
+[[func]]
+pc = 0x80047490
+name = "GameLoop"
+segment = "EXE"
+subsystem = "boot"
+level = "named"
+emit = false
+status = "confirmed"
+note = "state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame"
+
+[[func]]
+pc = 0x800211B4
+name = "ResultsInit"
+segment = "EXE"
+subsystem = "results"
+level = "named"
+emit = false
+status = "guessed"
+note = "state row 4 init (EXE-resident)"
+
+[[func]]
+pc = 0x800A3E1C
+name = "RaceUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game)"
+
+[[func]]
+pc = 0x800A40E8
+name = "RaceDraw"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "state row 2 second function: drawing (calls the Sony GPU library), racer views"
+
+[[func]]
+pc = 0x800982D4
+name = "RacerUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(slot) one racer per frame: control chain 0x8008E9EC, collisions 0x8008BFC8, floor, surface (traced in game)"
+
+[[func]]
+pc = 0x800B78DC
+name = "RacerSetupAfterCreate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "called on racers[slot] right after RacerCreate"
+
+[[func]]
+pc = 0x800BAD40
+name = "ObjTypeCallA"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "calls type table 0x800C0468 [obj+0xC].fn+4 (types < 100)"
+
+[[func]]
+pc = 0x800BAD90
+name = "ObjTypeCallB"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same, fn+8"
+
+[[func]]
+pc = 0x800BADE0
+name = "ObjTypeCallC"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same, fn+12; default 0x8002432C when no function"
+
+[[func]]
+pc = 0x8008E9EC
+name = "RacerControl"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "per-racer chain: calls ~10 steps (0x8008E340 ... 0x8008EDB0); indirect call through racer +0x3C4"
+
+[[func]]
+pc = 0x8008BFC8
+name = "RacerCollide"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "named"
+emit = false
+status = "confirmed"
+note = "per-racer collision step: RacerVsVolumes, floor checks (traced)"
+
+[[func]]
+pc = 0x800971F0
+name = "RacerStep971F0"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "per-racer step called by RacerUpdate (role to read)"
+
+[[func]]
+pc = 0x8009250C
+name = "RacerStep9250C"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "first step of RacerUpdate (role to read)"
+
+[[func]]
+pc = 0x8009234C
+name = "RacerStep9234C"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "second step of RacerUpdate (role to read)"
