@@ -1,0 +1,113 @@
+# How a racer drives (GAME.BIN, read in batch 3)
+
+Field offsets are racer offsets (`racer-struct.md`). P = racer +0x108 (motion block).
+`dt = FixDiv(frame_ticks << 12, 0x28000)` = 4096 * ticks / 40, ticks = u16 at 0x80079270.
+
+## 1. Input -> intent
+
+`RacerHumanControl` (0x80090F3C) and the steering code read **actions**, not buttons
+(`PadAction(player, action, edge)` 0x8002E500):
+
+| Action | Use | Where |
+|---|---|---|
+| 2 | accelerate -> move mode 1 | `RacerHumanControl` |
+| 3 | brake / reverse -> move mode 2 | `RacerHumanControl` |
+| 4 | back, in the trigger-3 zone -> mode 2 (?) | `RacerCollide` |
+| 5 | analog steering (signed), only when the player's analog option is on (bit per player at EXE 0x80065A0C +0x3A0) | `RacerTurn` |
+| 6 | analog forward/back (signed) | `RacerCollide`, `RacerHumanControl` (0x8002E720) |
+| 7, 8 | steer left / right | `RacerTurn` |
+| 9, 10 | read at the start of `RacerHumanControl` (?) | |
+| 11 | held: steering skipped this frame (?) | `RacerHumanControl` |
+
+No action -> move mode 8 (coast). `RacerSetMoveMode(racer, mode)` 0x80039204 stores the mode
+in +0x368, the previous one in +0x369, and resets P+0x2C to 4096 for mode 1. The AI sets mode
+1 itself (always 1 in the demo).
+
+## 2. Turning (`RacerTurn` 0x8008EFB0)
+
+```
+maxTurn = FixMul(P.turnRate +0x13C, dt)             // ~69 per logic frame in the demo
+human:  left -> heading += maxTurn, right -> heading -= maxTurn, turn speed +0x15C = +-maxTurn
+        analog: heading -= (stick*32 * maxTurn) >> 12
+        +0x320 bit 0 ("confused") swaps left and right
+AI:     diff = wanted +0xEC - heading; heading moves by at most maxTurn towards it;
+        if |diff| > max(FixMul(FixMul(4096 - speed/scale, 0xA000), maxTurn), 6*maxTurn)
+        move mode 2 (brake) is set: the AI brakes into the turn
+both:   +0x320 bit 25 turning left, bit 26 turning right
+on a moving floor (+0x31C bit 4): heading += platform angle +0x1CC - last one +0x140
+state 5 (slide): heading turns 34 per frame towards the floor slope (normal +0x200/+0x204)
+```
+
+An "auto heading" mode (+0x3AC != 0, target +0x3B0, reversed by 2048 when +0x3B2) turns
+towards a fixed heading; it is set from the analog option (0x80039650, 0x800366BC).
+
+## 3. Speed (`RacerSpeedUpdate` 0x8008FC5C)
+
+Speed +0x120 rises towards `top = FixMul(P.scale +0x114, P.top +0x124)` with an acceleration
+that fades near the top, and drops by P.decel +0x14C per dt above it (`racer-struct.md`).
+The parameters come from the animation (`RacerSetAnim` 0x80038F3C): demo values scale 1701,
+top 4096, accel 69, decel 163, turn rate 69.
+
+## 4. Velocity and grip (`RacerMotion` 0x800971F0)
+
+```
+forces P+0..8 cleared, then filled by 0x80033320, 0x800B89D0, 0x800334B8 (gravity, pushes?)
+wanted velocity +0x1E0 = heading vector in the floor plane * speed   (RacerHeadingVector)
+wanted += forces; velocity +0x1D4 += forces
+locomotion state +0x17C:
+  0, 3, 9  on the ground (0 in the demo):
+     diff = wanted - velocity
+     if (|diff| < P.gripLimit +0x128 and not bumped this frame (+0x36E == 0))
+        or material byte 6 == 255 (chunk 14 record of +0x375):
+         velocity = wanted                                      // full grip
+         skid level = 0
+     else:                                                      // skidding
+         skid level (+0x320 bits 19-20) = 3 / 2 / 1 / 0 for |diff| / gripLimit > 3 / 2.25 / 1.5
+         speed moves towards 0 by P.skidLoss +0x150
+         velocity += normalize(diff) * P.grip +0x144             // limited correction = drift
+  1        velocity xy moves 10% towards wanted (air control?), z: own rule
+  2        velocity xy moves 20% towards wanted, x0.95 when faster than wanted
+  4        splash / particle rule when z speed > 738 (water?) (?)
+  5        slide down the slope; trigger 49 enters it (model animation 48), leaving resets 0
+```
+
+Grip limit and grip come from the floor under the racer: the surface step 0x800932D4 writes
++0x128 and +0x144 (demo: 183/159 on one surface, 170/148 on another); materials
+(chunk 14, f1-f3) feed them.
+
+## 5. Racer against racer (`RacersCollidePairs` 0x8008CA8C, called once by `RaceUpdate`)
+
+For each pair (i, j) closer than radius_i + radius_j (+0x160; distances to every racer are
+kept in +0x338 + 4 * slot by 0x80038B38):
+
+```
+n = normalize(pos_j - pos_i)
+if the normal speeds approach: swap the normal components (equal masses) and push both
+apart by the overlap; deltas are summed per racer and applied after the loop
+bump meter +0x2D4 += 2 * min(impact, 1024)  (decays 6 per frame)
++0x36E = 1 (bumped this frame: the next RacerMotion uses the skid path)
+if both racers have +0x31C bit 18, neither bit 23, and one meter >= 4096 (threshold 700,
+or 1800 with option 6): that racer is knocked: 0x80039040, hit by +0x2B4 / hitter +0x2B8,
+kind +0x2D8 = 32/33/34 (from the relative heading), end time +0x2DC = now + 200
+```
+
+## 6. Order inside one logic frame
+
+`RacerUpdate`: probes -> side points -> control (target, speed, turn, progress, wanted
+velocity) -> `RacerCollide` (world, BSP) -> `RacerMotion` (grip, velocity) -> floor ->
+surface (grip values for the next frame) -> model. Then `RaceUpdate`: pairs, laps.
+
+## Changing the handling (what to patch)
+
+| Want | Field or code |
+|---|---|
+| faster / slower racers | P.scale +0x114 or P.top +0x124 (from `RacerSetAnim`'s animation table) |
+| quicker acceleration | P.accel +0x130 |
+| sharper steering | P.turnRate +0x13C |
+| more or less drift | grip limit +0x128 and grip +0x144 (surface step 0x800932D4, materials) |
+| softer racer bumps | radius +0x160, bump threshold 700/1800 at 0x8008CEF0 |
+
+Not read yet: `RacerVsVolumes` 0x8008746C (9 KB, world collision response), the force
+functions 0x80033320 / 0x800B89D0 / 0x800334B8, states 1, 2, 4, 6-9 in detail, the
+trigger-3 zone in `RacerCollide` (heading faces down the slope, actions push the velocity
+sideways, 80% damping) (?).

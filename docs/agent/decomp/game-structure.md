@@ -47,7 +47,8 @@ Slot 0 loads at 0x80084B40, slot 1 at 0x800C1B60 (`aot/overlays.json`).
 - Generic object system: type table at 0x800C0468 (16-byte rows {?, fnA, fnB, fnC}, < 100
   types, only 6 filled during the demo), type at object +0xC, dispatched by `ObjTypeCallA/B/C`.
 - Per-racer update, from an in-game trace (`tools/re/trace.py`) and the write trace of the racer
-  fields (`tools/re/fields.py`); fields in `racer-struct.md`:
+  fields (`tools/re/fields.py`); fields in `racer-struct.md`, driving model in
+  `racer-physics.md`:
 
 ```
 RaceUpdate 0x800A3E1C
@@ -62,16 +63,17 @@ RaceUpdate 0x800A3E1C
                        follow racer / side point / object / callback +0x3C4
         0x80093ED4, RacerSpeedUpdate 0x8008FC5C
         RacerSetAnim 0x80038F3C (straight/turn) or 0x8008E864
-        0x8008EFB0 (heading), 0x800915C8, RacerTrackNodeUpdate 0x8008FA38,
+        RacerTurn 0x8008EFB0, 0x800915C8, RacerTrackNodeUpdate 0x8008FA38,
         RacerHeadingVector 0x8008DEF0, 0x8008EDB0 (safe point?), 0x8003976C
       else: RacerHumanControl(racer, player) 0x80090F3C  (same steps, input from PadAction)
       RacerCollide 0x8008BFC8              unless +0x320 bit 8; RacerVsVolumes -> BspWalk
       bump sound 0x800B3B70 from the distance to the contact
-      RacerMotion 0x800971F0, 0x80034DBC   velocity, skipped on trigger 3
+      RacerMotion 0x800971F0, 0x80034DBC   velocity and grip, skipped on trigger 3
     RacerFloorUpdate 0x80094010, RacerSurfaceUpdate 0x80093470
     0x80037920, 0x80038B38                 model / animation
     events under the racer 0x80029D48 (1-21) when +0x320 bit 17
     0x8009DDDC(slot), 0x800A2D88
+  RacersCollidePairs 0x8008CA8C              (racer against racer, once per frame)
   RacerProgressUpdate 0x800A2044 -> RacerLapDone 0x800A1928     (track distance, laps)
 RaceDraw 0x800A40E8                        0x80096D08 (per racer), 0x80099A00, 0x800B6668 ...
 ```

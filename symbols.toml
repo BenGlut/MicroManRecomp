@@ -508,17 +508,17 @@ subsystem = "collision"
 level = "named"
 emit = false
 status = "confirmed"
-note = "per-racer collision step: RacerVsVolumes, floor checks (traced)"
+note = "per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?)"
 
 [[func]]
 pc = 0x800971F0
 name = "RacerMotion"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
-status = "guessed"
-note = "writes the velocity +0x1D4 and speed +0x120; large (1081 instructions), to read"
+status = "confirmed"
+note = "forces, locomotion state +0x17C; on the ground: full grip below +0x128, else skid: correction +0x144, speed loss +0x150, skid level (racer-physics.md)"
 
 [[func]]
 pc = 0x8009250C
@@ -699,3 +699,72 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(node, pos) node distance (+12) minus |node - pos|, wrapped to the lap length 0x80065358"
+[[func]]
+pc = 0x8008EFB0
+name = "RacerTurn"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "heading +0x13E: human left/right (actions 7/8) or analog (5), max turn FixMul(+0x13C, dt); AI turns towards +0xEC and brakes into sharp turns; moving floor; slope slide (racer-physics.md)"
+
+[[func]]
+pc = 0x8008CA8C
+name = "RacersCollidePairs"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096"
+
+[[func]]
+pc = 0x80039204
+name = "RacerSetMoveMode"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134"
+
+[[func]]
+pc = 0x8001A6A0
+name = "VecDot"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "fixed-point dot product of two s32 vectors (>> 12)"
+
+[[func]]
+pc = 0x8001A60C
+name = "VecScale"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, in, s) out = in * s >> 12"
+
+[[func]]
+pc = 0x8001A520
+name = "VecCross"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, a, b) fixed-point cross product"
+
+[[func]]
+pc = 0x8001A78C
+name = "VecLength"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sqrt(self dot 0x8001A71C)"

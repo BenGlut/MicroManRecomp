@@ -3,7 +3,7 @@
 Every race function takes a racer pointer (a0, kept in s0/s1/s2). Offsets in hex.
 Source column: **W** = writer seen in the in-game write trace (`tools/re/fields.py`, demo race,
 racer 0, 64 frames), **C** = read in the code at that address, **(?)** = one site only, meaning
-not confirmed. Units: positions in world units (circuit coordinates), angles 0-4095 = one
+not confirmed. How these fields drive the racer: `racer-physics.md`. Units: positions in world units (circuit coordinates), angles 0-4095 = one
 turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC = a*4096/b).
 
 ## Sub-structures
@@ -32,21 +32,32 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0xF6 | u8 | A: AI mode 1-6: 1 follow racer +0xF7, 2 follow its side point +0x3F0, 3 0x8008E1C0, 4 follow object +0x3BC, 5 racing line with steering window, 6 callback +0x3C4; other = racing line | C `RacerAiControl` |
 | +0xF7 | u8 | A: slot of the racer followed in modes 1-2 | C same |
 | +0xF8 | s32 | A: distance to the target point | W `AiSteerToTarget` |
+| +0x108..+0x110 | 3 x s32 | P+0: force sum of this frame, cleared then filled by 0x80033320, 0x800B89D0, 0x800334B8, added to both velocities | C `RacerMotion` |
 | +0x114 | s32 | P+0x0C: speed scale (quartered when 0x8002FB10(4) is true) | C `RacerSpeedUpdate`, `RacerAiControl` |
 | +0x11C | s32 | P+0x14: animation speed parameter (?) | W `RacerSetAnim` |
 | +0x120 | s32 | **P+0x18: speed** (about 1200-1400 cruising in the demo) | W `RacerSpeedUpdate`, `RacerMotion` |
 | +0x124 | s32 | P+0x1C: top-speed factor (top speed = FixMul(+0x114, +0x124)) | C `RacerSpeedUpdate` |
+| +0x128 | s32 | P+0x20: **grip limit**: below this velocity error the racer grips fully (demo 170-183) | W surface step 0x800932D4; C `RacerMotion` |
 | +0x12C, +0x130 | s32 | P+0x24, P+0x28: acceleration parameters | W `RacerSetAnim` |
 | +0x134 | s32 | P+0x2C: second top-speed factor (acceleration curve) | C `RacerSpeedUpdate` |
-| +0x13C, +0x148 | s16, s32 | P+0x34, P+0x40: animation parameters (?) | W `RacerSetAnim` |
+| +0x13C | s16 | P+0x34: **turn rate**: max turn per logic frame = FixMul(turn rate, dt) (demo 69) | W `RacerSetAnim`; C `RacerTurn` |
+| +0x140 | s16 | P+0x38: last platform angle (moving floor) | C `RacerTurn` |
+| +0x144 | s32 | P+0x3C: **grip**: max velocity correction per frame while skidding (demo 148-159) | W surface step 0x800932D4; C `RacerMotion` |
+| +0x148 | s32 | P+0x40: animation parameter (?) | W `RacerSetAnim` |
 | +0x13E | u16 | **P+0x36: heading** (0-4095); copied to the model's +0x10 | W `AiSteerToTarget`, 0x8008EFB0 |
 | +0x14C | s32 | P+0x44: deceleration when above the top speed | C `RacerSpeedUpdate` |
+| +0x150 | s32 | P+0x48: speed lost per frame while skidding (demo 40) | C `RacerMotion` |
 | +0x154, +0x158 | s32 | motion terms (?) | W 0x80034DBC |
-| +0x17C | u32 | racer kind/state (2, 3, 6, 7, 8 branch in several places) (?) | C several |
+| +0x15C | s32 | P+0x54: turn speed this frame (+-max turn, 0 when straight) | W `RacerTurn` |
+| +0x160 | s32 | P+0x58: collision radius against other racers | C `RacersCollidePairs` |
+| +0x168, +0x16C | s32 | counters raised by 819 (trigger 23 events), lowered by 163 per frame, capped 1638 (?) | C `RacerCollide` |
+| +0x170..+0x178 | 3 x s32 | slip direction (velocity - wanted, normalised) when +0x3A4 != 0 (?) | C `RacerMotion` |
+| +0x17C | u32 | P+0x74: **locomotion state**: 0/3/9 on the ground (0 in the demo), 1 and 2 other catch-up rules (air? water?), 4 splash rule, 5 slide down a slope (trigger 49), 6-8 other (?) | C `RacerMotion`, `RacerTurn` |
 | +0x184..+0x18C | 3 x s32 | **position x 32** (sub-unit precision; >> 5 = world position) | W collisions, 0x80034B88 |
 | +0x190..+0x198 | 3 x s32 | previous position | W 0x80034B88 |
 | +0x19C..+0x1A4 | 3 x s32 | current position (world units) | W 0x80034B88 |
-| +0x1D4..+0x1DC | 3 x s32 | **velocity** (per logic frame) | W `RacerMotion`, 0x8008CA8C |
+| +0x1CC | s16 | angle of the moving floor under the racer | C `RacerTurn` |
+| +0x1D4..+0x1DC | 3 x s32 | **velocity** (per logic frame) | W `RacerMotion`, `RacersCollidePairs` |
 | +0x1E0..+0x1E8 | 3 x s32 | wanted velocity: heading vector in the floor plane x speed | W `RacerHeadingVector` |
 | +0x1F0 | u32 | floor block (chunk 0 block pointer) | W `RacerVsVolumes`; C `RacerFloorUpdate` |
 | +0x1F4, +0x1F8 | u32 | contact block / volume pointers | W `RacerVsVolumes` |
@@ -63,21 +74,25 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x259 | u8 | lap counting on (?) | C `RacerLapDone` |
 | +0x25A | u8 | **lap number** | C `RacerLapDone` |
 | +0x25B | u8 | laps completed | C `RacerLapDone` |
-| +0x2D4 | s32 | collision response counter (?) | W 0x8008CA8C |
+| +0x2B4, +0x2B8 | u32 | racer that knocked this one / racer this one knocked | W `RacersCollidePairs` |
+| +0x2D4 | s32 | **bump meter**: + 2 x impact per racer contact, - 6 per frame; >= 4096 = can be knocked | W `RacersCollidePairs` |
+| +0x2D8 | s32 | knock kind 32/33/34 (from the relative heading) | W same |
+| +0x2DC | s32 | knock end time (now + 200) | W same |
 | +0x2E0 | u32 | floor cell pointer | W `RacerFloorUpdate` |
 | +0x2E4 | u32 | model instance (s16 position at +0x18/+0x1A, heading at +0x10) | C `AiSteerToTarget`, `RacerUpdate` |
 | +0x2F0..+0x2F8, +0x300 | 3 x s32, u16 | position and heading copy for the model | W SDK copy 0x8004A71C |
 | +0x31C | u32 | state flags: bit 0 AI-driven (else `RacerHumanControl`), bit 1 touching another racer, bit 2 racer-vs-racer checks on, bit 3 on a floor grid, bit 4 skip surface, bits 6/8 racing when (flags & 0x140) == 0x40, bit 11 lap line crossed, bit 15 (0x8000) falling, bits 25-27 which probe touches a racer, bit 31 skip heading/progress steps | C/W several |
-| +0x320 | u32 | more flags: bit 0 wobbly steering, bit 5 near a racer, bit 8 skip `RacerCollide`, bit 17 checked before 0x80029D48 (event 1-21 under the racer: pickups?) (?), bits 19-20 modify the speed (0x80092110) (?), bit 29 once-per-frame extra update 0x80093800 | C several |
+| +0x320 | u32 | more flags: bit 0 wobbly steering (AI) / left-right swapped (human), bit 15 turning now, bit 16 was turning, bits 25-26 turning left/right, bit 5 near a racer, bit 8 skip `RacerCollide`, bit 17 checked before 0x80029D48 (event 1-21 under the racer: pickups?) (?), bits 19-20 **skid level 0-3** (`RacerMotion`; also used by 0x80092110 for effects), bit 29 once-per-frame extra update 0x80093800 | C several |
 | +0x328 | u32 | animation state word (?) | W 0x80038C64 |
 | +0x336 | u16 | player/slot index | C `RacerUpdate` |
-| +0x33C..+0x344 | 3 x s32 | model offset/size from the animation (?) | W 0x800363EC |
+| +0x338 + 4n | s32 | distance to racer n (demo racer 0: +0x33C..+0x344 = 90-715 to racers 1-3) | W 0x80038B38, 0x800363EC; C `RacerNearbyRacers`, `RacersCollidePairs` |
 | +0x35C | s32 | vertical bounce speed (set to -1600 by an AI attack) (?) | C `RacerNearbyRacers` |
 | +0x360, +0x364 | s32 | surface height values from the floor (?) | W `RacerSpeedUpdate` |
-| +0x368 | u8 | movement mode 1-8 (jump table in `RacerSpeedUpdate`) | C |
+| +0x368 | u8 | **move mode**: 1 accelerate, 2 brake/reverse, 8 coast, 5/6 bounce or attack (?) (`RacerSetMoveMode` 0x80039204) | C/W |
+| +0x369 | u8 | previous move mode | W `RacerSetMoveMode` |
 | +0x36A | u8 | floor sub-cell (0-63) | W `RacerFloorUpdate` |
 | +0x36B | u8 | controller config of the player (`PadConfig`); 2 skips a pad check | C `RacerUpdate` |
-| +0x36E | u8 | collision flag (?) | W 0x8008CA8C |
+| +0x36E | u8 | bumped by a racer this frame (forces the skid path) | W `RacersCollidePairs`; C `RacerMotion` |
 | +0x374 | u8 | trigger code under the racer (0-63) | C `RacerSurfaceUpdate` |
 | +0x375 | u8 | material index under the racer (chunk 14) | W `RacerSurfaceUpdate` |
 | +0x376 | u8 | material of another contact (?) | C 0x80093634 |
@@ -85,6 +100,9 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x380 | s16 | steering wobble offset (+-170, 341, 512, 682) | C `AiSteerToTarget` |
 | +0x382 | u16 | floor cell byte 5 (some states) | C 0x80093FD4 |
 | +0x38C..+0x39C | 5 x s32 | last safe position + time (respawn point?) (?) | W 0x8008EDB0 |
+| +0x3A4 | u32 | slip direction wanted (?) | C `RacerMotion` |
+| +0x3AC, +0x3AE | s16 | auto-heading on (analog option), last heading error | C `RacerTurn`, `RacerHumanControl` |
+| +0x3B0, +0x3B2 | s16 | auto-heading target, reversed flag | C `RacerTurn` |
 | +0x3B4 | u32 | state for a 14-way switch (?) | C 0x80093B08 |
 | +0x3BC | u32 | object followed in AI mode 4 (+4, +8 = x, y) | C `RacerAiControl` |
 | +0x3C0, +0x3C4 | u32 | AI mode 6: argument and callback `fn(racer, arg, out_xy)` | C `RacerAiControl` |

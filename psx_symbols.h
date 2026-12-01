@@ -16,6 +16,22 @@
 #define PSX_FN_Sqrt 0x80019D20u
 #define func_80019D20 Sqrt  /* alias */
 
+/* confirmed: (out, a, b) fixed-point cross product */
+#define PSX_FN_VecCross 0x8001A520u
+#define func_8001A520 VecCross  /* alias */
+
+/* confirmed: (out, in, s) out = in * s >> 12 */
+#define PSX_FN_VecScale 0x8001A60Cu
+#define func_8001A60C VecScale  /* alias */
+
+/* confirmed: fixed-point dot product of two s32 vectors (>> 12) */
+#define PSX_FN_VecDot 0x8001A6A0u
+#define func_8001A6A0 VecDot  /* alias */
+
+/* confirmed: Sqrt(self dot 0x8001A71C) */
+#define PSX_FN_VecLength 0x8001A78Cu
+#define func_8001A78C VecLength  /* alias */
+
 /* confirmed: point * MATRIX + translation (GTE), used everywhere */
 #define PSX_FN_MatrixApply 0x8001A7C0u
 #define func_8001A7C0 MatrixApply  /* alias */
@@ -152,6 +168,10 @@
 #define PSX_FN_RacerSetAnim 0x80038F3Cu
 #define func_80038F3C RacerSetAnim  /* alias */
 
+/* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
+#define PSX_FN_RacerSetMoveMode 0x80039204u
+#define func_80039204 RacerSetMoveMode  /* alias */
+
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
@@ -184,9 +204,13 @@
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
-/* confirmed: per-racer collision step: RacerVsVolumes, floor checks (traced) */
+/* confirmed: per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?) */
 #define PSX_FN_RacerCollide 0x8008BFC8u
 #define func_8008BFC8 RacerCollide  /* alias */
+
+/* confirmed: called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096 */
+#define PSX_FN_RacersCollidePairs 0x8008CA8Cu
+#define func_8008CA8C RacersCollidePairs  /* alias */
 
 /* confirmed: wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed */
 #define PSX_FN_RacerHeadingVector 0x8008DEF0u
@@ -211,6 +235,10 @@
 /* confirmed: AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress */
 #define PSX_FN_RacerAiControl 0x8008E9ECu
 #define func_8008E9EC RacerAiControl  /* alias */
+
+/* confirmed: heading +0x13E: human left/right (actions 7/8) or analog (5), max turn FixMul(+0x13C, dt); AI turns towards +0xEC and brakes into sharp turns; moving floor; slope slide (racer-physics.md) */
+#define PSX_FN_RacerTurn 0x8008EFB0u
+#define func_8008EFB0 RacerTurn  /* alias */
 
 /* confirmed: racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234 */
 #define PSX_FN_RacerTrackNodeUpdate 0x8008FA38u
@@ -240,7 +268,7 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
-/* guessed: writes the velocity +0x1D4 and speed +0x120; large (1081 instructions), to read */
+/* confirmed: forces, locomotion state +0x17C; on the ground: full grip below +0x128, else skid: correction +0x144, speed loss +0x150, skid level (racer-physics.md) */
 #define PSX_FN_RacerMotion 0x800971F0u
 #define func_800971F0 RacerMotion  /* alias */
 

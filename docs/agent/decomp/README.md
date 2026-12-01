@@ -56,9 +56,10 @@ Only "understood" and above count as done.
 |---|---|---|
 | 1 | Main loop, state and overlay tables, racer table, race tree (`game-structure.md`) | 51 named, 29 understood |
 | 2 | Inside `RacerUpdate`: AI (racing line, jitter, 6 modes), speed curve, heading, laps, input action layer; ~70 racer fields (`racer-struct.md`), write-trace tool `fields.py` | 67 named, 43 understood |
+| 3 | Driving model: turning, grip and skid, locomotion states, move modes from actions, racer-vs-racer bumps and knocks (`racer-physics.md`) | 74 named, 51 understood |
 
-Next in batch order: `RacerMotion` 0x800971F0 (velocity, 1081 instructions), 0x8008EFB0
-(heading/turning), `RacerHumanControl` actions -> steering, `RacerCollide` response, then the
+Next in batch order: `RacerVsVolumes` 0x8008746C (world collision response, 9 KB), the force
+functions 0x80033320 / 0x800B89D0 / 0x800334B8, locomotion states 1, 2, 4, 6-9, then the
 item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch).
 
 ## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
