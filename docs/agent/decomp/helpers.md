@@ -112,3 +112,36 @@ code -> fall reason, matching `items-triggers.md`), race sounds 19-21, `RaceCame
 
 `describe.py batch --apply` was run again so that the generated descriptions use these
 names.
+
+# Batch 27: the state machine library (EXE 0x80052974..0x80053700)
+
+Used by the racers' control states (context 0x800BE434) and by the menus. A context is
+`{u32 word0, entries*, ?, states*}`: word0 bits 0-11 = number of slots, bits 12-23 = the slot
+being run, bits 24-27 = which clock times it; each slot has a 12-byte entry whose first word
+holds the current state (bits 7-13), a requested state (bits 14-20) with its priority
+(bits 21-23) and "just entered" (bit 31), and whose second word is the time the state
+started; the state table has 16-byte records `{info, enter, update, exit}` (byte 3 of info =
+flags).
+
+| Function | Use |
+|---|---|
+| `StateMachineRequest(context, slot or -1, state, priority)` 0x800532A0 | ask for a state |
+| `StateGet` 0x80053360, `StatePending` 0x80053388 | current / requested state of a slot |
+| `StateJustEntered` 0x80053540 | first run of the state (one-time work) |
+| `StateFirstOfState` 0x80053570 | no lower slot is in the same state (work done once for everybody) |
+| `StateElapsed` 0x80053468 | time in the state |
+| `StateCount` 0x80053410 | slots in a given state |
+| `StateInfoFlags` 0x800533C4, `StateFlagsOfSlot` 0x800533DC | byte 3 of a state's info |
+
+These sit above the approximate Sony SDK boundary (`LIB_START` 0x80049000 in `funcs.py`), so
+they are not in the game counters although they are game code: the boundary needs checking.
+
+## EXE math helpers (batch 27)
+
+Fixed point with 4096 = 1.0 and 4096 = one turn. `FixReciprocal(x)` 0x80019D0C =
+0x1000000 / x; `ArcSin(s)` 0x80019D94 (table 0x80015CBC, s clamped to +-4096) and `ArcCos`
+0x80019E00 (= ArcSin - 1024); `FixTan(angle)` 0x80019E18 (sine table 0x80017CC0, 0x7FFFFFFF
+when the cosine is 0); `VecLengthXY` 0x8001A44C, `VecLengthSq` 0x8001A71C (x²+y²+z² >> 12),
+`VecScaleXY(out, v, s)` 0x8001A4AC, `VecDiv(out, v, d)` 0x8001A684. Only described (GTE code,
+not checked value by value): `FixInvSqrt` 0x8001A0A8 and the matrix products `MatrixMul`
+0x8001AA6C (used by `NodeDraw` and `CameraMatrixSet`), 0x8001A11C, 0x8001A248.

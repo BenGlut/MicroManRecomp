@@ -59,3 +59,12 @@ the same (test `JointRotation`); it used X, then Y, then Z, chosen by eye.
 
 The preset records in detail, `0x80021D88` (blend), the matrix rebuild, camera shake
 (`CameraShake` 0x80023674) use, and the presets 0, 2, 3, 10.
+
+## Screen scale (batch 27)
+
+`CameraMatrixSet(m)` 0x80023628 loads into the GTE `m` (or the camera matrix 0x800702A0)
+multiplied by a diagonal scale built from the vector at 0x80064C5C: every model and sprite
+goes through it, so this vector is where a per-axis screen scale (aspect) is applied.
+`CameraShake(duration, x, y)` writes the shake amplitudes (0x8007009C/9D), duration
+(0x800700A4) and resets the elapsed time (0x800700A0); `RaceCameraShake(n)` takes them from
+the table GAME.BIN 0x800BF0DC.

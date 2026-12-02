@@ -12,33 +12,37 @@
 #define PSX_FN_FixDiv 0x80019CDCu
 #define func_80019CDC FixDiv  /* alias */
 
-/* guessed: 5 instructions; reads a0 */
-#define PSX_FN_E_80019D0C 0x80019D0Cu
-#define func_80019D0C E_80019D0C  /* alias */
+/* confirmed: (x) 0x1000000 / x: 1/x in 12-bit fixed point */
+#define PSX_FN_FixReciprocal 0x80019D0Cu
+#define func_80019D0C FixReciprocal  /* alias */
 
 /* confirmed: integer square root (GTE leading-zero count + table) */
 #define PSX_FN_Sqrt 0x80019D20u
 #define func_80019D20 Sqrt  /* alias */
 
-/* guessed: 14 instructions; reads a0 */
-#define PSX_FN_E_80019D94 0x80019D94u
-#define func_80019D94 E_80019D94  /* alias */
+/* confirmed: (s) angle (4096 per turn) whose sine is s, s clamped to -4096..4096, from the table 0x80015CBC; negative s gives the negated angle */
+#define PSX_FN_ArcSin 0x80019D94u
+#define func_80019D94 ArcSin  /* alias */
 
-/* guessed: 15 instructions; reads a0; 1 loop(s) */
-#define PSX_FN_E_80019E18 0x80019E18u
-#define func_80019E18 E_80019E18  /* alias */
+/* confirmed: (c) ArcSin(c) - 1024, masked to 0-4095 */
+#define PSX_FN_ArcCos 0x80019E00u
+#define func_80019E00 ArcCos  /* alias */
 
-/* guessed: 25 instructions; reads a0 */
-#define PSX_FN_E_8001A0A8 0x8001A0A8u
-#define func_8001A0A8 E_8001A0A8  /* alias */
+/* confirmed: (angle) sin / cos from the sine table 0x80017CC0 (FixDiv), 0x7FFFFFFF when the cosine is 0 */
+#define PSX_FN_FixTan 0x80019E18u
+#define func_80019E18 FixTan  /* alias */
 
-/* guessed: 75 instructions; reads a0, a1; reads 0x80019E54, 0x80019E56, 0x80019E58 */
-#define PSX_FN_E_8001A11C 0x8001A11Cu
-#define func_8001A11C E_8001A11C  /* alias */
+/* guessed: (x) uses the GTE leading-zero count and the table 0x80068BB0 to give 1/sqrt(x) (?) */
+#define PSX_FN_FixInvSqrt 0x8001A0A8u
+#define func_8001A0A8 FixInvSqrt  /* alias */
 
-/* guessed: 60 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10 */
-#define PSX_FN_E_8001A248 0x8001A248u
-#define func_8001A248 E_8001A248  /* alias */
+/* guessed: (a, b) 3x3 product through the GTE light registers (variant of MatrixMul) */
+#define PSX_FN_MatrixMul2 0x8001A11Cu
+#define func_8001A11C MatrixMul2  /* alias */
+
+/* guessed: (out, a, b) 3x3 product through the GTE light registers (variant of MatrixMul) */
+#define PSX_FN_MatrixMul3 0x8001A248u
+#define func_8001A248 MatrixMul3  /* alias */
 
 /* confirmed: (rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54 */
 #define PSX_FN_GteSetBackColor 0x8001A338u
@@ -64,13 +68,13 @@
 #define PSX_FN_GteRestoreBackColor 0x8001A428u
 #define func_8001A428 GteRestoreBackColor  /* alias */
 
-/* guessed: 24 instructions; reads a0; calls Sqrt */
-#define PSX_FN_E_8001A44C 0x8001A44Cu
-#define func_8001A44C E_8001A44C  /* alias */
+/* confirmed: (v) sqrt(x*x + y*y) in 12-bit fixed point (Sqrt) */
+#define PSX_FN_VecLengthXY 0x8001A44Cu
+#define func_8001A44C VecLengthXY  /* alias */
 
-/* guessed: 23 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x4 */
-#define PSX_FN_E_8001A4AC 0x8001A4ACu
-#define func_8001A4AC E_8001A4AC  /* alias */
+/* confirmed: (out, v, s) out.xy = v.xy * s >> 12 */
+#define PSX_FN_VecScaleXY 0x8001A4ACu
+#define func_8001A4AC VecScaleXY  /* alias */
 
 /* confirmed: (out, a, b) fixed-point cross product */
 #define PSX_FN_VecCross 0x8001A520u
@@ -80,17 +84,17 @@
 #define PSX_FN_VecScale 0x8001A60Cu
 #define func_8001A60C VecScale  /* alias */
 
-/* guessed: 7 instructions; reads a1, a2; 1 loop(s) */
-#define PSX_FN_E_8001A684 0x8001A684u
-#define func_8001A684 E_8001A684  /* alias */
+/* confirmed: (out, v, d) out = v * (0x1000000 / d) through VecScale: v divided by d */
+#define PSX_FN_VecDiv 0x8001A684u
+#define func_8001A684 VecDiv  /* alias */
 
 /* confirmed: fixed-point dot product of two s32 vectors (>> 12) */
 #define PSX_FN_VecDot 0x8001A6A0u
 #define func_8001A6A0 VecDot  /* alias */
 
-/* guessed: 28 instructions; reads a0 */
-#define PSX_FN_E_8001A71C 0x8001A71Cu
-#define func_8001A71C E_8001A71C  /* alias */
+/* confirmed: (v) (x*x + y*y + z*z) >> 12 */
+#define PSX_FN_VecLengthSq 0x8001A71Cu
+#define func_8001A71C VecLengthSq  /* alias */
 
 /* confirmed: Sqrt(self dot 0x8001A71C) */
 #define PSX_FN_VecLength 0x8001A78Cu
@@ -120,9 +124,9 @@
 #define PSX_FN_E_8001A9A0 0x8001A9A0u
 #define func_8001A9A0 E_8001A9A0  /* alias */
 
-/* guessed: 79 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8001A7B4, 0x8001A7B8, 0x8001A7BC; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10 */
-#define PSX_FN_E_8001AA6C 0x8001AA6Cu
-#define func_8001AA6C E_8001AA6C  /* alias */
+/* guessed: (out, a, b) product of two MATRIX through the GTE (b in the light registers), translations combined; NodeDraw uses it for world x camera */
+#define PSX_FN_MatrixMul 0x8001AA6Cu
+#define func_8001AA6C MatrixMul  /* alias */
 
 /* confirmed: calls 0x8004956C then ZSF3 = 1365, ZSF4 = 1024 (1/3 and 1/4 for average Z) */
 #define PSX_FN_GteSetZAverage 0x8001ABD0u
@@ -288,7 +292,7 @@
 #define PSX_FN_E_80023598 0x80023598u
 #define func_80023598 E_80023598  /* alias */
 
-/* guessed: (matrix) loads a MATRIX into the GTE rotation and translation (?) */
+/* confirmed: (matrix or 0 for the camera 0x800702A0) loads into the GTE the matrix times the diagonal scale at 0x80064C5C (0x8001A9A0, then GteSetMatrix): the per-axis screen scale is applied here */
 #define PSX_FN_CameraMatrixSet 0x80023628u
 #define func_80023628 CameraMatrixSet  /* alias */
 
@@ -296,7 +300,7 @@
 #define PSX_FN_CameraZoneSetCurrent 0x80023668u
 #define func_80023668 CameraZoneSetCurrent  /* alias */
 
-/* guessed: shake amplitudes (s8 x2) and duration */
+/* confirmed: (duration, amplitude x, amplitude y) camera state: s8 amplitudes at 0x8007009C / 0x8007009D, duration 0x800700A4, elapsed 0x800700A0 = 0 */
 #define PSX_FN_CameraShake 0x80023674u
 #define func_80023674 CameraShake  /* alias */
 
@@ -1152,7 +1156,7 @@
 #define PSX_FN_EffectSpawn 0x80030C9Cu
 #define func_80030C9C EffectSpawn  /* alias */
 
-/* guessed: (racer, effect id) finds an effect already attached (?) */
+/* confirmed: (racer, effect id) walks the objects (0x80052470, callback 0x80031330) for an effect object of that id owned by the racer; search keys kept at 0x80076604..0x80076614; returns it or 0 */
 #define PSX_FN_RacerEffectFind 0x80030DF0u
 #define func_80030DF0 RacerEffectFind  /* alias */
 
@@ -2196,9 +2200,41 @@
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
 
-/* confirmed: (context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23) */
+/* confirmed: (context, slot or -1 for all, state, priority) generic state machine request (per-slot word: current state bits 7-13, queued 14-20, priority 21-23) */
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
+
+/* confirmed: (context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries) */
+#define PSX_FN_StateGet 0x80053360u
+#define func_80053360 StateGet  /* alias */
+
+/* confirmed: (context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255 */
+#define PSX_FN_StatePending 0x80053388u
+#define func_80053388 StatePending  /* alias */
+
+/* confirmed: (context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC) */
+#define PSX_FN_StateInfoFlags 0x800533C4u
+#define func_800533C4 StateInfoFlags  /* alias */
+
+/* confirmed: (context, slot) byte 3 of the record of the slot's current state */
+#define PSX_FN_StateFlagsOfSlot 0x800533DCu
+#define func_800533DC StateFlagsOfSlot  /* alias */
+
+/* confirmed: (context, state) how many slots are in that state */
+#define PSX_FN_StateCount 0x80053410u
+#define func_80053410 StateCount  /* alias */
+
+/* confirmed: (context) time spent in its state by the slot being run (context word bits 12-23), on the clock given by bits 24-27 (0x8004A5A0) */
+#define PSX_FN_StateElapsed 0x80053468u
+#define func_80053468 StateElapsed  /* alias */
+
+/* confirmed: (context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work */
+#define PSX_FN_StateJustEntered 0x80053540u
+#define func_80053540 StateJustEntered  /* alias */
+
+/* confirmed: (context) true when no lower slot is in the same state as the slot being run: work done once for all racers in a state (music, start sound) */
+#define PSX_FN_StateFirstOfState 0x80053570u
+#define func_80053570 StateFirstOfState  /* alias */
 
 /* guessed: 47 instructions; reads a0; writes 0x800900E4, 0x800900E5, 0x800900E6 */
 #define PSX_FN_TS_80084CD0 0x80084CD0u
@@ -3188,9 +3224,9 @@
 #define PSX_FN_G_800939B4 0x800939B4u
 #define func_800939B4 G_800939B4  /* alias */
 
-/* guessed: 77 instructions; reads a0; calls 0x800390B0(a1=12,a2=2), 0x800965E0(a2=900), RacerEffectAttach(a1=15); 1 switch(es) through a jump table */
-#define PSX_FN_G_80093AF8 0x80093AF8u
-#define func_80093AF8 G_80093AF8  /* alias */
+/* confirmed: (racer) visual effect of a fall by fall reason +0x3B4 (table 0x800853C0): 0, 1 -> effect 1; 3 -> 9; 4 -> 10; 5 -> 8; 6 -> 11; 7 -> 13; 8 -> 15; 10 -> 12; 13 -> 14; 12 -> 0x800965E0 at the racer (or its part 12 when +0x31C bit 2), 900; 2, 9, 11 -> none. Returns 1 when an effect was made */
+#define PSX_FN_FallEffectStart 0x80093AF8u
+#define func_80093AF8 FallEffectStart  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_80093C2C 0x80093C2Cu

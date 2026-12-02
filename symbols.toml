@@ -81,16 +81,6 @@ status = "confirmed"
 note = "store the current chunk 5 record at 0x800700A8"
 
 [[func]]
-pc = 0x80023674
-name = "CameraShake"
-segment = "EXE"
-subsystem = "camera"
-level = "named"
-emit = false
-status = "guessed"
-note = "shake amplitudes (s8 x2) and duration"
-
-[[func]]
 pc = 0x80025B4C
 name = "ModelLoadParts"
 segment = "EXE"
@@ -1352,16 +1342,6 @@ status = "confirmed"
 note = "(node, callback): pre-order walk, goes down when the callback returns non-zero"
 
 [[func]]
-pc = 0x80023628
-name = "CameraMatrixSet"
-segment = "EXE"
-subsystem = "drawing"
-level = "named"
-emit = false
-status = "guessed"
-note = "(matrix) loads a MATRIX into the GTE rotation and translation (?)"
-
-[[func]]
 pc = 0x80026BDC
 name = "NodeSetPosition"
 segment = "EXE"
@@ -1667,15 +1647,6 @@ status = "guessed"
 note = "(racer, effect id, 0) creates a visual effect object attached to the racer (?)"
 
 [[func]]
-pc = 0x80030DF0
-name = "RacerEffectFind"
-segment = "EXE"
-subsystem = "items"
-level = "named"
-emit = false
-status = "guessed"
-note = "(racer, effect id) finds an effect already attached (?)"
-[[func]]
 pc = 0x800B5434
 name = "AttackStart"
 segment = "GAME.BIN"
@@ -1751,7 +1722,7 @@ subsystem = "engine"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23)"
+note = "(context, slot or -1 for all, state, priority) generic state machine request (per-slot word: current state bits 7-13, queued 14-20, priority 21-23)"
 [[func]]
 pc = 0x80029244
 name = "FloorDirPatternsClear"
@@ -4519,106 +4490,6 @@ status = "guessed"
 note = "(sprite, ...) draws a camera-facing textured quad at a world position: camera matrices, RotMatrixYXZ, Sony GPU 0x80048D48; used by the HUD, effects and lock-on markers"
 
 [[func]]
-pc = 0x80019D0C
-name = "E_80019D0C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "5 instructions; reads a0"
-
-[[func]]
-pc = 0x80019D94
-name = "E_80019D94"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0"
-
-[[func]]
-pc = 0x80019E18
-name = "E_80019E18"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0; 1 loop(s)"
-
-[[func]]
-pc = 0x8001A0A8
-name = "E_8001A0A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0"
-
-[[func]]
-pc = 0x8001A11C
-name = "E_8001A11C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "75 instructions; reads a0, a1; reads 0x80019E54, 0x80019E56, 0x80019E58"
-
-[[func]]
-pc = 0x8001A248
-name = "E_8001A248"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10"
-
-[[func]]
-pc = 0x8001A44C
-name = "E_8001A44C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0; calls Sqrt"
-
-[[func]]
-pc = 0x8001A4AC
-name = "E_8001A4AC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x4"
-
-[[func]]
-pc = 0x8001A684
-name = "E_8001A684"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a1, a2; 1 loop(s)"
-
-[[func]]
-pc = 0x8001A71C
-name = "E_8001A71C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0"
-
-[[func]]
 pc = 0x8001A9A0
 name = "E_8001A9A0"
 segment = "EXE"
@@ -4627,16 +4498,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "51 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2=0, a0+0x4=0, a0+0x6=0, a0+0x8, a0+0xA=0, a0+0xC=0, a0+0xE=0, a0+0x10, a0+0x14=0"
-
-[[func]]
-pc = 0x8001AA6C
-name = "E_8001AA6C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "79 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8001A7B4, 0x8001A7B8, 0x8001A7BC; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10"
 
 [[func]]
 pc = 0x8001AC6C
@@ -8027,16 +7888,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "81 instructions; reads a0; calls 0x8004A09C x2; 1 loop(s); reads race settings*, state+0x4, 0x800C11F8, 0x800C11FA"
-
-[[func]]
-pc = 0x80093AF8
-name = "G_80093AF8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "77 instructions; reads a0; calls 0x800390B0(a1=12,a2=2), 0x800965E0(a2=900), RacerEffectAttach(a1=15); 1 switch(es) through a jump table"
 
 [[func]]
 pc = 0x80093C2C
@@ -12647,3 +12498,243 @@ level = "described"
 emit = false
 status = "guessed"
 note = "30 instructions; calls SoundPlay(a2=7,a3=128,a0=&0x8009100C); reads state+0x3A9"
+
+[[func]]
+pc = 0x80093AF8
+name = "FallEffectStart"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) visual effect of a fall by fall reason +0x3B4 (table 0x800853C0): 0, 1 -> effect 1; 3 -> 9; 4 -> 10; 5 -> 8; 6 -> 11; 7 -> 13; 8 -> 15; 10 -> 12; 13 -> 14; 12 -> 0x800965E0 at the racer (or its part 12 when +0x31C bit 2), 900; 2, 9, 11 -> none. Returns 1 when an effect was made"
+
+[[func]]
+pc = 0x80053360
+name = "StateGet"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries)"
+
+[[func]]
+pc = 0x80053388
+name = "StatePending"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255"
+
+[[func]]
+pc = 0x800533C4
+name = "StateInfoFlags"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC)"
+
+[[func]]
+pc = 0x800533DC
+name = "StateFlagsOfSlot"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context, slot) byte 3 of the record of the slot's current state"
+
+[[func]]
+pc = 0x80053410
+name = "StateCount"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context, state) how many slots are in that state"
+
+[[func]]
+pc = 0x80053468
+name = "StateElapsed"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context) time spent in its state by the slot being run (context word bits 12-23), on the clock given by bits 24-27 (0x8004A5A0)"
+
+[[func]]
+pc = 0x80053540
+name = "StateJustEntered"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work"
+
+[[func]]
+pc = 0x80053570
+name = "StateFirstOfState"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(context) true when no lower slot is in the same state as the slot being run: work done once for all racers in a state (music, start sound)"
+
+[[func]]
+pc = 0x80023674
+name = "CameraShake"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(duration, amplitude x, amplitude y) camera state: s8 amplitudes at 0x8007009C / 0x8007009D, duration 0x800700A4, elapsed 0x800700A0 = 0"
+
+[[func]]
+pc = 0x80023628
+name = "CameraMatrixSet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(matrix or 0 for the camera 0x800702A0) loads into the GTE the matrix times the diagonal scale at 0x80064C5C (0x8001A9A0, then GteSetMatrix): the per-axis screen scale is applied here"
+
+[[func]]
+pc = 0x80030DF0
+name = "RacerEffectFind"
+segment = "EXE"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, effect id) walks the objects (0x80052470, callback 0x80031330) for an effect object of that id owned by the racer; search keys kept at 0x80076604..0x80076614; returns it or 0"
+
+[[func]]
+pc = 0x80019D0C
+name = "FixReciprocal"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x) 0x1000000 / x: 1/x in 12-bit fixed point"
+
+[[func]]
+pc = 0x80019D94
+name = "ArcSin"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(s) angle (4096 per turn) whose sine is s, s clamped to -4096..4096, from the table 0x80015CBC; negative s gives the negated angle"
+
+[[func]]
+pc = 0x80019E00
+name = "ArcCos"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(c) ArcSin(c) - 1024, masked to 0-4095"
+
+[[func]]
+pc = 0x80019E18
+name = "FixTan"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(angle) sin / cos from the sine table 0x80017CC0 (FixDiv), 0x7FFFFFFF when the cosine is 0"
+
+[[func]]
+pc = 0x8001A44C
+name = "VecLengthXY"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(v) sqrt(x*x + y*y) in 12-bit fixed point (Sqrt)"
+
+[[func]]
+pc = 0x8001A4AC
+name = "VecScaleXY"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, v, s) out.xy = v.xy * s >> 12"
+
+[[func]]
+pc = 0x8001A684
+name = "VecDiv"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, v, d) out = v * (0x1000000 / d) through VecScale: v divided by d"
+
+[[func]]
+pc = 0x8001A71C
+name = "VecLengthSq"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(v) (x*x + y*y + z*z) >> 12"
+
+[[func]]
+pc = 0x8001A0A8
+name = "FixInvSqrt"
+segment = "EXE"
+subsystem = "math"
+level = "described"
+emit = false
+status = "guessed"
+note = "(x) uses the GTE leading-zero count and the table 0x80068BB0 to give 1/sqrt(x) (?)"
+
+[[func]]
+pc = 0x8001AA6C
+name = "MatrixMul"
+segment = "EXE"
+subsystem = "math"
+level = "described"
+emit = false
+status = "guessed"
+note = "(out, a, b) product of two MATRIX through the GTE (b in the light registers), translations combined; NodeDraw uses it for world x camera"
+
+[[func]]
+pc = 0x8001A11C
+name = "MatrixMul2"
+segment = "EXE"
+subsystem = "math"
+level = "described"
+emit = false
+status = "guessed"
+note = "(a, b) 3x3 product through the GTE light registers (variant of MatrixMul)"
+
+[[func]]
+pc = 0x8001A248
+name = "MatrixMul3"
+segment = "EXE"
+subsystem = "math"
+level = "described"
+emit = false
+status = "guessed"
+note = "(out, a, b) 3x3 product through the GTE light registers (variant of MatrixMul)"

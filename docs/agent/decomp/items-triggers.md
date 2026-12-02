@@ -163,8 +163,10 @@ target list +0x268 every frame.
 - Starting an attack (and `RacerItemGive`) asks the per-player control state machine for a
   state: `RacerControlState(racer, state, priority)` 0x800A44E8 with states 13 and 14
   (attack) or 6, priority 3, on the race context 0x800BE434 slot +0x336 (generic state
-  machine EXE 0x800532A0 / 0x80052B7C: per-slot word with state bits 0-6, a queued state in
-  bits 14-20 and a priority in bits 21-23). The same machine holds the states 21 and 22 seen
+  machine EXE 0x800532A0 / 0x80052B7C: per-slot 12-byte entry, word 0 with the current state
+  in bits 7-13, a requested state in bits 14-20, its priority in bits 21-23 and bit 31 = just
+  entered, word 1 the time the state started; `StateGet`, `StatePending`, `StateElapsed`,
+  `StateJustEntered`, `StateFirstOfState`, `StateCount`: `helpers.md`). The same machine holds the states 21 and 22 seen
   by the floor triggers.
 
 So an attack's action is most likely in the handlers of control states 13 and 14 (where the
@@ -187,8 +189,8 @@ for states 4-6, 20, 28), bits 16-23 and 24-31 = flags / priority masks (?).
 |---|---|
 | 0 | race start: `RacerPlaceOnTrack`, floor, camera zone |
 | 1-3 | countdown and start: music (`MusicPlay`), camera preset 9 |
-| 4-6 | 1-second events with a sound and animation 16 (state 6 asked by 0x800B9398) |
-| 7-11 | racing (enter 0x800A3AD4 = the music-for-circuit path) (?) |
+| 4-6 | the start countdown: about 1 s each, all racers together, controls locked (+0x31C bit 24), sound and animation 16 (state 6 also asked by 0x800B9398); seen live in batch 27 |
+| 7-11 | racing (enter 0x800A3AD4 = the music-for-circuit path); 9 is the normal racing state, entered by every racer at the end of the countdown (live, batch 27) |
 | 9, 10 | asked by `RacerFallOut` |
 | 12-15 | attack states (13 and 14 asked by `AttackStart` / `RacerItemGive`); 12 and 13 end a running power-up first |
 | 16, 17 | respawn after a fall (animations 24 / 40, respawn helpers 0x800A2214, 0x800A2344) |
@@ -203,6 +205,25 @@ In the TWISTER capture the hit racers went through state 29 (PROJECT X: animatio
 a fall-out (V4, reason 3) followed by the respawn states 16 and 17: TWISTER's attack throws
 racers about. Which state each attack sends its victims to is chosen in code not yet read
 (the requests with a computed state: 0x800A448C, 0x800B0458, 0x800A1790...).
+
+## Live state trace of the demo race (batch 27)
+
+A watcher on the debug build (`PSX_INTERNAL_RESOLUTION=native`) read each racer's slot
+(+0x336) and its entry in the state machine 0x800BE434 every 50 ms during the attract-mode
+race (4 AI racers: characters 0, 5, 8, 7):
+
+| Frames (50 Hz) | Transition | Reading |
+|---|---|---|
+| 8927, 8976, 9028 | 2 -> 4 -> 5 -> 6, all racers on the same frame, about 50 frames apart | the countdown; +0x31C bit 24 (controls locked) set |
+| 9076 | 6 -> 9, all racers | "go": bit 24 cleared, racing flags on |
+| 10133-10490 | 9 -> 14 | an attack started (item word +0x2A0 bits 21-27 change at the same time) |
+| 10238 | 9 -> 49 for racer 2 on the frame racer 1 enters 14 | the victim of an instant area attack goes straight to reaction state 49 |
+| 10264 | 14 -> 49 and 14 -> 38 | both attackers hit while attacking |
+| | 38 lasts about 20 frames, 49 about 100-150 frames, both return to 9 | short and long hit reactions (?) |
+| 10579 | every racer -> 56 on the same frame, bit 24 set again | end of race (here the end of the demo) |
+
+The bits 21-27 of the item word that change on an attack are not explained yet (the table
+above names 0-20 and 28-31).
 
 ## What the states do to the racer (batch 24)
 
