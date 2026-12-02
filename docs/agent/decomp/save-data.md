@@ -81,10 +81,19 @@ python3 tools/re/save.py unlock IN.mcd OUT.mcd --mode 0 --circuits 0-31
 `unlock` sets the flags and rewrites the checksum. Work on copies of the player's cards only:
 they are personal data and never go into the repo.
 
+## Checked in game (2026-12-02, test copy, by hand)
+
+A card made with `save.py unlock --mode 0-4 --character 0-11 --circuits 0-40 --level 3`:
+the 4 circuits 33-36 are selectable in single race. In the Challenge circuit grid (one row of
+4 circuits per round, the extra circuit at the end of each row) they turn green but the
+cursor cannot reach them from round 1: reaching them seems to depend on the rounds played in
+the current Challenge, which is not saved (?). A first card with modes 0, 2, 3 and character
+V4 only made them appear as black dots: the grid shows per-mode, per-character progress.
+
 ## Not checked yet
 
-- In game: the scripted input of the debug server (`press`) does not get past the language
-  screen in the release build, so the unlocked card was not checked on the character and
-  circuit select screens by script. Check it by hand on a test copy.
-- Mode names (0, 2, 3 count for unlocks; 1 and 4 are stored too), the meaning of player
-  +0x4B, profile +0x42C / +0x430, and which game feature bits 8-11 turn on.
+- The scripted input of the debug server (`press`) does not get past the language screen in
+  the release build, so menus are checked by hand.
+- Which mode is which (0, 2, 3 count for unlocks; 1 and 4 are stored too), the Challenge
+  grid movement rule, the meaning of player +0x4B, profile +0x42C / +0x430, and which game
+  feature bits 8-11 turn on.
