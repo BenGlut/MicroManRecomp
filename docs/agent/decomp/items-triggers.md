@@ -11,7 +11,8 @@ Registered at [0x80065444] (pointer) / [0x80065448] (count). `RacerPickupCheck` 
 ```
 for each pickup not taken (state bit 0) and kind != 3:
     if |z - racer z| < 163 and (dx^2 + dy^2) < 163^2:            // racer position +0x19C
-        respawn time = now (or now - 1800 when the racer's charges are full or for kinds 12-21)
+        taken time = now, or now - 1800 (comes back sooner) when the racer's charges were
+        already full and the kind is not 12-21
         state |= 1 (taken); return kind (kinds 12-21 only in game modes 0 and 1)
 ```
 
