@@ -76,10 +76,15 @@ locomotion state +0x17C:
          skid level (+0x320 bits 19-20) = 3 / 2 / 1 / 0 for |diff| / gripLimit > 3 / 2.25 / 1.5
          speed moves towards 0 by P.skidLoss +0x150
          velocity += normalize(diff) * P.grip +0x144             // limited correction = drift
-  1        velocity xy moves 10% towards wanted (air control?), z: own rule
+  1        floating: velocity xy moves 10% towards wanted, z bobs towards +0x1B0 - 2048 with a
+           ripple from the position and a random term (water?) (?)
   2        velocity xy moves 20% towards wanted, x0.95 when faster than wanted
-  4        splash / particle rule when z speed > 738 (water?) (?)
+  4        splash / particle rule when z speed > 738 (water entry?) (?)
   5        slide down the slope; trigger 49 enters it (model animation 48), leaving resets 0
+  6        hop: velocity set to 819 along the heading, vertical speed -1536 - random
+           (`RacerJump` 0x80092C78)
+  7        slowed: velocity xy moves 50% towards half the wanted velocity
+  8        floating at a surface: 5% towards wanted, z bobs towards +0x22C - 640, z x0.95
 ```
 
 Grip limit and grip come from the floor under the racer: the surface step 0x800932D4 writes
@@ -119,7 +124,44 @@ surface (grip values for the next frame) -> model. Then `RaceUpdate`: pairs, lap
 | more or less drift | grip limit +0x128 and grip +0x144 (surface step 0x800932D4, materials) |
 | softer racer bumps | radius +0x160, bump threshold 700/1800 at 0x8008CEF0 |
 
-Not read yet: `RacerVsVolumes` 0x8008746C (9 KB, world collision response), the force
-functions 0x80033320 / 0x800B89D0 / 0x800334B8, states 1, 2, 4, 6-9 in detail, the
+## 7. Pushes (forces P+0..8, read in batch 4)
+
+`RacerMotion` clears the force sum then adds three sources, in this order:
+
+| Function | Source |
+|---|---|
+| `RacerZonePushes` 0x80033320 | circuit push zones: objects of kind 12 found by the object walk 0x80052470 with the callback 0x8003282C; each zone has a per-player mask (+2) and flags (0x100: keep the strongest only, 0x2000: needs +0x31C bit 20); needs +0x31C bit 22 |
+| `RacerObjectPushes` 0x800B89D0 | moving objects of type 22 in the list at [0x80064F5C]: `ShapePushOut` 0x80032A10 of the racer sphere (position +0x190, radius P+0x30 = +0x138) against the object's shape (+76) |
+| `RacerExternalPush` 0x800334B8 | +0x3C8..+0x3D0, filled by other systems during the frame |
+
+## 8. World collision (`RacerVsVolumes` 0x8008746C, 4740 instructions, mapped in batch 4)
+
+Called by `RacerCollide` with the racer's +0x184 block (offsets below are racer offsets).
+
+```
+start: contact kind +0x210 = 0; if the racer stood on a floor last frame (+0x218 bit 1, not
+       kind 3 there), remove the part of velocity +0x1D4 and wanted velocity +0x1E0 that goes
+       into the floor normal +0x200 (keeps -40: the racer stays pressed on the ground)
+motion of this pass = velocity * frame factor, clamped to 245 units (long moves = sub-steps)
+for each volume of the current block (table +0xAC, count at the volume count):
+   type 3: oriented box -> contact kind from the face normal z:
+           < -3686 (about -0.9, z up negative) = 3 floor, > 3686 = 2 underside, else 1 wall;
+           material +0x20C from the record (+0x30)
+   type 2: plane -> normal +0x200, contact volume +0x1F0
+   type 5: oriented box, type 4: axis-aligned box -> SegmentVsBox; hit from above = a floor;
+           contact point and plane distance +0x220..+0x22C
+   type 1, 6, 7: BspWalk over the probe segments, ContactNormal -> +0x200; polygon trigger
+           and material: PolyTrigger 0x80093DD0 (poly +0x1E & 0x3F),
+           PolyMaterial 0x80093DDC ((poly +0x1E >> 6) & 0x3F)
+results: position +0x184 corrected, floor block +0x1F0, contact volumes +0x1F4/+0x1F8,
+         contact flags +0x218 (bit 1 on a floor, bit 3 ...), kind +0x210 (1 wall, 2 underside,
+         3 floor), material +0x20C/+0x20D
+```
+
+The demo racers hit a type-2 plane and the type 1/6/7 trees every logic frame (write trace:
+0x80089CFC, 0x8008A478, 0x8008AC48). Not read in detail: the slide along walls after a hit,
+the step-up rule, flags 0x80 / 0x10 of the records.
+
+Not read yet: the
 trigger-3 zone in `RacerCollide` (heading faces down the slope, actions push the velocity
 sideways, 80% damping) (?).

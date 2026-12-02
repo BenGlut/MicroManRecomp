@@ -20,7 +20,15 @@ u32 offsets from the table to records. Type = byte 6 & 0x7F (bit 7 = a flag). Co
 | 0x34 | u32 0; 0x38 u32 0xF000 |
 | 0x3C | u32 tree 1 offset from the record (0 = none); 0x40 u32 tree 2 offset |
 
-Type 3 = a box with its own frame (+0x10), width/depth at +8/+0xA. Types 2, 4, 5: open.
+Other types, read in `RacerVsVolumes` 0x8008746C (dispatch at 0x800891D8, batch 4):
+
+| Type | Record | Test |
+|---|---|---|
+| 2 | 12 bytes {s16 nx, ny, nz (4096 = 1); u8 type (0x82 or 2); u8 flags; s32 distance} | infinite plane: the room's floor (0, 0, -4096) and its four walls, 166 on the 41 circuits |
+| 3 | 0x44 bytes like type 1, matrix at +0x10 (diagonal 4096), translation at +0x24 | oriented box; the contact kind comes from the face normal; material byte at +0x30 |
+| 4 | 16 bytes {s16 min x, y, z; u8 4; u8 flags; s16 max x, y, z; s16 ?} | axis-aligned box, `SegmentVsBox` 0x8008D2BC with the racer's half height |
+| 5 | 0x44 bytes, rotation matrix at +0x10, translation at +0x24 | oriented box: the motion is turned into the box frame (0x8001A7C0), then `SegmentVsBox` |
+| 1, 6, 7 | 0x44 bytes + BSP trees (below) | polygon soup through the two trees (`BspWalk`) |
 The same typed records are used by characters (chunk 2, loader 0x80025B80).
 
 ## BSP node (8 bytes)

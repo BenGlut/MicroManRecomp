@@ -172,6 +172,18 @@
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
 
+/* guessed: (shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching */
+#define PSX_FN_ShapePushOut 0x80032A10u
+#define func_80032A10 ShapePushOut  /* alias */
+
+/* confirmed: push zones (objects of kind 12, walk 0x80052470 + callback 0x8003282C) add to the force sum P+0 */
+#define PSX_FN_RacerZonePushes 0x80033320u
+#define func_80033320 RacerZonePushes  /* alias */
+
+/* confirmed: force sum P+0 += external push +0x3C8..+0x3D0 */
+#define PSX_FN_RacerExternalPush 0x800334B8u
+#define func_800334B8 RacerExternalPush  /* alias */
+
 /* confirmed: (racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot] */
 #define PSX_FN_RacerApplyTuning 0x80038F3Cu
 #define func_80038F3C RacerApplyTuning  /* alias */
@@ -212,7 +224,7 @@
 #define PSX_FN_ContactNormal 0x80087320u
 #define func_80087320 ContactNormal  /* alias */
 
-/* confirmed: racer against the block's collision volumes, switch on type */
+/* confirmed: world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8) */
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
@@ -223,6 +235,10 @@
 /* confirmed: called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096 */
 #define PSX_FN_RacersCollidePairs 0x8008CA8Cu
 #define func_8008CA8C RacersCollidePairs  /* alias */
+
+/* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
+#define PSX_FN_SegmentVsBox 0x8008D2BCu
+#define func_8008D2BC SegmentVsBox  /* alias */
 
 /* confirmed: wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed */
 #define PSX_FN_RacerHeadingVector 0x8008DEF0u
@@ -272,9 +288,21 @@
 #define PSX_FN_RacerProbeSegments 0x8009250Cu
 #define func_8009250C RacerProbeSegments  /* alias */
 
+/* guessed: (racer, vertical speed) starts a jump/hop with an animation per locomotion state */
+#define PSX_FN_RacerJump 0x80092C78u
+#define func_80092C78 RacerJump  /* alias */
+
 /* confirmed: trigger code and material under the racer (+0x374, +0x375) */
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
 #define func_80093470 RacerSurfaceUpdate  /* alias */
+
+/* confirmed: polygon +0x1E & 0x3F */
+#define PSX_FN_PolyTrigger 0x80093DD0u
+#define func_80093DD0 PolyTrigger  /* alias */
+
+/* confirmed: (polygon +0x1E >> 6) & 0x3F */
+#define PSX_FN_PolyMaterial 0x80093DDCu
+#define func_80093DDC PolyMaterial  /* alias */
 
 /* confirmed: floor cell, sub-cell and block of a racer (+0x2E0, +0x36A, +0x1F0) */
 #define PSX_FN_RacerFloorUpdate 0x80094010u
@@ -311,6 +339,10 @@
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
 #define func_800B78DC RacerSetupAfterCreate  /* alias */
+
+/* confirmed: moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut */
+#define PSX_FN_RacerObjectPushes 0x800B89D0u
+#define func_800B89D0 RacerObjectPushes  /* alias */
 
 /* confirmed: calls type table 0x800C0468 [obj+0xC].fn+4 (types < 100) */
 #define PSX_FN_ObjTypeCallA 0x800BAD40u

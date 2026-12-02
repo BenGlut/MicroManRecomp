@@ -52,7 +52,8 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x160 | s32 | P+0x58: collision radius against other racers | C `RacersCollidePairs` |
 | +0x168, +0x16C | s32 | counters raised by 819 (trigger 23 events), lowered by 163 per frame, capped 1638 (?) | C `RacerCollide` |
 | +0x170..+0x178 | 3 x s32 | slip direction (velocity - wanted, normalised) when +0x3A4 != 0 (?) | C `RacerMotion` |
-| +0x17C | u32 | P+0x74: **locomotion state**: 0/3/9 on the ground (0 in the demo), 1 and 2 other catch-up rules (air? water?), 4 splash rule, 5 slide down a slope (trigger 49), 6-8 other (?) | C `RacerMotion`, `RacerTurn` |
+| +0x138 | s32 | P+0x30: body radius for push zones and moving objects | C `RacerObjectPushes`, 0x8003282C |
+| +0x17C | u32 | P+0x74: **locomotion state**: 0/3/9 ground (0 in the demo), 1 and 8 floating (water?), 2 catch-up, 4 splash, 5 slope slide (trigger 49), 6 hop, 7 slowed (`racer-physics.md`) | C `RacerMotion`, `RacerTurn` |
 | +0x184..+0x18C | 3 x s32 | **position x 32** (sub-unit precision; >> 5 = world position) | W collisions, 0x80034B88 |
 | +0x190..+0x198 | 3 x s32 | previous position | W 0x80034B88 |
 | +0x19C..+0x1A4 | 3 x s32 | current position (world units) | W 0x80034B88 |
@@ -61,9 +62,11 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x1E0..+0x1E8 | 3 x s32 | wanted velocity: heading vector in the floor plane x speed | W `RacerHeadingVector` |
 | +0x1F0 | u32 | floor block (chunk 0 block pointer) | W `RacerVsVolumes`; C `RacerFloorUpdate` |
 | +0x1F4, +0x1F8 | u32 | contact block / volume pointers | W `RacerVsVolumes` |
-| +0x200..+0x208 | 3 x s32 | floor normal (4096 = 1; z about -4096 on flat ground) | W SDK 0x80049D54; C `RacerHeadingVector` |
-| +0x210 | u32 | contact kind; 2 and 3 halve the distance used for the bump sound (?) | C `RacerUpdate` |
-| +0x218 | u32 | collision result (1-3) (?) | W `RacerCollide` |
+| +0x1EC | s32 | racer height (half used for box tests) | C `RacerVsVolumes` |
+| +0x200..+0x208 | 3 x s32 | contact / floor normal (4096 = 1; z about -4096 on flat ground) | W `RacerVsVolumes`; C `RacerHeadingVector` |
+| +0x20C, +0x20D | u8 | material of the contact (volume record +0x30) | W `RacerVsVolumes` |
+| +0x210 | u32 | **contact kind** this frame: 0 none, 1 wall, 2 underside, 3 floor (from the face normal); 2 and 3 halve the bump-sound distance | W `RacerVsVolumes`; C `RacerUpdate` |
+| +0x218 | u32 | contact flags: bit 1 standing on a floor, bit 3 set with it (?) | W `RacerVsVolumes`, `RacerCollide` |
 | +0x220..+0x22C | 4 x s32 | contact point and plane distance (?) | W `RacerVsVolumes` |
 | +0x230 | s32 | **track distance** along the racing line (0 .. lap length) | W `RacerProgressUpdate` |
 | +0x234 | s32 | best track distance this lap | W `RacerTrackNodeUpdate` |
@@ -86,7 +89,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x328 | u32 | animation state word (?) | W 0x80038C64 |
 | +0x336 | u16 | player/slot index | C `RacerUpdate` |
 | +0x338 + 4n | s32 | distance to racer n (demo racer 0: +0x33C..+0x344 = 90-715 to racers 1-3) | W 0x80038B38, 0x800363EC; C `RacerNearbyRacers`, `RacersCollidePairs` |
-| +0x35C | s32 | vertical bounce speed (set to -1600 by an AI attack) (?) | C `RacerNearbyRacers` |
+| +0x35C | s32 | jump vertical speed (negative = up): -1600 AI attack, -1536 - random for a hop; passed to `RacerJump` | C `RacerNearbyRacers`, `RacerMotion` |
 | +0x360, +0x364 | s32 | surface height values from the floor (?) | W `RacerSpeedUpdate` |
 | +0x368 | u8 | **move mode**: 1 accelerate, 2 brake/reverse, 8 coast, 5/6 bounce or attack (?) (`RacerSetMoveMode` 0x80039204) | C/W |
 | +0x369 | u8 | previous move mode | W `RacerSetMoveMode` |
@@ -105,6 +108,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x3B0, +0x3B2 | s16 | auto-heading target, reversed flag | C `RacerTurn` |
 | +0x3B4 | u32 | state for a 14-way switch (?) | C 0x80093B08 |
 | +0x3BC | u32 | object followed in AI mode 4 (+4, +8 = x, y) | C `RacerAiControl` |
+| +0x3C8..+0x3D0 | 3 x s32 | external push of this frame (cleared by `RacerMotion`, added by `RacerExternalPush`) | C |
 | +0x3C0, +0x3C4 | u32 | AI mode 6: argument and callback `fn(racer, arg, out_xy)` | C `RacerAiControl` |
 | +0x3D8, +0x3E4 | 2 x (3 x s32) | left and right side points, 200 units from the centre, turned by the heading | W `RacerSidePoints` |
 | +0x3F0 | s32 | which side point of the followed racer (AI mode 2) | C `RacerAiControl` |

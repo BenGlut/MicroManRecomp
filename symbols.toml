@@ -358,7 +358,7 @@ subsystem = "collision"
 level = "named"
 emit = false
 status = "confirmed"
-note = "racer against the block's collision volumes, switch on type"
+note = "world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8)"
 
 [[func]]
 pc = 0x8008E488
@@ -797,3 +797,82 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2"
+[[func]]
+pc = 0x80033320
+name = "RacerZonePushes"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "push zones (objects of kind 12, walk 0x80052470 + callback 0x8003282C) add to the force sum P+0"
+
+[[func]]
+pc = 0x800B89D0
+name = "RacerObjectPushes"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut"
+
+[[func]]
+pc = 0x800334B8
+name = "RacerExternalPush"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "force sum P+0 += external push +0x3C8..+0x3D0"
+
+[[func]]
+pc = 0x80032A10
+name = "ShapePushOut"
+segment = "EXE"
+subsystem = "collision"
+level = "named"
+emit = false
+status = "guessed"
+note = "(shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching"
+
+[[func]]
+pc = 0x8008D2BC
+name = "SegmentVsBox"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "named"
+emit = false
+status = "guessed"
+note = "motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5"
+
+[[func]]
+pc = 0x80093DD0
+name = "PolyTrigger"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "polygon +0x1E & 0x3F"
+
+[[func]]
+pc = 0x80093DDC
+name = "PolyMaterial"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(polygon +0x1E >> 6) & 0x3F"
+
+[[func]]
+pc = 0x80092C78
+name = "RacerJump"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "guessed"
+note = "(racer, vertical speed) starts a jump/hop with an animation per locomotion state"

@@ -58,10 +58,11 @@ Only "understood" and above count as done.
 | 2 | Inside `RacerUpdate`: AI (racing line, jitter, 6 modes), speed curve, heading, laps, input action layer; ~70 racer fields (`racer-struct.md`), write-trace tool `fields.py` | 67 named, 43 understood |
 | 3 | Driving model: turning, grip and skid, locomotion states, move modes from actions, racer-vs-racer bumps and knocks (`racer-physics.md`) | 74 named, 51 understood |
 | 3b | In-game test: race settings (chunk 18) found and editable (`race-tuning`), handling changed and measured | 77 named, 55 understood |
+| 4 | World collision mapped (volume types 2 plane, 3/5 oriented box, 4 box, 1/6/7 BSP; contact kinds), push forces (zones, moving objects, external), locomotion states 1, 2, 4, 6-8 | 85 named, 60 understood |
 
-Next in batch order: `RacerVsVolumes` 0x8008746C (world collision response, 9 KB), the force
-functions 0x80033320 / 0x800B89D0 / 0x800334B8, locomotion states 1, 2, 4, 6-9, then the
-item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch).
+Next in batch order: the item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch,
+pickups chunk 6), then the loading tables (characters, circuits, cups). Left in the race core:
+wall slide and step-up inside `RacerVsVolumes`, `RacerJump`, the trigger-3 zone.
 
 ## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
 
