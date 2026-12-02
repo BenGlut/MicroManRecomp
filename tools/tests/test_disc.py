@@ -168,6 +168,24 @@ class Disc(unittest.TestCase):
         self.assertEqual(rows[0][1], 0x800A30E8)                 # RacerPlaceOnTrack
         self.assertEqual((rows[29][1], rows[29][3]), (0x800B17A4, 0x800B2918))
 
+    def test_control_state_rules(self):
+        """The event rules of the control state machine (GAME.BIN 0x800BDF78, batch 28):
+        {event, from state, from group, to state}; the group is the game mode."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import funcs
+        base, img = next((b, i) for n, b, i in funcs.segments(TRACK1) if n == "GAME.BIN")
+        self.assertEqual(struct.unpack_from("<I", img, 0x800BE43C - base)[0], 0x800BDF78)
+        rules, o = [], 0x800BDF78 - base
+        while struct.unpack_from("<I", img, o)[0] != 0xFFFFFFFF:
+            rules.append(tuple(img[o:o + 4]))
+            o += 4
+        self.assertEqual(len(rules), 71)
+        self.assertIn((6, 255, 2, 9), rules)       # back to racing, CHALLENGE -> state 9
+        self.assertIn((36, 255, 255, 49), rules)   # RacerStun -> stunned
+        self.assertIn((13, 255, 255, 14), rules)   # AttackStart -> attack
+        self.assertIn((3, 255, 255, 56), rules)    # end of race
+        self.assertIn((0, 6, 2, 9), rules)         # countdown over, CHALLENGE
+
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))

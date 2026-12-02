@@ -1705,25 +1705,6 @@ status = "confirmed"
 note = "from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A)"
 
 [[func]]
-pc = 0x800A44E8
-name = "RacerControlState"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6"
-
-[[func]]
-pc = 0x800532A0
-name = "StateMachineRequest"
-segment = "EXE"
-subsystem = "engine"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(context, slot or -1 for all, state, priority) generic state machine request (per-slot word: current state bits 7-13, queued 14-20, priority 21-23)"
-[[func]]
 pc = 0x80029244
 name = "FloorDirPatternsClear"
 segment = "EXE"
@@ -3840,16 +3821,6 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "(x) when x +0x20 is set: SoundPlay(bank [0x800BDE68], 0, 21, ...)"
-
-[[func]]
-pc = 0x800A448C
-name = "RacerControlStateLow"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, state) like RacerControlState with priority 1, only while racing (0x800A2D88)"
 
 [[func]]
 pc = 0x800AB944
@@ -8620,16 +8591,6 @@ status = "guessed"
 note = "74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
 
 [[func]]
-pc = 0x800A747C
-name = "G_800A747C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60"
-
-[[func]]
 pc = 0x800A7E48
 name = "G_800A7E48"
 segment = "GAME.BIN"
@@ -8638,16 +8599,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4"
-
-[[func]]
-pc = 0x800A7FB4
-name = "G_800A7FB4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerVoice(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28)"
 
 [[func]]
 pc = 0x800A8764
@@ -9020,16 +8971,6 @@ status = "guessed"
 note = "64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0"
 
 [[func]]
-pc = 0x800AD004
-name = "G_800AD004"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "87 instructions; reads a1; calls VecLength, 0x800A7FB4(a1=1); 1 loop(s); reads state+0x4, racers[]; stores a1+0x24, a1+0x20, a1+0x14, a1+0x18, a1+0x1C"
-
-[[func]]
 pc = 0x800AD160
 name = "G_800AD160"
 segment = "GAME.BIN"
@@ -9048,16 +8989,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341"
-
-[[func]]
-pc = 0x800AD1F8
-name = "G_800AD1F8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0, a1; calls 0x8003922C, ObjectExpire, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6); stores a0+0x124=4096"
 
 [[func]]
 pc = 0x800AD270
@@ -12738,3 +12669,123 @@ level = "described"
 emit = false
 status = "guessed"
 note = "(out, a, b) 3x3 product through the GTE light registers (variant of MatrixMul)"
+
+[[func]]
+pc = 0x80052B7C
+name = "StateSlotEvent"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ctx, slot, event, priority) refused if priority is below the queued one; event 1 queues the previous state (bits 0-6), event 2 the current one again, other events go through the rule list ctx+8 ({u8 event, from state, from group, to state}, 255 = any, -1 ends) and queue the target state with the priority"
+
+[[func]]
+pc = 0x80052D04
+name = "StateMachineTick"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ctx) per slot: when the state's deadline (entry +8) has passed (never with word0 bit 30), sends the state's timeout event (table info bits 16-23) at priority 2, then calls the state's update function (slot index in a1)"
+
+[[func]]
+pc = 0x8005313C
+name = "StateMachineInit"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ctx, slots, state, group) sets the slot count and puts every slot in `state` (current and previous) with `group` in bits 24-29 and the start time; RaceUpdate passes the racer count and the game mode as group"
+
+[[func]]
+pc = 0x800532A0
+name = "StateMachineRequest"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ctx, slot or -1 for all, event, priority) sends an event to one slot or all (StateSlotEvent); the rule list turns it into the state to queue"
+
+[[func]]
+pc = 0x800A44E8
+name = "RacerControlState"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, event, priority) sends an event to the racer's control state machine (context 0x800BE434, slot +0x336) while racing (0x800A2D88); event 13 = attack (state 14), 6 = back to racing"
+
+[[func]]
+pc = 0x800A448C
+name = "RacerControlStateLow"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, event) like RacerControlState with priority 1"
+
+[[func]]
+pc = 0x800A7FB4
+name = "RacerStun"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, amount) already stunned (state 49 now or queued): adds amount to the stun effect's counter (+0x11A, max 5); else, unless respawning (state 17), event 36 -> state 49, ends the power-up, attaches effect 63 with the counter = amount, voice 23"
+
+[[func]]
+pc = 0x800AD1F8
+name = "StunEffectEnd"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 63 end: expires the object and, if the racer is still in state 49, sends event 6 (back to racing)"
+
+[[func]]
+pc = 0x800A724C
+name = "StunEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 63 per frame: reads the racer's state, switch, can call RacerFallOut(reason 6)"
+
+[[func]]
+pc = 0x800A747C
+name = "StunEffectDraw"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 63 draw: two 3D sprites above the racer (?)"
+
+[[func]]
+pc = 0x800A7088
+name = "StunEffectStart"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 63 start: particles (type 3, 30) and a colour tween"
+
+[[func]]
+pc = 0x800AD004
+name = "StunAreaUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 5 per frame: loops over the racers, distance test (VecLength), RacerStun(racer, 1) for those inside; effect 5 is spawned by race object type 1"

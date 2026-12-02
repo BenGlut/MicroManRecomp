@@ -2200,7 +2200,19 @@
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
 
-/* confirmed: (context, slot or -1 for all, state, priority) generic state machine request (per-slot word: current state bits 7-13, queued 14-20, priority 21-23) */
+/* confirmed: (ctx, slot, event, priority) refused if priority is below the queued one; event 1 queues the previous state (bits 0-6), event 2 the current one again, other events go through the rule list ctx+8 ({u8 event, from state, from group, to state}, 255 = any, -1 ends) and queue the target state with the priority */
+#define PSX_FN_StateSlotEvent 0x80052B7Cu
+#define func_80052B7C StateSlotEvent  /* alias */
+
+/* confirmed: (ctx) per slot: when the state's deadline (entry +8) has passed (never with word0 bit 30), sends the state's timeout event (table info bits 16-23) at priority 2, then calls the state's update function (slot index in a1) */
+#define PSX_FN_StateMachineTick 0x80052D04u
+#define func_80052D04 StateMachineTick  /* alias */
+
+/* confirmed: (ctx, slots, state, group) sets the slot count and puts every slot in `state` (current and previous) with `group` in bits 24-29 and the start time; RaceUpdate passes the racer count and the game mode as group */
+#define PSX_FN_StateMachineInit 0x8005313Cu
+#define func_8005313C StateMachineInit  /* alias */
+
+/* confirmed: (ctx, slot or -1 for all, event, priority) sends an event to one slot or all (StateSlotEvent); the rule list turns it into the state to queue */
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
 
@@ -3688,11 +3700,11 @@
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
 
-/* confirmed: (racer, state) like RacerControlState with priority 1, only while racing (0x800A2D88) */
+/* confirmed: (racer, event) like RacerControlState with priority 1 */
 #define PSX_FN_RacerControlStateLow 0x800A448Cu
 #define func_800A448C RacerControlStateLow  /* alias */
 
-/* confirmed: (racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6 */
+/* confirmed: (racer, event, priority) sends an event to the racer's control state machine (context 0x800BE434, slot +0x336) while racing (0x800A2D88); event 13 = attack (state 14), 6 = back to racing */
 #define PSX_FN_RacerControlState 0x800A44E8u
 #define func_800A44E8 RacerControlState  /* alias */
 
@@ -3740,17 +3752,25 @@
 #define PSX_FN_G_800A5BB4 0x800A5BB4u
 #define func_800A5BB4 G_800A5BB4  /* alias */
 
-/* guessed: 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60 */
-#define PSX_FN_G_800A747C 0x800A747Cu
-#define func_800A747C G_800A747C  /* alias */
+/* guessed: effect 63 start: particles (type 3, 30) and a colour tween */
+#define PSX_FN_StunEffectStart 0x800A7088u
+#define func_800A7088 StunEffectStart  /* alias */
+
+/* guessed: effect 63 per frame: reads the racer's state, switch, can call RacerFallOut(reason 6) */
+#define PSX_FN_StunEffectUpdate 0x800A724Cu
+#define func_800A724C StunEffectUpdate  /* alias */
+
+/* guessed: effect 63 draw: two 3D sprites above the racer (?) */
+#define PSX_FN_StunEffectDraw 0x800A747Cu
+#define func_800A747C StunEffectDraw  /* alias */
 
 /* guessed: 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4 */
 #define PSX_FN_G_800A7E48 0x800A7E48u
 #define func_800A7E48 G_800A7E48  /* alias */
 
-/* guessed: 79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerVoice(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28) */
-#define PSX_FN_G_800A7FB4 0x800A7FB4u
-#define func_800A7FB4 G_800A7FB4  /* alias */
+/* confirmed: (racer, amount) already stunned (state 49 now or queued): adds amount to the stun effect's counter (+0x11A, max 5); else, unless respawning (state 17), event 36 -> state 49, ends the power-up, attaches effect 63 with the counter = amount, voice 23 */
+#define PSX_FN_RacerStun 0x800A7FB4u
+#define func_800A7FB4 RacerStun  /* alias */
 
 /* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
 #define PSX_FN_G_800A8764 0x800A8764u
@@ -3916,9 +3936,9 @@
 #define PSX_FN_G_800ACF04 0x800ACF04u
 #define func_800ACF04 G_800ACF04  /* alias */
 
-/* guessed: 87 instructions; reads a1; calls VecLength, 0x800A7FB4(a1=1); 1 loop(s); reads state+0x4, racers[]; stores a1+0x24, a1+0x20, a1+0x14, a1+0x18, a1+0x1C */
-#define PSX_FN_G_800AD004 0x800AD004u
-#define func_800AD004 G_800AD004  /* alias */
+/* guessed: effect 5 per frame: loops over the racers, distance test (VecLength), RacerStun(racer, 1) for those inside; effect 5 is spawned by race object type 1 */
+#define PSX_FN_StunAreaUpdate 0x800AD004u
+#define func_800AD004 StunAreaUpdate  /* alias */
 
 /* guessed: 7 instructions; reads a1; stores a1+0x4=0 */
 #define PSX_FN_G_800AD160 0x800AD160u
@@ -3928,9 +3948,9 @@
 #define PSX_FN_G_800AD17C 0x800AD17Cu
 #define func_800AD17C G_800AD17C  /* alias */
 
-/* guessed: 30 instructions; reads a0, a1; calls 0x8003922C, ObjectExpire, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6); stores a0+0x124=4096 */
-#define PSX_FN_G_800AD1F8 0x800AD1F8u
-#define func_800AD1F8 G_800AD1F8  /* alias */
+/* confirmed: effect 63 end: expires the object and, if the racer is still in state 49, sends event 6 (back to racing) */
+#define PSX_FN_StunEffectEnd 0x800AD1F8u
+#define func_800AD1F8 StunEffectEnd  /* alias */
 
 /* guessed: 9 instructions; reads a1; calls 0x80033294 */
 #define PSX_FN_G_800AD270 0x800AD270u

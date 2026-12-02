@@ -145,3 +145,9 @@ when the cosine is 0); `VecLengthXY` 0x8001A44C, `VecLengthSq` 0x8001A71C (x²+y
 `VecScaleXY(out, v, s)` 0x8001A4AC, `VecDiv(out, v, d)` 0x8001A684. Only described (GTE code,
 not checked value by value): `FixInvSqrt` 0x8001A0A8 and the matrix products `MatrixMul`
 0x8001AA6C (used by `NodeDraw` and `CameraMatrixSet`), 0x8001A11C, 0x8001A248.
+
+The machine itself (batch 28): `StateMachineInit` EXE 0x8005313C, `StateMachineTick`
+0x80052D04 (timeout event, then the update function), `StateSlotEvent` 0x80052B7C (event ->
+rule list -> queued state). Requests are **events**, not states: `items-triggers.md`, "Events
+and transition rules". Note that `StateMachineInit` and the tick sit above `LIB_START`, so
+`funcs.py status` does not count them.

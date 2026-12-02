@@ -161,17 +161,17 @@ target list +0x268 every frame.
 - The effect function at racer +0x2B0 comes only from the power-up records (+0x14): charge
   attacks have none.
 - Starting an attack (and `RacerItemGive`) asks the per-player control state machine for a
-  state: `RacerControlState(racer, state, priority)` 0x800A44E8 with states 13 and 14
-  (attack) or 6, priority 3, on the race context 0x800BE434 slot +0x336 (generic state
+  state: `RacerControlState(racer, event, priority)` 0x800A44E8 with event 13 (attack:
+  state 14) or 6 (back to racing), priority 3 (batch 28: callers send **events**, see
+  below), on the race context 0x800BE434 slot +0x336 (generic state
   machine EXE 0x800532A0 / 0x80052B7C: per-slot 12-byte entry, word 0 with the current state
   in bits 7-13, a requested state in bits 14-20, its priority in bits 21-23 and bit 31 = just
   entered, word 1 the time the state started; `StateGet`, `StatePending`, `StateElapsed`,
   `StateJustEntered`, `StateFirstOfState`, `StateCount`: `helpers.md`). The same machine holds the states 21 and 22 seen
   by the floor triggers.
 
-So an attack's action is most likely in the handlers of control states 13 and 14 (where the
-state table of that machine is, and which character-specific code they run, is the next
-thing to read).
+So an attack's action is most likely in the handlers of the attack states (the table and
+the event rules are read below).
 
 ## The control state table (batch 20, found with a live trace of the demo race)
 
@@ -183,28 +183,28 @@ level 1, VORTEX attack 1).
 The per-racer control state machine (`StateMachineRequest` on the race context 0x800BE434)
 uses a table of **57 states** at GAME.BIN 0x800BE098, 16 bytes each:
 `{u32 info, enter, update, exit}`; info bits 0-15 = time limit in ms (0xFFFF = none, 1000
-for states 4-6, 20, 28), bits 16-23 and 24-31 = flags / priority masks (?).
+for states 4-6, 20, 28), bits 16-23 = the event sent when the time limit runs out (batch
+28: 0 = next state, 6 = back to racing), bits 24-31 = flags (?).
 
 | States | What (from their code and callers) |
 |---|---|
 | 0 | race start: `RacerPlaceOnTrack`, floor, camera zone |
 | 1-3 | countdown and start: music (`MusicPlay`), camera preset 9 |
-| 4-6 | the start countdown: about 1 s each, all racers together, controls locked (+0x31C bit 24), sound and animation 16 (state 6 also asked by 0x800B9398); seen live in batch 27 |
-| 7-11 | racing (enter 0x800A3AD4 = the music-for-circuit path); 9 is the normal racing state, entered by every racer at the end of the countdown (live, batch 27) |
-| 9, 10 | asked by `RacerFallOut` |
-| 12-15 | attack states (13 and 14 asked by `AttackStart` / `RacerItemGive`); 12 and 13 end a running power-up first |
-| 16, 17 | respawn after a fall (animations 24 / 40, respawn helpers 0x800A2214, 0x800A2344) |
+| 4-6 | the start countdown: about 1 s each, all racers together, controls locked (+0x31C bit 24), sound and animation 16; seen live in batch 27 |
+| 7-11 | racing, one state per game mode: 7 VS, 8 VS TEAMS, 9 CHALLENGE (the demo, seen live), 10 TIME-TRIAL, 11 bonus round (batch 28); enter 0x800A3AD4 = the music-for-circuit path |
+| 12-15 | attack states (events 7, 8, 13, 14; `AttackStart` and `RacerItemGive` send 13 -> 14); 12 and 13 end a running power-up first |
+| 16, 17 | respawn after a fall (events 10 and 9 from `RacerFallOut`) (animations 24 / 40, respawn helpers 0x800A2214, 0x800A2344) |
 | 18-20 | warp to a racing-line marker (`MarkerForDistance`), 20 gives an item back on exit |
 | 21-49, 53-55 | reactions: each ends the power-up, plays a reaction animation (15, 24, 25, 27, 36, 40...) and resets the move mode on exit |
-| 42 | asked by the respawn helper 0x800A2344 |
-| 43, 44 | asked by `RacerLapDone` and `RacerUpdate` (lap / race finished) |
-| 50-52 | event shots with camera preset 8 (falls into water and the like (?)) |
+| 49 | stunned (`RacerStun`, event 36): still driving, cannot be knocked or targeted, effect 63 above the racer; back to racing when the effect ends |
+| 50-52 | event shots with camera preset 8: 50 after the respawn helper 0x800A2344 (event 42, then warp state 18), 51 and 52 from `RacerLapDone` / `RacerUpdate` (events 43, 44: lap or race finished) |
 | 56 | end of race |
 
 In the TWISTER capture the hit racers went through state 29 (PROJECT X: animation 24) and
 a fall-out (V4, reason 3) followed by the respawn states 16 and 17: TWISTER's attack throws
-racers about. Which state each attack sends its victims to is chosen in code not yet read
-(the requests with a computed state: 0x800A448C, 0x800B0458, 0x800A1790...).
+racers about. Which event each attack sends to its victims (state 29 = event 23) is computed
+in code not yet read (callers with a computed event: 0x800A448C's callers, 0x800B0458,
+0x800A1790...); the stun path (event 36 -> state 49) is in the events section below.
 
 ## Live state trace of the demo race (batch 27)
 
@@ -224,6 +224,40 @@ race (4 AI racers: characters 0, 5, 8, 7):
 
 The bits 21-27 of the item word that change on an attack are not explained yet (the table
 above names 0-20 and 28-31).
+
+## Events and transition rules (batch 28)
+
+Callers of `StateMachineRequest` / `RacerControlState` do not name a state: they send an
+**event**. `StateSlotEvent` EXE 0x80052B7C refuses it if its priority is below the one
+already queued, then looks it up in the rule list at GAME.BIN 0x800BDF78 (71 records of
+`{u8 event, u8 from state, u8 from group, u8 to state}`, 255 = any, a -1 word ends it) and
+queues the target state. Events 1 and 2 are built in: back to the previous state (slot word
+bits 0-6) and restart the current one.
+
+The group is the slot word bits 24-29, set by `StateMachineInit` EXE 0x8005313C: `RaceUpdate`
+passes the game mode (game state word bits 6-8), so one rule table serves all modes.
+`StateMachineTick` EXE 0x80052D04 runs every slot each frame: when the state's deadline
+(entry +8) has passed it sends the state's timeout event (info bits 16-23, priority 2), then
+calls the state's update function.
+
+| Event | Target state | Sent by |
+|---|---|---|
+| 0 | next in a sequence: 0 -> 1 -> 2 -> 3, 4 -> 5 -> 6 -> racing state of the mode, 16 -> 17 -> 18 -> 20, 19 -> 20 -> racing, 27 -> 32, 36 -> 37, 50 -> 18 | timeouts (info bits 16-23 = 0) and the handlers themselves |
+| 3 | 56 end of race | `RaceUpdate`, 0x8009EAA8, 0x8009C5D8, SCRIPT 0x800882BC |
+| 4 | 0 race start | 0x8009D7B8, 0x8009EAA8 |
+| 5 | 4 countdown | states 2 and 3 |
+| 6 | racing state of the mode (7-11) | `RacerItemEnd`, `StunEffectEnd`, `RacerCollide`, the 1-second states 20 and 28 on timeout, ... |
+| 7, 8, 13, 14 | 12, 13, 14, 15 attacks | `AttackStart`, `RacerItemGive` (13) |
+| 9, 10 | 17, 16 respawn | `RacerFallOut` |
+| 11, 12 | 18, 19 warp | |
+| 15-41 | 21-49 reactions (15 -> 21, ..., 28 -> 36, 29 -> 38, 35 -> 48, 36 -> 49, 37 -> 33, 38-41 -> 44-47) | `RacerCollide` (17 -> 23), 0x800B9398 (46 -> 54), `RacerStun` (36 -> 49), ... |
+| 42-47 | 50-55 | respawn helper (42), `RacerLapDone` (43, 44), ... |
+
+Seen in the demo trace (batch 27): 9 -> 49 for a racer hit by the area of an attack, both
+attackers sent to 38 / 49 by each other's attack, and 49 back to 9 when the stun effect
+ended. `RacerStun(racer, amount)` adds to the stun effect's counter (up to 5) when the racer
+is already stunned; effect 5, spawned by race object type 1, stuns every racer within its
+radius each frame (`StunAreaUpdate`).
 
 ## What the states do to the racer (batch 24)
 
