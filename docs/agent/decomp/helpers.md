@@ -57,7 +57,7 @@ Which power-up type owns which callback is not read yet.
 # Batch 22: function tables (coverage push to 20%)
 
 Functions found through the game's own tables, so their role is known from where they
-sit; each `symbols.toml` note lists what the code does (calls with constant arguments,
+sit (level `described` since batch 23, except the few whose role is clear); each `symbols.toml` note lists what the code does (calls with constant arguments,
 racer flag bits set or cleared, fields written). Many are understood at the level of
 "what it does" rather than "why": the gameplay meaning of some flags and object kinds is
 still open, and such notes say so with (?) or status "guessed".

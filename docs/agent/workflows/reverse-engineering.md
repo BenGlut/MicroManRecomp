@@ -53,6 +53,18 @@ dump returns at most 2048 entries per call, so it pages frame by frame. This is 
 Note: `mips.py` reads the overlay first for addresses in the overlay slots (the EXE image
 reserves that range as zeros).
 
+## Describing many functions at once
+
+```bash
+python3 tools/re/describe.py one GAME.BIN 0x800B17A4      # what one function touches
+python3 tools/re/describe.py batch --max 100 --apply      # regenerate decomp/described/*.md + symbols
+python3 tools/re/describe.py sample 10                    # random described functions with their code
+```
+
+Level `described` = generated from the code and spot-checked, role possibly unknown; it
+counts in `descr%`, not in `done%` (`decomp/described/README.md`). Rename and promote a
+function to `understood` once its role is documented.
+
 ## Method that worked (in this order)
 
 1. **Shape of the data first**: count records, look for offsets that point inside the file,

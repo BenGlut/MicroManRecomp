@@ -13,7 +13,9 @@ the overlays BIN/*.BIN (loaded whole at 0x80084B40, PRERACE/RESULTS at 0x800C1B6
 
 Knowledge lives in symbols.toml, one [[func]] per function:
   pc, name (C identifier), segment ("EXE" or the overlay file name), subsystem,
-  level: named (role known) < understood (arguments, effects and data documented)
+  level: named (role known) < described (what the code does: calls, fields and flags it
+         touches, generated from the code then spot-checked; its role in the game may be
+         unknown) < understood (role, arguments, effects and data documented)
          < c (rewritten in mods/plugins/mmr_decomp_core.c, tested) < live (runs in game),
   status (framework field: guessed | confirmed), note.
 Standard library only.
@@ -31,7 +33,7 @@ sys.path.insert(0, HERE)
 
 LIB_START = 0x80049000          # approximate: Sony SDK (libgte, libgpu, libcd, libc, BIOS stubs)
 SLOT1 = {"PRERACE.BIN", "RESULTS.BIN"}
-LEVELS = ["named", "understood", "c", "live"]
+LEVELS = ["named", "described", "understood", "c", "live"]
 
 
 def segments(track1):
@@ -120,8 +122,9 @@ def main(argv=None):
                 _EXTRA.add((base & 0xF0000000) | ((x & 0x3FFFFFF) << 2))
     syms = load_symbols()
     if a.cmd == "status":
-        print("%-14s %6s %6s %6s %6s %6s %6s" % ("segment", "funcs", "named", "underst", "C", "live", "done%"))
-        tot = [0] * 5
+        print("%-14s %6s %6s %6s %6s %6s %6s %7s %7s" % ("segment", "funcs", "named", "descr", "underst", "C",
+                                                        "live", "descr%", "done%"))
+        tot = [0] * 6
         for name, base, img in segs:
             starts, _ = functions(base, img)
             if name == "EXE":
@@ -130,11 +133,13 @@ def main(argv=None):
                 print("%-14s %6d   (Sony SDK, not decompiled)" % ("EXE libraries", len(lib)))
             have = [syms.get((name, s)) for s in starts]
             counts = [len(starts)] + [sum(1 for f in have if f and LEVELS.index(f.get("level", "named")) >= k)
-                                      for k in range(4)]
+                                      for k in range(5)]
             tot = [x + y for x, y in zip(tot, counts)]
-            print("%-14s %6d %6d %6d %6d %6d %5.1f%%" % (name, *counts, 100.0 * counts[2] / max(counts[0], 1)))
-        print("%-14s %6d %6d %6d %6d %6d %5.1f%%" % ("GAME TOTAL", *tot, 100.0 * tot[2] / max(tot[0], 1)))
-        print("done% = understood or better")
+            print("%-14s %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % (name, *counts, 100.0 * counts[2] / max(counts[0], 1),
+                                                               100.0 * counts[3] / max(counts[0], 1)))
+        print("%-14s %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % ("GAME TOTAL", *tot, 100.0 * tot[2] / max(tot[0], 1),
+                                                           100.0 * tot[3] / max(tot[0], 1)))
+        print("descr% = described or better, done% = understood or better (columns count that level or better)")
     elif a.cmd == "list":
         for name, base, img in segs:
             if name != a.segment:

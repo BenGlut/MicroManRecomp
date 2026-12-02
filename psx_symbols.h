@@ -12,9 +12,33 @@
 #define PSX_FN_FixDiv 0x80019CDCu
 #define func_80019CDC FixDiv  /* alias */
 
+/* guessed: 5 instructions; reads a0 */
+#define PSX_FN_E_80019D0C 0x80019D0Cu
+#define func_80019D0C E_80019D0C  /* alias */
+
 /* confirmed: integer square root (GTE leading-zero count + table) */
 #define PSX_FN_Sqrt 0x80019D20u
 #define func_80019D20 Sqrt  /* alias */
+
+/* guessed: 14 instructions; reads a0 */
+#define PSX_FN_E_80019D94 0x80019D94u
+#define func_80019D94 E_80019D94  /* alias */
+
+/* guessed: 15 instructions; reads a0; 1 loop(s) */
+#define PSX_FN_E_80019E18 0x80019E18u
+#define func_80019E18 E_80019E18  /* alias */
+
+/* guessed: 25 instructions; reads a0 */
+#define PSX_FN_E_8001A0A8 0x8001A0A8u
+#define func_8001A0A8 E_8001A0A8  /* alias */
+
+/* guessed: 75 instructions; reads a0, a1; reads 0x80019E54, 0x80019E56, 0x80019E58 */
+#define PSX_FN_E_8001A11C 0x8001A11Cu
+#define func_8001A11C E_8001A11C  /* alias */
+
+/* guessed: 60 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10 */
+#define PSX_FN_E_8001A248 0x8001A248u
+#define func_8001A248 E_8001A248  /* alias */
 
 /* confirmed: (rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54 */
 #define PSX_FN_GteSetBackColor 0x8001A338u
@@ -40,6 +64,14 @@
 #define PSX_FN_GteRestoreBackColor 0x8001A428u
 #define func_8001A428 GteRestoreBackColor  /* alias */
 
+/* guessed: 24 instructions; reads a0; calls Sqrt */
+#define PSX_FN_E_8001A44C 0x8001A44Cu
+#define func_8001A44C E_8001A44C  /* alias */
+
+/* guessed: 23 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x4 */
+#define PSX_FN_E_8001A4AC 0x8001A4ACu
+#define func_8001A4AC E_8001A4AC  /* alias */
+
 /* confirmed: (out, a, b) fixed-point cross product */
 #define PSX_FN_VecCross 0x8001A520u
 #define func_8001A520 VecCross  /* alias */
@@ -48,9 +80,17 @@
 #define PSX_FN_VecScale 0x8001A60Cu
 #define func_8001A60C VecScale  /* alias */
 
+/* guessed: 7 instructions; reads a1, a2; 1 loop(s) */
+#define PSX_FN_E_8001A684 0x8001A684u
+#define func_8001A684 E_8001A684  /* alias */
+
 /* confirmed: fixed-point dot product of two s32 vectors (>> 12) */
 #define PSX_FN_VecDot 0x8001A6A0u
 #define func_8001A6A0 VecDot  /* alias */
+
+/* guessed: 28 instructions; reads a0 */
+#define PSX_FN_E_8001A71C 0x8001A71Cu
+#define func_8001A71C E_8001A71C  /* alias */
 
 /* confirmed: Sqrt(self dot 0x8001A71C) */
 #define PSX_FN_VecLength 0x8001A78Cu
@@ -76,6 +116,14 @@
 #define PSX_FN_MatrixIdentity 0x8001A960u
 #define func_8001A960 MatrixIdentity  /* alias */
 
+/* guessed: 51 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2=0, a0+0x4=0, a0+0x6=0, a0+0x8, a0+0xA=0, a0+0xC=0, a0+0xE=0, a0+0x10, a0+0x14=0 */
+#define PSX_FN_E_8001A9A0 0x8001A9A0u
+#define func_8001A9A0 E_8001A9A0  /* alias */
+
+/* guessed: 79 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8001A7B4, 0x8001A7B8, 0x8001A7BC; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10 */
+#define PSX_FN_E_8001AA6C 0x8001AA6Cu
+#define func_8001AA6C E_8001AA6C  /* alias */
+
 /* confirmed: calls 0x8004956C then ZSF3 = 1365, ZSF4 = 1024 (1/3 and 1/4 for average Z) */
 #define PSX_FN_GteSetZAverage 0x8001ABD0u
 #define func_8001ABD0 GteSetZAverage  /* alias */
@@ -84,6 +132,10 @@
 #define PSX_FN_GteSetScreenOffset 0x8001AC04u
 #define func_8001AC04 GteSetScreenOffset  /* alias */
 
+/* guessed: 3 instructions */
+#define PSX_FN_E_8001AC6C 0x8001AC6Cu
+#define func_8001AC6C E_8001AC6C  /* alias */
+
 /* confirmed: edge A,B of a BSP node's polygon (selector table 0x8001ADA0) */
 #define PSX_FN_BspNodeEdge 0x8001ADE0u
 #define func_8001ADE0 BspNodeEdge  /* alias */
@@ -91,6 +143,10 @@
 /* guessed: segment / edge intersection */
 #define PSX_FN_BspSegmentCross 0x8001AE7Cu
 #define func_8001AE7C BspSegmentCross  /* alias */
+
+/* guessed: 65 instructions */
+#define PSX_FN_E_8001B1B0 0x8001B1B0u
+#define func_8001B1B0 E_8001B1B0  /* alias */
 
 /* guessed: GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730) */
 #define PSX_FN_PolysTransform 0x8001B6A0u
@@ -116,13 +172,57 @@
 #define PSX_FN_NodeLightsUpdate 0x800202ACu
 #define func_800202AC NodeLightsUpdate  /* alias */
 
+/* guessed: 60 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2, a0+0xC, a0+0xE, a0+0x8, a0+0xA, a0+0x4, a0+0x6, a0+0x10 */
+#define PSX_FN_E_80020798 0x80020798u
+#define func_80020798 E_80020798  /* alias */
+
+/* guessed: 75 instructions; reads a0, a1; reads 0x80019E54, 0x80019E56, 0x80019E58 */
+#define PSX_FN_E_80020888 0x80020888u
+#define func_80020888 E_80020888  /* alias */
+
+/* guessed: 25 instructions; reads a0 */
+#define PSX_FN_E_800209B4 0x800209B4u
+#define func_800209B4 E_800209B4  /* alias */
+
 /* confirmed: (chunk 0 block, flag) cells of one block -> CellPolysCollect */
 #define PSX_FN_CircuitBlockDraw 0x80020A28u
 #define func_80020A28 CircuitBlockDraw  /* alias */
 
+/* guessed: 4 instructions; reads a3 */
+#define PSX_FN_E_80020FAC 0x80020FACu
+#define func_80020FAC E_80020FAC  /* alias */
+
+/* guessed: 26 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a2+0x0 */
+#define PSX_FN_E_8002114C 0x8002114Cu
+#define func_8002114C E_8002114C  /* alias */
+
 /* guessed: state row 4 init (EXE-resident) */
 #define PSX_FN_ResultsInit 0x800211B4u
 #define func_800211B4 ResultsInit  /* alias */
+
+/* guessed: 13 instructions; reads a0, a1; calls 0x800C1E14, 0x800A40E8 */
+#define PSX_FN_E_800211E8 0x800211E8u
+#define func_800211E8 E_800211E8  /* alias */
+
+/* guessed: 43 instructions; reads a0, a1, a2, a3 */
+#define PSX_FN_E_8002121C 0x8002121Cu
+#define func_8002121C E_8002121C  /* alias */
+
+/* guessed: 42 instructions; reads a0, a1 */
+#define PSX_FN_E_800212C8 0x800212C8u
+#define func_800212C8 E_800212C8  /* alias */
+
+/* guessed: 14 instructions; reads a0, a1, a2 */
+#define PSX_FN_E_80021370 0x80021370u
+#define func_80021370 E_80021370  /* alias */
+
+/* guessed: 47 instructions; reads a0, a1, a2 */
+#define PSX_FN_E_800213A8 0x800213A8u
+#define func_800213A8 E_800213A8  /* alias */
+
+/* guessed: 86 instructions; reads a0, a1; calls FixMul x4, FixDiv x2; reads 0x8006FFB1, 0x80070098; stores a0+0x0=0, a0+0x18=0, a0+0x4, a0+0x10=0, a0+0x14=0, a0+0x8, a0+0xC */
+#define PSX_FN_E_80021C30 0x80021C30u
+#define func_80021C30 E_80021C30  /* alias */
 
 /* confirmed: per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices */
 #define PSX_FN_CameraPresetUpdate 0x80022410u
@@ -132,9 +232,21 @@
 #define PSX_FN_CameraPresetSetTarget 0x800228F4u
 #define func_800228F4 CameraPresetSetTarget  /* alias */
 
+/* guessed: 79 instructions; reads a0, a1, a2; calls CameraPresetSetTarget; reads state+0x4; writes 0x8006FFC8, 0x8006FFE4, 0x80070000, 0x8007001C, 0x80070038 */
+#define PSX_FN_E_80022AF0 0x80022AF0u
+#define func_80022AF0 E_80022AF0  /* alias */
+
+/* guessed: 26 instructions; reads a0, a1, a2; writes 0x8006FFC8, 0x8006FFE4 */
+#define PSX_FN_E_800230F4 0x800230F4u
+#define func_800230F4 E_800230F4  /* alias */
+
 /* confirmed: (preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS */
 #define PSX_FN_CameraPresetSetTargetPos 0x8002315Cu
 #define func_8002315C CameraPresetSetTargetPos  /* alias */
+
+/* guessed: 71 instructions; reads a0, a1, a2; reads state+0x4; writes 0x80070000, 0x8007001C, 0x80070038 */
+#define PSX_FN_E_80023220 0x80023220u
+#define func_80023220 E_80023220  /* alias */
 
 /* confirmed: () -> current preset [0x8006FFAC] */
 #define PSX_FN_CameraPresetGet 0x8002333Cu
@@ -148,9 +260,29 @@
 #define PSX_FN_CameraRelative 0x80023384u
 #define func_80023384 CameraRelative  /* alias */
 
+/* guessed: 25 instructions; reads a0; calls VecLength(a1=&0x800702C0); reads 0x800702D4, 0x800702D8, 0x800702DC */
+#define PSX_FN_E_800233CC 0x800233CCu
+#define func_800233CC E_800233CC  /* alias */
+
+/* guessed: 11 instructions; reads a0; reads 0x800702C4, 0x800702CA, 0x800702D0; stores a0+0x0, a0+0x4, a0+0x8 */
+#define PSX_FN_E_80023430 0x80023430u
+#define func_80023430 E_80023430  /* alias */
+
 /* confirmed: (out) target position of the current preset (0x800700B0 + 36 * preset) */
 #define PSX_FN_CameraPresetTargetGet 0x8002345Cu
 #define func_8002345C CameraPresetTargetGet  /* alias */
+
+/* guessed: 15 instructions; reads a0; reads camera preset; stores a0+0x3, a0+0x0 */
+#define PSX_FN_E_80023498 0x80023498u
+#define func_80023498 E_80023498  /* alias */
+
+/* guessed: 49 instructions; reads a0, a1; calls FixDiv(a2=16384), GameStateWord(a0=&0x80079258,a2=&0x80064C5C); reads 0x80076140, 0x80079258, 0x8007925A; writes 0x80064C5C, 0x80064C60, 0x8006FFB0 */
+#define PSX_FN_E_800234D4 0x800234D4u
+#define func_800234D4 E_800234D4  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; 1 loop(s); writes 0x8006FFB8, 0x8006FFBC, 0x8006FFC0, 0x8006FFC4, 0x8006FFC8, 0x8006FFCC, 0x8006FFD0, 0x8006FFD4 ... */
+#define PSX_FN_E_80023598 0x80023598u
+#define func_80023598 E_80023598  /* alias */
 
 /* guessed: (matrix) loads a MATRIX into the GTE rotation and translation (?) */
 #define PSX_FN_CameraMatrixSet 0x80023628u
@@ -168,6 +300,78 @@
 #define PSX_FN_ObjectsDraw 0x80023690u
 #define func_80023690 ObjectsDraw  /* alias */
 
+/* guessed: 72 instructions; reads a0, a1, a2; calls 0x80025D8C, HeapAlloc, ModelLoadParts, 0x80024E8C; 2 loop(s); writes 0x80064DD0, 0x800702E4 */
+#define PSX_FN_E_80023870 0x80023870u
+#define func_80023870 E_80023870  /* alias */
+
+/* guessed: 21 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F5C */
+#define PSX_FN_E_80023E88 0x80023E88u
+#define func_80023E88 E_80023E88  /* alias */
+
+/* guessed: 49 instructions; calls 0x8004AE44, 0x8002432C, 0x800252AC, 0x8004A5A0(a0=1); 1 call(s) through a pointer; 1 loop(s); reads 0x800702E8; writes 0x80064DD0, 0x80064DD4, 0x80064DD8, 0x80064F5C, 0x80064F60, 0x80064F64, 0x80064F68, 0x800702E0 */
+#define PSX_FN_E_80023EDC 0x80023EDCu
+#define func_80023EDC E_80023EDC  /* alias */
+
+/* guessed: 29 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x800252AC; 1 loop(s); writes 0x80064DD4, 0x80064F64, 0x80064F68 */
+#define PSX_FN_E_80023FA0 0x80023FA0u
+#define func_80023FA0 E_80023FA0  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1; calls HeapAlloc; writes 0x80064F5C, 0x80064F60 */
+#define PSX_FN_E_80024014 0x80024014u
+#define func_80024014 E_80024014  /* alias */
+
+/* guessed: 40 instructions; reads a0, a1; calls RotMatrixYXZ, 0x8001AA6C */
+#define PSX_FN_E_800240A0 0x800240A0u
+#define func_800240A0 E_800240A0  /* alias */
+
+/* guessed: 41 instructions; reads a0, a1; calls 0x800269F4; reads 0x80065048; stores a0+0x0=8, a0+0x14=0, a0+0x18=0, a0+0x24=0, a0+0x8, a0+0xC, a0+0x4, a0+0x1F, a0+0x1C, a0+0x23 */
+#define PSX_FN_E_80024140 0x80024140u
+#define func_80024140 E_80024140  /* alias */
+
+/* guessed: 21 instructions; calls 0x8004A5A0(a0=1), FixDiv; writes 0x80064DD4 */
+#define PSX_FN_E_800241E4 0x800241E4u
+#define func_800241E4 E_800241E4  /* alias */
+
+/* guessed: 10 instructions; reads a1; calls 0x800269F4 */
+#define PSX_FN_E_80024238 0x80024238u
+#define func_80024238 E_80024238  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls 0x800269F4; reads 0x80065048 */
+#define PSX_FN_E_80024260 0x80024260u
+#define func_80024260 E_80024260  /* alias */
+
+/* guessed: 19 instructions; reads a0, a1; 1 loop(s); reads 0x80064F5C */
+#define PSX_FN_E_800242D8 0x800242D8u
+#define func_800242D8 E_800242D8  /* alias */
+
+/* guessed: 15 instructions; reads a0; calls 0x800269CC, 0x8004AE44 */
+#define PSX_FN_E_8002432C 0x8002432Cu
+#define func_8002432C E_8002432C  /* alias */
+
+/* guessed: 21 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F5C */
+#define PSX_FN_E_80024368 0x80024368u
+#define func_80024368 E_80024368  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; 1 loop(s); writes 0x80064FA8 */
+#define PSX_FN_E_800245F4 0x800245F4u
+#define func_800245F4 E_800245F4  /* alias */
+
+/* guessed: 9 instructions; writes 0x80064FA8, 0x80064FAC, 0x80074FE4, 0x80074FE8 */
+#define PSX_FN_E_80024630 0x80024630u
+#define func_80024630 E_80024630  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800246D0 */
+#define PSX_FN_E_80024654 0x80024654u
+#define func_80024654 E_80024654  /* alias */
+
+/* guessed: 22 instructions; reads a0, a1; calls 0x800246D0 */
+#define PSX_FN_E_80024678 0x80024678u
+#define func_80024678 E_80024678  /* alias */
+
+/* guessed: 68 instructions; reads a0, a1; 2 loop(s) */
+#define PSX_FN_E_800246D0 0x800246D0u
+#define func_800246D0 E_800246D0  /* alias */
+
 /* confirmed: (animator): per part node, key (joint * frames + frame) * 6 -> NodeSetPoseBytes (or NodeSetPose for key format 1) */
 #define PSX_FN_AnimApply 0x800247E0u
 #define func_800247E0 AnimApply  /* alias */
@@ -180,17 +384,61 @@
 #define PSX_FN_AnimPlay 0x80024B78u
 #define func_80024B78 AnimPlay  /* alias */
 
+/* guessed: 85 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x40, a0+0x4C=0, a0+0x3C, a0+0x48, a0+0x50, a0+0x52, a0+0x4E=0, a0+0x54, a0+0x58 */
+#define PSX_FN_E_80024D38 0x80024D38u
+#define func_80024D38 E_80024D38  /* alias */
+
+/* guessed: 56 instructions; reads a0, a1; 1 loop(s); stores a1+0x21C=0, a1+0x214, a1+0x216, a1+0x220, a1+0x218, a1+0x224, a1+0x20C, a1+0x0, a1+0x4, a1+0x208=2 */
+#define PSX_FN_E_80024E8C 0x80024E8Cu
+#define func_80024E8C E_80024E8C  /* alias */
+
 /* confirmed: (?, model data) clears +0x208 (bit 1 = animated, read by AnimPlay); returns 0 */
 #define PSX_FN_ModelDataAnimOff 0x80024F6Cu
 #define func_80024F6C ModelDataAnimOff  /* alias */
+
+/* guessed: 30 instructions; reads a0; stores a0+0x4A=0, a0+0x4E=0, a0+0x3C=0, a0+0x40=0, a0+0x44=0, a0+0x38, a0+0x48=0, a0+0x50=0, a0+0x52=0 */
+#define PSX_FN_E_80024F80 0x80024F80u
+#define func_80024F80 E_80024F80  /* alias */
+
+/* guessed: 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x4E=0, a0+0x52, a0+0x54, a0+0x58 */
+#define PSX_FN_E_800250EC 0x800250ECu
+#define func_800250EC E_800250EC  /* alias */
+
+/* guessed: 17 instructions; reads a0; calls 0x8002521C; stores a0+0x38 */
+#define PSX_FN_E_800251D8 0x800251D8u
+#define func_800251D8 E_800251D8  /* alias */
+
+/* guessed: 24 instructions; reads a0 */
+#define PSX_FN_E_8002521C 0x8002521Cu
+#define func_8002521C E_8002521C  /* alias */
 
 /* confirmed: (instance) current animation (+0x3C) */
 #define PSX_FN_AnimCurrent 0x8002527Cu
 #define func_8002527C AnimCurrent  /* alias */
 
+/* guessed: 9 instructions; reads a0, a1; stores a0+0x38 */
+#define PSX_FN_E_80025288 0x80025288u
+#define func_80025288 E_80025288  /* alias */
+
+/* guessed: 31 instructions; 2 loop(s) */
+#define PSX_FN_E_800252AC 0x800252ACu
+#define func_800252AC E_800252AC  /* alias */
+
+/* guessed: 31 instructions; reads a0; 1 loop(s) */
+#define PSX_FN_E_80025328 0x80025328u
+#define func_80025328 E_80025328  /* alias */
+
+/* guessed: 13 instructions; reads a0, a1, a2; stores a2+0x4=-1, a2+0x8, a2+0x0 */
+#define PSX_FN_E_800253A4 0x800253A4u
+#define func_800253A4 E_800253A4  /* alias */
+
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
+
+/* guessed: 9 instructions; reads a0, a1; 1 loop(s) */
+#define PSX_FN_E_80025D8C 0x80025D8Cu
+#define func_80025D8C E_80025D8C  /* alias */
 
 /* guessed: per model instance: AnimUpdate and more (?) */
 #define PSX_FN_ModelInstanceUpdate 0x8002661Cu
@@ -204,6 +452,26 @@
 #define PSX_FN_InstanceMove 0x80026868u
 #define func_80026868 InstanceMove  /* alias */
 
+/* guessed: 18 instructions; reads a0, a1, a2, a3; stores a0+0x10, a0+0x12, a0+0x14 */
+#define PSX_FN_E_800268A8 0x800268A8u
+#define func_800268A8 E_800268A8  /* alias */
+
+/* guessed: 8 instructions; reads a0, a1, a2, a3; stores a0+0x12, a0+0x14, a0+0x16, a0+0x38 */
+#define PSX_FN_E_800268F0 0x800268F0u
+#define func_800268F0 E_800268F0  /* alias */
+
+/* guessed: 10 instructions; reads a0, a1, a2, a3; stores a0+0x2C, a0+0x30, a0+0x34 */
+#define PSX_FN_E_80026910 0x80026910u
+#define func_80026910 E_80026910  /* alias */
+
+/* guessed: 11 instructions; reads a0, a1, a2, a3; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x26, a0+0x28, a0+0x2A, a0+0x38 */
+#define PSX_FN_E_80026938 0x80026938u
+#define func_80026938 E_80026938  /* alias */
+
+/* guessed: 8 instructions; reads a0; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x38 */
+#define PSX_FN_E_80026964 0x80026964u
+#define func_80026964 E_80026964  /* alias */
+
 /* confirmed: (instance) clears +0x38 bit 4, root node flag 0x02 (hidden) */
 #define PSX_FN_InstanceHide 0x80026984u
 #define func_80026984 InstanceHide  /* alias */
@@ -212,6 +480,14 @@
 #define PSX_FN_InstanceShow 0x800269A8u
 #define func_800269A8 InstanceShow  /* alias */
 
+/* guessed: 10 instructions; reads a0; calls 0x8004C324(a0=&0x80065030) */
+#define PSX_FN_E_800269CC 0x800269CCu
+#define func_800269CC E_800269CC  /* alias */
+
+/* guessed: 14 instructions; reads a0 */
+#define PSX_FN_E_800269F4 0x800269F4u
+#define func_800269F4 E_800269F4  /* alias */
+
 /* confirmed: (node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw */
 #define PSX_FN_NodeDraw 0x80026A2Cu
 #define func_80026A2C NodeDraw  /* alias */
@@ -219,6 +495,14 @@
 /* confirmed: (node, x, y, z): local translation, clears +0x52 bit 0 */
 #define PSX_FN_NodeSetPosition 0x80026BDCu
 #define func_80026BDC NodeSetPosition  /* alias */
+
+/* guessed: 32 instructions; reads a0, a1, a2, a3; calls RotMatrixYXZ; stores a0+0x54, a0+0x56, a0+0x58, a0+0x52 */
+#define PSX_FN_E_80026BFC 0x80026BFCu
+#define func_80026BFC E_80026BFC  /* alias */
+
+/* guessed: 23 instructions; reads a0, a1, a2, a3; calls 0x8001A9A0; stores a0+0x5A, a0+0x5C, a0+0x5E, a0+0x52 */
+#define PSX_FN_E_80026C7C 0x80026C7Cu
+#define func_80026C7C E_80026C7C  /* alias */
 
 /* confirmed: (root): CameraMatrixSet, NodeTransformUpdate, NodeLightsUpdate, NodeTreeWalk(root, NodeDraw) (models.md) */
 #define PSX_FN_ModelListDraw 0x80026CD8u
@@ -236,6 +520,10 @@
 #define PSX_FN_NodeCreate 0x80026DF8u
 #define func_80026DF8 NodeCreate  /* alias */
 
+/* guessed: 8 instructions; calls 0x8004A914 */
+#define PSX_FN_E_80026E98 0x80026E98u
+#define func_80026E98 E_80026E98  /* alias */
+
 /* confirmed: (node) sets flag 0x02 */
 #define PSX_FN_NodeHide 0x80026EB8u
 #define func_80026EB8 NodeHide  /* alias */
@@ -247,6 +535,14 @@
 /* confirmed: creates the node pool at [0x80065040] with 144-byte items (0x8004C3F8) when not already there */
 #define PSX_FN_NodePoolCreate 0x80026EF8u
 #define func_80026EF8 NodePoolCreate  /* alias */
+
+/* guessed: 61 instructions; reads a0, a1; calls 0x8004C56C, 0x8004C1B0, 0x8004C19C, 0x80027034; reads 0x80065040 */
+#define PSX_FN_E_80026F40 0x80026F40u
+#define func_80026F40 E_80026F40  /* alias */
+
+/* guessed: 24 instructions; reads a0; calls 0x8004C16C, 0x8004C610; reads 0x80065040 */
+#define PSX_FN_E_80027034 0x80027034u
+#define func_80027034 E_80027034  /* alias */
 
 /* confirmed: frees the node pool at [0x80065040] and clears the pointer */
 #define PSX_FN_NodePoolFree 0x80027094u
@@ -276,9 +572,17 @@
 #define PSX_FN_NodeSetMeshFlagsCallback 0x800271C0u
 #define func_800271C0 NodeSetMeshFlagsCallback  /* alias */
 
+/* guessed: 43 instructions; reads a0; calls CameraPresetUpdate(a0=1) x2, 0x80038C64, ModelInstanceUpdate; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_E_800271F0 0x800271F0u
+#define func_800271F0 E_800271F0  /* alias */
+
 /* confirmed: (?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window */
 #define PSX_FN_WorldDraw 0x8002729Cu
 #define func_8002729C WorldDraw  /* alias */
+
+/* guessed: 38 instructions; reads a0, a1; calls CameraPresetUpdate, 0x80038C64; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_E_80027374 0x80027374u
+#define func_80027374 E_80027374  /* alias */
 
 /* confirmed: chunk 0 loader: offsets to pointers, grid skip counts, volume trees */
 #define PSX_FN_TrackLoadBlocks 0x8002740Cu
@@ -300,6 +604,58 @@
 #define PSX_FN_CircuitPointersClear 0x80027D50u
 #define func_80027D50 CircuitPointersClear  /* alias */
 
+/* guessed: 96 instructions; reads a0, a1, a2, a3; calls MatrixApply; 1 loop(s); reads circuit */
+#define PSX_FN_E_80027D6C 0x80027D6Cu
+#define func_80027D6C E_80027D6C  /* alias */
+
+/* guessed: 36 instructions; 2 loop(s); writes circuit, 0x80065058 */
+#define PSX_FN_E_80027FB4 0x80027FB4u
+#define func_80027FB4 E_80027FB4  /* alias */
+
+/* guessed: 34 instructions; reads a0; 1 loop(s); writes 0x80075070 */
+#define PSX_FN_E_80028044 0x80028044u
+#define func_80028044 E_80028044  /* alias */
+
+/* guessed: 24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8007613C */
+#define PSX_FN_E_800282C0 0x800282C0u
+#define func_800282C0 E_800282C0  /* alias */
+
+/* guessed: 24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x80076118 */
+#define PSX_FN_E_80028320 0x80028320u
+#define func_80028320 E_80028320  /* alias */
+
+/* guessed: 22 instructions; 2 loop(s); writes 0x80076114, 0x80076118, 0x80076138, 0x8007613C */
+#define PSX_FN_E_80028380 0x80028380u
+#define func_80028380 E_80028380  /* alias */
+
+/* guessed: 7 instructions; reads a0, a1, a2; stores a1+0x8=-1, a1+0xC, a1+0x0, a1+0x4=1 */
+#define PSX_FN_E_800283D8 0x800283D8u
+#define func_800283D8 E_800283D8  /* alias */
+
+/* guessed: 8 instructions; reads a0; calls 0x80028414; stores a0+0x0=0 */
+#define PSX_FN_E_800283F4 0x800283F4u
+#define func_800283F4 E_800283F4  /* alias */
+
+/* guessed: 23 instructions; reads a0, a1; stores a0+0x0, a0+0x8=-1, a0+0x4=1 */
+#define PSX_FN_E_80028414 0x80028414u
+#define func_80028414 E_80028414  /* alias */
+
+/* guessed: 31 instructions; reads a0, a2; calls 0x8001AC78, 0x80049EC8; stores a2+0x0=0, a2+0x2=0, a2+0x4 */
+#define PSX_FN_E_8002848C 0x8002848Cu
+#define func_8002848C E_8002848C  /* alias */
+
+/* guessed: 43 instructions; reads a0, a2; calls 0x8001AC78, 0x80049EC8 x2, FixMul x2, Sqrt; stores a2+0x4, a2+0x0, a2+0x2=0 */
+#define PSX_FN_E_80028508 0x80028508u
+#define func_80028508 E_80028508  /* alias */
+
+/* guessed: 27 instructions; reads a0, a2; calls 0x8001AC6C, 0x8001AC6C(a3=32) */
+#define PSX_FN_E_800285B4 0x800285B4u
+#define func_800285B4 E_800285B4  /* alias */
+
+/* guessed: 77 instructions; reads a0, a1, a2; calls FixMul x2; 1 loop(s); stores a1+0x4=0, a1+0x8, a1+0x0 */
+#define PSX_FN_E_8002864C 0x8002864Cu
+#define func_8002864C E_8002864C  /* alias */
+
 /* confirmed: (v) sets 3 s32 to 0 */
 #define PSX_FN_Vec3Zero 0x80028780u
 #define func_80028780 Vec3Zero  /* alias */
@@ -312,9 +668,25 @@
 #define PSX_FN_CircuitFlush 0x80028C48u
 #define func_80028C48 CircuitFlush  /* alias */
 
+/* guessed: 72 instructions; calls 0x8003C570(a0=&0x8006512C), 0x8003C570, 0x8003C570(a0=&0x8006513C,a1=&0x8006528C), 0x8003C570(a0=&0x800761A4,a1=&0x80065258); 1 loop(s); reads 0x800650A8, 0x8006519C, state+0x4, state+0x8; writes 0x80065110, 0x80065288, 0x800761B4 */
+#define PSX_FN_E_80028C70 0x80028C70u
+#define func_80028C70 E_80028C70  /* alias */
+
 /* confirmed: builds \MANIACS\TRACK\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps) */
 #define PSX_FN_CircuitLoad 0x80028D90u
 #define func_80028D90 CircuitLoad  /* alias */
+
+/* guessed: 12 instructions; reads a0; calls 0x8003C570(a0=&0x8006512C,a1=&0x80065108); writes 0x80065110 */
+#define PSX_FN_E_800290A8 0x800290A8u
+#define func_800290A8 E_800290A8  /* alias */
+
+/* guessed: 46 instructions; reads a0, a1; calls 0x8004D0CC, 0x8004D0BC; 1 loop(s); writes 0x800761B4 */
+#define PSX_FN_E_80029130 0x80029130u
+#define func_80029130 E_80029130  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1, a2; writes 0x8006527C, 0x80065280 */
+#define PSX_FN_E_800291E8 0x800291E8u
+#define func_800291E8 E_800291E8  /* alias */
 
 /* confirmed: register chunk 4 */
 #define PSX_FN_FloorDirPatternsSet 0x80029224u
@@ -396,6 +768,22 @@
 #define PSX_FN_CellProgressState 0x800296DCu
 #define func_800296DC CellProgressState  /* alias */
 
+/* guessed: 91 instructions; reads a0, a1; calls GteSetBackColor, 0x800498C0, 0x80049A88(a1=1); 1 loop(s); reads 0x8006535C */
+#define PSX_FN_E_80029700 0x80029700u
+#define func_80029700 E_80029700  /* alias */
+
+/* guessed: 9 instructions; calls 0x800497D4; writes 0x8006535C */
+#define PSX_FN_E_8002986C 0x8002986Cu
+#define func_8002986C E_8002986C  /* alias */
+
+/* guessed: 16 instructions; calls 0x800495F4(a2=3) */
+#define PSX_FN_E_800298A0 0x800298A0u
+#define func_800298A0 E_800298A0  /* alias */
+
+/* guessed: 12 instructions; reads a0; calls GteSetBackColor(a0=&0x8006535E) */
+#define PSX_FN_E_800298E0 0x800298E0u
+#define func_800298E0 E_800298E0  /* alias */
+
 /* confirmed: (record, words) chunk 18 handler: 44 values converted in place by type (0x80065414: raw, /128, /360, x1000/4096, >>12), pointer at 0x80065440 */
 #define PSX_FN_RaceTuningLoad 0x80029910u
 #define func_80029910 RaceTuningLoad  /* alias */
@@ -428,9 +816,17 @@
 #define PSX_FN_MarkerForDistance 0x8002A4B0u
 #define func_8002A4B0 MarkerForDistance  /* alias */
 
+/* guessed: 46 instructions; calls 0x8004D368(a1=&0x80063560,a2=&0x80063580); 2 loop(s); reads 0x80065574, state+0x1100 */
+#define PSX_FN_E_8002A4B8 0x8002A4B8u
+#define func_8002A4B8 E_8002A4B8  /* alias */
+
 /* confirmed: chunk 11 marker by index */
 #define PSX_FN_MarkerGet 0x8002A570u
 #define func_8002A570 MarkerGet  /* alias */
+
+/* guessed: 40 instructions; calls 0x8004A09C x2, FixMul(a1=16) x2; 1 loop(s); writes 0x800761F0, 0x800761F2 */
+#define PSX_FN_E_8002A5A8 0x8002A5A8u
+#define func_8002A5A8 E_8002A5A8  /* alias */
 
 /* confirmed: (records, count): registers chunk 14 materials at 0x800655A0 / 0x800655A4, returns the end (records + 16 * count) */
 #define PSX_FN_MaterialsSet 0x8002A648u
@@ -444,9 +840,89 @@
 #define PSX_FN_MaterialGet 0x8002A678u
 #define func_8002A678 MaterialGet  /* alias */
 
+/* guessed: 64 instructions; calls 0x8002BF70(a0=&0x800635B8); 1 loop(s); reads state+0x4, state+0x8, state+0x1A4; writes 0x80065648, 0x8006564C */
+#define PSX_FN_E_8002A69C 0x8002A69Cu
+#define func_8002A69C E_8002A69C  /* alias */
+
+/* guessed: 50 instructions; calls 0x800290A8(a0=&0x800655EC), 0x8002BF70(a0=&0x800635F0); 1 loop(s); reads 0x80065654, 0x80065658, 0x8006565C */
+#define PSX_FN_E_8002A79C 0x8002A79Cu
+#define func_8002A79C E_8002A79C  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; 1 loop(s) */
+#define PSX_FN_E_8002A864 0x8002A864u
+#define func_8002A864 E_8002A864  /* alias */
+
+/* guessed: 64 instructions; reads a0, a1, a2; 2 loop(s); writes 0x80065654, 0x80065658 */
+#define PSX_FN_E_8002A8A8 0x8002A8A8u
+#define func_8002A8A8 E_8002A8A8  /* alias */
+
+/* guessed: 58 instructions; reads a3; calls FixMul; 1 loop(s); reads 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE */
+#define PSX_FN_E_8002A9A8 0x8002A9A8u
+#define func_8002A9A8 E_8002A9A8  /* alias */
+
+/* guessed: 72 instructions; reads a0, a1, a2, a3; calls 0x80050778(a0=14), 0x80050668 x3, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=14), 0x800508B4(a0=2), 0x8004A5A0(a0=2), 0x80050648(a0=1); 1 call(s) through a pointer; 2 loop(s); writes 0x80065668, 0x80065694, 0x800656C8, 0x800656CC */
+#define PSX_FN_E_8002AA90 0x8002AA90u
+#define func_8002AA90 E_8002AA90  /* alias */
+
+/* guessed: 70 instructions; reads a0, a1, a2; calls 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0), HeapAlloc(a0=2048), HeapAlloc(a0=3072), 0x800510AC, 0x8002AA90(a0=128,a2=27,a3=&0x8002BB78); reads 0x80065684, 0x80065688, 0x800656C0; writes 0x80065660, 0x80065664, 0x80065668, 0x80065670, 0x80065674, 0x80065678, 0x8006567C, 0x80065680 ... */
+#define PSX_FN_E_8002ABB0 0x8002ABB0u
+#define func_8002ABB0 E_8002ABB0  /* alias */
+
+/* guessed: 58 instructions; reads a0, a1; calls 0x80050738(a0=1), 0x8002C148, 0x80050778(a0=13), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=13), 0x800510AC, 0x8002AA90(a2=27,a3=&0x8002BB78); 1 loop(s); reads 0x80065684, 0x8006568C, 0x800656A4, 0x800656A6; writes 0x80065670, 0x80065690, 0x80065693, 0x80065694 */
+#define PSX_FN_E_8002ACC8 0x8002ACC8u
+#define func_8002ACC8 E_8002ACC8  /* alias */
+
+/* guessed: 46 instructions; calls 0x80050738(a0=1), 0x8002C148, 0x800510AC, 0x800508B4(a0=2), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=2), 0x80050688(a0=448); 1 loop(s); reads 0x80065684, 0x800656A4, 0x800656A6; writes 0x80065668, 0x80065694 */
+#define PSX_FN_E_8002ADB0 0x8002ADB0u
+#define func_8002ADB0 E_8002ADB0  /* alias */
+
+/* guessed: 66 instructions; calls 0x8002ABB0, 0x8002ADB0, 0x8002ACC8, 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0); 1 switch(es) through a jump table; reads 0x800656C0; writes 0x80065668, 0x80065684, 0x80065688, 0x800656BC, 0x800656BE */
+#define PSX_FN_E_8002AE68 0x8002AE68u
+#define func_8002AE68 E_8002AE68  /* alias */
+
+/* guessed: 50 instructions; calls 0x8004A5A0, 0x80050668, 0x80050E18(a1=&0x80060000), 0x80050E38(a1=&0x80060000), 0x800510AC(a1=&0x80060000), 0x8002AA90(a1=&0x80060000,a3=&0x8002BB78); reads 0x80065660, 0x80065668, 0x80065670, 0x80065680, 0x80065694, 0x800656C8, 0x800656CC */
+#define PSX_FN_E_8002AF70 0x8002AF70u
+#define func_8002AF70 E_8002AF70  /* alias */
+
+/* guessed: 58 instructions; reads a0, a1; calls 0x800509E8(a0=16), 0x80050668, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=16), 0x800511BC(a0=&0x800762F8), 0x80050668(a0=&0x8007C5F0), 0x800510AC, 0x8002AA90(a3=&0x8002BB78); 1 loop(s); reads 0x800656C8, 0x800656CC; writes 0x80065694 */
+#define PSX_FN_E_8002B038 0x8002B038u
+#define func_8002B038 E_8002B038  /* alias */
+
+/* guessed: 97 instructions; reads a0; calls 0x80050668 x2, 0x800508B4, 0x800509E8, 0x80050778, 0x80050E18 x2, 0x80050E38, 0x8004A5A0, 0x8002B038(a1=1); 1 loop(s); reads 0x80065670, 0x800656CC; writes 0x80065668, 0x80065694 */
+#define PSX_FN_E_8002BB78 0x8002BB78u
+#define func_8002BB78 E_8002BB78  /* alias */
+
 /* guessed: stops XA playback (?) */
 #define PSX_FN_XaStop 0x8002BCFCu
 #define func_8002BCFC XaStop  /* alias */
+
+/* guessed: 44 instructions; calls 0x80050738, 0x8005123C, 0x80050E18 x2, 0x80050778(a0=14), 0x80050668, 0x80050E38, 0x8004A5A0(a0=14); 1 loop(s); writes 0x80065668, 0x80065670, 0x80065694, 0x800656C8 */
+#define PSX_FN_E_8002BDAC 0x8002BDACu
+#define func_8002BDAC E_8002BDAC  /* alias */
+
+/* guessed: 38 instructions; reads a0, a2; calls 0x800504F8, 0x80050FFC, 0x8002C3BC(a0=1), 0x8002C13C, 0x80046F50(a1=1,a0=&0x8006362C), 0x80050668(a0=&0x8006362C), 0x80050E18, 0x80050E38; 1 loop(s); writes 0x80065668, 0x80065670 */
+#define PSX_FN_E_8002BE5C 0x8002BE5Cu
+#define func_8002BE5C E_8002BE5C  /* alias */
+
+/* guessed: 31 instructions; calls 0x800509E8(a0=9), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=9); 1 loop(s); writes 0x80065694 */
+#define PSX_FN_E_8002BEF4 0x8002BEF4u
+#define func_8002BEF4 E_8002BEF4  /* alias */
+
+/* guessed: 81 instructions; reads a0, a1, a2, a3; calls XaIsPlaying, XaStop, 0x80046DCC, HeapAlloc(a0=24), HeapAlloc, 0x8004C29C(a0=&0x800656C0), 0x8002AE68(a0=&0x800656C0); reads 0x80065668 */
+#define PSX_FN_E_8002BF70 0x8002BF70u
+#define func_8002BF70 E_8002BF70  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls 0x8002AF70 x2, 0x8004DBD8(a0=&0x80065660), 0x8005125C; 1 loop(s); reads 0x80065668 */
+#define PSX_FN_E_8002C0B4 0x8002C0B4u
+#define func_8002C0B4 E_8002C0B4  /* alias */
+
+/* guessed: 3 instructions; reads a0; writes 0x8006566C */
+#define PSX_FN_E_8002C13C 0x8002C13Cu
+#define func_8002C13C E_8002C13C  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1, a2; calls 0x8005123C; writes 0x800656A4, 0x800656A6 */
+#define PSX_FN_E_8002C148 0x8002C148u
+#define func_8002C148 E_8002C148  /* alias */
 
 /* confirmed: (path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md) */
 #define PSX_FN_XaPlay 0x8002C1D4u
@@ -460,25 +936,197 @@
 #define PSX_FN_XaSetChannel 0x8002C334u
 #define func_8002C334 XaSetChannel  /* alias */
 
+/* guessed: 14 instructions; reads a0; 1 switch(es) through a jump table; writes 0x8006568C */
+#define PSX_FN_E_8002C3BC 0x8002C3BCu
+#define func_8002C3BC E_8002C3BC  /* alias */
+
+/* guessed: 5 instructions; writes 0x8006568C */
+#define PSX_FN_E_8002C3F4 0x8002C3F4u
+#define func_8002C3F4 E_8002C3F4  /* alias */
+
+/* guessed: 53 instructions; reads a0, a1; calls 0x80046DCC, HeapAlloc(a0=24), 0x8004C29C(a0=&0x800656C0), 0x8002AE68(a0=&0x800656C0); reads 0x80065668 */
+#define PSX_FN_E_8002C408 0x8002C408u
+#define func_8002C408 E_8002C408  /* alias */
+
+/* guessed: 33 instructions; reads a0, a1; 1 loop(s); reads 0x80065668; writes 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE */
+#define PSX_FN_E_8002C4DC 0x8002C4DCu
+#define func_8002C4DC E_8002C4DC  /* alias */
+
+/* guessed: 53 instructions; reads a0; calls 0x800504D8(a1=4), XaStop x2, 0x80050668, 0x80050E18, 0x80050E38, 0x8002ACC8(a1=&0x80065690), 0x8002AE68(a1=&0x80065690); reads 0x80065670, 0x80065691 */
+#define PSX_FN_E_8002C560 0x8002C560u
+#define func_8002C560 E_8002C560  /* alias */
+
+/* guessed: 13 instructions; reads a0; 1 switch(es) through a jump table */
+#define PSX_FN_E_8002CC6C 0x8002CC6Cu
+#define func_8002CC6C E_8002CC6C  /* alias */
+
+/* guessed: 3 instructions */
+#define PSX_FN_E_8002CCA0 0x8002CCA0u
+#define func_8002CCA0 E_8002CCA0  /* alias */
+
+/* guessed: 3 instructions */
+#define PSX_FN_E_8002CCAC 0x8002CCACu
+#define func_8002CCAC E_8002CCAC  /* alias */
+
+/* guessed: 3 instructions */
+#define PSX_FN_E_8002CCB8 0x8002CCB8u
+#define func_8002CCB8 E_8002CCB8  /* alias */
+
+/* guessed: 3 instructions */
+#define PSX_FN_E_8002CCC4 0x8002CCC4u
+#define func_8002CCC4 E_8002CCC4  /* alias */
+
+/* guessed: 76 instructions; reads a0, a1; calls 0x8005146C x4 */
+#define PSX_FN_E_8002CCDC 0x8002CCDCu
+#define func_8002CCDC E_8002CCDC  /* alias */
+
+/* guessed: 98 instructions; reads a0, a1; 1 loop(s); reads 0x800765B8 */
+#define PSX_FN_E_8002CE0C 0x8002CE0Cu
+#define func_8002CE0C E_8002CE0C  /* alias */
+
+/* guessed: 82 instructions; reads a0, a1; calls 0x8002CE0C x2; 1 loop(s); reads 0x800764EA, 0x80076548, 0x80076568 */
+#define PSX_FN_E_8002CF94 0x8002CF94u
+#define func_8002CF94 E_8002CF94  /* alias */
+
+/* guessed: 45 instructions; reads a0, a1; 3 loop(s); reads 0x80076548, 0x80076568 */
+#define PSX_FN_E_8002D0DC 0x8002D0DCu
+#define func_8002D0DC E_8002D0DC  /* alias */
+
+/* guessed: 47 instructions; reads a0, a1 */
+#define PSX_FN_E_8002DA00 0x8002DA00u
+#define func_8002DA00 E_8002DA00  /* alias */
+
+/* guessed: 62 instructions; 1 loop(s); writes 0x80076540, 0x80076546 */
+#define PSX_FN_E_8002DB1C 0x8002DB1Cu
+#define func_8002DB1C E_8002DB1C  /* alias */
+
+/* guessed: 28 instructions; calls 0x800521D0(a0=&0x80076498,a1=&0x800764BA); 2 loop(s); writes 0x800765CA */
+#define PSX_FN_E_8002E3B8 0x8002E3B8u
+#define func_8002E3B8 E_8002E3B8  /* alias */
+
+/* guessed: 42 instructions; reads a0; calls 0x80052100 x2, 0x80052000(a1=2); 1 loop(s) */
+#define PSX_FN_E_8002E428 0x8002E428u
+#define func_8002E428 E_8002E428  /* alias */
+
+/* guessed: 12 instructions; reads a0; calls 0x8002E428 */
+#define PSX_FN_E_8002E4D0 0x8002E4D0u
+#define func_8002E4D0 E_8002E4D0  /* alias */
+
 /* confirmed: (player, action, edge) action table 21 bytes per player at 0x80076348, previous frame 0x80076308; edge = only on change */
 #define PSX_FN_PadAction 0x8002E500u
 #define func_8002E500 PadAction  /* alias */
+
+/* guessed: 12 instructions; reads a0, a1; calls 0x8002CF94 */
+#define PSX_FN_E_8002E568 0x8002E568u
+#define func_8002E568 E_8002E568  /* alias */
+
+/* guessed: 24 instructions; reads a0; 2 loop(s); writes 0x800764DC, 0x80076508, 0x80076538, 0x8007653C, 0x80076540 */
+#define PSX_FN_E_8002E598 0x8002E598u
+#define func_8002E598 E_8002E598  /* alias */
+
+/* guessed: 24 instructions; reads a0, a1; writes 0x800764DC */
+#define PSX_FN_E_8002E5F8 0x8002E5F8u
+#define func_8002E5F8 E_8002E5F8  /* alias */
+
+/* guessed: 20 instructions; reads a0 */
+#define PSX_FN_E_8002E658 0x8002E658u
+#define func_8002E658 E_8002E658  /* alias */
+
+/* guessed: 6 instructions; reads a0; reads 0x80076540 */
+#define PSX_FN_E_8002E6A8 0x8002E6A8u
+#define func_8002E6A8 E_8002E6A8  /* alias */
+
+/* guessed: 24 instructions; reads a0; calls 0x80052100, 0x80052000(a1=2) */
+#define PSX_FN_E_8002E6C0 0x8002E6C0u
+#define func_8002E6C0 E_8002E6C0  /* alias */
+
+/* guessed: 7 instructions; reads a0 */
+#define PSX_FN_E_8002E720 0x8002E720u
+#define func_8002E720 E_8002E720  /* alias */
 
 /* confirmed: (player) pad port of a player: byte 0x80076488[player] */
 #define PSX_FN_PlayerPort 0x8002E73Cu
 #define func_8002E73C PlayerPort  /* alias */
 
+/* guessed: 33 instructions; reads a0; 1 loop(s); reads state+0x4 */
+#define PSX_FN_E_8002E75C 0x8002E75Cu
+#define func_8002E75C E_8002E75C  /* alias */
+
+/* guessed: 39 instructions; reads a0; calls 0x8002E0A4; 1 loop(s) */
+#define PSX_FN_E_8002E7E0 0x8002E7E0u
+#define func_8002E7E0 E_8002E7E0  /* alias */
+
+/* guessed: 12 instructions; reads a0, a1; writes 0x800765CA */
+#define PSX_FN_E_8002E87C 0x8002E87Cu
+#define func_8002E87C E_8002E87C  /* alias */
+
+/* guessed: 8 instructions; reads a0; reads 0x800765CA */
+#define PSX_FN_E_8002E8D4 0x8002E8D4u
+#define func_8002E8D4 E_8002E8D4  /* alias */
+
 /* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2 */
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
+
+/* guessed: 10 instructions; reads a0 */
+#define PSX_FN_E_8002E920 0x8002E920u
+#define func_8002E920 E_8002E920  /* alias */
+
+/* guessed: 10 instructions; reads a0 */
+#define PSX_FN_E_8002E948 0x8002E948u
+#define func_8002E948 E_8002E948  /* alias */
+
+/* guessed: 2 instructions; reads a0; stores a0+0xC=0 */
+#define PSX_FN_E_8002E970 0x8002E970u
+#define func_8002E970 E_8002E970  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8002E978 0x8002E978u
+#define func_8002E978 E_8002E978  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8002E980 0x8002E980u
+#define func_8002E980 E_8002E980  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8002E988 0x8002E988u
+#define func_8002E988 E_8002E988  /* alias */
+
+/* guessed: 81 instructions; 1 loop(s); reads state+0x4 */
+#define PSX_FN_E_8002E990 0x8002E990u
+#define func_8002E990 E_8002E990  /* alias */
+
+/* guessed: 63 instructions; calls PlayerCharacterOpen; 2 loop(s); writes state+0x10 */
+#define PSX_FN_E_8002EAD4 0x8002EAD4u
+#define func_8002EAD4 E_8002EAD4  /* alias */
+
+/* guessed: 91 instructions; calls CircuitCurrent x2; 1 loop(s); reads state+0x4 */
+#define PSX_FN_E_8002EBD0 0x8002EBD0u
+#define func_8002EBD0 E_8002EBD0  /* alias */
+
+/* guessed: 54 instructions; 1 loop(s); reads state+0x4; writes state+0x8, state+0x1A4 */
+#define PSX_FN_E_8002F0A8 0x8002F0A8u
+#define func_8002F0A8 E_8002F0A8  /* alias */
+
+/* guessed: 59 instructions; calls FeatureOn(a0=5); reads state+0x4, state+0xC, 0x80068078 */
+#define PSX_FN_E_8002F774 0x8002F774u
+#define func_8002F774 E_8002F774  /* alias */
 
 /* confirmed: (n): bit n of state +0x394 (earned or cheat) AND +0x398 (switched on); 1 = everything open; extra mode rules for n = 5 */
 #define PSX_FN_FeatureOn 0x8002FB10u
 #define func_8002FB10 FeatureOn  /* alias */
 
+/* guessed: 7 instructions; reads a0, a1 */
+#define PSX_FN_E_8002FC28 0x8002FC28u
+#define func_8002FC28 E_8002FC28  /* alias */
+
 /* confirmed: current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1) */
 #define PSX_FN_CircuitCurrent 0x8002FCA0u
 #define func_8002FCA0 CircuitCurrent  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1; reads state+0x4, state+0x3A4 */
+#define PSX_FN_E_8002FD28 0x8002FD28u
+#define func_8002FD28 E_8002FD28  /* alias */
 
 /* confirmed: (index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12 */
 #define PSX_FN_CircuitFileName 0x8002FDD0u
@@ -492,6 +1140,10 @@
 #define PSX_FN_CharacterName 0x8002FEF0u
 #define func_8002FEF0 CharacterName  /* alias */
 
+/* guessed: 18 instructions; reads a0; writes 0x80068084, 0x80068085, 0x800765F0, 0x800765F4, 0x800765F8, 0x800765FC, 0x80076600, 0x80076602 */
+#define PSX_FN_E_8002FF0C 0x8002FF0Cu
+#define func_8002FF0C E_8002FF0C  /* alias */
+
 /* confirmed: (model set, owner, id, ?): object of type 3 from the pool 0x80078088 for model id of the set (range at set +0x14/+0x16) */
 #define PSX_FN_EffectSpawn 0x80030C9Cu
 #define func_80030C9C EffectSpawn  /* alias */
@@ -500,17 +1152,49 @@
 #define PSX_FN_RacerEffectFind 0x80030DF0u
 #define func_80030DF0 RacerEffectFind  /* alias */
 
+/* guessed: 9 instructions; reads a0; calls 0x80030E58(a0=255) */
+#define PSX_FN_E_80030E34 0x80030E34u
+#define func_80030E34 E_80030E34  /* alias */
+
+/* guessed: 18 instructions; reads a0, a1; calls 0x80052470(a0=&0x80031330); writes 0x80076604, 0x80076608, 0x8007660C, 0x80076614 */
+#define PSX_FN_E_80030E58 0x80030E58u
+#define func_80030E58 E_80030E58  /* alias */
+
+/* guessed: 73 instructions; reads a0, a1; calls VecCross; reads 0x80063CA0, 0x80063CA4, 0x80063CA8; stores a0+0x28, a0+0x2E, a0+0x34, a0+0x2A, a0+0x30, a0+0x36, a0+0x2C, a0+0x32, a0+0x38 */
+#define PSX_FN_E_80030EA0 0x80030EA0u
+#define func_80030EA0 E_80030EA0  /* alias */
+
+/* guessed: 90 instructions; reads a0, a1, a2, a3; calls VecCross; stores a0+0x28, a0+0x2E, a0+0x34, a0+0x2A, a0+0x30, a0+0x36, a0+0x2C, a0+0x32, a0+0x38 */
+#define PSX_FN_E_80030FC4 0x80030FC4u
+#define func_80030FC4 E_80030FC4  /* alias */
+
 /* confirmed: (object) calls its model set's callback table at set +0x10 [effect id] (set at obj +0x20, id at obj +0x118), when present */
 #define PSX_FN_EffectCallSlot16 0x8003112Cu
 #define func_8003112C EffectCallSlot16  /* alias */
+
+/* guessed: 42 instructions; reads a0; calls 0x80031290; 1 call(s) through a pointer */
+#define PSX_FN_E_80031188 0x80031188u
+#define func_80031188 E_80031188  /* alias */
 
 /* confirmed: (object, ...) calls the model set's table at set +4 [effect id] with the owner (+0xC) */
 #define PSX_FN_EffectCallSlot4 0x80031230u
 #define func_80031230 EffectCallSlot4  /* alias */
 
+/* guessed: 14 instructions; reads a0; calls 0x80052598; stores a0+0x4 */
+#define PSX_FN_E_80031290 0x80031290u
+#define func_80031290 E_80031290  /* alias */
+
 /* confirmed: (object, ...) calls the model set's table at set +0xC [effect id] with the owner and the effect block */
 #define PSX_FN_EffectCallSlot12 0x800312C8u
 #define func_800312C8 EffectCallSlot12  /* alias */
+
+/* guessed: 37 instructions; reads a0; calls 0x80052598(a2=&0x80076604); reads 0x80076608, 0x8007660C, 0x80076614; writes 0x80076604 */
+#define PSX_FN_E_80031330 0x80031330u
+#define func_80031330 E_80031330  /* alias */
+
+/* guessed: 18 instructions; reads a0; 1 call(s) through a pointer */
+#define PSX_FN_E_80031F1C 0x80031F1Cu
+#define func_80031F1C E_80031F1C  /* alias */
 
 /* confirmed: (object) lifetime +4 = 0: the object ends at its next update (12 callers) */
 #define PSX_FN_ObjectExpire 0x80031F64u
@@ -588,6 +1272,10 @@
 #define PSX_FN_ObjKind6Preset 0x80032580u
 #define func_80032580 ObjKind6Preset  /* alias */
 
+/* guessed: 28 instructions; reads a0; stores a0+0x4C, a0+0x0 */
+#define PSX_FN_E_800325B8 0x800325B8u
+#define func_800325B8 E_800325B8  /* alias */
+
 /* guessed: object kind 24 preset (table 0x800680B8, particle-like (?)): +0x24=300, +0x30=-409, +0x4E=40, +0x32=327, +0x34=327, +0x36=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000 */
 #define PSX_FN_ObjKind24Preset 0x80032628u
 #define func_80032628 ObjKind24Preset  /* alias */
@@ -616,13 +1304,41 @@
 #define PSX_FN_ShapePushOut 0x80032A10u
 #define func_80032A10 ShapePushOut  /* alias */
 
+/* guessed: 57 instructions; reads a0; calls 0x800524F4(a0=&0x800681A0), 0x800525F8(a0=&0x800681A0) */
+#define PSX_FN_E_80033058 0x80033058u
+#define func_80033058 E_80033058  /* alias */
+
+/* guessed: 84 instructions; reads a0, a1; calls 0x80052598; stores a0+0x4 */
+#define PSX_FN_E_8003313C 0x8003313Cu
+#define func_8003313C E_8003313C  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8003328C 0x8003328Cu
+#define func_8003328C E_8003328C  /* alias */
+
+/* guessed: 6 instructions; reads a0; stores a0+0x0 */
+#define PSX_FN_E_80033294 0x80033294u
+#define func_80033294 E_80033294  /* alias */
+
+/* guessed: 29 instructions; reads a2, a3; calls ShapePushOut; stores a2+0x0, a2+0x4, a2+0x8 */
+#define PSX_FN_E_800332AC 0x800332ACu
+#define func_800332AC E_800332AC  /* alias */
+
 /* confirmed: push zones (objects of kind 12, walk 0x80052470 + callback 0x8003282C) add to the force sum P+0 */
 #define PSX_FN_RacerZonePushes 0x80033320u
 #define func_80033320 RacerZonePushes  /* alias */
 
+/* guessed: 74 instructions; reads a0, a1; calls 0x800332AC; stores a1+0x108, a1+0x10C, a1+0x110 */
+#define PSX_FN_E_80033390 0x80033390u
+#define func_80033390 E_80033390  /* alias */
+
 /* confirmed: force sum P+0 += external push +0x3C8..+0x3D0 */
 #define PSX_FN_RacerExternalPush 0x800334B8u
 #define func_800334B8 RacerExternalPush  /* alias */
+
+/* guessed: 41 instructions; reads a1; stores a1+0x108, a1+0x10C, a1+0x110 */
+#define PSX_FN_E_800334C8 0x800334C8u
+#define func_800334C8 E_800334C8  /* alias */
 
 /* confirmed: (racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush) */
 #define PSX_FN_RacerAddExternalPush 0x8003356Cu
@@ -636,9 +1352,89 @@
 #define PSX_FN_ParticlePoolFree 0x80033AB0u
 #define func_80033AB0 ParticlePoolFree  /* alias */
 
+/* guessed: 6 instructions; reads a0; stores a0+0x32 */
+#define PSX_FN_E_80033AD8 0x80033AD8u
+#define func_80033AD8 E_80033AD8  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1, a2; calls 0x8004C56C; reads 0x80076630 */
+#define PSX_FN_E_80033AF0 0x80033AF0u
+#define func_80033AF0 E_80033AF0  /* alias */
+
+/* guessed: 45 instructions; reads a0; calls 0x800335AC; 1 loop(s); reads 0x80076630 */
+#define PSX_FN_E_80033B7C 0x80033B7Cu
+#define func_80033B7C E_80033B7C  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_80033C54 0x80033C54u
+#define func_80033C54 E_80033C54  /* alias */
+
+/* guessed: 48 instructions; reads a0, a1 */
+#define PSX_FN_E_80033C5C 0x80033C5Cu
+#define func_80033C5C E_80033C5C  /* alias */
+
+/* guessed: 54 instructions; calls FixMul x3, 0x8005146C x2; reads 0x80076640, 0x80076650, 0x80079258, 0x8007925A */
+#define PSX_FN_E_80033D1C 0x80033D1Cu
+#define func_80033D1C E_80033D1C  /* alias */
+
+/* guessed: 4 instructions; reads 0x800681B4 */
+#define PSX_FN_E_8003419C 0x8003419Cu
+#define func_8003419C E_8003419C  /* alias */
+
+/* guessed: 6 instructions */
+#define PSX_FN_E_800341AC 0x800341ACu
+#define func_800341AC E_800341AC  /* alias */
+
+/* guessed: 82 instructions; calls FeatureOn(a0=9), FixMul(a1=6144) x5, FeatureOn(a0=11), FixMul(a1=2048) x2; reads race settings*, state+0x4, state+0x8 */
+#define PSX_FN_E_80035C8C 0x80035C8Cu
+#define func_80035C8C E_80035C8C  /* alias */
+
+/* guessed: 79 instructions; reads a0; calls RacingNodeAt, CellRacingNode, RacingNodeIndex, CellProgressState, NodeGet, 0x80037774(a0=1) */
+#define PSX_FN_E_80036580 0x80036580u
+#define func_80036580 E_80036580  /* alias */
+
+/* guessed: 61 instructions; reads a0, a1; calls FixMul, FixMul(a1=4096), FixDiv(a0=4096) */
+#define PSX_FN_E_80037680 0x80037680u
+#define func_80037680 E_80037680  /* alias */
+
 /* confirmed: (racer) zeroes the flag words +0x31C, +0x320, +0x324 */
 #define PSX_FN_RacerFlagsClear 0x80038750u
 #define func_80038750 RacerFlagsClear  /* alias */
+
+/* guessed: 46 instructions; calls 0x8003C804, 0x8003C804(a0=&0x8006827C), 0x8004AE44; 1 loop(s); reads state+0x8, 0x800682C4; writes 0x800682A0 */
+#define PSX_FN_E_80038778 0x80038778u
+#define func_80038778 E_80038778  /* alias */
+
+/* guessed: 25 instructions; reads a0, a1, a2, a3; calls 0x800268A8; stores a0+0x13E */
+#define PSX_FN_E_80038830 0x80038830u
+#define func_80038830 E_80038830  /* alias */
+
+/* guessed: 51 instructions; reads a0, a1, a2, a3; calls FixMul x3, 0x80034B88 */
+#define PSX_FN_E_80038894 0x80038894u
+#define func_80038894 E_80038894  /* alias */
+
+/* guessed: 59 instructions; calls 0x800269CC x2, 0x80026E98, 0x8004AE44; 1 loop(s); writes racers[] */
+#define PSX_FN_E_80038968 0x80038968u
+#define func_80038968 E_80038968  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1, a2, a3; calls 0x80034B88 */
+#define PSX_FN_E_80038A54 0x80038A54u
+#define func_80038A54 E_80038A54  /* alias */
+
+/* guessed: 26 instructions; reads a0; stores a0+0x1E0=0, a0+0x1E4=0, a0+0x1E8=0, a0+0x1D4=0, a0+0x1D8=0, a0+0x1DC=0, a0+0x1A8=0, a0+0x1AC=0, a0+0x1B0=0, a0+0x1B4=0; flags +0x31C cleared 0x10 */
+#define PSX_FN_E_80038AD0 0x80038AD0u
+#define func_80038AD0 E_80038AD0  /* alias */
+
+/* guessed: 75 instructions; reads a0; calls VecLength; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_E_80038B38 0x80038B38u
+#define func_80038B38 E_80038B38  /* alias */
+
+/* guessed: 56 instructions; reads a0, a1; calls CameraMatrixSet; reads 0x80079258, 0x8007925A; stores a0+0x31C; flags +0x31C set 0x4 */
+#define PSX_FN_E_80038C64 0x80038C64u
+#define func_80038C64 E_80038C64  /* alias */
+
+/* guessed: 3 instructions; reads a0; writes 0x800682EC */
+#define PSX_FN_E_80038D44 0x80038D44u
+#define func_80038D44 E_80038D44  /* alias */
 
 /* confirmed: (racer) sets +0x31C bit 6 and the model instance flag 0x10 (shown) */
 #define PSX_FN_RacerShowModel 0x80038D50u
@@ -648,6 +1444,18 @@
 #define PSX_FN_RacerHideModel 0x80038D80u
 #define func_80038D80 RacerHideModel  /* alias */
 
+/* guessed: 42 instructions; reads a0; calls InstanceShow x2, NodeShow, InstanceHide; stores a0+0x31C, a0+0x324; flags +0x31C set 0x20; flags +0x324 set 0x1 */
+#define PSX_FN_E_80038DB4 0x80038DB4u
+#define func_80038DB4 E_80038DB4  /* alias */
+
+/* guessed: 33 instructions; reads a0; calls InstanceHide x2, NodeHide; stores a0+0x31C, a0+0x324; flags +0x31C cleared 0x20; flags +0x324 cleared 0x1 */
+#define PSX_FN_E_80038E5C 0x80038E5Cu
+#define func_80038E5C E_80038E5C  /* alias */
+
+/* guessed: 23 instructions; reads a0; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_E_80038EE0 0x80038EE0u
+#define func_80038EE0 E_80038EE0  /* alias */
+
 /* confirmed: (racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot] */
 #define PSX_FN_RacerApplyTuning 0x80038F3Cu
 #define func_80038F3C RacerApplyTuning  /* alias */
@@ -656,13 +1464,409 @@
 #define PSX_FN_RacerRootMatrix 0x80039040u
 #define func_80039040 RacerRootMatrix  /* alias */
 
+/* guessed: 23 instructions; reads a0, a1; calls MatrixApply, VecLength, 0x8001A684; stores a1+0x0=0, a1+0x4=0, a1+0x8=4096 */
+#define PSX_FN_E_80039054 0x80039054u
+#define func_80039054 E_80039054  /* alias */
+
+/* guessed: 22 instructions; reads a1, a2; calls 0x80039260; stores a1+0x0, a1+0x4, a1+0x8 */
+#define PSX_FN_E_800390B0 0x800390B0u
+#define func_800390B0 E_800390B0  /* alias */
+
+/* guessed: 12 instructions; reads a0; calls 0x80026964 */
+#define PSX_FN_E_80039108 0x80039108u
+#define func_80039108 E_80039108  /* alias */
+
+/* guessed: 17 instructions; reads a0, a1, a2, a3; calls 0x80026938 */
+#define PSX_FN_E_80039138 0x80039138u
+#define func_80039138 E_80039138  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1, a2; calls SoundPlayId; reads state+0x39F */
+#define PSX_FN_E_8003917C 0x8003917Cu
+#define func_8003917C E_8003917C  /* alias */
+
 /* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
 #define PSX_FN_RacerSetMoveMode 0x80039204u
 #define func_80039204 RacerSetMoveMode  /* alias */
 
+/* guessed: 13 instructions; reads a0; calls 0x80036A48 */
+#define PSX_FN_E_8003922C 0x8003922Cu
+#define func_8003922C E_8003922C  /* alias */
+
+/* guessed: 24 instructions; reads a0, a1; 1 loop(s) */
+#define PSX_FN_E_80039260 0x80039260u
+#define func_80039260 E_80039260  /* alias */
+
+/* guessed: 62 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a0+0x70, a0+0x66=0, a0+0x6C, a0+0x6F=255 */
+#define PSX_FN_E_80039404 0x80039404u
+#define func_80039404 E_80039404  /* alias */
+
+/* guessed: 22 instructions; reads a0, a1 */
+#define PSX_FN_E_80039510 0x80039510u
+#define func_80039510 E_80039510  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; 1 loop(s) */
+#define PSX_FN_E_80039568 0x80039568u
+#define func_80039568 E_80039568  /* alias */
+
 /* confirmed: (aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2 */
 #define PSX_FN_RacerSetSpeedFactors 0x800395A4u
 #define func_800395A4 RacerSetSpeedFactors  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls PadAction(a1=7), PadAction(a1=8) */
+#define PSX_FN_E_80039650 0x80039650u
+#define func_80039650 E_80039650  /* alias */
+
+/* guessed: 37 instructions; reads a0; calls NodeGet, 0x80037774 */
+#define PSX_FN_E_800396D8 0x800396D8u
+#define func_800396D8 E_800396D8  /* alias */
+
+/* guessed: 4 instructions; reads a0 */
+#define PSX_FN_E_8003976C 0x8003976Cu
+#define func_8003976C E_8003976C  /* alias */
+
+/* guessed: 33 instructions; calls 0x800382F4; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_E_80039784 0x80039784u
+#define func_80039784 E_80039784  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1; calls SoundPlayAt(a3=128,a0=&0x80068294); stores a0+0x180=-1 */
+#define PSX_FN_E_80039808 0x80039808u
+#define func_80039808 E_80039808  /* alias */
+
+/* guessed: 16 instructions; reads a0; calls 0x80045F9C; stores a0+0x180=-1 */
+#define PSX_FN_E_80039894 0x80039894u
+#define func_80039894 E_80039894  /* alias */
+
+/* guessed: 22 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a3=128,a0=&0x80068294) */
+#define PSX_FN_E_800398D4 0x800398D4u
+#define func_800398D4 E_800398D4  /* alias */
+
+/* guessed: 23 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a0=&0x80068294) */
+#define PSX_FN_E_8003992C 0x8003992Cu
+#define func_8003992C E_8003992C  /* alias */
+
+/* guessed: 40 instructions; reads a0; calls FeatureOn(a0=10), FixMul(a0=57); reads 0x8006828C; stores a0+0x2EC, a0+0x304 */
+#define PSX_FN_E_80039988 0x80039988u
+#define func_80039988 E_80039988  /* alias */
+
+/* guessed: 11 instructions; reads a0, a1; reads 0x8006828C; stores a0+0x0 */
+#define PSX_FN_E_80039A28 0x80039A28u
+#define func_80039A28 E_80039A28  /* alias */
+
+/* guessed: 16 instructions; reads a0, a2; reads 0x800682B0 */
+#define PSX_FN_E_80039A54 0x80039A54u
+#define func_80039A54 E_80039A54  /* alias */
+
+/* guessed: 5 instructions; reads a0, a2; writes 0x800682A4 */
+#define PSX_FN_E_80039A94 0x80039A94u
+#define func_80039A94 E_80039A94  /* alias */
+
+/* guessed: 64 instructions; reads a0, a1; calls FixMul x6, Sqrt x2; 1 switch(es) through a jump table */
+#define PSX_FN_E_8003A684 0x8003A684u
+#define func_8003A684 E_8003A684  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; stores a0+0xC, a0+0xE=0, a0+0x8, a0+0xA, a0+0x4=0, a0+0x0=0 */
+#define PSX_FN_E_8003A784 0x8003A784u
+#define func_8003A784 E_8003A784  /* alias */
+
+/* guessed: 52 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xC, a0+0xA, a0+0x8, a0+0xE, a0+0x4, a0+0x0 */
+#define PSX_FN_E_8003A7C0 0x8003A7C0u
+#define func_8003A7C0 E_8003A7C0  /* alias */
+
+/* guessed: 3 instructions; reads a0; stores a0+0x0=0, a0+0x4=0 */
+#define PSX_FN_E_8003A890 0x8003A890u
+#define func_8003A890 E_8003A890  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; stores a0+0x8, a0+0xA, a0+0xC, a0+0xE, a0+0x10, a0+0x12, a0+0x14, a0+0x16, a0+0x1A=0, a0+0x18 */
+#define PSX_FN_E_8003A89C 0x8003A89Cu
+#define func_8003A89C E_8003A89C  /* alias */
+
+/* guessed: 67 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xE, a0+0x8, a0+0x10, a0+0xA, a0+0x12, a0+0xC, a0+0x14, a0+0x16, a0+0x18, a0+0x1A */
+#define PSX_FN_E_8003A92C 0x8003A92Cu
+#define func_8003A92C E_8003A92C  /* alias */
+
+/* guessed: 24 instructions; reads a0, a1; stores a0+0x8, a0+0x9, a0+0xA, a0+0xC, a0+0xD, a0+0xE, a0+0x10, a0+0x11, a0+0x12, a0+0xB=0 */
+#define PSX_FN_E_8003AA38 0x8003AA38u
+#define func_8003AA38 E_8003AA38  /* alias */
+
+/* guessed: 50 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x10, a0+0x11, a0+0x12, a0+0xC, a0+0xD, a0+0xE, a0+0x8, a0+0x9, a0+0xA, a0+0xF */
+#define PSX_FN_E_8003AA98 0x8003AA98u
+#define func_8003AA98 E_8003AA98  /* alias */
+
+/* guessed: 14 instructions; reads a0, a1; stores a0+0x14, a0+0xC, a0+0x8, a0+0x10, a0+0x4=0, a0+0x0=0 */
+#define PSX_FN_E_8003AB60 0x8003AB60u
+#define func_8003AB60 E_8003AB60  /* alias */
+
+/* guessed: 55 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x8, a0+0xC, a0+0x10, a0+0x14, a0+0x4, a0+0x0 */
+#define PSX_FN_E_8003AB98 0x8003AB98u
+#define func_8003AB98 E_8003AB98  /* alias */
+
+/* guessed: 50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x800683A8); 1 loop(s); reads state+0x4 */
+#define PSX_FN_E_8003AC74 0x8003AC74u
+#define func_8003AC74 E_8003AC74  /* alias */
+
+/* guessed: 50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x80068498); 1 loop(s); reads state+0x4 */
+#define PSX_FN_E_8003AD3C 0x8003AD3Cu
+#define func_8003AD3C E_8003AD3C  /* alias */
+
+/* guessed: 9 instructions; calls 0x8002E598(a0=&0x80068358) */
+#define PSX_FN_E_8003AE04 0x8003AE04u
+#define func_8003AE04 E_8003AE04  /* alias */
+
+/* guessed: 8 instructions; calls 0x8002E598 */
+#define PSX_FN_E_8003AE28 0x8003AE28u
+#define func_8003AE28 E_8003AE28  /* alias */
+
+/* guessed: 8 instructions; calls 0x8002E598 */
+#define PSX_FN_E_8003AE48 0x8003AE48u
+#define func_8003AE48 E_8003AE48  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8003AE68 0x8003AE68u
+#define func_8003AE68 E_8003AE68  /* alias */
+
+/* guessed: 47 instructions; reads a0; reads 0x80079258, 0x8007925A */
+#define PSX_FN_E_8003AE70 0x8003AE70u
+#define func_8003AE70 E_8003AE70  /* alias */
+
+/* guessed: 75 instructions; reads a0; reads 0x800788F0, 0x800788F4 */
+#define PSX_FN_E_8003AF54 0x8003AF54u
+#define func_8003AF54 E_8003AF54  /* alias */
+
+/* guessed: 57 instructions; reads a0; calls 0x80049EC8, 0x8003AF54 */
+#define PSX_FN_E_8003B0E8 0x8003B0E8u
+#define func_8003B0E8 E_8003B0E8  /* alias */
+
+/* guessed: 51 instructions; reads a0 */
+#define PSX_FN_E_8003B1CC 0x8003B1CCu
+#define func_8003B1CC E_8003B1CC  /* alias */
+
+/* guessed: 57 instructions; reads a0; calls 0x80049EC8, 0x8003AF54 */
+#define PSX_FN_E_8003B2AC 0x8003B2ACu
+#define func_8003B2AC E_8003B2AC  /* alias */
+
+/* guessed: 64 instructions; reads a0; calls 0x80049EC8, 0x8004A09C x2, 0x8003AF54 */
+#define PSX_FN_E_8003B390 0x8003B390u
+#define func_8003B390 E_8003B390  /* alias */
+
+/* guessed: 55 instructions; calls 0x80051F04 x4; reads 0x80079258, 0x8007925A */
+#define PSX_FN_E_8003B650 0x8003B650u
+#define func_8003B650 E_8003B650  /* alias */
+
+/* guessed: 40 instructions; reads a0 */
+#define PSX_FN_E_8003B72C 0x8003B72Cu
+#define func_8003B72C E_8003B72C  /* alias */
+
+/* guessed: 16 instructions; reads a0; 1 loop(s); writes 0x800787A0, 0x800787A4, 0x800787A8, 0x800787AC */
+#define PSX_FN_E_8003C530 0x8003C530u
+#define func_8003C530 E_8003C530  /* alias */
+
+/* guessed: 28 instructions; reads a0, a1, a2; calls 0x80052AE8, 0x80050124, 0x800502FC */
+#define PSX_FN_E_8003C794 0x8003C794u
+#define func_8003C794 E_8003C794  /* alias */
+
+/* guessed: 62 instructions; reads a0; calls 0x80053FEC, 0x8004AE44, 0x800542FC; 1 loop(s); writes 0x80068604; stores a0+0x20=-1, a0+0xC=0 */
+#define PSX_FN_E_8003C804 0x8003C804u
+#define func_8003C804 E_8003C804  /* alias */
+
+/* guessed: 50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604 */
+#define PSX_FN_E_8003C8FC 0x8003C8FCu
+#define func_8003C8FC E_8003C8FC  /* alias */
+
+/* guessed: 16 instructions; calls 0x8004A09C x2 */
+#define PSX_FN_E_8003D028 0x8003D028u
+#define func_8003D028 E_8003D028  /* alias */
+
+/* guessed: 19 instructions; reads a0; 1 call(s) through a pointer */
+#define PSX_FN_E_8003D068 0x8003D068u
+#define func_8003D068 E_8003D068  /* alias */
+
+/* guessed: 82 instructions; reads a0; calls 0x8001B2B4 x2; 1 loop(s) */
+#define PSX_FN_E_8003D4BC 0x8003D4BCu
+#define func_8003D4BC E_8003D4BC  /* alias */
+
+/* guessed: 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=327), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003D824 0x8003D824u
+#define func_8003D824 E_8003D824  /* alias */
+
+/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=286), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003D98C 0x8003D98Cu
+#define func_8003D98C E_8003D98C  /* alias */
+
+/* guessed: 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=61,a2=20,a3=1000), 0x8003AA98(a3=400), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003DAF0 0x8003DAF0u
+#define func_8003DAF0 E_8003DAF0  /* alias */
+
+/* guessed: 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=71,a3=1000), 0x8003AA98(a3=500), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003DC00 0x8003DC00u
+#define func_8003DC00 E_8003DC00  /* alias */
+
+/* guessed: 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003DD38 0x8003DD38u
+#define func_8003DD38 E_8003DD38  /* alias */
+
+/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003E28C 0x8003E28Cu
+#define func_8003E28C E_8003E28C  /* alias */
+
+/* guessed: 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, 0x8003AB60(a1=129), 0x8003AB60(a1=30), 0x8003A784(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC */
+#define PSX_FN_E_8003E3A4 0x8003E3A4u
+#define func_8003E3A4 E_8003E3A4  /* alias */
+
+/* guessed: 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=1000), 0x8003AB60(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003E708 0x8003E708u
+#define func_8003E708 E_8003E708  /* alias */
+
+/* guessed: 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), 0x8003A7C0(a1=40,a3=300), 0x8003AA98(a3=300), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003E82C 0x8003E82Cu
+#define func_8003E82C E_8003E82C  /* alias */
+
+/* guessed: 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), 0x8003A7C0(a1=4,a3=1000), 0x8003AA98(a3=1500), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC */
+#define PSX_FN_E_8003F044 0x8003F044u
+#define func_8003F044 E_8003F044  /* alias */
+
+/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_8003FD44 0x8003FD44u
+#define func_8003FD44 E_8003FD44  /* alias */
+
+/* guessed: 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=40), 0x8003AB60(a1=131), 0x8003AA98; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
+#define PSX_FN_E_800400E8 0x800400E8u
+#define func_800400E8 E_800400E8  /* alias */
+
+/* guessed: 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=30), 0x8003AB60(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
+#define PSX_FN_E_80040470 0x80040470u
+#define func_80040470 E_80040470  /* alias */
+
+/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+#define PSX_FN_E_800405D0 0x800405D0u
+#define func_800405D0 E_800405D0  /* alias */
+
+/* guessed: 7 instructions; reads a0; stores a0+0x4=0 */
+#define PSX_FN_E_800406E8 0x800406E8u
+#define func_800406E8 E_800406E8  /* alias */
+
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=600); stores a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_80040704 0x80040704u
+#define func_80040704 E_80040704  /* alias */
+
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98; stores a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_800407C8 0x800407C8u
+#define func_800407C8 E_800407C8  /* alias */
+
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=500); stores a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_8004088C 0x8004088Cu
+#define func_8004088C E_8004088C  /* alias */
+
+/* guessed: 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), 0x8003AA98(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_80040950 0x80040950u
+#define func_80040950 E_80040950  /* alias */
+
+/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
+#define PSX_FN_E_80040A38 0x80040A38u
+#define func_80040A38 E_80040A38  /* alias */
+
+/* guessed: 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 */
+#define PSX_FN_E_80040A70 0x80040A70u
+#define func_80040A70 E_80040A70  /* alias */
+
+/* guessed: 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), 0x8003A784(a1=139), 0x8003D028, FixMul(a1=4096), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xC */
+#define PSX_FN_E_80040A9C 0x80040A9Cu
+#define func_80040A9C E_80040A9C  /* alias */
+
+/* guessed: 5 instructions; reads a0; stores a0+0x66 */
+#define PSX_FN_E_80040B50 0x80040B50u
+#define func_80040B50 E_80040B50  /* alias */
+
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_80040B64 0x80040B64u
+#define func_80040B64 E_80040B64  /* alias */
+
+/* guessed: 37 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=800), 0x8003AB60(a1=130); stores a0+0xC */
+#define PSX_FN_E_80040C28 0x80040C28u
+#define func_80040C28 E_80040C28  /* alias */
+
+/* guessed: 5 instructions; reads a0; stores a0+0x66 */
+#define PSX_FN_E_80040CBC 0x80040CBCu
+#define func_80040CBC E_80040CBC  /* alias */
+
+/* guessed: 33 instructions; reads a0; calls FixMul(a1=1638) x3, 0x8003D2D4; stores a0+0x66 */
+#define PSX_FN_E_80040CD0 0x80040CD0u
+#define func_80040CD0 E_80040CD0  /* alias */
+
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 */
+#define PSX_FN_E_80040D54 0x80040D54u
+#define func_80040D54 E_80040D54  /* alias */
+
+/* guessed: 27 instructions; reads a0; calls 0x8003AA98(a3=500); stores a0+0x66 */
+#define PSX_FN_E_80040E18 0x80040E18u
+#define func_80040E18 E_80040E18  /* alias */
+
+/* guessed: 28 instructions; reads a0; calls 0x8003D2D4; stores a0+0x8, a0+0x66=0, a0+0x4=0, a0+0x62=0, a0+0x64=0, a0+0xFC=0 */
+#define PSX_FN_E_80040E84 0x80040E84u
+#define func_80040E84 E_80040E84  /* alias */
+
+/* guessed: 25 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=3276) x3; stores a0+0x62, a0+0x64, a0+0x66, a0+0x4=0 */
+#define PSX_FN_E_80040EF4 0x80040EF4u
+#define func_80040EF4 E_80040EF4  /* alias */
+
+/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
+#define PSX_FN_E_80040F58 0x80040F58u
+#define func_80040F58 E_80040F58  /* alias */
+
+/* guessed: 8 instructions; reads a0; stores a0+0x9E */
+#define PSX_FN_E_80040F90 0x80040F90u
+#define func_80040F90 E_80040F90  /* alias */
+
+/* guessed: 29 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=-3072); stores a0+0x4=0, a0+0x8, a0+0x66 */
+#define PSX_FN_E_80040FB0 0x80040FB0u
+#define func_80040FB0 E_80040FB0  /* alias */
+
+/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
+#define PSX_FN_E_80041024 0x80041024u
+#define func_80041024 E_80041024  /* alias */
+
+/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
+#define PSX_FN_E_8004105C 0x8004105Cu
+#define func_8004105C E_8004105C  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_80041094 0x80041094u
+#define func_80041094 E_80041094  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_E_8004109C 0x8004109Cu
+#define func_8004109C E_8004109C  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA38, 0x8003AB60(a1=130); stores a0+0x8, a0+0xC */
+#define PSX_FN_E_800410A4 0x800410A4u
+#define func_800410A4 E_800410A4  /* alias */
+
+/* guessed: 45 instructions; reads a0; calls 0x800AB908(a1=65); stores a0+0x4=0 */
+#define PSX_FN_E_8004112C 0x8004112Cu
+#define func_8004112C E_8004112C  /* alias */
+
+/* guessed: 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 */
+#define PSX_FN_E_800411E0 0x800411E0u
+#define func_800411E0 E_800411E0  /* alias */
+
+/* guessed: 15 instructions; reads a0 */
+#define PSX_FN_E_800414D8 0x800414D8u
+#define func_800414D8 E_800414D8  /* alias */
+
+/* guessed: 10 instructions; reads state+0x4 */
+#define PSX_FN_E_80041A0C 0x80041A0Cu
+#define func_80041A0C E_80041A0C  /* alias */
+
+/* guessed: 75 instructions; calls 0x8004A068(a2=8); 2 loop(s) */
+#define PSX_FN_E_80041AE8 0x80041AE8u
+#define func_80041AE8 E_80041AE8  /* alias */
+
+/* guessed: 79 instructions; calls 0x80041E58(a1=&state+0x0,a3=&0x800687A8); 2 loop(s); reads state+0x394, state+0x398 */
+#define PSX_FN_E_80041FF4 0x80041FF4u
+#define func_80041FF4 E_80041FF4  /* alias */
+
+/* guessed: 25 instructions; reads a0; 1 loop(s) */
+#define PSX_FN_E_80042130 0x80042130u
+#define func_80042130 E_80042130  /* alias */
 
 /* confirmed: (circuit, profile, player): rebuilds state +0x34C = unlocks reached minus those already announced (profile +0x434) */
 #define PSX_FN_ProgressNewUnlocks 0x8004219Cu
@@ -680,6 +1884,10 @@
 #define PSX_FN_ProgressGet 0x8004296Cu
 #define func_8004296C ProgressGet  /* alias */
 
+/* guessed: 14 instructions; reads a0, a1 */
+#define PSX_FN_E_80042A54 0x80042A54u
+#define func_80042A54 E_80042A54  /* alias */
+
 /* confirmed: (circuit, profile, mode) -> flags of the 12 characters OR-ed */
 #define PSX_FN_ProgressAnyCharacter 0x80042B0Cu
 #define func_80042B0C ProgressAnyCharacter  /* alias */
@@ -696,9 +1904,21 @@
 #define PSX_FN_PlayerCircuitOpen 0x80042FBCu
 #define func_80042FBC PlayerCircuitOpen  /* alias */
 
+/* guessed: 51 instructions; calls ProgressAnyCharacter x4 */
+#define PSX_FN_E_80043014 0x80043014u
+#define func_80043014 E_80043014  /* alias */
+
 /* confirmed: (circuit 33-36): any profile won circuits 8(c-33)..+3 in mode 0, 2 or 3; used by TRACKSEL */
 #define PSX_FN_CircuitOpen 0x800430E0u
 #define func_800430E0 CircuitOpen  /* alias */
+
+/* guessed: 56 instructions; reads state+0x4, state+0x8, state+0x20, state+0x44, state+0x4B */
+#define PSX_FN_E_800432F0 0x800432F0u
+#define func_800432F0 E_800432F0  /* alias */
+
+/* guessed: 72 instructions; reads a0; calls ProgressGet(a3=2), ProgressGet, ProgressGet(a3=3); 2 loop(s); writes state+0x24 */
+#define PSX_FN_E_800433D0 0x800433D0u
+#define func_800433D0 E_800433D0  /* alias */
 
 /* confirmed: (feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2 */
 #define PSX_FN_ProfileFeatureEarned 0x800434F0u
@@ -720,13 +1940,41 @@
 #define PSX_FN_AudioUpdate 0x80043A74u
 #define func_80043A74 AudioUpdate  /* alias */
 
+/* guessed: 76 instructions; reads a0; writes 0x80078DC4 */
+#define PSX_FN_E_80043DCC 0x80043DCCu
+#define func_80043DCC E_80043DCC  /* alias */
+
+/* guessed: 30 instructions; calls Record16Clear; 1 loop(s); writes 0x80078DC4, 0x80078DC6, 0x80078DC7, 0x80078DD8 */
+#define PSX_FN_E_800447AC 0x800447ACu
+#define func_800447AC E_800447AC  /* alias */
+
 /* confirmed: (r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32} */
 #define PSX_FN_Record16Clear 0x80044824u
 #define func_80044824 Record16Clear  /* alias */
 
+/* guessed: 9 instructions; reads a0, a1 */
+#define PSX_FN_E_80044840 0x80044840u
+#define func_80044840 E_80044840  /* alias */
+
 /* confirmed: (bank << 8 | sound, channel, pitch): used by RacerVoice */
 #define PSX_FN_SoundPlayId 0x80044864u
 #define func_80044864 SoundPlayId  /* alias */
+
+/* guessed: 26 instructions; calls 0x80044840, 0x80043DCC, AudioUpdate; 1 loop(s) */
+#define PSX_FN_E_80044974 0x80044974u
+#define func_80044974 E_80044974  /* alias */
+
+/* guessed: 15 instructions; reads a0; calls PlayerPort */
+#define PSX_FN_E_800449DC 0x800449DCu
+#define func_800449DC E_800449DC  /* alias */
+
+/* guessed: 39 instructions; reads a0, a1; calls 0x8005453C(a2=1); 2 loop(s) */
+#define PSX_FN_E_80044A18 0x80044A18u
+#define func_80044A18 E_80044A18  /* alias */
+
+/* guessed: 59 instructions; calls 0x80054E98, 0x800546CC(a0=16,a1=&0x80078E68), 0x80054D68(a1=&0x80071CD0), 0x80054DC8(a1=&0x80071CD0), 0x8005479C(a1=&0x80078EF0); 1 loop(s); writes 0x80078EF0, 0x80078EF1, 0x80078EF2, 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00 ... */
+#define PSX_FN_E_80044AB4 0x80044AB4u
+#define func_80044AB4 E_80044AB4  /* alias */
 
 /* confirmed: free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none */
 #define PSX_FN_SoundVoiceAlloc 0x80044BA0u
@@ -748,17 +1996,177 @@
 #define PSX_FN_SoundPlayAt 0x8004542Cu
 #define func_8004542C SoundPlayAt  /* alias */
 
+/* guessed: 63 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1 */
+#define PSX_FN_E_80045774 0x80045774u
+#define func_80045774 E_80045774  /* alias */
+
+/* guessed: 80 instructions; reads a0, a1, a2, a3; calls 0x80054EB8; reads 0x80078EF1 */
+#define PSX_FN_E_80045870 0x80045870u
+#define func_80045870 E_80045870  /* alias */
+
+/* guessed: 49 instructions; calls 0x80054CDC, 0x80054B1C; 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ... */
+#define PSX_FN_E_80045B74 0x80045B74u
+#define func_80045B74 E_80045B74  /* alias */
+
+/* guessed: 62 instructions; reads a0, a1, a2; calls FixMul, 0x8005472C */
+#define PSX_FN_E_80045C38 0x80045C38u
+#define func_80045C38 E_80045C38  /* alias */
+
+/* guessed: 46 instructions; calls 0x8005472C; 1 loop(s); reads 0x80078F0C; writes 0x80078F0E, 0x80078F0F */
+#define PSX_FN_E_80045D30 0x80045D30u
+#define func_80045D30 E_80045D30  /* alias */
+
+/* guessed: 63 instructions; reads a0, a1; calls 0x80054EB8; reads 0x80078EF1 */
+#define PSX_FN_E_80045DE8 0x80045DE8u
+#define func_80045DE8 E_80045DE8  /* alias */
+
+/* guessed: 46 instructions; reads a0; calls 0x80046624, 0x80045870; 1 loop(s); reads 0x80078EF1, 0x80078EF2, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F10; writes 0x80078EF0, 0x80078EF3 */
+#define PSX_FN_E_80045EE4 0x80045EE4u
+#define func_80045EE4 E_80045EE4  /* alias */
+
+/* guessed: 51 instructions; reads a0, a1; calls 0x80054EB8, 0x80054B1C(a1=1) */
+#define PSX_FN_E_80045F9C 0x80045F9Cu
+#define func_80045F9C E_80045F9C  /* alias */
+
+/* guessed: 94 instructions; calls 0x80045B74, CameraRelative, MatrixApply(a2=&0x800702A0), SoundDistancePan(a2=&0x80070540), 0x80054EB8; 1 loop(s); reads 0x80078EF1, 0x80078EF8, 0x80078EFA, 0x80078EFC, 0x80078F0F; writes 0x80078F00, 0x80078F02 */
+#define PSX_FN_E_80046068 0x80046068u
+#define func_80046068 E_80046068  /* alias */
+
+/* guessed: 75 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1 */
+#define PSX_FN_E_800461E0 0x800461E0u
+#define func_800461E0 E_800461E0  /* alias */
+
+/* guessed: 37 instructions; calls 0x80054EB8, 0x80054B1C(a1=1); 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ... */
+#define PSX_FN_E_8004630C 0x8004630Cu
+#define func_8004630C E_8004630C  /* alias */
+
+/* guessed: 42 instructions; reads a0, a1, a2; calls 0x80054EB8 */
+#define PSX_FN_E_800463A0 0x800463A0u
+#define func_800463A0 E_800463A0  /* alias */
+
+/* guessed: 44 instructions; reads a0, a1, a2; calls 0x8005472C */
+#define PSX_FN_E_80046448 0x80046448u
+#define func_80046448 E_80046448  /* alias */
+
+/* guessed: 46 instructions; reads a0, a1; calls 0x8005472C; 2 loop(s); reads 0x80078F10; writes 0x80078F0F */
+#define PSX_FN_E_800464F8 0x800464F8u
+#define func_800464F8 E_800464F8  /* alias */
+
+/* guessed: 29 instructions; reads a0, a1; calls 0x80054EB8 */
+#define PSX_FN_E_800465B0 0x800465B0u
+#define func_800465B0 E_800465B0  /* alias */
+
+/* guessed: 17 instructions; calls 0x8002C148; reads state+0x3AA */
+#define PSX_FN_E_80046638 0x80046638u
+#define func_80046638 E_80046638  /* alias */
+
+/* guessed: 21 instructions; reads a0, a1, a2 */
+#define PSX_FN_E_8004667C 0x8004667Cu
+#define func_8004667C E_8004667C  /* alias */
+
+/* guessed: 23 instructions; reads a0; calls 0x80054CDC */
+#define PSX_FN_E_800466D8 0x800466D8u
+#define func_800466D8 E_800466D8  /* alias */
+
+/* guessed: 51 instructions; reads a0, a1, a2, a3; calls 0x80054CDC */
+#define PSX_FN_E_80046734 0x80046734u
+#define func_80046734 E_80046734  /* alias */
+
 /* confirmed: (voice) -> 0x80078EF8 + 28 * voice */
 #define PSX_FN_SoundVoiceState 0x80046800u
 #define func_80046800 SoundVoiceState  /* alias */
+
+/* guessed: 66 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80063FA8); reads 0x80063F9C, 0x80063F9F, 0x80063FA0, 0x80063FA3, 0x80063FA4; writes 0x800791B0, 0x800791B3, 0x800791B4, 0x800791B7, 0x800791B8 */
+#define PSX_FN_E_8004681C 0x8004681Cu
+#define func_8004681C E_8004681C  /* alias */
+
+/* guessed: 97 instructions; reads a0, a1; calls 0x8004D0CC; 3 loop(s); reads 0x8006883C; stores a0+0x0, a0+0x4 */
+#define PSX_FN_E_80046DCC 0x80046DCCu
+#define func_80046DCC E_80046DCC  /* alias */
+
+/* guessed: 82 instructions; calls 0x800529C8(a0=5,a1=245,a2=&0x80010000), 0x80052948(a2=&0x80010000), 0x80055B9C(a0=1,a2=&0x80010000), 0x80055BCC(a2=&0x80010000), 0x8004D9B8(a0=&0x80047294,a2=&0x80010000), 0x8002BE5C(a2=-1), GteSetZAverage(a2=&0x80010000), 0x80048774(a0=3,a1=1,a2=&0x80010000), 0x80048864, 0x8001AC00(a2=512), 0x80051FBC, 0x8004A0AC, 0x8004A3D4(a0=1), 0x80044AB4, 0x8004DDEC(a0=&0x8006886C),... */
+#define PSX_FN_E_8004714C 0x8004714Cu
+#define func_8004714C E_8004714C  /* alias */
+
+/* guessed: 18 instructions; calls 0x8002DB1C, 0x8002CF94, 0x8002CF94(a1=65535) */
+#define PSX_FN_E_80047294 0x80047294u
+#define func_80047294 E_80047294  /* alias */
 
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
 
+/* guessed: 56 instructions; calls StateMachineRequest(a3=3,a0=&0x80068A70) x2, 0x8002C0B4(a0=1); reads 0x80068A58, 0x80068A5A, 0x80068A5C; writes 0x80068A59, 0x80068A64 */
+#define PSX_FN_E_800473B0 0x800473B0u
+#define func_800473B0 E_800473B0  /* alias */
+
 /* confirmed: state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame */
 #define PSX_FN_GameLoop 0x80047490u
 #define func_80047490 GameLoop  /* alias */
+
+/* guessed: 71 instructions; reads a0, a2, a3; calls 0x8005125C, 0x8004DBD8, 0x800571B0, 0x800571A0, 0x80057190, 0x8002BF70, 0x8002BF70(a2=&0x80068A80); reads 0x80068A38, 0x80068A3C, 0x80068A40, 0x80068A60; writes 0x80068A58, 0x80068A5A, 0x80068A5C, 0x80068A68, 0x80068A6C, 0x80068A90, 0x80068A94, 0x80068A98 */
+#define PSX_FN_E_80047788 0x80047788u
+#define func_80047788 E_80047788  /* alias */
+
+/* guessed: 78 instructions; reads a0, a1; calls 0x8005125C, 0x8004DBD8, 0x800571B0, 0x800571A0, 0x80057190, 0x8002BF70, 0x8002BF70(a2=&0x80068A80); reads 0x80068A60; writes 0x80068A58, 0x80068A5A, 0x80068A5C, 0x80068A68, 0x80068A6C */
+#define PSX_FN_E_800478A4 0x800478A4u
+#define func_800478A4 E_800478A4  /* alias */
+
+/* guessed: 10 instructions; reads a0; writes 0x80068A64 */
+#define PSX_FN_E_800479DC 0x800479DCu
+#define func_800479DC E_800479DC  /* alias */
+
+/* guessed: 44 instructions; reads a0; calls 0x80053388(a0=&0x80068A70); reads 0x80068A5A, 0x80068A5C */
+#define PSX_FN_E_80047A18 0x80047A18u
+#define func_80047A18 E_80047A18  /* alias */
+
+/* guessed: 25 instructions; reads a0; calls 0x80053540, 0x800478A4(a1=1), 0x80053468, 0x800473B0 */
+#define PSX_FN_E_80047AC8 0x80047AC8u
+#define func_80047AC8 E_80047AC8  /* alias */
+
+/* guessed: 68 instructions; reads a0; calls 0x8004E794 x2, 0x8004E814 x2; 1 loop(s) */
+#define PSX_FN_E_80047B2C 0x80047B2Cu
+#define func_80047B2C E_80047B2C  /* alias */
+
+/* guessed: 72 instructions; reads a0, a1; calls 0x8004E794(a2=&0x8007924C); reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
+#define PSX_FN_E_80048600 0x80048600u
+#define func_80048600 E_80048600  /* alias */
+
+/* guessed: 21 instructions; reads a0; calls HeapAlloc; writes 0x80079274, 0x80079320, 0x8007B3D4 */
+#define PSX_FN_E_80048720 0x80048720u
+#define func_80048720 E_80048720  /* alias */
+
+/* guessed: 55 instructions; reads a0, a1; calls 0x800571E0(a0=1), 0x8004D9CC, 0x80047C3C(a1=&0x8007924C); writes 0x80068AA0, 0x80079260, 0x80079262, 0x80079268, 0x8007926C, 0x80079270, 0x80079278 */
+#define PSX_FN_E_80048774 0x80048774u
+#define func_80048774 E_80048774  /* alias */
+
+/* guessed: 5 instructions; reads a0, a1; writes 0x80079260, 0x80079262 */
+#define PSX_FN_E_80048850 0x80048850u
+#define func_80048850 E_80048850  /* alias */
+
+/* guessed: 28 instructions; reads a0, a1, a2, a3; writes 0x80079278, 0x8007927A, 0x8007927B, 0x8007927C, 0x8007927D, 0x80079298, 0x80079299, 0x8007929A ... */
+#define PSX_FN_E_80048864 0x80048864u
+#define func_80048864 E_80048864  /* alias */
+
+/* guessed: 27 instructions; reads a0, a1; calls 0x8005125C(a0=-1,a3=&0x8007924C), 0x8004A5A0(a3=&0x8007924C); writes 0x80068AA4, 0x80068AA8, 0x80079278 */
+#define PSX_FN_E_800488D4 0x800488D4u
+#define func_800488D4 E_800488D4  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a1+0x0, a1+0xE, a1+0x16 */
+#define PSX_FN_E_80048940 0x80048940u
+#define func_80048940 E_80048940  /* alias */
+
+/* guessed: 27 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x1, a0+0x2, a1+0x0, a1+0x1, a1+0x2 */
+#define PSX_FN_E_800489E8 0x800489E8u
+#define func_800489E8 E_800489E8  /* alias */
+
+/* guessed: 8 instructions; reads a0, a1 */
+#define PSX_FN_E_80048A54 0x80048A54u
+#define func_80048A54 E_80048A54  /* alias */
+
+/* guessed: 5 instructions; reads a0, a2 */
+#define PSX_FN_E_80048AE8 0x80048AE8u
+#define func_80048AE8 E_80048AE8  /* alias */
 
 /* confirmed: (matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md) */
 #define PSX_FN_RotMatrixYXZ 0x80048FACu
@@ -784,9 +2192,185 @@
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
 
+/* guessed: 47 instructions; reads a0; writes 0x800900E4, 0x800900E5, 0x800900E6 */
+#define PSX_FN_TS_80084CD0 0x80084CD0u
+#define func_80084CD0 TS_80084CD0  /* alias */
+
+/* guessed: 44 instructions; calls 0x8004DE84, 0x80085DD8, 0x80085E1C; reads 0x80086210 */
+#define PSX_FN_IN_80084D70 0x80084D70u
+#define func_80084D70 IN_80084D70  /* alias */
+
+/* guessed: 44 instructions; 1 loop(s); reads 0x8008C398 */
+#define PSX_FN_CS_80084DB4 0x80084DB4u
+#define func_80084DB4 CS_80084DB4  /* alias */
+
+/* guessed: 75 instructions; calls 0x8005A328, 0x8004DE84, 0x80085DD8; reads 0x80086210, 0x80086214; writes 0x80084AA8 */
+#define PSX_FN_IN_80084E28 0x80084E28u
+#define func_80084E28 IN_80084E28  /* alias */
+
+/* guessed: 85 instructions; calls 0x80085D5C, 0x80085DD8, 0x80062E68, 0x800855C4, 0x80062F28; 2 loop(s); reads 0x80086210, 0x80086214 */
+#define PSX_FN_IN_80085120 0x80085120u
+#define func_80085120 IN_80085120  /* alias */
+
+/* guessed: 96 instructions; reads a0; calls 0x80055C7C, 0x80056C18(a1=&0x8008E9D0,a2=&0x8008E9CC) x2, 0x80056000(a1=&0x8008E9D0,a2=&0x8008E9CC), 0x800569A8(a1=&0x8008E460,a2=&0x8008E9D8,a3=&0x8008E2FC); reads 0x8008E288, 0x8008E2F8, 0x8008E2FC, 0x8008E9CC; writes 0x8008E284, 0x8008E9C8, 0x8008E9CA, 0x8008F470 */
+#define PSX_FN_FE_80085214 0x80085214u
+#define func_80085214 FE_80085214  /* alias */
+
+/* guessed: 74 instructions; calls 0x80051ED0; 1 loop(s); reads 0x8008B3B8; writes 0x8008B3CC, 0x8008B3CD, 0x8008B3CE, 0x8008B520 */
+#define PSX_FN_CS_800852E0 0x800852E0u
+#define func_800852E0 CS_800852E0  /* alias */
+
+/* guessed: 44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x8009A600), 0x80087CF8; reads 0x8009A5F4, 0x8009A5F8, 0x8009A5FA, 0x8009A5FC, 0x8009A604, 0x8009A606; writes 0x8009A600, 0x8009A602 */
+#define PSX_FN_TN_800853F8 0x800853F8u
+#define func_800853F8 TN_800853F8  /* alias */
+
+/* guessed: 52 instructions; reads a0 */
+#define PSX_FN_CS_80085408 0x80085408u
+#define func_80085408 CS_80085408  /* alias */
+
+/* guessed: 92 instructions; reads a0, a1; calls 0x800540D0(a3=&0x800900C0), 0x800519D4, 0x80051ED0(a2=25) x2, 0x80053780(a1=29); reads 0x800900C8, 0x800900CC, 0x80090878, 0x800A30D0 */
+#define PSX_FN_TS_80085490 0x80085490u
+#define func_80085490 TS_80085490  /* alias */
+
+/* guessed: 84 instructions; reads a0, a1, a2; calls 0x80087C48, 0x80087D18(a0=&0x800853F8), HeapAlloc x3, 0x80088458, 0x80062C94(a0=&0x8008760C), 0x80087D18, 0x8004DEE4, 0x8004AE44 x3; reads 0x8009A5FA; writes 0x80088498, 0x8009A5F0, 0x8009A5F4, 0x8009A5F8, 0x8009A5FB, 0x8009A5FC, 0x8009A5FF, 0x8009A600 ... */
+#define PSX_FN_TN_800854A8 0x800854A8u
+#define func_800854A8 TN_800854A8  /* alias */
+
+/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x8008627C), 0x80052D04(a0=&0x8008627C) */
+#define PSX_FN_IN_8008552C 0x8008552Cu
+#define func_8008552C IN_8008552C  /* alias */
+
+/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
+#define PSX_FN_IN_80085578 0x80085578u
+#define func_80085578 IN_80085578  /* alias */
+
+/* guessed: 2 instructions; reads a0, a1; stores a0+0x2C */
+#define PSX_FN_IN_800855AC 0x800855ACu
+#define func_800855AC IN_800855AC  /* alias */
+
+/* guessed: 4 instructions; reads a0; writes 0x80086210 */
+#define PSX_FN_IN_800855B4 0x800855B4u
+#define func_800855B4 IN_800855B4  /* alias */
+
+/* guessed: 16 instructions; calls 0x800859D8 x2; 1 loop(s) */
+#define PSX_FN_IN_800855C4 0x800855C4u
+#define func_800855C4 IN_800855C4  /* alias */
+
+/* guessed: 76 instructions; reads a1; calls 0x800478A4(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=6,a1=1,a2=&0x8003B7E0), 0x8002F180(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=3,a1=1,a2=&0x8003B7E0), 0x80033FF0(a0=-1,a2=4096); 1 loop(s); reads state+0x4; writes state+0xC, 0x800884B9 */
+#define PSX_FN_TN_800855F8 0x800855F8u
+#define func_800855F8 TN_800855F8  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; calls 0x80060988(a0=1,a2=-1); reads 0x80086214 */
+#define PSX_FN_IN_80085604 0x80085604u
+#define func_80085604 IN_80085604  /* alias */
+
+/* guessed: 17 instructions; reads a0, a1; calls 0x8003AE04, StateMachineRequest(a3=4) */
+#define PSX_FN_IN_80085640 0x80085640u
+#define func_80085640 IN_80085640  /* alias */
+
+/* guessed: 9 instructions; calls StateMachineRequest(a3=2) */
+#define PSX_FN_IN_80085684 0x80085684u
+#define func_80085684 IN_80085684  /* alias */
+
+/* guessed: 43 instructions; reads a0, a1; calls 0x80053540, 0x800488D4(a0=1), 0x80085274(a2=215,a0=&0x80084B48,a1=&0x8008628C), 0x80085120, 0x8002CF94(a0=9), StateMachineRequest(a3=3) */
+#define PSX_FN_IN_800856A8 0x800856A8u
+#define func_800856A8 IN_800856A8  /* alias */
+
+/* guessed: 41 instructions; calls 0x8002BDAC, 0x80085D28(a0=1), 0x80085E1C, 0x80085DF8, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80086210, 0x80086214, 0x80099450, 0x80099454, 0x80099458 */
+#define PSX_FN_IN_80085754 0x80085754u
+#define func_80085754 IN_80085754  /* alias */
+
+/* guessed: 43 instructions; reads a0, a1; calls 0x80053540, 0x800488D4(a0=1), 0x80085274(a2=2262,a0=&0x80084B60,a1=&0x80086294), 0x80085120, 0x8002CF94(a0=9), StateMachineRequest(a3=3) */
+#define PSX_FN_IN_800857F8 0x800857F8u
+#define func_800857F8 IN_800857F8  /* alias */
+
+/* guessed: 41 instructions; calls 0x8002BDAC, 0x80085D28(a0=1), 0x80085E1C, 0x80085DF8, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80086210, 0x80086214, 0x80099450, 0x80099454, 0x80099458 */
+#define PSX_FN_IN_800858A4 0x800858A4u
+#define func_800858A4 IN_800858A4  /* alias */
+
+/* guessed: 15 instructions; calls 0x80053540, 0x800478A4(a0=1) */
+#define PSX_FN_IN_80085948 0x80085948u
+#define func_80085948 IN_80085948  /* alias */
+
+/* guessed: 8 instructions; reads a0; writes 0x800882D0 */
+#define PSX_FN_IN_800859A8 0x800859A8u
+#define func_800859A8 IN_800859A8  /* alias */
+
+/* guessed: 92 instructions; reads a0, a1; calls 0x80052974 x2, 0x800540D0, 0x800519D4, 0x80051ED0 x2, 0x80053780; reads state+0x4, 0x8008B3B8, 0x8008C840 */
+#define PSX_FN_CS_800859DC 0x800859DCu
+#define func_800859DC CS_800859DC  /* alias */
+
+/* guessed: 97 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=233) x2, 0x800540D0 x2, 0x80085728, 0x80052974(a0=150), 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=156,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x800858CC, 0x80053780; reads 0x8009A610 */
+#define PSX_FN_TN_80085A70 0x80085A70u
+#define func_80085A70 TN_80085A70  /* alias */
+
+/* guessed: 59 instructions; calls 0x8004AE44; 1 loop(s); reads 0x80065650, state+0x4; writes 0x80065648, 0x8006564C */
+#define PSX_FN_G_80085D0C 0x80085D0Cu
+#define func_80085D0C G_80085D0C  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80055558, 0x80085E40 */
+#define PSX_FN_IN_80085D28 0x80085D28u
+#define func_80085D28 IN_80085D28  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1; calls 0x80085F30; stores a0+0x0 */
+#define PSX_FN_IN_80085D5C 0x80085D5Cu
+#define func_80085D5C IN_80085D5C  /* alias */
+
+/* guessed: 86 instructions; reads a0, a1; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x80079258, 0x800884BC, 0x800884DC, 0x8009A610 */
+#define PSX_FN_TN_80085DA4 0x80085DA4u
+#define func_80085DA4 TN_80085DA4  /* alias */
+
+/* guessed: 8 instructions; calls 0x80085FC0 */
+#define PSX_FN_IN_80085DD8 0x80085DD8u
+#define func_80085DD8 IN_80085DD8  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8 */
+#define PSX_FN_IN_80085DF8 0x80085DF8u
+#define func_80085DF8 IN_80085DF8  /* alias */
+
+/* guessed: 50 instructions; calls 0x8004AE44; 1 loop(s) */
+#define PSX_FN_G_80085E00 0x80085E00u
+#define func_80085E00 G_80085E00  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8(a0=1) */
+#define PSX_FN_IN_80085E1C 0x80085E1Cu
+#define func_80085E1C IN_80085E1C  /* alias */
+
+/* guessed: 60 instructions; reads a0; calls 0x80085F30(a1=32,a0=&0x80088300), 0x80085F30(a1=32,a0=&0x80088384), 0x8004D9A0(a0=&0x80084D20); reads 0x80088418, 0x80088424, 0x80088444 */
+#define PSX_FN_IN_80085E40 0x80085E40u
+#define func_80085E40 IN_80085E40  /* alias */
+
+/* guessed: 86 instructions; reads a1; calls 0x8004A5A0(a0=2), 0x80052974(a0=79), 0x8009AA20(a1=25) x2, 0x8009ABD0(a3=17,a2=&0x80084B78), 0x8004C82C(a1=&0x80084B7C), 0x8004C82C(a1=&0x80084B80), 0x8009AA20(a1=61), 0x8009AAA8(a1=29); reads pickup count, state+0xC, state+0x19, 0x80079258, 0x800BDE60, 0x800C1200, 0x800C1204 */
+#define PSX_FN_G_80085EC8 0x80085EC8u
+#define func_80085EC8 G_80085EC8  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; calls 0x8008604C; reads 0x80088410, 0x80088414, 0x80088418, 0x80088440, 0x80088448 */
+#define PSX_FN_IN_80085F30 0x80085F30u
+#define func_80085F30 IN_80085F30  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1; calls 0x800860E0; reads 0x8008841C, 0x80088420, 0x80088424, 0x80088448 */
+#define PSX_FN_IN_80085FC0 0x80085FC0u
+#define func_80085FC0 IN_80085FC0  /* alias */
+
 /* confirmed: control state 11 enter (racers[slot]): f8004A5A0(a0=2), f800A3AD4, SoundPlay(a2=14,a3=128), SoundPlay(a2=10,a3=128), f80046448(a2=5), f8004A424(a0=2), StateMachineRequest(a0=2,a2=43,a3=4); racer +0x31C sets 0x480000 clears 0x360000; +0x320 sets 0x20000 */
 #define PSX_FN_State11Enter 0x80086020u
 #define func_80086020 State11Enter  /* alias */
+
+/* guessed: 37 instructions; calls 0x8008618C(a0=&0x80084D3C); 1 loop(s); reads 0x80088444 */
+#define PSX_FN_IN_8008604C 0x8008604Cu
+#define func_8008604C IN_8008604C  /* alias */
+
+/* guessed: 83 instructions; reads a0; calls 0x8003419C; reads state+0x4, 0x8008B398, 0x8008B39C, 0x8008B3A4, 0x8008C398 */
+#define PSX_FN_CS_8008605C 0x8008605Cu
+#define func_8008605C CS_8008605C  /* alias */
+
+/* guessed: 88 instructions; calls 0x80052974(a0=149,a1=&0x800900C0), 0x800540D0, 0x80085918(a1=214), 0x80052974(a0=149), 0x80053780(a1=217), 0x80085EA0(a1=217); reads 0x800900C8, 0x800900CB, 0x800900CC, 0x800900CF, 0x800907FC, 0x80090804, 0x800A3098, 0x800A30B8 ... */
+#define PSX_FN_TS_8008607C 0x8008607Cu
+#define func_8008607C TS_8008607C  /* alias */
+
+/* guessed: 37 instructions; calls 0x8008618C(a0=&0x80084D4C); 1 loop(s); reads 0x80088424 */
+#define PSX_FN_IN_800860E0 0x800860E0u
+#define func_800860E0 IN_800860E0  /* alias */
 
 /* confirmed: control state 11 update (racers[slot]): f800A3C30 */
 #define PSX_FN_State11Update 0x80086240u
@@ -795,6 +2379,10 @@
 /* confirmed: control state 11 exit (racers[slot]); racer +0x31C clears 0x7E0000; +0x320 clears 0x20000 */
 #define PSX_FN_State11Exit 0x80086274u
 #define func_80086274 State11Exit  /* alias */
+
+/* guessed: 79 instructions; calls 0x800992D0, 0x80099440(a2=17), 0x80086308(a2=26), 0x80098E64(a2=210,a3=1); 2 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_G_80086580 0x80086580u
+#define func_80086580 G_80086580  /* alias */
 
 /* confirmed: control state 9 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000 */
 #define PSX_FN_State9Enter 0x800866BCu
@@ -808,6 +2396,10 @@
 #define PSX_FN_State9Exit 0x80086798u
 #define func_80086798 State9Exit  /* alias */
 
+/* guessed: 90 instructions; reads a0; calls PolyTrigger x2; stores a0+0x308=96, a0+0x309=96, a0+0x30A=96 */
+#define PSX_FN_G_80086828 0x80086828u
+#define func_80086828 G_80086828  /* alias */
+
 /* confirmed: 2D BSP walk of a segment, hits to 0x800C0928 */
 #define PSX_FN_BspWalk 0x80086990u
 #define func_80086990 BspWalk  /* alias */
@@ -816,29 +2408,549 @@
 #define PSX_FN_ProfilesReset 0x80086B98u
 #define func_80086B98 ProfilesReset  /* alias */
 
+/* guessed: 72 instructions; reads a0, a1, a2; calls 0x8001A9A0(a2=&0x800905F4), 0x80051818(a2=&0x800905F4); reads 0x80017CC0, 0x800184C0, 0x800907D6, 0x80090878; writes 0x800905F4, 0x800905F8, 0x800905FC, 0x80090600 */
+#define PSX_FN_TS_80086C7C 0x80086C7Cu
+#define func_80086C7C TS_80086C7C  /* alias */
+
+/* guessed: 89 instructions; reads a0; calls 0x80051ED0 x2; reads state+0x4, 0x8008B368, 0x8008B3B8, 0x8008C290, 0x8008C398 */
+#define PSX_FN_CS_80086D1C 0x80086D1Cu
+#define func_80086D1C CS_80086D1C  /* alias */
+
+/* guessed: 83 instructions; calls 0x8008840C(a1=&0x8007924C), 0x80052974(a0=109,a1=&0x8007924C), 0x8002F860, 0x8004C82C(a0=&0x8007D3E8), 0x80052974(a0=207), 0x8004A080(a0=&0x8007D3E8,a2=&0x80080000), 0x80053780(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008E284, 0x8008F480 */
+#define PSX_FN_FE_800872B4 0x800872B4u
+#define func_800872B4 FE_800872B4  /* alias */
+
 /* confirmed: normal of a polygon (word offset) -> racer +124 */
 #define PSX_FN_ContactNormal 0x80087320u
 #define func_80087320 ContactNormal  /* alias */
+
+/* guessed: 78 instructions; calls 0x80051ED0, 0x80051ED0(a1=256), 0x8003B7E0; reads 0x8007925A, 0x8008E2DC; writes 0x8008E300, 0x8008E301, 0x8008E302 */
+#define PSX_FN_FE_80087408 0x80087408u
+#define func_80087408 FE_80087408  /* alias */
 
 /* confirmed: world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8) */
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
+/* guessed: 29 instructions; calls 0x8003B7E0, 0x800629FC, 0x8006232C x2, 0x8003C804(a0=&0x800884CC); reads 0x800884B4, 0x800884B8; writes 0x800884AC, 0x800884B0 */
+#define PSX_FN_TN_80087570 0x80087570u
+#define func_80087570 TN_80087570  /* alias */
+
+/* guessed: 10 instructions; reads a0; 1 loop(s); writes 0x800884C0 */
+#define PSX_FN_TN_800875E4 0x800875E4u
+#define func_800875E4 TN_800875E4  /* alias */
+
+/* guessed: 44 instructions; calls 0x8004DE84, 0x800888E0, 0x80088924; reads 0x80088D18 */
+#define PSX_FN_SC_80087668 0x80087668u
+#define func_80087668 SC_80087668  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9 */
+#define PSX_FN_TN_800876CC 0x800876CCu
+#define func_800876CC TN_800876CC  /* alias */
+
+/* guessed: 75 instructions; calls 0x8005A328, 0x8004DE84, 0x800888E0; reads 0x80088D18, 0x80088D1C; writes 0x80084AA8 */
+#define PSX_FN_SC_80087720 0x80087720u
+#define func_80087720 SC_80087720  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9 */
+#define PSX_FN_TN_80087738 0x80087738u
+#define func_80087738 TN_80087738  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=1,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9 */
+#define PSX_FN_TN_800877A4 0x800877A4u
+#define func_800877A4 TN_800877A4  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9 */
+#define PSX_FN_TN_80087810 0x80087810u
+#define func_80087810 TN_80087810  /* alias */
+
 /* confirmed: the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules */
 #define PSX_FN_GridSideCircuitDraw 0x8008783Cu
 #define func_8008783C GridSideCircuitDraw  /* alias */
+
+/* guessed: 54 instructions; calls SoundPlay(a2=1,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9, 0x800884AC; writes state+0x4, state+0x8, 0x800884B4, 0x800884BC, 0x800884BE */
+#define PSX_FN_TN_8008787C 0x8008787Cu
+#define func_8008787C TN_8008787C  /* alias */
+
+/* guessed: 55 instructions; reads a0; calls 0x80085EFC, 0x80085DA4, 0x80085BF4; reads 0x80079258, 0x8007925A, 0x800884BC */
+#define PSX_FN_TN_80087954 0x80087954u
+#define func_80087954 TN_80087954  /* alias */
+
+/* guessed: 100 instructions; reads a0; calls 0x80062494(a2=1,a3=&state+0x0), SoundPlay(a2=3,a0=&0x8008B3C0,a1=&0x8008B3A8); 1 loop(s); reads state+0x4, state+0x3A9, 0x8008B364, 0x8008B398, 0x8008B39C, 0x8008C298, 0x8008C398 */
+#define PSX_FN_CS_80087978 0x80087978u
+#define func_80087978 CS_80087978  /* alias */
+
+/* guessed: 85 instructions; calls 0x80088864, 0x800888E0, 0x80062E68, 0x80088240, 0x80062F28; 2 loop(s); reads 0x80088D18, 0x80088D1C */
+#define PSX_FN_SC_80087A18 0x80087A18u
+#define func_80087A18 SC_80087A18  /* alias */
+
+/* guessed: 74 instructions; reads a0; calls SoundPlay(a0=&0x800884E4,a1=&0x800884CC), 0x800855F8(a1=&0x800884CC); 1 loop(s); reads state+0x4, state+0x3A9, 0x800884B9; writes 0x800884BC, 0x800884BE */
+#define PSX_FN_TN_80087A30 0x80087A30u
+#define func_80087A30 TN_80087A30  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80055558, 0x80087D3C */
+#define PSX_FN_TN_80087C48 0x80087C48u
+#define func_80087C48 TN_80087C48  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1; calls 0x80087E2C; stores a0+0x0 */
+#define PSX_FN_TN_80087C7C 0x80087C7Cu
+#define func_80087C7C TN_80087C7C  /* alias */
+
+/* guessed: 8 instructions; calls 0x80087EBC */
+#define PSX_FN_TN_80087CF8 0x80087CF8u
+#define func_80087CF8 TN_80087CF8  /* alias */
+
+/* guessed: 16 instructions; calls 0x8005313C(a1=1,a0=&0x8008E250), 0x80052D04(a0=&0x8008E250) */
+#define PSX_FN_FE_80087D18 0x80087D18u
+#define func_80087D18 FE_80087D18  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8(a0=1) */
+#define PSX_FN_TN_80087D18 0x80087D18u
+#define func_80087D18 TN_80087D18  /* alias */
+
+/* guessed: 60 instructions; reads a0; calls 0x80087E2C(a1=32,a0=&0x80089440), 0x80087E2C(a1=32,a0=&0x800894C4), 0x8004D9A0(a0=&0x800853A8); reads 0x80089558, 0x80089564, 0x80089584 */
+#define PSX_FN_TN_80087D3C 0x80087D3Cu
+#define func_80087D3C TN_80087D3C  /* alias */
+
+/* guessed: 22 instructions; calls 0x800536D4, 0x80052EA8, 0x80053388(a0=&0x80068A70), 0x800870CC(a0=&0x80068A70) */
+#define PSX_FN_FE_80087D58 0x80087D58u
+#define func_80087D58 FE_80087D58  /* alias */
+
+/* guessed: 18 instructions; calls 0x80053570, 0x80086D4C, 0x80033FF0(a0=1,a2=2048) */
+#define PSX_FN_FE_80087DB0 0x80087DB0u
+#define func_80087DB0 FE_80087DB0  /* alias */
+
+/* guessed: 8 instructions; calls 0x80087E18 */
+#define PSX_FN_FE_80087DF8 0x80087DF8u
+#define func_80087DF8 FE_80087DF8  /* alias */
+
+/* guessed: 72 instructions; calls 0x80087400, 0x800872B4, 0x800629FC x2, 0x80089948, 0x8002E6C0, 0x8003419C, 0x800473B0, 0x800870CC; 1 loop(s); reads 0x8008E274, 0x8008E284, 0x8008F470 */
+#define PSX_FN_FE_80087E20 0x80087E20u
+#define func_80087E20 FE_80087E20  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; calls 0x80087F48; reads 0x80089550, 0x80089554, 0x80089558, 0x80089580, 0x80089588 */
+#define PSX_FN_TN_80087E2C 0x80087E2Cu
+#define func_80087E2C TN_80087E2C  /* alias */
+
+/* guessed: 92 instructions; reads a0, a3; calls 0x8004A5A0, 0x80051ED0(a2=190,a3=&0x80068B28), 0x80062494(a2=9,a3=&0x80068B28), 0x80051ED0(a2=196,a3=&0x80068B28), 0x80051ED0(a2=192,a3=&0x80068B04); reads 0x80084B80, 0x80084B83, 0x800907E4, 0x80090878; writes state+0x4, 0x800907FC */
+#define PSX_FN_TS_80087E9C 0x80087E9Cu
+#define func_80087E9C TS_80087E9C  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1; calls 0x80087FDC; reads 0x8008955C, 0x80089560, 0x80089564, 0x80089588 */
+#define PSX_FN_TN_80087EBC 0x80087EBCu
+#define func_80087EBC TN_80087EBC  /* alias */
+
+/* guessed: 42 instructions; reads a0, a1; calls SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008E304, 0x8008E308 */
+#define PSX_FN_FE_80087F48 0x80087F48u
+#define func_80087F48 FE_80087F48  /* alias */
+
+/* guessed: 37 instructions; calls 0x80088088(a0=&0x800853C4); 1 loop(s); reads 0x80089584 */
+#define PSX_FN_TN_80087F48 0x80087F48u
+#define func_80087F48 TN_80087F48  /* alias */
+
+/* guessed: 37 instructions; calls 0x80088088(a0=&0x800853D4); 1 loop(s); reads 0x80089564 */
+#define PSX_FN_TN_80087FDC 0x80087FDCu
+#define func_80087FDC TN_80087FDC  /* alias */
+
+/* guessed: 56 instructions; reads a0, a1, a2; calls SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008E30C, 0x8008E310, 0x8008E314 */
+#define PSX_FN_FE_80087FF8 0x80087FF8u
+#define func_80087FF8 FE_80087FF8  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=6,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9 */
+#define PSX_FN_FE_800880D8 0x800880D8u
+#define func_800880D8 FE_800880D8  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls SoundPlay(a2=8,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9 */
+#define PSX_FN_FE_80088144 0x80088144u
+#define func_80088144 FE_80088144  /* alias */
+
+/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x80088D74), 0x80052D04(a0=&0x80088D74) */
+#define PSX_FN_SC_800881A8 0x800881A8u
+#define func_800881A8 SC_800881A8  /* alias */
+
+/* guessed: 17 instructions; calls 0x800478A4(a0=9,a1=1,a2=&0x8003B7E0), 0x80033FF0(a0=-1,a2=4096) */
+#define PSX_FN_FE_800881BC 0x800881BCu
+#define func_800881BC FE_800881BC  /* alias */
+
+/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
+#define PSX_FN_SC_800881F4 0x800881F4u
+#define func_800881F4 SC_800881F4  /* alias */
+
+/* guessed: 2 instructions; reads a0, a1; stores a0+0x2C */
+#define PSX_FN_SC_80088228 0x80088228u
+#define func_80088228 SC_80088228  /* alias */
+
+/* guessed: 4 instructions; reads a0; writes 0x80088D18 */
+#define PSX_FN_SC_80088230 0x80088230u
+#define func_80088230 SC_80088230  /* alias */
+
+/* guessed: 16 instructions; calls 0x800884E0 x2; 1 loop(s) */
+#define PSX_FN_SC_80088240 0x80088240u
+#define func_80088240 SC_80088240  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; calls 0x80060988(a0=1,a2=-1); reads 0x80088D1C */
+#define PSX_FN_SC_80088280 0x80088280u
+#define func_80088280 SC_80088280  /* alias */
+
+/* guessed: 87 instructions; reads a0, a1; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x8008E2DC, 0x8008E318, 0x8008F480 */
+#define PSX_FN_FE_800882B0 0x800882B0u
+#define func_800882B0 FE_800882B0  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls 0x8003C570(a0=&0x80068A80,a1=&0x80088D88), 0x80048864(a0=1), StateMachineRequest(a1=-1,a3=4); reads 0x80068A98 */
+#define PSX_FN_SC_800882BC 0x800882BCu
+#define func_800882BC SC_800882BC  /* alias */
+
+/* guessed: 16 instructions; calls 0x80053540, XaPlay(a0=&0x80084B48) */
+#define PSX_FN_SC_80088334 0x80088334u
+#define func_80088334 SC_80088334  /* alias */
+
+/* guessed: 8 instructions; calls XaStop */
+#define PSX_FN_SC_80088374 0x80088374u
+#define func_80088374 SC_80088374  /* alias */
+
+/* guessed: 41 instructions; calls 0x8002BDAC, 0x80088830(a0=1), 0x80088924, 0x80088900, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80088D18, 0x80088D1C, 0x8009A0B8, 0x8009A0BC, 0x8009A0C0 */
+#define PSX_FN_SC_80088394 0x80088394u
+#define func_80088394 SC_80088394  /* alias */
+
+/* guessed: 30 instructions; calls 0x80053540, 0x800478A4(a3=1), 0x8003419C, 0x800473B0, 0x8003C804(a0=&0x80088D88); reads 0x80068A90, 0x80068A94 */
+#define PSX_FN_SC_80088438 0x80088438u
+#define func_80088438 SC_80088438  /* alias */
+
+/* guessed: 8 instructions; reads a0; writes 0x800895C0 */
+#define PSX_FN_TN_80088468 0x80088468u
+#define func_80088468 TN_80088468  /* alias */
+
+/* guessed: 8 instructions; reads a0; writes 0x80088F08 */
+#define PSX_FN_SC_800884B0 0x800884B0u
+#define func_800884B0 SC_800884B0  /* alias */
+
+/* guessed: 35 instructions; calls OnePlayerRules, 0x80084D8C, 0x8008643C(a2=&0x800900B4), 0x80086990(a2=&0x800900B4), 0x80085294(a0=340,a1=38,a2=&0x800900B4); 1 loop(s) */
+#define PSX_FN_TS_800884DC 0x800884DCu
+#define func_800884DC TS_800884DC  /* alias */
+
+/* guessed: 33 instructions; reads a2, a3; calls 0x8008708C; stores a2+0x7D0 */
+#define PSX_FN_TS_80088578 0x80088578u
+#define func_80088578 TS_80088578  /* alias */
+
+/* guessed: 19 instructions; reads a3; calls 0x8008708C(a3=32); writes 0x800907D0 */
+#define PSX_FN_TS_800885FC 0x800885FCu
+#define func_800885FC TS_800885FC  /* alias */
+
+/* guessed: 32 instructions; calls 0x80052974(a0=43), 0x8002CC6C(a0=3), 0x80053780(a1=61); reads 0x80079258, 0x800A30B2, 0x800A30D0 */
+#define PSX_FN_TS_80088648 0x80088648u
+#define func_80088648 TS_80088648  /* alias */
+
+/* guessed: 52 instructions; reads a0, a1; calls 0x8004A09C x3; writes 0x8008E31E */
+#define PSX_FN_FE_80088670 0x80088670u
+#define func_80088670 FE_80088670  /* alias */
+
+/* guessed: 30 instructions; reads a0, a1, a2, a3; reads 0x800907D4 */
+#define PSX_FN_TS_800886C8 0x800886C8u
+#define func_800886C8 TS_800886C8  /* alias */
+
+/* guessed: 74 instructions; calls 0x80051ED0; 1 loop(s); reads 0x8008E2DC; writes 0x8008E334, 0x8008E335, 0x8008E336, 0x8008EA50 */
+#define PSX_FN_FE_80088740 0x80088740u
+#define func_80088740 FE_80088740  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80055558, 0x80088948 */
+#define PSX_FN_SC_80088830 0x80088830u
+#define func_80088830 SC_80088830  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1; calls 0x80088A38; stores a0+0x0 */
+#define PSX_FN_SC_80088864 0x80088864u
+#define func_80088864 SC_80088864  /* alias */
+
+/* guessed: 8 instructions; calls 0x80088AC8 */
+#define PSX_FN_SC_800888E0 0x800888E0u
+#define func_800888E0 SC_800888E0  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8 */
+#define PSX_FN_SC_80088900 0x80088900u
+#define func_80088900 SC_80088900  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8(a0=1) */
+#define PSX_FN_SC_80088924 0x80088924u
+#define func_80088924 SC_80088924  /* alias */
+
+/* guessed: 60 instructions; reads a0; calls 0x80088A38(a1=32,a0=&0x80088F38), 0x80088A38(a1=32,a0=&0x80088FBC), 0x8004D9A0(a0=&0x80087618); reads 0x80089050, 0x8008905C, 0x8008907C */
+#define PSX_FN_SC_80088948 0x80088948u
+#define func_80088948 SC_80088948  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; calls 0x80088B54; reads 0x80089048, 0x8008904C, 0x80089050, 0x80089078, 0x80089080 */
+#define PSX_FN_SC_80088A38 0x80088A38u
+#define func_80088A38 SC_80088A38  /* alias */
+
+/* guessed: 35 instructions; reads a0, a1; calls 0x80088BE8; reads 0x80089054, 0x80089058, 0x8008905C, 0x80089080 */
+#define PSX_FN_SC_80088AC8 0x80088AC8u
+#define func_80088AC8 SC_80088AC8  /* alias */
+
+/* guessed: 37 instructions; calls 0x80088C94(a0=&0x80087634); 1 loop(s); reads 0x8008907C */
+#define PSX_FN_SC_80088B54 0x80088B54u
+#define func_80088B54 SC_80088B54  /* alias */
+
+/* guessed: 37 instructions; calls 0x80088C94(a0=&0x80087644); 1 loop(s); reads 0x8008905C */
+#define PSX_FN_SC_80088BE8 0x80088BE8u
+#define func_80088BE8 SC_80088BE8  /* alias */
+
+/* guessed: 44 instructions; reads a0; calls 0x8003419C, 0x800882A8, 0x80088740, 0x8008840C; reads 0x80079258, 0x8008E318; writes 0x8008E31C, 0x8008E320 */
+#define PSX_FN_FE_800890F4 0x800890F4u
+#define func_800890F4 FE_800890F4  /* alias */
+
+/* guessed: 28 instructions; reads a0, a1; calls 0x80053780(a1=16), 0x80088740; reads 0x80079258, 0x8008F480; stores a0+0xE31C */
+#define PSX_FN_FE_800891BC 0x800891BCu
+#define func_800891BC FE_800891BC  /* alias */
+
+/* guessed: 22 instructions; reads a0, a1, a3; calls 0x80088D10; reads 0x8008E2C4 */
+#define PSX_FN_FE_8008922C 0x8008922Cu
+#define func_8008922C FE_8008922C  /* alias */
+
+/* guessed: 16 instructions; reads a0, a1, a3; calls 0x80088D10 */
+#define PSX_FN_FE_80089284 0x80089284u
+#define func_80089284 FE_80089284  /* alias */
+
+/* guessed: 64 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=53,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x80088D10; reads 0x8008E2C4; stores a1+0x0 */
+#define PSX_FN_FE_800892C4 0x800892C4u
+#define func_800892C4 FE_800892C4  /* alias */
+
+/* guessed: 78 instructions; reads a0, a1, a2, a3; calls 0x8002E6C0, 0x8002F860, 0x80053780, 0x80051ED0(a3=&0x80068B04), 0x80051ED0(a3=&0x80068B28); reads 0x8008E2DC, 0x8008F480 */
+#define PSX_FN_FE_800893C4 0x800893C4u
+#define func_800893C4 FE_800893C4  /* alias */
+
+/* guessed: 9 instructions; reads a1; calls 0x800882A8 */
+#define PSX_FN_FE_800894FC 0x800894FCu
+#define func_800894FC FE_800894FC  /* alias */
+
+/* guessed: 85 instructions; calls 0x8003B7E0, 0x80089A50, 0x80088220, 0x80086774, 0x800629FC, 0x80086344, 0x8003419C, 0x800473B0, 0x8006232C x6, 0x80054B1C, 0x8003C804(a0=&0x8008B3A8); 1 loop(s); reads 0x8008B398; writes 0x8008B358, 0x8008B35C, 0x8008B360, 0x8008B364, 0x8008B394, 0x8008B39C, 0x8008B5B2 */
+#define PSX_FN_CS_800896C4 0x800896C4u
+#define func_800896C4 CS_800896C4  /* alias */
+
+/* guessed: 66 instructions; reads a1; calls SoundPlay(a2=4,a0=&0x8008B3C0,a1=&0x8008B3A8), 0x800478A4(a0=1,a2=&0x8003B7E0), 0x80033FF0(a0=1,a2=4096) x2, 0x800478A4(a0=6,a1=1,a2=&0x8003B7E0), 0x8002F180(a0=&0x8008B3C0,a2=&0x8003B7E0), SessionRecordsFromProfiles(a0=&0x8008B3C0,a2=&0x8003B7E0); reads state+0x3A9; writes state+0xC, state+0x12 */
+#define PSX_FN_CS_80089818 0x80089818u
+#define func_80089818 CS_80089818  /* alias */
+
+/* guessed: 81 instructions; reads a0; calls 0x800894FC(a1=16), 0x80052974(a0=233) x2, 0x800540D0, 0x80051ED0, 0x80053780, 0x8002CCDC(a1=2050) x2; reads 0x80079258, 0x8007925A, 0x8008E2DC, 0x8008F480 */
+#define PSX_FN_FE_80089948 0x80089948u
+#define func_80089948 FE_80089948  /* alias */
+
+/* guessed: 38 instructions; reads a0, a1 */
+#define PSX_FN_CS_800899B8 0x800899B8u
+#define func_800899B8 CS_800899B8  /* alias */
+
+/* guessed: 71 instructions; reads a1, a2; calls 0x800893C4, 0x80051ED0(a3=&0x80068B04), 0x80051ED0(a3=&0x80068B28); reads 0x8008E2DC; writes state+0x39F */
+#define PSX_FN_FE_80089A8C 0x80089A8Cu
+#define func_80089A8C FE_80089A8C  /* alias */
+
+/* guessed: 60 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=13), 0x80052974(a0=13,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C; writes state+0x3A9; stores a1+0x0 */
+#define PSX_FN_FE_80089E74 0x80089E74u
+#define func_80089E74 FE_80089E74  /* alias */
+
+/* guessed: 74 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=14), 0x80052974(a0=14,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C, 0x800463A0; reads 0x8008E280; writes state+0x3A8 */
+#define PSX_FN_FE_80089F64 0x80089F64u
+#define func_80089F64 FE_80089F64  /* alias */
+
+/* guessed: 55 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=15), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x80052974(a0=53,a1=&0x80089700), 0x8005437C(a1=&0x80089700), 0x8008922C; writes state+0x3AA; stores a1+0x0 */
+#define PSX_FN_FE_8008A08C 0x8008A08Cu
+#define func_8008A08C FE_8008A08C  /* alias */
+
+/* guessed: 53 instructions; reads a0, a1, a2, a3; calls 0x80052948, 0x80062920, 0x80052974(a0=9), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x8005437C, 0x8008922C; writes state+0x3A4 */
+#define PSX_FN_FE_8008A168 0x8008A168u
+#define func_8008A168 FE_8008A168  /* alias */
+
+/* guessed: 24 instructions; reads a1; calls 0x80048850; reads 0x8008E2BC, 0x8008F492, 0x8008F494; writes state+0x3AC, state+0x3AD, 0x8008F470 */
+#define PSX_FN_FE_8008A270 0x8008A270u
+#define func_8008A270 FE_8008A270  /* alias */
+
+/* guessed: 15 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x3AE */
+#define PSX_FN_FE_8008A2D0 0x8008A2D0u
+#define func_8008A2D0 FE_8008A2D0  /* alias */
+
+/* guessed: 49 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=19,a1=-16), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C */
+#define PSX_FN_FE_8008A30C 0x8008A30Cu
+#define func_8008A30C FE_8008A30C  /* alias */
+
+/* guessed: 51 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=20,a1=-497), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C */
+#define PSX_FN_FE_8008A3D0 0x8008A3D0u
+#define func_8008A3D0 FE_8008A3D0  /* alias */
+
+/* guessed: 22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C */
+#define PSX_FN_FE_8008A49C 0x8008A49Cu
+#define func_8008A49C FE_8008A49C  /* alias */
+
+/* guessed: 22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C */
+#define PSX_FN_FE_8008A4F4 0x8008A4F4u
+#define func_8008A4F4 FE_8008A4F4  /* alias */
+
+/* guessed: 52 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398, 0x8008F49C */
+#define PSX_FN_FE_8008A54C 0x8008A54Cu
+#define func_8008A54C FE_8008A54C  /* alias */
+
+/* guessed: 48 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398 */
+#define PSX_FN_FE_8008A61C 0x8008A61Cu
+#define func_8008A61C FE_8008A61C  /* alias */
+
+/* guessed: 11 instructions; reads a1, a2, a3; calls 0x800892C4 */
+#define PSX_FN_FE_8008A6DC 0x8008A6DCu
+#define func_8008A6DC FE_8008A6DC  /* alias */
+
+/* guessed: 62 instructions; reads a0, a1, a2, a3; calls 0x8002E720, 0x80052974(a0=239), 0x8002F860, 0x8004C82C(a1=&0x80084B94), 0x80088D10; writes 0x8008F496; stores a1+0xC */
+#define PSX_FN_FE_8008A710 0x8008A710u
+#define func_8008A710 FE_8008A710  /* alias */
+
+/* guessed: 9 instructions; calls 0x800890F4; writes 0x8008F496 */
+#define PSX_FN_FE_8008A810 0x8008A810u
+#define func_8008A810 FE_8008A810  /* alias */
+
+/* guessed: 35 instructions; calls SoundPlay(a2=6,a0=&0x8008E2E4,a1=&0x8008E2CC), 0x80084F40(a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9, 0x8008E2C0; writes 0x8008E284, 0x8008F470 */
+#define PSX_FN_FE_8008A858 0x8008A858u
+#define func_8008A858 FE_8008A858  /* alias */
+
+/* guessed: 38 instructions; reads a1; calls 0x80084F40, 0x80045774; reads 0x8008E280, 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48; writes state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC */
+#define PSX_FN_FE_8008A8EC 0x8008A8ECu
+#define func_8008A8EC FE_8008A8EC  /* alias */
+
+/* guessed: 16 instructions; reads state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC; writes 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48 */
+#define PSX_FN_FE_8008A984 0x8008A984u
+#define func_8008A984 FE_8008A984  /* alias */
+
+/* guessed: 13 instructions; reads a1; calls 0x80084F40; reads 0x8008F498; writes state+0x3A4 */
+#define PSX_FN_FE_8008A9E8 0x8008A9E8u
+#define func_8008A9E8 FE_8008A9E8  /* alias */
+
+/* guessed: 13 instructions; reads a1; calls 0x80084F40; reads 0x8008F49C; writes state+0x398 */
+#define PSX_FN_FE_8008AA1C 0x8008AA1Cu
+#define func_8008AA1C FE_8008AA1C  /* alias */
+
+/* guessed: 13 instructions; reads a1; calls 0x80084F40; reads 0x8008F490; writes state+0x3AE */
+#define PSX_FN_FE_8008AA64 0x8008AA64u
+#define func_8008AA64 FE_8008AA64  /* alias */
+
+/* guessed: 85 instructions; calls 0x8008840C, 0x800541C8, 0x8002F860, 0x80051ED0 x2; reads 0x80079258, 0x8008E2DC, 0x8008F808; writes 0x8008F4A0, 0x8008F4A2, 0x8008F4A4, 0x8008F4A6 */
+#define PSX_FN_FE_8008AA98 0x8008AA98u
+#define func_8008AA98 FE_8008AA98  /* alias */
+
+/* guessed: 58 instructions; calls 0x80062718(a1=52) x2; 1 loop(s); reads 0x8008E2A0; writes 0x8008F5E6 */
+#define PSX_FN_FE_8008B0B4 0x8008B0B4u
+#define func_8008B0B4 FE_8008B0B4  /* alias */
+
+/* guessed: 74 instructions; reads a1, a2, a3; calls 0x8008A464, SoundPlay(a2=7,a0=&0x8008B3C0,a1=&0x8008B3A8); reads state+0x3A9, 0x8008C298; writes state+0x8, 0x8008B3A4 */
+#define PSX_FN_CS_8008B1C0 0x8008B1C0u
+#define func_8008B1C0 CS_8008B1C0  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_TS_8008B228 0x8008B228u
+#define func_8008B228 TS_8008B228  /* alias */
 
 /* guessed: memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving */
 #define PSX_FN_MemoryCardMenu 0x8008B544u
 #define func_8008B544 MemoryCardMenu  /* alias */
 
+/* guessed: 97 instructions; reads a0; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974, 0x8002F860, 0x8004C82C, 0x80053780 x2, 0x80052974(a0=224); reads 0x80079258, 0x8007925A, 0x8008F480, 0x8008F808 */
+#define PSX_FN_FE_8008B9C0 0x8008B9C0u
+#define func_8008B9C0 FE_8008B9C0  /* alias */
+
+/* guessed: 81 instructions; reads a0; calls 0x8008D018 x2, 0x80055C7C, 0x8008C3E0(a0=-4), 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974, 0x8002F860, 0x8004C82C, 0x80053780; reads 0x80079258, 0x8007925A, 0x8008F480, 0x8008F808 */
+#define PSX_FN_FE_8008BB44 0x8008BB44u
+#define func_8008BB44 FE_8008BB44  /* alias */
+
+/* guessed: 43 instructions; calls 0x80062718(a1=52), 0x80052974(a0=232); 1 loop(s); reads 0x8008E2A0; writes 0x8008E3A8, 0x8008F5E0, 0x8008F5E6, 0x8008F810 */
+#define PSX_FN_FE_8008BC88 0x8008BC88u
+#define func_8008BC88 FE_8008BC88  /* alias */
+
+/* guessed: 18 instructions; reads a0, a1; 1 loop(s); writes 0x80090788, 0x8009078C, 0x80090790, 0x80090794 */
+#define PSX_FN_TS_8008BCA0 0x8008BCA0u
+#define func_8008BCA0 TS_8008BCA0  /* alias */
+
+/* guessed: 10 instructions; reads a0; 1 loop(s); writes 0x8009079C */
+#define PSX_FN_TS_8008BCE8 0x8008BCE8u
+#define func_8008BCE8 TS_8008BCE8  /* alias */
+
+/* guessed: 44 instructions; reads a1; calls 0x8002FC28, 0x8008BE70; 1 loop(s); reads 0x80090788, 0x8009079C, 0x80090878; writes 0x80090790, 0x80090794, 0x80090798 */
+#define PSX_FN_TS_8008BD10 0x8008BD10u
+#define func_8008BD10 TS_8008BD10  /* alias */
+
+/* guessed: 10 instructions; calls 0x8008D018, 0x80056C04 */
+#define PSX_FN_FE_8008BD34 0x8008BD34u
+#define func_8008BD34 FE_8008BD34  /* alias */
+
+/* guessed: 38 instructions; reads a0, a1; calls 0x8008B0AC */
+#define PSX_FN_FE_8008BD5C 0x8008BD5Cu
+#define func_8008BD5C FE_8008BD5C  /* alias */
+
+/* guessed: 44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x800A3090), 0x8008F8E8; reads 0x800A3084, 0x800A3088, 0x800A308A, 0x800A308C, 0x800A3094, 0x800A3096; writes 0x800A3090, 0x800A3092 */
+#define PSX_FN_TS_8008BDC0 0x8008BDC0u
+#define func_8008BDC0 TS_8008BDC0  /* alias */
+
+/* guessed: 36 instructions; reads a2; calls 0x8008D018; reads 0x8008E288, 0x8008E298, 0x8008F808; writes 0x8008F470, 0x8008F478, 0x8008F5E2 */
+#define PSX_FN_FE_8008BDF4 0x8008BDF4u
+#define func_8008BDF4 FE_8008BDF4  /* alias */
+
+/* guessed: 84 instructions; reads a0, a1, a2; calls 0x8008F838, 0x8008F908(a0=&0x8008BDC0), HeapAlloc x3, 0x80090048, 0x80062C94(a0=&0x8008EB00), 0x8008F908, 0x8004DEE4, 0x8004AE44 x3; reads 0x800A308A; writes 0x800907A8, 0x800A3080, 0x800A3084, 0x800A3088, 0x800A308B, 0x800A308C, 0x800A308F, 0x800A3090 ... */
+#define PSX_FN_TS_8008BE70 0x8008BE70u
+#define func_8008BE70 TS_8008BE70  /* alias */
+
+/* guessed: 83 instructions; reads a0; calls VecScale(a0=&0x800786B4), FeatureOn(a0=10), FixMul(a1=2560), 0x80062C94(a3=40,a0=&0x8008746C); reads 0x80063334, race settings*, 0x800786F0; writes 0x80078664, 0x80078668, 0x8007866C, 0x80078670, 0x80078674, 0x80078678, 0x8007867C, 0x80078680 ... */
+#define PSX_FN_G_8008BE7C 0x8008BE7Cu
+#define func_8008BE7C G_8008BE7C  /* alias */
+
+/* guessed: 45 instructions; reads a1, a2; calls 0x8008D018, 0x80056C04; reads 0x8008E29C; writes 0x8008E478, 0x8008E47A, 0x8008F470, 0x8008F5E2, 0x8008F808 */
+#define PSX_FN_FE_8008BEF0 0x8008BEF0u
+#define func_8008BEF0 FE_8008BEF0  /* alias */
+
+/* guessed: 41 instructions; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8, 0x80053780(a2=&0x8007D3E8), 0x800541C8(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008F480 */
+#define PSX_FN_FE_8008BFA4 0x8008BFA4u
+#define func_8008BFA4 FE_8008BFA4  /* alias */
+
 /* confirmed: per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?) */
 #define PSX_FN_RacerCollide 0x8008BFC8u
 #define func_8008BFC8 RacerCollide  /* alias */
 
+/* guessed: 10 instructions; reads a3; calls 0x80088D10 */
+#define PSX_FN_FE_8008C048 0x8008C048u
+#define func_8008C048 FE_8008C048  /* alias */
+
+/* guessed: 10 instructions; reads a3; calls 0x80088D10 */
+#define PSX_FN_FE_8008C070 0x8008C070u
+#define func_8008C070 FE_8008C070  /* alias */
+
+/* guessed: 53 instructions; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974(a0=243), 0x80053780; reads 0x80079258, 0x8007925A, 0x8008E298, 0x8008F480; writes 0x8008E3B4, 0x8008F470 */
+#define PSX_FN_FE_8008C148 0x8008C148u
+#define func_8008C148 FE_8008C148  /* alias */
+
+/* guessed: 47 instructions; calls 0x8003419C; 1 loop(s); reads 0x80079258 */
+#define PSX_FN_TS_8008C1A0 0x8008C1A0u
+#define func_8008C1A0 TS_8008C1A0  /* alias */
+
+/* guessed: 41 instructions; reads a0; 1 loop(s); writes 0x800907D4 */
+#define PSX_FN_TS_8008C25C 0x8008C25Cu
+#define func_8008C25C TS_8008C25C  /* alias */
+
+/* guessed: 44 instructions; reads a0 */
+#define PSX_FN_FE_8008C2D0 0x8008C2D0u
+#define func_8008C2D0 FE_8008C2D0  /* alias */
+
+/* guessed: 94 instructions; calls 0x8004A068(a2=8), 0x80062718(a1=8) x2, 0x80062718(a1=7); 1 loop(s); reads state+0x4, 0x800907D8, 0x80090800; writes state+0xC, 0x800907FC */
+#define PSX_FN_TS_8008C300 0x8008C300u
+#define func_8008C300 TS_8008C300  /* alias */
+
+/* guessed: 48 instructions; calls 0x8006232C x6, 0x80054B1C, XaStop, 0x8003C804(a0=&0x80090868); 1 loop(s); writes 0x800907E0, 0x800907F8, 0x80090800, 0x80090804, 0x80090808, 0x8009080C */
+#define PSX_FN_TS_8008C478 0x8008C478u
+#define func_8008C478 TS_8008C478  /* alias */
+
 /* confirmed: (profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options */
 #define PSX_FN_SaveLoad 0x8008C668u
 #define func_8008C668 SaveLoad  /* alias */
+
+/* guessed: 84 instructions; reads a0; calls 0x80062494; 1 switch(es) through a jump table; reads 0x800907E0, 0x800907F0, 0x800907F4; writes state+0x4, 0x800907FC */
+#define PSX_FN_TS_8008C780 0x8008C780u
+#define func_8008C780 TS_8008C780  /* alias */
+
+/* guessed: 51 instructions; calls 0x80056C18 x3, 0x80055C7C, 0x8008C3E0, 0x80056000, 0x80062494(a2=1); reads 0x8008E290, 0x8008F7F8; writes 0x8008F470, 0x8008F810 */
+#define PSX_FN_FE_8008C84C 0x8008C84Cu
+#define func_8008C84C FE_8008C84C  /* alias */
+
+/* guessed: 74 instructions; reads a1; calls OnePlayerRules, 0x80041FF4, 0x8008C780(a0=1), 0x8008C538(a0=3); 1 loop(s); reads state+0x4; writes state+0x8 */
+#define PSX_FN_TS_8008C8D0 0x8008C8D0u
+#define func_8008C8D0 TS_8008C8D0  /* alias */
 
 /* guessed: (buffer, length) like SaveWrite but creates the file first (0x80062494) (?) */
 #define PSX_FN_SaveWriteNew 0x8008C918u
@@ -856,17 +2968,65 @@
 #define PSX_FN_ChallengeGridBuild 0x8008CDB8u
 #define func_8008CDB8 ChallengeGridBuild  /* alias */
 
+/* guessed: 11 instructions; calls 0x80056C18 */
+#define PSX_FN_FE_8008D018 0x8008D018u
+#define func_8008D018 FE_8008D018  /* alias */
+
+/* guessed: 13 instructions; calls 0x80056E30, 0x8008C3E0(a0=-7) */
+#define PSX_FN_FE_8008D04C 0x8008D04Cu
+#define func_8008D04C FE_8008D04C  /* alias */
+
+/* guessed: 81 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80084BF8), 0x8004A080(a1=&0x80084BF8), 0x8005437C x2; 3 loop(s) */
+#define PSX_FN_FE_8008D0B8 0x8008D0B8u
+#define func_8008D0B8 FE_8008D0B8  /* alias */
+
 /* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
 #define PSX_FN_SegmentVsBox 0x8008D2BCu
 #define func_8008D2BC SegmentVsBox  /* alias */
+
+/* guessed: 75 instructions; calls 0x8002CF94(a0=9,a1=65535), SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC) x2, 0x8002CF94(a0=9,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008F830 */
+#define PSX_FN_FE_8008D768 0x8008D768u
+#define func_8008D768 FE_8008D768  /* alias */
+
+/* guessed: 54 instructions; calls 0x800609A8(a1=24), 0x80062514(a1=1), 0x8006248C(a1=&0x8008E218), 0x800624F4(a1=1), 0x800628C8(a1=&0x8008D96C,a2=&0x8008D768,a3=&0x8008D504), 0x800624D0(a1=&0x8008D96C,a2=&0x8008D768,a3=&0x8008D504), 0x800612C0(a2=&0x8008D768,a3=&0x8008D504), 0x80062390(a3=8), 0x8006224C(a3=&0x8008D504); writes 0x8008E2B4 */
+#define PSX_FN_FE_8008D894 0x8008D894u
+#define func_8008D894 FE_8008D894  /* alias */
+
+/* guessed: 14 instructions; reads a0, a1; calls 0x80062C94(a0=&0x8008746C); reads 0x80063334 */
+#define PSX_FN_G_8008DB34 0x8008DB34u
+#define func_8008DB34 G_8008DB34  /* alias */
+
+/* guessed: 66 instructions; calls 0x800609A8(a1=25), 0x80062514(a1=1), 0x8006248C(a1=&0x8008E218), 0x800624F4(a1=1), 0x800628C8(a3=&0x8008DF6C), 0x800624D0(a3=&0x8008DF6C), 0x80060B40(a3=3), 0x80062390(a1=&0x8008DB84,a3=&0x8008DF6C), 0x800612C0, 0x80062390(a3=1,a1=&0x8008DF90), 0x8006224C(a1=&0x8008DF90); writes 0x8008E2A4 */
+#define PSX_FN_FE_8008DE64 0x8008DE64u
+#define func_8008DE64 FE_8008DE64  /* alias */
 
 /* confirmed: wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed */
 #define PSX_FN_RacerHeadingVector 0x8008DEF0u
 #define func_8008DEF0 RacerHeadingVector  /* alias */
 
+/* guessed: 9 instructions; reads a0; calls 0x800894FC(a1=16) */
+#define PSX_FN_FE_8008DF6C 0x8008DF6Cu
+#define func_8008DF6C FE_8008DF6C  /* alias */
+
+/* guessed: 14 instructions; reads a3; calls 0x80088D10; reads 0x8007925A */
+#define PSX_FN_FE_8008DF90 0x8008DF90u
+#define func_8008DF90 FE_8008DF90  /* alias */
+
+/* guessed: 86 instructions; calls 0x800609A8(a1=26), 0x80062514(a1=1), 0x800624F4, 0x800628C8(a3=&0x8008E120), 0x800624D0(a3=&0x8008E120), 0x800612C0(a3=&0x8008E120), 0x80062390(a3=12,a1=&0x8008922C), 0x800610EC(a3=&0x8008E120), 0x80062390(a1=&0x8008E140), 0x8006224C; 1 loop(s); reads 0x80079258; writes 0x8008E2A8, 0x8008F838 */
+#define PSX_FN_FE_8008DFC8 0x8008DFC8u
+#define func_8008DFC8 FE_8008DFC8  /* alias */
+
 /* confirmed: wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0) */
 #define PSX_FN_AiSteerToTarget 0x8008E050u
 #define func_8008E050 AiSteerToTarget  /* alias */
+
+/* guessed: 8 instructions; calls 0x800890F4 */
+#define PSX_FN_FE_8008E120 0x8008E120u
+#define func_8008E120 FE_8008E120  /* alias */
+
+/* guessed: 96 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x80049D54, AiSteerToTarget */
+#define PSX_FN_G_8008E1C0 0x8008E1C0u
+#define func_8008E1C0 G_8008E1C0  /* alias */
 
 /* confirmed: target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget */
 #define PSX_FN_AiAimRacingLine 0x8008E340u
@@ -880,21 +3040,113 @@
 #define PSX_FN_RacerNearbyRacers 0x8008E58Cu
 #define func_8008E58C RacerNearbyRacers  /* alias */
 
+/* guessed: 98 instructions; reads a0; calls 0x8004A5A0(a0=2), RacerApplyTuning(a1=4096,a2=3686); reads 0x80065358, state+0x4, state+0x38C, racers[] */
+#define PSX_FN_G_8008E864 0x8008E864u
+#define func_8008E864 G_8008E864  /* alias */
+
 /* confirmed: AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress */
 #define PSX_FN_RacerAiControl 0x8008E9ECu
 #define func_8008E9EC RacerAiControl  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=6,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9 */
+#define PSX_FN_TS_8008EBC0 0x8008EBC0u
+#define func_8008EBC0 TS_8008EBC0  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=6,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9 */
+#define PSX_FN_TS_8008EC2C 0x8008EC2Cu
+#define func_8008EC2C TS_8008EC2C  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=5,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9 */
+#define PSX_FN_TS_8008EC98 0x8008EC98u
+#define func_8008EC98 TS_8008EC98  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9 */
+#define PSX_FN_TS_8008ED04 0x8008ED04u
+#define func_8008ED04 TS_8008ED04  /* alias */
 
 /* confirmed: heading +0x13E: human left/right (actions 7/8) or analog (5), max turn FixMul(+0x13C, dt); AI turns towards +0xEC and brakes into sharp turns; moving floor; slope slide (racer-physics.md) */
 #define PSX_FN_RacerTurn 0x8008EFB0u
 #define func_8008EFB0 RacerTurn  /* alias */
 
+/* guessed: 76 instructions; reads a1, a3; calls 0x80051F04(a1=484,a2=196); 1 switch(es) through a jump table; reads 0x80090C10, 0x80091004 */
+#define PSX_FN_ME_8008F030 0x8008F030u
+#define func_8008F030 ME_8008F030  /* alias */
+
+/* guessed: 100 instructions; calls 0x8002CF94(a0=9), 0x800433D0, SoundPlay(a2=6,a3=128,a0=&0x8009100C), 0x80033FF0(a0=2,a2=4096) x2, 0x80047788(a2=9,a3=1), SoundPlay(a2=8,a3=128,a0=&0x8009100C), 0x800478A4(a0=1); reads state+0x3A9, 0x80090C10 */
+#define PSX_FN_ME_8008F168 0x8008F168u
+#define func_8008F168 ME_8008F168  /* alias */
+
+/* guessed: 83 instructions; reads a0, a1; calls 0x800540D0, 0x800519D4, 0x80051ED0(a2=16) x2, 0x80053780(a1=20); reads 0x80090878, 0x800A30D0 */
+#define PSX_FN_TS_8008F55C 0x8008F55Cu
+#define func_8008F55C TS_8008F55C  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80055558, 0x8008F92C */
+#define PSX_FN_TS_8008F838 0x8008F838u
+#define func_8008F838 TS_8008F838  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1; calls 0x8008FA1C; stores a0+0x0 */
+#define PSX_FN_TS_8008F86C 0x8008F86Cu
+#define func_8008F86C TS_8008F86C  /* alias */
+
+/* guessed: 8 instructions; calls 0x8008FAAC */
+#define PSX_FN_TS_8008F8E8 0x8008F8E8u
+#define func_8008F8E8 TS_8008F8E8  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x800555B8(a0=1) */
+#define PSX_FN_TS_8008F908 0x8008F908u
+#define func_8008F908 TS_8008F908  /* alias */
+
+/* guessed: 60 instructions; reads a0; calls 0x8008FA1C(a1=32,a0=&0x800916E0), 0x8008FA1C(a1=32,a0=&0x80091764), 0x8004D9A0(a0=&0x80084C80); reads 0x800917F8, 0x80091804, 0x80091824 */
+#define PSX_FN_TS_8008F92C 0x8008F92Cu
+#define func_8008F92C TS_8008F92C  /* alias */
+
+/* guessed: 36 instructions; reads a0, a1; calls 0x8008FB38; reads 0x800917F0, 0x800917F4, 0x800917F8, 0x80091820, 0x80091828 */
+#define PSX_FN_TS_8008FA1C 0x8008FA1Cu
+#define func_8008FA1C TS_8008FA1C  /* alias */
+
 /* confirmed: racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234 */
 #define PSX_FN_RacerTrackNodeUpdate 0x8008FA38u
 #define func_8008FA38 RacerTrackNodeUpdate  /* alias */
 
+/* guessed: 35 instructions; reads a0, a1; calls 0x8008FBCC; reads 0x800917FC, 0x80091800, 0x80091804, 0x80091828 */
+#define PSX_FN_TS_8008FAAC 0x8008FAACu
+#define func_8008FAAC TS_8008FAAC  /* alias */
+
+/* guessed: 37 instructions; calls 0x8008FC78(a0=&0x80084C9C); 1 loop(s); reads 0x80091824 */
+#define PSX_FN_TS_8008FB38 0x8008FB38u
+#define func_8008FB38 TS_8008FB38  /* alias */
+
+/* guessed: 37 instructions; calls 0x8008FC78(a0=&0x80084CAC); 1 loop(s); reads 0x80091804 */
+#define PSX_FN_TS_8008FBCC 0x8008FBCCu
+#define func_8008FBCC TS_8008FBCC  /* alias */
+
 /* confirmed: speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects */
 #define PSX_FN_RacerSpeedUpdate 0x8008FC5Cu
 #define func_8008FC5C RacerSpeedUpdate  /* alias */
+
+/* guessed: 8 instructions; reads a0; writes 0x80091860 */
+#define PSX_FN_TS_80090058 0x80090058u
+#define func_80090058 TS_80090058  /* alias */
+
+/* guessed: 25 instructions; reads a0, a1, a2; 1 loop(s); stores a1+0x0=0 */
+#define PSX_FN_ME_800905A4 0x800905A4u
+#define func_800905A4 ME_800905A4  /* alias */
+
+/* guessed: 38 instructions; reads a0, a1; calls 0x8002CF94(a0=9,a1=65535), 0x8002CF94(a0=9), 0x80053540, 0x80090770, 0x8003419C, 0x8006170C; reads 0x80090FD8 */
+#define PSX_FN_ME_800909AC 0x800909ACu
+#define func_800909AC ME_800909AC  /* alias */
+
+/* guessed: 29 instructions; calls 0x800629FC, 0x8003419C, 0x800473B0, 0x8006232C, 0x8004630C, 0x8003C804(a0=&0x80090FF4); writes 0x80090FD8 */
+#define PSX_FN_ME_80090A44 0x80090A44u
+#define func_80090A44 ME_80090A44  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1, a2; 1 loop(s) */
+#define PSX_FN_ME_80090AB8 0x80090AB8u
+#define func_80090AB8 ME_80090AB8  /* alias */
+
+/* guessed: 30 instructions; calls SoundPlay(a2=7,a3=128,a0=&0x8009100C); reads state+0x3A9 */
+#define PSX_FN_ME_80090AF4 0x80090AF4u
+#define func_80090AF4 ME_80090AF4  /* alias */
 
 /* confirmed: (racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl */
 #define PSX_FN_RacerHumanControl 0x80090F3Cu
@@ -920,9 +3172,33 @@
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
 #define func_80093470 RacerSurfaceUpdate  /* alias */
 
+/* guessed: 94 instructions; reads a0; calls 0x80053360 x2, 0x80053388 x2, RacerSetMoveMode(a1=1) x2; 1 switch(es) through a jump table; stores a0+0x320; flags +0x320 cleared 0x400 */
+#define PSX_FN_G_80093688 0x80093688u
+#define func_80093688 G_80093688  /* alias */
+
+/* guessed: 81 instructions; reads a0; calls 0x8004A09C x2; 1 loop(s); reads race settings*, state+0x4, 0x800C11F8, 0x800C11FA */
+#define PSX_FN_G_800939B4 0x800939B4u
+#define func_800939B4 G_800939B4  /* alias */
+
+/* guessed: 77 instructions; reads a0; calls 0x800390B0(a1=12,a2=2), 0x800965E0(a2=900), RacerEffectAttach(a1=15); 1 switch(es) through a jump table */
+#define PSX_FN_G_80093AF8 0x80093AF8u
+#define func_80093AF8 G_80093AF8  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_80093C2C 0x80093C2Cu
+#define func_80093C2C G_80093C2C  /* alias */
+
 /* guessed: (racer) frees the object at +0x3A4 unless locomotion state is 4 (splash) */
 #define PSX_FN_RacerSplashRelease 0x80093C34u
 #define func_80093C34 RacerSplashRelease  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_80093C80 0x80093C80u
+#define func_80093C80 G_80093C80  /* alias */
+
+/* guessed: 82 instructions; reads a0; calls PolyTrigger x3, FloorTriggerAt; stores a0+0x374 */
+#define PSX_FN_G_80093C88 0x80093C88u
+#define func_80093C88 G_80093C88  /* alias */
 
 /* confirmed: polygon +0x1E & 0x3F */
 #define PSX_FN_PolyTrigger 0x80093DD0u
@@ -932,6 +3208,18 @@
 #define PSX_FN_PolyMaterial 0x80093DDCu
 #define func_80093DDC PolyMaterial  /* alias */
 
+/* guessed: 57 instructions; reads a0; calls PolyMaterial x2, FloorMaterialAt; stores a0+0x375, a0+0x376 */
+#define PSX_FN_G_80093DF0 0x80093DF0u
+#define func_80093DF0 G_80093DF0  /* alias */
+
+/* guessed: 64 instructions; reads a0; calls FixMul(a0=6021) x2; reads 0x80079270 */
+#define PSX_FN_G_80093ED4 0x80093ED4u
+#define func_80093ED4 G_80093ED4  /* alias */
+
+/* guessed: 15 instructions; reads a0; stores a0+0x382 */
+#define PSX_FN_G_80093FD4 0x80093FD4u
+#define func_80093FD4 G_80093FD4  /* alias */
+
 /* confirmed: floor cell, sub-cell and block of a racer (+0x2E0, +0x36A, +0x1F0) */
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
@@ -940,17 +3228,81 @@
 #define PSX_FN_RacerSetBraking 0x8009412Cu
 #define func_8009412C RacerSetBraking  /* alias */
 
+/* guessed: 29 instructions; reads a0, a1, a2, a3; calls FixMul, RacerJump, RacerHeadingVector; stores a0+0x120, a0+0x13E, a0+0x35C, a0+0x1D4, a0+0x1D8 */
+#define PSX_FN_G_8009414C 0x8009414Cu
+#define func_8009414C G_8009414C  /* alias */
+
+/* guessed: 56 instructions; reads a0, a1, a2; calls 0x8002848C x2, 0x800280CC x2 */
+#define PSX_FN_G_800941C0 0x800941C0u
+#define func_800941C0 G_800941C0  /* alias */
+
+/* guessed: 10 instructions; reads a1, a2; calls 0x8002848C */
+#define PSX_FN_G_800942A0 0x800942A0u
+#define func_800942A0 G_800942A0  /* alias */
+
+/* guessed: 39 instructions; reads a1, a2; calls 0x8002848C, MatrixApply; stores a2+0x0, a2+0x4, a2+0x8 */
+#define PSX_FN_G_800942C8 0x800942C8u
+#define func_800942C8 G_800942C8  /* alias */
+
+/* guessed: 39 instructions; reads a1, a2; calls 0x8002848C, MatrixApply; stores a2+0x0, a2+0x4, a2+0x8 */
+#define PSX_FN_G_80094364 0x80094364u
+#define func_80094364 G_80094364  /* alias */
+
+/* guessed: 39 instructions; reads a1, a2; calls 0x8002848C, MatrixApply; stores a2+0x0, a2+0x4, a2+0x8 */
+#define PSX_FN_G_80094400 0x80094400u
+#define func_80094400 G_80094400  /* alias */
+
 /* confirmed: (?, object, out) out = s16 position of the object's instance (+0x24 -> +0x18..+0x1C) */
 #define PSX_FN_ObjectPositionGet 0x8009449Cu
 #define func_8009449C ObjectPositionGet  /* alias */
+
+/* guessed: 47 instructions; reads a0, a1, a2; calls 0x80062CD0; stores a0+0x0, a1+0x0 */
+#define PSX_FN_G_800944D8 0x800944D8u
+#define func_800944D8 G_800944D8  /* alias */
 
 /* confirmed: (trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0 */
 #define PSX_FN_TriggerFallReason 0x80094594u
 #define func_80094594 TriggerFallReason  /* alias */
 
+/* guessed: 32 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67) */
+#define PSX_FN_G_800945F0 0x800945F0u
+#define func_800945F0 G_800945F0  /* alias */
+
+/* guessed: 36 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67), 0x800AA254 */
+#define PSX_FN_G_80094670 0x80094670u
+#define func_80094670 G_80094670  /* alias */
+
+/* guessed: 26 instructions; reads a0; calls RacerEffectFind(a1=67); 1 loop(s) */
+#define PSX_FN_G_80094700 0x80094700u
+#define func_80094700 G_80094700  /* alias */
+
 /* confirmed: (racer) ends the racer's effect 67 (the water splash attached in locomotion state 4) through ObjectExpire semantics (+4 = 0) */
 #define PSX_FN_RacerSplashEnd 0x80094768u
 #define func_80094768 RacerSplashEnd  /* alias */
+
+/* guessed: 76 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x8004A09C x3, SoundPlayAt(a3=1), FeatureOn(a0=10), 0x80046448; stores a0+0x3A0 */
+#define PSX_FN_G_80094794 0x80094794u
+#define func_80094794 G_80094794  /* alias */
+
+/* guessed: 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), FixMul; 1 switch(es) through a jump table; stores a0+0x37C, a0+0x380, a0+0xEC */
+#define PSX_FN_G_800948C4 0x800948C4u
+#define func_800948C4 G_800948C4  /* alias */
+
+/* guessed: 58 instructions; reads a1; calls 0x8003922C, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6), EffectObjectRelease */
+#define PSX_FN_G_80096390 0x80096390u
+#define func_80096390 G_80096390  /* alias */
+
+/* guessed: 56 instructions; reads a0; calls 0x8003AA98 x2, 0x8003922C; stores a0+0x4=250 */
+#define PSX_FN_G_80096478 0x80096478u
+#define func_80096478 G_80096478  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1, a2; calls RacerEffectAttach(a1=36) */
+#define PSX_FN_G_80096558 0x80096558u
+#define func_80096558 G_80096558  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1, a2; calls RacerEffectAttach(a1=36) */
+#define PSX_FN_G_800965E0 0x800965E0u
+#define func_800965E0 G_800965E0  /* alias */
 
 /* confirmed: per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md) */
 #define PSX_FN_RaceViewCamera 0x80096D08u
@@ -968,9 +3320,89 @@
 #define PSX_FN_RaceItemEvents 0x800987ECu
 #define func_800987EC RaceItemEvents  /* alias */
 
+/* guessed: 77 instructions; reads a0, a1, a2; calls 0x80098878(a1=&0x800BDD5C); reads 0x80079258, 0x8007925A, 0x800BDD60, 0x800BDD62, 0x800BDE60, 0x800C1162; writes 0x800C1168, 0x800C116A, 0x800C116C, 0x800C116E, 0x800C1170, 0x800C1172, 0x800C1174, 0x800C1176 ... */
+#define PSX_FN_G_80098A90 0x80098A90u
+#define func_80098A90 G_80098A90  /* alias */
+
+/* guessed: 92 instructions; reads a0; calls 0x80051ED0(a2=22), 0x80051ED0(a2=23), 0x80053780(a1=61), 0x80053780(a1=62); reads state+0x4, 0x80079258, 0x800BDE60, 0x800C1162, 0x800C1200 */
+#define PSX_FN_G_800992D0 0x800992D0u
+#define func_800992D0 G_800992D0  /* alias */
+
+/* guessed: 52 instructions; calls 0x80053360(a0=&0x800BE434) x2, FeatureOn(a0=3), 0x80099614(a0=&0x800BE434), 0x800A2214(a0=&0x800BE434), 0x800A2E20, 0x8003419C, 0x800341AC, 0x800271F0(a0=1); writes 0x800BDD58 */
+#define PSX_FN_G_80099930 0x80099930u
+#define func_80099930 G_80099930  /* alias */
+
 /* confirmed: 3D view: ObjectsDraw, WorldDraw, particles, 2D overlay, HUD (traced) */
 #define PSX_FN_RaceViewDraw 0x80099A00u
 #define func_80099A00 RaceViewDraw  /* alias */
+
+/* guessed: 57 instructions; reads a0; reads state+0x4, 0x800C1162 */
+#define PSX_FN_G_8009A638 0x8009A638u
+#define func_8009A638 G_8009A638  /* alias */
+
+/* guessed: 16 instructions; calls 0x8003C570(a0=&0x80068A80); reads 0x800BDDA0; writes 0x800BDDB4 */
+#define PSX_FN_G_8009A93C 0x8009A93Cu
+#define func_8009A93C G_8009A93C  /* alias */
+
+/* guessed: 10 instructions; calls 0x8003C804(a0=&0x800BDD90); writes 0x800BDDB4 */
+#define PSX_FN_G_8009A97C 0x8009A97Cu
+#define func_8009A97C G_8009A97C  /* alias */
+
+/* guessed: 7 instructions; reads a0; writes 0x800BDD80, 0x800BDD81 */
+#define PSX_FN_G_8009A9A4 0x8009A9A4u
+#define func_8009A9A4 G_8009A9A4  /* alias */
+
+/* guessed: 9 instructions; reads a0; writes 0x800BDD58 */
+#define PSX_FN_G_8009A9EC 0x8009A9ECu
+#define func_8009A9EC G_8009A9EC  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1, a2, a3; calls 0x80053780 x2 */
+#define PSX_FN_G_8009AA20 0x8009AA20u
+#define func_8009AA20 G_8009AA20  /* alias */
+
+/* guessed: 31 instructions; reads a0, a1, a2; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C) */
+#define PSX_FN_G_8009AAA8 0x8009AAA8u
+#define func_8009AAA8 G_8009AAA8  /* alias */
+
+/* guessed: 43 instructions; reads a0, a2, a3; calls 0x80098A90, 0x80098BC4; reads state+0x4 */
+#define PSX_FN_G_8009AB24 0x8009AB24u
+#define func_8009AB24 G_8009AB24  /* alias */
+
+/* guessed: 79 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8004681C, 0x8005437C, 0x80053780 x2; reads 0x80079258, 0x800C1162, 0x800C1200, 0x800C1204 */
+#define PSX_FN_G_8009ABD0 0x8009ABD0u
+#define func_8009ABD0 G_8009ABD0  /* alias */
+
+/* guessed: 38 instructions; reads a0; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C); reads 0x80079258, 0x800BDE60, 0x800C1162 */
+#define PSX_FN_G_8009AD0C 0x8009AD0Cu
+#define func_8009AD0C G_8009AD0C  /* alias */
+
+/* guessed: 44 instructions; reads a0; calls 0x8003A784(a1=2048,a0=&0x800C1158), 0x8003A784(a0=&0x800C1158), 0x8003A7C0(a2=2048,a3=1000,a0=&0x800C22B0) */
+#define PSX_FN_G_8009ADA4 0x8009ADA4u
+#define func_8009ADA4 G_8009ADA4  /* alias */
+
+/* guessed: 14 instructions; reads a0; reads state+0x4 */
+#define PSX_FN_G_8009AE54 0x8009AE54u
+#define func_8009AE54 G_8009AE54  /* alias */
+
+/* guessed: 15 instructions; reads a0; reads state+0x4 */
+#define PSX_FN_G_8009AEBC 0x8009AEBCu
+#define func_8009AEBC G_8009AEBC  /* alias */
+
+/* guessed: 37 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x31C=1048576; flags +0x31C set 0x120000 */
+#define PSX_FN_G_8009AF30 0x8009AF30u
+#define func_8009AF30 G_8009AF30  /* alias */
+
+/* guessed: 8 instructions; calls 0x8003922C */
+#define PSX_FN_G_8009AFC4 0x8009AFC4u
+#define func_8009AFC4 G_8009AFC4  /* alias */
+
+/* guessed: 13 instructions; reads a0, a1; reads 0x800BDE60 */
+#define PSX_FN_G_8009AFE4 0x8009AFE4u
+#define func_8009AFE4 G_8009AFE4  /* alias */
+
+/* guessed: 77 instructions; reads a0, a1; calls 0x80054178, 0x800540D0, 0x80053780, 0x8002CAB4; reads 0x80079258, 0x8007925A, 0x800BDE60, 0x800C1200 */
+#define PSX_FN_G_8009B040 0x8009B040u
+#define func_8009B040 G_8009B040  /* alias */
 
 /* confirmed: control state 1 enter (racers[slot]): f8002BF70(a3=1), f8002BF70(a3=1), f8003AB98(a1=255,a3=500), f8004A5A0(a0=1), f8003A3E4(a0=1), f800385AC, f8002C0B4(a0=1), f8003C570, f8003C570, StateMachineRequest(a3=3) */
 #define PSX_FN_State1Enter 0x8009B174u
@@ -992,6 +3424,10 @@
 #define PSX_FN_State4to6Update 0x8009C0B4u
 #define func_8009C0B4 State4to6Update  /* alias */
 
+/* guessed: 2 instructions */
+#define PSX_FN_G_8009C264 0x8009C264u
+#define func_8009C264 G_8009C264  /* alias */
+
 /* confirmed: control state 1 update (racers[slot]): f8009A9A4 */
 #define PSX_FN_State1Update 0x8009C26Cu
 #define func_8009C26C State1Update  /* alias */
@@ -1012,6 +3448,38 @@
 #define PSX_FN_State4to6Exit 0x8009C4C4u
 #define func_8009C4C4 State4to6Exit  /* alias */
 
+/* guessed: 94 instructions; reads a1, a2; calls MusicStop, StateMachineRequest(a1=-1,a2=3,a3=4,a0=&0x800BE434) x2, MusicStop(a0=&0x800BE434), 0x80030E34(a0=&0x800BE434), RacerItemEnd, 0x80039894, RacerSplashEnd, 0x800B7F6C(a0=&state+0x0), MusicStop(a0=&state+0x0); reads state+0x4; writes state+0x8, 0x800BDED0, 0x800BE42C, 0x800BE430 */
+#define PSX_FN_G_8009C5D8 0x8009C5D8u
+#define func_8009C5D8 G_8009C5D8  /* alias */
+
+/* guessed: 63 instructions; reads a0, a1; calls 0x8002CC6C, 0x80053780, 0x800540D0, 0x8002C824; reads 0x80069910, 0x80079258, 0x800C1200; writes 0x800BDEC8, 0x800BDECA */
+#define PSX_FN_G_8009C750 0x8009C750u
+#define func_8009C750 G_8009C750  /* alias */
+
+/* guessed: 61 instructions; reads a0; calls 0x80062B2C, 0x8002CC6C(a0=3), 0x80053780; reads 0x80069910, 0x80079258, 0x8007925A, 0x800BDED4, 0x800C1200; writes 0x800BDEC8, 0x800BDECA, 0x800BDECC, 0x800C1212, 0x800C1216 */
+#define PSX_FN_G_8009C854 0x8009C854u
+#define func_8009C854 G_8009C854  /* alias */
+
+/* guessed: 95 instructions; reads a0; calls 0x8005437C(a0=&0x8007D3E8), 0x8004A080(a0=&0x8007D3E8), 0x8005437C(a1=&0x800855C4), 0x80062B2C, 0x8002CC6C(a0=3), 0x80053780; reads state+0x3A4, 0x80069910, 0x80079258, 0x8007925A, 0x800855C0, 0x800855C1, 0x800855C2, 0x800BDED4 ...; writes 0x8007D3E8, 0x8007D3E9, 0x8007D3EA, 0x800BDEC8, 0x800BDECA, 0x800BDECC, 0x800C1212, 0x800C1216 */
+#define PSX_FN_G_8009C948 0x8009C948u
+#define func_8009C948 G_8009C948  /* alias */
+
+/* guessed: 91 instructions; calls 0x8003AD3C, 0x8003AC74, 0x8006232C x7, 0x8004A35C(a0=&0x800C1208), 0x8009ADA4(a0=&0x800C1208), 0x80045D30, 0x80045EE4, SoundPlay(a2=17,a3=128); reads 0x800BDE68, 0x800BDED0, 0x800C1208, 0x800C1209, 0x800C120A, 0x800C120B, 0x800C120E, 0x800C120F; writes state+0x39F, state+0x3A8, state+0x3AB, state+0x3AC, state+0x3AD, state+0x3AE, 0x800BDE98, 0x800BDE9C ... */
+#define PSX_FN_G_8009D644 0x8009D644u
+#define func_8009D644 G_8009D644  /* alias */
+
+/* guessed: 33 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); writes 0x800BDED4 */
+#define PSX_FN_G_8009DDDC 0x8009DDDCu
+#define func_8009DDDC G_8009DDDC  /* alias */
+
+/* guessed: 4 instructions; reads 0x800BDED6 */
+#define PSX_FN_G_8009DE60 0x8009DE60u
+#define func_8009DE60 G_8009DE60  /* alias */
+
+/* guessed: 7 instructions; reads 0x800BDED4; writes 0x800BDED6 */
+#define PSX_FN_G_8009DE70 0x8009DE70u
+#define func_8009DE70 G_8009DE70  /* alias */
+
 /* confirmed: SoundPlay(bank [0x800BDE68], 0, 19, 128, -1, 4, 16383) */
 #define PSX_FN_RaceSound19 0x8009DE8Cu
 #define func_8009DE8C RaceSound19  /* alias */
@@ -1027,6 +3495,50 @@
 /* confirmed: (x) when x +0x20 is set: SoundPlay(bank [0x800BDE68], 0, 21, ...) */
 #define PSX_FN_RaceSound21 0x8009DF64u
 #define func_8009DF64 RaceSound21  /* alias */
+
+/* guessed: 9 instructions; reads a1, a3; calls 0x8009C750 */
+#define PSX_FN_G_8009DFB8 0x8009DFB8u
+#define func_8009DFB8 G_8009DFB8  /* alias */
+
+/* guessed: 30 instructions; reads a1, a2, a3; calls 0x80052974(a0=54), 0x8004C82C(a1=&0x800855D0), 0x8009C750(a1=&0x800855D0) */
+#define PSX_FN_G_8009DFDC 0x8009DFDCu
+#define func_8009DFDC G_8009DFDC  /* alias */
+
+/* guessed: 36 instructions; reads a1, a2, a3; calls 0x80052974(a0=54), 0x8004C82C(a1=&0x800855C8), 0x8009C750(a1=&0x800855C8) */
+#define PSX_FN_G_8009E054 0x8009E054u
+#define func_8009E054 G_8009E054  /* alias */
+
+/* guessed: 36 instructions; reads a1, a2, a3; calls 0x80052974(a0=54), 0x8004C82C(a1=&0x800855C8), 0x8009C750(a1=&0x800855C8) */
+#define PSX_FN_G_8009E0E4 0x8009E0E4u
+#define func_8009E0E4 G_8009E0E4  /* alias */
+
+/* guessed: 30 instructions; reads a1, a2, a3; calls 0x80052974(a0=54), 0x8004C82C(a1=&0x800855D0), 0x8009C750(a1=&0x800855D0) */
+#define PSX_FN_G_8009E174 0x8009E174u
+#define func_8009E174 G_8009E174  /* alias */
+
+/* guessed: 14 instructions; calls 0x80062820(a2=9); reads 0x800BDEC4, 0x800BDED4, 0x800C120A */
+#define PSX_FN_G_8009E1EC 0x8009E1ECu
+#define func_8009E1EC G_8009E1EC  /* alias */
+
+/* guessed: 38 instructions; reads a1; calls 0x80062820(a2=9); reads 0x800BDEC4, 0x800BDED4; writes state+0x3AC, state+0x3AD, state+0x3AE, 0x800C1208, 0x800C1209, 0x800C120A */
+#define PSX_FN_G_8009E224 0x8009E224u
+#define func_8009E224 G_8009E224  /* alias */
+
+/* guessed: 30 instructions; calls 0x80062820(a2=10), 0x80062820(a2=11), 0x80062820(a2=12); reads 0x800BDEC4, 0x800BDED4, 0x800C120B, 0x800C120C, 0x800C120D */
+#define PSX_FN_G_8009E2BC 0x8009E2BCu
+#define func_8009E2BC G_8009E2BC  /* alias */
+
+/* guessed: 50 instructions; reads a1; calls 0x80062820(a2=10), 0x80062820(a2=11), 0x80062820(a2=12); reads 0x800BDEC4, 0x800BDED4, 0x800C120C, 0x800C120D; writes state+0x3A8, state+0x3AB, 0x800C120B, 0x800C120E */
+#define PSX_FN_G_8009E334 0x8009E334u
+#define func_8009E334 G_8009E334  /* alias */
+
+/* guessed: 25 instructions; calls 0x80062820(a2=13); reads 0x800BDEC4, 0x800BDED4, 0x800C120F */
+#define PSX_FN_G_8009E3FC 0x8009E3FCu
+#define func_8009E3FC G_8009E3FC  /* alias */
+
+/* guessed: 34 instructions; reads a1; calls 0x80062820(a2=13); reads 0x800BDEC4, 0x800BDED4; writes state+0x39F, 0x800C120F */
+#define PSX_FN_G_8009E460 0x8009E460u
+#define func_8009E460 G_8009E460  /* alias */
 
 /* confirmed: control state 50 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=11,a3=128), f8009ADA4(a0=3), f80053468, f80094794(a1=2,a2=1), f8003910 */
 #define PSX_FN_State50Enter 0x8009EED8u
@@ -1047,6 +3559,14 @@
 /* confirmed: control state 52 update (racers[slot]): f80053468, f80052974(a0=205), f80052974(a0=84), f80052974(a0=205), f80052974(a0=126), f80052974(a0=205), f80052974(a0=183), f80052974, f8009E710, f8009ECF8(a1=1) */
 #define PSX_FN_State52Update 0x8009FBF8u
 #define func_8009FBF8 State52Update  /* alias */
+
+/* guessed: 69 instructions; reads a0, a1; calls 0x80048600; reads 0x800C1218, 0x800C1240, 0x800C1250, 0x800C1280 */
+#define PSX_FN_G_8009FDCC 0x8009FDCCu
+#define func_8009FDCC G_8009FDCC  /* alias */
+
+/* guessed: 82 instructions; reads a0, a1, a2; calls 0x8004B848; reads 0x800C1218, 0x800C1240, 0x800C1278, 0x800C1280 */
+#define PSX_FN_G_800A0420 0x800A0420u
+#define func_800A0420 G_800A0420  /* alias */
 
 /* confirmed: control state 50 update (racers[slot]): f800A0568, f8009A9A4, f80052974(a0=184), f8004A080(a0=184), f800A0754, StateMachineRequest(a3=2) */
 #define PSX_FN_State50Update 0x800A0D2Cu
@@ -1076,9 +3596,33 @@
 #define PSX_FN_RacerProgressUpdate 0x800A2044u
 #define func_800A2044 RacerProgressUpdate  /* alias */
 
+/* guessed: 76 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_G_800A2214 0x800A2214u
+#define func_800A2214 G_800A2214  /* alias */
+
+/* guessed: 97 instructions; reads a2, a3; calls 0x800533DC(a0=&0x800BE434); 1 loop(s); reads 0x80065358, state+0x4, racers[]; writes state+0x390 */
+#define PSX_FN_G_800A26CC 0x800A26CCu
+#define func_800A26CC G_800A26CC  /* alias */
+
+/* guessed: 3 instructions; writes 0x800BDF34 */
+#define PSX_FN_G_800A2D7C 0x800A2D7Cu
+#define func_800A2D7C G_800A2D7C  /* alias */
+
+/* guessed: 38 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); reads state+0x4 */
+#define PSX_FN_G_800A2D88 0x800A2D88u
+#define func_800A2D88 G_800A2D88  /* alias */
+
+/* guessed: 50 instructions; calls 0x8004A5A0(a0=1), CircuitCurrent, 0x80044A18(a1=&0x800A2850); reads state+0x4; writes 0x800BDF38 */
+#define PSX_FN_G_800A2E20 0x800A2E20u
+#define func_800A2E20 G_800A2E20  /* alias */
+
 /* confirmed: (slot*, slot*) sort comparator: best lap (+0x240) of the first racer minus the second */
 #define PSX_FN_BestLapCompare 0x800A2EE8u
 #define func_800A2EE8 BestLapCompare  /* alias */
+
+/* guessed: 76 instructions; calls 0x80085790, 0x80085B38, 0x8009A93C, 0x80028C70, 0x8009C264, 0x80023598, FeatureOn(a0=8), 0x800234D4, NodePoolCreate(a0=32), 0x800488D4(a0=2,a1=1), GameStateWord(a1=512,a0=&0x800724A4), 0x80048864(a0=1), ParticlePoolCreate(a0=&0x800724A4), 0x80029AC8(a0=&0x800724A4), 0x800B91F8(a0=&0x800724A4), 0x80045EE4(a0=&state+0x3A8), 0x8009ADA4(a0=&state+0x3A8), RacerSetSpeedFactors;... */
+#define PSX_FN_G_800A2FB8 0x800A2FB8u
+#define func_800A2FB8 G_800A2FB8  /* alias */
 
 /* guessed: puts a racer on a marker, sets the camera zone */
 #define PSX_FN_RacerPlaceOnTrack 0x800A30E8u
@@ -1087,6 +3631,10 @@
 /* confirmed: control state 56 enter (racers[slot]): RacerItemEnd, f80039894, f80094768, f80093C34, f80044974, AnimPlay(a3=25), f8003C804, f8003C804, f80030E34, MusicStop, f8004630C, f80033FF0(a0=2,a2=4096), f80033FF0(a2=4096), f800478A4, f8004A5A0(a0=1), f8003419C(a0=1), f80053360, CameraZoneSetCurrent, CameraPr */
 #define PSX_FN_State56Enter 0x800A37ACu
 #define func_800A37AC State56Enter  /* alias */
+
+/* guessed: 87 instructions; calls 0x8004A630(a0=2), 0x8004A3D4(a0=2), SoundPlay(a2=3,a3=1), 0x8003AB98(a1=255,a3=1000,a0=&0x800C11D8), MusicPlayForCircuit(a0=&0x800C11D8), 0x8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a1=16), SoundPlayAt(a2=15,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68; writes state+0x354, state+0x358 */
+#define PSX_FN_G_800A3AD4 0x800A3AD4u
+#define func_800A3AD4 G_800A3AD4  /* alias */
 
 /* confirmed: state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game) */
 #define PSX_FN_RaceUpdate 0x800A3E1Cu
@@ -1132,6 +3680,38 @@
 #define PSX_FN_MusicPlayForCircuit 0x800A47F4u
 #define func_800A47F4 MusicPlayForCircuit  /* alias */
 
+/* guessed: 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a2=1); writes 0x800BE458, 0x800BE459 */
+#define PSX_FN_G_800A48E8 0x800A48E8u
+#define func_800A48E8 G_800A48E8  /* alias */
+
+/* guessed: 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a3=1); writes 0x800BE458, 0x800BE459 */
+#define PSX_FN_G_800A49A4 0x800A49A4u
+#define func_800A49A4 G_800A49A4  /* alias */
+
+/* guessed: 89 instructions; reads a0, a1, a2, a3 */
+#define PSX_FN_G_800A565C 0x800A565Cu
+#define func_800A565C G_800A565C  /* alias */
+
+/* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), 0x8001B2B4(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
+#define PSX_FN_G_800A5BB4 0x800A5BB4u
+#define func_800A5BB4 G_800A5BB4  /* alias */
+
+/* guessed: 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, 0x8001B2B4 x2; reads 0x800BDE60 */
+#define PSX_FN_G_800A747C 0x800A747Cu
+#define func_800A747C G_800A747C  /* alias */
+
+/* guessed: 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), 0x800313C4(a0=19,a1=27); reads 0x800BDDB4 */
+#define PSX_FN_G_800A7E48 0x800A7E48u
+#define func_800A7E48 G_800A7E48  /* alias */
+
+/* guessed: 79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerVoice(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28) */
+#define PSX_FN_G_800A7FB4 0x800A7FB4u
+#define func_800A7FB4 G_800A7FB4  /* alias */
+
+/* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, 0x8003A7C0(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
+#define PSX_FN_G_800A8764 0x800A8764u
+#define func_800A8764 G_800A8764  /* alias */
+
 /* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
 #define PSX_FN_RacerEffectAttach 0x800AB908u
 #define func_800AB908 RacerEffectAttach  /* alias */
@@ -1140,13 +3720,261 @@
 #define PSX_FN_EffectObjectRelease 0x800AB944u
 #define func_800AB944 EffectObjectRelease  /* alias */
 
+/* guessed: 61 instructions; reads a0, a1; calls 0x800390B0, 0x8001B2B4(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
+#define PSX_FN_G_800AB9A4 0x800AB9A4u
+#define func_800AB9A4 G_800AB9A4  /* alias */
+
+/* guessed: 29 instructions; reads a0, a1; calls 0x80053360, 0x80053388; stores a1+0x4=0 */
+#define PSX_FN_G_800ABA98 0x800ABA98u
+#define func_800ABA98 G_800ABA98  /* alias */
+
+/* guessed: 32 instructions; reads a0, a1; calls ObjectExpire x2, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6) */
+#define PSX_FN_G_800ABB0C 0x800ABB0Cu
+#define func_800ABB0C G_800ABB0C  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800ABB8C 0x800ABB8Cu
+#define func_800ABB8C G_800ABB8C  /* alias */
+
+/* guessed: 65 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003A7C0(a1=4096), 0x8003AA38 x3; stores a1+0x116=0, a1+0xFC */
+#define PSX_FN_G_800ABB94 0x800ABB94u
+#define func_800ABB94 G_800ABB94  /* alias */
+
+/* guessed: 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=98), 0x8003AA98 x2; stores a1+0x100, a1+0x116 */
+#define PSX_FN_G_800ABC98 0x800ABC98u
+#define func_800ABC98 G_800ABC98  /* alias */
+
 /* confirmed: (racer, effect) clears +0x2AC when it holds this effect */
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
 #define func_800ABD58 RacerEffectUnlink  /* alias */
 
+/* guessed: 35 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003AA38 x2; stores a1+0x116=0 */
+#define PSX_FN_G_800ABD74 0x800ABD74u
+#define func_800ABD74 G_800ABD74  /* alias */
+
+/* guessed: 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=73), 0x8003AA98 x2; stores a1+0x100, a1+0x116 */
+#define PSX_FN_G_800ABE00 0x800ABE00u
+#define func_800ABE00 G_800ABE00  /* alias */
+
 /* confirmed: (racer, effect) same as RacerEffectUnlink, another effect type */
 #define PSX_FN_RacerEffectUnlink2 0x800ABEC0u
 #define func_800ABEC0 RacerEffectUnlink2  /* alias */
+
+/* guessed: 84 instructions; reads a0, a1; calls 0x80039260(a1=1), 0x8003A7C0(a1=4096,a2=3686,a3=200), 0x8003A7C0(a1=4096,a2=4915,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
+#define PSX_FN_G_800ABEDC 0x800ABEDCu
+#define func_800ABEDC G_800ABEDC  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AC02C 0x800AC02Cu
+#define func_800AC02C G_800AC02C  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372); stores a0+0x304=57 */
+#define PSX_FN_G_800AC034 0x800AC034u
+#define func_800AC034 G_800AC034  /* alias */
+
+/* guessed: 81 instructions; reads a0, a1; calls 0x80038DB4, 0x80039260(a1=1), 0x8003A7C0(a2=6144,a3=350), 0x8003A7C0(a2=8192,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
+#define PSX_FN_G_800AC0AC 0x800AC0ACu
+#define func_800AC0AC G_800AC0AC  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AC1F0 0x800AC1F0u
+#define func_800AC1F0 G_800AC1F0  /* alias */
+
+/* guessed: 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), 0x80039260(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 */
+#define PSX_FN_G_800AC1F8 0x800AC1F8u
+#define func_800AC1F8 G_800AC1F8  /* alias */
+
+/* guessed: 47 instructions; reads a1; calls 0x8003AA38 x2, 0x8003A784(a1=81), 0x8003A7C0(a2=-307,a3=300), 0x8003A7C0(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 */
+#define PSX_FN_G_800AC2B0 0x800AC2B0u
+#define func_800AC2B0 G_800AC2B0  /* alias */
+
+/* guessed: 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x8003AA98(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 */
+#define PSX_FN_G_800AC36C 0x800AC36Cu
+#define func_800AC36C G_800AC36C  /* alias */
+
+/* guessed: 9 instructions; reads a0; calls 0x8003922C */
+#define PSX_FN_G_800AC490 0x800AC490u
+#define func_800AC490 G_800AC490  /* alias */
+
+/* guessed: 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, 0x8003A7C0(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 */
+#define PSX_FN_G_800AC4B4 0x800AC4B4u
+#define func_800AC4B4 G_800AC4B4  /* alias */
+
+/* guessed: 59 instructions; reads a1; calls 0x8001B2B4 x2; reads 0x800BDDB4 */
+#define PSX_FN_G_800AC608 0x800AC608u
+#define func_800AC608 G_800AC608  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AC6F4 0x800AC6F4u
+#define func_800AC6F4 G_800AC6F4  /* alias */
+
+/* guessed: 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), 0x80039260(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
+#define PSX_FN_G_800AC6FC 0x800AC6FCu
+#define func_800AC6FC G_800AC6FC  /* alias */
+
+/* guessed: 26 instructions; reads a0; calls 0x80039260(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 */
+#define PSX_FN_G_800AC810 0x800AC810u
+#define func_800AC810 G_800AC810  /* alias */
+
+/* guessed: 34 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8003922C(a0=&0x800BC868); stores a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
+#define PSX_FN_G_800AC878 0x800AC878u
+#define func_800AC878 G_800AC878  /* alias */
+
+/* guessed: 16 instructions; reads a0; calls 0x8003922C; stores a0+0x31C; flags +0x31C cleared 0x800000 */
+#define PSX_FN_G_800AC900 0x800AC900u
+#define func_800AC900 G_800AC900  /* alias */
+
+/* guessed: 70 instructions; reads a0, a1; calls 0x80039568(a1=32), 0x80039260(a1=1), 0x8003AA98(a3=250), 0x8003AA98(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 */
+#define PSX_FN_G_800AC940 0x800AC940u
+#define func_800AC940 G_800AC940  /* alias */
+
+/* guessed: 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, 0x80039260(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 */
+#define PSX_FN_G_800ACA58 0x800ACA58u
+#define func_800ACA58 G_800ACA58  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800ACB60 0x800ACB60u
+#define func_800ACB60 G_800ACB60  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80039568(a1=-1), 0x8003922C */
+#define PSX_FN_G_800ACB68 0x800ACB68u
+#define func_800ACB68 G_800ACB68  /* alias */
+
+/* guessed: 33 instructions; reads a0, a1; calls 0x80027034, 0x80039260(a1=1), 0x80039260(a1=13) */
+#define PSX_FN_G_800ACB9C 0x800ACB9Cu
+#define func_800ACB9C G_800ACB9C  /* alias */
+
+/* guessed: 60 instructions; reads a0; calls 0x80038AD0, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4 */
+#define PSX_FN_G_800ACC20 0x800ACC20u
+#define func_800ACC20 G_800ACC20  /* alias */
+
+/* guessed: 16 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434); stores a1+0x4=0 */
+#define PSX_FN_G_800ACD10 0x800ACD10u
+#define func_800ACD10 G_800ACD10  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800ACD50 0x800ACD50u
+#define func_800ACD50 G_800ACD50  /* alias */
+
+/* guessed: 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, 0x80038AD0, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 */
+#define PSX_FN_G_800ACD58 0x800ACD58u
+#define func_800ACD58 G_800ACD58  /* alias */
+
+/* guessed: 46 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8001A9A0; stores a1+0x4=0 */
+#define PSX_FN_G_800ACE2C 0x800ACE2Cu
+#define func_800ACE2C G_800ACE2C  /* alias */
+
+/* guessed: 8 instructions; calls 0x8003922C */
+#define PSX_FN_G_800ACEE4 0x800ACEE4u
+#define func_800ACEE4 G_800ACEE4  /* alias */
+
+/* guessed: 64 instructions; reads a1; calls 0x8003A784(a1=286), 0x8003A7C0(a1=491,a2=471,a3=100), 0x8003A7C0(a1=-163,a2=-204,a3=200), 0x8003AA38 x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 */
+#define PSX_FN_G_800ACF04 0x800ACF04u
+#define func_800ACF04 G_800ACF04  /* alias */
+
+/* guessed: 87 instructions; reads a1; calls VecLength, 0x800A7FB4(a1=1); 1 loop(s); reads state+0x4, racers[]; stores a1+0x24, a1+0x20, a1+0x14, a1+0x18, a1+0x1C */
+#define PSX_FN_G_800AD004 0x800AD004u
+#define func_800AD004 G_800AD004  /* alias */
+
+/* guessed: 7 instructions; reads a1; stores a1+0x4=0 */
+#define PSX_FN_G_800AD160 0x800AD160u
+#define func_800AD160 G_800AD160  /* alias */
+
+/* guessed: 31 instructions; reads a1; calls 0x8003A7C0(a1=40), 0x8003AA98; stores a1+0xFE=12, a1+0xFC=341 */
+#define PSX_FN_G_800AD17C 0x800AD17Cu
+#define func_800AD17C G_800AD17C  /* alias */
+
+/* guessed: 30 instructions; reads a0, a1; calls 0x8003922C, ObjectExpire, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6); stores a0+0x124=4096 */
+#define PSX_FN_G_800AD1F8 0x800AD1F8u
+#define func_800AD1F8 G_800AD1F8  /* alias */
+
+/* guessed: 9 instructions; reads a1; calls 0x80033294 */
+#define PSX_FN_G_800AD270 0x800AD270u
+#define func_800AD270 G_800AD270  /* alias */
+
+/* guessed: 45 instructions; reads a1; calls 0x80025288, 0x8003AA98(a3=800), 0x80039568(a1=32); stores a1+0x104=0 */
+#define PSX_FN_G_800AD294 0x800AD294u
+#define func_800AD294 G_800AD294  /* alias */
+
+/* guessed: 66 instructions; reads a1; calls 0x80053360 x2, 0x80036BE8, 0x8003922C, 0x80039568(a1=-1); stores a1+0x104=2, a1+0x4=0 */
+#define PSX_FN_G_800AD348 0x800AD348u
+#define func_800AD348 G_800AD348  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD450 0x800AD450u
+#define func_800AD450 G_800AD450  /* alias */
+
+/* guessed: 9 instructions; reads a1; calls 0x8003922C */
+#define PSX_FN_G_800AD458 0x800AD458u
+#define func_800AD458 G_800AD458  /* alias */
+
+/* guessed: 39 instructions; reads a1; calls 0x8003A7C0, 0x8003A7C0(a1=12), 0x8003AA98; stores a1+0xFE=15, a1+0xFC=273 */
+#define PSX_FN_G_800AD47C 0x800AD47Cu
+#define func_800AD47C G_800AD47C  /* alias */
+
+/* guessed: 68 instructions; reads a1; calls 0x8003A7C0(a1=40,a2=-2457,a3=400), 0x8003A7C0(a1=57,a2=81,a3=400), 0x8003A7C0(a1=40,a2=327,a3=400), 0x8003A7C0(a1=61,a2=655,a3=400), 0x8003AA38 x2, 0x8003AA98(a3=1000) */
+#define PSX_FN_G_800AD518 0x800AD518u
+#define func_800AD518 G_800AD518  /* alias */
+
+/* guessed: 36 instructions; reads a1; calls 0x8004A09C, 0x8003A7C0(a3=150) */
+#define PSX_FN_G_800AD628 0x800AD628u
+#define func_800AD628 G_800AD628  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD6B8 0x800AD6B8u
+#define func_800AD6B8 G_800AD6B8  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD6C0 0x800AD6C0u
+#define func_800AD6C0 G_800AD6C0  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD6C8 0x800AD6C8u
+#define func_800AD6C8 G_800AD6C8  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD6D0 0x800AD6D0u
+#define func_800AD6D0 G_800AD6D0  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800AD6D8 0x800AD6D8u
+#define func_800AD6D8 G_800AD6D8  /* alias */
+
+/* guessed: 46 instructions; reads a0, a1; calls HeapAlloc(a0=2340), 0x8004A5A0(a0=1), 0x800AA254; 1 loop(s); stores a1+0x104 */
+#define PSX_FN_G_800AD6E0 0x800AD6E0u
+#define func_800AD6E0 G_800AD6E0  /* alias */
+
+/* guessed: 42 instructions; reads a0; calls RacerEffectFind(a1=19), RacerEffectAttach(a1=19) */
+#define PSX_FN_G_800AF864 0x800AF864u
+#define func_800AF864 G_800AF864  /* alias */
+
+/* guessed: 31 instructions; reads a0; calls RacerEffectAttach(a1=16), 0x8003AA98(a3=500) */
+#define PSX_FN_G_800AF90C 0x800AF90Cu
+#define func_800AF90C G_800AF90C  /* alias */
+
+/* guessed: 35 instructions; reads a0; calls RacerEffectFind(a1=20), RacerEffectAttach(a1=20) */
+#define PSX_FN_G_800AF988 0x800AF988u
+#define func_800AF988 G_800AF988  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls RacerEffectAttach(a1=18), 0x8003AA98(a3=1000) */
+#define PSX_FN_G_800AFA14 0x800AFA14u
+#define func_800AFA14 G_800AFA14  /* alias */
+
+/* guessed: 32 instructions; reads a0; calls RacerEffectAttach(a1=17), 0x8003AA98(a3=500) */
+#define PSX_FN_G_800AFA9C 0x800AFA9Cu
+#define func_800AFA9C G_800AFA9C  /* alias */
+
+/* guessed: 27 instructions; reads a0, a1; reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a0+0x160=155, a1+0x10C=0 */
+#define PSX_FN_G_800AFB1C 0x800AFB1Cu
+#define func_800AFB1C G_800AFB1C  /* alias */
+
+/* guessed: 83 instructions; reads a0, a1; calls 0x800313C4(a0=3,a1=9), 0x800398D4(a2=16383); reads 0x800BDDB4; stores a0+0x17C, a1+0x10C */
+#define PSX_FN_G_800AFB88 0x800AFB88u
+#define func_800AFB88 G_800AFB88  /* alias */
+
+/* guessed: 35 instructions; reads a0; calls 0x8003AA98(a3=400), 0x800398D4(a1=1,a2=16383); stores a0+0x10C=3, a0+0x4=400 */
+#define PSX_FN_G_800AFCD4 0x800AFCD4u
+#define func_800AFCD4 G_800AFCD4  /* alias */
 
 /* confirmed: (racer, effect) when it is the racer's effect: unlink, locomotion 0, radius +0x160 back to race setting 21 */
 #define PSX_FN_SizeEffectEnd 0x800AFD60u
@@ -1160,6 +3988,10 @@
 #define PSX_FN_RacerSetConfused2 0x800AFDB8u
 #define func_800AFDB8 RacerSetConfused2  /* alias */
 
+/* guessed: 57 instructions; reads a0, a1; calls 0x800390B0(a2=2), 0x8004A09C, 0x800A53C8(a1=245,a2=13) */
+#define PSX_FN_G_800AFDD8 0x800AFDD8u
+#define func_800AFDD8 G_800AFDD8  /* alias */
+
 /* confirmed: (effect) colour fade to black in 250 ms (0x8003AA98), lifetime +4 = 250 */
 #define PSX_FN_EffectFadeOut250 0x800AFEBCu
 #define func_800AFEBC EffectFadeOut250  /* alias */
@@ -1167,6 +3999,10 @@
 /* confirmed: (racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0 */
 #define PSX_FN_ConfusedEffectEnd 0x800AFF10u
 #define func_800AFF10 ConfusedEffectEnd  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls 0x80039808(a1=16383,a2=&0x800C1318), InstanceShow(a2=&0x800C1318,a3=&0x800C0000), AnimPlay(a1=23,a3=25); reads 0x800BDDB4; writes 0x800C1318, 0x800C132E, 0x800C132F; stores a0+0x17C */
+#define PSX_FN_G_800AFF44 0x800AFF44u
+#define func_800AFF44 G_800AFF44  /* alias */
 
 /* confirmed: (racer) locomotion state 8 (floating) and model flag 0x10: power-up effect callback */
 #define PSX_FN_FloatEffectStart 0x800AFFBCu
@@ -1176,9 +4012,25 @@
 #define PSX_FN_EffectFadeOut500 0x800AFFE4u
 #define func_800AFFE4 EffectFadeOut500  /* alias */
 
+/* guessed: 28 instructions; reads a0; calls InstanceHide, 0x80039894, AnimPlay(a1=5,a3=25), 0x80024D38; stores a0+0x17C=0 */
+#define PSX_FN_G_800B0038 0x800B0038u
+#define func_800B0038 G_800B0038  /* alias */
+
+/* guessed: 68 instructions; reads a0, a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), 0x800268A8(a1=1024,a2=2048), 0x8003A7C0(a1=40,a2=9216,a3=300); stores a1+0x104, a0+0x17C=9 */
+#define PSX_FN_G_800B00A8 0x800B00A8u
+#define func_800B00A8 G_800B00A8  /* alias */
+
 /* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms, 0x8003A7C0), lifetime 300 */
 #define PSX_FN_EffectGrow300 0x800B01B8u
 #define func_800B01B8 EffectGrow300  /* alias */
+
+/* guessed: 78 instructions; reads a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), InstanceHide, 0x80026910(a1=40), 0x800268A8(a1=1024,a2=2048) */
+#define PSX_FN_G_800B020C 0x800B020Cu
+#define func_800B020C G_800B020C  /* alias */
+
+/* guessed: 50 instructions; reads a0, a1; calls 0x8003917C(a1=60), 0x8003A7C0(a2=409,a3=327), 0x80039808(a1=16383,a3=&0x800C1318); reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a1+0x104, a1+0x108=0 */
+#define PSX_FN_G_800B0344 0x800B0344u
+#define func_800B0344 G_800B0344  /* alias */
 
 /* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327 */
 #define PSX_FN_EffectGrow327 0x800B040Cu
@@ -1504,6 +4356,14 @@
 #define PSX_FN_RaceCameraShake 0x800B3C20u
 #define func_800B3C20 RaceCameraShake  /* alias */
 
+/* guessed: 39 instructions; reads a0, a1; 1 switch(es) through a jump table; stores a0+0x2A0 */
+#define PSX_FN_G_800B3C60 0x800B3C60u
+#define func_800B3C60 G_800B3C60  /* alias */
+
+/* guessed: 11 instructions; reads a2; stores a2+0x2A0 */
+#define PSX_FN_G_800B3CFC 0x800B3CFCu
+#define func_800B3CFC G_800B3CFC  /* alias */
+
 /* confirmed: (racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md) */
 #define PSX_FN_RacerItemGive 0x800B3DA4u
 #define func_800B3DA4 RacerItemGive  /* alias */
@@ -1511,6 +4371,10 @@
 /* confirmed: (racer) ends the active power-up and removes its effect */
 #define PSX_FN_RacerItemEnd 0x800B497Cu
 #define func_800B497C RacerItemEnd  /* alias */
+
+/* guessed: 78 instructions; reads a0, a1, a2; calls 0x800B4C54 x2 */
+#define PSX_FN_G_800B4B1C 0x800B4B1Cu
+#define func_800B4B1C G_800B4B1C  /* alias */
 
 /* confirmed: (racer...): attack record -> duration/start (+0x294/+0x290), charges minus level, state 1 held or 2 instant (calls racer +0x2B0) */
 #define PSX_FN_AttackStart 0x800B5434u
@@ -1520,6 +4384,10 @@
 #define PSX_FN_AttackTargets 0x800B56BCu
 #define func_800B56BC AttackTargets  /* alias */
 
+/* guessed: 78 instructions; calls SoundPlay(a2=22,a3=1), SoundPlay(a2=23,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68 */
+#define PSX_FN_G_800B6530 0x800B6530u
+#define func_800B6530 G_800B6530  /* alias */
+
 /* confirmed: from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A) */
 #define PSX_FN_HudTargetMarkers 0x800B6668u
 #define func_800B6668 HudTargetMarkers  /* alias */
@@ -1527,6 +4395,18 @@
 /* confirmed: (racer) -> power-up record (0x800BF0F8 + 24 * type) or charge attack record 0x800BF170 + char*176 + variant*88 + (level-1)*20 */
 #define PSX_FN_RacerAttackRecord 0x800B6FA4u
 #define func_800B6FA4 RacerAttackRecord  /* alias */
+
+/* guessed: 38 instructions; reads a0; calls 0x8004A09C, 0x800B3C60 x2, 0x800B4B1C x2 */
+#define PSX_FN_G_800B7068 0x800B7068u
+#define func_800B7068 G_800B7068  /* alias */
+
+/* guessed: 41 instructions; reads a0, a1, a2; calls PadAction(a1=14,a2=1), PadAction(a1=15,a2=1); stores a2+0x0, a1+0x0 */
+#define PSX_FN_G_800B7100 0x800B7100u
+#define func_800B7100 G_800B7100  /* alias */
+
+/* guessed: 27 instructions; reads a0; 1 call(s) through a pointer; stores a0+0x2AC */
+#define PSX_FN_G_800B71A4 0x800B71A4u
+#define func_800B71A4 G_800B71A4  /* alias */
 
 /* confirmed: per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared */
 #define PSX_FN_TargetMarksAge 0x800B7210u
@@ -1544,9 +4424,37 @@
 #define PSX_FN_State10Exit 0x800B7610u
 #define func_800B7610 State10Exit  /* alias */
 
+/* guessed: 58 instructions; reads a0, a1; reads 0x800BF9B0, 0x800BF9B4 */
+#define PSX_FN_G_800B7660 0x800B7660u
+#define func_800B7660 G_800B7660  /* alias */
+
+/* guessed: 47 instructions; calls 0x8004A048; reads 0x800BF9B0, 0x800BF9B4 */
+#define PSX_FN_G_800B7748 0x800B7748u
+#define func_800B7748 G_800B7748  /* alias */
+
+/* guessed: 7 instructions; reads a0 */
+#define PSX_FN_G_800B7804 0x800B7804u
+#define func_800B7804 G_800B7804  /* alias */
+
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
 #define func_800B78DC RacerSetupAfterCreate  /* alias */
+
+/* guessed: 81 instructions; reads a0; calls 0x800B7804, 0x800B7748, 0x800260E8, ModelSetMeshFlags, 0x80036A48; reads state+0x4, 0x800BF9B0, 0x800BF9B4; stores a0+0x238=2147483647 */
+#define PSX_FN_G_800B7D6C 0x800B7D6Cu
+#define func_800B7D6C G_800B7D6C  /* alias */
+
+/* guessed: 47 instructions; reads a0, a1, a2; reads 0x80079278; writes state+0x20, 0x800BF9B0, 0x800BF9B4, 0x800BF9B8; stores a0+0x4, a0+0x0=0, a0+0x2, a1+0x0=0, a1+0x4 */
+#define PSX_FN_G_800B7EB0 0x800B7EB0u
+#define func_800B7EB0 G_800B7EB0  /* alias */
+
+/* guessed: 14 instructions; reads 0x800BF9B0, 0x800BF9B4 */
+#define PSX_FN_G_800B7F6C 0x800B7F6Cu
+#define func_800B7F6C G_800B7F6C  /* alias */
+
+/* guessed: 63 instructions; reads a0; calls 0x80038EE0, 0x800992D0, 0x8009A638, 0x8009AB24, 0x80098E64; 1 loop(s); reads racers[] */
+#define PSX_FN_G_800B8060 0x800B8060u
+#define func_800B8060 G_800B8060  /* alias */
 
 /* confirmed: control state 7/8 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000 */
 #define PSX_FN_State7_8Enter 0x800B815Cu
@@ -1560,13 +4468,97 @@
 #define PSX_FN_State7_8Exit 0x800B8238u
 #define func_800B8238 State7_8Exit  /* alias */
 
+/* guessed: 53 instructions; reads a0; calls ObjectAlloc(a0=13,a1=176), 0x800253A4(a0=12), FixDiv(a1=30), 0x800B8798; writes 0x800702E0 */
+#define PSX_FN_G_800B86C4 0x800B86C4u
+#define func_800B86C4 G_800B86C4  /* alias */
+
+/* guessed: 42 instructions; reads a0; calls CameraPresetGet, CameraPresetSelect, 0x800283D8; stores a0+0xA8=500, a0+0xAC */
+#define PSX_FN_G_800B8798 0x800B8798u
+#define func_800B8798 G_800B8798  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls 0x800285B4, CameraPresetSetTarget(a0=7,a1=500,a2=&0x80068D3C), CameraPresetSetTargetPos(a0=7,a1=500,a2=&0x80068D3C) */
+#define PSX_FN_G_800B8840 0x800B8840u
+#define func_800B8840 G_800B8840  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls ObjectAlloc(a0=22,a1=124) */
+#define PSX_FN_G_800B8940 0x800B8940u
+#define func_800B8940 G_800B8940  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800B89C8 0x800B89C8u
+#define func_800B89C8 G_800B89C8  /* alias */
+
 /* confirmed: moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut */
 #define PSX_FN_RacerObjectPushes 0x800B89D0u
 #define func_800B89D0 RacerObjectPushes  /* alias */
 
+/* guessed: 89 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=8), 0x80023C1C, ModelSetDepthBias, 0x800B9074 */
+#define PSX_FN_G_800B8F10 0x800B8F10u
+#define func_800B8F10 G_800B8F10  /* alias */
+
+/* guessed: 78 instructions; reads a0; calls 0x800283D8, 0x80045F9C, SoundPlayAt(a3=128), 0x800268A8, AnimPlay(a2=1,a3=25); reads 0x80065288; stores a0+0x96=0, a0+0x9A */
+#define PSX_FN_G_800B9074 0x800B9074u
+#define func_800B9074 G_800B9074  /* alias */
+
+/* guessed: 19 instructions; reads a0; calls 0x800269CC, 0x8004AE44, 0x80045F9C */
+#define PSX_FN_G_800B91AC 0x800B91ACu
+#define func_800B91AC G_800B91AC  /* alias */
+
+/* guessed: 50 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F64, 0x80064F68 */
+#define PSX_FN_G_800B91F8 0x800B91F8u
+#define func_800B91F8 G_800B91F8  /* alias */
+
 /* confirmed: (kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20) */
 #define PSX_FN_ObjectAlloc 0x800B92C0u
 #define func_800B92C0 ObjectAlloc  /* alias */
+
+/* guessed: 25 instructions; reads a0, a1; stores a0+0x14, a0+0x16, a0+0x18, a0+0x19, a0+0x1A, a0+0x1B */
+#define PSX_FN_G_800B932C 0x800B932Cu
+#define func_800B932C G_800B932C  /* alias */
+
+/* guessed: 54 instructions; reads a0, a1, a2, a3; stores a0+0x58 */
+#define PSX_FN_G_800B9E08 0x800B9E08u
+#define func_800B9E08 G_800B9E08  /* alias */
+
+/* guessed: 87 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1); 1 loop(s); stores a0+0x5C=0, a0+0x50, a0+0x58 */
+#define PSX_FN_G_800BA0FC 0x800BA0FCu
+#define func_800BA0FC G_800BA0FC  /* alias */
+
+/* guessed: 89 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1); 1 loop(s); stores a0+0x5C=1, a0+0x50, a0+0x58 */
+#define PSX_FN_G_800BA258 0x800BA258u
+#define func_800BA258 G_800BA258  /* alias */
+
+/* guessed: 51 instructions; reads a0, a3; calls ObjectAlloc(a0=14,a1=96), 0x8004A09C, 0x8004A5A0(a0=1) */
+#define PSX_FN_G_800BA3BC 0x800BA3BCu
+#define func_800BA3BC G_800BA3BC  /* alias */
+
+/* guessed: 48 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer */
+#define PSX_FN_G_800BA488 0x800BA488u
+#define func_800BA488 G_800BA488  /* alias */
+
+/* guessed: 40 instructions; reads a0, a3; calls 0x8004A09C, 0x8004A5A0(a0=1); stores a0+0x4C, a0+0x50=0, a0+0x58=0 */
+#define PSX_FN_G_800BA548 0x800BA548u
+#define func_800BA548 G_800BA548  /* alias */
+
+/* guessed: 76 instructions; reads a0, a3; calls ObjectAlloc(a0=17,a1=104), 0x8004A5A0(a0=1); 2 loop(s) */
+#define PSX_FN_G_800BA5E8 0x800BA5E8u
+#define func_800BA5E8 G_800BA5E8  /* alias */
+
+/* guessed: 45 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer */
+#define PSX_FN_G_800BA718 0x800BA718u
+#define func_800BA718 G_800BA718  /* alias */
+
+/* guessed: 17 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x50 */
+#define PSX_FN_G_800BA7CC 0x800BA7CCu
+#define func_800BA7CC G_800BA7CC  /* alias */
+
+/* guessed: 54 instructions; reads a0, a1; calls 0x8004A5A0(a0=1) x2; 1 loop(s); stores a0+0x50 */
+#define PSX_FN_G_800BA810 0x800BA810u
+#define func_800BA810 G_800BA810  /* alias */
+
+/* guessed: 73 instructions; reads a0; calls ObjectAlloc(a0=11,a1=108), 0x8005125C(a0=1), 0x8004A09C, 0x800253A4(a0=11); 1 call(s) through a pointer */
+#define PSX_FN_G_800BA8E8 0x800BA8E8u
+#define func_800BA8E8 G_800BA8E8  /* alias */
 
 /* confirmed: race object type 3, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
 #define PSX_FN_RaceObjType3Draw 0x800BAA0Cu
@@ -1660,17 +4652,77 @@
 #define PSX_FN_RaceObjType6Destroy 0x800BB504u
 #define func_800BB504 RaceObjType6Destroy  /* alias */
 
+/* guessed: 2 instructions; reads a0 */
+#define PSX_FN_G_800BB538 0x800BB538u
+#define func_800BB538 G_800BB538  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800BB540 0x800BB540u
+#define func_800BB540 G_800BB540  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800BB548 0x800BB548u
+#define func_800BB548 G_800BB548  /* alias */
+
 /* confirmed: (record) circuit object kind 50: ObjectAlloc(50, 96), keeps the record (+0x4C), position from record +0..+4, init 0x800BB5B4; returns the next record (+12) */
 #define PSX_FN_ObjCreateKind50 0x800BB550u
 #define func_800BB550 ObjCreateKind50  /* alias */
+
+/* guessed: 48 instructions; reads a0; calls 0x80045F9C, SoundPlayAt(a3=128); reads 0x80065288 */
+#define PSX_FN_G_800BB5B4 0x800BB5B4u
+#define func_800BB5B4 G_800BB5B4  /* alias */
+
+/* guessed: 13 instructions; reads a0; calls 0x80045F9C, 0x8004AE44 */
+#define PSX_FN_G_800BB674 0x800BB674u
+#define func_800BB674 G_800BB674  /* alias */
+
+/* guessed: 62 instructions; reads a0; calls 0x8004DF44 x3; stores a0+0x70=0 */
+#define PSX_FN_G_800BB6A8 0x800BB6A8u
+#define func_800BB6A8 G_800BB6A8  /* alias */
+
+/* guessed: 38 instructions; reads a0; calls ObjectAlloc(a0=32,a1=124), 0x80048A54 x2, 0x800BB838 */
+#define PSX_FN_G_800BB7A0 0x800BB7A0u
+#define func_800BB7A0 G_800BB7A0  /* alias */
+
+/* guessed: 41 instructions; reads a0; calls 0x80048AE8 x2, 0x8004DF44 x2; stores a0+0x78=0, a0+0x70=0, a0+0x74 */
+#define PSX_FN_G_800BB838 0x800BB838u
+#define func_800BB838 G_800BB838  /* alias */
+
+/* guessed: 73 instructions; reads a0, a1; calls FixMul x3, FixMul(a0=8192), 0x80034B88; reads state+0x4; stores a0+0x38, a0+0x14, a0+0x18, a0+0x1C, a0+0x10, a0+0x0=3, a0+0x3C=1 */
+#define PSX_FN_G_800BBAA0 0x800BBAA0u
+#define func_800BBAA0 G_800BBAA0  /* alias */
+
+/* guessed: 58 instructions; reads a0, a1, a2; calls 0x80034B88 */
+#define PSX_FN_G_800BBBC4 0x800BBBC4u
+#define func_800BBBC4 G_800BBBC4  /* alias */
 
 /* confirmed: (record) circuit object kind 62: ObjectAlloc(62, 80), record at +0x4C, init 0x800BBDC0; returns record + 4 */
 #define PSX_FN_ObjCreateKind62 0x800BBCC8u
 #define func_800BBCC8 ObjCreateKind62  /* alias */
 
+/* guessed: 46 instructions; reads a0; calls 0x800242D8(a0=5), 0x800242D8(a0=52); stores a0+0x10=1, a0+0x24 */
+#define PSX_FN_G_800BBD08 0x800BBD08u
+#define func_800BBD08 G_800BBD08  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800BBDC0 0x800BBDC0u
+#define func_800BBDC0 G_800BBDC0  /* alias */
+
+/* guessed: 90 instructions; reads a0; calls SoundPlayAt, 0x8004A09C x2; reads 0x80065288; stores a0+0x58=0 */
+#define PSX_FN_G_800BBDC8 0x800BBDC8u
+#define func_800BBDC8 G_800BBDC8  /* alias */
+
 /* confirmed: (record) kind 29: ObjectAlloc(29, 92), record +0x4C, +0x54 = record +12, init 0x800BBF7C; returns record + 16 */
 #define PSX_FN_ObjCreateKind29 0x800BBF30u
 #define func_800BBF30 ObjCreateKind29  /* alias */
+
+/* guessed: 71 instructions; reads a0; calls ObjectExpire, 0x800313C4(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 */
+#define PSX_FN_G_800BBF7C 0x800BBF7Cu
+#define func_800BBF7C G_800BBF7C  /* alias */
+
+/* guessed: 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), 0x8001B2B4(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 */
+#define PSX_FN_G_800BC098 0x800BC098u
+#define func_800BC098 G_800BC098  /* alias */
 
 /* confirmed: (record) kind 61: ObjectAlloc(61, 88), record +0x4C, init 0x800BC3EC; returns record + 12 */
 #define PSX_FN_ObjCreateKind61 0x800BC3B0u
@@ -1680,13 +4732,121 @@
 #define PSX_FN_ObjCreateKind36 0x800BC3F8u
 #define func_800BC3F8 ObjCreateKind36  /* alias */
 
+/* guessed: 23 instructions; reads a0; calls 0x8004DEE4, 0x8004DBD8, 0x8004DF44, 0x8004DE84 */
+#define PSX_FN_G_800BC45C 0x800BC45Cu
+#define func_800BC45C G_800BC45C  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_G_800BC4B8 0x800BC4B8u
+#define func_800BC4B8 G_800BC4B8  /* alias */
+
+/* guessed: 51 instructions; reads a0; calls 0x80024140, 0x80024238(a1=76), ObjectAlloc(a0=4), 0x80023C1C */
+#define PSX_FN_G_800BC4C0 0x800BC4C0u
+#define func_800BC4C0 G_800BC4C0  /* alias */
+
+/* guessed: 29 instructions; reads a0; calls 0x80023990, InstanceSetPosition, 0x800268A8; stores a0+0x30=0, a0+0x38 */
+#define PSX_FN_G_800BC58C 0x800BC58Cu
+#define func_800BC58C G_800BC58C  /* alias */
+
 /* confirmed: (record) kind 1: ObjectAlloc(1, 80), record +0x4C, init 0x800BC744; returns record + 8 */
 #define PSX_FN_ObjCreateKind1 0x800BC600u
 #define func_800BC600 ObjCreateKind1  /* alias */
 
+/* guessed: 66 instructions; reads a0; calls FixMul x2, 0x80038A54; 1 loop(s); reads state+0x4, racers[] */
+#define PSX_FN_G_800BC63C 0x800BC63Cu
+#define func_800BC63C G_800BC63C  /* alias */
+
+/* guessed: 41 instructions; reads a0; calls ObjectAlloc(a0=53,a1=148), 0x800B932C, 0x800BC8AC */
+#define PSX_FN_G_800BC750 0x800BC750u
+#define func_800BC750 G_800BC750  /* alias */
+
+/* guessed: 46 instructions; reads a0; calls 0x800BC8AC; stores a0+0x88, a0+0x91, a0+0x90, a0+0x92, a0+0x8C */
+#define PSX_FN_G_800BC7F4 0x800BC7F4u
+#define func_800BC7F4 G_800BC7F4  /* alias */
+
+/* guessed: 33 instructions; reads a0; calls 0x8004A09C; stores a0+0x8C=8, a0+0x90=40, a0+0x91=40, a0+0x92=40, a0+0x93=130, a0+0x88 */
+#define PSX_FN_G_800BC8AC 0x800BC8ACu
+#define func_800BC8AC G_800BC8AC  /* alias */
+
+/* guessed: 22 instructions; reads a0; calls 0x8001B2B4(a2=-4) */
+#define PSX_FN_G_800BC930 0x800BC930u
+#define func_800BC930 G_800BC930  /* alias */
+
+/* guessed: 31 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=54), 0x80023C1C, 0x800BCAA4 */
+#define PSX_FN_G_800BC988 0x800BC988u
+#define func_800BC988 G_800BC988  /* alias */
+
+/* guessed: 40 instructions; reads a0; calls CameraPresetTargetGet x2, InstanceMove; stores a0+0x5C=0, a0+0x50, a0+0x54, a0+0x58 */
+#define PSX_FN_G_800BCA04 0x800BCA04u
+#define func_800BCA04 G_800BCA04  /* alias */
+
+/* guessed: 23 instructions; reads a0; calls InstanceSetPosition, 0x80026910; stores a0+0x5C=1 */
+#define PSX_FN_G_800BCAA4 0x800BCAA4u
+#define func_800BCAA4 G_800BCAA4  /* alias */
+
+/* guessed: 27 instructions; reads a0; calls ObjectAlloc(a0=44), 0x800B932C, 0x800BCC10; writes 0x800C1348 */
+#define PSX_FN_G_800BCB00 0x800BCB00u
+#define func_800BCB00 G_800BCB00  /* alias */
+
+/* guessed: 39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s) */
+#define PSX_FN_G_800BCB74 0x800BCB74u
+#define func_800BCB74 G_800BCB74  /* alias */
+
+/* guessed: 17 instructions; reads a0; 1 loop(s) */
+#define PSX_FN_G_800BCC10 0x800BCC10u
+#define func_800BCC10 G_800BCC10  /* alias */
+
+/* guessed: 34 instructions; reads a0; calls 0x800BCDA4; 1 loop(s) */
+#define PSX_FN_G_800BCD1C 0x800BCD1Cu
+#define func_800BCD1C G_800BCD1C  /* alias */
+
+/* guessed: 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, 0x8001B2B4(a2=4) */
+#define PSX_FN_G_800BCDA4 0x800BCDA4u
+#define func_800BCDA4 G_800BCDA4  /* alias */
+
+/* guessed: 31 instructions; reads a0; calls FixMul(a1=16384); reads 0x80064F6C; stores a0+0x18, a0+0x1C=-1 */
+#define PSX_FN_G_800BCE14 0x800BCE14u
+#define func_800BCE14 G_800BCE14  /* alias */
+
+/* guessed: 53 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=42), 0x80023C1C, 0x800268F0, 0x800BD13C(a1=-175); reads 0x800180D6, 0x800188D6 */
+#define PSX_FN_G_800BD068 0x800BD068u
+#define func_800BD068 G_800BD068  /* alias */
+
+/* guessed: 23 instructions; reads a0; calls InstanceSetPosition, AnimPlay(a2=1,a3=25); stores a0+0x50=0, a0+0x52=1 */
+#define PSX_FN_G_800BD13C 0x800BD13Cu
+#define func_800BD13C G_800BD13C  /* alias */
+
+/* guessed: 82 instructions; reads a0; calls FixDiv, FixMul(a0=327), FixMul, 0x8004A09C; 1 loop(s); reads 0x80079270; stores a0+0x84, a0+0x7E */
+#define PSX_FN_G_800BD198 0x800BD198u
+#define func_800BD198 G_800BD198  /* alias */
+
+/* guessed: 39 instructions; reads a0; 1 loop(s); stores a0+0x70, a0+0x74, a0+0x84=81, a0+0x7C=1024, a0+0x7E=0, a0+0x80=0, a0+0x82=0, a0+0x83=0, a0+0x78 */
+#define PSX_FN_G_800BD2E0 0x800BD2E0u
+#define func_800BD2E0 G_800BD2E0  /* alias */
+
+/* guessed: 30 instructions; reads a0; calls ObjectAlloc(a0=64,a1=172), 0x800B932C, 0x800BD2E0; 1 loop(s) */
+#define PSX_FN_G_800BD37C 0x800BD37Cu
+#define func_800BD37C G_800BD37C  /* alias */
+
+/* guessed: 27 instructions; reads a0; calls 0x8001B2B4(a2=-6); 1 loop(s) */
+#define PSX_FN_G_800BD3F4 0x800BD3F4u
+#define func_800BD3F4 G_800BD3F4  /* alias */
+
 /* confirmed: (record) kind 65: ObjectAlloc(65, 84), record +0x4C, colour bytes 0-2 to 0x80048864, init 0x800BD514; returns record + 4 */
 #define PSX_FN_ObjCreateKind65 0x800BD460u
 #define func_800BD460 ObjCreateKind65  /* alias */
+
+/* guessed: 22 instructions; reads a0; calls 0x8003419C, 0x80048864; stores a0+0x50=1 */
+#define PSX_FN_G_800BD4BC 0x800BD4BCu
+#define func_800BD4BC G_800BD4BC  /* alias */
+
+/* guessed: 2 instructions; reads a0; stores a0+0x50=0 */
+#define PSX_FN_G_800BD514 0x800BD514u
+#define func_800BD514 G_800BD514  /* alias */
+
+/* guessed: 53 instructions; reads a0; calls 0x80020FAC, 0x8001B2B4(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC */
+#define PSX_FN_G_800BD528 0x800BD528u
+#define func_800BD528 G_800BD528  /* alias */
 
 /* confirmed: (record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8 */
 #define PSX_FN_ObjCreateKind66 0x800BD5FCu
@@ -1696,6 +4856,190 @@
 #define PSX_FN_ObjCreateKind67 0x800BD7DCu
 #define func_800BD7DC ObjCreateKind67  /* alias */
 
+/* guessed: 2 instructions */
+#define PSX_FN_G_800BD840 0x800BD840u
+#define func_800BD840 G_800BD840  /* alias */
+
+/* guessed: 43 instructions; reads a1; calls 0x80053540, 0x8003C570(a0=&0x80068A80,a1=&0x800C5274), 0x8003AE68(a0=&0x80068A80,a1=&0x800CA4E8), 0x800C4678(a0=&0x80068A80,a1=&0x800CA4E8), 0x8003419C(a0=&0x80068A80,a1=&0x800CA4E8), 0x8002E7E0(a0=1,a1=&0x800CA4E8), 0x8002E7E0(a1=&0x800CA4E8), 0x8006170C; writes 0x800C5298 */
+#define PSX_FN_RS_800C1D68 0x800C1D68u
+#define func_800C1D68 RS_800C1D68  /* alias */
+
+/* guessed: 77 instructions; reads a0; calls 0x80051ED0 x2; reads 0x800C5284, 0x800C52CC */
+#define PSX_FN_RS_800C21C8 0x800C21C8u
+#define func_800C21C8 RS_800C21C8  /* alias */
+
+/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x800C86BC), 0x80052D04(a0=&0x800C86BC) */
+#define PSX_FN_PR_800C21EC 0x800C21ECu
+#define func_800C21EC PR_800C21EC  /* alias */
+
+/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
+#define PSX_FN_PR_800C2238 0x800C2238u
+#define func_800C2238 PR_800C2238  /* alias */
+
+/* guessed: 30 instructions; calls 0x800499E0 x3, 0x80054B1C, 0x8003C804(a0=&0x800C8698,a1=&0x00FF0000); reads 0x800C10B4, 0x800C10B8, 0x800C8858; writes 0x800C85F0 */
+#define PSX_FN_PR_800C226C 0x800C226Cu
+#define func_800C226C PR_800C226C  /* alias */
+
+/* guessed: 44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2 */
+#define PSX_FN_PR_800C22E4 0x800C22E4u
+#define func_800C22E4 PR_800C22E4  /* alias */
+
+/* guessed: 32 instructions; calls 0x800C1EC0, CircuitCharacterSet, 0x8002BF70(a2=&0x80078710), 0x8002BF70(a0=&0x800C1BA4,a2=&0x800682B4); reads state+0x4, state+0xC, state+0x1A4, 0x800682C4 */
+#define PSX_FN_PR_800C2394 0x800C2394u
+#define func_800C2394 PR_800C2394  /* alias */
+
+/* guessed: 2 instructions */
+#define PSX_FN_PR_800C2414 0x800C2414u
+#define func_800C2414 PR_800C2414  /* alias */
+
+/* guessed: 77 instructions; reads a0, a1; calls 0x800C8404, 0x8002C0B4(a0=1), 0x80034418, 0x80035DD4, 0x80039808(a1=2047), 0x80039988, 0x800478A4(a0=2,a1=1), CircuitLoad, StateMachineRequest(a3=2), 0x80045B74; 1 loop(s); reads state+0x4, racers[], 0x800C86A8, 0x800C8878 */
+#define PSX_FN_PR_800C241C 0x800C241Cu
+#define func_800C241C PR_800C241C  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC */
+#define PSX_FN_PR_800C2550 0x800C2550u
+#define func_800C2550 PR_800C2550  /* alias */
+
+/* guessed: 32 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x8002A69C, 0x8002A79C, StateMachineRequest(a3=2), 0x80053540(a0=&0x800C86BC), 0x800C64A8(a0=&0x800C0D78), 0x80045B74 */
+#define PSX_FN_PR_800C2570 0x800C2570u
+#define func_800C2570 PR_800C2570  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
+#define PSX_FN_PR_800C25F0 0x800C25F0u
+#define func_800C25F0 PR_800C25F0  /* alias */
+
+/* guessed: 27 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x800C8384, StateMachineRequest(a3=2), 0x800C64A8, 0x80045B74 */
+#define PSX_FN_PR_800C2610 0x800C2610u
+#define func_800C2610 PR_800C2610  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
+#define PSX_FN_PR_800C267C 0x800C267Cu
+#define func_800C267C PR_800C267C  /* alias */
+
+/* guessed: 22 instructions; reads a0, a1; calls 0x800C64A8, StateMachineRequest(a3=2), 0x80045B74 */
+#define PSX_FN_PR_800C269C 0x800C269Cu
+#define func_800C269C PR_800C269C  /* alias */
+
+/* guessed: 83 instructions; reads a0; calls 0x80051ED0 x2; reads 0x800C5284, 0x800C52CC */
+#define PSX_FN_RS_800C26A8 0x800C26A8u
+#define func_800C26A8 RS_800C26A8  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
+#define PSX_FN_PR_800C26F4 0x800C26F4u
+#define func_800C26F4 PR_800C26F4  /* alias */
+
+/* guessed: 21 instructions; reads a0, a1; calls 0x800C678C, StateMachineRequest(a3=2), 0x80045B74 */
+#define PSX_FN_PR_800C2714 0x800C2714u
+#define func_800C2714 PR_800C2714  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC */
+#define PSX_FN_PR_800C2768 0x800C2768u
+#define func_800C2768 PR_800C2768  /* alias */
+
+/* guessed: 21 instructions; reads a0, a1; calls 0x800C6D70, StateMachineRequest(a3=2), 0x80045B74 */
+#define PSX_FN_PR_800C2788 0x800C2788u
+#define func_800C2788 PR_800C2788  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC */
+#define PSX_FN_PR_800C27DC 0x800C27DCu
+#define func_800C27DC PR_800C27DC  /* alias */
+
+/* guessed: 15 instructions; calls 0x800C7098, 0x800473B0, 0x80045B74 */
+#define PSX_FN_PR_800C27FC 0x800C27FCu
+#define func_800C27FC PR_800C27FC  /* alias */
+
+/* guessed: 8 instructions; calls 0x800C7CDC */
+#define PSX_FN_PR_800C2838 0x800C2838u
+#define func_800C2838 PR_800C2838  /* alias */
+
+/* guessed: 86 instructions; calls 0x8002CAB4(a0=&0x800C5398); reads state+0x4, 0x800C5284, 0x800C52CC; writes 0x800C5398, 0x800C539A, 0x800C539C, 0x800C539E, 0x800C53F0, 0x800CA730, 0x800CA732, 0x800CA734 ... */
+#define PSX_FN_RS_800C2A18 0x800C2A18u
+#define func_800C2A18 RS_800C2A18  /* alias */
+
+/* guessed: 88 instructions; reads a0; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x80079258, 0x800C5284, 0x800C52CC, 0x800C539A, 0x800C53E0 */
+#define PSX_FN_RS_800C2B70 0x800C2B70u
+#define func_800C2B70 RS_800C2B70  /* alias */
+
+/* guessed: 60 instructions; calls PlayerPort, 0x8002E8D4, 0x8004C82C(a1=&0x800C1BD8), 0x800C8514(a1=&0x800C1BD8), 0x80052974(a0=125), 0x8002F860, 0x8004C82C, 0x800C847C, 0x800C826C(a0=&0x800C8EE8); reads 0x80079258, 0x800C8788, 0x800C878C; writes 0x800C8EE8, 0x800C8EEC */
+#define PSX_FN_PR_800C2BC8 0x800C2BC8u
+#define func_800C2BC8 PR_800C2BC8  /* alias */
+
+/* guessed: 97 instructions; reads a0, a1; calls 0x8004A5A0(a0=1), FixMul(a0=4096), FixDiv(a1=4096), 0x8004A09C, SoundPlay(a3=1,a0=&0x800C86B0), 0x80046448(a2=1); reads state+0x3A9; stores a0+0x384, a0+0x320=-9; flags +0x320 cleared 0x8 */
+#define PSX_FN_PR_800C2CC0 0x800C2CC0u
+#define func_800C2CC0 PR_800C2CC0  /* alias */
+
+/* guessed: 93 instructions; reads a0; calls 0x800C27F4, 0x8002CCDC, OnePlayerRules, 0x8004A5A0, 0x8005146C(a1=&0x800C52D0,a3=&0x800C5388); reads state+0x4, 0x800C52CC, 0x800C538B, 0x800C538F; writes 0x800C5388, 0x800C538A, 0x800C538C, 0x800C538E */
+#define PSX_FN_RS_800C2CD0 0x800C2CD0u
+#define func_800C2CD0 RS_800C2CD0  /* alias */
+
+/* guessed: 88 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=1,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=1 */
+#define PSX_FN_PR_800C2E44 0x800C2E44u
+#define func_800C2E44 PR_800C2E44  /* alias */
+
+/* guessed: 87 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=3,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=3 */
+#define PSX_FN_PR_800C2FA4 0x800C2FA4u
+#define func_800C2FA4 PR_800C2FA4  /* alias */
+
+/* guessed: 88 instructions; reads a1; calls SoundPlay(a2=1,a0=&0x800C528C,a1=&0x800C5274), XaStop(a0=&0x800C528C,a1=&0x800C5274), OnePlayerRules(a0=&0x800C528C,a1=&0x800C5274), 0x80033FF0(a0=-1,a2=4096) x3, 0x800C1BA8(a0=3), 0x800479DC(a0=&0x800C528C), 0x800478A4(a0=1,a1=1,a3=1); reads state+0x8, state+0x14, state+0x3A9; writes state+0x12 */
+#define PSX_FN_RS_800C3634 0x800C3634u
+#define func_800C3634 RS_800C3634  /* alias */
+
+/* guessed: 36 instructions; reads a0; 1 loop(s) */
+#define PSX_FN_RS_800C3D60 0x800C3D60u
+#define func_800C3D60 RS_800C3D60  /* alias */
+
 /* confirmed: after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
 #define func_800C4930 BonusRoundCheck  /* alias */
+
+/* guessed: 92 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 2 loop(s); reads state+0x4, racers[], 0x800C8774; writes 0x800C88F4 */
+#define PSX_FN_PR_800C4980 0x800C4980u
+#define func_800C4980 PR_800C4980  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
+#define PSX_FN_RS_800C4A0C 0x800C4A0Cu
+#define func_800C4A0C RS_800C4A0C  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
+#define PSX_FN_RS_800C4A78 0x800C4A78u
+#define func_800C4A78 RS_800C4A78  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=1,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
+#define PSX_FN_RS_800C4AE4 0x800C4AE4u
+#define func_800C4AE4 RS_800C4AE4  /* alias */
+
+/* guessed: 78 instructions; reads a0, a1, a2, a3; reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
+#define PSX_FN_PR_800C4AF0 0x800C4AF0u
+#define func_800C4AF0 PR_800C4AF0  /* alias */
+
+/* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
+#define PSX_FN_RS_800C4B50 0x800C4B50u
+#define func_800C4B50 RS_800C4B50  /* alias */
+
+/* guessed: 61 instructions; calls 0x8004A09C x3, FixMul(a1=1000), FixMul x2, FixMul(a1=9000); 1 loop(s); writes 0x800C8EF0, 0x800C8EF4, 0x800C8EF8 */
+#define PSX_FN_PR_800C7EB0 0x800C7EB0u
+#define func_800C7EB0 PR_800C7EB0  /* alias */
+
+/* guessed: 70 instructions; reads a0; calls 0x8002CC6C(a0=4), 0x80051ED0 x2, 0x800519D4, 0x8002CAB4; reads 0x80079258, 0x800C86A8, 0x800C878E */
+#define PSX_FN_PR_800C826C 0x800C826Cu
+#define func_800C826C PR_800C826C  /* alias */
+
+/* guessed: 32 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 1 loop(s); writes 0x800C88F4 */
+#define PSX_FN_PR_800C8384 0x800C8384u
+#define func_800C8384 PR_800C8384  /* alias */
+
+/* guessed: 8 instructions; calls 0x800271F0(a0=1) */
+#define PSX_FN_PR_800C8404 0x800C8404u
+#define func_800C8404 PR_800C8404  /* alias */
+
+/* guessed: 7 instructions; reads a0, a1; writes 0x800C8770 */
+#define PSX_FN_PR_800C8424 0x800C8424u
+#define func_800C8424 PR_800C8424  /* alias */
+
+/* guessed: 15 instructions; reads a0, a1; calls CameraZoneSetCurrent */
+#define PSX_FN_PR_800C8440 0x800C8440u
+#define func_800C8440 PR_800C8440  /* alias */
+
+/* guessed: 38 instructions; reads a0, a1; calls 0x8002CC6C, 0x80053780; reads 0x80069910, 0x80079258, 0x800C8888; writes 0x800C8784, 0x800C878C */
+#define PSX_FN_PR_800C847C 0x800C847Cu
+#define func_800C847C PR_800C847C  /* alias */

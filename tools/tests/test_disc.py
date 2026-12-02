@@ -168,6 +168,20 @@ class Disc(unittest.TestCase):
         self.assertEqual(rows[0][1], 0x800A30E8)                 # RacerPlaceOnTrack
         self.assertEqual((rows[29][1], rows[29][3]), (0x800B17A4, 0x800B2918))
 
+    def test_describe_tool(self):
+        """describe.py reports the facts of functions read by hand (batches 20-22)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import describe
+        g = describe.Game(TRACK1)
+        t = describe.text(describe.describe(g, "GAME.BIN", 0x800B17A4))       # State29Enter
+        self.assertIn("AnimPlay(a1=24,a2=1,a3=25)", t)
+        self.assertIn("flags +0x31C set 0x1800000", t)
+        t = describe.text(describe.describe(g, "EXE", 0x8002710C))            # ModelSetShade
+        self.assertIn("NodeTreeWalk(a1=&0x80027190)", t)
+        t = describe.text(describe.describe(g, "GAME.BIN", 0x800948C4))
+        self.assertIn("stores a0+0x37C", t)                                   # through a copy of a0
+        self.assertIn("jump table", t)
+
     def test_circuit_music(self):
         """Every circuit's music (GAME.BIN table) is a channel that holds XA audio in its file:
         the sector subheaders (file 1, channel, submode audio) of MUSIC1/2.XA."""
