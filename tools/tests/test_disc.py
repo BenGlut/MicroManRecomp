@@ -170,6 +170,35 @@ class Disc(unittest.TestCase):
                     n += 1
         self.assertGreater(n, 10)
 
+    def test_character_parts_match_mesh_draw(self):
+        """Every part list of every .GC model walks with the record sizes of the game's mesh
+        drawer and ends on its FFFF FFFF marker; the exporter's sizes agree."""
+        for k, (size, _, _) in mm_model.KINDS.items():
+            self.assertEqual(mm_model.MESH_DRAW_KINDS[k][0], size)
+        parts = 0
+        for p, _, _ in disc()[1]:
+            if not p.endswith(".GC"):
+                continue
+            for e, blk in enumerate(mung.parse(read(p), p)["blocks"]):
+                data = blk[2]
+                if not any(c[0] == 2 for c in mung.data_chunks(data)):
+                    continue
+                P = mm_model.model_chunk(data)
+                table, _ = mm_model.part_table(data, P)
+                for off, pid, end in table:
+                    q = P + off
+                    while True:
+                        kind, n = struct.unpack_from("<HH", data, q)
+                        q += 4
+                        if (kind, n) == (0xFFFF, 0xFFFF):
+                            break
+                        with self.subTest(p, entry=e, part=pid):
+                            self.assertIn(kind, mm_model.MESH_DRAW_KINDS)
+                        q += n * mm_model.MESH_DRAW_KINDS[kind][0]
+                    self.assertLessEqual(q, P + end)
+                    parts += 1
+        self.assertGreater(parts, 100)
+
 
 @unittest.skipUnless(TRACK1 and os.path.exists(TRACK1), "the game's data track is not here")
 class Mods(unittest.TestCase):

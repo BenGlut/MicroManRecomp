@@ -26,10 +26,12 @@ RaceDraw 0x800A40E8                    (state row 2, draw)
                                          0x1F8002A0): transform, light, add to the OT
       pass 2: model list [0x80065048]    ModelListDraw 0x80026CD8
       pass 3: model list [0x80065044]    ModelListDraw 0x80026CD8
-                                           per instance: 0x80023628 (view matrix),
-                                           SkeletonUpdate 0x800202AC (recursive, bone
-                                           matrices; writes racer +0x45C..), ModelNodeDraw
-                                           0x8001FFD8 (recursive over the hierarchy, 47 GTE)
+                                           per list: CameraMatrixSet 0x80023628,
+                                           NodeTransformUpdate 0x8001FFD8 (world
+                                           matrices, culling; racer +0x45C..),
+                                           NodeLightsUpdate 0x800202AC, then
+                                           NodeTreeWalk + NodeDraw -> MeshDraw
+                                           0x8001EBC4 (`models.md`)
       0x8003977C                         after the models (shadows / effects?) (?)
     0x80039AA8                         a recursive list of 16-byte items (particles?) (?)
     0x80099CDC                         2D overlay: 0x8001B2B4 -> Sony GPU 0x80048D48/FAC
@@ -40,8 +42,8 @@ RaceDraw 0x800A40E8                    (state row 2, draw)
 ## What it means for "Reforged"
 
 - **Replacing a character model in the engine** (`plans/model-replacement.md`): the hook
-  points are `ModelListDraw` (one call per list) and `ModelNodeDraw` (per hierarchy node).
-  Bone matrices are ready after `SkeletonUpdate`, so a native renderer can read them
+  points are `ModelListDraw` (one call per list) and `NodeDraw` / `MeshDraw` (per node).
+  Bone matrices are ready after `NodeTransformUpdate`, so a native renderer can read them
   (racer +0x45C.. for racers) and skip the PSX polygons.
 - **Circuit rendering**: polygons are gathered per block and cell (`CellPolysCollect`) into
   the scratchpad, then transformed in bulk (`PolysTransform`). A modern renderer can take

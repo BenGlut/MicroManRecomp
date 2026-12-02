@@ -65,10 +65,11 @@ Only "understood" and above count as done.
 | 8 | Menus (state rows) and save data: card file, 512-byte header, 1080-byte slots at EXE 0x80065DBC, writer/reader in FRONTEND (`menus-save.md`) | 111 named, 70 understood |
 | 9 | Save profile mapped: 8 profiles, progress flags (5 modes x 12 characters x 48 circuits x 2 bits), best times, text checksum; unlock rules for characters 8-11, circuits 33-36, features 8-11 (`save-data.md`, tool `tools/re/save.py`) | 126 named, 84 understood |
 | 10 | Game modes named (VS, VS TEAMS, CHALLENGE, TIME-TRIAL, bonus round), human player count, bonus round draw, Challenge grid rules: why circuits 33-36 cannot be picked alone; unlocked card checked in game (`game-modes.md`) | 130 named, 86 understood |
+| 11 | Model drawing: node layout (scene graph, local/world matrices, flags), transform and cull pass, lighting pass, draw callback, `MeshDraw` with its 16 polygon kinds checked against every .GC part; two batch-7 names were swapped and are fixed (`models.md`) | 139 named, 94 understood |
 
-Ten batches are done (2026-12-02). Next, by value for "Reforged": go
+Eleven batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
-`ModelNodeDraw`), and start rewriting the understood functions in C (`workflows/decompilation.md`).
+`MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
 ## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
 

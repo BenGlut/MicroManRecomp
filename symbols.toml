@@ -1078,31 +1078,32 @@ note = "GTE transform/light of the gathered polygons, packets into the OT (sibli
 pc = 0x80026CD8
 name = "ModelListDraw"
 segment = "EXE"
-subsystem = "draw"
+subsystem = "drawing"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(list) per instance: view matrix 0x80023628, SkeletonUpdate, ModelNodeDraw"
+note = "(root): CameraMatrixSet, NodeTransformUpdate, NodeLightsUpdate, NodeTreeWalk(root, NodeDraw) (models.md)"
 
 [[func]]
 pc = 0x800202AC
-name = "SkeletonUpdate"
+name = "NodeLightsUpdate"
 segment = "EXE"
-subsystem = "draw"
+subsystem = "drawing"
 level = "named"
 emit = false
 status = "confirmed"
-note = "recursive bone matrices of a model hierarchy (writes racer +0x45C..)"
+note = "(node) recursive, visible nodes: light nodes build light directions (+0x78) and colours from the light list [0x80068B74]"
 
 [[func]]
 pc = 0x8001FFD8
-name = "ModelNodeDraw"
+name = "NodeTransformUpdate"
 segment = "EXE"
-subsystem = "draw"
-level = "named"
+subsystem = "drawing"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "recursive draw of a model hierarchy node (47 GTE ops)"
+note = "(node) recursive: world = parent world x local (or parent's when +0x52 bit 0), cull test with flags 0x18, sets visible 0x40"
+
 [[func]]
 pc = 0x8008CC9C
 name = "SaveWrite"
@@ -1320,3 +1321,102 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4"
+[[func]]
+pc = 0x80026A2C
+name = "NodeDraw"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw"
+
+[[func]]
+pc = 0x8001EBC4
+name = "MeshDraw"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(list, flags, bias, shade): {u16 kind, u16 count} records until FFFF FFFF, 16 kinds (F/FT/G/GT, 3/4, lit) via table 0x8001EB44"
+
+[[func]]
+pc = 0x8004A71C
+name = "NodeTreeWalk"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node, callback): pre-order walk, goes down when the callback returns non-zero"
+
+[[func]]
+pc = 0x80023628
+name = "CameraMatrixSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "named"
+emit = false
+status = "guessed"
+note = "(matrix) loads a MATRIX into the GTE rotation and translation (?)"
+
+[[func]]
+pc = 0x80026BDC
+name = "NodeSetPosition"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node, x, y, z): local translation, clears +0x52 bit 0"
+
+[[func]]
+pc = 0x80026D24
+name = "NodeSetPoseBytes"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(key, matrix): 3 angle bytes x 16 -> rotation (0x80048FAC), 3 s8 x 2 -> translation"
+
+[[func]]
+pc = 0x80026D94
+name = "NodeSetPose"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(key, matrix): 3 angle bytes x 16 -> rotation, 3 s16 -> translation"
+
+[[func]]
+pc = 0x80026DF8
+name = "NodeCreate"
+segment = "EXE"
+subsystem = "drawing"
+level = "named"
+emit = false
+status = "guessed"
+note = "allocates and initialises a node (+0x6C = -4, +0x6D = -1, light group 1) (?)"
+
+[[func]]
+pc = 0x80026EB8
+name = "NodeHide"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) sets flag 0x02"
+
+[[func]]
+pc = 0x80026ED8
+name = "NodeShow"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) clears flag 0x02"

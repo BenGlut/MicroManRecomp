@@ -40,5 +40,6 @@ textures) instead of a game model, without the PS1's 2 MB RAM / 1 MB VRAM limits
 - Performance of many host polygons (the Crash experiment was slower).
 - Netplay/rollback: host-only drawing must not change guest state.
 
-Hook points found in decompilation batch 7: `ModelListDraw` 0x80026CD8, `SkeletonUpdate`
-0x800202AC, `ModelNodeDraw` 0x8001FFD8 (see `decomp/drawing.md`).
+Hook points (decompilation batches 7 and 11): `ModelListDraw` 0x80026CD8,
+`NodeTransformUpdate` 0x8001FFD8 (world matrices), `NodeDraw` 0x80026A2C and `MeshDraw`
+0x8001EBC4 (polygons); node layout and polygon kinds in `decomp/models.md`.

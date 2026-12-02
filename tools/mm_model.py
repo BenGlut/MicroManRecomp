@@ -138,6 +138,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mung import data_chunks  # noqa: E402
 
 KINDS = {22: (0x44, 3, 3), 18: (0x2C, 1, 1), 2: (0x2C, 1, 1), 6: (0x34, 1, 3)}  # size, normals, colours
+# Every kind the game's mesh drawer accepts (MeshDraw 0x8001EBC4, jump table 0x8001EB44):
+# record size in bytes and the GPU primitive it builds. Bit 0 quad, bit 1 textured, bit 2
+# gouraud, bit 4 lit by the node's light matrix (decomp/models.md).
+MESH_DRAW_KINDS = {0: (32, "F3"), 1: (40, "F4"), 2: (44, "FT3"), 3: (52, "FT4"), 4: (40, "G3"),
+                   5: (52, "G4"), 6: (52, "GT3"), 7: (64, "GT4"), 16: (32, "F3"), 17: (40, "F4"),
+                   18: (44, "FT3"), 19: (52, "FT4"), 20: (56, "G3"), 21: (52, "G4"),
+                   22: (68, "GT3"), 23: (88, "GT4")}
 
 
 class InputError(Exception):

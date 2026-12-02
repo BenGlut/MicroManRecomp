@@ -52,17 +52,21 @@
 #define PSX_FN_CellPolysCollect 0x8001C330u
 #define func_8001C330 CellPolysCollect  /* alias */
 
+/* confirmed: (list, flags, bias, shade): {u16 kind, u16 count} records until FFFF FFFF, 16 kinds (F/FT/G/GT, 3/4, lit) via table 0x8001EB44 */
+#define PSX_FN_MeshDraw 0x8001EBC4u
+#define func_8001EBC4 MeshDraw  /* alias */
+
 /* confirmed: (start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58 */
 #define PSX_FN_SetOtWindow 0x8001FF80u
 #define func_8001FF80 SetOtWindow  /* alias */
 
-/* confirmed: recursive draw of a model hierarchy node (47 GTE ops) */
-#define PSX_FN_ModelNodeDraw 0x8001FFD8u
-#define func_8001FFD8 ModelNodeDraw  /* alias */
+/* confirmed: (node) recursive: world = parent world x local (or parent's when +0x52 bit 0), cull test with flags 0x18, sets visible 0x40 */
+#define PSX_FN_NodeTransformUpdate 0x8001FFD8u
+#define func_8001FFD8 NodeTransformUpdate  /* alias */
 
-/* confirmed: recursive bone matrices of a model hierarchy (writes racer +0x45C..) */
-#define PSX_FN_SkeletonUpdate 0x800202ACu
-#define func_800202AC SkeletonUpdate  /* alias */
+/* confirmed: (node) recursive, visible nodes: light nodes build light directions (+0x78) and colours from the light list [0x80068B74] */
+#define PSX_FN_NodeLightsUpdate 0x800202ACu
+#define func_800202AC NodeLightsUpdate  /* alias */
 
 /* confirmed: (chunk 0 block, flag) cells of one block -> CellPolysCollect */
 #define PSX_FN_CircuitBlockDraw 0x80020A28u
@@ -80,6 +84,10 @@
 #define PSX_FN_CameraPresetSetTarget 0x800228F4u
 #define func_800228F4 CameraPresetSetTarget  /* alias */
 
+/* guessed: (matrix) loads a MATRIX into the GTE rotation and translation (?) */
+#define PSX_FN_CameraMatrixSet 0x80023628u
+#define func_80023628 CameraMatrixSet  /* alias */
+
 /* confirmed: store the current chunk 5 record at 0x800700A8 */
 #define PSX_FN_CameraZoneSetCurrent 0x80023668u
 #define func_80023668 CameraZoneSetCurrent  /* alias */
@@ -96,9 +104,37 @@
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
 
-/* confirmed: (list) per instance: view matrix 0x80023628, SkeletonUpdate, ModelNodeDraw */
+/* confirmed: (node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw */
+#define PSX_FN_NodeDraw 0x80026A2Cu
+#define func_80026A2C NodeDraw  /* alias */
+
+/* confirmed: (node, x, y, z): local translation, clears +0x52 bit 0 */
+#define PSX_FN_NodeSetPosition 0x80026BDCu
+#define func_80026BDC NodeSetPosition  /* alias */
+
+/* confirmed: (root): CameraMatrixSet, NodeTransformUpdate, NodeLightsUpdate, NodeTreeWalk(root, NodeDraw) (models.md) */
 #define PSX_FN_ModelListDraw 0x80026CD8u
 #define func_80026CD8 ModelListDraw  /* alias */
+
+/* confirmed: (key, matrix): 3 angle bytes x 16 -> rotation (0x80048FAC), 3 s8 x 2 -> translation */
+#define PSX_FN_NodeSetPoseBytes 0x80026D24u
+#define func_80026D24 NodeSetPoseBytes  /* alias */
+
+/* confirmed: (key, matrix): 3 angle bytes x 16 -> rotation, 3 s16 -> translation */
+#define PSX_FN_NodeSetPose 0x80026D94u
+#define func_80026D94 NodeSetPose  /* alias */
+
+/* guessed: allocates and initialises a node (+0x6C = -4, +0x6D = -1, light group 1) (?) */
+#define PSX_FN_NodeCreate 0x80026DF8u
+#define func_80026DF8 NodeCreate  /* alias */
+
+/* confirmed: (node) sets flag 0x02 */
+#define PSX_FN_NodeHide 0x80026EB8u
+#define func_80026EB8 NodeHide  /* alias */
+
+/* confirmed: (node) clears flag 0x02 */
+#define PSX_FN_NodeShow 0x80026ED8u
+#define func_80026ED8 NodeShow  /* alias */
 
 /* confirmed: (?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window */
 #define PSX_FN_WorldDraw 0x8002729Cu
@@ -323,6 +359,10 @@
 /* confirmed: state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame */
 #define PSX_FN_GameLoop 0x80047490u
 #define func_80047490 GameLoop  /* alias */
+
+/* confirmed: (node, callback): pre-order walk, goes down when the callback returns non-zero */
+#define PSX_FN_NodeTreeWalk 0x8004A71Cu
+#define func_8004A71C NodeTreeWalk  /* alias */
 
 /* confirmed: first-fit malloc, heap 0x800C9878..[0x80050ECC] */
 #define PSX_FN_HeapAlloc 0x8004AB74u
