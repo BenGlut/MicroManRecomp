@@ -53,3 +53,45 @@ the racer that has them:
 
 `RacerEffectUnlink` / `RacerEffectUnlink2` clear the racer's effect link +0x2AC.
 Which power-up type owns which callback is not read yet.
+
+# Batch 22: function tables (coverage push to 20%)
+
+Functions found through the game's own tables, so their role is known from where they
+sit; each `symbols.toml` note lists what the code does (calls with constant arguments,
+racer flag bits set or cleared, fields written). Many are understood at the level of
+"what it does" rather than "why": the gameplay meaning of some flags and object kinds is
+still open, and such notes say so with (?) or status "guessed".
+
+## Racer control states (114 functions, `items-triggers.md`)
+
+`State<N>Enter` / `State<N>Update` / `State<N>Exit` for the 57-state table at GAME.BIN
+0x800BE098 (shared handlers: `State4to6*`, `State7_8*`, `State18_19Enter`,
+`State13_53Exit`). Every handler takes (context, slot), uses `racers[slot]` and first asks
+0x80053540 / 0x80053570 (state machine checks, not read). The 96 short ones are documented
+from their code; 18 long ones (start, countdown, warp, event shots, end of race) are only
+named.
+
+Reaction states mostly do: `RacerItemEnd`, a reaction animation (15, 24, 25, 27, 36, 40),
+racer +0x31C bits 19-24 / 31 and +0x320 / +0x324 bits on enter, cleared on exit with
+`RacerSetMoveMode`.
+
+## Object kind presets (24 functions, EXE table 0x800680B8)
+
+`ObjKind<N>Preset` for kinds 0-26: each writes constants into a 56-byte object (life +0x24,
+vertical speed +0x30, three values +0x32..+0x36, size +0x4E, durations +0x50 / +0x54,
+blend bits in +0x4C). Particle-like (?): the pool `ParticlePoolCreate` holds 100 x 56 bytes.
+
+## Race object types (GAME.BIN 0x800C0468, 16 bytes per type)
+
+`RaceObjType<T><Slot>` for types 1-6: slot +4 is called by `ObjTypeCallA` from `ObjectsDraw`
+(draw), slot +12 by `ObjTypeCallC` (destroy, default 0x8002432C); slots +0 and +8 are named
+by position. Circuit objects are created by `ObjCreateKind<K>` (kinds 1, 29, 36, 50, 61, 62,
+65, 66, 67) through `ObjectAlloc(kind, size)`, each reading its record and returning the next.
+
+## Others
+
+Effect callback dispatch (`EffectCallSlot4/12/16`: the model set's tables at set +4, +0xC,
++0x10, indexed by effect id), effect timers (`EffectFadeOut250/500`, `EffectGrow300/327`),
+`EffectObjectRelease`, `ObjectExpire`, `RacerAddExternalPush`, `RacerFlagsClear`,
+`RacerShowModel` / `RacerHideModel`, node and particle pools, `TriggerFallReason` (trigger
+code -> fall reason, matching `items-triggers.md`), race sounds 19-21, `RaceCameraShake`.

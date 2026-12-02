@@ -76,8 +76,9 @@ Only "understood" and above count as done.
 | 19 | Target marks are display only (aged every frame, HUD lock-on markers); attacks go through the per-player control state machine (states 13, 14, 6); the attack's action itself is still not found (`items-triggers.md`) | 172 named, 109 understood |
 | 20 | Live trace of AI attacks in the demo race: the 57-state control table of the racers (start, attacks, reactions, respawn, finish), checked by a test; attacks send victims to reaction states (`items-triggers.md`) | 172 named, 109 understood |
 | 21 | Coverage push: 49 small helpers read and documented (circuit table registration, GTE, instances, model-wide settings, power-up effect callbacks: confusion, floating, size), 39 named functions promoted after their docs were checked (`helpers.md`) | 221 named, 196 understood (10.5%) |
+| 22 | Coverage push through the game's function tables: 114 racer control state handlers, 24 object kind presets, race object types 1-6, object constructors, effect timers and small racer/object helpers (`helpers.md`) | 419 named, 376 understood (20.1%) |
 
-Twenty-one batches are done (2026-12-02). Next, by value for "Reforged": go
+Twenty-two batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 

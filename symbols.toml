@@ -2241,3 +2241,1980 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, effect) same as RacerEffectUnlink, another effect type"
+[[func]]
+pc = 0x80086020
+name = "State11Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 11 enter (racers[slot]): f8004A5A0(a0=2), f800A3AD4, SoundPlay(a2=14,a3=128), SoundPlay(a2=10,a3=128), f80046448(a2=5), f8004A424(a0=2), StateMachineRequest(a0=2,a2=43,a3=4); racer +0x31C sets 0x480000 clears 0x360000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x80086240
+name = "State11Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 11 update (racers[slot]): f800A3C30"
+
+[[func]]
+pc = 0x80086274
+name = "State11Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 11 exit (racers[slot]); racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
+
+[[func]]
+pc = 0x800866BC
+name = "State9Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 9 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x80086764
+name = "State9Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 9 update (racers[slot]): f800A3C30"
+
+[[func]]
+pc = 0x80086798
+name = "State9Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 9 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
+
+[[func]]
+pc = 0x8009B174
+name = "State1Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 1 enter (racers[slot]): f8002BF70(a3=1), f8002BF70(a3=1), f8003AB98(a1=255,a3=500), f8004A5A0(a0=1), f8003A3E4(a0=1), f800385AC, f8002C0B4(a0=1), f8003C570, f8003C570, StateMachineRequest(a3=3)"
+
+[[func]]
+pc = 0x8009B3C4
+name = "State2Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 2 enter (racers[slot]): f8002CF94(a0=9), StateMachineRequest(a2=5,a3=3), f80053468(a3=3), StateMachineRequest(a3=3)"
+
+[[func]]
+pc = 0x8009BA30
+name = "State3Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 3 enter (racers[slot]): f8002CF94(a0=9), f8002CF94(a0=9), f80025328, MusicPlay(a0=15), f80025328(a0=15), CameraPresetSelect(a0=9), CameraPresetGet, f80025328, StateMachineRequest(a1=-1,a2=5,a3=3), RacerApplyTuning; racer +0x31C sets 0x1800100"
+
+[[func]]
+pc = 0x8009BC58
+name = "State4to6Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 4/5/6 enter (racers[slot]): f80053360, f80053360, SoundPlay(a2=1), f8009ADA4(a0=2), SoundPlay(a0=2,a2=2), f8003AB98(a1=255,a3=750), StateMachineRequest(a3=4), f8002E720(a1=16,a2=1,a3=4), AnimPlay(a1=16,a2=1,a3=15), f8003689C(a3=15), f80053360, f800534B8, f80053468; racer +0x31C sets 0x"
+
+[[func]]
+pc = 0x8009C0B4
+name = "State4to6Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 4/5/6 update (racers[slot]): f80053360, f8004A5A0(a0=1,a1=1), f8003A3E4, f80051ED0(a2=32), f80036BE8"
+
+[[func]]
+pc = 0x8009C26C
+name = "State1Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 1 update (racers[slot]): f8009A9A4"
+
+[[func]]
+pc = 0x8009C2B8
+name = "State2Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 2 update (racers[slot]): f80052974(a0=191), f8004A5A0(a0=1), f8009B040(a0=1), f8009B814, f8009B5AC"
+
+[[func]]
+pc = 0x8009C3D4
+name = "State3Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 3 update (racers[slot]): f80052974(a0=192), f8004A5A0(a0=1), f8009B040"
+
+[[func]]
+pc = 0x8009C454
+name = "State3Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 3 exit (racers[slot]): MusicStop; racer +0x31C clears 0x1800100"
+
+[[func]]
+pc = 0x8009C4C4
+name = "State4to6Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 4/5/6 exit (racers[slot]): f8003922C, f8004A5A0(a0=1), f8004A5A0(a0=1), f80053360(a0=1), f80097134(a0=2000,a1=1); racer +0x31C clears 0x1880100"
+
+[[func]]
+pc = 0x8009EED8
+name = "State50Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 50 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=11,a3=128), f8009ADA4(a0=3), f80053468, f80094794(a1=2,a2=1), f8003910"
+
+[[func]]
+pc = 0x8009F2C4
+name = "State51Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 51 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=26,a3=128), f80053468, f80094794(a1=2,a2=1), f80039108(a2=1), RacerIte"
+
+[[func]]
+pc = 0x8009F674
+name = "State51Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 51 update (racers[slot]): f80053468, CircuitCurrent(a0=82,a1=3), f80052974(a0=82), f80052974(a0=84), f8009E710, CircuitCurrent, f80052974(a0=203), f8009E710, f8004A5A0(a0=1), f80051ED0(a0=1,a2=32), f8009ECF8(a1=1)"
+
+[[func]]
+pc = 0x8009F8D0
+name = "State52Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 52 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), f80039108, RacerItemEnd, f80038AD0, f80034DBC, AnimPlay(a1=18,a2=1,a3=25); racer +0"
+
+[[func]]
+pc = 0x8009FBF8
+name = "State52Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 52 update (racers[slot]): f80053468, f80052974(a0=205), f80052974(a0=84), f80052974(a0=205), f80052974(a0=126), f80052974(a0=205), f80052974(a0=183), f80052974, f8009E710, f8009ECF8(a1=1)"
+
+[[func]]
+pc = 0x800A0D2C
+name = "State50Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 50 update (racers[slot]): f800A0568, f8009A9A4, f80052974(a0=184), f8004A080(a0=184), f800A0754, StateMachineRequest(a3=2)"
+
+[[func]]
+pc = 0x800A0E1C
+name = "State50Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 50 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800A0E88
+name = "State51Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 51 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800A0EF4
+name = "State52Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 52 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800A37AC
+name = "State56Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 56 enter (racers[slot]): RacerItemEnd, f80039894, f80094768, f80093C34, f80044974, AnimPlay(a3=25), f8003C804, f8003C804, f80030E34, MusicStop, f8004630C, f80033FF0(a0=2,a2=4096), f80033FF0(a2=4096), f800478A4, f8004A5A0(a0=1), f8003419C(a0=1), f80053360, CameraZoneSetCurrent, CameraPr"
+
+[[func]]
+pc = 0x800A4550
+name = "State0Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 0 update (racers[slot]): f8009A9A4"
+
+[[func]]
+pc = 0x800A4574
+name = "State0Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 0 exit (racers[slot]): f80044A18, f80053608"
+
+[[func]]
+pc = 0x800A45E0
+name = "State56Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 56 update (racers[slot]): f80053608, f8003419C, f8009A9EC, f8003419C, f800473B0, f80047A18(a0=3), f80053388(a0=3)"
+
+[[func]]
+pc = 0x800A468C
+name = "State56Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 56 exit (racers[slot]): f80053608, f8004A278; racer +0x31C clears 0x1800100"
+
+[[func]]
+pc = 0x800B0458
+name = "State18_19Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 18/19 enter (racers[slot]): RacerItemEnd, f80038D80, f80038E5C, f80039894, f80093C34, SoundPlayId(a2=100), AnimPlay(a2=1,a3=25), MarkerForDistance(a3=25), f80053410(a1=18), f80053410(a1=19), f80053360, StateMachineRequest(a3=2), StateMachineRequest(a3=2); racer +0x320 clears 0x200"
+
+[[func]]
+pc = 0x800B0628
+name = "State20Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 20 enter (racers[slot]): MarkerForDistance, RacerItemEnd, AnimPlay(a2=1,a3=25), f80093C34(a3=25), f80094700, SoundPlayId(a2=100), f80038D50, f80039808(a1=8191), f800A1C64(a1=8191), f80038DB4, f80039568(a1=-1), f80039260(a1=1), f80037920(a1=1), RacerEffectAttach, f80038E5C, f80036580, R"
+
+[[func]]
+pc = 0x800B0A18
+name = "State20Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 20 exit (racers[slot]): f8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a0=5,a1=16), SoundPlayAt(a2=15,a3=1), f8004A5A0(a0=1), RacerEffectAttach(a0=1,a1=7), f80097134(a0=2000), f80038DB4; racer +0x31C clears 0x1000100"
+
+[[func]]
+pc = 0x800B0BD8
+name = "State16Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 16 enter (racers[slot]): RacerItemEnd, f80093C34, AnimPlay(a1=24,a2=1,a3=25), f80094794(a1=4,a2=1), f80053468(a2=1), f800A2214, f800A2344, StateMachineRequest(a3=2), f80039108(a3=2), f80034DBC, f80094594, f80093AF8; racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B0DB4
+name = "State23Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 23 enter (racers[slot]): RacerItemEnd, f8002E920, AnimPlay(a1=15,a3=25); racer +0x31C sets 0x80C80000"
+
+[[func]]
+pc = 0x800B0F58
+name = "State23Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 23 exit (racers[slot]): f8002E920, f80053388, f80053388, f80053388, AnimPlay(a1=5,a3=25), f800250EC(a1=2,a3=25), AnimPlay(a1=12,a3=25); racer +0x31C clears 0x80C80000; +0x320 clears 0x40"
+
+[[func]]
+pc = 0x800B1088
+name = "State17Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "named"
+emit = false
+status = "confirmed"
+note = "control state 17 enter (racers[slot]): RacerItemEnd, f80093C34, f80038AD0, AnimPlay(a1=40,a2=1,a3=25), f80053468, f800A2214, StateMachineRequest(a2=12,a3=4), f800A2214(a3=4), f800A2344; racer +0x31C sets 0x1800000 clears 0x80000"
+
+[[func]]
+pc = 0x800B1260
+name = "State12Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 12 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B12CC
+name = "State13Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 13 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B1338
+name = "State53Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 53 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B139C
+name = "State14Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 14 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x800B1410
+name = "State21Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 21 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000"
+
+[[func]]
+pc = 0x800B1480
+name = "State22Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 22 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000; +0x320 sets 0x201C0"
+
+[[func]]
+pc = 0x800B14F8
+name = "State24Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 24 enter (racers[slot]): RacerItemEnd, f8004A5A0(a0=1), f80094794(a1=4,a2=1); racer +0x31C sets 0x680000; +0x320 sets 0x1"
+
+[[func]]
+pc = 0x800B1590
+name = "State25Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 25 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=36,a2=1,a3=25); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1618
+name = "State26Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 26 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=40,a2=1,a3=25); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B16A4
+name = "State27Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 27 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B171C
+name = "State28Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 28 enter (racers[slot]): RacerItemEnd, f80038AD0, f80039138(a3=227); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B17A4
+name = "State29Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 29 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=24,a2=1,a3=25); racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B181C
+name = "State30Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 30 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=27,a2=1,a3=25), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1924
+name = "State32Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 32 enter (racers[slot]): RacerItemEnd, f80038AD0, f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1A14
+name = "State33Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 33 enter (racers[slot]): f80053468, f80024D38, f800A448C(a1=6); racer +0x31C sets 0x1FA0000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x800B1B28
+name = "State34Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 34 enter (racers[slot]): RacerItemEnd, f80036BE8(a1=35939,a2=6); racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B1BA4
+name = "State35Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 35 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B1C10
+name = "State31Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 31 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=25,a2=1), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1D10
+name = "State36Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 36 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1D94
+name = "State37Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 37 enter (racers[slot]); racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1DF8
+name = "State38Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 38 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000"
+
+[[func]]
+pc = 0x800B1E68
+name = "State39Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 39 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B1ED4
+name = "State40Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 40 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B1F4C
+name = "State41Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 41 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B1FB8
+name = "State42Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 42 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B2030
+name = "State43Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 43 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B20A8
+name = "State44Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 44 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B2114
+name = "State45Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 45 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1080000"
+
+[[func]]
+pc = 0x800B2184
+name = "State48Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 48 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80000; +0x320 sets 0x40"
+
+[[func]]
+pc = 0x800B21E8
+name = "State15Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 15 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x800B225C
+name = "State49Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 49 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B22C8
+name = "State54Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 54 enter (racers[slot]): RacerItemEnd"
+
+[[func]]
+pc = 0x800B2314
+name = "State55Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 55 enter (racers[slot]): RacerItemEnd"
+
+[[func]]
+pc = 0x800B2360
+name = "State46Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 46 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+
+[[func]]
+pc = 0x800B23D8
+name = "State47Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 47 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+
+[[func]]
+pc = 0x800B2444
+name = "State12Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 12 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000"
+
+[[func]]
+pc = 0x800B24C4
+name = "State13_53Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 13/53 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1800000"
+
+[[func]]
+pc = 0x800B2524
+name = "State14Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 14 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1D80000; +0x320 clears 0x20000"
+
+[[func]]
+pc = 0x800B25E4
+name = "State21Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 21 exit (racers[slot]): f80038AD0; racer +0x31C clears 0x80800000; +0x320 clears 0x140"
+
+[[func]]
+pc = 0x800B264C
+name = "State22Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 22 exit (racers[slot]); racer +0x31C clears 0x80800000; +0x320 clears 0x201C0"
+
+[[func]]
+pc = 0x800B26E4
+name = "State25Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 25 exit (racers[slot]): RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B2768
+name = "State26Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 26 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B2800
+name = "State30Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 30 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B288C
+name = "State32Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 32 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B2918
+name = "State29Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 29 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000"
+
+[[func]]
+pc = 0x800B2998
+name = "State24Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 24 exit (racers[slot]); racer +0x31C clears 0x680000; +0x320 clears 0x1"
+
+[[func]]
+pc = 0x800B29EC
+name = "State28Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 28 exit (racers[slot]): f80039108, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B2A80
+name = "State27Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 27 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B2B2C
+name = "State33Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 33 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1FA0000; +0x320 clears 0x20000"
+
+[[func]]
+pc = 0x800B2BD8
+name = "State16Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 16 exit (racers[slot]): f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1800100"
+
+[[func]]
+pc = 0x800B2C70
+name = "State34Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 34 exit (racers[slot]): f8003922C; racer +0x31C clears 0x680000"
+
+[[func]]
+pc = 0x800B2CCC
+name = "State35Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 35 exit (racers[slot]); racer +0x31C clears 0x680000"
+
+[[func]]
+pc = 0x800B2D10
+name = "State31Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 31 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B2D9C
+name = "State36Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 36 exit (racers[slot]): f80053388, f80053388, f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0xA"
+
+[[func]]
+pc = 0x800B2EA4
+name = "State37Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 37 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B2F30
+name = "State38Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 38 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B2FC0
+name = "State39Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 39 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B306C
+name = "State40Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 40 exit (racers[slot]); racer +0x31C clears 0x680000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B30C0
+name = "State41Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 41 exit (racers[slot]); racer +0x31C clears 0x680000"
+
+[[func]]
+pc = 0x800B310C
+name = "State42Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 42 exit (racers[slot]); racer +0x31C clears 0x1680000; +0x320 clears 0x1; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B3184
+name = "State43Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 43 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B3220
+name = "State44Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 44 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+
+[[func]]
+pc = 0x800B32AC
+name = "State45Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 45 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1); racer +0x31C clears 0x1080000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B3320
+name = "State48Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 48 exit (racers[slot]): RacerSetMoveMode(a0=-65,a1=1); racer +0x31C clears 0x80000; +0x320 clears 0x40"
+
+[[func]]
+pc = 0x800B3390
+name = "State15Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 15 exit (racers[slot]); racer +0x31C clears 0x580000; +0x320 clears 0x20000"
+
+[[func]]
+pc = 0x800B33E8
+name = "State17Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 17 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1800100; +0x320 clears 0x800000"
+
+[[func]]
+pc = 0x800B347C
+name = "State49Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 49 exit (racers[slot]); racer +0x31C clears 0x680000"
+
+[[func]]
+pc = 0x800B34C0
+name = "State54Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 54 exit (racers[slot]): RacerSetMoveMode(a1=1)"
+
+[[func]]
+pc = 0x800B350C
+name = "State55Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 55 exit (racers[slot]): RacerSetMoveMode(a1=1)"
+
+[[func]]
+pc = 0x800B3558
+name = "State46Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 46 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+
+[[func]]
+pc = 0x800B35F4
+name = "State47Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 47 exit (racers[slot]); racer +0x31C clears 0x680000"
+
+[[func]]
+pc = 0x800B754C
+name = "State10Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 10 enter (racers[slot]): f800A3AD4; racer +0x31C sets 0x780000"
+
+[[func]]
+pc = 0x800B75DC
+name = "State10Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 10 update (racers[slot]): f800A3C30"
+
+[[func]]
+pc = 0x800B7610
+name = "State10Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 10 exit (racers[slot]); racer +0x31C clears 0x780000"
+
+[[func]]
+pc = 0x800B815C
+name = "State7_8Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 7/8 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000"
+
+[[func]]
+pc = 0x800B8204
+name = "State7_8Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 7/8 update (racers[slot]): f800A3C30"
+
+[[func]]
+pc = 0x800B8238
+name = "State7_8Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "control state 7/8 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
+[[func]]
+pc = 0x80031F6C
+name = "ObjKind0Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 0 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-163, +0x32=32, +0x34=32, +0x36=32; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80031FC4
+name = "ObjKind1Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 1 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=150, +0x30=-32, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x8003201C
+name = "ObjKind2Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 2 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x4E=20, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000"
+
+[[func]]
+pc = 0x800320B0
+name = "ObjKind3Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 3 preset (table 0x800680B8, particle-like (?)): +0x4E=61, +0x24=50, +0x32=143, +0x34=143, +0x36=143; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032068
+name = "ObjKind4Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 4 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032580
+name = "ObjKind6Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 6 preset (table 0x800680B8, particle-like (?)): +0x24=10; flags +0x4C clears 0xFFF"
+
+[[func]]
+pc = 0x800321F0
+name = "ObjKind7Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 7 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40, +0x30=-143; flags +0x0 sets 0x8000000; +0x4C sets 0x6 clears 0xF9"
+
+[[func]]
+pc = 0x80032244
+name = "ObjKind8Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 8 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x2E=163, +0x30=-20, +0x32=122, +0x34=122, +0x2C=0, +0x36=20; flags +0x0 sets 0x8000000; +0x4C clears 0xFFFFF0FF"
+
+[[func]]
+pc = 0x800322E8
+name = "ObjKind9Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 9 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40; flags +0x0 sets 0x8000000; +0x4C sets 0x3 clears 0xFC"
+
+[[func]]
+pc = 0x8003268C
+name = "ObjKind10Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 10 preset (table 0x800680B8, particle-like (?)): +0x24=150, +0x30=-286, +0x32=81, +0x34=81, +0x36=40; flags +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x800326D0
+name = "ObjKind11Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 11 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x30=-614, +0x32=286, +0x34=286, +0x36=40; flags +0x0 sets 0x8000000; +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x8003276C
+name = "ObjKind12Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 12 preset (table 0x800680B8, particle-like (?)): +0x30=409, +0x36=122, +0x2C=0, +0x2E=0, +0x32=0, +0x34=0; flags +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x80032100
+name = "ObjKind15Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 15 preset (table 0x800680B8, particle-like (?)): +0x54=1500, +0x24=20, +0x30=-5529, +0x32=614, +0x34=614, +0x36=1228, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD"
+
+[[func]]
+pc = 0x80032174
+name = "ObjKind16Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 16 preset (table 0x800680B8, particle-like (?)): +0x54=240, +0x24=20, +0x30=-491, +0x32=409, +0x34=409, +0x36=204, +0x50=102, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD"
+
+[[func]]
+pc = 0x80032334
+name = "ObjKind17Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 17 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x3 clears 0xFC"
+
+[[func]]
+pc = 0x8003237C
+name = "ObjKind18Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 18 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=81, +0x34=81, +0x54=1000, +0x30=1638, +0x36=1638, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x800323CC
+name = "ObjKind19Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 19 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x30=-2048, +0x4E=40, +0x36=409, +0x32=40, +0x34=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000"
+
+[[func]]
+pc = 0x80032468
+name = "ObjKind20Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 20 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=30, +0x30=-1638, +0x32=1024, +0x34=1024, +0x36=409, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x800324BC
+name = "ObjKind21Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 21 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10; flags +0x0 sets 0x200000 clears 0x100000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032508
+name = "ObjKind22Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 22 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=100, +0x30=-204, +0x32=204, +0x34=204, +0x36=204, +0x50=1638, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032430
+name = "ObjKind23Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 23 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=81; flags +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x80032628
+name = "ObjKind24Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 24 preset (table 0x800680B8, particle-like (?)): +0x24=300, +0x30=-409, +0x4E=40, +0x32=327, +0x34=327, +0x36=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000"
+
+[[func]]
+pc = 0x80032728
+name = "ObjKind25Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 25 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x4E=40; flags +0x0 clears 0x100000; +0x4C clears 0xFF"
+
+[[func]]
+pc = 0x800327AC
+name = "ObjKind26Preset"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "object kind 26 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=20, +0x34=20, +0x54=500, +0x30=-2457, +0x36=204, +0x2C=0, +0x2E=0; flags +0x0 sets 0x8000000 clears 0x280000"
+
+[[func]]
+pc = 0x8003112C
+name = "EffectCallSlot16"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object) calls its model set's callback table at set +0x10 [effect id] (set at obj +0x20, id at obj +0x118), when present"
+
+[[func]]
+pc = 0x80031230
+name = "EffectCallSlot4"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object, ...) calls the model set's table at set +4 [effect id] with the owner (+0xC)"
+
+[[func]]
+pc = 0x800312C8
+name = "EffectCallSlot12"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object, ...) calls the model set's table at set +0xC [effect id] with the owner and the effect block"
+
+[[func]]
+pc = 0x8003356C
+name = "RacerAddExternalPush"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush)"
+
+[[func]]
+pc = 0x80038750
+name = "RacerFlagsClear"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) zeroes the flag words +0x31C, +0x320, +0x324"
+
+[[func]]
+pc = 0x80038D50
+name = "RacerShowModel"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) sets +0x31C bit 6 and the model instance flag 0x10 (shown)"
+
+[[func]]
+pc = 0x80038D80
+name = "RacerHideModel"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) clears +0x31C bit 6 and the model instance flag 0x10"
+
+[[func]]
+pc = 0x80033A84
+name = "ParticlePoolCreate"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "creates the pool at [0x80076630]: 100 items of 56 bytes (0x8004C3F8); returns 1 on success"
+
+[[func]]
+pc = 0x80033AB0
+name = "ParticlePoolFree"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "guessed"
+note = "frees the pool at [0x80076630] (0x8004C47C)"
+
+[[func]]
+pc = 0x80026EF8
+name = "NodePoolCreate"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "creates the node pool at [0x80065040] with 144-byte items (0x8004C3F8) when not already there"
+
+[[func]]
+pc = 0x80027094
+name = "NodePoolFree"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "frees the node pool at [0x80065040] and clears the pointer"
+
+[[func]]
+pc = 0x800BB550
+name = "ObjCreateKind50"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) circuit object kind 50: ObjectAlloc(50, 96), keeps the record (+0x4C), position from record +0..+4, init 0x800BB5B4; returns the next record (+12)"
+
+[[func]]
+pc = 0x800BBCC8
+name = "ObjCreateKind62"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) circuit object kind 62: ObjectAlloc(62, 80), record at +0x4C, init 0x800BBDC0; returns record + 4"
+
+[[func]]
+pc = 0x800BBF30
+name = "ObjCreateKind29"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 29: ObjectAlloc(29, 92), record +0x4C, +0x54 = record +12, init 0x800BBF7C; returns record + 16"
+
+[[func]]
+pc = 0x800BC3B0
+name = "ObjCreateKind61"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 61: ObjectAlloc(61, 88), record +0x4C, init 0x800BC3EC; returns record + 12"
+
+[[func]]
+pc = 0x800BC3F8
+name = "ObjCreateKind36"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 36: ObjectAlloc(36, 92), two s16 pairs from the record through 0x80048AE8, init 0x800BC4B8; returns record + 16"
+
+[[func]]
+pc = 0x800BC600
+name = "ObjCreateKind1"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 1: ObjectAlloc(1, 80), record +0x4C, init 0x800BC744; returns record + 8"
+
+[[func]]
+pc = 0x800BD460
+name = "ObjCreateKind65"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 65: ObjectAlloc(65, 84), record +0x4C, colour bytes 0-2 to 0x80048864, init 0x800BD514; returns record + 4"
+
+[[func]]
+pc = 0x800BD7DC
+name = "ObjCreateKind67"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 67: ObjectAlloc(67, 140), two 8-byte rectangles copied by 0x800B932C, init 0x800BD840; returns record + 24"
+
+[[func]]
+pc = 0x800BD5FC
+name = "ObjCreateKind66"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8"
+
+[[func]]
+pc = 0x800B92C0
+name = "ObjectAlloc"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20)"
+
+[[func]]
+pc = 0x8009DE8C
+name = "RaceSound19"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SoundPlay(bank [0x800BDE68], 0, 19, 128, -1, 4, 16383)"
+
+[[func]]
+pc = 0x8009DED4
+name = "RaceSound19b"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same call as RaceSound19 (a second caller path)"
+
+[[func]]
+pc = 0x8009DF1C
+name = "RaceSound20"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SoundPlay(bank [0x800BDE68], 0, 20, 128, -1, 4, 16383)"
+
+[[func]]
+pc = 0x8009DF64
+name = "RaceSound21"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x) when x +0x20 is set: SoundPlay(bank [0x800BDE68], 0, 21, ...)"
+
+[[func]]
+pc = 0x800A448C
+name = "RacerControlStateLow"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, state) like RacerControlState with priority 1, only while racing (0x800A2D88)"
+
+[[func]]
+pc = 0x800AB944
+name = "EffectObjectRelease"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(effect) frees its part (+0x10, 0x80033AD8) and clears the owner's +0x2AC when it points here"
+
+[[func]]
+pc = 0x800B3C20
+name = "RaceCameraShake"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n) CameraShake with entry n of the table 0x800BF0DC {u16 duration, s8, s8}"
+
+[[func]]
+pc = 0x800AFEBC
+name = "EffectFadeOut250"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(effect) colour fade to black in 250 ms (0x8003AA98), lifetime +4 = 250"
+
+[[func]]
+pc = 0x800AFFE4
+name = "EffectFadeOut500"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(effect) colour fade to black in 500 ms, lifetime +4 = 500"
+
+[[func]]
+pc = 0x800B01B8
+name = "EffectGrow300"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "guessed"
+note = "(effect) +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms, 0x8003A7C0), lifetime 300"
+
+[[func]]
+pc = 0x800B040C
+name = "EffectGrow327"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "guessed"
+note = "(effect) +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327"
+
+[[func]]
+pc = 0x8009449C
+name = "ObjectPositionGet"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(?, object, out) out = s16 position of the object's instance (+0x24 -> +0x18..+0x1C)"
+
+[[func]]
+pc = 0x80094594
+name = "TriggerFallReason"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0"
+
+[[func]]
+pc = 0x80093C34
+name = "RacerSplashRelease"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "guessed"
+note = "(racer) frees the object at +0x3A4 unless locomotion state is 4 (splash)"
+
+[[func]]
+pc = 0x800BAE48
+name = "RaceObjType1Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 1, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80025328"
+
+[[func]]
+pc = 0x800BAE74
+name = "RaceObjType1Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 1, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): RacerEffectAttach(a1=5), f8004A5A0(a0=1), f80030E58(a0=5), f8004A5A0(a0=1); writes s0+0x100, s0+0x3C, s0+0x4, s0+0x40, s0+0x44, s1+0x40, s1+0x4C, s1+0x5C,"
+
+[[func]]
+pc = 0x800BAF68
+name = "RaceObjType1Slot8"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 1, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80030E58, RacerEffectAttach(a1=5); writes a0+0x3C, a0+0x4, a0+0x40, a0+0x44, s0+0x5C, s0+0x64"
+
+[[func]]
+pc = 0x800BAFEC
+name = "RaceObjType1Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 1, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f8002432C; writes v0+0x4"
+
+[[func]]
+pc = 0x800BB010
+name = "RaceObjType2Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 2, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=24,a1=20); writes a2+0x0, a2+0x10, a2+0x14, a2+0x24, a2+0x54, a2+0x5C, a2+0x60, a2+0xC, s0+0x4C"
+
+[[func]]
+pc = 0x800BB0A4
+name = "RaceObjType2Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 2, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): CameraMatrixSet, f80020FAC(a3=819); writes s1+0x0"
+
+[[func]]
+pc = 0x800BB11C
+name = "RaceObjType2Slot8"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 2, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f800313C4(a0=24,a1=20); writes a2+0x0, a2+0x10, a2+0x14, a2+0x24, a2+0x54, a2+0x5C, a2+0x60, a2+0xC, s0+0x4C"
+
+[[func]]
+pc = 0x800BB1C8
+name = "RaceObjType2Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 2, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C"
+
+[[func]]
+pc = 0x800BB1FC
+name = "RaceObjType3Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 3, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x68"
+
+[[func]]
+pc = 0x800BAA0C
+name = "RaceObjType3Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 3, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing"
+
+[[func]]
+pc = 0x800BB204
+name = "RaceObjType4Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 4, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing"
+
+[[func]]
+pc = 0x800BB20C
+name = "RaceObjType4Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 4, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80049C04, VecScale(a2=2048)"
+
+[[func]]
+pc = 0x800BB360
+name = "RaceObjType5Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 5, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x4C"
+
+[[func]]
+pc = 0x800BABE4
+name = "RaceObjType5Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 5, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=22,a1=29), CameraMatrixSet(a1=29), f80020FAC(a3=819); writes a2+0x0, a2+0x10, a2+0x14, a2+0x52, a2+0x5C, a2+0xC, s1+0x4C, v0+0x4"
+
+[[func]]
+pc = 0x800BB368
+name = "RaceObjType5Slot8"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 5, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing"
+
+[[func]]
+pc = 0x800BB370
+name = "RaceObjType5Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 5, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C"
+
+[[func]]
+pc = 0x800BB3A4
+name = "RaceObjType6Slot0"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 6, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x4C"
+
+[[func]]
+pc = 0x800BB3AC
+name = "RaceObjType6Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 6, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=16,a1=25), CameraMatrixSet(a1=25), f80020FAC(a3=409); writes a2+0x0, a2+0x10, a2+0x14, a2+0x52, a2+0x5C, a2+0xC, s1+0x4C, v0+0x4"
+
+[[func]]
+pc = 0x800BB4FC
+name = "RaceObjType6Slot8"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 6, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing"
+
+[[func]]
+pc = 0x800BB504
+name = "RaceObjType6Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race object type 6, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C"
+[[func]]
+pc = 0x80031F64
+name = "ObjectExpire"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object) lifetime +4 = 0: the object ends at its next update (12 callers)"
+
+[[func]]
+pc = 0x8002E73C
+name = "PlayerPort"
+segment = "EXE"
+subsystem = "input"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) pad port of a player: byte 0x80076488[player]"
+
+[[func]]
+pc = 0x80024F6C
+name = "ModelDataAnimOff"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(?, model data) clears +0x208 (bit 1 = animated, read by AnimPlay); returns 0"
+
+[[func]]
+pc = 0x80044824
+name = "Record16Clear"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32}"
+
+[[func]]
+pc = 0x80094768
+name = "RacerSplashEnd"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) ends the racer's effect 67 (the water splash attached in locomotion state 4) through ObjectExpire semantics (+4 = 0)"

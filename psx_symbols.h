@@ -180,6 +180,10 @@
 #define PSX_FN_AnimPlay 0x80024B78u
 #define func_80024B78 AnimPlay  /* alias */
 
+/* confirmed: (?, model data) clears +0x208 (bit 1 = animated, read by AnimPlay); returns 0 */
+#define PSX_FN_ModelDataAnimOff 0x80024F6Cu
+#define func_80024F6C ModelDataAnimOff  /* alias */
+
 /* confirmed: (instance) current animation (+0x3C) */
 #define PSX_FN_AnimCurrent 0x8002527Cu
 #define func_8002527C AnimCurrent  /* alias */
@@ -239,6 +243,14 @@
 /* confirmed: (node) clears flag 0x02 */
 #define PSX_FN_NodeShow 0x80026ED8u
 #define func_80026ED8 NodeShow  /* alias */
+
+/* confirmed: creates the node pool at [0x80065040] with 144-byte items (0x8004C3F8) when not already there */
+#define PSX_FN_NodePoolCreate 0x80026EF8u
+#define func_80026EF8 NodePoolCreate  /* alias */
+
+/* confirmed: frees the node pool at [0x80065040] and clears the pointer */
+#define PSX_FN_NodePoolFree 0x80027094u
+#define func_80027094 NodePoolFree  /* alias */
 
 /* confirmed: (root, value) every node +0x6D = value (NodeTreeWalk) */
 #define PSX_FN_ModelSetShade 0x8002710Cu
@@ -452,6 +464,10 @@
 #define PSX_FN_PadAction 0x8002E500u
 #define func_8002E500 PadAction  /* alias */
 
+/* confirmed: (player) pad port of a player: byte 0x80076488[player] */
+#define PSX_FN_PlayerPort 0x8002E73Cu
+#define func_8002E73C PlayerPort  /* alias */
+
 /* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2 */
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
@@ -484,6 +500,118 @@
 #define PSX_FN_RacerEffectFind 0x80030DF0u
 #define func_80030DF0 RacerEffectFind  /* alias */
 
+/* confirmed: (object) calls its model set's callback table at set +0x10 [effect id] (set at obj +0x20, id at obj +0x118), when present */
+#define PSX_FN_EffectCallSlot16 0x8003112Cu
+#define func_8003112C EffectCallSlot16  /* alias */
+
+/* confirmed: (object, ...) calls the model set's table at set +4 [effect id] with the owner (+0xC) */
+#define PSX_FN_EffectCallSlot4 0x80031230u
+#define func_80031230 EffectCallSlot4  /* alias */
+
+/* confirmed: (object, ...) calls the model set's table at set +0xC [effect id] with the owner and the effect block */
+#define PSX_FN_EffectCallSlot12 0x800312C8u
+#define func_800312C8 EffectCallSlot12  /* alias */
+
+/* confirmed: (object) lifetime +4 = 0: the object ends at its next update (12 callers) */
+#define PSX_FN_ObjectExpire 0x80031F64u
+#define func_80031F64 ObjectExpire  /* alias */
+
+/* guessed: object kind 0 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-163, +0x32=32, +0x34=32, +0x36=32; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind0Preset 0x80031F6Cu
+#define func_80031F6C ObjKind0Preset  /* alias */
+
+/* guessed: object kind 1 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=150, +0x30=-32, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind1Preset 0x80031FC4u
+#define func_80031FC4 ObjKind1Preset  /* alias */
+
+/* guessed: object kind 2 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x4E=20, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000 */
+#define PSX_FN_ObjKind2Preset 0x8003201Cu
+#define func_8003201C ObjKind2Preset  /* alias */
+
+/* guessed: object kind 4 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind4Preset 0x80032068u
+#define func_80032068 ObjKind4Preset  /* alias */
+
+/* guessed: object kind 3 preset (table 0x800680B8, particle-like (?)): +0x4E=61, +0x24=50, +0x32=143, +0x34=143, +0x36=143; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind3Preset 0x800320B0u
+#define func_800320B0 ObjKind3Preset  /* alias */
+
+/* guessed: object kind 15 preset (table 0x800680B8, particle-like (?)): +0x54=1500, +0x24=20, +0x30=-5529, +0x32=614, +0x34=614, +0x36=1228, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD */
+#define PSX_FN_ObjKind15Preset 0x80032100u
+#define func_80032100 ObjKind15Preset  /* alias */
+
+/* guessed: object kind 16 preset (table 0x800680B8, particle-like (?)): +0x54=240, +0x24=20, +0x30=-491, +0x32=409, +0x34=409, +0x36=204, +0x50=102, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD */
+#define PSX_FN_ObjKind16Preset 0x80032174u
+#define func_80032174 ObjKind16Preset  /* alias */
+
+/* guessed: object kind 7 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40, +0x30=-143; flags +0x0 sets 0x8000000; +0x4C sets 0x6 clears 0xF9 */
+#define PSX_FN_ObjKind7Preset 0x800321F0u
+#define func_800321F0 ObjKind7Preset  /* alias */
+
+/* guessed: object kind 8 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x2E=163, +0x30=-20, +0x32=122, +0x34=122, +0x2C=0, +0x36=20; flags +0x0 sets 0x8000000; +0x4C clears 0xFFFFF0FF */
+#define PSX_FN_ObjKind8Preset 0x80032244u
+#define func_80032244 ObjKind8Preset  /* alias */
+
+/* guessed: object kind 9 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40; flags +0x0 sets 0x8000000; +0x4C sets 0x3 clears 0xFC */
+#define PSX_FN_ObjKind9Preset 0x800322E8u
+#define func_800322E8 ObjKind9Preset  /* alias */
+
+/* guessed: object kind 17 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x3 clears 0xFC */
+#define PSX_FN_ObjKind17Preset 0x80032334u
+#define func_80032334 ObjKind17Preset  /* alias */
+
+/* guessed: object kind 18 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=81, +0x34=81, +0x54=1000, +0x30=1638, +0x36=1638, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF */
+#define PSX_FN_ObjKind18Preset 0x8003237Cu
+#define func_8003237C ObjKind18Preset  /* alias */
+
+/* guessed: object kind 19 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x30=-2048, +0x4E=40, +0x36=409, +0x32=40, +0x34=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000 */
+#define PSX_FN_ObjKind19Preset 0x800323CCu
+#define func_800323CC ObjKind19Preset  /* alias */
+
+/* guessed: object kind 23 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=81; flags +0x4C clears 0xFF */
+#define PSX_FN_ObjKind23Preset 0x80032430u
+#define func_80032430 ObjKind23Preset  /* alias */
+
+/* guessed: object kind 20 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=30, +0x30=-1638, +0x32=1024, +0x34=1024, +0x36=409, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF */
+#define PSX_FN_ObjKind20Preset 0x80032468u
+#define func_80032468 ObjKind20Preset  /* alias */
+
+/* guessed: object kind 21 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10; flags +0x0 sets 0x200000 clears 0x100000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind21Preset 0x800324BCu
+#define func_800324BC ObjKind21Preset  /* alias */
+
+/* guessed: object kind 22 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=100, +0x30=-204, +0x32=204, +0x34=204, +0x36=204, +0x50=1638, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x1 clears 0xFE */
+#define PSX_FN_ObjKind22Preset 0x80032508u
+#define func_80032508 ObjKind22Preset  /* alias */
+
+/* guessed: object kind 6 preset (table 0x800680B8, particle-like (?)): +0x24=10; flags +0x4C clears 0xFFF */
+#define PSX_FN_ObjKind6Preset 0x80032580u
+#define func_80032580 ObjKind6Preset  /* alias */
+
+/* guessed: object kind 24 preset (table 0x800680B8, particle-like (?)): +0x24=300, +0x30=-409, +0x4E=40, +0x32=327, +0x34=327, +0x36=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000 */
+#define PSX_FN_ObjKind24Preset 0x80032628u
+#define func_80032628 ObjKind24Preset  /* alias */
+
+/* guessed: object kind 10 preset (table 0x800680B8, particle-like (?)): +0x24=150, +0x30=-286, +0x32=81, +0x34=81, +0x36=40; flags +0x4C clears 0xFF */
+#define PSX_FN_ObjKind10Preset 0x8003268Cu
+#define func_8003268C ObjKind10Preset  /* alias */
+
+/* guessed: object kind 11 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x30=-614, +0x32=286, +0x34=286, +0x36=40; flags +0x0 sets 0x8000000; +0x4C clears 0xFF */
+#define PSX_FN_ObjKind11Preset 0x800326D0u
+#define func_800326D0 ObjKind11Preset  /* alias */
+
+/* guessed: object kind 25 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x4E=40; flags +0x0 clears 0x100000; +0x4C clears 0xFF */
+#define PSX_FN_ObjKind25Preset 0x80032728u
+#define func_80032728 ObjKind25Preset  /* alias */
+
+/* guessed: object kind 12 preset (table 0x800680B8, particle-like (?)): +0x30=409, +0x36=122, +0x2C=0, +0x2E=0, +0x32=0, +0x34=0; flags +0x4C clears 0xFF */
+#define PSX_FN_ObjKind12Preset 0x8003276Cu
+#define func_8003276C ObjKind12Preset  /* alias */
+
+/* guessed: object kind 26 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=20, +0x34=20, +0x54=500, +0x30=-2457, +0x36=204, +0x2C=0, +0x2E=0; flags +0x0 sets 0x8000000 clears 0x280000 */
+#define PSX_FN_ObjKind26Preset 0x800327ACu
+#define func_800327AC ObjKind26Preset  /* alias */
+
 /* guessed: (shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching */
 #define PSX_FN_ShapePushOut 0x80032A10u
 #define func_80032A10 ShapePushOut  /* alias */
@@ -495,6 +623,30 @@
 /* confirmed: force sum P+0 += external push +0x3C8..+0x3D0 */
 #define PSX_FN_RacerExternalPush 0x800334B8u
 #define func_800334B8 RacerExternalPush  /* alias */
+
+/* confirmed: (racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush) */
+#define PSX_FN_RacerAddExternalPush 0x8003356Cu
+#define func_8003356C RacerAddExternalPush  /* alias */
+
+/* guessed: creates the pool at [0x80076630]: 100 items of 56 bytes (0x8004C3F8); returns 1 on success */
+#define PSX_FN_ParticlePoolCreate 0x80033A84u
+#define func_80033A84 ParticlePoolCreate  /* alias */
+
+/* guessed: frees the pool at [0x80076630] (0x8004C47C) */
+#define PSX_FN_ParticlePoolFree 0x80033AB0u
+#define func_80033AB0 ParticlePoolFree  /* alias */
+
+/* confirmed: (racer) zeroes the flag words +0x31C, +0x320, +0x324 */
+#define PSX_FN_RacerFlagsClear 0x80038750u
+#define func_80038750 RacerFlagsClear  /* alias */
+
+/* confirmed: (racer) sets +0x31C bit 6 and the model instance flag 0x10 (shown) */
+#define PSX_FN_RacerShowModel 0x80038D50u
+#define func_80038D50 RacerShowModel  /* alias */
+
+/* confirmed: (racer) clears +0x31C bit 6 and the model instance flag 0x10 */
+#define PSX_FN_RacerHideModel 0x80038D80u
+#define func_80038D80 RacerHideModel  /* alias */
 
 /* confirmed: (racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot] */
 #define PSX_FN_RacerApplyTuning 0x80038F3Cu
@@ -568,6 +720,10 @@
 #define PSX_FN_AudioUpdate 0x80043A74u
 #define func_80043A74 AudioUpdate  /* alias */
 
+/* confirmed: (r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32} */
+#define PSX_FN_Record16Clear 0x80044824u
+#define func_80044824 Record16Clear  /* alias */
+
 /* confirmed: (bank << 8 | sound, channel, pitch): used by RacerVoice */
 #define PSX_FN_SoundPlayId 0x80044864u
 #define func_80044864 SoundPlayId  /* alias */
@@ -627,6 +783,30 @@
 /* confirmed: (context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23) */
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
+
+/* confirmed: control state 11 enter (racers[slot]): f8004A5A0(a0=2), f800A3AD4, SoundPlay(a2=14,a3=128), SoundPlay(a2=10,a3=128), f80046448(a2=5), f8004A424(a0=2), StateMachineRequest(a0=2,a2=43,a3=4); racer +0x31C sets 0x480000 clears 0x360000; +0x320 sets 0x20000 */
+#define PSX_FN_State11Enter 0x80086020u
+#define func_80086020 State11Enter  /* alias */
+
+/* confirmed: control state 11 update (racers[slot]): f800A3C30 */
+#define PSX_FN_State11Update 0x80086240u
+#define func_80086240 State11Update  /* alias */
+
+/* confirmed: control state 11 exit (racers[slot]); racer +0x31C clears 0x7E0000; +0x320 clears 0x20000 */
+#define PSX_FN_State11Exit 0x80086274u
+#define func_80086274 State11Exit  /* alias */
+
+/* confirmed: control state 9 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000 */
+#define PSX_FN_State9Enter 0x800866BCu
+#define func_800866BC State9Enter  /* alias */
+
+/* confirmed: control state 9 update (racers[slot]): f800A3C30 */
+#define PSX_FN_State9Update 0x80086764u
+#define func_80086764 State9Update  /* alias */
+
+/* confirmed: control state 9 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000 */
+#define PSX_FN_State9Exit 0x80086798u
+#define func_80086798 State9Exit  /* alias */
 
 /* confirmed: 2D BSP walk of a segment, hits to 0x800C0928 */
 #define PSX_FN_BspWalk 0x80086990u
@@ -740,6 +920,10 @@
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
 #define func_80093470 RacerSurfaceUpdate  /* alias */
 
+/* guessed: (racer) frees the object at +0x3A4 unless locomotion state is 4 (splash) */
+#define PSX_FN_RacerSplashRelease 0x80093C34u
+#define func_80093C34 RacerSplashRelease  /* alias */
+
 /* confirmed: polygon +0x1E & 0x3F */
 #define PSX_FN_PolyTrigger 0x80093DD0u
 #define func_80093DD0 PolyTrigger  /* alias */
@@ -755,6 +939,18 @@
 /* confirmed: (racer) RacerSetMoveMode(racer, 2) */
 #define PSX_FN_RacerSetBraking 0x8009412Cu
 #define func_8009412C RacerSetBraking  /* alias */
+
+/* confirmed: (?, object, out) out = s16 position of the object's instance (+0x24 -> +0x18..+0x1C) */
+#define PSX_FN_ObjectPositionGet 0x8009449Cu
+#define func_8009449C ObjectPositionGet  /* alias */
+
+/* confirmed: (trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0 */
+#define PSX_FN_TriggerFallReason 0x80094594u
+#define func_80094594 TriggerFallReason  /* alias */
+
+/* confirmed: (racer) ends the racer's effect 67 (the water splash attached in locomotion state 4) through ObjectExpire semantics (+4 = 0) */
+#define PSX_FN_RacerSplashEnd 0x80094768u
+#define func_80094768 RacerSplashEnd  /* alias */
 
 /* confirmed: per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md) */
 #define PSX_FN_RaceViewCamera 0x80096D08u
@@ -776,6 +972,98 @@
 #define PSX_FN_RaceViewDraw 0x80099A00u
 #define func_80099A00 RaceViewDraw  /* alias */
 
+/* confirmed: control state 1 enter (racers[slot]): f8002BF70(a3=1), f8002BF70(a3=1), f8003AB98(a1=255,a3=500), f8004A5A0(a0=1), f8003A3E4(a0=1), f800385AC, f8002C0B4(a0=1), f8003C570, f8003C570, StateMachineRequest(a3=3) */
+#define PSX_FN_State1Enter 0x8009B174u
+#define func_8009B174 State1Enter  /* alias */
+
+/* confirmed: control state 2 enter (racers[slot]): f8002CF94(a0=9), StateMachineRequest(a2=5,a3=3), f80053468(a3=3), StateMachineRequest(a3=3) */
+#define PSX_FN_State2Enter 0x8009B3C4u
+#define func_8009B3C4 State2Enter  /* alias */
+
+/* confirmed: control state 3 enter (racers[slot]): f8002CF94(a0=9), f8002CF94(a0=9), f80025328, MusicPlay(a0=15), f80025328(a0=15), CameraPresetSelect(a0=9), CameraPresetGet, f80025328, StateMachineRequest(a1=-1,a2=5,a3=3), RacerApplyTuning; racer +0x31C sets 0x1800100 */
+#define PSX_FN_State3Enter 0x8009BA30u
+#define func_8009BA30 State3Enter  /* alias */
+
+/* confirmed: control state 4/5/6 enter (racers[slot]): f80053360, f80053360, SoundPlay(a2=1), f8009ADA4(a0=2), SoundPlay(a0=2,a2=2), f8003AB98(a1=255,a3=750), StateMachineRequest(a3=4), f8002E720(a1=16,a2=1,a3=4), AnimPlay(a1=16,a2=1,a3=15), f8003689C(a3=15), f80053360, f800534B8, f80053468; racer +0x31C sets 0x */
+#define PSX_FN_State4to6Enter 0x8009BC58u
+#define func_8009BC58 State4to6Enter  /* alias */
+
+/* confirmed: control state 4/5/6 update (racers[slot]): f80053360, f8004A5A0(a0=1,a1=1), f8003A3E4, f80051ED0(a2=32), f80036BE8 */
+#define PSX_FN_State4to6Update 0x8009C0B4u
+#define func_8009C0B4 State4to6Update  /* alias */
+
+/* confirmed: control state 1 update (racers[slot]): f8009A9A4 */
+#define PSX_FN_State1Update 0x8009C26Cu
+#define func_8009C26C State1Update  /* alias */
+
+/* confirmed: control state 2 update (racers[slot]): f80052974(a0=191), f8004A5A0(a0=1), f8009B040(a0=1), f8009B814, f8009B5AC */
+#define PSX_FN_State2Update 0x8009C2B8u
+#define func_8009C2B8 State2Update  /* alias */
+
+/* confirmed: control state 3 update (racers[slot]): f80052974(a0=192), f8004A5A0(a0=1), f8009B040 */
+#define PSX_FN_State3Update 0x8009C3D4u
+#define func_8009C3D4 State3Update  /* alias */
+
+/* confirmed: control state 3 exit (racers[slot]): MusicStop; racer +0x31C clears 0x1800100 */
+#define PSX_FN_State3Exit 0x8009C454u
+#define func_8009C454 State3Exit  /* alias */
+
+/* confirmed: control state 4/5/6 exit (racers[slot]): f8003922C, f8004A5A0(a0=1), f8004A5A0(a0=1), f80053360(a0=1), f80097134(a0=2000,a1=1); racer +0x31C clears 0x1880100 */
+#define PSX_FN_State4to6Exit 0x8009C4C4u
+#define func_8009C4C4 State4to6Exit  /* alias */
+
+/* confirmed: SoundPlay(bank [0x800BDE68], 0, 19, 128, -1, 4, 16383) */
+#define PSX_FN_RaceSound19 0x8009DE8Cu
+#define func_8009DE8C RaceSound19  /* alias */
+
+/* confirmed: same call as RaceSound19 (a second caller path) */
+#define PSX_FN_RaceSound19b 0x8009DED4u
+#define func_8009DED4 RaceSound19b  /* alias */
+
+/* confirmed: SoundPlay(bank [0x800BDE68], 0, 20, 128, -1, 4, 16383) */
+#define PSX_FN_RaceSound20 0x8009DF1Cu
+#define func_8009DF1C RaceSound20  /* alias */
+
+/* confirmed: (x) when x +0x20 is set: SoundPlay(bank [0x800BDE68], 0, 21, ...) */
+#define PSX_FN_RaceSound21 0x8009DF64u
+#define func_8009DF64 RaceSound21  /* alias */
+
+/* confirmed: control state 50 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=11,a3=128), f8009ADA4(a0=3), f80053468, f80094794(a1=2,a2=1), f8003910 */
+#define PSX_FN_State50Enter 0x8009EED8u
+#define func_8009EED8 State50Enter  /* alias */
+
+/* confirmed: control state 51 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=26,a3=128), f80053468, f80094794(a1=2,a2=1), f80039108(a2=1), RacerIte */
+#define PSX_FN_State51Enter 0x8009F2C4u
+#define func_8009F2C4 State51Enter  /* alias */
+
+/* confirmed: control state 51 update (racers[slot]): f80053468, CircuitCurrent(a0=82,a1=3), f80052974(a0=82), f80052974(a0=84), f8009E710, CircuitCurrent, f80052974(a0=203), f8009E710, f8004A5A0(a0=1), f80051ED0(a0=1,a2=32), f8009ECF8(a1=1) */
+#define PSX_FN_State51Update 0x8009F674u
+#define func_8009F674 State51Update  /* alias */
+
+/* confirmed: control state 52 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), f80039108, RacerItemEnd, f80038AD0, f80034DBC, AnimPlay(a1=18,a2=1,a3=25); racer +0 */
+#define PSX_FN_State52Enter 0x8009F8D0u
+#define func_8009F8D0 State52Enter  /* alias */
+
+/* confirmed: control state 52 update (racers[slot]): f80053468, f80052974(a0=205), f80052974(a0=84), f80052974(a0=205), f80052974(a0=126), f80052974(a0=205), f80052974(a0=183), f80052974, f8009E710, f8009ECF8(a1=1) */
+#define PSX_FN_State52Update 0x8009FBF8u
+#define func_8009FBF8 State52Update  /* alias */
+
+/* confirmed: control state 50 update (racers[slot]): f800A0568, f8009A9A4, f80052974(a0=184), f8004A080(a0=184), f800A0754, StateMachineRequest(a3=2) */
+#define PSX_FN_State50Update 0x800A0D2Cu
+#define func_800A0D2C State50Update  /* alias */
+
+/* confirmed: control state 50 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State50Exit 0x800A0E1Cu
+#define func_800A0E1C State50Exit  /* alias */
+
+/* confirmed: control state 51 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State51Exit 0x800A0E88u
+#define func_800A0E88 State51Exit  /* alias */
+
+/* confirmed: control state 52 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State52Exit 0x800A0EF4u
+#define func_800A0EF4 State52Exit  /* alias */
+
 /* confirmed: (racer, reason, ?) falling bit, reason +0x3B4, respawn helpers */
 #define PSX_FN_RacerFallOut 0x800A1150u
 #define func_800A1150 RacerFallOut  /* alias */
@@ -796,6 +1084,10 @@
 #define PSX_FN_RacerPlaceOnTrack 0x800A30E8u
 #define func_800A30E8 RacerPlaceOnTrack  /* alias */
 
+/* confirmed: control state 56 enter (racers[slot]): RacerItemEnd, f80039894, f80094768, f80093C34, f80044974, AnimPlay(a3=25), f8003C804, f8003C804, f80030E34, MusicStop, f8004630C, f80033FF0(a0=2,a2=4096), f80033FF0(a2=4096), f800478A4, f8004A5A0(a0=1), f8003419C(a0=1), f80053360, CameraZoneSetCurrent, CameraPr */
+#define PSX_FN_State56Enter 0x800A37ACu
+#define func_800A37AC State56Enter  /* alias */
+
 /* confirmed: state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game) */
 #define PSX_FN_RaceUpdate 0x800A3E1Cu
 #define func_800A3E1C RaceUpdate  /* alias */
@@ -804,9 +1096,29 @@
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
 
+/* confirmed: (racer, state) like RacerControlState with priority 1, only while racing (0x800A2D88) */
+#define PSX_FN_RacerControlStateLow 0x800A448Cu
+#define func_800A448C RacerControlStateLow  /* alias */
+
 /* confirmed: (racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6 */
 #define PSX_FN_RacerControlState 0x800A44E8u
 #define func_800A44E8 RacerControlState  /* alias */
+
+/* confirmed: control state 0 update (racers[slot]): f8009A9A4 */
+#define PSX_FN_State0Update 0x800A4550u
+#define func_800A4550 State0Update  /* alias */
+
+/* confirmed: control state 0 exit (racers[slot]): f80044A18, f80053608 */
+#define PSX_FN_State0Exit 0x800A4574u
+#define func_800A4574 State0Exit  /* alias */
+
+/* confirmed: control state 56 update (racers[slot]): f80053608, f8003419C, f8009A9EC, f8003419C, f800473B0, f80047A18(a0=3), f80053388(a0=3) */
+#define PSX_FN_State56Update 0x800A45E0u
+#define func_800A45E0 State56Update  /* alias */
+
+/* confirmed: control state 56 exit (racers[slot]): f80053608, f8004A278; racer +0x31C clears 0x1800100 */
+#define PSX_FN_State56Exit 0x800A468Cu
+#define func_800A468C State56Exit  /* alias */
 
 /* confirmed: (code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9 */
 #define PSX_FN_MusicPlay 0x800A46F8u
@@ -823,6 +1135,10 @@
 /* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
 #define PSX_FN_RacerEffectAttach 0x800AB908u
 #define func_800AB908 RacerEffectAttach  /* alias */
+
+/* confirmed: (effect) frees its part (+0x10, 0x80033AD8) and clears the owner's +0x2AC when it points here */
+#define PSX_FN_EffectObjectRelease 0x800AB944u
+#define func_800AB944 EffectObjectRelease  /* alias */
 
 /* confirmed: (racer, effect) clears +0x2AC when it holds this effect */
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
@@ -844,6 +1160,10 @@
 #define PSX_FN_RacerSetConfused2 0x800AFDB8u
 #define func_800AFDB8 RacerSetConfused2  /* alias */
 
+/* confirmed: (effect) colour fade to black in 250 ms (0x8003AA98), lifetime +4 = 250 */
+#define PSX_FN_EffectFadeOut250 0x800AFEBCu
+#define func_800AFEBC EffectFadeOut250  /* alias */
+
 /* confirmed: (racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0 */
 #define PSX_FN_ConfusedEffectEnd 0x800AFF10u
 #define func_800AFF10 ConfusedEffectEnd  /* alias */
@@ -852,9 +1172,337 @@
 #define PSX_FN_FloatEffectStart 0x800AFFBCu
 #define func_800AFFBC FloatEffectStart  /* alias */
 
+/* confirmed: (effect) colour fade to black in 500 ms, lifetime +4 = 500 */
+#define PSX_FN_EffectFadeOut500 0x800AFFE4u
+#define func_800AFFE4 EffectFadeOut500  /* alias */
+
+/* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms, 0x8003A7C0), lifetime 300 */
+#define PSX_FN_EffectGrow300 0x800B01B8u
+#define func_800B01B8 EffectGrow300  /* alias */
+
+/* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327 */
+#define PSX_FN_EffectGrow327 0x800B040Cu
+#define func_800B040C EffectGrow327  /* alias */
+
+/* confirmed: control state 18/19 enter (racers[slot]): RacerItemEnd, f80038D80, f80038E5C, f80039894, f80093C34, SoundPlayId(a2=100), AnimPlay(a2=1,a3=25), MarkerForDistance(a3=25), f80053410(a1=18), f80053410(a1=19), f80053360, StateMachineRequest(a3=2), StateMachineRequest(a3=2); racer +0x320 clears 0x200 */
+#define PSX_FN_State18_19Enter 0x800B0458u
+#define func_800B0458 State18_19Enter  /* alias */
+
+/* confirmed: control state 20 enter (racers[slot]): MarkerForDistance, RacerItemEnd, AnimPlay(a2=1,a3=25), f80093C34(a3=25), f80094700, SoundPlayId(a2=100), f80038D50, f80039808(a1=8191), f800A1C64(a1=8191), f80038DB4, f80039568(a1=-1), f80039260(a1=1), f80037920(a1=1), RacerEffectAttach, f80038E5C, f80036580, R */
+#define PSX_FN_State20Enter 0x800B0628u
+#define func_800B0628 State20Enter  /* alias */
+
+/* confirmed: control state 20 exit (racers[slot]): f8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a0=5,a1=16), SoundPlayAt(a2=15,a3=1), f8004A5A0(a0=1), RacerEffectAttach(a0=1,a1=7), f80097134(a0=2000), f80038DB4; racer +0x31C clears 0x1000100 */
+#define PSX_FN_State20Exit 0x800B0A18u
+#define func_800B0A18 State20Exit  /* alias */
+
+/* confirmed: control state 16 enter (racers[slot]): RacerItemEnd, f80093C34, AnimPlay(a1=24,a2=1,a3=25), f80094794(a1=4,a2=1), f80053468(a2=1), f800A2214, f800A2344, StateMachineRequest(a3=2), f80039108(a3=2), f80034DBC, f80094594, f80093AF8; racer +0x31C sets 0x1800000 */
+#define PSX_FN_State16Enter 0x800B0BD8u
+#define func_800B0BD8 State16Enter  /* alias */
+
+/* confirmed: control state 23 enter (racers[slot]): RacerItemEnd, f8002E920, AnimPlay(a1=15,a3=25); racer +0x31C sets 0x80C80000 */
+#define PSX_FN_State23Enter 0x800B0DB4u
+#define func_800B0DB4 State23Enter  /* alias */
+
+/* confirmed: control state 23 exit (racers[slot]): f8002E920, f80053388, f80053388, f80053388, AnimPlay(a1=5,a3=25), f800250EC(a1=2,a3=25), AnimPlay(a1=12,a3=25); racer +0x31C clears 0x80C80000; +0x320 clears 0x40 */
+#define PSX_FN_State23Exit 0x800B0F58u
+#define func_800B0F58 State23Exit  /* alias */
+
+/* confirmed: control state 17 enter (racers[slot]): RacerItemEnd, f80093C34, f80038AD0, AnimPlay(a1=40,a2=1,a3=25), f80053468, f800A2214, StateMachineRequest(a2=12,a3=4), f800A2214(a3=4), f800A2344; racer +0x31C sets 0x1800000 clears 0x80000 */
+#define PSX_FN_State17Enter 0x800B1088u
+#define func_800B1088 State17Enter  /* alias */
+
+/* confirmed: control state 12 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000 */
+#define PSX_FN_State12Enter 0x800B1260u
+#define func_800B1260 State12Enter  /* alias */
+
+/* confirmed: control state 13 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000 */
+#define PSX_FN_State13Enter 0x800B12CCu
+#define func_800B12CC State13Enter  /* alias */
+
+/* confirmed: control state 53 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000 */
+#define PSX_FN_State53Enter 0x800B1338u
+#define func_800B1338 State53Enter  /* alias */
+
+/* confirmed: control state 14 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000 */
+#define PSX_FN_State14Enter 0x800B139Cu
+#define func_800B139C State14Enter  /* alias */
+
+/* confirmed: control state 21 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000 */
+#define PSX_FN_State21Enter 0x800B1410u
+#define func_800B1410 State21Enter  /* alias */
+
+/* confirmed: control state 22 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000; +0x320 sets 0x201C0 */
+#define PSX_FN_State22Enter 0x800B1480u
+#define func_800B1480 State22Enter  /* alias */
+
+/* confirmed: control state 24 enter (racers[slot]): RacerItemEnd, f8004A5A0(a0=1), f80094794(a1=4,a2=1); racer +0x31C sets 0x680000; +0x320 sets 0x1 */
+#define PSX_FN_State24Enter 0x800B14F8u
+#define func_800B14F8 State24Enter  /* alias */
+
+/* confirmed: control state 25 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=36,a2=1,a3=25); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State25Enter 0x800B1590u
+#define func_800B1590 State25Enter  /* alias */
+
+/* confirmed: control state 26 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=40,a2=1,a3=25); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State26Enter 0x800B1618u
+#define func_800B1618 State26Enter  /* alias */
+
+/* confirmed: control state 27 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State27Enter 0x800B16A4u
+#define func_800B16A4 State27Enter  /* alias */
+
+/* confirmed: control state 28 enter (racers[slot]): RacerItemEnd, f80038AD0, f80039138(a3=227); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State28Enter 0x800B171Cu
+#define func_800B171C State28Enter  /* alias */
+
+/* confirmed: control state 29 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=24,a2=1,a3=25); racer +0x31C sets 0x1800000 */
+#define PSX_FN_State29Enter 0x800B17A4u
+#define func_800B17A4 State29Enter  /* alias */
+
+/* confirmed: control state 30 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=27,a2=1,a3=25), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State30Enter 0x800B181Cu
+#define func_800B181C State30Enter  /* alias */
+
+/* confirmed: control state 32 enter (racers[slot]): RacerItemEnd, f80038AD0, f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State32Enter 0x800B1924u
+#define func_800B1924 State32Enter  /* alias */
+
+/* confirmed: control state 33 enter (racers[slot]): f80053468, f80024D38, f800A448C(a1=6); racer +0x31C sets 0x1FA0000; +0x320 sets 0x20000 */
+#define PSX_FN_State33Enter 0x800B1A14u
+#define func_800B1A14 State33Enter  /* alias */
+
+/* confirmed: control state 34 enter (racers[slot]): RacerItemEnd, f80036BE8(a1=35939,a2=6); racer +0x31C sets 0x680000 */
+#define PSX_FN_State34Enter 0x800B1B28u
+#define func_800B1B28 State34Enter  /* alias */
+
+/* confirmed: control state 35 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State35Enter 0x800B1BA4u
+#define func_800B1BA4 State35Enter  /* alias */
+
+/* confirmed: control state 31 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=25,a2=1), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State31Enter 0x800B1C10u
+#define func_800B1C10 State31Enter  /* alias */
+
+/* confirmed: control state 36 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State36Enter 0x800B1D10u
+#define func_800B1D10 State36Enter  /* alias */
+
+/* confirmed: control state 37 enter (racers[slot]); racer +0x31C sets 0x1880000 */
+#define PSX_FN_State37Enter 0x800B1D94u
+#define func_800B1D94 State37Enter  /* alias */
+
+/* confirmed: control state 38 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000 */
+#define PSX_FN_State38Enter 0x800B1DF8u
+#define func_800B1DF8 State38Enter  /* alias */
+
+/* confirmed: control state 39 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State39Enter 0x800B1E68u
+#define func_800B1E68 State39Enter  /* alias */
+
+/* confirmed: control state 40 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State40Enter 0x800B1ED4u
+#define func_800B1ED4 State40Enter  /* alias */
+
+/* confirmed: control state 41 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State41Enter 0x800B1F4Cu
+#define func_800B1F4C State41Enter  /* alias */
+
+/* confirmed: control state 42 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State42Enter 0x800B1FB8u
+#define func_800B1FB8 State42Enter  /* alias */
+
+/* confirmed: control state 43 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State43Enter 0x800B2030u
+#define func_800B2030 State43Enter  /* alias */
+
+/* confirmed: control state 44 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State44Enter 0x800B20A8u
+#define func_800B20A8 State44Enter  /* alias */
+
+/* confirmed: control state 45 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1080000 */
+#define PSX_FN_State45Enter 0x800B2114u
+#define func_800B2114 State45Enter  /* alias */
+
+/* confirmed: control state 48 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80000; +0x320 sets 0x40 */
+#define PSX_FN_State48Enter 0x800B2184u
+#define func_800B2184 State48Enter  /* alias */
+
+/* confirmed: control state 15 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000 */
+#define PSX_FN_State15Enter 0x800B21E8u
+#define func_800B21E8 State15Enter  /* alias */
+
+/* confirmed: control state 49 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State49Enter 0x800B225Cu
+#define func_800B225C State49Enter  /* alias */
+
+/* confirmed: control state 54 enter (racers[slot]): RacerItemEnd */
+#define PSX_FN_State54Enter 0x800B22C8u
+#define func_800B22C8 State54Enter  /* alias */
+
+/* confirmed: control state 55 enter (racers[slot]): RacerItemEnd */
+#define PSX_FN_State55Enter 0x800B2314u
+#define func_800B2314 State55Enter  /* alias */
+
+/* confirmed: control state 46 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+#define PSX_FN_State46Enter 0x800B2360u
+#define func_800B2360 State46Enter  /* alias */
+
+/* confirmed: control state 47 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000 */
+#define PSX_FN_State47Enter 0x800B23D8u
+#define func_800B23D8 State47Enter  /* alias */
+
+/* confirmed: control state 12 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000 */
+#define PSX_FN_State12Exit 0x800B2444u
+#define func_800B2444 State12Exit  /* alias */
+
+/* confirmed: control state 13/53 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1800000 */
+#define PSX_FN_State13_53Exit 0x800B24C4u
+#define func_800B24C4 State13_53Exit  /* alias */
+
+/* confirmed: control state 14 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1D80000; +0x320 clears 0x20000 */
+#define PSX_FN_State14Exit 0x800B2524u
+#define func_800B2524 State14Exit  /* alias */
+
+/* confirmed: control state 21 exit (racers[slot]): f80038AD0; racer +0x31C clears 0x80800000; +0x320 clears 0x140 */
+#define PSX_FN_State21Exit 0x800B25E4u
+#define func_800B25E4 State21Exit  /* alias */
+
+/* confirmed: control state 22 exit (racers[slot]); racer +0x31C clears 0x80800000; +0x320 clears 0x201C0 */
+#define PSX_FN_State22Exit 0x800B264Cu
+#define func_800B264C State22Exit  /* alias */
+
+/* confirmed: control state 25 exit (racers[slot]): RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State25Exit 0x800B26E4u
+#define func_800B26E4 State25Exit  /* alias */
+
+/* confirmed: control state 26 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8 */
+#define PSX_FN_State26Exit 0x800B2768u
+#define func_800B2768 State26Exit  /* alias */
+
+/* confirmed: control state 30 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State30Exit 0x800B2800u
+#define func_800B2800 State30Exit  /* alias */
+
+/* confirmed: control state 32 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State32Exit 0x800B288Cu
+#define func_800B288C State32Exit  /* alias */
+
+/* confirmed: control state 29 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000 */
+#define PSX_FN_State29Exit 0x800B2918u
+#define func_800B2918 State29Exit  /* alias */
+
+/* confirmed: control state 24 exit (racers[slot]); racer +0x31C clears 0x680000; +0x320 clears 0x1 */
+#define PSX_FN_State24Exit 0x800B2998u
+#define func_800B2998 State24Exit  /* alias */
+
+/* confirmed: control state 28 exit (racers[slot]): f80039108, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State28Exit 0x800B29ECu
+#define func_800B29EC State28Exit  /* alias */
+
+/* confirmed: control state 27 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8 */
+#define PSX_FN_State27Exit 0x800B2A80u
+#define func_800B2A80 State27Exit  /* alias */
+
+/* confirmed: control state 33 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1FA0000; +0x320 clears 0x20000 */
+#define PSX_FN_State33Exit 0x800B2B2Cu
+#define func_800B2B2C State33Exit  /* alias */
+
+/* confirmed: control state 16 exit (racers[slot]): f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1800100 */
+#define PSX_FN_State16Exit 0x800B2BD8u
+#define func_800B2BD8 State16Exit  /* alias */
+
+/* confirmed: control state 34 exit (racers[slot]): f8003922C; racer +0x31C clears 0x680000 */
+#define PSX_FN_State34Exit 0x800B2C70u
+#define func_800B2C70 State34Exit  /* alias */
+
+/* confirmed: control state 35 exit (racers[slot]); racer +0x31C clears 0x680000 */
+#define PSX_FN_State35Exit 0x800B2CCCu
+#define func_800B2CCC State35Exit  /* alias */
+
+/* confirmed: control state 31 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State31Exit 0x800B2D10u
+#define func_800B2D10 State31Exit  /* alias */
+
+/* confirmed: control state 36 exit (racers[slot]): f80053388, f80053388, f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0xA */
+#define PSX_FN_State36Exit 0x800B2D9Cu
+#define func_800B2D9C State36Exit  /* alias */
+
+/* confirmed: control state 37 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State37Exit 0x800B2EA4u
+#define func_800B2EA4 State37Exit  /* alias */
+
+/* confirmed: control state 38 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000; +0x324 clears 0x8 */
+#define PSX_FN_State38Exit 0x800B2F30u
+#define func_800B2F30 State38Exit  /* alias */
+
+/* confirmed: control state 39 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8 */
+#define PSX_FN_State39Exit 0x800B2FC0u
+#define func_800B2FC0 State39Exit  /* alias */
+
+/* confirmed: control state 40 exit (racers[slot]); racer +0x31C clears 0x680000; +0x324 clears 0x8 */
+#define PSX_FN_State40Exit 0x800B306Cu
+#define func_800B306C State40Exit  /* alias */
+
+/* confirmed: control state 41 exit (racers[slot]); racer +0x31C clears 0x680000 */
+#define PSX_FN_State41Exit 0x800B30C0u
+#define func_800B30C0 State41Exit  /* alias */
+
+/* confirmed: control state 42 exit (racers[slot]); racer +0x31C clears 0x1680000; +0x320 clears 0x1; +0x324 clears 0x8 */
+#define PSX_FN_State42Exit 0x800B310Cu
+#define func_800B310C State42Exit  /* alias */
+
+/* confirmed: control state 43 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8 */
+#define PSX_FN_State43Exit 0x800B3184u
+#define func_800B3184 State43Exit  /* alias */
+
+/* confirmed: control state 44 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000 */
+#define PSX_FN_State44Exit 0x800B3220u
+#define func_800B3220 State44Exit  /* alias */
+
+/* confirmed: control state 45 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1); racer +0x31C clears 0x1080000; +0x324 clears 0x8 */
+#define PSX_FN_State45Exit 0x800B32ACu
+#define func_800B32AC State45Exit  /* alias */
+
+/* confirmed: control state 48 exit (racers[slot]): RacerSetMoveMode(a0=-65,a1=1); racer +0x31C clears 0x80000; +0x320 clears 0x40 */
+#define PSX_FN_State48Exit 0x800B3320u
+#define func_800B3320 State48Exit  /* alias */
+
+/* confirmed: control state 15 exit (racers[slot]); racer +0x31C clears 0x580000; +0x320 clears 0x20000 */
+#define PSX_FN_State15Exit 0x800B3390u
+#define func_800B3390 State15Exit  /* alias */
+
+/* confirmed: control state 17 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1800100; +0x320 clears 0x800000 */
+#define PSX_FN_State17Exit 0x800B33E8u
+#define func_800B33E8 State17Exit  /* alias */
+
+/* confirmed: control state 49 exit (racers[slot]); racer +0x31C clears 0x680000 */
+#define PSX_FN_State49Exit 0x800B347Cu
+#define func_800B347C State49Exit  /* alias */
+
+/* confirmed: control state 54 exit (racers[slot]): RacerSetMoveMode(a1=1) */
+#define PSX_FN_State54Exit 0x800B34C0u
+#define func_800B34C0 State54Exit  /* alias */
+
+/* confirmed: control state 55 exit (racers[slot]): RacerSetMoveMode(a1=1) */
+#define PSX_FN_State55Exit 0x800B350Cu
+#define func_800B350C State55Exit  /* alias */
+
+/* confirmed: control state 46 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8 */
+#define PSX_FN_State46Exit 0x800B3558u
+#define func_800B3558 State46Exit  /* alias */
+
+/* confirmed: control state 47 exit (racers[slot]); racer +0x31C clears 0x680000 */
+#define PSX_FN_State47Exit 0x800B35F4u
+#define func_800B35F4 State47Exit  /* alias */
+
 /* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
 #define PSX_FN_RacerVoice 0x800B3B70u
 #define func_800B3B70 RacerVoice  /* alias */
+
+/* confirmed: (n) CameraShake with entry n of the table 0x800BF0DC {u16 duration, s8, s8} */
+#define PSX_FN_RaceCameraShake 0x800B3C20u
+#define func_800B3C20 RaceCameraShake  /* alias */
 
 /* confirmed: (racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md) */
 #define PSX_FN_RacerItemGive 0x800B3DA4u
@@ -884,13 +1532,49 @@
 #define PSX_FN_TargetMarksAge 0x800B7210u
 #define func_800B7210 TargetMarksAge  /* alias */
 
+/* confirmed: control state 10 enter (racers[slot]): f800A3AD4; racer +0x31C sets 0x780000 */
+#define PSX_FN_State10Enter 0x800B754Cu
+#define func_800B754C State10Enter  /* alias */
+
+/* confirmed: control state 10 update (racers[slot]): f800A3C30 */
+#define PSX_FN_State10Update 0x800B75DCu
+#define func_800B75DC State10Update  /* alias */
+
+/* confirmed: control state 10 exit (racers[slot]); racer +0x31C clears 0x780000 */
+#define PSX_FN_State10Exit 0x800B7610u
+#define func_800B7610 State10Exit  /* alias */
+
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
 #define func_800B78DC RacerSetupAfterCreate  /* alias */
 
+/* confirmed: control state 7/8 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000 */
+#define PSX_FN_State7_8Enter 0x800B815Cu
+#define func_800B815C State7_8Enter  /* alias */
+
+/* confirmed: control state 7/8 update (racers[slot]): f800A3C30 */
+#define PSX_FN_State7_8Update 0x800B8204u
+#define func_800B8204 State7_8Update  /* alias */
+
+/* confirmed: control state 7/8 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000 */
+#define PSX_FN_State7_8Exit 0x800B8238u
+#define func_800B8238 State7_8Exit  /* alias */
+
 /* confirmed: moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut */
 #define PSX_FN_RacerObjectPushes 0x800B89D0u
 #define func_800B89D0 RacerObjectPushes  /* alias */
+
+/* confirmed: (kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20) */
+#define PSX_FN_ObjectAlloc 0x800B92C0u
+#define func_800B92C0 ObjectAlloc  /* alias */
+
+/* confirmed: race object type 3, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
+#define PSX_FN_RaceObjType3Draw 0x800BAA0Cu
+#define func_800BAA0C RaceObjType3Draw  /* alias */
+
+/* confirmed: race object type 5, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=22,a1=29), CameraMatrixSet(a1=29), f80020FAC(a3=819); writes a2+0x0, a2+0x10, a2+0x14, a2+0x52, a2+0x5C, a2+0xC, s1+0x4C, v0+0x4 */
+#define PSX_FN_RaceObjType5Draw 0x800BABE4u
+#define func_800BABE4 RaceObjType5Draw  /* alias */
 
 /* confirmed: calls type table 0x800C0468 [obj+0xC].fn+4 (types < 100) */
 #define PSX_FN_ObjTypeCallA 0x800BAD40u
@@ -903,6 +1587,114 @@
 /* confirmed: same, fn+12; default 0x8002432C when no function */
 #define PSX_FN_ObjTypeCallC 0x800BADE0u
 #define func_800BADE0 ObjTypeCallC  /* alias */
+
+/* confirmed: race object type 1, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80025328 */
+#define PSX_FN_RaceObjType1Slot0 0x800BAE48u
+#define func_800BAE48 RaceObjType1Slot0  /* alias */
+
+/* confirmed: race object type 1, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): RacerEffectAttach(a1=5), f8004A5A0(a0=1), f80030E58(a0=5), f8004A5A0(a0=1); writes s0+0x100, s0+0x3C, s0+0x4, s0+0x40, s0+0x44, s1+0x40, s1+0x4C, s1+0x5C, */
+#define PSX_FN_RaceObjType1Draw 0x800BAE74u
+#define func_800BAE74 RaceObjType1Draw  /* alias */
+
+/* confirmed: race object type 1, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80030E58, RacerEffectAttach(a1=5); writes a0+0x3C, a0+0x4, a0+0x40, a0+0x44, s0+0x5C, s0+0x64 */
+#define PSX_FN_RaceObjType1Slot8 0x800BAF68u
+#define func_800BAF68 RaceObjType1Slot8  /* alias */
+
+/* confirmed: race object type 1, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f8002432C; writes v0+0x4 */
+#define PSX_FN_RaceObjType1Destroy 0x800BAFECu
+#define func_800BAFEC RaceObjType1Destroy  /* alias */
+
+/* confirmed: race object type 2, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=24,a1=20); writes a2+0x0, a2+0x10, a2+0x14, a2+0x24, a2+0x54, a2+0x5C, a2+0x60, a2+0xC, s0+0x4C */
+#define PSX_FN_RaceObjType2Slot0 0x800BB010u
+#define func_800BB010 RaceObjType2Slot0  /* alias */
+
+/* confirmed: race object type 2, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): CameraMatrixSet, f80020FAC(a3=819); writes s1+0x0 */
+#define PSX_FN_RaceObjType2Draw 0x800BB0A4u
+#define func_800BB0A4 RaceObjType2Draw  /* alias */
+
+/* confirmed: race object type 2, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f800313C4(a0=24,a1=20); writes a2+0x0, a2+0x10, a2+0x14, a2+0x24, a2+0x54, a2+0x5C, a2+0x60, a2+0xC, s0+0x4C */
+#define PSX_FN_RaceObjType2Slot8 0x800BB11Cu
+#define func_800BB11C RaceObjType2Slot8  /* alias */
+
+/* confirmed: race object type 2, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C */
+#define PSX_FN_RaceObjType2Destroy 0x800BB1C8u
+#define func_800BB1C8 RaceObjType2Destroy  /* alias */
+
+/* confirmed: race object type 3, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x68 */
+#define PSX_FN_RaceObjType3Slot0 0x800BB1FCu
+#define func_800BB1FC RaceObjType3Slot0  /* alias */
+
+/* confirmed: race object type 4, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
+#define PSX_FN_RaceObjType4Slot0 0x800BB204u
+#define func_800BB204 RaceObjType4Slot0  /* alias */
+
+/* confirmed: race object type 4, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80049C04, VecScale(a2=2048) */
+#define PSX_FN_RaceObjType4Draw 0x800BB20Cu
+#define func_800BB20C RaceObjType4Draw  /* alias */
+
+/* confirmed: race object type 5, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x4C */
+#define PSX_FN_RaceObjType5Slot0 0x800BB360u
+#define func_800BB360 RaceObjType5Slot0  /* alias */
+
+/* confirmed: race object type 5, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
+#define PSX_FN_RaceObjType5Slot8 0x800BB368u
+#define func_800BB368 RaceObjType5Slot8  /* alias */
+
+/* confirmed: race object type 5, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C */
+#define PSX_FN_RaceObjType5Destroy 0x800BB370u
+#define func_800BB370 RaceObjType5Destroy  /* alias */
+
+/* confirmed: race object type 6, record slot +0 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): ; writes a0+0x4C */
+#define PSX_FN_RaceObjType6Slot0 0x800BB3A4u
+#define func_800BB3A4 RaceObjType6Slot0  /* alias */
+
+/* confirmed: race object type 6, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f800313C4(a0=16,a1=25), CameraMatrixSet(a1=25), f80020FAC(a3=409); writes a2+0x0, a2+0x10, a2+0x14, a2+0x52, a2+0x5C, a2+0xC, s1+0x4C, v0+0x4 */
+#define PSX_FN_RaceObjType6Draw 0x800BB3ACu
+#define func_800BB3AC RaceObjType6Draw  /* alias */
+
+/* confirmed: race object type 6, record slot +8 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
+#define PSX_FN_RaceObjType6Slot8 0x800BB4FCu
+#define func_800BB4FC RaceObjType6Slot8  /* alias */
+
+/* confirmed: race object type 6, record slot +12 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): f80031F64, f8002432C */
+#define PSX_FN_RaceObjType6Destroy 0x800BB504u
+#define func_800BB504 RaceObjType6Destroy  /* alias */
+
+/* confirmed: (record) circuit object kind 50: ObjectAlloc(50, 96), keeps the record (+0x4C), position from record +0..+4, init 0x800BB5B4; returns the next record (+12) */
+#define PSX_FN_ObjCreateKind50 0x800BB550u
+#define func_800BB550 ObjCreateKind50  /* alias */
+
+/* confirmed: (record) circuit object kind 62: ObjectAlloc(62, 80), record at +0x4C, init 0x800BBDC0; returns record + 4 */
+#define PSX_FN_ObjCreateKind62 0x800BBCC8u
+#define func_800BBCC8 ObjCreateKind62  /* alias */
+
+/* confirmed: (record) kind 29: ObjectAlloc(29, 92), record +0x4C, +0x54 = record +12, init 0x800BBF7C; returns record + 16 */
+#define PSX_FN_ObjCreateKind29 0x800BBF30u
+#define func_800BBF30 ObjCreateKind29  /* alias */
+
+/* confirmed: (record) kind 61: ObjectAlloc(61, 88), record +0x4C, init 0x800BC3EC; returns record + 12 */
+#define PSX_FN_ObjCreateKind61 0x800BC3B0u
+#define func_800BC3B0 ObjCreateKind61  /* alias */
+
+/* confirmed: (record) kind 36: ObjectAlloc(36, 92), two s16 pairs from the record through 0x80048AE8, init 0x800BC4B8; returns record + 16 */
+#define PSX_FN_ObjCreateKind36 0x800BC3F8u
+#define func_800BC3F8 ObjCreateKind36  /* alias */
+
+/* confirmed: (record) kind 1: ObjectAlloc(1, 80), record +0x4C, init 0x800BC744; returns record + 8 */
+#define PSX_FN_ObjCreateKind1 0x800BC600u
+#define func_800BC600 ObjCreateKind1  /* alias */
+
+/* confirmed: (record) kind 65: ObjectAlloc(65, 84), record +0x4C, colour bytes 0-2 to 0x80048864, init 0x800BD514; returns record + 4 */
+#define PSX_FN_ObjCreateKind65 0x800BD460u
+#define func_800BD460 ObjCreateKind65  /* alias */
+
+/* confirmed: (record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8 */
+#define PSX_FN_ObjCreateKind66 0x800BD5FCu
+#define func_800BD5FC ObjCreateKind66  /* alias */
+
+/* confirmed: (record) kind 67: ObjectAlloc(67, 140), two 8-byte rectangles copied by 0x800B932C, init 0x800BD840; returns record + 24 */
+#define PSX_FN_ObjCreateKind67 0x800BD7DCu
+#define func_800BD7DC ObjCreateKind67  /* alias */
 
 /* confirmed: after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
