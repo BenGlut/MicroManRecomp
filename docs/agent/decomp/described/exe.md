@@ -200,7 +200,6 @@ rename a function in symbols.toml once its role is understood.
 | `E_80038894` | 80038894 | 51 instructions; reads a0, a1, a2, a3; calls FixMul x3, 0x80034B88 |
 | `E_80038968` | 80038968 | 59 instructions; calls 0x800269CC x2, 0x80026E98, 0x8004AE44; 1 loop(s); writes racers[] |
 | `E_80038A54` | 80038A54 | 31 instructions; reads a0, a1, a2, a3; calls 0x80034B88 |
-| `E_80038AD0` | 80038AD0 | 26 instructions; reads a0; stores a0+0x1E0=0, a0+0x1E4=0, a0+0x1E8=0, a0+0x1D4=0, a0+0x1D8=0, a0+0x1DC=0, a0+0x1A8=0, a0+0x1AC=0, a0+0x1B0=0, a0+0x1B4=0; flags +0x31C cleared 0x10 |
 | `E_80038B38` | 80038B38 | 75 instructions; reads a0; calls VecLength; 1 loop(s); reads state+0x4, racers[] |
 | `E_80038C64` | 80038C64 | 56 instructions; reads a0, a1; calls CameraMatrixSet; reads 0x80079258, 0x8007925A; stores a0+0x31C; flags +0x31C set 0x4 |
 | `E_80038D44` | 80038D44 | 3 instructions; reads a0; writes 0x800682EC |

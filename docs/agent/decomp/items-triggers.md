@@ -203,3 +203,15 @@ In the TWISTER capture the hit racers went through state 29 (PROJECT X: animatio
 a fall-out (V4, reason 3) followed by the respawn states 16 and 17: TWISTER's attack throws
 racers about. Which state each attack sends its victims to is chosen in code not yet read
 (the requests with a computed state: 0x800A448C, 0x800B0458, 0x800A1790...).
+
+## What the states do to the racer (batch 24)
+
+The flag bits set and cleared by the state handlers now have readers (`racer-struct.md`
++0x31C): a racing state (7-11) turns on "can be knocked" (18), "wall-hit reaction" (21),
+"push zones" (22) and pickups (+0x320 bit 17); `RacerTargetableUpdate` makes the racer a
+valid attack target (bit 20) once the time in +0x28C has passed. A reaction state locks the
+controls (bit 24: no steering, coasting), marks the reaction animation (bit 23: no idle
+animation, cannot be knocked), and in many cases stops the racer (`RacerStopMotion`); its
+exit clears the bits, restores the move mode and plays the next animation. States 21-22 also
+turn off heading and progress (bit 31) and world collision (+0x320 bit 8). 62 small state
+handlers are now level `understood` with notes in these words; the rest stay `described`.

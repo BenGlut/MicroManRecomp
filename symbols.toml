@@ -2466,30 +2466,30 @@ pc = 0x800A0E1C
 name = "State50Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 50 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 50 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800A0E88
 name = "State51Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 51 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 51 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800A0EF4
 name = "State52Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 52 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 52 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800A37AC
@@ -2616,60 +2616,60 @@ pc = 0x800B1260
 name = "State12Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 12 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000"
+note = "control state 12 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B12CC
 name = "State13Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 13 enter (racers[slot]): RacerItemEnd, f80038AD0; racer +0x31C sets 0x1800000"
+note = "control state 13 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B1338
 name = "State53Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 53 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000"
+note = "control state 53 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B139C
 name = "State14Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 14 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000"
+note = "control state 14 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected"
 
 [[func]]
 pc = 0x800B1410
 name = "State21Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 21 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000"
+note = "control state 21 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets no world collision"
 
 [[func]]
 pc = 0x800B1480
 name = "State22Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 22 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80800000; +0x320 sets 0x201C0"
+note = "control state 22 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets +0x320 bit 7 (no reader found), sets no world collision, sets pickups collected"
 
 [[func]]
 pc = 0x800B14F8
@@ -2686,30 +2686,30 @@ pc = 0x800B1590
 name = "State25Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 25 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=36,a2=1,a3=25); racer +0x31C sets 0x1880000"
+note = "control state 25 enter: ends the power-up, stops the racer (RacerStopMotion), plays animation (a1=36,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B1618
 name = "State26Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 26 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=40,a2=1,a3=25); racer +0x31C sets 0x1880000"
+note = "control state 26 enter: ends the power-up, plays animation (a1=40,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B16A4
 name = "State27Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 27 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+note = "control state 27 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B171C
@@ -2726,10 +2726,10 @@ pc = 0x800B17A4
 name = "State29Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 29 enter (racers[slot]): RacerItemEnd, AnimPlay(a1=24,a2=1,a3=25); racer +0x31C sets 0x1800000"
+note = "control state 29 enter: ends the power-up, plays animation (a1=24,a2=1,a3=25), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B181C
@@ -2776,10 +2776,10 @@ pc = 0x800B1BA4
 name = "State35Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 35 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 35 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
 
 [[func]]
 pc = 0x800B1C10
@@ -2806,270 +2806,270 @@ pc = 0x800B1D94
 name = "State37Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 37 enter (racers[slot]); racer +0x31C sets 0x1880000"
+note = "control state 37 enter: sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B1DF8
 name = "State38Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 38 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1800000"
+note = "control state 38 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B1E68
 name = "State39Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 39 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+note = "control state 39 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B1ED4
 name = "State40Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 40 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 40 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B1F4C
 name = "State41Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 41 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 41 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
 
 [[func]]
 pc = 0x800B1FB8
 name = "State42Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 42 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 42 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets steering swapped / wobbly"
 
 [[func]]
 pc = 0x800B2030
 name = "State43Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 43 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+note = "control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B20A8
 name = "State44Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 44 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+note = "control state 44 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2114
 name = "State45Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 45 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1080000"
+note = "control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B2184
 name = "State48Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 48 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x80000; +0x320 sets 0x40"
+note = "control state 48 enter: ends the power-up, sets bit 19 (no reader found), sets +0x320 bit 6 (no reader found)"
 
 [[func]]
 pc = 0x800B21E8
 name = "State15Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 15 enter (racers[slot]); racer +0x31C sets 0x580000; +0x320 sets 0x20000"
+note = "control state 15 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected"
 
 [[func]]
 pc = 0x800B225C
 name = "State49Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 49 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 49 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
 
 [[func]]
 pc = 0x800B22C8
 name = "State54Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 54 enter (racers[slot]): RacerItemEnd"
+note = "control state 54 enter: ends the power-up"
 
 [[func]]
 pc = 0x800B2314
 name = "State55Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 55 enter (racers[slot]): RacerItemEnd"
+note = "control state 55 enter: ends the power-up"
 
 [[func]]
 pc = 0x800B2360
 name = "State46Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 46 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000"
+note = "control state 46 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B23D8
 name = "State47Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 47 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x680000"
+note = "control state 47 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
 
 [[func]]
 pc = 0x800B2444
 name = "State12Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 12 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000"
+note = "control state 12 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B24C4
 name = "State13_53Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 13/53 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1800000"
+note = "control state 13/53 exit: restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2524
 name = "State14Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 14 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1D80000; +0x320 clears 0x20000"
+note = "control state 14 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears pickups collected"
 
 [[func]]
 pc = 0x800B25E4
 name = "State21Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 21 exit (racers[slot]): f80038AD0; racer +0x31C clears 0x80800000; +0x320 clears 0x140"
+note = "control state 21 exit: stops the racer (RacerStopMotion), clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears no world collision"
 
 [[func]]
 pc = 0x800B264C
 name = "State22Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 22 exit (racers[slot]); racer +0x31C clears 0x80800000; +0x320 clears 0x201C0"
+note = "control state 22 exit: clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears +0x320 bit 7 (no reader found), clears no world collision, clears pickups collected"
 
 [[func]]
 pc = 0x800B26E4
 name = "State25Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 25 exit (racers[slot]): RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 25 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2768
 name = "State26Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 26 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+note = "control state 26 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B2800
 name = "State30Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 30 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 30 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B288C
 name = "State32Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 32 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 32 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2918
 name = "State29Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 29 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000"
+note = "control state 29 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2998
 name = "State24Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 24 exit (racers[slot]); racer +0x31C clears 0x680000; +0x320 clears 0x1"
+note = "control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly"
 
 [[func]]
 pc = 0x800B29EC
@@ -3086,10 +3086,10 @@ pc = 0x800B2A80
 name = "State27Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 27 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+note = "control state 27 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B2B2C
@@ -3106,10 +3106,10 @@ pc = 0x800B2BD8
 name = "State16Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 16 exit (racers[slot]): f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1800100"
+note = "control state 16 exit: plays animation (a2=1,a3=25), restores the move mode, clears racing flag 8 (with bit 6), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2C70
@@ -3126,20 +3126,20 @@ pc = 0x800B2CCC
 name = "State35Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 35 exit (racers[slot]); racer +0x31C clears 0x680000"
+note = "control state 35 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
 
 [[func]]
 pc = 0x800B2D10
 name = "State31Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 31 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 31 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2D9C
@@ -3156,110 +3156,110 @@ pc = 0x800B2EA4
 name = "State37Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 37 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 37 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B2F30
 name = "State38Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 38 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a2=1); racer +0x31C clears 0x1800000; +0x324 clears 0x8"
+note = "control state 38 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B2FC0
 name = "State39Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 39 exit (racers[slot]): f80053388, RacerSetMoveMode(a1=1), AnimPlay(a1=1,a2=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+note = "control state 39 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B306C
 name = "State40Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 40 exit (racers[slot]); racer +0x31C clears 0x680000; +0x324 clears 0x8"
+note = "control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B30C0
 name = "State41Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 41 exit (racers[slot]); racer +0x31C clears 0x680000"
+note = "control state 41 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
 
 [[func]]
 pc = 0x800B310C
 name = "State42Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 42 exit (racers[slot]); racer +0x31C clears 0x1680000; +0x320 clears 0x1; +0x324 clears 0x8"
+note = "control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B3184
 name = "State43Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 43 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+note = "control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B3220
 name = "State44Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 44 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000"
+note = "control state 44 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
 pc = 0x800B32AC
 name = "State45Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 45 exit (racers[slot]): RacerSetMoveMode(a0=-9,a1=1); racer +0x31C clears 0x1080000; +0x324 clears 0x8"
+note = "control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B3320
 name = "State48Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 48 exit (racers[slot]): RacerSetMoveMode(a0=-65,a1=1); racer +0x31C clears 0x80000; +0x320 clears 0x40"
+note = "control state 48 exit: restores the move mode, clears bit 19 (no reader found), clears +0x320 bit 6 (no reader found)"
 
 [[func]]
 pc = 0x800B3390
 name = "State15Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 15 exit (racers[slot]); racer +0x31C clears 0x580000; +0x320 clears 0x20000"
+note = "control state 15 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears pickups collected"
 
 [[func]]
 pc = 0x800B33E8
@@ -3276,50 +3276,50 @@ pc = 0x800B347C
 name = "State49Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 49 exit (racers[slot]); racer +0x31C clears 0x680000"
+note = "control state 49 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
 
 [[func]]
 pc = 0x800B34C0
 name = "State54Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 54 exit (racers[slot]): RacerSetMoveMode(a1=1)"
+note = "control state 54 exit: restores the move mode"
 
 [[func]]
 pc = 0x800B350C
 name = "State55Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 55 exit (racers[slot]): RacerSetMoveMode(a1=1)"
+note = "control state 55 exit: restores the move mode"
 
 [[func]]
 pc = 0x800B3558
 name = "State46Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 46 exit (racers[slot]): AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0x8"
+note = "control state 46 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found)"
 
 [[func]]
 pc = 0x800B35F4
 name = "State47Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 47 exit (racers[slot]); racer +0x31C clears 0x680000"
+note = "control state 47 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
 
 [[func]]
 pc = 0x800B754C
@@ -3346,10 +3346,10 @@ pc = 0x800B7610
 name = "State10Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "described"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "control state 10 exit (racers[slot]); racer +0x31C clears 0x780000"
+note = "control state 10 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears wall-hit reaction on, clears push zones apply"
 
 [[func]]
 pc = 0x800B815C
@@ -4218,6 +4218,16 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) ends the racer's effect 67 (the water splash attached in locomotion state 4) through ObjectExpire semantics (+4 = 0)"
+
+[[func]]
+pc = 0x80038AD0
+name = "RacerStopMotion"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface)"
 
 [[func]]
 pc = 0x80019D0C
@@ -6168,16 +6178,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "31 instructions; reads a0, a1, a2, a3; calls 0x80034B88"
-
-[[func]]
-pc = 0x80038AD0
-name = "E_80038AD0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "26 instructions; reads a0; stores a0+0x1E0=0, a0+0x1E4=0, a0+0x1E8=0, a0+0x1D4=0, a0+0x1D8=0, a0+0x1DC=0, a0+0x1A8=0, a0+0x1AC=0, a0+0x1B0=0, a0+0x1B4=0; flags +0x31C cleared 0x10"
 
 [[func]]
 pc = 0x80038B38
@@ -8240,16 +8240,6 @@ status = "guessed"
 note = "15 instructions; reads a0; reads state+0x4"
 
 [[func]]
-pc = 0x8009AF30
-name = "G_8009AF30"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x31C=1048576; flags +0x31C set 0x120000"
-
-[[func]]
 pc = 0x8009AFC4
 name = "G_8009AFC4"
 segment = "GAME.BIN"
@@ -8561,13 +8551,13 @@ note = "76 instructions; calls 0x80085790, 0x80085B38, 0x8009A93C, 0x80028C70, 0
 
 [[func]]
 pc = 0x800A3AD4
-name = "G_800A3AD4"
+name = "RaceGoStart"
 segment = "GAME.BIN"
-subsystem = "described"
+subsystem = "race"
 level = "described"
 emit = false
 status = "guessed"
-note = "87 instructions; calls 0x8004A630(a0=2), 0x8004A3D4(a0=2), SoundPlay(a2=3,a3=1), 0x8003AB98(a1=255,a3=1000,a0=&0x800C11D8), MusicPlayForCircuit(a0=&0x800C11D8), 0x8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a1=16), SoundPlayAt(a2=15,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68; writes state+0x354, state+0x358"
+note = "(racer) on entering a racing state: sound 3, fade, MusicPlayForCircuit, start time state +0x354/+0x358, a kind-16 pickup when FeatureOn(5) (?)"
 
 [[func]]
 pc = 0x800A48E8
@@ -8947,7 +8937,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "60 instructions; reads a0; calls 0x80038AD0, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4"
+note = "60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4"
 
 [[func]]
 pc = 0x800ACD10
@@ -8977,7 +8967,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, 0x80038AD0, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1"
+note = "53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800ACE2C
@@ -12578,3 +12568,12 @@ level = "described"
 emit = false
 status = "guessed"
 note = "30 instructions; calls SoundPlay(a2=7,a3=128,a0=&0x8009100C); reads state+0x3A9"
+[[func]]
+pc = 0x8009AF30
+name = "RacerTargetableUpdate"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) before the time in +0x28C: clears +0x31C bit 20 (cannot be targeted) and bit 17 unless the item word has bit 20; after it: sets bits 20 and 17 (called on entering the racing states 7-9)"
