@@ -251,6 +251,27 @@ module can be disassembled at its link address: `mngcode.py SA 2 --dis`.
 `DOB_BIN` modules send events 16 (22), 20 (26), 25 (31) and 35 (48), and falls: they are
 probably the circuit hazards (race objects) (?).
 
+## Reading an attack module: MAW MAW (batch 31)
+
+`mngcode.py SA 7 --dis`, effects 43-45 (callbacks `(racer, effect object)`; the object's
++0x12A is a phase counter, +0x104 the racer the attack holds):
+
+- **Effect 43 (attack 1, a grab).** The update moves through phases: phase 3 plays voice 14
+  and a sound at the held racer; phase 4 sends the held racer (+0x104) event 33 (-> state
+  42) and ends its power-up (`RacerItemEnd`); later phases can make it fall
+  (`RacerFallOut(held, ...)`), and when the grab ends (phase handler or the effect's end
+  0x800CC36C) a held racer still in state 42 gets event 6 (back to racing). State 42 is
+  therefore "held by MAW MAW".
+- **Effect 45 (attack 2, a stun area).** Its update 0x800CBAD8 loops over the racers in
+  range and stuns them like `RacerStun`: if the racer already has the stun effect 63, its
+  counter (+0x11A) grows by 1 (2 at attack level 2); else event 36 (-> state 49),
+  `RacerItemEnd` and a new effect 63 attached to that racer, holding it in +0x104.
+
+Across the 12 modules, the racer given to `RacerControlStateLow` comes from the effect's
+racer fields (+0x104 / +0x108), the attacker's target list (+0x268, TWISTER and MESME) or a
+loop over the racers: the reaction events go to the **victims** (read in MAW MAW, the others
+by where the racer comes from (?)), and event 6 hands them back to the racing state.
+
 ## Live state trace of the demo race (batch 27)
 
 A watcher on the debug build (`PSX_INTERNAL_RESOLUTION=native`) read each racer's slot

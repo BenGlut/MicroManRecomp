@@ -86,8 +86,9 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 28 | Control state machine decoded: callers send events, a rule table (71 rules) picks the state, the group is the game mode (racing state 7-11 per mode), timeout events; the stun (`RacerStun`, state 49, effect 63) (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
 | 29 | The reaction events come from code modules in `SA_BIN.MNG` (one special attack per character) and `DOB_BIN.MNG` (32 modules): format, loaders, events and effects per character (`items-triggers.md`, tool `tools/re/mngcode.py`) | 1265 described, 307 understood (16.4%) |
 | 30 | Code modules linked at 0x800C9878 and moved to the heap (seen in RAM); effects 21-59 belong to the characters' modules; `mngcode.py --dis` (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
+| 31 | MAW MAW's attack module read: attack 1 grabs a racer (event 33, state 42), attack 2 stuns an area (event 36, state 49); reaction events go to the victims (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
 
-Thirty batches are done (2026-12-02). Next, by value for "Reforged": go
+Thirty-one batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
