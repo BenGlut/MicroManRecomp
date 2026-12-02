@@ -324,6 +324,10 @@
 #define PSX_FN_CharacterName 0x8002FEF0u
 #define func_8002FEF0 CharacterName  /* alias */
 
+/* guessed: (racer, effect id) finds an effect already attached (?) */
+#define PSX_FN_RacerEffectFind 0x80030DF0u
+#define func_80030DF0 RacerEffectFind  /* alias */
+
 /* guessed: (shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching */
 #define PSX_FN_ShapePushOut 0x80032A10u
 #define func_80032A10 ShapePushOut  /* alias */
@@ -632,13 +636,25 @@
 #define PSX_FN_MusicPlayForCircuit 0x800A47F4u
 #define func_800A47F4 MusicPlayForCircuit  /* alias */
 
+/* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
+#define PSX_FN_RacerEffectAttach 0x800AB908u
+#define func_800AB908 RacerEffectAttach  /* alias */
+
 /* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
 #define PSX_FN_RacerVoice 0x800B3B70u
 #define func_800B3B70 RacerVoice  /* alias */
 
-/* confirmed: (racer, kind 12-21) item type (kind-12)/2 into +0x2A0 bits 13-18, active bit, start time +0x2A4 */
+/* confirmed: (racer, kind 12-21): ends a running power-up, sets type (kind-12)/2 in +0x2A0 bits 13-18, active bit 19, start time +0x2A4 (items-triggers.md) */
 #define PSX_FN_RacerItemGive 0x800B3DA4u
 #define func_800B3DA4 RacerItemGive  /* alias */
+
+/* confirmed: (racer) ends the active power-up and removes its effect */
+#define PSX_FN_RacerItemEnd 0x800B497Cu
+#define func_800B497C RacerItemEnd  /* alias */
+
+/* confirmed: (racer) -> power-up record (0x800BF0F8 + 24 * type) or charge attack record 0x800BF170 + char*176 + variant*88 + (level-1)*20 */
+#define PSX_FN_RacerAttackRecord 0x800B6FA4u
+#define func_800B6FA4 RacerAttackRecord  /* alias */
 
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu

@@ -53,6 +53,7 @@ Every file is short and covers one topic; read only what the task needs.
 | Character animation player, key layout, racer animation numbers | `decomp/animation.md` |
 | Race camera presets and state, joint rotation order | `decomp/camera.md` |
 | Sound effects and music: banks, play functions, voices, XA music per circuit | `decomp/sound.md` |
+| Power-ups and charge attacks | `decomp/items-triggers.md` |
 | How a race frame is drawn (world passes, circuit, models, hook points) | `decomp/drawing.md` |
 | Circuit / character tables, game state word, how to add content | `decomp/content-tables.md` |
 | Pickups, item events, voice lines, the 64 floor trigger codes | `decomp/items-triggers.md` |

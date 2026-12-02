@@ -120,6 +120,22 @@ class Disc(unittest.TestCase):
                     for v, k in zip(game, make_mod.TUNING_TYPES):     # writable back exactly
                         self.assertEqual(make_mod.tuning_to_game(make_mod.tuning_to_disc(v, k), k), v)
 
+    def test_power_up_table(self):
+        """The 5 power-up records (GAME.BIN 0x800BF0F8, 24 bytes): durations and effect
+        functions as read in batch 16."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import funcs
+        game = next((b, img) for n, b, img in funcs.segments(TRACK1) if n == "GAME.BIN")
+        base, img = game
+        durations, effects = [], []
+        for t in range(5):
+            w0, = struct.unpack_from("<I", img, 0x800BF0F8 - base + 24 * t)
+            fn, = struct.unpack_from("<I", img, 0x800BF0F8 - base + 24 * t + 0x14)
+            durations.append((w0 >> 5) & 0xFFFF)
+            effects.append(fn)
+        self.assertEqual(durations, [10000, 10000, 15000, 10000, 5000])
+        self.assertEqual(effects, [0x800AF864, 0x800AF90C, 0x800AF988, 0x800AFA14, 0x800AFA9C])
+
     def test_circuit_music(self):
         """Every circuit's music (GAME.BIN table) is a channel that holds XA audio in its file:
         the sector subheaders (file 1, channel, submode audio) of MUSIC1/2.XA."""

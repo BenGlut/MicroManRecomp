@@ -64,3 +64,43 @@ respawn helpers 0x800A2214, 0x80097134, 0x800A2344.
 
 - New pickups: append chunk 6 records (kind 1 charge, 4 token, 12-21 weapon) - format above.
 - New jump pads / kill zones: paint trigger codes (chunk 20 patterns, floor byte 3) - codes above.
+
+## Power-ups and charge attacks (read in batch 16)
+
+Item word racer +0x2A0 (`RacerItemGive` 0x800B3DA4 and readers):
+
+| Bits | Meaning |
+|---|---|
+| 0-3 | charges held (cheat `FeatureOn(2)` fills 4) |
+| 4-7 | maximum charges |
+| 8-10 | charge attack level in use (1-4, 0 = none) |
+| 11-12 | attack variant (2 per character) (?) |
+| 13-18 | power-up type = (pickup kind - 12) / 2, 0-4 |
+| 19 | power-up active |
+| 20 | copied from the type record flags bit 4 |
+| 21-23 | power-up state (non-zero ends it on the next give) |
+
+Start time at +0x2A4, duration at +0x2A8; `RacerItemGive` ends the previous one with
+`RacerItemEnd` 0x800B497C when it is still running, and the update ends it when
+`start + duration` has passed (unless `FeatureOn(5)`).
+
+**Power-up types** (records of 24 bytes at GAME.BIN 0x800BF0F8, 5 types): word 0 bits 5-20 =
+duration in ms, two s16 factors at +4 (409 / 819 = 0.1 / 0.2 (?)), +8 (455, 341), +0x10
+flags, +0x14 effect function (attaches a visual effect object to the racer with
+`RacerEffectAttach` 0x800AB908 and fades its colour with 0x8003AA98):
+
+| Type | Pickup kinds | Duration | Effect function, effect id |
+|---|---|---|---|
+| 0 | 12, 13 | 10 s | 0x800AF864, effect 19 |
+| 1 | 14, 15 | 10 s | 0x800AF90C, effect 16, colour fade to (24, 24, 24) in 500 ms |
+| 2 | 16, 17 | 15 s | 0x800AF988, effect 20 |
+| 3 | 18, 19 | 10 s | 0x800AFA14, effect 18, fade to white in 1000 ms |
+| 4 | 20, 21 | 5 s | 0x800AFA9C, effect 17 |
+
+What each power-up does to the race (speed, size, weapon) is in the code that reads the
+record (`RacerAttackRecord` callers 0x800B4304, 0x800B5464, 0x800B5700), not read yet.
+
+**Charge attacks**: `RacerAttackRecord(racer)` 0x800B6FA4 returns the power-up record when
+one is active, else the charge-attack record `0x800BF170 + character * 176 + variant * 88
++ (level - 1) * 20` (character = racer byte +0x334; 12 characters x 2 variants x 4 levels of
+20 bytes): each character has its own attacks, stronger with more charges.

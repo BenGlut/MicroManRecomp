@@ -891,10 +891,10 @@ pc = 0x800B3DA4
 name = "RacerItemGive"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "(racer, kind 12-21) item type (kind-12)/2 into +0x2A0 bits 13-18, active bit, start time +0x2A4"
+note = "(racer, kind 12-21): ends a running power-up, sets type (kind-12)/2 in +0x2A0 bits 13-18, active bit 19, start time +0x2A4 (items-triggers.md)"
 
 [[func]]
 pc = 0x800987EC
@@ -1636,3 +1636,42 @@ level = "named"
 emit = false
 status = "confirmed"
 note = "current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1)"
+[[func]]
+pc = 0x800B497C
+name = "RacerItemEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(racer) ends the active power-up and removes its effect"
+
+[[func]]
+pc = 0x800B6FA4
+name = "RacerAttackRecord"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) -> power-up record (0x800BF0F8 + 24 * type) or charge attack record 0x800BF170 + char*176 + variant*88 + (level-1)*20"
+
+[[func]]
+pc = 0x800AB908
+name = "RacerEffectAttach"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "named"
+emit = false
+status = "guessed"
+note = "(racer, effect id, 0) creates a visual effect object attached to the racer (?)"
+
+[[func]]
+pc = 0x80030DF0
+name = "RacerEffectFind"
+segment = "EXE"
+subsystem = "items"
+level = "named"
+emit = false
+status = "guessed"
+note = "(racer, effect id) finds an effect already attached (?)"

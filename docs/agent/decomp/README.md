@@ -70,8 +70,9 @@ Only "understood" and above count as done.
 | 13 | Race camera: state, 12 presets and who picks them, preset select/aim, zone presets; joint rotation order read from code (`mm_model.rotate` follows it) (`camera.md`) | 147 named, 100 understood |
 | 14 | Sound effects, first pass: bank layout, `SoundPlay` (99 callers), positional sounds, voice table (24 voices), volume option; music not read (`sound.md`) | 154 named, 101 understood |
 | 15 | Music: 3 XA files of 8 channels, the per-circuit music table (checked against the XA sectors), XA play / channel switch, ENDMUSIC uses (`sound.md`, `content.py music`) | 161 named, 103 understood |
+| 16 | Power-ups and charge attacks: item word bits, 5 power-up types (durations, effects; table checked by a test), per-character charge attack records (`items-triggers.md`) | 165 named, 105 understood |
 
-Fifteen batches are done (2026-12-02). Next, by value for "Reforged": go
+Sixteen batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
