@@ -16,6 +16,30 @@
 #define PSX_FN_Sqrt 0x80019D20u
 #define func_80019D20 Sqrt  /* alias */
 
+/* confirmed: (rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54 */
+#define PSX_FN_GteSetBackColor 0x8001A338u
+#define func_8001A338 GteSetBackColor  /* alias */
+
+/* confirmed: (out bytes) the kept back colour / 16 */
+#define PSX_FN_GteGetBackColor 0x8001A374u
+#define func_8001A374 GteGetBackColor  /* alias */
+
+/* confirmed: light matrix 0, back colour 4096 x 3: flat full light (NodeDraw default) */
+#define PSX_FN_GteLightsDefault 0x8001A3A8u
+#define func_8001A3A8 GteLightsDefault  /* alias */
+
+/* confirmed: (matrix) GTE L11..L33 */
+#define PSX_FN_GteSetLightMatrix 0x8001A3D0u
+#define func_8001A3D0 GteSetLightMatrix  /* alias */
+
+/* confirmed: (matrix) GTE LR1..LB3 */
+#define PSX_FN_GteSetColorMatrix 0x8001A3FCu
+#define func_8001A3FC GteSetColorMatrix  /* alias */
+
+/* confirmed: back colour from the copy at 0x80019E54 */
+#define PSX_FN_GteRestoreBackColor 0x8001A428u
+#define func_8001A428 GteRestoreBackColor  /* alias */
+
 /* confirmed: (out, a, b) fixed-point cross product */
 #define PSX_FN_VecCross 0x8001A520u
 #define func_8001A520 VecCross  /* alias */
@@ -35,6 +59,30 @@
 /* confirmed: point * MATRIX + translation (GTE), used everywhere */
 #define PSX_FN_MatrixApply 0x8001A7C0u
 #define func_8001A7C0 MatrixApply  /* alias */
+
+/* confirmed: (matrix) GTE rotation and translation from a MATRIX */
+#define PSX_FN_GteSetMatrix 0x8001A8E0u
+#define func_8001A8E0 GteSetMatrix  /* alias */
+
+/* confirmed: (?, ?, matrix) GTE rotation from a MATRIX */
+#define PSX_FN_GteSetRotation 0x8001A924u
+#define func_8001A924 GteSetRotation  /* alias */
+
+/* confirmed: (x, y, z) GTE TRX/TRY/TRZ */
+#define PSX_FN_GteSetTranslation 0x8001A950u
+#define func_8001A950 GteSetTranslation  /* alias */
+
+/* confirmed: (m) identity rotation (4096), translation 0; returns m */
+#define PSX_FN_MatrixIdentity 0x8001A960u
+#define func_8001A960 MatrixIdentity  /* alias */
+
+/* confirmed: calls 0x8004956C then ZSF3 = 1365, ZSF4 = 1024 (1/3 and 1/4 for average Z) */
+#define PSX_FN_GteSetZAverage 0x8001ABD0u
+#define func_8001ABD0 GteSetZAverage  /* alias */
+
+/* confirmed: (x, y) GTE OFX/OFY (<< 16), kept at 0x8001ABCC */
+#define PSX_FN_GteSetScreenOffset 0x8001AC04u
+#define func_8001AC04 GteSetScreenOffset  /* alias */
 
 /* confirmed: edge A,B of a BSP node's polygon (selector table 0x8001ADA0) */
 #define PSX_FN_BspNodeEdge 0x8001ADE0u
@@ -96,6 +144,14 @@
 #define PSX_FN_CameraPresetSelect 0x8002334Cu
 #define func_8002334C CameraPresetSelect  /* alias */
 
+/* confirmed: (out, position) out = position - camera position (0x800702D4..0x800702DC) */
+#define PSX_FN_CameraRelative 0x80023384u
+#define func_80023384 CameraRelative  /* alias */
+
+/* confirmed: (out) target position of the current preset (0x800700B0 + 36 * preset) */
+#define PSX_FN_CameraPresetTargetGet 0x8002345Cu
+#define func_8002345C CameraPresetTargetGet  /* alias */
+
 /* guessed: (matrix) loads a MATRIX into the GTE rotation and translation (?) */
 #define PSX_FN_CameraMatrixSet 0x80023628u
 #define func_80023628 CameraMatrixSet  /* alias */
@@ -124,6 +180,10 @@
 #define PSX_FN_AnimPlay 0x80024B78u
 #define func_80024B78 AnimPlay  /* alias */
 
+/* confirmed: (instance) current animation (+0x3C) */
+#define PSX_FN_AnimCurrent 0x8002527Cu
+#define func_8002527C AnimCurrent  /* alias */
+
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
@@ -131,6 +191,22 @@
 /* guessed: per model instance: AnimUpdate and more (?) */
 #define PSX_FN_ModelInstanceUpdate 0x8002661Cu
 #define func_8002661C ModelInstanceUpdate  /* alias */
+
+/* confirmed: (instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off) */
+#define PSX_FN_InstanceSetPosition 0x80026840u
+#define func_80026840 InstanceSetPosition  /* alias */
+
+/* confirmed: (instance, dx, dy, dz) adds to the s16 position +0x18..+0x1C, root node +0x52 bit 0 off */
+#define PSX_FN_InstanceMove 0x80026868u
+#define func_80026868 InstanceMove  /* alias */
+
+/* confirmed: (instance) clears +0x38 bit 4, root node flag 0x02 (hidden) */
+#define PSX_FN_InstanceHide 0x80026984u
+#define func_80026984 InstanceHide  /* alias */
+
+/* confirmed: (instance) sets +0x38 bit 4, clears root node flag 0x02 */
+#define PSX_FN_InstanceShow 0x800269A8u
+#define func_800269A8 InstanceShow  /* alias */
 
 /* confirmed: (node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw */
 #define PSX_FN_NodeDraw 0x80026A2Cu
@@ -164,6 +240,30 @@
 #define PSX_FN_NodeShow 0x80026ED8u
 #define func_80026ED8 NodeShow  /* alias */
 
+/* confirmed: (root, value) every node +0x6D = value (NodeTreeWalk) */
+#define PSX_FN_ModelSetShade 0x8002710Cu
+#define func_8002710C ModelSetShade  /* alias */
+
+/* confirmed: (root, value) every node +0x6C = value (NodeTreeWalk) */
+#define PSX_FN_ModelSetDepthBias 0x80027138u
+#define func_80027138 ModelSetDepthBias  /* alias */
+
+/* confirmed: (root, value) every node's mesh flags = value (NodeTreeWalk) */
+#define PSX_FN_ModelSetMeshFlags 0x80027164u
+#define func_80027164 ModelSetMeshFlags  /* alias */
+
+/* confirmed: (node) tree-walk callback: +0x6D = [0x8006503C], returns 1 */
+#define PSX_FN_NodeSetShadeCallback 0x80027190u
+#define func_80027190 NodeSetShadeCallback  /* alias */
+
+/* confirmed: (node) tree-walk callback: +0x6C = [0x80065038], returns 1 */
+#define PSX_FN_NodeSetBiasCallback 0x800271A8u
+#define func_800271A8 NodeSetBiasCallback  /* alias */
+
+/* confirmed: (node) tree-walk callback: mesh flags (+0x6E bits 0-5) = [0x8006503A], returns 1 */
+#define PSX_FN_NodeSetMeshFlagsCallback 0x800271C0u
+#define func_800271C0 NodeSetMeshFlagsCallback  /* alias */
+
 /* confirmed: (?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window */
 #define PSX_FN_WorldDraw 0x8002729Cu
 #define func_8002729C WorldDraw  /* alias */
@@ -184,6 +284,18 @@
 #define PSX_FN_CircuitDrawVisible 0x80027A5Cu
 #define func_80027A5C CircuitDrawVisible  /* alias */
 
+/* confirmed: clears the loaded-circuit globals 0x80065050, 0x80065054, 0x80065058 */
+#define PSX_FN_CircuitPointersClear 0x80027D50u
+#define func_80027D50 CircuitPointersClear  /* alias */
+
+/* confirmed: (v) sets 3 s32 to 0 */
+#define PSX_FN_Vec3Zero 0x80028780u
+#define func_80028780 Vec3Zero  /* alias */
+
+/* confirmed: returns the game state word [0x80065A10] (circuit, mode, players: content-tables.md) */
+#define PSX_FN_GameStateWord 0x80028790u
+#define func_80028790 GameStateWord  /* alias */
+
 /* guessed: -> PolysTransform on the scratchpad buffer */
 #define PSX_FN_CircuitFlush 0x80028C48u
 #define func_80028C48 CircuitFlush  /* alias */
@@ -196,6 +308,10 @@
 #define PSX_FN_FloorDirPatternsSet 0x80029224u
 #define func_80029224 FloorDirPatternsSet  /* alias */
 
+/* confirmed: clears the floor direction pattern table (0x800652B0 pointer, 0x800652B4 count) */
+#define PSX_FN_FloorDirPatternsClear 0x80029244u
+#define func_80029244 FloorDirPatternsClear  /* alias */
+
 /* confirmed: direction angle of a cell / sub-cell (remap 0x800652B8) */
 #define PSX_FN_FloorDirection 0x80029258u
 #define func_80029258 FloorDirection  /* alias */
@@ -203,6 +319,10 @@
 /* confirmed: register chunk 20 */
 #define PSX_FN_FloorTriggerPatternsSet 0x80029300u
 #define func_80029300 FloorTriggerPatternsSet  /* alias */
+
+/* confirmed: clears the floor trigger pattern table (0x80065338 / 0x8006533C) */
+#define PSX_FN_FloorTriggerPatternsClear 0x8002931Cu
+#define func_8002931C FloorTriggerPatternsClear  /* alias */
 
 /* confirmed: trigger code of a sub-cell; C in mmr_decomp_core.c, runs in game */
 #define PSX_FN_FloorTriggerAt 0x80029330u
@@ -212,6 +332,10 @@
 #define PSX_FN_FloorMaterialPatternsSet 0x8002937Cu
 #define func_8002937C FloorMaterialPatternsSet  /* alias */
 
+/* confirmed: clears the floor material pattern table (0x80065340 / 0x80065344) */
+#define PSX_FN_FloorMaterialPatternsClear 0x80029398u
+#define func_80029398 FloorMaterialPatternsClear  /* alias */
+
 /* confirmed: material of a sub-cell; C in mmr_decomp_core.c */
 #define PSX_FN_FloorMaterialAt 0x800293ACu
 #define func_800293AC FloorMaterialAt  /* alias */
@@ -220,6 +344,10 @@
 #define PSX_FN_CameraZonesSet 0x800293F8u
 #define func_800293F8 CameraZonesSet  /* alias */
 
+/* confirmed: clears the camera zone table (chunk 5: 0x80065348 pointer, 0x8006534C count) */
+#define PSX_FN_CameraZonesClear 0x80029414u
+#define func_80029414 CameraZonesClear  /* alias */
+
 /* confirmed: chunk 5 record by index */
 #define PSX_FN_CameraZoneGet 0x80029428u
 #define func_80029428 CameraZoneGet  /* alias */
@@ -227,6 +355,10 @@
 /* confirmed: register chunk 9 */
 #define PSX_FN_RacingLineSet 0x80029474u
 #define func_80029474 RacingLineSet  /* alias */
+
+/* confirmed: clears the racing line registration (0x80065350..0x80065358) */
+#define PSX_FN_RacingLineClear 0x800294A8u
+#define func_800294A8 RacingLineClear  /* alias */
 
 /* confirmed: (i) racing-line node pointer: base 0x80065350, count 0x80065354, 20-byte nodes (chunk 9); null when out of range */
 #define PSX_FN_NodeGet 0x800294C4u
@@ -264,9 +396,21 @@
 #define PSX_FN_RacerPickupCheck 0x80029D48u
 #define func_80029D48 RacerPickupCheck  /* alias */
 
+/* confirmed: (records, count): registers chunk 6 (0x80065444 / 0x80065448) and resets the pickup effect state at 0x800761B8.. */
+#define PSX_FN_PickupsSet 0x8002A050u
+#define func_8002A050 PickupsSet  /* alias */
+
+/* confirmed: clears the pickup registration (0x80065444 / 0x80065448) */
+#define PSX_FN_PickupsClear 0x8002A0E4u
+#define func_8002A0E4 PickupsClear  /* alias */
+
 /* confirmed: register chunk 11 */
 #define PSX_FN_MarkersSet 0x8002A474u
 #define func_8002A474 MarkersSet  /* alias */
+
+/* confirmed: clears the track marker registration (chunk 11: 0x80065570 pointer, 0x80065574 count byte) */
+#define PSX_FN_MarkersClear 0x8002A49Cu
+#define func_8002A49C MarkersClear  /* alias */
 
 /* confirmed: last chunk 11 marker before a distance (u24 at +12) */
 #define PSX_FN_MarkerForDistance 0x8002A4B0u
@@ -275,6 +419,14 @@
 /* confirmed: chunk 11 marker by index */
 #define PSX_FN_MarkerGet 0x8002A570u
 #define func_8002A570 MarkerGet  /* alias */
+
+/* confirmed: (records, count): registers chunk 14 materials at 0x800655A0 / 0x800655A4, returns the end (records + 16 * count) */
+#define PSX_FN_MaterialsSet 0x8002A648u
+#define func_8002A648 MaterialsSet  /* alias */
+
+/* confirmed: clears the material registration (0x800655A0 / 0x800655A4) */
+#define PSX_FN_MaterialsClear 0x8002A664u
+#define func_8002A664 MaterialsClear  /* alias */
 
 /* confirmed: chunk 14 material record by index */
 #define PSX_FN_MaterialGet 0x8002A678u
@@ -440,6 +592,10 @@
 #define PSX_FN_SoundPlayAt 0x8004542Cu
 #define func_8004542C SoundPlayAt  /* alias */
 
+/* confirmed: (voice) -> 0x80078EF8 + 28 * voice */
+#define PSX_FN_SoundVoiceState 0x80046800u
+#define func_80046800 SoundVoiceState  /* alias */
+
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
@@ -596,6 +752,10 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
+/* confirmed: (racer) RacerSetMoveMode(racer, 2) */
+#define PSX_FN_RacerSetBraking 0x8009412Cu
+#define func_8009412C RacerSetBraking  /* alias */
+
 /* confirmed: per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md) */
 #define PSX_FN_RaceViewCamera 0x80096D08u
 #define func_80096D08 RaceViewCamera  /* alias */
@@ -628,6 +788,10 @@
 #define PSX_FN_RacerProgressUpdate 0x800A2044u
 #define func_800A2044 RacerProgressUpdate  /* alias */
 
+/* confirmed: (slot*, slot*) sort comparator: best lap (+0x240) of the first racer minus the second */
+#define PSX_FN_BestLapCompare 0x800A2EE8u
+#define func_800A2EE8 BestLapCompare  /* alias */
+
 /* guessed: puts a racer on a marker, sets the camera zone */
 #define PSX_FN_RacerPlaceOnTrack 0x800A30E8u
 #define func_800A30E8 RacerPlaceOnTrack  /* alias */
@@ -648,6 +812,10 @@
 #define PSX_FN_MusicPlay 0x800A46F8u
 #define func_800A46F8 MusicPlay  /* alias */
 
+/* confirmed: XaStop (state 3 exit, end of race) */
+#define PSX_FN_MusicStop 0x800A47D4u
+#define func_800A47D4 MusicStop  /* alias */
+
 /* confirmed: music byte of the current circuit from 0x800BE45C, then as MusicPlay */
 #define PSX_FN_MusicPlayForCircuit 0x800A47F4u
 #define func_800A47F4 MusicPlayForCircuit  /* alias */
@@ -655,6 +823,34 @@
 /* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
 #define PSX_FN_RacerEffectAttach 0x800AB908u
 #define func_800AB908 RacerEffectAttach  /* alias */
+
+/* confirmed: (racer, effect) clears +0x2AC when it holds this effect */
+#define PSX_FN_RacerEffectUnlink 0x800ABD58u
+#define func_800ABD58 RacerEffectUnlink  /* alias */
+
+/* confirmed: (racer, effect) same as RacerEffectUnlink, another effect type */
+#define PSX_FN_RacerEffectUnlink2 0x800ABEC0u
+#define func_800ABEC0 RacerEffectUnlink2  /* alias */
+
+/* confirmed: (racer, effect) when it is the racer's effect: unlink, locomotion 0, radius +0x160 back to race setting 21 */
+#define PSX_FN_SizeEffectEnd 0x800AFD60u
+#define func_800AFD60 SizeEffectEnd  /* alias */
+
+/* confirmed: (racer) +0x320 bit 0 (left and right swapped for a human, wobbly AI): power-up effect callback */
+#define PSX_FN_RacerSetConfused 0x800AFD98u
+#define func_800AFD98 RacerSetConfused  /* alias */
+
+/* confirmed: (racer) same as RacerSetConfused, second effect callback */
+#define PSX_FN_RacerSetConfused2 0x800AFDB8u
+#define func_800AFDB8 RacerSetConfused2  /* alias */
+
+/* confirmed: (racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0 */
+#define PSX_FN_ConfusedEffectEnd 0x800AFF10u
+#define func_800AFF10 ConfusedEffectEnd  /* alias */
+
+/* confirmed: (racer) locomotion state 8 (floating) and model flag 0x10: power-up effect callback */
+#define PSX_FN_FloatEffectStart 0x800AFFBCu
+#define func_800AFFBC FloatEffectStart  /* alias */
 
 /* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
 #define PSX_FN_RacerVoice 0x800B3B70u

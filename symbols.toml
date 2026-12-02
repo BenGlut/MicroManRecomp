@@ -25,7 +25,7 @@ pc = 0x8001A7C0
 name = "MatrixApply"
 segment = "EXE"
 subsystem = "math"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "point * MATRIX + translation (GTE), used everywhere"
@@ -55,7 +55,7 @@ pc = 0x80022410
 name = "CameraPresetUpdate"
 segment = "EXE"
 subsystem = "camera"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices"
@@ -305,7 +305,7 @@ pc = 0x8002A678
 name = "MaterialGet"
 segment = "EXE"
 subsystem = "floor"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "chunk 14 material record by index"
@@ -355,7 +355,7 @@ pc = 0x8008746C
 name = "RacerVsVolumes"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8)"
@@ -375,7 +375,7 @@ pc = 0x80093470
 name = "RacerSurfaceUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "trigger code and material under the racer (+0x374, +0x375)"
@@ -405,7 +405,7 @@ pc = 0x80047490
 name = "GameLoop"
 segment = "EXE"
 subsystem = "boot"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame"
@@ -425,7 +425,7 @@ pc = 0x800A3E1C
 name = "RaceUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game)"
@@ -435,7 +435,7 @@ pc = 0x800A40E8
 name = "RaceDraw"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "state row 2 second function: drawing (calls the Sony GPU library), racer views"
@@ -505,7 +505,7 @@ pc = 0x8008BFC8
 name = "RacerCollide"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?)"
@@ -545,7 +545,7 @@ pc = 0x80090F3C
 name = "RacerHumanControl"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl"
@@ -555,7 +555,7 @@ pc = 0x8008E58C
 name = "RacerNearbyRacers"
 segment = "GAME.BIN"
 subsystem = "ai"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "racer-vs-racer: flags +0x31C bits 1, 25-27 per probe touched, +0x320 bit 5; random AI attack (+0x35C = -1600)"
@@ -585,7 +585,7 @@ pc = 0x8008FC5C
 name = "RacerSpeedUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects"
@@ -595,7 +595,7 @@ pc = 0x8008FA38
 name = "RacerTrackNodeUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234"
@@ -685,7 +685,7 @@ pc = 0x80019D20
 name = "Sqrt"
 segment = "EXE"
 subsystem = "math"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "integer square root (GTE leading-zero count + table)"
@@ -872,7 +872,7 @@ pc = 0x80092C78
 name = "RacerJump"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "guessed"
 note = "(racer, vertical speed) starts a jump/hop with an animation per locomotion state"
@@ -931,7 +931,7 @@ pc = 0x800A1150
 name = "RacerFallOut"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, reason, ?) falling bit, reason +0x3B4, respawn helpers"
@@ -940,7 +940,7 @@ pc = 0x80028D90
 name = "CircuitLoad"
 segment = "EXE"
 subsystem = "loading"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "builds \\MANIACS\\TRACK\\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps)"
@@ -979,7 +979,7 @@ pc = 0x80096D08
 name = "RaceViewCamera"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md)"
@@ -989,7 +989,7 @@ pc = 0x80099A00
 name = "RaceViewDraw"
 segment = "GAME.BIN"
 subsystem = "draw"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "3D view: ObjectsDraw, WorldDraw, particles, 2D overlay, HUD (traced)"
@@ -1039,7 +1039,7 @@ pc = 0x80020A28
 name = "CircuitBlockDraw"
 segment = "EXE"
 subsystem = "draw"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect"
@@ -1089,7 +1089,7 @@ pc = 0x800202AC
 name = "NodeLightsUpdate"
 segment = "EXE"
 subsystem = "drawing"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(node) recursive, visible nodes: light nodes build light directions (+0x78) and colours from the light list [0x80068B74]"
@@ -1258,7 +1258,7 @@ pc = 0x8004219C
 name = "ProgressNewUnlocks"
 segment = "EXE"
 subsystem = "save"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(circuit, profile, player): rebuilds state +0x34C = unlocks reached minus those already announced (profile +0x434)"
@@ -1278,7 +1278,7 @@ pc = 0x80043858
 name = "SessionRecordsFromProfiles"
 segment = "EXE"
 subsystem = "save"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "for circuits 0-36 keeps the best of the racing players' profile times in state +0x1A8 + 8 * circuit"
@@ -1297,7 +1297,7 @@ pc = 0x8008CDB8
 name = "ChallengeGridBuild"
 segment = "TRACKSEL.BIN"
 subsystem = "menus"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "rebuilds the per-circuit grid flags state +0x2F0 + 2c (bit 0 open, bit 1 won): entry MICE N EASY, then row by row (game-modes.md)"
@@ -1307,7 +1307,7 @@ pc = 0x8008783C
 name = "GridSideCircuitDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menus"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules"
@@ -1494,7 +1494,7 @@ pc = 0x8002315C
 name = "CameraPresetSetTargetPos"
 segment = "EXE"
 subsystem = "camera"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS"
@@ -1513,7 +1513,7 @@ pc = 0x8004542C
 name = "SoundPlayAt"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "SoundPlay with a position: SoundDistancePan gives volume and balance"
@@ -1523,7 +1523,7 @@ pc = 0x8004521C
 name = "SoundDistancePan"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "distance (FixMul, Sqrt) and direction (atan2) of a sound source"
@@ -1533,7 +1533,7 @@ pc = 0x80044864
 name = "SoundPlayId"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(bank << 8 | sound, channel, pitch): used by RacerVoice"
@@ -1543,7 +1543,7 @@ pc = 0x80044BA0
 name = "SoundVoiceAlloc"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none"
@@ -1572,7 +1572,7 @@ pc = 0x8002C1D4
 name = "XaPlay"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md)"
@@ -1582,7 +1582,7 @@ pc = 0x8002C334
 name = "XaSetChannel"
 segment = "EXE"
 subsystem = "sound"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(channel): switches channel in the XA file already playing"
@@ -1632,7 +1632,7 @@ pc = 0x8002FCA0
 name = "CircuitCurrent"
 segment = "EXE"
 subsystem = "content"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1)"
@@ -1641,7 +1641,7 @@ pc = 0x800B497C
 name = "RacerItemEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) ends the active power-up and removes its effect"
@@ -1661,7 +1661,7 @@ pc = 0x800AB908
 name = "RacerEffectAttach"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "named"
+level = "understood"
 emit = false
 status = "guessed"
 note = "(racer, effect id, 0) creates a visual effect object attached to the racer (?)"
@@ -1699,7 +1699,7 @@ pc = 0x80030C9C
 name = "EffectSpawn"
 segment = "EXE"
 subsystem = "objects"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(model set, owner, id, ?): object of type 3 from the pool 0x80078088 for model id of the set (range at set +0x14/+0x16)"
@@ -1728,7 +1728,7 @@ pc = 0x800B6668
 name = "HudTargetMarkers"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A)"
@@ -1738,7 +1738,7 @@ pc = 0x800A44E8
 name = "RacerControlState"
 segment = "GAME.BIN"
 subsystem = "racer"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6"
@@ -1748,7 +1748,496 @@ pc = 0x800532A0
 name = "StateMachineRequest"
 segment = "EXE"
 subsystem = "engine"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
 note = "(context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23)"
+[[func]]
+pc = 0x80029244
+name = "FloorDirPatternsClear"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the floor direction pattern table (0x800652B0 pointer, 0x800652B4 count)"
+
+[[func]]
+pc = 0x8002931C
+name = "FloorTriggerPatternsClear"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the floor trigger pattern table (0x80065338 / 0x8006533C)"
+
+[[func]]
+pc = 0x80029398
+name = "FloorMaterialPatternsClear"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the floor material pattern table (0x80065340 / 0x80065344)"
+
+[[func]]
+pc = 0x80029414
+name = "CameraZonesClear"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the camera zone table (chunk 5: 0x80065348 pointer, 0x8006534C count)"
+
+[[func]]
+pc = 0x800294A8
+name = "RacingLineClear"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the racing line registration (0x80065350..0x80065358)"
+
+[[func]]
+pc = 0x8002A050
+name = "PickupsSet"
+segment = "EXE"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(records, count): registers chunk 6 (0x80065444 / 0x80065448) and resets the pickup effect state at 0x800761B8.."
+
+[[func]]
+pc = 0x8002A0E4
+name = "PickupsClear"
+segment = "EXE"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the pickup registration (0x80065444 / 0x80065448)"
+
+[[func]]
+pc = 0x8002A49C
+name = "MarkersClear"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the track marker registration (chunk 11: 0x80065570 pointer, 0x80065574 count byte)"
+
+[[func]]
+pc = 0x8002A648
+name = "MaterialsSet"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(records, count): registers chunk 14 materials at 0x800655A0 / 0x800655A4, returns the end (records + 16 * count)"
+
+[[func]]
+pc = 0x8002A664
+name = "MaterialsClear"
+segment = "EXE"
+subsystem = "floor"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the material registration (0x800655A0 / 0x800655A4)"
+
+[[func]]
+pc = 0x80027D50
+name = "CircuitPointersClear"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the loaded-circuit globals 0x80065050, 0x80065054, 0x80065058"
+
+[[func]]
+pc = 0x80028780
+name = "Vec3Zero"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(v) sets 3 s32 to 0"
+
+[[func]]
+pc = 0x80028790
+name = "GameStateWord"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns the game state word [0x80065A10] (circuit, mode, players: content-tables.md)"
+
+[[func]]
+pc = 0x8001A950
+name = "GteSetTranslation"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y, z) GTE TRX/TRY/TRZ"
+
+[[func]]
+pc = 0x8001A338
+name = "GteSetBackColor"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54"
+
+[[func]]
+pc = 0x8001A374
+name = "GteGetBackColor"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out bytes) the kept back colour / 16"
+
+[[func]]
+pc = 0x8001A3A8
+name = "GteLightsDefault"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "light matrix 0, back colour 4096 x 3: flat full light (NodeDraw default)"
+
+[[func]]
+pc = 0x8001A3D0
+name = "GteSetLightMatrix"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(matrix) GTE L11..L33"
+
+[[func]]
+pc = 0x8001A3FC
+name = "GteSetColorMatrix"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(matrix) GTE LR1..LB3"
+
+[[func]]
+pc = 0x8001A428
+name = "GteRestoreBackColor"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "back colour from the copy at 0x80019E54"
+
+[[func]]
+pc = 0x8001A8E0
+name = "GteSetMatrix"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(matrix) GTE rotation and translation from a MATRIX"
+
+[[func]]
+pc = 0x8001A924
+name = "GteSetRotation"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(?, ?, matrix) GTE rotation from a MATRIX"
+
+[[func]]
+pc = 0x8001A960
+name = "MatrixIdentity"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(m) identity rotation (4096), translation 0; returns m"
+
+[[func]]
+pc = 0x8001AC04
+name = "GteSetScreenOffset"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y) GTE OFX/OFY (<< 16), kept at 0x8001ABCC"
+
+[[func]]
+pc = 0x8001ABD0
+name = "GteSetZAverage"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "calls 0x8004956C then ZSF3 = 1365, ZSF4 = 1024 (1/3 and 1/4 for average Z)"
+
+[[func]]
+pc = 0x80023384
+name = "CameraRelative"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, position) out = position - camera position (0x800702D4..0x800702DC)"
+
+[[func]]
+pc = 0x8002345C
+name = "CameraPresetTargetGet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out) target position of the current preset (0x800700B0 + 36 * preset)"
+
+[[func]]
+pc = 0x8002527C
+name = "AnimCurrent"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(instance) current animation (+0x3C)"
+
+[[func]]
+pc = 0x80026840
+name = "InstanceSetPosition"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off)"
+
+[[func]]
+pc = 0x80026868
+name = "InstanceMove"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(instance, dx, dy, dz) adds to the s16 position +0x18..+0x1C, root node +0x52 bit 0 off"
+
+[[func]]
+pc = 0x80026984
+name = "InstanceHide"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(instance) clears +0x38 bit 4, root node flag 0x02 (hidden)"
+
+[[func]]
+pc = 0x800269A8
+name = "InstanceShow"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(instance) sets +0x38 bit 4, clears root node flag 0x02"
+
+[[func]]
+pc = 0x80027190
+name = "NodeSetShadeCallback"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) tree-walk callback: +0x6D = [0x8006503C], returns 1"
+
+[[func]]
+pc = 0x800271A8
+name = "NodeSetBiasCallback"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) tree-walk callback: +0x6C = [0x80065038], returns 1"
+
+[[func]]
+pc = 0x800271C0
+name = "NodeSetMeshFlagsCallback"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) tree-walk callback: mesh flags (+0x6E bits 0-5) = [0x8006503A], returns 1"
+
+[[func]]
+pc = 0x8002710C
+name = "ModelSetShade"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(root, value) every node +0x6D = value (NodeTreeWalk)"
+
+[[func]]
+pc = 0x80027138
+name = "ModelSetDepthBias"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(root, value) every node +0x6C = value (NodeTreeWalk)"
+
+[[func]]
+pc = 0x80027164
+name = "ModelSetMeshFlags"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(root, value) every node's mesh flags = value (NodeTreeWalk)"
+
+[[func]]
+pc = 0x80046800
+name = "SoundVoiceState"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(voice) -> 0x80078EF8 + 28 * voice"
+
+[[func]]
+pc = 0x800A47D4
+name = "MusicStop"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "XaStop (state 3 exit, end of race)"
+
+[[func]]
+pc = 0x8009412C
+name = "RacerSetBraking"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) RacerSetMoveMode(racer, 2)"
+
+[[func]]
+pc = 0x800A2EE8
+name = "BestLapCompare"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot*, slot*) sort comparator: best lap (+0x240) of the first racer minus the second"
+
+[[func]]
+pc = 0x800AFD98
+name = "RacerSetConfused"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) +0x320 bit 0 (left and right swapped for a human, wobbly AI): power-up effect callback"
+
+[[func]]
+pc = 0x800AFDB8
+name = "RacerSetConfused2"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) same as RacerSetConfused, second effect callback"
+
+[[func]]
+pc = 0x800AFF10
+name = "ConfusedEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0"
+
+[[func]]
+pc = 0x800AFFBC
+name = "FloatEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) locomotion state 8 (floating) and model flag 0x10: power-up effect callback"
+
+[[func]]
+pc = 0x800AFD60
+name = "SizeEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, effect) when it is the racer's effect: unlink, locomotion 0, radius +0x160 back to race setting 21"
+
+[[func]]
+pc = 0x800ABD58
+name = "RacerEffectUnlink"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, effect) clears +0x2AC when it holds this effect"
+
+[[func]]
+pc = 0x800ABEC0
+name = "RacerEffectUnlink2"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, effect) same as RacerEffectUnlink, another effect type"
