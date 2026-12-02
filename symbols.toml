@@ -4230,6 +4230,295 @@ status = "confirmed"
 note = "(racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface)"
 
 [[func]]
+pc = 0x800A3AD4
+name = "RaceGoStart"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer) on entering a racing state: sound 3, fade, MusicPlayForCircuit, start time state +0x354/+0x358, a kind-16 pickup when FeatureOn(5) (?)"
+
+[[func]]
+pc = 0x8009AF30
+name = "RacerTargetableUpdate"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) before the time in +0x28C: clears +0x31C bit 20 (cannot be targeted) and bit 17 unless the item word has bit 20; after it: sets bits 20 and 17 (called on entering the racing states 7-9)"
+[[func]]
+pc = 0x800AFB1C
+name = "ShrinkEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318"
+
+[[func]]
+pc = 0x800AFB88
+name = "ShrinkEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 16 per frame (set +8): particles 0x800313C4(3, 9), sound, racer +0x17C and effect +0x10C"
+
+[[func]]
+pc = 0x800AD7C0
+name = "ShrinkEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 16 draw (set +0xC): sprite 0x800C1318 at the racer through 0x8001B2B4"
+
+[[func]]
+pc = 0x800AFCD4
+name = "ShrinkEffectFade"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 16 timer (set +0x10): colour fade in 400 ms, lifetime 400, +0x10C = 3, sound"
+
+[[func]]
+pc = 0x800AFDD8
+name = "ConfuseEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 17 draw (set +0xC): sprite above the racer (0x800A53C8)"
+
+[[func]]
+pc = 0x800AFF44
+name = "FloatEffectBegin"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "power-up type 3 (pickup 18-19, 10 s, effect 18) start: shows the effect model, animation 23, sets the racer locomotion state"
+
+[[func]]
+pc = 0x800ADBA0
+name = "FloatEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 18 draw (set +0xC): sprite ring from the table 0x800856B0"
+
+[[func]]
+pc = 0x800B0038
+name = "FloatEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 18 end (set +4): hides the effect model, animation 5, locomotion state 0 (back on the ground)"
+
+[[func]]
+pc = 0x800B00A8
+name = "PowerUp0EffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "power-up type 0 (pickup 12-13, 10 s, effect 19) start: racer locomotion 9, model parts 5, 6, 16, 17 switched (0x80039260), instance angles"
+
+[[func]]
+pc = 0x800AE09C
+name = "PowerUp0EffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 19 per frame: movement with camera shake, voice line 34, can make the racer fall (RacerFallOut reason 8)"
+
+[[func]]
+pc = 0x800B020C
+name = "PowerUp0EffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 19 end: model parts 5, 6, 16, 17 back, effect model hidden"
+
+[[func]]
+pc = 0x800B0344
+name = "PowerUp2EffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "power-up type 2 (pickup 16-17, 15 s, effect 20) start: 0x8003917C(60), ramp, sprite reset"
+
+[[func]]
+pc = 0x800AE580
+name = "PowerUp2EffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 20 per frame (1004 instructions): switches the model parts 2-17, attaches effect 62, sets/clears +0x31C bit 23 (?)"
+
+[[func]]
+pc = 0x800AF530
+name = "PowerUp2EffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 20 end: model parts 2-17 back, effect model hidden, clears +0x31C bit 23"
+
+[[func]]
+pc = 0x8003A784
+name = "TweenSet16"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, value) s16 tween held at value: from +8 = current +0xA = to +0xC = value, duration +4 = 0, curve bits of +0xC.. cleared"
+
+[[func]]
+pc = 0x8003A7C0
+name = "TweenStart16"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, from, to, duration ms, curve, a, b on the stack) s16 tween: from/current +8/+0xA, to +0xC, duration +4, curve type in the top nibble of word +0xC, start time +0 = now (ms clock 0x8004A5A0)"
+
+[[func]]
+pc = 0x8003AA38
+name = "ColorTweenSet"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, rgb) colour tween held: from +8, current +0xC, to +0x10 = rgb, duration +4 = 0"
+
+[[func]]
+pc = 0x8003AA98
+name = "ColorTweenStart"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, from rgb, to rgb, duration ms, curve...) colour tween: from/current = from, to = to, curve and extra bytes +0xF/+0x13/+0xB, start time now"
+
+[[func]]
+pc = 0x8003AB60
+name = "Tween32Set"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, value) s32 tween held: +8 = +0xC = +0x10 = value, start +0 and duration +4 = 0, curve bits of +0x14 cleared"
+
+[[func]]
+pc = 0x8003AB98
+name = "Tween32Start"
+segment = "EXE"
+subsystem = "tween"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, from, to, duration ms, curve...) s32 tween: from/current +8/+0xC, to +0x10, duration +4, curve in +0x14 bits 8-15, start time now"
+
+[[func]]
+pc = 0x80039260
+name = "RacerPartNode"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts"
+
+[[func]]
+pc = 0x80024D38
+name = "AnimReset"
+segment = "EXE"
+subsystem = "animation"
+level = "described"
+emit = false
+status = "guessed"
+note = "(instance) rewrites the animator fields +0x3C..+0x58 (current, next, track, frame 0, start time now): restarts the current animation (?)"
+
+[[func]]
+pc = 0x8002121C
+name = "Sprite3DBegin"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "(position, ?, texture, frame) projects a world point (GTE RTPS), ordering-table slot from its depth in the current window (0x80064C54..58), drops it outside depth 128-1920; keeps texture data in the caller's stack scratch"
+
+[[func]]
+pc = 0x800212C8
+name = "Sprite3DPoint"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "(position, colour) projects another point and links a primitive into the ordering table (packet built below the stack pointer); 75 callers"
+
+[[func]]
+pc = 0x80021370
+name = "Sprite3DColour"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "(r, g, b) appends a colour word to the packet being built below the stack pointer"
+
+[[func]]
+pc = 0x800313C4
+name = "ParticleSpawn"
+segment = "EXE"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "guessed"
+note = "(kind, count?) takes items from the pool 0x80068190 (0x800524F4), inits them with ColorTweenSet and the start time"
+
+[[func]]
+pc = 0x8001B2B4
+name = "SpriteDraw3D"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "(sprite, ...) draws a camera-facing textured quad at a world position: camera matrices, RotMatrixYXZ, Sony GPU 0x80048D48; used by the HUD, effects and lock-on markers"
+
+[[func]]
 pc = 0x80019D0C
 name = "E_80019D0C"
 segment = "EXE"
@@ -4428,36 +4717,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "13 instructions; reads a0, a1; calls 0x800C1E14, 0x800A40E8"
-
-[[func]]
-pc = 0x8002121C
-name = "E_8002121C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; reads a0, a1, a2, a3"
-
-[[func]]
-pc = 0x800212C8
-name = "E_800212C8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "42 instructions; reads a0, a1"
-
-[[func]]
-pc = 0x80021370
-name = "E_80021370"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0, a1, a2"
 
 [[func]]
 pc = 0x800213A8
@@ -4738,16 +4997,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "68 instructions; reads a0, a1; 2 loop(s)"
-
-[[func]]
-pc = 0x80024D38
-name = "E_80024D38"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "85 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x40, a0+0x4C=0, a0+0x3C, a0+0x48, a0+0x50, a0+0x52, a0+0x4E=0, a0+0x54, a0+0x58"
 
 [[func]]
 pc = 0x80024E8C
@@ -6257,7 +6506,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "22 instructions; reads a1, a2; calls 0x80039260; stores a1+0x0, a1+0x4, a1+0x8"
+note = "22 instructions; reads a1, a2; calls RacerPartNode; stores a1+0x0, a1+0x4, a1+0x8"
 
 [[func]]
 pc = 0x80039108
@@ -6298,16 +6547,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "13 instructions; reads a0; calls 0x80036A48"
-
-[[func]]
-pc = 0x80039260
-name = "E_80039260"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0, a1; 1 loop(s)"
 
 [[func]]
 pc = 0x80039404
@@ -6470,26 +6709,6 @@ status = "guessed"
 note = "64 instructions; reads a0, a1; calls FixMul x6, Sqrt x2; 1 switch(es) through a jump table"
 
 [[func]]
-pc = 0x8003A784
-name = "E_8003A784"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; stores a0+0xC, a0+0xE=0, a0+0x8, a0+0xA, a0+0x4=0, a0+0x0=0"
-
-[[func]]
-pc = 0x8003A7C0
-name = "E_8003A7C0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "52 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xC, a0+0xA, a0+0x8, a0+0xE, a0+0x4, a0+0x0"
-
-[[func]]
 pc = 0x8003A890
 name = "E_8003A890"
 segment = "EXE"
@@ -6518,46 +6737,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "67 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xE, a0+0x8, a0+0x10, a0+0xA, a0+0x12, a0+0xC, a0+0x14, a0+0x16, a0+0x18, a0+0x1A"
-
-[[func]]
-pc = 0x8003AA38
-name = "E_8003AA38"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0, a1; stores a0+0x8, a0+0x9, a0+0xA, a0+0xC, a0+0xD, a0+0xE, a0+0x10, a0+0x11, a0+0x12, a0+0xB=0"
-
-[[func]]
-pc = 0x8003AA98
-name = "E_8003AA98"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "50 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x10, a0+0x11, a0+0x12, a0+0xC, a0+0xD, a0+0xE, a0+0x8, a0+0x9, a0+0xA, a0+0xF"
-
-[[func]]
-pc = 0x8003AB60
-name = "E_8003AB60"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0, a1; stores a0+0x14, a0+0xC, a0+0x8, a0+0x10, a0+0x4=0, a0+0x0=0"
-
-[[func]]
-pc = 0x8003AB98
-name = "E_8003AB98"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "55 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x8, a0+0xC, a0+0x10, a0+0x14, a0+0x4, a0+0x0"
 
 [[func]]
 pc = 0x8003AC74
@@ -6767,7 +6946,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "82 instructions; reads a0; calls 0x8001B2B4 x2; 1 loop(s)"
+note = "82 instructions; reads a0; calls SpriteDraw3D x2; 1 loop(s)"
 
 [[func]]
 pc = 0x8003D824
@@ -6777,7 +6956,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=327), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=327), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003D98C
@@ -6787,7 +6966,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=286), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=286), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003DAF0
@@ -6797,7 +6976,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=61,a2=20,a3=1000), 0x8003AA98(a3=400), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=61,a2=20,a3=1000), ColorTweenStart(a3=400), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003DC00
@@ -6807,7 +6986,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=71,a3=1000), 0x8003AA98(a3=500), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=71,a3=1000), ColorTweenStart(a3=500), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003DD38
@@ -6817,7 +6996,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003E28C
@@ -6827,7 +7006,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003E3A4
@@ -6837,7 +7016,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, 0x8003AB60(a1=129), 0x8003AB60(a1=30), 0x8003A784(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC"
+note = "86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, Tween32Set(a1=129), Tween32Set(a1=30), TweenSet16(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC"
 
 [[func]]
 pc = 0x8003E708
@@ -6847,7 +7026,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=1000), 0x8003AB60(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=1000), Tween32Set(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003E82C
@@ -6857,7 +7036,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), 0x8003A7C0(a1=40,a3=300), 0x8003AA98(a3=300), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), TweenStart16(a1=40,a3=300), ColorTweenStart(a3=300), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x8003F044
@@ -6867,7 +7046,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), 0x8003A7C0(a1=4,a3=1000), 0x8003AA98(a3=1500), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC"
+note = "85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), TweenStart16(a1=4,a3=1000), ColorTweenStart(a3=1500), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC"
 
 [[func]]
 pc = 0x8003FD44
@@ -6877,7 +7056,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x800400E8
@@ -6887,7 +7066,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=40), 0x8003AB60(a1=131), 0x8003AA98; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
+note = "95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=40), Tween32Set(a1=131), ColorTweenStart; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
 
 [[func]]
 pc = 0x80040470
@@ -6897,7 +7076,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=30), 0x8003AB60(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
+note = "88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=30), Tween32Set(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
 
 [[func]]
 pc = 0x800405D0
@@ -6907,7 +7086,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
+note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
 
 [[func]]
 pc = 0x800406E8
@@ -6927,7 +7106,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=600); stores a0+0x8, a0+0x4=0"
+note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=600); stores a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x800407C8
@@ -6937,7 +7116,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98; stores a0+0x8, a0+0x4=0"
+note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart; stores a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x8004088C
@@ -6947,7 +7126,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=500); stores a0+0x8, a0+0x4=0"
+note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=500); stores a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x80040950
@@ -6957,7 +7136,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), 0x8003AA98(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0"
+note = "58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), ColorTweenStart(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x80040A38
@@ -6987,7 +7166,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), 0x8003A784(a1=139), 0x8003D028, FixMul(a1=4096), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xC"
+note = "45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), TweenSet16(a1=139), 0x8003D028, FixMul(a1=4096), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xC"
 
 [[func]]
 pc = 0x80040B50
@@ -7007,7 +7186,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0"
+note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x80040C28
@@ -7017,7 +7196,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "37 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=800), 0x8003AB60(a1=130); stores a0+0xC"
+note = "37 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=800), Tween32Set(a1=130); stores a0+0xC"
 
 [[func]]
 pc = 0x80040CBC
@@ -7047,7 +7226,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0"
+note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0"
 
 [[func]]
 pc = 0x80040E18
@@ -7057,7 +7236,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "27 instructions; reads a0; calls 0x8003AA98(a3=500); stores a0+0x66"
+note = "27 instructions; reads a0; calls ColorTweenStart(a3=500); stores a0+0x66"
 
 [[func]]
 pc = 0x80040E84
@@ -7157,7 +7336,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "34 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA38, 0x8003AB60(a1=130); stores a0+0x8, a0+0xC"
+note = "34 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenSet, Tween32Set(a1=130); stores a0+0x8, a0+0xC"
 
 [[func]]
 pc = 0x8004112C
@@ -8057,7 +8236,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "56 instructions; reads a0; calls 0x8003AA98 x2, 0x8003922C; stores a0+0x4=250"
+note = "56 instructions; reads a0; calls ColorTweenStart x2, 0x8003922C; stores a0+0x4=250"
 
 [[func]]
 pc = 0x80096558
@@ -8217,7 +8396,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "44 instructions; reads a0; calls 0x8003A784(a1=2048,a0=&0x800C1158), 0x8003A784(a0=&0x800C1158), 0x8003A7C0(a2=2048,a3=1000,a0=&0x800C22B0)"
+note = "44 instructions; reads a0; calls TweenSet16(a1=2048,a0=&0x800C1158), TweenSet16(a0=&0x800C1158), TweenStart16(a2=2048,a3=1000,a0=&0x800C22B0)"
 
 [[func]]
 pc = 0x8009AE54
@@ -8550,16 +8729,6 @@ status = "guessed"
 note = "76 instructions; calls 0x80085790, 0x80085B38, 0x8009A93C, 0x80028C70, 0x8009C264, 0x80023598, FeatureOn(a0=8), 0x800234D4, NodePoolCreate(a0=32), 0x800488D4(a0=2,a1=1), GameStateWord(a1=512,a0=&0x800724A4), 0x80048864(a0=1), ParticlePoolCreate(a0=&0x800724A4), 0x80029AC8(a0=&0x800724A4), 0x800B91F8(a0=&0x800724A4), 0x80045EE4(a0=&state+0x3A8), 0x8009ADA4(a0=&state+0x3A8), RacerSetSpeedFactors;..."
 
 [[func]]
-pc = 0x800A3AD4
-name = "RaceGoStart"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer) on entering a racing state: sound 3, fade, MusicPlayForCircuit, start time state +0x354/+0x358, a kind-16 pickup when FeatureOn(5) (?)"
-
-[[func]]
 pc = 0x800A48E8
 name = "G_800A48E8"
 segment = "GAME.BIN"
@@ -8597,7 +8766,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), 0x8001B2B4(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
+note = "74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
 
 [[func]]
 pc = 0x800A747C
@@ -8607,7 +8776,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, 0x8001B2B4 x2; reads 0x800BDE60"
+note = "85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60"
 
 [[func]]
 pc = 0x800A7E48
@@ -8617,7 +8786,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), 0x800313C4(a0=19,a1=27); reads 0x800BDDB4"
+note = "91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4"
 
 [[func]]
 pc = 0x800A7FB4
@@ -8637,7 +8806,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, 0x8003A7C0(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0"
+note = "94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0"
 
 [[func]]
 pc = 0x800AB9A4
@@ -8647,7 +8816,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "61 instructions; reads a0, a1; calls 0x800390B0, 0x8001B2B4(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
+note = "61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
 
 [[func]]
 pc = 0x800ABA98
@@ -8687,7 +8856,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "65 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003A7C0(a1=4096), 0x8003AA38 x3; stores a1+0x116=0, a1+0xFC"
+note = "65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC"
 
 [[func]]
 pc = 0x800ABC98
@@ -8697,7 +8866,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "48 instructions; reads a0, a1; calls 0x8003A7C0(a2=98), 0x8003AA98 x2; stores a1+0x100, a1+0x116"
+note = "48 instructions; reads a0, a1; calls TweenStart16(a2=98), ColorTweenStart x2; stores a1+0x100, a1+0x116"
 
 [[func]]
 pc = 0x800ABD74
@@ -8707,7 +8876,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "35 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003AA38 x2; stores a1+0x116=0"
+note = "35 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), ColorTweenSet x2; stores a1+0x116=0"
 
 [[func]]
 pc = 0x800ABE00
@@ -8717,7 +8886,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "48 instructions; reads a0, a1; calls 0x8003A7C0(a2=73), 0x8003AA98 x2; stores a1+0x100, a1+0x116"
+note = "48 instructions; reads a0, a1; calls TweenStart16(a2=73), ColorTweenStart x2; stores a1+0x100, a1+0x116"
 
 [[func]]
 pc = 0x800ABEDC
@@ -8727,7 +8896,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "84 instructions; reads a0, a1; calls 0x80039260(a1=1), 0x8003A7C0(a1=4096,a2=3686,a3=200), 0x8003A7C0(a1=4096,a2=4915,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
+note = "84 instructions; reads a0, a1; calls RacerPartNode(a1=1), TweenStart16(a1=4096,a2=3686,a3=200), TweenStart16(a1=4096,a2=4915,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800AC02C
@@ -8757,7 +8926,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "81 instructions; reads a0, a1; calls 0x80038DB4, 0x80039260(a1=1), 0x8003A7C0(a2=6144,a3=350), 0x8003A7C0(a2=8192,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
+note = "81 instructions; reads a0, a1; calls 0x80038DB4, RacerPartNode(a1=1), TweenStart16(a2=6144,a3=350), TweenStart16(a2=8192,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800AC1F0
@@ -8777,7 +8946,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), 0x80039260(a1=1); stores a0+0x304=57; flags +0x324 set 0x1"
+note = "46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), RacerPartNode(a1=1); stores a0+0x304=57; flags +0x324 set 0x1"
 
 [[func]]
 pc = 0x800AC2B0
@@ -8787,7 +8956,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "47 instructions; reads a1; calls 0x8003AA38 x2, 0x8003A784(a1=81), 0x8003A7C0(a2=-307,a3=300), 0x8003A7C0(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0"
+note = "47 instructions; reads a1; calls ColorTweenSet x2, TweenSet16(a1=81), TweenStart16(a2=-307,a3=300), TweenStart16(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0"
 
 [[func]]
 pc = 0x800AC36C
@@ -8797,7 +8966,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x8003AA98(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116"
+note = "73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), ColorTweenStart(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116"
 
 [[func]]
 pc = 0x800AC490
@@ -8817,7 +8986,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, 0x8003A7C0(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0"
+note = "85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, TweenStart16(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0"
 
 [[func]]
 pc = 0x800AC608
@@ -8827,7 +8996,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "59 instructions; reads a1; calls 0x8001B2B4 x2; reads 0x800BDDB4"
+note = "59 instructions; reads a1; calls SpriteDraw3D x2; reads 0x800BDDB4"
 
 [[func]]
 pc = 0x800AC6F4
@@ -8847,7 +9016,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), 0x80039260(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000"
+note = "69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), RacerPartNode(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000"
 
 [[func]]
 pc = 0x800AC810
@@ -8857,7 +9026,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "26 instructions; reads a0; calls 0x80039260(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000"
+note = "26 instructions; reads a0; calls RacerPartNode(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000"
 
 [[func]]
 pc = 0x800AC878
@@ -8887,7 +9056,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "70 instructions; reads a0, a1; calls 0x80039568(a1=32), 0x80039260(a1=1), 0x8003AA98(a3=250), 0x8003AA98(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1"
+note = "70 instructions; reads a0, a1; calls 0x80039568(a1=32), RacerPartNode(a1=1), ColorTweenStart(a3=250), ColorTweenStart(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800ACA58
@@ -8897,7 +9066,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, 0x80039260(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0"
+note = "66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, RacerPartNode(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0"
 
 [[func]]
 pc = 0x800ACB60
@@ -8927,7 +9096,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "33 instructions; reads a0, a1; calls 0x80027034, 0x80039260(a1=1), 0x80039260(a1=13)"
+note = "33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13)"
 
 [[func]]
 pc = 0x800ACC20
@@ -8937,7 +9106,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4"
+note = "60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4"
 
 [[func]]
 pc = 0x800ACD10
@@ -8967,7 +9136,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1"
+note = "53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800ACE2C
@@ -8997,7 +9166,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "64 instructions; reads a1; calls 0x8003A784(a1=286), 0x8003A7C0(a1=491,a2=471,a3=100), 0x8003A7C0(a1=-163,a2=-204,a3=200), 0x8003AA38 x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0"
+note = "64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0"
 
 [[func]]
 pc = 0x800AD004
@@ -9027,7 +9196,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "31 instructions; reads a1; calls 0x8003A7C0(a1=40), 0x8003AA98; stores a1+0xFE=12, a1+0xFC=341"
+note = "31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341"
 
 [[func]]
 pc = 0x800AD1F8
@@ -9057,7 +9226,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "45 instructions; reads a1; calls 0x80025288, 0x8003AA98(a3=800), 0x80039568(a1=32); stores a1+0x104=0"
+note = "45 instructions; reads a1; calls 0x80025288, ColorTweenStart(a3=800), 0x80039568(a1=32); stores a1+0x104=0"
 
 [[func]]
 pc = 0x800AD348
@@ -9097,7 +9266,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "39 instructions; reads a1; calls 0x8003A7C0, 0x8003A7C0(a1=12), 0x8003AA98; stores a1+0xFE=15, a1+0xFC=273"
+note = "39 instructions; reads a1; calls TweenStart16, TweenStart16(a1=12), ColorTweenStart; stores a1+0xFE=15, a1+0xFC=273"
 
 [[func]]
 pc = 0x800AD518
@@ -9107,7 +9276,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "68 instructions; reads a1; calls 0x8003A7C0(a1=40,a2=-2457,a3=400), 0x8003A7C0(a1=57,a2=81,a3=400), 0x8003A7C0(a1=40,a2=327,a3=400), 0x8003A7C0(a1=61,a2=655,a3=400), 0x8003AA38 x2, 0x8003AA98(a3=1000)"
+note = "68 instructions; reads a1; calls TweenStart16(a1=40,a2=-2457,a3=400), TweenStart16(a1=57,a2=81,a3=400), TweenStart16(a1=40,a2=327,a3=400), TweenStart16(a1=61,a2=655,a3=400), ColorTweenSet x2, ColorTweenStart(a3=1000)"
 
 [[func]]
 pc = 0x800AD628
@@ -9117,7 +9286,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "36 instructions; reads a1; calls 0x8004A09C, 0x8003A7C0(a3=150)"
+note = "36 instructions; reads a1; calls 0x8004A09C, TweenStart16(a3=150)"
 
 [[func]]
 pc = 0x800AD6B8
@@ -9197,7 +9366,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "31 instructions; reads a0; calls RacerEffectAttach(a1=16), 0x8003AA98(a3=500)"
+note = "31 instructions; reads a0; calls RacerEffectAttach(a1=16), ColorTweenStart(a3=500)"
 
 [[func]]
 pc = 0x800AF988
@@ -9217,7 +9386,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "34 instructions; reads a0; calls RacerEffectAttach(a1=18), 0x8003AA98(a3=1000)"
+note = "34 instructions; reads a0; calls RacerEffectAttach(a1=18), ColorTweenStart(a3=1000)"
 
 [[func]]
 pc = 0x800AFA9C
@@ -9227,7 +9396,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "32 instructions; reads a0; calls RacerEffectAttach(a1=17), 0x8003AA98(a3=500)"
+note = "32 instructions; reads a0; calls RacerEffectAttach(a1=17), ColorTweenStart(a3=500)"
 
 [[func]]
 pc = 0x800B3C60
@@ -9717,7 +9886,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "71 instructions; reads a0; calls ObjectExpire, 0x800313C4(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50"
+note = "71 instructions; reads a0; calls ObjectExpire, ParticleSpawn(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50"
 
 [[func]]
 pc = 0x800BC098
@@ -9727,7 +9896,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), 0x8001B2B4(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54"
+note = "83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), SpriteDraw3D(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54"
 
 [[func]]
 pc = 0x800BC45C
@@ -9817,7 +9986,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "22 instructions; reads a0; calls 0x8001B2B4(a2=-4)"
+note = "22 instructions; reads a0; calls SpriteDraw3D(a2=-4)"
 
 [[func]]
 pc = 0x800BC988
@@ -9897,7 +10066,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, 0x8001B2B4(a2=4)"
+note = "28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, SpriteDraw3D(a2=4)"
 
 [[func]]
 pc = 0x800BCE14
@@ -9967,7 +10136,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "27 instructions; reads a0; calls 0x8001B2B4(a2=-6); 1 loop(s)"
+note = "27 instructions; reads a0; calls SpriteDraw3D(a2=-6); 1 loop(s)"
 
 [[func]]
 pc = 0x800BD4BC
@@ -9997,7 +10166,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "53 instructions; reads a0; calls 0x80020FAC, 0x8001B2B4(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC"
+note = "53 instructions; reads a0; calls 0x80020FAC, SpriteDraw3D(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC"
 
 [[func]]
 pc = 0x800BD840
@@ -12478,151 +12647,3 @@ level = "described"
 emit = false
 status = "guessed"
 note = "30 instructions; calls SoundPlay(a2=7,a3=128,a0=&0x8009100C); reads state+0x3A9"
-[[func]]
-pc = 0x8009AF30
-name = "RacerTargetableUpdate"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer) before the time in +0x28C: clears +0x31C bit 20 (cannot be targeted) and bit 17 unless the item word has bit 20; after it: sets bits 20 and 17 (called on entering the racing states 7-9)"
-[[func]]
-pc = 0x800AFB1C
-name = "ShrinkEffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318"
-
-[[func]]
-pc = 0x800AFB88
-name = "ShrinkEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 16 per frame (set +8): particles 0x800313C4(3, 9), sound, racer +0x17C and effect +0x10C"
-
-[[func]]
-pc = 0x800AD7C0
-name = "ShrinkEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 16 draw (set +0xC): sprite 0x800C1318 at the racer through 0x8001B2B4"
-
-[[func]]
-pc = 0x800AFCD4
-name = "ShrinkEffectFade"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "effect 16 timer (set +0x10): colour fade in 400 ms, lifetime 400, +0x10C = 3, sound"
-
-[[func]]
-pc = 0x800AFDD8
-name = "ConfuseEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 17 draw (set +0xC): sprite above the racer (0x800A53C8)"
-
-[[func]]
-pc = 0x800AFF44
-name = "FloatEffectBegin"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "power-up type 3 (pickup 18-19, 10 s, effect 18) start: shows the effect model, animation 23, sets the racer locomotion state"
-
-[[func]]
-pc = 0x800ADBA0
-name = "FloatEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 18 draw (set +0xC): sprite ring from the table 0x800856B0"
-
-[[func]]
-pc = 0x800B0038
-name = "FloatEffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "effect 18 end (set +4): hides the effect model, animation 5, locomotion state 0 (back on the ground)"
-
-[[func]]
-pc = 0x800B00A8
-name = "PowerUp0EffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "power-up type 0 (pickup 12-13, 10 s, effect 19) start: racer locomotion 9, model parts 5, 6, 16, 17 switched (0x80039260), instance angles"
-
-[[func]]
-pc = 0x800AE09C
-name = "PowerUp0EffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 19 per frame: movement with camera shake, voice line 34, can make the racer fall (RacerFallOut reason 8)"
-
-[[func]]
-pc = 0x800B020C
-name = "PowerUp0EffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 19 end: model parts 5, 6, 16, 17 back, effect model hidden"
-
-[[func]]
-pc = 0x800B0344
-name = "PowerUp2EffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "power-up type 2 (pickup 16-17, 15 s, effect 20) start: 0x8003917C(60), ramp, sprite reset"
-
-[[func]]
-pc = 0x800AE580
-name = "PowerUp2EffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 20 per frame (1004 instructions): switches the model parts 2-17, attaches effect 62, sets/clears +0x31C bit 23 (?)"
-
-[[func]]
-pc = 0x800AF530
-name = "PowerUp2EffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 20 end: model parts 2-17 back, effect model hidden, clears +0x31C bit 23"

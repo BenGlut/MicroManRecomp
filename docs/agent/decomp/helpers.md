@@ -95,3 +95,20 @@ Effect callback dispatch (`EffectCallSlot4/12/16`: the model set's tables at set
 `EffectObjectRelease`, `ObjectExpire`, `RacerAddExternalPush`, `RacerFlagsClear`,
 `RacerShowModel` / `RacerHideModel`, node and particle pools, `TriggerFallReason` (trigger
 code -> fall reason, matching `items-triggers.md`), race sounds 19-21, `RaceCameraShake`.
+
+# Batch 26: widely used helpers
+
+- **Tweens** (EXE 0x8003A784..0x8003AC54): a value that moves from `from` to `to` over a
+  duration on the ms clock, with a curve type. `TweenSet16` / `TweenStart16` (s16: from +8,
+  current +0xA, to +0xC, duration +4, start +0, curve in the top nibble of +0xC),
+  `ColorTweenSet` / `ColorTweenStart` (3 bytes each at +8, +0xC, +0x10), `Tween32Set` /
+  `Tween32Start` (s32 at +8, +0xC, +0x10). Effect fades and ramps (`EffectFadeOut250`, ...)
+  are tweens.
+- `RacerPartNode(racer, part id)`: a node of the racer's model by part id; the power-ups that
+  change the model hide and show parts through it.
+- 3D sprites (described): `Sprite3DBegin`, `Sprite3DPoint`, `Sprite3DColour` build camera-
+  facing primitives with a packet kept below the stack pointer (75, 51 and 21 callers);
+  `SpriteDraw3D` draws one; `ParticleSpawn` takes particles from the pool 0x80068190.
+
+`describe.py batch --apply` was run again so that the generated descriptions use these
+names.

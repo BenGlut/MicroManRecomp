@@ -148,6 +148,10 @@
 #define PSX_FN_E_8001B1B0 0x8001B1B0u
 #define func_8001B1B0 E_8001B1B0  /* alias */
 
+/* guessed: (sprite, ...) draws a camera-facing textured quad at a world position: camera matrices, RotMatrixYXZ, Sony GPU 0x80048D48; used by the HUD, effects and lock-on markers */
+#define PSX_FN_SpriteDraw3D 0x8001B2B4u
+#define func_8001B2B4 SpriteDraw3D  /* alias */
+
 /* guessed: GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730) */
 #define PSX_FN_PolysTransform 0x8001B6A0u
 #define func_8001B6A0 PolysTransform  /* alias */
@@ -204,17 +208,17 @@
 #define PSX_FN_E_800211E8 0x800211E8u
 #define func_800211E8 E_800211E8  /* alias */
 
-/* guessed: 43 instructions; reads a0, a1, a2, a3 */
-#define PSX_FN_E_8002121C 0x8002121Cu
-#define func_8002121C E_8002121C  /* alias */
+/* guessed: (position, ?, texture, frame) projects a world point (GTE RTPS), ordering-table slot from its depth in the current window (0x80064C54..58), drops it outside depth 128-1920; keeps texture data in the caller's stack scratch */
+#define PSX_FN_Sprite3DBegin 0x8002121Cu
+#define func_8002121C Sprite3DBegin  /* alias */
 
-/* guessed: 42 instructions; reads a0, a1 */
-#define PSX_FN_E_800212C8 0x800212C8u
-#define func_800212C8 E_800212C8  /* alias */
+/* guessed: (position, colour) projects another point and links a primitive into the ordering table (packet built below the stack pointer); 75 callers */
+#define PSX_FN_Sprite3DPoint 0x800212C8u
+#define func_800212C8 Sprite3DPoint  /* alias */
 
-/* guessed: 14 instructions; reads a0, a1, a2 */
-#define PSX_FN_E_80021370 0x80021370u
-#define func_80021370 E_80021370  /* alias */
+/* guessed: (r, g, b) appends a colour word to the packet being built below the stack pointer */
+#define PSX_FN_Sprite3DColour 0x80021370u
+#define func_80021370 Sprite3DColour  /* alias */
 
 /* guessed: 47 instructions; reads a0, a1, a2 */
 #define PSX_FN_E_800213A8 0x800213A8u
@@ -384,9 +388,9 @@
 #define PSX_FN_AnimPlay 0x80024B78u
 #define func_80024B78 AnimPlay  /* alias */
 
-/* guessed: 85 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x40, a0+0x4C=0, a0+0x3C, a0+0x48, a0+0x50, a0+0x52, a0+0x4E=0, a0+0x54, a0+0x58 */
-#define PSX_FN_E_80024D38 0x80024D38u
-#define func_80024D38 E_80024D38  /* alias */
+/* guessed: (instance) rewrites the animator fields +0x3C..+0x58 (current, next, track, frame 0, start time now): restarts the current animation (?) */
+#define PSX_FN_AnimReset 0x80024D38u
+#define func_80024D38 AnimReset  /* alias */
 
 /* guessed: 56 instructions; reads a0, a1; 1 loop(s); stores a1+0x21C=0, a1+0x214, a1+0x216, a1+0x220, a1+0x218, a1+0x224, a1+0x20C, a1+0x0, a1+0x4, a1+0x208=2 */
 #define PSX_FN_E_80024E8C 0x80024E8Cu
@@ -1192,6 +1196,10 @@
 #define PSX_FN_E_80031330 0x80031330u
 #define func_80031330 E_80031330  /* alias */
 
+/* guessed: (kind, count?) takes items from the pool 0x80068190 (0x800524F4), inits them with ColorTweenSet and the start time */
+#define PSX_FN_ParticleSpawn 0x800313C4u
+#define func_800313C4 ParticleSpawn  /* alias */
+
 /* guessed: 18 instructions; reads a0; 1 call(s) through a pointer */
 #define PSX_FN_E_80031F1C 0x80031F1Cu
 #define func_80031F1C E_80031F1C  /* alias */
@@ -1468,7 +1476,7 @@
 #define PSX_FN_E_80039054 0x80039054u
 #define func_80039054 E_80039054  /* alias */
 
-/* guessed: 22 instructions; reads a1, a2; calls 0x80039260; stores a1+0x0, a1+0x4, a1+0x8 */
+/* guessed: 22 instructions; reads a1, a2; calls RacerPartNode; stores a1+0x0, a1+0x4, a1+0x8 */
 #define PSX_FN_E_800390B0 0x800390B0u
 #define func_800390B0 E_800390B0  /* alias */
 
@@ -1492,9 +1500,9 @@
 #define PSX_FN_E_8003922C 0x8003922Cu
 #define func_8003922C E_8003922C  /* alias */
 
-/* guessed: 24 instructions; reads a0, a1; 1 loop(s) */
-#define PSX_FN_E_80039260 0x80039260u
-#define func_80039260 E_80039260  /* alias */
+/* confirmed: (racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts */
+#define PSX_FN_RacerPartNode 0x80039260u
+#define func_80039260 RacerPartNode  /* alias */
 
 /* guessed: 62 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a0+0x70, a0+0x66=0, a0+0x6C, a0+0x6F=255 */
 #define PSX_FN_E_80039404 0x80039404u
@@ -1564,13 +1572,13 @@
 #define PSX_FN_E_8003A684 0x8003A684u
 #define func_8003A684 E_8003A684  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1; stores a0+0xC, a0+0xE=0, a0+0x8, a0+0xA, a0+0x4=0, a0+0x0=0 */
-#define PSX_FN_E_8003A784 0x8003A784u
-#define func_8003A784 E_8003A784  /* alias */
+/* confirmed: (tween, value) s16 tween held at value: from +8 = current +0xA = to +0xC = value, duration +4 = 0, curve bits of +0xC.. cleared */
+#define PSX_FN_TweenSet16 0x8003A784u
+#define func_8003A784 TweenSet16  /* alias */
 
-/* guessed: 52 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xC, a0+0xA, a0+0x8, a0+0xE, a0+0x4, a0+0x0 */
-#define PSX_FN_E_8003A7C0 0x8003A7C0u
-#define func_8003A7C0 E_8003A7C0  /* alias */
+/* confirmed: (tween, from, to, duration ms, curve, a, b on the stack) s16 tween: from/current +8/+0xA, to +0xC, duration +4, curve type in the top nibble of word +0xC, start time +0 = now (ms clock 0x8004A5A0) */
+#define PSX_FN_TweenStart16 0x8003A7C0u
+#define func_8003A7C0 TweenStart16  /* alias */
 
 /* guessed: 3 instructions; reads a0; stores a0+0x0=0, a0+0x4=0 */
 #define PSX_FN_E_8003A890 0x8003A890u
@@ -1584,21 +1592,21 @@
 #define PSX_FN_E_8003A92C 0x8003A92Cu
 #define func_8003A92C E_8003A92C  /* alias */
 
-/* guessed: 24 instructions; reads a0, a1; stores a0+0x8, a0+0x9, a0+0xA, a0+0xC, a0+0xD, a0+0xE, a0+0x10, a0+0x11, a0+0x12, a0+0xB=0 */
-#define PSX_FN_E_8003AA38 0x8003AA38u
-#define func_8003AA38 E_8003AA38  /* alias */
+/* confirmed: (tween, rgb) colour tween held: from +8, current +0xC, to +0x10 = rgb, duration +4 = 0 */
+#define PSX_FN_ColorTweenSet 0x8003AA38u
+#define func_8003AA38 ColorTweenSet  /* alias */
 
-/* guessed: 50 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x10, a0+0x11, a0+0x12, a0+0xC, a0+0xD, a0+0xE, a0+0x8, a0+0x9, a0+0xA, a0+0xF */
-#define PSX_FN_E_8003AA98 0x8003AA98u
-#define func_8003AA98 E_8003AA98  /* alias */
+/* confirmed: (tween, from rgb, to rgb, duration ms, curve...) colour tween: from/current = from, to = to, curve and extra bytes +0xF/+0x13/+0xB, start time now */
+#define PSX_FN_ColorTweenStart 0x8003AA98u
+#define func_8003AA98 ColorTweenStart  /* alias */
 
-/* guessed: 14 instructions; reads a0, a1; stores a0+0x14, a0+0xC, a0+0x8, a0+0x10, a0+0x4=0, a0+0x0=0 */
-#define PSX_FN_E_8003AB60 0x8003AB60u
-#define func_8003AB60 E_8003AB60  /* alias */
+/* confirmed: (tween, value) s32 tween held: +8 = +0xC = +0x10 = value, start +0 and duration +4 = 0, curve bits of +0x14 cleared */
+#define PSX_FN_Tween32Set 0x8003AB60u
+#define func_8003AB60 Tween32Set  /* alias */
 
-/* guessed: 55 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x8, a0+0xC, a0+0x10, a0+0x14, a0+0x4, a0+0x0 */
-#define PSX_FN_E_8003AB98 0x8003AB98u
-#define func_8003AB98 E_8003AB98  /* alias */
+/* confirmed: (tween, from, to, duration ms, curve...) s32 tween: from/current +8/+0xC, to +0x10, duration +4, curve in +0x14 bits 8-15, start time now */
+#define PSX_FN_Tween32Start 0x8003AB98u
+#define func_8003AB98 Tween32Start  /* alias */
 
 /* guessed: 50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x800683A8); 1 loop(s); reads state+0x4 */
 #define PSX_FN_E_8003AC74 0x8003AC74u
@@ -1680,63 +1688,63 @@
 #define PSX_FN_E_8003D068 0x8003D068u
 #define func_8003D068 E_8003D068  /* alias */
 
-/* guessed: 82 instructions; reads a0; calls 0x8001B2B4 x2; 1 loop(s) */
+/* guessed: 82 instructions; reads a0; calls SpriteDraw3D x2; 1 loop(s) */
 #define PSX_FN_E_8003D4BC 0x8003D4BCu
 #define func_8003D4BC E_8003D4BC  /* alias */
 
-/* guessed: 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=327), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=327), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003D824 0x8003D824u
 #define func_8003D824 E_8003D824  /* alias */
 
-/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=286), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=286), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003D98C 0x8003D98Cu
 #define func_8003D98C E_8003D98C  /* alias */
 
-/* guessed: 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=61,a2=20,a3=1000), 0x8003AA98(a3=400), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=61,a2=20,a3=1000), ColorTweenStart(a3=400), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003DAF0 0x8003DAF0u
 #define func_8003DAF0 E_8003DAF0  /* alias */
 
-/* guessed: 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=71,a3=1000), 0x8003AA98(a3=500), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=71,a3=1000), ColorTweenStart(a3=500), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003DC00 0x8003DC00u
 #define func_8003DC00 E_8003DC00  /* alias */
 
-/* guessed: 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003DD38 0x8003DD38u
 #define func_8003DD38 E_8003DD38  /* alias */
 
-/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003E28C 0x8003E28Cu
 #define func_8003E28C E_8003E28C  /* alias */
 
-/* guessed: 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, 0x8003AB60(a1=129), 0x8003AB60(a1=30), 0x8003A784(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC */
+/* guessed: 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, Tween32Set(a1=129), Tween32Set(a1=30), TweenSet16(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC */
 #define PSX_FN_E_8003E3A4 0x8003E3A4u
 #define func_8003E3A4 E_8003E3A4  /* alias */
 
-/* guessed: 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=1000), 0x8003AB60(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=1000), Tween32Set(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003E708 0x8003E708u
 #define func_8003E708 E_8003E708  /* alias */
 
-/* guessed: 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), 0x8003A7C0(a1=40,a3=300), 0x8003AA98(a3=300), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), TweenStart16(a1=40,a3=300), ColorTweenStart(a3=300), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003E82C 0x8003E82Cu
 #define func_8003E82C E_8003E82C  /* alias */
 
-/* guessed: 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), 0x8003A7C0(a1=4,a3=1000), 0x8003AA98(a3=1500), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC */
+/* guessed: 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), TweenStart16(a1=4,a3=1000), ColorTweenStart(a3=1500), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC */
 #define PSX_FN_E_8003F044 0x8003F044u
 #define func_8003F044 E_8003F044  /* alias */
 
-/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_8003FD44 0x8003FD44u
 #define func_8003FD44 E_8003FD44  /* alias */
 
-/* guessed: 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=40), 0x8003AB60(a1=131), 0x8003AA98; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
+/* guessed: 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=40), Tween32Set(a1=131), ColorTweenStart; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
 #define PSX_FN_E_800400E8 0x800400E8u
 #define func_800400E8 E_800400E8  /* alias */
 
-/* guessed: 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=30), 0x8003AB60(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
+/* guessed: 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=30), Tween32Set(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
 #define PSX_FN_E_80040470 0x80040470u
 #define func_80040470 E_80040470  /* alias */
 
-/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
+/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
 #define PSX_FN_E_800405D0 0x800405D0u
 #define func_800405D0 E_800405D0  /* alias */
 
@@ -1744,19 +1752,19 @@
 #define PSX_FN_E_800406E8 0x800406E8u
 #define func_800406E8 E_800406E8  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=600); stores a0+0x8, a0+0x4=0 */
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=600); stores a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_80040704 0x80040704u
 #define func_80040704 E_80040704  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98; stores a0+0x8, a0+0x4=0 */
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart; stores a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_800407C8 0x800407C8u
 #define func_800407C8 E_800407C8  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=500); stores a0+0x8, a0+0x4=0 */
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=500); stores a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_8004088C 0x8004088Cu
 #define func_8004088C E_8004088C  /* alias */
 
-/* guessed: 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), 0x8003AA98(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 */
+/* guessed: 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), ColorTweenStart(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_80040950 0x80040950u
 #define func_80040950 E_80040950  /* alias */
 
@@ -1768,7 +1776,7 @@
 #define PSX_FN_E_80040A70 0x80040A70u
 #define func_80040A70 E_80040A70  /* alias */
 
-/* guessed: 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), 0x8003A784(a1=139), 0x8003D028, FixMul(a1=4096), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xC */
+/* guessed: 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), TweenSet16(a1=139), 0x8003D028, FixMul(a1=4096), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xC */
 #define PSX_FN_E_80040A9C 0x80040A9Cu
 #define func_80040A9C E_80040A9C  /* alias */
 
@@ -1776,11 +1784,11 @@
 #define PSX_FN_E_80040B50 0x80040B50u
 #define func_80040B50 E_80040B50  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 */
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_80040B64 0x80040B64u
 #define func_80040B64 E_80040B64  /* alias */
 
-/* guessed: 37 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=800), 0x8003AB60(a1=130); stores a0+0xC */
+/* guessed: 37 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=800), Tween32Set(a1=130); stores a0+0xC */
 #define PSX_FN_E_80040C28 0x80040C28u
 #define func_80040C28 E_80040C28  /* alias */
 
@@ -1792,11 +1800,11 @@
 #define PSX_FN_E_80040CD0 0x80040CD0u
 #define func_80040CD0 E_80040CD0  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 */
+/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 */
 #define PSX_FN_E_80040D54 0x80040D54u
 #define func_80040D54 E_80040D54  /* alias */
 
-/* guessed: 27 instructions; reads a0; calls 0x8003AA98(a3=500); stores a0+0x66 */
+/* guessed: 27 instructions; reads a0; calls ColorTweenStart(a3=500); stores a0+0x66 */
 #define PSX_FN_E_80040E18 0x80040E18u
 #define func_80040E18 E_80040E18  /* alias */
 
@@ -1836,7 +1844,7 @@
 #define PSX_FN_E_8004109C 0x8004109Cu
 #define func_8004109C E_8004109C  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA38, 0x8003AB60(a1=130); stores a0+0x8, a0+0xC */
+/* guessed: 34 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenSet, Tween32Set(a1=130); stores a0+0x8, a0+0xC */
 #define PSX_FN_E_800410A4 0x800410A4u
 #define func_800410A4 E_800410A4  /* alias */
 
@@ -3292,7 +3300,7 @@
 #define PSX_FN_G_80096390 0x80096390u
 #define func_80096390 G_80096390  /* alias */
 
-/* guessed: 56 instructions; reads a0; calls 0x8003AA98 x2, 0x8003922C; stores a0+0x4=250 */
+/* guessed: 56 instructions; reads a0; calls ColorTweenStart x2, 0x8003922C; stores a0+0x4=250 */
 #define PSX_FN_G_80096478 0x80096478u
 #define func_80096478 G_80096478  /* alias */
 
@@ -3376,7 +3384,7 @@
 #define PSX_FN_G_8009AD0C 0x8009AD0Cu
 #define func_8009AD0C G_8009AD0C  /* alias */
 
-/* guessed: 44 instructions; reads a0; calls 0x8003A784(a1=2048,a0=&0x800C1158), 0x8003A784(a0=&0x800C1158), 0x8003A7C0(a2=2048,a3=1000,a0=&0x800C22B0) */
+/* guessed: 44 instructions; reads a0; calls TweenSet16(a1=2048,a0=&0x800C1158), TweenSet16(a0=&0x800C1158), TweenStart16(a2=2048,a3=1000,a0=&0x800C22B0) */
 #define PSX_FN_G_8009ADA4 0x8009ADA4u
 #define func_8009ADA4 G_8009ADA4  /* alias */
 
@@ -3692,15 +3700,15 @@
 #define PSX_FN_G_800A565C 0x800A565Cu
 #define func_800A565C G_800A565C  /* alias */
 
-/* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), 0x8001B2B4(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
+/* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
 #define PSX_FN_G_800A5BB4 0x800A5BB4u
 #define func_800A5BB4 G_800A5BB4  /* alias */
 
-/* guessed: 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, 0x8001B2B4 x2; reads 0x800BDE60 */
+/* guessed: 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60 */
 #define PSX_FN_G_800A747C 0x800A747Cu
 #define func_800A747C G_800A747C  /* alias */
 
-/* guessed: 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), 0x800313C4(a0=19,a1=27); reads 0x800BDDB4 */
+/* guessed: 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4 */
 #define PSX_FN_G_800A7E48 0x800A7E48u
 #define func_800A7E48 G_800A7E48  /* alias */
 
@@ -3708,7 +3716,7 @@
 #define PSX_FN_G_800A7FB4 0x800A7FB4u
 #define func_800A7FB4 G_800A7FB4  /* alias */
 
-/* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, 0x8003A7C0(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
+/* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
 #define PSX_FN_G_800A8764 0x800A8764u
 #define func_800A8764 G_800A8764  /* alias */
 
@@ -3720,7 +3728,7 @@
 #define PSX_FN_EffectObjectRelease 0x800AB944u
 #define func_800AB944 EffectObjectRelease  /* alias */
 
-/* guessed: 61 instructions; reads a0, a1; calls 0x800390B0, 0x8001B2B4(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
+/* guessed: 61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
 #define PSX_FN_G_800AB9A4 0x800AB9A4u
 #define func_800AB9A4 G_800AB9A4  /* alias */
 
@@ -3736,11 +3744,11 @@
 #define PSX_FN_G_800ABB8C 0x800ABB8Cu
 #define func_800ABB8C G_800ABB8C  /* alias */
 
-/* guessed: 65 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003A7C0(a1=4096), 0x8003AA38 x3; stores a1+0x116=0, a1+0xFC */
+/* guessed: 65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC */
 #define PSX_FN_G_800ABB94 0x800ABB94u
 #define func_800ABB94 G_800ABB94  /* alias */
 
-/* guessed: 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=98), 0x8003AA98 x2; stores a1+0x100, a1+0x116 */
+/* guessed: 48 instructions; reads a0, a1; calls TweenStart16(a2=98), ColorTweenStart x2; stores a1+0x100, a1+0x116 */
 #define PSX_FN_G_800ABC98 0x800ABC98u
 #define func_800ABC98 G_800ABC98  /* alias */
 
@@ -3748,11 +3756,11 @@
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
 #define func_800ABD58 RacerEffectUnlink  /* alias */
 
-/* guessed: 35 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003AA38 x2; stores a1+0x116=0 */
+/* guessed: 35 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), ColorTweenSet x2; stores a1+0x116=0 */
 #define PSX_FN_G_800ABD74 0x800ABD74u
 #define func_800ABD74 G_800ABD74  /* alias */
 
-/* guessed: 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=73), 0x8003AA98 x2; stores a1+0x100, a1+0x116 */
+/* guessed: 48 instructions; reads a0, a1; calls TweenStart16(a2=73), ColorTweenStart x2; stores a1+0x100, a1+0x116 */
 #define PSX_FN_G_800ABE00 0x800ABE00u
 #define func_800ABE00 G_800ABE00  /* alias */
 
@@ -3760,7 +3768,7 @@
 #define PSX_FN_RacerEffectUnlink2 0x800ABEC0u
 #define func_800ABEC0 RacerEffectUnlink2  /* alias */
 
-/* guessed: 84 instructions; reads a0, a1; calls 0x80039260(a1=1), 0x8003A7C0(a1=4096,a2=3686,a3=200), 0x8003A7C0(a1=4096,a2=4915,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
+/* guessed: 84 instructions; reads a0, a1; calls RacerPartNode(a1=1), TweenStart16(a1=4096,a2=3686,a3=200), TweenStart16(a1=4096,a2=4915,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
 #define PSX_FN_G_800ABEDC 0x800ABEDCu
 #define func_800ABEDC G_800ABEDC  /* alias */
 
@@ -3772,7 +3780,7 @@
 #define PSX_FN_G_800AC034 0x800AC034u
 #define func_800AC034 G_800AC034  /* alias */
 
-/* guessed: 81 instructions; reads a0, a1; calls 0x80038DB4, 0x80039260(a1=1), 0x8003A7C0(a2=6144,a3=350), 0x8003A7C0(a2=8192,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
+/* guessed: 81 instructions; reads a0, a1; calls 0x80038DB4, RacerPartNode(a1=1), TweenStart16(a2=6144,a3=350), TweenStart16(a2=8192,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
 #define PSX_FN_G_800AC0AC 0x800AC0ACu
 #define func_800AC0AC G_800AC0AC  /* alias */
 
@@ -3780,15 +3788,15 @@
 #define PSX_FN_G_800AC1F0 0x800AC1F0u
 #define func_800AC1F0 G_800AC1F0  /* alias */
 
-/* guessed: 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), 0x80039260(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 */
+/* guessed: 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), RacerPartNode(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 */
 #define PSX_FN_G_800AC1F8 0x800AC1F8u
 #define func_800AC1F8 G_800AC1F8  /* alias */
 
-/* guessed: 47 instructions; reads a1; calls 0x8003AA38 x2, 0x8003A784(a1=81), 0x8003A7C0(a2=-307,a3=300), 0x8003A7C0(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 */
+/* guessed: 47 instructions; reads a1; calls ColorTweenSet x2, TweenSet16(a1=81), TweenStart16(a2=-307,a3=300), TweenStart16(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 */
 #define PSX_FN_G_800AC2B0 0x800AC2B0u
 #define func_800AC2B0 G_800AC2B0  /* alias */
 
-/* guessed: 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x8003AA98(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 */
+/* guessed: 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), ColorTweenStart(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 */
 #define PSX_FN_G_800AC36C 0x800AC36Cu
 #define func_800AC36C G_800AC36C  /* alias */
 
@@ -3796,11 +3804,11 @@
 #define PSX_FN_G_800AC490 0x800AC490u
 #define func_800AC490 G_800AC490  /* alias */
 
-/* guessed: 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, 0x8003A7C0(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 */
+/* guessed: 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, TweenStart16(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 */
 #define PSX_FN_G_800AC4B4 0x800AC4B4u
 #define func_800AC4B4 G_800AC4B4  /* alias */
 
-/* guessed: 59 instructions; reads a1; calls 0x8001B2B4 x2; reads 0x800BDDB4 */
+/* guessed: 59 instructions; reads a1; calls SpriteDraw3D x2; reads 0x800BDDB4 */
 #define PSX_FN_G_800AC608 0x800AC608u
 #define func_800AC608 G_800AC608  /* alias */
 
@@ -3808,11 +3816,11 @@
 #define PSX_FN_G_800AC6F4 0x800AC6F4u
 #define func_800AC6F4 G_800AC6F4  /* alias */
 
-/* guessed: 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), 0x80039260(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
+/* guessed: 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), RacerPartNode(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
 #define PSX_FN_G_800AC6FC 0x800AC6FCu
 #define func_800AC6FC G_800AC6FC  /* alias */
 
-/* guessed: 26 instructions; reads a0; calls 0x80039260(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 */
+/* guessed: 26 instructions; reads a0; calls RacerPartNode(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 */
 #define PSX_FN_G_800AC810 0x800AC810u
 #define func_800AC810 G_800AC810  /* alias */
 
@@ -3824,11 +3832,11 @@
 #define PSX_FN_G_800AC900 0x800AC900u
 #define func_800AC900 G_800AC900  /* alias */
 
-/* guessed: 70 instructions; reads a0, a1; calls 0x80039568(a1=32), 0x80039260(a1=1), 0x8003AA98(a3=250), 0x8003AA98(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 */
+/* guessed: 70 instructions; reads a0, a1; calls 0x80039568(a1=32), RacerPartNode(a1=1), ColorTweenStart(a3=250), ColorTweenStart(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 */
 #define PSX_FN_G_800AC940 0x800AC940u
 #define func_800AC940 G_800AC940  /* alias */
 
-/* guessed: 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, 0x80039260(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 */
+/* guessed: 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, RacerPartNode(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 */
 #define PSX_FN_G_800ACA58 0x800ACA58u
 #define func_800ACA58 G_800ACA58  /* alias */
 
@@ -3840,11 +3848,11 @@
 #define PSX_FN_G_800ACB68 0x800ACB68u
 #define func_800ACB68 G_800ACB68  /* alias */
 
-/* guessed: 33 instructions; reads a0, a1; calls 0x80027034, 0x80039260(a1=1), 0x80039260(a1=13) */
+/* guessed: 33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13) */
 #define PSX_FN_G_800ACB9C 0x800ACB9Cu
 #define func_800ACB9C G_800ACB9C  /* alias */
 
-/* guessed: 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4 */
+/* guessed: 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4 */
 #define PSX_FN_G_800ACC20 0x800ACC20u
 #define func_800ACC20 G_800ACC20  /* alias */
 
@@ -3856,7 +3864,7 @@
 #define PSX_FN_G_800ACD50 0x800ACD50u
 #define func_800ACD50 G_800ACD50  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 */
+/* guessed: 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 */
 #define PSX_FN_G_800ACD58 0x800ACD58u
 #define func_800ACD58 G_800ACD58  /* alias */
 
@@ -3868,7 +3876,7 @@
 #define PSX_FN_G_800ACEE4 0x800ACEE4u
 #define func_800ACEE4 G_800ACEE4  /* alias */
 
-/* guessed: 64 instructions; reads a1; calls 0x8003A784(a1=286), 0x8003A7C0(a1=491,a2=471,a3=100), 0x8003A7C0(a1=-163,a2=-204,a3=200), 0x8003AA38 x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 */
+/* guessed: 64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 */
 #define PSX_FN_G_800ACF04 0x800ACF04u
 #define func_800ACF04 G_800ACF04  /* alias */
 
@@ -3880,7 +3888,7 @@
 #define PSX_FN_G_800AD160 0x800AD160u
 #define func_800AD160 G_800AD160  /* alias */
 
-/* guessed: 31 instructions; reads a1; calls 0x8003A7C0(a1=40), 0x8003AA98; stores a1+0xFE=12, a1+0xFC=341 */
+/* guessed: 31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341 */
 #define PSX_FN_G_800AD17C 0x800AD17Cu
 #define func_800AD17C G_800AD17C  /* alias */
 
@@ -3892,7 +3900,7 @@
 #define PSX_FN_G_800AD270 0x800AD270u
 #define func_800AD270 G_800AD270  /* alias */
 
-/* guessed: 45 instructions; reads a1; calls 0x80025288, 0x8003AA98(a3=800), 0x80039568(a1=32); stores a1+0x104=0 */
+/* guessed: 45 instructions; reads a1; calls 0x80025288, ColorTweenStart(a3=800), 0x80039568(a1=32); stores a1+0x104=0 */
 #define PSX_FN_G_800AD294 0x800AD294u
 #define func_800AD294 G_800AD294  /* alias */
 
@@ -3908,15 +3916,15 @@
 #define PSX_FN_G_800AD458 0x800AD458u
 #define func_800AD458 G_800AD458  /* alias */
 
-/* guessed: 39 instructions; reads a1; calls 0x8003A7C0, 0x8003A7C0(a1=12), 0x8003AA98; stores a1+0xFE=15, a1+0xFC=273 */
+/* guessed: 39 instructions; reads a1; calls TweenStart16, TweenStart16(a1=12), ColorTweenStart; stores a1+0xFE=15, a1+0xFC=273 */
 #define PSX_FN_G_800AD47C 0x800AD47Cu
 #define func_800AD47C G_800AD47C  /* alias */
 
-/* guessed: 68 instructions; reads a1; calls 0x8003A7C0(a1=40,a2=-2457,a3=400), 0x8003A7C0(a1=57,a2=81,a3=400), 0x8003A7C0(a1=40,a2=327,a3=400), 0x8003A7C0(a1=61,a2=655,a3=400), 0x8003AA38 x2, 0x8003AA98(a3=1000) */
+/* guessed: 68 instructions; reads a1; calls TweenStart16(a1=40,a2=-2457,a3=400), TweenStart16(a1=57,a2=81,a3=400), TweenStart16(a1=40,a2=327,a3=400), TweenStart16(a1=61,a2=655,a3=400), ColorTweenSet x2, ColorTweenStart(a3=1000) */
 #define PSX_FN_G_800AD518 0x800AD518u
 #define func_800AD518 G_800AD518  /* alias */
 
-/* guessed: 36 instructions; reads a1; calls 0x8004A09C, 0x8003A7C0(a3=150) */
+/* guessed: 36 instructions; reads a1; calls 0x8004A09C, TweenStart16(a3=150) */
 #define PSX_FN_G_800AD628 0x800AD628u
 #define func_800AD628 G_800AD628  /* alias */
 
@@ -3968,7 +3976,7 @@
 #define PSX_FN_G_800AF864 0x800AF864u
 #define func_800AF864 G_800AF864  /* alias */
 
-/* guessed: 31 instructions; reads a0; calls RacerEffectAttach(a1=16), 0x8003AA98(a3=500) */
+/* guessed: 31 instructions; reads a0; calls RacerEffectAttach(a1=16), ColorTweenStart(a3=500) */
 #define PSX_FN_G_800AF90C 0x800AF90Cu
 #define func_800AF90C G_800AF90C  /* alias */
 
@@ -3976,11 +3984,11 @@
 #define PSX_FN_G_800AF988 0x800AF988u
 #define func_800AF988 G_800AF988  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls RacerEffectAttach(a1=18), 0x8003AA98(a3=1000) */
+/* guessed: 34 instructions; reads a0; calls RacerEffectAttach(a1=18), ColorTweenStart(a3=1000) */
 #define PSX_FN_G_800AFA14 0x800AFA14u
 #define func_800AFA14 G_800AFA14  /* alias */
 
-/* guessed: 32 instructions; reads a0; calls RacerEffectAttach(a1=17), 0x8003AA98(a3=500) */
+/* guessed: 32 instructions; reads a0; calls RacerEffectAttach(a1=17), ColorTweenStart(a3=500) */
 #define PSX_FN_G_800AFA9C 0x800AFA9Cu
 #define func_800AFA9C G_800AFA9C  /* alias */
 
@@ -4736,11 +4744,11 @@
 #define PSX_FN_ObjCreateKind29 0x800BBF30u
 #define func_800BBF30 ObjCreateKind29  /* alias */
 
-/* guessed: 71 instructions; reads a0; calls ObjectExpire, 0x800313C4(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 */
+/* guessed: 71 instructions; reads a0; calls ObjectExpire, ParticleSpawn(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 */
 #define PSX_FN_G_800BBF7C 0x800BBF7Cu
 #define func_800BBF7C G_800BBF7C  /* alias */
 
-/* guessed: 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), 0x8001B2B4(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 */
+/* guessed: 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), SpriteDraw3D(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 */
 #define PSX_FN_G_800BC098 0x800BC098u
 #define func_800BC098 G_800BC098  /* alias */
 
@@ -4788,7 +4796,7 @@
 #define PSX_FN_G_800BC8AC 0x800BC8ACu
 #define func_800BC8AC G_800BC8AC  /* alias */
 
-/* guessed: 22 instructions; reads a0; calls 0x8001B2B4(a2=-4) */
+/* guessed: 22 instructions; reads a0; calls SpriteDraw3D(a2=-4) */
 #define PSX_FN_G_800BC930 0x800BC930u
 #define func_800BC930 G_800BC930  /* alias */
 
@@ -4820,7 +4828,7 @@
 #define PSX_FN_G_800BCD1C 0x800BCD1Cu
 #define func_800BCD1C G_800BCD1C  /* alias */
 
-/* guessed: 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, 0x8001B2B4(a2=4) */
+/* guessed: 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, SpriteDraw3D(a2=4) */
 #define PSX_FN_G_800BCDA4 0x800BCDA4u
 #define func_800BCDA4 G_800BCDA4  /* alias */
 
@@ -4848,7 +4856,7 @@
 #define PSX_FN_G_800BD37C 0x800BD37Cu
 #define func_800BD37C G_800BD37C  /* alias */
 
-/* guessed: 27 instructions; reads a0; calls 0x8001B2B4(a2=-6); 1 loop(s) */
+/* guessed: 27 instructions; reads a0; calls SpriteDraw3D(a2=-6); 1 loop(s) */
 #define PSX_FN_G_800BD3F4 0x800BD3F4u
 #define func_800BD3F4 G_800BD3F4  /* alias */
 
@@ -4864,7 +4872,7 @@
 #define PSX_FN_G_800BD514 0x800BD514u
 #define func_800BD514 G_800BD514  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x80020FAC, 0x8001B2B4(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC */
+/* guessed: 53 instructions; reads a0; calls 0x80020FAC, SpriteDraw3D(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC */
 #define PSX_FN_G_800BD528 0x800BD528u
 #define func_800BD528 G_800BD528  /* alias */
 

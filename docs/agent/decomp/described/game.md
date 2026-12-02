@@ -36,7 +36,7 @@ rename a function in symbols.toml once its role is understood.
 | `G_80094794` | 80094794 | 76 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x8004A09C x3, SoundPlayAt(a3=1), FeatureOn(a0=10), 0x80046448; stores a0+0x3A0 |
 | `G_800948C4` | 800948C4 | 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), FixMul; 1 switch(es) through a jump table; stores a0+0x37C, a0+0x380, a0+0xEC |
 | `G_80096390` | 80096390 | 58 instructions; reads a1; calls 0x8003922C, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6), EffectObjectRelease |
-| `G_80096478` | 80096478 | 56 instructions; reads a0; calls 0x8003AA98 x2, 0x8003922C; stores a0+0x4=250 |
+| `G_80096478` | 80096478 | 56 instructions; reads a0; calls ColorTweenStart x2, 0x8003922C; stores a0+0x4=250 |
 | `G_80096558` | 80096558 | 34 instructions; reads a0, a1, a2; calls RacerEffectAttach(a1=36) |
 | `G_800965E0` | 800965E0 | 34 instructions; reads a0, a1, a2; calls RacerEffectAttach(a1=36) |
 | `G_80098A90` | 80098A90 | 77 instructions; reads a0, a1, a2; calls 0x80098878(a1=&0x800BDD5C); reads 0x80079258, 0x8007925A, 0x800BDD60, 0x800BDD62, 0x800BDE60, 0x800C1162; writes 0x800C1168, 0x800C116A, 0x800C116C, 0x800C116E, 0x800C1170, 0x800C1172, 0x800C1174, 0x800C1176 ... |
@@ -52,10 +52,9 @@ rename a function in symbols.toml once its role is understood.
 | `G_8009AB24` | 8009AB24 | 43 instructions; reads a0, a2, a3; calls 0x80098A90, 0x80098BC4; reads state+0x4 |
 | `G_8009ABD0` | 8009ABD0 | 79 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8004681C, 0x8005437C, 0x80053780 x2; reads 0x80079258, 0x800C1162, 0x800C1200, 0x800C1204 |
 | `G_8009AD0C` | 8009AD0C | 38 instructions; reads a0; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C); reads 0x80079258, 0x800BDE60, 0x800C1162 |
-| `G_8009ADA4` | 8009ADA4 | 44 instructions; reads a0; calls 0x8003A784(a1=2048,a0=&0x800C1158), 0x8003A784(a0=&0x800C1158), 0x8003A7C0(a2=2048,a3=1000,a0=&0x800C22B0) |
+| `G_8009ADA4` | 8009ADA4 | 44 instructions; reads a0; calls TweenSet16(a1=2048,a0=&0x800C1158), TweenSet16(a0=&0x800C1158), TweenStart16(a2=2048,a3=1000,a0=&0x800C22B0) |
 | `G_8009AE54` | 8009AE54 | 14 instructions; reads a0; reads state+0x4 |
 | `G_8009AEBC` | 8009AEBC | 15 instructions; reads a0; reads state+0x4 |
-| `G_8009AF30` | 8009AF30 | 37 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x31C=1048576; flags +0x31C set 0x120000 |
 | `G_8009AFC4` | 8009AFC4 | 8 instructions; calls 0x8003922C |
 | `G_8009AFE4` | 8009AFE4 | 13 instructions; reads a0, a1; reads 0x800BDE60 |
 | `G_8009B040` | 8009B040 | 77 instructions; reads a0, a1; calls 0x80054178, 0x800540D0, 0x80053780, 0x8002CAB4; reads 0x80079258, 0x8007925A, 0x800BDE60, 0x800C1200 |
@@ -87,63 +86,62 @@ rename a function in symbols.toml once its role is understood.
 | `G_800A2D88` | 800A2D88 | 38 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); reads state+0x4 |
 | `G_800A2E20` | 800A2E20 | 50 instructions; calls 0x8004A5A0(a0=1), CircuitCurrent, 0x80044A18(a1=&0x800A2850); reads state+0x4; writes 0x800BDF38 |
 | `G_800A2FB8` | 800A2FB8 | 76 instructions; calls 0x80085790, 0x80085B38, 0x8009A93C, 0x80028C70, 0x8009C264, 0x80023598, FeatureOn(a0=8), 0x800234D4, NodePoolCreate(a0=32), 0x800488D4(a0=2,a1=1), GameStateWord(a1=512,a0=&0x800724A4), 0x80048864(a0=1), ParticlePoolCreate(a0=&0x800724A4), 0x80029AC8(a0=&0x800724A4), 0x800B91F8(a0=&0x800724A4), 0x80045EE4(a0=&state+0x3A8), 0x8009ADA4(a0=&state+0x3A8), RacerSetSpeedFactors; reads race settings*, state+0x3AE, 0x800724A4, 0x800724A6, 0x800BDDB4; writes 0x80068098, 0x800BE428, 0x800BE429 |
-| `G_800A3AD4` | 800A3AD4 | 87 instructions; calls 0x8004A630(a0=2), 0x8004A3D4(a0=2), SoundPlay(a2=3,a3=1), 0x8003AB98(a1=255,a3=1000,a0=&0x800C11D8), MusicPlayForCircuit(a0=&0x800C11D8), 0x8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a1=16), SoundPlayAt(a2=15,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68; writes state+0x354, state+0x358 |
 | `G_800A48E8` | 800A48E8 | 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a2=1); writes 0x800BE458, 0x800BE459 |
 | `G_800A49A4` | 800A49A4 | 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a3=1); writes 0x800BE458, 0x800BE459 |
 | `G_800A565C` | 800A565C | 89 instructions; reads a0, a1, a2, a3 |
-| `G_800A5BB4` | 800A5BB4 | 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), 0x8001B2B4(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
-| `G_800A747C` | 800A747C | 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, 0x8001B2B4 x2; reads 0x800BDE60 |
-| `G_800A7E48` | 800A7E48 | 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), 0x800313C4(a0=19,a1=27); reads 0x800BDDB4 |
+| `G_800A5BB4` | 800A5BB4 | 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
+| `G_800A747C` | 800A747C | 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60 |
+| `G_800A7E48` | 800A7E48 | 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4 |
 | `G_800A7FB4` | 800A7FB4 | 79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerVoice(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28) |
-| `G_800A8764` | 800A8764 | 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, 0x8003A7C0(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 |
-| `G_800AB9A4` | 800AB9A4 | 61 instructions; reads a0, a1; calls 0x800390B0, 0x8001B2B4(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
+| `G_800A8764` | 800A8764 | 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 |
+| `G_800AB9A4` | 800AB9A4 | 61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
 | `G_800ABA98` | 800ABA98 | 29 instructions; reads a0, a1; calls 0x80053360, 0x80053388; stores a1+0x4=0 |
 | `G_800ABB0C` | 800ABB0C | 32 instructions; reads a0, a1; calls ObjectExpire x2, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6) |
 | `G_800ABB8C` | 800ABB8C | 2 instructions |
-| `G_800ABB94` | 800ABB94 | 65 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003A7C0(a1=4096), 0x8003AA38 x3; stores a1+0x116=0, a1+0xFC |
-| `G_800ABC98` | 800ABC98 | 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=98), 0x8003AA98 x2; stores a1+0x100, a1+0x116 |
-| `G_800ABD74` | 800ABD74 | 35 instructions; reads a1; calls 0x8003A7C0(a2=4096,a3=1500), 0x8003A784(a1=122), 0x8003AA38 x2; stores a1+0x116=0 |
-| `G_800ABE00` | 800ABE00 | 48 instructions; reads a0, a1; calls 0x8003A7C0(a2=73), 0x8003AA98 x2; stores a1+0x100, a1+0x116 |
-| `G_800ABEDC` | 800ABEDC | 84 instructions; reads a0, a1; calls 0x80039260(a1=1), 0x8003A7C0(a1=4096,a2=3686,a3=200), 0x8003A7C0(a1=4096,a2=4915,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 |
+| `G_800ABB94` | 800ABB94 | 65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC |
+| `G_800ABC98` | 800ABC98 | 48 instructions; reads a0, a1; calls TweenStart16(a2=98), ColorTweenStart x2; stores a1+0x100, a1+0x116 |
+| `G_800ABD74` | 800ABD74 | 35 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), ColorTweenSet x2; stores a1+0x116=0 |
+| `G_800ABE00` | 800ABE00 | 48 instructions; reads a0, a1; calls TweenStart16(a2=73), ColorTweenStart x2; stores a1+0x100, a1+0x116 |
+| `G_800ABEDC` | 800ABEDC | 84 instructions; reads a0, a1; calls RacerPartNode(a1=1), TweenStart16(a1=4096,a2=3686,a3=200), TweenStart16(a1=4096,a2=4915,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 |
 | `G_800AC02C` | 800AC02C | 2 instructions |
 | `G_800AC034` | 800AC034 | 30 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372); stores a0+0x304=57 |
-| `G_800AC0AC` | 800AC0AC | 81 instructions; reads a0, a1; calls 0x80038DB4, 0x80039260(a1=1), 0x8003A7C0(a2=6144,a3=350), 0x8003A7C0(a2=8192,a3=200), 0x8003AA98(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 |
+| `G_800AC0AC` | 800AC0AC | 81 instructions; reads a0, a1; calls 0x80038DB4, RacerPartNode(a1=1), TweenStart16(a2=6144,a3=350), TweenStart16(a2=8192,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 |
 | `G_800AC1F0` | 800AC1F0 | 2 instructions |
-| `G_800AC1F8` | 800AC1F8 | 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), 0x80039260(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 |
-| `G_800AC2B0` | 800AC2B0 | 47 instructions; reads a1; calls 0x8003AA38 x2, 0x8003A784(a1=81), 0x8003A7C0(a2=-307,a3=300), 0x8003A7C0(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 |
-| `G_800AC36C` | 800AC36C | 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x8003AA98(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 |
+| `G_800AC1F8` | 800AC1F8 | 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), RacerPartNode(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 |
+| `G_800AC2B0` | 800AC2B0 | 47 instructions; reads a1; calls ColorTweenSet x2, TweenSet16(a1=81), TweenStart16(a2=-307,a3=300), TweenStart16(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 |
+| `G_800AC36C` | 800AC36C | 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), ColorTweenStart(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 |
 | `G_800AC490` | 800AC490 | 9 instructions; reads a0; calls 0x8003922C |
-| `G_800AC4B4` | 800AC4B4 | 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, 0x8003A7C0(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 |
-| `G_800AC608` | 800AC608 | 59 instructions; reads a1; calls 0x8001B2B4 x2; reads 0x800BDDB4 |
+| `G_800AC4B4` | 800AC4B4 | 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, TweenStart16(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 |
+| `G_800AC608` | 800AC608 | 59 instructions; reads a1; calls SpriteDraw3D x2; reads 0x800BDDB4 |
 | `G_800AC6F4` | 800AC6F4 | 2 instructions |
-| `G_800AC6FC` | 800AC6FC | 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), 0x80039260(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 |
-| `G_800AC810` | 800AC810 | 26 instructions; reads a0; calls 0x80039260(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 |
+| `G_800AC6FC` | 800AC6FC | 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), RacerPartNode(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 |
+| `G_800AC810` | 800AC810 | 26 instructions; reads a0; calls RacerPartNode(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 |
 | `G_800AC878` | 800AC878 | 34 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8003922C(a0=&0x800BC868); stores a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 |
 | `G_800AC900` | 800AC900 | 16 instructions; reads a0; calls 0x8003922C; stores a0+0x31C; flags +0x31C cleared 0x800000 |
-| `G_800AC940` | 800AC940 | 70 instructions; reads a0, a1; calls 0x80039568(a1=32), 0x80039260(a1=1), 0x8003AA98(a3=250), 0x8003AA98(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 |
-| `G_800ACA58` | 800ACA58 | 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, 0x80039260(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 |
+| `G_800AC940` | 800AC940 | 70 instructions; reads a0, a1; calls 0x80039568(a1=32), RacerPartNode(a1=1), ColorTweenStart(a3=250), ColorTweenStart(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 |
+| `G_800ACA58` | 800ACA58 | 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, RacerPartNode(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 |
 | `G_800ACB60` | 800ACB60 | 2 instructions |
 | `G_800ACB68` | 800ACB68 | 13 instructions; reads a0; calls 0x80039568(a1=-1), 0x8003922C |
-| `G_800ACB9C` | 800ACB9C | 33 instructions; reads a0, a1; calls 0x80027034, 0x80039260(a1=1), 0x80039260(a1=13) |
-| `G_800ACC20` | 800ACC20 | 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), 0x800313C4(a0=7,a1=8), 0x8003AA38; reads 0x800BDDB4 |
+| `G_800ACB9C` | 800ACB9C | 33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13) |
+| `G_800ACC20` | 800ACC20 | 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4 |
 | `G_800ACD10` | 800ACD10 | 16 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434); stores a1+0x4=0 |
 | `G_800ACD50` | 800ACD50 | 2 instructions |
-| `G_800ACD58` | 800ACD58 | 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), 0x80039260(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 |
+| `G_800ACD58` | 800ACD58 | 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 |
 | `G_800ACE2C` | 800ACE2C | 46 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8001A9A0; stores a1+0x4=0 |
 | `G_800ACEE4` | 800ACEE4 | 8 instructions; calls 0x8003922C |
-| `G_800ACF04` | 800ACF04 | 64 instructions; reads a1; calls 0x8003A784(a1=286), 0x8003A7C0(a1=491,a2=471,a3=100), 0x8003A7C0(a1=-163,a2=-204,a3=200), 0x8003AA38 x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 |
+| `G_800ACF04` | 800ACF04 | 64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 |
 | `G_800AD004` | 800AD004 | 87 instructions; reads a1; calls VecLength, 0x800A7FB4(a1=1); 1 loop(s); reads state+0x4, racers[]; stores a1+0x24, a1+0x20, a1+0x14, a1+0x18, a1+0x1C |
 | `G_800AD160` | 800AD160 | 7 instructions; reads a1; stores a1+0x4=0 |
-| `G_800AD17C` | 800AD17C | 31 instructions; reads a1; calls 0x8003A7C0(a1=40), 0x8003AA98; stores a1+0xFE=12, a1+0xFC=341 |
+| `G_800AD17C` | 800AD17C | 31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341 |
 | `G_800AD1F8` | 800AD1F8 | 30 instructions; reads a0, a1; calls 0x8003922C, ObjectExpire, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6); stores a0+0x124=4096 |
 | `G_800AD270` | 800AD270 | 9 instructions; reads a1; calls 0x80033294 |
-| `G_800AD294` | 800AD294 | 45 instructions; reads a1; calls 0x80025288, 0x8003AA98(a3=800), 0x80039568(a1=32); stores a1+0x104=0 |
+| `G_800AD294` | 800AD294 | 45 instructions; reads a1; calls 0x80025288, ColorTweenStart(a3=800), 0x80039568(a1=32); stores a1+0x104=0 |
 | `G_800AD348` | 800AD348 | 66 instructions; reads a1; calls 0x80053360 x2, 0x80036BE8, 0x8003922C, 0x80039568(a1=-1); stores a1+0x104=2, a1+0x4=0 |
 | `G_800AD450` | 800AD450 | 2 instructions |
 | `G_800AD458` | 800AD458 | 9 instructions; reads a1; calls 0x8003922C |
-| `G_800AD47C` | 800AD47C | 39 instructions; reads a1; calls 0x8003A7C0, 0x8003A7C0(a1=12), 0x8003AA98; stores a1+0xFE=15, a1+0xFC=273 |
-| `G_800AD518` | 800AD518 | 68 instructions; reads a1; calls 0x8003A7C0(a1=40,a2=-2457,a3=400), 0x8003A7C0(a1=57,a2=81,a3=400), 0x8003A7C0(a1=40,a2=327,a3=400), 0x8003A7C0(a1=61,a2=655,a3=400), 0x8003AA38 x2, 0x8003AA98(a3=1000) |
-| `G_800AD628` | 800AD628 | 36 instructions; reads a1; calls 0x8004A09C, 0x8003A7C0(a3=150) |
+| `G_800AD47C` | 800AD47C | 39 instructions; reads a1; calls TweenStart16, TweenStart16(a1=12), ColorTweenStart; stores a1+0xFE=15, a1+0xFC=273 |
+| `G_800AD518` | 800AD518 | 68 instructions; reads a1; calls TweenStart16(a1=40,a2=-2457,a3=400), TweenStart16(a1=57,a2=81,a3=400), TweenStart16(a1=40,a2=327,a3=400), TweenStart16(a1=61,a2=655,a3=400), ColorTweenSet x2, ColorTweenStart(a3=1000) |
+| `G_800AD628` | 800AD628 | 36 instructions; reads a1; calls 0x8004A09C, TweenStart16(a3=150) |
 | `G_800AD6B8` | 800AD6B8 | 2 instructions |
 | `G_800AD6C0` | 800AD6C0 | 2 instructions |
 | `G_800AD6C8` | 800AD6C8 | 2 instructions |
@@ -151,19 +149,10 @@ rename a function in symbols.toml once its role is understood.
 | `G_800AD6D8` | 800AD6D8 | 2 instructions |
 | `G_800AD6E0` | 800AD6E0 | 46 instructions; reads a0, a1; calls HeapAlloc(a0=2340), 0x8004A5A0(a0=1), 0x800AA254; 1 loop(s); stores a1+0x104 |
 | `G_800AF864` | 800AF864 | 42 instructions; reads a0; calls RacerEffectFind(a1=19), RacerEffectAttach(a1=19) |
-| `G_800AF90C` | 800AF90C | 31 instructions; reads a0; calls RacerEffectAttach(a1=16), 0x8003AA98(a3=500) |
+| `G_800AF90C` | 800AF90C | 31 instructions; reads a0; calls RacerEffectAttach(a1=16), ColorTweenStart(a3=500) |
 | `G_800AF988` | 800AF988 | 35 instructions; reads a0; calls RacerEffectFind(a1=20), RacerEffectAttach(a1=20) |
-| `G_800AFA14` | 800AFA14 | 34 instructions; reads a0; calls RacerEffectAttach(a1=18), 0x8003AA98(a3=1000) |
-| `G_800AFA9C` | 800AFA9C | 32 instructions; reads a0; calls RacerEffectAttach(a1=17), 0x8003AA98(a3=500) |
-| `G_800AFB1C` | 800AFB1C | 27 instructions; reads a0, a1; reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a0+0x160=155, a1+0x10C=0 |
-| `G_800AFB88` | 800AFB88 | 83 instructions; reads a0, a1; calls 0x800313C4(a0=3,a1=9), 0x800398D4(a2=16383); reads 0x800BDDB4; stores a0+0x17C, a1+0x10C |
-| `G_800AFCD4` | 800AFCD4 | 35 instructions; reads a0; calls 0x8003AA98(a3=400), 0x800398D4(a1=1,a2=16383); stores a0+0x10C=3, a0+0x4=400 |
-| `G_800AFDD8` | 800AFDD8 | 57 instructions; reads a0, a1; calls 0x800390B0(a2=2), 0x8004A09C, 0x800A53C8(a1=245,a2=13) |
-| `G_800AFF44` | 800AFF44 | 30 instructions; reads a0; calls 0x80039808(a1=16383,a2=&0x800C1318), InstanceShow(a2=&0x800C1318,a3=&0x800C0000), AnimPlay(a1=23,a3=25); reads 0x800BDDB4; writes 0x800C1318, 0x800C132E, 0x800C132F; stores a0+0x17C |
-| `G_800B0038` | 800B0038 | 28 instructions; reads a0; calls InstanceHide, 0x80039894, AnimPlay(a1=5,a3=25), 0x80024D38; stores a0+0x17C=0 |
-| `G_800B00A8` | 800B00A8 | 68 instructions; reads a0, a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), 0x800268A8(a1=1024,a2=2048), 0x8003A7C0(a1=40,a2=9216,a3=300); stores a1+0x104, a0+0x17C=9 |
-| `G_800B020C` | 800B020C | 78 instructions; reads a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), InstanceHide, 0x80026910(a1=40), 0x800268A8(a1=1024,a2=2048) |
-| `G_800B0344` | 800B0344 | 50 instructions; reads a0, a1; calls 0x8003917C(a1=60), 0x8003A7C0(a2=409,a3=327), 0x80039808(a1=16383,a3=&0x800C1318); reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a1+0x104, a1+0x108=0 |
+| `G_800AFA14` | 800AFA14 | 34 instructions; reads a0; calls RacerEffectAttach(a1=18), ColorTweenStart(a3=1000) |
+| `G_800AFA9C` | 800AFA9C | 32 instructions; reads a0; calls RacerEffectAttach(a1=17), ColorTweenStart(a3=500) |
 | `G_800B3C60` | 800B3C60 | 39 instructions; reads a0, a1; 1 switch(es) through a jump table; stores a0+0x2A0 |
 | `G_800B3CFC` | 800B3CFC | 11 instructions; reads a2; stores a2+0x2A0 |
 | `G_800B4B1C` | 800B4B1C | 78 instructions; reads a0, a1, a2; calls 0x800B4C54 x2 |
@@ -212,8 +201,8 @@ rename a function in symbols.toml once its role is understood.
 | `G_800BBD08` | 800BBD08 | 46 instructions; reads a0; calls 0x800242D8(a0=5), 0x800242D8(a0=52); stores a0+0x10=1, a0+0x24 |
 | `G_800BBDC0` | 800BBDC0 | 2 instructions |
 | `G_800BBDC8` | 800BBDC8 | 90 instructions; reads a0; calls SoundPlayAt, 0x8004A09C x2; reads 0x80065288; stores a0+0x58=0 |
-| `G_800BBF7C` | 800BBF7C | 71 instructions; reads a0; calls ObjectExpire, 0x800313C4(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 |
-| `G_800BC098` | 800BC098 | 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), 0x8001B2B4(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 |
+| `G_800BBF7C` | 800BBF7C | 71 instructions; reads a0; calls ObjectExpire, ParticleSpawn(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 |
+| `G_800BC098` | 800BC098 | 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), SpriteDraw3D(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 |
 | `G_800BC45C` | 800BC45C | 23 instructions; reads a0; calls 0x8004DEE4, 0x8004DBD8, 0x8004DF44, 0x8004DE84 |
 | `G_800BC4B8` | 800BC4B8 | 2 instructions |
 | `G_800BC4C0` | 800BC4C0 | 51 instructions; reads a0; calls 0x80024140, 0x80024238(a1=76), ObjectAlloc(a0=4), 0x80023C1C |
@@ -222,7 +211,7 @@ rename a function in symbols.toml once its role is understood.
 | `G_800BC750` | 800BC750 | 41 instructions; reads a0; calls ObjectAlloc(a0=53,a1=148), 0x800B932C, 0x800BC8AC |
 | `G_800BC7F4` | 800BC7F4 | 46 instructions; reads a0; calls 0x800BC8AC; stores a0+0x88, a0+0x91, a0+0x90, a0+0x92, a0+0x8C |
 | `G_800BC8AC` | 800BC8AC | 33 instructions; reads a0; calls 0x8004A09C; stores a0+0x8C=8, a0+0x90=40, a0+0x91=40, a0+0x92=40, a0+0x93=130, a0+0x88 |
-| `G_800BC930` | 800BC930 | 22 instructions; reads a0; calls 0x8001B2B4(a2=-4) |
+| `G_800BC930` | 800BC930 | 22 instructions; reads a0; calls SpriteDraw3D(a2=-4) |
 | `G_800BC988` | 800BC988 | 31 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=54), 0x80023C1C, 0x800BCAA4 |
 | `G_800BCA04` | 800BCA04 | 40 instructions; reads a0; calls CameraPresetTargetGet x2, InstanceMove; stores a0+0x5C=0, a0+0x50, a0+0x54, a0+0x58 |
 | `G_800BCAA4` | 800BCAA4 | 23 instructions; reads a0; calls InstanceSetPosition, 0x80026910; stores a0+0x5C=1 |
@@ -230,15 +219,15 @@ rename a function in symbols.toml once its role is understood.
 | `G_800BCB74` | 800BCB74 | 39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s) |
 | `G_800BCC10` | 800BCC10 | 17 instructions; reads a0; 1 loop(s) |
 | `G_800BCD1C` | 800BCD1C | 34 instructions; reads a0; calls 0x800BCDA4; 1 loop(s) |
-| `G_800BCDA4` | 800BCDA4 | 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, 0x8001B2B4(a2=4) |
+| `G_800BCDA4` | 800BCDA4 | 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, SpriteDraw3D(a2=4) |
 | `G_800BCE14` | 800BCE14 | 31 instructions; reads a0; calls FixMul(a1=16384); reads 0x80064F6C; stores a0+0x18, a0+0x1C=-1 |
 | `G_800BD068` | 800BD068 | 53 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=42), 0x80023C1C, 0x800268F0, 0x800BD13C(a1=-175); reads 0x800180D6, 0x800188D6 |
 | `G_800BD13C` | 800BD13C | 23 instructions; reads a0; calls InstanceSetPosition, AnimPlay(a2=1,a3=25); stores a0+0x50=0, a0+0x52=1 |
 | `G_800BD198` | 800BD198 | 82 instructions; reads a0; calls FixDiv, FixMul(a0=327), FixMul, 0x8004A09C; 1 loop(s); reads 0x80079270; stores a0+0x84, a0+0x7E |
 | `G_800BD2E0` | 800BD2E0 | 39 instructions; reads a0; 1 loop(s); stores a0+0x70, a0+0x74, a0+0x84=81, a0+0x7C=1024, a0+0x7E=0, a0+0x80=0, a0+0x82=0, a0+0x83=0, a0+0x78 |
 | `G_800BD37C` | 800BD37C | 30 instructions; reads a0; calls ObjectAlloc(a0=64,a1=172), 0x800B932C, 0x800BD2E0; 1 loop(s) |
-| `G_800BD3F4` | 800BD3F4 | 27 instructions; reads a0; calls 0x8001B2B4(a2=-6); 1 loop(s) |
+| `G_800BD3F4` | 800BD3F4 | 27 instructions; reads a0; calls SpriteDraw3D(a2=-6); 1 loop(s) |
 | `G_800BD4BC` | 800BD4BC | 22 instructions; reads a0; calls 0x8003419C, 0x80048864; stores a0+0x50=1 |
 | `G_800BD514` | 800BD514 | 2 instructions; reads a0; stores a0+0x50=0 |
-| `G_800BD528` | 800BD528 | 53 instructions; reads a0; calls 0x80020FAC, 0x8001B2B4(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC |
+| `G_800BD528` | 800BD528 | 53 instructions; reads a0; calls 0x80020FAC, SpriteDraw3D(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC |
 | `G_800BD840` | 800BD840 | 2 instructions |

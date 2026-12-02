@@ -25,9 +25,6 @@ rename a function in symbols.toml once its role is understood.
 | `E_80020FAC` | 80020FAC | 4 instructions; reads a3 |
 | `E_8002114C` | 8002114C | 26 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a2+0x0 |
 | `E_800211E8` | 800211E8 | 13 instructions; reads a0, a1; calls 0x800C1E14, 0x800A40E8 |
-| `E_8002121C` | 8002121C | 43 instructions; reads a0, a1, a2, a3 |
-| `E_800212C8` | 800212C8 | 42 instructions; reads a0, a1 |
-| `E_80021370` | 80021370 | 14 instructions; reads a0, a1, a2 |
 | `E_800213A8` | 800213A8 | 47 instructions; reads a0, a1, a2 |
 | `E_80021C30` | 80021C30 | 86 instructions; reads a0, a1; calls FixMul x4, FixDiv x2; reads 0x8006FFB1, 0x80070098; stores a0+0x0=0, a0+0x18=0, a0+0x4, a0+0x10=0, a0+0x14=0, a0+0x8, a0+0xC |
 | `E_80022AF0` | 80022AF0 | 79 instructions; reads a0, a1, a2; calls CameraPresetSetTarget; reads state+0x4; writes 0x8006FFC8, 0x8006FFE4, 0x80070000, 0x8007001C, 0x80070038 |
@@ -56,7 +53,6 @@ rename a function in symbols.toml once its role is understood.
 | `E_80024654` | 80024654 | 9 instructions; reads a0; calls 0x800246D0 |
 | `E_80024678` | 80024678 | 22 instructions; reads a0, a1; calls 0x800246D0 |
 | `E_800246D0` | 800246D0 | 68 instructions; reads a0, a1; 2 loop(s) |
-| `E_80024D38` | 80024D38 | 85 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x40, a0+0x4C=0, a0+0x3C, a0+0x48, a0+0x50, a0+0x52, a0+0x4E=0, a0+0x54, a0+0x58 |
 | `E_80024E8C` | 80024E8C | 56 instructions; reads a0, a1; 1 loop(s); stores a1+0x21C=0, a1+0x214, a1+0x216, a1+0x220, a1+0x218, a1+0x224, a1+0x20C, a1+0x0, a1+0x4, a1+0x208=2 |
 | `E_80024F80` | 80024F80 | 30 instructions; reads a0; stores a0+0x4A=0, a0+0x4E=0, a0+0x3C=0, a0+0x40=0, a0+0x44=0, a0+0x38, a0+0x48=0, a0+0x50=0, a0+0x52=0 |
 | `E_800250EC` | 800250EC | 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x4E=0, a0+0x52, a0+0x54, a0+0x58 |
@@ -207,12 +203,11 @@ rename a function in symbols.toml once its role is understood.
 | `E_80038E5C` | 80038E5C | 33 instructions; reads a0; calls InstanceHide x2, NodeHide; stores a0+0x31C, a0+0x324; flags +0x31C cleared 0x20; flags +0x324 cleared 0x1 |
 | `E_80038EE0` | 80038EE0 | 23 instructions; reads a0; 1 loop(s); reads state+0x4, racers[] |
 | `E_80039054` | 80039054 | 23 instructions; reads a0, a1; calls MatrixApply, VecLength, 0x8001A684; stores a1+0x0=0, a1+0x4=0, a1+0x8=4096 |
-| `E_800390B0` | 800390B0 | 22 instructions; reads a1, a2; calls 0x80039260; stores a1+0x0, a1+0x4, a1+0x8 |
+| `E_800390B0` | 800390B0 | 22 instructions; reads a1, a2; calls RacerPartNode; stores a1+0x0, a1+0x4, a1+0x8 |
 | `E_80039108` | 80039108 | 12 instructions; reads a0; calls 0x80026964 |
 | `E_80039138` | 80039138 | 17 instructions; reads a0, a1, a2, a3; calls 0x80026938 |
 | `E_8003917C` | 8003917C | 34 instructions; reads a0, a1, a2; calls SoundPlayId; reads state+0x39F |
 | `E_8003922C` | 8003922C | 13 instructions; reads a0; calls 0x80036A48 |
-| `E_80039260` | 80039260 | 24 instructions; reads a0, a1; 1 loop(s) |
 | `E_80039404` | 80039404 | 62 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a0+0x70, a0+0x66=0, a0+0x6C, a0+0x6F=255 |
 | `E_80039510` | 80039510 | 22 instructions; reads a0, a1 |
 | `E_80039568` | 80039568 | 15 instructions; reads a0, a1; 1 loop(s) |
@@ -229,15 +224,9 @@ rename a function in symbols.toml once its role is understood.
 | `E_80039A54` | 80039A54 | 16 instructions; reads a0, a2; reads 0x800682B0 |
 | `E_80039A94` | 80039A94 | 5 instructions; reads a0, a2; writes 0x800682A4 |
 | `E_8003A684` | 8003A684 | 64 instructions; reads a0, a1; calls FixMul x6, Sqrt x2; 1 switch(es) through a jump table |
-| `E_8003A784` | 8003A784 | 15 instructions; reads a0, a1; stores a0+0xC, a0+0xE=0, a0+0x8, a0+0xA, a0+0x4=0, a0+0x0=0 |
-| `E_8003A7C0` | 8003A7C0 | 52 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xC, a0+0xA, a0+0x8, a0+0xE, a0+0x4, a0+0x0 |
 | `E_8003A890` | 8003A890 | 3 instructions; reads a0; stores a0+0x0=0, a0+0x4=0 |
 | `E_8003A89C` | 8003A89C | 36 instructions; reads a0, a1; stores a0+0x8, a0+0xA, a0+0xC, a0+0xE, a0+0x10, a0+0x12, a0+0x14, a0+0x16, a0+0x1A=0, a0+0x18 |
 | `E_8003A92C` | 8003A92C | 67 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xE, a0+0x8, a0+0x10, a0+0xA, a0+0x12, a0+0xC, a0+0x14, a0+0x16, a0+0x18, a0+0x1A |
-| `E_8003AA38` | 8003AA38 | 24 instructions; reads a0, a1; stores a0+0x8, a0+0x9, a0+0xA, a0+0xC, a0+0xD, a0+0xE, a0+0x10, a0+0x11, a0+0x12, a0+0xB=0 |
-| `E_8003AA98` | 8003AA98 | 50 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x10, a0+0x11, a0+0x12, a0+0xC, a0+0xD, a0+0xE, a0+0x8, a0+0x9, a0+0xA, a0+0xF |
-| `E_8003AB60` | 8003AB60 | 14 instructions; reads a0, a1; stores a0+0x14, a0+0xC, a0+0x8, a0+0x10, a0+0x4=0, a0+0x0=0 |
-| `E_8003AB98` | 8003AB98 | 55 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0x8, a0+0xC, a0+0x10, a0+0x14, a0+0x4, a0+0x0 |
 | `E_8003AC74` | 8003AC74 | 50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x800683A8); 1 loop(s); reads state+0x4 |
 | `E_8003AD3C` | 8003AD3C | 50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x80068498); 1 loop(s); reads state+0x4 |
 | `E_8003AE04` | 8003AE04 | 9 instructions; calls 0x8002E598(a0=&0x80068358) |
@@ -258,36 +247,36 @@ rename a function in symbols.toml once its role is understood.
 | `E_8003C8FC` | 8003C8FC | 50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604 |
 | `E_8003D028` | 8003D028 | 16 instructions; calls 0x8004A09C x2 |
 | `E_8003D068` | 8003D068 | 19 instructions; reads a0; 1 call(s) through a pointer |
-| `E_8003D4BC` | 8003D4BC | 82 instructions; reads a0; calls 0x8001B2B4 x2; 1 loop(s) |
-| `E_8003D824` | 8003D824 | 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=327), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003D98C` | 8003D98C | 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), 0x8003A7C0(a1=286), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003DAF0` | 8003DAF0 | 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=61,a2=20,a3=1000), 0x8003AA98(a3=400), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003DC00` | 8003DC00 | 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=71,a3=1000), 0x8003AA98(a3=500), 0x8003AB60(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003DD38` | 8003DD38 | 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=1536), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003E28C` | 8003E28C | 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003E3A4` | 8003E3A4 | 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, 0x8003AB60(a1=129), 0x8003AB60(a1=30), 0x8003A784(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC |
-| `E_8003E708` | 8003E708 | 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=1000), 0x8003AB60(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003E82C` | 8003E82C | 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), 0x8003A7C0(a1=40,a3=300), 0x8003AA98(a3=300), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_8003F044` | 8003F044 | 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), 0x8003A7C0(a1=4,a3=1000), 0x8003AA98(a3=1500), 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC |
-| `E_8003FD44` | 8003FD44 | 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), 0x8003A7C0(a1=40), 0x8003AA98, 0x8003AB60(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
-| `E_800400E8` | 800400E8 | 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, 0x8003A784(a1=40), 0x8003AB60(a1=131), 0x8003AA98; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC |
-| `E_80040470` | 80040470 | 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, 0x8003A7C0(a1=30), 0x8003AB60(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC |
-| `E_800405D0` | 800405D0 | 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003D4BC` | 8003D4BC | 82 instructions; reads a0; calls SpriteDraw3D x2; 1 loop(s) |
+| `E_8003D824` | 8003D824 | 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=327), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003D98C` | 8003D98C | 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=286), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003DAF0` | 8003DAF0 | 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=61,a2=20,a3=1000), ColorTweenStart(a3=400), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003DC00` | 8003DC00 | 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=71,a3=1000), ColorTweenStart(a3=500), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003DD38` | 8003DD38 | 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003E28C` | 8003E28C | 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003E3A4` | 8003E3A4 | 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, Tween32Set(a1=129), Tween32Set(a1=30), TweenSet16(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC |
+| `E_8003E708` | 8003E708 | 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=1000), Tween32Set(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003E82C` | 8003E82C | 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), TweenStart16(a1=40,a3=300), ColorTweenStart(a3=300), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_8003F044` | 8003F044 | 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), TweenStart16(a1=4,a3=1000), ColorTweenStart(a3=1500), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC |
+| `E_8003FD44` | 8003FD44 | 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
+| `E_800400E8` | 800400E8 | 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=40), Tween32Set(a1=131), ColorTweenStart; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC |
+| `E_80040470` | 80040470 | 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=30), Tween32Set(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC |
+| `E_800405D0` | 800405D0 | 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC |
 | `E_800406E8` | 800406E8 | 7 instructions; reads a0; stores a0+0x4=0 |
-| `E_80040704` | 80040704 | 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=600); stores a0+0x8, a0+0x4=0 |
-| `E_800407C8` | 800407C8 | 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98; stores a0+0x8, a0+0x4=0 |
-| `E_8004088C` | 8004088C | 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=500); stores a0+0x8, a0+0x4=0 |
-| `E_80040950` | 80040950 | 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), 0x8003AA98(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 |
+| `E_80040704` | 80040704 | 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=600); stores a0+0x8, a0+0x4=0 |
+| `E_800407C8` | 800407C8 | 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart; stores a0+0x8, a0+0x4=0 |
+| `E_8004088C` | 8004088C | 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=500); stores a0+0x8, a0+0x4=0 |
+| `E_80040950` | 80040950 | 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), ColorTweenStart(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 |
 | `E_80040A38` | 80040A38 | 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 |
 | `E_80040A70` | 80040A70 | 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 |
-| `E_80040A9C` | 80040A9C | 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), 0x8003A784(a1=139), 0x8003D028, FixMul(a1=4096), 0x8003A784, 0x8003AA38, 0x8003AB60(a1=130); stores a0+0xC |
+| `E_80040A9C` | 80040A9C | 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), TweenSet16(a1=139), 0x8003D028, FixMul(a1=4096), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xC |
 | `E_80040B50` | 80040B50 | 5 instructions; reads a0; stores a0+0x66 |
-| `E_80040B64` | 80040B64 | 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 |
-| `E_80040C28` | 80040C28 | 37 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA98(a3=800), 0x8003AB60(a1=130); stores a0+0xC |
+| `E_80040B64` | 80040B64 | 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 |
+| `E_80040C28` | 80040C28 | 37 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=800), Tween32Set(a1=130); stores a0+0xC |
 | `E_80040CBC` | 80040CBC | 5 instructions; reads a0; stores a0+0x66 |
 | `E_80040CD0` | 80040CD0 | 33 instructions; reads a0; calls FixMul(a1=1638) x3, 0x8003D2D4; stores a0+0x66 |
-| `E_80040D54` | 80040D54 | 49 instructions; reads a0; calls 0x8003D2D4, 0x8003AA98(a3=200); stores a0+0x8, a0+0x4=0 |
-| `E_80040E18` | 80040E18 | 27 instructions; reads a0; calls 0x8003AA98(a3=500); stores a0+0x66 |
+| `E_80040D54` | 80040D54 | 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 |
+| `E_80040E18` | 80040E18 | 27 instructions; reads a0; calls ColorTweenStart(a3=500); stores a0+0x66 |
 | `E_80040E84` | 80040E84 | 28 instructions; reads a0; calls 0x8003D2D4; stores a0+0x8, a0+0x66=0, a0+0x4=0, a0+0x62=0, a0+0x64=0, a0+0xFC=0 |
 | `E_80040EF4` | 80040EF4 | 25 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=3276) x3; stores a0+0x62, a0+0x64, a0+0x66, a0+0x4=0 |
 | `E_80040F58` | 80040F58 | 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 |
@@ -297,7 +286,7 @@ rename a function in symbols.toml once its role is understood.
 | `E_8004105C` | 8004105C | 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 |
 | `E_80041094` | 80041094 | 2 instructions |
 | `E_8004109C` | 8004109C | 2 instructions |
-| `E_800410A4` | 800410A4 | 34 instructions; reads a0; calls 0x8003A7C0(a1=16,a2=49,a3=800), 0x8003AA38, 0x8003AB60(a1=130); stores a0+0x8, a0+0xC |
+| `E_800410A4` | 800410A4 | 34 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenSet, Tween32Set(a1=130); stores a0+0x8, a0+0xC |
 | `E_8004112C` | 8004112C | 45 instructions; reads a0; calls 0x800AB908(a1=65); stores a0+0x4=0 |
 | `E_800411E0` | 800411E0 | 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 |
 | `E_800414D8` | 800414D8 | 15 instructions; reads a0 |
