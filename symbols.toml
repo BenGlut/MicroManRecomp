@@ -876,3 +876,62 @@ level = "named"
 emit = false
 status = "guessed"
 note = "(racer, vertical speed) starts a jump/hop with an animation per locomotion state"
+[[func]]
+pc = 0x80029D48
+name = "RacerPickupCheck"
+segment = "EXE"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md)"
+
+[[func]]
+pc = 0x800B3DA4
+name = "RacerItemGive"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(racer, kind 12-21) item type (kind-12)/2 into +0x2A0 bits 13-18, active bit, start time +0x2A4"
+
+[[func]]
+pc = 0x800987EC
+name = "RaceItemEvents"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot) first item event of the frame (0x800BDD38) -> RacerItemGive"
+
+[[func]]
+pc = 0x800B3B70
+name = "RacerVoice"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334"
+
+[[func]]
+pc = 0x80092EBC
+name = "RacerTriggerUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "64-way switch on the trigger code +0x374 (table 0x80085268): fall-outs, jump pads, speed ramps"
+
+[[func]]
+pc = 0x800A1150
+name = "RacerFallOut"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(racer, reason, ?) falling bit, reason +0x3B4, respawn helpers"

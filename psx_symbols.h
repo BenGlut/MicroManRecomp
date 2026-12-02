@@ -148,6 +148,10 @@
 #define PSX_FN_RaceTuningDefault 0x800299F8u
 #define func_800299F8 RaceTuningDefault  /* alias */
 
+/* confirmed: pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md) */
+#define PSX_FN_RacerPickupCheck 0x80029D48u
+#define func_80029D48 RacerPickupCheck  /* alias */
+
 /* confirmed: register chunk 11 */
 #define PSX_FN_MarkersSet 0x8002A474u
 #define func_8002A474 MarkersSet  /* alias */
@@ -292,6 +296,10 @@
 #define PSX_FN_RacerJump 0x80092C78u
 #define func_80092C78 RacerJump  /* alias */
 
+/* confirmed: 64-way switch on the trigger code +0x374 (table 0x80085268): fall-outs, jump pads, speed ramps */
+#define PSX_FN_RacerTriggerUpdate 0x80092EBCu
+#define func_80092EBC RacerTriggerUpdate  /* alias */
+
 /* confirmed: trigger code and material under the racer (+0x374, +0x375) */
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
 #define func_80093470 RacerSurfaceUpdate  /* alias */
@@ -316,6 +324,14 @@
 #define PSX_FN_RacerUpdate 0x800982D4u
 #define func_800982D4 RacerUpdate  /* alias */
 
+/* confirmed: (slot) first item event of the frame (0x800BDD38) -> RacerItemGive */
+#define PSX_FN_RaceItemEvents 0x800987ECu
+#define func_800987EC RaceItemEvents  /* alias */
+
+/* confirmed: (racer, reason, ?) falling bit, reason +0x3B4, respawn helpers */
+#define PSX_FN_RacerFallOut 0x800A1150u
+#define func_800A1150 RacerFallOut  /* alias */
+
 /* confirmed: lap time = now - +0x238, last +0x23C, best +0x240, lap number +0x25A, records at EXE 0x80065A0C */
 #define PSX_FN_RacerLapDone 0x800A1928u
 #define func_800A1928 RacerLapDone  /* alias */
@@ -335,6 +351,14 @@
 /* confirmed: state row 2 second function: drawing (calls the Sony GPU library), racer views */
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
+
+/* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
+#define PSX_FN_RacerVoice 0x800B3B70u
+#define func_800B3B70 RacerVoice  /* alias */
+
+/* confirmed: (racer, kind 12-21) item type (kind-12)/2 into +0x2A0 bits 13-18, active bit, start time +0x2A4 */
+#define PSX_FN_RacerItemGive 0x800B3DA4u
+#define func_800B3DA4 RacerItemGive  /* alias */
 
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu

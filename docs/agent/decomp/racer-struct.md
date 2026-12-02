@@ -77,6 +77,8 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x259 | u8 | lap counting on (?) | C `RacerLapDone` |
 | +0x25A | u8 | **lap number** | C `RacerLapDone` |
 | +0x25B | u8 | laps completed | C `RacerLapDone` |
+| +0x2A0 | u32 | item word: bits 0-3 charges, 4-7 max charges, 13-18 item type, 19 active, 21-23 (?) | C `RacerUpdate`, `RacerItemGive` |
+| +0x2A4 | s32 | item start time | W `RacerItemGive` |
 | +0x2B4, +0x2B8 | u32 | racer that knocked this one / racer this one knocked | W `RacersCollidePairs` |
 | +0x2D4 | s32 | **bump meter**: + 2 x impact per racer contact, - 6 per frame; >= 4096 = can be knocked | W `RacersCollidePairs` |
 | +0x2D8 | s32 | knock kind 32/33/34 (from the relative heading) | W same |
@@ -95,6 +97,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x369 | u8 | previous move mode | W `RacerSetMoveMode` |
 | +0x36A | u8 | floor sub-cell (0-63) | W `RacerFloorUpdate` |
 | +0x36B | u8 | controller config of the player (`PadConfig`); 2 skips a pad check | C `RacerUpdate` |
+| +0x36F | u8 | random byte set by trigger 32 | W `RacerTriggerUpdate` |
 | +0x36E | u8 | bumped by a racer this frame (forces the skid path) | W `RacersCollidePairs`; C `RacerMotion` |
 | +0x374 | u8 | trigger code under the racer (0-63) | C `RacerSurfaceUpdate` |
 | +0x375 | u8 | material index under the racer (chunk 14) | W `RacerSurfaceUpdate` |
@@ -106,7 +109,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x3A4 | u32 | slip direction wanted (?) | C `RacerMotion` |
 | +0x3AC, +0x3AE | s16 | auto-heading on (analog option), last heading error | C `RacerTurn`, `RacerHumanControl` |
 | +0x3B0, +0x3B2 | s16 | auto-heading target, reversed flag | C `RacerTurn` |
-| +0x3B4 | u32 | state for a 14-way switch (?) | C 0x80093B08 |
+| +0x3B4 | u32 | fall-out reason (0-13), picks the respawn (14-way switch 0x80093B08) | W `RacerFallOut` |
 | +0x3BC | u32 | object followed in AI mode 4 (+4, +8 = x, y) | C `RacerAiControl` |
 | +0x3C8..+0x3D0 | 3 x s32 | external push of this frame (cleared by `RacerMotion`, added by `RacerExternalPush`) | C |
 | +0x3C0, +0x3C4 | u32 | AI mode 6: argument and callback `fn(racer, arg, out_xy)` | C `RacerAiControl` |
