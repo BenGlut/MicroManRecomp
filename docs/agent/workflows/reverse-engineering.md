@@ -78,6 +78,9 @@ frame, without the reading PC: not enough to find a walker).
 
 ## Pitfalls met
 
+- Scripted menu input: `press` / `set_input` change the reported pad word (`pad_status`) but
+  the release build stays on the language screen, even with the stock card. Drive menus by
+  hand on a test copy; `testgame.py race` only works because the demo race starts by itself.
 - A field may be relative to the table, the record, the block, or the first list
   (the BSP polygons are word offsets from the first polygon list).
 - Two data copies per .GT (entries 0 and 1): edit both.

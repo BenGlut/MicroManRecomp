@@ -35,6 +35,9 @@ Library functions for new edits: `make_block`, `edge_volume`, `quad`, `floor_bel
 `surface_z`, `add_block`, `move_blocks`, `camera_zones`, `is_circuit`; packaging:
 `plan_growth`, `dir_patch`, `verify_writes`, `PatchedDisc`, `write_package`.
 
+Saves are not a disc edit: `tools/re/save.py unlock IN.mcd OUT.mcd` marks circuits as won
+in a copy of a memory card (unlock rules: `decomp/save-data.md`).
+
 ## Growing a file (`--grow`)
 
 Without `--grow` the edited file must keep its sector count. With it, `plan_growth`:

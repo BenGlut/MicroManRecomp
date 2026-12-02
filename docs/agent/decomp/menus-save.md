@@ -16,17 +16,9 @@ each overlay ("START - %s", "SELECT - %s", "MODE : %s").
 | Memory card file | `BESLES-01921-MANAICS` (FRONTEND data 0x8008E460; the misspelling is the game's) |
 | Header | 512 bytes built in FRONTEND 0x8008F5F8: title "Micro Maniacs" (0x8008E400) turned to Shift-JIS with the table at 0x8008E410, icon |
 | Data | 1080 bytes per save slot from EXE 0x80065DBC + 1080 * slot, i.e. the game state block 0x80065A0C + 0x3B0 |
-| Writer | `SaveWrite(buffer, length)` FRONTEND 0x8008CC9C: a sum over the buffer (the length grows by 3: checksum bytes?) (?), header at card offset 0, data at 512 (0x80056744 = card write at an offset) |
-| Reader | `SaveRead(buffer, length)` FRONTEND 0x8008C918 |
+| Writer | `SaveWrite(buffer, length)` FRONTEND 0x8008CC9C: xor checksum appended as text, header at card offset 0, data at 512 (0x80056744 = card write at an offset); `SaveWriteNew` 0x8008C918 creates the file first (?) |
+| Reader | `SaveLoad(profile, length)` FRONTEND 0x8008C668 |
 | Caller | `MemoryCardMenu` FRONTEND 0x8008B544: before saving it copies the options (state +0x39C..+0x3AC, 20 bytes) to the start of the save block (+0x3B0..+0x3C0) |
 
-So everything the game keeps between sessions (options, then progress: unlocked circuits,
-characters, tournament results, records) lives in the 1080 bytes at 0x80065DBC; the race
-records at state +0x1C and +0x44 + 0x30 * player are outside it (per session) (?).
-
-## Next steps
-
-- Map the 1080-byte block field by field: diff a save before and after unlocking something
-  (the player's own cards, kept local, never committed).
-- TRACKSEL / CHARSEL: find where the menus read the unlock bits, to show new circuits and
-  characters (needed after `content-tables.md`'s "adding content").
+The 1080 bytes are one player profile (8 in RAM, one per player): layout, checksum and the
+unlock rules are in `save-data.md`.

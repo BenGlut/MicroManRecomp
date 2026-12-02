@@ -192,5 +192,49 @@ class FieldTrace(unittest.TestCase):
         self.assertIn("8008E1A0", lines[1])                   # credited to the caller of the copy
 
 
+class SaveProfile(unittest.TestCase):
+    """A memory card built in memory: directory frame 1 holds the save, block 1 its data."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import save
+        self.save = save
+        card = bytearray(128 * 1024)
+        struct.pack_into("<IIH", card, 0x80, 0x51, 8192, 0xFFFF)
+        card[0x80 + 10:0x80 + 30] = save.FILE_NAME
+        self.card = save.with_profile(bytes(card), bytes(1080))
+
+    def test_checksum_text(self):
+        self.assertEqual(self.save.checksum_text(bytes([0x12, 0x02])), b"10")
+        self.assertEqual(self.save.checksum_text(bytes([0xC0])), b"ffffffc0")   # signed, as the game
+
+    def test_unlock_rules_and_roundtrip(self):
+        save = self.save
+        data, stored = save.profile(self.card)
+        self.assertEqual(stored, save.checksum_text(data))
+        self.assertFalse(any(save.unlocks(data).values()))
+        data = bytearray(data)
+        for c in range(4, 8):                                  # group 4-7 in mode 2
+            save.set_flag(data, 2, 5, c, 1)
+        save.set_flag(data, 2, 5, 40, 2)
+        self.assertEqual(save.flag(data, 2, 5, 40), 2)
+        o = 0x14 + 2 * 144 + 5 * 12 + 8                        # circuit 40 = word 2, bits 16-17
+        self.assertEqual(bytes(data[o:o + 4]), struct.pack("<I", 2 << 16))
+        u = save.unlocks(bytes(data))
+        self.assertTrue(u["character 8"])
+        self.assertFalse(u["character 9"] or u["circuit 33"] or u["feature 8"])
+        for c in range(0, 4):                                  # group 0-3 by another character
+            save.set_flag(data, 0, 11, c, 1)
+        self.assertTrue(save.unlocks(bytes(data))["circuit 33"])
+        for c in range(1, 5):                                  # mode 1 does not count
+            save.set_flag(data, 1, 0, 8 + c, 1)
+        self.assertFalse(save.unlocks(bytes(data))["circuit 34"])
+        card2 = save.with_profile(self.card, bytes(data))
+        data2, stored2 = save.profile(card2)
+        self.assertEqual(data2, bytes(data))
+        self.assertEqual(stored2, save.checksum_text(data2))
+        self.assertEqual(card2[:8192], self.card[:8192])       # directory untouched
+
+
 if __name__ == "__main__":
     unittest.main()

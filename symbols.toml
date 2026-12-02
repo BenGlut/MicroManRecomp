@@ -1108,20 +1108,20 @@ pc = 0x8008CC9C
 name = "SaveWrite"
 segment = "FRONTEND.BIN"
 subsystem = "save"
-level = "named"
+level = "understood"
 emit = false
 status = "confirmed"
-note = "(buffer, length) checksum, 512-byte header then data to BESLES-01921-MANAICS (menus-save.md)"
+note = "(buffer, length): xor checksum appended as sprintf %x of the signed byte, header at card offset 0, profile at 512 (save-data.md)"
 
 [[func]]
 pc = 0x8008C918
-name = "SaveRead"
+name = "SaveWriteNew"
 segment = "FRONTEND.BIN"
 subsystem = "save"
 level = "named"
 emit = false
-status = "confirmed"
-note = "(buffer, length) reads a save slot back"
+status = "guessed"
+note = "(buffer, length) like SaveWrite but creates the file first (0x80062494) (?)"
 
 [[func]]
 pc = 0x8008B544
@@ -1132,3 +1132,152 @@ level = "named"
 emit = false
 status = "guessed"
 note = "memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving"
+[[func]]
+pc = 0x8008C668
+name = "SaveLoad"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options"
+
+[[func]]
+pc = 0x80086B98
+name = "ProfilesReset"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "copies the options into profiles 1-7, clears progress and best times of all 8 profiles and the session records"
+
+[[func]]
+pc = 0x80042520
+name = "ProgressSet"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(circuit, profile, player): 2-bit flag = 1 (or 2 when player +0x4B is 1) for the current mode and the player's character, then ProgressNewUnlocks"
+
+[[func]]
+pc = 0x80042758
+name = "ProgressClear"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(circuit, profile, player): clears the bits ProgressSet would set"
+
+[[func]]
+pc = 0x8004296C
+name = "ProgressGet"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(circuit, profile, player, mode) -> 2-bit flag for the player's character"
+
+[[func]]
+pc = 0x80042B0C
+name = "ProgressAnyCharacter"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(circuit, profile, mode) -> flags of the 12 characters OR-ed"
+
+[[func]]
+pc = 0x80042C24
+name = "PlayerCharacterOpen"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, character): 0-7 always; 8-11 when circuits 8(c-8)+4..+7 are won in the player's profile, current mode; FeatureOn(1) opens all"
+
+[[func]]
+pc = 0x80042D5C
+name = "CharacterOpen"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(character): 8-11 open when any of the 8 profiles won circuits 8(c-8)+4..+7 in mode 0, 2 or 3; used by CHARSEL"
+
+[[func]]
+pc = 0x80042FBC
+name = "PlayerCircuitOpen"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, circuit 33-36): circuits 8(c-33)..+3 won in the player's profile, current mode"
+
+[[func]]
+pc = 0x800430E0
+name = "CircuitOpen"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(circuit 33-36): any profile won circuits 8(c-33)..+3 in mode 0, 2 or 3; used by TRACKSEL"
+
+[[func]]
+pc = 0x800434F0
+name = "ProfileFeatureEarned"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2"
+
+[[func]]
+pc = 0x800439A0
+name = "ProfileApplyFeatures"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(profile): sets state +0x394 bits 8-11 from ProfileFeatureEarned"
+
+[[func]]
+pc = 0x8004219C
+name = "ProgressNewUnlocks"
+segment = "EXE"
+subsystem = "save"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(circuit, profile, player): rebuilds state +0x34C = unlocks reached minus those already announced (profile +0x434)"
+
+[[func]]
+pc = 0x8002FB10
+name = "FeatureOn"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n): bit n of state +0x394 (earned or cheat) AND +0x398 (switched on); 1 = everything open; extra mode rules for n = 5"
+
+[[func]]
+pc = 0x80043858
+name = "SessionRecordsFromProfiles"
+segment = "EXE"
+subsystem = "save"
+level = "named"
+emit = false
+status = "confirmed"
+note = "for circuits 0-36 keeps the best of the racing players' profile times in state +0x1A8 + 8 * circuit"

@@ -224,6 +224,10 @@
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
 
+/* confirmed: (n): bit n of state +0x394 (earned or cheat) AND +0x398 (switched on); 1 = everything open; extra mode rules for n = 5 */
+#define PSX_FN_FeatureOn 0x8002FB10u
+#define func_8002FB10 FeatureOn  /* alias */
+
 /* confirmed: (index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12 */
 #define PSX_FN_CircuitFileName 0x8002FDD0u
 #define func_8002FDD0 CircuitFileName  /* alias */
@@ -260,6 +264,54 @@
 #define PSX_FN_RacerSetSpeedFactors 0x800395A4u
 #define func_800395A4 RacerSetSpeedFactors  /* alias */
 
+/* confirmed: (circuit, profile, player): rebuilds state +0x34C = unlocks reached minus those already announced (profile +0x434) */
+#define PSX_FN_ProgressNewUnlocks 0x8004219Cu
+#define func_8004219C ProgressNewUnlocks  /* alias */
+
+/* confirmed: (circuit, profile, player): 2-bit flag = 1 (or 2 when player +0x4B is 1) for the current mode and the player's character, then ProgressNewUnlocks */
+#define PSX_FN_ProgressSet 0x80042520u
+#define func_80042520 ProgressSet  /* alias */
+
+/* confirmed: (circuit, profile, player): clears the bits ProgressSet would set */
+#define PSX_FN_ProgressClear 0x80042758u
+#define func_80042758 ProgressClear  /* alias */
+
+/* confirmed: (circuit, profile, player, mode) -> 2-bit flag for the player's character */
+#define PSX_FN_ProgressGet 0x8004296Cu
+#define func_8004296C ProgressGet  /* alias */
+
+/* confirmed: (circuit, profile, mode) -> flags of the 12 characters OR-ed */
+#define PSX_FN_ProgressAnyCharacter 0x80042B0Cu
+#define func_80042B0C ProgressAnyCharacter  /* alias */
+
+/* confirmed: (player, character): 0-7 always; 8-11 when circuits 8(c-8)+4..+7 are won in the player's profile, current mode; FeatureOn(1) opens all */
+#define PSX_FN_PlayerCharacterOpen 0x80042C24u
+#define func_80042C24 PlayerCharacterOpen  /* alias */
+
+/* confirmed: (character): 8-11 open when any of the 8 profiles won circuits 8(c-8)+4..+7 in mode 0, 2 or 3; used by CHARSEL */
+#define PSX_FN_CharacterOpen 0x80042D5Cu
+#define func_80042D5C CharacterOpen  /* alias */
+
+/* confirmed: (player, circuit 33-36): circuits 8(c-33)..+3 won in the player's profile, current mode */
+#define PSX_FN_PlayerCircuitOpen 0x80042FBCu
+#define func_80042FBC PlayerCircuitOpen  /* alias */
+
+/* confirmed: (circuit 33-36): any profile won circuits 8(c-33)..+3 in mode 0, 2 or 3; used by TRACKSEL */
+#define PSX_FN_CircuitOpen 0x800430E0u
+#define func_800430E0 CircuitOpen  /* alias */
+
+/* confirmed: (feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2 */
+#define PSX_FN_ProfileFeatureEarned 0x800434F0u
+#define func_800434F0 ProfileFeatureEarned  /* alias */
+
+/* confirmed: for circuits 0-36 keeps the best of the racing players' profile times in state +0x1A8 + 8 * circuit */
+#define PSX_FN_SessionRecordsFromProfiles 0x80043858u
+#define func_80043858 SessionRecordsFromProfiles  /* alias */
+
+/* confirmed: (profile): sets state +0x394 bits 8-11 from ProfileFeatureEarned */
+#define PSX_FN_ProfileApplyFeatures 0x800439A0u
+#define func_800439A0 ProfileApplyFeatures  /* alias */
+
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
@@ -284,6 +336,10 @@
 #define PSX_FN_BspWalk 0x80086990u
 #define func_80086990 BspWalk  /* alias */
 
+/* confirmed: copies the options into profiles 1-7, clears progress and best times of all 8 profiles and the session records */
+#define PSX_FN_ProfilesReset 0x80086B98u
+#define func_80086B98 ProfilesReset  /* alias */
+
 /* confirmed: normal of a polygon (word offset) -> racer +124 */
 #define PSX_FN_ContactNormal 0x80087320u
 #define func_80087320 ContactNormal  /* alias */
@@ -300,15 +356,19 @@
 #define PSX_FN_RacerCollide 0x8008BFC8u
 #define func_8008BFC8 RacerCollide  /* alias */
 
-/* confirmed: (buffer, length) reads a save slot back */
-#define PSX_FN_SaveRead 0x8008C918u
-#define func_8008C918 SaveRead  /* alias */
+/* confirmed: (profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options */
+#define PSX_FN_SaveLoad 0x8008C668u
+#define func_8008C668 SaveLoad  /* alias */
+
+/* guessed: (buffer, length) like SaveWrite but creates the file first (0x80062494) (?) */
+#define PSX_FN_SaveWriteNew 0x8008C918u
+#define func_8008C918 SaveWriteNew  /* alias */
 
 /* confirmed: called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096 */
 #define PSX_FN_RacersCollidePairs 0x8008CA8Cu
 #define func_8008CA8C RacersCollidePairs  /* alias */
 
-/* confirmed: (buffer, length) checksum, 512-byte header then data to BESLES-01921-MANAICS (menus-save.md) */
+/* confirmed: (buffer, length): xor checksum appended as sprintf %x of the signed byte, header at card offset 0, profile at 512 (save-data.md) */
 #define PSX_FN_SaveWrite 0x8008CC9Cu
 #define func_8008CC9C SaveWrite  /* alias */
 
