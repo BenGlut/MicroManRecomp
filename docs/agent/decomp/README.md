@@ -74,8 +74,9 @@ Only "understood" and above count as done.
 | 17 | Attack record decoded from the code and the data: area radius / height / angle, locked targets, durations for all 96 charge attacks (test), attack start and targeting (`items-triggers.md`) | 167 named, 107 understood |
 | 18 | Attack targets marked on each racer (locked / area), warning sound, lock-on marker (?), effect objects (pool, model set); knock note fixed (0x80039040 is the root matrix getter); what an attack does to its targets still not found (`items-triggers.md`) | 169 named, 108 understood |
 | 19 | Target marks are display only (aged every frame, HUD lock-on markers); attacks go through the per-player control state machine (states 13, 14, 6); the attack's action itself is still not found (`items-triggers.md`) | 172 named, 109 understood |
+| 20 | Live trace of AI attacks in the demo race: the 57-state control table of the racers (start, attacks, reactions, respawn, finish), checked by a test; attacks send victims to reaction states (`items-triggers.md`) | 172 named, 109 understood |
 
-Nineteen batches are done (2026-12-02). Next, by value for "Reforged": go
+Twenty batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 

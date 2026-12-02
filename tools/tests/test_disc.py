@@ -153,6 +153,21 @@ class Disc(unittest.TestCase):
         targets = [struct.unpack_from("<I", img, 0x800BF170 - base + lv * 20 + 16)[0] & 15 for lv in range(4)]
         self.assertEqual(targets, [1, 3, 3, 5])
 
+    def test_control_state_table(self):
+        """The racers' control states (GAME.BIN 0x800BE098, 57 x {info, enter, update, exit}):
+        every pointer is game code or 0, and a few entries read in batch 20."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import funcs
+        base, img = next((b, i) for n, b, i in funcs.segments(TRACK1) if n == "GAME.BIN")
+        rows = [struct.unpack_from("<4I", img, 0x800BE098 - base + 16 * i) for i in range(57)]
+        for i, (info, *fns) in enumerate(rows):
+            with self.subTest(state=i):
+                self.assertIn(info & 0xFFFF, (0xFFFF, 1000))
+                for f in fns:
+                    self.assertTrue(f == 0 or 0x80010000 <= f < 0x80049000 or 0x80084B40 <= f < 0x800C1B60)
+        self.assertEqual(rows[0][1], 0x800A30E8)                 # RacerPlaceOnTrack
+        self.assertEqual((rows[29][1], rows[29][3]), (0x800B17A4, 0x800B2918))
+
     def test_circuit_music(self):
         """Every circuit's music (GAME.BIN table) is a channel that holds XA audio in its file:
         the sector subheaders (file 1, channel, submode audio) of MUSIC1/2.XA."""

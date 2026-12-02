@@ -170,3 +170,36 @@ target list +0x268 every frame.
 So an attack's action is most likely in the handlers of control states 13 and 14 (where the
 state table of that machine is, and which character-specific code they run, is the next
 thing to read).
+
+## The control state table (batch 20, found with a live trace of the demo race)
+
+Method: the demo race on the debug build (native resolution, `PSX_INTERNAL_RESOLUTION=native`)
+with a watcher that polls the 4 racers' item words and, on an attack start, records 2.5 s of
+function entries and every write to the racers. Two AI attacks were caught (TWISTER attack 2
+level 1, VORTEX attack 1).
+
+The per-racer control state machine (`StateMachineRequest` on the race context 0x800BE434)
+uses a table of **57 states** at GAME.BIN 0x800BE098, 16 bytes each:
+`{u32 info, enter, update, exit}`; info bits 0-15 = time limit in ms (0xFFFF = none, 1000
+for states 4-6, 20, 28), bits 16-23 and 24-31 = flags / priority masks (?).
+
+| States | What (from their code and callers) |
+|---|---|
+| 0 | race start: `RacerPlaceOnTrack`, floor, camera zone |
+| 1-3 | countdown and start: music (`MusicPlay`), camera preset 9 |
+| 4-6 | 1-second events with a sound and animation 16 (state 6 asked by 0x800B9398) |
+| 7-11 | racing (enter 0x800A3AD4 = the music-for-circuit path) (?) |
+| 9, 10 | asked by `RacerFallOut` |
+| 12-15 | attack states (13 and 14 asked by `AttackStart` / `RacerItemGive`); 12 and 13 end a running power-up first |
+| 16, 17 | respawn after a fall (animations 24 / 40, respawn helpers 0x800A2214, 0x800A2344) |
+| 18-20 | warp to a racing-line marker (`MarkerForDistance`), 20 gives an item back on exit |
+| 21-49, 53-55 | reactions: each ends the power-up, plays a reaction animation (15, 24, 25, 27, 36, 40...) and resets the move mode on exit |
+| 42 | asked by the respawn helper 0x800A2344 |
+| 43, 44 | asked by `RacerLapDone` and `RacerUpdate` (lap / race finished) |
+| 50-52 | event shots with camera preset 8 (falls into water and the like (?)) |
+| 56 | end of race |
+
+In the TWISTER capture the hit racers went through state 29 (PROJECT X: animation 24) and
+a fall-out (V4, reason 3) followed by the respawn states 16 and 17: TWISTER's attack throws
+racers about. Which state each attack sends its victims to is chosen in code not yet read
+(the requests with a computed state: 0x800A448C, 0x800B0458, 0x800A1790...).

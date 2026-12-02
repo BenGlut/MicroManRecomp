@@ -78,6 +78,11 @@ frame, without the reading PC: not enough to find a walker).
 
 ## Pitfalls met
 
+- Debug-build runs on a test copy set to 4x resolution are too slow and the starvation
+  watchdog aborts them: run with `PSX_INTERNAL_RESOLUTION=native` and
+  `PSX_STARVATION_TIMEOUT_US=120000000`. The AI racers of the demo race use their charge
+  attacks: a watcher polling the racers' item words (+0x2A0 bits 21-23) can start a
+  function and write trace at the moment an attack starts (batch 20).
 - Scripted menu input: `press` / `set_input` change the reported pad word (`pad_status`) but
   the release build stays on the language screen, even with the stock card. Drive menus by
   hand on a test copy; `testgame.py race` only works because the demo race starts by itself.
