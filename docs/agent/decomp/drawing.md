@@ -9,8 +9,8 @@ is rebuilt from return addresses because the trace's depth field is constant) an
 ```
 RaceDraw 0x800A40E8                    (state row 2, draw)
   0x8009DE60                           per-frame setup (?)
-  RaceViewCamera 0x80096D08             camera of the view: 0x8002333C, 0x800969F0
-                                       (CameraZoneGet / CameraZoneSetCurrent, matrices)
+  RaceViewCamera 0x80096D08             camera of the view: CameraPresetGet 0x8002333C,
+                                       per-preset targets, 0x800969F0 (`camera.md`)
   RaceViewDraw 0x80099A00              the 3D view
     ObjectsDraw 0x80023690             objects: ObjTypeCallA per object type, 0x800241E4, 0x800B8440
     WorldDraw 0x8002729C               four passes, each in its own ordering-table window:

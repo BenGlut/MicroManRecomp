@@ -57,8 +57,8 @@ segment = "EXE"
 subsystem = "camera"
 level = "named"
 emit = false
-status = "guessed"
-note = "12-way camera preset switch; preset 1 uses the camera zone"
+status = "confirmed"
+note = "per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices"
 
 [[func]]
 pc = 0x800228F4
@@ -978,11 +978,11 @@ note = "(i) name from 0x80067F88 (12: V4 ... PROJECT X)"
 pc = 0x80096D08
 name = "RaceViewCamera"
 segment = "GAME.BIN"
-subsystem = "draw"
+subsystem = "camera"
 level = "named"
 emit = false
-status = "guessed"
-note = "camera of the race view: camera zone lookup and matrices (drawing.md)"
+status = "confirmed"
+note = "per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md)"
 
 [[func]]
 pc = 0x80099A00
@@ -1459,3 +1459,42 @@ level = "named"
 emit = false
 status = "guessed"
 note = "per model instance: AnimUpdate and more (?)"
+[[func]]
+pc = 0x80048FAC
+name = "RotMatrixYXZ"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md)"
+
+[[func]]
+pc = 0x8002333C
+name = "CameraPresetGet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "() -> current preset [0x8006FFAC]"
+
+[[func]]
+pc = 0x8002334C
+name = "CameraPresetSelect"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(preset, blend ms): stores the preset, cut flag when blend is 0, blend time of the 8 blended values"
+
+[[func]]
+pc = 0x8002315C
+name = "CameraPresetSetTargetPos"
+segment = "EXE"
+subsystem = "camera"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS"

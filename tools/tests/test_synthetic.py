@@ -236,5 +236,21 @@ class SaveProfile(unittest.TestCase):
         self.assertEqual(card2[:8192], self.card[:8192])       # directory untouched
 
 
+
+class JointRotation(unittest.TestCase):
+    def test_game_matrix(self):
+        """mm_model.rotate is the matrix 0x80048FAC builds: Rz(-z) * Rx(-x) * Ry(-y)."""
+        import math
+        for rx, ry, rz in ((10, 40, -70), (100, -3, 55), (0, 64, 0)):
+            x, y, z = (a * math.pi / 128 for a in (rx, ry, rz))
+            sx, cx, sy, cy, sz, cz = math.sin(x), math.cos(x), math.sin(y), math.cos(y), math.sin(z), math.cos(z)
+            m = [[cz * cy + sz * sy * sx, sz * cx, -cz * sy + sz * cy * sx],
+                 [-sz * cy + cz * sy * sx, cz * cx, sz * sy + cz * cy * sx],
+                 [cx * sy, -sx, cx * cy]]
+            p = (100, -50, 30)
+            want = [sum(m[i][k] * p[k] for k in range(3)) for i in range(3)]
+            for a, b in zip(mm_model.rotate(p, rx, ry, rz), want):
+                self.assertAlmostEqual(a, b, places=6)
+
 if __name__ == "__main__":
     unittest.main()

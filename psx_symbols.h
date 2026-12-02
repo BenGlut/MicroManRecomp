@@ -76,13 +76,25 @@
 #define PSX_FN_ResultsInit 0x800211B4u
 #define func_800211B4 ResultsInit  /* alias */
 
-/* guessed: 12-way camera preset switch; preset 1 uses the camera zone */
+/* confirmed: per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices */
 #define PSX_FN_CameraPresetUpdate 0x80022410u
 #define func_80022410 CameraPresetUpdate  /* alias */
 
 /* confirmed: set preset target position/angles and blend time (presets at 0x800700B0) */
 #define PSX_FN_CameraPresetSetTarget 0x800228F4u
 #define func_800228F4 CameraPresetSetTarget  /* alias */
+
+/* confirmed: (preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS */
+#define PSX_FN_CameraPresetSetTargetPos 0x8002315Cu
+#define func_8002315C CameraPresetSetTargetPos  /* alias */
+
+/* confirmed: () -> current preset [0x8006FFAC] */
+#define PSX_FN_CameraPresetGet 0x8002333Cu
+#define func_8002333C CameraPresetGet  /* alias */
+
+/* confirmed: (preset, blend ms): stores the preset, cut flag when blend is 0, blend time of the 8 blended values */
+#define PSX_FN_CameraPresetSelect 0x8002334Cu
+#define func_8002334C CameraPresetSelect  /* alias */
 
 /* guessed: (matrix) loads a MATRIX into the GTE rotation and translation (?) */
 #define PSX_FN_CameraMatrixSet 0x80023628u
@@ -376,6 +388,10 @@
 #define PSX_FN_GameLoop 0x80047490u
 #define func_80047490 GameLoop  /* alias */
 
+/* confirmed: (matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md) */
+#define PSX_FN_RotMatrixYXZ 0x80048FACu
+#define func_80048FAC RotMatrixYXZ  /* alias */
+
 /* confirmed: (node, callback): pre-order walk, goes down when the callback returns non-zero */
 #define PSX_FN_NodeTreeWalk 0x8004A71Cu
 #define func_8004A71C NodeTreeWalk  /* alias */
@@ -516,7 +532,7 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
-/* guessed: camera of the race view: camera zone lookup and matrices (drawing.md) */
+/* confirmed: per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md) */
 #define PSX_FN_RaceViewCamera 0x80096D08u
 #define func_80096D08 RaceViewCamera  /* alias */
 

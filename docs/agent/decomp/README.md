@@ -67,8 +67,9 @@ Only "understood" and above count as done.
 | 10 | Game modes named (VS, VS TEAMS, CHALLENGE, TIME-TRIAL, bonus round), human player count, bonus round draw, Challenge grid rules: why circuits 33-36 cannot be picked alone; unlocked card checked in game (`game-modes.md`) | 130 named, 86 understood |
 | 11 | Model drawing: node layout (scene graph, local/world matrices, flags), transform and cull pass, lighting pass, draw callback, `MeshDraw` with its 16 polygon kinds checked against every .GC part; two batch-7 names were swapped and are fixed (`models.md`) | 139 named, 94 understood |
 | 12 | Character animation: animator fields, play / update / apply, key layout read from the code (the exporter read keys 2 bytes late and is fixed), racer animation calls (`animation.md`) | 143 named, 97 understood |
+| 13 | Race camera: state, 12 presets and who picks them, preset select/aim, zone presets; joint rotation order read from code (`mm_model.rotate` follows it) (`camera.md`) | 147 named, 100 understood |
 
-Twelve batches are done (2026-12-02). Next, by value for "Reforged": go
+Thirteen batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 

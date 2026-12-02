@@ -20,7 +20,7 @@ Offsets from the chunk payload (chunk start + 12):
   10 bytes with s16 offsets (unused). Layout read from the game's player
   (`decomp/animation.md`); until batch 12 the exporter read it 2 bytes late, taking rx and
   ry from the next key. Track 0 = rest pose; part i of the high set belongs to joint i;
-  rotation order X, Y, Z by eye.
+  rotation: about Y, then X, then Z, by the negated angles (`decomp/camera.md`).
 
 ## Palettes
 

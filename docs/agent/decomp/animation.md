@@ -34,7 +34,7 @@ each track a run of frames (`anim_tracks` {.., u16 flags, u8 frames, u8 key form
   after the last track the next animation (+0x40, then the default).
 - `AnimApply(animator)` 0x800247E0: for each part node with a mesh, the key of its joint
   (`keys + (joint * frames + frame) * 6`) gives the local matrix: 3 angle bytes x 16
-  (4096 per turn, `RotMatrix`-like 0x80048FAC, order not read) and 3 s8 offsets x 2
+  (4096 per turn, `RotMatrixYXZ` 0x80048FAC: about Y, then X, then Z, negated, `camera.md`) and 3 s8 offsets x 2
   (`NodeSetPoseBytes`); key format 1 uses 10-byte keys with s16 offsets (`NodeSetPose`,
   unused by the .GC files). No blending between frames or animations.
 
