@@ -6,7 +6,7 @@ What has to change to *add* a circuit or a character rather than replace one.
 
 | Bits | Meaning | Seen in |
 |---|---|---|
-| 0-5 | circuit index (0-40) | circuit loader 0x80028DB0 |
+| 0-5 | circuit index (0-40) | `CircuitLoad` 0x80028D90 |
 | 6-8 | game mode (0-7). Seen: 2 in the demo (AI speed factor applied), 3 keeps every lap time and records (time trial?), 4 turns pickups on (?) | everywhere |
 | 9-12 | number of racers in the race | `RacerNearbyRacers`, `RacersCollidePairs` |
 | 13-16 | player offset used for the animation table (?) | `RacerAiControl` |
@@ -18,7 +18,7 @@ What has to change to *add* a circuit or a character rather than replace one.
 `CircuitFileName` 0x8002FDD0 and its sibling 0x8002FE54; an identity remap table of 37 words
 at 0x80067FB8 is used in modes 0-3 when the variant flag is set (so the tournament seems to play
 indices in order (?)). Files: `\MANIACS\TRACK\%s.GT;1` (format at 0x800634C0) and
-`\MANIACS\TRACK\%s.TT;1` (ghost laps, 0x800634F4), built by the loader 0x80028DB0; the 4 bonus circuits have no `.TT`.
+`\MANIACS\TRACK\%s.TT;1` (ghost laps, 0x800634F4), built by `CircuitLoad` 0x80028D90; the 4 bonus circuits have no `.TT`.
 
 flags bits 0-3 = character set (below); bits 4-7 = 0-9, meaning open (music or theme?) (?).
 

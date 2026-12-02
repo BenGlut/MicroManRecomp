@@ -48,9 +48,9 @@
 #define PSX_FN_PolysTransform 0x8001B6A0u
 #define func_8001B6A0 PolysTransform  /* alias */
 
-/* guessed: polygon lists of a block cell into the scratchpad buffer (no GTE) */
-#define PSX_FN_CellPolysCollect 0x8001C400u
-#define func_8001C400 CellPolysCollect  /* alias */
+/* guessed: polygon lists of a block cell into the scratchpad buffer (no GTE); 0x8001C400 is a block inside it */
+#define PSX_FN_CellPolysCollect 0x8001C330u
+#define func_8001C330 CellPolysCollect  /* alias */
 
 /* confirmed: (start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58 */
 #define PSX_FN_SetOtWindow 0x8001FF80u
@@ -125,8 +125,8 @@
 #define func_80028C48 CircuitFlush  /* alias */
 
 /* confirmed: builds \MANIACS\TRACK\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps) */
-#define PSX_FN_CircuitLoad 0x80028DB0u
-#define func_80028DB0 CircuitLoad  /* alias */
+#define PSX_FN_CircuitLoad 0x80028D90u
+#define func_80028D90 CircuitLoad  /* alias */
 
 /* confirmed: register chunk 4 */
 #define PSX_FN_FloorDirPatternsSet 0x80029224u

@@ -19,8 +19,8 @@ RaceDraw 0x800A40E8                    (state row 2, draw)
       pass 1: circuit
         0x800243BC -> 0x8001CBB0         blocks with the GTE (view-dependent pieces) (?)
         CircuitDrawVisible 0x80027A5C    -> CircuitBlockDraw 0x80020A28 (a chunk 0 block:
-                                         reads +0x9C) -> CellPolysCollect 0x8001C330 /
-                                         0x8001C400 (block +0x8..+0x18: polygon lists, no GTE)
+                                         reads +0x9C) -> CellPolysCollect 0x8001C330
+                                         (block +0x8..+0x18: polygon lists, no GTE)
         CircuitFlush 0x80028C48          -> PolysTransform 0x8001B6A0 / 0x8001B730
                                          (156 GTE ops each, work buffer in the scratchpad
                                          0x1F8002A0): transform, light, add to the OT

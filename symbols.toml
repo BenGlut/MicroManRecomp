@@ -936,7 +936,7 @@ emit = false
 status = "confirmed"
 note = "(racer, reason, ?) falling bit, reason +0x3B4, respawn helpers"
 [[func]]
-pc = 0x80028DB0
+pc = 0x80028D90
 name = "CircuitLoad"
 segment = "EXE"
 subsystem = "loading"
@@ -1045,14 +1045,14 @@ status = "confirmed"
 note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect"
 
 [[func]]
-pc = 0x8001C400
+pc = 0x8001C330
 name = "CellPolysCollect"
 segment = "EXE"
 subsystem = "draw"
 level = "named"
 emit = false
 status = "guessed"
-note = "polygon lists of a block cell into the scratchpad buffer (no GTE)"
+note = "polygon lists of a block cell into the scratchpad buffer (no GTE); 0x8001C400 is a block inside it"
 
 [[func]]
 pc = 0x80028C48
