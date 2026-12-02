@@ -206,6 +206,41 @@ racers about. Which event each attack sends to its victims (state 29 = event 23)
 in code not yet read (callers with a computed event: 0x800A448C's callers, 0x800B0458,
 0x800A1790...); the stun path (event 36 -> state 49) is in the events section below.
 
+## Who sends the reaction events: the character attack overlays (batch 29)
+
+Most reaction events (15-41) have no sender in the EXE or the `BIN/*.BIN` overlays: they are
+sent from two more code files, `BIN/SA_BIN.MNG` and `BIN/DOB_BIN.MNG`. Each MUNG entry holds
+one data chunk (type 0) whose payload is a small code overlay `{u32 id, u32 0}` + MIPS code
+(`formats/mung.md`). `SA_BIN` has 12 entries, one per character in `CharacterName` order
+(ids 23-34): the **special attacks**. `DOB_BIN` has 32 (ids 35-66), loaded by
+0x8002A79C; `SA_BIN` is loaded by 0x8002A69C (not in TIME-TRIAL). Their load address is not
+known yet; calls into the EXE and GAME.BIN are absolute, so `tools/re/mngcode.py` lists them
+with the constant passed:
+
+| Character | Events sent (-> state) | Effects attached | Falls (reason) |
+|---|---|---|---|
+| 0 V4 | 21 (27), 29 (38) | 30-33 | 2 |
+| 1 VORTEX | through `StateMachineRequest` (computed) | 21-23 | 2 |
+| 2 TWISTER | 23 (29), 30 (39) | 37-40 | 2 |
+| 3 MESME | 18 (24), 28 (36) | 24, 25 | 2 |
+| 4 WALDO | 34 (43) | 46-49 | 6 |
+| 5 PYRA | none | 58, 59, 62 | |
+| 6 BEATBOX | 38 (44), 39 (45) | 50-53 | 39 (?) |
+| 7 MAW MAW | 33 (42), 36 (49 = `RacerStun`'s stun) | 43-45, 63 (the stun effect) | computed |
+| 8 DYNAMO | 20 (26), 24 (30) | 34-36 | |
+| 9 ROACH | 31 (40), 32 (41) | 41, 42, 6 | computed |
+| 10 TOXIN | 41 (47) | 54-57 | 2 |
+| 11 PROJECT X | 40 (46) | 26-29, 36 | 2 |
+
+Every module also sends event 6 (back to racing). So the effect ids 21-62 are the
+characters' attack effects, and each character's reactions are its own: the reaction states
+21-48 are per attack, not per kind of hit. This matches the batch 20 capture (TWISTER's
+victims in state 29). Whether each event goes to the victim or to the attacker needs the code
+read (next step: find the load address, then disassemble a module).
+
+`DOB_BIN` modules send events 16 (22), 20 (26), 25 (31) and 35 (48), and falls: they are
+probably the circuit hazards (race objects) (?).
+
 ## Live state trace of the demo race (batch 27)
 
 A watcher on the debug build (`PSX_INTERNAL_RESOLUTION=native`) read each racer's slot

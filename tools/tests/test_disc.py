@@ -186,6 +186,21 @@ class Disc(unittest.TestCase):
         self.assertIn((3, 255, 255, 56), rules)    # end of race
         self.assertIn((0, 6, 2, 9), rules)         # countdown over, CHALLENGE
 
+    def test_attack_modules(self):
+        """SA_BIN.MNG: one code module per character (batch 29); TWISTER sends event 23
+        (state 29), MAW MAW the stun event 36 with the stun effect 63."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import mngcode
+        mods = mngcode.modules(TRACK1, "SA")
+        self.assertEqual(len(mods), 12)
+        self.assertEqual([struct.unpack_from("<I", p, 0)[0] for i, p in mods], list(range(23, 35)))
+        twister = set(mngcode.calls(mods[2][1]))
+        self.assertIn((0x800A448C, 23), twister)
+        maw = set(mngcode.calls(mods[7][1]))
+        self.assertIn((0x800A448C, 36), maw)
+        self.assertIn((0x800AB908, 63), maw)
+        self.assertEqual(len(mngcode.modules(TRACK1, "DOB")), 32)
+
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))

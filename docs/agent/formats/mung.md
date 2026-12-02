@@ -27,7 +27,7 @@ rebuilds byte-identical.
 | `DATA/*.GC` | characters: chunk 2 = model (see characters.md) |
 | `TRACK/*.GT` (41) | circuits, 2 entries (two data copies, both must be edited) |
 | `TRACK/*.TT` (37) | probably time-trial ghosts: one chunk 0 {u16 ?, u16 frames} + samples |
-| `BIN/*.MNG` | data-only MUNG (DOB_BIN 32 entries, SA_BIN 12), layout open |
+| `BIN/*.MNG` | code modules: one data chunk (type 0) per entry = `{u32 id, u32 0}` + MIPS code; SA_BIN = 12 special attacks (one per character, ids 23-34), DOB_BIN = 32 modules (ids 35-66); load address open (`tools/re/mngcode.py`, `decomp/items-triggers.md`) |
 | `BIN/*.BIN` | code overlays (not MUNG): {u32 id, u32 0} + code, loaded whole at 0x80084B40 (GAME.BIN and others) or 0x800C1B60 (PRERACE, RESULTS) |
 
 ## Size limit and growth

@@ -84,8 +84,9 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 26 | Most-called helpers: the tween family (s16, s32, colour), `RacerPartNode`, 3D sprite builders, particle spawn (`helpers.md`) | 1219 described, 293 understood (15.7%) |
 | 27 | State machine API (`StateGet`, `StateElapsed`, ...), live state trace of the demo race (countdown 4-6, racing 9, attack 14, reactions 38 / 49, end 56), `FallEffectStart`, camera shake and screen scale point, EXE math helpers (`items-triggers.md`, `helpers.md`, `camera.md`) | 1263 described, 305 understood (16.3%) |
 | 28 | Control state machine decoded: callers send events, a rule table (71 rules) picks the state, the group is the game mode (racing state 7-11 per mode), timeout events; the stun (`RacerStun`, state 49, effect 63) (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
+| 29 | The reaction events come from code modules in `SA_BIN.MNG` (one special attack per character) and `DOB_BIN.MNG` (32 modules): format, loaders, events and effects per character (`items-triggers.md`, tool `tools/re/mngcode.py`) | 1265 described, 307 understood (16.4%) |
 
-Twenty-eight batches are done (2026-12-02). Next, by value for "Reforged": go
+Twenty-nine batches are done (2026-12-02). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
