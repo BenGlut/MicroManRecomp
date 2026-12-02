@@ -1713,3 +1713,42 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock"
+[[func]]
+pc = 0x800B7210
+name = "TargetMarksAge"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared"
+
+[[func]]
+pc = 0x800B6668
+name = "HudTargetMarkers"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "named"
+emit = false
+status = "confirmed"
+note = "from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A)"
+
+[[func]]
+pc = 0x800A44E8
+name = "RacerControlState"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6"
+
+[[func]]
+pc = 0x800532A0
+name = "StateMachineRequest"
+segment = "EXE"
+subsystem = "engine"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23)"

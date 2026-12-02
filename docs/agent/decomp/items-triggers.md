@@ -151,3 +151,22 @@ screen position (+0x328 / +0x32A) for each marked racer: the lock-on marker of t
 Not found yet: what an attack does to each target (slow-down, spin, shrink...). It is not in
 the attack record; it must be in each attack's effect object or in the code that reads the
 target list +0x268 every frame.
+
+## Following the attack effects (batch 19, partial)
+
+- `TargetMarksAge` GAME.BIN 0x800B7210 (every frame from `RaceUpdate`): moves the target
+  marks (item word bits 28-29) to bits 30-31 (last frame) and clears them. The marks only
+  drive the warning sound and `HudTargetMarkers` 0x800B6668 (from `RaceDraw`, 15 GPU
+  primitive calls): they are a display, not the hit.
+- The effect function at racer +0x2B0 comes only from the power-up records (+0x14): charge
+  attacks have none.
+- Starting an attack (and `RacerItemGive`) asks the per-player control state machine for a
+  state: `RacerControlState(racer, state, priority)` 0x800A44E8 with states 13 and 14
+  (attack) or 6, priority 3, on the race context 0x800BE434 slot +0x336 (generic state
+  machine EXE 0x800532A0 / 0x80052B7C: per-slot word with state bits 0-6, a queued state in
+  bits 14-20 and a priority in bits 21-23). The same machine holds the states 21 and 22 seen
+  by the floor triggers.
+
+So an attack's action is most likely in the handlers of control states 13 and 14 (where the
+state table of that machine is, and which character-specific code they run, is the next
+thing to read).

@@ -468,6 +468,10 @@
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
 
+/* confirmed: (context, slot or -1 for all, state, priority) generic state machine request (per-slot word: state bits 0-6, queued 14-20, priority 21-23) */
+#define PSX_FN_StateMachineRequest 0x800532A0u
+#define func_800532A0 StateMachineRequest  /* alias */
+
 /* confirmed: 2D BSP walk of a segment, hits to 0x800C0928 */
 #define PSX_FN_BspWalk 0x80086990u
 #define func_80086990 BspWalk  /* alias */
@@ -636,6 +640,10 @@
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
 
+/* confirmed: (racer, state, priority): asks the per-player control state machine (context 0x800BE434, slot +0x336) for a state; attacks use 13/14, items 6 */
+#define PSX_FN_RacerControlState 0x800A44E8u
+#define func_800A44E8 RacerControlState  /* alias */
+
 /* confirmed: (code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9 */
 #define PSX_FN_MusicPlay 0x800A46F8u
 #define func_800A46F8 MusicPlay  /* alias */
@@ -668,9 +676,17 @@
 #define PSX_FN_AttackTargets 0x800B56BCu
 #define func_800B56BC AttackTargets  /* alias */
 
+/* confirmed: from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A) */
+#define PSX_FN_HudTargetMarkers 0x800B6668u
+#define func_800B6668 HudTargetMarkers  /* alias */
+
 /* confirmed: (racer) -> power-up record (0x800BF0F8 + 24 * type) or charge attack record 0x800BF170 + char*176 + variant*88 + (level-1)*20 */
 #define PSX_FN_RacerAttackRecord 0x800B6FA4u
 #define func_800B6FA4 RacerAttackRecord  /* alias */
+
+/* confirmed: per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared */
+#define PSX_FN_TargetMarksAge 0x800B7210u
+#define func_800B7210 TargetMarksAge  /* alias */
 
 /* guessed: called on racers[slot] right after RacerCreate */
 #define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
