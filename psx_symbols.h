@@ -848,21 +848,21 @@
 #define PSX_FN_MaterialGet 0x8002A678u
 #define func_8002A678 MaterialGet  /* alias */
 
-/* guessed: 64 instructions; calls 0x8002BF70(a0=&0x800635B8); 1 loop(s); reads state+0x4, state+0x8, state+0x1A4; writes 0x80065648, 0x8006564C */
-#define PSX_FN_E_8002A69C 0x8002A69Cu
-#define func_8002A69C E_8002A69C  /* alias */
+/* confirmed: () queues the load of the SA_BIN.MNG special-attack modules of the race's characters (list at 0x80065648, from state+0x1A4); none in TIME-TRIAL */
+#define PSX_FN_AttackModulesLoad 0x8002A69Cu
+#define func_8002A69C AttackModulesLoad  /* alias */
 
-/* guessed: 50 instructions; calls 0x800290A8(a0=&0x800655EC), 0x8002BF70(a0=&0x800635F0); 1 loop(s); reads 0x80065654, 0x80065658, 0x8006565C */
-#define PSX_FN_E_8002A79C 0x8002A79Cu
-#define func_8002A79C E_8002A79C  /* alias */
+/* confirmed: () queues the load of the DOB_BIN.MNG circuit object modules chosen by ObjectModulesCount (mask 0x80065658) */
+#define PSX_FN_ObjectModulesLoad 0x8002A79Cu
+#define func_8002A79C ObjectModulesLoad  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1; 1 loop(s) */
-#define PSX_FN_E_8002A864 0x8002A864u
-#define func_8002A864 E_8002A864  /* alias */
+/* confirmed: (module, from) first object type >= from whose entry in the table 0x800655A8 is this DOB module, 68 if none */
+#define PSX_FN_ObjectTypeOfModule 0x8002A864u
+#define func_8002A864 ObjectTypeOfModule  /* alias */
 
-/* guessed: 64 instructions; reads a0, a1, a2; 2 loop(s); writes 0x80065654, 0x80065658 */
-#define PSX_FN_E_8002A8A8 0x8002A8A8u
-#define func_8002A8A8 E_8002A8A8  /* alias */
+/* confirmed: (records, count, ...) chunk handler for .GT chunk 1: walks the {u16 type, u16 size} object records, sets bit table[type] (EXE 0x800655A8, -1 = none) in 0x80065658 and counts the modules (at most 5) */
+#define PSX_FN_ObjectModulesCount 0x8002A8A8u
+#define func_8002A8A8 ObjectModulesCount  /* alias */
 
 /* guessed: 58 instructions; reads a3; calls FixMul; 1 loop(s); reads 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE */
 #define PSX_FN_E_8002A9A8 0x8002A9A8u
@@ -2359,6 +2359,10 @@
 /* guessed: 97 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=233) x2, 0x800540D0 x2, 0x80085728, 0x80052974(a0=150), 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=156,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x800858CC, 0x80053780; reads 0x8009A610 */
 #define PSX_FN_TN_80085A70 0x80085A70u
 #define func_80085A70 TN_80085A70  /* alias */
+
+/* guessed: after the DOB modules load: for each module finds its object types (ObjectTypeOfModule) and fills the per-type table 0x800BFA18 (?) */
+#define PSX_FN_ObjectModulesHook 0x80085B38u
+#define func_80085B38 ObjectModulesHook  /* alias */
 
 /* guessed: 59 instructions; calls 0x8004AE44; 1 loop(s); reads 0x80065650, state+0x4; writes 0x80065648, 0x8006564C */
 #define PSX_FN_G_80085D0C 0x80085D0Cu

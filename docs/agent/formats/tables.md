@@ -4,6 +4,7 @@ Rows below are `_chunk_rows`-style fixed records. Status: (C) from code, (P) pro
 
 | Chunk | Record | Meaning |
 |---|---|---|
+| 1 | variable: {u16 type 1-68, u16 size, ...} | (C) circuit objects. Type 13 is in every circuit; the types with code get a module of `BIN/DOB_BIN.MNG` through the EXE table 0x800655A8 (type -> module, -1 = none; at most 5 modules per circuit), counted by 0x8002A8A8 at load (`decomp/items-triggers.md`) |
 | 5 | 8: {s16 a, s16 b, u16 yaw, u16 0} | (C) race camera zones, picked by floor byte 4. Camera at offset (0, a, b) from its target: distance sqrt(a^2+b^2) (2531-11727), pitch atan2(a, b) (3-80 deg), world yaw 2048 - yaw. Blends to a new zone (duration 2400). Not a rail. Proven: scaling (a, b) pulls the camera back |
 | 9 | 20: {s16 x, y, z, u16, u16 index, s16, u32 distance, u16, u16} | (C) racing line; node 0's distance = lap length |
 | 4, 20, 21 | 64 | (C) floor patterns: directions, trigger codes, materials (floor-grid.md) |

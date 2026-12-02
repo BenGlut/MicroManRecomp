@@ -5301,46 +5301,6 @@ status = "guessed"
 note = "40 instructions; calls 0x8004A09C x2, FixMul(a1=16) x2; 1 loop(s); writes 0x800761F0, 0x800761F2"
 
 [[func]]
-pc = 0x8002A69C
-name = "E_8002A69C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "64 instructions; calls 0x8002BF70(a0=&0x800635B8); 1 loop(s); reads state+0x4, state+0x8, state+0x1A4; writes 0x80065648, 0x8006564C"
-
-[[func]]
-pc = 0x8002A79C
-name = "E_8002A79C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "50 instructions; calls 0x800290A8(a0=&0x800655EC), 0x8002BF70(a0=&0x800635F0); 1 loop(s); reads 0x80065654, 0x80065658, 0x8006565C"
-
-[[func]]
-pc = 0x8002A864
-name = "E_8002A864"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; 1 loop(s)"
-
-[[func]]
-pc = 0x8002A8A8
-name = "E_8002A8A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "64 instructions; reads a0, a1, a2; 2 loop(s); writes 0x80065654, 0x80065658"
-
-[[func]]
 pc = 0x8002A9A8
 name = "E_8002A9A8"
 segment = "EXE"
@@ -12789,3 +12749,53 @@ level = "described"
 emit = false
 status = "guessed"
 note = "effect 5 per frame: loops over the racers, distance test (VecLength), RacerStun(racer, 1) for those inside; effect 5 is spawned by race object type 1"
+
+[[func]]
+pc = 0x8002A69C
+name = "AttackModulesLoad"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "() queues the load of the SA_BIN.MNG special-attack modules of the race's characters (list at 0x80065648, from state+0x1A4); none in TIME-TRIAL"
+
+[[func]]
+pc = 0x8002A79C
+name = "ObjectModulesLoad"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "() queues the load of the DOB_BIN.MNG circuit object modules chosen by ObjectModulesCount (mask 0x80065658)"
+
+[[func]]
+pc = 0x8002A8A8
+name = "ObjectModulesCount"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(records, count, ...) chunk handler for .GT chunk 1: walks the {u16 type, u16 size} object records, sets bit table[type] (EXE 0x800655A8, -1 = none) in 0x80065658 and counts the modules (at most 5)"
+
+[[func]]
+pc = 0x8002A864
+name = "ObjectTypeOfModule"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(module, from) first object type >= from whose entry in the table 0x800655A8 is this DOB module, 68 if none"
+
+[[func]]
+pc = 0x80085B38
+name = "ObjectModulesHook"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "after the DOB modules load: for each module finds its object types (ObjectTypeOfModule) and fills the per-type table 0x800BFA18 (?)"

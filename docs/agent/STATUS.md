@@ -38,7 +38,7 @@
 ## Decompilation progress
 
 `python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 1255 named,
-1265 described or better (65.5%), 307 understood or better (16.4%) (two counters: `decomp/described/README.md`), 2 in C, 1 live (2026-12-02). Plan: `decomp/README.md`; game
+1266 described or better (65.5%), 311 understood or better (16.6%) (two counters: `decomp/described/README.md`), 2 in C, 1 live (2026-12-02). Plan: `decomp/README.md`; game
 structure (main loop, states, overlays, race tree): `decomp/game-structure.md`; driving
 model (steering, grip, skid, bumps) and where to change the handling: `decomp/racer-physics.md`.
 
@@ -56,7 +56,7 @@ model (steering, grip, skid, bumps) and where to change the handling: `decomp/ra
    tables in code).
 5. Floor bytes 5 and 6, header 0xA0-0xAB, volume types 2/3/4/5, trigger codes (64-way switch
    in the racer update), chunks 10, 12 (moving props), 18, 22, 13, 15, 1.
-6. .TT per-frame layout; what the DOB_BIN code modules are (format and link address known, batches 29-30); item codes of pickups.
+6. .TT per-frame layout; what each circuit object type is in game (chunk 1 and its DOB_BIN modules mapped, batch 32); item codes of pickups.
 7. Mobile port (iOS/Android): not started.
 
 ## Where the history is

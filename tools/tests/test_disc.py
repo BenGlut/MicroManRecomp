@@ -204,6 +204,27 @@ class Disc(unittest.TestCase):
         self.assertEqual(sorted(mngcode.effects(TRACK1, mods[2][1])), [37, 38, 39, 40])
         self.assertEqual(mngcode.effects(TRACK1, mods[2][1])[37]["start"], 0x800CB2D8)
 
+    def test_circuit_objects(self):
+        """Chunk 1 of a .GT = circuit objects {u16 type, u16 size}; types with code map to
+        DOB_BIN modules through the EXE table 0x800655A8 (batch 32)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import describe
+        g = describe.Game(TRACK1)
+        base, img = g.seg["EXE"]
+        table = struct.unpack_from("<69b", img, 0x800655A8 - base)
+        d = make_mod.Disc(TRACK1)
+        lba, size = d.find("/MANIACS/TRACK/GREENHOU.GT")
+        data = mung.parse(d.read(lba, size))["blocks"][0][2]
+        t, cnt, off, ln = next(c for c in mung.data_chunks(data) if c[0] == 1)
+        types, k = [], off + 12
+        for _ in range(cnt):
+            ty, sz = struct.unpack_from("<HH", data, k)
+            types.append(ty)
+            k += sz
+        self.assertEqual(sorted(set(types)), [11, 13, 37, 50])
+        self.assertEqual(sorted({table[x] for x in types if table[x] >= 0}), [26])
+        self.assertEqual((table[13], table[55], table[57]), (-1, 19, 19))
+
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))

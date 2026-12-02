@@ -248,8 +248,27 @@ in the module of the character that attaches it (`mngcode.py SA <n>` lists them;
 is in GAME.BIN and shared by DYNAMO and PROJECT X; 60-67 are GAME.BIN effects). So a
 module can be disassembled at its link address: `mngcode.py SA 2 --dis`.
 
-`DOB_BIN` modules send events 16 (22), 20 (26), 25 (31) and 35 (48), and falls: they are
-probably the circuit hazards (race objects) (?).
+`DOB_BIN` modules send events 16 (22), 20 (26), 25 (31) and 35 (48), and falls.
+
+**What the DOB modules are (batch 32): the code of circuit objects.** Chunk 1 of each `.GT`
+lists the circuit's objects as `{u16 type 1-68, u16 size, ...}` records
+(`formats/tables.md`). At load, 0x8002A8A8 (registered at EXE 0x800655EC as a chunk handler)
+walks them, maps each type through the EXE table 0x800655A8 (68 signed bytes: DOB module or
+-1) and collects the modules to load (a bit mask at 0x80065658, at most 5); 0x8002A79C then
+loads them, and GAME 0x80085B38 hooks their functions (table 0x800BFA18) using 0x8002A864
+(module -> type). Type 13 is in all 41 circuits and has no module; examples with a module:
+
+| Circuit | Object types with a module (type -> DOB module) |
+|---|---|
+| BONUS1-4, RATMAZE2 | 55, 57, 58 -> 19 |
+| TRAIN1 / TRAIN2 | 5 -> 20 / 52 -> 21, 33 -> 29 |
+| CONSOLE | 15 -> 28, 19 -> 7, 48 -> 16 |
+| RESTAURA | 10 -> 25, 28 -> 0, 30 -> 1 |
+| WEBWARS | 10 -> 25, 39 -> 31, 40 -> 27 |
+| GREENHOU | 37 -> 26 |
+
+The full list per circuit: the snippet in `tools/tests/test_disc.py::test_circuit_objects`.
+Which object each type is (a train, a moving hazard...) needs a look in game.
 
 ## Reading an attack module: MAW MAW (batch 31)
 
