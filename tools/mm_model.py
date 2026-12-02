@@ -23,13 +23,14 @@ Chunk 2 (model), offsets relative to the chunk payload (chunk start + 12):
          then {u8 u0, v0, u16 clut} {u8 u1, v1, u16 tpage}.
          kinds seen: 22 = 68 bytes (code 0x34), 18 and 2 = 44 bytes (0x24 / 0x26),
          6 = 52 bytes (0x34, one normal).
-  anim_index: {u16 first_track, u16 tracks} per animation (0,0 = none).
-  anim_tracks: {u32 offset, u32 0xCDCDCDCD, u16 flags, u16 frames} per track; at offset + 2,
-         frames x 12 joints of 6 bytes stored joint by joint (joint 0 for every frame, then
-         joint 1...): {s8 rz, s8 x, y, z, s8 rx, s8 ry}. Positions are absolute in model
-         space (y up), angles are 256 per turn. Track 0 is the rest pose (angles 0).
-         Part i of the high-detail set belongs to joint i. The axis assignment (rx, ry, rz)
-         and the X-then-Y-then-Z order are read from how the run cycle looks, not from code.
+  anim_index: {u16 first_track, s8 tracks, u8 flags} per animation (0,0 = none); flags
+         bit 0: not restarted when asked again (AnimPlay 0x80024B78).
+  anim_tracks: {u32 offset, u32 0xCDCDCDCD, u16 flags, u8 frames, u8 key format} per track;
+         at offset: frames x 12 joints of 6 bytes stored joint by joint (joint 0 for every
+         frame, then joint 1...): {u8 rx, ry, rz, s8 x, y, z} (AnimApply 0x800247E0). Positions
+         are absolute in model space (y up), angles are 256 per turn. Track 0 is the rest
+         pose. Part i of the high-detail set belongs to joint i. The X-then-Y-then-Z rotation
+         order is read from how the run cycle looks, not from code (0x80048FAC not read).
 
 Chunk 0 (circuit geometry, .GT), payload = chunk start + 12: a chain of `count` blocks, each
 an object with its own frame (block 0 = the whole circuit, the others = raised pieces: planks,
@@ -206,21 +207,23 @@ def anim_tracks(data, P, tracks_off):
 
 
 def animations(data, P):
-    """[(first_track, tracks)] from the anim index (pairs of u16 up to the track table)."""
+    """[(first_track, tracks)] from the anim index ({u16 first, s8 tracks, u8 flags} up to the
+    track table; flags bit 0 = not restarted when asked again)."""
     _, idx, tracks_off = struct.unpack_from("<III", data, P)
-    return [struct.unpack_from("<HH", data, P + o) for o in range(idx, tracks_off, 4)]
+    return [struct.unpack_from("<Hb", data, P + o) for o in range(idx, tracks_off, 4)]
 
 
 def pose(data, P, track, frame):
-    """12 joints {rx, ry, rz, x, y, z} of one frame."""
+    """12 joints {rx, ry, rz, x, y, z} of one frame. Layout from the game's animation player
+    (AnimApply 0x800247E0, NodeSetPoseBytes 0x80026D24): keys start at the track offset,
+    joint-major, 6 bytes {u8 rx, ry, rz (256 per turn), s8 x, y, z}; the game doubles the
+    offsets (here kept as stored: parts fit best that way (?)). Byte 11 of the track record
+    = 1 would mean 10-byte keys with s16 offsets; no .GC uses it."""
     o, flags, n = track
+    n &= 0xFF                                 # track +0x0A frames, +0x0B key format (0)
     if not 0 <= frame < n:
         raise InputError("frame %d out of range (track has %d)" % (frame, n))
-    out = []
-    for j in range(12):
-        b0, x, y, z, b4, b5 = struct.unpack_from("<bbbbbb", data, P + o + 2 + (j * n + frame) * 6)
-        out.append((b4, b5, b0, x, y, z))
-    return out
+    return [struct.unpack_from("<bbbbbb", data, P + o + (j * n + frame) * 6) for j in range(12)]
 
 
 def rotate(p, rx, ry, rz):

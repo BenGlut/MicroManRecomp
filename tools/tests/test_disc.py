@@ -199,6 +199,34 @@ class Disc(unittest.TestCase):
                     parts += 1
         self.assertGreater(parts, 100)
 
+    def test_animation_keys_layout(self):
+        """Keys start at the track offset as {u8 rx, ry, rz, s8 x, y, z} (AnimApply): over
+        every track of every model the 3 angle bytes move much more per frame than the 3
+        offsets, and every animation points inside the track table."""
+        steps = [[] for _ in range(6)]
+        for p, _, _ in disc()[1]:
+            if not p.endswith(".GC"):
+                continue
+            for blk in mung.parse(read(p), p)["blocks"]:
+                data = blk[2]
+                if not any(c[0] == 2 for c in mung.data_chunks(data)):
+                    continue
+                P = mm_model.model_chunk(data)
+                _, _, toff = struct.unpack_from("<III", data, P)
+                tracks = mm_model.anim_tracks(data, P, toff)
+                for first, n in mm_model.animations(data, P):
+                    self.assertLessEqual(first + n, len(tracks))
+                for o, _, n in tracks:
+                    n &= 0xFF
+                    for j in range(12):
+                        keys = [data[P + o + (j * n + f) * 6:P + o + (j * n + f) * 6 + 6] for f in range(n)]
+                        for k in range(6):
+                            steps[k] += [min((b[k] - a[k]) % 256, (a[k] - b[k]) % 256)
+                                         for a, b in zip(keys, keys[1:])]
+        self.assertGreater(len(steps[0]), 10000)
+        mean = [sum(s) / len(s) for s in steps]
+        self.assertGreater(min(mean[:3]), 3 * max(mean[3:]))
+
 
 @unittest.skipUnless(TRACK1 and os.path.exists(TRACK1), "the game's data track is not here")
 class Mods(unittest.TestCase):

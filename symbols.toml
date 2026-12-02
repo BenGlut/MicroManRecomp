@@ -1420,3 +1420,42 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(node) clears flag 0x02"
+[[func]]
+pc = 0x80024B78
+name = "AnimPlay"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(animator, anim, force, fps): default anim when out of range, no restart unless force (index flag bit 0: never), resets track/frame/start time (animation.md)"
+
+[[func]]
+pc = 0x80024948
+name = "AnimUpdate"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(animator): AnimApply, frame = (now - start) * fps / 1000, next track / next animation / default at the end"
+
+[[func]]
+pc = 0x800247E0
+name = "AnimApply"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(animator): per part node, key (joint * frames + frame) * 6 -> NodeSetPoseBytes (or NodeSetPose for key format 1)"
+
+[[func]]
+pc = 0x8002661C
+name = "ModelInstanceUpdate"
+segment = "EXE"
+subsystem = "animation"
+level = "named"
+emit = false
+status = "guessed"
+note = "per model instance: AnimUpdate and more (?)"

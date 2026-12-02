@@ -12,11 +12,15 @@ Offsets from the chunk payload (chunk start + 12):
   u16 pad} (first pad = uv2), normals (3 x 8 when smooth, else 1), colours + GPU code
   (3 x 4 or 1 x 4), {u8 u0, v0, u16 clut} {u8 u1, v1, u16 tpage}.
   Kinds: 22 = 68 bytes (0x34), 18 and 2 = 44 (0x24 / 0x26), 6 = 52 (0x34, one normal).
-- anim_index: {u16 first_track, u16 tracks} per animation (0, 0 = none).
-- anim_tracks: {u32 offset, u32 0xCDCDCDCD, u16 flags, u16 frames}; at offset + 2: frames x
-  12 joints x 6 bytes, joint by joint: {s8 rz, s8 x, y, z, s8 rx, s8 ry}; y up, 256 per
-  turn; track 0 = rest pose; part i of the high set belongs to joint i (axis order read by
-  eye, not from code).
+- anim_index: {u16 first_track, s8 tracks, u8 flags} per animation (0, 0 = none); flags bit
+  0 = not restarted when asked again.
+- anim_tracks: {u32 offset, u32 0xCDCDCDCD, u16 flags (0x10: hold the last frame), u8
+  frames, u8 key format}; at offset: frames x 12 joints x 6 bytes, joint by joint:
+  {u8 rx, ry, rz (256 per turn), s8 x, y, z (the game doubles them)}; key format 1 would be
+  10 bytes with s16 offsets (unused). Layout read from the game's player
+  (`decomp/animation.md`); until batch 12 the exporter read it 2 bytes late, taking rx and
+  ry from the next key. Track 0 = rest pose; part i of the high set belongs to joint i;
+  rotation order X, Y, Z by eye.
 
 ## Palettes
 

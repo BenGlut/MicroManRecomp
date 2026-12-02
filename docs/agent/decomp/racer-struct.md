@@ -84,7 +84,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x2D8 | s32 | knock kind 32/33/34 (from the relative heading) | W same |
 | +0x2DC | s32 | knock end time (now + 200) | W same |
 | +0x2E0 | u32 | floor cell pointer | W `RacerFloorUpdate` |
-| +0x2E4 | u32 | model instance (s16 position at +0x18/+0x1A, heading at +0x10) | C `AiSteerToTarget`, `RacerUpdate` |
+| +0x2E4 | u32 | model instance (s16 position at +0x18/+0x1A, heading at +0x10, animation fields +0x38..+0x58: `animation.md`) | C `AiSteerToTarget`, `RacerUpdate` |
 | +0x2F0..+0x2F8, +0x300 | 3 x s32, u16 | position and heading copy for the model | W SDK copy 0x8004A71C |
 | +0x31C | u32 | state flags: bit 0 AI-driven (else `RacerHumanControl`), bit 1 touching another racer, bit 2 racer-vs-racer checks on, bit 3 on a floor grid, bit 4 skip surface, bits 6/8 racing when (flags & 0x140) == 0x40, bit 11 lap line crossed, bit 15 (0x8000) falling, bits 25-27 which probe touches a racer, bit 31 skip heading/progress steps | C/W several |
 | +0x320 | u32 | more flags: bit 0 wobbly steering (AI) / left-right swapped (human), bit 15 turning now, bit 16 was turning, bits 25-26 turning left/right, bit 5 near a racer, bit 8 skip `RacerCollide`, bit 17 checked before 0x80029D48 (event 1-21 under the racer: pickups?) (?), bits 19-20 **skid level 0-3** (`RacerMotion`; also used by 0x80092110 for effects), bit 29 once-per-frame extra update 0x80093800 | C several |

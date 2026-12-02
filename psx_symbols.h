@@ -100,9 +100,25 @@
 #define PSX_FN_ObjectsDraw 0x80023690u
 #define func_80023690 ObjectsDraw  /* alias */
 
+/* confirmed: (animator): per part node, key (joint * frames + frame) * 6 -> NodeSetPoseBytes (or NodeSetPose for key format 1) */
+#define PSX_FN_AnimApply 0x800247E0u
+#define func_800247E0 AnimApply  /* alias */
+
+/* confirmed: (animator): AnimApply, frame = (now - start) * fps / 1000, next track / next animation / default at the end */
+#define PSX_FN_AnimUpdate 0x80024948u
+#define func_80024948 AnimUpdate  /* alias */
+
+/* confirmed: (animator, anim, force, fps): default anim when out of range, no restart unless force (index flag bit 0: never), resets track/frame/start time (animation.md) */
+#define PSX_FN_AnimPlay 0x80024B78u
+#define func_80024B78 AnimPlay  /* alias */
+
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
+
+/* guessed: per model instance: AnimUpdate and more (?) */
+#define PSX_FN_ModelInstanceUpdate 0x8002661Cu
+#define func_8002661C ModelInstanceUpdate  /* alias */
 
 /* confirmed: (node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw */
 #define PSX_FN_NodeDraw 0x80026A2Cu
