@@ -213,9 +213,9 @@ sent from two more code files, `BIN/SA_BIN.MNG` and `BIN/DOB_BIN.MNG`. Each MUNG
 one data chunk (type 0) whose payload is a small code overlay `{u32 id, u32 0}` + MIPS code
 (`formats/mung.md`). `SA_BIN` has 12 entries, one per character in `CharacterName` order
 (ids 23-34): the **special attacks**. `DOB_BIN` has 32 (ids 35-66), loaded by
-0x8002A79C; `SA_BIN` is loaded by 0x8002A69C (not in TIME-TRIAL). Their load address is not
-known yet; calls into the EXE and GAME.BIN are absolute, so `tools/re/mngcode.py` lists them
-with the constant passed:
+0x8002A79C; `SA_BIN` is loaded by 0x8002A69C (not in TIME-TRIAL), only the modules of the
+characters in the race. Calls into the EXE and GAME.BIN are absolute, so
+`tools/re/mngcode.py` lists them with the constant passed:
 
 | Character | Events sent (-> state) | Effects attached | Falls (reason) |
 |---|---|---|---|
@@ -236,7 +236,17 @@ Every module also sends event 6 (back to racing). So the effect ids 21-62 are th
 characters' attack effects, and each character's reactions are its own: the reaction states
 21-48 are per attack, not per kind of hit. This matches the batch 20 capture (TWISTER's
 victims in state 29). Whether each event goes to the victim or to the attacker needs the code
-read (next step: find the load address, then disassemble a module).
+read.
+
+**Link and load address (batch 30).** Every module is linked with its payload at 0x800C9878
+(code from 0x800C9880). In the demo race (characters V4, WALDO, MESME, MAW MAW) the four
+modules sat back to back in the heap (0x801D0738, 0x801D50C4, 0x801D9500, 0x801DD614): the
+loader copies each one and moves only the `j` / `jal` whose target is inside the module (the
+RAM copy differs from the disc only in those words). The race effect table GAME.BIN
+0x800BE9D8 holds link addresses for effects 21-59, and each of these effects' callbacks lies
+in the module of the character that attaches it (`mngcode.py SA <n>` lists them; effect 36
+is in GAME.BIN and shared by DYNAMO and PROJECT X; 60-67 are GAME.BIN effects). So a
+module can be disassembled at its link address: `mngcode.py SA 2 --dis`.
 
 `DOB_BIN` modules send events 16 (22), 20 (26), 25 (31) and 35 (48), and falls: they are
 probably the circuit hazards (race objects) (?).

@@ -200,6 +200,9 @@ class Disc(unittest.TestCase):
         self.assertIn((0x800A448C, 36), maw)
         self.assertIn((0x800AB908, 63), maw)
         self.assertEqual(len(mngcode.modules(TRACK1, "DOB")), 32)
+        # linked at 0x800C9878: TWISTER's effects 37-40 have their callbacks in its module
+        self.assertEqual(sorted(mngcode.effects(TRACK1, mods[2][1])), [37, 38, 39, 40])
+        self.assertEqual(mngcode.effects(TRACK1, mods[2][1])[37]["start"], 0x800CB2D8)
 
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""
