@@ -46,6 +46,7 @@ Every file is short and covers one topic; read only what the task needs.
 | Rewriting game functions in C (decompilation) | `workflows/decompilation.md` |
 | **Decompilation campaign: scale, levels, order, progress** | `decomp/README.md` |
 | Racer structure (fields known so far) | `decomp/racer-struct.md` |
+| Circuit / character tables, game state word, how to add content | `decomp/content-tables.md` |
 | Pickups, item events, voice lines, the 64 floor trigger codes | `decomp/items-triggers.md` |
 | How a racer drives: input, steering, speed, grip, skid, bumps; what to patch for handling | `decomp/racer-physics.md` |
 | Plan: detailed models drawn by the engine | `plans/model-replacement.md` |

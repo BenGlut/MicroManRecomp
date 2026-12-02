@@ -935,3 +935,42 @@ level = "named"
 emit = false
 status = "confirmed"
 note = "(racer, reason, ?) falling bit, reason +0x3B4, respawn helpers"
+[[func]]
+pc = 0x80028DB0
+name = "CircuitLoad"
+segment = "EXE"
+subsystem = "loading"
+level = "named"
+emit = false
+status = "confirmed"
+note = "builds \\MANIACS\\TRACK\\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps)"
+
+[[func]]
+pc = 0x8002FDD0
+name = "CircuitFileName"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12"
+
+[[func]]
+pc = 0x8002FE54
+name = "CircuitCharacterSet"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(index) .GC path from 0x8006804C[flags & 0xF]: RUN, RUNSL, RIDE, SKATE"
+
+[[func]]
+pc = 0x8002FEF0
+name = "CharacterName"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(i) name from 0x80067F88 (12: V4 ... PROJECT X)"

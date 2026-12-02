@@ -80,6 +80,10 @@
 #define PSX_FN_FloorFind 0x800278ACu
 #define func_800278AC FloorFind  /* alias */
 
+/* confirmed: builds \MANIACS\TRACK\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps) */
+#define PSX_FN_CircuitLoad 0x80028DB0u
+#define func_80028DB0 CircuitLoad  /* alias */
+
 /* confirmed: register chunk 4 */
 #define PSX_FN_FloorDirPatternsSet 0x80029224u
 #define func_80029224 FloorDirPatternsSet  /* alias */
@@ -175,6 +179,18 @@
 /* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2 */
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
+
+/* confirmed: (index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12 */
+#define PSX_FN_CircuitFileName 0x8002FDD0u
+#define func_8002FDD0 CircuitFileName  /* alias */
+
+/* confirmed: (index) .GC path from 0x8006804C[flags & 0xF]: RUN, RUNSL, RIDE, SKATE */
+#define PSX_FN_CircuitCharacterSet 0x8002FE54u
+#define func_8002FE54 CircuitCharacterSet  /* alias */
+
+/* confirmed: (i) name from 0x80067F88 (12: V4 ... PROJECT X) */
+#define PSX_FN_CharacterName 0x8002FEF0u
+#define func_8002FEF0 CharacterName  /* alias */
 
 /* guessed: (shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching */
 #define PSX_FN_ShapePushOut 0x80032A10u

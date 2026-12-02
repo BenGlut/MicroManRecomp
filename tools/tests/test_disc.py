@@ -120,6 +120,25 @@ class Disc(unittest.TestCase):
                     for v, k in zip(game, make_mod.TUNING_TYPES):     # writable back exactly
                         self.assertEqual(make_mod.tuning_to_game(make_mod.tuning_to_disc(v, k), k), v)
 
+    def test_content_tables(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import content
+        exe = content.Exe(TRACK1)
+        disc = make_mod.Disc(TRACK1)
+        names = {p for p, lba, size in disc.files()}
+        rows = content.circuits(exe)
+        self.assertEqual(len(rows), 41)
+        for r in rows:
+            with self.subTest(r["file"]):
+                self.assertTrue("/MANIACS/TRACK/%s.GT" % r["file"] in names, r["file"])
+                # ghost laps for the 37 race circuits only, none for the 4 bonus circuits
+                self.assertEqual("/MANIACS/TRACK/%s.TT" % r["file"] in names, r["index"] < 37, r["file"])
+                self.assertLess(r["set"], 4)
+        self.assertEqual(rows[3]["file"], "GREENHOU")
+        for path in content.character_sets(exe):
+            self.assertTrue(path.split(";")[0].replace("\\", "/") in names, path)
+        self.assertEqual(len(content.characters(exe)), 12)
+
     def test_function_inventory(self):
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
         import funcs

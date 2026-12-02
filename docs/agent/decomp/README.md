@@ -60,6 +60,7 @@ Only "understood" and above count as done.
 | 3b | In-game test: race settings (chunk 18) found and editable (`race-tuning`), handling changed and measured | 77 named, 55 understood |
 | 4 | World collision mapped (volume types 2 plane, 3/5 oriented box, 4 box, 1/6/7 BSP; contact kinds), push forces (zones, moving objects, external), locomotion states 1, 2, 4, 6-8 | 85 named, 60 understood |
 | 5 | Pickups (chunk 6 format, kinds), item events, voice lines, the 64 floor trigger codes (fall-outs, jump pads, speed ramps) (`items-triggers.md`) | 91 named, 64 understood |
+| 6 | Content tables: 41 circuits (names, files, character set), 4 character sets, 12 characters, game state word; what adding content needs (`content-tables.md`, tool `tools/re/content.py`) | 94 named, 67 understood |
 
 Next in batch order: the item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch,
 pickups chunk 6), then the loading tables (characters, circuits, cups). Left in the race core:
