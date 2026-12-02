@@ -1,8 +1,7 @@
-# Sound effects (read in batch 14, first pass)
+# Sound effects and music (batches 14 and 15)
 
 Read from the code (EXE 0x80043A74..0x80045800). Circuit sound table (chunk -3) and
 materials: `formats/tables.md` and `tools/mm_model.py`. "(?)" = one reading, not confirmed.
-Music (CD audio track 2 and the XA files such as ENDMUSIC.XA) is not read yet.
 
 ## Sound bank
 
@@ -23,8 +22,37 @@ Voices: 24 SPU voices, state at 0x80078EF8 + 28 * voice: +0 u16, +2 u8 (255 = fr
 +8 / +0xA volume left / right, +0x18 owner (the object that asked, so it can stop or
 retrigger its own sound).
 
+## Music (batch 15)
+
+All music is CD-XA streamed from 3 files, each with **8 interleaved channels** (sector
+subheader: file 1, channel 0-7; audio sectors: stereo, 37.8 kHz, 4-bit ADPCM). One channel
+plays at a time; about 5 minutes per channel (5,500-5,900 sectors x 0.053 s), MUSIC2
+channel 7 about 1 minute. Track 2 of the disc is CD audio but no code path to it was found.
+
+| File | Used for |
+|---|---|
+| `MUSIC1.XA`, `MUSIC2.XA` | race music: one byte per circuit at GAME.BIN 0x800BE45C, `(file << 3) \| channel` (`content.py music`, test `test_circuit_music`) |
+| `ENDMUSIC.XA` | channels 1, 2, 3: TRACKSEL (circuit select and Challenge grid); 4, 5: RESULTS (after a race, win or lose (?)); SCRIPT: the ending |
+
+| Function | What |
+|---|---|
+| `XaPlay(path, 0, channel, 1)` EXE 0x8002C1D4 | opens an XA file and plays one channel (last argument: loop (?)) |
+| `XaSetChannel(channel)` 0x8002C334 | switches channel inside the file already playing (no reload) |
+| `XaStop` 0x8002BCFC, `XaIsPlaying` 0x8002C2D8 | |
+| `MusicPlay(code)` GAME.BIN 0x800A46F8 | `code = (file << 3) \| channel`: same file playing -> `XaSetChannel`, else builds `\MANIACS\MUSIC%d.XA;1` and `XaPlay`; remembers file and channel at 0x800BE458 / 0x800BE459 |
+| `MusicPlayForCircuit` 0x800A47F4 | the circuit's byte from the table (race start, 0x800A3AD4) |
+
+Race music by circuit: 3 STRAIGHT N MARROW = MUSIC1 channel 0, 12 RETRO BOOST = MUSIC2
+channel 0, the 4 bonus tracks = MUSIC2 channel 5; 12 circuits use MUSIC2, and the 41 circuits
+share 14 of the 16 channels (`content.py music` for the whole list). MUSIC2 channel 1 is
+played by GAME.BIN 0x800A48E8 (reached through a pointer, role not known); MUSIC2 channel 7
+(about 1 minute) is not referenced by the code read so far.
+
 ## For "Reforged"
 
+- **New music**: a circuit's music is one table byte (file and channel): pointing it at
+  another channel is a one-byte mod; a new song needs an XA channel of the same format
+  (an XA encoder, or a native audio hook on `MusicPlay`).
 - New or replaced sound effects: a circuit's samples are in its chunk -3 table (offset,
   11025 Hz); the game plays them by index, so a replacement of the same length is the safe
   path. Louder or quieter effects: the per-call volume or the 0-10 option scale.
@@ -33,5 +61,5 @@ retrigger its own sound).
 
 ## Not read yet
 
-Music (CD-DA track 2, XA streams, `AudioUpdate` in detail), the voice record fields, the
-reverb setup, how banks are uploaded to SPU memory.
+`AudioUpdate` in detail, the menu music (FRONTEND has no XA path: CD track 2? (?)), the
+voice record fields, the reverb setup, how banks are uploaded to SPU memory.

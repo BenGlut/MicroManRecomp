@@ -280,6 +280,22 @@
 #define PSX_FN_MaterialGet 0x8002A678u
 #define func_8002A678 MaterialGet  /* alias */
 
+/* guessed: stops XA playback (?) */
+#define PSX_FN_XaStop 0x8002BCFCu
+#define func_8002BCFC XaStop  /* alias */
+
+/* confirmed: (path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md) */
+#define PSX_FN_XaPlay 0x8002C1D4u
+#define func_8002C1D4 XaPlay  /* alias */
+
+/* guessed: non-zero while an XA stream plays (?) */
+#define PSX_FN_XaIsPlaying 0x8002C2D8u
+#define func_8002C2D8 XaIsPlaying  /* alias */
+
+/* confirmed: (channel): switches channel in the XA file already playing */
+#define PSX_FN_XaSetChannel 0x8002C334u
+#define func_8002C334 XaSetChannel  /* alias */
+
 /* confirmed: (player, action, edge) action table 21 bytes per player at 0x80076348, previous frame 0x80076308; edge = only on change */
 #define PSX_FN_PadAction 0x8002E500u
 #define func_8002E500 PadAction  /* alias */
@@ -291,6 +307,10 @@
 /* confirmed: (n): bit n of state +0x394 (earned or cheat) AND +0x398 (switched on); 1 = everything open; extra mode rules for n = 5 */
 #define PSX_FN_FeatureOn 0x8002FB10u
 #define func_8002FB10 FeatureOn  /* alias */
+
+/* confirmed: current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1) */
+#define PSX_FN_CircuitCurrent 0x8002FCA0u
+#define func_8002FCA0 CircuitCurrent  /* alias */
 
 /* confirmed: (index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12 */
 #define PSX_FN_CircuitFileName 0x8002FDD0u
@@ -603,6 +623,14 @@
 /* confirmed: state row 2 second function: drawing (calls the Sony GPU library), racer views */
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
+
+/* confirmed: (code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9 */
+#define PSX_FN_MusicPlay 0x800A46F8u
+#define func_800A46F8 MusicPlay  /* alias */
+
+/* confirmed: music byte of the current circuit from 0x800BE45C, then as MusicPlay */
+#define PSX_FN_MusicPlayForCircuit 0x800A47F4u
+#define func_800A47F4 MusicPlayForCircuit  /* alias */
 
 /* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
 #define PSX_FN_RacerVoice 0x800B3B70u

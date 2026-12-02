@@ -120,6 +120,28 @@ class Disc(unittest.TestCase):
                     for v, k in zip(game, make_mod.TUNING_TYPES):     # writable back exactly
                         self.assertEqual(make_mod.tuning_to_game(make_mod.tuning_to_disc(v, k), k), v)
 
+    def test_circuit_music(self):
+        """Every circuit's music (GAME.BIN table) is a channel that holds XA audio in its file:
+        the sector subheaders (file 1, channel, submode audio) of MUSIC1/2.XA."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import content
+        d = make_mod.Disc(TRACK1)
+        audio = {}
+        for f in content.MUSIC_FILES:
+            lba, size = d.find("/MANIACS/" + f.split("\\")[-1].split(";")[0])
+            counts = [0] * 8
+            for i in range(size // 2048):
+                d.fh.seek((lba + i) * 2352 + 16)
+                fn, ch, sm, coding = d.fh.read(4)
+                if sm & 0x04 and fn == 1:
+                    counts[ch] += 1
+            audio[f] = counts
+        music = content.circuit_music(TRACK1)
+        self.assertEqual(len(music), 41)
+        for i, (f, ch) in enumerate(music):
+            with self.subTest(circuit=i):
+                self.assertGreater(audio[f][ch], 500)
+
     def test_content_tables(self):
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
         import content

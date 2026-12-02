@@ -1567,3 +1567,72 @@ level = "named"
 emit = false
 status = "guessed"
 note = "per frame from main and GameLoop (via 0x80043EFC): volume fades 0x80078DC6/7, CD and SPU calls (?)"
+[[func]]
+pc = 0x8002C1D4
+name = "XaPlay"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md)"
+
+[[func]]
+pc = 0x8002C334
+name = "XaSetChannel"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(channel): switches channel in the XA file already playing"
+
+[[func]]
+pc = 0x8002BCFC
+name = "XaStop"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "guessed"
+note = "stops XA playback (?)"
+
+[[func]]
+pc = 0x8002C2D8
+name = "XaIsPlaying"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "guessed"
+note = "non-zero while an XA stream plays (?)"
+
+[[func]]
+pc = 0x800A46F8
+name = "MusicPlay"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9"
+
+[[func]]
+pc = 0x800A47F4
+name = "MusicPlayForCircuit"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "music byte of the current circuit from 0x800BE45C, then as MusicPlay"
+
+[[func]]
+pc = 0x8002FCA0
+name = "CircuitCurrent"
+segment = "EXE"
+subsystem = "content"
+level = "named"
+emit = false
+status = "confirmed"
+note = "current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1)"
