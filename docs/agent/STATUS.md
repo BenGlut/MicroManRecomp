@@ -38,7 +38,7 @@
 ## Decompilation progress
 
 `python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 1255 named,
-1212 described or better (64.8%), 277 understood or better (14.8%) (two counters: `decomp/described/README.md`), 2 in C, 1 live (2026-12-02). Plan: `decomp/README.md`; game
+1217 described or better (65.0%), 286 understood or better (15.3%) (two counters: `decomp/described/README.md`), 2 in C, 1 live (2026-12-02). Plan: `decomp/README.md`; game
 structure (main loop, states, overlays, race tree): `decomp/game-structure.md`; driving
 model (steering, grip, skid, bumps) and where to change the handling: `decomp/racer-physics.md`.
 

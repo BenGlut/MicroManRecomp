@@ -1168,7 +1168,7 @@
 #define PSX_FN_E_80030FC4 0x80030FC4u
 #define func_80030FC4 E_80030FC4  /* alias */
 
-/* confirmed: (object) calls its model set's callback table at set +0x10 [effect id] (set at obj +0x20, id at obj +0x118), when present */
+/* confirmed: (object) calls the effect's TIMER callback: table at set +0x10 [effect id] (fades and ramps: ShrinkEffectFade, EffectFadeOut250...) */
 #define PSX_FN_EffectCallSlot16 0x8003112Cu
 #define func_8003112C EffectCallSlot16  /* alias */
 
@@ -1176,7 +1176,7 @@
 #define PSX_FN_E_80031188 0x80031188u
 #define func_80031188 E_80031188  /* alias */
 
-/* confirmed: (object, ...) calls the model set's table at set +4 [effect id] with the owner (+0xC) */
+/* confirmed: (object, ...) calls the effect's END callback: model set table at set +4 [effect id] (e.g. SizeEffectEnd, ConfusedEffectEnd, FloatEffectEnd) */
 #define PSX_FN_EffectCallSlot4 0x80031230u
 #define func_80031230 EffectCallSlot4  /* alias */
 
@@ -1184,7 +1184,7 @@
 #define PSX_FN_E_80031290 0x80031290u
 #define func_80031290 E_80031290  /* alias */
 
-/* confirmed: (object, ...) calls the model set's table at set +0xC [effect id] with the owner and the effect block */
+/* confirmed: (object, ...) calls the effect's DRAW callback: table at set +0xC [effect id] (e.g. ShrinkEffectDraw) */
 #define PSX_FN_EffectCallSlot12 0x800312C8u
 #define func_800312C8 EffectCallSlot12  /* alias */
 
@@ -3944,6 +3944,26 @@
 #define PSX_FN_G_800AD6E0 0x800AD6E0u
 #define func_800AD6E0 G_800AD6E0  /* alias */
 
+/* guessed: effect 16 draw (set +0xC): sprite 0x800C1318 at the racer through 0x8001B2B4 */
+#define PSX_FN_ShrinkEffectDraw 0x800AD7C0u
+#define func_800AD7C0 ShrinkEffectDraw  /* alias */
+
+/* guessed: effect 18 draw (set +0xC): sprite ring from the table 0x800856B0 */
+#define PSX_FN_FloatEffectDraw 0x800ADBA0u
+#define func_800ADBA0 FloatEffectDraw  /* alias */
+
+/* guessed: effect 19 per frame: movement with camera shake, voice line 34, can make the racer fall (RacerFallOut reason 8) */
+#define PSX_FN_PowerUp0EffectUpdate 0x800AE09Cu
+#define func_800AE09C PowerUp0EffectUpdate  /* alias */
+
+/* guessed: effect 20 per frame (1004 instructions): switches the model parts 2-17, attaches effect 62, sets/clears +0x31C bit 23 (?) */
+#define PSX_FN_PowerUp2EffectUpdate 0x800AE580u
+#define func_800AE580 PowerUp2EffectUpdate  /* alias */
+
+/* guessed: effect 20 end: model parts 2-17 back, effect model hidden, clears +0x31C bit 23 */
+#define PSX_FN_PowerUp2EffectEnd 0x800AF530u
+#define func_800AF530 PowerUp2EffectEnd  /* alias */
+
 /* guessed: 42 instructions; reads a0; calls RacerEffectFind(a1=19), RacerEffectAttach(a1=19) */
 #define PSX_FN_G_800AF864 0x800AF864u
 #define func_800AF864 G_800AF864  /* alias */
@@ -3964,35 +3984,35 @@
 #define PSX_FN_G_800AFA9C 0x800AFA9Cu
 #define func_800AFA9C G_800AFA9C  /* alias */
 
-/* guessed: 27 instructions; reads a0, a1; reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a0+0x160=155, a1+0x10C=0 */
-#define PSX_FN_G_800AFB1C 0x800AFB1Cu
-#define func_800AFB1C G_800AFB1C  /* alias */
+/* confirmed: power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318 */
+#define PSX_FN_ShrinkEffectStart 0x800AFB1Cu
+#define func_800AFB1C ShrinkEffectStart  /* alias */
 
-/* guessed: 83 instructions; reads a0, a1; calls 0x800313C4(a0=3,a1=9), 0x800398D4(a2=16383); reads 0x800BDDB4; stores a0+0x17C, a1+0x10C */
-#define PSX_FN_G_800AFB88 0x800AFB88u
-#define func_800AFB88 G_800AFB88  /* alias */
+/* guessed: effect 16 per frame (set +8): particles 0x800313C4(3, 9), sound, racer +0x17C and effect +0x10C */
+#define PSX_FN_ShrinkEffectUpdate 0x800AFB88u
+#define func_800AFB88 ShrinkEffectUpdate  /* alias */
 
-/* guessed: 35 instructions; reads a0; calls 0x8003AA98(a3=400), 0x800398D4(a1=1,a2=16383); stores a0+0x10C=3, a0+0x4=400 */
-#define PSX_FN_G_800AFCD4 0x800AFCD4u
-#define func_800AFCD4 G_800AFCD4  /* alias */
+/* confirmed: effect 16 timer (set +0x10): colour fade in 400 ms, lifetime 400, +0x10C = 3, sound */
+#define PSX_FN_ShrinkEffectFade 0x800AFCD4u
+#define func_800AFCD4 ShrinkEffectFade  /* alias */
 
-/* confirmed: (racer, effect) when it is the racer's effect: unlink, locomotion 0, radius +0x160 back to race setting 21 */
+/* confirmed: effect 16 end (set +4) for power-up type 1 (shrink): unlink, locomotion 0, radius +0x160 back to race setting 21 */
 #define PSX_FN_SizeEffectEnd 0x800AFD60u
 #define func_800AFD60 SizeEffectEnd  /* alias */
 
-/* confirmed: (racer) +0x320 bit 0 (left and right swapped for a human, wobbly AI): power-up effect callback */
+/* confirmed: power-up type 4 (pickup 20-21, 5 s, effect 17) start: racer +0x320 bit 0, left and right swapped (human) or wobbly steering (AI) */
 #define PSX_FN_RacerSetConfused 0x800AFD98u
 #define func_800AFD98 RacerSetConfused  /* alias */
 
-/* confirmed: (racer) same as RacerSetConfused, second effect callback */
+/* confirmed: effect 17 per frame (set +8): keeps +0x320 bit 0 set */
 #define PSX_FN_RacerSetConfused2 0x800AFDB8u
 #define func_800AFDB8 RacerSetConfused2  /* alias */
 
-/* guessed: 57 instructions; reads a0, a1; calls 0x800390B0(a2=2), 0x8004A09C, 0x800A53C8(a1=245,a2=13) */
-#define PSX_FN_G_800AFDD8 0x800AFDD8u
-#define func_800AFDD8 G_800AFDD8  /* alias */
+/* guessed: effect 17 draw (set +0xC): sprite above the racer (0x800A53C8) */
+#define PSX_FN_ConfuseEffectDraw 0x800AFDD8u
+#define func_800AFDD8 ConfuseEffectDraw  /* alias */
 
-/* confirmed: (effect) colour fade to black in 250 ms (0x8003AA98), lifetime +4 = 250 */
+/* confirmed: effect 17 timer (set +0x10): colour fade to black in 250 ms, lifetime 250 */
 #define PSX_FN_EffectFadeOut250 0x800AFEBCu
 #define func_800AFEBC EffectFadeOut250  /* alias */
 
@@ -4000,39 +4020,39 @@
 #define PSX_FN_ConfusedEffectEnd 0x800AFF10u
 #define func_800AFF10 ConfusedEffectEnd  /* alias */
 
-/* guessed: 30 instructions; reads a0; calls 0x80039808(a1=16383,a2=&0x800C1318), InstanceShow(a2=&0x800C1318,a3=&0x800C0000), AnimPlay(a1=23,a3=25); reads 0x800BDDB4; writes 0x800C1318, 0x800C132E, 0x800C132F; stores a0+0x17C */
-#define PSX_FN_G_800AFF44 0x800AFF44u
-#define func_800AFF44 G_800AFF44  /* alias */
+/* confirmed: power-up type 3 (pickup 18-19, 10 s, effect 18) start: shows the effect model, animation 23, sets the racer locomotion state */
+#define PSX_FN_FloatEffectBegin 0x800AFF44u
+#define func_800AFF44 FloatEffectBegin  /* alias */
 
-/* confirmed: (racer) locomotion state 8 (floating) and model flag 0x10: power-up effect callback */
+/* confirmed: effect 18 per frame (set +8): locomotion state 8 (floating at a surface) and model flag 0x10 */
 #define PSX_FN_FloatEffectStart 0x800AFFBCu
 #define func_800AFFBC FloatEffectStart  /* alias */
 
-/* confirmed: (effect) colour fade to black in 500 ms, lifetime +4 = 500 */
+/* confirmed: effect 18 timer (set +0x10): colour fade to black in 500 ms, lifetime 500 */
 #define PSX_FN_EffectFadeOut500 0x800AFFE4u
 #define func_800AFFE4 EffectFadeOut500  /* alias */
 
-/* guessed: 28 instructions; reads a0; calls InstanceHide, 0x80039894, AnimPlay(a1=5,a3=25), 0x80024D38; stores a0+0x17C=0 */
-#define PSX_FN_G_800B0038 0x800B0038u
-#define func_800B0038 G_800B0038  /* alias */
+/* confirmed: effect 18 end (set +4): hides the effect model, animation 5, locomotion state 0 (back on the ground) */
+#define PSX_FN_FloatEffectEnd 0x800B0038u
+#define func_800B0038 FloatEffectEnd  /* alias */
 
-/* guessed: 68 instructions; reads a0, a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), 0x800268A8(a1=1024,a2=2048), 0x8003A7C0(a1=40,a2=9216,a3=300); stores a1+0x104, a0+0x17C=9 */
-#define PSX_FN_G_800B00A8 0x800B00A8u
-#define func_800B00A8 G_800B00A8  /* alias */
+/* guessed: power-up type 0 (pickup 12-13, 10 s, effect 19) start: racer locomotion 9, model parts 5, 6, 16, 17 switched (0x80039260), instance angles */
+#define PSX_FN_PowerUp0EffectStart 0x800B00A8u
+#define func_800B00A8 PowerUp0EffectStart  /* alias */
 
-/* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms, 0x8003A7C0), lifetime 300 */
+/* guessed: effect 19 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms), lifetime 300 */
 #define PSX_FN_EffectGrow300 0x800B01B8u
 #define func_800B01B8 EffectGrow300  /* alias */
 
-/* guessed: 78 instructions; reads a1; calls 0x80039260(a1=5), 0x80039260(a1=6), 0x80039260(a1=16), 0x80039260(a1=17), InstanceHide, 0x80026910(a1=40), 0x800268A8(a1=1024,a2=2048) */
-#define PSX_FN_G_800B020C 0x800B020Cu
-#define func_800B020C G_800B020C  /* alias */
+/* guessed: effect 19 end: model parts 5, 6, 16, 17 back, effect model hidden */
+#define PSX_FN_PowerUp0EffectEnd 0x800B020Cu
+#define func_800B020C PowerUp0EffectEnd  /* alias */
 
-/* guessed: 50 instructions; reads a0, a1; calls 0x8003917C(a1=60), 0x8003A7C0(a2=409,a3=327), 0x80039808(a1=16383,a3=&0x800C1318); reads 0x800BDDB4; writes 0x800C1318, 0x800C131C, 0x800C1320, 0x800C1324, 0x800C1328, 0x800C132A, 0x800C132C, 0x800C132E ...; stores a1+0x104, a1+0x108=0 */
-#define PSX_FN_G_800B0344 0x800B0344u
-#define func_800B0344 G_800B0344  /* alias */
+/* guessed: power-up type 2 (pickup 16-17, 15 s, effect 20) start: 0x8003917C(60), ramp, sprite reset */
+#define PSX_FN_PowerUp2EffectStart 0x800B0344u
+#define func_800B0344 PowerUp2EffectStart  /* alias */
 
-/* guessed: (effect) +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327 */
+/* guessed: effect 20 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327 */
 #define PSX_FN_EffectGrow327 0x800B040Cu
 #define func_800B040C EffectGrow327  /* alias */
 

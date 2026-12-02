@@ -215,3 +215,20 @@ animation, cannot be knocked), and in many cases stops the racer (`RacerStopMoti
 exit clears the bits, restores the move mode and plays the next animation. States 21-22 also
 turn off heading and progress (bit 31) and world collision (+0x320 bit 8). 62 small state
 handlers are now level `understood` with notes in these words; the rest stay `described`.
+
+## What each power-up does (batch 25)
+
+Effect objects use a model set whose 5 tables (GAME.BIN 0x800BE488, copied with relocation
+to 0x800BE9D8.., set struct 0x800BEF28) hold, per effect id 0-67: start (+0), end (+4),
+per-frame update (+8), draw (+0xC) and timer (+0x10) callbacks (`EffectCallSlot4/12/16`).
+The 5 power-up types use effects 16-20:
+
+| Type | Pickups | Time | Effect | What it does |
+|---|---|---|---|---|
+| 1 | 14, 15 | 10 s | 16 | **shrink**: racer radius 155 (`ShrinkEffectStart`), back to race setting 21 at the end |
+| 3 | 18, 19 | 10 s | 18 | **float**: animation 23, locomotion state 8 every frame (`FloatEffectBegin` / `FloatEffectStart`), animation 5 and ground at the end |
+| 4 | 20, 21 | 5 s | 17 | **confusion**: +0x320 bit 0 every frame: left and right swapped for a human, wobbly AI steering |
+| 0 | 12, 13 | 10 s | 19 | switches model parts 5, 6, 16, 17, locomotion 9, camera shake, voice 34, can make the racer fall (reason 8): a ride or transformation (?) |
+| 2 | 16, 17 | 15 s | 20 | switches model parts 2-17, attaches effect 62: a full transformation (?) |
+
+Types 0 and 2 need an in-game look to be named.
