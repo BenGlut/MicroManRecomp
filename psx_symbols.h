@@ -380,6 +380,34 @@
 #define PSX_FN_ProfileApplyFeatures 0x800439A0u
 #define func_800439A0 ProfileApplyFeatures  /* alias */
 
+/* guessed: per frame from main and GameLoop (via 0x80043EFC): volume fades 0x80078DC6/7, CD and SPU calls (?) */
+#define PSX_FN_AudioUpdate 0x80043A74u
+#define func_80043A74 AudioUpdate  /* alias */
+
+/* confirmed: (bank << 8 | sound, channel, pitch): used by RacerVoice */
+#define PSX_FN_SoundPlayId 0x80044864u
+#define func_80044864 SoundPlayId  /* alias */
+
+/* confirmed: free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none */
+#define PSX_FN_SoundVoiceAlloc 0x80044BA0u
+#define func_80044BA0 SoundVoiceAlloc  /* alias */
+
+/* guessed: sets a voice's volume and starts it (?) */
+#define PSX_FN_SoundVoiceStart 0x80044DC0u
+#define func_80044DC0 SoundVoiceStart  /* alias */
+
+/* confirmed: (bank, owner, index, group, ...): checks index, allocates a voice, retrigger flag 0x08, volume x option/10, starts it (sound.md) */
+#define PSX_FN_SoundPlay 0x80044F84u
+#define func_80044F84 SoundPlay  /* alias */
+
+/* confirmed: distance (FixMul, Sqrt) and direction (atan2) of a sound source */
+#define PSX_FN_SoundDistancePan 0x8004521Cu
+#define func_8004521C SoundDistancePan  /* alias */
+
+/* confirmed: SoundPlay with a position: SoundDistancePan gives volume and balance */
+#define PSX_FN_SoundPlayAt 0x8004542Cu
+#define func_8004542C SoundPlayAt  /* alias */
+
 /* guessed: called by the startup code with sp on the scratchpad */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */

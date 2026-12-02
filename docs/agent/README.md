@@ -52,6 +52,7 @@ Every file is short and covers one topic; read only what the task needs.
 | Model nodes, skeleton and light passes, polygon kinds | `decomp/models.md` |
 | Character animation player, key layout, racer animation numbers | `decomp/animation.md` |
 | Race camera presets and state, joint rotation order | `decomp/camera.md` |
+| Sound effects: banks, play functions, voices | `decomp/sound.md` |
 | How a race frame is drawn (world passes, circuit, models, hook points) | `decomp/drawing.md` |
 | Circuit / character tables, game state word, how to add content | `decomp/content-tables.md` |
 | Pickups, item events, voice lines, the 64 floor trigger codes | `decomp/items-triggers.md` |

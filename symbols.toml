@@ -1498,3 +1498,72 @@ level = "named"
 emit = false
 status = "confirmed"
 note = "(preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS"
+[[func]]
+pc = 0x80044F84
+name = "SoundPlay"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(bank, owner, index, group, ...): checks index, allocates a voice, retrigger flag 0x08, volume x option/10, starts it (sound.md)"
+
+[[func]]
+pc = 0x8004542C
+name = "SoundPlayAt"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "SoundPlay with a position: SoundDistancePan gives volume and balance"
+
+[[func]]
+pc = 0x8004521C
+name = "SoundDistancePan"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "distance (FixMul, Sqrt) and direction (atan2) of a sound source"
+
+[[func]]
+pc = 0x80044864
+name = "SoundPlayId"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(bank << 8 | sound, channel, pitch): used by RacerVoice"
+
+[[func]]
+pc = 0x80044BA0
+name = "SoundVoiceAlloc"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "confirmed"
+note = "free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none"
+
+[[func]]
+pc = 0x80044DC0
+name = "SoundVoiceStart"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "guessed"
+note = "sets a voice's volume and starts it (?)"
+
+[[func]]
+pc = 0x80043A74
+name = "AudioUpdate"
+segment = "EXE"
+subsystem = "sound"
+level = "named"
+emit = false
+status = "guessed"
+note = "per frame from main and GameLoop (via 0x80043EFC): volume fades 0x80078DC6/7, CD and SPU calls (?)"
