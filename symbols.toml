@@ -974,3 +974,132 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(i) name from 0x80067F88 (12: V4 ... PROJECT X)"
+[[func]]
+pc = 0x80096D08
+name = "RaceViewCamera"
+segment = "GAME.BIN"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "camera of the race view: camera zone lookup and matrices (drawing.md)"
+
+[[func]]
+pc = 0x80099A00
+name = "RaceViewDraw"
+segment = "GAME.BIN"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "confirmed"
+note = "3D view: ObjectsDraw, WorldDraw, particles, 2D overlay, HUD (traced)"
+
+[[func]]
+pc = 0x80023690
+name = "ObjectsDraw"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "objects of the race through ObjTypeCallA"
+
+[[func]]
+pc = 0x8002729C
+name = "WorldDraw"
+segment = "EXE"
+subsystem = "draw"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window"
+
+[[func]]
+pc = 0x8001FF80
+name = "SetOtWindow"
+segment = "EXE"
+subsystem = "draw"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58"
+
+[[func]]
+pc = 0x80027A5C
+name = "CircuitDrawVisible"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "visible circuit blocks -> CircuitBlockDraw"
+
+[[func]]
+pc = 0x80020A28
+name = "CircuitBlockDraw"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect"
+
+[[func]]
+pc = 0x8001C400
+name = "CellPolysCollect"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "polygon lists of a block cell into the scratchpad buffer (no GTE)"
+
+[[func]]
+pc = 0x80028C48
+name = "CircuitFlush"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "-> PolysTransform on the scratchpad buffer"
+
+[[func]]
+pc = 0x8001B6A0
+name = "PolysTransform"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "guessed"
+note = "GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730)"
+
+[[func]]
+pc = 0x80026CD8
+name = "ModelListDraw"
+segment = "EXE"
+subsystem = "draw"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(list) per instance: view matrix 0x80023628, SkeletonUpdate, ModelNodeDraw"
+
+[[func]]
+pc = 0x800202AC
+name = "SkeletonUpdate"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "confirmed"
+note = "recursive bone matrices of a model hierarchy (writes racer +0x45C..)"
+
+[[func]]
+pc = 0x8001FFD8
+name = "ModelNodeDraw"
+segment = "EXE"
+subsystem = "draw"
+level = "named"
+emit = false
+status = "confirmed"
+note = "recursive draw of a model hierarchy node (47 GTE ops)"

@@ -44,6 +44,30 @@
 #define PSX_FN_BspSegmentCross 0x8001AE7Cu
 #define func_8001AE7C BspSegmentCross  /* alias */
 
+/* guessed: GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730) */
+#define PSX_FN_PolysTransform 0x8001B6A0u
+#define func_8001B6A0 PolysTransform  /* alias */
+
+/* guessed: polygon lists of a block cell into the scratchpad buffer (no GTE) */
+#define PSX_FN_CellPolysCollect 0x8001C400u
+#define func_8001C400 CellPolysCollect  /* alias */
+
+/* confirmed: (start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58 */
+#define PSX_FN_SetOtWindow 0x8001FF80u
+#define func_8001FF80 SetOtWindow  /* alias */
+
+/* confirmed: recursive draw of a model hierarchy node (47 GTE ops) */
+#define PSX_FN_ModelNodeDraw 0x8001FFD8u
+#define func_8001FFD8 ModelNodeDraw  /* alias */
+
+/* confirmed: recursive bone matrices of a model hierarchy (writes racer +0x45C..) */
+#define PSX_FN_SkeletonUpdate 0x800202ACu
+#define func_800202AC SkeletonUpdate  /* alias */
+
+/* confirmed: (chunk 0 block, flag) cells of one block -> CellPolysCollect */
+#define PSX_FN_CircuitBlockDraw 0x80020A28u
+#define func_80020A28 CircuitBlockDraw  /* alias */
+
 /* guessed: state row 4 init (EXE-resident) */
 #define PSX_FN_ResultsInit 0x800211B4u
 #define func_800211B4 ResultsInit  /* alias */
@@ -64,9 +88,21 @@
 #define PSX_FN_CameraShake 0x80023674u
 #define func_80023674 CameraShake  /* alias */
 
+/* guessed: objects of the race through ObjTypeCallA */
+#define PSX_FN_ObjectsDraw 0x80023690u
+#define func_80023690 ObjectsDraw  /* alias */
+
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
+
+/* confirmed: (list) per instance: view matrix 0x80023628, SkeletonUpdate, ModelNodeDraw */
+#define PSX_FN_ModelListDraw 0x80026CD8u
+#define func_80026CD8 ModelListDraw  /* alias */
+
+/* confirmed: (?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window */
+#define PSX_FN_WorldDraw 0x8002729Cu
+#define func_8002729C WorldDraw  /* alias */
 
 /* confirmed: chunk 0 loader: offsets to pointers, grid skip counts, volume trees */
 #define PSX_FN_TrackLoadBlocks 0x8002740Cu
@@ -79,6 +115,14 @@
 /* confirmed: highest floor block under a point, then its cell */
 #define PSX_FN_FloorFind 0x800278ACu
 #define func_800278AC FloorFind  /* alias */
+
+/* guessed: visible circuit blocks -> CircuitBlockDraw */
+#define PSX_FN_CircuitDrawVisible 0x80027A5Cu
+#define func_80027A5C CircuitDrawVisible  /* alias */
+
+/* guessed: -> PolysTransform on the scratchpad buffer */
+#define PSX_FN_CircuitFlush 0x80028C48u
+#define func_80028C48 CircuitFlush  /* alias */
 
 /* confirmed: builds \MANIACS\TRACK\%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps) */
 #define PSX_FN_CircuitLoad 0x80028DB0u
@@ -332,6 +376,10 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
+/* guessed: camera of the race view: camera zone lookup and matrices (drawing.md) */
+#define PSX_FN_RaceViewCamera 0x80096D08u
+#define func_80096D08 RaceViewCamera  /* alias */
+
 /* confirmed: forces, locomotion state +0x17C; on the ground: full grip below +0x128, else skid: correction +0x144, speed loss +0x150, skid level (racer-physics.md) */
 #define PSX_FN_RacerMotion 0x800971F0u
 #define func_800971F0 RacerMotion  /* alias */
@@ -343,6 +391,10 @@
 /* confirmed: (slot) first item event of the frame (0x800BDD38) -> RacerItemGive */
 #define PSX_FN_RaceItemEvents 0x800987ECu
 #define func_800987EC RaceItemEvents  /* alias */
+
+/* confirmed: 3D view: ObjectsDraw, WorldDraw, particles, 2D overlay, HUD (traced) */
+#define PSX_FN_RaceViewDraw 0x80099A00u
+#define func_80099A00 RaceViewDraw  /* alias */
 
 /* confirmed: (racer, reason, ?) falling bit, reason +0x3B4, respawn helpers */
 #define PSX_FN_RacerFallOut 0x800A1150u
