@@ -1103,3 +1103,32 @@ level = "named"
 emit = false
 status = "confirmed"
 note = "recursive draw of a model hierarchy node (47 GTE ops)"
+[[func]]
+pc = 0x8008CC9C
+name = "SaveWrite"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(buffer, length) checksum, 512-byte header then data to BESLES-01921-MANAICS (menus-save.md)"
+
+[[func]]
+pc = 0x8008C918
+name = "SaveRead"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(buffer, length) reads a save slot back"
+
+[[func]]
+pc = 0x8008B544
+name = "MemoryCardMenu"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "named"
+emit = false
+status = "guessed"
+note = "memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving"

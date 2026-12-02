@@ -292,13 +292,25 @@
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
+/* guessed: memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving */
+#define PSX_FN_MemoryCardMenu 0x8008B544u
+#define func_8008B544 MemoryCardMenu  /* alias */
+
 /* confirmed: per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?) */
 #define PSX_FN_RacerCollide 0x8008BFC8u
 #define func_8008BFC8 RacerCollide  /* alias */
 
+/* confirmed: (buffer, length) reads a save slot back */
+#define PSX_FN_SaveRead 0x8008C918u
+#define func_8008C918 SaveRead  /* alias */
+
 /* confirmed: called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096 */
 #define PSX_FN_RacersCollidePairs 0x8008CA8Cu
 #define func_8008CA8C RacersCollidePairs  /* alias */
+
+/* confirmed: (buffer, length) checksum, 512-byte header then data to BESLES-01921-MANAICS (menus-save.md) */
+#define PSX_FN_SaveWrite 0x8008CC9Cu
+#define func_8008CC9C SaveWrite  /* alias */
 
 /* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
 #define PSX_FN_SegmentVsBox 0x8008D2BCu

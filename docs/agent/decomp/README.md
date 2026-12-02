@@ -62,10 +62,12 @@ Only "understood" and above count as done.
 | 5 | Pickups (chunk 6 format, kinds), item events, voice lines, the 64 floor trigger codes (fall-outs, jump pads, speed ramps) (`items-triggers.md`) | 91 named, 64 understood |
 | 6 | Content tables: 41 circuits (names, files, character set), 4 character sets, 12 characters, game state word; what adding content needs (`content-tables.md`, tool `tools/re/content.py`) | 94 named, 67 understood |
 | 7 | Drawing of a race frame: view camera, world passes in ordering-table windows, circuit blocks gathered then GTE-transformed, model lists with skeleton and hierarchy draw (`drawing.md`) | 106 named, 70 understood |
+| 8 | Menus (state rows) and save data: card file, 512-byte header, 1080-byte slots at EXE 0x80065DBC, writer/reader in FRONTEND (`menus-save.md`) | 111 named, 70 understood |
 
-Next in batch order: the item/trigger switch (0x80029D48 events 1-21, trigger 64-way switch,
-pickups chunk 6), then the loading tables (characters, circuits, cups). Left in the race core:
-wall slide and step-up inside `RacerVsVolumes`, `RacerJump`, the trigger-3 zone.
+All eight first batches are done (2026-12-02). Next, by value for "Reforged": map the
+1080-byte save block (unlock bits), the menu code that reads them (TRACKSEL, CHARSEL), then go
+deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
+`ModelNodeDraw`), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
 ## Method per function (see workflows/reverse-engineering.md, workflows/decompilation.md)
 
