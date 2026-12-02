@@ -48,6 +48,7 @@ Every file is short and covers one topic; read only what the task needs.
 | Racer structure (fields known so far) | `decomp/racer-struct.md` |
 | Menus, memory card file and save slots | `decomp/menus-save.md` |
 | Save profile layout, unlock rules, save editor (`tools/re/save.py`) | `decomp/save-data.md` |
+| Game modes, bonus round, Challenge grid rules | `decomp/game-modes.md` |
 | How a race frame is drawn (world passes, circuit, models, hook points) | `decomp/drawing.md` |
 | Circuit / character tables, game state word, how to add content | `decomp/content-tables.md` |
 | Pickups, item events, voice lines, the 64 floor trigger codes | `decomp/items-triggers.md` |

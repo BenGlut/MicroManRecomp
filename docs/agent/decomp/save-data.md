@@ -43,7 +43,8 @@ with the 12 characters OR-ed (`ProgressAnyCharacter` 0x80042B0C).
 ## What unlocks what
 
 The 32 first circuits form 8 groups of 4 (0-3, 4-7, ..., 28-31). A group counts as done
-when its 4 circuits are won in mode **0, 2 or 3**, by any character.
+when its 4 circuits are won in mode **0 VS, 2 CHALLENGE or 3 TIME-TRIAL** (modes:
+`game-modes.md`), by any character.
 
 | Unlock | Needs | Checked by |
 |---|---|---|
@@ -84,16 +85,14 @@ they are personal data and never go into the repo.
 ## Checked in game (2026-12-02, test copy, by hand)
 
 A card made with `save.py unlock --mode 0-4 --character 0-11 --circuits 0-40 --level 3`:
-the 4 circuits 33-36 are selectable in single race. In the Challenge circuit grid (one row of
-4 circuits per round, the extra circuit at the end of each row) they turn green but the
-cursor cannot reach them from round 1: reaching them seems to depend on the rounds played in
-the current Challenge, which is not saved (?). A first card with modes 0, 2, 3 and character
-V4 only made them appear as black dots: the grid shows per-mode, per-character progress.
+the 4 circuits 33-36 are selectable in VS single race. On the one-player Challenge grid they
+show (black with a first card that only marked circuits 0-31, green once 33-36 are marked
+won too) but the cursor cannot reach them: with one human player the grid never opens them
+(`game-modes.md`).
 
 ## Not checked yet
 
 - The scripted input of the debug server (`press`) does not get past the language screen in
   the release build, so menus are checked by hand.
-- Which mode is which (0, 2, 3 count for unlocks; 1 and 4 are stored too), the Challenge
-  grid movement rule, the meaning of player +0x4B, profile +0x42C / +0x430, and which game
+- The meaning of player +0x4B, profile +0x42C / +0x430, and which game
   feature bits 8-11 turn on.

@@ -308,6 +308,10 @@
 #define PSX_FN_SessionRecordsFromProfiles 0x80043858u
 #define func_80043858 SessionRecordsFromProfiles  /* alias */
 
+/* confirmed: () -> 1 when fewer than 2 human players (state word bits 13-16), except in time trial without state +8 bit 21: closes the side circuits, allows the bonus round */
+#define PSX_FN_OnePlayerRules 0x80043948u
+#define func_80043948 OnePlayerRules  /* alias */
+
 /* confirmed: (profile): sets state +0x394 bits 8-11 from ProfileFeatureEarned */
 #define PSX_FN_ProfileApplyFeatures 0x800439A0u
 #define func_800439A0 ProfileApplyFeatures  /* alias */
@@ -348,6 +352,10 @@
 #define PSX_FN_RacerVsVolumes 0x8008746Cu
 #define func_8008746C RacerVsVolumes  /* alias */
 
+/* confirmed: the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules */
+#define PSX_FN_GridSideCircuitDraw 0x8008783Cu
+#define func_8008783C GridSideCircuitDraw  /* alias */
+
 /* guessed: memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving */
 #define PSX_FN_MemoryCardMenu 0x8008B544u
 #define func_8008B544 MemoryCardMenu  /* alias */
@@ -371,6 +379,10 @@
 /* confirmed: (buffer, length): xor checksum appended as sprintf %x of the signed byte, header at card offset 0, profile at 512 (save-data.md) */
 #define PSX_FN_SaveWrite 0x8008CC9Cu
 #define func_8008CC9C SaveWrite  /* alias */
+
+/* confirmed: rebuilds the per-circuit grid flags state +0x2F0 + 2c (bit 0 open, bit 1 won): entry MICE N EASY, then row by row (game-modes.md) */
+#define PSX_FN_ChallengeGridBuild 0x8008CDB8u
+#define func_8008CDB8 ChallengeGridBuild  /* alias */
 
 /* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
 #define PSX_FN_SegmentVsBox 0x8008D2BCu
@@ -519,3 +531,7 @@
 /* confirmed: same, fn+12; default 0x8002432C when no function */
 #define PSX_FN_ObjTypeCallC 0x800BADE0u
 #define func_800BADE0 ObjTypeCallC  /* alias */
+
+/* confirmed: after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4 */
+#define PSX_FN_BonusRoundCheck 0x800C4930u
+#define func_800C4930 BonusRoundCheck  /* alias */

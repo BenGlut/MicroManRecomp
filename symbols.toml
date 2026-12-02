@@ -1281,3 +1281,42 @@ level = "named"
 emit = false
 status = "confirmed"
 note = "for circuits 0-36 keeps the best of the racing players' profile times in state +0x1A8 + 8 * circuit"
+[[func]]
+pc = 0x80043948
+name = "OnePlayerRules"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "() -> 1 when fewer than 2 human players (state word bits 13-16), except in time trial without state +8 bit 21: closes the side circuits, allows the bonus round"
+
+[[func]]
+pc = 0x8008CDB8
+name = "ChallengeGridBuild"
+segment = "TRACKSEL.BIN"
+subsystem = "menus"
+level = "named"
+emit = false
+status = "confirmed"
+note = "rebuilds the per-circuit grid flags state +0x2F0 + 2c (bit 0 open, bit 1 won): entry MICE N EASY, then row by row (game-modes.md)"
+
+[[func]]
+pc = 0x8008783C
+name = "GridSideCircuitDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menus"
+level = "named"
+emit = false
+status = "confirmed"
+note = "the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules"
+
+[[func]]
+pc = 0x800C4930
+name = "BonusRoundCheck"
+segment = "RESULTS.BIN"
+subsystem = "menus"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4"

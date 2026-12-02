@@ -7,9 +7,9 @@ What has to change to *add* a circuit or a character rather than replace one.
 | Bits | Meaning | Seen in |
 |---|---|---|
 | 0-5 | circuit index (0-40) | `CircuitLoad` 0x80028D90 |
-| 6-8 | game mode (0-7). Seen: 2 in the demo (AI speed factor applied), 3 keeps every lap time and records (time trial?), 4 turns pickups on (?) | everywhere |
+| 6-8 | game mode: 0 VS, 1 VS TEAMS, 2 CHALLENGE (also the demo), 3 TIME-TRIAL, 4 bonus round (`game-modes.md`) | everywhere |
 | 9-12 | number of racers in the race | `RacerNearbyRacers`, `RacersCollidePairs` |
-| 13-16 | player offset used for the animation table (?) | `RacerAiControl` |
+| 13-16 | number of human players | CHARSEL 0x80089310, `OnePlayerRules`, `RacerAiControl` |
 | 22 | skip `0x8009DDDC` per racer (?) | `RacerUpdate` |
 
 ## Circuit table (EXE 0x8006581C, 41 x 12 bytes)
