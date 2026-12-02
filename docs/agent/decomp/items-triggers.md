@@ -84,9 +84,9 @@ Start time at +0x2A4, duration at +0x2A8; `RacerItemGive` ends the previous one 
 `RacerItemEnd` 0x800B497C when it is still running, and the update ends it when
 `start + duration` has passed (unless `FeatureOn(5)`).
 
-**Power-up types** (records of 24 bytes at GAME.BIN 0x800BF0F8, 5 types): word 0 bits 5-20 =
-duration in ms, two s16 factors at +4 (409 / 819 = 0.1 / 0.2 (?)), +8 (455, 341), +0x10
-flags, +0x14 effect function (attaches a visual effect object to the racer with
+**Power-up types** (records of 24 bytes at GAME.BIN 0x800BF0F8, 5 types, same layout as an
+attack record below plus +0x14 = effect function, copied to racer +0x2B0 and called when the
+power-up starts (attaches a visual effect object to the racer with
 `RacerEffectAttach` 0x800AB908 and fades its colour with 0x8003AA98):
 
 | Type | Pickup kinds | Duration | Effect function, effect id |
@@ -104,3 +104,28 @@ record (`RacerAttackRecord` callers 0x800B4304, 0x800B5464, 0x800B5700), not rea
 one is active, else the charge-attack record `0x800BF170 + character * 176 + variant * 88
 + (level - 1) * 20` (character = racer byte +0x334; 12 characters x 2 variants x 4 levels of
 20 bytes): each character has its own attacks, stronger with more charges.
+
+## Attack record (read in batch 17)
+
+Shared by power-ups and charge attacks (`AttackStart` GAME.BIN 0x800B5434,
+`AttackTargets` 0x800B56BC):
+
+| Offset | What |
+|---|---|
+| +0 | bits 0-4 flags: bit 0 held (state 1), bit 2 instant (state 2, calls the effect function), bit 3 / 4 (?); bit 2 clear also plays the racer event 13; bits 5-20 duration in ms |
+| +4 | area radius (grows with the level: V4 655 / 860 / 860 / 1064) |
+| +6 | area height (409 everywhere) |
+| +8 | area half-angle around the racer's heading (4096 per turn; 0 = all around) |
+| +0xA, +0xC, +0xE | locked-target distance, height, half-angle |
+| +0x10 | bits 0-3 number of locked targets (only V4's first attack: 1 / 3 / 3 / 5), bit 4 -> item word bit 20 |
+
+`AttackStart` sets the duration and start time (racer +0x294 / +0x290), takes the level's
+charges off (+0x2A0 bits 0-3, unless `FeatureOn(2)`), clears the AI mode, and moves the item
+state to 1 (held) or 2 (instant). `AttackTargets` first picks up to `targets` racers among the
+nearby ones (racer +0x268 list) inside the locked cone, then every racer inside the area
+(other teams only in VS TEAMS).
+
+Examples (12 characters x 2 attacks x 4 levels): V4 attack 1 = 10 s homing on 1-5 racers;
+VORTEX attack 1 = 5-8 s all around (angle 0), radius 245-491; PROJECT X attack 1 = 30 s,
+radius 901-1802. The power-ups have no targets (+0x10 bits 0-3 = 0): they are timed effects
+on the racer itself.

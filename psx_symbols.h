@@ -644,13 +644,21 @@
 #define PSX_FN_RacerVoice 0x800B3B70u
 #define func_800B3B70 RacerVoice  /* alias */
 
-/* confirmed: (racer, kind 12-21): ends a running power-up, sets type (kind-12)/2 in +0x2A0 bits 13-18, active bit 19, start time +0x2A4 (items-triggers.md) */
+/* confirmed: (racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md) */
 #define PSX_FN_RacerItemGive 0x800B3DA4u
 #define func_800B3DA4 RacerItemGive  /* alias */
 
 /* confirmed: (racer) ends the active power-up and removes its effect */
 #define PSX_FN_RacerItemEnd 0x800B497Cu
 #define func_800B497C RacerItemEnd  /* alias */
+
+/* confirmed: (racer...): attack record -> duration/start (+0x294/+0x290), charges minus level, state 1 held or 2 instant (calls racer +0x2B0) */
+#define PSX_FN_AttackStart 0x800B5434u
+#define func_800B5434 AttackStart  /* alias */
+
+/* confirmed: picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS */
+#define PSX_FN_AttackTargets 0x800B56BCu
+#define func_800B56BC AttackTargets  /* alias */
 
 /* confirmed: (racer) -> power-up record (0x800BF0F8 + 24 * type) or charge attack record 0x800BF170 + char*176 + variant*88 + (level-1)*20 */
 #define PSX_FN_RacerAttackRecord 0x800B6FA4u

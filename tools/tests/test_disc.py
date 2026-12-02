@@ -136,6 +136,23 @@ class Disc(unittest.TestCase):
         self.assertEqual(durations, [10000, 10000, 15000, 10000, 5000])
         self.assertEqual(effects, [0x800AF864, 0x800AF90C, 0x800AF988, 0x800AFA14, 0x800AFA9C])
 
+    def test_charge_attacks(self):
+        """Charge attack records (GAME.BIN 0x800BF170 + char * 176 + attack * 88 + level * 20):
+        every one has a duration and an area; V4's first attack locks 1 / 3 / 3 / 5 targets."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import funcs
+        base, img = next((b, i) for n, b, i in funcs.segments(TRACK1) if n == "GAME.BIN")
+        for c in range(12):
+            for v in range(2):
+                for lv in range(4):
+                    o = 0x800BF170 - base + c * 176 + v * 88 + lv * 20
+                    w0, radius = struct.unpack_from("<Ih", img, o)
+                    with self.subTest(character=c, attack=v, level=lv + 1):
+                        self.assertGreater((w0 >> 5) & 0xFFFF, 0)
+                        self.assertGreater(radius, 0)
+        targets = [struct.unpack_from("<I", img, 0x800BF170 - base + lv * 20 + 16)[0] & 15 for lv in range(4)]
+        self.assertEqual(targets, [1, 3, 3, 5])
+
     def test_circuit_music(self):
         """Every circuit's music (GAME.BIN table) is a channel that holds XA audio in its file:
         the sector subheaders (file 1, channel, submode audio) of MUSIC1/2.XA."""

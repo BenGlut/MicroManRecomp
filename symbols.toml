@@ -894,7 +894,7 @@ subsystem = "items"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(racer, kind 12-21): ends a running power-up, sets type (kind-12)/2 in +0x2A0 bits 13-18, active bit 19, start time +0x2A4 (items-triggers.md)"
+note = "(racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md)"
 
 [[func]]
 pc = 0x800987EC
@@ -1675,3 +1675,22 @@ level = "named"
 emit = false
 status = "guessed"
 note = "(racer, effect id) finds an effect already attached (?)"
+[[func]]
+pc = 0x800B5434
+name = "AttackStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer...): attack record -> duration/start (+0x294/+0x290), charges minus level, state 1 held or 2 instant (calls racer +0x2B0)"
+
+[[func]]
+pc = 0x800B56BC
+name = "AttackTargets"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS"
