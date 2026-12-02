@@ -1694,3 +1694,22 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS"
+[[func]]
+pc = 0x80030C9C
+name = "EffectSpawn"
+segment = "EXE"
+subsystem = "objects"
+level = "named"
+emit = false
+status = "confirmed"
+note = "(model set, owner, id, ?): object of type 3 from the pool 0x80078088 for model id of the set (range at set +0x14/+0x16)"
+
+[[func]]
+pc = 0x80039040
+name = "RacerRootMatrix"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock"

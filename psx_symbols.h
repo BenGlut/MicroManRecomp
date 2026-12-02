@@ -324,6 +324,10 @@
 #define PSX_FN_CharacterName 0x8002FEF0u
 #define func_8002FEF0 CharacterName  /* alias */
 
+/* confirmed: (model set, owner, id, ?): object of type 3 from the pool 0x80078088 for model id of the set (range at set +0x14/+0x16) */
+#define PSX_FN_EffectSpawn 0x80030C9Cu
+#define func_80030C9C EffectSpawn  /* alias */
+
 /* guessed: (racer, effect id) finds an effect already attached (?) */
 #define PSX_FN_RacerEffectFind 0x80030DF0u
 #define func_80030DF0 RacerEffectFind  /* alias */
@@ -343,6 +347,10 @@
 /* confirmed: (racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot] */
 #define PSX_FN_RacerApplyTuning 0x80038F3Cu
 #define func_80038F3C RacerApplyTuning  /* alias */
+
+/* confirmed: (racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock */
+#define PSX_FN_RacerRootMatrix 0x80039040u
+#define func_80039040 RacerRootMatrix  /* alias */
 
 /* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
 #define PSX_FN_RacerSetMoveMode 0x80039204u

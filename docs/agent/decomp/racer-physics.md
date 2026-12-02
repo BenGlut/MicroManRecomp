@@ -103,8 +103,9 @@ apart by the overlap; deltas are summed per racer and applied after the loop
 bump meter +0x2D4 += 2 * min(impact, 1024)  (decays 6 per frame)
 +0x36E = 1 (bumped this frame: the next RacerMotion uses the skid path)
 if both racers have +0x31C bit 18, neither bit 23, and one meter >= 4096 (threshold 700,
-or 1800 with option 6): that racer is knocked: 0x80039040, hit by +0x2B4 / hitter +0x2B8,
-kind +0x2D8 = 32/33/34 (from the relative heading), end time +0x2DC = now + 200
+or 1800 with option 6): that racer is knocked: hit by +0x2B4 / hitter +0x2B8, kind +0x2D8 = 32/33/34 (from the
+relative heading of the two root-node matrices, `RacerRootMatrix` 0x80039040), end time
++0x2DC = now + 200; the human control plays the animation of the same number (32-34)
 ```
 
 ## 6. Order inside one logic frame

@@ -129,3 +129,25 @@ Examples (12 characters x 2 attacks x 4 levels): V4 attack 1 = 10 s homing on 1-
 VORTEX attack 1 = 5-8 s all around (angle 0), radius 245-491; PROJECT X attack 1 = 30 s,
 radius 901-1802. The power-ups have no targets (+0x10 bits 0-3 = 0): they are timed effects
 on the racer itself.
+
+## Attack targets and effects (batch 18, partial)
+
+`AttackTargets` sorts the candidates by distance (racer distance table +0x338), keeps the
+nearest ones (locked targets first, then the area), and writes them to the attacker's target
+list racer +0x268 (count in +0x29C bits 12-15). Hits from attacks do **not** use the
+racer-vs-racer knock (+0x2D8 kinds 32-34 come only from `RacersCollidePairs`).
+
+The visible part of a power-up or attack is an effect object: `RacerEffectAttach(racer, id)`
+0x800AB908 -> `EffectSpawn(set, owner, id)` EXE 0x80030C9C, which takes an object from the
+pool 0x80078088 (object type 3) for a model of the race effect set (GAME.BIN 0x800BEF28,
+ids 0-67) and links it to the racer (+0x2AC holds the attack's effect object).
+
+Each chosen racer is marked in its own item word +0x2A0 bits 28-29: 2 for a locked target,
+1 for an area target (not overwriting a 2); the attacker counts them in +0x29C bits 8-11
+(locked) and 12-15. Readers of those bits: 0x800B6580 plays sound 22 (warning) when a human
+racer (+0x31C bit 2) is targeted, and the function around 0x800B67E8 uses the target's
+screen position (+0x328 / +0x32A) for each marked racer: the lock-on marker of the HUD (?).
+
+Not found yet: what an attack does to each target (slow-down, spin, shrink...). It is not in
+the attack record; it must be in each attack's effect object or in the code that reads the
+target list +0x268 every frame.
