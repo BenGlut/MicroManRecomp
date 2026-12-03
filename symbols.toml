@@ -431,16 +431,6 @@ status = "confirmed"
 note = "(slot) per racer per logic frame: probes, side points, AI or human control, collide, motion, floor, surface, model, events (racer-struct.md, game-structure.md)"
 
 [[func]]
-pc = 0x800B78DC
-name = "RacerSetupAfterCreate"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "named"
-emit = false
-status = "guessed"
-note = "called on racers[slot] right after RacerCreate"
-
-[[func]]
 pc = 0x800BAD40
 name = "ObjTypeCallA"
 segment = "GAME.BIN"
@@ -4255,16 +4245,6 @@ status = "guessed"
 note = "46 instructions; reads a0, a1; calls 0x8004D0CC, 0x8004D0BC; 1 loop(s); writes 0x800761B4"
 
 [[func]]
-pc = 0x800291E8
-name = "E_800291E8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1, a2; writes 0x8006527C, 0x80065280"
-
-[[func]]
 pc = 0x80029700
 name = "E_80029700"
 segment = "EXE"
@@ -7723,66 +7703,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "27 instructions; reads a0; 1 call(s) through a pointer; stores a0+0x2AC"
-
-[[func]]
-pc = 0x800B7660
-name = "G_800B7660"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; reads a0, a1; reads 0x800BF9B0, 0x800BF9B4"
-
-[[func]]
-pc = 0x800B7748
-name = "G_800B7748"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; calls 0x8004A048; reads 0x800BF9B0, 0x800BF9B4"
-
-[[func]]
-pc = 0x800B7804
-name = "G_800B7804"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0"
-
-[[func]]
-pc = 0x800B7D6C
-name = "G_800B7D6C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0; calls 0x800B7804, 0x800B7748, 0x800260E8, ModelSetMeshFlags, 0x80036A48; reads state+0x4, 0x800BF9B0, 0x800BF9B4; stores a0+0x238=2147483647"
-
-[[func]]
-pc = 0x800B7EB0
-name = "G_800B7EB0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; reads a0, a1, a2; reads 0x80079278; writes state+0x20, 0x800BF9B0, 0x800BF9B4, 0x800BF9B8; stores a0+0x4, a0+0x0=0, a0+0x2, a1+0x0=0, a1+0x4"
-
-[[func]]
-pc = 0x800B7F6C
-name = "G_800B7F6C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads 0x800BF9B0, 0x800BF9B4"
 
 [[func]]
 pc = 0x800B86C4
@@ -13633,3 +13553,93 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "circuit index for records and files: remap table 0x80067FB8[circuit] when state+0xC bit 1 is set and mode < 4, else the circuit (table is identity today)"
+
+[[func]]
+pc = 0x800B78DC
+name = "GhostStep"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) once per logic frame from RaceUpdate 0x800A3F74 in Time-Trial: plays one 80-bit sample of the ghost buffer B (0x800BF9B4) onto the ghost racer (racers[state+4 bits 7-10]) and records one sample of the TT player into buffer A (0x800BF9B0); both indexes (u16 at +0) advance by 1 (formats/ghost.md). Was named RacerSetupAfterCreate"
+
+[[func]]
+pc = 0x800B7660
+name = "GhostArm"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, ghost racer) arms the buffers at a lap start: index 0, bit 16 of the flags word +4, locomotion (+0x17C & 7) in bits 17-19, character (+0x334) in bits 20-23, kind 3 for the recording (formats/ghost.md)"
+
+[[func]]
+pc = 0x800B7FA4
+name = "GhostLapStart"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) from RacerProgressUpdate 0x800A2164 at the start of a Time-Trial lap: stores the start time +0x238, GhostArm, hides the ghost model"
+
+[[func]]
+pc = 0x800B7D6C
+name = "GhostLapDone"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) from RacerLapDone 0x800A1B0C: clears the armed bits of both buffers; when GhostIsNewBest the recording replaces the ghost (GhostCommit) and the ghost model is rebuilt; in memory only"
+
+[[func]]
+pc = 0x800B7804
+name = "GhostIsNewBest"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer) true when the lap just done (+0x240) is the racer's best of the session (+0x23C) and, with state+8 bit 21, faster than the ghost time 0x800BF9B8"
+
+[[func]]
+pc = 0x800B7748
+name = "GhostCommit"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "copies the recorded samples (buffer A +8, A.size bytes) over the ghost buffer B and its character / locomotion / kind bits, writes the sample count into B+2"
+
+[[func]]
+pc = 0x800B7EB0
+name = "GhostInit"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(A, B, size) from RacerPlaceOnTrack 0x800A3240: A = 0x800C1B60 record buffer, B = loaded .TT payload; capacity (size - 8) / 10 samples; ghost time = count * 20 ms * (byte 0x80079278 >> 4) into state+0x20 and 0x800BF9B8"
+
+[[func]]
+pc = 0x800B7F6C
+name = "GhostDisarm"
+segment = "GAME.BIN"
+subsystem = "ghost"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC)"
+
+[[func]]
+pc = 0x800291E8
+name = "TtChunkHandler"
+segment = "EXE"
+subsystem = "load"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md)"

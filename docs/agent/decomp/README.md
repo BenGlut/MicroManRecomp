@@ -96,6 +96,8 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 39 | Race HUD: one HUD function per game mode, corner panels per racer slot (no split screen), charge pips, lap counter, timer, CHALLENGE rank list, target brackets, what a widescreen HUD must move (`hud.md`); the second model of power-ups 0 / 2 is the circuit's vehicle from `VEHICLES.MNG` (`power-ups.md`) | 1324 named, 419 understood (22.4%) |
 | 40 | Front-end menus: mode choice, options and where they are stored, the SECRET OPTIONS screen (12 features) and the cheat-code detector with the 8 codes (`frontend.md`) | 1336 named, 438 understood (23.4%) |
 | 41 | Circuit selection: grid, locks per number of humans, `CircuitOpen`, the words an all-circuits mod changes, tournament circuit lists, exit paths (`tracksel.md`) | 1336 named, 438 understood (23.4%) |
+| 44 | Time-trial ghosts: `.TT` = 8-byte header + up to 2400 samples of 80 bits (x, y, height, 3 rotations, heading, animation fields), one per logic frame; play / record / best-lap replace in memory only, nothing saved to the card (`formats/ghost.md`, test `test_ghost_files`) | 1337 named, 447 understood (23.9%) |
+| 45 | Collisions and knocks: knock needs a bump meter >= 4096 (700 / 1800 is the push strength, correcting batch 3), knock kinds 32-34 / 26, 28, 29 are animation numbers, event 17 (state 23) = floor trigger 3 slide zone in `RacerCollide`, helpers (`collisions.md`, test `test_collision_constants`) | 1337 named, 447 understood (23.9%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,

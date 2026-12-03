@@ -692,9 +692,9 @@
 #define PSX_FN_E_80029130 0x80029130u
 #define func_80029130 E_80029130  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1, a2; writes 0x8006527C, 0x80065280 */
-#define PSX_FN_E_800291E8 0x800291E8u
-#define func_800291E8 E_800291E8  /* alias */
+/* confirmed: chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md) */
+#define PSX_FN_TtChunkHandler 0x800291E8u
+#define func_800291E8 TtChunkHandler  /* alias */
 
 /* confirmed: register chunk 4 */
 #define PSX_FN_FloorDirPatternsSet 0x80029224u
@@ -4840,33 +4840,37 @@
 #define PSX_FN_State10Exit 0x800B7610u
 #define func_800B7610 State10Exit  /* alias */
 
-/* guessed: 58 instructions; reads a0, a1; reads 0x800BF9B0, 0x800BF9B4 */
-#define PSX_FN_G_800B7660 0x800B7660u
-#define func_800B7660 G_800B7660  /* alias */
+/* confirmed: (racer, ghost racer) arms the buffers at a lap start: index 0, bit 16 of the flags word +4, locomotion (+0x17C & 7) in bits 17-19, character (+0x334) in bits 20-23, kind 3 for the recording (formats/ghost.md) */
+#define PSX_FN_GhostArm 0x800B7660u
+#define func_800B7660 GhostArm  /* alias */
 
-/* guessed: 47 instructions; calls 0x8004A048; reads 0x800BF9B0, 0x800BF9B4 */
-#define PSX_FN_G_800B7748 0x800B7748u
-#define func_800B7748 G_800B7748  /* alias */
+/* confirmed: copies the recorded samples (buffer A +8, A.size bytes) over the ghost buffer B and its character / locomotion / kind bits, writes the sample count into B+2 */
+#define PSX_FN_GhostCommit 0x800B7748u
+#define func_800B7748 GhostCommit  /* alias */
 
-/* guessed: 7 instructions; reads a0 */
-#define PSX_FN_G_800B7804 0x800B7804u
-#define func_800B7804 G_800B7804  /* alias */
+/* confirmed: (racer) true when the lap just done (+0x240) is the racer's best of the session (+0x23C) and, with state+8 bit 21, faster than the ghost time 0x800BF9B8 */
+#define PSX_FN_GhostIsNewBest 0x800B7804u
+#define func_800B7804 GhostIsNewBest  /* alias */
 
-/* guessed: called on racers[slot] right after RacerCreate */
-#define PSX_FN_RacerSetupAfterCreate 0x800B78DCu
-#define func_800B78DC RacerSetupAfterCreate  /* alias */
+/* confirmed: (racer) once per logic frame from RaceUpdate 0x800A3F74 in Time-Trial: plays one 80-bit sample of the ghost buffer B (0x800BF9B4) onto the ghost racer (racers[state+4 bits 7-10]) and records one sample of the TT player into buffer A (0x800BF9B0); both indexes (u16 at +0) advance by 1 (formats/ghost.md). Was named RacerSetupAfterCreate */
+#define PSX_FN_GhostStep 0x800B78DCu
+#define func_800B78DC GhostStep  /* alias */
 
-/* guessed: 81 instructions; reads a0; calls 0x800B7804, 0x800B7748, 0x800260E8, ModelSetMeshFlags, 0x80036A48; reads state+0x4, 0x800BF9B0, 0x800BF9B4; stores a0+0x238=2147483647 */
-#define PSX_FN_G_800B7D6C 0x800B7D6Cu
-#define func_800B7D6C G_800B7D6C  /* alias */
+/* confirmed: (racer) from RacerLapDone 0x800A1B0C: clears the armed bits of both buffers; when GhostIsNewBest the recording replaces the ghost (GhostCommit) and the ghost model is rebuilt; in memory only */
+#define PSX_FN_GhostLapDone 0x800B7D6Cu
+#define func_800B7D6C GhostLapDone  /* alias */
 
-/* guessed: 47 instructions; reads a0, a1, a2; reads 0x80079278; writes state+0x20, 0x800BF9B0, 0x800BF9B4, 0x800BF9B8; stores a0+0x4, a0+0x0=0, a0+0x2, a1+0x0=0, a1+0x4 */
-#define PSX_FN_G_800B7EB0 0x800B7EB0u
-#define func_800B7EB0 G_800B7EB0  /* alias */
+/* confirmed: (A, B, size) from RacerPlaceOnTrack 0x800A3240: A = 0x800C1B60 record buffer, B = loaded .TT payload; capacity (size - 8) / 10 samples; ghost time = count * 20 ms * (byte 0x80079278 >> 4) into state+0x20 and 0x800BF9B8 */
+#define PSX_FN_GhostInit 0x800B7EB0u
+#define func_800B7EB0 GhostInit  /* alias */
 
-/* guessed: 14 instructions; reads 0x800BF9B0, 0x800BF9B4 */
-#define PSX_FN_G_800B7F6C 0x800B7F6Cu
-#define func_800B7F6C G_800B7F6C  /* alias */
+/* confirmed: clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC) */
+#define PSX_FN_GhostDisarm 0x800B7F6Cu
+#define func_800B7F6C GhostDisarm  /* alias */
+
+/* confirmed: (racer) from RacerProgressUpdate 0x800A2164 at the start of a Time-Trial lap: stores the start time +0x238, GhostArm, hides the ghost model */
+#define PSX_FN_GhostLapStart 0x800B7FA4u
+#define func_800B7FA4 GhostLapStart  /* alias */
 
 /* confirmed: mode 0 HUD: for each racer panel position, panel background and HudRacerPanel; with 2 racers also the lap counter */
 #define PSX_FN_HudVs 0x800B8060u

@@ -180,6 +180,13 @@ with a watcher that polls the 4 racers' item words and, on an attack start, reco
 function entries and every write to the racers. Two AI attacks were caught (TWISTER attack 2
 level 1, VORTEX attack 1).
 
+When the handlers run (`race-states.md`, batch 35): in a state record `{info, +4, +8, +12}` the
++4 handler (named `State<N>Enter` here) runs **every logic tick** (EXE `StateMachineTick`, jalr
+0x80052E60; the handler itself is gated by `StateJustEntered` / `StateFirstOfState`, so the
+one-time work happens on the first tick), the +8 handler (`State<N>Update`) runs in the **draw
+pass** (EXE 0x800536D4, jalr 0x80053740, from `RaceDraw`) and the +12 handler (`State<N>Exit`)
+on the transition (`StateMachineApply` 0x80052EA8, jalr 0x80052F60). The names are kept.
+
 The per-racer control state machine (`StateMachineRequest` on the race context 0x800BE434)
 uses a table of **57 states** at GAME.BIN 0x800BE098, 16 bytes each:
 `{u32 info, enter, update, exit}`; info bits 0-15 = time limit in ms (0xFFFF = none, 1000
@@ -191,13 +198,13 @@ for states 4-6, 20, 28), bits 16-23 = the event sent when the time limit runs ou
 | 0 | race start: `RacerPlaceOnTrack`, floor, camera zone |
 | 1-3 | countdown and start: music (`MusicPlay`), camera preset 9 |
 | 4-6 | the start countdown: about 1 s each, all racers together, controls locked (+0x31C bit 24), sound and animation 16; seen live in batch 27 |
-| 7-11 | racing, one state per game mode: 7 VS, 8 VS TEAMS, 9 CHALLENGE (the demo, seen live), 10 TIME-TRIAL, 11 bonus round (batch 28); enter 0x800A3AD4 = the music-for-circuit path |
+| 7-11 | racing, one state per game mode: 7 VS, 8 VS TEAMS, 9 CHALLENGE (the demo, seen live), 10 TIME-TRIAL, 11 bonus round (batch 28); enter 0x800A3AD4 = `RaceGoStart` (`race-states.md`) |
 | 12-15 | attack states (events 7, 8, 13, 14; `AttackStart` and `RacerItemGive` send 13 -> 14); 12 and 13 end a running power-up first |
 | 16, 17 | respawn after a fall (events 10 and 9 from `RacerFallOut`) (animations 24 / 40, respawn helpers 0x800A2214, 0x800A2344) |
 | 18-20 | warp to a racing-line marker (`MarkerForDistance`), 20 gives an item back on exit |
 | 21-49, 53-55 | reactions: each ends the power-up, plays a reaction animation (15, 24, 25, 27, 36, 40...) and resets the move mode on exit |
 | 49 | stunned (`RacerStun`, event 36): still driving, cannot be knocked or targeted, effect 63 above the racer; back to racing when the effect ends |
-| 50-52 | event shots with camera preset 8: 50 after the respawn helper 0x800A2344 (event 42, then warp state 18), 51 and 52 from `RacerLapDone` / `RacerUpdate` (events 43, 44: lap or race finished) |
+| 50-52 | event shots with camera preset 8: 50 after the respawn helper 0x800A2344 (event 42, then warp state 18), 51 and 52 from `RacerLapDone` / `RacerUpdate` (events 43 / 44 = success / failure shots: states 51 winner, 52 loser, `race-states.md`) |
 | 56 | end of race |
 
 In the TWISTER capture the hit racers went through state 29 (PROJECT X: animation 24) and
@@ -526,7 +533,7 @@ calls the state's update function.
 | 9, 10 | 17, 16 respawn | `RacerFallOut` |
 | 11, 12 | 18, 19 warp | |
 | 15-41 | 21-49 reactions (15 -> 21, ..., 28 -> 36, 29 -> 38, 35 -> 48, 36 -> 49, 37 -> 33, 38-41 -> 44-47) | `RacerCollide` (17 -> 23), 0x800B9398 (46 -> 54), `RacerStun` (36 -> 49), ... |
-| 42-47 | 50-55 | respawn helper (42), `RacerLapDone` (43, 44), ... |
+| 42-47 | 50-55 | respawn helper (42), finish code (43 success -> 51, 44 failure -> 52, `race-states.md`), ... |
 
 Seen in the demo trace (batch 27): 9 -> 49 for a racer hit by the area of an attack, both
 attackers sent to 38 / 49 by each other's attack, and 49 back to 9 when the stun effect

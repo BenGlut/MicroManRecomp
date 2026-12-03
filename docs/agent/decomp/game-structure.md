@@ -38,7 +38,7 @@ Slot 0 loads at 0x80084B40, slot 1 at 0x800C1B60 (`aot/overlays.json`).
 - Racers: a table of 8 pointers at EXE data 0x800682C8 (0x800682C4 holds 8, the capacity);
   4 used in the demo. Each racer is a heap block of 0xDC4 bytes (one was 0xE50). Fields in
   `racer-struct.md`; +0 is the position (3 x s32), +0xC the previous position.
-- `RaceUpdate` calls `RacerUpdate(slot)` for each racer, then `RacerSetupAfterCreate`
+- `RaceUpdate` calls `RacerUpdate(slot)` for each racer, then `GhostStep`
   (0x800B78DC, name to revise) on `racers[slot]`.
 - Race context: a structure at GAME.BIN data 0x800BE434 used ~80 times; +0x8 points to a
   byte table at 0x800BDF78, +0xC to an entity table at 0x800BE098: 16-byte rows {u32 info,

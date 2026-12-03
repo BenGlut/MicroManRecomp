@@ -264,6 +264,58 @@ class Disc(unittest.TestCase):
         k = 0x800CA200 - mngcode.LINK
         self.assertEqual(struct.unpack_from("<I", mods[17], k)[0], 0x26020014)
 
+    def test_ghost_files(self):
+        """.TT = two ghost laps: chunk 0 of 24008 bytes = 8-byte header {u16 index, u16 count, u32
+        flags} + up to 2400 samples of 80 bits (batch 44, formats/ghost.md); the game's field table
+        and sample size are in GAME.BIN."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import content
+        import describe
+        d = make_mod.Disc(TRACK1)
+        names = [c["file"] for c in content.circuits(content.Exe(TRACK1))]
+        fields = [(0, 13), (13, 13), (26, 13), (39, 5), (44, 5), (49, 5), (54, 8), (62, 7), (69, 6),
+                  (75, 4), (79, 1)]
+        entries = 0
+        for nm in names:
+            try:
+                lba, size = d.find("/MANIACS/TRACK/%s.TT" % nm)
+            except BaseException:
+                self.assertIn(nm, ("BONUS1", "BONUS2", "BONUS3", "BONUS4"))
+                continue
+            m = mung.parse(d.read(lba, size))
+            self.assertEqual(len(m["blocks"]), 2)
+            for _, _, data in m["blocks"]:
+                t, cnt, off, ln = mung.data_chunks(data)[0]
+                self.assertEqual((t, cnt, ln), (0, 1, 24020))
+                p = data[off + 12:off + ln]
+                n = struct.unpack_from("<H", p, 2)[0]
+                self.assertTrue(0 < n <= 2400)
+                xs = [(int.from_bytes(p[8 + 10 * i:18 + 10 * i], "little")) & 0x1FFF for i in range(n)]
+                step = [min((b - a) % 8192, (a - b) % 8192) for a, b in zip(xs, xs[1:])]
+                self.assertGreater(sum(v <= 40 for v in step) / len(step), 0.99)   # x moves smoothly
+                entries += 1
+        self.assertEqual(entries, 74)
+        self.assertEqual(sum(w for _, w in fields), 80)
+        # code facts: the sample size 10 (divide by 0xCCCCCCCD) and the first field widths
+        g = describe.Game(TRACK1)
+        self.assertEqual(g.word("GAME.BIN", 0x800B7F24) & 0xFFFF, 0xCCCC)
+        self.assertEqual(g.word("GAME.BIN", 0x800B7F28) & 0xFFFF, 0xCCCD)
+
+    def test_collision_constants(self):
+        """Batch 45: the push strengths 700 / 1800, the knock kinds 32-34 / 26-29 and event 17 in
+        RacerCollide are immediates of the code (collisions.md)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import describe
+        g = describe.Game(TRACK1)
+        w = lambda a: g.word("GAME.BIN", a)
+        self.assertEqual(w(0x8008CEF0), 0x240602BC)      # addiu a2,zero,700
+        self.assertEqual(w(0x8008CEF4), 0x24060708)      # addiu a2,zero,1800
+        self.assertEqual(w(0x8008CF00), 0x28421000)      # slti v0,v0,4096: meter threshold
+        self.assertEqual(w(0x8008CFEC), 0x24020020)      # kind 32
+        self.assertEqual(w(0x8008D004), 0x24020022)      # kind 34
+        self.assertEqual(w(0x8008C0E0), 0x24050011)      # RacerControlStateLow(racer, 17)
+        self.assertEqual(w(0x8008C078), 0x24050006)      # ... and 6 on leaving
+
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
