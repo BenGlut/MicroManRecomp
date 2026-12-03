@@ -5570,16 +5570,6 @@ status = "guessed"
 note = "51 instructions; calls ProgressAnyCharacter x4"
 
 [[func]]
-pc = 0x800433D0
-name = "E_800433D0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; reads a0; calls ProgressGet(a3=2), ProgressGet, ProgressGet(a3=3); 2 loop(s); writes state+0x24"
-
-[[func]]
 pc = 0x80044A18
 name = "E_80044A18"
 segment = "EXE"
@@ -7610,16 +7600,6 @@ status = "guessed"
 note = "11 instructions; reads a1, a2, a3; calls 0x800892C4"
 
 [[func]]
-pc = 0x8008A710
-name = "FE_8008A710"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "62 instructions; reads a0, a1, a2, a3; calls 0x8002E720, 0x80052974(a0=239), 0x8002F860, 0x8004C82C(a1=&0x80084B94), 0x80088D10; writes 0x8008F496; stores a1+0xC"
-
-[[func]]
 pc = 0x8008A810
 name = "FE_8008A810"
 segment = "FRONTEND.BIN"
@@ -9138,36 +9118,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "37 instructions; calls 0x80088C94(a0=&0x80087644); 1 loop(s); reads 0x8008905C"
-
-[[func]]
-pc = 0x8008F030
-name = "ME_8008F030"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a1, a3; calls 0x80051F04(a1=484,a2=196); 1 switch(es) through a jump table; reads 0x80090C10, 0x80091004"
-
-[[func]]
-pc = 0x8008F168
-name = "ME_8008F168"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "100 instructions; calls 0x8002CF94(a0=9), 0x800433D0, SoundPlay(a2=6,a3=128,a0=&0x8009100C), 0x80033FF0(a0=2,a2=4096) x2, 0x80047788(a2=9,a3=1), SoundPlay(a2=8,a3=128,a0=&0x8009100C), 0x800478A4(a0=1); reads state+0x3A9, 0x80090C10"
-
-[[func]]
-pc = 0x800905A4
-name = "ME_800905A4"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0, a1, a2; 1 loop(s); stores a1+0x0=0"
 
 [[func]]
 pc = 0x800909AC
@@ -11440,16 +11390,6 @@ status = "guessed"
 note = "once within 1 s after GO (RacerUpdate 0x80098358): level 1 speed 35 percent, level 2 full, sound 20, voice 31/32; level 0 speed 0; gated by +0x320 bit 31 whose setter is unknown"
 
 [[func]]
-pc = 0x80097134
-name = "CameraSwingToZone"
-segment = "GAME.BIN"
-subsystem = "camera"
-level = "described"
-emit = false
-status = "guessed"
-note = "(ms, force) stores current preset target, duration and start time in 0x800BDD08..14 and cuts to zone preset 6 (blend not read)"
-
-[[func]]
 pc = 0x8009ADA4
 name = "HudFadeSet"
 segment = "GAME.BIN"
@@ -12380,16 +12320,6 @@ status = "guessed"
 note = "draws RACE RESULTS and one row per player"
 
 [[func]]
-pc = 0x800C4D84
-name = "ResultsLivesPanel"
-segment = "RESULTS.BIN"
-subsystem = "results"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws the LIVES panel (text 50) from the lives byte state +0x16"
-
-[[func]]
 pc = 0x8008E9EC
 name = "RacerAiControl"
 segment = "GAME.BIN"
@@ -13218,16 +13148,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "places and orients the circuit vehicle model (racer +0x2E8) from the locomotion: rider tilt axis copied, yaw only, animation 76/77 offsets, per-character offsets for locomotion 8 and 9"
-
-[[func]]
-pc = 0x80034DBC
-name = "RacerModelTilt"
-segment = "EXE"
-subsystem = "physics"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "builds the rider model up axis (roll from turn x speed, pitch per locomotion: jet-ski bow, skateboard slope); locomotion 2 also adds the slope to the speed; roll and pitch formulas not written out"
 
 [[func]]
 pc = 0x80039808
@@ -14628,3 +14548,303 @@ level = "described"
 emit = false
 status = "guessed"
 note = "contains the boot autoload state machine 0x8008E284: 0 probe, 1, 2, 3 SaveLoad(0x80065DBC, 1080) at 0x800875E0, then 4"
+
+[[func]]
+pc = 0x8008F608
+name = "MemoirsEntryPanel"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws entry n data sheet: SUBJECT n, NAME, AGE/WEIGHT/HEIGHT from 12 x 3 s16 at 0x80090F8C, body text 0x80090E9C[(n-1)*5+lang] wrapped at 37 chars, 14 lines per page, PLAY ENDING when 0x800433D0 is 1"
+
+[[func]]
+pc = 0x8008F2F8
+name = "MemoirsLetterPage"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry 0: draws the Dr. Minimizer journal page from one of 5 language pointer tables (0x80090C1C..0x80090E1C); | ends a page, ^ is a blank line; sets highest page word 0x80090C14"
+
+[[func]]
+pc = 0x80090104
+name = "MemoirsDraw"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "screen draw callback: cover rectangle fade for page changes (state 0x80090C16, +-24 per frame), then letter (entry 0) or panel + portrait (entry > 0)"
+
+[[func]]
+pc = 0x800902C0
+name = "MemoirsInput"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6"
+
+[[func]]
+pc = 0x800905A4
+name = "WordWrapLine"
+segment = "MEMOIRS.BIN"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(text, out, max): skips leading spaces, copies up to max chars to a line feed or the last space, returns the rest pointer or 0 at the end"
+
+[[func]]
+pc = 0x800906C8
+name = "MemoirsPageCount"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(entry) number of 14-line pages minus one, found by wrapping the text; 2 for the letter; may be one too many when lines are a multiple of 14 (?)"
+
+[[func]]
+pc = 0x8008FAB0
+name = "MemoirsPortraitDraw"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "guessed"
+note = "portrait and frame sprites of the selected entry (28-byte sprite records at +1456+28*entry, frame parts +420..+504, per-entry x y pairs); layout not decoded"
+
+[[func]]
+pc = 0x8008F030
+name = "MemoirsButtonIcon"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "guessed"
+note = "button icons by item kind 0-4 at x 372/400/420/464/484 y 196, brightness 250 highlighted else 140 or 80"
+
+[[func]]
+pc = 0x8008F168
+name = "MemoirsSelect"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "guessed"
+note = "selection handler: sounds 6/8, fade, ScriptRequest with the selected entry (return row 9); conditions not traced"
+
+[[func]]
+pc = 0x80090770
+name = "MemoirsSetup"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "guessed"
+note = "builds the screen: menu with 5 toggle items sharing the draw and input callbacks, cursor on item 3, fade, sound 3"
+
+[[func]]
+pc = 0x800433D0
+name = "CharacterEndingUnlocked"
+segment = "EXE"
+subsystem = "progress"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(c) 1 when, for some profile, circuits 28-31 show bit 0 of ProgressGet in mode 2, 0 or 3 with player 0 set to character c; restores the character; gates PLAY ENDING in MEMOIRS"
+
+[[func]]
+pc = 0x80034DBC
+name = "RacerModelTilt"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "roll += FixMul(FixMul(turn,speed)*settings[12] - roll, settings[13] growing or [14]); pitch += FixMul(FixMul(scale-speed,settings[15]) - pitch, settings[16] growing or [17]); pitch clamped +-3072 except states 1 and 3; jet-ski bow and skateboard slope as in locomotion.md"
+
+[[func]]
+pc = 0x80097134
+name = "CameraSwingToZone"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ms, force) saves the current target and screen offset in 0x800BDD14/20, duration 0x800BDD10, sentinel 0x7FFFFFFF at 0x800BDD0C, clock at 0x800BDD08, cuts to preset 6; the ease runs in 0x800969F0"
+
+[[func]]
+pc = 0x800969F0
+name = "CameraZoneAimBlend"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "zone preset aim for a view: after a swing stores new minus old target and screen offset, then aim = new - diff * ((end-now)/ms)^2 (quadratic ease-out) until the end time; called thrice by RaceViewCamera; target search 0x800276AC / 0x8008DB6C not read"
+
+[[func]]
+pc = 0x8008A834
+name = "FrontendSlotSelect"
+segment = "FRONTEND.BIN"
+subsystem = "menus"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "select callback of items 44-51: stores item-44 in 0x8008F7F8 (card slot being worked on) and copies word 0x8008E2AC to 0x8008F470"
+
+[[func]]
+pc = 0x8008A710
+name = "FrontendSlotRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menus"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw callback of items 44-51: hidden when 0x8002E720(slot) is 2, else label text 239 + 0x8002F860(slot) at y 56+16*visible rows (counter 0x8008F496)"
+
+[[func]]
+pc = 0x800C4D84
+name = "ResultsLivesPanel"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "CHALLENGE LIVES panel: frame sprites, text 50, lives sprite via 0x800C4BC8, tokens picked (state+0x19) and circuit pickup count (0x80065448) as digit sprites 672+28*d"
+
+[[func]]
+pc = 0x800C4BC8
+name = "ResultsLivesIconZoom"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "guessed"
+note = "(canvas, x, y) zoom-in of the lives sprite: scale 0x800C5378 +819 per 10 ms to 4096, scale matrix 0x8001A9A0, draw 0x80051818"
+
+[[func]]
+pc = 0x800C64A8
+name = "PreraceSceneHold"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "tick of states 1-3: stores in 0x800C8788 the 1-based first human whose controller 0x8002E8F4 reports 2; first call poses racers (z -819, animation 75 or 5); runs 0x800C3E34 and 0x800C3100 per racer; returns 1 when byte 0x800C8794 is 0xFF"
+
+[[func]]
+pc = 0x800C678C
+name = "PreraceScenePose"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "state 4 scene routine: animations 77 and 5, sound 4, VecScale and RacerModelOrient per racer, then StateMachineRequest(-1, 3)"
+
+[[func]]
+pc = 0x800C6D78
+name = "PreraceSceneNext"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "state 5 scene routine: per racer VecScale / RacerModelOrient, then StateMachineRequest(-1, 3)"
+
+[[func]]
+pc = 0x800C7098
+name = "PreraceSceneFinal"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "state 6 scene routine: camera preset 6 with 750 ms blend, four RacerSetPosition, animations 5/75, sounds 6 and 3; returns non-zero to hand over to the race"
+
+[[func]]
+pc = 0x800C5150
+name = "PreraceBackdrop"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "3-D backdrop: CameraMatrixSet, FixMul 256, two 0x8006319C and two PR_800C4AF0 calls, colour words at 0x800C1BF0"
+
+[[func]]
+pc = 0x800A4A60
+name = "Effect5Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw callback of effect 5 (table 0x800BE6A8 + 4*5 = 0x800BE6BC), the stun area of race object type 1; Sprite3D ring mesh, shape not decoded"
+
+[[func]]
+pc = 0x800A88DC
+name = "Effect4Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw callback of effect 4 (slot 0x800BE6B8); Sprite3D camera-relative quads; role of effect 4 unknown"
+
+[[func]]
+pc = 0x800A8F4C
+name = "Effect3Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw callback of effect 3 (slot 0x800BE6B4); Sprite3D camera-relative quads; role of effect 3 unknown"
+
+[[func]]
+pc = 0x800949B0
+name = "Effect36Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start callback of effect 36 (slot 0x800BE518, shared by DYNAMO and PROJECT X): colour tweens and a jump table"
+
+[[func]]
+pc = 0x80095440
+name = "Effect36Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw callback of effect 36 (slot 0x800BE738): 18 Sprite3DPoint with FixMul 2048 / 3547 and Atan2"
+
+[[func]]
+pc = 0x800A5F10
+name = "Effect64Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "draw callback of effect 64 (slot 0x800BE7A8), see power-ups.md"
+
+[[func]]
+pc = 0x800A99E4
+name = "Effect67Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "draw callback of effect 67 (slot 0x800BE7B4), see power-ups.md"

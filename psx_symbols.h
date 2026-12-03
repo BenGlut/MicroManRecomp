@@ -1452,7 +1452,7 @@
 #define PSX_FN_RacerSetPosition 0x80034B88u
 #define func_80034B88 RacerSetPosition  /* alias */
 
-/* confirmed: builds the rider model up axis (roll from turn x speed, pitch per locomotion: jet-ski bow, skateboard slope); locomotion 2 also adds the slope to the speed; roll and pitch formulas not written out */
+/* confirmed: roll += FixMul(FixMul(turn,speed)*settings[12] - roll, settings[13] growing or [14]); pitch += FixMul(FixMul(scale-speed,settings[15]) - pitch, settings[16] growing or [17]); pitch clamped +-3072 except states 1 and 3; jet-ski bow and skateboard slope as in locomotion.md */
 #define PSX_FN_RacerModelTilt 0x80034DBCu
 #define func_80034DBC RacerModelTilt  /* alias */
 
@@ -2020,9 +2020,9 @@
 #define PSX_FN_PlayerFailedObjective 0x800432F0u
 #define func_800432F0 PlayerFailedObjective  /* alias */
 
-/* guessed: 72 instructions; reads a0; calls ProgressGet(a3=2), ProgressGet, ProgressGet(a3=3); 2 loop(s); writes state+0x24 */
-#define PSX_FN_E_800433D0 0x800433D0u
-#define func_800433D0 E_800433D0  /* alias */
+/* confirmed: (c) 1 when, for some profile, circuits 28-31 show bit 0 of ProgressGet in mode 2, 0 or 3 with player 0 set to character c; restores the character; gates PLAY ENDING in MEMOIRS */
+#define PSX_FN_CharacterEndingUnlocked 0x800433D0u
+#define func_800433D0 CharacterEndingUnlocked  /* alias */
 
 /* confirmed: (feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2 */
 #define PSX_FN_ProfileFeatureEarned 0x800434F0u
@@ -3356,13 +3356,17 @@
 #define PSX_FN_FE_8008A6DC 0x8008A6DCu
 #define func_8008A6DC FE_8008A6DC  /* alias */
 
-/* guessed: 62 instructions; reads a0, a1, a2, a3; calls 0x8002E720, 0x80052974(a0=239), 0x8002F860, 0x8004C82C(a1=&0x80084B94), 0x80088D10; writes 0x8008F496; stores a1+0xC */
-#define PSX_FN_FE_8008A710 0x8008A710u
-#define func_8008A710 FE_8008A710  /* alias */
+/* guessed: draw callback of items 44-51: hidden when 0x8002E720(slot) is 2, else label text 239 + 0x8002F860(slot) at y 56+16*visible rows (counter 0x8008F496) */
+#define PSX_FN_FrontendSlotRowDraw 0x8008A710u
+#define func_8008A710 FrontendSlotRowDraw  /* alias */
 
 /* guessed: 9 instructions; calls 0x800890F4; writes 0x8008F496 */
 #define PSX_FN_FE_8008A810 0x8008A810u
 #define func_8008A810 FE_8008A810  /* alias */
+
+/* confirmed: select callback of items 44-51: stores item-44 in 0x8008F7F8 (card slot being worked on) and copies word 0x8008E2AC to 0x8008F470 */
+#define PSX_FN_FrontendSlotSelect 0x8008A834u
+#define func_8008A834 FrontendSlotSelect  /* alias */
 
 /* confirmed: confirm of the SELECT LANGUAGE items (also the idle timeout): sound, OptionsToWidgets, load sequence 0x8008E284 = 1, next screen = the memory card load prompt 0x8008E2C0 */
 #define PSX_FN_FrontendLanguageConfirm 0x8008A858u
@@ -3696,17 +3700,25 @@
 #define PSX_FN_RacerTurn 0x8008EFB0u
 #define func_8008EFB0 RacerTurn  /* alias */
 
-/* guessed: 76 instructions; reads a1, a3; calls 0x80051F04(a1=484,a2=196); 1 switch(es) through a jump table; reads 0x80090C10, 0x80091004 */
-#define PSX_FN_ME_8008F030 0x8008F030u
-#define func_8008F030 ME_8008F030  /* alias */
+/* guessed: button icons by item kind 0-4 at x 372/400/420/464/484 y 196, brightness 250 highlighted else 140 or 80 */
+#define PSX_FN_MemoirsButtonIcon 0x8008F030u
+#define func_8008F030 MemoirsButtonIcon  /* alias */
 
-/* guessed: 100 instructions; calls 0x8002CF94(a0=9), 0x800433D0, SoundPlay(a2=6,a3=128,a0=&0x8009100C), 0x80033FF0(a0=2,a2=4096) x2, 0x80047788(a2=9,a3=1), SoundPlay(a2=8,a3=128,a0=&0x8009100C), 0x800478A4(a0=1); reads state+0x3A9, 0x80090C10 */
-#define PSX_FN_ME_8008F168 0x8008F168u
-#define func_8008F168 ME_8008F168  /* alias */
+/* guessed: selection handler: sounds 6/8, fade, ScriptRequest with the selected entry (return row 9); conditions not traced */
+#define PSX_FN_MemoirsSelect 0x8008F168u
+#define func_8008F168 MemoirsSelect  /* alias */
+
+/* confirmed: entry 0: draws the Dr. Minimizer journal page from one of 5 language pointer tables (0x80090C1C..0x80090E1C); | ends a page, ^ is a blank line; sets highest page word 0x80090C14 */
+#define PSX_FN_MemoirsLetterPage 0x8008F2F8u
+#define func_8008F2F8 MemoirsLetterPage  /* alias */
 
 /* guessed: 83 instructions; reads a0, a1; calls 0x800540D0, 0x800519D4, 0x80051ED0(a2=16) x2, 0x80053780(a1=20); reads 0x80090878, 0x800A30D0 */
 #define PSX_FN_TS_8008F55C 0x8008F55Cu
 #define func_8008F55C TS_8008F55C  /* alias */
+
+/* confirmed: draws entry n data sheet: SUBJECT n, NAME, AGE/WEIGHT/HEIGHT from 12 x 3 s16 at 0x80090F8C, body text 0x80090E9C[(n-1)*5+lang] wrapped at 37 chars, 14 lines per page, PLAY ENDING when 0x800433D0 is 1 */
+#define PSX_FN_MemoirsEntryPanel 0x8008F608u
+#define func_8008F608 MemoirsEntryPanel  /* alias */
 
 /* guessed: 13 instructions; reads a0; calls 0x80055558, 0x8008F92C */
 #define PSX_FN_TS_8008F838 0x8008F838u
@@ -3740,6 +3752,10 @@
 #define PSX_FN_TS_8008FAAC 0x8008FAACu
 #define func_8008FAAC TS_8008FAAC  /* alias */
 
+/* guessed: portrait and frame sprites of the selected entry (28-byte sprite records at +1456+28*entry, frame parts +420..+504, per-entry x y pairs); layout not decoded */
+#define PSX_FN_MemoirsPortraitDraw 0x8008FAB0u
+#define func_8008FAB0 MemoirsPortraitDraw  /* alias */
+
 /* guessed: 37 instructions; calls 0x8008FC78(a0=&0x80084C9C); 1 loop(s); reads 0x80091824 */
 #define PSX_FN_TS_8008FB38 0x8008FB38u
 #define func_8008FB38 TS_8008FB38  /* alias */
@@ -3756,9 +3772,25 @@
 #define PSX_FN_TS_80090058 0x80090058u
 #define func_80090058 TS_80090058  /* alias */
 
-/* guessed: 25 instructions; reads a0, a1, a2; 1 loop(s); stores a1+0x0=0 */
-#define PSX_FN_ME_800905A4 0x800905A4u
-#define func_800905A4 ME_800905A4  /* alias */
+/* confirmed: screen draw callback: cover rectangle fade for page changes (state 0x80090C16, +-24 per frame), then letter (entry 0) or panel + portrait (entry > 0) */
+#define PSX_FN_MemoirsDraw 0x80090104u
+#define func_80090104 MemoirsDraw  /* alias */
+
+/* confirmed: pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6 */
+#define PSX_FN_MemoirsInput 0x800902C0u
+#define func_800902C0 MemoirsInput  /* alias */
+
+/* confirmed: (text, out, max): skips leading spaces, copies up to max chars to a line feed or the last space, returns the rest pointer or 0 at the end */
+#define PSX_FN_WordWrapLine 0x800905A4u
+#define func_800905A4 WordWrapLine  /* alias */
+
+/* confirmed: (entry) number of 14-line pages minus one, found by wrapping the text; 2 for the letter; may be one too many when lines are a multiple of 14 (?) */
+#define PSX_FN_MemoirsPageCount 0x800906C8u
+#define func_800906C8 MemoirsPageCount  /* alias */
+
+/* guessed: builds the screen: menu with 5 toggle items sharing the draw and input callbacks, cursor on item 3, fade, sound 3 */
+#define PSX_FN_MemoirsSetup 0x80090770u
+#define func_80090770 MemoirsSetup  /* alias */
 
 /* guessed: 38 instructions; reads a0, a1; calls 0x8002CF94(a0=9,a1=65535), 0x8002CF94(a0=9), 0x80053540, 0x80090770, 0x8003419C, 0x8006170C; reads 0x80090FD8 */
 #define PSX_FN_ME_800909AC 0x800909ACu
@@ -3924,6 +3956,14 @@
 #define PSX_FN_G_800948C4 0x800948C4u
 #define func_800948C4 G_800948C4  /* alias */
 
+/* guessed: start callback of effect 36 (slot 0x800BE518, shared by DYNAMO and PROJECT X): colour tweens and a jump table */
+#define PSX_FN_Effect36Start 0x800949B0u
+#define func_800949B0 Effect36Start  /* alias */
+
+/* guessed: draw callback of effect 36 (slot 0x800BE738): 18 Sprite3DPoint with FixMul 2048 / 3547 and Atan2 */
+#define PSX_FN_Effect36Draw 0x80095440u
+#define func_80095440 Effect36Draw  /* alias */
+
 /* guessed: 58 instructions; reads a1; calls 0x8003922C, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6), EffectObjectRelease */
 #define PSX_FN_G_80096390 0x80096390u
 #define func_80096390 G_80096390  /* alias */
@@ -3940,11 +3980,15 @@
 #define PSX_FN_G_800965E0 0x800965E0u
 #define func_800965E0 G_800965E0  /* alias */
 
+/* confirmed: zone preset aim for a view: after a swing stores new minus old target and screen offset, then aim = new - diff * ((end-now)/ms)^2 (quadratic ease-out) until the end time; called thrice by RaceViewCamera; target search 0x800276AC / 0x8008DB6C not read */
+#define PSX_FN_CameraZoneAimBlend 0x800969F0u
+#define func_800969F0 CameraZoneAimBlend  /* alias */
+
 /* confirmed: per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md) */
 #define PSX_FN_RaceViewCamera 0x80096D08u
 #define func_80096D08 RaceViewCamera  /* alias */
 
-/* guessed: (ms, force) stores current preset target, duration and start time in 0x800BDD08..14 and cuts to zone preset 6 (blend not read) */
+/* confirmed: (ms, force) saves the current target and screen offset in 0x800BDD14/20, duration 0x800BDD10, sentinel 0x7FFFFFFF at 0x800BDD0C, clock at 0x800BDD08, cuts to preset 6; the ease runs in 0x800969F0 */
 #define PSX_FN_CameraSwingToZone 0x80097134u
 #define func_80097134 CameraSwingToZone  /* alias */
 
@@ -4384,6 +4428,10 @@
 #define PSX_FN_MusicPlayMusic2Ch0 0x800A49A4u
 #define func_800A49A4 MusicPlayMusic2Ch0  /* alias */
 
+/* confirmed: draw callback of effect 5 (table 0x800BE6A8 + 4*5 = 0x800BE6BC), the stun area of race object type 1; Sprite3D ring mesh, shape not decoded */
+#define PSX_FN_Effect5Draw 0x800A4A60u
+#define func_800A4A60 Effect5Draw  /* alias */
+
 /* guessed: 89 instructions; reads a0, a1, a2, a3 */
 #define PSX_FN_G_800A565C 0x800A565Cu
 #define func_800A565C G_800A565C  /* alias */
@@ -4395,6 +4443,10 @@
 /* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
 #define PSX_FN_G_800A5BB4 0x800A5BB4u
 #define func_800A5BB4 G_800A5BB4  /* alias */
+
+/* confirmed: draw callback of effect 64 (slot 0x800BE7A8), see power-ups.md */
+#define PSX_FN_Effect64Draw 0x800A5F10u
+#define func_800A5F10 Effect64Draw  /* alias */
 
 /* guessed: effect 63 start: particles (type 3, 30) and a colour tween */
 #define PSX_FN_StunEffectStart 0x800A7088u
@@ -4431,6 +4483,18 @@
 /* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
 #define PSX_FN_G_800A8764 0x800A8764u
 #define func_800A8764 G_800A8764  /* alias */
+
+/* guessed: draw callback of effect 4 (slot 0x800BE6B8); Sprite3D camera-relative quads; role of effect 4 unknown */
+#define PSX_FN_Effect4Draw 0x800A88DCu
+#define func_800A88DC Effect4Draw  /* alias */
+
+/* guessed: draw callback of effect 3 (slot 0x800BE6B4); Sprite3D camera-relative quads; role of effect 3 unknown */
+#define PSX_FN_Effect3Draw 0x800A8F4Cu
+#define func_800A8F4C Effect3Draw  /* alias */
+
+/* confirmed: draw callback of effect 67 (slot 0x800BE7B4), see power-ups.md */
+#define PSX_FN_Effect67Draw 0x800A99E4u
+#define func_800A99E4 Effect67Draw  /* alias */
 
 /* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
 #define PSX_FN_RacerEffectAttach 0x800AB908u
@@ -5824,9 +5888,33 @@
 #define PSX_FN_RS_800C4B50 0x800C4B50u
 #define func_800C4B50 RS_800C4B50  /* alias */
 
-/* guessed: draws the LIVES panel (text 50) from the lives byte state +0x16 */
+/* guessed: (canvas, x, y) zoom-in of the lives sprite: scale 0x800C5378 +819 per 10 ms to 4096, scale matrix 0x8001A9A0, draw 0x80051818 */
+#define PSX_FN_ResultsLivesIconZoom 0x800C4BC8u
+#define func_800C4BC8 ResultsLivesIconZoom  /* alias */
+
+/* confirmed: CHALLENGE LIVES panel: frame sprites, text 50, lives sprite via 0x800C4BC8, tokens picked (state+0x19) and circuit pickup count (0x80065448) as digit sprites 672+28*d */
 #define PSX_FN_ResultsLivesPanel 0x800C4D84u
 #define func_800C4D84 ResultsLivesPanel  /* alias */
+
+/* guessed: 3-D backdrop: CameraMatrixSet, FixMul 256, two 0x8006319C and two PR_800C4AF0 calls, colour words at 0x800C1BF0 */
+#define PSX_FN_PreraceBackdrop 0x800C5150u
+#define func_800C5150 PreraceBackdrop  /* alias */
+
+/* guessed: tick of states 1-3: stores in 0x800C8788 the 1-based first human whose controller 0x8002E8F4 reports 2; first call poses racers (z -819, animation 75 or 5); runs 0x800C3E34 and 0x800C3100 per racer; returns 1 when byte 0x800C8794 is 0xFF */
+#define PSX_FN_PreraceSceneHold 0x800C64A8u
+#define func_800C64A8 PreraceSceneHold  /* alias */
+
+/* guessed: state 4 scene routine: animations 77 and 5, sound 4, VecScale and RacerModelOrient per racer, then StateMachineRequest(-1, 3) */
+#define PSX_FN_PreraceScenePose 0x800C678Cu
+#define func_800C678C PreraceScenePose  /* alias */
+
+/* guessed: state 5 scene routine: per racer VecScale / RacerModelOrient, then StateMachineRequest(-1, 3) */
+#define PSX_FN_PreraceSceneNext 0x800C6D78u
+#define func_800C6D78 PreraceSceneNext  /* alias */
+
+/* guessed: state 6 scene routine: camera preset 6 with 750 ms blend, four RacerSetPosition, animations 5/75, sounds 6 and 3; returns non-zero to hand over to the race */
+#define PSX_FN_PreraceSceneFinal 0x800C7098u
+#define func_800C7098 PreraceSceneFinal  /* alias */
 
 /* guessed: common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar */
 #define PSX_FN_PreraceDrawScene 0x800C7CDCu
