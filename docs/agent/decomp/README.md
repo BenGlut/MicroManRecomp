@@ -93,6 +93,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 35 | Race flow: start, fly-by, countdown, the racing state of each mode (7-9 identical code, 10 time trial, 11 bonus round with 60/50/40 s limits), fall/respawn/warp, VS knock-out scoring, end of race; handler fields corrected (+4 runs every tick, +8 in the draw pass) (`race-states.md`) | 1317 named, 404 understood (21.6%) |
 | 36 | Power-up types 0 (giant stomp (?): flattens racers, fall reason 8) and 2 (head-only form throwing a blast wave (?): fall reason 10), effects 60-67 (`power-ups.md`) | 1273 named, 342 understood |
 | 37 | Character selection: `CharacterOpen` lock test (one `slti` opens all 12), cursor, joining, VS TEAMS rules, AI opponent choice (`charsel.md`) | 1303 named, 365 understood |
+| 39 | Race HUD: one HUD function per game mode, corner panels per racer slot (no split screen), charge pips, lap counter, timer, CHALLENGE rank list, target brackets, what a widescreen HUD must move (`hud.md`); the second model of power-ups 0 / 2 is the circuit's vehicle from `VEHICLES.MNG` (`power-ups.md`) | 1324 named, 419 understood (22.4%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,

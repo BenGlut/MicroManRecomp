@@ -2120,9 +2120,9 @@
 #define PSX_FN_SoundVoiceState 0x80046800u
 #define func_80046800 SoundVoiceState  /* alias */
 
-/* guessed: 66 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80063FA8); reads 0x80063F9C, 0x80063F9F, 0x80063FA0, 0x80063FA3, 0x80063FA4; writes 0x800791B0, 0x800791B3, 0x800791B4, 0x800791B7, 0x800791B8 */
-#define PSX_FN_E_8004681C 0x8004681Cu
-#define func_8004681C E_8004681C  /* alias */
+/* guessed: (ms, buffer): turns a millisecond time into display text, used by every HUD time function (digit layout not read) */
+#define PSX_FN_FormatTime 0x8004681Cu
+#define func_8004681C FormatTime  /* alias */
 
 /* guessed: 97 instructions; reads a0, a1; calls 0x8004D0CC; 3 loop(s); reads 0x8006883C; stores a0+0x0, a0+0x4 */
 #define PSX_FN_E_80046DCC 0x80046DCCu
@@ -2212,6 +2212,10 @@
 #define PSX_FN_E_80048AE8 0x80048AE8u
 #define func_80048AE8 E_80048AE8  /* alias */
 
+/* guessed: builds the GPU rectangle packet for a sprite descriptor and colour word into the primitive buffer */
+#define PSX_FN_SpritePacketBuild 0x80048B58u
+#define func_80048B58 SpritePacketBuild  /* alias */
+
 /* confirmed: (matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md) */
 #define PSX_FN_RotMatrixYXZ 0x80048FACu
 #define func_80048FAC RotMatrixYXZ  /* alias */
@@ -2251,6 +2255,14 @@
 /* guessed: SYSTEM.CNF / EXE entry PC (probe seed) */
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
+
+/* confirmed: (sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58 */
+#define PSX_FN_SpriteDraw2D 0x80051ED0u
+#define func_80051ED0 SpriteDraw2D  /* alias */
+
+/* confirmed: pointer to text number id of the current language (text table at 0x80010000 is the source) */
+#define PSX_FN_TextGet 0x80052974u
+#define func_80052974 TextGet  /* alias */
 
 /* confirmed: (ctx, slot, event, priority) refused if priority is below the queued one; event 1 queues the previous state (bits 0-6), event 2 the current one again, other events go through the rule list ctx+8 ({u8 event, from state, from group, to state}, 255 = any, -1 ends) and queue the target state with the priority */
 #define PSX_FN_StateSlotEvent 0x80052B7Cu
@@ -2315,6 +2327,10 @@
 /* confirmed: calls every slot state record field +8 (the draw handler) from RaceDraw */
 #define PSX_FN_StateMachineDrawAll 0x800536D4u
 #define func_800536D4 StateMachineDrawAll  /* alias */
+
+/* confirmed: (x, y, string, font*, colour*, flags): draws a string; flags high nibble vertical anchor, low nibble horizontal rule */
+#define PSX_FN_DrawText 0x80053780u
+#define func_80053780 DrawText  /* alias */
 
 /* guessed: non-team modes: gives each human with +0x34 == 0 the first unused number (role of the number later overwritten by RaceSetup (?)) */
 #define PSX_FN_CharselAssignIds 0x80084C20u
@@ -2488,9 +2504,9 @@
 #define PSX_FN_IN_80085E40 0x80085E40u
 #define func_80085E40 IN_80085E40  /* alias */
 
-/* guessed: per-racer HUD routine for mode 4 bonus round, picked by the RaceViewDraw jump table */
-#define PSX_FN_HudDrawBonus 0x80085EC8u
-#define func_80085EC8 HudDrawBonus  /* alias */
+/* confirmed: mode 4 HUD: TIME label and time left, token icon with collected and total counts */
+#define PSX_FN_HudBonusRound 0x80085EC8u
+#define func_80085EC8 HudBonusRound  /* alias */
 
 /* guessed: 36 instructions; reads a0, a1; calls 0x8008604C; reads 0x80088410, 0x80088414, 0x80088418, 0x80088440, 0x80088448 */
 #define PSX_FN_IN_80085F30 0x80085F30u
@@ -2528,13 +2544,17 @@
 #define PSX_FN_State11Exit 0x80086274u
 #define func_80086274 State11Exit  /* alias */
 
+/* confirmed: one row of the CHALLENGE rank list: backing strip, portrait, rank sprite, finish time when done; returns the next y */
+#define PSX_FN_HudRankRow 0x80086308u
+#define func_80086308 HudRankRow  /* alias */
+
 /* guessed: draws the fixed frames, title and footers of the screen */
 #define PSX_FN_CharselDrawFrame 0x80086344u
 #define func_80086344 CharselDrawFrame  /* alias */
 
-/* guessed: per-racer HUD routine for mode 2 CHALLENGE, picked by the RaceViewDraw jump table */
-#define PSX_FN_HudDrawChallenge 0x80086570u
-#define func_80086570 HudDrawChallenge  /* alias */
+/* confirmed: mode 2 HUD: lap counter and race time of racer 0, rank list on the right (HudRankRow), racer 0 panel at (14 210) */
+#define PSX_FN_HudChallenge 0x80086570u
+#define func_80086570 HudChallenge  /* alias */
 
 /* guessed: 79 instructions; calls 0x800992D0, 0x80099440(a2=17), 0x80086308(a2=26), 0x80098E64(a2=210,a3=1); 2 loop(s); reads state+0x4, racers[] */
 #define PSX_FN_G_80086580 0x80086580u
@@ -3564,9 +3584,17 @@
 #define PSX_FN_G_80098A90 0x80098A90u
 #define func_80098A90 G_80098A90  /* alias */
 
-/* guessed: 92 instructions; reads a0; calls 0x80051ED0(a2=22), 0x80051ED0(a2=23), 0x80053780(a1=61), 0x80053780(a1=62); reads state+0x4, 0x80079258, 0x800BDE60, 0x800C1162, 0x800C1200 */
-#define PSX_FN_G_800992D0 0x800992D0u
-#define func_800992D0 G_800992D0  /* alias */
+/* confirmed: racer panel: portrait 47+character, frame sprite by item bits 11-12 19 21-23, attack level sprite 16+level, charge pips (bits 0-3) */
+#define PSX_FN_HudRacerPanel 0x80098E64u
+#define func_80098E64 HudRacerPanel  /* alias */
+
+/* confirmed: draws LAP and numeral sprite 75+lap index from racer +0x259 (laps left) and state bits 21-24; skipped when +0x259 is 15 */
+#define PSX_FN_HudLapCounter 0x800992D0u
+#define func_800992D0 HudLapCounter  /* alias */
+
+/* confirmed: (racer, y, flags): running race or lap time (TT: lap time +0x238 / +0x23C, else clock 2 or finish time +0x248) drawn with shadow left or right */
+#define PSX_FN_HudRaceTime 0x80099440u
+#define func_80099440 HudRaceTime  /* alias */
 
 /* guessed: 52 instructions; calls 0x80053360(a0=&0x800BE434) x2, FeatureOn(a0=3), 0x80099614(a0=&0x800BE434), 0x800A2214(a0=&0x800BE434), 0x800A2E20, 0x8003419C, 0x800341AC, 0x800271F0(a0=1); writes 0x800BDD58 */
 #define PSX_FN_G_80099930 0x80099930u
@@ -3580,9 +3608,13 @@
 #define PSX_FN_HudDrawMode0Case 0x80099B24u
 #define func_80099B24 HudDrawMode0Case  /* alias */
 
-/* guessed: 57 instructions; reads a0; reads state+0x4, 0x800C1162 */
-#define PSX_FN_G_8009A638 0x8009A638u
-#define func_8009A638 G_8009A638  /* alias */
+/* guessed: loops the pickup records (0x80065444) and draws a camera-facing sprite per pickup with SpriteDraw3D, pulsing colours */
+#define PSX_FN_PickupsDraw 0x80099CE4u
+#define func_80099CE4 PickupsDraw  /* alias */
+
+/* confirmed: (slot, x*, y*, left*): corner of a racer panel from tables 0x800BDDF4 (VS) / 0x800BDE14 (TEAMS), scaled by screen size and slid by the HUD tween */
+#define PSX_FN_HudPanelPosition 0x8009A638u
+#define func_8009A638 HudPanelPosition  /* alias */
 
 /* guessed: 16 instructions; calls 0x8003C570(a0=&0x80068A80); reads 0x800BDDA0; writes 0x800BDDB4 */
 #define PSX_FN_G_8009A93C 0x8009A93Cu
@@ -3600,25 +3632,25 @@
 #define PSX_FN_G_8009A9EC 0x8009A9ECu
 #define func_8009A9EC G_8009A9EC  /* alias */
 
-/* guessed: 34 instructions; reads a0, a1, a2, a3; calls 0x80053780 x2 */
-#define PSX_FN_G_8009AA20 0x8009AA20u
-#define func_8009AA20 G_8009AA20  /* alias */
+/* confirmed: draws a text white (0x82FFFFFF) and again at +1 +1 dark (0x83202020) */
+#define PSX_FN_HudTextShadow 0x8009AA20u
+#define func_8009AA20 HudTextShadow  /* alias */
 
-/* guessed: 31 instructions; reads a0, a1, a2; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C) */
-#define PSX_FN_G_8009AAA8 0x8009AAA8u
-#define func_8009AAA8 G_8009AAA8  /* alias */
+/* confirmed: same drop-shadow pair for a sprite; returns y plus sprite height plus 1 */
+#define PSX_FN_HudSpriteShadow 0x8009AAA8u
+#define func_8009AAA8 HudSpriteShadow  /* alias */
 
-/* guessed: 43 instructions; reads a0, a2, a3; calls 0x80098A90, 0x80098BC4; reads state+0x4 */
-#define PSX_FN_G_8009AB24 0x8009AB24u
-#define func_8009AB24 G_8009AB24  /* alias */
+/* guessed: chooses the panel frame: 0x80098A90 for two racers slot 0, else 0x80098BC4; passes the two score bytes */
+#define PSX_FN_HudPanelBackground 0x8009AB24u
+#define func_8009AB24 HudPanelBackground  /* alias */
 
-/* guessed: 79 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8004681C, 0x8005437C, 0x80053780 x2; reads 0x80079258, 0x800C1162, 0x800C1200, 0x800C1204 */
-#define PSX_FN_G_8009ABD0 0x8009ABD0u
-#define func_8009ABD0 G_8009ABD0  /* alias */
+/* confirmed: (ms, y, buffer, flags): formats a time with 0x8004681C and draws it with a shadow, left at 32 or right at 480 plus the slide */
+#define PSX_FN_HudDrawTime 0x8009ABD0u
+#define func_8009ABD0 HudDrawTime  /* alias */
 
-/* guessed: 38 instructions; reads a0; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C); reads 0x80079258, 0x800BDE60, 0x800C1162 */
-#define PSX_FN_G_8009AD0C 0x8009AD0Cu
-#define func_8009AD0C G_8009AD0C  /* alias */
+/* confirmed: draws sprite 190 (OSD sheet +5320) with shadow at x 488 plus the slide */
+#define PSX_FN_HudClockIcon 0x8009AD0Cu
+#define func_8009AD0C HudClockIcon  /* alias */
 
 /* confirmed: HUD alpha tween 0x800C1158: 0 = 2048, 1 = 0, 2 = fade 2048 to 0 in 1 s, 3 = fade 0 to 2048 */
 #define PSX_FN_HudFadeSet 0x8009ADA4u
@@ -3644,9 +3676,13 @@
 #define PSX_FN_G_8009AFE4 0x8009AFE4u
 #define func_8009AFE4 G_8009AFE4  /* alias */
 
-/* guessed: 77 instructions; reads a0, a1; calls 0x80054178, 0x800540D0, 0x80053780, 0x8002CAB4; reads 0x80079258, 0x8007925A, 0x800BDE60, 0x800C1200 */
-#define PSX_FN_G_8009B040 0x8009B040u
-#define func_8009B040 G_8009B040  /* alias */
+/* confirmed: empty function called at the end of RaceViewDraw */
+#define PSX_FN_HudNop 0x8009B034u
+#define func_8009B034 HudNop  /* alias */
+
+/* confirmed: (text, flag): framed box (sprite 59) centred horizontally at 0.8 of the height with the text inside */
+#define PSX_FN_HudMessageBanner 0x8009B040u
+#define func_8009B040 HudMessageBanner  /* alias */
 
 /* confirmed: state 1 tick: starts loading OSD.MNG (and DEMOLOGO.MNG in demo), 255 to 0 tween of 500 ms, racers fade value from the tween; when load reports 3 and tween is 0 unpacks into 0x800BDE3C (sprites +16, sounds +24) and sends event 0 to all slots */
 #define PSX_FN_State1Enter 0x8009B174u
@@ -3711,6 +3747,10 @@
 /* guessed: 91 instructions; calls 0x8003AD3C, 0x8003AC74, 0x8006232C x7, 0x8004A35C(a0=&0x800C1208), 0x8009ADA4(a0=&0x800C1208), 0x80045D30, 0x80045EE4, SoundPlay(a2=17,a3=128); reads 0x800BDE68, 0x800BDED0, 0x800C1208, 0x800C1209, 0x800C120A, 0x800C120B, 0x800C120E, 0x800C120F; writes state+0x39F, state+0x3A8, state+0x3AB, state+0x3AC, state+0x3AD, state+0x3AE, 0x800BDE98, 0x800BDE9C ... */
 #define PSX_FN_G_8009D644 0x8009D644u
 #define func_8009D644 G_8009D644  /* alias */
+
+/* guessed: pause screen draw: frozen world, pickups overlay, PLAYER text 51 and the pause menu */
+#define PSX_FN_PauseScreenDraw 0x8009DAE4u
+#define func_8009DAE4 PauseScreenDraw  /* alias */
 
 /* guessed: 33 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); writes 0x800BDED4 */
 #define PSX_FN_G_8009DDDC 0x8009DDDCu
@@ -4736,9 +4776,9 @@
 #define PSX_FN_TargetMarksAge 0x800B7210u
 #define func_800B7210 TargetMarksAge  /* alias */
 
-/* guessed: per-racer HUD routine for mode 3 TIME-TRIAL, picked by the RaceViewDraw jump table */
-#define PSX_FN_HudDrawTimeTrial 0x800B72B8u
-#define func_800B72B8 HudDrawTimeTrial  /* alias */
+/* confirmed: mode 3 HUD: lap counter, running lap time, list of lap times, target and record rows */
+#define PSX_FN_HudTimeTrial 0x800B72B8u
+#define func_800B72B8 HudTimeTrial  /* alias */
 
 /* confirmed: state 10 TIME-TRIAL tick: RaceGoStart; sets +0x31C bits 19, 20, 21, 22 (always targetable, not knockable); no pickups bit, no targeting timer */
 #define PSX_FN_State10Enter 0x800B754Cu
@@ -4780,9 +4820,9 @@
 #define PSX_FN_G_800B7F6C 0x800B7F6Cu
 #define func_800B7F6C G_800B7F6C  /* alias */
 
-/* guessed: per-racer HUD routine for mode 0 VS, picked by the RaceViewDraw jump table 0x800854F0 */
-#define PSX_FN_HudDrawVs 0x800B8060u
-#define func_800B8060 HudDrawVs  /* alias */
+/* confirmed: mode 0 HUD: for each racer panel position, panel background and HudRacerPanel; with 2 racers also the lap counter */
+#define PSX_FN_HudVs 0x800B8060u
+#define func_800B8060 HudVs  /* alias */
 
 /* confirmed: states 7 VS and 8 TEAMS tick: first racer RaceGoStart; first tick sets +0x31C bits 18, 19, 21, 22 and +0x320 bit 17 (knockable, wall-hit, push zones, pickups); RacerTargetableUpdate every tick; code identical to State9 */
 #define PSX_FN_State7_8Enter 0x800B815Cu
@@ -4796,9 +4836,9 @@
 #define PSX_FN_State7_8Exit 0x800B8238u
 #define func_800B8238 State7_8Exit  /* alias */
 
-/* guessed: per-racer HUD routine for mode 1 VS TEAMS, picked by the RaceViewDraw jump table */
-#define PSX_FN_HudDrawTeams 0x800B82C8u
-#define func_800B82C8 HudDrawTeams  /* alias */
+/* confirmed: mode 1 HUD: same as HudVs ordered by team (state +0x2C) with per-slot y offsets from 0x800BF9C0/0x800BF9C4 */
+#define PSX_FN_HudVsTeams 0x800B82C8u
+#define func_800B82C8 HudVsTeams  /* alias */
 
 /* guessed: 53 instructions; reads a0; calls ObjectAlloc(a0=13,a1=176), 0x800253A4(a0=12), FixDiv(a1=30), 0x800B8798; writes 0x800702E0 */
 #define PSX_FN_G_800B86C4 0x800B86C4u

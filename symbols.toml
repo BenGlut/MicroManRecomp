@@ -6484,16 +6484,6 @@ status = "guessed"
 note = "51 instructions; reads a0, a1, a2, a3; calls 0x80054CDC"
 
 [[func]]
-pc = 0x8004681C
-name = "E_8004681C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80063FA8); reads 0x80063F9C, 0x80063F9F, 0x80063FA0, 0x80063FA3, 0x80063FA4; writes 0x800791B0, 0x800791B3, 0x800791B4, 0x800791B7, 0x800791B8"
-
-[[func]]
 pc = 0x80046DCC
 name = "E_80046DCC"
 segment = "EXE"
@@ -6994,16 +6984,6 @@ status = "guessed"
 note = "77 instructions; reads a0, a1, a2; calls 0x80098878(a1=&0x800BDD5C); reads 0x80079258, 0x8007925A, 0x800BDD60, 0x800BDD62, 0x800BDE60, 0x800C1162; writes 0x800C1168, 0x800C116A, 0x800C116C, 0x800C116E, 0x800C1170, 0x800C1172, 0x800C1174, 0x800C1176 ..."
 
 [[func]]
-pc = 0x800992D0
-name = "G_800992D0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "92 instructions; reads a0; calls 0x80051ED0(a2=22), 0x80051ED0(a2=23), 0x80053780(a1=61), 0x80053780(a1=62); reads state+0x4, 0x80079258, 0x800BDE60, 0x800C1162, 0x800C1200"
-
-[[func]]
 pc = 0x80099930
 name = "G_80099930"
 segment = "GAME.BIN"
@@ -7012,16 +6992,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "52 instructions; calls 0x80053360(a0=&0x800BE434) x2, FeatureOn(a0=3), 0x80099614(a0=&0x800BE434), 0x800A2214(a0=&0x800BE434), 0x800A2E20, 0x8003419C, 0x800341AC, 0x800271F0(a0=1); writes 0x800BDD58"
-
-[[func]]
-pc = 0x8009A638
-name = "G_8009A638"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "57 instructions; reads a0; reads state+0x4, 0x800C1162"
 
 [[func]]
 pc = 0x8009A93C
@@ -7054,56 +7024,6 @@ status = "guessed"
 note = "9 instructions; reads a0; writes 0x800BDD58"
 
 [[func]]
-pc = 0x8009AA20
-name = "G_8009AA20"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0, a1, a2, a3; calls 0x80053780 x2"
-
-[[func]]
-pc = 0x8009AAA8
-name = "G_8009AAA8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a1, a2; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C)"
-
-[[func]]
-pc = 0x8009AB24
-name = "G_8009AB24"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; reads a0, a2, a3; calls 0x80098A90, 0x80098BC4; reads state+0x4"
-
-[[func]]
-pc = 0x8009ABD0
-name = "G_8009ABD0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "79 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8004681C, 0x8005437C, 0x80053780 x2; reads 0x80079258, 0x800C1162, 0x800C1200, 0x800C1204"
-
-[[func]]
-pc = 0x8009AD0C
-name = "G_8009AD0C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C); reads 0x80079258, 0x800BDE60, 0x800C1162"
-
-[[func]]
 pc = 0x8009AE54
 name = "G_8009AE54"
 segment = "GAME.BIN"
@@ -7132,16 +7052,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "13 instructions; reads a0, a1; reads 0x800BDE60"
-
-[[func]]
-pc = 0x8009B040
-name = "G_8009B040"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "77 instructions; reads a0, a1; calls 0x80054178, 0x800540D0, 0x80053780, 0x8002CAB4; reads 0x80079258, 0x8007925A, 0x800BDE60, 0x800C1200"
 
 [[func]]
 pc = 0x8009C264
@@ -13274,56 +13184,6 @@ status = "guessed"
 note = "RaceViewDraw jump-table case calling per-mode HUD routines 0x800B8060, 0x800B82C8, 0x80086570, 0x800B72B8, 0x80085EC8 for modes 0-4"
 
 [[func]]
-pc = 0x800B8060
-name = "HudDrawVs"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "per-racer HUD routine for mode 0 VS, picked by the RaceViewDraw jump table 0x800854F0"
-
-[[func]]
-pc = 0x800B82C8
-name = "HudDrawTeams"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "per-racer HUD routine for mode 1 VS TEAMS, picked by the RaceViewDraw jump table"
-
-[[func]]
-pc = 0x80086570
-name = "HudDrawChallenge"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "per-racer HUD routine for mode 2 CHALLENGE, picked by the RaceViewDraw jump table"
-
-[[func]]
-pc = 0x800B72B8
-name = "HudDrawTimeTrial"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "per-racer HUD routine for mode 3 TIME-TRIAL, picked by the RaceViewDraw jump table"
-
-[[func]]
-pc = 0x80085EC8
-name = "HudDrawBonus"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "per-racer HUD routine for mode 4 bonus round, picked by the RaceViewDraw jump table"
-
-[[func]]
 pc = 0x8004A5A0
 name = "ClockNow"
 segment = "EXE"
@@ -13412,3 +13272,243 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "transition step from RaceDraw: calls the old state exit (record +12) and switches queued requests"
+
+[[func]]
+pc = 0x800B8060
+name = "HudVs"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode 0 HUD: for each racer panel position, panel background and HudRacerPanel; with 2 racers also the lap counter"
+
+[[func]]
+pc = 0x800B82C8
+name = "HudVsTeams"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode 1 HUD: same as HudVs ordered by team (state +0x2C) with per-slot y offsets from 0x800BF9C0/0x800BF9C4"
+
+[[func]]
+pc = 0x80086570
+name = "HudChallenge"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode 2 HUD: lap counter and race time of racer 0, rank list on the right (HudRankRow), racer 0 panel at (14 210)"
+
+[[func]]
+pc = 0x800B72B8
+name = "HudTimeTrial"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode 3 HUD: lap counter, running lap time, list of lap times, target and record rows"
+
+[[func]]
+pc = 0x80085EC8
+name = "HudBonusRound"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode 4 HUD: TIME label and time left, token icon with collected and total counts"
+
+[[func]]
+pc = 0x8009A638
+name = "HudPanelPosition"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, x*, y*, left*): corner of a racer panel from tables 0x800BDDF4 (VS) / 0x800BDE14 (TEAMS), scaled by screen size and slid by the HUD tween"
+
+[[func]]
+pc = 0x8009AB24
+name = "HudPanelBackground"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "chooses the panel frame: 0x80098A90 for two racers slot 0, else 0x80098BC4; passes the two score bytes"
+
+[[func]]
+pc = 0x80098E64
+name = "HudRacerPanel"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "racer panel: portrait 47+character, frame sprite by item bits 11-12 19 21-23, attack level sprite 16+level, charge pips (bits 0-3)"
+
+[[func]]
+pc = 0x800992D0
+name = "HudLapCounter"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws LAP and numeral sprite 75+lap index from racer +0x259 (laps left) and state bits 21-24; skipped when +0x259 is 15"
+
+[[func]]
+pc = 0x80099440
+name = "HudRaceTime"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, y, flags): running race or lap time (TT: lap time +0x238 / +0x23C, else clock 2 or finish time +0x248) drawn with shadow left or right"
+
+[[func]]
+pc = 0x8009ABD0
+name = "HudDrawTime"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ms, y, buffer, flags): formats a time with 0x8004681C and draws it with a shadow, left at 32 or right at 480 plus the slide"
+
+[[func]]
+pc = 0x8009AA20
+name = "HudTextShadow"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws a text white (0x82FFFFFF) and again at +1 +1 dark (0x83202020)"
+
+[[func]]
+pc = 0x8009AAA8
+name = "HudSpriteShadow"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same drop-shadow pair for a sprite; returns y plus sprite height plus 1"
+
+[[func]]
+pc = 0x8009AD0C
+name = "HudClockIcon"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "confirmed"
+note = "draws sprite 190 (OSD sheet +5320) with shadow at x 488 plus the slide"
+
+[[func]]
+pc = 0x80086308
+name = "HudRankRow"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one row of the CHALLENGE rank list: backing strip, portrait, rank sprite, finish time when done; returns the next y"
+
+[[func]]
+pc = 0x8009B040
+name = "HudMessageBanner"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(text, flag): framed box (sprite 59) centred horizontally at 0.8 of the height with the text inside"
+
+[[func]]
+pc = 0x80099CE4
+name = "PickupsDraw"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "loops the pickup records (0x80065444) and draws a camera-facing sprite per pickup with SpriteDraw3D, pulsing colours"
+
+[[func]]
+pc = 0x8009DAE4
+name = "PauseScreenDraw"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "pause screen draw: frozen world, pickups overlay, PLAYER text 51 and the pause menu"
+
+[[func]]
+pc = 0x8009B034
+name = "HudNop"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty function called at the end of RaceViewDraw"
+
+[[func]]
+pc = 0x80051ED0
+name = "SpriteDraw2D"
+segment = "EXE"
+subsystem = "gpu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58"
+
+[[func]]
+pc = 0x80048B58
+name = "SpritePacketBuild"
+segment = "EXE"
+subsystem = "gpu"
+level = "described"
+emit = false
+status = "guessed"
+note = "builds the GPU rectangle packet for a sprite descriptor and colour word into the primitive buffer"
+
+[[func]]
+pc = 0x80053780
+name = "DrawText"
+segment = "EXE"
+subsystem = "gpu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y, string, font*, colour*, flags): draws a string; flags high nibble vertical anchor, low nibble horizontal rule"
+
+[[func]]
+pc = 0x80052974
+name = "TextGet"
+segment = "EXE"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pointer to text number id of the current language (text table at 0x80010000 is the source)"
+
+[[func]]
+pc = 0x8004681C
+name = "FormatTime"
+segment = "EXE"
+subsystem = "text"
+level = "described"
+emit = false
+status = "guessed"
+note = "(ms, buffer): turns a millisecond time into display text, used by every HUD time function (digit layout not read)"

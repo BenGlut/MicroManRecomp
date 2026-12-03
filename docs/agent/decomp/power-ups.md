@@ -210,3 +210,46 @@ Rows in the companion list: understood = role established from the code (callbac
 19, 20, 62, 60, 15, 66, 61, the two use functions, `InstanceSetScale`, `InstanceSetRotation`,
 `RacerSetShading`, `BlastWaveHitRacer`); described only = effect 12, 64, 65, 67 callbacks (colours
 and tweens read, role inferred (?)).
+
+## Addendum (batch 39): where the second model comes from
+
+Answer to open question 1. The second instance (racer +0x2E8) is a model from
+`\MANIACS\DATA\VEHICLES.MNG;1`, chosen per circuit.
+
+- Selector: circuit flags bits 4-7 (`content-tables.md`, circuit table 0x8006581C, word +8)
+  index a table of words at EXE 0x8006805C: `0, 1, 0x40, 0x10, 2, 0, 0x80, 0x20, 4, 8, 0x101`
+  (`E_8002F774` 0x8002F774, 0x8002F7C8-0x8002F83C; with `FeatureOn(5)` it returns the word at
+  0x80068078 = 0x20 instead). The result is stored at 0x800682C4 by PRERACE 0x800C1F40.
+  Value 0 = no vehicle, 0x80 = none either (racer creation skips 0 and 128, 0x80035F14-0x80035F1C),
+  otherwise a one-bit mask: bit n selects block n of VEHICLES.MNG.
+- Loading: PRERACE 0x800C23E0-0x800C2400 calls the file loader 0x8002BF70 with the string
+  `\MANIACS\DATA\VEHICLES.MNG;1` (PRERACE 0x800C1BA4), the mask as 4th argument and the request
+  buffer 0x800682B4. `E_80034418` (0x80034418, called by PRERACE 0x800C2478) then queues the load
+  (0x8003C570 at 0x800345A4), the callback `E_80039A94` 0x80039A94 stores the loaded buffer
+  base at 0x800682A4 (0x80039A9C), and 0x80025B4C `ModelLoadParts` builds the part nodes after the
+  character models, leaving the end pointer at 0x800682A8 (0x80034668-0x80034670). 0x80035DD4
+  packs {0x800682A8, 0x80065044, header words of the 0x800682A4 buffer +0x18..+0x1F} into the
+  descriptor passed as the second model of `E_800346C8` (0x80035F3C-0x80035F84).
+- VEHICLES.MNG has 8 blocks. Blocks 0-6 each hold one model in chunk type 0 (checked with the
+  part-table reader of `mm_model.py`): block 0 has 7 parts (50 triangles seen with the known
+  primitive kinds), blocks 1-6 one part each; plus a VRAM block and 1-3 sounds; block 7 has only
+  sounds. No animation tracks. Block n is chosen by selector bit n (1 = block 0, 2 = block 1, 4 =
+  block 2, 8 = block 3, 0x10 = block 4, 0x20 = block 5, 0x40 = block 6).
+- Selector per circuit (nibble -> word): 0 or 5 -> 0 (SLICDICE, TOYSWEEP, KIDPARTY, RUNONCAR,
+  OPERATIN, FROZENPO, TRAIN1, FLUME, ROLLERCO, WEBWARS, RESTAURA, SCAFFOLD, RATMAZE1, BONUS1-4); 6 -> 0x80
+  (BATH, DOMESTIC, BATHROOM); 1 -> block 0 (FLYONBEE); 4 -> block 1 (JETSKI); 8 -> block 2 (DARKROOM,
+  CONSOLE, STUDENT, NURSERY); 9 -> block 3 (GREENHOU, HANDHURD, CROQUET, DIY, BARBEQUE, JAP, TRAIN2);
+  3 -> block 4 (RAMPSTEP, TURBOTUR); 7 -> block 5 (FIGEIGHT, LASER, WARGAME, SCALECTR, RATMAZE2);
+  2 -> block 6 (SK8BOARD).
+
+Consequences:
+- The second model is a **circuit-dependent vehicle-type model**, not a character model; types 0
+  and 2 show it (type 2 over a head-only racer, type 0 enlarged). So on circuits whose selector is
+  0 or 0x80 there is no second instance and both use functions return 0 at 0x800AF878 / the
+  equivalent in 0x800AF988 (what the item code does with that 0 is not checked: the power-up may
+  simply do nothing there (?)).
+- The names "giant stomp (?)" and "head-only mortar form (?)" stay readings. What each vehicle
+  model looks like is not established: an attempt to render block 0 with the exporter (whose primitive
+  table lacks kind 16 used by blocks 1-6, and which assumes character poses) gave an unreadable
+  picture; a viewer for VEHICLES.MNG models is needed.
+- The vehicle blocks carry sounds, so the model may be an engine-driven object (?).
