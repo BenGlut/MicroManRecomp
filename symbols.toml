@@ -2231,56 +2231,6 @@ status = "confirmed"
 note = "frees the node pool at [0x80065040] and clears the pointer"
 
 [[func]]
-pc = 0x800BB550
-name = "ObjCreateKind50"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) circuit object kind 50: ObjectAlloc(50, 96), keeps the record (+0x4C), position from record +0..+4, init 0x800BB5B4; returns the next record (+12)"
-
-[[func]]
-pc = 0x800BBCC8
-name = "ObjCreateKind62"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) circuit object kind 62: ObjectAlloc(62, 80), record at +0x4C, init 0x800BBDC0; returns record + 4"
-
-[[func]]
-pc = 0x800BBF30
-name = "ObjCreateKind29"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 29: ObjectAlloc(29, 92), record +0x4C, +0x54 = record +12, init 0x800BBF7C; returns record + 16"
-
-[[func]]
-pc = 0x800BC3B0
-name = "ObjCreateKind61"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 61: ObjectAlloc(61, 88), record +0x4C, init 0x800BC3EC; returns record + 12"
-
-[[func]]
-pc = 0x800BC3F8
-name = "ObjCreateKind36"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 36: ObjectAlloc(36, 92), two s16 pairs from the record through 0x80048AE8, init 0x800BC4B8; returns record + 16"
-
-[[func]]
 pc = 0x800BC600
 name = "ObjCreateKind1"
 segment = "GAME.BIN"
@@ -2289,36 +2239,6 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "(record) kind 1: ObjectAlloc(1, 80), record +0x4C, init 0x800BC744; returns record + 8"
-
-[[func]]
-pc = 0x800BD460
-name = "ObjCreateKind65"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 65: ObjectAlloc(65, 84), record +0x4C, colour bytes 0-2 to 0x80048864, init 0x800BD514; returns record + 4"
-
-[[func]]
-pc = 0x800BD7DC
-name = "ObjCreateKind67"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 67: ObjectAlloc(67, 140), two 8-byte rectangles copied by 0x800B932C, init 0x800BD840; returns record + 24"
-
-[[func]]
-pc = 0x800BD5FC
-name = "ObjCreateKind66"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8"
 
 [[func]]
 pc = 0x800B92C0
@@ -5660,66 +5580,6 @@ status = "guessed"
 note = "41 instructions; reads a0, a1, a2; calls PadAction(a1=14,a2=1), PadAction(a1=15,a2=1); stores a2+0x0, a1+0x0"
 
 [[func]]
-pc = 0x800B8940
-name = "G_800B8940"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; calls ObjectAlloc(a0=22,a1=124)"
-
-[[func]]
-pc = 0x800B89C8
-name = "G_800B89C8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800B8F10
-name = "G_800B8F10"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "89 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=8), 0x80023C1C, ModelSetDepthBias, 0x800B9074"
-
-[[func]]
-pc = 0x800B9074
-name = "G_800B9074"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; reads a0; calls 0x800283D8, 0x80045F9C, SoundPlayAt(a3=128), 0x800268A8, AnimPlay(a2=1,a3=25); reads 0x80065288; stores a0+0x96=0, a0+0x9A"
-
-[[func]]
-pc = 0x800B91AC
-name = "G_800B91AC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "19 instructions; reads a0; calls 0x800269CC, 0x8004AE44, 0x80045F9C"
-
-[[func]]
-pc = 0x800B932C
-name = "G_800B932C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0, a1; stores a0+0x14, a0+0x16, a0+0x18, a0+0x19, a0+0x1A, a0+0x1B"
-
-[[func]]
 pc = 0x800B9E08
 name = "G_800B9E08"
 segment = "GAME.BIN"
@@ -5750,66 +5610,6 @@ status = "guessed"
 note = "89 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1); 1 loop(s); stores a0+0x5C=1, a0+0x50, a0+0x58"
 
 [[func]]
-pc = 0x800BA3BC
-name = "G_800BA3BC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0, a3; calls ObjectAlloc(a0=14,a1=96), 0x8004A09C, 0x8004A5A0(a0=1)"
-
-[[func]]
-pc = 0x800BA488
-name = "G_800BA488"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer"
-
-[[func]]
-pc = 0x800BA548
-name = "G_800BA548"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "40 instructions; reads a0, a3; calls 0x8004A09C, 0x8004A5A0(a0=1); stores a0+0x4C, a0+0x50=0, a0+0x58=0"
-
-[[func]]
-pc = 0x800BA5E8
-name = "G_800BA5E8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a0, a3; calls ObjectAlloc(a0=17,a1=104), 0x8004A5A0(a0=1); 2 loop(s)"
-
-[[func]]
-pc = 0x800BA718
-name = "G_800BA718"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer"
-
-[[func]]
-pc = 0x800BA7CC
-name = "G_800BA7CC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "17 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x50"
-
-[[func]]
 pc = 0x800BA810
 name = "G_800BA810"
 segment = "GAME.BIN"
@@ -5818,26 +5618,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "54 instructions; reads a0, a1; calls 0x8004A5A0(a0=1) x2; 1 loop(s); stores a0+0x50"
-
-[[func]]
-pc = 0x800BA8E8
-name = "G_800BA8E8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "73 instructions; reads a0; calls ObjectAlloc(a0=11,a1=108), 0x8005125C(a0=1), 0x8004A09C, 0x800253A4(a0=11); 1 call(s) through a pointer"
-
-[[func]]
-pc = 0x800BB538
-name = "G_800BB538"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions; reads a0"
 
 [[func]]
 pc = 0x800BB540
@@ -5860,56 +5640,6 @@ status = "guessed"
 note = "2 instructions"
 
 [[func]]
-pc = 0x800BB5B4
-name = "G_800BB5B4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; reads a0; calls 0x80045F9C, SoundPlayAt(a3=128); reads 0x80065288"
-
-[[func]]
-pc = 0x800BB674
-name = "G_800BB674"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0; calls 0x80045F9C, 0x8004AE44"
-
-[[func]]
-pc = 0x800BB6A8
-name = "G_800BB6A8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "62 instructions; reads a0; calls 0x8004DF44 x3; stores a0+0x70=0"
-
-[[func]]
-pc = 0x800BB7A0
-name = "G_800BB7A0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0; calls ObjectAlloc(a0=32,a1=124), 0x80048A54 x2, 0x800BB838"
-
-[[func]]
-pc = 0x800BB838
-name = "G_800BB838"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "41 instructions; reads a0; calls 0x80048AE8 x2, 0x8004DF44 x2; stores a0+0x78=0, a0+0x70=0, a0+0x74"
-
-[[func]]
 pc = 0x800BBAA0
 name = "G_800BBAA0"
 segment = "GAME.BIN"
@@ -5930,16 +5660,6 @@ status = "guessed"
 note = "58 instructions; reads a0, a1, a2; calls 0x80034B88"
 
 [[func]]
-pc = 0x800BBD08
-name = "G_800BBD08"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0; calls 0x800242D8(a0=5), 0x800242D8(a0=52); stores a0+0x10=1, a0+0x24"
-
-[[func]]
 pc = 0x800BBDC0
 name = "G_800BBDC0"
 segment = "GAME.BIN"
@@ -5948,46 +5668,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2 instructions"
-
-[[func]]
-pc = 0x800BBDC8
-name = "G_800BBDC8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "90 instructions; reads a0; calls SoundPlayAt, 0x8004A09C x2; reads 0x80065288; stores a0+0x58=0"
-
-[[func]]
-pc = 0x800BBF7C
-name = "G_800BBF7C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "71 instructions; reads a0; calls ObjectExpire, ParticleSpawn(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50"
-
-[[func]]
-pc = 0x800BC098
-name = "G_800BC098"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), SpriteDraw3D(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54"
-
-[[func]]
-pc = 0x800BC45C
-name = "G_800BC45C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0; calls 0x8004DEE4, 0x8004DBD8, 0x8004DF44, 0x8004DE84"
 
 [[func]]
 pc = 0x800BC4B8
@@ -6020,96 +5700,6 @@ status = "guessed"
 note = "29 instructions; reads a0; calls 0x80023990, InstanceSetPosition, 0x800268A8; stores a0+0x30=0, a0+0x38"
 
 [[func]]
-pc = 0x800BC63C
-name = "G_800BC63C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; reads a0; calls FixMul x2, 0x80038A54; 1 loop(s); reads state+0x4, racers[]"
-
-[[func]]
-pc = 0x800BC750
-name = "G_800BC750"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "41 instructions; reads a0; calls ObjectAlloc(a0=53,a1=148), 0x800B932C, 0x800BC8AC"
-
-[[func]]
-pc = 0x800BC7F4
-name = "G_800BC7F4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0; calls 0x800BC8AC; stores a0+0x88, a0+0x91, a0+0x90, a0+0x92, a0+0x8C"
-
-[[func]]
-pc = 0x800BC8AC
-name = "G_800BC8AC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0; calls 0x8004A09C; stores a0+0x8C=8, a0+0x90=40, a0+0x91=40, a0+0x92=40, a0+0x93=130, a0+0x88"
-
-[[func]]
-pc = 0x800BC930
-name = "G_800BC930"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a0; calls SpriteDraw3D(a2=-4)"
-
-[[func]]
-pc = 0x800BC988
-name = "G_800BC988"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=54), 0x80023C1C, 0x800BCAA4"
-
-[[func]]
-pc = 0x800BCA04
-name = "G_800BCA04"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "40 instructions; reads a0; calls CameraPresetTargetGet x2, InstanceMove; stores a0+0x5C=0, a0+0x50, a0+0x54, a0+0x58"
-
-[[func]]
-pc = 0x800BCAA4
-name = "G_800BCAA4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0; calls InstanceSetPosition, 0x80026910; stores a0+0x5C=1"
-
-[[func]]
-pc = 0x800BCB00
-name = "G_800BCB00"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0; calls ObjectAlloc(a0=44), 0x800B932C, 0x800BCC10; writes 0x800C1348"
-
-[[func]]
 pc = 0x800BCB74
 name = "G_800BCB74"
 segment = "GAME.BIN"
@@ -6118,26 +5708,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s)"
-
-[[func]]
-pc = 0x800BCC10
-name = "G_800BCC10"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "17 instructions; reads a0; 1 loop(s)"
-
-[[func]]
-pc = 0x800BCD1C
-name = "G_800BCD1C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; calls 0x800BCDA4; 1 loop(s)"
 
 [[func]]
 pc = 0x800BCDA4
@@ -6160,76 +5730,6 @@ status = "guessed"
 note = "31 instructions; reads a0; calls FixMul(a1=16384); reads 0x80064F6C; stores a0+0x18, a0+0x1C=-1"
 
 [[func]]
-pc = 0x800BD068
-name = "G_800BD068"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=42), 0x80023C1C, 0x800268F0, 0x800BD13C(a1=-175); reads 0x800180D6, 0x800188D6"
-
-[[func]]
-pc = 0x800BD13C
-name = "G_800BD13C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0; calls InstanceSetPosition, AnimPlay(a2=1,a3=25); stores a0+0x50=0, a0+0x52=1"
-
-[[func]]
-pc = 0x800BD198
-name = "G_800BD198"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "82 instructions; reads a0; calls FixDiv, FixMul(a0=327), FixMul, 0x8004A09C; 1 loop(s); reads 0x80079270; stores a0+0x84, a0+0x7E"
-
-[[func]]
-pc = 0x800BD2E0
-name = "G_800BD2E0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "39 instructions; reads a0; 1 loop(s); stores a0+0x70, a0+0x74, a0+0x84=81, a0+0x7C=1024, a0+0x7E=0, a0+0x80=0, a0+0x82=0, a0+0x83=0, a0+0x78"
-
-[[func]]
-pc = 0x800BD37C
-name = "G_800BD37C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0; calls ObjectAlloc(a0=64,a1=172), 0x800B932C, 0x800BD2E0; 1 loop(s)"
-
-[[func]]
-pc = 0x800BD3F4
-name = "G_800BD3F4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0; calls SpriteDraw3D(a2=-6); 1 loop(s)"
-
-[[func]]
-pc = 0x800BD4BC
-name = "G_800BD4BC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a0; calls 0x8003419C, 0x80048864; stores a0+0x50=1"
-
-[[func]]
 pc = 0x800BD514
 name = "G_800BD514"
 segment = "GAME.BIN"
@@ -6238,16 +5738,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2 instructions; reads a0; stores a0+0x50=0"
-
-[[func]]
-pc = 0x800BD528
-name = "G_800BD528"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0; calls 0x80020FAC, SpriteDraw3D(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC"
 
 [[func]]
 pc = 0x800BD840
@@ -12950,36 +12440,6 @@ status = "confirmed"
 note = "clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26)"
 
 [[func]]
-pc = 0x800B86C4
-name = "CameraPathObjectCreate"
-segment = "GAME.BIN"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "circuit object init (descriptor u16 path index, s16 speed, u16 filter): 176-byte object, listener on channel 12 with the filter, path pointer 0x80076108[index]; maybe circuit object type 13 (?)"
-
-[[func]]
-pc = 0x800B8440
-name = "CameraPathObjectUpdate"
-segment = "GAME.BIN"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "handles messages 22 start (preset 7, 500 ms), 23 end, 24 pause, 25 resume, 26 rewind; while playing PathAdvance + place camera; 0x80 tag pauses, 0x8000 ends"
-
-[[func]]
-pc = 0x800B8798
-name = "CameraPathObjectRewind"
-segment = "GAME.BIN"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "restores the remembered preset if the current one is 7, re-inits the path at 0 and places the camera on the first key"
-
-[[func]]
 pc = 0x800B8840
 name = "CameraPathObjectPlace"
 segment = "GAME.BIN"
@@ -15010,16 +14470,6 @@ status = "confirmed"
 note = "effect 14 update: ends when the control state leaves the fall states"
 
 [[func]]
-pc = 0x800BD630
-name = "CircuitObjectParticleDraw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "circuit object slot (table 0x800C0448): spawns the emitter (16, 25) and draws with CameraMatrixSet"
-
-[[func]]
 pc = 0x80047F1C
 name = "FrameFlip"
 segment = "EXE"
@@ -15348,3 +14798,643 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(colour* or 0): one-frame screen cover: sets 0x800BDD80, 0x800BDD81 (tile) and the colour 0x800BDD84; RaceViewDraw then draws a full-screen RectFill at OT slot 258 and gives pass 3 the window 0x800BDDE0 so those models stay in front"
+
+[[func]]
+pc = 0x800B86C4
+name = "CameraPathObjectCreate"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "create of circuit object type 13 (hook row 0x800BF9C8 + 13 * 40): record u16 path index, s16 speed, u16 message filter (1000 intro/ending, 1 for the BATHROOM and STUDENT scenes)"
+
+[[func]]
+pc = 0x800B8798
+name = "CameraPathObjectRewind"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "reset of circuit object type 13 (hook row 13 slot 1)"
+
+[[func]]
+pc = 0x800B8440
+name = "CameraPathObjectUpdate"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "tick of circuit object type 13 (hook row 13 slot 2); messages 22-26 are posted by states 3 and 56 and by the objects of type 25 and 47"
+
+[[func]]
+pc = 0x800B932C
+name = "SpriteRectCopy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(obj, rect8) copies an 8-byte record rectangle {u16 +0, u16 +2, u8 u, v, w, h} into obj +0x14..+0x1B and computes u + w - 1 and v + h - 1; used by the creates of types 44, 53, 64, 67 (and rect copies of 32 / 36 use E_80048A54)"
+
+[[func]]
+pc = 0x800BC63C
+name = "ObjKind1Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 1 tick: each racer standing on floor trigger code (record s16 +6) gets a push from its contact normal scaled by record s16 +0 (E_80038A54)"
+
+[[func]]
+pc = 0x800B9AF8
+name = "ObjCreateKind7"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 7 create (KIDPARTY x4): ObjectAlloc(7, 644 + the size E_80024140 returns), model slot s16 +12, points A (+0..+4) and B (+22..+26), scale; returns record + 36"
+
+[[func]]
+pc = 0x800B980C
+name = "ObjKind7Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 7 tick: sine wobble of a model parameter, per-racer slots at +164, frees a racer whose control state is 51 or 52"
+
+[[func]]
+pc = 0x800B9390
+name = "ObjKind7RacerTest"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 7: for each racer still racing (0x800A2D88) compares its position (racer +0x184 / 32) with the record points"
+
+[[func]]
+pc = 0x800B9D60
+name = "ObjKind7Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 7 reset"
+
+[[func]]
+pc = 0x800B8F10
+name = "ObjCreateKind8"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 8 create: scenery model (model slot s16 +12, position, angles, scale, turn speeds +16..+20, path index +14 into the chunk 15 table 0x8007611C, path mode +22, speed +24, ramp mode +32, sway +36 / +38); returns record + 48"
+
+[[func]]
+pc = 0x800B8AD8
+name = "ObjKind8Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 8 tick: adds the turn speeds to the angles, follows the chunk 15 path with PathAdvance or sways around the record position, ramps a model texture parameter (off, triangle, sine, ramp), sets the instance rotation, scale and position"
+
+[[func]]
+pc = 0x800B9074
+name = "ObjKind8Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 8 reset: plays animation 25 and a positional sound"
+
+[[func]]
+pc = 0x800B91AC
+name = "ObjKind8Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 8 destroy"
+
+[[func]]
+pc = 0x800BA8E8
+name = "ObjCreateKind11"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 11 create: waypoint marker with id s16 +6 (0-7 or 100 and up, 8-99 is a break) and position; found by ObjectFind(11, id) from the creature modules (GREENHOU 101-103, type 37 +14 = 101); ids 1-6 also call RaceObjType<id>"
+
+[[func]]
+pc = 0x800BA3BC
+name = "ObjCreateKind14"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 14 create: palette blink object, random interval between s16 +8 and +10 ms, mode s16 +40; returns record + 44"
+
+[[func]]
+pc = 0x800BA488
+name = "ObjKind14Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 14 tick: reads the CLUT rectangle of u16 +0 / +2 from VRAM, calls 0x800B9EE0, writes it back"
+
+[[func]]
+pc = 0x800BA548
+name = "ObjKind14Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 14 reset: new random interval, clears the swap state"
+
+[[func]]
+pc = 0x800B9EE0
+name = "ObjKind14PaletteUpdate"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "swaps colour triple A and B of up to 4 palette entries (7-byte records {s8 index, rgb A, rgb B}) when the interval is over and writes the 16-bit entries with the STP bit"
+
+[[func]]
+pc = 0x800BA5E8
+name = "ObjCreateKind17"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 17 create: ObjectAlloc(17, 104), palette animation object like type 14 (period u16 +8, level u16 +10)"
+
+[[func]]
+pc = 0x800BA718
+name = "ObjKind17Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 17 tick: VRAM read, edit, write like type 14"
+
+[[func]]
+pc = 0x800BA7CC
+name = "ObjKind17Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 17 reset"
+
+[[func]]
+pc = 0x800B8940
+name = "ObjCreateKind22"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 22 create: ObjectAlloc(22, 124), shape at obj +76: kind u8 +6, centre s16 +0..+4, strength s16 +8, radius u16 +10; racers are pushed by RacerObjectPushes (ShapePushOut kind 8 = vertical cylinder)"
+
+[[func]]
+pc = 0x800B89C8
+name = "ObjKind22Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 22 tick: empty (jr ra), the push is done by RacerObjectPushes"
+
+[[func]]
+pc = 0x800BBF30
+name = "ObjCreateKind29"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 29 create (BATH x1): record position, time s32 +8; reset keeps one ParticleSpawn(12, 21) at the point"
+
+[[func]]
+pc = 0x800BBF7C
+name = "ObjKind29Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 29 reset: expires the old particle and spawns ParticleSpawn(12, 21) at the record position, life 2000"
+
+[[func]]
+pc = 0x800BBDC8
+name = "ObjKind29Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 29 tick: random positional sounds"
+
+[[func]]
+pc = 0x800BB7A0
+name = "ObjCreateKind32"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 32 create: two rect8 at +0 and +8, scroll speed s16 +16, mode s16 +18; returns record + 20"
+
+[[func]]
+pc = 0x800BB6A8
+name = "ObjKind32Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 32 tick: advances an offset by the speed, wraps at the rectangle height, moves two slices of the VRAM rectangle (0x8004DF44): scrolling texture (?)"
+
+[[func]]
+pc = 0x800BB838
+name = "ObjKind32Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 32 reset: offset 0, builds the two rectangles"
+
+[[func]]
+pc = 0x800BC3F8
+name = "ObjCreateKind36"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 36 create: two rect8 (+0, +8) turned into RECTs"
+
+[[func]]
+pc = 0x800BC45C
+name = "ObjKind36Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 36 tick: stores the first VRAM rectangle, moves the second onto it and writes the stored one onto the second: swaps two images each frame (?)"
+
+[[func]]
+pc = 0x800BD068
+name = "ObjCreateKind42"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 42 create (RUNONCAR x2): instance from model slot s16 +0, position +2..+6, scale +20..+24, sound id s16 +26; returns record + 32"
+
+[[func]]
+pc = 0x800BCE90
+name = "ObjKind42Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 42 tick: angle (+80) swings between 45 and 1024 over time, written as the instance roll; positional sound at each end: a swinging flap or door (?)"
+
+[[func]]
+pc = 0x800BD13C
+name = "ObjKind42Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 42 reset: angle 0, instance at the record position, animation 25"
+
+[[func]]
+pc = 0x800BCB00
+name = "ObjCreateKind44"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 44 create: sprite particle pool, ObjectAlloc(44, 36 * N + 108) with N = s16 +0, rect8 +4; stores the pool in 0x800C1348; returns record + 12"
+
+[[func]]
+pc = 0x800BCB6C
+name = "ObjKind44Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 44 tick: updates the live slots (0x800BCE14); clears all slots first when 0x80064F74 is set"
+
+[[func]]
+pc = 0x800BCC10
+name = "ObjKind44Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 44 reset: marks all N slots free (state -1)"
+
+[[func]]
+pc = 0x800BCC54
+name = "ObjKind44Spawn"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(position, life) takes the first free slot of the pool in 0x800C1348; called by module 12 type 41 (0x800C9A50)"
+
+[[func]]
+pc = 0x800BCD1C
+name = "ObjKind44Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 44 draw: SpriteDraw3D of every live slot (0x800BCDA4), grey level from its life"
+
+[[func]]
+pc = 0x800BB550
+name = "ObjCreateKind50"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 50 create: positional sound emitter, ObjectAlloc(50, 96); record s16 position, u16 +6 sound id, u16 +8 volume percent; returns record + 12"
+
+[[func]]
+pc = 0x800BB5B4
+name = "ObjKind50Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 50 reset: stops the old voice and plays sound id u16 +6 with SoundPlayAt at the object, volume = u16 +8 * 16383 / 100, voice in +92"
+
+[[func]]
+pc = 0x800BB674
+name = "ObjKind50Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 50 destroy: stops the voice"
+
+[[func]]
+pc = 0x800BB538
+name = "ObjCreateKind51"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 51 create: no object is allocated, returns record + 4; the record (u16 0, u16 n) has no reader found"
+
+[[func]]
+pc = 0x800BC750
+name = "ObjCreateKind53"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 53 create (FROZENPO x163): twinkling sprite, rect8 +0, position s16 +8..+12; returns record + 32"
+
+[[func]]
+pc = 0x800BC7F4
+name = "ObjKind53Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 53 tick: waits a random time, then the grey level climbs 8 per tick to 248 and falls back to 40"
+
+[[func]]
+pc = 0x800BC8AC
+name = "ObjKind53Restart"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 53: new random wait 25 + 20 * (0-9) and grey level 40"
+
+[[func]]
+pc = 0x800BC930
+name = "ObjKind53Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 53 draw: SpriteDraw3D of the sprite with the current grey level"
+
+[[func]]
+pc = 0x800BC988
+name = "ObjCreateKind54"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 54 create (JAP x1): model slot s16 +0, position +2..+6, scale +20..+24; returns record + 24"
+
+[[func]]
+pc = 0x800BCA04
+name = "ObjKind54Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 54 tick: moves the instance by half of the camera target delta in x and y (CameraPresetTargetGet): a backdrop that follows the camera (?)"
+
+[[func]]
+pc = 0x800BCAA4
+name = "ObjKind54Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 54 reset: instance at the record position, flag +0x5C = 1"
+
+[[func]]
+pc = 0x800BC3B0
+name = "ObjCreateKind61"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 61 create (DARKROOM x1): ObjectAlloc(61, 88); the draw 0x800BC098 draws one sprite (halo (?))"
+
+[[func]]
+pc = 0x800BC098
+name = "ObjKind61Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 61 draw: SpriteDraw3D of a light sprite at the record position"
+
+[[func]]
+pc = 0x800BBCC8
+name = "ObjCreateKind62"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 62 create: s16 +0 train kind (1 = type 5, 2 = type 52), s16 +2 part index; returns record + 8"
+
+[[func]]
+pc = 0x800BBD08
+name = "ObjKind62Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 62 tick: once, finds the TRAIN object with ObjectFind(5 or 52, 0) and takes the instance pointer of a part as its own"
+
+[[func]]
+pc = 0x800BD37C
+name = "ObjCreateKind64"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 64 create (FLYONBEE x1): two fading glow sprites, rect8 +0, position s16 +8..+12; returns record + 32"
+
+[[func]]
+pc = 0x800BD198
+name = "ObjKind64Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 64 tick: each of the 2 sprites fades (byte 164 + 4 * i down by FixMul(327, dt)) and restarts at 200 with a random angle every 410 units"
+
+[[func]]
+pc = 0x800BD2E0
+name = "ObjKind64Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 64 reset: copies the position, sets both sprites to 200 / 130 and staggered phases (81, 244)"
+
+[[func]]
+pc = 0x800BD3F4
+name = "ObjKind64Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 64 draw: SpriteDraw3D of the 2 sprites"
+
+[[func]]
+pc = 0x800BD460
+name = "ObjCreateKind65"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 65 create: BackgroundSet(1, r, g, b) with the record bytes 0-2 (screen clear colour of the circuit); returns record + 4"
+
+[[func]]
+pc = 0x800BD4BC
+name = "ObjKind65Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 65 tick: once, when 0x8003419C (byte 0x800681B4) is non-zero, BackgroundSet(0, 0, 0, 0)"
+
+[[func]]
+pc = 0x800BD5FC
+name = "ObjCreateKind66"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 66 create (BATH, WEBWARS): ObjectAlloc(66, 80), position s16 +0..+4, size u16 +6; the draw 0x800BD528 draws a sprite"
+
+[[func]]
+pc = 0x800BD528
+name = "ObjKind66Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 66 draw: SpriteDraw3D of a sprite at the record position (halo (?))"
+
+[[func]]
+pc = 0x800BD7DC
+name = "ObjCreateKind67"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 67 create (FLUME x5, FLYONBEE): position +0..+4, two rect8 at +8 and +16; returns record + 24"
+
+[[func]]
+pc = 0x800BD630
+name = "ObjKind67Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 67 tick: ParticleSpawn while SphereVisible says the point is on screen"

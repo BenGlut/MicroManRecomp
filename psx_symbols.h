@@ -5496,15 +5496,15 @@
 #define PSX_FN_HudVsTeams 0x800B82C8u
 #define func_800B82C8 HudVsTeams  /* alias */
 
-/* confirmed: handles messages 22 start (preset 7, 500 ms), 23 end, 24 pause, 25 resume, 26 rewind; while playing PathAdvance + place camera; 0x80 tag pauses, 0x8000 ends */
+/* confirmed: tick of circuit object type 13 (hook row 13 slot 2); messages 22-26 are posted by states 3 and 56 and by the objects of type 25 and 47 */
 #define PSX_FN_CameraPathObjectUpdate 0x800B8440u
 #define func_800B8440 CameraPathObjectUpdate  /* alias */
 
-/* confirmed: circuit object init (descriptor u16 path index, s16 speed, u16 filter): 176-byte object, listener on channel 12 with the filter, path pointer 0x80076108[index]; maybe circuit object type 13 (?) */
+/* confirmed: create of circuit object type 13 (hook row 0x800BF9C8 + 13 * 40): record u16 path index, s16 speed, u16 message filter (1000 intro/ending, 1 for the BATHROOM and STUDENT scenes) */
 #define PSX_FN_CameraPathObjectCreate 0x800B86C4u
 #define func_800B86C4 CameraPathObjectCreate  /* alias */
 
-/* confirmed: restores the remembered preset if the current one is 7, re-inits the path at 0 and places the camera on the first key */
+/* confirmed: reset of circuit object type 13 (hook row 13 slot 1) */
 #define PSX_FN_CameraPathObjectRewind 0x800B8798u
 #define func_800B8798 CameraPathObjectRewind  /* alias */
 
@@ -5516,29 +5516,33 @@
 #define PSX_FN_CameraPathObjectEnd 0x800B88C8u
 #define func_800B88C8 CameraPathObjectEnd  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls ObjectAlloc(a0=22,a1=124) */
-#define PSX_FN_G_800B8940 0x800B8940u
-#define func_800B8940 G_800B8940  /* alias */
+/* confirmed: type 22 create: ObjectAlloc(22, 124), shape at obj +76: kind u8 +6, centre s16 +0..+4, strength s16 +8, radius u16 +10; racers are pushed by RacerObjectPushes (ShapePushOut kind 8 = vertical cylinder) */
+#define PSX_FN_ObjCreateKind22 0x800B8940u
+#define func_800B8940 ObjCreateKind22  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800B89C8 0x800B89C8u
-#define func_800B89C8 G_800B89C8  /* alias */
+/* confirmed: type 22 tick: empty (jr ra), the push is done by RacerObjectPushes */
+#define PSX_FN_ObjKind22Tick 0x800B89C8u
+#define func_800B89C8 ObjKind22Tick  /* alias */
 
 /* confirmed: moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut */
 #define PSX_FN_RacerObjectPushes 0x800B89D0u
 #define func_800B89D0 RacerObjectPushes  /* alias */
 
-/* guessed: 89 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=8), 0x80023C1C, ModelSetDepthBias, 0x800B9074 */
-#define PSX_FN_G_800B8F10 0x800B8F10u
-#define func_800B8F10 G_800B8F10  /* alias */
+/* confirmed: type 8 tick: adds the turn speeds to the angles, follows the chunk 15 path with PathAdvance or sways around the record position, ramps a model texture parameter (off, triangle, sine, ramp), sets the instance rotation, scale and position */
+#define PSX_FN_ObjKind8Tick 0x800B8AD8u
+#define func_800B8AD8 ObjKind8Tick  /* alias */
 
-/* guessed: 78 instructions; reads a0; calls 0x800283D8, 0x80045F9C, SoundPlayAt(a3=128), 0x800268A8, AnimPlay(a2=1,a3=25); reads 0x80065288; stores a0+0x96=0, a0+0x9A */
-#define PSX_FN_G_800B9074 0x800B9074u
-#define func_800B9074 G_800B9074  /* alias */
+/* confirmed: type 8 create: scenery model (model slot s16 +12, position, angles, scale, turn speeds +16..+20, path index +14 into the chunk 15 table 0x8007611C, path mode +22, speed +24, ramp mode +32, sway +36 / +38); returns record + 48 */
+#define PSX_FN_ObjCreateKind8 0x800B8F10u
+#define func_800B8F10 ObjCreateKind8  /* alias */
 
-/* guessed: 19 instructions; reads a0; calls 0x800269CC, 0x8004AE44, 0x80045F9C */
-#define PSX_FN_G_800B91AC 0x800B91ACu
-#define func_800B91AC G_800B91AC  /* alias */
+/* confirmed: type 8 reset: plays animation 25 and a positional sound */
+#define PSX_FN_ObjKind8Reset 0x800B9074u
+#define func_800B9074 ObjKind8Reset  /* alias */
+
+/* confirmed: type 8 destroy */
+#define PSX_FN_ObjKind8Destroy 0x800B91ACu
+#define func_800B91AC ObjKind8Destroy  /* alias */
 
 /* confirmed: walks the circuit's chunk 1 records ({u16 type, u16 size}, pointer 0x80064F64, count +4): for each, checks type 1-67 and calls the relocated create callback of the type (0x800BF9C8 + type * 40 + 0x14) with a0 = record + 4; the callback returns the address of the next record (checked on LASER type 2 / 43); a type outside 1-67 or without a create callback executes a break instruction (debug trap) and the loop goes on */
 #define PSX_FN_ObjectsCreateFromRecords 0x800B91F8u
@@ -5548,13 +5552,33 @@
 #define PSX_FN_ObjectAlloc 0x800B92C0u
 #define func_800B92C0 ObjectAlloc  /* alias */
 
-/* guessed: 25 instructions; reads a0, a1; stores a0+0x14, a0+0x16, a0+0x18, a0+0x19, a0+0x1A, a0+0x1B */
-#define PSX_FN_G_800B932C 0x800B932Cu
-#define func_800B932C G_800B932C  /* alias */
+/* confirmed: (obj, rect8) copies an 8-byte record rectangle {u16 +0, u16 +2, u8 u, v, w, h} into obj +0x14..+0x1B and computes u + w - 1 and v + h - 1; used by the creates of types 44, 53, 64, 67 (and rect copies of 32 / 36 use E_80048A54) */
+#define PSX_FN_SpriteRectCopy 0x800B932Cu
+#define func_800B932C SpriteRectCopy  /* alias */
+
+/* confirmed: type 7: for each racer still racing (0x800A2D88) compares its position (racer +0x184 / 32) with the record points */
+#define PSX_FN_ObjKind7RacerTest 0x800B9390u
+#define func_800B9390 ObjKind7RacerTest  /* alias */
+
+/* confirmed: type 7 tick: sine wobble of a model parameter, per-racer slots at +164, frees a racer whose control state is 51 or 52 */
+#define PSX_FN_ObjKind7Tick 0x800B980Cu
+#define func_800B980C ObjKind7Tick  /* alias */
+
+/* confirmed: type 7 create (KIDPARTY x4): ObjectAlloc(7, 644 + the size E_80024140 returns), model slot s16 +12, points A (+0..+4) and B (+22..+26), scale; returns record + 36 */
+#define PSX_FN_ObjCreateKind7 0x800B9AF8u
+#define func_800B9AF8 ObjCreateKind7  /* alias */
+
+/* confirmed: type 7 reset */
+#define PSX_FN_ObjKind7Reset 0x800B9D60u
+#define func_800B9D60 ObjKind7Reset  /* alias */
 
 /* guessed: 54 instructions; reads a0, a1, a2, a3; stores a0+0x58 */
 #define PSX_FN_G_800B9E08 0x800B9E08u
 #define func_800B9E08 G_800B9E08  /* alias */
+
+/* confirmed: swaps colour triple A and B of up to 4 palette entries (7-byte records {s8 index, rgb A, rgb B}) when the interval is over and writes the 16-bit entries with the STP bit */
+#define PSX_FN_ObjKind14PaletteUpdate 0x800B9EE0u
+#define func_800B9EE0 ObjKind14PaletteUpdate  /* alias */
 
 /* guessed: 87 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1); 1 loop(s); stores a0+0x5C=0, a0+0x50, a0+0x58 */
 #define PSX_FN_G_800BA0FC 0x800BA0FCu
@@ -5564,37 +5588,37 @@
 #define PSX_FN_G_800BA258 0x800BA258u
 #define func_800BA258 G_800BA258  /* alias */
 
-/* guessed: 51 instructions; reads a0, a3; calls ObjectAlloc(a0=14,a1=96), 0x8004A09C, 0x8004A5A0(a0=1) */
-#define PSX_FN_G_800BA3BC 0x800BA3BCu
-#define func_800BA3BC G_800BA3BC  /* alias */
+/* confirmed: type 14 create: palette blink object, random interval between s16 +8 and +10 ms, mode s16 +40; returns record + 44 */
+#define PSX_FN_ObjCreateKind14 0x800BA3BCu
+#define func_800BA3BC ObjCreateKind14  /* alias */
 
-/* guessed: 48 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer */
-#define PSX_FN_G_800BA488 0x800BA488u
-#define func_800BA488 G_800BA488  /* alias */
+/* confirmed: type 14 tick: reads the CLUT rectangle of u16 +0 / +2 from VRAM, calls 0x800B9EE0, writes it back */
+#define PSX_FN_ObjKind14Tick 0x800BA488u
+#define func_800BA488 ObjKind14Tick  /* alias */
 
-/* guessed: 40 instructions; reads a0, a3; calls 0x8004A09C, 0x8004A5A0(a0=1); stores a0+0x4C, a0+0x50=0, a0+0x58=0 */
-#define PSX_FN_G_800BA548 0x800BA548u
-#define func_800BA548 G_800BA548  /* alias */
+/* confirmed: type 14 reset: new random interval, clears the swap state */
+#define PSX_FN_ObjKind14Reset 0x800BA548u
+#define func_800BA548 ObjKind14Reset  /* alias */
 
-/* guessed: 76 instructions; reads a0, a3; calls ObjectAlloc(a0=17,a1=104), 0x8004A5A0(a0=1); 2 loop(s) */
-#define PSX_FN_G_800BA5E8 0x800BA5E8u
-#define func_800BA5E8 G_800BA5E8  /* alias */
+/* confirmed: type 17 create: ObjectAlloc(17, 104), palette animation object like type 14 (period u16 +8, level u16 +10) */
+#define PSX_FN_ObjCreateKind17 0x800BA5E8u
+#define func_800BA5E8 ObjCreateKind17  /* alias */
 
-/* guessed: 45 instructions; reads a0; calls 0x80052AE8, 0x80048AE8, 0x8004DEE4, 0x8004DBD8 x2, 0x8004DE84, 0x800502FC; 1 call(s) through a pointer */
-#define PSX_FN_G_800BA718 0x800BA718u
-#define func_800BA718 G_800BA718  /* alias */
+/* confirmed: type 17 tick: VRAM read, edit, write like type 14 */
+#define PSX_FN_ObjKind17Tick 0x800BA718u
+#define func_800BA718 ObjKind17Tick  /* alias */
 
-/* guessed: 17 instructions; reads a0; calls 0x8004A5A0(a0=1); stores a0+0x50 */
-#define PSX_FN_G_800BA7CC 0x800BA7CCu
-#define func_800BA7CC G_800BA7CC  /* alias */
+/* confirmed: type 17 reset */
+#define PSX_FN_ObjKind17Reset 0x800BA7CCu
+#define func_800BA7CC ObjKind17Reset  /* alias */
 
 /* guessed: 54 instructions; reads a0, a1; calls 0x8004A5A0(a0=1) x2; 1 loop(s); stores a0+0x50 */
 #define PSX_FN_G_800BA810 0x800BA810u
 #define func_800BA810 G_800BA810  /* alias */
 
-/* guessed: 73 instructions; reads a0; calls ObjectAlloc(a0=11,a1=108), 0x8005125C(a0=1), 0x8004A09C, 0x800253A4(a0=11); 1 call(s) through a pointer */
-#define PSX_FN_G_800BA8E8 0x800BA8E8u
-#define func_800BA8E8 G_800BA8E8  /* alias */
+/* confirmed: type 11 create: waypoint marker with id s16 +6 (0-7 or 100 and up, 8-99 is a break) and position; found by ObjectFind(11, id) from the creature modules (GREENHOU 101-103, type 37 +14 = 101); ids 1-6 also call RaceObjType<id> */
+#define PSX_FN_ObjCreateKind11 0x800BA8E8u
+#define func_800BA8E8 ObjCreateKind11  /* alias */
 
 /* confirmed: race object type 3, record slot +4 (0x800C0468 + 16 * type; +4 called by ObjTypeCallA from ObjectsDraw, +12 by ObjTypeCallC): does nothing */
 #define PSX_FN_RaceObjType3Draw 0x800BAA0Cu
@@ -5688,9 +5712,9 @@
 #define PSX_FN_RaceObjType6Destroy 0x800BB504u
 #define func_800BB504 RaceObjType6Destroy  /* alias */
 
-/* guessed: 2 instructions; reads a0 */
-#define PSX_FN_G_800BB538 0x800BB538u
-#define func_800BB538 G_800BB538  /* alias */
+/* confirmed: type 51 create: no object is allocated, returns record + 4; the record (u16 0, u16 n) has no reader found */
+#define PSX_FN_ObjCreateKind51 0x800BB538u
+#define func_800BB538 ObjCreateKind51  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800BB540 0x800BB540u
@@ -5700,29 +5724,29 @@
 #define PSX_FN_G_800BB548 0x800BB548u
 #define func_800BB548 G_800BB548  /* alias */
 
-/* confirmed: (record) circuit object kind 50: ObjectAlloc(50, 96), keeps the record (+0x4C), position from record +0..+4, init 0x800BB5B4; returns the next record (+12) */
+/* confirmed: type 50 create: positional sound emitter, ObjectAlloc(50, 96); record s16 position, u16 +6 sound id, u16 +8 volume percent; returns record + 12 */
 #define PSX_FN_ObjCreateKind50 0x800BB550u
 #define func_800BB550 ObjCreateKind50  /* alias */
 
-/* guessed: 48 instructions; reads a0; calls 0x80045F9C, SoundPlayAt(a3=128); reads 0x80065288 */
-#define PSX_FN_G_800BB5B4 0x800BB5B4u
-#define func_800BB5B4 G_800BB5B4  /* alias */
+/* confirmed: type 50 reset: stops the old voice and plays sound id u16 +6 with SoundPlayAt at the object, volume = u16 +8 * 16383 / 100, voice in +92 */
+#define PSX_FN_ObjKind50Reset 0x800BB5B4u
+#define func_800BB5B4 ObjKind50Reset  /* alias */
 
-/* guessed: 13 instructions; reads a0; calls 0x80045F9C, 0x8004AE44 */
-#define PSX_FN_G_800BB674 0x800BB674u
-#define func_800BB674 G_800BB674  /* alias */
+/* confirmed: type 50 destroy: stops the voice */
+#define PSX_FN_ObjKind50Destroy 0x800BB674u
+#define func_800BB674 ObjKind50Destroy  /* alias */
 
-/* guessed: 62 instructions; reads a0; calls 0x8004DF44 x3; stores a0+0x70=0 */
-#define PSX_FN_G_800BB6A8 0x800BB6A8u
-#define func_800BB6A8 G_800BB6A8  /* alias */
+/* confirmed: type 32 tick: advances an offset by the speed, wraps at the rectangle height, moves two slices of the VRAM rectangle (0x8004DF44): scrolling texture (?) */
+#define PSX_FN_ObjKind32Tick 0x800BB6A8u
+#define func_800BB6A8 ObjKind32Tick  /* alias */
 
-/* guessed: 38 instructions; reads a0; calls ObjectAlloc(a0=32,a1=124), 0x80048A54 x2, 0x800BB838 */
-#define PSX_FN_G_800BB7A0 0x800BB7A0u
-#define func_800BB7A0 G_800BB7A0  /* alias */
+/* confirmed: type 32 create: two rect8 at +0 and +8, scroll speed s16 +16, mode s16 +18; returns record + 20 */
+#define PSX_FN_ObjCreateKind32 0x800BB7A0u
+#define func_800BB7A0 ObjCreateKind32  /* alias */
 
-/* guessed: 41 instructions; reads a0; calls 0x80048AE8 x2, 0x8004DF44 x2; stores a0+0x78=0, a0+0x70=0, a0+0x74 */
-#define PSX_FN_G_800BB838 0x800BB838u
-#define func_800BB838 G_800BB838  /* alias */
+/* confirmed: type 32 reset: offset 0, builds the two rectangles */
+#define PSX_FN_ObjKind32Reset 0x800BB838u
+#define func_800BB838 ObjKind32Reset  /* alias */
 
 /* guessed: 73 instructions; reads a0, a1; calls FixMul x3, FixMul(a0=8192), 0x80034B88; reads state+0x4; stores a0+0x38, a0+0x14, a0+0x18, a0+0x1C, a0+0x10, a0+0x0=3, a0+0x3C=1 */
 #define PSX_FN_G_800BBAA0 0x800BBAA0u
@@ -5732,45 +5756,45 @@
 #define PSX_FN_G_800BBBC4 0x800BBBC4u
 #define func_800BBBC4 G_800BBBC4  /* alias */
 
-/* confirmed: (record) circuit object kind 62: ObjectAlloc(62, 80), record at +0x4C, init 0x800BBDC0; returns record + 4 */
+/* confirmed: type 62 create: s16 +0 train kind (1 = type 5, 2 = type 52), s16 +2 part index; returns record + 8 */
 #define PSX_FN_ObjCreateKind62 0x800BBCC8u
 #define func_800BBCC8 ObjCreateKind62  /* alias */
 
-/* guessed: 46 instructions; reads a0; calls 0x800242D8(a0=5), 0x800242D8(a0=52); stores a0+0x10=1, a0+0x24 */
-#define PSX_FN_G_800BBD08 0x800BBD08u
-#define func_800BBD08 G_800BBD08  /* alias */
+/* confirmed: type 62 tick: once, finds the TRAIN object with ObjectFind(5 or 52, 0) and takes the instance pointer of a part as its own */
+#define PSX_FN_ObjKind62Tick 0x800BBD08u
+#define func_800BBD08 ObjKind62Tick  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800BBDC0 0x800BBDC0u
 #define func_800BBDC0 G_800BBDC0  /* alias */
 
-/* guessed: 90 instructions; reads a0; calls SoundPlayAt, 0x8004A09C x2; reads 0x80065288; stores a0+0x58=0 */
-#define PSX_FN_G_800BBDC8 0x800BBDC8u
-#define func_800BBDC8 G_800BBDC8  /* alias */
+/* confirmed: type 29 tick: random positional sounds */
+#define PSX_FN_ObjKind29Tick 0x800BBDC8u
+#define func_800BBDC8 ObjKind29Tick  /* alias */
 
-/* confirmed: (record) kind 29: ObjectAlloc(29, 92), record +0x4C, +0x54 = record +12, init 0x800BBF7C; returns record + 16 */
+/* confirmed: type 29 create (BATH x1): record position, time s32 +8; reset keeps one ParticleSpawn(12, 21) at the point */
 #define PSX_FN_ObjCreateKind29 0x800BBF30u
 #define func_800BBF30 ObjCreateKind29  /* alias */
 
-/* guessed: 71 instructions; reads a0; calls ObjectExpire, ParticleSpawn(a0=12,a1=21); reads 0x800BDDB4; stores a0+0x58=0, a0+0x50 */
-#define PSX_FN_G_800BBF7C 0x800BBF7Cu
-#define func_800BBF7C G_800BBF7C  /* alias */
+/* confirmed: type 29 reset: expires the old particle and spawns ParticleSpawn(12, 21) at the record position, life 2000 */
+#define PSX_FN_ObjKind29Reset 0x800BBF7Cu
+#define func_800BBF7C ObjKind29Reset  /* alias */
 
-/* guessed: 83 instructions; reads a0; calls 0x8005146C, FixDiv(a1=6144), SpriteDraw3D(a0=&0x800765D4); reads 0x80079258, 0x8007925A, 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E8, 0x800765EA, 0x800765EB, 0x800765EC; stores a0+0x54 */
-#define PSX_FN_G_800BC098 0x800BC098u
-#define func_800BC098 G_800BC098  /* alias */
+/* confirmed: type 61 draw: SpriteDraw3D of a light sprite at the record position */
+#define PSX_FN_ObjKind61Draw 0x800BC098u
+#define func_800BC098 ObjKind61Draw  /* alias */
 
-/* confirmed: (record) kind 61: ObjectAlloc(61, 88), record +0x4C, init 0x800BC3EC; returns record + 12 */
+/* confirmed: type 61 create (DARKROOM x1): ObjectAlloc(61, 88); the draw 0x800BC098 draws one sprite (halo (?)) */
 #define PSX_FN_ObjCreateKind61 0x800BC3B0u
 #define func_800BC3B0 ObjCreateKind61  /* alias */
 
-/* confirmed: (record) kind 36: ObjectAlloc(36, 92), two s16 pairs from the record through 0x80048AE8, init 0x800BC4B8; returns record + 16 */
+/* confirmed: type 36 create: two rect8 (+0, +8) turned into RECTs */
 #define PSX_FN_ObjCreateKind36 0x800BC3F8u
 #define func_800BC3F8 ObjCreateKind36  /* alias */
 
-/* guessed: 23 instructions; reads a0; calls 0x8004DEE4, 0x8004DBD8, 0x8004DF44, 0x8004DE84 */
-#define PSX_FN_G_800BC45C 0x800BC45Cu
-#define func_800BC45C G_800BC45C  /* alias */
+/* confirmed: type 36 tick: stores the first VRAM rectangle, moves the second onto it and writes the stored one onto the second: swaps two images each frame (?) */
+#define PSX_FN_ObjKind36Tick 0x800BC45Cu
+#define func_800BC45C ObjKind36Tick  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800BC4B8 0x800BC4B8u
@@ -5788,53 +5812,61 @@
 #define PSX_FN_ObjCreateKind1 0x800BC600u
 #define func_800BC600 ObjCreateKind1  /* alias */
 
-/* guessed: 66 instructions; reads a0; calls FixMul x2, 0x80038A54; 1 loop(s); reads state+0x4, racers[] */
-#define PSX_FN_G_800BC63C 0x800BC63Cu
-#define func_800BC63C G_800BC63C  /* alias */
+/* confirmed: type 1 tick: each racer standing on floor trigger code (record s16 +6) gets a push from its contact normal scaled by record s16 +0 (E_80038A54) */
+#define PSX_FN_ObjKind1Tick 0x800BC63Cu
+#define func_800BC63C ObjKind1Tick  /* alias */
 
-/* guessed: 41 instructions; reads a0; calls ObjectAlloc(a0=53,a1=148), 0x800B932C, 0x800BC8AC */
-#define PSX_FN_G_800BC750 0x800BC750u
-#define func_800BC750 G_800BC750  /* alias */
+/* confirmed: type 53 create (FROZENPO x163): twinkling sprite, rect8 +0, position s16 +8..+12; returns record + 32 */
+#define PSX_FN_ObjCreateKind53 0x800BC750u
+#define func_800BC750 ObjCreateKind53  /* alias */
 
-/* guessed: 46 instructions; reads a0; calls 0x800BC8AC; stores a0+0x88, a0+0x91, a0+0x90, a0+0x92, a0+0x8C */
-#define PSX_FN_G_800BC7F4 0x800BC7F4u
-#define func_800BC7F4 G_800BC7F4  /* alias */
+/* confirmed: type 53 tick: waits a random time, then the grey level climbs 8 per tick to 248 and falls back to 40 */
+#define PSX_FN_ObjKind53Tick 0x800BC7F4u
+#define func_800BC7F4 ObjKind53Tick  /* alias */
 
-/* guessed: 33 instructions; reads a0; calls 0x8004A09C; stores a0+0x8C=8, a0+0x90=40, a0+0x91=40, a0+0x92=40, a0+0x93=130, a0+0x88 */
-#define PSX_FN_G_800BC8AC 0x800BC8ACu
-#define func_800BC8AC G_800BC8AC  /* alias */
+/* confirmed: type 53: new random wait 25 + 20 * (0-9) and grey level 40 */
+#define PSX_FN_ObjKind53Restart 0x800BC8ACu
+#define func_800BC8AC ObjKind53Restart  /* alias */
 
-/* guessed: 22 instructions; reads a0; calls SpriteDraw3D(a2=-4) */
-#define PSX_FN_G_800BC930 0x800BC930u
-#define func_800BC930 G_800BC930  /* alias */
+/* confirmed: type 53 draw: SpriteDraw3D of the sprite with the current grey level */
+#define PSX_FN_ObjKind53Draw 0x800BC930u
+#define func_800BC930 ObjKind53Draw  /* alias */
 
-/* guessed: 31 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=54), 0x80023C1C, 0x800BCAA4 */
-#define PSX_FN_G_800BC988 0x800BC988u
-#define func_800BC988 G_800BC988  /* alias */
+/* confirmed: type 54 create (JAP x1): model slot s16 +0, position +2..+6, scale +20..+24; returns record + 24 */
+#define PSX_FN_ObjCreateKind54 0x800BC988u
+#define func_800BC988 ObjCreateKind54  /* alias */
 
-/* guessed: 40 instructions; reads a0; calls CameraPresetTargetGet x2, InstanceMove; stores a0+0x5C=0, a0+0x50, a0+0x54, a0+0x58 */
-#define PSX_FN_G_800BCA04 0x800BCA04u
-#define func_800BCA04 G_800BCA04  /* alias */
+/* confirmed: type 54 tick: moves the instance by half of the camera target delta in x and y (CameraPresetTargetGet): a backdrop that follows the camera (?) */
+#define PSX_FN_ObjKind54Tick 0x800BCA04u
+#define func_800BCA04 ObjKind54Tick  /* alias */
 
-/* guessed: 23 instructions; reads a0; calls InstanceSetPosition, 0x80026910; stores a0+0x5C=1 */
-#define PSX_FN_G_800BCAA4 0x800BCAA4u
-#define func_800BCAA4 G_800BCAA4  /* alias */
+/* confirmed: type 54 reset: instance at the record position, flag +0x5C = 1 */
+#define PSX_FN_ObjKind54Reset 0x800BCAA4u
+#define func_800BCAA4 ObjKind54Reset  /* alias */
 
-/* guessed: 27 instructions; reads a0; calls ObjectAlloc(a0=44), 0x800B932C, 0x800BCC10; writes 0x800C1348 */
-#define PSX_FN_G_800BCB00 0x800BCB00u
-#define func_800BCB00 G_800BCB00  /* alias */
+/* confirmed: type 44 create: sprite particle pool, ObjectAlloc(44, 36 * N + 108) with N = s16 +0, rect8 +4; stores the pool in 0x800C1348; returns record + 12 */
+#define PSX_FN_ObjCreateKind44 0x800BCB00u
+#define func_800BCB00 ObjCreateKind44  /* alias */
+
+/* confirmed: type 44 tick: updates the live slots (0x800BCE14); clears all slots first when 0x80064F74 is set */
+#define PSX_FN_ObjKind44Tick 0x800BCB6Cu
+#define func_800BCB6C ObjKind44Tick  /* alias */
 
 /* guessed: 39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s) */
 #define PSX_FN_G_800BCB74 0x800BCB74u
 #define func_800BCB74 G_800BCB74  /* alias */
 
-/* guessed: 17 instructions; reads a0; 1 loop(s) */
-#define PSX_FN_G_800BCC10 0x800BCC10u
-#define func_800BCC10 G_800BCC10  /* alias */
+/* confirmed: type 44 reset: marks all N slots free (state -1) */
+#define PSX_FN_ObjKind44Reset 0x800BCC10u
+#define func_800BCC10 ObjKind44Reset  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls 0x800BCDA4; 1 loop(s) */
-#define PSX_FN_G_800BCD1C 0x800BCD1Cu
-#define func_800BCD1C G_800BCD1C  /* alias */
+/* confirmed: (position, life) takes the first free slot of the pool in 0x800C1348; called by module 12 type 41 (0x800C9A50) */
+#define PSX_FN_ObjKind44Spawn 0x800BCC54u
+#define func_800BCC54 ObjKind44Spawn  /* alias */
+
+/* confirmed: type 44 draw: SpriteDraw3D of every live slot (0x800BCDA4), grey level from its life */
+#define PSX_FN_ObjKind44Draw 0x800BCD1Cu
+#define func_800BCD1C ObjKind44Draw  /* alias */
 
 /* guessed: 28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, SpriteDraw3D(a2=4) */
 #define PSX_FN_G_800BCDA4 0x800BCDA4u
@@ -5844,55 +5876,59 @@
 #define PSX_FN_G_800BCE14 0x800BCE14u
 #define func_800BCE14 G_800BCE14  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x80024140, ObjectAlloc(a0=42), 0x80023C1C, 0x800268F0, 0x800BD13C(a1=-175); reads 0x800180D6, 0x800188D6 */
-#define PSX_FN_G_800BD068 0x800BD068u
-#define func_800BD068 G_800BD068  /* alias */
+/* confirmed: type 42 tick: angle (+80) swings between 45 and 1024 over time, written as the instance roll; positional sound at each end: a swinging flap or door (?) */
+#define PSX_FN_ObjKind42Tick 0x800BCE90u
+#define func_800BCE90 ObjKind42Tick  /* alias */
 
-/* guessed: 23 instructions; reads a0; calls InstanceSetPosition, AnimPlay(a2=1,a3=25); stores a0+0x50=0, a0+0x52=1 */
-#define PSX_FN_G_800BD13C 0x800BD13Cu
-#define func_800BD13C G_800BD13C  /* alias */
+/* confirmed: type 42 create (RUNONCAR x2): instance from model slot s16 +0, position +2..+6, scale +20..+24, sound id s16 +26; returns record + 32 */
+#define PSX_FN_ObjCreateKind42 0x800BD068u
+#define func_800BD068 ObjCreateKind42  /* alias */
 
-/* guessed: 82 instructions; reads a0; calls FixDiv, FixMul(a0=327), FixMul, 0x8004A09C; 1 loop(s); reads 0x80079270; stores a0+0x84, a0+0x7E */
-#define PSX_FN_G_800BD198 0x800BD198u
-#define func_800BD198 G_800BD198  /* alias */
+/* confirmed: type 42 reset: angle 0, instance at the record position, animation 25 */
+#define PSX_FN_ObjKind42Reset 0x800BD13Cu
+#define func_800BD13C ObjKind42Reset  /* alias */
 
-/* guessed: 39 instructions; reads a0; 1 loop(s); stores a0+0x70, a0+0x74, a0+0x84=81, a0+0x7C=1024, a0+0x7E=0, a0+0x80=0, a0+0x82=0, a0+0x83=0, a0+0x78 */
-#define PSX_FN_G_800BD2E0 0x800BD2E0u
-#define func_800BD2E0 G_800BD2E0  /* alias */
+/* confirmed: type 64 tick: each of the 2 sprites fades (byte 164 + 4 * i down by FixMul(327, dt)) and restarts at 200 with a random angle every 410 units */
+#define PSX_FN_ObjKind64Tick 0x800BD198u
+#define func_800BD198 ObjKind64Tick  /* alias */
 
-/* guessed: 30 instructions; reads a0; calls ObjectAlloc(a0=64,a1=172), 0x800B932C, 0x800BD2E0; 1 loop(s) */
-#define PSX_FN_G_800BD37C 0x800BD37Cu
-#define func_800BD37C G_800BD37C  /* alias */
+/* confirmed: type 64 reset: copies the position, sets both sprites to 200 / 130 and staggered phases (81, 244) */
+#define PSX_FN_ObjKind64Reset 0x800BD2E0u
+#define func_800BD2E0 ObjKind64Reset  /* alias */
 
-/* guessed: 27 instructions; reads a0; calls SpriteDraw3D(a2=-6); 1 loop(s) */
-#define PSX_FN_G_800BD3F4 0x800BD3F4u
-#define func_800BD3F4 G_800BD3F4  /* alias */
+/* confirmed: type 64 create (FLYONBEE x1): two fading glow sprites, rect8 +0, position s16 +8..+12; returns record + 32 */
+#define PSX_FN_ObjCreateKind64 0x800BD37Cu
+#define func_800BD37C ObjCreateKind64  /* alias */
 
-/* confirmed: (record) kind 65: ObjectAlloc(65, 84), record +0x4C, colour bytes 0-2 to 0x80048864, init 0x800BD514; returns record + 4 */
+/* confirmed: type 64 draw: SpriteDraw3D of the 2 sprites */
+#define PSX_FN_ObjKind64Draw 0x800BD3F4u
+#define func_800BD3F4 ObjKind64Draw  /* alias */
+
+/* confirmed: type 65 create: BackgroundSet(1, r, g, b) with the record bytes 0-2 (screen clear colour of the circuit); returns record + 4 */
 #define PSX_FN_ObjCreateKind65 0x800BD460u
 #define func_800BD460 ObjCreateKind65  /* alias */
 
-/* guessed: 22 instructions; reads a0; calls 0x8003419C, 0x80048864; stores a0+0x50=1 */
-#define PSX_FN_G_800BD4BC 0x800BD4BCu
-#define func_800BD4BC G_800BD4BC  /* alias */
+/* confirmed: type 65 tick: once, when 0x8003419C (byte 0x800681B4) is non-zero, BackgroundSet(0, 0, 0, 0) */
+#define PSX_FN_ObjKind65Tick 0x800BD4BCu
+#define func_800BD4BC ObjKind65Tick  /* alias */
 
 /* guessed: 2 instructions; reads a0; stores a0+0x50=0 */
 #define PSX_FN_G_800BD514 0x800BD514u
 #define func_800BD514 G_800BD514  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x80020FAC, SpriteDraw3D(a0=&0x800765D4); reads 0x800BDDB4; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765EA, 0x800765EB, 0x800765EC */
-#define PSX_FN_G_800BD528 0x800BD528u
-#define func_800BD528 G_800BD528  /* alias */
+/* confirmed: type 66 draw: SpriteDraw3D of a sprite at the record position (halo (?)) */
+#define PSX_FN_ObjKind66Draw 0x800BD528u
+#define func_800BD528 ObjKind66Draw  /* alias */
 
-/* confirmed: (record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8 */
+/* confirmed: type 66 create (BATH, WEBWARS): ObjectAlloc(66, 80), position s16 +0..+4, size u16 +6; the draw 0x800BD528 draws a sprite */
 #define PSX_FN_ObjCreateKind66 0x800BD5FCu
 #define func_800BD5FC ObjCreateKind66  /* alias */
 
-/* guessed: circuit object slot (table 0x800C0448): spawns the emitter (16, 25) and draws with CameraMatrixSet */
-#define PSX_FN_CircuitObjectParticleDraw 0x800BD630u
-#define func_800BD630 CircuitObjectParticleDraw  /* alias */
+/* confirmed: type 67 tick: ParticleSpawn while SphereVisible says the point is on screen */
+#define PSX_FN_ObjKind67Tick 0x800BD630u
+#define func_800BD630 ObjKind67Tick  /* alias */
 
-/* confirmed: (record) kind 67: ObjectAlloc(67, 140), two 8-byte rectangles copied by 0x800B932C, init 0x800BD840; returns record + 24 */
+/* confirmed: type 67 create (FLUME x5, FLYONBEE): position +0..+4, two rect8 at +8 and +16; returns record + 24 */
 #define PSX_FN_ObjCreateKind67 0x800BD7DCu
 #define func_800BD7DC ObjCreateKind67  /* alias */
 

@@ -109,6 +109,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 53 | Largest functions not yet understood, ranked; MEMOIRS = Dr. Minimizer's journal (letter, character sheets, PLAY ENDING gated by `CharacterEndingUnlocked`), `RacerModelTilt` formulas, the camera swing to a zone, CHALLENGE lives panel; the rest of the ranking stays open (`large-functions.md`) | 1408 named, 595 understood (31.8%) |
 | 51 | Drawing pipeline: frame loop, double buffer and 2052-slot OT, primitive buffer limits, 25 Hz pacing in races, depth to OT slot, one-sided culling, no fog in races, mesh and sprite blend modes, the hook points for a modern renderer; circuit kinds 0 and 4 are drawn (`drawing.md`) | 1448 named, 674 understood |
 | 52 | Particles: shared object pool (200 x 400 B), emitters (`ParticleSpawn`, 27 emitter kinds), particle types and hooks, every spawner, race effects 0-15 named (dust, re-entry, fall effects); corrections to helpers / drawing / locomotion docs (`particles.md`) | 1448 named, 674 understood (36.0%) |
+| 54 | Every circuit object type on the disc (57 types, 492 records): hook table rows, record layouts, what each object is (path camera, waypoints, scenery with paths from chunk 15, palette blinkers, sound emitters, backdrop, pushers...) (`circuit-objects.md`) | 1457 named, 707 understood (37.8%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
