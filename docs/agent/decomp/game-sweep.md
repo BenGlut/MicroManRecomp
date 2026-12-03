@@ -797,3 +797,167 @@ states. Not edited here (no other doc is touched), the row stays described.
    attack code 0x800B3638 / 0x800B4C54 / 0x800B4E84 / 0x800B5F4C / 0x800B6220 / 0x800B6530 were
    not read in this batch.
 5. Sender of the slide banner pair 0x8009B020 / 0x8009A758 (no static caller in any segment).
+
+## Batch 69
+
+Scope: GAME.BIN starts not `understood` (171 listed by `funcs.py list`), minus the physics path
+(batch 65), data, labels, fragments and body halves. 101 rows proposed (80 understood, 21
+described), file `scratchpad/w28/rows.py`, not applied. Every row address was checked against
+`g.starts('GAME.BIN')`. No game data is quoted.
+
+### Not named (new in this batch)
+
+* Body halves of split functions: 0x800B9398 (body of the entry 0x800B9390, the type 7 per-racer
+  routine), 0x800BCB74 (body of the type 44 pool tick entry 0x800BCB6C), 0x800BAA14 (type 3 draw
+  body), 0x80099A08, 0x80099CE4, 0x800A0420 (body of the entry 0x800A0418), 0x800A075C (body of
+  0x800A0754; read in part, see below), 0x8009AEF8 (second half of `HudPanelColour`), 0x8009AE8C
+  (panel rectangle pointer helper, no caller or table word in any segment).
+* Fragments with registers used before being set or no caller / table word: 0x8009A71C, 0x8009A9C0
+  (v1 read before written), 0x8009AA10 (clears the motion blur state word 0x800BDD58, no caller or
+  table word found, left unnamed), 0x8009B018 (`jr ra; v0 := 0`), 0x800B3D28 (jump table case),
+  0x800BB8DC / 0x800BB8E4 / 0x800BB8F0 (three 8-12 byte setters of the type 32 object, no caller or
+  table word: `+116 := a1`, `+120 := 1`, `+120 := 0`), 0x800B6FD4..0x800B7884 (as in batch 67),
+  0x800BBCAC, 0x800BCCF0, 0x800BD880 (data).
+
+### Attack code (0x800B3638-0x800B6530)
+
+The attack code is a chain: `RacerItemGive` (0x800B3DA4) calls the release routine 0x800B4E84 when
+the attack button is read (`AttackButtonsRead`), which picks the record and writes the state, and
+that routine attaches the indicator effect 3 or 4.
+
+* `AttackIndicatorCreate` 0x800B4E84 is the whole release, not only the indicator. Record pick:
+  power-up `0x800BF0F8 + type * 24` (item word bit 19, type in bits 13-18), else
+  `0x800BF170 + character * 176 + variant * 88 + (level - 1) * 20` (level = bits 8-10, variant =
+  bits 11-12). Then: control state event 13 / 14 priority 3 (0x800B4FB0) unless the record has a
+  locked target count or the instant flag; `+0x2B0` := record callback (power-up +20, attack +84);
+  duration (+68), start time (+44) and charge cost: `charges := charges - level` unless
+  `FeatureOn(2)` (0x800B5210-0x800B5248); item state in bits 21-23 and the **area mode in bits
+  24-25** from the record flag bits 3-4 (1 all around, 2 front cone, 3 behind; 0x800B5098-0x800B510C),
+  the same three modes `AttackAreaHasTargets` takes. With locked targets (record +0x10 low nibble)
+  the state is 5, a 10000 ms hold and the **effect 4** indicator is attached (0x800B5174); without
+  targets: flag bits 0+1 give state 3 and a gate call (0x800B52BC), bit 2 gives state 2 (gate call,
+  then `RacerItemEnd`), bit 0 gives state 1, bit 1 gives state 4 and the **effect 3** indicator
+  with life 500 ms (100 ms when racer +0x31C bit 0 is set). `RacerCharSound(racer, 0, forced)`
+  closes both branches. The name keeps the indicator part only; the subsystem was `sound`.
+* `AttackAreaHasTargets` 0x800B4C54 `(racer, radius, height, half angle, mode)`: clears item word
+  bit 27, then looks for any other racer with +0x31C bit 20 (targetable), `|dy| <= height`, squared
+  distance (table +0x338) `<= radius`, and for modes 2 / 3 an angle within the half angle of the
+  heading (+0x13E, +2048 for mode 3); it sets item word bit 27 on a hit. `AttackVariantHasTargets`
+  0x800B4B1C is its AI wrapper (record lookup for the variant and level, returns the variant or -1).
+* `AttackLockTargetsCone` 0x800B6220 is the same scan without the item bit: the racers found (up to
+  8) are sorted by the distance table and stored as the racer target list `+0x268` with the count in
+  `+0x29C` bits 8-11 (the list `HudTargetMarkers` and the warning sound read). It is called by SA
+  module 7 (0x800C991C). `RacersSortByDistanceFrom` 0x800B5F4C does the sort for **all** racers
+  around a point (an effect's position) and is called by the TWISTER module (0x800C98C0).
+* `TargetWarningSounds` 0x800B6530 (from `RaceUpdate`): sound 22 when a human racer changes from
+  not locked to locked (item word bits 28-29 == 2 against the aged bits 30-31), sound 23 when the
+  top nibble is 0x9 (previous 2, current 1; what 23 announces is open (?)).
+* `Effect42PairSeparate` 0x800B3638 is a seventh search callback of the same family as the six
+  of batch 67, but a push-apart: the ROACH module effect 42 start (0x800CB020, key effect id 42,
+  tag byte 2) walks the objects and every other effect 42 of the same tag whose radius (+32)
+  overlaps the new one is separated along the centre line (`Sqrt`, `VecDot` of the velocity words
+  +292..+300). The roaches do not stack.
+
+### Effects
+
+* Effect 3 / 4 indicators: starts 0x800ABB94 / 0x800ABD74 set a 1500 ms rotation tween (+184), a
+  size tween (+216 = 122), colour tweens; updates 0x800ABC98 / 0x800ABE00 copy the racer layer byte
+  +0x3B8 to +256 and, in the last 500 ms (effect 3) / 1000 ms (effect 4), shrink the size and fade
+  to black once (+278). Draws: effect 3 (0x800A8F4C) draws a ring of 25 points (radii 86 / 73) and
+  `+279` arc sectors (a full ring when +279 = 63), the first `racer +0x29C & 0x3F` sectors in the
+  second colour; effect 4 (0x800A88DC) a ring of 24 points and a marker per locked target, lit by
+  `racer +0x29C bits 8-11`. What the sectors count is not established (?).
+* **Effect 36** (arc between two racers, DYNAMO / PROJECT X): update 0x80095024 flickers the victim
+  palette (random toggle every 50-.. ms, bit 31 of +28), keeps 10 jitter points (`RandSigned` x
+  amplitude +22 / +26 with a sine envelope), fades the colours in the last 250 ms, and ends the
+  effect when the victim leaves control state 26 (kinds 0-2, 7) or 17. The draw 0x80095440 (3920
+  bytes) was not read.
+* Shared ring helper `ProjectedRingDraw` 0x800A53C8 (GTE-projected circle of `segments + 1` chords in
+  screen space, radius scaled by depth): used by the draws of effects 36, 62, 16 and 17.
+  `EffectDiscDraw` 0x800A5CDC (effects 6, 8, 9) draws a flat ring of `+254` slices of `+252` units
+  (12 x 341 for effect 6, 15 x 273 for effect 65's start), outer radius +242, width 81.
+* **Wake trail** (effect 67): the block of 15 slots of 156 bytes (flag bit 30 = in use, state in bits
+  24-29). `WakeTrailEffectUpdate` 0x800A9548 keeps each active slot's two edge points 40 units beside
+  the racer, starts the next segment (0x800AA598) once the distance passes the slot limit, and fades
+  and frees slots; `WakeTrailSegmentInit` 0x800AA254 takes the first free slot (life 500 / 300 ms,
+  width tween 30 -> 184, random grey colour tween). `Effect67Draw` 0x800A99E4 draws the ribbon quads
+  (first third read). The segment append (0x800AA598) differs from the init only in using the effect
+  object's racer (+12); not further decoded.
+* Burn / re-entry family: `FallBurnEffectStart` / `Update` (effect 12) tint the racer white -> black
+  (250 ms) and red -> dark (850 ms) while control state 17 and hide it once the second tween ended;
+  `ReentryEffectUpdate` (effect 0) runs three stages (stretch to 4915 / 3686 in 150 ms, back to
+  4096), scales the head node (`MatrixScaleByVec`) and writes the racer scale +0x304 (57, 114 with
+  `FeatureOn(10)`, x 7372 / 4096 on locomotion 4); `ReentryAuraEffectStart` / `Update` (effect 7) end
+  when the control state leaves 7-11 and fade at the untargetable time +0x28C (this agrees with the
+  correction of batch 67); `FallEffect13End` un-hides parts 1 and 13; `BlastWaveEffectEnd` frees the
+  hit area kept in +260; `BlastVictimTintEnd` restores the victim palette.
+* Splash / flash: effect 6 start 0x800AD17C and effect 65 start 0x800AD47C (size, colour tweens and
+  the ring slice counts above); effect 64 start 0x800AD518 (swing tween 40 -> -2457 in 400 ms, three
+  more tweens, colour fade to (47, 0, 0) in 1000 ms) and update 0x800AD628 (restarts a random swing
+  of 150 ms whenever the tween ended).
+* Stun (effect 63): start 0x800A7088 (particle (3, 30) at the head part, colour tween), update
+  0x800A724C steps a stage counter through the table 0x800BEF90 while state 49 and falls out
+  (`RacerFallOut(racer, 6)`) after the last stage, draw 0x800A747C draws two jittering star sprites
+  in the last stage. The meaning of the stages is open.
+* `RacerGaugeRingDraw` 0x800AAF6C (called from SA modules 1, 6, 7) draws a ring around the racer
+  covering (max - current) / max of a turn: a progress gauge; what each module feeds it is not read.
+  `AngleMidpoint` 0x800AB85C (shortest-way mean of two 4096-per-turn angles, SA module 0) and
+  `RacerBumpEffect` 0x800AB9A4 (impact sprite, rumble 4, sounds, from `RacersCollidePairs`) are
+  small helpers.
+* `ConfuseEffectDraw` 0x800AFDD8 (effect 17) is just `ProjectedRingDraw` (radius 245, 13 segments)
+  at the head part; `ShrinkEffectDraw` 0x800AD7C0 (effect 16) adds sparkle sprites;
+  `FloatEffectDraw`, `BlastWaveEffectDraw`, `Effect64Draw`, the effect 65 draw 0x800A80F0 and
+  `ReentryAuraEffectDraw` were only skimmed (strip / fan counts in the rows).
+
+### HUD, pause and results
+
+* `HudFadeSet` 0x8009ADA4: mode 0 / 1 set the fade tween 0x800C1158 to 2048 / 0, mode 2 tweens
+  2048 -> 0 and mode 3 0 -> 2048 in 1000 ms. `OsdSpriteEntry` 0x8009AFE4 returns the sprite entry
+  `sheet + 28 * (9 * character + frame + 81)`. `HudPanelBackground` 0x8009AB24: with exactly two
+  racers only slot 0 draws the shared score panel (0x80098A90), otherwise each racer draws its row.
+  `HudScoreIcons` 0x80098878: one token per point needed to win, tokens up to the lower of two score
+  arguments are solid, tokens up to the higher one blink at 4 Hz; the two scores are not identified.
+* `ResultPanelTimeRow` 0x8009E4E8 `(racer, x, y)`: the 180 x 27 row of the end-of-race panel
+  (portrait, time in mode 3, place number except in mode 4). `ResultPanelDraw` 0x8009E710 was not
+  read beyond its calls. `RacerPauseOwnerClaim` 0x8009DDDC records the first eligible racer slot as
+  the pause owner (byte 0x800BDED4). The four row callbacks 0x8009DFDC / 0x8009E054 / 0x8009E0E4 /
+  0x8009E174 are referenced by `PauseMenuBuild` (0x8009CDD8, 0x8009CF00, 0x8009CEC8, 0x8009CF2C): a
+  label from the text id +0 and a state text from the option byte +14 (text 53 / 54, which is
+  ON is not read). `RaceAbort` 0x8009C5D8 dispatches on the pause menu result (values 3-6), the
+  case 4 cleans the slot racer (effects, item, loop sound, splash, ghost).
+* POINT WIN banner: `PointWinBannerClip` 0x8009FDCC selects one of five clip rectangles of the banner
+  frame (E_80048600); 0x800A0194 draws an angular wedge in 128-unit slices around the centre and is
+  called from the body 0x800A075C (3 + 3 + 2 times); 0x8009FEE0 (colour blend of the frame words
+  with a table, 692 bytes) and the body were not decoded further. The banner is built from clip
+  rectangles, bands (`PointWinBannerBand` 0x800A0418 entry) and wedges (?).
+
+### Circuit objects
+
+* Type 7 (KIDPARTY x4) is a **racer launcher**: the routine behind the entry 0x800B9390 (body
+  0x800B9398) captures each racing racer inside an ellipsoid (control state 46, item ended, sound,
+  rumble 22), then throws it along a ballistic arc with three shared helpers, now understood:
+  `ArcFlightInit` 0x800BB8F8 (start offset on a 150 unit circle, velocity from distance / time),
+  `ArcFlightStep` 0x800BBAA0 (position += v dt, vy += 8192 dt, `RacerSetPosition`, landed flag
+  word +0 = 3) and `ArcFlightEnd` 0x800BBBC4 (sets racer velocity words +468 / +472, clears +476..+488,
+  final position). The racer is released with event 6. This also fits `circuit-objects.md` (capture /
+  ride segment with per-racer slots of 68 bytes).
+* Type 61 (DARKROOM) draw 0x800BC098 does more than a halo: while +80 == 1 it fills the screen with
+  grey `255 - 30 * +82` (alpha 130) and draws a halo sprite whose size +84 shrinks by 2/3 per frame
+  until below 21 (a flash). Who writes +80 / +82 / +84 is not found.
+* Types 8, 29, 32, 36, 62, 66, 67, 1, 14, 17, 42, 44 (pool slot tick / draw 0x800BCE14 /
+  0x800BCDA4: age += frame time / 2, rise = age / 8, grey level from age / life), 54: the create /
+  tick / reset / draw rows confirm the entries of `circuit-objects.md`; type 4 (`G_800BC4C0` /
+  `G_800BC58C`, a model with `SwayApply`) is in no circuit; its rows stay described.
+
+### Not done / open questions
+
+1. `Effect36Draw` 0x80095440 (3920 bytes), `ResultPanelDraw`, `SlideBannerUpdate`, the body of
+   0x800A075C and 0x8009FEE0 were not read; the effect draws 0x800A5F10, 0x800A7AE8, 0x800A80F0,
+   0x800A88DC (second half), 0x800AB610, 0x800AD7C0, 0x800ADBA0 only skimmed (described rows).
+2. The two scores passed to `HudScoreIcons`, and what the arc sectors of effect 3 / 4 and the
+   target markers represent on screen.
+3. What the stages of the stun effect and the argument of `RacerGaugeRingDraw` mean.
+4. Which pause menu entry gives which value of `RaceAbort`; which of text 53 / 54 is ON.
+5. The difference between `WakeTrailSegmentInit` and the append at 0x800AA598.
+6. The type 7 tick 0x800B980C (instance wobble, calls the racer routine) and the type 14 swap
+   helpers 0x800BA0FC / 0x800BA258 were not re-read.

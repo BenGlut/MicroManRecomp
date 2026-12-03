@@ -2082,16 +2082,6 @@ status = "confirmed"
 note = "frees the node pool at [0x80065040] and clears the pointer"
 
 [[func]]
-pc = 0x800BC600
-name = "ObjCreateKind1"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(record) kind 1: ObjectAlloc(1, 80), record +0x4C, init 0x800BC744; returns record + 8"
-
-[[func]]
 pc = 0x800B92C0
 name = "ObjectAlloc"
 segment = "GAME.BIN"
@@ -2232,26 +2222,6 @@ status = "confirmed"
 note = "power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318"
 
 [[func]]
-pc = 0x800AFB88
-name = "ShrinkEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 16 per frame (set +8): particles 0x800313C4(3, 9), sound, racer +0x17C and effect +0x10C"
-
-[[func]]
-pc = 0x800AD7C0
-name = "ShrinkEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 16 draw (set +0xC): sprite 0x800C1318 at the racer through 0x8001B2B4"
-
-[[func]]
 pc = 0x800AFCD4
 name = "ShrinkEffectFade"
 segment = "GAME.BIN"
@@ -2262,16 +2232,6 @@ status = "confirmed"
 note = "effect 16 timer (set +0x10): colour fade in 400 ms, lifetime 400, +0x10C = 3, sound"
 
 [[func]]
-pc = 0x800AFDD8
-name = "ConfuseEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 17 draw (set +0xC): sprite above the racer (0x800A53C8)"
-
-[[func]]
 pc = 0x800AFF44
 name = "FloatEffectBegin"
 segment = "GAME.BIN"
@@ -2280,16 +2240,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "power-up type 3 (pickup 18-19, 10 s, effect 18) start: shows the effect model, animation 23, sets the racer locomotion state"
-
-[[func]]
-pc = 0x800ADBA0
-name = "FloatEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 18 draw (set +0xC): sprite ring from the table 0x800856B0"
 
 [[func]]
 pc = 0x800B0038
@@ -3252,16 +3202,6 @@ status = "guessed"
 note = "59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), FixMul; 1 switch(es) through a jump table; stores a0+0x37C, a0+0x380, a0+0xEC"
 
 [[func]]
-pc = 0x80098A90
-name = "G_80098A90"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "77 instructions; reads a0, a1, a2; calls 0x80098878(a1=&0x800BDD5C); reads 0x80079258, 0x8007925A, 0x800BDD60, 0x800BDD62, 0x800BDE60, 0x800C1162; writes 0x800C1168, 0x800C116A, 0x800C116C, 0x800C116E, 0x800C1170, 0x800C1172, 0x800C1174, 0x800C1176 ..."
-
-[[func]]
 pc = 0x8009C854
 name = "G_8009C854"
 segment = "GAME.BIN"
@@ -3312,56 +3252,6 @@ status = "guessed"
 note = "3 instructions; writes 0x800BDF34"
 
 [[func]]
-pc = 0x800B6530
-name = "G_800B6530"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; calls SoundPlay(a2=22,a3=1), SoundPlay(a2=23,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68"
-
-[[func]]
-pc = 0x800BBAA0
-name = "G_800BBAA0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "73 instructions; reads a0, a1; calls FixMul x3, FixMul(a0=8192), 0x80034B88; reads state+0x4; stores a0+0x38, a0+0x14, a0+0x18, a0+0x1C, a0+0x10, a0+0x0=3, a0+0x3C=1"
-
-[[func]]
-pc = 0x800BBBC4
-name = "G_800BBBC4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; reads a0, a1, a2; calls 0x80034B88"
-
-[[func]]
-pc = 0x800BC4C0
-name = "G_800BC4C0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0; calls 0x80024140, 0x80024238(a1=76), ObjectAlloc(a0=4), 0x80023C1C"
-
-[[func]]
-pc = 0x800BC58C
-name = "G_800BC58C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; reads a0; calls 0x80023990, InstanceSetPosition, 0x800268A8; stores a0+0x30=0, a0+0x38"
-
-[[func]]
 pc = 0x800BCB74
 name = "G_800BCB74"
 segment = "GAME.BIN"
@@ -3370,26 +3260,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s)"
-
-[[func]]
-pc = 0x800BCDA4
-name = "G_800BCDA4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0; calls FixMul(a1=16384), FixDiv, SpriteDraw3D(a2=4)"
-
-[[func]]
-pc = 0x800BCE14
-name = "G_800BCE14"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0; calls FixMul(a1=16384); reads 0x80064F6C; stores a0+0x18, a0+0x1C=-1"
 
 [[func]]
 pc = 0x80089284
@@ -3702,36 +3572,6 @@ status = "confirmed"
 note = "effect 63 end: expires the object and, if the racer is still in state 49, sends event 6 (back to racing)"
 
 [[func]]
-pc = 0x800A724C
-name = "StunEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 63 per frame: reads the racer's state, switch, can call RacerFallOut(reason 6)"
-
-[[func]]
-pc = 0x800A747C
-name = "StunEffectDraw"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 63 draw: two 3D sprites above the racer (?)"
-
-[[func]]
-pc = 0x800A7088
-name = "StunEffectStart"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 63 start: particles (type 3, 30) and a colour tween"
-
-[[func]]
 pc = 0x8002A69C
 name = "AttackModulesLoad"
 segment = "EXE"
@@ -3892,26 +3732,6 @@ status = "confirmed"
 note = "effect 62 update: state 0 tests every other racer and calls BlastWaveHitRacer, then progress by record duration"
 
 [[func]]
-pc = 0x800A7AE8
-name = "BlastWaveEffectDraw"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 62 3-D draw (camera matrix, cull test, polygons)"
-
-[[func]]
-pc = 0x800AD270
-name = "BlastWaveEffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "confirmed"
-note = "effect 62 end: updates flags of the hit-area object (0x80033294)"
-
-[[func]]
 pc = 0x800A7E48
 name = "BlastWaveHitRacer"
 segment = "GAME.BIN"
@@ -3952,16 +3772,6 @@ status = "confirmed"
 note = "effect 60 draw: empty"
 
 [[func]]
-pc = 0x800AD458
-name = "BlastVictimTintEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "confirmed"
-note = "effect 60 end: calls 0x8003922C on the victim (restores the mesh tint (?))"
-
-[[func]]
 pc = 0x800ACD58
 name = "FlattenEffectStart"
 segment = "GAME.BIN"
@@ -3980,26 +3790,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "effect 15 update: in control state 17 scales the racer root matrix by (4096 4096 0): flattens it"
-
-[[func]]
-pc = 0x800AC940
-name = "FallBurnEffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 12 (fall reason 10) start: colour fades white to black 250 ms and red to dark 850 ms, shading 32 (burnt look (?))"
-
-[[func]]
-pc = 0x800ACA58
-name = "FallBurnEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 12 update: follows the respawn control state 17"
 
 [[func]]
 pc = 0x800A57C0
@@ -4042,26 +3832,6 @@ status = "confirmed"
 note = "effect 61 draw: empty"
 
 [[func]]
-pc = 0x800AD518
-name = "Effect64Start"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 64 start (attached by circuit-object module DOB 18): four tweens and a colour fade 0 to (47 0 0) over 1000 ms"
-
-[[func]]
-pc = 0x800AD628
-name = "Effect64Update"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 64 update: restarts a random swing tween when the first one is done"
-
-[[func]]
 pc = 0x800AD6B8
 name = "Effect64End"
 segment = "GAME.BIN"
@@ -4070,16 +3840,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "effect 64 end: empty"
-
-[[func]]
-pc = 0x800AD47C
-name = "SplashEffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 65 start (RacerMotion locomotion 4 at vertical speed >= 738): two tweens and a colour fade over its 750 ms life (splash (?))"
 
 [[func]]
 pc = 0x800AD6C0
@@ -4762,16 +4522,6 @@ status = "confirmed"
 note = "(racer, vertical speed) skipped if +0x31C bit 23; stores the speed in +0x1DC, clears +0x1D4/+0x1D8/+0x1E0/+0x1E4, sets +0x1E8 and plays an animation per locomotion state (+0x17C); called by circuit objects too (DOB module 20)"
 
 [[func]]
-pc = 0x800AB9A4
-name = "RacerBumpEffect"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer, strength 4 or 6) hit effect of a racer knock: sprite at the racer, RacerVoice 4, sound; called by RacersCollidePairs at 0x8008D16C"
-
-[[func]]
 pc = 0x800A30E8
 name = "RacerPlaceOnTrack"
 segment = "GAME.BIN"
@@ -5112,16 +4862,6 @@ status = "confirmed"
 note = "while clock is before +0x28C (set 3 s after a respawn by State20Exit) clears +0x31C bit 20; afterwards sets bits 20 and 17"
 
 [[func]]
-pc = 0x8009AFC4
-name = "G_8009AFC4"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "guessed"
-note = "racing state exit helper: calls E_8003922C(racer)"
-
-[[func]]
 pc = 0x800A1C64
 name = "RacerPlaceAtMarker"
 segment = "GAME.BIN"
@@ -5180,16 +4920,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "start boost level 0-2: AI random vs race settings +0xA8/+0xAC; human 2 if marked in 0x800C11F8, 1 if in 0x800C11FA; always 0 in TT"
-
-[[func]]
-pc = 0x8009ADA4
-name = "HudFadeSet"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "confirmed"
-note = "HUD alpha tween 0x800C1158: 0 = 2048, 1 = 0, 2 = fade 2048 to 0 in 1 s, 3 = fade 0 to 2048"
 
 [[func]]
 pc = 0x8004A5A0
@@ -5342,16 +5072,6 @@ status = "confirmed"
 note = "(slot, x*, y*, left*): corner of a racer panel from tables 0x800BDDF4 (VS) / 0x800BDE14 (TEAMS), scaled by screen size and slid by the HUD tween"
 
 [[func]]
-pc = 0x8009AB24
-name = "HudPanelBackground"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "guessed"
-note = "chooses the panel frame: 0x80098A90 for two racers slot 0, else 0x80098BC4; passes the two score bytes"
-
-[[func]]
 pc = 0x80098E64
 name = "HudRacerPanel"
 segment = "GAME.BIN"
@@ -5410,16 +5130,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "same drop-shadow pair for a sprite; returns y plus sprite height plus 1"
-
-[[func]]
-pc = 0x8009AD0C
-name = "HudClockIcon"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "confirmed"
-note = "draws sprite 190 (OSD sheet +5320) with shadow at x 488 plus the slide"
 
 [[func]]
 pc = 0x80086308
@@ -6090,16 +5800,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "AI picks the attack variant with rand()&1, applies the level cap and tries G_800B4B1C, then the other variant if it fails"
-
-[[func]]
-pc = 0x800B4C54
-name = "AttackAreaHasTargets"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer, radius, height, half-angle, mask) tells whether any racer is inside an attack area; used by the AI fire decision"
 
 [[func]]
 pc = 0x800B3DA4
@@ -8042,26 +7742,6 @@ status = "guessed"
 note = "draw callback of effect 36 (slot 0x800BE738): 18 Sprite3DPoint with FixMul 2048 / 3547 and Atan2"
 
 [[func]]
-pc = 0x800A5F10
-name = "Effect64Draw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "draw callback of effect 64 (slot 0x800BE7A8), see power-ups.md"
-
-[[func]]
-pc = 0x800A99E4
-name = "Effect67Draw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "draw callback of effect 67 (slot 0x800BE7B4), see power-ups.md"
-
-[[func]]
 pc = 0x800313C4
 name = "ParticleSpawn"
 segment = "EXE"
@@ -8572,16 +8252,6 @@ status = "confirmed"
 note = "effect 0 start (attached by State20Enter): stretches racer part 1 with two s16 tweens, colour tween, sound 6"
 
 [[func]]
-pc = 0x800AA99C
-name = "ReentryEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 0 update: squash and stretch tweens of part 1, racer +0x304 size"
-
-[[func]]
 pc = 0x800ABEDC
 name = "FallEffect1Start"
 segment = "GAME.BIN"
@@ -8602,66 +8272,6 @@ status = "guessed"
 note = "effect 1 update: scale and colour tweens of part 1, racer +0x304 size"
 
 [[func]]
-pc = 0x800ABB94
-name = "AttackIndicatorAStart"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 3 start (attached by function 0x800B4E84): tweens and colour sets of a 3-D polygon indicator linked in racer +0x2AC (?)"
-
-[[func]]
-pc = 0x800ABC98
-name = "AttackIndicatorAUpdate"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 3 update: tween and two colour tweens (?)"
-
-[[func]]
-pc = 0x800A8F4C
-name = "AttackIndicatorADraw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 3 draw: polygon fan with Sprite3DBegin / Point / Colour (?)"
-
-[[func]]
-pc = 0x800ABD74
-name = "AttackIndicatorBStart"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 4 start (attached by function 0x800B4E84): like effect 3 (?)"
-
-[[func]]
-pc = 0x800ABE00
-name = "AttackIndicatorBUpdate"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 4 update (?)"
-
-[[func]]
-pc = 0x800A88DC
-name = "AttackIndicatorBDraw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 4 draw: 8-point polygon with Sprite3D calls (?)"
-
-[[func]]
 pc = 0x800ACF04
 name = "StunAreaStart"
 segment = "GAME.BIN"
@@ -8670,56 +8280,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "effect 5 start (stun area, spawned by race object type 1): size tweens and colour sets"
-
-[[func]]
-pc = 0x800AD17C
-name = "DiscFlashEffect6Start"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 6 start: size tween 40 and a colour tween, fields +0xFE = 12, +0xFC = 341; no attach site found"
-
-[[func]]
-pc = 0x800A5CDC
-name = "EffectDiscDraw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "draw of effects 6, 8 and 9: a flat polygon disc with Sprite3D calls (?)"
-
-[[func]]
-pc = 0x800AC2B0
-name = "ReentryAuraEffectStart"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 7 start (attached by State20Exit with the 3 s untargetable window): colour sets, size tweens (?)"
-
-[[func]]
-pc = 0x800AC36C
-name = "ReentryAuraEffectUpdate"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 7 update: reads the control state, colour tweens 300 ms (?)"
-
-[[func]]
-pc = 0x800AB610
-name = "ReentryAuraEffectDraw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 7 draw: polygon draw with Sprite3D calls (?)"
 
 [[func]]
 pc = 0x800A6B94
@@ -8840,16 +8400,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "effect 13 update: moves two model nodes, ends when the control state leaves the fall states"
-
-[[func]]
-pc = 0x800ACB9C
-name = "FallEffect13End"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 13 end: restores parts 1 and 13"
 
 [[func]]
 pc = 0x800ACC20
@@ -9252,16 +8802,6 @@ status = "confirmed"
 note = "type 1 tick: each racer standing on floor trigger code (record s16 +6) gets a push from its contact normal scaled by record s16 +0 (E_80038A54)"
 
 [[func]]
-pc = 0x800B9AF8
-name = "ObjCreateKind7"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 7 create (KIDPARTY x4): ObjectAlloc(7, 644 + the size E_80024140 returns), model slot s16 +12, points A (+0..+4) and B (+22..+26), scale; returns record + 36"
-
-[[func]]
 pc = 0x800B980C
 name = "ObjKind7Tick"
 segment = "GAME.BIN"
@@ -9270,26 +8810,6 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "type 7 tick: sine wobble of a model parameter, per-racer slots at +164, frees a racer whose control state is 51 or 52"
-
-[[func]]
-pc = 0x800B9390
-name = "ObjKind7RacerTest"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 7: for each racer still racing (0x800A2D88) compares its position (racer +0x184 / 32) with the record points"
-
-[[func]]
-pc = 0x800B9D60
-name = "ObjKind7Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 7 reset"
 
 [[func]]
 pc = 0x800B8F10
@@ -9310,26 +8830,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "type 8 tick: adds the turn speeds to the angles, follows the chunk 15 path with PathAdvance or sways around the record position, ramps a model texture parameter (off, triangle, sine, ramp), sets the instance rotation, scale and position"
-
-[[func]]
-pc = 0x800B9074
-name = "ObjKind8Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 8 reset: plays animation 25 and a positional sound"
-
-[[func]]
-pc = 0x800B91AC
-name = "ObjKind8Destroy"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 8 destroy"
 
 [[func]]
 pc = 0x800BA8E8
@@ -9362,16 +8862,6 @@ status = "confirmed"
 note = "type 14 tick: reads the CLUT rectangle of u16 +0 / +2 from VRAM, calls 0x800B9EE0, writes it back"
 
 [[func]]
-pc = 0x800BA548
-name = "ObjKind14Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 14 reset: new random interval, clears the swap state"
-
-[[func]]
 pc = 0x800B9EE0
 name = "ObjKind14PaletteUpdate"
 segment = "GAME.BIN"
@@ -9380,36 +8870,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "swaps colour triple A and B of up to 4 palette entries (7-byte records {s8 index, rgb A, rgb B}) when the interval is over and writes the 16-bit entries with the STP bit"
-
-[[func]]
-pc = 0x800BA5E8
-name = "ObjCreateKind17"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 17 create: ObjectAlloc(17, 104), palette animation object like type 14 (period u16 +8, level u16 +10)"
-
-[[func]]
-pc = 0x800BA718
-name = "ObjKind17Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 17 tick: VRAM read, edit, write like type 14"
-
-[[func]]
-pc = 0x800BA7CC
-name = "ObjKind17Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 17 reset"
 
 [[func]]
 pc = 0x800B8940
@@ -9432,86 +8892,6 @@ status = "confirmed"
 note = "type 22 tick: empty (jr ra), the push is done by RacerObjectPushes"
 
 [[func]]
-pc = 0x800BBF30
-name = "ObjCreateKind29"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 29 create (BATH x1): record position, time s32 +8; reset keeps one ParticleSpawn(12, 21) at the point"
-
-[[func]]
-pc = 0x800BBF7C
-name = "ObjKind29Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 29 reset: expires the old particle and spawns ParticleSpawn(12, 21) at the record position, life 2000"
-
-[[func]]
-pc = 0x800BBDC8
-name = "ObjKind29Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 29 tick: random positional sounds"
-
-[[func]]
-pc = 0x800BB7A0
-name = "ObjCreateKind32"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 32 create: two rect8 at +0 and +8, scroll speed s16 +16, mode s16 +18; returns record + 20"
-
-[[func]]
-pc = 0x800BB6A8
-name = "ObjKind32Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 32 tick: advances an offset by the speed, wraps at the rectangle height, moves two slices of the VRAM rectangle (0x8004DF44): scrolling texture (?)"
-
-[[func]]
-pc = 0x800BB838
-name = "ObjKind32Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 32 reset: offset 0, builds the two rectangles"
-
-[[func]]
-pc = 0x800BC3F8
-name = "ObjCreateKind36"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 36 create: two rect8 (+0, +8) turned into RECTs"
-
-[[func]]
-pc = 0x800BC45C
-name = "ObjKind36Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 36 tick: stores the first VRAM rectangle, moves the second onto it and writes the stored one onto the second: swaps two images each frame (?)"
-
-[[func]]
 pc = 0x800BD068
 name = "ObjCreateKind42"
 segment = "GAME.BIN"
@@ -9530,16 +8910,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "type 42 tick: angle (+80) swings between 45 and 1024 over time, written as the instance roll; positional sound at each end: a swinging flap or door (?)"
-
-[[func]]
-pc = 0x800BD13C
-name = "ObjKind42Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 42 reset: angle 0, instance at the record position, animation 25"
 
 [[func]]
 pc = 0x800BCB00
@@ -9692,56 +9062,6 @@ status = "confirmed"
 note = "type 54 tick: moves the instance by half of the camera target delta in x and y (CameraPresetTargetGet): a backdrop that follows the camera (?)"
 
 [[func]]
-pc = 0x800BCAA4
-name = "ObjKind54Reset"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 54 reset: instance at the record position, flag +0x5C = 1"
-
-[[func]]
-pc = 0x800BC3B0
-name = "ObjCreateKind61"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 61 create (DARKROOM x1): ObjectAlloc(61, 88); the draw 0x800BC098 draws one sprite (halo (?))"
-
-[[func]]
-pc = 0x800BC098
-name = "ObjKind61Draw"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 61 draw: SpriteDraw3D of a light sprite at the record position"
-
-[[func]]
-pc = 0x800BBCC8
-name = "ObjCreateKind62"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 62 create: s16 +0 train kind (1 = type 5, 2 = type 52), s16 +2 part index; returns record + 8"
-
-[[func]]
-pc = 0x800BBD08
-name = "ObjKind62Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 62 tick: once, finds the TRAIN object with ObjectFind(5 or 52, 0) and takes the instance pointer of a part as its own"
-
-[[func]]
 pc = 0x800BD37C
 name = "ObjCreateKind64"
 segment = "GAME.BIN"
@@ -9800,46 +9120,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "type 65 tick: once, when 0x8003419C (byte 0x800681B4) is non-zero, BackgroundSet(0, 0, 0, 0)"
-
-[[func]]
-pc = 0x800BD5FC
-name = "ObjCreateKind66"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 66 create (BATH, WEBWARS): ObjectAlloc(66, 80), position s16 +0..+4, size u16 +6; the draw 0x800BD528 draws a sprite"
-
-[[func]]
-pc = 0x800BD528
-name = "ObjKind66Draw"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 66 draw: SpriteDraw3D of a sprite at the record position (halo (?))"
-
-[[func]]
-pc = 0x800BD7DC
-name = "ObjCreateKind67"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 67 create (FLUME x5, FLYONBEE): position +0..+4, two rect8 at +8 and +16; returns record + 24"
-
-[[func]]
-pc = 0x800BD630
-name = "ObjKind67Tick"
-segment = "GAME.BIN"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "confirmed"
-note = "type 67 tick: ParticleSpawn while SphereVisible says the point is on screen"
 
 [[func]]
 pc = 0x80043EFC
@@ -10330,16 +9610,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, index 0-8, force) SoundPlayAt on the racer own bank +0x370 (the character set), priority 1, volume 16383; forced always plays, else only when more than 2500 ms since racer +0x3A0 and Rand bit 0 is clear; indices 0 attack start, 1 jump, 2 win, 3 and 4 object / fall, 5-6 hit grunts, 7 knocked down, 8 TOXIN attack; 9+ are played by the SA modules"
-
-[[func]]
-pc = 0x800B4E84
-name = "AttackIndicatorCreate"
-segment = "GAME.BIN"
-subsystem = "sound"
-level = "described"
-emit = false
-status = "guessed"
-note = "creates the attack indicator effect (types 3 / 4, linked in racer +0x2AC) at an attack start, called by RacerItemGive and AttackStart; both branches end with RacerCharSound(racer, 0, forced)"
 
 [[func]]
 pc = 0x800C2E44
@@ -13592,16 +12862,6 @@ status = "confirmed"
 note = "average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found"
 
 [[func]]
-pc = 0x8009DDDC
-name = "RacerPauseOwnerClaim"
-segment = "GAME.BIN"
-subsystem = "physics"
-level = "described"
-emit = false
-status = "guessed"
-note = "if byte 0x800BDED4 is 255, racer +0x31C bit 10 is clear and its control state has info bit 0, stores the slot in 0x800BDED4 (pause owner (?)); called at the end of RacerUpdate 0x80098774"
-
-[[func]]
 pc = 0x80094670
 name = "WakeTrailAttachOrFeed"
 segment = "GAME.BIN"
@@ -14442,46 +13702,6 @@ status = "confirmed"
 note = "(?, text pointer holder, ?, highlighted): PauseMenuLine(*a1, a3 & 0xFF); row for a plain entry whose text pointer sits in a table (CONTINUE, QUIT, RESTART TRACK)"
 
 [[func]]
-pc = 0x8009DFDC
-name = "PauseMenuToggleRow"
-segment = "GAME.BIN"
-subsystem = "pause"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(?, option block, offset, highlighted): builds label + ON / OFF with sprintf (0x8004C82C, format 0x80085 + 0x55D0) from the byte at block + offset + 14 (non zero = text 53, zero = text 54) and draws it with PauseMenuLine; the other rows E054, E0E4 and E174 differ in the format string (0x800855C8 prints the value itself when it is non zero)"
-
-[[func]]
-pc = 0x8009E174
-name = "PauseMenuToggleRowB"
-segment = "GAME.BIN"
-subsystem = "pause"
-level = "described"
-emit = false
-status = "confirmed"
-note = "same as PauseMenuToggleRow with the choice of text 53 / 54 made before the call (a0 = 53 when the byte is non zero, else 54), format 0x800855D0"
-
-[[func]]
-pc = 0x8009E054
-name = "PauseMenuValueRow"
-segment = "GAME.BIN"
-subsystem = "pause"
-level = "described"
-emit = false
-status = "confirmed"
-note = "label row of the pause menu: byte at block + offset + 14 equal 0 -> text 54 (OFF) with format 0x800855D0, else the number itself with format 0x800855C8; drawn through PauseMenuLine"
-
-[[func]]
-pc = 0x8009E0E4
-name = "PauseMenuValueRowB"
-segment = "GAME.BIN"
-subsystem = "pause"
-level = "described"
-emit = false
-status = "confirmed"
-note = "twin of PauseMenuValueRow (same sizes, same calls, another option row)"
-
-[[func]]
 pc = 0x8009DE60
 name = "PauseFlagGet"
 segment = "GAME.BIN"
@@ -14522,16 +13742,6 @@ status = "confirmed"
 note = "ENTRY (body 0x8009D644, loads byte 0x80068A9C): closing the pause menu (called by PauseScreenDraw): frees 7 menus (MenuDestroy), restores the options bytes 0x800C1208-0F to the race state (+0x39F, +0x3A8, +0x3AB-3AE), SoundPitchFlush, SoundOptionsApply, HudFadeSet, sound 17; called by PauseScreenDraw"
 
 [[func]]
-pc = 0x8009C5D8
-name = "RaceAbort"
-segment = "GAME.BIN"
-subsystem = "pause"
-level = "described"
-emit = false
-status = "guessed"
-note = "no direct caller: stops music, sends event 3 (end of race) with priority 4 to every slot, ends items, loop sounds and splash of the racers, GhostDisarm, writes 0x800BDED0 and 0x800BE42C / 0x800BE430; probably the QUIT entry of the pause menu (?)"
-
-[[func]]
 pc = 0x8009C84C
 name = "PauseMenuTitle"
 segment = "GAME.BIN"
@@ -14540,26 +13750,6 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "ENTRY (body 0x8009C854): pause menu heading: row height = font height (byte +265 of the font 0x800C1200) + 6, total height from a0, centres the block vertically (screen height 0x8007925A), draws the heading text [a0+4] centred and starts the y cursor 0x800BDDC8 below it; stores the frame rectangle 0x800C1210.."
-
-[[func]]
-pc = 0x80098BC4
-name = "HudScoreRow"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "guessed"
-note = "ENTRY (28 bytes scale a0 by the width factor then fall into the body 0x80098BE0): score row of one racer panel of the VS family: x from the side flag (a2), sprite sheet offset chosen by the win threshold (word 0x80065A14 bits 25-29: 8 -> +924, 12 -> +952, 16 -> +980, 20 -> +1008), writes the rectangle slot of the player at 0x800C1168 + 8 * index and calls HudScoreIcons"
-
-[[func]]
-pc = 0x80098878
-name = "HudScoreIcons"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "guessed"
-note = "(position, sprite, max, ...): draws a row of score icons of the VS family panels with SpriteDraw2D and SpritePacketBuild; the count is the win threshold (word 0x80065A14 bits 25-29, FIRST TO n WINS) and the icon being gained blinks (ClockNow % 500 < 250)"
 
 [[func]]
 pc = 0x8009B814
@@ -14582,16 +13772,6 @@ status = "confirmed"
 note = "pre-roll (state 2, from State2Update 0x8009C3B8): per human panel with text 223 and a framed text box (SpriteDraw2D, RectFill) for the multi human time trial"
 
 [[func]]
-pc = 0x8009E4E8
-name = "ResultPanelTimeRow"
-segment = "GAME.BIN"
-subsystem = "race-ui"
-level = "described"
-emit = false
-status = "guessed"
-note = "called twice by ResultPanelDraw: draws a framed row with a time (FormatTime into 0x8007D3E8, DrawText, format 0x800855F8, RectFill 0x800BDEE0)"
-
-[[func]]
 pc = 0x800A12C0
 name = "RaceWindowElimination"
 segment = "GAME.BIN"
@@ -14610,16 +13790,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "mode 1 only (teams): counts the distinct teams (record +44) among racers still racing; when one team is left with at least 2 racers, keeps the one with the lowest rank (+0x258) and knocks the other racing ones out with RacerFallOut(racer, 0, 1)"
-
-[[func]]
-pc = 0x800A2F20
-name = "RacerInAttackOrRespawnState"
-segment = "GAME.BIN"
-subsystem = "race-rules"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(racer) 1 when its control state or the pending one is 12, 13 (attack), 22 or 55, else 0; same test is repeated inline in RaceWindowElimination; no direct caller"
 
 [[func]]
 pc = 0x800BAE48
@@ -14930,16 +14100,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, out a, out b): zeroes both outputs, and when the item word bits 21-23 are 0 or +0x320 bit 11 is set reads the racer pad actions 14 and 15 (PadAction(slot, 14 / 15, 1), signed byte) into the outputs; called by RacerItemGive"
-
-[[func]]
-pc = 0x800B4B1C
-name = "AttackVariantHasTargets"
-segment = "GAME.BIN"
-subsystem = "attack"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(racer, ...): two AttackAreaHasTargets tests for the two area shapes of an attack variant; called twice by AiPickAttackVariant"
 
 [[func]]
 pc = 0x80096668
@@ -16032,36 +15192,6 @@ status = "confirmed"
 note = "racer -> pointer to its panel rectangle slot 0x800C1168 + 8 * slot (+822); mode 1 (VS TEAMS) jumps to the team variant at 0x8009AE8C (label); read by the POINT WIN banner start 0x800A0568 (0x800A060C)"
 
 [[func]]
-pc = 0x8009AEBC
-name = "HudPanelColour"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "guessed"
-note = "racer -> word 0x800C11A8[slot] (+822); mode 1 uses the team variant at label 0x8009AEF8; stored by 0x800A0568 at 0x800C1258; what the word is: not decoded"
-
-[[func]]
-pc = 0x8009AFE4
-name = "OsdSpriteEntry"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "confirmed"
-note = "(row, column) -> entry of the OSD sprite sheet 0x800BDE60: sheet + 28 * (81 + 9 * row + column), 0 when the sheet is not loaded; callers HudRankRow, State2PlayerPanel, ResultPanelTimeRow, 0x8009CB9C"
-
-[[func]]
-pc = 0x8009B020
-name = "SlideBannerInit"
-segment = "GAME.BIN"
-subsystem = "hud"
-level = "described"
-emit = false
-status = "guessed"
-note = "writes {x = screen width (0x80079258), tick = 0} at a0; the state pair of 0x8009A758; no static caller"
-
-[[func]]
 pc = 0x8009A758
 name = "SlideBannerUpdate"
 segment = "GAME.BIN"
@@ -16100,16 +15230,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "entry (2 instructions: loads 0x800C1250) of the body 0x800A0420: fills one coloured band of the POINT WIN banner with 0x8004B848 (a0 band index 0-3, a1 / a2 start and extent in 4096ths); calls from 0x800A075C"
-
-[[func]]
-pc = 0x8009FDCC
-name = "PointWinBannerClip"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "sets the clip rectangle (E_80048600) of one of the five banner regions (a0 0-4, a1 extent) from the centre y 0x800C1280 and the extents 0x800C1218 / 0x800C1240 (0x8009FDD4-0x8009FECC); called by the banner animation 0x800A075C"
 
 [[func]]
 pc = 0x800A0754
@@ -17900,3 +17020,1013 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "() PadMapsReset(0), then for every human player (count bits 13-16 of 0x80065A10) PadMapAdd with the map 0x800684E8 (record word +0x3C = 1), 0x80068538 (= 2) or 0x80068498 (other) and the pad of the player record (+0x4A): the action maps used while the pause menu is open; only caller PauseMenuClose 0x8009D644 when the byte 0x80068B1C is not 0 (else PadMapsForRace)"
+
+[[func]]
+pc = 0x800B3638
+name = "Effect42PairSeparate"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "object-walker callback (key words 0x80076604..0C): effect object kind 3, effect id key[8], tag byte +326 = key[12], not the key object itself; when two radii (+32 s16) overlap it pushes both apart along the centre line and moves the velocity words +292..+300 by the overlap; passed from the ROACH module (effect 42 start, lui/addiu at 0x800CB020 with key 42 / tag 2)"
+
+[[func]]
+pc = 0x800B4B1C
+name = "AttackVariantHasTargets"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI helper: for variant a2 and level a1 it reads the attack record (0x800BF170 + character*176 + variant*88 + (level-1)*20), picks the area mode from the record (locked targets > 0 -> mode 2, flag bits 3+4 -> mode 1, bit 4 -> mode 3, bit 3 -> mode 2) and calls AttackAreaHasTargets; returns the variant, or -1 when nobody is in the area (0x800B4B84-0x800B4C40)"
+
+[[func]]
+pc = 0x800B4C54
+name = "AttackAreaHasTargets"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, radius, height, half angle, mode on the stack): clears item word bit 27 (+0x2A0), then scans the other racers for one that is targetable (+0x31C bit 20), inside the height window, with squared distance (table +0x338) <= radius, and for modes 2 / 3 inside the half angle of the heading (+0x13E; mode 3 = behind, +2048); sets item word bit 27 and returns 1 on the first hit (0x800B4C94-0x800B4E50)"
+
+[[func]]
+pc = 0x800B4E84
+name = "AttackIndicatorCreate"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "KEEP name but it is only the last step: this is the release of a charge attack or power-up (called twice by RacerItemGive 0x800B483C / 0x800B4940): picks the record (power-up 0x800BF0F8 + type*24, else 0x800BF170 + character*176 + variant*88 + (level-1)*20), asks the control state machine for event 13 / 14 (0x800B4FB0), copies the attack module gate callback to +0x2B0, takes the charges off (bits 0-3 minus level, unless FeatureOn(2), 0x800B5210-0x800B5248), writes the item state in bits 21-23 (5 for locked targets, 0x800B5148; else by the record flags: bits 0+1 -> 3, bit 2 -> 2, bit 0 -> 1, bit 1 -> 4, 0x800B5264-0x800B5360) and the area mode in bits 24-25 from flag bits 3-4 (0x800B509C-0x800B510C) and attaches effect 4 (locked targets, life 10000 ms, 0x800B5174) or effect 3 (life 500 / 100 ms, 0x800B53AC); subsystem was sound, it is attack"
+
+[[func]]
+pc = 0x800B5F4C
+name = "RacersSortByDistanceFrom"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, point*): squared distance of every racer to the point (0x7FFFFFFF for an empty slot), bubble sorts the slot indices (start order table 0x8008575C) and stores the sorted racer pointers in the racer +0x268 list and the racer count in +0x29C bits 8-11; only caller found is the TWISTER module 0x800C98C0 (effect position +284)"
+
+[[func]]
+pc = 0x800B6220
+name = "AttackLockTargetsCone"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, max squared distance, height window, half angle): up to 8 other targetable racers (+0x31C bit 20) inside the height window, the squared distance table +0x338 and the cone around the heading +0x13E, sorted nearest first (0x800B6400-0x800B647C), pointers to racer +0x268 and the count to +0x29C bits 8-11 (0 clears the list); called by SA module 7 (jal at 0x800C991C)"
+
+[[func]]
+pc = 0x800B6530
+name = "TargetWarningSounds"
+segment = "GAME.BIN"
+subsystem = "attack"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_800B6530) every frame from RaceUpdate 0x800A4000: for each human racer (+0x31C bit 2) whose item word marks (bits 28-29 == 2) just changed to a locked target (bits 30-31 differ) it plays sound 22 (0x800B661C); a racer whose top nibble is 0x9 (previous mark 2, current mark 1) plays sound 23 (0x800B6650); the meaning of sound 23 is not established (?)"
+
+[[func]]
+pc = 0x800ABB94
+name = "AttackIndicatorAStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 3 start: rotation tween +184 0 -> 4096 in 1500 ms, size tween +216 = 122, third tween +152 over the life, colour tweens (32,32,32) / (160,0,0) / (96,96,96), sector step +252 = 4096 / effect byte +279 (set by 0x800B53F0 from the record bits 21-26)"
+
+[[func]]
+pc = 0x800ABC98
+name = "AttackIndicatorAUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 3 update: copies the racer layer byte +0x3B8 to +256; once the life is <= 500 ms (flag +278 still 0) it shrinks the size tween to 98 and fades both colours to black over the remaining life, +278 := 1 (0x800ABCBC-0x800ABD44)"
+
+[[func]]
+pc = 0x800ABD74
+name = "AttackIndicatorBStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 4 start: same as effect 3 start without the third tween and the sector step (rotation 0 -> 4096 in 1500 ms, size 122, two colour tweens)"
+
+[[func]]
+pc = 0x800ABE00
+name = "AttackIndicatorBUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 4 update: like effect 3 but the fade starts at 1000 ms left and the size tween goes to 73"
+
+[[func]]
+pc = 0x800A8F4C
+name = "AttackIndicatorADraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 3 draw: ring of 25 points (radii 86 / 73 x size tween, rotating by the heading seen from the camera, Atan2 0x800A9094), then either a full 16-step ring when the sector byte +279 is 63 (0x800A91D8) or +279 arc sectors, the first (racer +0x29C & 0x3F) ones in the second colour (0x800A93DC-0x800A9418); what the sectors count is not established (?)"
+
+[[func]]
+pc = 0x800A88DC
+name = "AttackIndicatorBDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 4 draw: ring of 24 points plus one marker per locked target (+279), marker colour chosen by index < racer +0x29C bits 8-11 (locked count, 0x800A8C58-0x800A8C70); second half not read"
+
+[[func]]
+pc = 0x80095024
+name = "Effect36Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 36 update (table slot 0x800BE628): flickers the victim palette (random 50-.. ms toggle of bit 31 +28 with RacerPaletteTint / RacerPalettesReset, 0x800950D4-0x80095158), fades both colours to black in the last 250 ms of the life, fills 10 jitter points (RandSigned x amplitude +22 / +26, sine envelope 0x80095218-0x800952A8), copies the racer layer byte (0x800952E0-0x80095338) and ends the effect (+4 := 0) when the victim leaves control state 26 (kinds 0-2, 7) or 17 (0x800953A0-0x80095418); kind byte +30 selects the endpoint pair through the jump table 0x80085440"
+
+[[func]]
+pc = 0x800A53C8
+name = "ProjectedRingDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(centre*, radius, segments, seed, colour*, alpha, layer on the stack): projects the world point with the GTE (lwc2 / RTPS 0x800A546C-0x800A547C), scales the radius by the projection distance (0x80076140) over depth and draws a flickering circle of segments + 1 chords in screen space with 0x8004B1E4; used by the effect 36, 62, 16 and 17 draws (callers 0x80096358, 0x800A7E10, 0x800AD9A8, 0x800AFEA4)"
+
+[[func]]
+pc = 0x800A5CDC
+name = "EffectDiscDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effects 6, 8, 9 draw (table k2): flat ring of +254 slices of +252 (4096 / count) around the effect centre, outer radius +242, inner radius +242 - 81 (min 0), outer colour tween +80, inner black, last slice faded (Sprite3DPoint x2 per slice, Sprite3DColour strip 0x800A5E68-0x800A5ED8)"
+
+[[func]]
+pc = 0x800A9548
+name = "WakeTrailEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 67 update: the 15 slots of 156 bytes (0x800A9990-0x800A99A0): flag bit 30 = in use, ages the colour and width tweens, a slot whose state field (bits 24-29) is 0 recomputes its two edge points +-40 units beside the racer along the heading (0x800A9696-0x800A97D8), starts the next segment (0x800AA598) once the distance (Sqrt 0x800A9858) passes the slot limit, otherwise starts the colour / width fade (0x800A9884-0x800A98E8); the slot is freed when its timer +0 runs out (0x800A9970-0x800A9988); +0x31C bit 3 of the racer is tested at 0x800A95F4"
+
+[[func]]
+pc = 0x800A99E4
+name = "Effect67Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 67 draw: walks the 15 slots, skips unused ones and ones failing SphereVisible, averages the heading angles of neighbouring slots (+4, 0x800A9A90-0x800A9BF4) and draws the ribbon quads between the edge points (Sprite3DBegin / Point, E_800213A8 x7); rest not read"
+
+[[func]]
+pc = 0x800AA254
+name = "WakeTrailSegmentInit"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "finds the first free slot (bit 30 of +16 clear) of the 15 in effect 67, gives it life 500 / 300, writes the left / right edge points +-40 units beside the racer position (0x800AA30C-0x800AA474), flags it by +0x31C bit 3 and the value +0x22C > 81 (0x800AA478-0x800AA4C8), starts the width tween (30 -> 184) and a random grey colour tween (0x800AA4CC-0x800AA578); caller G_80094670 per docs"
+
+[[func]]
+pc = 0x800AA598
+name = "WakeTrailSegmentAppend"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "same slot search and edge point build as 0x800AA254 but on an effect object that already follows a racer (+12); called by WakeTrailEffectUpdate 0x800A9874; how it differs from the init is not established"
+
+[[func]]
+pc = 0x800AB85C
+name = "AngleMidpoint"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(angle a, angle b): wraps b into +-2048 of a (4096 per turn) and returns (a + b) / 2, the shortest-way mean angle (0x800AB874-0x800AB900); callers: SA module 0 (jal at 0x800CA6B4, 0x800CA6EC, 0x800CCD68)"
+
+[[func]]
+pc = 0x800AB9A4
+name = "RacerBumpEffect"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, part): at the world position of the part (E_800390B0) it draws one impact sprite (sheet 0x800BDE60 + 168, size 204, alpha 130), rumble 4, racer sound 7 and positional sound 4; called by RacersCollidePairs 0x8008D16C"
+
+[[func]]
+pc = 0x800AC2B0
+name = "ReentryAuraEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 7 start: colour tweens (64,64,64) and (96,96,96), size tween 81, scale tween 0 -> -307 in 300 ms, rotation tween 0 -> 4096 in 1500 ms"
+
+[[func]]
+pc = 0x800AC36C
+name = "ReentryAuraEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 7 update: ends the effect (+4 := 0) when control state is not in 7..11 (0x800AC3A0-0x800AC3B4); when the clock passes the untargetable time +0x28C it starts the 300 ms fade of both colours to black (0x800AC3F0-0x800AC464) and ends when the fade finished (0x800AC468); agrees with the batch 67 correction of particles.md"
+
+[[func]]
+pc = 0x800AC940
+name = "FallBurnEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 12 start: shading 32 (RacerSetShading), mesh flags, two colour tweens on the racer: white -> black in 250 ms and red (31,0,0) -> (1,0,0) in 850 ms (0x800AC9D4-0x800ACA38)"
+
+[[func]]
+pc = 0x800ACA58
+name = "FallBurnEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 12 update: while control state 17 it tints the racer with the colour tween (RacerPaletteTint) and hides it once (RacerHideAll, flag +278) when the second tween ended; when the state leaves 17 it restores shading, palettes and mesh flags and ends (0x800ACA7C-0x800ACB48)"
+
+[[func]]
+pc = 0x800ACB9C
+name = "FallEffect13End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 13 end: releases the node pool block +268 and clears the hide flag (bit 1 of +0x50) of racer parts 1 and 13 (0x800ACBB4-0x800ACC0C)"
+
+[[func]]
+pc = 0x800AD17C
+name = "DiscFlashEffect6Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 6 start: size tween 40 -> +226 over the life, colour tween to black over the life, ring of 12 slices of 341 (+254 / +252) for EffectDiscDraw; no attach site known"
+
+[[func]]
+pc = 0x800AD270
+name = "BlastWaveEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 62 end: releases the hit-area object kept at +260 (E_80033294 only clears its first word, which marks it free; start allocates it through E_80033058)"
+
+[[func]]
+pc = 0x800AD458
+name = "BlastVictimTintEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 60 end: RacerPalettesReset of the victim racer kept at +264"
+
+[[func]]
+pc = 0x800AD47C
+name = "SplashEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 65 start: size tween 0 -> +242, tween 12 -> +226, colour tween to black over the life, ring of 15 slices of 273 (+254 / +252); drawn by 0x800A80F0"
+
+[[func]]
+pc = 0x800A80F0
+name = "SplashEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 65 draw (table slots 0x800BE7AC / 0x800BECFC): two Sprite3DBegin strips (4 points each, outer / inner radii from the tweens), SphereVisible, camera matrix; not read in detail"
+
+[[func]]
+pc = 0x800AD518
+name = "Effect64Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 64 start: swing tween +200 40 -> -2457 in 400 ms, tween +216 57 -> 81, +232 40 -> 327, +152 61 -> 655 (all 400 ms), colours (16,32,53) and a black -> (47,0,0) fade over 1000 ms"
+
+[[func]]
+pc = 0x800AD628
+name = "Effect64Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 64 update: whenever the swing tween +200 has finished it starts a new 150 ms tween to a random target in -2457 .. -2355 (((rand & 0x7FFF) >> 3) / 40 - 2457, 0x800AD648-0x800AD6A0)"
+
+[[func]]
+pc = 0x800A5F10
+name = "Effect64Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 64 draw: three polygon fans of 5-11 points (radii x 2048 / 1536 / 1024 / 512, 3072 / 3584 / 2560) with SphereVisible gates and E_800213A8 colour calls; shape not decoded"
+
+[[func]]
+pc = 0x800A7088
+name = "StunEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 63 start: +260.. block: stage word +20 = 0, +24 = 255; position = head part of a human (E_800390B0 part 2, y raised by FixMul(racer +0x1EC, 819)) or the racer position; ParticleSpawn(3, 30) following the block (+8..+16), colour tween black -> (31,31,31)"
+
+[[func]]
+pc = 0x800A724C
+name = "StunEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 63 update: refreshes the position, while control state 49 tints the racer (RacerPaletteTint 4), steps a stage counter (+22 against +32) through the 8-byte table 0x800BEF90 (jump table 0x80085698 sets the particle life 500 / 400 / 300 / 200 / 100 ms) and calls RacerFallOut(racer, 6) when the last stage passed; the stages meaning is open"
+
+[[func]]
+pc = 0x800A747C
+name = "StunEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 63 draw: only in the last stage (+22 == +32 - 1, +20 == 0) two jittering star sprites (RandSigned, SpriteDraw3D) above the head (part y -4 + 2 * racer +0x214, 0x800A7488-0x800A75B0)"
+
+[[func]]
+pc = 0x800AA99C
+name = "ReentryEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 0 update: three stages (+278): stretch (+200 -> 4915, +216 -> 3686 in 150 ms), then 4096 / 4096, tints the racer from the colour tween (RacerPaletteTintOps), scales the head node matrix (MatrixScaleByVec 0x800AAB3C) and sets racer scale +0x304 = 57 (114 with FeatureOn(10)), x 7372 / 4096 on locomotion 4"
+
+[[func]]
+pc = 0x800AAF6C
+name = "RacerGaugeRingDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, max, current, ..., colour byte on the stack): helper of three SA modules (jal in modules 1, 6, 7): draws an arc ring (radii 86 / 73 / 98 / 122) around the racer whose length is (max - current) / max of a turn (0x800AB074-0x800AB0A0), i.e. a progress gauge; what each module feeds it (cooldown or timer) is not read (?)"
+
+[[func]]
+pc = 0x800AFDD8
+name = "ConfuseEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 17 draw: ProjectedRingDraw (radius 245, 13 segments, random seed from BiosRand, alpha 130) at the head part (part 2) of a human racer or at the racer position, colour from the effect colour +80 (0x800AFDE4-0x800AFEA4)"
+
+[[func]]
+pc = 0x800AD7C0
+name = "ShrinkEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 16 draw: head part position, ProjectedRingDraw (13 segments) plus sparkle sprites (SpriteDraw3D) at random offsets within 409; second half not read"
+
+[[func]]
+pc = 0x800ADBA0
+name = "FloatEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 18 draw: BiosRand scatter (5 calls) over the byte table 0x800856B0 and two SpriteDraw3D layers, 3 loops; not decoded"
+
+[[func]]
+pc = 0x800AFB88
+name = "ShrinkEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 16 update: state +268: 0 waits for the start flag, 1 sets locomotion 6 and (human) spawns ParticleSpawn(3, 9) life 400 and a racer sound, 2 restores locomotion 6 (+0x17C); state meaning not established"
+
+[[func]]
+pc = 0x800A7AE8
+name = "BlastWaveEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 62 draw: expanding ring strip from the record radius / height tweens (Sprite3DBegin, 2 points per step) plus ProjectedRingDraw(11 segments, 170); not decoded further"
+
+[[func]]
+pc = 0x800AB610
+name = "ReentryAuraEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 7 draw: camera matrix, SphereVisible, one strip of two Sprite3DPoints scaled by 106, colour from +80; polygon shape not decoded"
+
+[[func]]
+pc = 0x80098878
+name = "HudScoreIcons"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "VS score row: one token per point needed to win (state +8 bits 25-29); tokens below min(score A, score B) are solid, tokens up to max(A, B) blink (ClockNow % 1000 < 250, 0x800989A0-0x800989D8); two sprites around the first token in the 2-racer panel; the two scores are the stack arguments (?)"
+
+[[func]]
+pc = 0x80098A90
+name = "HudScorePanel"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "(was G_80098A90) lays out the score panel (HUD scale 0x800C1162 x screen size 0x80079258 / A), stores the 8-byte panel rectangle slots at 0x800C1168 and calls HudScoreIcons with the sprite entries +924 / +1064 / +1092 of the sheet 0x800BDE60; only caller HudPanelBackground"
+
+[[func]]
+pc = 0x80098BC4
+name = "HudScoreRow"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "guessed"
+note = "entry of a split function (body 0x80098BE0, not named): loads the HUD scale; called by HudPanelBackground 0x8009ABB4 for the per-racer score row"
+
+[[func]]
+pc = 0x8009AB24
+name = "HudPanelBackground"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "VS panel per racer (callers HudVs 0x800B8104, HudVsTeams 0x800B836C): with exactly 2 racers only slot 0 draws the shared score panel (HudScorePanel 0x8009AB74); otherwise every racer draws HudScoreRow with its panel colour word (state +52 of the slot, x - 68 unless a2 is set; 0x8009AB84-0x8009ABB4)"
+
+[[func]]
+pc = 0x8009AD0C
+name = "HudClockIcon"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "two SpriteDraw2D of the sheet 0x800BDE60 +5320 (clock icon and its 1 pixel shadow) at x = 488 * HUD scale, y = a0 (+1); caller HudTimeTrial 0x800B74DC"
+
+[[func]]
+pc = 0x8009ADA4
+name = "HudFadeSet"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode): drives the fade tween 0x800C1158: 0 = set 2048, 1 = set 0, 2 = tween 2048 -> 0 in 1000 ms, 3 = tween 0 -> 2048 in 1000 ms (0x8009ADD4-0x8009AE38); callers State4to6Enter 0x8009BDB4, PauseMenuBuild 0x8009CCF0, G_8009D644 0x8009D754, RaceEndTimer 0x8009ED5C"
+
+[[func]]
+pc = 0x8009AEBC
+name = "HudPanelColour"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns the panel colour word of the racer: table 0x800C11A8 indexed by the racer slot (+0x336) unless the race mode (bits 6-8 of 0x80065A10) is 1, when it branches to the lookup at 0x8009AEF8 (not named, second half); caller PointWinBannerStart 0x800A0638"
+
+[[func]]
+pc = 0x8009AFC4
+name = "RacerPalettesResetThunk"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_8009AFC4) one call: RacerPalettesReset(racer) EXE 0x8003922C (undoes every palette tint); callers State9Exit 0x8008680C, State7_8Exit 0x800B82AC"
+
+[[func]]
+pc = 0x8009AFE4
+name = "OsdSpriteEntry"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(character, frame): returns the sprite entry sheet 0x800BDE60 + 28 * (9 * character + frame + 81), or 0 when the sheet is not loaded (0x8009AFE8-0x8009B014); callers HudRankRow, State2PlayerPanel, ResultPanelTimeRow, 0x8009CB9C"
+
+[[func]]
+pc = 0x8009B020
+name = "SlideBannerInit"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(banner*): word +0 := screen width (0x80079258 s16), +4 := 0 (timer): the banner starts off screen to the right; no static caller found"
+
+[[func]]
+pc = 0x8009C5D8
+name = "RaceAbort"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(state record, option byte +4, slot): dispatch on the pause menu result: 3 and 5 stop the music and ask the race state machine for state -1 with codes 6 / 3 (word 0x800BDED0, 0x800BE430); 4 ends the effects of the owner, item, loop sound and splash of the slot racer and disarms the ghost in time trial; 6 sets code 1 (0x8009C5E8-0x8009C738); which menu entry maps to which value is not read"
+
+[[func]]
+pc = 0x8009DDDC
+name = "RacerPauseOwnerClaim"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot): while no pause owner is set (byte 0x800BDED4 == 0xFF), the slot racer is not in the +0x31C bit 10 state and its control state flags have bit 0, the slot becomes the pause owner (0x8009DDF0-0x8009DE48); called from RacerUpdate 0x80098774"
+
+[[func]]
+pc = 0x8009DFDC
+name = "PauseMenuToggleRow"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pause screen row callback (referenced at 0x8009CDD8): TextGet(53) or TextGet(54) by the option byte at +14 of the option block, formatted with the label text id (+0) and drawn with PauseMenuLine (highlight flag a3); which of 53 / 54 is ON is not read (?)"
+
+[[func]]
+pc = 0x8009E054
+name = "PauseMenuValueRow"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pause row callback (0x8009CF00): option byte at +14 = 0 -> TextGet(54) with format 0x80085550, else format 0x80085548, label text id +0, PauseMenuLine"
+
+[[func]]
+pc = 0x8009E0E4
+name = "PauseMenuValueRowB"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical body to PauseMenuValueRow, referenced separately (0x8009CEC8)"
+
+[[func]]
+pc = 0x8009E174
+name = "PauseMenuToggleRowB"
+segment = "GAME.BIN"
+subsystem = "pause"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical body to PauseMenuToggleRow, referenced separately (0x8009CF2C)"
+
+[[func]]
+pc = 0x8009E4E8
+name = "ResultPanelTimeRow"
+segment = "GAME.BIN"
+subsystem = "race-ui"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, x, y): one row of the end-of-race panel: 180 x 27 frame (RectFill + RectFrameDraw), character portrait (OsdSpriteEntry + SpriteDraw2D), in mode 3 the formatted time (FormatTime of racer +572 / +576 by 0x80065A10 bit 13, DrawText +96, +15) and, except mode 4, the place number from +600 + 1 (0x8009E5F8-0x8009E6D0); callers ResultPanelDraw 0x8009E844 / 0x8009EA24"
+
+[[func]]
+pc = 0x8009FDCC
+name = "PointWinBannerClip"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(region 0-4, size): sets the GPU clip rectangle (E_80048600) to one band of the POINT WIN frame: 0 top, 1 bottom, 2 / 3 left / right strips, 4 centre (rectangles built from 0x800C1218.. frame words, 0x8009FDD4-0x8009FEC8); called four times from the banner body 0x800A075C"
+
+[[func]]
+pc = 0x800A0194
+name = "PointWinBannerWedge"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "(was unnamed) draws an angular sector from angle a0 over length a1 around the banner centre in 128-unit slices, each a polygon (0x8004B848) between two radii (x90 / x70 of the frame words), colour 0x82808080; role as one ray of the animation is inferred from the callers"
+
+[[func]]
+pc = 0x800A2F20
+name = "RacerInAttackOrRespawnState"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "confirmed"
+note = "returns 1 when the control state or the pending state of the racer is 12, 13, 22 or 55; what states 22 and 55 are is still open; no static caller"
+
+[[func]]
+pc = 0x800B9074
+name = "ObjKind8Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 8 reset: PathStateInit when a path exists (+88), SoundStop of the old voice (+154), plays the record sound (+40 id, +42 pitch) at the object, restores the rotation from the record (s16 +6..+10), restarts the animation 0 (0x800B90A4-0x800B918C)"
+
+[[func]]
+pc = 0x800B91AC
+name = "ObjKind8Destroy"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 8 destroy: InstanceRemove of +36, default object destroy 0x8004AE44, SoundStop of the voice +154"
+
+[[func]]
+pc = 0x800B9390
+name = "ObjKind7RacerTest"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "KEEP name: entry (2 instructions) of the whole type 7 per-racer routine whose body is 0x800B9398 (not named). For every racing racer inside the capture ellipsoid of the record (squared radius vs +92, height window +86 / +88 with 81 * +84) that is not in state 54: ends its item, asks control state 46, plays the sound, rumble 22, builds an arc with ArcFlightInit from the record point B (+22..+26) and keeps the slot (+164 per racer: 1 = flying); while flying it steps ArcFlightStep, racer +0x1DC := slot word +116 (0x800B96E8-0x800B96F4), and when the elapsed word +156 passes the record +32 (or the racer left the racing state) ends with ArcFlightEnd and requests state 6 (0x800B9748-0x800B97AC)"
+
+[[func]]
+pc = 0x800B9D60
+name = "ObjKind7Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 7 reset: +96 := 819, +94 := random phase (rand & 0x7FFF) >> 3, +98 := 0, clears word +164 of each of the 68-byte racer slots"
+
+[[func]]
+pc = 0x800B9AF8
+name = "ObjCreateKind7"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "type 7 create: model instance from slot s16 +12 (ModelSlotInstanceCreate), shading off, derives the capture box from the model bounding box (MatrixApply of its corners, 0x800B9BA4-0x800B9CF0) and the record scales; role of the object (a launcher that throws racers along an arc) is read from the tick, not from here"
+
+[[func]]
+pc = 0x800BB8F8
+name = "ArcFlightInit"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(flight*, a1 target*, a2 base*, a3 time scale, steps and index on the stack): builds a ballistic throw: start point + a 150 unit circular offset (cos / sin of phase x step, 0x800BB97C-0x800BB9D0), initial velocity words +8 / +12 / +16 = distance / time with the vertical part corrected for gravity (FixDiv 0x800BB9F4-0x800BBA2C), copies the start to +20..+40, clears +56 / +60; used by the type 7 routine (call 0x800B96BC)"
+
+[[func]]
+pc = 0x800BBAA0
+name = "ArcFlightStep"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_800BBAA0) integrates the throw by dt: +56 += dt, position += velocity * dt, vy += FixMul(8192, dt) (gravity, 0x800BBB0C-0x800BBB34), marks it landed (word +0 := 3) when vy >= 0 under the race conditions (0x800BBB38-0x800BBB90) and moves the racer with RacerSetPosition"
+
+[[func]]
+pc = 0x800BBBC4
+name = "ArcFlightEnd"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_800BBBC4) (flight*, divisor): sets racer velocity words +468 / +472 from the flight velocity / divisor, clears +476..+488 and places the racer at the final point (RacerSetPosition)"
+
+[[func]]
+pc = 0x800BB6A8
+name = "ObjKind32Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 32 tick: offset +112 += speed (+116) when scrolling is enabled (+120 == 1), wraps at the rectangle height (+86); moves the two slices of the VRAM rectangle with 0x8004DF44 so the texture scrolls (0x800BB6B4-0x800BB798)"
+
+[[func]]
+pc = 0x800BB7A0
+name = "ObjCreateKind32"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 32 create: ObjectAlloc(32, 124), two rectangles at +80 / +88 from the record rect8 +0 / +8, speed s16 +16, mode +18; returns record + 20"
+
+[[func]]
+pc = 0x800BB838
+name = "ObjKind32Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 32 reset: scrolling enabled when mode == 0, offset 0, speed from the record, rebuilds the two RECTs and restores both slices"
+
+[[func]]
+pc = 0x800BBCC8
+name = "ObjCreateKind62"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 62 create: ObjectAlloc(62, 80), instance pointer +36 := 0, returns record + 4"
+
+[[func]]
+pc = 0x800BBD08
+name = "ObjKind62Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 62 tick (runs until +36 is set): kind 1 finds the type 5 object and takes the instance word at +288 + 52 * part; kind 2 finds the type 52 object and takes its +80; marks +16 := 1 (0x800BBD20-0x800BBDA8)"
+
+[[func]]
+pc = 0x800BBDC8
+name = "ObjKind29Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 29 tick: when the particle sets flag +88 it plays the record sound (+14) at the particle point (SoundPlayAt, 0x800BBE00-0x800BBE60); while +84 == 1 it sets the particle life word +36 to 2000 + r (92 % of the draws) or 2000 - r, r = ((rand & 0x7FFF) >> 3) * 2000 / 4096 (0x800BBE78-0x800BBF14)"
+
+[[func]]
+pc = 0x800BBF30
+name = "ObjCreateKind29"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 29 create: ObjectAlloc(29, 92), +84 := s16 record +12, returns record + 16"
+
+[[func]]
+pc = 0x800BBF7C
+name = "ObjKind29Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 29 reset: expires the old particle, ParticleSpawn(12, 21) at the record point, life 2000, flag bits, sheet 0x800BDE60, particle +82 := record word +8 / 1000, flag word pointer +88 = object +88 (0x800BBFA8-0x800C0084)"
+
+[[func]]
+pc = 0x800BC098
+name = "ObjKind61Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 61 draw: when +80 == 1: RectFill of the whole screen (alpha 130) with grey 255 - 30 * +82 (darkness, 0x800BC0E0-0x800BC128), then a halo SpriteDraw3D at the record point whose size +84 shrinks by 2/3 per frame (FixDiv 6144) until below 21 (0x800BC130-0x800BC1C4); correction: not only a halo, DARKROOM darkens the screen; who writes +80 / +82 / +84 is not found"
+
+[[func]]
+pc = 0x800BC3B0
+name = "ObjCreateKind61"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 61 create: ObjectAlloc(61, 88), reset, returns record + 12"
+
+[[func]]
+pc = 0x800BC3F8
+name = "ObjCreateKind36"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 36 create: ObjectAlloc(36, 92), two RECTs at +76 / +84 from record rect8 +8 / +0, returns record + 16"
+
+[[func]]
+pc = 0x800BC45C
+name = "ObjKind36Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 36 tick: stores RECT A (0x8004DEE4), DrawSync, moves RECT B onto A (0x8004DF44) and loads the stored image into B (0x8004DE84): swaps two VRAM images every frame"
+
+[[func]]
+pc = 0x800BC4C0
+name = "ObjCreateKind4"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(was G_800BC4C0) hook table row 4 create (0x800BFA68): ModelSlotInstanceCreate from slot 0 at record +0 with angles +6..+10, copies the instance position to +40..+48 (x 4096); type 4 is in no circuit (circuit-objects.md), so its use is unknown"
+
+[[func]]
+pc = 0x800BC58C
+name = "ObjKind4Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(was G_800BC58C) hook table row 4 tick (0x800BFA70): SwayApply with +56 += 11 per frame, then InstanceSetPosition and InstanceSetRotation from the sway state; type 4 is unused in circuits"
+
+[[func]]
+pc = 0x800BC600
+name = "ObjCreateKind1"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 1 create: ObjectAlloc(1, 80), reset (empty), returns record + 8"
+
+[[func]]
+pc = 0x800BCAA4
+name = "ObjKind54Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 54 reset: InstanceSetPosition and InstanceSetScale of +36 from the record (s16 +2..+6, +20 / +22), flag +92 := 1"
+
+[[func]]
+pc = 0x800BCDA4
+name = "ObjKind44SlotDraw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_800BCDA4) draws one live slot of the JAP sprite pool (type 44): grey level = ~((age / (life * 4)) >> 4), size 4, SpriteDraw3D mode 130; called from ObjKind44Draw 0x800BCD64"
+
+[[func]]
+pc = 0x800BCE14
+name = "ObjKind44SlotTick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(was G_800BCE14) per slot tick of the pool: rise speed +24 = age / 8, age +28 += frame time / 2, frees the slot (+28 := -1) when age >= life +32 * 4 (0x800BCE24-0x800BCE7C); called from the pool tick 0x800BCBD0"
+
+[[func]]
+pc = 0x800BD13C
+name = "ObjKind42Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 42 reset: angle +80 := 0, direction +82 := 1, instance position from the record and animation restarted (AnimPlay 0, 1, 25)"
+
+[[func]]
+pc = 0x800BD528
+name = "ObjKind66Draw"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 66 draw: SphereVisible at the record point (radius u16 +6), then SpriteDraw3D of the sheet entry 0x800BDE60 + 168 colour (180,180,140), mode 130, size +6 (0x800BD540-0x800BD5E4)"
+
+[[func]]
+pc = 0x800BD5FC
+name = "ObjCreateKind66"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 66 create: ObjectAlloc(66, 80), record pointer +76, returns record + 8; no reset or tick"
+
+[[func]]
+pc = 0x800BD630
+name = "ObjKind67Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 67 tick: spawns ParticleSpawn(16, 25) at the record point once the sheet 0x800BDE60 is loaded, links it to the two sprite rectangles (+84 / +112) and the flag word, expires it when the sheet goes away, sets / clears the visible bit 16 of its flags by SphereVisible(409) (0x800BD660-0x800BD7C8)"
+
+[[func]]
+pc = 0x800BD7DC
+name = "ObjCreateKind67"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 67 create: ObjectAlloc(67, 140), two SpriteRectCopy of record rect8 +8 and +16 to +84 / +112, returns record + 24"
+
+[[func]]
+pc = 0x800BA548
+name = "ObjKind14Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 14 reset: next swap time +80 := min interval s16 +8 + rand % (+10 - +8), start time +76 := ClockNow, state +88 := 0; mode 1 swaps at once (+80 := 0)"
+
+[[func]]
+pc = 0x800BA5E8
+name = "ObjCreateKind17"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 17 create: ObjectAlloc(17, 104), builds the chain of up to 16 palette entry indices from the bit mask s16 +10 into bytes +88.. (low nibble = entry, high nibble = next entry, 0x800BA61C-0x800BA6DC), next time +80 := ClockNow + period s16 +8"
+
+[[func]]
+pc = 0x800BA718
+name = "ObjKind17Tick"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 17 tick: stores the palette RECT (record u16 +0 / +2) with 0x8004DEE4, runs ObjKind17PaletteCycle (jalr 0x800BA77C), loads it back (0x8004DE84) and DrawSync"
+
+[[func]]
+pc = 0x800BA7CC
+name = "ObjKind17Reset"
+segment = "GAME.BIN"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 17 reset: next time +80 := ClockNow + period s16 +8"
