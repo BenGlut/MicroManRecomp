@@ -112,6 +112,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 54 | Every circuit object type on the disc (57 types, 492 records): hook table rows, record layouts, what each object is (path camera, waypoints, scenery with paths from chunk 15, palette blinkers, sound emitters, backdrop, pushers...) (`circuit-objects.md`) | 1457 named, 707 understood (37.8%) |
 | 55 | Large functions part 2: pause menu (GAME PAUSED, GRAPHICS, SOUND, VIBRATION, quit / restart confirms), pad buttons to actions, the animated menu backdrop, `VibrationFrame` rotation, PRERACE racer input / control / pose, walk-in scenes and the all-ready test (`large-functions.md`) | 1470 named, 719 understood (38.4%) |
 | 59 | RESULTS covered: the post-race menus (CONTINUE / restart / QUIT with confirm), slide-in, panel sizes and row layouts per racer count, cells per mode, WINS counter, team ranking, menu sounds; the LIVES panel belongs to the bonus round (`results-prerace.md`) | 1476 named, 736 understood (39.3%) |
+| 57 | Sound banks reach SPU RAM through the MUNG stream: block sequencer `SpuMalloc` into the bank descriptor, then `SpuWrite` (DMA4) per CD sector; SPU heap of 520 KB; character sound indices 0-8 mapped to events (attack, jump, win, fall, hit, knocked down), 9+ to special attacks (`sound.md`) | 1479 named, 745 understood (39.8%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,

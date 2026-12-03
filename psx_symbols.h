@@ -924,9 +924,9 @@
 #define PSX_FN_E_8002AA90 0x8002AA90u
 #define func_8002AA90 E_8002AA90  /* alias */
 
-/* guessed: 70 instructions; reads a0, a1, a2; calls 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0), HeapAlloc(a0=2048), HeapAlloc(a0=3072), 0x800510AC, 0x8002AA90(a0=128,a2=27,a3=&0x8002BB78); reads 0x80065684, 0x80065688, 0x800656C0; writes 0x80065660, 0x80065664, 0x80065668, 0x80065670, 0x80065674, 0x80065678, 0x8006567C, 0x80065680 ... */
-#define PSX_FN_E_8002ABB0 0x8002ABB0u
-#define func_8002ABB0 E_8002ABB0  /* alias */
+/* confirmed: (type, descriptors, mask) types 1-3 set-up: with a mask allocates the 2048 and 3072 byte scratch buffers 0x800762BC / 0x800762C0, stores the descriptor pointer 0x800762C4 and the mask 0x800762EC, issues CD ReadS (command 27, double speed) with callback 0x8002BB78 */
+#define PSX_FN_MungStreamBegin 0x8002ABB0u
+#define func_8002ABB0 MungStreamBegin  /* alias */
 
 /* guessed: 58 instructions; reads a0, a1; calls 0x80050738(a0=1), 0x8002C148, 0x80050778(a0=13), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=13), 0x800510AC, 0x8002AA90(a2=27,a3=&0x8002BB78); 1 loop(s); reads 0x80065684, 0x8006568C, 0x800656A4, 0x800656A6; writes 0x80065670, 0x80065690, 0x80065693, 0x80065694 */
 #define PSX_FN_E_8002ACC8 0x8002ACC8u
@@ -936,9 +936,9 @@
 #define PSX_FN_E_8002ADB0 0x8002ADB0u
 #define func_8002ADB0 E_8002ADB0  /* alias */
 
-/* guessed: 66 instructions; calls 0x8002ABB0, 0x8002ADB0, 0x8002ACC8, 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0); 1 switch(es) through a jump table; reads 0x800656C0; writes 0x80065668, 0x80065684, 0x80065688, 0x800656BC, 0x800656BE */
-#define PSX_FN_E_8002AE68 0x8002AE68u
-#define func_8002AE68 E_8002AE68  /* alias */
+/* confirmed: starts the queued CD task by type (jump table 0x80063614): types 1-3 -> 0x8002ABB0, 4 -> 0x8002ADB0, 5-6 -> 0x8002ACC8 (XA) */
+#define PSX_FN_MungTaskStart 0x8002AE68u
+#define func_8002AE68 MungTaskStart  /* alias */
 
 /* guessed: 50 instructions; calls 0x8004A5A0, 0x80050668, 0x80050E18(a1=&0x80060000), 0x80050E38(a1=&0x80060000), 0x800510AC(a1=&0x80060000), 0x8002AA90(a1=&0x80060000,a3=&0x8002BB78); reads 0x80065660, 0x80065668, 0x80065670, 0x80065680, 0x80065694, 0x800656C8, 0x800656CC */
 #define PSX_FN_E_8002AF70 0x8002AF70u
@@ -948,9 +948,17 @@
 #define PSX_FN_E_8002B038 0x8002B038u
 #define func_8002B038 E_8002B038  /* alias */
 
-/* guessed: 97 instructions; reads a0; calls 0x80050668 x2, 0x800508B4, 0x800509E8, 0x80050778, 0x80050E18 x2, 0x80050E38, 0x8004A5A0, 0x8002B038(a1=1); 1 loop(s); reads 0x80065670, 0x800656CC; writes 0x80065668, 0x80065694 */
-#define PSX_FN_E_8002BB78 0x8002BB78u
-#define func_8002BB78 E_8002BB78  /* alias */
+/* confirmed: advances the type 3 stream to the next block (state 0x800762D0: 0 vram, 1 sound, 2 data) and next masked entry; at the sound block calls SpuMalloc, stores the result in descriptor +4 (0x8002B434), SpuSetTransferMode(0) and SpuSetTransferStartAddr; returns 1 when all selected entries are done */
+#define PSX_FN_MungBlockSequencer 0x8002B120u
+#define func_8002B120 MungBlockSequencer  /* alias */
+
+/* confirmed: per-sector CD handler of type 3 loads: skips sectors before the block start, vram step -> LoadImage tiles, sound step -> CdGetSector into 0x800762C0 then SpuWrite(buffer, 2048) (0x8002BA54), data step -> sector into the data buffer */
+#define PSX_FN_MungSectorHandler3 0x8002B7B0u
+#define func_8002B7B0 MungSectorHandler3  /* alias */
+
+/* confirmed: CD command-complete callback: on event 2 sets the task state 1 and installs the sector handler of the task type (3 -> 0x8002B7B0, 1/2/4 -> 0x8002B4E4, 5/6 -> 0x8002C5E0 XA) with 0x80050E18 */
+#define PSX_FN_MungCdCompleteCallback 0x8002BB78u
+#define func_8002BB78 MungCdCompleteCallback  /* alias */
 
 /* confirmed: stops XA: CD volume 0, Setmode restore, task state idle (3) */
 #define PSX_FN_XaStop 0x8002BCFCu
@@ -968,9 +976,9 @@
 #define PSX_FN_E_8002BEF4 0x8002BEF4u
 #define func_8002BEF4 E_8002BEF4  /* alias */
 
-/* guessed: 81 instructions; reads a0, a1, a2, a3; calls XaIsPlaying, XaStop, 0x80046DCC, HeapAlloc(a0=24), HeapAlloc, 0x8004C29C(a0=&0x800656C0), 0x8002AE68(a0=&0x800656C0); reads 0x80065668 */
-#define PSX_FN_E_8002BF70 0x8002BF70u
-#define func_8002BF70 E_8002BF70  /* alias */
+/* confirmed: (locator or 0, path, descriptor array or buffer, mask) queues a CD task: mask != 0 = type 3 (stream a MUNG with descriptors, vram, SPU and data blocks), else type 2 (allocates the buffer) or 1; starts it when the CD task state is idle */
+#define PSX_FN_MungLoadAsync 0x8002BF70u
+#define func_8002BF70 MungLoadAsync  /* alias */
 
 /* guessed: 34 instructions; reads a0; calls 0x8002AF70 x2, 0x8004DBD8(a0=&0x80065660), 0x8005125C; 1 loop(s); reads 0x80065668 */
 #define PSX_FN_E_8002C0B4 0x8002C0B4u
@@ -1800,9 +1808,9 @@
 #define PSX_FN_E_8003C794 0x8003C794u
 #define func_8003C794 E_8003C794  /* alias */
 
-/* guessed: 62 instructions; reads a0; calls 0x80053FEC, 0x8004AE44, 0x800542FC; 1 loop(s); writes 0x80068604; stores a0+0x20=-1, a0+0xC=0 */
-#define PSX_FN_E_8003C804 0x8003C804u
-#define func_8003C804 E_8003C804  /* alias */
+/* confirmed: (MNG record) frees the textures and data blocks, then SpuFree(record +32 = SPU base) and sets +32 = -1, +12 = 0 */
+#define PSX_FN_MngUnload 0x8003C804u
+#define func_8003C804 MngUnload  /* alias */
 
 /* guessed: 50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604 */
 #define PSX_FN_E_8003C8FC 0x8003C8FCu
@@ -2484,9 +2492,29 @@
 #define PSX_FN_SetDrawArea 0x8004E794u
 #define func_8004E794 SetDrawArea  /* alias */
 
+/* confirmed: (mode) stores the transfer mode: 0 = DMA, 1 = I/O (0x8006F6B8); the MUNG loader sets 0 */
+#define PSX_FN_SpuSetTransferMode 0x80050448u
+#define func_80050448 SpuSetTransferMode  /* alias */
+
+/* confirmed: (spu_addr) range check 0x1010..0x7FFFF, stores the transfer address _spu_tsa (0x8006F6B4) */
+#define PSX_FN_SpuSetTransferStartAddr 0x80050478u
+#define func_80050478 SpuSetTransferStartAddr  /* alias */
+
+/* confirmed: (buffer, words) copies the current CD sector into RAM through 0x80058DCC; returns 1 on success */
+#define PSX_FN_CdGetSector 0x800504D8u
+#define func_800504D8 CdGetSector  /* alias */
+
+/* confirmed: (size) first-fit allocation in the SPU RAM free list (16 entries at 0x80078E68), returns the plain SPU byte address or -1; the MUNG loader stores it in descriptor +4 (the bank SPU base) */
+#define PSX_FN_SpuMalloc 0x80050B38u
+#define func_80050B38 SpuMalloc  /* alias */
+
 /* guessed: SYSTEM.CNF / EXE entry PC (probe seed) */
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
+
+/* confirmed: (addr, size) SDK SpuWrite: size capped at 0x7EFF0, calls 0x80058B50 with the running transfer address _spu_tsa (0x8006F6B4) and advances it; only caller is the MUNG sound step 0x8002BA54 */
+#define PSX_FN_SpuWrite 0x8005101Cu
+#define func_8005101C SpuWrite  /* alias */
 
 /* confirmed: Sony libetc VSync(mode): reads root counter 1; mode -1 returns the frame count, 0 waits for the next vblank, 1 returns the h-blank count */
 #define PSX_FN_VSync 0x8005125Cu
@@ -2592,6 +2620,14 @@
 #define PSX_FN_DrawAreaSet 0x80053E60u
 #define func_80053E60 DrawAreaSet  /* alias */
 
+/* confirmed: (spu_addr) marks the SPU heap block as free and calls 0x8005AE18 to merge neighbours; only caller MngUnload 0x8003C8D0 */
+#define PSX_FN_SpuFree 0x800542FCu
+#define func_800542FC SpuFree  /* alias */
+
+/* confirmed: (count, table) sets the SPU heap table (SoundInit passes 16, 0x80078E68): one free block at 0x1010 of 0x7EFF0 bytes */
+#define PSX_FN_SpuInitMalloc 0x800546CCu
+#define func_800546CC SpuInitMalloc  /* alias */
+
 /* confirmed: InitCARD then StartCARD (BIOS B0:4A, B0:4B) then 0x8005ED48; called with 1 at boot 0x80047174 */
 #define PSX_FN_MemCardInit 0x80055B9Cu
 #define func_80055B9C MemCardInit  /* alias */
@@ -2667,6 +2703,26 @@
 /* confirmed: writes bu followed by slot/16 and slot%16 as digits and a colon (template 0x8006483C) */
 #define PSX_FN_MemCardDevicePath 0x80056FA4u
 #define func_80056FA4 MemCardDevicePath  /* alias */
+
+/* guessed: manual SPU FIFO write (SPU:T/O time-out string); only used when the transfer mode word is non-zero, never taken for MUNG sound blocks (mode set to 0 at 0x8002B444) */
+#define PSX_FN_SpuWriteByIo 0x80058664u
+#define func_80058664 SpuWriteByIo  /* alias */
+
+/* confirmed: (cmd, arg, ...) SDK _spu_t: 2 = write transfer address, 0 / 1 = SPUCNT transfer mode DMA read / write, 3 = program DMA channel 4 (MADR, BCR = ceil(size/64)<<16 | 0x10, CHCR 0x01000201 write or 0x01000200 read) */
+#define PSX_FN_SpuTransferCmd 0x800588D0u
+#define func_800588D0 SpuTransferCmd  /* alias */
+
+/* confirmed: (addr, size) SDK _spu_write: transfer mode word 0x8006F6B8 = 0 -> sub-commands 2 (transfer address reg 0x1F801DA6), 1 (SPUCNT DMA write), 3 (start DMA4) through 0x800588D0, else the manual FIFO write 0x80058664; entry is 0x80058B50, not 0x80058B58 */
+#define PSX_FN_SpuWriteDma 0x80058B50u
+#define func_80058B50 SpuWriteDma  /* alias */
+
+/* confirmed: (dest, words) synchronous CD-ROM to RAM DMA channel 3 (MADR 0x1F8010B0, CHCR 0x11000000) with a busy wait on the start bit */
+#define PSX_FN_CdDmaRead 0x80058DCCu
+#define func_80058DCC CdDmaRead  /* alias */
+
+/* guessed: walks the SPU heap list 0x80078E68 and merges adjacent free blocks (flag 0x80000000) after SpuFree */
+#define PSX_FN_SpuMemGc 0x8005AE18u
+#define func_8005AE18 SpuMemGc  /* alias */
 
 /* confirmed: (owner, resId, arg, parent or -1): allocates a 1104-byte screen, +8 bits 0-11 = res id (= title text index), +0x20 = parent, links it in the screen list (0x800609CC..0x80060B14) */
 #define PSX_FN_MenuScreenCreate 0x800609A8u
@@ -4132,7 +4188,7 @@
 #define PSX_FN_RacerSplashEnd 0x80094768u
 #define func_80094768 RacerSplashEnd  /* alias */
 
-/* confirmed: (racer, index, force) plays sound index of the racer own bank (+0x370, character set (?)) at the racer, at most once per 2500 ms unless forced; feature 10 raises the pitch */
+/* confirmed: (racer, index 0-8, force) SoundPlayAt on the racer own bank +0x370 (the character set), priority 1, volume 16383; forced always plays, else only when more than 2500 ms since racer +0x3A0 and Rand bit 0 is clear; indices 0 attack start, 1 jump, 2 win, 3 and 4 object / fall, 5-6 hit grunts, 7 knocked down, 8 TOXIN attack; 9+ are played by the SA modules */
 #define PSX_FN_RacerCharSound 0x80094794u
 #define func_80094794 RacerCharSound  /* alias */
 
@@ -5416,6 +5472,10 @@
 #define PSX_FN_AttackAreaHasTargets 0x800B4C54u
 #define func_800B4C54 AttackAreaHasTargets  /* alias */
 
+/* guessed: creates the attack indicator effect (types 3 / 4, linked in racer +0x2AC) at an attack start, called by RacerItemGive and AttackStart; both branches end with RacerCharSound(racer, 0, forced) */
+#define PSX_FN_AttackIndicatorCreate 0x800B4E84u
+#define func_800B4E84 AttackIndicatorCreate  /* alias */
+
 /* confirmed: (racer...): attack record -> duration/start (+0x294/+0x290), charges minus level, state 1 held or 2 instant (calls racer +0x2B0) */
 #define PSX_FN_AttackStart 0x800B5434u
 #define func_800B5434 AttackStart  /* alias */
@@ -6100,15 +6160,15 @@
 #define PSX_FN_ResultsPlayerRowDraw 0x800C2CD0u
 #define func_800C2CD0 ResultsPlayerRowDraw  /* alias */
 
-/* guessed: plays a racer voice (SoundPlay kind 1) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 and racer +0xBC */
-#define PSX_FN_PreraceVoice1 0x800C2E44u
-#define func_800C2E44 PreraceVoice1  /* alias */
-
 /* confirmed: team row (VS TEAMS): team badge sprite 154+team, framed box, blink, team rank medal and team WINS */
 #define PSX_FN_ResultsTeamRowDraw 0x800C2E44u
 #define func_800C2E44 ResultsTeamRowDraw  /* alias */
 
-/* guessed: plays a racer voice (SoundPlay kind 3) with a random pitch shift when feature 10 is on; called by action 14 or 16 in PreraceRacerInput */
+/* confirmed: (racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 */
+#define PSX_FN_PreraceVoice1 0x800C2E44u
+#define func_800C2E44 PreraceVoice1  /* alias */
+
+/* confirmed: (racer, record) lineup: pad action 14 or 16 -> SoundPlay(racer bank +0x370, index 3, priority 2) with a random pitch shift when feature 10 is on */
 #define PSX_FN_PreraceVoice3 0x800C2FA4u
 #define func_800C2FA4 PreraceVoice3  /* alias */
 

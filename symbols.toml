@@ -3420,16 +3420,6 @@ status = "guessed"
 note = "72 instructions; reads a0, a1, a2, a3; calls 0x80050778(a0=14), 0x80050668 x3, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=14), 0x800508B4(a0=2), 0x8004A5A0(a0=2), 0x80050648(a0=1); 1 call(s) through a pointer; 2 loop(s); writes 0x80065668, 0x80065694, 0x800656C8, 0x800656CC"
 
 [[func]]
-pc = 0x8002ABB0
-name = "E_8002ABB0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "70 instructions; reads a0, a1, a2; calls 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0), HeapAlloc(a0=2048), HeapAlloc(a0=3072), 0x800510AC, 0x8002AA90(a0=128,a2=27,a3=&0x8002BB78); reads 0x80065684, 0x80065688, 0x800656C0; writes 0x80065660, 0x80065664, 0x80065668, 0x80065670, 0x80065674, 0x80065678, 0x8006567C, 0x80065680 ..."
-
-[[func]]
 pc = 0x8002ACC8
 name = "E_8002ACC8"
 segment = "EXE"
@@ -3450,16 +3440,6 @@ status = "guessed"
 note = "46 instructions; calls 0x80050738(a0=1), 0x8002C148, 0x800510AC, 0x800508B4(a0=2), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=2), 0x80050688(a0=448); 1 loop(s); reads 0x80065684, 0x800656A4, 0x800656A6; writes 0x80065668, 0x80065694"
 
 [[func]]
-pc = 0x8002AE68
-name = "E_8002AE68"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; calls 0x8002ABB0, 0x8002ADB0, 0x8002ACC8, 0x8004C324(a0=&0x800656C0), 0x8004AE44(a0=&0x800656C0); 1 switch(es) through a jump table; reads 0x800656C0; writes 0x80065668, 0x80065684, 0x80065688, 0x800656BC, 0x800656BE"
-
-[[func]]
 pc = 0x8002AF70
 name = "E_8002AF70"
 segment = "EXE"
@@ -3478,16 +3458,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "58 instructions; reads a0, a1; calls 0x800509E8(a0=16), 0x80050668, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=16), 0x800511BC(a0=&0x800762F8), 0x80050668(a0=&0x8007C5F0), 0x800510AC, 0x8002AA90(a3=&0x8002BB78); 1 loop(s); reads 0x800656C8, 0x800656CC; writes 0x80065694"
-
-[[func]]
-pc = 0x8002BB78
-name = "E_8002BB78"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "97 instructions; reads a0; calls 0x80050668 x2, 0x800508B4, 0x800509E8, 0x80050778, 0x80050E18 x2, 0x80050E38, 0x8004A5A0, 0x8002B038(a1=1); 1 loop(s); reads 0x80065670, 0x800656CC; writes 0x80065668, 0x80065694"
 
 [[func]]
 pc = 0x8002BDAC
@@ -3518,16 +3488,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "31 instructions; calls 0x800509E8(a0=9), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=9); 1 loop(s); writes 0x80065694"
-
-[[func]]
-pc = 0x8002BF70
-name = "E_8002BF70"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0, a1, a2, a3; calls XaIsPlaying, XaStop, 0x80046DCC, HeapAlloc(a0=24), HeapAlloc, 0x8004C29C(a0=&0x800656C0), 0x8002AE68(a0=&0x800656C0); reads 0x80065668"
 
 [[func]]
 pc = 0x8002C0B4
@@ -4618,16 +4578,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "28 instructions; reads a0, a1, a2; calls 0x80052AE8, 0x80050124, 0x800502FC"
-
-[[func]]
-pc = 0x8003C804
-name = "E_8003C804"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "62 instructions; reads a0; calls 0x80053FEC, 0x8004AE44, 0x800542FC; 1 loop(s); writes 0x80068604; stores a0+0x20=-1, a0+0xC=0"
 
 [[func]]
 pc = 0x8003C8FC
@@ -11190,16 +11140,6 @@ status = "guessed"
 note = "SoundPlayAt wrapper on the racer bank 0x80068294, priority 84"
 
 [[func]]
-pc = 0x80094794
-name = "RacerCharSound"
-segment = "GAME.BIN"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, index, force) plays sound index of the racer own bank (+0x370, character set (?)) at the racer, at most once per 2500 ms unless forced; feature 10 raises the pitch"
-
-[[func]]
 pc = 0x8002C1D4
 name = "XaPlay"
 segment = "EXE"
@@ -15380,26 +15320,6 @@ status = "guessed"
 note = "(racer, record) builds the racers right axis with VecCross and stores the slide vector in record +72 / +76 (?)"
 
 [[func]]
-pc = 0x800C2E44
-name = "PreraceVoice1"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "plays a racer voice (SoundPlay kind 1) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 and racer +0xBC"
-
-[[func]]
-pc = 0x800C2FA4
-name = "PreraceVoice3"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "plays a racer voice (SoundPlay kind 3) with a random pitch shift when feature 10 is on; called by action 14 or 16 in PreraceRacerInput"
-
-[[func]]
 pc = 0x800C64A8
 name = "PreraceSceneHold"
 segment = "PRERACE.BIN"
@@ -15628,3 +15548,233 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "lives number sprite (25+state+0x16) zoomed from scale 0x6000 down to 4096 by 819 per 20 ms, centred on x,y; earlier doc said it rises, the code subtracts"
+
+[[func]]
+pc = 0x8002BF70
+name = "MungLoadAsync"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(locator or 0, path, descriptor array or buffer, mask) queues a CD task: mask != 0 = type 3 (stream a MUNG with descriptors, vram, SPU and data blocks), else type 2 (allocates the buffer) or 1; starts it when the CD task state is idle"
+
+[[func]]
+pc = 0x8002AE68
+name = "MungTaskStart"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "starts the queued CD task by type (jump table 0x80063614): types 1-3 -> 0x8002ABB0, 4 -> 0x8002ADB0, 5-6 -> 0x8002ACC8 (XA)"
+
+[[func]]
+pc = 0x8002ABB0
+name = "MungStreamBegin"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(type, descriptors, mask) types 1-3 set-up: with a mask allocates the 2048 and 3072 byte scratch buffers 0x800762BC / 0x800762C0, stores the descriptor pointer 0x800762C4 and the mask 0x800762EC, issues CD ReadS (command 27, double speed) with callback 0x8002BB78"
+
+[[func]]
+pc = 0x8002BB78
+name = "MungCdCompleteCallback"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "CD command-complete callback: on event 2 sets the task state 1 and installs the sector handler of the task type (3 -> 0x8002B7B0, 1/2/4 -> 0x8002B4E4, 5/6 -> 0x8002C5E0 XA) with 0x80050E18"
+
+[[func]]
+pc = 0x8002B120
+name = "MungBlockSequencer"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "advances the type 3 stream to the next block (state 0x800762D0: 0 vram, 1 sound, 2 data) and next masked entry; at the sound block calls SpuMalloc, stores the result in descriptor +4 (0x8002B434), SpuSetTransferMode(0) and SpuSetTransferStartAddr; returns 1 when all selected entries are done"
+
+[[func]]
+pc = 0x8002B7B0
+name = "MungSectorHandler3"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-sector CD handler of type 3 loads: skips sectors before the block start, vram step -> LoadImage tiles, sound step -> CdGetSector into 0x800762C0 then SpuWrite(buffer, 2048) (0x8002BA54), data step -> sector into the data buffer"
+
+[[func]]
+pc = 0x8005101C
+name = "SpuWrite"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(addr, size) SDK SpuWrite: size capped at 0x7EFF0, calls 0x80058B50 with the running transfer address _spu_tsa (0x8006F6B4) and advances it; only caller is the MUNG sound step 0x8002BA54"
+
+[[func]]
+pc = 0x80058B50
+name = "SpuWriteDma"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(addr, size) SDK _spu_write: transfer mode word 0x8006F6B8 = 0 -> sub-commands 2 (transfer address reg 0x1F801DA6), 1 (SPUCNT DMA write), 3 (start DMA4) through 0x800588D0, else the manual FIFO write 0x80058664; entry is 0x80058B50, not 0x80058B58"
+
+[[func]]
+pc = 0x800588D0
+name = "SpuTransferCmd"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(cmd, arg, ...) SDK _spu_t: 2 = write transfer address, 0 / 1 = SPUCNT transfer mode DMA read / write, 3 = program DMA channel 4 (MADR, BCR = ceil(size/64)<<16 | 0x10, CHCR 0x01000201 write or 0x01000200 read)"
+
+[[func]]
+pc = 0x80058664
+name = "SpuWriteByIo"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "manual SPU FIFO write (SPU:T/O time-out string); only used when the transfer mode word is non-zero, never taken for MUNG sound blocks (mode set to 0 at 0x8002B444)"
+
+[[func]]
+pc = 0x80050448
+name = "SpuSetTransferMode"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode) stores the transfer mode: 0 = DMA, 1 = I/O (0x8006F6B8); the MUNG loader sets 0"
+
+[[func]]
+pc = 0x80050478
+name = "SpuSetTransferStartAddr"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(spu_addr) range check 0x1010..0x7FFFF, stores the transfer address _spu_tsa (0x8006F6B4)"
+
+[[func]]
+pc = 0x80050B38
+name = "SpuMalloc"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(size) first-fit allocation in the SPU RAM free list (16 entries at 0x80078E68), returns the plain SPU byte address or -1; the MUNG loader stores it in descriptor +4 (the bank SPU base)"
+
+[[func]]
+pc = 0x800542FC
+name = "SpuFree"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(spu_addr) marks the SPU heap block as free and calls 0x8005AE18 to merge neighbours; only caller MngUnload 0x8003C8D0"
+
+[[func]]
+pc = 0x8005AE18
+name = "SpuMemGc"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "walks the SPU heap list 0x80078E68 and merges adjacent free blocks (flag 0x80000000) after SpuFree"
+
+[[func]]
+pc = 0x800546CC
+name = "SpuInitMalloc"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(count, table) sets the SPU heap table (SoundInit passes 16, 0x80078E68): one free block at 0x1010 of 0x7EFF0 bytes"
+
+[[func]]
+pc = 0x800504D8
+name = "CdGetSector"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(buffer, words) copies the current CD sector into RAM through 0x80058DCC; returns 1 on success"
+
+[[func]]
+pc = 0x80058DCC
+name = "CdDmaRead"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(dest, words) synchronous CD-ROM to RAM DMA channel 3 (MADR 0x1F8010B0, CHCR 0x11000000) with a busy wait on the start bit"
+
+[[func]]
+pc = 0x8003C804
+name = "MngUnload"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(MNG record) frees the textures and data blocks, then SpuFree(record +32 = SPU base) and sets +32 = -1, +12 = 0"
+
+[[func]]
+pc = 0x80094794
+name = "RacerCharSound"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, index 0-8, force) SoundPlayAt on the racer own bank +0x370 (the character set), priority 1, volume 16383; forced always plays, else only when more than 2500 ms since racer +0x3A0 and Rand bit 0 is clear; indices 0 attack start, 1 jump, 2 win, 3 and 4 object / fall, 5-6 hit grunts, 7 knocked down, 8 TOXIN attack; 9+ are played by the SA modules"
+
+[[func]]
+pc = 0x800B4E84
+name = "AttackIndicatorCreate"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "creates the attack indicator effect (types 3 / 4, linked in racer +0x2AC) at an attack start, called by RacerItemGive and AttackStart; both branches end with RacerCharSound(racer, 0, forced)"
+
+[[func]]
+pc = 0x800C2E44
+name = "PreraceVoice1"
+segment = "PRERACE.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190"
+
+[[func]]
+pc = 0x800C2FA4
+name = "PreraceVoice3"
+segment = "PRERACE.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) lineup: pad action 14 or 16 -> SoundPlay(racer bank +0x370, index 3, priority 2) with a random pitch shift when feature 10 is on"

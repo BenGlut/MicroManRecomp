@@ -295,3 +295,166 @@ constant forming them (only `0x80058814` is formed, at 0x80058388). So the bank 
 through a direct `SpuWrite` call in the shipped code paths read so far; where the MUNG sample block
 reaches SPU RAM is still unknown (a call through a computed pointer, or the data being sent by another
 transfer routine, were not found). The voice side (start address = SPU base + entry offset) is unchanged.
+
+## Batch 57: how a sound block reaches SPU RAM, and the character sound indices
+
+Method: disassembly of the MUNG loader (EXE 0x8002AA90-0x8002BCFC), the libspu part of the EXE
+(0x80050448-0x80050DF8, 0x8005101C, 0x800542FC, 0x800546CC, 0x80058654-0x80058C18), the chunk parser
+tail 0x8003C690-0x8003C8FC, all 15 callers of `RacerCharSound`, the character bank users (every
+`lw rX,880(rY)` followed by a sound call in the 11 segments) and the 12 SA_BIN / 25 DOB_BIN modules
+(`tools/re/mngcode.py` `modules`). Tables below come from a scan, the proving addresses are given.
+"(?)" = inferred, not proved.
+
+### 1. Corrections to Batch 48 and Batch 50 (open question 1 is closed)
+
+| Earlier statement | What is true | Proof |
+|---|---|---|
+| "`CdGetSector` is 0x8005101C" (Batch 48 section 10) | **0x8005101C is `SpuWrite(addr, size)`**; `CdGetSector(buf, words)` is **0x800504D8** (-> 0x80058DCC, a synchronous DMA channel 3 copy of the CD sector buffer, CHCR 0x11000000 then a busy wait) | 0x8005101C calls 0x80058B50 and updates the transfer address (0x80051048-0x80051078); 0x80058DCC writes the DMA3 registers through the pointer table 0x8006FA6C-0x8006FA74 (data words 0x1F8010B0 / B4 / B8) and waits on CHCR bit 24 (0x80058E88-0x80058EB0) |
+| "`SpuWrite` is 0x80058B58 and nothing calls it" (Batch 50) | The function starts at **0x80058B50**: its first two instructions (`lui` / `lw` of the transfer mode word 0x8006F6B8) were scheduled before the stack frame. **It is called**, through the wrapper 0x8005101C (`jal 0x80058B50` at 0x8005105C), which has **one caller: 0x8002BA54**, the sound step of the MUNG type 3 sector handler | `jal 0x80058B50` at 0x8005105C; `jal 0x8005101C` at 0x8002BA54 (the earlier scan looked for 0x80058B58 only) |
+| "who writes the descriptor SPU base was not found" | **0x8002B434** (`sw v0,4(v1)`, v1 = current descriptor), the result of `SpuMalloc` | section 2 |
+| "the SPU low level write is only reached through a pointer" | not through a pointer: the SPU registers are never formed by `lui 0x1F80` in the libspu code either; they are reached through a table of pointers in data (`_spu_RXX` = 0x8006F69C -> 0x1F801C00, DMA4 MADR / BCR / CHCR = 0x8006F6A0 / A4 / A8 -> 0x1F8010C0 / C4 / C8, DPCR 0x8006F6AC) which hid every access from a scan for lui constants | data words at 0x8006F69C-0x8006F6B0; `lui 0x1F80` in the EXE occurs only in `NodeDraw` (scratchpad) and the CD / GPU / MDEC code |
+
+### 2. The upload path (proved)
+
+Chain for every MUNG file that has a descriptor array and a non-zero mask (`MungLoadAsync` 0x8002BF70
+with `a3 != 0` = task type 3: the circuit `.GT` 0x80028E30 / 0x80028ED0 with mask 1 or 2, the
+character sets `.GC` PRERACE 0x800C23D4 with the character mask state +0x1A4, the menus' `.MNG`, `OSD.MNG`):
+
+1. `MungLoadAsync` 0x8002BF70 (a0 locator or 0, a1 path, a2 descriptor array (or buffer), a3 mask):
+   type = 3 when `a3 != 0` (0x8002BFF4-0x8002C03C, `sw v0,12(s0)`), else 2 (allocates a buffer) or 1
+   (caller buffer); `sw s1,16(a1)` buffer / descriptor array, `sw s3,20(a1)` mask; the task is queued with
+   0x8004C29C (0x8002C060) and `0x8002AE68` starts it when the CD task state is 3 (idle) (0x8002C080).
+2. `0x8002AE68` dispatches on the task type (jump table 0x80063614: 1-3 -> 0x8002ABB0, 4 -> 0x8002ADB0,
+   5-6 -> 0x8002ACC8 = XA). `0x8002ABB0(type, descriptors, mask)`: with a mask it allocates **two scratch
+   buffers of 2048 and 3072 bytes** (0x800762BC / 0x800762C0, 0x8002AC2C-0x8002AC48), stores the
+   descriptor pointer in 0x800762C4 and the mask in 0x800762EC (0x8002AC4C-0x8002AC5C), then starts the CD
+   read: `0x8002AA90(128, loc, 27, callback)` = CD command 27 ReadS at double speed (0x8002AC88-0x8002ACA0).
+3. The CD command-complete callback **0x8002BB78** (a0 = 2) picks the sector handler by type: **type 3 ->
+   0x8002B7B0**, types 1 / 2 / 4 -> 0x8002B4E4, types 5 / 6 -> 0x8002C5E0 (XA), and installs it with
+   0x80050E18 (0x8002BBBC-0x8002BCC8).
+4. The type 3 handler **0x8002B7B0** runs once per sector. The first sector holds the MUNG header
+   (`N` entries at +6, table of {vram, sound, data} sizes at +8). `0x8002B120` (block sequencer; state
+   word 0x800762D0: 0 = VRAM block, 1 = **sound block**, 2 = data block; start / end sector of the current
+   block in 0x800762E4 / 0x800762E8) skips entries whose bit is clear in the mask (0x8002B1BC-0x8002B1D8),
+   and skips a block whose size is 0 (0x8002B37C), so a file without sound never touches the SPU.
+5. **Start of the sound block** (0x8002B410-0x8002B45C), in `0x8002B120`:
+   `SpuMalloc(round_up(sound size, 2048))` 0x80050B38 (0x8002B420) -> **`desc+4` = the result**
+   (0x8002B434); -1 = out of SPU memory (then it returns 0 without any message, 0x8002B43C);
+   `SpuSetTransferMode(0)` 0x80050448 (0x8002B444; 0 = DMA) and `SpuSetTransferStartAddr(desc+4)` 0x80050478
+   (0x8002B458). The descriptor pointer then moves by 16 for the next entry (0x8002B340).
+6. **Each sector of the sound block** (0x8002BA30-0x8002BA74, step 1 of the handler's switch at 0x8002B970):
+   `CdGetSector(0x800762C0 buffer, 512 words)` (0x8002BA38) then **`SpuWrite(buffer, 2048)`**
+   (0x8002BA54 -> 0x8005101C -> 0x80058B50). `SpuWrite` appends: it keeps the running transfer address
+   `_spu_tsa` (0x8006F6B4) and advances it by the size (0x80051068-0x8005107C).
+7. `SpuWrite` in DMA mode (transfer mode word 0x8006F6B8 = 0) sends sub-commands to `0x800588D0`
+   (0x80058B84-0x80058BA0): 2 = write the transfer address register 0x1F801DA6 (offset 0x1A6 of `_spu_RXX`,
+   0x80058950), 1 = SPUCNT bits 5-4 set to DMA write (`andi 0xFFCF`, `ori 0x20`, offset 0x1AA, 0x800589B4-0x800589BC),
+   3 = **DMA channel 4**: MADR = buffer, BCR = `(ceil(size / 64) << 16) | 0x10`, CHCR = **0x01000201**
+   (0x80058AB8-0x80058B38). The manual FIFO path (0x80058664) is used only when the mode word is non-zero;
+   the game sets 0 (0x80050448), so it is never taken for sound blocks.
+8. After the last sound sector the sequencer moves to the data block (state 2) and continues; when every
+   selected entry is done `0x8002B120` returns 1, the scratch buffers are freed (0x8004AE44 at 0x8002BAF8 /
+   0x8002BB08) and the next CD task starts (0x8002BB28).
+
+Effects: **SPU base (`desc+4`) = a byte address in SPU RAM** between 0x1010 and 0x7FFFF; the chunk -3
+handler (0x8003C6A0-0x8003C6D8) copies it to MNG record +32 (or stores -1 and a zero bank when `desc+4` is
+-1), and a voice starts at `SPU base + entry offset` (Batch 48 section 4). The SPU heap is
+`SpuInitMalloc(16, 0x80078E68)` at `SoundInit` (0x80044AC4-0x80044ACC; 0x800546CC): one free block
+0x1010 + 0x7EFF0 bytes (= `(0x10000 << 3) - 0x1010`, 0x800546E8-0x80054714), i.e. **520,176 bytes
+(~508 KiB) for all banks**. `SpuMalloc` is first-fit, with a free-list of 16 entries (0x80050B8C-0x80050DDC);
+it returns the plain address. **Unload**: `MngUnload` 0x8003C804 frees the record's textures and data, then
+`SpuFree(record+32)` 0x800542FC (0x8003C8D0; marks the block, `0x8005AE18` merges free neighbours) and sets
++32 = -1 (0x8003C8D8). `SpuFree` has this one caller.
+
+Budget (sound block sizes read with `tools/mung.py`): FE.MNG and MEMOIRS.MNG 462,512 bytes (89 percent of the
+heap), CHARSEL 322,176, TRACKSEL 332,256, PRERACE 77,888, OSD 73,840, largest circuit 122,416 (STUDENT.GT),
+each character set up to 61,904 per entry (599,408 for all 12), VEHICLES 7,984-16,336 per entry. So a menu
+bank has to be freed before a race loads; a race bank set (OSD + circuit + up to four characters) is close
+to the limit (about 440-520 KB in the worst case, not computed exactly). A failed `SpuMalloc` (-1) is not
+handled by the loader (it goes on with `SpuWrite` at the last transfer address) (?).
+
+The recompilation runtime emulates the hardware, not the SDK: `psxrecomp/runtime/include/spu.h` has DMA channel 4
+(`spu_dma_write`), nothing in `psxrecomp/`, `mods/plugins/` or `game.toml` replaces `SpuWrite` or the loader,
+so the real code above is what runs.
+
+### 3. Character sounds: structure
+
+- `RacerCharSound(racer, index, force)` GAME.BIN 0x80094794: **15 call sites** (all in GAME.BIN) plus
+  **SA_BIN module 10 (TOXIN) and DOB_BIN module 25** (circuit object type 10); indices **0-8 only**.
+  The gate (refined): forced = always plays; not forced = only when more than 2500 ms since the last character
+  sound (racer +0x3A0) **and** `Rand() & 1 == 0` (0x800947C0-0x800947F8: the `Rand` result falls through to
+  the forced test when the bit is 1). Call: `SoundPlayAt(bank racer+0x370, owner racer, index, priority 1,
+  hint -1, flags 0x14, volume 16383, position racer+0x19C)` (0x800947F8-0x80094820); the time is stored only
+  when it played (0x800948A4).
+- **Indices 9 and above are played by the special-attack modules** (SA_BIN, one per character): each module
+  calls `SoundPlayAt(racer+0x370, racer, index 9..20, priority 64, ...)` from its effect callbacks (bank load
+  `lw a0,880(a1)` directly before each call). Indices 0-8 are therefore **common game events**, 9+ are
+  **per-character attack sounds**. The count of sounds of each 8 kHz set (14-25) matches the highest index
+  its module plays: V4 16 vs max 15, TWISTER 15 vs 14, MESME 16 vs 15, WALDO 17 vs 16, BEATBOX 16 vs 15,
+  MAW MAW 21 vs 20, DYNAMO 14 vs 13, TOXIN 14 vs 13, PROJECT X 16 vs 15 (the other three are lower than the
+  count: VORTEX 14 vs 12, PYRA 15 vs 12, ROACH 25 vs 20).
+- **Set i of the `.GC` file = character i** (V4, VORTEX, TWISTER, MESME, WALDO, PYRA, BEATBOX, MAW MAW,
+  DYNAMO, ROACH, TOXIN, PROJECT X): the loader takes entry `i` when bit `i` of the mask is set
+  (0x8002B1BC-0x8002B1D8) and PRERACE passes the character mask state +0x1A4 (0x800C23D0 `lw a3,420(s0)`);
+  SA_BIN entry `i` is also character `i` (`AttackModulesLoad` 0x8002A69C uses the same list). So a racer's bank
+  (+0x370) is the sound block of its own character, and the same index is a different sample per character.
+- The pre-race lineup plays the same bank with `SoundPlay(racer bank, racer, index, priority 2)`:
+  PRERACE 0x800C2F10 (index 1), 0x800C306C (3), 0x800C6AA8 (4), 0x800C78AC (6). RESULTS has no character
+  bank access (no `lw ...,880` in RESULTS.BIN).
+
+### 4. Index 0-8: events (proved by call site)
+
+| Index | Event (code context) | Call sites | Forced |
+|---|---|---|---|
+| 0 | **attack start**: `0x800B4E84` (creates the attack indicator effect, types 3 / 4, called at an attack start by `RacerItemGive` 0x800B4940 and `AttackStart` 0x800B53AC) plays it at the end of both indicator branches | 0x800B51C8, 0x800B5400 | yes |
+| 1 | **jump**: `RacerJump` (after the optional jump loop sound on the locomotion loop bank); pre-race lineup: a racer becomes ready (animation 5 then `PreraceVoice1`) | 0x80092E98; PRERACE 0x800C2F10 (called at 0x800C40BC) | yes |
+| 2 | **win**: states 50 (POINT WIN) and 51 (winner / success), once, 1000 ms into the state (item bit 28 of +0x320 set at 0x8009F0F4, tested after `StateElapsed > 1000` at 0x8009F10C, cleared at 0x8009F14C) | 0x8009F134, 0x8009F584 | yes |
+| 3 | pre-race: pad action 14 or 16 (`PreraceVoice3`, a voice button of the lineup (?)); circuit object type 10 (DOB module 25): the moment it captures a racer (after animation 25 and the velocity reset) | PRERACE 0x800C306C (called at 0x800C3E0C); DOB 25 0x800C9B50 | yes (DOB) |
+| 4 | **fall / thrown**: `State16Enter` (fall state, animation 24) and `State24Enter` (the state MESME attack effect 24 sends to its target); circuit object type 10 when a racer is inside its distance test (0x800CA1F0); pre-race walk-in (`PreraceSceneWalkIn` 0x800C678C) | 0x800B0C5C, 0x800B1578, DOB 25 0x800CA1F0, PRERACE 0x800C6AA8 | yes |
+| 5 | **hit grunt**: `RacerSpeedUpdate` when the racer is bumped by another racer (+0x36E set, not flags 0x1400) and on a **wall hit** (+0x31C bit 21, contact, speed >= 410): random **5 or 6**, not forced (so gated); `RacerItemGive`: a charge attack's timer ran out (0x800B43B0 -> 0x800B43F0) and **the attack button pressed with no charge or still in cool-down (+0x288)** (0x800B489C / 0x800B48B0 -> 0x800B4954) | 0x8008FD5C, 0x8008FFAC (5 or 6), 0x800B43F0, 0x800B4954 | no / yes |
+| 6 | the other half of the random 5 / 6 above (parity of `Rand()`, 0x8008FD38-0x8008FD58, 0x8008FF88-0x8008FFA8); pre-race final scene (`PreraceSceneFinal`, racers hop in turn) | 0x8008FD5C, 0x8008FFAC; PRERACE 0x800C78AC | no |
+| 7 | **knocked down / fall reaction**: `FallEffect13Start` (fall reason 7), `FallEffect14Start` (reason 13), `RacerBumpEffect` (the hit effect of a racer knock, from `RacersCollidePairs`), and the idle item block of `RacerItemGive` when `0x8002E500(slot, 17, 1)` is true (control state 17 (?)) | 0x800A8534, 0x800ACC5C, 0x800ABA48, 0x800B472C | yes |
+| 8 | TOXIN's special attack (SA_BIN module 10, effect 57 update, around 0x800CAAE4-0x800CAB24), the only module that calls `RacerCharSound` | SA 10 0x800CAB24 | yes |
+
+Notes: the list "0, 1, 2, 4, 5, 6, 7, 21" of Batch 48 had 21 by mistake: 21 is the rumble line of
+`FallEffect14Start` (0x800ACC50), not a sound index; 3 and 8 are new. Which of these are voice lines
+(speech) and which are non-speech effects is **not known**: the samples are 8 kHz ADPCM, nobody listened;
+the event meaning above comes from the call sites only.
+
+### 5. Indices 9+: special-attack sounds per character (scan, nearest effect callback (?))
+
+Index (callback that plays it; `eNN` = race effect id NN, from `mngcode.py effects`):
+
+| Character (set size) | Attack 1 effect, attack 2 effect | Indices |
+|---|---|---|
+| V4 (16) | 32, 30 | 9 e32 start, 11 e32 update, 12 and 15 e31 start, 13 e30 start |
+| VORTEX (14) | 23, 21 | 9 and 10 e23, 11 e21 start, 12 e22 start |
+| TWISTER (15) | 39, 37 | 9 e37 start, 10-12 e39 update, 11 and 14 elsewhere in the module |
+| MESME (16) | 24, 25 | 9 e25 start, 11-13 e25 update, 14 e24 start, 15 e24 update |
+| WALDO (17) | 46 (x3), 48 | 9, 10 e46, 11 e47 start, 12 e46, 13-15 e48, 16 e49 start |
+| PYRA (15) | 59, 58 | 9 e58 start, 10 e59 start, 11-12 e59 update |
+| BEATBOX (16) | 50, 53 | 9, 14, 15 e53 start, 10-13 e50 update |
+| MAW MAW (21) | 43, 45 | 9 e43 start, 10-15 and 20 e43 update, 16 / 18 / 19 e45 |
+| DYNAMO (14) | 34, 35 | 9 e34 start, 11-13 e35 |
+| ROACH (25) | 42, 41 | 9-12 e41, 13-17 and 19-20 e42 update |
+| TOXIN (14) | 54, 56 | 9-11 e54, 12 e55 start, 13 e56 start (and 8, above) |
+| PROJECT X (16) | 26, 28 | 9-10 e26, 11 e27 start, 12-13 e28, 14-15 e29 |
+
+(Attack 1 / 2 effect ids from `mngcode.py`; the effect-to-sound association is the nearest preceding
+callback start of the call, so a few calls placed in a helper outside any callback are listed under the
+previous callback.) Indices below the set size with no constant-index call found: V4 10 and 14, VORTEX 13, TWISTER 13, MESME 10, PYRA 13-14,
+MAW MAW 17, DYNAMO 10, ROACH 18 and 21-24. Two DYNAMO / ROACH calls take a non-constant index (the index register is
+not a constant before the call), so some of these may be played through a computed index; they may also be unused (?).
+
+### 6. Open questions (Batch 57)
+
+1. What each sample is (speech or effect) and which attack each index 9+ belongs to: needs the sample
+   audio (not decoded) and the effect callbacks read one by one.
+2. Failure path of `SpuMalloc` = -1 in the loader (0x8002B43C) and stale `desc+4` when a later load of the
+   same descriptor has no sound block (the field is not reset to -1, only the MNG record is, 0x8003C8D8).
+3. Exact condition of the index 7 call at 0x800B472C (`0x8002E500(slot, 17, 1)` is read as "state 17 active"
+   from its use as a state test in `PreraceRacerInput` (?)).
+4. Handlers 0x8002B4E4 (types 1, 2, 4) and 0x8002ADB0 (type 4) not read; whether any file other than
+   `TRACK/*.TT` uses type 4.
+5. Peak SPU heap use during a race and the order of unloads when leaving the menus (`MngUnload` callers).
+6. Index 3 of the lineup (pad action 14 / 16) and the DOB 25 object (type 10) role are partly read (?).
