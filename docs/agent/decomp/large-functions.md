@@ -155,13 +155,13 @@ target itself is found, `0x800276AC` / `0x8008DB6C` in 0x80096C70-0x80096CAC, is
 
 ## 7. RESULTS drawing
 
-- `ResultsLivesPanel` 0x800C4D84: the CHALLENGE **LIVES** panel. Slide-in x offset = halfword 0x800C52CC;
+- `ResultsLivesPanel` 0x800C4D84: the **LIVES** panel of the bonus-round results (corrected in batch 59; first read as CHALLENGE). Slide-in x offset = halfword 0x800C52CC;
   draws the panel frame sprites (record ids 72, 80, 64, 71 of the RESULTS sprite sheet, base 0x800C5274),
   the text 50 "LIVES" at x = 225 - offset, y = 166; the number of lives (`state + 0x16`) as a sprite
   `672 + 28 x n` through `0x800C4BC8`; two digits of the tokens picked (`state + 0x19`, x = 237 and 258) and the
   digits of the circuit's pickup count (word 0x80065448, x = 298, with a "/" sprite id 82 between), each digit a
   sprite `672 + 28 x digit` (id 24 + digit). Proof: `0x800C4DDC-0x800C4F28`, `0x800C5038-0x800C5140`. Level: understood.
-- `0x800C4BC8` `(canvas, x, y)`: zoom-in of the lives sprite: scale word 0x800C5378 rises by 819 per 10 ms step of
+- `0x800C4BC8` `(canvas, x, y)`: zoom-in of the lives sprite: scale word 0x800C5378 falls from 0x6000 to 4096 by 819 (corrected in batch 59; first read as rising) per 10 ms step of
   the free clock up to 4096, builds a scale matrix (`0x8001A9A0`) and draws the sprite through `0x80051818`.
   Level: described.
 - The score rows (`0x800C1E70`, `0x800C22FC`, `0x800C27F4`, `0x800C2E44`, `0x800C3054`, `ResultsTableDraw`)

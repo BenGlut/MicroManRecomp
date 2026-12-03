@@ -5972,13 +5972,17 @@
 #define PSX_FN_ResultsDraw 0x800C1E14u
 #define func_800C1E14 ResultsDraw  /* alias */
 
+/* confirmed: WINS cell of a player row: text 57 formatted %s : %d with wins byte +0x4D at x+128,y+15; winner shows count-1 for 2 s then ticks up and blinks until 4 s */
+#define PSX_FN_ResultsWinsPlayerDraw 0x800C1E70u
+#define func_800C1E70 ResultsWinsPlayerDraw  /* alias */
+
 /* guessed: first-frame set-up: loads PRERACE.MNG, RaceSetup, vehicle selector 0x800682C4, display and OT buffers, model lists 0x80065044/48, camera preset 5 */
 #define PSX_FN_PreraceInit 0x800C1EC8u
 #define func_800C1EC8 PreraceInit  /* alias */
 
-/* guessed: 77 instructions; reads a0; calls 0x80051ED0 x2; reads 0x800C5284, 0x800C52CC */
-#define PSX_FN_RS_800C21C8 0x800C21C8u
-#define func_800C21C8 RS_800C21C8  /* alias */
+/* confirmed: rank medal of a player row from rank byte +0x4B: sprite 25+rank at x+3 plus a suffix sprite 34+(rank+1 or 0); ordinal glyph meaning inferred */
+#define PSX_FN_ResultsRankMedalDraw 0x800C21C8u
+#define func_800C21C8 ResultsRankMedalDraw  /* alias */
 
 /* confirmed: state-table update: first frame StateMachineInit then StateMachineTick of context 0x800C86BC */
 #define PSX_FN_PreraceUpdate 0x800C21ECu
@@ -5995,6 +5999,10 @@
 /* guessed: 44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2 */
 #define PSX_FN_PR_800C22E4 0x800C22E4u
 #define func_800C22E4 PR_800C22E4  /* alias */
+
+/* confirmed: WINS cell of a team row (VS TEAMS): same text and tick-up/blink as the player cell, wins of the first player of the team */
+#define PSX_FN_ResultsWinsTeamDraw 0x800C22FCu
+#define func_800C22FC ResultsWinsTeamDraw  /* alias */
 
 /* confirmed: loads the circuit character-set .GC and, when the vehicle selector 0x800682C4 is non-zero, VEHICLES.MNG with the selector as mask */
 #define PSX_FN_PreraceLoadCharacterSet 0x800C2394u
@@ -6032,9 +6040,9 @@
 #define PSX_FN_PR_800C269C 0x800C269Cu
 #define func_800C269C PR_800C269C  /* alias */
 
-/* guessed: 83 instructions; reads a0; calls 0x80051ED0 x2; reads 0x800C5284, 0x800C52CC */
-#define PSX_FN_RS_800C26A8 0x800C26A8u
-#define func_800C26A8 RS_800C26A8  /* alias */
+/* confirmed: rank medal of a team row: rank from team byte table 0x800C52C8, same sprites as the player medal */
+#define PSX_FN_ResultsTeamRankMedalDraw 0x800C26A8u
+#define func_800C26A8 ResultsTeamRankMedalDraw  /* alias */
 
 /* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
 #define PSX_FN_PR_800C26F4 0x800C26F4u
@@ -6056,6 +6064,10 @@
 #define PSX_FN_PR_800C27DC 0x800C27DCu
 #define func_800C27DC PR_800C27DC  /* alias */
 
+/* confirmed: portrait cell 40x26 of a row: sprite 38+9*character+frame(+0x34) at x+36, sprite 1+character, translucent dark rect that blinks for the profile player in a 1P race; sprite roles inferred */
+#define PSX_FN_ResultsPortraitDraw 0x800C27F4u
+#define func_800C27F4 ResultsPortraitDraw  /* alias */
+
 /* confirmed: last scene routine 0x800C7098; when done calls E_800473B0 to hand over to the race overlay */
 #define PSX_FN_PreraceState6 0x800C27FCu
 #define func_800C27FC PreraceState6  /* alias */
@@ -6068,13 +6080,13 @@
 #define PSX_FN_PreraceTitleBar 0x800C2858u
 #define func_800C2858 PreraceTitleBar  /* alias */
 
-/* guessed: 86 instructions; calls 0x8002CAB4(a0=&0x800C5398); reads state+0x4, 0x800C5284, 0x800C52CC; writes 0x800C5398, 0x800C539A, 0x800C539C, 0x800C539E, 0x800C53F0, 0x800CA730, 0x800CA732, 0x800CA734 ... */
-#define PSX_FN_RS_800C2A18 0x800C2A18u
-#define func_800C2A18 RS_800C2A18  /* alias */
+/* confirmed: sizes the panel rect 0x800C5398 by racer count (57,33,398,187 down to 57,71,398,114; bonus 96,30,320,190), sets menu y 0x800C53F0=y+h-31, draws the frame sprite 13 */
+#define PSX_FN_ResultsPanelDraw 0x800C2A18u
+#define func_800C2A18 ResultsPanelDraw  /* alias */
 
-/* guessed: 88 instructions; reads a0; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x80079258, 0x800C5284, 0x800C52CC, 0x800C539A, 0x800C53E0 */
-#define PSX_FN_RS_800C2B70 0x800C2B70u
-#define func_800C2B70 RS_800C2B70  /* alias */
+/* confirmed: centred heading text (RACE RESULTS, text 85) at panel y+8 with a three-sprite bar behind it (sprites 21 22 23) */
+#define PSX_FN_ResultsTitleBarDraw 0x800C2B70u
+#define func_800C2B70 ResultsTitleBarDraw  /* alias */
 
 /* guessed: 60 instructions; calls PlayerPort, 0x8002E8D4, 0x8004C82C(a1=&0x800C1BD8), 0x800C8514(a1=&0x800C1BD8), 0x80052974(a0=125), 0x8002F860, 0x8004C82C, 0x800C847C, 0x800C826C(a0=&0x800C8EE8); reads 0x80079258, 0x800C8788, 0x800C878C; writes 0x800C8EE8, 0x800C8EEC */
 #define PSX_FN_PR_800C2BC8 0x800C2BC8u
@@ -6084,13 +6096,17 @@
 #define PSX_FN_PR_800C2CC0 0x800C2CC0u
 #define func_800C2CC0 PR_800C2CC0  /* alias */
 
-/* guessed: 93 instructions; reads a0; calls 0x800C27F4, 0x8002CCDC, OnePlayerRules, 0x8004A5A0, 0x8005146C(a1=&0x800C52D0,a3=&0x800C5388); reads state+0x4, 0x800C52CC, 0x800C538B, 0x800C538F; writes 0x800C5388, 0x800C538A, 0x800C538C, 0x800C538E */
-#define PSX_FN_RS_800C2CD0 0x800C2CD0u
-#define func_800C2CD0 RS_800C2CD0  /* alias */
+/* confirmed: player row: portrait cell, framed box 180x27 at the slot position minus the slide offset, 1 Hz blinking highlight for the profile player of a 1P race */
+#define PSX_FN_ResultsPlayerRowDraw 0x800C2CD0u
+#define func_800C2CD0 ResultsPlayerRowDraw  /* alias */
 
 /* guessed: plays a racer voice (SoundPlay kind 1) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 and racer +0xBC */
 #define PSX_FN_PreraceVoice1 0x800C2E44u
 #define func_800C2E44 PreraceVoice1  /* alias */
+
+/* confirmed: team row (VS TEAMS): team badge sprite 154+team, framed box, blink, team rank medal and team WINS */
+#define PSX_FN_ResultsTeamRowDraw 0x800C2E44u
+#define func_800C2E44 ResultsTeamRowDraw  /* alias */
 
 /* guessed: plays a racer voice (SoundPlay kind 3) with a random pitch shift when feature 10 is on; called by action 14 or 16 in PreraceRacerInput */
 #define PSX_FN_PreraceVoice3 0x800C2FA4u
@@ -6100,7 +6116,7 @@
 #define PSX_FN_PreraceRacerPose 0x800C3100u
 #define func_800C3100 PreraceRacerPose  /* alias */
 
-/* guessed: draws RACE RESULTS and one row per player */
+/* confirmed: screen draw hook of both menus: slide-in (offset 462 speed 44 minus 2 per 20 ms = 21 steps), panel, title, then rows per mode (VS wins, TEAMS rows, CHALLENGE best lap, TT wins/lap alternating, bonus lives panel) */
 #define PSX_FN_ResultsTableDraw 0x800C3244u
 #define func_800C3244 ResultsTableDraw  /* alias */
 
@@ -6136,6 +6152,10 @@
 #define PSX_FN_ResultsDecide 0x800C3FF8u
 #define func_800C3FF8 ResultsDecide  /* alias */
 
+/* confirmed: builds the two menus: B = CONTINUE 149, optional item 80 (free multiplayer match), QUIT 150 link; A = confirmation YES 33 / NO 34 (cursor on NO); sets draw hook, sounds, masks, calls ResultsDecide */
+#define PSX_FN_ResultsMenuBuild 0x800C4678u
+#define func_800C4678 ResultsMenuBuild  /* alias */
+
 /* confirmed: when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
 #define func_800C4930 BonusRoundCheck  /* alias */
@@ -6144,27 +6164,31 @@
 #define PSX_FN_PR_800C4980 0x800C4980u
 #define func_800C4980 PR_800C4980  /* alias */
 
-/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
-#define PSX_FN_RS_800C4A0C 0x800C4A0Cu
-#define func_800C4A0C RS_800C4A0C  /* alias */
+/* confirmed: menu style word 0 (after each cursor move): SoundPlay sound 2 at effects volume state+0x3A9 * 1662 */
+#define PSX_FN_ResultsMenuSoundMove 0x800C4A0Cu
+#define func_800C4A0C ResultsMenuSoundMove  /* alias */
 
-/* guessed: 27 instructions; calls SoundPlay(a2=2,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
-#define PSX_FN_RS_800C4A78 0x800C4A78u
-#define func_800C4A78 RS_800C4A78  /* alias */
+/* confirmed: menu style word +4 (after a choice value change): sound 2; never fired here, the results menus have no choice items */
+#define PSX_FN_ResultsMenuSoundValue 0x800C4A78u
+#define func_800C4A78 ResultsMenuSoundValue  /* alias */
 
-/* guessed: 27 instructions; calls SoundPlay(a2=1,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
-#define PSX_FN_RS_800C4AE4 0x800C4AE4u
-#define func_800C4AE4 RS_800C4AE4  /* alias */
+/* confirmed: menu style word +8 (confirm on a button or link): sound 1 */
+#define PSX_FN_ResultsMenuSoundConfirm 0x800C4AE4u
+#define func_800C4AE4 ResultsMenuSoundConfirm  /* alias */
 
 /* guessed: 78 instructions; reads a0, a1, a2, a3; reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
 #define PSX_FN_PR_800C4AF0 0x800C4AF0u
 #define func_800C4AF0 PR_800C4AF0  /* alias */
 
-/* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
-#define PSX_FN_RS_800C4B50 0x800C4B50u
-#define func_800C4B50 RS_800C4B50  /* alias */
+/* confirmed: menu style word +12 (back to the parent screen): sound 3 */
+#define PSX_FN_ResultsMenuSoundBack 0x800C4B50u
+#define func_800C4B50 ResultsMenuSoundBack  /* alias */
 
-/* guessed: (canvas, x, y) zoom-in of the lives sprite: scale 0x800C5378 +819 per 10 ms to 4096, scale matrix 0x8001A9A0, draw 0x80051818 */
+/* confirmed: empty jr ra registered as the after-input screen callback (+0x38) of both menus */
+#define PSX_FN_ResultsMenuNoop 0x800C4BBCu
+#define func_800C4BBC ResultsMenuNoop  /* alias */
+
+/* confirmed: lives number sprite (25+state+0x16) zoomed from scale 0x6000 down to 4096 by 819 per 20 ms, centred on x,y; earlier doc said it rises, the code subtracts */
 #define PSX_FN_ResultsLivesIconZoom 0x800C4BC8u
 #define func_800C4BC8 ResultsLivesIconZoom  /* alias */
 
