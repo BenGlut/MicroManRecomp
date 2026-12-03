@@ -961,3 +961,133 @@ that routine attaches the indicator effect 3 or 4.
 5. The difference between `WakeTrailSegmentInit` and the append at 0x800AA598.
 6. The type 7 tick 0x800B980C (instance wobble, calls the racer routine) and the type 14 swap
    helpers 0x800BA0FC / 0x800BA258 were not re-read.
+
+## Batch 71
+
+Scope: the 91 GAME.BIN starts that were not `understood` (`funcs.py list GAME.BIN`, 2026-12-03,
+606 functions, 515 understood). 45 rows proposed (34 understood, 11 described), file
+`scratchpad/w30/rows.py`, not applied. Every row address was checked against `g.starts('GAME.BIN')`
+and no existing understood name is changed. The draw table is `0x800BE6A8 + 4 * id` (start
+0x800BE488, update 0x800BE598, end 0x800BE7B8); the slot addresses below were read from it. No game
+data is quoted.
+
+### Effect 36 (arc between two racer parts)
+
+* `Effect36Draw` 0x80095440 (3920 bytes) is a lightning arc. The kind byte +30 (0-8, jump table
+  0x80085468) picks the two end points: the attacker and victim head or body parts through
+  `RacerPartPositionGet` (parts 1 or 2), or a position held in the object (+8 / +12, kinds 3-5, with
+  an offset +16..+20 for kind 4). The two points give a vector; `FixMul` / `Sqrt` / `Atan2`
+  (0x80095910-0x80095988) turn it into a yaw and pitch, a rotation matrix is built from the sine
+  table (0x80095994-0x80095AC0), multiplied with the camera (`MatrixMul`, `CameraMatrixSet`) and the
+  arc is culled with `SphereVisible` (0x80095B0C). It is drawn as `Sprite3D` strips (`Sprite3DBegin`,
+  `Sprite3DPoint`, `Sprite3DColour`, the primitive end call 0x80021464 with 130) over the 10 jitter
+  points of the update, in two passes (the colour sets at +80 and +100, one pass when flag bit 30 of
+  +28 is clear, two in the flicker state), 4 x 3 columns of quads. Kinds 2 and 7 add, when bit 31 of
+  +28 is set (the victim palette flicker of batch 69), a `ProjectedRingDraw` (radius 204, 13
+  segments, alpha 130, layer +256) at the head part (0x80096358).
+* `Effect36Start` 0x800949B0 sets colour tweens per kind (10 `ColorTweenSet` calls, `TweenStart16`
+  0x80094D88 / 0x80095004, two `BiosRand`); colour values not decoded. `Effect36Create` makes kind 6,
+  `Effect36CreateB` 0x800965E0 kind 7 (byte +290) and is called by `FallEffectStart` 0x80093BDC with
+  life 900 ms at the head part: the arc is also shown on a racer that is falling.
+
+### HUD, pause, results, banner
+
+* `HudScoreIcons` 0x80098878 (points-to-win tokens, bits 25-29 of 0x80065A14), `HudScorePanel`
+  0x80098A90 (shared two-racer strip) and `HudScoreRow` 0x80098BC4 + body 0x80098BE0 (per racer, layout
+  picked by the points-to-win value 8 / 12 / 16 / 20: sprite sets at sheet +0x39C, +0x3B8, +0x3D4,
+  +0x3F0) are the VS score display. `HudPanelBackground` passes the two score bytes
+  `+0x35C + slot` and `+0x364 + slot` of the state record (`HudVs` 0x800B80E4-0x800B8100);
+  `RacerKnockOutScore` writes the second array, so the first may be the previous score (?): tokens
+  below the lower value are solid, tokens up to the higher one blink at 4 Hz.
+* `0x80098BE0` is the second half of `HudScoreRow` (it uses the stack arguments the entry kept); not
+  a function.
+* `PauseScreenDraw` 0x8009DAE4 (760 bytes): frozen world (`WorldDraw`), `PickupsDraw`, `MenuDraw`,
+  pad port and multitap flag handling, text 51 (PLAYER), `PauseMenuLine` (text 125 + pad port label),
+  the owner panel 0x8009CAC4 (portrait through `OsdSpriteEntry`, two 2-D sprites, `PanelFrameDraw`) and
+  `PauseMenuClose` (jal 0x8009DDAC). `PauseMenuTitle` is stored as the heading callback by
+  `PauseMenuBuild` at 0x8009CD9C, 0x8009CE80, 0x8009CFC8, 0x8009D32C. 0x8009C948 is a second heading
+  builder (prefix from 0x800855C0 when 0x80065DB0 == 3) with no reference anywhere: unused (?).
+  0x8009D7B8 is the body of the entry `PauseUpdate` 0x8009D7B0, 0x8009C854 and 0x8009D644 bodies of
+  `PauseMenuTitle` / `PauseMenuClose`: not functions.
+* `ResultPanelDraw` 0x8009E710 (racer, title text id, second text id): title text, the racer own
+  `ResultPanelTimeRow`, optional second text, a time line from the circuit table (+424 of the
+  0x80065A0C table, mode 1 only, probably the best time (?)) through `FormatTime`, rows for the other
+  human racers, then `PanelFrameDraw`.
+* `SlideBannerUpdate` 0x8009A758 read in full: x moves by width / 10 per call, stops at width / 2 - 88,
+  sprite 32 blinks (tick % 10 < 7 or moving), sound 10 on the multiples of 10 once at rest. Like
+  `SlideBannerInit` it has no static caller or table word.
+* POINT WIN banner: `PointWinBannerAnim` (entry 0x800A0754) is called by `State50Update` 0x800A0DE0 and
+  its return value ends the state; the bands (12 calls), clips (4), wedges (8) and the new
+  `PointWinBannerFan` 0x8009FEE0 (blend factor 0-4096, byte lerp of the banner frame words against the
+  table 0x80085678, a fan of 32 slices, alpha 130, one call at 0x800A0BC8) are all called from the body
+  0x800A075C. The body itself (1488 bytes) was read only through its calls.
+* `PickupsDraw` 0x80099CDC is the 8-byte entry of the pickups overlay body 0x80099CE4 (hud.md section 9);
+  the body is not renamed (body half).
+* `EliminationCounterReset` 0x800A2D7C clears the byte 0x800BDF34, the elimination order counter used by
+  `RacerKnockOutScore`; called by `RacerPlaceOnTrack` 0x800A3168.
+
+### Effects (draw table slot in brackets)
+
+| Effect | Draw | What it draws |
+|---|---|---|
+| 62 `BlastWaveEffectDraw` 0x800A7AE8 (0x800BE7A0) | expanding ring | PYRA attack 1 blast (update 0x800A7918 is in items-triggers.md): Sprite3D ring at the effect position, radius +32, then a projected ring (11 segments) |
+| 64 `Effect64Draw` 0x800A5F10 (0x800BE7A8) | three textured bands | 12 sectors x 4 rows each with scrolling UV (byte +140), `E_800213A8` triangles; which power-up attaches it was not found |
+| 65 `SplashEffectDraw` 0x800A80F0 (0x800BE7AC) | two flat ring strips | the jet-ski splash (locomotion.md) |
+| 4 `AttackIndicatorBDraw` 0x800A88DC (0x800BE6B8) | ring of 24 points, marker quads | locked-target indicator, lit by racer +0x29C bits 8-11 |
+| 7 `ReentryAuraEffectDraw` 0x800AB610 (0x800BE6C4) | one ring strip, radius 106 | the re-entry aura |
+| 16 `ShrinkEffectDraw` 0x800AD7C0 (0x800BE6E8) | projected ring (13 segments, jitter 409) + sparkles | shrink power-up |
+| 18 `FloatEffectDraw` 0x800ADBA0 (0x800BE6F0) | orbiting sparkle sprites | float power-up |
+| 67 `Effect67Draw` 0x800A99E4 (0x800BE7B4) | ribbon strips over the 15 slots | jet-ski wake |
+| 63 `StunEffectDraw` 0x800A747C (0x800BE7A4) | two star sprites in the last stage | stun |
+
+All use `MatrixMul` + `CameraMatrixSet` + `SphereVisible` before drawing and finish a strip with the
+call 0x80021464 (argument 130, the ordering table slot or alpha (?)).
+
+### Racer and circuit objects
+
+* `WakeTrailSlotsClear` 0x80094700 (from `State20Enter` 0x800B071C): with locomotion 4 and an effect 67
+  it clears bit 30 of each of the 15 slots. `WakeTrailAttachOnce` 0x800945F0 is understood (jal
+  0x800A3350).
+* `ObjKind61Tick` 0x800BC1E4 (DARKROOM, table word 0x800C0358): answers the open question of batch 69:
+  the tick writes the flash fields. When idle it looks for a racer with +0x31C bit 6 whose byte +0x374
+  equals the record halfword +6, plays a positional sound and sets +80 = 1, +82 = 0, +84 = 2048; +82
+  counts frames and at 100 the flash ends (+80 = 0). The draw 0x800BC098 reads them.
+* `ObjKind7Tick` / `ObjCreateKind7` are the type 7 hook rows (words 0x800BFAE8 / 0x800BFAE0).
+  `ObjKind14SwapA` / `B` 0x800BA0FC / 0x800BA258 have no reference of any kind (no jal, j, branch,
+  table word or lui pair): dead code next to the live type 14 tick 0x800BA488 (?).
+  `ObjCreateKind4` / `ObjKind4Tick` (words 0x800BFA68 / 0x800BFA70) stay described: type 4 is in no
+  circuit.
+* `RacerYawSpinStep` 0x800948C4 (racer, scale, interval) adds a pseudo-random spin of 8 possible
+  rates to the yaw +0xEC; unreferenced.
+* The 7 path / jump helpers 0x8009414C-0x800944D8 have no reference; five of them (0x800941C0,
+  0x800942A0, 0x800942C8, 0x80094364, 0x80094400) are `PathYawGet` / `PathAdvance` / `MatrixApply` users
+  that offset a point along a path; their callers are not in the game code (the 0x800944D8 one calls
+  0x80062CD0, not read).
+
+### Not read
+
+The physics path (0x80086828, 0x8008BE7C, 0x8008D2BC, 0x8008DB34, 0x8008DB6C, 0x8008DCD8,
+0x8008F7D0, as in batch 65), 0x80086580 (no reference, calls HUD helpers 0x800992D0 / 0x80099440 /
+0x80098E64; only its symbol note was used), `RacerHeadingSnapToLine`, `FallEffect1Update` 0x800AAC50,
+`RacerInAttackOrRespawnState` 0x800A2F20 (no reference; states 12, 13, 22, 55), 0x800944D8.
+
+### Count of GAME.BIN functions still not understood
+
+91 before, 34 proposed, so **57 left** if the rows are applied: 14 bodies of split functions
+(0x80085E00, 0x80098BE0, 0x80099A08, 0x80099CE4, 0x8009AE8C, 0x8009AEF8, 0x8009C854, 0x8009D644,
+0x8009D7B8, 0x800A0420, 0x800A075C, 0x800B9398, 0x800BAA14, 0x800BCB74) and 17 fragments, labels or
+data (0x8009A71C, 0x8009A9C0, 0x8009AA10, 0x8009B018, 0x800B3D28, 0x800B6FD4, 0x800B6FEC, 0x800B700C,
+0x800B7820, 0x800B787C, 0x800B7884, 0x800BB8DC, 0x800BB8E4, 0x800BB8F0, 0x800BBCAC, 0x800BCCF0,
+0x800BD880): 31 starts that are not functions. 26 real functions remain: 8 physics path / unread
+(above plus 0x80086580), 7 path helpers 0x8009414C-0x800944D8 (no reference, unused or called by
+pointer), and 11 described only: 0x800948C4, 0x8009C948, 0x8009CAC4, 0x8009FEE0, 0x800A2F20,
+0x800A5F10, 0x800AAC50, 0x800BA0FC, 0x800BA258, 0x800BC4C0, 0x800BC58C (unreferenced, unused or role
+not established).
+
+### Open questions
+
+1. What the two score bytes of `HudScoreIcons` are (previous and current score (?)), and what the
+   argument 130 of the primitive end call 0x80021464 is.
+2. Which item or object attaches effect 64, and what the stun stages (effect 63) mean.
+3. Whether the unreferenced functions (0x8009C948, 0x800948C4, the swap helpers, the path helpers) are
+   dead code or are reached through a pointer built at run time.
