@@ -149,3 +149,60 @@ remapped circuits.
 5. `state +0x20` (TT target) is set by `GhostInit`; how the ghost / record reaches `GhostInit` per circuit.
 6. Whether the pass test of CHALLENGE (rank <= 1) also feeds the unlock of the next row on the live grid
    when a second-place finish is recorded as won (the grid flag bit 2 is set on a pass of either place).
+
+## Batch 58 (every TOURNSEL function start read; "(?)" = inferred)
+
+TOURNSEL (`0x800853F8..0x80088490`, data from `0x80088498`, `0x80099F80`, `0x80099F84`) is smaller than TRACKSEL but has the same parts: two MenuScreens,
+a bottom button bar, a framed title, a decoded picture and a copy of the Sony MDEC driver.
+
+### 58.1 Correction: `TournselInit` was the wrong function
+
+`0x80085DA4` (formerly `TournselInit`) is a **title banner draw** (DrawText of a string plus 3 frame sprites). The real init is **`0x800870A0`**; the
+addresses `0x80087268..0x80087374` quoted in section 2 point 4 lie inside it (it spans `0x800870A0..0x80087378`):
+
+1. `MenuScreenCreate(43)` progress screen (two choice items, confirm `TournselContinue` `0x80087A30`, +0x3C callback `0x80086CC8`) and
+   `MenuScreenCreate(55)` SELECT NUMBER OF WINS screen (one item, draw `TournselWinsRow` `0x80086138`, confirm `TournselStart` `0x8008787C`, +0x3C callback `0x80087954`) (`0x800870A0..0x80087260`).
+2. The current screen `0x800884B4` is the wins screen when state +0x12 bit 1 is clear and the track counter (state +8 low nibble) is 0, otherwise the progress screen (`0x8008726C..0x800872A8`).
+3. The counter / circuit tail described in section 2 point 4 (`0x800872AC..0x80087360`).
+
+### 58.2 Per-frame flow (`TournselUpdate` `0x8008737C`, `TournselDraw` `0x80086CD0`, `TournselDrawEntry` `0x80087570`)
+
+- Update: first tick `TournselInit` + fade in (`0x800873C0..0x800873D4`); when the fade is over and the panel offset `0x800884BC` is 0, any human whose pad shows Start
+  (`E_8002E0A4 & 0x1000`, `0x80087444..0x80087454`) calls `TournselExit` only while both flags `0x800884BA` (set by the pips draw when a player has the wins needed) and `0x800884B9` (tournament over, set by `TournselContinue`) are 0 (`0x8008745C..0x80087488`); otherwise `MenuInput` on the current screen
+  (`0x800874B0..0x800874E0`). The panel slides in by 2 px per frame to `x = 0` and out by 2 while the fade runs (`0x800874E8..0x80087550`).
+- Draw entry `0x80087570`: `MenuBackdropDraw`, `MenuDraw(current screen)`; when `0x800884B8` (set by `OverlayAdvance`, `0x800873F0..0x80087408`) is set it destroys both screens and frees the MNG (`0x8003C804`).
+- Draw (`0x80086CC8` is its 2-instruction prologue, reads `0x800884B9`): if `0x800884B9` is set -> `TournselWinnerDraw`; otherwise a per-player loop `TournselPlayerRowsDraw` (rows only for racers with a profile, and not drawn
+  for 7 or more racers, `0x80086AFC..0x80086B04`), the title `%s TOURNAMENT PROGRESS` (58, `TournselTitleBannerDraw`), and for the progress screen: the picture of the current circuit
+  (decoded when the circuit changes, `0x80086E60..0x80086EB4`), `TRACK %d OF %d` (`%d/%d` at `0x8008539C` is the counter / list length text), the circuit name (`E_8002FD28`) and the button bar.
+
+### 58.3 Screens and what is drawn
+
+| Screen | Content | Proof |
+|---|---|---|
+| SELECT NUMBER OF WINS (text 55) | the row shows `FIRST TO %d WINS` (56) with left / right arrows (`E_8002E7E0` input in the row draw, `0x80051F04` arrows) | `TournselWinsRow` `0x80086218..0x80086270` |
+| TOURNAMENTS progress (text 43, "%s TOURNAMENT PROGRESS" title text 58) | one row per player with a profile: name, then a WINS column drawn as `+0x4D` pips (`TournselWinsPipsDraw` `0x800868E8`: pip width table `0x80088610` indexed by wins needed, sprite 60); the circuit list marker; the hint bar | `0x80086A98`, `0x800868E8..0x80086A34` |
+| WINNER view | when a human's `+0x4D` equals the wins needed (`0x800884B9` / `0x800884BA`): WINNER! (121) drawn 5 times at offsets (shadow / outline), sprites 154 and 55, NAME (176) and the profile name, then the button bar | `TournselWinnerDraw` `0x800864A0..0x800868B0` |
+
+Bottom bar (`TournselButtonBarDraw` `0x80085BF4`): CONFIRM (233) always; the second button toggles between QUIT (150) and CHANGE CHARACTER (156) every 3000 ms (`ClockNow`
+vs `0x80088500`), with colours fading by 15 per frame (`0x80085CE4..0x80085D48`). `TournselButtonDraw` (`0x80085A70`) draws one button (id 0 CONFIRM, id 1 QUIT + CHANGE CHARACTER)
+and its 3-sprite background (`0x80085728`, `0x800858CC`). The "wins-count screen" asked for is therefore the pips column of the progress screen plus the SELECT NUMBER OF WINS row; the row values are
+still the row item arguments (`0x80087250`, a3 = 0) and N = value + 2 as in section 2.
+
+### 58.4 MDEC picture and driver
+
+`TournselPictureDecode` (`0x800854A8`) = the TRACKSEL decoder: allocates 3 buffers, VLC-decodes the circuit's picture from the list set by `TournselPictureListSet` (`0x800875E4`, 41 pictures),
+decodes in 16-column strips (`TournselPictureStripDone` `0x800853F8` uploads each strip with `0x8004DE84`) and frees. `TournselMdecDecodeStep` (`0x8008760C`) runs the table build, MDEC reset and the two DMAs.
+`0x80087B58..0x80088488` is the libpress copy; exact names only where its three strings are printed (`MdecReset`, `MdecInSync`, `MdecOutSync`, `MdecTimeoutReset`, `MdecDmaStartIn / Out`, strings `0x800853A8..0x800853E4`).
+
+### 58.5 Other results
+
+- The four `TournselStyleSound*` (`0x800876CC`, `0x80087738`, `0x800877A4`, `0x80087810`) are the menu style sound callbacks (ids 2, 2, 1, 3).
+- Nothing in TOURNSEL names the five lists; the list name text comes from `TournselTitleBannerDraw`'s caller (the `%s` of text 58 is built before the call, source not traced) (?).
+- The 7-racer limit in the progress rows (`slti 7`) means 7 or more racers show the winner view only (?).
+
+### 58.6 Open questions
+
+1. The `%s` source of the progress title (list name vs mode name).
+2. The values of the wins rows (item argument 0 only at creation; N = row value + 2 requires the row to hold 0..n, not read).
+3. Which condition sets `0x800884B8` besides `OverlayAdvance` and the winner flag meaning of `0x800884BA` vs `0x800884B9`.
+4. `0x80087B58` / `0x80088108` details (tables of the MDEC driver).

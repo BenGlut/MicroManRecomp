@@ -6180,526 +6180,6 @@ status = "guessed"
 note = "8 instructions; calls 0x800890F4"
 
 [[func]]
-pc = 0x80084CD0
-name = "TS_80084CD0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; reads a0; writes 0x800900E4, 0x800900E5, 0x800900E6"
-
-[[func]]
-pc = 0x80085490
-name = "TS_80085490"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "92 instructions; reads a0, a1; calls 0x800540D0(a3=&0x800900C0), 0x800519D4, 0x80051ED0(a2=25) x2, 0x80053780(a1=29); reads 0x800900C8, 0x800900CC, 0x80090878, 0x800A30D0"
-
-[[func]]
-pc = 0x8008607C
-name = "TS_8008607C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "88 instructions; calls 0x80052974(a0=149,a1=&0x800900C0), 0x800540D0, 0x80085918(a1=214), 0x80052974(a0=149), 0x80053780(a1=217), 0x80085EA0(a1=217); reads 0x800900C8, 0x800900CB, 0x800900CC, 0x800900CF, 0x800907FC, 0x80090804, 0x800A3098, 0x800A30B8 ..."
-
-[[func]]
-pc = 0x80086C7C
-name = "TS_80086C7C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; reads a0, a1, a2; calls 0x8001A9A0(a2=&0x800905F4), 0x80051818(a2=&0x800905F4); reads 0x80017CC0, 0x800184C0, 0x800907D6, 0x80090878; writes 0x800905F4, 0x800905F8, 0x800905FC, 0x80090600"
-
-[[func]]
-pc = 0x80087E9C
-name = "TS_80087E9C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "92 instructions; reads a0, a3; calls 0x8004A5A0, 0x80051ED0(a2=190,a3=&0x80068B28), 0x80062494(a2=9,a3=&0x80068B28), 0x80051ED0(a2=196,a3=&0x80068B28), 0x80051ED0(a2=192,a3=&0x80068B04); reads 0x80084B80, 0x80084B83, 0x800907E4, 0x80090878; writes state+0x4, 0x800907FC"
-
-[[func]]
-pc = 0x800884DC
-name = "TS_800884DC"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; calls OnePlayerRules, 0x80084D8C, 0x8008643C(a2=&0x800900B4), 0x80086990(a2=&0x800900B4), 0x80085294(a0=340,a1=38,a2=&0x800900B4); 1 loop(s)"
-
-[[func]]
-pc = 0x80088578
-name = "TS_80088578"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a2, a3; calls 0x8008708C; stores a2+0x7D0"
-
-[[func]]
-pc = 0x800885FC
-name = "TS_800885FC"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "19 instructions; reads a3; calls 0x8008708C(a3=32); writes 0x800907D0"
-
-[[func]]
-pc = 0x80088648
-name = "TS_80088648"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; calls 0x80052974(a0=43), 0x8002CC6C(a0=3), 0x80053780(a1=61); reads 0x80079258, 0x800A30B2, 0x800A30D0"
-
-[[func]]
-pc = 0x800886C8
-name = "TS_800886C8"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0, a1, a2, a3; reads 0x800907D4"
-
-[[func]]
-pc = 0x8008B228
-name = "TS_8008B228"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x8008BCA0
-name = "TS_8008BCA0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "18 instructions; reads a0, a1; 1 loop(s); writes 0x80090788, 0x8009078C, 0x80090790, 0x80090794"
-
-[[func]]
-pc = 0x8008BCE8
-name = "TS_8008BCE8"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0; 1 loop(s); writes 0x8009079C"
-
-[[func]]
-pc = 0x8008BD10
-name = "TS_8008BD10"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a1; calls 0x8002FC28, 0x8008BE70; 1 loop(s); reads 0x80090788, 0x8009079C, 0x80090878; writes 0x80090790, 0x80090794, 0x80090798"
-
-[[func]]
-pc = 0x8008BDC0
-name = "TS_8008BDC0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x800A3090), 0x8008F8E8; reads 0x800A3084, 0x800A3088, 0x800A308A, 0x800A308C, 0x800A3094, 0x800A3096; writes 0x800A3090, 0x800A3092"
-
-[[func]]
-pc = 0x8008BE70
-name = "TS_8008BE70"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "84 instructions; reads a0, a1, a2; calls 0x8008F838, 0x8008F908(a0=&0x8008BDC0), HeapAlloc x3, 0x80090048, 0x80062C94(a0=&0x8008EB00), 0x8008F908, 0x8004DEE4, 0x8004AE44 x3; reads 0x800A308A; writes 0x800907A8, 0x800A3080, 0x800A3084, 0x800A3088, 0x800A308B, 0x800A308C, 0x800A308F, 0x800A3090 ..."
-
-[[func]]
-pc = 0x8008C1A0
-name = "TS_8008C1A0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; calls 0x8003419C; 1 loop(s); reads 0x80079258"
-
-[[func]]
-pc = 0x8008C478
-name = "TS_8008C478"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; calls 0x8006232C x6, 0x80054B1C, XaStop, 0x8003C804(a0=&0x80090868); 1 loop(s); writes 0x800907E0, 0x800907F8, 0x80090800, 0x80090804, 0x80090808, 0x8009080C"
-
-[[func]]
-pc = 0x8008EBC0
-name = "TS_8008EBC0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=6,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9"
-
-[[func]]
-pc = 0x8008EC2C
-name = "TS_8008EC2C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=6,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9"
-
-[[func]]
-pc = 0x8008EC98
-name = "TS_8008EC98"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=5,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9"
-
-[[func]]
-pc = 0x8008ED04
-name = "TS_8008ED04"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=3,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9"
-
-[[func]]
-pc = 0x8008F55C
-name = "TS_8008F55C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "83 instructions; reads a0, a1; calls 0x800540D0, 0x800519D4, 0x80051ED0(a2=16) x2, 0x80053780(a1=20); reads 0x80090878, 0x800A30D0"
-
-[[func]]
-pc = 0x8008F838
-name = "TS_8008F838"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0; calls 0x80055558, 0x8008F92C"
-
-[[func]]
-pc = 0x8008F86C
-name = "TS_8008F86C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a1; calls 0x8008FA1C; stores a0+0x0"
-
-[[func]]
-pc = 0x8008F8E8
-name = "TS_8008F8E8"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x8008FAAC"
-
-[[func]]
-pc = 0x8008F908
-name = "TS_8008F908"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8(a0=1)"
-
-[[func]]
-pc = 0x8008F92C
-name = "TS_8008F92C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0; calls 0x8008FA1C(a1=32,a0=&0x800916E0), 0x8008FA1C(a1=32,a0=&0x80091764), 0x8004D9A0(a0=&0x80084C80); reads 0x800917F8, 0x80091804, 0x80091824"
-
-[[func]]
-pc = 0x8008FA1C
-name = "TS_8008FA1C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; calls 0x8008FB38; reads 0x800917F0, 0x800917F4, 0x800917F8, 0x80091820, 0x80091828"
-
-[[func]]
-pc = 0x8008FAAC
-name = "TS_8008FAAC"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls 0x8008FBCC; reads 0x800917FC, 0x80091800, 0x80091804, 0x80091828"
-
-[[func]]
-pc = 0x8008FB38
-name = "TS_8008FB38"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x8008FC78(a0=&0x80084C9C); 1 loop(s); reads 0x80091824"
-
-[[func]]
-pc = 0x8008FBCC
-name = "TS_8008FBCC"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x8008FC78(a0=&0x80084CAC); 1 loop(s); reads 0x80091804"
-
-[[func]]
-pc = 0x80090058
-name = "TS_80090058"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; writes 0x80091860"
-
-[[func]]
-pc = 0x800853F8
-name = "TN_800853F8"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x8009A600), 0x80087CF8; reads 0x8009A5F4, 0x8009A5F8, 0x8009A5FA, 0x8009A5FC, 0x8009A604, 0x8009A606; writes 0x8009A600, 0x8009A602"
-
-[[func]]
-pc = 0x800854A8
-name = "TN_800854A8"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "84 instructions; reads a0, a1, a2; calls 0x80087C48, 0x80087D18(a0=&0x800853F8), HeapAlloc x3, 0x80088458, 0x80062C94(a0=&0x8008760C), 0x80087D18, 0x8004DEE4, 0x8004AE44 x3; reads 0x8009A5FA; writes 0x80088498, 0x8009A5F0, 0x8009A5F4, 0x8009A5F8, 0x8009A5FB, 0x8009A5FC, 0x8009A5FF, 0x8009A600 ..."
-
-[[func]]
-pc = 0x80087570
-name = "TN_80087570"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; calls 0x8003B7E0, 0x800629FC, 0x8006232C x2, 0x8003C804(a0=&0x800884CC); reads 0x800884B4, 0x800884B8; writes 0x800884AC, 0x800884B0"
-
-[[func]]
-pc = 0x800875E4
-name = "TN_800875E4"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0; 1 loop(s); writes 0x800884C0"
-
-[[func]]
-pc = 0x800876CC
-name = "TN_800876CC"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=2,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x80087738
-name = "TN_80087738"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=2,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x800877A4
-name = "TN_800877A4"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=1,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x80087810
-name = "TN_80087810"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=3,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x80087954
-name = "TN_80087954"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "55 instructions; reads a0; calls 0x80085EFC, 0x80085DA4, 0x80085BF4; reads 0x80079258, 0x8007925A, 0x800884BC"
-
-[[func]]
-pc = 0x80087C48
-name = "TN_80087C48"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0; calls 0x80055558, 0x80087D3C"
-
-[[func]]
-pc = 0x80087C7C
-name = "TN_80087C7C"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a1; calls 0x80087E2C; stores a0+0x0"
-
-[[func]]
-pc = 0x80087CF8
-name = "TN_80087CF8"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x80087EBC"
-
-[[func]]
-pc = 0x80087D18
-name = "TN_80087D18"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8(a0=1)"
-
-[[func]]
-pc = 0x80087D3C
-name = "TN_80087D3C"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0; calls 0x80087E2C(a1=32,a0=&0x80089440), 0x80087E2C(a1=32,a0=&0x800894C4), 0x8004D9A0(a0=&0x800853A8); reads 0x80089558, 0x80089564, 0x80089584"
-
-[[func]]
-pc = 0x80087E2C
-name = "TN_80087E2C"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; calls 0x80087F48; reads 0x80089550, 0x80089554, 0x80089558, 0x80089580, 0x80089588"
-
-[[func]]
-pc = 0x80087EBC
-name = "TN_80087EBC"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls 0x80087FDC; reads 0x8008955C, 0x80089560, 0x80089564, 0x80089588"
-
-[[func]]
-pc = 0x80087F48
-name = "TN_80087F48"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x80088088(a0=&0x800853C4); 1 loop(s); reads 0x80089584"
-
-[[func]]
-pc = 0x80087FDC
-name = "TN_80087FDC"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x80088088(a0=&0x800853D4); 1 loop(s); reads 0x80089564"
-
-[[func]]
-pc = 0x80088468
-name = "TN_80088468"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; writes 0x800895C0"
-
-[[func]]
 pc = 0x800852E0
 name = "CS_800852E0"
 segment = "CHARSEL.BIN"
@@ -9980,26 +9460,6 @@ status = "confirmed"
 note = "false when the humans would hold 6 or more distinct characters, or in VS TEAMS a team-mate has the same character (0x80088DB0, 0x80088E2C)"
 
 [[func]]
-pc = 0x8008C25C
-name = "TrackselSelectPanelPlayer"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "clears record +0x51 of the player and flags the first later player on the same pad; sets 0x800907D4"
-
-[[func]]
-pc = 0x8008C300
-name = "TrackselInitPanels"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "sets record +0x51 = 1 for the first player of each pad whose +0x3C is 0 and picks the panel scene (0x8008C37C..0x8008C3B0)"
-
-[[func]]
 pc = 0x8008C538
 name = "TrackselExit"
 segment = "TRACKSEL.BIN"
@@ -10038,26 +9498,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37"
-
-[[func]]
-pc = 0x8008E028
-name = "TrackselInit"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "sets state+0xC bits 0,1 (variant flag), forces circuit 32 on a non-fresh entry, builds scenes, calls ChallengeGridBuild (0x8008E0E0..0x8008E184)"
-
-[[func]]
-pc = 0x8008E248
-name = "TrackselUpdate"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "feeds pads per scene, removes players whose pad status is 2, exits to FRONTEND if teams invalid or no humans (0x8008E7A0..0x8008E8E0)"
 
 [[func]]
 pc = 0x800430E0
@@ -10738,36 +10178,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "confirm on the progress screen: looks for a player with wins equal to the target; winner or flag 0x800884B9 leads to TournselExit, else scrolls the panel"
-
-[[func]]
-pc = 0x80086138
-name = "TournselWinsRow"
-segment = "TOURNSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "row callback: state +4 bits 28-31 = row value + 2 (wins needed) and draws FIRST TO %d WINS (text 56)"
-
-[[func]]
-pc = 0x80085DA4
-name = "TournselInit"
-segment = "TOURNSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "builds both TOURNSEL screens; the tail advances the track counter (wraps to 1 past the list) and writes list[counter-1] as the race circuit"
-
-[[func]]
-pc = 0x80085A70
-name = "TournselButtonDraw"
-segment = "TOURNSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws a CONFIRM (233) or QUIT (150) / CHANGE CHARACTER (156) button box"
 
 [[func]]
 pc = 0x8002F180
@@ -15778,3 +15188,1263 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer, record) lineup: pad action 14 or 16 -> SoundPlay(racer bank +0x370, index 3, priority 2) with a random pitch shift when feature 10 is on"
+
+[[func]]
+pc = 0x8008E028
+name = "TrackselInit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry: copies state +0x12 to 0x800A3098, sets state +0xC bit 1, ProgressClear on the last raced circuit, on re-entry after a failed objective lives (state +0x16) go down by 1 (floor 0), plays music, builds screens + grid, one-player CHALLENGE fresh entry forces circuit 32"
+
+[[func]]
+pc = 0x8008E248
+name = "TrackselUpdate"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame: init once, gate on TrackselPanelsSettled, then one branch per screen handle: grid (MenuInput per player), post-race screen, unlock announcement, GAME OVER, panel screen; also drops pads reported as removed (PlayerBack) and leaves on invalid VS TEAMS"
+
+[[func]]
+pc = 0x8008E90C
+name = "TrackselDrawEntry"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "2-instruction prologue (frame counter 0x800907D6 += 1) that falls into TrackselDraw"
+
+[[func]]
+pc = 0x8008D744
+name = "TrackselGridInputCbTail"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "2-instruction fragment (jr ra, sh zero,30(t1)) right before TrackselGridInputCb: delay-slot tail of the previous routine, not a function of its own (?)"
+
+[[func]]
+pc = 0x8008E914
+name = "TrackselDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw: backdrop, panel slide update, mode title, bottom bar, MenuDraw of 7 screens, right-hand panels, GAME OVER, unlock announcement, MNG teardown after OverlayAdvance"
+
+[[func]]
+pc = 0x8008D8F4
+name = "TrackselBuildScreens"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "creates the 11 MenuScreens: 4 grid columns (8 cell items + MICE N EASY + optional tournament entry), left and right side-circuit screens, tournament lists, per-player panel, post-race, unlock, GAME OVER"
+
+[[func]]
+pc = 0x8008C478
+name = "TrackselDestroyScreens"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MenuDestroy of all 11 screens, XaStop, frees the MNG (0x8003C804)"
+
+[[func]]
+pc = 0x8008C1A0
+name = "TrackselPanelsSettled"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "returns 1 when the fade is over and all 8 slide records at 0x800A30A0 are at rest; Update does nothing until then"
+
+[[func]]
+pc = 0x8008BFC0
+name = "TrackselPanelSlide"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame: sets the target flag (+4) of the slide records for the current screen, then moves each record x by an accelerating +-2 per frame"
+
+[[func]]
+pc = 0x8008C25C
+name = "TrackselSelectPanelPlayer"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "clears a player +0x51 and flags the next player of the same pad, panel player 0x800907D4 = humans (kept described: purpose of the final value not proved)"
+
+[[func]]
+pc = 0x8008C300
+name = "TrackselInitPanels"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "makes the CONTINUE / CHANGE CHARACTER / QUIT screen current (0x800907FC = 0x80090800), flags first player of each pad, hides item 8 unless exactly 1 human"
+
+[[func]]
+pc = 0x8008C9F8
+name = "TrackselPanelConfirm"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "confirm of the per-player panel screen (item ids 7 CONTINUE, 8 CHANGE CHARACTER, 9 QUIT): stores the choice in 0x80090858[player]; QUIT removes the player (PlayerBack); exits when everybody chose"
+
+[[func]]
+pc = 0x8008D74C
+name = "TrackselGridInputCb"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "screen callback after input on the grid columns: START of a free pad opens the panel screen / joins a player (PlayerJoin) then exit code 2"
+
+[[func]]
+pc = 0x8008ED70
+name = "TrackselOpenTournamentScreen"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm of the extra column item: plays sound 5 and makes the tournament list screen 0x800907F8 current"
+
+[[func]]
+pc = 0x8008EBC0
+name = "TrackselStyleSound0"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style word 0 (0x800907AC): SoundPlay id 6 gated by state +0x3A9 (cursor move)"
+
+[[func]]
+pc = 0x8008EC2C
+name = "TrackselStyleSound1"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style word 1: SoundPlay id 6 gated by state +0x3A9"
+
+[[func]]
+pc = 0x8008EC98
+name = "TrackselStyleSound2"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style word 2: SoundPlay id 5 gated by state +0x3A9"
+
+[[func]]
+pc = 0x8008ED04
+name = "TrackselStyleSound3"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style word 3: SoundPlay id 3 gated by state +0x3A9"
+
+[[func]]
+pc = 0x800861DC
+name = "TrackselScreenLinks"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "every frame: draws the bottom bar when the fade is over, then MenuSetNeighbours (0x800628E8) between the grid columns and, for one human, the side screens"
+
+[[func]]
+pc = 0x80085490
+name = "TrackselTitleBannerDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "framed title at the top: text = TextGet(mode + 2) (VS / VS TEAMS / CHALLENGE / TIME-TRIAL)"
+
+[[func]]
+pc = 0x80085600
+name = "TrackselPanelFrameDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "frame (corner and edge sprites) of the left panel; rectangle chosen per current screen, offset by slide record 4"
+
+[[func]]
+pc = 0x80085918
+name = "TrackselButtonFrameDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "3-sprite button background (left cap, middle, right cap) used by CONTINUE, CONFIRM and OK"
+
+[[func]]
+pc = 0x80085ABC
+name = "TrackselButtonFrameDraw2"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "second 3-sprite button background (QUIT / CHANGE CHARACTER)"
+
+[[func]]
+pc = 0x80085C60
+name = "TrackselHintBarDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "hint bar: START - JOIN GAME (218), SELECT - SPLIT CONTROLLER (220), CONFIRM (233), QUIT (150), CHANGE CHARACTER (156)"
+
+[[func]]
+pc = 0x80085EA0
+name = "TrackselHintBarAnimate"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "toggles every 3000 ms (ClockNow, 0x800907DC) which hint pair is shown, fades colours by 15 per frame, calls TrackselHintBarDraw twice"
+
+[[func]]
+pc = 0x8008607C
+name = "TrackselBottomBarDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "bottom bar: on the post-race screen the CONTINUE (149) button, otherwise the animated hint bar"
+
+[[func]]
+pc = 0x800884DC
+name = "TrackselPanelsDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "right-hand panels: completion glow (one-player rules), circuit info panel, round info panel, and the icon list at (340, 38)"
+
+[[func]]
+pc = 0x80084D8C
+name = "TrackselCompletionGlowDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "flickering sprites (28 and 210, random brightness 0x800900E8) beside a grid column whose 8 circuits are won and beside rows whose 4 circuits are won (ProgressAnyCharacter)"
+
+[[func]]
+pc = 0x80084CD0
+name = "TrackselRowTintSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "writes a grey tint (table 0x80090198 by row (circuit + 4) / 4, 255 beyond row 8, | 0x80) into 0x800900E4..E6; called by the cell drawer"
+
+[[func]]
+pc = 0x80085294
+name = "TrackselIconListDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws sprites for a -1 / -2 terminated halfword list at 0x800900EC at (x, y) = args; role of the list not found"
+
+[[func]]
+pc = 0x8008643C
+name = "TrackselCircuitInfoDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SELECT A TRACK (27) panel: circuit name (E_8002FD28), cross-fading theme colours, record time or NO TIME (155), the circuit picture and outline; shows only a bar for circuits >= 41"
+
+[[func]]
+pc = 0x80086990
+name = "TrackselRoundInfoDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "one-player CHALLENGE info: PREPARE FOR ROUND %d (226) / PREPARE FOR TRAINING ROUND (227) / FINAL RACE! COME 1ST TO WIN! (241), RECORD (126) and the record time (FormatTime)"
+
+[[func]]
+pc = 0x80086C7C
+name = "TrackselSpinSpriteDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws a sprite rotated by a sine-table angle (0x80017CC0 / 0x800184C0), counter 0x800905F4"
+
+[[func]]
+pc = 0x80086D9C
+name = "TrackselCellBadgeZoomDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-circuit zoom animation (41 words at 0x80090604, steps of 819 up to 4096) of a badge sprite; one-player and won shifts it (283 instead of 116)"
+
+[[func]]
+pc = 0x80087E94
+name = "TrackselTournamentEntryDrawEntry"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "2-instruction prologue (loads slide record 0) falling into TrackselTournamentEntryDraw"
+
+[[func]]
+pc = 0x80087E9C
+name = "TrackselTournamentEntryDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw of the extra column item: blinking marker (sprite 190, ClockNow period 250), sprites 192 / 196; when selected sets circuit 41 and the cursor to the tournament entry"
+
+[[func]]
+pc = 0x800879CC
+name = "TrackselTournamentListDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws the circuit names (E_8002FD28) of the highlighted tournament row (14-byte rows at 0x80090810 up to the -1 terminator)"
+
+[[func]]
+pc = 0x80088568
+name = "TrackselGridCellDrawEntry"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "4-instruction prologue of the grid item draw (loads row counter 0x800907D0 and column counter 0x800907CC), falls into TrackselGridCellDraw"
+
+[[func]]
+pc = 0x80088578
+name = "TrackselGridCellDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of the 4 grid columns: row counter += 1, x = 370 + 22 * column, y = 56 + 15 * row, circuit = column + 4 * (7 - row), calls TrackselDrawCell"
+
+[[func]]
+pc = 0x800885FC
+name = "TrackselMiceEasyCellDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of circuit 32 (MICE N EASY) at (403, 175) through TrackselDrawCell"
+
+[[func]]
+pc = 0x80088648
+name = "TrackselTournamentScreenDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "screen callback of the tournament list screen: title TOURNAMENTS (43) and frame offset by slide record 3"
+
+[[func]]
+pc = 0x800886C8
+name = "TrackselBoxRectSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores a box rectangle, colour and id into the per-panel-player slot table at 0x800A28A0"
+
+[[func]]
+pc = 0x80088740
+name = "TrackselPlayerNameDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws the panel player's profile name (0x800416E0) letter by letter from a sprite font through a jump table, optionally right-aligned, with a RectFill"
+
+[[func]]
+pc = 0x80088904
+name = "TrackselPanelBoxesDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws the boxes of the per-player panel (frames through 0x8008D4F8, sprites, the player name)"
+
+[[func]]
+pc = 0x80088B28
+name = "TrackselPanelScreenDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "screen callback of the panel screen: sets 4 box rectangles (TrackselBoxRectSet ids 2, 6, 1, 0) then TrackselPanelBoxesDraw"
+
+[[func]]
+pc = 0x800892A4
+name = "TrackselPanelItemDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "item draw of the panel screen: RectFill, CHANGE CHARACTER player widget (TrackselChangeCharacter) or PLEASE WAIT (164)"
+
+[[func]]
+pc = 0x8008D4F8
+name = "TrackselBoxColourSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "writes four corner colours and offsets into a rectangle record (arg a1 = 16)"
+
+[[func]]
+pc = 0x8008B230
+name = "TrackselSlideOffsetApply"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "subtracts slide record x from a point, calls E_8002CCDC and adds it back (slides a drawn element with its panel)"
+
+[[func]]
+pc = 0x8008B228
+name = "TrackselNoop"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "bare return (jr ra) called by the panel confirm when a player value is 2"
+
+[[func]]
+pc = 0x8008AFAC
+name = "TrackselResultScreenDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "screen callback of the post-race screen: one-player rules -> TrackselChallengeResultDraw, else the VS / TT result frame, alternating time digits and wins digits, then 3 labelled boxes"
+
+[[func]]
+pc = 0x8008A948
+name = "TrackselChallengeResultDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "CHALLENGE result: LIVES (50) with an animated counter (0x8009077C / 0x80090780), ROUND %d CLEARED / FAILED (230 / 231), TRAINING ROUND CLEARED / FAILED (228 / 229) for circuit 32, then the level-up banner"
+
+[[func]]
+pc = 0x8008A1B8
+name = "TrackselLevelUpBannerDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "after 2 s: ProgressSet + PlayerLevelsSet for the raced circuit; if the human level changed shows text 234 SPECIAL ATTACK %d UPGRADED TO LEVEL %d for 5 s with sounds 7 / 8"
+
+[[func]]
+pc = 0x80089F80
+name = "TrackselResultFrameDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "frame sprites of the VS / TT result panel"
+
+[[func]]
+pc = 0x8008972C
+name = "TrackselTimeDigitsDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "formats a time (FormatTime) and draws it glyph by glyph with digit, colon and dot sprites"
+
+[[func]]
+pc = 0x80089DB8
+name = "TrackselWinsDigitsDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "formats a player wins byte (+0x4D) with %d and draws it with digit sprites (VS results)"
+
+[[func]]
+pc = 0x80088230
+name = "TrackselGameOverDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "GAME OVER screen: greys the character portrait once (TrackselPortraitGrey), GAME OVER (213) twice at y 170 / 171, portrait sprites 135 / 35 + character, OK (212) button"
+
+[[func]]
+pc = 0x8008800C
+name = "TrackselPortraitGrey"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "reads a 16-colour palette, replaces each colour by the mean of r, g, b (division by 3) and writes it back: greyed portrait for GAME OVER"
+
+[[func]]
+pc = 0x8008EE00
+name = "TrackselUnlockAnnounceDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of the unlock screen from mask 0x800907C8: 1/2/4/8 SECRET CHARACTER (201, characters 8-11), 0x10-0x80 HIDDEN TRACK (202, circuits 33-36), 0x200-0x1000 NOW TRY THE FOLLOWING CHEAT (244 + text 97..100); mask 0x100 draws nothing"
+
+[[func]]
+pc = 0x8008F55C
+name = "TrackselPrizeHeaderDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "header bar of the unlock screen with the PRIZE (200) title"
+
+[[func]]
+pc = 0x8008B2A0
+name = "TrackselCircuitOutlineDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws a rotating 3D polyline (vertex shorts, GTE-free matrix lib calls, lines with 0x8004BB5C) from the circuit model block, progress counter 0x80090798; red / shaded segments (?)"
+
+[[func]]
+pc = 0x8008BCA0
+name = "TrackselModelListSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores pointer and count of the model block list (0x80090788 / 0x8009078C), skips count blocks; looks like a chunk loader callback (table at 0x800907C0)"
+
+[[func]]
+pc = 0x8008BCE8
+name = "TrackselPictureListSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores the pointer of the 41 length-prefixed pictures (one per circuit) in 0x8009079C and skips them"
+
+[[func]]
+pc = 0x8008BD10
+name = "TrackselCircuitPictureLoad"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "selects the model block and picture of a circuit (index from E_8002FC28) and starts TrackselPictureDecode"
+
+[[func]]
+pc = 0x8008BE70
+name = "TrackselPictureDecode"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "decodes one MDEC picture in 16-column strips: allocs 100000 bytes + 2 buffers, VLC decode, installs the strip callback, uploads to VRAM (0x8004DEE4), frees buffers"
+
+[[func]]
+pc = 0x8008BDC0
+name = "TrackselPictureStripDone"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "strip callback: DrawSync, LoadImage of the strip (0x8004DE84), x += 16, next strip (TS_8008F8E8) or sets the done flag 0x800907A8"
+
+[[func]]
+pc = 0x8008EB00
+name = "TrackselMdecDecodeStep"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "one decode step: VLC (0x8008F748), 0x80090058, IDCT table (0x8008FCF8), DecDCTin, DecDCTout"
+
+[[func]]
+pc = 0x8008F6A8
+name = "TrackselPictureEntryB"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "4-instruction prologue (loads 0x80090878 and 0x800908C8) of the second picture draw"
+
+[[func]]
+pc = 0x8008F6B8
+name = "TrackselPortraitPictureLoad"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "like TrackselCircuitPictureLoad for a picture of the 0x8009079C list, writes 0x800908C8; used by the unlock screen"
+
+[[func]]
+pc = 0x8008F748
+name = "MdecVlcDecode"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "bitstream VLC decode (4 loops over the 0x800908D0 table); libpress-style"
+
+[[func]]
+pc = 0x8008F838
+name = "MdecInit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "calls 0x80055558 then MdecReset(0)"
+
+[[func]]
+pc = 0x8008F86C
+name = "MdecInDma"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "starts the MDEC input DMA (DecDCTin)"
+
+[[func]]
+pc = 0x8008F8E8
+name = "MdecOutDma"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "starts the MDEC output DMA (DecDCTout)"
+
+[[func]]
+pc = 0x8008F908
+name = "MdecCallbackSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "installs the callback via 0x800555B8"
+
+[[func]]
+pc = 0x8008F92C
+name = "MdecReset"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC_rest: mode 0 full reset, mode 1 soft reset, else prints MDEC_rest:bad option(%d) (0x80084C80); MDEC registers 0x1F801820 / 24, DMA 0 / 1"
+
+[[func]]
+pc = 0x8008FA1C
+name = "MdecDmaStartIn"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits MDEC_in_sync, writes DMA0 MADR / BCR / CHCR (0x1F801080..88) and the MDEC command"
+
+[[func]]
+pc = 0x8008FAAC
+name = "MdecDmaStartOut"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits MDEC_out_sync, programs DMA1 (0x1F801090..98)"
+
+[[func]]
+pc = 0x8008FB38
+name = "MdecInSync"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "polls the MDEC status for a bit with a 0x100000 counter, on timeout prints MDEC_in_sync timeout and resets"
+
+[[func]]
+pc = 0x8008FBCC
+name = "MdecOutSync"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same for MDEC_out_sync"
+
+[[func]]
+pc = 0x8008FC60
+name = "MdecStatusRead"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "6 instructions reading 0x1F801824"
+
+[[func]]
+pc = 0x8008FC78
+name = "MdecTimeoutReset"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "prints %s timeout: and resets MDEC command / DMA registers"
+
+[[func]]
+pc = 0x8008FCF8
+name = "MdecTableBuild"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "198 instructions, 8 loops over the table 0x80091830..: IDCT / quant table set-up"
+
+[[func]]
+pc = 0x80090010
+name = "MdecRegsSave"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores a0, a1, v0, v1, t4.. into 0x80091834.. (assembly helper)"
+
+[[func]]
+pc = 0x80090048
+name = "MdecHeaderRead"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "returns the halfword at a0"
+
+[[func]]
+pc = 0x80090058
+name = "MdecVlcSizeSet"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores a0 - 1 into 0x80091860 when a0 > 1"
+
+[[func]]
+pc = 0x80090078
+name = "MdecVlcTail"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "5-instruction fragment storing 0x00FFFFFF"
+
+[[func]]
+pc = 0x800870A0
+name = "TournselInit"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the 2 screens (TOURNAMENTS progress screen with choice items and TournselContinue, SELECT NUMBER OF WINS screen with TournselWinsRow / TournselStart), picks the current one (counter 0 on fresh entry -> wins screen, else progress), advances the track counter on re-entry (wraps to 1), writes list[counter-1] as the race circuit"
+
+[[func]]
+pc = 0x8008737C
+name = "TournselUpdate"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame: init once with fade-in, Start (0x1000) of a pad leaves through TournselExit while flags 0x800884BA and 0x800884B9 are both 0, MenuInput on the current screen, panel slide 0x800884BC by +-2 per frame"
+
+[[func]]
+pc = 0x80086CD0
+name = "TournselDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of the progress screen: WINNER screen when a player has the needed wins, otherwise per-player wins rows, title %s TOURNAMENT PROGRESS (58), circuit picture, TRACK %d OF %d, circuit name, button bar"
+
+[[func]]
+pc = 0x80087570
+name = "TournselDrawEntry"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw callback: MenuBackdropDraw, MenuDraw of the current screen; when 0x800884B8 is set destroys both screens and frees the MNG"
+
+[[func]]
+pc = 0x80085DA4
+name = "TournselTitleBannerDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "rename: draws a title string centred with a framed box (3 sprites); it is not the init (that is 0x800870A0); callers pass text 58 and the screen title"
+
+[[func]]
+pc = 0x80085EFC
+name = "TournselPanelFrameDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "frame of the progress panel: 4 sprites and 4 polygons around a rectangle (0x80051738)"
+
+[[func]]
+pc = 0x80085A70
+name = "TournselButtonDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "button of the bottom bar: id 0 CONFIRM (233), id 1 QUIT (150) plus CHANGE CHARACTER (156), with their backgrounds"
+
+[[func]]
+pc = 0x80085728
+name = "TournselButtonFrameDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "3-sprite button background (CONFIRM)"
+
+[[func]]
+pc = 0x800858CC
+name = "TournselButtonFrameDraw2"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "3-sprite button background (QUIT / CHANGE CHARACTER)"
+
+[[func]]
+pc = 0x80085BF4
+name = "TournselButtonBarDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "bottom bar: every 3000 ms (ClockNow) the second button alternates, colours fade by 15 per frame, draws two TournselButtonDraw"
+
+[[func]]
+pc = 0x80086138
+name = "TournselWinsRow"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "row of the wins screen: state +4 bits 28-31 = row value + 2 and draws FIRST TO %d WINS (56) with arrows"
+
+[[func]]
+pc = 0x800864A0
+name = "TournselWinnerDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "winner view when a human has +0x4D = needed wins: WINNER! (121) drawn 5 times (shadow offsets), sprites 154 / 55, NAME (176) and the profile name"
+
+[[func]]
+pc = 0x800868E8
+name = "TournselWinsPipsDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws a player wins as +0x4D pips (0x80051738, widths table 0x80088610 by wins needed); sets 0x800884BA when +0x4D equals the wins needed"
+
+[[func]]
+pc = 0x80086A98
+name = "TournselPlayerRowsDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "per player with a profile: sprites and TournselWinsPipsDraw (WINS column); for 7 racers or fewer"
+
+[[func]]
+pc = 0x80086CC8
+name = "TournselProgressDrawEntry"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "2-instruction prologue (loads the tournament-over flag 0x800884B9) of TournselDraw; it is the +0x3C screen callback registered for the progress screen, not a no-op"
+
+[[func]]
+pc = 0x80087954
+name = "TournselWinsScreenDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "screen callback of the wins screen: panel frame, title, button bar"
+
+[[func]]
+pc = 0x800853F8
+name = "TournselPictureStripDone"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "MDEC strip callback, same as TrackselPictureStripDone: DrawSync, LoadImage of the strip (rect 0x8009A600), x += 16, next strip or done"
+
+[[func]]
+pc = 0x800854A8
+name = "TournselPictureDecode"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "same as TrackselPictureDecode: allocs, VLC decode, 16-column strips to VRAM, frees"
+
+[[func]]
+pc = 0x800875E4
+name = "TournselPictureListSet"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores the picture list pointer (0x800884C0) and skips 41 length-prefixed pictures"
+
+[[func]]
+pc = 0x8008760C
+name = "TournselMdecDecodeStep"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "decode step: VLC table build, MDEC reset, table build, input DMA, output DMA, waits 0x80088498"
+
+[[func]]
+pc = 0x800876CC
+name = "TournselStyleSound0"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style sound (SoundPlay id 2, gated by state +0x3A9)"
+
+[[func]]
+pc = 0x80087738
+name = "TournselStyleSound1"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style sound (id 2)"
+
+[[func]]
+pc = 0x800877A4
+name = "TournselStyleSound2"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style sound (id 1)"
+
+[[func]]
+pc = 0x80087810
+name = "TournselStyleSound3"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "menu style sound (id 3)"
+
+[[func]]
+pc = 0x80087B58
+name = "MdecVlcTableBuild"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "run-length expansion of the table at 0x80088630 into a buffer, then an xor pass (4 loops)"
+
+[[func]]
+pc = 0x80087C48
+name = "MdecInit"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "calls 0x80055558 then MdecReset(0)"
+
+[[func]]
+pc = 0x80087C7C
+name = "MdecInDma"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "starts the MDEC input DMA"
+
+[[func]]
+pc = 0x80087CF8
+name = "MdecOutDma"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "starts the MDEC output DMA"
+
+[[func]]
+pc = 0x80087D18
+name = "MdecCallbackSet"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "installs a callback via 0x800555B8"
+
+[[func]]
+pc = 0x80087D3C
+name = "MdecReset"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC_rest: full / soft reset or MDEC_rest:bad option(%d) (0x800853A8)"
+
+[[func]]
+pc = 0x80087E2C
+name = "MdecDmaStartIn"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC_in_sync wait, DMA0 and MDEC command"
+
+[[func]]
+pc = 0x80087EBC
+name = "MdecDmaStartOut"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC_out_sync wait, DMA1"
+
+[[func]]
+pc = 0x80087F48
+name = "MdecInSync"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "polls the MDEC status, prints MDEC_in_sync timeout (0x800853C4) on timeout"
+
+[[func]]
+pc = 0x80087FDC
+name = "MdecOutSync"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same for MDEC_out_sync (0x800853D4)"
+
+[[func]]
+pc = 0x80088070
+name = "MdecStatusRead"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "6 instructions reading 0x1F801824"
+
+[[func]]
+pc = 0x80088088
+name = "MdecTimeoutReset"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "prints %s timeout: (0x800853E4) and resets MDEC / DMA registers"
+
+[[func]]
+pc = 0x80088108
+name = "MdecTableBuild"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "198 instructions, 8 loops over the table 0x80089590..: IDCT / quant table set-up"
+
+[[func]]
+pc = 0x80088420
+name = "MdecRegsSave"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores registers into 0x80089594.. (assembly helper)"
+
+[[func]]
+pc = 0x80088458
+name = "MdecHeaderRead"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "returns the halfword at a0"
+
+[[func]]
+pc = 0x80088468
+name = "MdecVlcSizeSet"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "stores a0 - 1 into 0x800895C0 when a0 > 1"
+
+[[func]]
+pc = 0x80088488
+name = "MdecVlcTail"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "4-instruction fragment"

@@ -143,3 +143,104 @@ Shown per player on the screen (`+0x51` = 1 for the first player of each pad who
 - Bit 2 of the circuit flags and the exact row rule above circuit 13.
 - Cell event byte +12 and how the cursor engine uses it; left/right/up/down wrap of the grid.
 - Meaning of the tournament numbers vs the texts 194-199 and of the draw counter at `0x80090088`.
+
+## Batch 58 (every TRACKSEL function start read; "(?)" = inferred)
+
+Earlier sections call the handles at `0x800907E0..0x8009080C` "scenes". They are **MenuScreen objects**
+(`MenuScreenCreate`, `intro-script.md` section 7); `0x800907FC` is the current screen passed to `MenuInput` /
+`MenuDraw`. Data blobs (not functions): `0x8008D744` (2-insn tail), `0x8009008C` (18533 words of data),
+`0x800A2220`, `0x800A2224`.
+
+### 58.1 The 11 screens (built by `TrackselBuildScreens` `0x8008D8F4`)
+
+| Handle | Screen | Items (id : draw / confirm) | Proof |
+|---|---|---|---|
+| `0x800907E0..EC` | grid columns 0-3, vertical, no wrap | 8 cells `TrackselGridCellDraw` / `TrackselConfirmCircuit`, a 9th item = circuit 32 `TrackselMiceEasyCellDraw`, a 10th (only with 2+ humans and not VS TEAMS) `TrackselTournamentEntryDraw` / `TrackselOpenTournamentScreen` | `0x8008D9D4..0x8008DAA0` |
+| `0x800907F0`, `0x800907F4` | left / right side-circuit screens (36, 34 left; 35, 33 right) | 8 items each, draw `GridSideCircuitDraw` | `0x8008DB1C..0x8008DC54`, `0x800878A0..0x800878F8` |
+| `0x800907F8` | tournament list screen | ids 2-5 = lists 0-3 (texts 196-199), id 6 = RANDOM (text 42, list 4), id 10 = BACK (text 0); draw `TrackselTournamentCell`, confirm `TrackselConfirmCircuit` | `0x8008DD04..0x8008DDE8` |
+| `0x80090800` | per-player panel | ids 7 CONTINUE (149), 8 CHANGE CHARACTER (156), 9 QUIT (150); draw `TrackselPanelItemDraw`, confirm `TrackselPanelConfirm` | `0x8008DE7C..0x8008DEE4` |
+| `0x80090804` | post-race screen | one item, screen callback `TrackselResultScreenDraw` | `0x8008DF7C..` |
+| `0x80090808` | unlock announcement | no items, drawn by `TrackselUnlockAnnounceDraw` | `0x8008EAA0` |
+| `0x8009080C` | GAME OVER | no items, drawn by `TrackselGameOverDraw` | `0x80088268` |
+
+Menu style `0x800907AC` = 4 sound callbacks (`TrackselStyleSound0..3`, sound ids 6, 6, 5, 3, gated by state +0x3A9);
+the next words (`0x8003C8FC`, `0x8008BCA0`, `0x8008BCE8`) are the picture / model list setters (see 58.5).
+
+### 58.2 State machine in `TrackselUpdate` (`0x8008E248`)
+
+Gate: `TrackselPanelsSettled` (`0x8008C1A0`) must return 1 (fade over and every slide record at rest). Then one
+branch per current screen (`0x8008E2C8`, `0x8008E3FC`, `0x8008E52C`, `0x8008E680`, default `0x8008E710`):
+
+| Current screen | Behaviour | Proof |
+|---|---|---|
+| panel screen `0x80090800` (first branch) | `MenuInput(screen, player, pad pressed, pad held)` for every human whose +0x51 flag is set, with a sub-state halfword per player at `0x80090858` | `0x8008E2D4..0x8008E3F4` |
+| post-race `0x80090804` | Cross: sound 5, `ProgressSet(circuit from state +0xC bits 9-14, profile)` if the circuit is not -1, `ChallengeGridBuild`, cursor to the circuit, `TrackselUnlockAnnounce`; **if lives (state +0x16) == 0 and one-player rules: silence voices, `XaPlay(\MANIACS\ENDMUSIC.XA;1, channel 1)` and the current screen becomes GAME OVER** | `0x8008E40C..0x8008E524` |
+| unlock `0x80090808` | Cross: sound 5, XaStop, clears the shown bit of state +0x34C; bits left -> slide records reset to (462, 44) and announce again, else volume back and the grid cursor restored | `0x8008E53C..0x8008E678` |
+| GAME OVER `0x8009080C` | Cross: sound, XaStop, `TrackselExit(0, 0)` = back to FRONTEND | `0x8008E690..0x8008E704` |
+| default (grid columns, side screens, tournament list, panel screen) | `MenuInput` of the current screen for the pad of player 0 | `0x8008E710..0x8008E75C` |
+
+Tail: pads reported as removed (`E_8002E720` == 2) are dropped with `PlayerBack` and the humans / racers fields decremented;
+1 human left -> `TrackselInitPanels`, 0 -> `TrackselExit(0)`; VS TEAMS with invalid teams -> `TrackselExit(0)` (`0x8008E75C..0x8008E8E0`).
+Entry (`TrackselInit` `0x8008E028`): when state +8 low nibble is not 15 the panel screen is made current
+(`TrackselInitPanels`), else the grid cursor is placed at the state circuit (`0x8008E18C..0x8008E208`); a re-entry (state +0x12 bit 1) with mode 3
+starts on the post-race screen (`0x8008E1B0..0x8008E1F8`).
+
+### 58.3 Lives and GAME OVER (answers `tournament.md` open question 2)
+
+- **Lives are decremented in `TrackselInit`** (`0x8008E0A0..0x8008E0DC`): on re-entry (state +0x12 bit 1) when `PlayerFailedObjective` returns 1
+  and state +0x16 is not 0, `state +0x16 -= 1`. Nothing else in TRACKSEL writes it. (The test runs in every mode; the GAME OVER branch needs one-player rules.)
+- Also in `TrackselInit` (`0x8008E064..0x8008E088`): `ProgressClear(circuit, profile, 0)` for the circuit of the last race when it is not -1.
+- **Display**: `TrackselChallengeResultDraw` (`0x8008A948`) shows LIVES (text 50) at (256, 153) as `%d` of state +0x16 (counter eased through
+  `0x8009077C` / `0x80090780`, `0x8008ABB4..0x8008ACDC`), ROUND %d CLEARED / FAILED (230 / 231), and for circuit 32 TRAINING ROUND CLEARED / FAILED (228 / 229);
+  pass or fail comes from `PlayerFailedObjective` (`0x8008AAC0`); text 47 RETIRED is the argument 47 (not a string) of that call (?).
+- **GAME OVER screen** (`0x80088230`): once per entry `TrackselPortraitGrey` (`0x8008800C`) turns the player-0 character's 16-colour palette grey
+  (mean of r, g, b through a division by 3, `0x800880D4..0x8008810C`) (?), then text 213 at y 170 and 171 (shadow), sprites 135 and 35 + the
+  character (state +0x24) and an OK button (212) with the button frame; Cross returns to FRONTEND.
+- Where lives are refilled stays CHARSEL (`CharselInit`, `tournament.md` section 5.6).
+
+### 58.4 Unlock announcements (`TrackselUnlockAnnounce` `0x8008D2C0` + `TrackselUnlockAnnounceDraw` `0x8008EE00`)
+
+The draw receives the current mask (`0x800907C8`); mask list at `0x8009088C` = 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80 (bits of state +0x34C):
+
+| Mask | Shows | Proof |
+|---|---|---|
+| 1, 2, 4, 8 | SECRET CHARACTER (201) with the portrait of character 8 + bit index (8..11) | `0x8008EFF4..0x8008F17C` |
+| 0x10, 0x20, 0x40, 0x80 | HIDDEN TRACK (202) with the circuit name (E_8002FD28) of circuit 33 + index (33..36) and its picture | `0x8008F180..0x8008F3C4` |
+| 0x200, 0x400, 0x800, 0x1000 | NOW TRY THE FOLLOWING CHEAT (244) plus text 97 + index (SECRET OPTIONS row texts 97..100) | `0x8008F3CC..0x8008F528` |
+| 0x100 (256) | nothing drawn here (the ending video request, `intro-script.md` section 6) | no compare branch for 256 in `0x8008EF38..0x8008EFE4` |
+
+Common frame: CONFIRM (233) button, PRIZE (200) header (`TrackselPrizeHeaderDraw` `0x8008F55C`), panel offset by slide record 6.
+Correction to `sound.md` line 218: the `ENDMUSIC` channel-1 `XaPlay` at `0x8008E4DC..0x8008E524` is the **GAME OVER** branch (lives == 0), not the grid entry.
+
+### 58.5 Circuit panel, preview picture and outline
+
+- Right-hand panels are drawn by `TrackselPanelsDraw` (`0x800884DC`): completion glow, `TrackselCircuitInfoDraw` (`0x8008643C`: SELECT A TRACK (27),
+  circuit name, record time or NO TIME (155), colours cross-fading toward the circuit theme colours at `0x80068B04` / `0x80068B0C`),
+  `TrackselRoundInfoDraw` (`0x80086990`: PREPARE FOR ROUND %d 226 / PREPARE FOR TRAINING ROUND 227 / FINAL RACE! COME 1ST TO WIN! 241 / RECORD 126) and an icon list.
+- **The preview is not a 3D model with textures of the circuit**: `TrackselCircuitPictureLoad` (`0x8008BD10`) picks, for the circuit index from `E_8002FC28`, a
+  model block (list at `0x80090788`) and a 41-picture list (`0x8009079C`); `TrackselPictureDecode` (`0x8008BE70`) decodes the picture with the **Sony MDEC
+  library** in 16-column strips (`MDEC_rest`, `MDEC_in_sync`, `MDEC_out_sync` strings at `0x80084C80..0x80084CBC`, registers `0x1F801820/24`, DMA 0 / 1 in the pointer table `0x800917F0`)
+  and uploads it to VRAM (`0x8004DE84`); `TrackselCircuitOutlineDraw` (`0x8008B2A0`) draws a rotating 3D polyline from the block's vertex shorts
+  (matrix lib calls, 8-byte vertices, lines through `0x8004BB5C`, red and white-shaded segments up to a progress counter `0x80090798`) (?: that the polyline is the circuit layout).
+- TOURNSEL carries a copy of the same MDEC code (`tournament.md` section 58.2).
+
+### 58.6 Result panels and the wins count
+
+`TrackselResultScreenDraw` (`0x8008AFAC`, callback of the post-race screen): one-player rules -> CHALLENGE panel (58.3) and `TrackselLevelUpBannerDraw`
+(`0x8008A1B8`: after 2 s `ProgressSet` + `PlayerLevelsSet`; when the human level changed, text 234 "%s, SPECIAL ATTACK %d UPGRADED TO LEVEL %d" for 5 s, sounds 7 / 8) (?: trigger = level change);
+other rules: `TrackselResultFrameDraw`, then every 2 s of `ClockNow` alternate `TrackselTimeDigitsDraw` (time of the record at player +0x40, drawn with digit sprites) in mode 3 and
+`TrackselWinsDigitsDraw` (`0x80089DB8`: `%d` of the wins byte `+0x4D` of each human) otherwise, then 3 labelled boxes (`TrackselBoxRectSet` ids 2, 6, 1) and the player name (`0x80088740`).
+
+### 58.7 Panel slide records and the libpress cluster
+
+8 records of 6 bytes at `0x800A30A0` (x, velocity, target flag at +4); `TrackselPanelSlide` (`0x8008BFC0`) sets the flags by current screen
+(grid: 0, 1, 4, 5; tournament: 3, 5; panel: 2, 4; post-race: 0, 2; unlock: 6; GAME OVER: 7) and moves x by +-2 per frame.
+`0x8008F748..0x80090078` and `0x8008F838..0x8008FCF8` are the libpress MDEC driver (reset, DMA in / out, sync with timeout messages, VLC, IDCT table);
+only the functions that print the three strings are named exactly (`MdecReset`, `MdecInSync`, `MdecOutSync`, `MdecTimeoutReset`, `MdecDmaStartIn / Out`).
+
+### 58.8 Open questions
+
+- What `TrackselIconListDraw` (`0x80085294`, list `0x800900EC`) and `TrackselCellBadgeZoomDraw` (`0x80086D9C`) mark.
+- Exact meaning of the first-entry choice between the panel screen and the grid (state +8 nibble 15 is the single-race marker).
+- Whether the vertex block is the circuit layout; who calls `TrackselModelListSet` / `TrackselPictureListSet` (reachable only through the style table words 5-6).
+- Which player value 2 means in `TrackselPanelConfirm` (`0x8008CA94`, calls the bare-return `0x8008B228`).

@@ -215,7 +215,7 @@ code; the new music starts at the next call. `MusicStop` 0x800A47D4 = `XaStop`. 
 | circuit music (MUSIC1 / MUSIC2, byte per circuit at GAME.BIN 0x800BE45C) | `RaceGoStart` (GO) via `MusicPlayForCircuit` 0x800A47F4, index = current circuit (0x8002FCA0) | 0x800A3B54, 0x800A480C-0x800A4820 |
 | **MUSIC2 channel 7**, fly-by | state 3 (not TT): `MusicPlay(15)`; stopped at the end of state 3 | 0x8009BB34, 0x8009C4AC |
 | ENDMUSIC ch 0, once | SCRIPT overlay `0x80088334` (the ending) | 0x8008835C (a2 = 0, a3 = 0) |
-| ENDMUSIC ch 1, once | TRACKSEL grid entry when the single-human test `0x80043948` is true, after silencing the previous voice (`0x80045774`) (?) | 0x8008E4DC-0x8008E524 |
+| ENDMUSIC ch 1, once | TRACKSEL **GAME OVER** screen (corrected in batch 58, `tracksel.md`: Cross on the post-race screen with no lives left, `TrackselUpdate` 0x8008E4CC-0x8008E524); first read as the grid entry |
 | ENDMUSIC ch 2, loop | TRACKSEL unlock announcement when a **character** is newly unlocked (state +0x34C bits 0-3 = values 1, 2, 4, 8) | 0x8008D424-0x8008D450, table 0x8009088C walk 0x8008D2F0-0x8008D328 |
 | ENDMUSIC ch 3, loop | same when a **circuit** is newly unlocked (bits 4-7 = 16, 32, 64, 128) | 0x8008D458-0x8008D484 |
 | ENDMUSIC ch 4, loop | RESULTS: failure / lose jingle | 0x800C4310, 0x800C4454 |
