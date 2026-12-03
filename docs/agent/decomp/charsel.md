@@ -238,3 +238,86 @@ No AI in mode 1: racers = humans.
 - The cheat features: feature 0 (UNLOCK ALL CHARACTERS) and its button code are in `frontend.md`
   section 4; the `FeatureOn(0)` test is the one at `0x80042D84`.
 - TRACKSEL repeats the 5-distinct-characters rule (`tracksel.md` section 6).
+
+## Batch 62: the drawing and prompt side of CHARSEL (functions only; all addresses CHARSEL.BIN)
+
+Scope: every CHARSEL function that batch 37 left at "described" or unnamed. 29 functions move to
+`understood` (14 -> 43 of 45; the two others are `0x800877A8`, a false start, and `0x8008B2E8`, data).
+"(?)" = one reading, not confirmed. Sprite numbers = byte offset in the sprite sheet pointer
+(`0x8008B3B8`) divided by 28 (28-byte sprite records, `SpriteDraw2D` takes the record address).
+
+### 62.1 What CHARSEL is not
+
+- **No scene, no camera, no 3-D.** The overlay makes no camera call, no model draw, no `MeshDraw`.
+  `CharselDraw` (`0x800896C4`) calls `MenuBackdropDraw` (`0x8003B7E0`) and then only 2-D routines
+  (`SpriteDraw2D` `0x80051ED0`, `0x800519D4`, `DrawText` `0x80053780`, `RectFill` `0x8005146C`).
+  The "scenes" of batch 37 are two menu screens, not a 3-D view.
+- **No character stats screen here.** The only per-character figure drawn is the player level icon
+  (`CharselDrawLevelBadge`). CHARACTER STATS (`0x8008E2A8`) is built by FRONTEND (`intro-script.md` 8.1).
+- The grid item callback `0x800874DC` is the **draw callback** (item +0x18), not a confirm callback:
+  `0x80088A3C..0x80088A64` calls `MenuAddChoiceKind5` (`0x80060D28`, 4 choices) then
+  `MenuItemSetup(screen, 0x800874DC, 0, row)` for rows 0..2; its `a1` is the item (item +4 byte 0 =
+  row, item +0x0E + player = column, `0x80087528..0x80087538`) and `a3` the selected flag
+  (`0x80087520`). Each frame it also draws the five per-player parts below.
+
+### 62.2 Panel record (148 bytes per slot, base `0x8008C3A0`)
+
+Five 28-byte rect blocks at +0, +28, +56, +84, +112, then two wobble phases at +140 / +142. A rect block =
+start `{x,y,w,h}` (+0), target (+8), displayed (+16), counter (+24) (`CharselRectStep`).
+`0x800874DC` eases the blocks at +0, +28, +84, +112 with 16 steps (`0x800876CC..0x800876FC`).
+`CharselSetPanelRects` fills target x,y of +8, +36, +92 from three 8-entry tables at `0x8008B29C`,
+`0x8008B2BC`, `0x8008B2DC` (`0x800899EC..0x80089A4C`).
+
+### 62.3 Functions (new `understood`, with the proving addresses)
+
+| Address | Role | Proof |
+|---|---|---|
+| `0x80084C20` `CharselAssignIds` | gives each human with record +0x34 == 0 the first free id from 1 up (9-byte scratch bitmap); one human: id 1 in VS (mode 0) else 0. The id is the **colour index of the cursor frame** (see `CharselDrawCell`); called every frame by `0x80087B54` | `0x80084C44..0x80084C74`, `0x80084D18..0x80084D7C` |
+| `0x80084E64` `CharselRectStep` | linear ease of a rect over n frames: displayed = target + (start - target) * counter / n; first call (rect all zero) snaps start and displayed to the target | `0x80084E78..0x80084EBC`, divisions `0x80084F44..0x80084FEC` |
+| `0x800852E0` `CharselSparksDraw` | 256 records of 10 bytes at `0x8008B890`: life +8 (0 = free, else -4 per frame), x += dx, dy -1 per frame, sprite 190 tinted by life. **Nothing in the overlay writes the table** (only reference is this function), so it draws nothing (leftover, or filled from outside (?)) | `0x80085310..0x800853E4`; address scan of the whole overlay |
+| `0x80085408` `CharselPanelWobble` (was `CharselPanelSlide`) | `(rand, slot)`: +91 or -91 (bit 0 of `BiosRand` `0x8004A09C`, `0x80089138`) on both phases +140 / +142, then `& 0xFFF`; the frame routine feeds the phases to the sine table `0x80017CC0` | `0x80085410..0x854D4`; caller `0x80089144` |
+| `0x800854D8` `CharselDrawPanelFrame` | `(player, x, y, w)`: glow frame, sprites 192 and 193 (`+5376`, `+5404`) offset by sine(phase) around the panel, tinted from `0x8008B2AC[+0x34]` (colour clamped to +80 then halved for the outer one) | `0x80085580..0x80085710`; callers `0x800859A8` (w 32), `0x800882C4` (w 72) |
+| `0x80085718` `CharselDrawCell` | `(player, x, y)`: the player cursor on its cell; counts the players on the same character from `0x8008B5C0`, takes the player's rank among them, cuts the cell width into that many slices (`0x80085780..0x8008588C`), draws sprite 191 stretched by `0x800519D4` twice, then the frame | `0x8008596C`, `0x8008598C`, `0x800859A8` |
+| `0x800859DC` `CharselDrawModeTitle` | `(x centre, y)`: plate + text `TextGet(2 + mode)` = VS, VS TEAMS, CHALLENGE, TIME-TRIAL (texts 2-5 read from the text table), plate width = text width + 20, end caps sprites 186 and 188 | `0x80085A14..0x80085B1C` |
+| `0x80085E7C` `CharselDrawHint` | one footer hint line by kind: 0 `START - JOIN GAME` (text 218 into the format at `0x80084B48`), 1 `SELECT - SPLIT CONTROLLER` (220, `0x80084B54`), 2 button icons + `CONFIRM` (233), 3 icons + `QUIT` (150); the colour byte pair `a3` is the cross-fade colour | `0x80085EA8..0x80086030` |
+| `0x80085B4C` / `0x80085CE4` `CharselHintIconsConfirm` / `...Quit` | the icons left of kinds 2 / 3: loop over the humans, classify by pad-share value +0x3C (0 normal, 1 first of a split, 2 second of a split) and draw sprites 214, 216, 217 / 215, 225, 226 for the classes present (the two functions are the same code with other sprite offsets) | `0x80085BBC`, `0x80085C44`, `0x80085C88`, `0x80085CBC`; `0x80085DDC`, `0x80085E20`, `0x80085E54` |
+| `0x8008605C` `CharselHintApplies` | `(kind)`: 0 JOIN: mode 0, 3, or 1 on the team scene (`0x8008B398 == 0x8008B39C`), prompt owner -1, humans < 8, no fade; 1 SPLIT: mode 0, or mode 1 on the team scene, humans < 8; 2 and 3 always | `0x80086090..0x80086194`; same test as the Start / Select handlers (`0x800877BC..0x80087840`) |
+| `0x800861A8` `CharselDrawHintCycle` | `(x, y)`: every 3000 ms of `ClockNow` (`0x8004A5A0`, `0x800861FC`) steps the kind 0..3 until `CharselHintApplies`, then fades the old line down and the new up by 15 per frame (bytes at `0x8008B3B0` / `0x8008B3B4`, `0x80086254..0x800862E4`) and draws both | `0x80086240..0x80086320` |
+| `0x80086344` `CharselDrawFrame` | grid-screen furniture: outline rects (`0x8002CCDC`, 4 x `RectFill`), four border strips (`0x80051738`, rect records `0x8008B404`, `0x8008B414`, `0x8008B424`, `0x8008B434`), plates (sprites 185, 178, 179, 183, 181), the hint cycle when there is a human, the mode title (y 25) and the sparks | `0x800863B4`, `0x800864C0`, `0x800865F4`, `0x80086738`, `0x80086740` |
+| `0x80086B68` `CharselDrawCharBanner` | per player: banner sprite of the current character `+0x24` from one of two 12-sprite series, 128 x 16 (sprites 153..164, 1 or 2 humans) or 80 x 10 (sprites 165..176, 3+ humans), at the panel position; content (name banner?) not checked | `0x80086B7C`, `0x80086BC8..0x80086C14`, `0x80086C28..0x80086C74`, call `0x80086D04` |
+| `0x80086D1C` `CharselDrawLevelBadge` | two sprites chosen by record +0x50 (level 0-4, section 6 of batch 37) from the halfword tables `0x8008B344`, `0x8008B350`, at panel +100 / +102; skipped in mode 3 (time trial) when 2+ humans | `0x80086D44..0x80086D6C`, `0x80086DBC..0x80086E58` |
+| `0x80086E80` `CharselDrawPadIcon` | two sprites at the panel for the controller; shift -11 when `E_8002E720(pad) == 1`; the pad-share value +0x3C picks 137 / 135 / 136 | `0x80086EC8..0x80086F34`, draws `0x80086FC8`, `0x8008701C` |
+| `0x80087048` `CharselDrawPortLabel` | `PadLabel(player)` (EXE `0x800416E0`: strings `1-A`..`2-D` at EXE `0x80063F14`, `XXX` for an unknown pad, record +0x4A) drawn char by char as sprites 144.. through a 38-entry jump table (characters 45..82), 8 pixels apart, then a 1-pixel `RectFill` | `0x8008707C`, `0x80087150..0x80087214`, `0x8008729C` |
+| `0x800872CC` `CharselDrawPlayerFrame` | the displayed rect (+16..+22) of the player as a stretched quad (`0x80048D48`), tint from the player colour; when `table[0x8008B5E0][char] == 0` (not available now) sprite 227 is added and the other tint is used (?) | `0x800873D4..0x80087414`, `0x800874BC` |
+| `0x80088220` `CharselDrawTeamScreen` | scene B: for t = 0..3, each human whose team +0x2C == t gets `CharselDrawPanelFrame(player, x, y, 72)` at the t-th slot of the table `0x8008B2E8 + 4`; then the 4 team banners (sprites 221 + 28 * t, `6188 + ...`) | `0x80088254..0x800882CC`, `0x80088324..0x800883AC` |
+| `0x80089920` `CharselTeamConfirm` | 2nd callback of the team cells: when state +0x38 == 1, sound 7 then state 0 | `0x80089944..0x800899A0` |
+| `0x800899B8` `CharselSetPanelRects` | `(player, k)` sets the three rect targets from the tables above | `0x800899EC..0x80089A4C`, caller `0x80089BDC` |
+| `0x80089E60` `CharselStepBack` | sound 6, `PlayerBack`, then every remaining slot gets its cursor re-placed (`MenuSetCursor` with char / 4) and its row choice (char & 3) (`0x80089FD8..0x8008A01C`); resets the ready count `0x8008C848` | `0x80089E78`, `0x80089F8C`, `0x80089F98` |
+| `0x8008A040` `CharselDrawPromptBox` | the pop-up rectangle: 4 corner sprites, 4 edges (`0x800519D4`), translucent fill (`0x8002CC6C`) | calls in the describe page; caller `0x8008A438` |
+| `0x8008A280` `CharselDrawPromptPanel` (was `CharselDrawPromptText`) | sizes the box from the widest of three lines + 16 (`0x800540D0` text widths, `0x8008A2AC..0x8008A2FC`), height 48, places it above the owner's panel (rects `+16..+22`, `-24`) or centred on the screen record `0x8007924C` (w / h at +12 / +14), then draws it. **It draws no text**; the name was wrong | `0x8008A318..0x8008A438` |
+| `0x8008A464` `CharselPromptCommon` | shared body of the four prompt callbacks: Up (pressed 0x10) / Down (0x40) move the prompt cursor, sound 8 (`0x8008A4CC..0x8008A590`); layout; draws the title (screen +4, colour 34) and the item text (item +0, colour 18), mark `0x8002C824` for the selected one | `0x8008A724..0x8008A8A0`, `0x8008A8B0..0x8008A928` |
+| `0x8008A958` `CharselQuitMenuCallback` | Cross (pressed 0x4000): sound 7; item 0 QUIT -> `CharselStepBack`; item 1 CONTINUE -> state 1 on scene B else 0; if the slot is now empty arm the CANCELLED timer `0x8008C3B0 = clock + 1000` | `0x8008A9B8..0x8008AAD4` |
+| `0x8008ABCC` `CharselAnotherPlayerPrompt` | text 188 formatted with the pad label; YES: this record state 2, +0x4E = 1, `PlayerJoin(pad)`, sound 5, humans + 1, new panel seeded (+0x4E = 2); NO: state 5 with one human else 2; prompt owner reset to -1 | `0x8008ACD8..0x8008AE70` |
+| `0x8008AEA4` `CharselSplitPrompt` | text 189 SPLIT CONTROLLER, `PlayerJoin(pad, 1)` on YES | call list of the describe page |
+| `0x8008B1C0` `CharselTimeTrialPrompt` | Cross: sound 7; item id != 0 and the selected flag a3 -> state +8 bit 21 set, else cleared; player state 2; owner -1 | `0x8008B1FC..0x8008B2C4` |
+| `0x800874DC` (name kept) | corrected role: item draw callback, see 62.1 | `0x80088A54` |
+
+### 62.4 Corrections and notes
+
+- `0x800877A0` `CharselJoinOnStart` is the real entry (it loads state +4, `0x800877A0..0x800877A4`, before
+  the stack adjust). The tools list a second start `0x800877A8` = `addiu sp,sp,-48`, the same function:
+  **no row for `0x800877A8`**. The whole body `0x800877A0..0x80087974` is the Start handler of batch 37.
+  `0x8008B2E8` is data (the cell table), not code.
+- Batch 37 section 2 called `0x800874DC` a "cursor callback" and the grid a "scene A update callback": it
+  is the draw callback of the three grid rows (62.1).
+- Several routines have the entry load hoisted above the `addiu sp` (also `0x80084E20`, `0x8008F160`):
+  `funcs.py` sees two starts there. Only the part that carries the symbol is proposed.
+
+### 62.5 Open questions
+
+- What the 12-entry banner series (sprites 153..176), the 5 level sprites and the 3 pad-icon sprites look
+  like (sprite sheet not decoded here); the level and banner readings are by structure only (?).
+- Whether anything outside the overlay fills the 256 spark records at `0x8008B890`.
+- The role of the compare `rect +48 == rect +40` that picks the small banner series in
+  `CharselDrawCharBanner` (`0x80086BAC`).
+- Cell geometry pair order at `0x8008B2E8` (x / y) is still not checked.

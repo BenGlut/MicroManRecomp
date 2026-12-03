@@ -353,3 +353,98 @@ section 4). Entering it arms the cheat detector (`FrontendUpdate` `0x80087554..0
 7. Screens 232-related sub-screens (`0x8008E294`, `0x8008E2C8`, `0x8008E298`, `0x8008E29C`): exact role in the card sequence.
 8. `SINGLE RACE / TOURNAMENT` (texts 61, 62) and `SELECT MODE` (60) are not created by FRONTEND; they belong to another overlay.
 9. CHARACTER STATS (`0x8008E2A8`) is built with parent `0x8008E2AC` but no item links to it: reached by a callback (?).
+
+## Batch 62: the STR player helpers (INTRO, SCRIPT) and the MEMOIRS screen
+
+Counts after this batch (symbols counted by `funcs.py`): INTRO 12 -> 33 of 40 understood, SCRIPT 10 -> 31
+of 38, MEMOIRS 6 -> 15 of 19. The rest are false starts or data (listed in 62.4). "(?)" = one reading.
+
+### 62.1 The MDEC / VLC layer is Sony libpress, and SCRIPT carries a byte-identical copy
+
+Strings `MDEC_rest:bad option(%d)`, `MDEC_in_sync`, `MDEC_out_sync`, `%s timeout:` (INTRO `0x80084D20..0x80084D6C`)
+and the hardware addresses in the code (MDEC command / status `0x1F801820` / `0x1F801824`, DMA 0 `0x1F801080..88`,
+DMA 1 `0x1F801090..98`, DPCR `0x1F8010F0`, pointer words at `0x80088410..0x80088448`) identify the helper block
+`0x800859A8..0x800861C0` as the libpress decoder. All of it was compared instruction by instruction (addresses
+and big constants normalised) with SCRIPT: all 23 helper pairs have **zero differences**, including the
+113-instruction `StrOpen` body. INTRO's `StrPlay` `0x80085274` has no copy: SCRIPT state 2 builds the stream
+itself. Pairs INTRO / SCRIPT: `0x80084D70` / `0x80087668`, `0x80084F5C` / `0x80087854`,
+`0x80084E20` / `0x80087718`, `0x800855AC` / `0x80088228`, `0x800855B4` / `0x80088230`, `0x800855C4` / `0x80088240`,
+`0x80085604` / `0x80088280`, `0x800859A8` / `0x800884B0`, `0x800859D8` / `0x800884E0`, `0x80085D28` / `0x80088830`,
+`0x80085D5C` / `0x80088864`, `0x80085DD8` / `0x800888E0`, `0x80085DF8` / `0x80088900`, `0x80085E1C` / `0x80088924`,
+`0x80085E40` / `0x80088948`, `0x80085F30` / `0x80088A38`, `0x80085FC0` / `0x80088AC8`, `0x8008604C` / `0x80088B54`,
+`0x800860E0` / `0x80088BE8`, `0x80086174` / `0x80088C7C`, `0x8008618C` / `0x80088C94`; plus StrTick (known).
+
+| INTRO address | Name | Role | Proof |
+|---|---|---|---|
+| `0x80085E40` | `MdecResetMode(mode)` | libpress `MDEC_rest`: 0 = full reset (MDEC control written, DMA 0 / 1 channel registers cleared, then two 32-word tables at `0x80088300`, `0x80088384` pushed through `MdecInStart`), 1 = partial reset, else prints the bad-option string | `0x80085E64..0x80085EBC`, `0x80085EC4..0x80085F10`, `0x80085F14` |
+| `0x80085D28` | `DecDCTReset(mode)` | libpress: mode 0 first calls the kernel table entry `0x80055558` (callback reset (?)), then `MdecResetMode` | `0x80085D34..0x80085D48` |
+| `0x80085D5C` | `DecDCTin(buf, mode)` | mode bit 0 clears / sets bit 27 of the command word, mode bit 1 sets / clears bit 25, then `MdecInStart(buf, low halfword)` | `0x80085D60..0x80085DC0` |
+| `0x80085F30` | `MdecInStart(buf, size)` | `MdecInSync`, DPCR \|= 0x88, MADR = buf + 4, BCR = (size >> 5) << 16 \| 0x20, first word to the MDEC command port, CHCR = 0x01000201 | `0x80085F44..0x80085FA8` |
+| `0x80085DD8` / `0x80085FC0` | `DecDCTout` / `MdecOutStart` | the output side, DMA 1 (CHCR 0x01000200), preceded by `MdecOutSync` | `0x80085FD4..0x80086040` |
+| `0x8008604C` / `0x800860E0` | `MdecInSync` / `MdecOutSync` | poll MDEC status bit 29 / DMA 1 busy bit, `0x100000` tries, then `MdecTimeout(name)` | `0x8008605C..0x80086070`, `0x80086084..0x800860A4` |
+| `0x8008618C` / `0x80086174` | `MdecTimeout` / `MdecStatus` | print `%s timeout:` and dump; read the status register (no caller of `MdecStatus` in the overlay) | `0x8008619C..0x800861A0`, `0x80086178..0x80086184` |
+| `0x80085DF8` / `0x80085E1C` | `DecDCTinCallback` / `DecDCToutCallback` | `DMACallback(0 / 1, func)` through the kernel table word `0x8006A9F8` (`0x800555B8`) | `0x80085E00..0x80085E34` |
+| `0x800859A8` | `DecDCTvlcSize(n)` | sets the output limit word (n * 2, or 0x00FFFFFF for n <= 1), returns the old one | `0x800859B0..0x800859D4` |
+| `0x800859D8` | `DecDCTvlc(bs, buf)` | resumable VLC decoder: lookup tables at `0x80088C50` and `0x80098C50`, escape code `0x7C1F`, end of block `0xFE00`, pads the block to the limit; returns 0 done, 1 = buffer full, state saved by the tail at `0x80085CF4` (a branch target at `0x80085BB4`, not a function) | `0x80085AA8..0x80085CEC`, `0x80085CC4..0x80085CEC` |
+
+### 62.2 The stream layer around it (INTRO names; SCRIPT has the same, prefix `Script`)
+
+Two blocks. **A** = the decode state at `0x80099460` (pointer in `0x80086210`, set by `StrSetCurrent`): +0..+7 rect
+`{x, y, w, h}` of the next slice (w = 16, 24 for depth 3), +8 slice count, +10 **slices left**, +12 frame-finished flag
+(2), +16 size / 2, +20 / +24 the two decode buffers, +28 buffer index (0 / 1), +44 depth mode (3 = 24-bit), +48 / +52
+two display rects. **B** = the file / frame state (pointer in `0x80086214`, block `0x800994A0`): +4 status (1 open, 2
+finished, tested by StrTick), +8 decoded frame number, +12 first and +14 last frame (written by `StrSetFrameRange`).
+
+- `StrOutDmaDone` `0x80084D70`, `StrOutDmaDoneFlip` `0x80084E28` (entry `0x80084E20`): the two **MDEC output DMA
+  completion callbacks** StrPlay installs with `DecDCToutCallback` (`0x80085380`, `0x800853D8`). Each uploads the
+  decoded slice (`0x8004DE84`, rect + buffer), counts +10 down, and either re-arms `DecDCTout` with the next
+  buffer and x += w, or sets +12 = 2 and clears the callback (`DecDCToutCallback(0)`, `0x80084E08`). The Flip
+  variant also toggles +28 each slice (`xori`, `0x80084E9C`) and, at the end, picks the next rect +48 or +52
+  from a display-parity bit (`0x80084F14..0x80084F40`) and calls `0x8005A328` once when the flag `0x80084AA8`
+  is set (what that call is: not identified).
+- `StrOpen` `0x80084F54` (body `0x80084F5C`): builds the state from the rect and the depth (slice count =
+  halfword +56 / 16, width x 3 / 2 for depth 3, +16 = w * h / 2), calls `StrSetFrameRange`, opens the file with
+  `E_8002C408`, primes the first frame with `StrVlcAll` and sets B +4 = 1 (read from the identical SCRIPT copy
+  `0x80087854..0x80087A10`: `0x8008787C`, `0x80087934`, `0x80087940`, `0x80087960`).
+- `StrSetDepth(stream, mode)` `0x800855AC` (StrPlay passes 3, `0x80085368`); `StrSetCurrent(p)` `0x800855B4`;
+  `StrVlcAll` `0x800855C4` = `DecDCTvlc` repeated while it returns 1, used by StrOpen (`0x800850F4`) and StrTick
+  (`0x80085228`); `StrSetFrameRange(first, last)` `0x80085604` stores +12 / +14 (`0x80085620`, `0x8008562C`).
+- Entry layout: the compiler hoists the first load above `addiu sp`: `0x80084E20`, `0x80084F54`, `0x80087718`,
+  `0x8008784C`, `0x8008F160`, `0x800877A0` (CHARSEL) are the real entries and `funcs.py` sees a second start 8 bytes
+  later. The symbols for `StrOpen`, `ScriptStrOpen` stay on the real entry; `IN_80084E28` / `SC_80087720` sit
+  on the second start (rows keep them there, renamed).
+
+### 62.3 MEMOIRS (all addresses MEMOIRS.BIN)
+
+| Address | Role | Proof |
+|---|---|---|
+| `0x80090770` `MemoirsSetup` | builds the screen: the MNG unpack `0x8003C570(0x80068A80, 0x80090FF4)` (`0x80090798`), `MenuScreenCreate` (`0x800907AC`, no title), style table `0x80090FDC` (`0x800907C4`), vertical off (`0x800907D0`), screen callbacks `0x8008F160` and `0x80090104` (`0x800907F4`), five `MenuAddToggle` + `MenuItemSetup(item, draw 0x8008F030, confirm, id)`: ids 1, 0, 2, 3, 4 with confirm `0x800902B8` except id 2 = `0x80090B6C`; cursor on item 3 (`0x80090908`), sound 3, fade in | `0x80090830..0x80090988` |
+| `0x800909AC` `MemoirsUpdate` | overlay update entry (`game-structure.md` row 9): first tick -> setup; then `MenuInput(screen, 0, pressed, held)` with pad 0 unless a fade runs | `0x800909E8..0x80090A28` |
+| `0x80090A44` `MemoirsFrame` | overlay draw entry: `MenuDraw`; when not fading and `OverlayAdvance` returns 1: `MenuDestroy`, `SoundStopAll` (`0x8004630C`), `MngUnload` | `0x80090A58..0x80090AA0` |
+| `0x8008F168` `MemoirsSelect` (entry `0x8008F160`) | screen callback, skipped while the transition byte `0x80090C16` is non-zero: pressed bit **0x2000** on a character entry (`0x80090C10` > 0) whose ending is unlocked (`0x800433D0(entry - 1) == 1`) = sound 6, fade, `ScriptRequest(video = entry, ?, return row 9, 1)` (video number = entry = character + 1, `intro-script.md` 6.1); else pressed bit **0x1000** = sound 8, fade, `OverlayRequest(1)` = FRONTEND. Bits are the raw pad masks (Circle / Triangle in the standard layout) (?) | `0x8008F18C..0x8008F2E0` |
+| `0x8008F030` `MemoirsButtonIcon` | item draw callback: item id 0-4 -> a sprite via the jump table `0x8008EF68`, x = 372 / 400 / 420 / 464 / 484, y 196 (`0x80051F04`); brightness 250 when selected, else 140 on a character entry and 80 on the letter | `0x8008F03C..0x8008F150` |
+| `0x8008FAB0` `MemoirsPortraitDraw` | the right-hand picture column: four 64-pixel strips at x = 360, y = 0 / 64 / 128 / 192 (sprite +504), the portrait of the entry (sprite sheet +1456 + 28 * (entry - 1)? see batch 53) at positions from a per-entry (x, y) table copied to the stack, four decoration sprites with flip modes 0-3 (`sw ...,16(sp)` = 0..3), and a final `RectFill` | `0x8008FD6C..0x800900D0`; geometry numbers not decoded |
+| `0x80090B6C` | confirm callback of item id 2: sound 8, `OverlayRequest(1, 1, 0, 1)` = FRONTEND, fade out | `0x80090BCC..0x80090BF4` |
+| `0x80090AF4` `MemoirsCursorSound` | style-table callback (words `0x80090FDC`, `0x80090FE0`): sound 7 on cursor moves | `0x80090AF4..0x80090B64` |
+| `0x80090AB8` `MemoirsMngIndex` | handler in the MNG block `0x80090FEC`: writes n consecutive record pointers (record size at +8) into the table `0x80091018` and returns the end pointer; which chunk type uses it is not checked (?) | `0x80090AB8..0x80090AF0`, word `0x80090FF0` |
+
+The five items are the on-screen buttons of the journal: ids 1 / 4 = previous / next entry, 0 / 3 = page up /
+down (`MemoirsInput` events, batch 53), 2 = leave; the pad events reach `MemoirsInput` through the menu engine.
+
+### 62.4 Starts that are not functions (no rows)
+
+- INTRO: `0x800859C8` (branch target in `DecDCTvlcSize`), `0x80085CF4` (branch target in `DecDCTvlc`),
+  `0x80084E20` and `0x80084F5C` (the two halves of the hoisted-load entries), `0x80086218` (rule data),
+  `0x80098DE0`, `0x80098DE4` (data). SCRIPT: `0x80087718`, `0x80087854` (halves), `0x800884D0`, `0x800887FC`
+  (branch targets), `0x80088D20` (rule data), `0x80099A18`, `0x80099A1C` (data). MEMOIRS: `0x8008F160`
+  (half), `0x80090608` (the second half of `WordWrapLine`, whose real end is `0x800906C0`), `0x80090C1C`
+  (pointer-table data).
+- `0x80086174` `MdecStatus` has no caller in INTRO or SCRIPT (leftover library function).
+
+### 62.5 Open questions
+
+- `0x80055558` and `0x8005A328` (called by `DecDCTReset` and the flip callback): not identified (a callback
+  reset and a display / vsync call are the guess).
+- Which MNG chunk type `MemoirsMngIndex` indexes (sounds or sprite records), and the geometry tables of
+  `MemoirsPortraitDraw` (data at `0x8008EF98..0x8008EFC8`).
+- Whether the pad bits `0x2000` / `0x1000` in `MemoirsSelect` are Circle / Triangle (raw masks assumed).

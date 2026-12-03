@@ -5710,46 +5710,6 @@ status = "guessed"
 note = "16 instructions; reads a0, a1, a3; calls 0x80088D10"
 
 [[func]]
-pc = 0x800852E0
-name = "CS_800852E0"
-segment = "CHARSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; calls 0x80051ED0; 1 loop(s); reads 0x8008B3B8; writes 0x8008B3CC, 0x8008B3CD, 0x8008B3CE, 0x8008B520"
-
-[[func]]
-pc = 0x800859DC
-name = "CS_800859DC"
-segment = "CHARSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "92 instructions; reads a0, a1; calls 0x80052974 x2, 0x800540D0, 0x800519D4, 0x80051ED0 x2, 0x80053780; reads state+0x4, 0x8008B3B8, 0x8008C840"
-
-[[func]]
-pc = 0x8008605C
-name = "CS_8008605C"
-segment = "CHARSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "83 instructions; reads a0; calls 0x8003419C; reads state+0x4, 0x8008B398, 0x8008B39C, 0x8008B3A4, 0x8008C398"
-
-[[func]]
-pc = 0x80086D1C
-name = "CS_80086D1C"
-segment = "CHARSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "89 instructions; reads a0; calls 0x80051ED0 x2; reads state+0x4, 0x8008B368, 0x8008B3B8, 0x8008C290, 0x8008C398"
-
-[[func]]
 pc = 0x800C22E4
 name = "PR_800C22E4"
 segment = "PRERACE.BIN"
@@ -5998,386 +5958,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "36 instructions; reads a0; 1 loop(s)"
-
-[[func]]
-pc = 0x80084D70
-name = "IN_80084D70"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; calls 0x8004DE84, 0x80085DD8, 0x80085E1C; reads 0x80086210"
-
-[[func]]
-pc = 0x80084E28
-name = "IN_80084E28"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "75 instructions; calls 0x8005A328, 0x8004DE84, 0x80085DD8; reads 0x80086210, 0x80086214; writes 0x80084AA8"
-
-[[func]]
-pc = 0x800855AC
-name = "IN_800855AC"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions; reads a0, a1; stores a0+0x2C"
-
-[[func]]
-pc = 0x800855B4
-name = "IN_800855B4"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "4 instructions; reads a0; writes 0x80086210"
-
-[[func]]
-pc = 0x800855C4
-name = "IN_800855C4"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; calls 0x800859D8 x2; 1 loop(s)"
-
-[[func]]
-pc = 0x80085604
-name = "IN_80085604"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; calls 0x80060988(a0=1,a2=-1); reads 0x80086214"
-
-[[func]]
-pc = 0x800859A8
-name = "IN_800859A8"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; writes 0x800882D0"
-
-[[func]]
-pc = 0x80085D28
-name = "IN_80085D28"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0; calls 0x80055558, 0x80085E40"
-
-[[func]]
-pc = 0x80085D5C
-name = "IN_80085D5C"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a1; calls 0x80085F30; stores a0+0x0"
-
-[[func]]
-pc = 0x80085DD8
-name = "IN_80085DD8"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x80085FC0"
-
-[[func]]
-pc = 0x80085DF8
-name = "IN_80085DF8"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8"
-
-[[func]]
-pc = 0x80085E1C
-name = "IN_80085E1C"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8(a0=1)"
-
-[[func]]
-pc = 0x80085E40
-name = "IN_80085E40"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0; calls 0x80085F30(a1=32,a0=&0x80088300), 0x80085F30(a1=32,a0=&0x80088384), 0x8004D9A0(a0=&0x80084D20); reads 0x80088418, 0x80088424, 0x80088444"
-
-[[func]]
-pc = 0x80085F30
-name = "IN_80085F30"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; calls 0x8008604C; reads 0x80088410, 0x80088414, 0x80088418, 0x80088440, 0x80088448"
-
-[[func]]
-pc = 0x80085FC0
-name = "IN_80085FC0"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls 0x800860E0; reads 0x8008841C, 0x80088420, 0x80088424, 0x80088448"
-
-[[func]]
-pc = 0x8008604C
-name = "IN_8008604C"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x8008618C(a0=&0x80084D3C); 1 loop(s); reads 0x80088444"
-
-[[func]]
-pc = 0x800860E0
-name = "IN_800860E0"
-segment = "INTRO.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x8008618C(a0=&0x80084D4C); 1 loop(s); reads 0x80088424"
-
-[[func]]
-pc = 0x80087668
-name = "SC_80087668"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; calls 0x8004DE84, 0x800888E0, 0x80088924; reads 0x80088D18"
-
-[[func]]
-pc = 0x80087720
-name = "SC_80087720"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "75 instructions; calls 0x8005A328, 0x8004DE84, 0x800888E0; reads 0x80088D18, 0x80088D1C; writes 0x80084AA8"
-
-[[func]]
-pc = 0x80088228
-name = "SC_80088228"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions; reads a0, a1; stores a0+0x2C"
-
-[[func]]
-pc = 0x80088230
-name = "SC_80088230"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "4 instructions; reads a0; writes 0x80088D18"
-
-[[func]]
-pc = 0x80088240
-name = "SC_80088240"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; calls 0x800884E0 x2; 1 loop(s)"
-
-[[func]]
-pc = 0x80088280
-name = "SC_80088280"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; calls 0x80060988(a0=1,a2=-1); reads 0x80088D1C"
-
-[[func]]
-pc = 0x800884B0
-name = "SC_800884B0"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; writes 0x80088F08"
-
-[[func]]
-pc = 0x80088830
-name = "SC_80088830"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0; calls 0x80055558, 0x80088948"
-
-[[func]]
-pc = 0x80088864
-name = "SC_80088864"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a1; calls 0x80088A38; stores a0+0x0"
-
-[[func]]
-pc = 0x800888E0
-name = "SC_800888E0"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x80088AC8"
-
-[[func]]
-pc = 0x80088900
-name = "SC_80088900"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8"
-
-[[func]]
-pc = 0x80088924
-name = "SC_80088924"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800555B8(a0=1)"
-
-[[func]]
-pc = 0x80088948
-name = "SC_80088948"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0; calls 0x80088A38(a1=32,a0=&0x80088F38), 0x80088A38(a1=32,a0=&0x80088FBC), 0x8004D9A0(a0=&0x80087618); reads 0x80089050, 0x8008905C, 0x8008907C"
-
-[[func]]
-pc = 0x80088A38
-name = "SC_80088A38"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; calls 0x80088B54; reads 0x80089048, 0x8008904C, 0x80089050, 0x80089078, 0x80089080"
-
-[[func]]
-pc = 0x80088AC8
-name = "SC_80088AC8"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls 0x80088BE8; reads 0x80089054, 0x80089058, 0x8008905C, 0x80089080"
-
-[[func]]
-pc = 0x80088B54
-name = "SC_80088B54"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x80088C94(a0=&0x80087634); 1 loop(s); reads 0x8008907C"
-
-[[func]]
-pc = 0x80088BE8
-name = "SC_80088BE8"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x80088C94(a0=&0x80087644); 1 loop(s); reads 0x8008905C"
-
-[[func]]
-pc = 0x800909AC
-name = "ME_800909AC"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0, a1; calls 0x8002CF94(a0=9,a1=65535), 0x8002CF94(a0=9), 0x80053540, 0x80090770, 0x8003419C, 0x8006170C; reads 0x80090FD8"
-
-[[func]]
-pc = 0x80090A44
-name = "ME_80090A44"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; calls 0x800629FC, 0x8003419C, 0x800473B0, 0x8006232C, 0x8004630C, 0x8003C804(a0=&0x80090FF4); writes 0x80090FD8"
-
-[[func]]
-pc = 0x80090AB8
-name = "ME_80090AB8"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1, a2; 1 loop(s)"
-
-[[func]]
-pc = 0x80090AF4
-name = "ME_80090AF4"
-segment = "MEMOIRS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; calls SoundPlay(a2=7,a3=128,a0=&0x8009100C); reads state+0x3A9"
 
 [[func]]
 pc = 0x80093AF8
@@ -7190,16 +6770,6 @@ status = "confirmed"
 note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default"
 
 [[func]]
-pc = 0x80084C20
-name = "CharselAssignIds"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "non-team modes: gives each human with +0x34 == 0 the first unused number (role of the number later overwritten by RaceSetup (?))"
-
-[[func]]
 pc = 0x80084DB4
 name = "CharselTeamToId"
 segment = "CHARSEL.BIN"
@@ -7208,16 +6778,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "VS TEAMS: record +0x2C team 0,1,2,3 -> +0x34 team id 1,2,3,4 (0x80084DFC..0x80084E3C)"
-
-[[func]]
-pc = 0x80084E64
-name = "CharselRectStep"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "moves a rect (x,y,w,h) toward its target in a given number of steps; draw helper"
 
 [[func]]
 pc = 0x8008502C
@@ -7230,46 +6790,6 @@ status = "confirmed"
 note = "rebuilds 12-byte table 0x8008B5E0: 1 = may be locked; max 5 distinct characters, 8-11 need CharacterOpen, VS TEAMS max 4 per character (0x80085148, 0x8008529C)"
 
 [[func]]
-pc = 0x80085408
-name = "CharselPanelSlide"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "slides a player panel rect by +-91 and masks to 12 bits"
-
-[[func]]
-pc = 0x800854D8
-name = "CharselDrawPanelFrame"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws a framed panel from a rect"
-
-[[func]]
-pc = 0x80085718
-name = "CharselDrawCell"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws one grid cell frame for a character"
-
-[[func]]
-pc = 0x80086344
-name = "CharselDrawFrame"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws the fixed frames, title and footers of the screen"
-
-[[func]]
 pc = 0x80086774
 name = "CharselDrawGrid"
 segment = "CHARSEL.BIN"
@@ -7278,16 +6798,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "calls CharselBuildAvailable each frame, draws the 12 cells, locked palette when CharacterOpen is false (0x8008679C, 0x8008690C)"
-
-[[func]]
-pc = 0x800874DC
-name = "CharselCursorCallback"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "cursor event: +0x24 = row*4 + column; if state != 0 or CharacterOpen is false the char reverts to +0x28 (0x80087540..0x80087588)"
 
 [[func]]
 pc = 0x800877A0
@@ -7328,16 +6838,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "per-player update on team scene B: cancel -> state 3, counts ready when state 0 (0x800881F0)"
-
-[[func]]
-pc = 0x80088220
-name = "CharselDrawTeamScreen"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws the team screen of VS TEAMS"
 
 [[func]]
 pc = 0x800883DC
@@ -7390,26 +6890,6 @@ status = "confirmed"
 note = "flag != 0 -> next state 1 FRONTEND, else RaceSetup + next state 6 TRACKSEL (0x80089880..0x80089904); callers not found (pointer call (?))"
 
 [[func]]
-pc = 0x80089920
-name = "CharselTeamConfirm"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "if state == 1: sound 7 and state = 0; registered as 2nd callback of the team cells, role inferred (?)"
-
-[[func]]
-pc = 0x800899B8
-name = "CharselSetPanelRects"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "copies 3 rect pairs of a panel layout into the player's draw record"
-
-[[func]]
 pc = 0x80089A50
 name = "CharselCountHumans"
 segment = "CHARSEL.BIN"
@@ -7418,86 +6898,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "0x8008C398 = number of slots with +0x4A != -1, then sets the split-screen panel layout for 1, 2 or 3+ humans (0x80089A90..0x80089AD4)"
-
-[[func]]
-pc = 0x80089E60
-name = "CharselStepBack"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "sound 6, ends the held/split state of the earlier same-pad player, calls PlayerBack, resets ready count and cursor cells"
-
-[[func]]
-pc = 0x8008A040
-name = "CharselDrawPromptBox"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws a prompt frame with two choices"
-
-[[func]]
-pc = 0x8008A280
-name = "CharselDrawPromptText"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws prompt text lines and calls CharselDrawPromptBox"
-
-[[func]]
-pc = 0x8008A464
-name = "CharselPromptCommon"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "shared prompt logic: left/right choice cursor with tick sound 8"
-
-[[func]]
-pc = 0x8008A958
-name = "CharselQuitMenuCallback"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 3 menu: confirm on item 0 calls CharselStepBack (player leaves), item 1 sets state 1 on team screen else 0 (0x8008AA3C..0x8008AA9C)"
-
-[[func]]
-pc = 0x8008ABCC
-name = "CharselAnotherPlayerPrompt"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 4 prompt, text 188: YES joins another player on the same pad (PlayerJoin, +0x4E = 1/2), NO -> state 5 with one human else 2 (0x8008AD0C, 0x8008AE48)"
-
-[[func]]
-pc = 0x8008AEA4
-name = "CharselSplitPrompt"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 6 prompt, text 189: YES joins a player with PlayerJoin(pad,1) (split pad)"
-
-[[func]]
-pc = 0x8008B1C0
-name = "CharselTimeTrialPrompt"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 5 yes/no: sets or clears bit 21 of state +8 then state 2 (0x8008B27C, 0x8008B2C4); bit read by OnePlayerRules"
 
 [[func]]
 pc = 0x80042C24
@@ -8870,7 +8270,7 @@ status = "confirmed"
 note = "(text, flag): framed box (sprite 59) centred horizontally at 0.8 of the height with the text inside"
 
 [[func]]
-pc = 0x80099CE4
+pc = 0x80099CDC
 name = "PickupsDraw"
 segment = "GAME.BIN"
 subsystem = "hud"
@@ -9240,7 +8640,7 @@ status = "confirmed"
 note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md)"
 
 [[func]]
-pc = 0x800C1EC8
+pc = 0x800C1EC0
 name = "PreraceInit"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
@@ -10350,16 +9750,6 @@ status = "confirmed"
 note = "(path, rect*, lastFrame): allocates 3 buffers sized from the rect, sets the MDEC/stream state, calls StrOpen; returns 1 if the STR file opened"
 
 [[func]]
-pc = 0x80084F54
-name = "StrOpen"
-segment = "INTRO.BIN"
-subsystem = "intro"
-level = "described"
-emit = false
-status = "guessed"
-note = "sets frame window (+12, +14) and the destination rect, opens the file with E_8002C408 and waits for the stream; returns 1 if opened"
-
-[[func]]
 pc = 0x80085120
 name = "StrTick"
 segment = "INTRO.BIN"
@@ -10458,16 +9848,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "state 3: first tick OverlayRequest(0x80068A90, 0x80068A94, 0, 1) = back to the caller; then OverlayAdvance and frees SCRIPT.MNG"
-
-[[func]]
-pc = 0x8008784C
-name = "ScriptStrOpen"
-segment = "SCRIPT.BIN"
-subsystem = "intro"
-level = "described"
-emit = false
-status = "guessed"
-note = "same code as INTRO StrOpen"
 
 [[func]]
 pc = 0x80087A18
@@ -11538,46 +10918,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(entry) number of 14-line pages minus one, found by wrapping the text; 2 for the letter; may be one too many when lines are a multiple of 14 (?)"
-
-[[func]]
-pc = 0x8008FAB0
-name = "MemoirsPortraitDraw"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "described"
-emit = false
-status = "guessed"
-note = "portrait and frame sprites of the selected entry (28-byte sprite records at +1456+28*entry, frame parts +420..+504, per-entry x y pairs); layout not decoded"
-
-[[func]]
-pc = 0x8008F030
-name = "MemoirsButtonIcon"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "described"
-emit = false
-status = "guessed"
-note = "button icons by item kind 0-4 at x 372/400/420/464/484 y 196, brightness 250 highlighted else 140 or 80"
-
-[[func]]
-pc = 0x8008F168
-name = "MemoirsSelect"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "described"
-emit = false
-status = "guessed"
-note = "selection handler: sounds 6/8, fade, ScriptRequest with the selected entry (return row 9); conditions not traced"
-
-[[func]]
-pc = 0x80090770
-name = "MemoirsSetup"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "described"
-emit = false
-status = "guessed"
-note = "builds the screen: menu with 5 toggle items sharing the draw and input callbacks, cursor on item 3, fade, sound 3"
 
 [[func]]
 pc = 0x800433D0
@@ -16828,3 +16168,863 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "body of TrackselDraw (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x80084C20
+name = "CharselAssignIds"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "gives every human without one a unique id 1..8 in record +0x34 (colour index of the cursor frame, table 0x8008B2AC); one human: 1 in VS else 0 (0x80084C44..0x80084C74, 0x80084D18..0x80084D7C)"
+
+[[func]]
+pc = 0x80084E64
+name = "CharselRectStep"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect*, n): eases a 4-halfword rect from its start (+0) to its target (+8) over n frames into the displayed rect (+16), counter at +24; first call snaps start to target (0x80084E6C..0x80084FFC)"
+
+[[func]]
+pc = 0x800852E0
+name = "CharselSparksDraw"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "updates and draws 256 ten-byte spark records at 0x8008B890 (gravity on +6, fade by 4 on +8, sprite 190); nothing in the overlay ever spawns one so it stays empty (?) (0x800852F0..0x800853E4)"
+
+[[func]]
+pc = 0x80085408
+name = "CharselPanelWobble"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rand, slot): adds or subtracts 91 (bit 0 of rand) to the two 12-bit phase halfwords +140/+142 of the slot panel record, then wraps them with 0xFFF; the phases index the sine table in CharselDrawPanelFrame (0x80085408..0x800854D4); renamed from CharselPanelSlide, it does not slide anything"
+
+[[func]]
+pc = 0x800854D8
+name = "CharselDrawPanelFrame"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, x, y, width): glow frame around a panel: two sprites (192 and 193) offset by sine of the wobble phases, tinted from table 0x8008B2AC by record +0x34 (0x80085580..0x80085710)"
+
+[[func]]
+pc = 0x80085718
+name = "CharselDrawCell"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, x, y): draws the player cursor frame (sprite 191, stretched by 0x800519D4) on its character cell, slicing the cell width between all players on it (bits of 0x8008B5C0), then the panel frame (0x80085718..0x800859AC)"
+
+[[func]]
+pc = 0x800859DC
+name = "CharselDrawModeTitle"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(xcentre, y): banner with the mode name TextGet(2 + mode) = VS, VS TEAMS, CHALLENGE, TIME-TRIAL: stretched plate (0x800519D4, sprites 186 and 188) sized text width + 20, then DrawText (0x80085A1C..0x80085B20)"
+
+[[func]]
+pc = 0x80085B4C
+name = "CharselHintIconsConfirm"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "button glyphs left of the CONFIRM hint: scans the humans by pad-share value +0x3C (0, 1, 2) and draws sprites 214 / 216 / 217 for the kinds present (0x80085BA8..0x80085CC0)"
+
+[[func]]
+pc = 0x80085CE4
+name = "CharselHintIconsQuit"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same scan as CharselHintIconsConfirm for the QUIT hint, sprites 215 / 225 / 226 (0x80085D3C..0x80085E54)"
+
+[[func]]
+pc = 0x80085E7C
+name = "CharselDrawHint"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y, kind, colour): one footer hint line: 0 = START - JOIN GAME (text 218), 1 = SELECT - SPLIT CONTROLLER (220), 2 = icons + CONFIRM (233), 3 = icons + QUIT (150) (0x80085EA8..0x80086030)"
+
+[[func]]
+pc = 0x8008605C
+name = "CharselHintApplies"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(kind): true when that hint is useful now: 0 = JOIN (mode 0 or 3, or mode 1 on the team scene, no prompt open, under 8 humans, no fade), 1 = SPLIT (mode 0 or 1 on the team scene), 2 and 3 always (0x80086074..0x80086194)"
+
+[[func]]
+pc = 0x800861A8
+name = "CharselDrawHintCycle"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "footer hint line: every 3000 ms (ClockNow) advances to the next applicable hint kind 0..3 and cross-fades the old and new colour bytes in steps of 15 (0x800861F8..0x80086320)"
+
+[[func]]
+pc = 0x80086344
+name = "CharselDrawFrame"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "static furniture of the grid screen: outline rects (0x8002CCDC), four border strips (0x80051738), plates, the hint line, the mode title (y 25), then the sparks (0x80086344..0x80086744)"
+
+[[func]]
+pc = 0x80086B68
+name = "CharselDrawCharBanner"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws, for the player current character (+0x24), one of two 12-sprite series (128 x 16 from sprite 153, or 80 x 10 from sprite 165 with 3+ humans) at the panel (0x80086B68..0x80086D18); that they are name banners is not checked (?)"
+
+[[func]]
+pc = 0x80086D1C
+name = "CharselDrawLevelBadge"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "two sprites chosen by the player record +0x50 (level 0-4) from tables 0x8008B344 / 0x8008B350 at the panel; skipped in mode 3 with 2+ humans (0x80086D44..0x80086E78); what they look like not seen (?)"
+
+[[func]]
+pc = 0x80086E80
+name = "CharselDrawPadIcon"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "two sprites at the panel for the controller; offsets chosen by E_8002E720(pad) == 1 (shift -11) and by pad-share value +0x3C (0 / 1 / 2 -> 137 / 135 / 136) (0x80086EC8..0x80087044); which glyph they show not seen (?)"
+
+[[func]]
+pc = 0x80087048
+name = "CharselDrawPortLabel"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws the controller port label of the player (string of PadLabel 0x800416E0: 1-A .. 2-D) as glyph sprites 144.. through a jump table, then an underline RectFill (0x8008707C..0x800872C8)"
+
+[[func]]
+pc = 0x800872CC
+name = "CharselDrawPlayerFrame"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws the animated cursor rectangle of the player (displayed rect +16..22, 0x80048D48 quad); an unavailable character (table 0x8008B5E0 == 0) gets another sprite (0x800873D4..0x800874D4); exact look not seen (?)"
+
+[[func]]
+pc = 0x800874DC
+name = "CharselCursorCallback"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "is the DRAW callback (item +0x18) of the 3 kind-5 grid rows (registered 0x80088A54 via MenuItemSetup, row = item id): sets char = row * 4 + column, lock snap-back, tick sound, eases 4 rects (0x800876CC..0x800876FC), draws the five per-player parts (0x80087724..0x80087748) and marks the cell bit"
+
+[[func]]
+pc = 0x80088220
+name = "CharselDrawTeamScreen"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "team scene: panel frames of every human under its team slot (team +0x2C, width 72), then the 4 team banners sprites 221.. at table 0x8008B2E8+4 (0x80088254..0x800883AC)"
+
+[[func]]
+pc = 0x80089920
+name = "CharselTeamConfirm"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "2nd callback of the team cells: when state +0x38 == 1 plays sound 7 and sets state 0 (0x80089944..0x800899A0)"
+
+[[func]]
+pc = 0x800899B8
+name = "CharselSetPanelRects"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, k): sets the target x, y of three rects (+8, +36, +92) of the 148-byte panel record from three 8-entry tables at 0x8008B29C / 0x8008B2BC / 0x8008B2DC (0x800899EC..0x80089A4C)"
+
+[[func]]
+pc = 0x80089E60
+name = "CharselStepBack"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "QUIT of a locked-out player: sound 6, PlayerBack (0x800414D8), clears the ready count 0x8008C848, re-places the cursor of every remaining slot (MenuSetCursor) (0x80089ED0..0x8008A01C)"
+
+[[func]]
+pc = 0x8008A040
+name = "CharselDrawPromptBox"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect*): draws the pop-up box: 4 corner sprites, 4 edge strips (0x800519D4), translucent fill (E_8002CC6C) and two 0x80051738 bars (0x8008A040..0x8008A27C)"
+
+[[func]]
+pc = 0x8008A280
+name = "CharselDrawPromptPanel"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "sizes the pop-up from the widest of up to 3 lines + 16, 48 high, places it above the owner panel (or screen centre) and calls CharselDrawPromptBox; renamed from CharselDrawPromptText, it draws no text (0x8008A2AC..0x8008A438)"
+
+[[func]]
+pc = 0x8008A464
+name = "CharselPromptCommon"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "shared body of the 4 prompt item callbacks: Up / Down (pressed 0x10 / 0x40) move the cursor with sound 8, lays out the box (CharselDrawPromptPanel), draws the title line (screen +4) and the item text (item +0) with DrawText and a mark (0x8002C824) for the selected item (0x8008A4B0..0x8008A950)"
+
+[[func]]
+pc = 0x8008A958
+name = "CharselQuitMenuCallback"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "QUIT / CONTINUE item callback: Cross (0x4000) plays 7; item 0 = QUIT -> CharselStepBack, item 1 = CONTINUE -> state 1 on scene B else 0; empty slot arms the CANCELLED timer clock + 1000 (0x8008A9BC..0x8008AAD4)"
+
+[[func]]
+pc = 0x8008ABCC
+name = "CharselAnotherPlayerPrompt"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "text 188 with the pad label: YES adds a player on the same pad (PlayerJoin, new record +0x4E = 2, old = 1, humans + 1, panel re-seeded), NO state 5 with one human else 2 (0x8008AC8C..0x8008AE70)"
+
+[[func]]
+pc = 0x8008AEA4
+name = "CharselSplitPrompt"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "text 189 SPLIT CONTROLLER: YES creates the second player on the pad (PlayerJoin(pad, 1), pad share 1 / 2), NO returns; prompt owner reset to -1 (0x8008AEA4..0x8008B1BC)"
+
+[[func]]
+pc = 0x8008B1C0
+name = "CharselTimeTrialPrompt"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-human Time-Trial yes / no: Cross plays 7, YES sets bit 21 of state +8, NO clears it, then the player goes to state 2 and the prompt owner is reset (0x8008B1FC..0x8008B2C4)"
+
+[[func]]
+pc = 0x80084D70
+name = "StrOutDmaDone"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC output DMA completion callback #1 (installed by StrPlay 0x80085380): uploads the slice (0x8004DE84), slices left -1 (+10); more: DecDCTout of the next buffer and x += w; last: status +12 = 2 and DecDCToutCallback(0)"
+
+[[func]]
+pc = 0x80084E20
+name = "StrOutDmaDoneFlip"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MDEC output DMA completion callback #2 (installed 0x800853D8): same as #1 plus the double-buffer flip (+28 ^= 1); real entry is the hoisted load at 0x80084E20; at the end picks the next rect +48 or +52 by a display-parity bit"
+
+[[func]]
+pc = 0x80084F54
+name = "StrOpen"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the stream state (slice count = halfword +56 / 16 into +8 and +10, width x 3 / 2 when depth is 3, +16 = w * h / 2), sets the frame range, opens the file (E_8002C408) and primes the first frame (StrVlcAll); body at 0x80084F5C, entry is the hoisted load at 0x80084F54"
+
+[[func]]
+pc = 0x800855AC
+name = "StrSetDepth"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(stream, mode): stores mode at stream +44; 3 = 24-bit (StrPlay passes 3 at 0x80085368), checked in StrOpen"
+
+[[func]]
+pc = 0x800855B4
+name = "StrSetCurrent"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stores the stream state pointer into 0x80086210, read by both DMA callbacks; returns the old pointer"
+
+[[func]]
+pc = 0x800855C4
+name = "StrVlcAll"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "runs DecDCTvlc on (bs, buf) and keeps resuming it (0, 0) while it returns 1: decodes one whole frame; called by StrOpen 0x800850F4 and StrTick 0x80085228"
+
+[[func]]
+pc = 0x80085604
+name = "StrSetFrameRange"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(first, last): stores them at stream +12 / +14 and calls 0x80060988(1, first, -1); the last value is the frame limit of the movie table"
+
+[[func]]
+pc = 0x800859A8
+name = "DecDCTvlcSize"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress: sets the VLC output limit word (size * 2, or 0x00FFFFFF when size <= 1) and returns the old value (0x800859A8..0x800859D4)"
+
+[[func]]
+pc = 0x800859D8
+name = "DecDCTvlc"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress resumable MPEG VLC decoder: lookup tables at 0x80088C50 and 0x80098C50, end-of-block 0xFE00, escape 0x7C1F; returns 0 when finished, 1 with the state saved at 0x80085CF4 (a branch target in this function) to resume (0x800859D8..0x80085CF0)"
+
+[[func]]
+pc = 0x80085D28
+name = "DecDCTReset"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress: mode 0 first calls the kernel table entry 0x80055558, then MdecResetMode(mode)"
+
+[[func]]
+pc = 0x80085D5C
+name = "DecDCTin"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress (buf, mode): sets bit 27 / bit 25 of the command word by mode bits 0 / 1 and starts MdecInStart(buf, size from the low halfword)"
+
+[[func]]
+pc = 0x80085DD8
+name = "DecDCTout"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress (buf, size): thin wrapper of MdecOutStart"
+
+[[func]]
+pc = 0x80085DF8
+name = "DecDCTinCallback"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress: DMACallback(0, func) through the kernel table 0x800555B8 (DMA channel 0 = MDEC in)"
+
+[[func]]
+pc = 0x80085E1C
+name = "DecDCToutCallback"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress: DMACallback(1, func) (DMA channel 1 = MDEC out); StrPlay installs the two StrOutDmaDone callbacks with it"
+
+[[func]]
+pc = 0x80085E40
+name = "MdecResetMode"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "libpress MDEC_rest(mode): 0 = full reset (MDEC control 0x1F801820 / 0x1F801824, DMA 0 and 1 cleared, two 32-word quant tables loaded through MdecInStart), 1 = partial, else prints the MDEC_rest bad option string"
+
+[[func]]
+pc = 0x80085F30
+name = "MdecInStart"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(buf, size): waits MdecInSync, sets DPCR bits, MADR = buf + 4, BCR = (size >> 5) << 16 | 0x20, first word to the MDEC command port, CHCR 0x01000201 (DMA 0 registers 0x1F801080..0x1F801088)"
+
+[[func]]
+pc = 0x80085FC0
+name = "MdecOutStart"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(buf, size): waits MdecOutSync then arms DMA 1 (registers 0x1F801090..0x1F801098, CHCR 0x01000200)"
+
+[[func]]
+pc = 0x8008604C
+name = "MdecInSync"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits for bit 29 of the MDEC status (0x1F801824) to clear, 0x100000 tries, then MdecTimeout(MDEC_in_sync string)"
+
+[[func]]
+pc = 0x800860E0
+name = "MdecOutSync"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits for the DMA 1 busy bit (0x1F801098), 0x100000 tries, then MdecTimeout(MDEC_out_sync string)"
+
+[[func]]
+pc = 0x80086174
+name = "MdecStatus"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns the MDEC status register (word read through the pointer 0x80088444 = 0x1F801824); no caller in the overlay"
+
+[[func]]
+pc = 0x8008618C
+name = "MdecTimeout"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "prints the percent-s timeout line (0x8004D9A0) for the sync that failed, then dumps registers"
+
+[[func]]
+pc = 0x80087668
+name = "ScriptStrOutDmaDone"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical code to StrOutDmaDone (INTRO 0x80084D70, 44 instructions compared one by one)"
+
+[[func]]
+pc = 0x80087718
+name = "ScriptStrOutDmaDoneFlip"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to StrOutDmaDoneFlip (INTRO 0x80084E28); real entry is the hoisted load at 0x80087718"
+
+[[func]]
+pc = 0x8008784C
+name = "ScriptStrOpen"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same stream-state set-up as INTRO StrOpen; body at 0x80087854 (113 instructions, frame 40 instead of 80), entry is the hoisted load at 0x8008784C"
+
+[[func]]
+pc = 0x80088228
+name = "ScriptStrSetDepth"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to StrSetDepth (INTRO 0x800855AC)"
+
+[[func]]
+pc = 0x80088230
+name = "ScriptStrSetCurrent"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to StrSetCurrent (INTRO 0x800855B4); pointer word 0x80088D18"
+
+[[func]]
+pc = 0x80088240
+name = "ScriptStrVlcAll"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to StrVlcAll (INTRO 0x800855C4)"
+
+[[func]]
+pc = 0x80088280
+name = "ScriptStrSetFrameRange"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to StrSetFrameRange (INTRO 0x80085604)"
+
+[[func]]
+pc = 0x800884B0
+name = "ScriptDecDCTvlcSize"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTvlcSize (INTRO 0x800859A8)"
+
+[[func]]
+pc = 0x800884E0
+name = "ScriptDecDCTvlc"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTvlc (INTRO 0x800859D8, 199 instructions compared one by one)"
+
+[[func]]
+pc = 0x80088830
+name = "ScriptDecDCTReset"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTReset (INTRO 0x80085D28)"
+
+[[func]]
+pc = 0x80088864
+name = "ScriptDecDCTin"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTin (INTRO 0x80085D5C)"
+
+[[func]]
+pc = 0x800888E0
+name = "ScriptDecDCTout"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTout (INTRO 0x80085DD8)"
+
+[[func]]
+pc = 0x80088900
+name = "ScriptDecDCTinCallback"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCTinCallback (INTRO 0x80085DF8)"
+
+[[func]]
+pc = 0x80088924
+name = "ScriptDecDCToutCallback"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to DecDCToutCallback (INTRO 0x80085E1C)"
+
+[[func]]
+pc = 0x80088948
+name = "ScriptMdecResetMode"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecResetMode (INTRO 0x80085E40)"
+
+[[func]]
+pc = 0x80088A38
+name = "ScriptMdecInStart"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecInStart (INTRO 0x80085F30)"
+
+[[func]]
+pc = 0x80088AC8
+name = "ScriptMdecOutStart"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecOutStart (INTRO 0x80085FC0)"
+
+[[func]]
+pc = 0x80088B54
+name = "ScriptMdecInSync"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecInSync (INTRO 0x8008604C)"
+
+[[func]]
+pc = 0x80088BE8
+name = "ScriptMdecOutSync"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecOutSync (INTRO 0x800860E0)"
+
+[[func]]
+pc = 0x80088C7C
+name = "ScriptMdecStatus"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecStatus (INTRO 0x80086174)"
+
+[[func]]
+pc = 0x80088C94
+name = "ScriptMdecTimeout"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "identical to MdecTimeout (INTRO 0x8008618C)"
+
+[[func]]
+pc = 0x8008F030
+name = "MemoirsButtonIcon"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw callback of the 5 items: sprite chosen by item id 0-4 through a jump table (x 372 / 400 / 420 / 464 / 484, y 196), brightness 250 selected, else 140 (entry > 0) or 80 (letter) (0x8008F050..0x8008F150)"
+
+[[func]]
+pc = 0x8008F160
+name = "MemoirsSelect"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "screen callback, entry at the hoisted load 0x8008F160: outside a fade, pad bit 0x2000 on a character entry whose ending is unlocked (0x800433D0) = ScriptRequest(entry, return row 9); bit 0x1000 = sound 8, fade, OverlayRequest(1) back to FRONTEND (0x8008F18C..0x8008F2E0)"
+
+[[func]]
+pc = 0x8008FAB0
+name = "MemoirsPortraitDraw"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "right-hand picture column: four 64-pixel strips at x = 360, the portrait of the entry (sprite sheet + 1456 + 28 x entry), four mirrored decoration sprites at per-entry positions and a RectFill (0x8008FD6C..0x800900D0); geometry values not decoded"
+
+[[func]]
+pc = 0x80090770
+name = "MemoirsSetup"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the screen: loads MEMOIRS.MNG (MNG unpack 0x8003C570), MenuScreenCreate, style 0x80090FDC, callbacks (0x8008F160, 0x80090104), 5 toggle items ids 1, 0, 2, 3, 4 (id 2 = exit 0x80090B6C, others MemoirsInput 0x800902B8), cursor on item 3, sound 3, fade in (0x80090788..0x80090988)"
+
+[[func]]
+pc = 0x800909AC
+name = "MemoirsUpdate"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "overlay update entry (game-structure row 9): first tick calls MemoirsSetup, then feeds pad 0 pressed and held bits to MenuInput(screen) unless a fade runs (0x800909E8..0x80090A28)"
+
+[[func]]
+pc = 0x80090A44
+name = "MemoirsFrame"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "overlay draw entry (game-structure row 9): MenuDraw; when no fade and OverlayAdvance returns 1 destroys the screen, calls SoundStopAll (0x8004630C) and MngUnload (0x80090A58..0x80090AA0)"
+
+[[func]]
+pc = 0x80090AB8
+name = "MemoirsMngIndex"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "guessed"
+note = "MNG chunk handler in the block 0x80090FEC: stores n consecutive record pointers (size at +8) into the table 0x80091018 and returns the end pointer (0x80090AB8..0x80090AF0); which chunk type is it for not checked (?)"
+
+[[func]]
+pc = 0x80090AF4
+name = "MemoirsCursorSound"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "style callback (words 0x80090FDC / 0x80090FE0): SoundPlay 7 on cursor movement"
+
+[[func]]
+pc = 0x80090B6C
+name = "MemoirsExit"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm callback of item id 2: sound 8, OverlayRequest(1 = FRONTEND), fade out (0x80090BCC..0x80090BF4)"
+
+[[func]]
+pc = 0x80099CE4
+name = "PickupsDrawBody"
+segment = "GAME.BIN"
+subsystem = "hud"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PickupsDraw (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x800C1EC8
+name = "PreraceInitBody"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PreraceInit (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x80084E28
+name = "StrOutDmaDoneFlipBody"
+segment = "INTRO.BIN"
+subsystem = "intro"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of StrOutDmaDoneFlip (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x80087720
+name = "ScriptStrOutDmaDoneFlipBody"
+segment = "SCRIPT.BIN"
+subsystem = "intro"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of ScriptStrOutDmaDoneFlip (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x8008F168
+name = "MemoirsSelectBody"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of MemoirsSelect (its entry is 2 instructions earlier, before the stack frame)"
