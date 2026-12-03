@@ -51,26 +51,6 @@ status = "guessed"
 note = "segment / edge intersection"
 
 [[func]]
-pc = 0x80022410
-name = "CameraPresetUpdate"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices"
-
-[[func]]
-pc = 0x800228F4
-name = "CameraPresetSetTarget"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "set preset target position/angles and blend time (presets at 0x800700B0)"
-
-[[func]]
 pc = 0x80023668
 name = "CameraZoneSetCurrent"
 segment = "EXE"
@@ -1253,25 +1233,6 @@ status = "confirmed"
 note = "() -> current preset [0x8006FFAC]"
 
 [[func]]
-pc = 0x8002334C
-name = "CameraPresetSelect"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(preset, blend ms): stores the preset, cut flag when blend is 0, blend time of the 8 blended values"
-
-[[func]]
-pc = 0x8002315C
-name = "CameraPresetSetTargetPos"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS"
-[[func]]
 pc = 0x800B497C
 name = "RacerItemEnd"
 segment = "GAME.BIN"
@@ -1478,16 +1439,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(v) sets 3 s32 to 0"
-
-[[func]]
-pc = 0x80028790
-name = "GameStateWord"
-segment = "EXE"
-subsystem = "engine"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "returns the game state word [0x80065A10] (circuit, mode, players: content-tables.md)"
 
 [[func]]
 pc = 0x8001A950
@@ -3298,16 +3249,6 @@ status = "guessed"
 note = "51 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2=0, a0+0x4=0, a0+0x6=0, a0+0x8, a0+0xA=0, a0+0xC=0, a0+0xE=0, a0+0x10, a0+0x14=0"
 
 [[func]]
-pc = 0x8001AC6C
-name = "E_8001AC6C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "3 instructions"
-
-[[func]]
 pc = 0x8001B1B0
 name = "E_8001B1B0"
 segment = "EXE"
@@ -3388,46 +3329,6 @@ status = "guessed"
 note = "47 instructions; reads a0, a1, a2"
 
 [[func]]
-pc = 0x80021C30
-name = "E_80021C30"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "86 instructions; reads a0, a1; calls FixMul x4, FixDiv x2; reads 0x8006FFB1, 0x80070098; stores a0+0x0=0, a0+0x18=0, a0+0x4, a0+0x10=0, a0+0x14=0, a0+0x8, a0+0xC"
-
-[[func]]
-pc = 0x80022AF0
-name = "E_80022AF0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "79 instructions; reads a0, a1, a2; calls CameraPresetSetTarget; reads state+0x4; writes 0x8006FFC8, 0x8006FFE4, 0x80070000, 0x8007001C, 0x80070038"
-
-[[func]]
-pc = 0x800230F4
-name = "E_800230F4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "26 instructions; reads a0, a1, a2; writes 0x8006FFC8, 0x8006FFE4"
-
-[[func]]
-pc = 0x80023220
-name = "E_80023220"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "71 instructions; reads a0, a1, a2; reads state+0x4; writes 0x80070000, 0x8007001C, 0x80070038"
-
-[[func]]
 pc = 0x800233CC
 name = "E_800233CC"
 segment = "EXE"
@@ -3436,46 +3337,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "25 instructions; reads a0; calls VecLength(a1=&0x800702C0); reads 0x800702D4, 0x800702D8, 0x800702DC"
-
-[[func]]
-pc = 0x80023430
-name = "E_80023430"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; reads a0; reads 0x800702C4, 0x800702CA, 0x800702D0; stores a0+0x0, a0+0x4, a0+0x8"
-
-[[func]]
-pc = 0x80023498
-name = "E_80023498"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0; reads camera preset; stores a0+0x3, a0+0x0"
-
-[[func]]
-pc = 0x800234D4
-name = "E_800234D4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0, a1; calls FixDiv(a2=16384), GameStateWord(a0=&0x80079258,a2=&0x80064C5C); reads 0x80076140, 0x80079258, 0x8007925A; writes 0x80064C5C, 0x80064C60, 0x8006FFB0"
-
-[[func]]
-pc = 0x80023598
-name = "E_80023598"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; 1 loop(s); writes 0x8006FFB8, 0x8006FFBC, 0x8006FFC0, 0x8006FFC4, 0x8006FFC8, 0x8006FFCC, 0x8006FFD0, 0x8006FFD4 ..."
 
 [[func]]
 pc = 0x80023870
@@ -3688,36 +3549,6 @@ status = "guessed"
 note = "9 instructions; reads a0, a1; stores a0+0x38"
 
 [[func]]
-pc = 0x800252AC
-name = "E_800252AC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; 2 loop(s)"
-
-[[func]]
-pc = 0x80025328
-name = "E_80025328"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0; 1 loop(s)"
-
-[[func]]
-pc = 0x800253A4
-name = "E_800253A4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a0, a1, a2; stores a2+0x4=-1, a2+0x8, a2+0x0"
-
-[[func]]
 pc = 0x80025D8C
 name = "E_80025D8C"
 segment = "EXE"
@@ -3878,26 +3709,6 @@ status = "guessed"
 note = "34 instructions; reads a0; 1 loop(s); writes 0x80075070"
 
 [[func]]
-pc = 0x800282C0
-name = "E_800282C0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8007613C"
-
-[[func]]
-pc = 0x80028320
-name = "E_80028320"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x80076118"
-
-[[func]]
 pc = 0x80028380
 name = "E_80028380"
 segment = "EXE"
@@ -3906,16 +3717,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "22 instructions; 2 loop(s); writes 0x80076114, 0x80076118, 0x80076138, 0x8007613C"
-
-[[func]]
-pc = 0x800283D8
-name = "E_800283D8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0, a1, a2; stores a1+0x8=-1, a1+0xC, a1+0x0, a1+0x4=1"
 
 [[func]]
 pc = 0x800283F4
@@ -3956,16 +3757,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "43 instructions; reads a0, a2; calls 0x8001AC78, 0x80049EC8 x2, FixMul x2, Sqrt; stores a2+0x4, a2+0x0, a2+0x2=0"
-
-[[func]]
-pc = 0x800285B4
-name = "E_800285B4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0, a2; calls 0x8001AC6C, 0x8001AC6C(a3=32)"
 
 [[func]]
 pc = 0x8002864C
@@ -7038,36 +6829,6 @@ status = "guessed"
 note = "41 instructions; reads a0, a1, a2; calls PadAction(a1=14,a2=1), PadAction(a1=15,a2=1); stores a2+0x0, a1+0x0"
 
 [[func]]
-pc = 0x800B86C4
-name = "G_800B86C4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0; calls ObjectAlloc(a0=13,a1=176), 0x800253A4(a0=12), FixDiv(a1=30), 0x800B8798; writes 0x800702E0"
-
-[[func]]
-pc = 0x800B8798
-name = "G_800B8798"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "42 instructions; reads a0; calls CameraPresetGet, CameraPresetSelect, 0x800283D8; stores a0+0xA8=500, a0+0xAC"
-
-[[func]]
-pc = 0x800B8840
-name = "G_800B8840"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; calls 0x800285B4, CameraPresetSetTarget(a0=7,a1=500,a2=&0x80068D3C), CameraPresetSetTargetPos(a0=7,a1=500,a2=&0x80068D3C)"
-
-[[func]]
 pc = 0x800B8940
 name = "G_800B8940"
 segment = "GAME.BIN"
@@ -9626,26 +9387,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(context) true when no lower slot is in the same state as the slot being run: work done once for all racers in a state (music, start sound)"
-
-[[func]]
-pc = 0x80023674
-name = "CameraShake"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(duration, amplitude x, amplitude y) camera state: s8 amplitudes at 0x8007009C / 0x8007009D, duration 0x800700A4, elapsed 0x800700A0 = 0"
-
-[[func]]
-pc = 0x80023628
-name = "CameraMatrixSet"
-segment = "EXE"
-subsystem = "camera"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(matrix or 0 for the camera 0x800702A0) loads into the GTE the matrix times the diagonal scale at 0x80064C5C (0x8001A9A0, then GteSetMatrix): the per-axis screen scale is applied here"
 
 [[func]]
 pc = 0x80030DF0
@@ -14246,3 +13987,373 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "confirm of the SELECT LANGUAGE items (also the idle timeout): sound, OptionsToWidgets, load sequence 0x8008E284 = 1, next screen = the memory card load prompt 0x8008E2C0"
+
+[[func]]
+pc = 0x80021C30
+name = "CameraBlendSlotStep"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "steps one 28-byte blend slot (accel, vel, value, target, pending ms, mid time, end time); snaps on cut flag or end time, accelerates to the mid time then brakes onto the target; 4 fraction bits"
+
+[[func]]
+pc = 0x80021D88
+name = "CameraBlendUpdate"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame: loads the 8 blend slots (OFX, OFY, target x y z, distance, height, yaw) from a preset record, starts pending blends, steps them, builds pose 0x800702C0 and its inverse 0x800702A0"
+
+[[func]]
+pc = 0x800219D4
+name = "CameraPoseBuild"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MATRIX Rz(yaw)*Rx(pitch) with pitch = atan2(distance, height) and position = target - (d sin yaw, d cos yaw, height) from a {target, distance, height, yaw} struct"
+
+[[func]]
+pc = 0x800491B8
+name = "MatrixInverse"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "3x3 inverse by cofactors and determinant (FixReciprocal) plus translation -R^-1 t; builds the view matrix 0x800702A0 from the camera pose 0x800702C0"
+
+[[func]]
+pc = 0x80049EC8
+name = "Atan2"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "table atan2, 4096 per turn: angle from the +a1 axis toward +a0 (a0 = x, a1 = y); 0 for (0, +y), 1024 for (+x, 0), 2048 for (0, -y)"
+
+[[func]]
+pc = 0x800228F4
+name = "CameraPresetSetTarget"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(preset, blend_ms, angles s16[3], vector s32[3]): preset 0 pitch mode (40 sin/cos), 1 8 11 yaw only, 2-6 and 9 distance=v[1] height=v[2] yaw=a[2], 7 and 10 vector = target - camera; sets slot durations only for changed values"
+
+[[func]]
+pc = 0x8002315C
+name = "CameraPresetSetTargetPos"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(preset, blend_ms, pos s32[3]) writes record +0 +4 +8 and the x y z slot durations; z uses 300 ms for preset 6 when the mode word bits 6-8 are 2 or more and blend is not 0"
+
+[[func]]
+pc = 0x8002334C
+name = "CameraPresetSelect"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "sets 0x8006FFAC = preset, cut flag 0x8006FFB1 = (blend == 0) and the pending duration of all 8 slots = blend; no caller selects presets 0 1 2 3 4 10"
+
+[[func]]
+pc = 0x80022410
+name = "CameraPresetUpdate"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame: orbit for presets 1 and 11, zone camera for 6 and 9 (distance a, height b, yaw 2048-yaw, 2400 ms), blend, copy of the view pair to 0x80070260/0x80070280 (record 0 for presets 1-3), OFX/OFY = slots + shake"
+
+[[func]]
+pc = 0x80023628
+name = "CameraMatrixSet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "loads into the GTE the matrix a0 (0 = 0x800702A0) left-multiplied by diag(scale vector 0x80064C5C), i.e. screen-space scaling of camera x and y"
+
+[[func]]
+pc = 0x80023674
+name = "CameraShake"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(duration ms, ax, ay): signed-byte amplitudes 0x8007009C/9D, duration 0x800700A4; applied as a decaying (quadratic) pixel jitter of OFX/OFY in CameraPresetUpdate, never moves the 3-D camera"
+
+[[func]]
+pc = 0x80022C2C
+name = "CameraInit"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the slots, loads the 12 preset records from the EXE tables 0x80064C68/0x80064CF8/0x80064D88, every record centre = (w/2, h/2), preset 0, cut flag, computes scale vector and calls ProjectionSetup; called by PreraceInit"
+
+[[func]]
+pc = 0x800234D4
+name = "CameraSetAspect"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(wide, aussie): V0 = (w/h)*2304 wide or *3072 normal, V1 = 4096, both negated unless aussie (FeatureOn(8)); stores wide at 0x8006FFB0 and calls ProjectionSetup; wide = option byte state+0x3AE (0x80065DBA)"
+
+[[func]]
+pc = 0x80028790
+name = "ProjectionSetup"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "RENAMED from GameStateWord (it runs to 0x80028C44 with args a0 = size pointer 0x80079258, a1 = H, 6 callers): GteSetProjection(w/2, h/2, H), stores H at 0x80076140, builds the cull frustum rays 0x80076164/0x80076184 divided by the scale vector"
+
+[[func]]
+pc = 0x8001AC00
+name = "GteSetProjection"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "ctc2 H(c2r26) = a2 then falls into GteSetScreenOffset: OFX = a0<<16, OFY = a1<<16; the only place H is set (boot H=512)"
+
+[[func]]
+pc = 0x80023598
+name = "CameraScreenCentreSet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y) sets the screen centre of all 12 preset records and of blend slots 0 and 1 at once, no blend"
+
+[[func]]
+pc = 0x800230F4
+name = "CameraPresetSetScreenOffset"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(preset, blend_ms, s16[2]) writes record +32/+34 (screen centre) with the slot 0/1 durations"
+
+[[func]]
+pc = 0x80023220
+name = "CameraPresetMoveTarget"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(preset, blend_ms, delta s32[3]) target += delta with the same 300 ms rule for preset 6 z"
+
+[[func]]
+pc = 0x80022AF0
+name = "CameraPresetCopy"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(dst, src, blend) copies screen centre, target and the angle/vector inputs of preset src to dst through CameraPresetSetTarget; no caller found"
+
+[[func]]
+pc = 0x80021928
+name = "CameraPresetCycle"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "next preset (skips 7 and 10), 1000 ms blend, cut into 4; no caller and no pointer found (dead debug code)"
+
+[[func]]
+pc = 0x80023498
+name = "CameraPresetScreenOffsetGet"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns the current preset record's +32/+34 (screen centre x, y) as one word; caller CameraSwingToZone"
+
+[[func]]
+pc = 0x80023430
+name = "CameraZAxisGet"
+segment = "EXE"
+subsystem = "camera"
+level = "described"
+emit = false
+status = "guessed"
+note = "copies the third column (+4, +10, +16) of 0x800702C0 to s32[3]: camera z axis in world space (?); caller RacerVsVolumes"
+
+[[func]]
+pc = 0x800280CC
+name = "PathAdvance"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(state, delta, end mode, stride mode): moves the 20.12 position by +-delta, end mode 0 clamp 1 wrap 2-3 bounce, ORs the u16 tags of crossed keys and 0x8000 at an end"
+
+[[func]]
+pc = 0x8001AC78
+name = "PathEval"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(state, out pos s32[3], out deriv s32[3]) cubic segment of a 36-byte key: P0 + V8*s + V24*s^2 + V16*s^3/16, s = fraction in 1/1024; the derivative output is not checked"
+
+[[func]]
+pc = 0x8001AC6C
+name = "PathEvalDual"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same as PathEval for 68-byte keys, a3 = byte offset of the curve in the key (0 position, 32 look-at)"
+
+[[func]]
+pc = 0x800285B4
+name = "PathEvalPair"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(state, out A, out B) evaluates the position curve and the look-at curve of a 68-byte key, returns the key tag"
+
+[[func]]
+pc = 0x800283D8
+name = "PathStateInit"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(path, state, start) state = {+0 position = start, +4 direction 1, +8 last key -1, +12 path}"
+
+[[func]]
+pc = 0x80028320
+name = "ChunkPathsRegister"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 19 handler (table 0x800650AC index 19): up to 4 blobs {u32 size incl. itself, payload}, pointers 0x80076108[4], count 0x80076118"
+
+[[func]]
+pc = 0x800282C0
+name = "ChunkBlobsRegister"
+segment = "EXE"
+subsystem = "camera"
+level = "described"
+emit = false
+status = "guessed"
+note = "handler of chunk 15 (table 0x800650AC): up to 8 blobs {u32 size, payload}, pointers 0x8007611C[8], count 0x8007613C; role of the data not read"
+
+[[func]]
+pc = 0x80025328
+name = "MessagePost"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(filter<<16 | id): for the listeners of the id's channel whose filter is 0xFFFF or equal, node+4 = message; returns whether any listener got it"
+
+[[func]]
+pc = 0x800253A4
+name = "MessageListen"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(channel, filter, node) pushes a listener node {next, message = -1, filter} on the channel list at 0x80064FB0 + 8*channel + 4"
+
+[[func]]
+pc = 0x800252AC
+name = "MessageChannelsInit"
+segment = "EXE"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26)"
+
+[[func]]
+pc = 0x800B86C4
+name = "CameraPathObjectCreate"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "circuit object init (descriptor u16 path index, s16 speed, u16 filter): 176-byte object, listener on channel 12 with the filter, path pointer 0x80076108[index]; maybe circuit object type 13 (?)"
+
+[[func]]
+pc = 0x800B8440
+name = "CameraPathObjectUpdate"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "handles messages 22 start (preset 7, 500 ms), 23 end, 24 pause, 25 resume, 26 rewind; while playing PathAdvance + place camera; 0x80 tag pauses, 0x8000 ends"
+
+[[func]]
+pc = 0x800B8798
+name = "CameraPathObjectRewind"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "restores the remembered preset if the current one is 7, re-inits the path at 0 and places the camera on the first key"
+
+[[func]]
+pc = 0x800B8840
+name = "CameraPathObjectPlace"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "PathEvalPair gives camera A and look-at B: CameraPresetSetTarget(7, 500, angles, B - A) and CameraPresetSetTargetPos(7, 500, B)"
+
+[[func]]
+pc = 0x800B88C8
+name = "CameraPathObjectEnd"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "if the current preset is 7 restores the remembered preset (4, 6 or 9) with the stored blend, clears the playing state"

@@ -38,7 +38,7 @@ Instance: `InstanceSetPosition`, `InstanceMove` (s16 position +0x18..+0x1C), `In
 
 `CameraRelative` (position minus camera), `CameraPresetTargetGet`, `SoundVoiceState`,
 `MusicStop`, `RacerSetBraking`, `BestLapCompare` (sort by best lap +0x240),
-`GameStateWord`, `Vec3Zero`.
+`ProjectionSetup`, `Vec3Zero`.
 
 ## Power-up effect callbacks (GAME.BIN 0x800ABD58..0x800AFFBC)
 

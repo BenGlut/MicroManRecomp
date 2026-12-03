@@ -132,13 +132,21 @@
 #define PSX_FN_GteSetZAverage 0x8001ABD0u
 #define func_8001ABD0 GteSetZAverage  /* alias */
 
+/* confirmed: ctc2 H(c2r26) = a2 then falls into GteSetScreenOffset: OFX = a0<<16, OFY = a1<<16; the only place H is set (boot H=512) */
+#define PSX_FN_GteSetProjection 0x8001AC00u
+#define func_8001AC00 GteSetProjection  /* alias */
+
 /* confirmed: (x, y) GTE OFX/OFY (<< 16), kept at 0x8001ABCC */
 #define PSX_FN_GteSetScreenOffset 0x8001AC04u
 #define func_8001AC04 GteSetScreenOffset  /* alias */
 
-/* guessed: 3 instructions */
-#define PSX_FN_E_8001AC6C 0x8001AC6Cu
-#define func_8001AC6C E_8001AC6C  /* alias */
+/* confirmed: same as PathEval for 68-byte keys, a3 = byte offset of the curve in the key (0 position, 32 look-at) */
+#define PSX_FN_PathEvalDual 0x8001AC6Cu
+#define func_8001AC6C PathEvalDual  /* alias */
+
+/* confirmed: (state, out pos s32[3], out deriv s32[3]) cubic segment of a 36-byte key: P0 + V8*s + V24*s^2 + V16*s^3/16, s = fraction in 1/1024; the derivative output is not checked */
+#define PSX_FN_PathEval 0x8001AC78u
+#define func_8001AC78 PathEval  /* alias */
 
 /* confirmed: edge A,B of a BSP node's polygon (selector table 0x8001ADA0) */
 #define PSX_FN_BspNodeEdge 0x8001ADE0u
@@ -228,39 +236,55 @@
 #define PSX_FN_E_800213A8 0x800213A8u
 #define func_800213A8 E_800213A8  /* alias */
 
-/* guessed: 86 instructions; reads a0, a1; calls FixMul x4, FixDiv x2; reads 0x8006FFB1, 0x80070098; stores a0+0x0=0, a0+0x18=0, a0+0x4, a0+0x10=0, a0+0x14=0, a0+0x8, a0+0xC */
-#define PSX_FN_E_80021C30 0x80021C30u
-#define func_80021C30 E_80021C30  /* alias */
+/* confirmed: next preset (skips 7 and 10), 1000 ms blend, cut into 4; no caller and no pointer found (dead debug code) */
+#define PSX_FN_CameraPresetCycle 0x80021928u
+#define func_80021928 CameraPresetCycle  /* alias */
 
-/* confirmed: per frame: presets 1/11 orbit (170/1024 per tick), 6/9 from the camera zone, then blend (0x80021D88) and view matrices */
+/* confirmed: MATRIX Rz(yaw)*Rx(pitch) with pitch = atan2(distance, height) and position = target - (d sin yaw, d cos yaw, height) from a {target, distance, height, yaw} struct */
+#define PSX_FN_CameraPoseBuild 0x800219D4u
+#define func_800219D4 CameraPoseBuild  /* alias */
+
+/* confirmed: steps one 28-byte blend slot (accel, vel, value, target, pending ms, mid time, end time); snaps on cut flag or end time, accelerates to the mid time then brakes onto the target; 4 fraction bits */
+#define PSX_FN_CameraBlendSlotStep 0x80021C30u
+#define func_80021C30 CameraBlendSlotStep  /* alias */
+
+/* confirmed: per frame: loads the 8 blend slots (OFX, OFY, target x y z, distance, height, yaw) from a preset record, starts pending blends, steps them, builds pose 0x800702C0 and its inverse 0x800702A0 */
+#define PSX_FN_CameraBlendUpdate 0x80021D88u
+#define func_80021D88 CameraBlendUpdate  /* alias */
+
+/* confirmed: per frame: orbit for presets 1 and 11, zone camera for 6 and 9 (distance a, height b, yaw 2048-yaw, 2400 ms), blend, copy of the view pair to 0x80070260/0x80070280 (record 0 for presets 1-3), OFX/OFY = slots + shake */
 #define PSX_FN_CameraPresetUpdate 0x80022410u
 #define func_80022410 CameraPresetUpdate  /* alias */
 
-/* confirmed: set preset target position/angles and blend time (presets at 0x800700B0) */
+/* confirmed: (preset, blend_ms, angles s16[3], vector s32[3]): preset 0 pitch mode (40 sin/cos), 1 8 11 yaw only, 2-6 and 9 distance=v[1] height=v[2] yaw=a[2], 7 and 10 vector = target - camera; sets slot durations only for changed values */
 #define PSX_FN_CameraPresetSetTarget 0x800228F4u
 #define func_800228F4 CameraPresetSetTarget  /* alias */
 
-/* guessed: 79 instructions; reads a0, a1, a2; calls CameraPresetSetTarget; reads state+0x4; writes 0x8006FFC8, 0x8006FFE4, 0x80070000, 0x8007001C, 0x80070038 */
-#define PSX_FN_E_80022AF0 0x80022AF0u
-#define func_80022AF0 E_80022AF0  /* alias */
+/* confirmed: (dst, src, blend) copies screen centre, target and the angle/vector inputs of preset src to dst through CameraPresetSetTarget; no caller found */
+#define PSX_FN_CameraPresetCopy 0x80022AF0u
+#define func_80022AF0 CameraPresetCopy  /* alias */
 
-/* guessed: 26 instructions; reads a0, a1, a2; writes 0x8006FFC8, 0x8006FFE4 */
-#define PSX_FN_E_800230F4 0x800230F4u
-#define func_800230F4 E_800230F4  /* alias */
+/* confirmed: clears the slots, loads the 12 preset records from the EXE tables 0x80064C68/0x80064CF8/0x80064D88, every record centre = (w/2, h/2), preset 0, cut flag, computes scale vector and calls ProjectionSetup; called by PreraceInit */
+#define PSX_FN_CameraInit 0x80022C2Cu
+#define func_80022C2C CameraInit  /* alias */
 
-/* confirmed: (preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS */
+/* confirmed: (preset, blend_ms, s16[2]) writes record +32/+34 (screen centre) with the slot 0/1 durations */
+#define PSX_FN_CameraPresetSetScreenOffset 0x800230F4u
+#define func_800230F4 CameraPresetSetScreenOffset  /* alias */
+
+/* confirmed: (preset, blend_ms, pos s32[3]) writes record +0 +4 +8 and the x y z slot durations; z uses 300 ms for preset 6 when the mode word bits 6-8 are 2 or more and blend is not 0 */
 #define PSX_FN_CameraPresetSetTargetPos 0x8002315Cu
 #define func_8002315C CameraPresetSetTargetPos  /* alias */
 
-/* guessed: 71 instructions; reads a0, a1, a2; reads state+0x4; writes 0x80070000, 0x8007001C, 0x80070038 */
-#define PSX_FN_E_80023220 0x80023220u
-#define func_80023220 E_80023220  /* alias */
+/* confirmed: (preset, blend_ms, delta s32[3]) target += delta with the same 300 ms rule for preset 6 z */
+#define PSX_FN_CameraPresetMoveTarget 0x80023220u
+#define func_80023220 CameraPresetMoveTarget  /* alias */
 
 /* confirmed: () -> current preset [0x8006FFAC] */
 #define PSX_FN_CameraPresetGet 0x8002333Cu
 #define func_8002333C CameraPresetGet  /* alias */
 
-/* confirmed: (preset, blend ms): stores the preset, cut flag when blend is 0, blend time of the 8 blended values */
+/* confirmed: sets 0x8006FFAC = preset, cut flag 0x8006FFB1 = (blend == 0) and the pending duration of all 8 slots = blend; no caller selects presets 0 1 2 3 4 10 */
 #define PSX_FN_CameraPresetSelect 0x8002334Cu
 #define func_8002334C CameraPresetSelect  /* alias */
 
@@ -272,27 +296,27 @@
 #define PSX_FN_E_800233CC 0x800233CCu
 #define func_800233CC E_800233CC  /* alias */
 
-/* guessed: 11 instructions; reads a0; reads 0x800702C4, 0x800702CA, 0x800702D0; stores a0+0x0, a0+0x4, a0+0x8 */
-#define PSX_FN_E_80023430 0x80023430u
-#define func_80023430 E_80023430  /* alias */
+/* guessed: copies the third column (+4, +10, +16) of 0x800702C0 to s32[3]: camera z axis in world space (?); caller RacerVsVolumes */
+#define PSX_FN_CameraZAxisGet 0x80023430u
+#define func_80023430 CameraZAxisGet  /* alias */
 
 /* confirmed: (out) target position of the current preset (0x800700B0 + 36 * preset) */
 #define PSX_FN_CameraPresetTargetGet 0x8002345Cu
 #define func_8002345C CameraPresetTargetGet  /* alias */
 
-/* guessed: 15 instructions; reads a0; reads camera preset; stores a0+0x3, a0+0x0 */
-#define PSX_FN_E_80023498 0x80023498u
-#define func_80023498 E_80023498  /* alias */
+/* confirmed: returns the current preset record's +32/+34 (screen centre x, y) as one word; caller CameraSwingToZone */
+#define PSX_FN_CameraPresetScreenOffsetGet 0x80023498u
+#define func_80023498 CameraPresetScreenOffsetGet  /* alias */
 
-/* guessed: 49 instructions; reads a0, a1; calls FixDiv(a2=16384), GameStateWord(a0=&0x80079258,a2=&0x80064C5C); reads 0x80076140, 0x80079258, 0x8007925A; writes 0x80064C5C, 0x80064C60, 0x8006FFB0 */
-#define PSX_FN_E_800234D4 0x800234D4u
-#define func_800234D4 E_800234D4  /* alias */
+/* confirmed: (wide, aussie): V0 = (w/h)*2304 wide or *3072 normal, V1 = 4096, both negated unless aussie (FeatureOn(8)); stores wide at 0x8006FFB0 and calls ProjectionSetup; wide = option byte state+0x3AE (0x80065DBA) */
+#define PSX_FN_CameraSetAspect 0x800234D4u
+#define func_800234D4 CameraSetAspect  /* alias */
 
-/* guessed: 36 instructions; reads a0, a1; 1 loop(s); writes 0x8006FFB8, 0x8006FFBC, 0x8006FFC0, 0x8006FFC4, 0x8006FFC8, 0x8006FFCC, 0x8006FFD0, 0x8006FFD4 ... */
-#define PSX_FN_E_80023598 0x80023598u
-#define func_80023598 E_80023598  /* alias */
+/* confirmed: (x, y) sets the screen centre of all 12 preset records and of blend slots 0 and 1 at once, no blend */
+#define PSX_FN_CameraScreenCentreSet 0x80023598u
+#define func_80023598 CameraScreenCentreSet  /* alias */
 
-/* confirmed: (matrix or 0 for the camera 0x800702A0) loads into the GTE the matrix times the diagonal scale at 0x80064C5C (0x8001A9A0, then GteSetMatrix): the per-axis screen scale is applied here */
+/* confirmed: loads into the GTE the matrix a0 (0 = 0x800702A0) left-multiplied by diag(scale vector 0x80064C5C), i.e. screen-space scaling of camera x and y */
 #define PSX_FN_CameraMatrixSet 0x80023628u
 #define func_80023628 CameraMatrixSet  /* alias */
 
@@ -300,7 +324,7 @@
 #define PSX_FN_CameraZoneSetCurrent 0x80023668u
 #define func_80023668 CameraZoneSetCurrent  /* alias */
 
-/* confirmed: (duration, amplitude x, amplitude y) camera state: s8 amplitudes at 0x8007009C / 0x8007009D, duration 0x800700A4, elapsed 0x800700A0 = 0 */
+/* confirmed: (duration ms, ax, ay): signed-byte amplitudes 0x8007009C/9D, duration 0x800700A4; applied as a decaying (quadratic) pixel jitter of OFX/OFY in CameraPresetUpdate, never moves the 3-D camera */
 #define PSX_FN_CameraShake 0x80023674u
 #define func_80023674 CameraShake  /* alias */
 
@@ -428,17 +452,17 @@
 #define PSX_FN_E_80025288 0x80025288u
 #define func_80025288 E_80025288  /* alias */
 
-/* guessed: 31 instructions; 2 loop(s) */
-#define PSX_FN_E_800252AC 0x800252ACu
-#define func_800252AC E_800252AC  /* alias */
+/* confirmed: clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26) */
+#define PSX_FN_MessageChannelsInit 0x800252ACu
+#define func_800252AC MessageChannelsInit  /* alias */
 
-/* guessed: 31 instructions; reads a0; 1 loop(s) */
-#define PSX_FN_E_80025328 0x80025328u
-#define func_80025328 E_80025328  /* alias */
+/* confirmed: (filter<<16 | id): for the listeners of the id's channel whose filter is 0xFFFF or equal, node+4 = message; returns whether any listener got it */
+#define PSX_FN_MessagePost 0x80025328u
+#define func_80025328 MessagePost  /* alias */
 
-/* guessed: 13 instructions; reads a0, a1, a2; stores a2+0x4=-1, a2+0x8, a2+0x0 */
-#define PSX_FN_E_800253A4 0x800253A4u
-#define func_800253A4 E_800253A4  /* alias */
+/* confirmed: (channel, filter, node) pushes a listener node {next, message = -1, filter} on the channel list at 0x80064FB0 + 8*channel + 4 */
+#define PSX_FN_MessageListen 0x800253A4u
+#define func_800253A4 MessageListen  /* alias */
 
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
@@ -624,21 +648,25 @@
 #define PSX_FN_E_80028044 0x80028044u
 #define func_80028044 E_80028044  /* alias */
 
-/* guessed: 24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x8007613C */
-#define PSX_FN_E_800282C0 0x800282C0u
-#define func_800282C0 E_800282C0  /* alias */
+/* confirmed: (state, delta, end mode, stride mode): moves the 20.12 position by +-delta, end mode 0 clamp 1 wrap 2-3 bounce, ORs the u16 tags of crossed keys and 0x8000 at an end */
+#define PSX_FN_PathAdvance 0x800280CCu
+#define func_800280CC PathAdvance  /* alias */
 
-/* guessed: 24 instructions; reads a0, a1, a2; 1 loop(s); writes 0x80076118 */
-#define PSX_FN_E_80028320 0x80028320u
-#define func_80028320 E_80028320  /* alias */
+/* guessed: handler of chunk 15 (table 0x800650AC): up to 8 blobs {u32 size, payload}, pointers 0x8007611C[8], count 0x8007613C; role of the data not read */
+#define PSX_FN_ChunkBlobsRegister 0x800282C0u
+#define func_800282C0 ChunkBlobsRegister  /* alias */
+
+/* confirmed: chunk 19 handler (table 0x800650AC index 19): up to 4 blobs {u32 size incl. itself, payload}, pointers 0x80076108[4], count 0x80076118 */
+#define PSX_FN_ChunkPathsRegister 0x80028320u
+#define func_80028320 ChunkPathsRegister  /* alias */
 
 /* guessed: 22 instructions; 2 loop(s); writes 0x80076114, 0x80076118, 0x80076138, 0x8007613C */
 #define PSX_FN_E_80028380 0x80028380u
 #define func_80028380 E_80028380  /* alias */
 
-/* guessed: 7 instructions; reads a0, a1, a2; stores a1+0x8=-1, a1+0xC, a1+0x0, a1+0x4=1 */
-#define PSX_FN_E_800283D8 0x800283D8u
-#define func_800283D8 E_800283D8  /* alias */
+/* confirmed: (path, state, start) state = {+0 position = start, +4 direction 1, +8 last key -1, +12 path} */
+#define PSX_FN_PathStateInit 0x800283D8u
+#define func_800283D8 PathStateInit  /* alias */
 
 /* guessed: 8 instructions; reads a0; calls 0x80028414; stores a0+0x0=0 */
 #define PSX_FN_E_800283F4 0x800283F4u
@@ -656,9 +684,9 @@
 #define PSX_FN_E_80028508 0x80028508u
 #define func_80028508 E_80028508  /* alias */
 
-/* guessed: 27 instructions; reads a0, a2; calls 0x8001AC6C, 0x8001AC6C(a3=32) */
-#define PSX_FN_E_800285B4 0x800285B4u
-#define func_800285B4 E_800285B4  /* alias */
+/* confirmed: (state, out A, out B) evaluates the position curve and the look-at curve of a 68-byte key, returns the key tag */
+#define PSX_FN_PathEvalPair 0x800285B4u
+#define func_800285B4 PathEvalPair  /* alias */
 
 /* guessed: 77 instructions; reads a0, a1, a2; calls FixMul x2; 1 loop(s); stores a1+0x4=0, a1+0x8, a1+0x0 */
 #define PSX_FN_E_8002864C 0x8002864Cu
@@ -668,9 +696,9 @@
 #define PSX_FN_Vec3Zero 0x80028780u
 #define func_80028780 Vec3Zero  /* alias */
 
-/* confirmed: returns the game state word [0x80065A10] (circuit, mode, players: content-tables.md) */
-#define PSX_FN_GameStateWord 0x80028790u
-#define func_80028790 GameStateWord  /* alias */
+/* confirmed: RENAMED from GameStateWord (it runs to 0x80028C44 with args a0 = size pointer 0x80079258, a1 = H, 6 callers): GteSetProjection(w/2, h/2, H), stores H at 0x80076140, builds the cull frustum rays 0x80076164/0x80076184 divided by the scale vector */
+#define PSX_FN_ProjectionSetup 0x80028790u
+#define func_80028790 ProjectionSetup  /* alias */
 
 /* guessed: -> PolysTransform on the scratchpad buffer */
 #define PSX_FN_CircuitFlush 0x80028C48u
@@ -2263,6 +2291,14 @@
 /* confirmed: (matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md) */
 #define PSX_FN_RotMatrixYXZ 0x80048FACu
 #define func_80048FAC RotMatrixYXZ  /* alias */
+
+/* confirmed: 3x3 inverse by cofactors and determinant (FixReciprocal) plus translation -R^-1 t; builds the view matrix 0x800702A0 from the camera pose 0x800702C0 */
+#define PSX_FN_MatrixInverse 0x800491B8u
+#define func_800491B8 MatrixInverse  /* alias */
+
+/* confirmed: table atan2, 4096 per turn: angle from the +a1 axis toward +a0 (a0 = x, a1 = y); 0 for (0, +y), 1024 for (+x, 0), 2048 for (0, -y) */
+#define PSX_FN_Atan2 0x80049EC8u
+#define func_80049EC8 Atan2  /* alias */
 
 /* confirmed: starts stopwatch n: sets running bit in 0x80069574 and records the start time from 0x80069584 */
 #define PSX_FN_ClockStart 0x8004A3D4u
@@ -5088,17 +5124,25 @@
 #define PSX_FN_HudVsTeams 0x800B82C8u
 #define func_800B82C8 HudVsTeams  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls ObjectAlloc(a0=13,a1=176), 0x800253A4(a0=12), FixDiv(a1=30), 0x800B8798; writes 0x800702E0 */
-#define PSX_FN_G_800B86C4 0x800B86C4u
-#define func_800B86C4 G_800B86C4  /* alias */
+/* confirmed: handles messages 22 start (preset 7, 500 ms), 23 end, 24 pause, 25 resume, 26 rewind; while playing PathAdvance + place camera; 0x80 tag pauses, 0x8000 ends */
+#define PSX_FN_CameraPathObjectUpdate 0x800B8440u
+#define func_800B8440 CameraPathObjectUpdate  /* alias */
 
-/* guessed: 42 instructions; reads a0; calls CameraPresetGet, CameraPresetSelect, 0x800283D8; stores a0+0xA8=500, a0+0xAC */
-#define PSX_FN_G_800B8798 0x800B8798u
-#define func_800B8798 G_800B8798  /* alias */
+/* confirmed: circuit object init (descriptor u16 path index, s16 speed, u16 filter): 176-byte object, listener on channel 12 with the filter, path pointer 0x80076108[index]; maybe circuit object type 13 (?) */
+#define PSX_FN_CameraPathObjectCreate 0x800B86C4u
+#define func_800B86C4 CameraPathObjectCreate  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls 0x800285B4, CameraPresetSetTarget(a0=7,a1=500,a2=&0x80068D3C), CameraPresetSetTargetPos(a0=7,a1=500,a2=&0x80068D3C) */
-#define PSX_FN_G_800B8840 0x800B8840u
-#define func_800B8840 G_800B8840  /* alias */
+/* confirmed: restores the remembered preset if the current one is 7, re-inits the path at 0 and places the camera on the first key */
+#define PSX_FN_CameraPathObjectRewind 0x800B8798u
+#define func_800B8798 CameraPathObjectRewind  /* alias */
+
+/* confirmed: PathEvalPair gives camera A and look-at B: CameraPresetSetTarget(7, 500, angles, B - A) and CameraPresetSetTargetPos(7, 500, B) */
+#define PSX_FN_CameraPathObjectPlace 0x800B8840u
+#define func_800B8840 CameraPathObjectPlace  /* alias */
+
+/* confirmed: if the current preset is 7 restores the remembered preset (4, 6 or 9) with the stored blend, clears the playing state */
+#define PSX_FN_CameraPathObjectEnd 0x800B88C8u
+#define func_800B88C8 CameraPathObjectEnd  /* alias */
 
 /* guessed: 34 instructions; reads a0; calls ObjectAlloc(a0=22,a1=124) */
 #define PSX_FN_G_800B8940 0x800B8940u

@@ -33,7 +33,7 @@ rename a function in symbols.toml once its role is understood.
 | `E_800233CC` | 800233CC | 25 instructions; reads a0; calls VecLength(a1=&0x800702C0); reads 0x800702D4, 0x800702D8, 0x800702DC |
 | `E_80023430` | 80023430 | 11 instructions; reads a0; reads 0x800702C4, 0x800702CA, 0x800702D0; stores a0+0x0, a0+0x4, a0+0x8 |
 | `E_80023498` | 80023498 | 15 instructions; reads a0; reads camera preset; stores a0+0x3, a0+0x0 |
-| `E_800234D4` | 800234D4 | 49 instructions; reads a0, a1; calls FixDiv(a2=16384), GameStateWord(a0=&0x80079258,a2=&0x80064C5C); reads 0x80076140, 0x80079258, 0x8007925A; writes 0x80064C5C, 0x80064C60, 0x8006FFB0 |
+| `E_800234D4` | 800234D4 | 49 instructions; reads a0, a1; calls FixDiv(a2=16384), ProjectionSetup(a0=&0x80079258,a2=&0x80064C5C); reads 0x80076140, 0x80079258, 0x8007925A; writes 0x80064C5C, 0x80064C60, 0x8006FFB0 |
 | `E_80023598` | 80023598 | 36 instructions; reads a0, a1; 1 loop(s); writes 0x8006FFB8, 0x8006FFBC, 0x8006FFC0, 0x8006FFC4, 0x8006FFC8, 0x8006FFCC, 0x8006FFD0, 0x8006FFD4 ... |
 | `E_80023870` | 80023870 | 72 instructions; reads a0, a1, a2; calls 0x80025D8C, HeapAlloc, ModelLoadParts, 0x80024E8C; 2 loop(s); writes 0x80064DD0, 0x800702E4 |
 | `E_80023E88` | 80023E88 | 21 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F5C |
