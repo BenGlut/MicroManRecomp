@@ -30,8 +30,8 @@ Sections: 1 Display, 2 Renderer hook points, 3 Camera, 4 Gameplay tuning, 5 Unlo
 
 | What | Where | Current value | What to change | Status | Source |
 |---|---|---|---|---|---|
-| Native WIDESCREEN option (menu) | OPTIONS > GRAPHICS OPTIONS > WIDESCREEN (item id 19, text 11); also the pause menu GRAPHICS OPTIONS inside a race | off (BSS default 0) | switch it on in the menu; effect = same 512 px stretched over 16:9, x scale 1.125 (anamorphic), vertical FOV unchanged | code (the aspect effect was read, never seen) | `camera.md` Batch 49 "Projection", `frontend.md` Batch 60 sect. 3-4 |
-| Widescreen option byte | state +0x3AE = RAM 0x80065DBA; set only by the options menus: FRONTEND store `sb` at 0x8008A2EC, pause-menu confirm at GAME 0x8009D720 (copy at 0x800C120A) | 0 | write 1 before `CameraSetAspect` runs (callers `PreraceInit` 0x800C2194, GAME 0x800A3030, 0x8009DA88) | code | `frontend.md` Batch 60 sect. 4; `camera.md` Batch 49 |
+| Native WIDESCREEN option (menu) | OPTIONS > GRAPHICS OPTIONS > WIDESCREEN (item id 19, text 11); also the pause menu GRAPHICS OPTIONS inside a race | off (BSS default 0) | switch it on in the menu; effect = same 512 px stretched over 16:9, x scale 1.125 (anamorphic), vertical FOV unchanged | **game** (2026-12-03, demo race on the test copy: with the byte at 1 the scale vector 0x80064C5C reads x = -4608, y = -4096; at 0 x = -6144: the picture is squeezed to 3/4 in width, the anamorphic 16:9 image) | `camera.md` Batch 49 "Projection", `frontend.md` Batch 60 sect. 3-4 |
+| Widescreen option byte | state +0x3AE = RAM 0x80065DBA; set only by the options menus: FRONTEND store `sb` at 0x8008A2EC, pause-menu confirm at GAME 0x8009D720 (copy at 0x800C120A) | 0 | write 1 before `CameraSetAspect` runs (callers `PreraceInit` 0x800C2194, GAME 0x800A3030, 0x8009DA88) | **game** (written through the debug server before the race: takes effect) | `frontend.md` Batch 60 sect. 4; `camera.md` Batch 49 |
 | Force the option at load | the 20 option bytes at profile offset 0x000 (state +0x39C..+0x3AF) are copied on load of profile 0, so a save with byte +0x3AE = 1 starts wide | 0 | edit the byte in a copy of a card (`save-data.md` layout), or patch the store | guess (path read, not run) | `memcard.md`, `frontend.md` sect. 4, `save-data.md` |
 | Force the `wide` argument | `CameraSetAspect(wide, aussie)` EXE 0x800234D4: stores `wide` at 0x8006FFB0 | argument comes from the option byte | hook/patch to pass 1 | code | `camera.md` Batch 49 |
 | Aspect constants, wide branch | EXE `lui a2,1` 0x800234F8; `ori v1,zero,0x9000` 0x80023500 | V0 = (w/h) * 0x9000 * 4096 / 0x10000 = (w/h) * 2304 (512x256: 4608 = x1.125) | for display aspect A with render width w: `V0 = 4096 * (w/h) / A` by changing these two constants | code | `camera.md` "For Reforged" |
@@ -404,6 +404,9 @@ Full layout: `save-data.md` (profile), `memcard.md` (card file and flows), `fron
 ## Verified in game so far
 
 Only what a doc says was run or seen in game (test copy, headless demo race unless noted).
+
+- 2026-12-03, debug build on the test copy, headless demo race: **WIDESCREEN** byte 0x80065DBA = 1 written before the race gives scale vector x = -4608 (normal -6144), y = -4096 unchanged, so the image is squeezed to 3/4 in width (anamorphic 16:9). Screenshots compared (kept outside the repo).
+- Same runs: the **GAME CREDITS text roll** shows over the demo race (`TextRollDraw`, enabled by state +8 bit 23 after 30 minutes of menu time, reached here through turbo), confirming batch 73.
 
 1. Menu textures changed (`vram-swap-rb` on `FE.MNG`); runner recolour and 3-D model edit (`RUN.GC` `clut-swap-rb`, `model-scale`); circuit recolour (`GREENHOU.GT`) (`STATUS.md` #1-5).
 2. An object moved to the start line and racers climb on it (`block-move`) (`STATUS.md` #6).

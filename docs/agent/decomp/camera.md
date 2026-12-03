@@ -406,3 +406,5 @@ column of 0x800702C0 (the camera z axis in world space) (caller `RacerVsVolumes`
 6. AUSSIE MODE = `FeatureOn(8)` and its on-screen effect (signs of V0, V1 only read).
 7. 640 x 256 as a boot mode: untested; `E_80048774` also writes display-environment
    words (0x80079260, 0x80079262, ...) that were not followed.
+
+**Seen in game (2026-12-03):** with the WIDESCREEN byte at 1 the scale vector reads (-4608, -4096), at 0 (-6144, -4096): the wide picture is the normal one squeezed to 3/4 horizontally (`reforged-hooks.md`, "Verified in game so far").
