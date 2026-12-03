@@ -79,7 +79,7 @@ RaceDraw 0x800A40E8                        0x80096D08 (per racer), 0x80099A00, 0
 ```
 
 - Input goes through an action layer, not raw buttons: `PadAction(player, action, edge)`
-  0x8002E500 reads a 21-byte action table per player at 0x800763C8 (batch 55; previous-frame copy at 0x80076308) (previous frame at
+  0x8002E500 reads a 21-byte action table per player at 0x800763C8 (previous frame at
   0x80076308); `RacerHumanControl` asks for actions 2, 3, 4, 9, 10, 11 and analog values
   (0x8002E720). Remapping controls = changing the table that fills these actions.
 - Fixed-point helpers (EXE): `FixMul` 0x80019CC0 (a*b>>12), `FixDiv` 0x80019CDC (a*4096/b),
