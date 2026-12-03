@@ -58,7 +58,7 @@ when its 4 circuits are won in mode **0 VS, 2 CHALLENGE or 3 TIME-TRIAL** (modes
 | circuit 35 DISORIENT EXPRESS | group 16-19 | idem |
 | circuit 36 A-MAZE-ING RACE | group 24-27 | idem |
 | feature 8 / 9 / 10 / 11 | the 1st / 2nd / 3rd / 4th circuit of all 8 groups won, in one mode (0, 3 or 2) | `ProfileFeatureEarned` 0x800434F0, applied to state +0x394 bits 8-11 by `ProfileApplyFeatures` 0x800439A0 on load |
-| everything | feature 1 (a cheat: `FeatureOn(1)`) | every check above |
+| everything | cheats: `FeatureOn(0)` opens every character (`CharacterOpen` 0x80042D84), `FeatureOn(1)` every circuit (0x800430F0) (batch 37, `charsel.md`) | every check above |
 
 Per-player variants use the player's own profile and the current mode only:
 `PlayerCharacterOpen` 0x80042C24, `PlayerCircuitOpen` 0x80042FBC. `ProgressNewUnlocks`
