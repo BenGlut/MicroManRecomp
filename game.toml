@@ -35,9 +35,9 @@ out_dir = "generated"
 strict = true
 # Functions a trusted plugin may replace: hand-decompiled C (mods/plugins/mmr_decomp.c) and the
 # character / circuit lock tests (mods/plugins/mmr_unlocks.c), FixMul for the gravity scale
-# (mods/plugins/mmr_tuning.c).
+# (mods/plugins/mmr_tuning.c), CameraPresetSelect for the chase camera (mods/plugins/mmr_camera.c).
 mod_function_entry_funcs = ["0x80029330", "0x800293AC", "0x80042D5C", "0x80042C24", "0x800430E0",
-                            "0x80019CC0"]
+                            "0x80019CC0", "0x8002334C"]
 
 [runtime]
 window_title = "Micro Maniacs Recompiled"

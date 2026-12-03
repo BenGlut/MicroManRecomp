@@ -408,3 +408,5 @@ column of 0x800702C0 (the camera z axis in world space) (caller `RacerVsVolumes`
    words (0x80079260, 0x80079262, ...) that were not followed.
 
 **Seen in game (2026-12-03):** with the WIDESCREEN byte at 1 the scale vector reads (-4608, -4096), at 0 (-6144, -4096): the wide picture is the normal one squeezed to 3/4 horizontally (`reforged-hooks.md`, "Verified in game so far").
+
+**Chase camera mod (2026-12-03):** `mods/plugins/mmr_camera.c` (package `mmr.camera`, off by default, experimental) selects preset 4 instead of 9 / 6 in one-player races; seen working in game (`reforged-hooks.md`).

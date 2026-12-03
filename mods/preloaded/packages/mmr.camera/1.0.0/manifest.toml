@@ -1,0 +1,43 @@
+format_version = 11
+id = "mmr.camera"
+version = "1.0.0"
+name = "Micro Maniacs Camera"
+author = "MicroManRecomp"
+description = "Camera options. Prototype: the circuits were built to be seen from above, so a low camera can show holes, missing far polygons and walls in the way."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "chase"
+name = "Chase Camera (one player)"
+description = "In one-player races the camera follows behind the racer, using the game's own unused chase camera (preset 4) instead of the overhead zone camera."
+group = "Camera"
+channel = "experimental"
+default_enabled = false
+
+[[option]]
+feature = "chase"
+id = "distance"
+label = "Distance"
+type = "integer"
+min = 512
+max = 8192
+step = 128
+default = 2048
+
+[[option]]
+feature = "chase"
+id = "height"
+label = "Height"
+type = "integer"
+min = 0
+max = 4096
+step = 1
+default = 819
+
+[[plugin]]
+feature = "chase"
+id = "mmr.camera.chase"
