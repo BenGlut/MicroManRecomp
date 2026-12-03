@@ -87,7 +87,7 @@ End (0x800B020C): shows parts 5, 6, 16, 17 again, `InstanceHide`, scale 40, rota
 ## Type 2, effect 20 (start 0x800B0344, update 0x800AE580, end 0x800AF530, timer 0x800B040C)
 
 Start: stores the racer, clears the sub-object (+0x108), starts tween +0xD8 0 -> 409 over 327
-ms, plays racer sound 60 (`E_8003917C` 0x8003917C = `VibrationStart` with the racer's voice channel +0x334 >> 8, only when the racer flags +0x31C & 0x401 are clear and its slot passes a table test)
+ms, plays racer sound 60 (`E_8003917C` 0x8003917C = `VibrationStart` with the racer's rumble channel +0x334 >> 8 (was "voice channel", corrected in batch 48), only when the racer flags +0x31C & 0x401 are clear and its slot passes a table test)
 and starts a looped sound chosen by the locomotion state (`E_80039808` 0x80039808, channel kept in racer +0x180; stopped by 0x80039894), **locomotion = 7** (0x800B03F4, "slowed":
 velocity moves towards half the wanted velocity, `racer-physics.md`).
 

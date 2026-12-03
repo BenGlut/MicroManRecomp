@@ -56,7 +56,7 @@ Sections: 1 Display, 2 Renderer hook points, 3 Camera, 4 Gameplay tuning, 5 Unlo
 
 ### 1.3 HUD anchoring (race HUD, GAME.BIN)
 
-Size words 0x80079258 / 0x8007925A are the reference. `hud.md` still says the height is "about 240 (?)"; `camera.md` Batch 49 reads 256 (see contradictions).
+Size words 0x80079258 / 0x8007925A are the reference. the height is 256 (`hud.md` was corrected from "about 240 (?)"; `camera.md` Batch 49: mode 3 = 512 x 256).
 
 | What | Where | Current value | What to change | Status | Source |
 |---|---|---|---|---|---|
@@ -76,7 +76,7 @@ Size words 0x80079258 / 0x8007925A are the reference. `hud.md` still says the he
 | Race flip rate | `FramePeriodSet(vblanks, nowait)` EXE 0x800488D4 (bits 4-7 of `FS+0x2C`, `FS` = 0x8007924C); race callers GAME 0x800A3058 (`G_800A2FB8`), PRERACE 0x800C2000 | 2 vblanks in races = 25 Hz on PAL (50 Hz); 1 in menus, intro, results, track / charsel / tournament selection (callers 0x80088FA8, 0x80086D80, 0x800856D0, 0x80085820, 0x800880E8, 0x800870DC, 0x8008E11C) | nothing documented as a tested change; the argument of the race call is the place to look | guess (the rate is read; a higher rate was never tried) | `drawing.md` Batch 51 sect. 1 |
 | Variable frame time | `ms` since previous flip = u16 0x80079270 (`FS+0x24`), from `ClockNow(0)` in `FrameFlip` 0x80047F1C (0x800481BC..0x80048208) | about 40 ms in races | logic code scales with it (velocity x frame ms / 1000, gravity 239 per 40 ms frame) | code | `drawing.md` sect. 1, `racer-physics.md` Batch 63, `locomotion.md` sect. 5 |
 | Pacing loop | `FrameFlip`: `VSync(-1)` 0x8005125C, busy wait to target `[0x80068AA4]`, `VSync(0)` at 0x800481B4 unless bit 12 of `FS+0x2C`; "late" flag bit 11 | | | code | `drawing.md` sect. 1 |
-| Camera orbit speed unit | presets 1 / 11 turn by `rate * frame_ticks / 1000` per frame, `frame_ticks` = u16 0x80079270 | unit (ms or 1/40 s) not settled | | guess | `camera.md` open question 1 |
+| Camera orbit speed unit | presets 1 / 11 turn by `rate * frame_ticks / 1000` per frame, `frame_ticks` = u16 0x80079270 | unit = ms (40 per 25 Hz frame; `camera.md` open question 1, answered) | | code (read, not run) | `camera.md` open question 1 |
 | A host frame boundary | entry of `VSync(0)` call 0x800481B4, `PutDispEnv` 0x8004E268, `FrameFlip` 0x80047F1C | flip mode PENDING | | code | `drawing.md` sect. 6 |
 
 ---
@@ -177,7 +177,7 @@ The record is 44 x s32 (`formats/tables.md`), converted at load by 0x80029910 wi
 | [32] [33] [34] AI stuck detector | chunk 18 words 32, 33, 34 (EXE default record) | 3000 ms to respawn, 81 units, 1000 ms to hop | | code | `ai.md` |
 | [35] AI speed factor | chunk 18 word 35, raw, 4096 = 1.0; used only for AIs in CHALLENGE (mode 2), +409 with `FeatureOn(7)` (0x800395B4..0x800395C8); set at race start by `RacerSetSpeedFactors` 0x800395A4 | 3112-4505 | `--set ai=N` | code (the in-game test was on speed / accel only) | `formats/tables.md`, `ai.md` sect. 3 |
 | [36]-[39] per-AI offsets (CHALLENGE) | chunk 18 words 36-39 (0x800362D4..0x80036320); larger offset = slower AI | | | code | `ai.md` sect. 3 |
-| [40], [41] straight / turning factor | chunk 18 words 40, 41 (+0xA0 / +0xA4); VS and VS TEAMS use them minus the AI offset; turning when heading error beyond +-226 | `racer-physics.md` quotes 3276 and 2867; `ai.md` says the per-circuit values were not read | | guess (values disagree between docs) | `racer-physics.md` sect. 3, `ai.md` sect. 3 and open question 4 |
+| [40], [41] straight / turning factor | chunk 18 words 40, 41 (+0xA0 / +0xA4); VS and VS TEAMS use them minus the AI offset; turning when heading error beyond +-226 | per circuit, read from chunk 18 of the 41 .GT files: [40] 3072-4710, [41] 2048-4505 (3276 / 2867 is one circuit's pair; the EXE default record is all zero) | | code (values read from the disc) | `racer-physics.md` sect. 3, `ai.md` sect. 3 and open question 4 |
 | Per-racer speed factor | EXE 0x80065D78[slot] (4096, or [35] for AI in CHALLENGE) | 4096 | write after race start for a handicap | game (x2 doubles the racer's stats; the AI then overshoots corners) | `racer-physics.md` "Changing the handling" |
 | Race laps, racers | VS: options LAPS IN VS. MODE (state +0x39C bits 4-8) and MINIMUM RACERS (bits 0-3, read by `RaceSetup` 0x8002F368); CHALLENGE with one human: 5 racers, 4 AI, 3 laps (0x8002F5A0..0x8002F60C); `RaceSetup` EXE 0x8002F180 | | patch `RaceSetup` or the option bytes | code | `frontend.md` sect. 3, `tournament.md` |
 | Bonus-round time limit | table GAME 0x800BD880 `{60000, 50000, 40000, 0}` ms indexed by state word +0xC bits 27-28 (0x800860F0..0x80086104); beeps in the last 10 s | | edit the table | code (the index meaning is "not read (?)") | `race-states.md` state 11 |
@@ -436,7 +436,9 @@ Only what a doc says was run or seen in game (test copy, headless demo race unle
 16. Adding a 42nd circuit or a fifth character set (`content-tables.md`): never done.
 17. Hooking `CircuitFlush` / `NodeDraw` / `SpriteDraw3D` for a native renderer (`drawing.md` sect. 6): read only.
 
-## Doc contradictions noticed (not fixed here)
+## Doc contradictions noticed (since fixed in the docs concerned)
+
+All 11 below were settled from the code on 2026-12-03 and corrected in place in the docs named (each fix is marked "corrected: see ..."); the text is kept as the record of what disagreed.
 
 1. **Screen height**: `hud.md` (header, section 10 open question) says about 240, inferred; `camera.md` Batch 49 reads mode 3 = 512 x 256 and says "not 240".
 2. **Knock threshold**: `racer-physics.md` "Changing the handling" table ("bump threshold 700/1800 at 0x8008CEF0", row "softer racer bumps") vs `collisions.md` (700 / 1800 is the push strength, threshold is 4096); `save-data.md` and `ai.md` sect. 8 also call 1800 the "bump threshold" for TOUGH GUYS.

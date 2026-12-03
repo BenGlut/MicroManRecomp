@@ -568,7 +568,7 @@ The 5 power-up types use effects 16-20:
 | 1 | 14, 15 | 10 s | 16 | **shrink**: racer radius 155 (`ShrinkEffectStart`), back to race setting 21 at the end |
 | 3 | 18, 19 | 10 s | 18 | **float**: animation 23, locomotion state 8 every frame (`FloatEffectBegin` / `FloatEffectStart`), animation 5 and ground at the end |
 | 4 | 20, 21 | 5 s | 17 | **confusion**: +0x320 bit 0 every frame: left and right swapped for a human, wobbly AI steering |
-| 0 | 12, 13 | 10 s | 19 | switches model parts 5, 6, 16, 17, locomotion 9, camera shake, rumble 34, can make the racer fall (reason 8): a ride or transformation (?) |
-| 2 | 16, 17 | 15 s | 20 | switches model parts 2-17, attaches effect 62: a full transformation (?) |
+| 0 | 12, 13 | 10 s | 19 | switches model parts 5, 6, 16, 17, locomotion 9, camera shake, rumble 34, can make the racer fall (reason 8): a ride or transformation (?) (corrected: see `power-ups.md` batch 39 / 42: type 0 = **giant vehicle smash**, inferred from the code and the second model, not a name found in the game) |
+| 2 | 16, 17 | 15 s | 20 | switches model parts 2-17, attaches effect 62: a full transformation (?) (corrected: see `power-ups.md`: type 2 = **vehicle mortar**, inferred; the second model is the circuit's vehicle from VEHICLES.MNG, so "transformation" was a misreading) |
 
 Types 0 and 2 need an in-game look to be named.

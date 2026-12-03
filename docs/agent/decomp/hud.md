@@ -5,7 +5,7 @@ are in screen pixels unless said otherwise. The screen width and height are the 
 0x80079258 and 0x8007925A (`0x8007924C + 12 / + 14`, a copy of the draw environment, writer not
 found): every literal x below (32, 424-488) only makes sense for a **512-wide** screen (left
 margin 32, right edge 480, panel table margins 122 / 4096 and 3973 / 4096 of the width), so the
-width is 512 (?) and the height about 240 (?).
+width is 512 and the height 256 (corrected: see camera.md batch 49 - video mode 3 of the table 0x80068AAC is 512 x 256, entry 0x80068AB8 = 0x01000200; the "about 240 (?)" guess was wrong).
 
 ## 1. Where the HUD is drawn from
 
@@ -84,7 +84,7 @@ right panels `x + slide`. The HUD functions are not called at all when alpha is 
 | 4-7 | 122, 2744 / 3973, 2744 / 122, 737 / 3973, 737 | not used (TEAMS has 4 entries) | inner, left / right |
 
 (Values read from the initial image of GAME.BIN; the table may be rewritten at run time (?).) The
-slot is the racer's `+0x336` (the voice-channel word `+0x334` high byte). VS TEAMS orders the
+slot is the racer's `+0x336` (the rumble-channel word `+0x334` high byte; was "voice-channel", corrected in batch 48). VS TEAMS orders the
 panels by the team field (`state +0x2C`, 0x800B8330) and adds a per-slot extra y from the signed
 byte tables 0x800BF9C0 / 0x800BF9C4 (0x800B8378-0x800B83F0), so that team-mates stack.
 
@@ -221,7 +221,7 @@ position of everything above (apart from the 3-D sprites and the target brackets
 
 ## Open questions
 
-- The real width and height (`0x80079258`, `0x8007925A`): 512 x 240 is inferred from the literals.
+- The real width and height (`0x80079258`, `0x8007925A`): 512 x 256 (corrected: see camera.md batch 49; the 240 guess was inferred from the literals; the writer is `SetVideoMode` 0x80047C3C, which copies the table entry at 0x80047C88 / 0x80047C8C).
 - The per-type power-up icon: none found; the panel changes frame by item bits 11-12, 19 and 21-23.
   The score display of VS (bytes +0x35C / +0x364 of the state record) is drawn by 0x80098878 /
   0x80098BE0 with sprites 33, 38, 39 (+924, +1064, +1092): not decoded.

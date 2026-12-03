@@ -199,7 +199,7 @@ So a locked character is stopped twice: cursor snap-back by `CharacterOpen` (sec
   `table + 616 * char` (`0x80035F90..0x80035FA8`). It builds a descriptor with the halfword
   `(slot << 8) | char` at +0x18 (`0x80035FD4..0x80035FF0`) and calls `E_800346C8` (`0x80036024`),
   which stores it in the **racer +0x334** (`0x80034A88..0x80034A90`; +0x336 = slot, `0x80034AA0`).
-  So racer +0x334: low byte = character, high byte = slot (the voice channel, `items-triggers.md`).
+  So racer +0x334: low byte = character, high byte = slot (the rumble / pad channel: was "voice channel", corrected in batch 48, `items-triggers.md`).
   Nothing in the race reads the record +0x24 again; changing it after PRERACE has no effect.
 - The per-circuit records at state +0x1A8 + 8 * circuit (`0x80043858`, `0x8002F740`) are best
   times, not characters; "state +0x1A4" of the brief was not found as a character store.
@@ -225,7 +225,7 @@ No AI in mode 1: racers = humans.
 - The exact "pad status 2" condition in `E_8002E720` (`0x800891C0`).
 - CharacterOpen vs `save-data.md`: that file names `FeatureOn(1)` as the "everything" cheat for
   circuits; the character test is **FeatureOn(0)** (`0x80042D84`), circuits use feature 1
-  (`0x800430F0`).
+  (`0x800430F0`). (`save-data.md` row "everything" now says the same: FeatureOn(0) = every character, FeatureOn(1) = every circuit; re-read at 0x80042D84 / 0x800430F0.)
 
 ## Addendum (batches 40-41)
 

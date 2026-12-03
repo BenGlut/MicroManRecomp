@@ -27,7 +27,7 @@ Writers: `SaveWrite` 0x8008CC9C (header at card offset 0, profile at 512) and `S
 
 | Offset | Size | What |
 |---|---|---|
-| 0x000 | 20 | options = state +0x39C..+0x3AF (language, sound, per-player voice bit +0x39F, analog bit +0x3A0, ...); restored only when loading into profile 0 |
+| 0x000 | 20 | options = state +0x39C..+0x3AF (language, sound, per-player vibration bit +0x39F (was "voice bit", corrected in batch 48), analog bit +0x3A0, ...); restored only when loading into profile 0 |
 | 0x014 | 720 | **progress**: 5 modes x 12 characters x 12 bytes; 12 bytes = 48 x 2-bit flags, one per circuit index (0-40 used) |
 | 0x2E4 | 41 x 8 | best time per circuit: `{s32 time, u8 character, 3 unused}`; 0x7FFFFFFF = none. Written by RESULTS 0x800C3A24 from player +0x40 + 0x30p (best lap? (?)) |
 | 0x42C | 1 | cleared on load and by `ProfilesReset`; 1 on a real card (?) |
@@ -67,8 +67,8 @@ Per-player variants use the player's own profile and the current mode only:
 
 Features are game options switched by `FeatureOn(n)` 0x8002FB10 = bit n of state +0x394
 (earned) AND +0x398 (switched on in the menu). Bits 8-11 are earned by progress; other bits
-come from cheats (FRONTEND) (?). Seen uses: 6 = harder knock-out between racers (bump
-threshold 1800), 7 = AI +409 speed, 10 = many race uses with the value 7372 (x1.8) (?).
+come from cheats (FRONTEND) (?). Seen uses: 6 = harder knock-out between racers (knock
+push strength 1800 instead of 700, `FeatureOn(6)` at GAME 0x8008CEE0; the bump threshold is the meter 4096: corrected, see collisions.md batch 45), 7 = AI +409 speed, 10 = many race uses with the value 7372 (x1.8) (?).
 The 4 bonus circuits (37-40) are not in this table: the bonus token counter (EXE 0x80065A25)
 is per session (?).
 

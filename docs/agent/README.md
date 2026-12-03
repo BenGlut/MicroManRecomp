@@ -58,7 +58,7 @@ Every file is short and covers one topic; read only what the task needs.
 | Described functions (generated, what the code touches), the two counters | `decomp/described/README.md` |
 | How a race frame is drawn (world passes, circuit, models, hook points) | `decomp/drawing.md` |
 | Circuit / character tables, game state word, how to add content | `decomp/content-tables.md` |
-| Pickups, item events, voice lines, the 64 floor trigger codes | `decomp/items-triggers.md` |
+| Pickups, item events, rumble lines (were "voice lines"), the 64 floor trigger codes | `decomp/items-triggers.md` |
 | How a racer drives: input, steering, speed, grip, skid, bumps; what to patch for handling | `decomp/racer-physics.md` |
 | Plan: detailed models drawn by the engine | `plans/model-replacement.md` |
 | Git, branches, upstream, machines | `workflows/project.md` |

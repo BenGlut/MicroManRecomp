@@ -19,7 +19,7 @@ The knock decision (address in GAME.BIN):
 | the acting racer `s6` stores the other one in `+0x2B8` and is stored in the other's `+0x2B4`; its meter is reset to 0 | 0x8008CF9C-0x8008CFA4 |
 | the heading difference of the two root matrices (`RacerRootMatrix` 0x80039040, through 0x8001A6A0) picks the kind: acting racer `+0x2D8` = **32** if the difference is below -16, **34** if within -16..16, **33** above 16; end time `+0x2DC` = now + 200 | 0x8008CFC8-0x8008D02C |
 | the other racer gets `+0x2D8` = **28** (below -16), **26** (within), **29** (above), end time now + 300 | 0x8008D03C-0x8008D084 |
-| a hit effect `0x800AB9A4(racer, 4 or 6)` (sprite, voice 4, sound) is played on the acting racer when its `+0x31C` bit 2 is set: strength 4 for kind 32, 6 for 33 / 34 | 0x8008D160-0x8008D16C |
+| a hit effect `0x800AB9A4(racer, 4 or 6)` (sprite, rumble 4 (was "voice 4", corrected in batch 48), sound) is played on the acting racer when its `+0x31C` bit 2 is set: strength 4 for kind 32, 6 for 33 / 34 | 0x8008D160-0x8008D16C |
 | the push: the normal vector scaled by `+-a2 / 4096` (`VecScale` 0x8001A60C, 0x8008CF68) is added into the per-racer delta tables and applied after the loop (sign negated when racer j is the acting one) | 0x8008CF5C, 0x8008D090.. |
 
 So **700 / 1800 is the strength of the knock push** (0.17 or 0.44 of the normal), not the meter

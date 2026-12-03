@@ -52,7 +52,7 @@ One sample per logic frame: `GhostStep` is called once per frame by `RaceUpdate`
 (0x800A3F74) for the TT player (`state+8` bits 10-13 select the slot) and the ghost racer
 (`state+4` bits 7-10). `GhostInit` 0x800B7EB0 computes the ghost's duration in ms as
 `count * 1000 * n / 50` with `n = byte[0x80079278] >> 4` (0x800B7EB4-0x800B7F08), i.e.
-**`count * 20 ms * n`** (n = 1 at the normal frame rate: 50 samples per second), and stores it in
+**`count * 20 ms * n`** (n = 1 would be 50 samples per second; byte 0x80079278 is `FS+0x2C`, set by `FramePeriodSet`, which is **2 vblanks in races** = 25 Hz PAL, so n = 2 and one sample = 40 ms, matching the 40 ms logic frame of `drawing.md` batch 51 (corrected: the earlier "n = 1, 50 samples per second" contradicted that; read, not run)), and stores it in
 `state+0x20` (0x80065A2C) and in GAME 0x800BF9B8. That value is the time to beat: it is
 compared with the racer's lap time `+0x240` (0x800A186C: ghost time, or the stored best time of
 the profile `state + 0x1A8 + slot * 8` when bit 21 of `state+8` is clear) to choose event 43

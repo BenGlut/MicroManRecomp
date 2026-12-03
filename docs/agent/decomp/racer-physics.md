@@ -52,7 +52,7 @@ every frame by `RacerApplyTuning(racer, factor)` 0x80038F3C:
 scale +0x114 = settings[1] (base top speed) * factor * playerFactor     // also +0x11C
 accel +0x130 = turnRate +0x13C = settings[4] * factor * playerFactor
 +0x12C = settings[5] * factor * playerFactor;  +0x148 = settings[6] * 2 * factor * playerFactor
-factor = settings[40] (straight, 3276) or settings[41] (turning, 2867), adjusted per player
+factor = settings[40] (straight) or settings[41] (turning), adjusted per player; per circuit, not constant: chunk 18 of the 41 circuits read from the disc gives [40] = 3072-4710 and [41] = 2048-4505 (3276 / 2867 is just one circuit's pair, e.g. GREENHOU, HANDHURD; the EXE default record 0x80065364 is all zero) (corrected: see ai.md open question 4)
 playerFactor = EXE 0x80065D78[slot]: 4096, or settings[35] (AI speed factor) for AI racers in
                game mode 2 (+409 with option 7), set at race start by 0x800395A4
 ```
@@ -102,8 +102,7 @@ if the normal speeds approach: swap the normal components (equal masses) and pus
 apart by the overlap; deltas are summed per racer and applied after the loop
 bump meter +0x2D4 += 2 * min(impact, 1024)  (decays 6 per frame)
 +0x36E = 1 (bumped this frame: the next RacerMotion uses the skid path)
-if both racers have +0x31C bit 18, neither bit 23, and one meter >= 4096 (threshold 700,
-or 1800 with option 6): that racer is knocked: hit by +0x2B4 / hitter +0x2B8, kind +0x2D8 = 32/33/34 (from the
+if both racers have +0x31C bit 18, neither bit 23, and one meter >= 4096 (the knock threshold is the meter 4096; 700, or 1800 with option 6, is the push strength: corrected, see collisions.md batch 45): that racer is knocked: hit by +0x2B4 / hitter +0x2B8, kind +0x2D8 = 32/33/34 (from the
 relative heading of the two root-node matrices, `RacerRootMatrix` 0x80039040), end time
 +0x2DC = now + 200; the human control plays the animation of the same number (32-34)
 ```
@@ -123,7 +122,7 @@ surface (grip values for the next frame) -> model. Then `RaceUpdate`: pairs, lap
 | stronger / weaker AI | `--set ai=N` (4096 = same as the player) |
 | one racer only (handicap) | EXE 0x80065D78[slot] after race start (proven live: x2 doubles its stats; the AI then overshoots corners) |
 | more or less drift | grip limit +0x128 and grip +0x144 (surface step 0x800932D4, materials) |
-| softer racer bumps | radius +0x160, bump threshold 700/1800 at 0x8008CEF0 |
+| softer racer bumps | radius +0x160; knock threshold = bump meter >= 4096 (`slti` at 0x8008CF00 / 0x8008CF3C); 700/1800 at 0x8008CEF0 / 0x8008CEF4 is the knock push strength, not a threshold (corrected: see collisions.md batch 45) |
 
 ## 7. Pushes (forces P+0..8, read in batch 4)
 
@@ -370,7 +369,7 @@ a returned floor distance below -57 clears +0x31C bit 3 (0x800940EC-0x80094108; 
 - `racer-struct.md`: +0x3A4 is the dust / smoke emitter pointer; +0x3B2 is the stick magnitude; +0x382 is floor cell byte 5 every frame on a floor grid (not "in some states");
   +0x320 bit 16 is "not steering"; action 3 is a signed axis, action 4 the brake button.
 - `ai.md` open question 6: `RacerRespawnFacing` = `AiFollowFloorDirection`, the AI floor-arrow follower (renamed in `symbols.toml` already).
-- `race-states.md` (`0x80093800` row): the setter of +0x320 bit 31 is EXE 0x8002A40C (humans) and 0x8002A3F0-0x8002A404 (AI, from the table).
+- `race-states.md` (`0x80093800` row): the setter of +0x320 bit 31 is EXE 0x8002A408-0x8002A414 (humans; the `lui v1,0x8000` is at 0x8002A40C, the `or` at 0x8002A410, the `sw` at 0x8002A414) and 0x8002A3F0-0x8002A404 (AI, from the table).
 
 ### 7. Open questions
 

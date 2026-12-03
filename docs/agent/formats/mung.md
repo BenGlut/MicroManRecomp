@@ -26,7 +26,7 @@ rebuilds byte-identical.
 | `DATA/FE.MNG` etc. | menus (textures, sounds, data) |
 | `DATA/*.GC` | characters: chunk 2 = model (see characters.md) |
 | `TRACK/*.GT` (41) | circuits, 2 entries (two data copies, both must be edited) |
-| `TRACK/*.TT` (37) | probably time-trial ghosts: one chunk 0 {u16 ?, u16 frames} + samples |
+| `TRACK/*.TT` (37) | time-trial ghosts (corrected: decoded fully in `ghost.md`, batch 44): two entries per file, one chunk 0 {u16 index, u16 sample count, u32 flags} + up to 2400 samples of 80 bits |
 | `BIN/*.MNG` | code modules: one data chunk (type 0) per entry = `{u32 id, u32 0}` + MIPS code; SA_BIN = 12 special attacks (one per character, ids 23-34), DOB_BIN = 32 modules (ids 35-66); linked at 0x800C9878, copied to the heap with internal j / jal moved (`tools/re/mngcode.py`, `decomp/items-triggers.md`) |
 | `BIN/*.BIN` | code overlays (not MUNG): {u32 id, u32 0} + code, loaded whole at 0x80084B40 (GAME.BIN and others) or 0x800C1B60 (PRERACE, RESULTS) |
 

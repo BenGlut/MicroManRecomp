@@ -21,23 +21,23 @@ decoded; only the callbacks (code) were read.
   engine decides).
 - State +0xC bit 2 is set while one of the 10 listed menu screens is current (`0x80087C04..0x80087CD4`).
 - Idle timer: state +0x7E0 vs 0x1B773F (about 30 minutes of frames (?)) then state +8 bit 23 is set
-  (`0x80087B28..0x80087B4C`) (attract demo trigger (?)).
-- Screens (handle -> resource id; the title text index equals the id where checked):
+  (`0x80087B28..0x80087B4C`) (attract demo trigger (?)) (corrected: see batch 46 and `intro-script.md` section 3: that is a menu-time counter in ms, bit 23 is read by `RaceDraw` only; the attract demo is 30 s idle on the MAIN MENU and sets bit 22).
+- Screens (handle -> resource id; the title text index equals the id where checked). **The handles in this table are shifted by one screen (corrected: see batch 46 "Correction of section 1" below for the right handle per screen; the resource ids and roles stand, except that `0x8008E2A0` is LOAD GAME, not the main menu).**
 
 | Handle | Res | Title / role |
 |---|---|---|
-| `0x8008E2A0` | 1 | MAIN MENU (text 1); its items are VS, VS TEAMS, CHALLENGE, TIME-TRIAL, OPTIONS... |
-| `0x8008E2B0` | 6 | OPTIONS (text 6) |
-| `0x8008E26C` | 7 | GRAPHICS OPTIONS |
-| `0x8008E2BC` | 8 | SOUND OPTIONS (?) |
-| `0x8008E268` | 16 | GAME OPTIONS |
-| `0x8008E270` | 17 | SECRET OPTIONS container (its child `0x8008E2C4` holds the 12 secret rows) |
-| `0x8008E2AC` | 18 | PLAYER STATS (children 24 TIME TRIAL RECORDS, 25 1P PROGRESS, 26 CHARACTER STATS made in `0x8008D8F4`, `0x8008DE64`, `0x8008DFC8`) |
-| `0x8008E274` | 77 | per-player toggle screen (`FE_80089A8C`, see 3) |
-| `0x8008E264` | 232 | (?) |
-| `0x8008E288`, `0x8008E28C`, `0x8008E2B8` | 35, 104, 105 | memory card prompts: "LOAD ... FROM MEMORY CARD?", "UNFORMATTED... FORMAT?", "OVERWRITE...?" |
-| `0x8008E29C` | 217 | SELECT LANGUAGE |
-| `0x8008E2C0` | 242 | (?) |
+| `0x8008E2A0` | 1 | MAIN MENU (text 1); its items are VS, VS TEAMS, CHALLENGE, TIME-TRIAL, OPTIONS... [batch 46: handle `0x8008E288`] |
+| `0x8008E2B0` | 6 | OPTIONS (text 6) [batch 46: handle `0x8008E264`] |
+| `0x8008E26C` | 7 | GRAPHICS OPTIONS [batch 46: handle `0x8008E2BC`] |
+| `0x8008E2BC` | 8 | SOUND OPTIONS (?) [batch 46: handle `0x8008E268`] |
+| `0x8008E268` | 16 | GAME OPTIONS [batch 46: handle `0x8008E270`] |
+| `0x8008E270` | 17 | SECRET OPTIONS container (its child `0x8008E2C4` holds the 12 secret rows) [batch 46: handle `0x8008E2C4`] |
+| `0x8008E2AC` | 18 | PLAYER STATS [batch 46: `0x8008E2B0` list / `0x8008E2AC` hub] (children 24 TIME TRIAL RECORDS, 25 1P PROGRESS, 26 CHARACTER STATS made in `0x8008D8F4`, `0x8008DE64`, `0x8008DFC8`) |
+| `0x8008E274` | 77 | per-player toggle screen (`FE_80089A8C`, see 3) [batch 46: handle `0x8008E274`] |
+| `0x8008E264` | 232 | LOAD GAME (was "(?)") [batch 46: handle `0x8008E2A0`] |
+| `0x8008E288`, `0x8008E28C`, `0x8008E2B8` | 35, 104, 105 | memory card prompts: "LOAD ... FROM MEMORY CARD?", "UNFORMATTED... FORMAT?", "OVERWRITE...?" [batch 46: 35 = `0x8008E2C0`, 242 = `0x8008E2B8`, 105 = `0x8008E28C`, 104 = `0x8008E290`; `0x8008E288` is the MAIN MENU] |
+| `0x8008E29C` | 217 | SELECT LANGUAGE [batch 46: handle `0x8008E278`] |
+| `0x8008E2C0` | 242 | (?) [batch 46: 242 is the save prompt, handle `0x8008E2B8`] |
 
 ## 2. Choosing a mode (VS, VS TEAMS, CHALLENGE, TIME-TRIAL)
 
@@ -57,7 +57,7 @@ state +0x12 = 2 (fresh entry flag for CHARSEL and TRACKSEL), state +0x14 = 0, by
 the item (`0x80084E4C..0x80084E70`), state +8 low nibble = 15, bit 20 cleared, state +0xC bits 27-28
 cleared; `E_8002C0B4(0)`. If state +8 bit 22 is set or the byte `0x8008E261` (corrected in batch 60) (set at the end of this
 function, `0x80084F34`) is clear **the next state is PRERACE with `RaceSetup`** (`0x80084EA4..0x80084EBC`,
-overlay 3) (a direct start, used by the attract demo (?)); else the next overlay is **CHARSEL
+overlay 3) (a direct start, used by the attract demo; confirmed: see batch 46, bit 22); else the next overlay is **CHARSEL
 (5)** with a fade (`0x80084EA0`, `0x80084ED8..0x80084EEC`). State +0xC bits 9-20 are set to 1s (nothing
 pending) and bit 0 set (`0x80084EF4..0x80084F18`). The VS sub-menu "SINGLE RACE / TOURNAMENT"
 (texts 61, 62) and "SELECT MODE" (60) are FE.MNG items; their effect on TRACKSEL is the tournament
@@ -73,14 +73,14 @@ written back by the item callbacks. Offsets from state:
 | +0x39C (u32) bits 0-3 | MINIMUM RACERS IN VS. MODE (text 19; widget = value - 2) | `0x8008A30C` writes it, `0x80084FC0..0x80084FD0`; read by `RaceSetup` `0x8002F368` (`lhu 924 & 0xF`) |
 | +0x39C bits 4-8 | LAPS IN VS. MODE (text 20; widget = value - 1) | `0x8008A3D0` (`& 0x1F`), `0x80084FE8..0x80084FFC` |
 | +0x39C bit 9, bit 10 | two on/off rows after those (texts 21 AUTO JUMP, 22 POWER UPS (?)) | `0x8008A49C`, `0x8008A4F4`, `0x80085014..0x80085028` |
-| +0x39F (u8) bit p | per-player toggle of screen res 77 (title text "VIBRATION"); it is **also** the byte `RacerRumble`/`RacerRumbleRaw`/`PadVibrationUpdate` test (`items-triggers.md` calls it the voice option) | `0x80089A8C` (`0x80089B2C..0x80089B3C`); `0x80085174` copies it back; conflict of names open |
+| +0x39F (u8) bit p | per-player toggle of screen res 77 (title text "VIBRATION"); it is **also** the byte `RacerRumble`/`RacerRumbleRaw`/`PadVibrationUpdate` test (`items-triggers.md` called it the voice option before batch 48 corrected it: it is the VIBRATION option) | `0x80089A8C` (`0x80089B2C..0x80089B3C`); `0x80085174` copies it back; conflict of names closed (batch 48) |
 | +0x3A0 | analog option bit per player (`racer-physics.md`), written elsewhere | not seen in FRONTEND |
 | +0x3A4 | LANGUAGE (text 9, 5 languages) | `0x8008A168`; applied with `E_80052948`, `E_80062920` (`0x80084F9C..0x80084FA4`) |
 | +0x3A8 | MUSIC VOLUME (text 14), applied by `E_80045EE4(&state+0x3A8)` | `0x80089F64` |
 | +0x3A9 | EFFECTS VOLUME (text 13) | `0x80089E74` |
 | +0x3AA | STEREO (text 15), 1 = ON (text 53), 0 = OFF (text 54) | `0x8008A08C` (`0x8008A100..0x8008A10C`) |
 | +0x3AC, +0x3AD (s8) | POSITION SCREEN x, y (text 12), applied by `E_80048850(x, y)` | `0x8008A270`, `0x80084F64..0x80084F6C` |
-| +0x3AE | on/off row with ON/OFF text (WIDESCREEN, text 11 (?)) | `0x8008A2D0` |
+| +0x3AE | on/off row with ON/OFF text: **WIDESCREEN** (GRAPHICS OPTIONS item 19, text 11), no longer "(?)" (corrected: see batch 60 section 4 and the batch 46 tree) | `0x8008A2D0` |
 | +0x394 / +0x398 (u32) | secret features: earned bits / switched-on bits (`FeatureOn(n)` = both), **not** part of the saved 20 option bytes (`menus-save.md`: +0x39C..+0x3AF) | section 4 |
 
 The first 20 bytes of a save profile are these options (`save-data.md`); +0x394/+0x398 are not
@@ -145,7 +145,7 @@ screens are described in `menus-save.md`. New here: the load step in the update 
 - The full menu tree (FE.MNG items and links); which item opens SECRET OPTIONS and whether it is
   visible without a code.
 - Meaning of state `0x8008E284` values 0-3, of screens 232 and 242, and of byte `0x8008E261`.
-- Whether +0x39F is vibration or the voice option (two names for one byte).
+- Whether +0x39F is vibration or the voice option (two names for one byte): closed, it is the VIBRATION option (corrected: see sound.md batch 48; `RacerVoice` is `RacerRumble`).
 - Mapping of widget items 21, 22 (AUTO JUMP, POWER UPS) to +0x39C bits 9, 10, and what feature
   bit 3 (MOTION BLUR), 4, 5 do in the race (consumers not searched).
 

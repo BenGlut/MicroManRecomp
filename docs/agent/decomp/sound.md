@@ -32,7 +32,7 @@ channel 7 about 1 minute. Track 2 of the disc is CD audio but no code path to it
 | File | Used for |
 |---|---|
 | `MUSIC1.XA`, `MUSIC2.XA` | race music: one byte per circuit at GAME.BIN 0x800BE45C, `(file << 3) \| channel` (`content.py music`, test `test_circuit_music`) |
-| `ENDMUSIC.XA` | channels 1, 2, 3: TRACKSEL (circuit select and Challenge grid); 4, 5: RESULTS (after a race, win or lose (?)); SCRIPT: the ending |
+| `ENDMUSIC.XA` | channel 0: SCRIPT, the ending; channel 1: TRACKSEL GAME OVER; channels 2 and 3: TRACKSEL character / circuit unlock jingles; 4, 5: RESULTS (lose / win) (corrected: see the table in Batch 48 below and `tracksel.md` batch 58; this row first put channels 1-3 at the circuit select and the Challenge grid) |
 
 | Function | What |
 |---|---|
@@ -44,8 +44,8 @@ channel 7 about 1 minute. Track 2 of the disc is CD audio but no code path to it
 
 Race music by circuit: 3 STRAIGHT N MARROW = MUSIC1 channel 0, 12 RETRO BOOST = MUSIC2
 channel 0, the 4 bonus tracks = MUSIC2 channel 5; 12 circuits use MUSIC2, and the 41 circuits
-share 14 of the 16 channels (`content.py music` for the whole list). MUSIC2 channel 1 is
-played by GAME.BIN 0x800A48E8 (reached through a pointer, role not known); MUSIC2 channel 7
+share 14 of the 16 channels (`content.py music` for the whole list). MUSIC2 channel 1 has a
+starter at GAME.BIN 0x800A48E8 that is **dead code** (corrected: see Batch 48 below: no `jal` / `j` / pointer / constant refers to it in any of the 11 segments, re-checked by a scan of every word of every segment; it was first read as "reached through a pointer"); MUSIC2 channel 7
 (about 1 minute) is the fly-by music (code 15, `MusicPlay` at GAME.BIN 0x8009BB34; Batch 48).
 
 ## For "Reforged"

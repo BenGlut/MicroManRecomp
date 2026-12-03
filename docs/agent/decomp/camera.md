@@ -390,6 +390,12 @@ column of 0x800702C0 (the camera z axis in world space) (caller `RacerVsVolumes`
 
 1. Unit of `frame_ticks` (0x80079270): ms or 1/40 s units (the orbit rates 170 / 1024 per 1000
    ticks depend on it).
+   **Answered, milliseconds (corrected: see drawing.md batch 51 and racer-physics.md batch 63; read, not run):**
+   `FrameFlip` stores `ClockNow(0)` now minus the previous value into `FS+0x24` (0x800481BC..0x80048208). `ClockNow` is the
+   game's ms clock (every timeout written as 1000 / 3000 / 5000 goes through it; the tick routine 0x8004A6C4..0x8004A714
+   has a mode where the clock is `0x8007926C * 20`, i.e. 20 ms per PAL vsync). One logic frame at 25 Hz is 40 ms, hence
+   `dt = ticks * 4096 / 40` (40 = one frame); the orbit rates are per 1000 ms. The 20 ms-per-vsync reading of the
+   alternate mode is (?).
 2. Meaning of record +12 / +24 / +26 beyond being copies; why presets 1-3 rebuild from record 0.
 3. Who posts ids 21, 24, 25 on channel 12 (pause / resume cues of other path objects), and whether
    the path camera object is circuit object type 13.

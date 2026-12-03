@@ -87,7 +87,7 @@ The same item state machine `RacerItemGive(racer, kind <= 0)` 0x800B3DA4 runs fo
 1. Which circuit data creates AI hint records of types 1, 2 and 5 (hop, steering window, follow object)? Only the pickup loader was found.
 2. `G_800B71A4` and the character attack modules' answer in +0x2AC: what it tests per character.
 3. The exact probability numbers in the held-attack branch were read from the code but not verified in a live trace.
-4. How the second-level values [36]-[39], [40], [41] look on the circuits (only the default record 0x80065364 was read, all zero there); a table per circuit would show how hard each CHALLENGE circuit is.
+4. How the second-level values [36]-[39], [40], [41] look on the circuits. Partly answered (read from chunk 18 of the 41 circuit .GT files, disc units = game units for these raw fields): [36] = 0 everywhere, [37] 327-614, [38] 491-1433, [39] 1024-2457, **[40] 3072-4710 and [41] 2048-4505 per circuit** (e.g. BARBEQUE 4300 / 4300, BATH 3072 / 2457, RAMPSTEP 4710 / 3072, GREENHOU 3276 / 2867); the default record 0x80065364 is all zero. 3276 / 2867 quoted in `racer-physics.md` is only one circuit's pair. Still open: what [36]-[39] do and how hard each CHALLENGE circuit therefore is.
 5. `G_80093ED4` (called after the target step) and +0x31C bit 31 (skips `RacerTurn`): not read.
 6. Whether `AiFollowFloorDirection` is really the "floor direction follower" or has another caller path.
 
@@ -99,4 +99,4 @@ The same item state machine `RacerItemGive(racer, kind <= 0)` 0x800B3DA4 runs fo
 | 7 | ULTIMATE AI | player factor of the AIs +409 in CHALLENGE; AI offsets fixed to {0, 40, 81, 122} (all four almost equal) | EXE 0x800395B4..0x800395C8, 0x80036324..0x80036354 |
 | 2 | INFINITE POWER-UPS | charges full (`RacerItemGive` 0x800B3DD8) | 0x800B3DD8..0x800B3DFC |
 | 5 | TANKS MODE | power-ups never expire, humans start with a kind-16 pickup (`race-states.md`) | 0x800B3E6C, `RaceGoStart` 0x800A3B74 |
-| 6 | TOUGH GUYS | harder knock-out between racers (bump threshold 1800, `save-data.md`) | (not re-read) |
+| 6 | TOUGH GUYS | harder knock-out between racers (knock push strength 1800 instead of 700; the threshold stays the bump meter 4096: corrected, see `collisions.md` batch 45) | (not re-read) |

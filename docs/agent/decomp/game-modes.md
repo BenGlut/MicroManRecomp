@@ -45,7 +45,7 @@ mode starts, FRONTEND 0x80084D44):
 
 - **One human player** (`OnePlayerRules` true): MICE N EASY (circuit 32, the dot under the
   grid) is the entry; once it is won, row 0-3 opens. A row of 4 (4k..4k+3, k < 8) opens
-  when the 4 circuits of the row below are won. FeatureOn(1) (cheat) opens everything.
+  when the 4 circuits of the row below are won. FeatureOn(1) (cheat) opens every circuit (not the characters: those use FeatureOn(0), `charsel.md`).
 - **Several players**: a circuit is open when any of the 8 profiles won it in mode 0, 2 or 3.
 
 The circuits 33-36 at the ends of the rows (TRACKSEL 0x8008783C): drawn only when

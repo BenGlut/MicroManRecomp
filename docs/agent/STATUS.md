@@ -31,7 +31,7 @@
 
 ## Probable (not proven in game)
 
-- Chunk 6 pickups, 11 track markers, 19 intro camera path, .TT = two ghost laps.
+- Chunk 19 intro camera path. (Chunk 6 pickups, chunk 11 track markers and the .TT ghost files were listed here as probable; corrected: chunk 6 is documented in full from the code in `decomp/items-triggers.md` and marked (C) in `formats/tables.md`, chunk 11 is (C partly) in `formats/tables.md`, and the .TT files are decoded fully in `formats/ghost.md` (two ghost laps, 80-bit samples, `test_ghost_files`). Not proven in game, as for most of the code readings.)
 - Material factors f1-f3 = grip / bounce / speed.
 - BSP tree 1 = ground under the racer, tree 2 = walls and undersides.
 
@@ -56,7 +56,7 @@ model (steering, grip, skid, bumps) and where to change the handling: `decomp/ra
    tables in code).
 5. Floor bytes 5 and 6, header 0xA0-0xAB, volume types 2/3/4/5, trigger codes (64-way switch
    in the racer update), chunks 10, 12 (moving props), 18, 22, 13, 15, 1.
-6. .TT per-frame layout; what each circuit object type is in game (chunk 1 and its DOB_BIN modules mapped, batch 32); item codes of pickups.
+6. (.TT per-frame layout: done, 80-bit sample in `formats/ghost.md`; open: what the unknown sample fields mean.) What each circuit object type is in game (chunk 1 and its DOB_BIN modules mapped, batch 32); item codes of pickups.
 7. Mobile port (iOS/Android): not started.
 
 ## Where the history is
