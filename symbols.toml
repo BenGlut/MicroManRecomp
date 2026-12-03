@@ -5620,246 +5620,6 @@ status = "guessed"
 note = "16 instructions; reads a0, a1, a3; calls 0x80088D10"
 
 [[func]]
-pc = 0x800C22E4
-name = "PR_800C22E4"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2"
-
-[[func]]
-pc = 0x800C2414
-name = "PR_800C2414"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800C2550
-name = "PR_800C2550"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C25F0
-name = "PR_800C25F0"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC(a0=1)"
-
-[[func]]
-pc = 0x800C2610
-name = "PR_800C2610"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x800C8384, StateMachineRequest(a3=2), 0x800C64A8, 0x80045B74"
-
-[[func]]
-pc = 0x800C267C
-name = "PR_800C267C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC(a0=1)"
-
-[[func]]
-pc = 0x800C269C
-name = "PR_800C269C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a0, a1; calls 0x800C64A8, StateMachineRequest(a3=2), 0x80045B74"
-
-[[func]]
-pc = 0x800C26F4
-name = "PR_800C26F4"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC(a0=1)"
-
-[[func]]
-pc = 0x800C2714
-name = "PR_800C2714"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "21 instructions; reads a0, a1; calls 0x800C678C, StateMachineRequest(a3=2), 0x80045B74"
-
-[[func]]
-pc = 0x800C2768
-name = "PR_800C2768"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C2788
-name = "PR_800C2788"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "21 instructions; reads a0, a1; calls 0x800C6D70, StateMachineRequest(a3=2), 0x80045B74"
-
-[[func]]
-pc = 0x800C27DC
-name = "PR_800C27DC"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C2838
-name = "PR_800C2838"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C2BC8
-name = "PR_800C2BC8"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; calls PlayerPort, 0x8002E8D4, 0x8004C82C(a1=&0x800C1BD8), 0x800C8514(a1=&0x800C1BD8), 0x80052974(a0=125), 0x8002F860, 0x8004C82C, 0x800C847C, 0x800C826C(a0=&0x800C8EE8); reads 0x80079258, 0x800C8788, 0x800C878C; writes 0x800C8EE8, 0x800C8EEC"
-
-[[func]]
-pc = 0x800C2CC0
-name = "PR_800C2CC0"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "97 instructions; reads a0, a1; calls 0x8004A5A0(a0=1), FixMul(a0=4096), FixDiv(a1=4096), 0x8004A09C, SoundPlay(a3=1,a0=&0x800C86B0), 0x80046448(a2=1); reads state+0x3A9; stores a0+0x384, a0+0x320=-9; flags +0x320 cleared 0x8"
-
-[[func]]
-pc = 0x800C4980
-name = "PR_800C4980"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "92 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 2 loop(s); reads state+0x4, racers[], 0x800C8774; writes 0x800C88F4"
-
-[[func]]
-pc = 0x800C4AF0
-name = "PR_800C4AF0"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; reads a0, a1, a2, a3; reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00"
-
-[[func]]
-pc = 0x800C7EB0
-name = "PR_800C7EB0"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "61 instructions; calls 0x8004A09C x3, FixMul(a1=1000), FixMul x2, FixMul(a1=9000); 1 loop(s); writes 0x800C8EF0, 0x800C8EF4, 0x800C8EF8"
-
-[[func]]
-pc = 0x800C826C
-name = "PR_800C826C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "70 instructions; reads a0; calls 0x8002CC6C(a0=4), 0x80051ED0 x2, 0x800519D4, 0x8002CAB4; reads 0x80079258, 0x800C86A8, 0x800C878E"
-
-[[func]]
-pc = 0x800C8384
-name = "PR_800C8384"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 1 loop(s); writes 0x800C88F4"
-
-[[func]]
-pc = 0x800C8404
-name = "PR_800C8404"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800271F0(a0=1)"
-
-[[func]]
-pc = 0x800C8424
-name = "PR_800C8424"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0, a1; writes 0x800C8770"
-
-[[func]]
-pc = 0x800C8440
-name = "PR_800C8440"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; calls CameraZoneSetCurrent"
-
-[[func]]
-pc = 0x800C847C
-name = "PR_800C847C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0, a1; calls 0x8002CC6C, 0x80053780; reads 0x80069910, 0x80079258, 0x800C8888; writes 0x800C8784, 0x800C878C"
-
-[[func]]
 pc = 0x800C3D60
 name = "RS_800C3D60"
 segment = "RESULTS.BIN"
@@ -8540,26 +8300,6 @@ status = "confirmed"
 note = "state-table draw: StateMachineDrawAll then StateMachineApply"
 
 [[func]]
-pc = 0x800C226C
-name = "PreraceExit"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "exit hook: frees the OT buffers and the PRERACE.MNG record when set up"
-
-[[func]]
-pc = 0x800C2394
-name = "PreraceLoadCharacterSet"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "loads the circuit character-set .GC and, when the vehicle selector 0x800682C4 is non-zero, VEHICLES.MNG with the selector as mask"
-
-[[func]]
 pc = 0x800C241C
 name = "PreraceState0"
 segment = "PRERACE.BIN"
@@ -8588,26 +8328,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "last scene routine 0x800C7098; when done calls E_800473B0 to hand over to the race overlay"
-
-[[func]]
-pc = 0x800C2858
-name = "PreraceTitleBar"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws mode text : circuit name, LOADING while loading and PRESS START when ready"
-
-[[func]]
-pc = 0x800C7CDC
-name = "PreraceDrawScene"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar"
 
 [[func]]
 pc = 0x800C1D68
@@ -13330,16 +13050,6 @@ status = "confirmed"
 note = "(n, yOffset) lays out n racer cells on screen (columns and rows from table 0x800C87B4, spacing 0x80064C5C scaled by 700) and fills the 192-byte stage records at 0x800C88D0"
 
 [[func]]
-pc = 0x800C5AD0
-name = "PreraceRacerPlace"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "places a racer from its screen cell (two FixDiv by the screen size, then RacerSetPosition)"
-
-[[func]]
 pc = 0x800C3624
 name = "PreraceRacerSlide"
 segment = "PRERACE.BIN"
@@ -13378,26 +13088,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "state 6: camera preset 6 with 750 ms blend, racers walk and hop in turn with voices, then animation 65/75/5; returns 1 when the counter 0x800C88C0 reaches 4 (hand over to the race)"
-
-[[func]]
-pc = 0x800C5150
-name = "PreraceBackdrop"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "floor grid of 128-unit tiles projected with RTPT, colours blended towards 192 by 0x800C8ED4 when a record is ready; drawn with PR_800C4AF0"
-
-[[func]]
-pc = 0x800C5C8C
-name = "PreraceSceneDraw"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "3-D scene draw: camera preset 5, ModelListDraw x3, RacerRingSpritesDraw, PreraceBackdrop, 0x800C4FB0, 0x800C4C28, then 2-D sprites"
 
 [[func]]
 pc = 0x800C1E70
@@ -16840,16 +16530,6 @@ status = "confirmed"
 note = "body of PickupsDraw (its entry is 2 instructions earlier, before the stack frame)"
 
 [[func]]
-pc = 0x800C1EC8
-name = "PreraceInitBody"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "confirmed"
-note = "body of PreraceInit (its entry is 2 instructions earlier, before the stack frame)"
-
-[[func]]
 pc = 0x80084E28
 name = "StrOutDmaDoneFlipBody"
 segment = "INTRO.BIN"
@@ -17058,3 +16738,413 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "jet-ski only (locomotion 4): finds the racer's wake effect 67, attaches a new one (life 0x7FFFFFFF, owner racer) when none, else feeds it through 0x800AA254; called by RacerMotion 0x80097A6C and 0x80097AAC"
+
+[[func]]
+pc = 0x800C1C00
+name = "PreraceLoadWeights"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds up to 8 load-step weights (20 vehicles file, 1000 largest, 114 only circuit 12, 25 only mode 3, 100 x n, 15 x n), normalises to 4096 and hands them to E_8002C4DC for the LOADING bar"
+
+[[func]]
+pc = 0x800C1EC8
+name = "PreraceInit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-time set-up run from table row 0 (real entry is 0x800C1EC0, two instructions earlier): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights"
+
+[[func]]
+pc = 0x800C226C
+name = "PreraceExit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "exit hook: when set up frees the three drawing lists, calls 0x80054B1C(0, 0xFFFFFF) and MngUnload on the PRERACE.MNG record, clears the init flag 0x800C85F0"
+
+[[func]]
+pc = 0x800C22E4
+name = "PreraceLoadingBar"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect, doneColour, restColour) draws the LOADING progress bar: E_8002A9A8 progress 0-4096 scaled to 98 px, filled part then the rest as two RectFill"
+
+[[func]]
+pc = 0x800C2394
+name = "PreraceLoadCharacterSet"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "logic of table row 0: runs PreraceInit once, queues the circuit character set .GC and, when the vehicle selector is non-zero, VEHICLES.MNG; one tick then event 0"
+
+[[func]]
+pc = 0x800C2414
+name = "PreraceDrawNone"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw handler of table row 0: an empty return"
+
+[[func]]
+pc = 0x800C2550
+name = "PreraceStateDraw0"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 1: PreraceDrawScene(0), empty cells with the LOADING bar"
+
+[[func]]
+pc = 0x800C25F0
+name = "PreraceStateDraw1"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 2: PreraceDrawScene(1), racers posed in their cells"
+
+[[func]]
+pc = 0x800C2610
+name = "PreraceState2"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "table row 3: waits for the code modules load (status 3), sets the AI deadlines, event 0; PreraceSceneHold each tick"
+
+[[func]]
+pc = 0x800C267C
+name = "PreraceStateDraw2"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 3: PreraceDrawScene(1)"
+
+[[func]]
+pc = 0x800C269C
+name = "PreraceState3"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "table row 4: PreraceSceneHold until every slot is ready then event 0; the only row showing PRESS START"
+
+[[func]]
+pc = 0x800C26F4
+name = "PreraceStateDraw3"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 4: PreraceDrawScene(1)"
+
+[[func]]
+pc = 0x800C2714
+name = "PreraceState4"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "table row 5: PreraceSceneWalkIn, event 0 when it returns non-zero; draw flag 2 (world pass)"
+
+[[func]]
+pc = 0x800C2768
+name = "PreraceStateDraw4"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 5: PreraceDrawScene(0)"
+
+[[func]]
+pc = 0x800C2788
+name = "PreraceState5"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "table row 6: calls PreraceSceneWalkInEnd (entry 0x800C6D70), event 0 when it returns non-zero"
+
+[[func]]
+pc = 0x800C27DC
+name = "PreraceStateDraw5"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 6: PreraceDrawScene(0)"
+
+[[func]]
+pc = 0x800C2838
+name = "PreraceStateDraw6"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw of table row 7: PreraceDrawScene(0)"
+
+[[func]]
+pc = 0x800C2858
+name = "PreraceTitleBar"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(offset) mode text : circuit name (text 161 for mode 4); rows 0-3 LOADING text 193 plus progress bar, row 4 PRESS START text 174 pulsing when humans exist and no controller prompt"
+
+[[func]]
+pc = 0x800C2BC8
+name = "PreraceControllerPrompt"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "boxed message for the first human racer index in 0x800C8788: PLAYER %d line then text 125 with the port label, then the frame (PreraceMsgFrame)"
+
+[[func]]
+pc = 0x800C2CB8
+name = "PreraceFootstep"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) real entry 0x800C2CB8: on foot only (selector and 0x53 is 0) plays PRERACE bank sound 4-7 at an interval of 50-250 ms from the pose speed, alternating pitch"
+
+[[func]]
+pc = 0x800C4780
+name = "PreraceStageReset"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "resets the 8 stage records and the ready mask 0x800C8774, scene fade 0x800C8878 to 0 with start 2000 ms later, drift points, camera preset 5, mode 3 team table 0x800C9070"
+
+[[func]]
+pc = 0x800C4980
+name = "PreraceAiHurry"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "when every human racer is ready, each AI deadline later than now + 250 ms is pulled to now + 0-250 ms (earlier note that it draws the ready prompt was wrong)"
+
+[[func]]
+pc = 0x800C4AF0
+name = "PreraceQuadG4"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(verts, colours, mode, depth) writes a code 0x38 Gouraud quad with an E1 mode word into the primitive buffer and links it into the ordering table slot"
+
+[[func]]
+pc = 0x800C4C28
+name = "PreraceCellRing"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(record, fade) ring of 32 segments around the cell centre, radii scaled by the scene fade 0x800C8878, Gouraud mode 131 plus flat quads; visual role not proven"
+
+[[func]]
+pc = 0x800C4FB0
+name = "PreraceCellPanel"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(record) flat quad of the cell size, colour 143 136 183 pulled towards 192 by the pulse 0x800C8ED4 when the racer is ready"
+
+[[func]]
+pc = 0x800C5150
+name = "PreraceBackdrop"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(record, i) floor grid of 128-unit tiles per cell, GTE far colour FC set at 0x800C5488 from the colour word at 0x800C1BF0 and depth-cued (DPCS), blended towards 192 when ready, drawn with PreraceQuadG4"
+
+[[func]]
+pc = 0x800C5AD0
+name = "PreraceRacerPlace"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, record) inverts the cell projection stored in record +168 to +176 and calls RacerSetPosition so a racer does not jump when the view changes from cell to world (?)"
+
+[[func]]
+pc = 0x800C5C8C
+name = "PreraceSceneDraw"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(posed, n) per cell: camera preset 5 on the racer, cell centre and OT window, racer models when posed, backdrop, panel, ring, then the character plate; grows the scene fade 0x800C8878 after 2 s"
+
+[[func]]
+pc = 0x800C6264
+name = "PreraceWorldPass"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n) real entry 0x800C6264: full-screen pass for table rows 5-7 (draw flag 2): camera preset 5 on racer 0, models of every racer, drift points, RacerEffectsDraw"
+
+[[func]]
+pc = 0x800C7CDC
+name = "PreraceDrawScene"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(flag) draw of every row: controller prompt, pulse envelope 0x800C8ED4, PreraceLayout, PreraceTitleBar, PreraceSceneDraw, and PreraceWorldPass when the row flag has bit 1"
+
+[[func]]
+pc = 0x800C7EB0
+name = "PreraceDriftInit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "fills 32 random points (x y from a random angle and radius 1000-2000, z -5000 to 4000) at 0x800C8EF0"
+
+[[func]]
+pc = 0x800C7FA4
+name = "PreraceDriftDraw"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(recycle) moves the 32 points 256 per frame towards the camera, wraps to +4000 when recycle is set, draws a small faded quad per point; decorative field (?)"
+
+[[func]]
+pc = 0x800C826C
+name = "PreraceMsgFrame"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect) draws the controller prompt box: caps sheet 644 and 700, stretched strip 672 over text width + 20, frame 756 via 0x8002CAB4"
+
+[[func]]
+pc = 0x800C8384
+name = "PreraceAiDeadlines"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "sets record +36 of the 8 slots to now + 0-3906 ms: the time after which computer racers become ready"
+
+[[func]]
+pc = 0x800C8404
+name = "PreraceSceneUpdate"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "calls E_800271F0(1) (camera preset update, model instances) and returns 1; gate of table row 1"
+
+[[func]]
+pc = 0x800C8424
+name = "PreraceMarkersChunk"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(base, count) PRERACE handler for circuit chunk 11 (20-byte track markers): stores base in 0x800C8770 and returns base + 20 x count; table entry 0x800C872C"
+
+[[func]]
+pc = 0x800C8440
+name = "PreraceCameraZonesChunk"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(base, count) PRERACE handler for circuit chunk 5 (8-byte camera zones): CameraZoneSetCurrent on the last record, returns base + 8 x count; table entry 0x800C8714"
+
+[[func]]
+pc = 0x800C847C
+name = "PreraceMsgLine"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(text, small) next centred text line of the controller prompt box at cursor 0x800C8784, keeps the widest width in 0x800C878C"
+
+[[func]]
+pc = 0x800C8514
+name = "PreraceMsgFirstLine"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(unused, text) first centred line of the prompt box in font 3: sizes the 3-line box record 0x800C8EE8 and starts the cursor 0x800C8784"
+
+[[func]]
+pc = 0x800C2CC0
+name = "PreraceFootstepBody"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PreraceFootstep (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x800C626C
+name = "PreraceWorldPassBody"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PreraceWorldPass (its entry is 2 instructions earlier, before the stack frame)"

@@ -6524,6 +6524,10 @@
 #define PSX_FN_ResultsCommitBody 0x800C1BB0u
 #define func_800C1BB0 ResultsCommitBody  /* alias */
 
+/* confirmed: builds up to 8 load-step weights (20 vehicles file, 1000 largest, 114 only circuit 12, 25 only mode 3, 100 x n, 15 x n), normalises to 4096 and hands them to E_8002C4DC for the LOADING bar */
+#define PSX_FN_PreraceLoadWeights 0x800C1C00u
+#define func_800C1C00 PreraceLoadWeights  /* alias */
+
 /* confirmed: per-frame update of the results menu (loads RESULTS.MNG on the first frame); EXE row 0x80068948 then runs RaceUpdate */
 #define PSX_FN_ResultsUpdate 0x800C1D68u
 #define func_800C1D68 ResultsUpdate  /* alias */
@@ -6540,9 +6544,9 @@
 #define PSX_FN_PreraceInit 0x800C1EC0u
 #define func_800C1EC0 PreraceInit  /* alias */
 
-/* confirmed: body of PreraceInit (its entry is 2 instructions earlier, before the stack frame) */
-#define PSX_FN_PreraceInitBody 0x800C1EC8u
-#define func_800C1EC8 PreraceInitBody  /* alias */
+/* confirmed: one-time set-up run from table row 0 (real entry is 0x800C1EC0, two instructions earlier): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights */
+#define PSX_FN_PreraceInit 0x800C1EC8u
+#define func_800C1EC8 PreraceInit  /* alias */
 
 /* confirmed: rank medal of a player row from rank byte +0x4B: sprite 25+rank at x+3 plus a suffix sprite 34+(rank+1 or 0); ordinal glyph meaning inferred */
 #define PSX_FN_ResultsRankMedalDraw 0x800C21C8u
@@ -6556,77 +6560,77 @@
 #define PSX_FN_PreraceDraw 0x800C2238u
 #define func_800C2238 PreraceDraw  /* alias */
 
-/* guessed: exit hook: frees the OT buffers and the PRERACE.MNG record when set up */
+/* confirmed: exit hook: when set up frees the three drawing lists, calls 0x80054B1C(0, 0xFFFFFF) and MngUnload on the PRERACE.MNG record, clears the init flag 0x800C85F0 */
 #define PSX_FN_PreraceExit 0x800C226Cu
 #define func_800C226C PreraceExit  /* alias */
 
-/* guessed: 44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2 */
-#define PSX_FN_PR_800C22E4 0x800C22E4u
-#define func_800C22E4 PR_800C22E4  /* alias */
+/* confirmed: (rect, doneColour, restColour) draws the LOADING progress bar: E_8002A9A8 progress 0-4096 scaled to 98 px, filled part then the rest as two RectFill */
+#define PSX_FN_PreraceLoadingBar 0x800C22E4u
+#define func_800C22E4 PreraceLoadingBar  /* alias */
 
 /* confirmed: WINS cell of a team row (VS TEAMS): same text and tick-up/blink as the player cell, wins of the first player of the team */
 #define PSX_FN_ResultsWinsTeamDraw 0x800C22FCu
 #define func_800C22FC ResultsWinsTeamDraw  /* alias */
 
-/* confirmed: loads the circuit character-set .GC and, when the vehicle selector 0x800682C4 is non-zero, VEHICLES.MNG with the selector as mask */
+/* confirmed: logic of table row 0: runs PreraceInit once, queues the circuit character set .GC and, when the vehicle selector is non-zero, VEHICLES.MNG; one tick then event 0 */
 #define PSX_FN_PreraceLoadCharacterSet 0x800C2394u
 #define func_800C2394 PreraceLoadCharacterSet  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_PR_800C2414 0x800C2414u
-#define func_800C2414 PR_800C2414  /* alias */
+/* confirmed: draw handler of table row 0: an empty return */
+#define PSX_FN_PreraceDrawNone 0x800C2414u
+#define func_800C2414 PreraceDrawNone  /* alias */
 
 /* confirmed: waits for the load then builds models, RacersCreate, queues the race overlay (E_800478A4 2), CircuitLoad, requests state 1 */
 #define PSX_FN_PreraceState0 0x800C241Cu
 #define func_800C241C PreraceState0  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC */
-#define PSX_FN_PR_800C2550 0x800C2550u
-#define func_800C2550 PR_800C2550  /* alias */
+/* confirmed: draw of table row 1: PreraceDrawScene(0), empty cells with the LOADING bar */
+#define PSX_FN_PreraceStateDraw0 0x800C2550u
+#define func_800C2550 PreraceStateDraw0  /* alias */
 
 /* confirmed: when loaded runs AttackModulesLoad and ObjectModulesLoad then state 2 */
 #define PSX_FN_PreraceState1 0x800C2570u
 #define func_800C2570 PreraceState1  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
-#define PSX_FN_PR_800C25F0 0x800C25F0u
-#define func_800C25F0 PR_800C25F0  /* alias */
+/* confirmed: draw of table row 2: PreraceDrawScene(1), racers posed in their cells */
+#define PSX_FN_PreraceStateDraw1 0x800C25F0u
+#define func_800C25F0 PreraceStateDraw1  /* alias */
 
-/* guessed: 27 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x800C8384, StateMachineRequest(a3=2), 0x800C64A8, 0x80045B74 */
-#define PSX_FN_PR_800C2610 0x800C2610u
-#define func_800C2610 PR_800C2610  /* alias */
+/* confirmed: table row 3: waits for the code modules load (status 3), sets the AI deadlines, event 0; PreraceSceneHold each tick */
+#define PSX_FN_PreraceState2 0x800C2610u
+#define func_800C2610 PreraceState2  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
-#define PSX_FN_PR_800C267C 0x800C267Cu
-#define func_800C267C PR_800C267C  /* alias */
+/* confirmed: draw of table row 3: PreraceDrawScene(1) */
+#define PSX_FN_PreraceStateDraw2 0x800C267Cu
+#define func_800C267C PreraceStateDraw2  /* alias */
 
-/* guessed: 22 instructions; reads a0, a1; calls 0x800C64A8, StateMachineRequest(a3=2), 0x80045B74 */
-#define PSX_FN_PR_800C269C 0x800C269Cu
-#define func_800C269C PR_800C269C  /* alias */
+/* confirmed: table row 4: PreraceSceneHold until every slot is ready then event 0; the only row showing PRESS START */
+#define PSX_FN_PreraceState3 0x800C269Cu
+#define func_800C269C PreraceState3  /* alias */
 
 /* confirmed: rank medal of a team row: rank from team byte table 0x800C52C8, same sprites as the player medal */
 #define PSX_FN_ResultsTeamRankMedalDraw 0x800C26A8u
 #define func_800C26A8 ResultsTeamRankMedalDraw  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
-#define PSX_FN_PR_800C26F4 0x800C26F4u
-#define func_800C26F4 PR_800C26F4  /* alias */
+/* confirmed: draw of table row 4: PreraceDrawScene(1) */
+#define PSX_FN_PreraceStateDraw3 0x800C26F4u
+#define func_800C26F4 PreraceStateDraw3  /* alias */
 
-/* guessed: 21 instructions; reads a0, a1; calls 0x800C678C, StateMachineRequest(a3=2), 0x80045B74 */
-#define PSX_FN_PR_800C2714 0x800C2714u
-#define func_800C2714 PR_800C2714  /* alias */
+/* confirmed: table row 5: PreraceSceneWalkIn, event 0 when it returns non-zero; draw flag 2 (world pass) */
+#define PSX_FN_PreraceState4 0x800C2714u
+#define func_800C2714 PreraceState4  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC */
-#define PSX_FN_PR_800C2768 0x800C2768u
-#define func_800C2768 PR_800C2768  /* alias */
+/* confirmed: draw of table row 5: PreraceDrawScene(0) */
+#define PSX_FN_PreraceStateDraw4 0x800C2768u
+#define func_800C2768 PreraceStateDraw4  /* alias */
 
-/* guessed: 21 instructions; reads a0, a1; calls 0x800C6D70, StateMachineRequest(a3=2), 0x80045B74 */
-#define PSX_FN_PR_800C2788 0x800C2788u
-#define func_800C2788 PR_800C2788  /* alias */
+/* confirmed: table row 6: calls PreraceSceneWalkInEnd (entry 0x800C6D70), event 0 when it returns non-zero */
+#define PSX_FN_PreraceState5 0x800C2788u
+#define func_800C2788 PreraceState5  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC */
-#define PSX_FN_PR_800C27DC 0x800C27DCu
-#define func_800C27DC PR_800C27DC  /* alias */
+/* confirmed: draw of table row 6: PreraceDrawScene(0) */
+#define PSX_FN_PreraceStateDraw5 0x800C27DCu
+#define func_800C27DC PreraceStateDraw5  /* alias */
 
 /* confirmed: portrait cell 40x26 of a row: sprite 38+9*character+frame(+0x34) at x+36, sprite 1+character, translucent dark rect that blinks for the profile player in a 1P race; sprite roles inferred */
 #define PSX_FN_ResultsPortraitDraw 0x800C27F4u
@@ -6636,11 +6640,11 @@
 #define PSX_FN_PreraceState6 0x800C27FCu
 #define func_800C27FC PreraceState6  /* alias */
 
-/* guessed: 8 instructions; calls 0x800C7CDC */
-#define PSX_FN_PR_800C2838 0x800C2838u
-#define func_800C2838 PR_800C2838  /* alias */
+/* confirmed: draw of table row 7: PreraceDrawScene(0) */
+#define PSX_FN_PreraceStateDraw6 0x800C2838u
+#define func_800C2838 PreraceStateDraw6  /* alias */
 
-/* guessed: draws mode text : circuit name, LOADING while loading and PRESS START when ready */
+/* confirmed: (offset) mode text : circuit name (text 161 for mode 4); rows 0-3 LOADING text 193 plus progress bar, row 4 PRESS START text 174 pulsing when humans exist and no controller prompt */
 #define PSX_FN_PreraceTitleBar 0x800C2858u
 #define func_800C2858 PreraceTitleBar  /* alias */
 
@@ -6656,13 +6660,17 @@
 #define PSX_FN_ResultsTitleBarDraw 0x800C2B70u
 #define func_800C2B70 ResultsTitleBarDraw  /* alias */
 
-/* guessed: 60 instructions; calls PlayerPort, 0x8002E8D4, 0x8004C82C(a1=&0x800C1BD8), 0x800C8514(a1=&0x800C1BD8), 0x80052974(a0=125), 0x8002F860, 0x8004C82C, 0x800C847C, 0x800C826C(a0=&0x800C8EE8); reads 0x80079258, 0x800C8788, 0x800C878C; writes 0x800C8EE8, 0x800C8EEC */
-#define PSX_FN_PR_800C2BC8 0x800C2BC8u
-#define func_800C2BC8 PR_800C2BC8  /* alias */
+/* confirmed: boxed message for the first human racer index in 0x800C8788: PLAYER %d line then text 125 with the port label, then the frame (PreraceMsgFrame) */
+#define PSX_FN_PreraceControllerPrompt 0x800C2BC8u
+#define func_800C2BC8 PreraceControllerPrompt  /* alias */
 
-/* guessed: 97 instructions; reads a0, a1; calls 0x8004A5A0(a0=1), FixMul(a0=4096), FixDiv(a1=4096), 0x8004A09C, SoundPlay(a3=1,a0=&0x800C86B0), 0x80046448(a2=1); reads state+0x3A9; stores a0+0x384, a0+0x320=-9; flags +0x320 cleared 0x8 */
-#define PSX_FN_PR_800C2CC0 0x800C2CC0u
-#define func_800C2CC0 PR_800C2CC0  /* alias */
+/* confirmed: (racer, record) real entry 0x800C2CB8: on foot only (selector and 0x53 is 0) plays PRERACE bank sound 4-7 at an interval of 50-250 ms from the pose speed, alternating pitch */
+#define PSX_FN_PreraceFootstep 0x800C2CB8u
+#define func_800C2CB8 PreraceFootstep  /* alias */
+
+/* confirmed: body of PreraceFootstep (its entry is 2 instructions earlier, before the stack frame) */
+#define PSX_FN_PreraceFootstepBody 0x800C2CC0u
+#define func_800C2CC0 PreraceFootstepBody  /* alias */
 
 /* confirmed: player row: portrait cell, framed box 180x27 at the slot position minus the slide offset, 1 Hz blinking highlight for the profile player of a 1P race */
 #define PSX_FN_ResultsPlayerRowDraw 0x800C2CD0u
@@ -6724,13 +6732,17 @@
 #define PSX_FN_ResultsMenuBuild 0x800C4678u
 #define func_800C4678 ResultsMenuBuild  /* alias */
 
+/* confirmed: resets the 8 stage records and the ready mask 0x800C8774, scene fade 0x800C8878 to 0 with start 2000 ms later, drift points, camera preset 5, mode 3 team table 0x800C9070 */
+#define PSX_FN_PreraceStageReset 0x800C4780u
+#define func_800C4780 PreraceStageReset  /* alias */
+
 /* confirmed: when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
 #define func_800C4930 BonusRoundCheck  /* alias */
 
-/* guessed: 92 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 2 loop(s); reads state+0x4, racers[], 0x800C8774; writes 0x800C88F4 */
-#define PSX_FN_PR_800C4980 0x800C4980u
-#define func_800C4980 PR_800C4980  /* alias */
+/* confirmed: when every human racer is ready, each AI deadline later than now + 250 ms is pulled to now + 0-250 ms (earlier note that it draws the ready prompt was wrong) */
+#define PSX_FN_PreraceAiHurry 0x800C4980u
+#define func_800C4980 PreraceAiHurry  /* alias */
 
 /* confirmed: menu style word 0 (after each cursor move): SoundPlay sound 2 at effects volume state+0x3A9 * 1662 */
 #define PSX_FN_ResultsMenuSoundMove 0x800C4A0Cu
@@ -6744,9 +6756,9 @@
 #define PSX_FN_ResultsMenuSoundConfirm 0x800C4AE4u
 #define func_800C4AE4 ResultsMenuSoundConfirm  /* alias */
 
-/* guessed: 78 instructions; reads a0, a1, a2, a3; reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
-#define PSX_FN_PR_800C4AF0 0x800C4AF0u
-#define func_800C4AF0 PR_800C4AF0  /* alias */
+/* confirmed: (verts, colours, mode, depth) writes a code 0x38 Gouraud quad with an E1 mode word into the primitive buffer and links it into the ordering table slot */
+#define PSX_FN_PreraceQuadG4 0x800C4AF0u
+#define func_800C4AF0 PreraceQuadG4  /* alias */
 
 /* confirmed: menu style word +12 (back to the parent screen): sound 3 */
 #define PSX_FN_ResultsMenuSoundBack 0x800C4B50u
@@ -6760,11 +6772,19 @@
 #define PSX_FN_ResultsLivesIconZoom 0x800C4BC8u
 #define func_800C4BC8 ResultsLivesIconZoom  /* alias */
 
+/* guessed: (record, fade) ring of 32 segments around the cell centre, radii scaled by the scene fade 0x800C8878, Gouraud mode 131 plus flat quads; visual role not proven */
+#define PSX_FN_PreraceCellRing 0x800C4C28u
+#define func_800C4C28 PreraceCellRing  /* alias */
+
 /* confirmed: CHALLENGE LIVES panel: frame sprites, text 50, lives sprite via 0x800C4BC8, tokens picked (state+0x19) and circuit pickup count (0x80065448) as digit sprites 672+28*d */
 #define PSX_FN_ResultsLivesPanel 0x800C4D84u
 #define func_800C4D84 ResultsLivesPanel  /* alias */
 
-/* guessed: floor grid of 128-unit tiles projected with RTPT, colours blended towards 192 by 0x800C8ED4 when a record is ready; drawn with PR_800C4AF0 */
+/* guessed: (record) flat quad of the cell size, colour 143 136 183 pulled towards 192 by the pulse 0x800C8ED4 when the racer is ready */
+#define PSX_FN_PreraceCellPanel 0x800C4FB0u
+#define func_800C4FB0 PreraceCellPanel  /* alias */
+
+/* guessed: (record, i) floor grid of 128-unit tiles per cell, GTE far colour FC set at 0x800C5488 from the colour word at 0x800C1BF0 and depth-cued (DPCS), blended towards 192 when ready, drawn with PreraceQuadG4 */
 #define PSX_FN_PreraceBackdrop 0x800C5150u
 #define func_800C5150 PreraceBackdrop  /* alias */
 
@@ -6772,13 +6792,21 @@
 #define PSX_FN_PreraceLayout 0x800C57F0u
 #define func_800C57F0 PreraceLayout  /* alias */
 
-/* guessed: places a racer from its screen cell (two FixDiv by the screen size, then RacerSetPosition) */
+/* guessed: (racer, record) inverts the cell projection stored in record +168 to +176 and calls RacerSetPosition so a racer does not jump when the view changes from cell to world (?) */
 #define PSX_FN_PreraceRacerPlace 0x800C5AD0u
 #define func_800C5AD0 PreraceRacerPlace  /* alias */
 
-/* guessed: 3-D scene draw: camera preset 5, ModelListDraw x3, RacerRingSpritesDraw, PreraceBackdrop, 0x800C4FB0, 0x800C4C28, then 2-D sprites */
+/* confirmed: (posed, n) per cell: camera preset 5 on the racer, cell centre and OT window, racer models when posed, backdrop, panel, ring, then the character plate; grows the scene fade 0x800C8878 after 2 s */
 #define PSX_FN_PreraceSceneDraw 0x800C5C8Cu
 #define func_800C5C8C PreraceSceneDraw  /* alias */
+
+/* confirmed: (n) real entry 0x800C6264: full-screen pass for table rows 5-7 (draw flag 2): camera preset 5 on racer 0, models of every racer, drift points, RacerEffectsDraw */
+#define PSX_FN_PreraceWorldPass 0x800C6264u
+#define func_800C6264 PreraceWorldPass  /* alias */
+
+/* confirmed: body of PreraceWorldPass (its entry is 2 instructions earlier, before the stack frame) */
+#define PSX_FN_PreraceWorldPassBody 0x800C626Cu
+#define func_800C626C PreraceWorldPassBody  /* alias */
 
 /* confirmed: states 1-3: interactive hold, runs PreraceRacerControl and PreraceRacerPose per racer; returns 1 when the ready mask byte 0x800C8774 equals 0xFF (earlier note said 0x800C8794, wrong) */
 #define PSX_FN_PreraceSceneHold 0x800C64A8u
@@ -6800,34 +6828,42 @@
 #define PSX_FN_PreraceSceneFinal 0x800C7098u
 #define func_800C7098 PreraceSceneFinal  /* alias */
 
-/* guessed: common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar */
+/* confirmed: (flag) draw of every row: controller prompt, pulse envelope 0x800C8ED4, PreraceLayout, PreraceTitleBar, PreraceSceneDraw, and PreraceWorldPass when the row flag has bit 1 */
 #define PSX_FN_PreraceDrawScene 0x800C7CDCu
 #define func_800C7CDC PreraceDrawScene  /* alias */
 
-/* guessed: 61 instructions; calls 0x8004A09C x3, FixMul(a1=1000), FixMul x2, FixMul(a1=9000); 1 loop(s); writes 0x800C8EF0, 0x800C8EF4, 0x800C8EF8 */
-#define PSX_FN_PR_800C7EB0 0x800C7EB0u
-#define func_800C7EB0 PR_800C7EB0  /* alias */
+/* guessed: fills 32 random points (x y from a random angle and radius 1000-2000, z -5000 to 4000) at 0x800C8EF0 */
+#define PSX_FN_PreraceDriftInit 0x800C7EB0u
+#define func_800C7EB0 PreraceDriftInit  /* alias */
 
-/* guessed: 70 instructions; reads a0; calls 0x8002CC6C(a0=4), 0x80051ED0 x2, 0x800519D4, 0x8002CAB4; reads 0x80079258, 0x800C86A8, 0x800C878E */
-#define PSX_FN_PR_800C826C 0x800C826Cu
-#define func_800C826C PR_800C826C  /* alias */
+/* guessed: (recycle) moves the 32 points 256 per frame towards the camera, wraps to +4000 when recycle is set, draws a small faded quad per point; decorative field (?) */
+#define PSX_FN_PreraceDriftDraw 0x800C7FA4u
+#define func_800C7FA4 PreraceDriftDraw  /* alias */
 
-/* guessed: 32 instructions; calls 0x8004A5A0(a0=1), 0x8004A09C; 1 loop(s); writes 0x800C88F4 */
-#define PSX_FN_PR_800C8384 0x800C8384u
-#define func_800C8384 PR_800C8384  /* alias */
+/* confirmed: (rect) draws the controller prompt box: caps sheet 644 and 700, stretched strip 672 over text width + 20, frame 756 via 0x8002CAB4 */
+#define PSX_FN_PreraceMsgFrame 0x800C826Cu
+#define func_800C826C PreraceMsgFrame  /* alias */
 
-/* guessed: 8 instructions; calls 0x800271F0(a0=1) */
-#define PSX_FN_PR_800C8404 0x800C8404u
-#define func_800C8404 PR_800C8404  /* alias */
+/* confirmed: sets record +36 of the 8 slots to now + 0-3906 ms: the time after which computer racers become ready */
+#define PSX_FN_PreraceAiDeadlines 0x800C8384u
+#define func_800C8384 PreraceAiDeadlines  /* alias */
 
-/* guessed: 7 instructions; reads a0, a1; writes 0x800C8770 */
-#define PSX_FN_PR_800C8424 0x800C8424u
-#define func_800C8424 PR_800C8424  /* alias */
+/* confirmed: calls E_800271F0(1) (camera preset update, model instances) and returns 1; gate of table row 1 */
+#define PSX_FN_PreraceSceneUpdate 0x800C8404u
+#define func_800C8404 PreraceSceneUpdate  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1; calls CameraZoneSetCurrent */
-#define PSX_FN_PR_800C8440 0x800C8440u
-#define func_800C8440 PR_800C8440  /* alias */
+/* confirmed: (base, count) PRERACE handler for circuit chunk 11 (20-byte track markers): stores base in 0x800C8770 and returns base + 20 x count; table entry 0x800C872C */
+#define PSX_FN_PreraceMarkersChunk 0x800C8424u
+#define func_800C8424 PreraceMarkersChunk  /* alias */
 
-/* guessed: 38 instructions; reads a0, a1; calls 0x8002CC6C, 0x80053780; reads 0x80069910, 0x80079258, 0x800C8888; writes 0x800C8784, 0x800C878C */
-#define PSX_FN_PR_800C847C 0x800C847Cu
-#define func_800C847C PR_800C847C  /* alias */
+/* confirmed: (base, count) PRERACE handler for circuit chunk 5 (8-byte camera zones): CameraZoneSetCurrent on the last record, returns base + 8 x count; table entry 0x800C8714 */
+#define PSX_FN_PreraceCameraZonesChunk 0x800C8440u
+#define func_800C8440 PreraceCameraZonesChunk  /* alias */
+
+/* confirmed: (text, small) next centred text line of the controller prompt box at cursor 0x800C8784, keeps the widest width in 0x800C878C */
+#define PSX_FN_PreraceMsgLine 0x800C847Cu
+#define func_800C847C PreraceMsgLine  /* alias */
+
+/* confirmed: (unused, text) first centred line of the prompt box in font 3: sizes the 3-line box record 0x800C8EE8 and starts the cursor 0x800C8784 */
+#define PSX_FN_PreraceMsgFirstLine 0x800C8514u
+#define func_800C8514 PreraceMsgFirstLine  /* alias */
