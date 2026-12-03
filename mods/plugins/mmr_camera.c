@@ -32,7 +32,7 @@
 #define MMR_GAME_HI       0x800C1360u
 #define MMR_CHASE         4u
 
-static int32_t g_distance = 2048, g_height = 819;
+static int32_t g_distance = 1280, g_height = 400;
 static uint64_t g_redirects, g_calls;
 static uint32_t g_last_preset, g_last_ra;
 
@@ -72,8 +72,8 @@ static void chase_vblank(void)
 
 static void chase_activate(void)
 {
-    g_distance = (int32_t)option_long("distance", 2048, 512, 8192);
-    g_height = (int32_t)option_long("height", 819, 0, 4096);
+    g_distance = (int32_t)option_long("distance", 1280, 512, 8192);
+    g_height = (int32_t)option_long("height", 400, 0, 4096);
     g_redirects = g_calls = 0;
     psx_mod_set_function_replacement(MMR_PRESET_SELECT, preset_select);
 }
