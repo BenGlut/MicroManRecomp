@@ -282,3 +282,16 @@ MEMOIRS and INTRO contain no `XaPlay` / `MusicPlay` call. Menus and the title th
 5. `VibrationFrame` rotation rules (0x80043EFC) and the 15000 ms limit were read only in outline.
 6. State byte +0x3AB (fourth byte of the option block copied to 0x80078EF3): no reader seen.
 7. The setter of voice flag 0x80 (pending pitch) and the callers of `0x80046448` / `0x800464F8` / `0x800461E0`.
+
+### Batch 50 note: SPU upload (open question 1)
+
+Partial answer, negative: the SPU transfer layer of the EXE is the standard SDK one. `SpuWrite` is
+`0x80058B58` (a1 = size; if the transfer mode word is 0 it starts the DMA through the sub-command
+dispatcher `0x800588D0` with commands 2, 1, 3 (start address, mode, data), else it calls the manual FIFO
+write `0x80058664` (string `SPU:T/O`)); the DMA completion callback is `0x80058814` (registered at
+0x80058388 through `0x800602D8`). **Nothing calls `SpuWrite`**: no `jal` to 0x80058B58 / 0x80058664 /
+0x800588E0 in the EXE or in any of the 10 overlays, no data word holding those addresses, no `lui/addiu`
+constant forming them (only `0x80058814` is formed, at 0x80058388). So the bank upload does not go
+through a direct `SpuWrite` call in the shipped code paths read so far; where the MUNG sample block
+reaches SPU RAM is still unknown (a call through a computed pointer, or the data being sent by another
+transfer routine, were not found). The voice side (start address = SPU base + entry offset) is unchanged.

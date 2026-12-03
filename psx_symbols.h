@@ -2412,6 +2412,82 @@
 #define PSX_FN_DrawText 0x80053780u
 #define func_80053780 DrawText  /* alias */
 
+/* confirmed: InitCARD then StartCARD (BIOS B0:4A, B0:4B) then 0x8005ED48; called with 1 at boot 0x80047174 */
+#define PSX_FN_MemCardInit 0x80055B9Cu
+#define func_80055B9C MemCardInit  /* alias */
+
+/* confirmed: clears the card command table 0x8007F790 and registers the state machine callback 0x80056EF8 via 0x800555E8(7) */
+#define PSX_FN_MemCardStart 0x80055BCCu
+#define func_80055BCC MemCardStart  /* alias */
+
+/* confirmed: waits for the command table to be idle then unregisters the callback; called at 0x80047360 */
+#define PSX_FN_MemCardStop 0x80055C3Cu
+#define func_80055C3C MemCardStop  /* alias */
+
+/* confirmed: (slot) starts card command 1: is a card present; result read by MemCardSync (0 ok, 1 none, 3 new card) */
+#define PSX_FN_MemCardExist 0x80055C7Cu
+#define func_80055C7C MemCardExist  /* alias */
+
+/* confirmed: (slot) starts card command 2, issued after Exist returned 3 (new card) at 0x8008529C */
+#define PSX_FN_MemCardAccept 0x80056000u
+#define func_80056000 MemCardAccept  /* alias */
+
+/* guessed: 51-state dispatcher run from the callback 0x80056EF8; read at call level only */
+#define PSX_FN_MemCardStateMachine 0x80056068u
+#define func_80056068 MemCardStateMachine  /* alias */
+
+/* confirmed: (slot, name, mode) bu path + BIOS open B0:32, probe open then open with mode|0x8000; 0 = ok, 5 = no file */
+#define PSX_FN_MemCardOpen 0x80056310u
+#define func_80056310 MemCardOpen  /* alias */
+
+/* confirmed: BIOS close B0:36 of the open card file */
+#define PSX_FN_MemCardClose 0x80056498u
+#define func_80056498 MemCardClose  /* alias */
+
+/* confirmed: (buf, offset, size) command 5; offset and size must be multiples of 128 (tests 0x80056524, 0x8005652C) */
+#define PSX_FN_MemCardReadData 0x800564DCu
+#define func_800564DC MemCardReadData  /* alias */
+
+/* guessed: whole-file read by name with BIOS lseek and read; no caller in the game */
+#define PSX_FN_MemCardReadFile 0x80056594u
+#define func_80056594 MemCardReadFile  /* alias */
+
+/* confirmed: (buf, offset, size) command 6; offset and size multiples of 128 */
+#define PSX_FN_MemCardWriteData 0x80056744u
+#define func_80056744 MemCardWriteData  /* alias */
+
+/* guessed: whole-file write by name with BIOS lseek and write; no caller in the game */
+#define PSX_FN_MemCardWriteFile 0x800567FCu
+#define func_800567FC MemCardWriteFile  /* alias */
+
+/* confirmed: (slot, pattern, dir, &count, offset, max) BIOS firstfile / nextfile, 40-byte entries; used to find the game file */
+#define PSX_FN_MemCardGetDirentry 0x800569A8u
+#define func_800569A8 MemCardGetDirentry  /* alias */
+
+/* confirmed: (fn) stores the completion callback 0x8007F7D4 and returns the old one; game sets 0x8008C21C or 0 */
+#define PSX_FN_MemCardCallback 0x80056C04u
+#define func_80056C04 MemCardCallback  /* alias */
+
+/* confirmed: (mode, &cmd, &result) wait (0) or poll for the end of the card command and fetch cmd and result */
+#define PSX_FN_MemCardSync 0x80056C18u
+#define func_80056C18 MemCardSync  /* alias */
+
+/* confirmed: (slot, name, blocks) results 0 ok, 6 exists, 7 card full */
+#define PSX_FN_MemCardCreateFile 0x80056D34u
+#define func_80056D34 MemCardCreateFile  /* alias */
+
+/* confirmed: (slot) formats the card, 0 = success; called from 0x8008D04C */
+#define PSX_FN_MemCardFormat 0x80056E30u
+#define func_80056E30 MemCardFormat  /* alias */
+
+/* guessed: maps a BIOS event code to a card result code (0x80056A98, 0x80056E80) */
+#define PSX_FN_MemCardEventToResult 0x80056EA4u
+#define func_80056EA4 MemCardEventToResult  /* alias */
+
+/* confirmed: writes bu followed by slot/16 and slot%16 as digits and a colon (template 0x8006483C) */
+#define PSX_FN_MemCardDevicePath 0x80056FA4u
+#define func_80056FA4 MemCardDevicePath  /* alias */
+
 /* confirmed: (owner, resId, arg, parent or -1): allocates a 1104-byte screen, +8 bits 0-11 = res id (= title text index), +0x20 = parent, links it in the screen list (0x800609CC..0x80060B14) */
 #define PSX_FN_MenuScreenCreate 0x800609A8u
 #define func_800609A8 MenuScreenCreate  /* alias */
@@ -2555,6 +2631,10 @@
 /* confirmed: per-tick: decodes/uploads the next frame; returns 0 when the stream state is 2 or the frame number reaches the last-frame limit (0x800851CC..0x800851E8), else 1 */
 #define PSX_FN_StrTick 0x80085120u
 #define func_80085120 StrTick  /* alias */
+
+/* confirmed: boot probe of slot 0 (0x8008E2F8 = 0): Exist, Accept on 3, GetDirentry; file found -> state 0x8008E284 = 2 then SaveLoad of profile 0 */
+#define PSX_FN_CardBootProbe 0x8008520Cu
+#define func_8008520C CardBootProbe  /* alias */
 
 /* guessed: 96 instructions; reads a0; calls 0x80055C7C, 0x80056C18(a1=&0x8008E9D0,a2=&0x8008E9CC) x2, 0x80056000(a1=&0x8008E9D0,a2=&0x8008E9CC), 0x800569A8(a1=&0x8008E460,a2=&0x8008E9D8,a3=&0x8008E2FC); reads 0x8008E288, 0x8008E2F8, 0x8008E2FC, 0x8008E9CC; writes 0x8008E284, 0x8008E9C8, 0x8008E9CA, 0x8008F470 */
 #define PSX_FN_FE_80085214 0x80085214u
@@ -2832,7 +2912,7 @@
 #define PSX_FN_CharselCursorCallback 0x800874DCu
 #define func_800874DC CharselCursorCallback  /* alias */
 
-/* confirmed: arms the cheat detector when the current screen is SECRET OPTIONS (0x80087550..0x80087580), runs the load steps and feeds pad 0 to the menu engine (0x80087ACC..0x80087B0C) */
+/* guessed: contains the boot autoload state machine 0x8008E284: 0 probe, 1, 2, 3 SaveLoad(0x80065DBC, 1080) at 0x800875E0, then 4 */
 #define PSX_FN_FrontendUpdate 0x80087540u
 #define func_80087540 FrontendUpdate  /* alias */
 
@@ -3332,6 +3412,10 @@
 #define PSX_FN_FE_8008B0B4 0x8008B0B4u
 #define func_8008B0B4 FE_8008B0B4  /* alias */
 
+/* confirmed: per-frame poll of one slot at a time: status byte 0x8008E3AC[slot] 0 Exist, 1 Accept, 2 GetDirentry, 3 file found, 4 no file */
+#define PSX_FN_CardSlotPoll 0x8008B19Cu
+#define func_8008B19C CardSlotPoll  /* alias */
+
 /* guessed: state 5 yes/no: sets or clears bit 21 of state +8 then state 2 (0x8008B27C, 0x8008B2C4); bit read by OnePlayerRules */
 #define PSX_FN_CharselTimeTrialPrompt 0x8008B1C0u
 #define func_8008B1C0 CharselTimeTrialPrompt  /* alias */
@@ -3340,9 +3424,17 @@
 #define PSX_FN_TS_8008B228 0x8008B228u
 #define func_8008B228 TS_8008B228  /* alias */
 
-/* guessed: memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving */
-#define PSX_FN_MemoryCardMenu 0x8008B544u
-#define func_8008B544 MemoryCardMenu  /* alias */
+/* confirmed: LOAD ALL item: lists every slot with status 3 into 0x8008E478 and starts the load worker */
+#define PSX_FN_CardLoadAllStart 0x8008B390u
+#define func_8008B390 CardLoadAllStart  /* alias */
+
+/* confirmed: per-frame step every 8 frames of the save screen: state 210 check + SaveWriteNew, 110 SaveWrite + clear dirty byte, 111 format (renamed from MemoryCardMenu) */
+#define PSX_FN_CardSaveWorker 0x8008B544u
+#define func_8008B544 CardSaveWorker  /* alias */
+
+/* confirmed: per-frame step every 8 frames of the load screen: state 210 card check, 109 SaveLoad of the next slot in the list, end shows text 143 */
+#define PSX_FN_CardLoadWorker 0x8008B828u
+#define func_8008B828 CardLoadWorker  /* alias */
 
 /* guessed: 97 instructions; reads a0; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974, 0x8002F860, 0x8004C82C, 0x80053780 x2, 0x80052974(a0=224); reads 0x80079258, 0x8007925A, 0x8008F480, 0x8008F808 */
 #define PSX_FN_FE_8008B9C0 0x8008B9C0u
@@ -3372,17 +3464,17 @@
 #define PSX_FN_FE_8008BD34 0x8008BD34u
 #define func_8008BD34 FE_8008BD34  /* alias */
 
-/* guessed: 38 instructions; reads a0, a1; calls 0x8008B0AC */
-#define PSX_FN_FE_8008BD5C 0x8008BD5Cu
-#define func_8008BD5C FE_8008BD5C  /* alias */
+/* confirmed: (slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot */
+#define PSX_FN_CardSlotSetStatus 0x8008BD5Cu
+#define func_8008BD5C CardSlotSetStatus  /* alias */
 
 /* guessed: 44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x800A3090), 0x8008F8E8; reads 0x800A3084, 0x800A3088, 0x800A308A, 0x800A308C, 0x800A3094, 0x800A3096; writes 0x800A3090, 0x800A3092 */
 #define PSX_FN_TS_8008BDC0 0x8008BDC0u
 #define func_8008BDC0 TS_8008BDC0  /* alias */
 
-/* guessed: 36 instructions; reads a2; calls 0x8008D018; reads 0x8008E288, 0x8008E298, 0x8008F808; writes 0x8008F470, 0x8008F478, 0x8008F5E2 */
-#define PSX_FN_FE_8008BDF4 0x8008BDF4u
-#define func_8008BDF4 FE_8008BDF4  /* alias */
+/* confirmed: YES of the save prompt 0x8008E2B8: clears the overwrite byte and starts the save worker in state 210 */
+#define PSX_FN_CardSavePromptYes 0x8008BDF4u
+#define func_8008BDF4 CardSavePromptYes  /* alias */
 
 /* guessed: 84 instructions; reads a0, a1, a2; calls 0x8008F838, 0x8008F908(a0=&0x8008BDC0), HeapAlloc x3, 0x80090048, 0x80062C94(a0=&0x8008EB00), 0x8008F908, 0x8004DEE4, 0x8004AE44 x3; reads 0x800A308A; writes 0x800907A8, 0x800A3080, 0x800A3084, 0x800A3088, 0x800A308B, 0x800A308C, 0x800A308F, 0x800A3090 ... */
 #define PSX_FN_TS_8008BE70 0x8008BE70u
@@ -3392,9 +3484,13 @@
 #define PSX_FN_G_8008BE7C 0x8008BE7Cu
 #define func_8008BE7C G_8008BE7C  /* alias */
 
-/* guessed: 45 instructions; reads a1, a2; calls 0x8008D018, 0x80056C04; reads 0x8008E29C; writes 0x8008E478, 0x8008E47A, 0x8008F470, 0x8008F5E2, 0x8008F808 */
-#define PSX_FN_FE_8008BEF0 0x8008BEF0u
-#define func_8008BEF0 FE_8008BEF0  /* alias */
+/* guessed: NO of the save prompt: next list entry or back to the main menu; target 0x8008E29C when entries remain not understood */
+#define PSX_FN_CardSavePromptNo 0x8008BE84u
+#define func_8008BE84 CardSavePromptNo  /* alias */
+
+/* confirmed: slot item 44-51: one-entry slot list (44-47 -> 0-3, 48-51 -> 0x10-0x13) and starts the load worker */
+#define PSX_FN_CardLoadOneStart 0x8008BEF0u
+#define func_8008BEF0 CardLoadOneStart  /* alias */
 
 /* guessed: 41 instructions; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8, 0x80053780(a2=&0x8007D3E8), 0x800541C8(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008F480 */
 #define PSX_FN_FE_8008BFA4 0x8008BFA4u
@@ -3420,6 +3516,10 @@
 #define PSX_FN_TS_8008C1A0 0x8008C1A0u
 #define func_8008C1A0 TS_8008C1A0  /* alias */
 
+/* confirmed: completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus */
+#define PSX_FN_CardEventCallback 0x8008C21Cu
+#define func_8008C21C CardEventCallback  /* alias */
+
 /* confirmed: clears record +0x51 of the player and flags the first later player on the same pad; sets 0x800907D4 */
 #define PSX_FN_TrackselSelectPanelPlayer 0x8008C25Cu
 #define func_8008C25C TrackselSelectPanelPlayer  /* alias */
@@ -3432,6 +3532,10 @@
 #define PSX_FN_TrackselInitPanels 0x8008C300u
 #define func_8008C300 TrackselInitPanels  /* alias */
 
+/* confirmed: (code) jump table 0x80084BB0 by code+7 picks the message: 1 no card 103, 4 unformatted 104, 7 full 106, -1 loaded 143, -2 saved 144, -4 removed 166, -5 169, -6 170, -7 171, else damaged 240 */
+#define PSX_FN_CardShowResult 0x8008C3E0u
+#define func_8008C3E0 CardShowResult  /* alias */
+
 /* guessed: 48 instructions; calls 0x8006232C x6, 0x80054B1C, XaStop, 0x8003C804(a0=&0x80090868); 1 loop(s); writes 0x800907E0, 0x800907F8, 0x80090800, 0x80090804, 0x80090808, 0x8009080C */
 #define PSX_FN_TS_8008C478 0x8008C478u
 #define func_8008C478 TS_8008C478  /* alias */
@@ -3440,7 +3544,7 @@
 #define PSX_FN_TrackselExit 0x8008C538u
 #define func_8008C538 TrackselExit  /* alias */
 
-/* confirmed: (profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options */
+/* confirmed: (profile, 1080) Accept, Open(1), Read(512, 1152), xor check on 2 characters, copy, ProfileApplyFeatures(slot code); error -5 */
 #define PSX_FN_SaveLoad 0x8008C668u
 #define func_8008C668 SaveLoad  /* alias */
 
@@ -3448,15 +3552,15 @@
 #define PSX_FN_TrackselCursorToCircuit 0x8008C780u
 #define func_8008C780 TrackselCursorToCircuit  /* alias */
 
-/* guessed: 51 instructions; calls 0x80056C18 x3, 0x80055C7C, 0x8008C3E0, 0x80056000, 0x80062494(a2=1); reads 0x8008E290, 0x8008F7F8; writes 0x8008F470, 0x8008F810 */
-#define PSX_FN_FE_8008C84C 0x8008C84Cu
-#define func_8008C84C FE_8008C84C  /* alias */
+/* confirmed: Exist, Accept; result 4 opens the unformatted prompt 0x8008E290, other non 0/3 results go to CardShowResult */
+#define PSX_FN_CardCheck 0x8008C84Cu
+#define func_8008C84C CardCheck  /* alias */
 
 /* confirmed: confirm: circuit < 41 -> exit code 1 (PRERACE); >= 41 copies the 14-byte tournament row from 0x80090810 to state+0x33A and exits with code 3 (0x8008C924..0x8008C9D8) */
 #define PSX_FN_TrackselConfirmCircuit 0x8008C8D0u
 #define func_8008C8D0 TrackselConfirmCircuit  /* alias */
 
-/* guessed: (buffer, length) like SaveWrite but creates the file first (0x80062494) (?) */
+/* confirmed: does not write data: builds header and checksum text, Open(2), creates the 1-block file if missing (full = 7), opens the overwrite prompt if it exists */
 #define PSX_FN_SaveWriteNew 0x8008C918u
 #define func_8008C918 SaveWriteNew  /* alias */
 
@@ -3464,7 +3568,7 @@
 #define PSX_FN_RacersCollidePairs 0x8008CA8Cu
 #define func_8008CA8C RacersCollidePairs  /* alias */
 
-/* confirmed: (buffer, length): xor checksum appended as sprintf %x of the signed byte, header at card offset 0, profile at 512 (save-data.md) */
+/* confirmed: (profile, 1080) card check, Open(2), header at 0 size 512, profile at 512 size 1152 with checksum text at +1080; error -6 */
 #define PSX_FN_SaveWrite 0x8008CC9Cu
 #define func_8008CC9C SaveWrite  /* alias */
 
@@ -3476,9 +3580,13 @@
 #define PSX_FN_FE_8008D018 0x8008D018u
 #define func_8008D018 FE_8008D018  /* alias */
 
-/* guessed: 13 instructions; calls 0x80056E30, 0x8008C3E0(a0=-7) */
-#define PSX_FN_FE_8008D04C 0x8008D04Cu
-#define func_8008D04C FE_8008D04C  /* alias */
+/* confirmed: MemCardFormat on the current slot; failure shows code -7 (0x8008D044 is the entry that loads the slot word first) */
+#define PSX_FN_CardFormatSlot 0x8008D04Cu
+#define func_8008D04C CardFormatSlot  /* alias */
+
+/* confirmed: YES of the overwrite prompt: sets byte 0x8008F478 = 1 and puts the save worker back in state 110 */
+#define PSX_FN_CardOverwriteYes 0x8008D080u
+#define func_8008D080 CardOverwriteYes  /* alias */
 
 /* guessed: 81 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80084BF8), 0x8004A080(a1=&0x80084BF8), 0x8005437C x2; 3 loop(s) */
 #define PSX_FN_FE_8008D0B8 0x8008D0B8u

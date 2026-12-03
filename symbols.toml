@@ -927,45 +927,6 @@ status = "confirmed"
 note = "(node) recursive: world = parent world x local (or parent's when +0x52 bit 0), cull test with flags 0x18, sets visible 0x40"
 
 [[func]]
-pc = 0x8008CC9C
-name = "SaveWrite"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(buffer, length): xor checksum appended as sprintf %x of the signed byte, header at card offset 0, profile at 512 (save-data.md)"
-
-[[func]]
-pc = 0x8008C918
-name = "SaveWriteNew"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "named"
-emit = false
-status = "guessed"
-note = "(buffer, length) like SaveWrite but creates the file first (0x80062494) (?)"
-
-[[func]]
-pc = 0x8008B544
-name = "MemoryCardMenu"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "named"
-emit = false
-status = "guessed"
-note = "memory card load/save menu: slot buffers 0x80065DBC + 1080 * slot, options copied before saving"
-[[func]]
-pc = 0x8008C668
-name = "SaveLoad"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options"
-
-[[func]]
 pc = 0x80086B98
 name = "ProfilesReset"
 segment = "FRONTEND.BIN"
@@ -7779,36 +7740,6 @@ status = "guessed"
 note = "10 instructions; calls 0x8008D018, 0x80056C04"
 
 [[func]]
-pc = 0x8008BD5C
-name = "FE_8008BD5C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0, a1; calls 0x8008B0AC"
-
-[[func]]
-pc = 0x8008BDF4
-name = "FE_8008BDF4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a2; calls 0x8008D018; reads 0x8008E288, 0x8008E298, 0x8008F808; writes 0x8008F470, 0x8008F478, 0x8008F5E2"
-
-[[func]]
-pc = 0x8008BEF0
-name = "FE_8008BEF0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a1, a2; calls 0x8008D018, 0x80056C04; reads 0x8008E29C; writes 0x8008E478, 0x8008E47A, 0x8008F470, 0x8008F5E2, 0x8008F808"
-
-[[func]]
 pc = 0x8008BFA4
 name = "FE_8008BFA4"
 segment = "FRONTEND.BIN"
@@ -7859,16 +7790,6 @@ status = "guessed"
 note = "44 instructions; reads a0"
 
 [[func]]
-pc = 0x8008C84C
-name = "FE_8008C84C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; calls 0x80056C18 x3, 0x80055C7C, 0x8008C3E0, 0x80056000, 0x80062494(a2=1); reads 0x8008E290, 0x8008F7F8; writes 0x8008F470, 0x8008F810"
-
-[[func]]
 pc = 0x8008D018
 name = "FE_8008D018"
 segment = "FRONTEND.BIN"
@@ -7877,16 +7798,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "11 instructions; calls 0x80056C18"
-
-[[func]]
-pc = 0x8008D04C
-name = "FE_8008D04C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; calls 0x80056E30, 0x8008C3E0(a0=-7)"
 
 [[func]]
 pc = 0x8008D0B8
@@ -12059,16 +11970,6 @@ status = "confirmed"
 note = "copies the option bytes state+0x39C, +0x39F, +0x3A4, +0x3A8..+0x3AE and the feature words +0x394/+0x398 into the menu item values"
 
 [[func]]
-pc = 0x80087540
-name = "FrontendUpdate"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "arms the cheat detector when the current screen is SECRET OPTIONS (0x80087550..0x80087580), runs the load steps and feeds pad 0 to the menu engine (0x80087ACC..0x80087B0C)"
-
-[[func]]
 pc = 0x80089A8C
 name = "FrontendPlayerToggleItem"
 segment = "FRONTEND.BIN"
@@ -14357,3 +14258,373 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "if the current preset is 7 restores the remembered preset (4, 6 or 9) with the stored blend, clears the playing state"
+
+[[func]]
+pc = 0x80055B9C
+name = "MemCardInit"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "InitCARD then StartCARD (BIOS B0:4A, B0:4B) then 0x8005ED48; called with 1 at boot 0x80047174"
+
+[[func]]
+pc = 0x80055BCC
+name = "MemCardStart"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the card command table 0x8007F790 and registers the state machine callback 0x80056EF8 via 0x800555E8(7)"
+
+[[func]]
+pc = 0x80055C3C
+name = "MemCardStop"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits for the command table to be idle then unregisters the callback; called at 0x80047360"
+
+[[func]]
+pc = 0x80055C7C
+name = "MemCardExist"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot) starts card command 1: is a card present; result read by MemCardSync (0 ok, 1 none, 3 new card)"
+
+[[func]]
+pc = 0x80056000
+name = "MemCardAccept"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot) starts card command 2, issued after Exist returned 3 (new card) at 0x8008529C"
+
+[[func]]
+pc = 0x80056068
+name = "MemCardStateMachine"
+segment = "EXE"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "51-state dispatcher run from the callback 0x80056EF8; read at call level only"
+
+[[func]]
+pc = 0x800564DC
+name = "MemCardReadData"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(buf, offset, size) command 5; offset and size must be multiples of 128 (tests 0x80056524, 0x8005652C)"
+
+[[func]]
+pc = 0x80056744
+name = "MemCardWriteData"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(buf, offset, size) command 6; offset and size multiples of 128"
+
+[[func]]
+pc = 0x80056310
+name = "MemCardOpen"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, name, mode) bu path + BIOS open B0:32, probe open then open with mode|0x8000; 0 = ok, 5 = no file"
+
+[[func]]
+pc = 0x80056498
+name = "MemCardClose"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "BIOS close B0:36 of the open card file"
+
+[[func]]
+pc = 0x80056C18
+name = "MemCardSync"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode, &cmd, &result) wait (0) or poll for the end of the card command and fetch cmd and result"
+
+[[func]]
+pc = 0x80056C04
+name = "MemCardCallback"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(fn) stores the completion callback 0x8007F7D4 and returns the old one; game sets 0x8008C21C or 0"
+
+[[func]]
+pc = 0x800569A8
+name = "MemCardGetDirentry"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, pattern, dir, &count, offset, max) BIOS firstfile / nextfile, 40-byte entries; used to find the game file"
+
+[[func]]
+pc = 0x80056D34
+name = "MemCardCreateFile"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, name, blocks) results 0 ok, 6 exists, 7 card full"
+
+[[func]]
+pc = 0x80056E30
+name = "MemCardFormat"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot) formats the card, 0 = success; called from 0x8008D04C"
+
+[[func]]
+pc = 0x80056EA4
+name = "MemCardEventToResult"
+segment = "EXE"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "maps a BIOS event code to a card result code (0x80056A98, 0x80056E80)"
+
+[[func]]
+pc = 0x80056FA4
+name = "MemCardDevicePath"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "writes bu followed by slot/16 and slot%16 as digits and a colon (template 0x8006483C)"
+
+[[func]]
+pc = 0x80056594
+name = "MemCardReadFile"
+segment = "EXE"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "whole-file read by name with BIOS lseek and read; no caller in the game"
+
+[[func]]
+pc = 0x800567FC
+name = "MemCardWriteFile"
+segment = "EXE"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "whole-file write by name with BIOS lseek and write; no caller in the game"
+
+[[func]]
+pc = 0x8008C668
+name = "SaveLoad"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(profile, 1080) Accept, Open(1), Read(512, 1152), xor check on 2 characters, copy, ProfileApplyFeatures(slot code); error -5"
+
+[[func]]
+pc = 0x8008CC9C
+name = "SaveWrite"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(profile, 1080) card check, Open(2), header at 0 size 512, profile at 512 size 1152 with checksum text at +1080; error -6"
+
+[[func]]
+pc = 0x8008C918
+name = "SaveWriteNew"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "does not write data: builds header and checksum text, Open(2), creates the 1-block file if missing (full = 7), opens the overwrite prompt if it exists"
+
+[[func]]
+pc = 0x8008B544
+name = "CardSaveWorker"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame step every 8 frames of the save screen: state 210 check + SaveWriteNew, 110 SaveWrite + clear dirty byte, 111 format (renamed from MemoryCardMenu)"
+
+[[func]]
+pc = 0x8008B828
+name = "CardLoadWorker"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame step every 8 frames of the load screen: state 210 card check, 109 SaveLoad of the next slot in the list, end shows text 143"
+
+[[func]]
+pc = 0x8008B19C
+name = "CardSlotPoll"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame poll of one slot at a time: status byte 0x8008E3AC[slot] 0 Exist, 1 Accept, 2 GetDirentry, 3 file found, 4 no file"
+
+[[func]]
+pc = 0x8008BD5C
+name = "CardSlotSetStatus"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot"
+
+[[func]]
+pc = 0x8008C21C
+name = "CardEventCallback"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus"
+
+[[func]]
+pc = 0x8008C84C
+name = "CardCheck"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Exist, Accept; result 4 opens the unformatted prompt 0x8008E290, other non 0/3 results go to CardShowResult"
+
+[[func]]
+pc = 0x8008C3E0
+name = "CardShowResult"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(code) jump table 0x80084BB0 by code+7 picks the message: 1 no card 103, 4 unformatted 104, 7 full 106, -1 loaded 143, -2 saved 144, -4 removed 166, -5 169, -6 170, -7 171, else damaged 240"
+
+[[func]]
+pc = 0x8008B390
+name = "CardLoadAllStart"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LOAD ALL item: lists every slot with status 3 into 0x8008E478 and starts the load worker"
+
+[[func]]
+pc = 0x8008BEF0
+name = "CardLoadOneStart"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "slot item 44-51: one-entry slot list (44-47 -> 0-3, 48-51 -> 0x10-0x13) and starts the load worker"
+
+[[func]]
+pc = 0x8008BDF4
+name = "CardSavePromptYes"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "YES of the save prompt 0x8008E2B8: clears the overwrite byte and starts the save worker in state 210"
+
+[[func]]
+pc = 0x8008BE84
+name = "CardSavePromptNo"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "NO of the save prompt: next list entry or back to the main menu; target 0x8008E29C when entries remain not understood"
+
+[[func]]
+pc = 0x8008D080
+name = "CardOverwriteYes"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "YES of the overwrite prompt: sets byte 0x8008F478 = 1 and puts the save worker back in state 110"
+
+[[func]]
+pc = 0x8008D04C
+name = "CardFormatSlot"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MemCardFormat on the current slot; failure shows code -7 (0x8008D044 is the entry that loads the slot word first)"
+
+[[func]]
+pc = 0x8008520C
+name = "CardBootProbe"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "boot probe of slot 0 (0x8008E2F8 = 0): Exist, Accept on 3, GetDirentry; file found -> state 0x8008E284 = 2 then SaveLoad of profile 0"
+
+[[func]]
+pc = 0x80087540
+name = "FrontendUpdate"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "described"
+emit = false
+status = "guessed"
+note = "contains the boot autoload state machine 0x8008E284: 0 probe, 1, 2, 3 SaveLoad(0x80065DBC, 1080) at 0x800875E0, then 4"

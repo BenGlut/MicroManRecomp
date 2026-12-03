@@ -18,7 +18,7 @@ each overlay ("START - %s", "SELECT - %s", "MODE : %s").
 | Data | 1080 bytes per save slot from EXE 0x80065DBC + 1080 * slot, i.e. the game state block 0x80065A0C + 0x3B0 |
 | Writer | `SaveWrite(buffer, length)` FRONTEND 0x8008CC9C: xor checksum appended as text, header at card offset 0, data at 512 (0x80056744 = card write at an offset); `SaveWriteNew` 0x8008C918 creates the file first (?) |
 | Reader | `SaveLoad(profile, length)` FRONTEND 0x8008C668 |
-| Caller | `MemoryCardMenu` FRONTEND 0x8008B544: before saving it copies the options (state +0x39C..+0x3AC, 20 bytes) to the start of the save block (+0x3B0..+0x3C0) |
+| Caller | `CardSaveWorker` FRONTEND 0x8008B544: before saving it copies the options (state +0x39C..+0x3AC, 20 bytes) to the start of the save block (+0x3B0..+0x3C0) |
 
 The 1080 bytes are one player profile (8 in RAM, one per player): layout, checksum and the
 unlock rules are in `save-data.md`.

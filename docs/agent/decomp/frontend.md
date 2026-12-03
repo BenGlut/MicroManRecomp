@@ -134,7 +134,7 @@ progress at load (`ProfileApplyFeatures` EXE `0x800439A0`).
 
 ## 5. Memory card
 
-`MemoryCardMenu` `0x8008B544`, `SaveLoad`, `SaveWriteNew`, `SaveWrite`, the card prompts and the entry
+`CardSaveWorker` `0x8008B544`, `SaveLoad`, `SaveWriteNew`, `SaveWrite`, the card prompts and the entry
 screens are described in `menus-save.md`. New here: the load step in the update loop
 (`SaveLoad(0x80065DBC, 1080)` at state 3, `0x800875E0..0x800875EC`) and the three prompt screens
 (35, 104, 105). The card menu callbacks `0x8008B9C0`, `0x8008BB44`, `0x8008BFA4`, `0x8008C148`
