@@ -3032,7 +3032,7 @@
 #define PSX_FN_FrontendStartMode 0x80084C48u
 #define func_80084C48 FrontendStartMode  /* alias */
 
-/* guessed: writes a grey tint (table 0x80090198 by row (circuit + 4) / 4, 255 beyond row 8, | 0x80) into 0x800900E4..E6; called by the cell drawer */
+/* confirmed: (circuit) returns the colour word 0x800900E4 used by TrackselDrawCell for passed cells: row = (circuit + 4) / 4 (circuit 32 = row 1), byte table 0x800900B4 (9 entries 0, 20 .. 160 at load, 255 beyond row 8) | 0x80 into three bytes; TrackselPanelsDraw lowers each entry by 8 per frame with byte wrap, so the rows pulse as a staggered wave (the old note quoted 0x80090198, the table is 0x800900B4) */
 #define PSX_FN_TrackselRowTintSet 0x80084CD0u
 #define func_80084CD0 TrackselRowTintSet  /* alias */
 
@@ -3040,7 +3040,7 @@
 #define PSX_FN_StrOutDmaDone 0x80084D70u
 #define func_80084D70 StrOutDmaDone  /* alias */
 
-/* guessed: flickering sprites (28 and 210, random brightness 0x800900E8) beside a grid column whose 8 circuits are won and beside rows whose 4 circuits are won (ProgressAnyCharacter) */
+/* confirmed: one-player rules only: for each of the 4 columns tests the 8 circuits of the column and for each of the 8 rows the 4 circuits of the row with ProgressAnyCharacter (current profile and mode); when all are won draws a flickering pair of sprites (296 and 297, brightness byte 0x800900E8 + BiosRand mod 48) at both ends of that column (y 28 and 210) or row (x +326 and +478); fade counter 0x800900E8 +8 per frame to 112 */
 #define PSX_FN_TrackselCompletionGlowDraw 0x80084D8Cu
 #define func_80084D8C TrackselCompletionGlowDraw  /* alias */
 
@@ -3088,9 +3088,9 @@
 #define PSX_FN_StrPlay 0x80085274u
 #define func_80085274 StrPlay  /* alias */
 
-/* guessed: draws sprites for a -1 / -2 terminated halfword list at 0x800900EC at (x, y) = args; role of the list not found */
-#define PSX_FN_TrackselIconListDraw 0x80085294u
-#define func_80085294 TrackselIconListDraw  /* alias */
+/* confirmed: (x, y) draws the background of the right-hand circuit panel (called with 340, 38 by TrackselPanelsDraw): a 134 x 165 rectangle at (x + slide + 5, y + 4) filled by the stretched sprite 112 through 0x800519D4, then the static decoration table 0x800900EC (12-byte records x, y, sprite, flag; -1 skips, -2 ends): a bar of sprites 124 / 123 / 125 (flag 1 = mirrored cap) and five small marker sprites 121 / 126. Renamed from TrackselIconListDraw: it is not a list of icons chosen at run time, the table is constant data. What the five markers stand for is unknown */
+#define PSX_FN_TrackselInfoPanelFrameDraw 0x80085294u
+#define func_80085294 TrackselInfoPanelFrameDraw  /* alias */
 
 /* confirmed: updates and draws 256 ten-byte spark records at 0x8008B890 (gravity on +6, fade by 4 on +8, sprite 190); nothing in the overlay ever spawns one so it stays empty (?) (0x800852F0..0x800853E4) */
 #define PSX_FN_CharselSparksDraw 0x800852E0u
@@ -3100,7 +3100,7 @@
 #define PSX_FN_FrontendBuildScreens 0x80085394u
 #define func_80085394 FrontendBuildScreens  /* alias */
 
-/* guessed: MDEC strip callback, same as TrackselPictureStripDone: DrawSync, LoadImage of the strip (rect 0x8009A600), x += 16, next strip or done */
+/* confirmed: DMA-out callback of the strip decoder (installed at 0x800854E4): same code as TrackselPictureStripDone (94 percent identical after relocation): DrawSync, LoadImage of the 16-column strip, x += 16, next strip or done byte */
 #define PSX_FN_TournselPictureStripDone 0x800853F8u
 #define func_800853F8 TournselPictureStripDone  /* alias */
 
@@ -3112,7 +3112,7 @@
 #define PSX_FN_TrackselTitleBannerDraw 0x80085490u
 #define func_80085490 TrackselTitleBannerDraw  /* alias */
 
-/* guessed: same as TrackselPictureDecode: allocs, VLC decode, 16-column strips to VRAM, frees */
+/* confirmed: same flow as TrackselPictureDecode: MdecInit, strip callback, three allocations, TournselMdecDecodeStep on a private stack (0x80062C94, call at 0x80085544), frees; caller TournselDraw, picture of the current circuit decoded when the circuit changes */
 #define PSX_FN_TournselPictureDecode 0x800854A8u
 #define func_800854A8 TournselPictureDecode  /* alias */
 
@@ -3144,7 +3144,7 @@
 #define PSX_FN_TournselExit 0x800855F8u
 #define func_800855F8 TournselExit  /* alias */
 
-/* guessed: frame (corner and edge sprites) of the left panel; rectangle chosen per current screen, offset by slide record 4 */
+/* confirmed: frame of the left panel: rectangle record at 0x800900C0 (x, y, w, h) set per current screen (panel screen: x 24, w = base - 48; tournament list: x -8, w = base / 2; others: x -8, w 324; y 19, h 204), eased by TrackselRectTween (16 steps), then 4 corner sprites (216 / 218 / 222 / 223) and 4 stretched edge strips (217 / 219 / 220 / 221); x shifted by slide record 4 (0x800A30B8); the width base is the display width halfword 0x80079258 */
 #define PSX_FN_TrackselPanelFrameDraw 0x80085600u
 #define func_80085600 TrackselPanelFrameDraw  /* alias */
 
@@ -3168,9 +3168,9 @@
 #define PSX_FN_CharselDrawCell 0x80085718u
 #define func_80085718 CharselDrawCell  /* alias */
 
-/* guessed: 3-sprite button background (CONFIRM) */
-#define PSX_FN_TournselButtonFrameDraw 0x80085728u
-#define func_80085728 TournselButtonFrameDraw  /* alias */
+/* confirmed: pad-class glyphs of the CONFIRM button (same scan of +0x3C as TrackselConfirmIconsDraw, 94 percent identical after relocation); caller TournselButtonDraw id 0. Renamed from TournselButtonFrameDraw */
+#define PSX_FN_TournselConfirmIconsDraw 0x80085728u
+#define func_80085728 TournselConfirmIconsDraw  /* alias */
 
 /* confirmed: state 2 exit: releases the 3 StrPlay buffers (0x80099450/54/58) and restores the display mode */
 #define PSX_FN_IntroStrStop2 0x80085754u
@@ -3188,13 +3188,13 @@
 #define PSX_FN_IntroStrStop3 0x800858A4u
 #define func_800858A4 IntroStrStop3  /* alias */
 
-/* guessed: 3-sprite button background (QUIT / CHANGE CHARACTER) */
-#define PSX_FN_TournselButtonFrameDraw2 0x800858CCu
-#define func_800858CC TournselButtonFrameDraw2  /* alias */
+/* confirmed: pad-class glyphs of the QUIT / CHANGE CHARACTER button (same scan as TrackselQuitIconsDraw); caller TournselButtonDraw id 1. Renamed from TournselButtonFrameDraw2 */
+#define PSX_FN_TournselQuitIconsDraw 0x800858CCu
+#define func_800858CC TournselQuitIconsDraw  /* alias */
 
-/* guessed: 3-sprite button background (left cap, middle, right cap) used by CONTINUE, CONFIRM and OK */
-#define PSX_FN_TrackselButtonFrameDraw 0x80085918u
-#define func_80085918 TrackselButtonFrameDraw  /* alias */
+/* confirmed: (x, y, colour) pad-class glyphs left of the CONFIRM / CONTINUE / OK hint: scans the humans (state +4 bits 13-16), classifies the pad-share value +0x3C (0 normal, 1 first of a split pad, 2 second, as charsel.md CharselHintIconsConfirm) and draws sprite 281 (value 0), 284 (1), 285 (2) for the classes present, 34 pixels apart going left. Renamed from TrackselButtonFrameDraw: it draws no button background; callers TrackselHintBarDraw, TrackselBottomBarDraw, TrackselGameOverDraw */
+#define PSX_FN_TrackselConfirmIconsDraw 0x80085918u
+#define func_80085918 TrackselConfirmIconsDraw  /* alias */
 
 /* confirmed: state 4 tick: first tick OverlayRequest(1 FRONTEND, 1, 0, 1) */
 #define PSX_FN_IntroState4Leave 0x80085948u
@@ -3220,9 +3220,9 @@
 #define PSX_FN_TournselButtonDraw 0x80085A70u
 #define func_80085A70 TournselButtonDraw  /* alias */
 
-/* guessed: second 3-sprite button background (QUIT / CHANGE CHARACTER) */
-#define PSX_FN_TrackselButtonFrameDraw2 0x80085ABCu
-#define func_80085ABC TrackselButtonFrameDraw2  /* alias */
+/* confirmed: same pad-class scan as TrackselConfirmIconsDraw for the QUIT / CHANGE CHARACTER hint (sprites at sheet offsets 4424 and following, 158 + class); called by TrackselHintBarDraw kind 3. Renamed from TrackselButtonFrameDraw2 */
+#define PSX_FN_TrackselQuitIconsDraw 0x80085ABCu
+#define func_80085ABC TrackselQuitIconsDraw  /* alias */
 
 /* confirmed: relocates the circuit object modules: copies the 5 callback words of the 68 rows of the hook table 0x800BF9C8 (stride 40) from +0..+16 to +20..+36 (0x80085B74-0x80085BA8); for each loaded module slot and each type found with ObjectTypeOfModule it rebases the five words by (link base - load address) or zeroes them when the module is not in the mask 0x80065658, then CodeJumpsRelocate (E_8002114C) over the module code (0x80085BE4-0x80085CAC) */
 #define PSX_FN_ObjectModulesHook 0x80085B38u
@@ -3296,7 +3296,7 @@
 #define PSX_FN_HudBonusRound 0x80085EC8u
 #define func_80085EC8 HudBonusRound  /* alias */
 
-/* guessed: frame of the progress panel: 4 sprites and 4 polygons around a rectangle (0x80051738) */
+/* confirmed: frame of the progress and winner panels: 4 corner sprites (SpriteDraw2D), 4 stretched edge strips (0x800519D4) and a filled interior (0x80051738, args 131 and 2050); callers TournselWinnerDraw and TournselWinsScreenDraw */
 #define PSX_FN_TournselPanelFrameDraw 0x80085EFCu
 #define func_80085EFC TournselPanelFrameDraw  /* alias */
 
@@ -3408,11 +3408,11 @@
 #define PSX_FN_BspWalk 0x80086990u
 #define func_80086990 BspWalk  /* alias */
 
-/* guessed: one-player CHALLENGE info: PREPARE FOR ROUND %d (226) / PREPARE FOR TRAINING ROUND (227) / FINAL RACE! COME 1ST TO WIN! (241), RECORD (126) and the record time (FormatTime) */
+/* confirmed: CHALLENGE panel line under a clip rectangle (0x800541C8): one-player rules without FeatureOn(1): item id 9 (MICE N EASY, the id stored at 0x8009008C by TrackselDrawCell) = text 227 PREPARE FOR TRAINING ROUND; else text 226 with the row number (circuit / 4 + 1); row 8 in mode 2 = text 241 FINAL RACE! COME 1ST TO WIN! blinking (500 ms of 1000 white); mode 3 below circuit 37 = text 126 RECORD plus FormatTime of state +0x1A8 + 8 * CircuitCurrent; drawn at y 175 or 195, x 156 minus slide record 1 */
 #define PSX_FN_TrackselRoundInfoDraw 0x80086990u
 #define func_80086990 TrackselRoundInfoDraw  /* alias */
 
-/* guessed: per player with a profile: sprites and TournselWinsPipsDraw (WINS column); for 7 racers or fewer */
+/* confirmed: (player, race number) one row of the progress table for a player with a profile (+0x4A not -1): two columns of 4 rows (x 79 / 269, y 113 + 33 * (player / 2), moved up by 64 when 7 or more racers or the winner flag 0x800884BA is set), outline 178 x 30, rank icon sprite 158 + rank byte +0x4B when the race number (1 + total wins, from TournselDraw) is 2 or more, character portrait sprite from +0x24 / +0x34, name plate sprite 142 + character, then TournselWinsPipsDraw */
 #define PSX_FN_TournselPlayerRowsDraw 0x80086A98u
 #define func_80086A98 TournselPlayerRowsDraw  /* alias */
 
@@ -3424,7 +3424,7 @@
 #define PSX_FN_ProfilesReset 0x80086B98u
 #define func_80086B98 ProfilesReset  /* alias */
 
-/* guessed: draws a sprite rotated by a sine-table angle (0x80017CC0 / 0x800184C0), counter 0x800905F4 */
+/* confirmed: (colour, x, y) one-shot flip animation of sprite 282 on the cell of the circuit just passed (TrackselDrawCell, first 3 s after entry, passed flag bit 2): counter 0x800905F4 (initial value in the overlay data, never written elsewhere) loses 409 per call; above 1024 (and not the same cell as last time) builds a matrix scaled by a sine-table value (0x80017CC0 table, +2048 = cosine) and draws the sprite through 0x80051818 then returns 0 (the caller skips its normal sprite); at 1024 or less returns 1 */
 #define PSX_FN_TrackselSpinSpriteDraw 0x80086C7Cu
 #define func_80086C7C TrackselSpinSpriteDraw  /* alias */
 
@@ -3444,7 +3444,7 @@
 #define PSX_FN_FrontendEnter 0x80086D4Cu
 #define func_80086D4C FrontendEnter  /* alias */
 
-/* guessed: per-circuit zoom animation (41 words at 0x80090604, steps of 819 up to 4096) of a badge sprite; one-player and won shifts it (283 instead of 116) */
+/* confirmed: (circuit, x, y, open) per-circuit zoom of the 24 x 14 cell badge: scale word table 0x80090604 (41 words, cleared at first use when its first word is -1) rises by 819 per frame to 4096 when open (called with 1 for open cells, 0 for locked ones where it falls back to 819); at 4096 draws sprite 116 plain (283 when the profile has the circuit won, one-player rules), below 4096 draws it scaled through 0x80051818, below 820 draws nothing. Answers the batch 58 question: it is the pop-in of an unlocked cell */
 #define PSX_FN_TrackselCellBadgeZoomDraw 0x80086D9Cu
 #define func_80086D9C TrackselCellBadgeZoomDraw  /* alias */
 
@@ -3512,11 +3512,11 @@
 #define PSX_FN_TournselDrawEntry 0x80087570u
 #define func_80087570 TournselDrawEntry  /* alias */
 
-/* guessed: stores the picture list pointer (0x800884C0) and skips 41 length-prefixed pictures */
+/* confirmed: MngUnpack chunk handler type 1 (table 0x800884C4 = {0x8003C8FC, this}, record 0x800884CC with size byte 2, table pointer at 0x800884D4, MngUnpack at TournselInit 0x800870C4): stores the 41 length-prefixed pictures pointer at 0x800884C0 and skips them; TOURNSEL.MNG chunk 1 has count 1 and length 78172, the same size as TRACKSEL chunk 2 */
 #define PSX_FN_TournselPictureListSet 0x800875E4u
 #define func_800875E4 TournselPictureListSet  /* alias */
 
-/* guessed: decode step: VLC table build, MDEC reset, table build, input DMA, output DMA, waits 0x80088498 */
+/* confirmed: same as TrackselMdecDecodeStep: VLC table build, DecDCTvlcSize(0), VLC decode, DMA in, DMA out, wait for the done byte; run on a private stack by TournselPictureDecode */
 #define PSX_FN_TournselMdecDecodeStep 0x8008760Cu
 #define func_8008760C TournselMdecDecodeStep  /* alias */
 
@@ -3524,7 +3524,7 @@
 #define PSX_FN_ScriptStrOutDmaDone 0x80087668u
 #define func_80087668 ScriptStrOutDmaDone  /* alias */
 
-/* guessed: menu style sound (SoundPlay id 2, gated by state +0x3A9) */
+/* confirmed: menu style word 0 of the table 0x8008849C (MenuSetStyle at 0x8008710C and 0x800871CC): cursor-move sound, SoundPlay id 2 at the effects volume of state +0x3A9 */
 #define PSX_FN_TournselStyleSound0 0x800876CCu
 #define func_800876CC TournselStyleSound0  /* alias */
 
@@ -3536,7 +3536,7 @@
 #define PSX_FN_ScriptStrOutDmaDoneFlipBody 0x80087720u
 #define func_80087720 ScriptStrOutDmaDoneFlipBody  /* alias */
 
-/* guessed: menu style sound (id 2) */
+/* confirmed: menu style word 1: value / confirm sound, SoundPlay id 2 */
 #define PSX_FN_TournselStyleSound1 0x80087738u
 #define func_80087738 TournselStyleSound1  /* alias */
 
@@ -3544,11 +3544,11 @@
 #define PSX_FN_CharselJoinOnStart 0x800877A0u
 #define func_800877A0 CharselJoinOnStart  /* alias */
 
-/* guessed: menu style sound (id 1) */
+/* confirmed: menu style word 2: link / forward sound, SoundPlay id 1 */
 #define PSX_FN_TournselStyleSound2 0x800877A4u
 #define func_800877A4 TournselStyleSound2  /* alias */
 
-/* guessed: menu style sound (id 3) */
+/* confirmed: menu style word 3: back / parent sound, SoundPlay id 3 */
 #define PSX_FN_TournselStyleSound3 0x80087810u
 #define func_80087810 TournselStyleSound3  /* alias */
 
@@ -3588,7 +3588,7 @@
 #define PSX_FN_CharselUpdateCharPlayer 0x80087B08u
 #define func_80087B08 CharselUpdateCharPlayer  /* alias */
 
-/* guessed: run-length expansion of the table at 0x80088630 into a buffer, then an xor pass (4 loops) */
+/* confirmed: builds the VLC lookup table into the buffer a0: run-length expansion of the packed table at 0x80088630 then a running xor over halfwords 4 to 0x87FF; same code as TRACKSEL 0x8008F748 (libpress DecDCTvlcBuild-style) */
 #define PSX_FN_MdecVlcTableBuild 0x80087B58u
 #define func_80087B58 MdecVlcTableBuild  /* alias */
 
@@ -3600,15 +3600,15 @@
 #define PSX_FN_TrackselTournamentCell 0x80087BB8u
 #define func_80087BB8 TrackselTournamentCell  /* alias */
 
-/* guessed: calls 0x80055558 then MdecReset(0) */
+/* confirmed: libpress DecDCTReset: same 13 instructions as INTRO 0x80085D28 */
 #define PSX_FN_MdecInit 0x80087C48u
 #define func_80087C48 MdecInit  /* alias */
 
-/* guessed: starts the MDEC input DMA */
+/* confirmed: libpress DecDCTin (buf, mode): same 31 instructions as INTRO 0x80085D5C */
 #define PSX_FN_MdecInDma 0x80087C7Cu
 #define func_80087C7C MdecInDma  /* alias */
 
-/* guessed: starts the MDEC output DMA */
+/* confirmed: libpress DecDCTout: wrapper of MdecDmaStartOut, as INTRO 0x80085DD8 */
 #define PSX_FN_MdecOutDma 0x80087CF8u
 #define func_80087CF8 MdecOutDma  /* alias */
 
@@ -3616,13 +3616,13 @@
 #define PSX_FN_FrontendOverlayTick 0x80087D10u
 #define func_80087D10 FrontendOverlayTick  /* alias */
 
-/* guessed: installs a callback via 0x800555B8 */
-#define PSX_FN_MdecCallbackSet 0x80087D18u
-#define func_80087D18 MdecCallbackSet  /* alias */
-
 /* confirmed: while the screens are not built (flag 0x8008E260 == 0): StateMachineInit(ctx 0x8008E250, 1); then StateMachineTick(ctx) (0x80087D34, 0x80087D40) (body of the function starting 2 instructions earlier) */
 #define PSX_FN_FrontendOverlayTickBody 0x80087D18u
 #define func_80087D18 FrontendOverlayTickBody  /* alias */
+
+/* confirmed: libpress DecDCToutCallback: DMACallback(1, func) through 0x800555B8, as INTRO 0x80085E1C */
+#define PSX_FN_MdecCallbackSet 0x80087D18u
+#define func_80087D18 MdecCallbackSet  /* alias */
 
 /* confirmed: MDEC_rest: full / soft reset or MDEC_rest:bad option(%d) (0x800853A8) */
 #define PSX_FN_MdecReset 0x80087D3Cu
@@ -3656,7 +3656,7 @@
 #define PSX_FN_ScriptState2Tick 0x80087E44u
 #define func_80087E44 ScriptState2Tick  /* alias */
 
-/* guessed: 2-instruction prologue (loads slide record 0) falling into TrackselTournamentEntryDraw */
+/* confirmed: real function start (0x80087E9C is its body half, not a function): draw callback of the 10th item of the grid screens (registered in TrackselBuildScreens 0x8008DA8C, 0x8008DC28): draws the tournament cell sprites 278 and 279 at x slide + 358, y 190 and, when the item is the current one, a marker sprite 280 blinking with a 250 ms period, moves the cursor of the grid screen to item 9 and sets the state circuit to 41 (ori 0x29) = the tournament entry */
 #define PSX_FN_TrackselTournamentEntryDrawEntry 0x80087E94u
 #define func_80087E94 TrackselTournamentEntryDrawEntry  /* alias */
 
@@ -3696,11 +3696,11 @@
 #define PSX_FN_CharselUpdateTeamPlayer 0x8008800Cu
 #define func_8008800C CharselUpdateTeamPlayer  /* alias */
 
-/* guessed: reads a 16-colour palette, replaces each colour by the mean of r, g, b (division by 3) and writes it back: greyed portrait for GAME OVER */
+/* confirmed: (sprite*) reads the 16-colour CLUT of the sprite (x = (clut and 0x3F) * 16, y = clut >> 6, 16 x 1) with 0x80050210, replaces every colour by the mean of its r, g, b (division by 3 through the 0x55555556 magic) and writes it back with 0x80050124: desaturates a character portrait; only caller TrackselGameOverDraw */
 #define PSX_FN_TrackselPortraitGrey 0x8008800Cu
 #define func_8008800C TrackselPortraitGrey  /* alias */
 
-/* guessed: 6 instructions reading 0x1F801824 */
+/* confirmed: returns the MDEC status register through the pointer 0x80089584 (= 0x1F801824); same code as INTRO MdecStatus; no caller */
 #define PSX_FN_MdecStatusRead 0x80088070u
 #define func_80088070 MdecStatusRead  /* alias */
 
@@ -3712,9 +3712,9 @@
 #define PSX_FN_MenuSfxSelect 0x800880D8u
 #define func_800880D8 MenuSfxSelect  /* alias */
 
-/* guessed: 198 instructions, 8 loops over the table 0x80089590..: IDCT / quant table set-up */
-#define PSX_FN_MdecTableBuild 0x80088108u
-#define func_80088108 MdecTableBuild  /* alias */
+/* confirmed: resumable table-driven MPEG VLC decoder (198 instructions, 98 percent identical to TRACKSEL 0x8008FCF8); out-of-space exit at 0x800882E0 saves state in MdecRegsSave (0x80088420). Renamed from MdecTableBuild */
+#define PSX_FN_MdecVlcDecode 0x80088108u
+#define func_80088108 MdecVlcDecode  /* alias */
 
 /* confirmed: style word 3: SoundPlay(8) when the screen has a parent (+0x20) at a back transition */
 #define PSX_FN_MenuSfxBack 0x80088144u
@@ -3800,11 +3800,11 @@
 #define PSX_FN_ScriptState3Return 0x80088438u
 #define func_80088438 ScriptState3Return  /* alias */
 
-/* guessed: returns the halfword at a0 */
+/* confirmed: returns the halfword at a0; TournselPictureDecode (call at 0x80085518) uses it as the size of the VLC output buffer (times 4) */
 #define PSX_FN_MdecHeaderRead 0x80088458u
 #define func_80088458 MdecHeaderRead  /* alias */
 
-/* guessed: stores a0 - 1 into 0x800895C0 when a0 > 1 */
+/* confirmed: libpress DecDCTvlcSize: returns the old limit word, stores size * 2 or 0x00FFFFFF for size <= 1 (tail 0x80088488, not a function) */
 #define PSX_FN_MdecVlcSizeSet 0x80088468u
 #define func_80088468 MdecVlcSizeSet  /* alias */
 
@@ -3836,7 +3836,7 @@
 #define PSX_FN_TrackselMiceEasyCellDraw 0x800885FCu
 #define func_800885FC TrackselMiceEasyCellDraw  /* alias */
 
-/* guessed: screen callback of the tournament list screen: title TOURNAMENTS (43) and frame offset by slide record 3 */
+/* confirmed: +0x3C draw hook of the tournament list screen (MenuSetScreenCallbacks a3 at 0x8008DCE8): draws text 43 TOURNAMENTS at y 61, x = three quarters of the display width (0x80079258) plus slide record 3, colour UiColourGet(3) */
 #define PSX_FN_TrackselTournamentScreenDraw 0x80088648u
 #define func_80088648 TrackselTournamentScreenDraw  /* alias */
 
@@ -3848,17 +3848,17 @@
 #define PSX_FN_CharselInit 0x8008868Cu
 #define func_8008868C CharselInit  /* alias */
 
-/* guessed: stores a box rectangle, colour and id into the per-panel-player slot table at 0x800A28A0 */
+/* confirmed: (box, sprite, x, y, w, h, colour*) stores the TARGET of box number a0 for the panel player (0x800907D4): slot base 0x800A28A0 + 252 * player + 36 * box; +16..+22 target rect (x, y, w, h), +24 four colour bytes copied from the pointer, +28 halfword = sprite index drawn in the box (TrackselPanelBoxesDraw multiplies it by 28). The second argument is a sprite index, not an id */
 #define PSX_FN_TrackselBoxRectSet 0x800886C8u
 #define func_800886C8 TrackselBoxRectSet  /* alias */
-
-/* guessed: draws the panel player's profile name (0x800416E0) letter by letter from a sprite font through a jump table, optionally right-aligned, with a RectFill */
-#define PSX_FN_TrackselPlayerNameDraw 0x80088740u
-#define func_80088740 TrackselPlayerNameDraw  /* alias */
 
 /* confirmed: steps and draws the 256 particles (life -4 per frame, position += velocity) with a sprite; called each frame by the screen frame draws */
 #define PSX_FN_MenuSparkleDraw 0x80088740u
 #define func_80088740 MenuSparkleDraw  /* alias */
+
+/* confirmed: (x, y, centre) draws the pad port label of the panel player (PadPortLabel 0x800416E0, strings like 1-A) letter by letter with a sprite font (jump table 0x80084B88 over characters 45..82, sprites 207-215 style), x advance = sprite width, optionally centred, then a 7-pixel RectFill bar. Renamed from TrackselPlayerNameDraw: batch 58 took PadPortLabel for the profile name; it is the controller port text. Callers TrackselPanelBoxesDraw, TrackselChallengeResultDraw */
+#define PSX_FN_TrackselPadPortLabelDraw 0x80088740u
+#define func_80088740 TrackselPadPortLabelDraw  /* alias */
 
 /* confirmed: identical to DecDCTReset (INTRO 0x80085D28) */
 #define PSX_FN_ScriptDecDCTReset 0x80088830u
@@ -3880,7 +3880,7 @@
 #define PSX_FN_ScriptDecDCTinCallback 0x80088900u
 #define func_80088900 ScriptDecDCTinCallback  /* alias */
 
-/* guessed: draws the boxes of the per-player panel (frames through 0x8008D4F8, sprites, the player name) */
+/* confirmed: draws the four boxes of the panel player: each slot is eased by TrackselRectTween (16 steps) then drawn: slot with a character-dependent x offset (byte table 0x800906F4 by character +0x24) and a sprite from TrackselBoxRectSet, a second sprite slot, the pad port label (TrackselPadPortLabelDraw) and a RectFrameDraw outline; shifted by slide record 2 (0x800A30AC); callers TrackselPanelScreenDraw and TrackselResultScreenDraw */
 #define PSX_FN_TrackselPanelBoxesDraw 0x80088904u
 #define func_80088904 TrackselPanelBoxesDraw  /* alias */
 
@@ -3904,7 +3904,7 @@
 #define PSX_FN_ScriptMdecOutStart 0x80088AC8u
 #define func_80088AC8 ScriptMdecOutStart  /* alias */
 
-/* guessed: screen callback of the panel screen: sets 4 box rectangles (TrackselBoxRectSet ids 2, 6, 1, 0) then TrackselPanelBoxesDraw */
+/* confirmed: +0x3C draw hook of the per-player panel screen (MenuSetScreenCallbacks a3 at 0x8008DE58): reads the player slot origin from the table 0x800906D0 (x +110 when fewer than 5 humans) and sets 4 box targets with TrackselBoxRectSet: ids 2 and 6 = 206 x 37 box (no sprite), id 1 = sprite 195 + character +0x24 at (x - 24, y + 26), id 0 = sprite from +0x34 and 9 * character + 3 at (x + 6, y + 2); then TrackselPanelBoxesDraw */
 #define PSX_FN_TrackselPanelScreenDraw 0x80088B28u
 #define func_80088B28 TrackselPanelScreenDraw  /* alias */
 
@@ -3960,7 +3960,7 @@
 #define PSX_FN_FE_80089284 0x80089284u
 #define func_80089284 FE_80089284  /* alias */
 
-/* guessed: item draw of the panel screen: RectFill, CHANGE CHARACTER player widget (TrackselChangeCharacter) or PLEASE WAIT (164) */
+/* guessed: item draw callback of the three panel buttons (MenuItemSetup at 0x8008DE84): for the panel player (0x800907D4) at the slot origin of table 0x800906D0, RectFill highlight, text drawn under a clip rectangle; item id 8 draws the TrackselChangeCharacter widget when the player value +0x51 is 2 (batch 72: 2 = widget active) and text 164 PLEASE WAIT otherwise; what the other branches show (mode 3 and +0x51 == 1, PlayerButtonsMapped test) is not decoded */
 #define PSX_FN_TrackselPanelItemDraw 0x800892A4u
 #define func_800892A4 TrackselPanelItemDraw  /* alias */
 
@@ -3984,7 +3984,7 @@
 #define PSX_FN_CharselDraw 0x800896C4u
 #define func_800896C4 CharselDraw  /* alias */
 
-/* guessed: formats a time (FormatTime) and draws it glyph by glyph with digit, colon and dot sprites */
+/* confirmed: (time ms, x, y ...) FormatTime then draws the text glyph by glyph with sprites (digits, colon 58, dot 46 through a character switch), the time of the VS / time-trial result panel; caller TrackselResultScreenDraw in mode 3 */
 #define PSX_FN_TrackselTimeDigitsDraw 0x8008972Cu
 #define func_8008972C TrackselTimeDigitsDraw  /* alias */
 
@@ -4036,7 +4036,7 @@
 #define PSX_FN_OptionMusicVolume 0x80089F64u
 #define func_80089F64 OptionMusicVolume  /* alias */
 
-/* guessed: frame sprites of the VS / TT result panel */
+/* confirmed: frame of the VS / TT result panel for the panel player: four corner sprites (SpriteDraw2D) and a stretched strip (0x800519D4, 32 and 29 constants); caller TrackselResultScreenDraw */
 #define PSX_FN_TrackselResultFrameDraw 0x80089F80u
 #define func_80089F80 TrackselResultFrameDraw  /* alias */
 
@@ -4052,7 +4052,7 @@
 #define PSX_FN_OptionLanguage 0x8008A168u
 #define func_8008A168 OptionLanguage  /* alias */
 
-/* guessed: after 2 s: ProgressSet + PlayerLevelsSet for the raced circuit; if the human level changed shows text 234 SPECIAL ATTACK %d UPGRADED TO LEVEL %d for 5 s with sounds 7 / 8 */
+/* confirmed: state word 0x80090758 starts at -1; 2 s after entry (ClockNow minus 0x800907DC) it runs ProgressSet for the last raced circuit, PlayerLevelsSet(0), ProgressClear, and keeps the banner only if the new human level (state +0x50) is greater than the one read before (slt at 0x8008A274). Banner: text 234 with CharacterName(state +0x24), the attack number from a halfword table and the level, between 2 s and 7 s after entry, sounds 7 and 8, over a plate built from sprite 185 pieces; trigger = level increase, proven */
 #define PSX_FN_TrackselLevelUpBannerDraw 0x8008A1B8u
 #define func_8008A1B8 TrackselLevelUpBannerDraw  /* alias */
 
@@ -4212,15 +4212,15 @@
 #define PSX_FN_CharselTimeTrialPrompt 0x8008B1C0u
 #define func_8008B1C0 CharselTimeTrialPrompt  /* alias */
 
-/* guessed: bare return (jr ra) called by the panel confirm when a player value is 2 */
+/* confirmed: empty function (jr ra). TrackselPanelConfirm calls it when the player value +0x51 is 2, i.e. while the CHANGE CHARACTER widget is active: the widget handles Cross itself (sets +0x28 = +0x24 and +0x51 = 1, tracksel.md section 6), so the confirm press is ignored */
 #define PSX_FN_TrackselNoop 0x8008B228u
 #define func_8008B228 TrackselNoop  /* alias */
 
-/* guessed: subtracts slide record x from a point, calls E_8002CCDC and adds it back (slides a drawn element with its panel) */
-#define PSX_FN_TrackselSlideOffsetApply 0x8008B230u
-#define func_8008B230 TrackselSlideOffsetApply  /* alias */
+/* confirmed: (rect*, slide index) subtracts the x of the slide record from the rect, calls RectFrameDraw (1-pixel outline), adds it back: outline that follows a sliding panel; callers TrackselCircuitInfoDraw, TrackselUnlockAnnounceDraw. Renamed from TrackselSlideOffsetApply */
+#define PSX_FN_TrackselSlideRectFrameDraw 0x8008B230u
+#define func_8008B230 TrackselSlideRectFrameDraw  /* alias */
 
-/* guessed: draws a rotating 3D polyline (vertex shorts, GTE-free matrix lib calls, lines with 0x8004BB5C) from the circuit model block, progress counter 0x80090798; red / shaded segments (?) */
+/* confirmed: (x, y) draws the selected circuit as a rotating ribbon: vertex block from TrackselCircuitPictureLoad (0x80090790, count at block +8, 8-byte vertices from block +16), rotation matrix from angle 0x800907A0 and tilt, FixMul scales -21 / 16, one quad per segment built from the normalised direction, segment colour switches at the progress counter 0x80090798 (the line grows). Data check on the disc file: 41 blocks (one per circuit), 63..212 vertices, third short always 0, nearly constant spacing, last vertex one step from the first = a closed planar loop = the circuit layout */
 #define PSX_FN_TrackselCircuitOutlineDraw 0x8008B2A0u
 #define func_8008B2A0 TrackselCircuitOutlineDraw  /* alias */
 
@@ -4248,15 +4248,15 @@
 #define PSX_FN_LoadGameScreenEnter 0x8008BC88u
 #define func_8008BC88 LoadGameScreenEnter  /* alias */
 
-/* guessed: stores pointer and count of the model block list (0x80090788 / 0x8009078C), skips count blocks; looks like a chunk loader callback (table at 0x800907C0) */
-#define PSX_FN_TrackselModelListSet 0x8008BCA0u
-#define func_8008BCA0 TrackselModelListSet  /* alias */
+/* confirmed: MngUnpack chunk handler for chunk type 1 (table 0x800907BC, record byte 3 = size, record +8 = table pointer at 0x80090870, MngUnpack called at TrackselInit 0x8008E104): (payload, count) stores pointer and count (0x80090788 / 0x8009078C), clears 0x80090790 / 0x80090794, skips count blocks (16 + 8 * vertices each) and returns the end. The chunk holds 41 circuit outline blocks, not 3D models; renamed from TrackselModelListSet */
+#define PSX_FN_TrackselOutlineListSet 0x8008BCA0u
+#define func_8008BCA0 TrackselOutlineListSet  /* alias */
 
-/* guessed: stores the pointer of the 41 length-prefixed pictures (one per circuit) in 0x8009079C and skips them */
+/* confirmed: MngUnpack chunk handler for chunk type 2 (second word of the same table 0x800907BC): stores the pointer of the 41 length-prefixed MDEC pictures at 0x8009079C and skips them (41 times: length word + 4); returns the end */
 #define PSX_FN_TrackselPictureListSet 0x8008BCE8u
 #define func_8008BCE8 TrackselPictureListSet  /* alias */
 
-/* guessed: selects the model block and picture of a circuit (index from E_8002FC28) and starts TrackselPictureDecode */
+/* confirmed: (a0, remap) index = CircuitIndexRemap(circuit, remap); walks that many blocks of the outline list and that many pictures of the picture list, sets 0x80090790 = block, 0x80090794 = vertices (block +16), progress 0x80090798 = 0, and decodes the picture with TrackselPictureDecode into the sprite slot at sheet +6388 (sprite 228); caller TrackselCircuitInfoDraw */
 #define PSX_FN_TrackselCircuitPictureLoad 0x8008BD10u
 #define func_8008BD10 TrackselCircuitPictureLoad  /* alias */
 
@@ -4268,7 +4268,7 @@
 #define PSX_FN_CardSlotSetStatus 0x8008BD5Cu
 #define func_8008BD5C CardSlotSetStatus  /* alias */
 
-/* guessed: strip callback: DrawSync, LoadImage of the strip (0x8004DE84), x += 16, next strip (TS_8008F8E8) or sets the done flag 0x800907A8 */
+/* confirmed: DMA-out callback installed by MdecCallbackSet in TrackselPictureDecode (0x8008BEAC): DrawSync(0), LoadImage of the 16-column strip (0x8004DE84, rect 0x800A3090, buffer 0x800A3084), x += 16; while x is inside the picture width re-arms MdecOutDma for the next strip, else sets the done byte 0x800909A8 and rewinds x, y */
 #define PSX_FN_TrackselPictureStripDone 0x8008BDC0u
 #define func_8008BDC0 TrackselPictureStripDone  /* alias */
 
@@ -4276,7 +4276,7 @@
 #define PSX_FN_CardSavePromptYes 0x8008BDF4u
 #define func_8008BDF4 CardSavePromptYes  /* alias */
 
-/* guessed: decodes one MDEC picture in 16-column strips: allocs 100000 bytes + 2 buffers, VLC decode, installs the strip callback, uploads to VRAM (0x8004DEE4), frees buffers */
+/* confirmed: (copy buffer or 0, picture, rect) MDEC decode of one still picture: MdecInit, installs the strip callback, allocates 100000 bytes (private stack), hdr * 4 bytes for the VLC output (hdr = first halfword of the picture, MdecHeaderRead) and height * 32 bytes for one strip, runs TrackselMdecDecodeStep through 0x80062C94 (call function on a new stack), removes the callback, optionally StoreImage (0x8004DEE4, (?)) the VRAM rect back into the buffer a0, frees the three buffers */
 #define PSX_FN_TrackselPictureDecode 0x8008BE70u
 #define func_8008BE70 TrackselPictureDecode  /* alias */
 
@@ -4324,7 +4324,7 @@
 #define PSX_FN_CardFormatProgressDraw 0x8008C148u
 #define func_8008C148 CardFormatProgressDraw  /* alias */
 
-/* guessed: returns 1 when the fade is over and all 8 slide records at 0x800A30A0 are at rest; Update does nothing until then */
+/* confirmed: returns 1 when TransitionActive is 0 and each of the 8 slide records (6 bytes at 0x800A30A0) is at rest: record flag +4 = 0 is settled when x >= the halfword at 0x80079258 (display width), a record with the flag set is settled when x <= 0; TrackselUpdate runs nothing until it returns 1 */
 #define PSX_FN_TrackselPanelsSettled 0x8008C1A0u
 #define func_8008C1A0 TrackselPanelsSettled  /* alias */
 
@@ -4332,7 +4332,7 @@
 #define PSX_FN_CardEventCallback 0x8008C21Cu
 #define func_8008C21C CardEventCallback  /* alias */
 
-/* guessed: clears a player +0x51 and flags the next player of the same pad, panel player 0x800907D4 = humans (kept described: purpose of the final value not proved) */
+/* confirmed: (player) clears +0x51 of that player, then looks at the following players for one whose +0x4A equals it (second player of a split pad (?)), sets that one +0x51 = 1 and the word 0x800907D4 to the human count; TrackselUpdate runs MenuInput only for players whose +0x51 is set, so this hands the panel input to the next player of the same pad (?: that equal +0x4A means a shared pad). Only caller TrackselPanelConfirm */
 #define PSX_FN_TrackselSelectPanelPlayer 0x8008C25Cu
 #define func_8008C25C TrackselSelectPanelPlayer  /* alias */
 
@@ -4376,7 +4376,7 @@
 #define PSX_FN_SaveWriteNew 0x8008C918u
 #define func_8008C918 SaveWriteNew  /* alias */
 
-/* guessed: confirm of the per-player panel screen (item ids 7 CONTINUE, 8 CHANGE CHARACTER, 9 QUIT): stores the choice in 0x80090858[player]; QUIT removes the player (PlayerBack); exits when everybody chose */
+/* confirmed: item confirm of the three panel buttons (ids 7 CONTINUE, 8 CHANGE CHARACTER, 9 QUIT; registered in TrackselBuildScreens 0x8008DE90): plays the confirm sound; player +0x51 == 2 (CHANGE CHARACTER widget active) -> TrackselNoop; id 8 -> +0x28 = +0x24, +0x51 = 2, the item per-player value byte (item +14 + player) = 1, PadsUpdate; otherwise stores the id in the sub-state halfword 0x80090858[player], TrackselSelectPanelPlayer, and once every human has chosen: players with id 9 are removed (PlayerBack, humans / racers -1); if any left, panels are rebuilt (TrackselInitPanels, cursors on item 9); else exit: no humans = TrackselExit(0), state +8 nibble 15 = cursor to the circuit, otherwise TrackselExit(3) = TOURNSEL */
 #define PSX_FN_TrackselPanelConfirm 0x8008C9F8u
 #define func_8008C9F8 TrackselPanelConfirm  /* alias */
 
@@ -4424,9 +4424,9 @@
 #define PSX_FN_TrackselUnlockAnnounce 0x8008D2C0u
 #define func_8008D2C0 TrackselUnlockAnnounce  /* alias */
 
-/* guessed: writes four corner colours and offsets into a rectangle record (arg a1 = 16) */
-#define PSX_FN_TrackselBoxColourSet 0x8008D4F8u
-#define func_8008D4F8 TrackselBoxColourSet  /* alias */
+/* confirmed: (rect record, steps) eases a rectangle toward a new target: record +0..7 start, +8..15 displayed, +16..23 target (halfwords x, y, w, h), +30 step counter: first use copies the target to start and displayed; when displayed differs from target it reloads the counter (= steps, 16 at all callers) and sets displayed = target + (start - target) * counter / steps each frame. Renamed from TrackselBoxColourSet: it holds no colours; 0x8008D744 is its early-return tail, not a function */
+#define PSX_FN_TrackselRectTween 0x8008D4F8u
+#define func_8008D4F8 TrackselRectTween  /* alias */
 
 /* confirmed: TIME TRIAL RECORDS draw-start: title, up to 4 panels from the page table 0x8008E4F0, scroll arrows blinking on ClockNow */
 #define PSX_FN_TimeTrialRecordsDraw 0x8008D504u
@@ -4436,7 +4436,7 @@
 #define PSX_FN_TrackselGridInputCbTail 0x8008D744u
 #define func_8008D744 TrackselGridInputCbTail  /* alias */
 
-/* guessed: screen callback after input on the grid columns: START of a free pad opens the panel screen / joins a player (PlayerJoin) then exit code 2 */
+/* confirmed: +0x38 per-frame callback (MenuSetScreenCallbacks a2) of the grid column, side and tournament screens (0x8008D99C, 0x8008DB64, 0x8008DCD8): any Start press (PlayersButtonsAny(1) bit 0x1000) when the entry snapshot 0x800A3098 (state +0x12 at init) has bit 1 clear (first entry, not a return from a race) and the panel screen is not current = TrackselInitPanels (opens the per-player panel); otherwise, outside VS TEAMS (mode 1), a pad with no player (PadPortPlayerCount 0) whose Start (PadButtonsGet bit 8) is pressed joins a new player (PlayerJoin, +0x4F = 1) and leaves with TrackselExit(2) = CHARSEL */
 #define PSX_FN_TrackselGridInputCb 0x8008D74Cu
 #define func_8008D74C TrackselGridInputCb  /* alias */
 
@@ -4540,23 +4540,23 @@
 #define PSX_FN_RacerAiControl 0x8008E9ECu
 #define func_8008E9EC RacerAiControl  /* alias */
 
-/* guessed: one decode step: VLC (0x8008F748), 0x80090058, IDCT table (0x8008FCF8), DecDCTin, DecDCTout */
+/* confirmed: (bitstream) runs on a 0x11020-byte frame: MdecVlcTableBuild(buffer sp + 16), MdecVlcSizeSet(0), MdecVlcDecode(bitstream, [0x800A3080] = VLC output buffer, table) (-1 = error: break), MdecInDma([0x800A3080], 0), MdecOutDma(strip buffer, width * height / 2), then spins on the done byte 0x800909A8 set by TrackselPictureStripDone; called through 0x80062C94 from TrackselPictureDecode */
 #define PSX_FN_TrackselMdecDecodeStep 0x8008EB00u
 #define func_8008EB00 TrackselMdecDecodeStep  /* alias */
 
-/* guessed: menu style word 0 (0x800907AC): SoundPlay id 6 gated by state +0x3A9 (cursor move) */
+/* confirmed: menu style word 0 of the table 0x800907AC (MenuSetStyle, TrackselBuildScreens 0x8008D984): cursor-move sound, SoundPlay id 6 at the effects volume from state +0x3A9; same engine roles as FRONTEND MenuSfxMove (frontend.md section 2) */
 #define PSX_FN_TrackselStyleSound0 0x8008EBC0u
 #define func_8008EBC0 TrackselStyleSound0  /* alias */
 
-/* guessed: menu style word 1: SoundPlay id 6 gated by state +0x3A9 */
+/* confirmed: menu style word 1: sound after a value change or confirm on a choice item, SoundPlay id 6 (same code as word 0) */
 #define PSX_FN_TrackselStyleSound1 0x8008EC2Cu
 #define func_8008EC2C TrackselStyleSound1  /* alias */
 
-/* guessed: menu style word 2: SoundPlay id 5 gated by state +0x3A9 */
+/* confirmed: menu style word 2: link / forward transition sound, SoundPlay id 5 */
 #define PSX_FN_TrackselStyleSound2 0x8008EC98u
 #define func_8008EC98 TrackselStyleSound2  /* alias */
 
-/* guessed: menu style word 3: SoundPlay id 3 gated by state +0x3A9 */
+/* confirmed: menu style word 3: back / parent transition sound, SoundPlay id 3 */
 #define PSX_FN_TrackselStyleSound3 0x8008ED04u
 #define func_8008ED04 TrackselStyleSound3  /* alias */
 
@@ -4592,7 +4592,7 @@
 #define PSX_FN_MemoirsLetterPage 0x8008F2F8u
 #define func_8008F2F8 MemoirsLetterPage  /* alias */
 
-/* guessed: header bar of the unlock screen with the PRIZE (200) title */
+/* confirmed: (text) header bar of the unlock announcement: width of the text from 0x800540D0 + 20, stretched middle (0x800519D4) and two cap sprites, then DrawText at y 20; the only caller (TrackselUnlockAnnounceDraw 0x8008EEE8..0x8008EEF4) passes TextGet(200) = PRIZE */
 #define PSX_FN_TrackselPrizeHeaderDraw 0x8008F55Cu
 #define func_8008F55C TrackselPrizeHeaderDraw  /* alias */
 
@@ -4600,35 +4600,35 @@
 #define PSX_FN_MemoirsEntryPanel 0x8008F608u
 #define func_8008F608 MemoirsEntryPanel  /* alias */
 
-/* guessed: 4-instruction prologue (loads 0x80090878 and 0x800908C8) of the second picture draw */
-#define PSX_FN_TrackselPictureEntryB 0x8008F6A8u
-#define func_8008F6A8 TrackselPictureEntryB  /* alias */
+/* confirmed: real start (prologue of 4 instructions before addiu sp; 0x8008F6B8 is a body half): (circuit, remap) cached by 0x800908C8; picks the picture of CircuitIndexRemap(circuit, remap) in the list at 0x8009079C and decodes it with TrackselPictureDecode into the sprite slot at sheet +6384 (sprite 228); returns that sprite pointer; used for the picture of the HIDDEN TRACK announcement. Renamed from TrackselPictureEntryB */
+#define PSX_FN_TrackselUnlockPictureLoad 0x8008F6A8u
+#define func_8008F6A8 TrackselUnlockPictureLoad  /* alias */
 
 /* guessed: like TrackselCircuitPictureLoad for a picture of the 0x8009079C list, writes 0x800908C8; used by the unlock screen */
 #define PSX_FN_TrackselPortraitPictureLoad 0x8008F6B8u
 #define func_8008F6B8 TrackselPortraitPictureLoad  /* alias */
 
-/* guessed: bitstream VLC decode (4 loops over the 0x800908D0 table); libpress-style */
-#define PSX_FN_MdecVlcDecode 0x8008F748u
-#define func_8008F748 MdecVlcDecode  /* alias */
+/* confirmed: builds the VLC lookup table in the buffer a0 (0x8800 halfwords): run-length expansion of the packed table at 0x800908D0 (4 loops, bytes of 240 and more are escapes), then a running xor pass over the halfwords from index 4 to 0x87FF; first call of TrackselMdecDecodeStep. Renamed from MdecVlcDecode (it decodes nothing); same code as TOURNSEL 0x80087B58 */
+#define PSX_FN_MdecVlcTableBuild 0x8008F748u
+#define func_8008F748 MdecVlcTableBuild  /* alias */
 
 /* guessed: called by RacerTurn 0x8008F748 in the stick-steer mode when the heading error is 0 and the stick is centred: if +0x320 bit 16 is set it snaps heading +0x13E to the direction of the racing-line segment between nodes +0xD0 and +0xD8 (or its reverse) when within 30 times the max turn per frame (?) */
 #define PSX_FN_RacerHeadingSnapToLine 0x8008F7D0u
 #define func_8008F7D0 RacerHeadingSnapToLine  /* alias */
 
-/* guessed: calls 0x80055558 then MdecReset(0) */
+/* confirmed: libpress DecDCTReset: mode 0 first calls the kernel entry 0x80055558, then MdecReset(mode); 13 instructions identical to INTRO DecDCTReset 0x80085D28 */
 #define PSX_FN_MdecInit 0x8008F838u
 #define func_8008F838 MdecInit  /* alias */
 
-/* guessed: starts the MDEC input DMA (DecDCTin) */
+/* confirmed: libpress DecDCTin (buf, mode): bit 27 / bit 25 of the command word from mode bits 0 / 1, then MdecDmaStartIn; 31 instructions, identical to INTRO DecDCTin 0x80085D5C apart from the relocated pointer */
 #define PSX_FN_MdecInDma 0x8008F86Cu
 #define func_8008F86C MdecInDma  /* alias */
 
-/* guessed: starts the MDEC output DMA (DecDCTout) */
+/* confirmed: libpress DecDCTout (buf, size): wrapper of MdecDmaStartOut; identical to INTRO DecDCTout 0x80085DD8 */
 #define PSX_FN_MdecOutDma 0x8008F8E8u
 #define func_8008F8E8 MdecOutDma  /* alias */
 
-/* guessed: installs the callback via 0x800555B8 */
+/* confirmed: libpress DecDCToutCallback (func): DMACallback(1, func) through the kernel table 0x800555B8 (DMA channel 1 = MDEC out); identical to INTRO DecDCToutCallback 0x80085E1C; installed with TrackselPictureStripDone */
 #define PSX_FN_MdecCallbackSet 0x8008F908u
 #define func_8008F908 MdecCallbackSet  /* alias */
 
@@ -4664,7 +4664,7 @@
 #define PSX_FN_RacerSpeedUpdate 0x8008FC5Cu
 #define func_8008FC5C RacerSpeedUpdate  /* alias */
 
-/* guessed: 6 instructions reading 0x1F801824 */
+/* confirmed: returns the MDEC status register through the pointer 0x80091824 (= 0x1F801824); same 6 instructions as INTRO MdecStatus 0x80086174; no caller */
 #define PSX_FN_MdecStatusRead 0x8008FC60u
 #define func_8008FC60 MdecStatusRead  /* alias */
 
@@ -4672,19 +4672,19 @@
 #define PSX_FN_MdecTimeoutReset 0x8008FC78u
 #define func_8008FC78 MdecTimeoutReset  /* alias */
 
-/* guessed: 198 instructions, 8 loops over the table 0x80091830..: IDCT / quant table set-up */
-#define PSX_FN_MdecTableBuild 0x8008FCF8u
-#define func_8008FCF8 MdecTableBuild  /* alias */
+/* confirmed: (bitstream or 0 = resume, out buffer, table) resumable table-driven MPEG VLC decoder (198 instructions): a0 = 0 reloads the saved registers from 0x80091834 (MdecRegsSave, the out-of-space exit at 0x8008FED0), reads the 12-byte picture header (quant, version halfwords), returns -1 on error; output feeds MdecInDma. Renamed from MdecTableBuild (it builds nothing, 0x8008F748 builds the table); same code as TOURNSEL 0x80088108 */
+#define PSX_FN_MdecVlcDecode 0x8008FCF8u
+#define func_8008FCF8 MdecVlcDecode  /* alias */
 
 /* guessed: stores a0, a1, v0, v1, t4.. into 0x80091834.. (assembly helper) */
 #define PSX_FN_MdecRegsSave 0x80090010u
 #define func_80090010 MdecRegsSave  /* alias */
 
-/* guessed: returns the halfword at a0 */
+/* confirmed: returns the halfword at a0; TrackselPictureDecode reads the first halfword of the picture and allocates 4 times it for the VLC output buffer (decoded size in words (?)) */
 #define PSX_FN_MdecHeaderRead 0x80090048u
 #define func_80090048 MdecHeaderRead  /* alias */
 
-/* guessed: stores a0 - 1 into 0x80091860 when a0 > 1 */
+/* confirmed: libpress DecDCTvlcSize (size): returns the old limit word 0x80091860; stores size * 2, or 0x00FFFFFF when size <= 1 (tail at 0x80090078, not a function); 7 of 8 instructions identical to INTRO 0x800859A8 (the note stores a0 - 1 was wrong) */
 #define PSX_FN_MdecVlcSizeSet 0x80090058u
 #define func_80090058 MdecVlcSizeSet  /* alias */
 

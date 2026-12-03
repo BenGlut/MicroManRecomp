@@ -206,3 +206,41 @@ decodes in 16-column strips (`TournselPictureStripDone` `0x800853F8` uploads eac
 2. The values of the wins rows (item argument 0 only at creation; N = row value + 2 requires the row to hold 0..n, not read).
 3. Which condition sets `0x800884B8` besides `OverlayAdvance` and the winner flag meaning of `0x800884BA` vs `0x800884B9`.
 4. `0x80087B58` / `0x80088108` details (tables of the MDEC driver).
+
+## Batch 72 (proofs for the batch 58 guesses; "(?)" = still inferred)
+
+Same method as `tracksel.md` Batch 72 (registrations, text ids, sprite numbers = byte offset / 28 in the sheet whose pointer is the MngUnpack record `0x800884CC` +0x10, relocation-aware comparison with TRACKSEL and INTRO code).
+
+### 72.1 Answers to the batch 58 open questions
+
+1. **`%s` of the progress title**: nothing fills it. `TournselDraw` (entry `0x80086CC8`) calls `TextGet(58)` and passes the **unformatted** string straight to `TournselTitleBannerDraw` (`0x80086DA4..0x80086DB0`: no `sprintf`
+   between the two calls); the banner width comes from `0x800540D0` of the same pointer and the text is drawn by `DrawText` (`0x80085E24`). The disassembly of `DrawText` (`0x80053780`) has no compare with 0x25 ('%'), so the title is
+   drawn with the raw `%s` (?: only if no other layer expands it). The list names (texts 196-199) are never passed to it; the earlier statements that the name comes from them were guesses.
+2. **Values of the wins rows**: the SELECT NUMBER OF WINS item is `MenuAddChoice(screen, 0, 0, count 7, default 1, 0)` (`0x80087230..0x80087238`, count in a3 = 7, default on the stack = 1). The value runs **0..6**, so
+   N = value + 2 = **2 to 8 wins**, default value 1 = **3 wins**. `TournselWinsRow` (`0x80086138`) stores `value + 2` into state +4 bits 28-31 and draws FIRST TO %d WINS (56).
+3. **`0x800884B8`**: exactly one writer, `0x8008740C` (the `OverlayAdvance` path of `TournselUpdate`), and one reader, `0x80087598` (draw entry: destroy both screens, free the MNG). Nothing else sets it. For the neighbours:
+   `0x800884B9` (tournament over) is set by `TournselContinue` (`0x80087B3C`) and cleared at `0x800856BC`; `0x800884BA` (a player has the wins needed) is set by `TournselWinsPipsDraw` (`0x80086A6C`) and read by the Start test
+   (`0x8008745C`), by `TournselPlayerRowsDraw` (row y shift) and by the button bar (`0x80085C5C`).
+4. **`0x80087B58` / `0x80088108`**: `0x80087B58` builds the 0x8800-halfword VLC lookup table into the buffer a0 from the packed table `0x80088630` (run-length expansion, then a running xor over halfwords 4 to 0x87FF) and
+   `0x80088108` is the resumable table-driven VLC decoder (98 percent identical to TRACKSEL `0x8008FCF8`; its out-of-space exit `0x80088420` is a body half). `TournselMdecDecodeStep` calls them in the order table build, DecDCTvlcSize(0)
+   (`0x80088468`), decode, DMA in, DMA out.
+
+### 72.2 What was proved (all now `understood`)
+
+- `TournselPictureStripDone` (`0x800853F8`) / `TournselPictureDecode` (`0x800854A8`) / `TournselMdecDecodeStep` (`0x8008760C`): the TRACKSEL decoder (94 to 95 percent identical after relocation): strip callback installed at `0x800854E4`,
+  decode step run on a private stack through `0x80062C94` (`0x80085544`), the bitstream size is the first halfword of the picture (`0x80088458`, call `0x80085518`).
+- `TournselPictureListSet` (`0x800875E4`) is an MNG chunk handler (type 1 of the table `0x800884C4`, record `0x800884CC`, `MngUnpack` at `0x800870C4`), called once at overlay start; not reachable through a normal call.
+- The four `TournselStyleSound*` are the style words of the table `0x8008849C` passed to `MenuSetStyle` at `0x8008710C` and `0x800871CC` (cursor, value, link, back; ids 2, 2, 1, 3), the same roles as `MenuSfx*` in FRONTEND.
+- `TournselButtonFrameDraw` / `...2` (`0x80085728`, `0x800858CC`) are the pad-class icon draws (confirm / quit), as in TRACKSEL (`tracksel.md` 72.3): renamed `TournselConfirmIconsDraw` / `TournselQuitIconsDraw`.
+- `TournselPanelFrameDraw` (`0x80085EFC`): 4 corner sprites, 4 stretched edge strips and a filled interior; called by `TournselWinnerDraw` and `TournselWinsScreenDraw`.
+- `TournselPlayerRowsDraw` (`0x80086A98`): per player with a profile, two columns of 4 rows (x 79 / 269, y 113 + 33 * (player / 2), moved up by 64 when 7 or more racers are playing or the winner flag `0x800884BA` is set), a 178 x 30 outline,
+  the rank icon of the last race (sprite 158 + rank byte +0x4B) once the race number argument (1 + the sum of the wins bytes `+0x4D`, `0x80086D14..0x80086D3C`) is 2 or more, the character portrait (sprite `9 * character + [+0x34]`),
+  the name plate (sprite 142 + character) and the wins pips. This corrects "for 7 racers or fewer": the rows are drawn for any number of racers.
+- The progress screen also draws the race number from the same sum with one sprite per character (sprite 109 + the character code, `0x80086F28..0x80086F68`) and the line `%d/%d` (`0x80086FB0`) of the counter and list length.
+- MDEC driver functions (`0x80087C48` DecDCTReset, `0x80087C7C` DecDCTin, `0x80087CF8` DecDCTout, `0x80087D18` DecDCToutCallback, `0x80088070` status read, `0x80088458`, `0x80088468` DecDCTvlcSize): same code as the INTRO / TRACKSEL copies.
+  Fragments `0x80088420` (decoder out-of-space exit) and `0x80088488` (tail of DecDCTvlcSize) are body halves; `0x80086CD0` (`TournselDraw`) is the body half of `TournselProgressDrawEntry` `0x80086CC8`, not a function start.
+
+### 72.3 Still open
+
+- Whether the raw `%s` is really shown on screen (needs a run; the code path shows no substitution).
+- Which sprites the rank icons and name plates are (no image was rendered), and the exact meaning of the 64-pixel row shift for 7 or more racers (?: a second page of rows).

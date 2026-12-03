@@ -244,3 +244,84 @@ only the functions that print the three strings are named exactly (`MdecReset`, 
 - Exact meaning of the first-entry choice between the panel screen and the grid (state +8 nibble 15 is the single-race marker).
 - Whether the vertex block is the circuit layout; who calls `TrackselModelListSet` / `TrackselPictureListSet` (reachable only through the style table words 5-6).
 - Which player value 2 means in `TrackselPanelConfirm` (`0x8008CA94`, calls the bare-return `0x8008B228`).
+
+## Batch 72 (proofs for the batch 58 guesses; "(?)" = still inferred)
+
+Method: callers and registrations (constants built by lui / addiu in `TrackselBuildScreens`, `TrackselInit`, `TrackselPictureDecode`), text ids read in the text table, sprite
+sheet entries (sheet pointer `0x80090878` = MngUnpack record +0x10, chunk -2 of `TRACKSEL.MNG`: 298 descriptors of 28 bytes, sprite number = byte offset / 28), the data blocks of
+`TRACKSEL.MNG` (structure only), and byte comparison with the identical libpress code of INTRO / SCRIPT (`intro-script.md`).
+
+### 72.1 The style table and the MNG handler table (answers: who calls `TrackselModelListSet` / `TrackselPictureListSet`)
+
+- `0x800907AC` is the **menu style**: four sound callbacks, passed to `MenuSetStyle` (`0x8008D984`, `0x8008DE38`). They are the TRACKSEL versions of `MenuSfxMove / Value / Select / Back` (`frontend.md`
+  section 2): cursor move, value or confirm, link, back; SoundPlay ids 6, 6, 5, 3 at the effects volume of state +0x3A9. All four are now `understood`.
+- The words after them are **not** style words. `0x800907BC` is the **MngUnpack handler table** of the overlay: `{0x8003C8FC, TrackselOutlineListSet, TrackselPictureListSet}`; the MngUnpack record is
+  `0x80090868` (byte 0 = 3 = table size, `0x80090870` = pointer to the table). `TrackselInit` calls `MngUnpack(0x80068A80, 0x80090868)` at `0x8008E104`; `MngUnpack` (`exe-sweep.md` 2.2) calls
+  `handler(payload, count)` with `jalr` for each chunk of type 0, 1, 2 and the handler returns the end of the chunk. So both functions are chunk handlers, called once, at overlay start.
+- `TRACKSEL.MNG` data chunks (read from the disc file, sizes only): -2 (298 sprite descriptors), 0 (3 records, handler `0x8003C8FC`), **1 (41 blocks, 38516 bytes)**, **2 (1 chunk, 78172 bytes)**, -3 (9 sound records).
+  Chunk 1 = one outline block per circuit: 16-byte header {tag, 0, vertex count, 16} then 8-byte vertices (three shorts + pad); `TrackselOutlineListSet` skips `16 + 8 * n` per block exactly to the end of the chunk.
+  Chunk 2 = the 41 length-prefixed MDEC pictures. The old name "ModelList" was wrong: no 3D model is stored, only outlines (renamed `TrackselOutlineListSet`).
+- `TOURNSEL` has the same mechanism: table `0x800884C4 = {0x8003C8FC, TournselPictureListSet}`, record `0x800884CC` (size byte 2), `MngUnpack` at `0x800870C4`; its chunk 1 is the same 78172-byte picture list.
+
+### 72.2 The polyline is the circuit layout (answer)
+
+Per-circuit blocks of chunk 1 (checked on blocks 0-5): 63 to 212 vertices, the third short of every vertex is 0 (planar), consecutive vertices are almost equally spaced (about 650 / 615 / 290 units
+by block) and the last vertex lies within one step of the first: a **closed planar loop with constant arc spacing, one per circuit**. `TrackselCircuitPictureLoad` selects the block with
+`CircuitIndexRemap` of the selected circuit and `TrackselCircuitOutlineDraw` rotates and draws it as a ribbon of quads whose colour changes at a growing progress counter (`0x80090798`), inside
+`TrackselCircuitInfoDraw`. It is the circuit layout drawn next to the MDEC picture (I did not compare the shapes with the 3D track data).
+
+### 72.3 "Button frame" functions are pad-class icons (correction)
+
+`TrackselButtonFrameDraw` (`0x80085918`) and `...2` (`0x80085ABC`) draw no button background. They loop over the humans (state +4 bits 13-16), classify the pad-share value of each player record +0x3C
+(0 normal, 1 first of a split pad, 2 second, `charsel.md` `CharselHintIconsConfirm / Quit`) and draw one icon per class present (confirm: sprites 281, 284, 285; quit: 158 + class), stepping left from x.
+`TrackselHintBarDraw` calls the first for kind 2 (CONFIRM, text 233) and the second for kind 3 (QUIT 150 / CHANGE CHARACTER 156); `TrackselBottomBarDraw` and `TrackselGameOverDraw` (OK, text 212) call the first.
+Renamed `TrackselConfirmIconsDraw` / `TrackselQuitIconsDraw`; the TOURNSEL pair is the same code (94 percent identical after relocation).
+
+### 72.4 Player value 2 in `TrackselPanelConfirm` (answer)
+
+The value is the player record byte **+0x51**. `TrackselPanelConfirm` (item confirm of ids 7 / 8 / 9, registered at `0x8008DE90`) sets it to 2 when item 8 (CHANGE CHARACTER) is pressed (`0x8008CAF4`, together with
+`+0x28 = +0x24`); `TrackselPanelItemDraw` draws the `TrackselChangeCharacter` widget for item 8 only while the value is 2 (`0x8008966C..0x80089690`) and text 164 PLEASE WAIT otherwise. So 2 = **the character
+widget is active for that player**; a confirm press in that state goes to the bare-return `0x8008B228` (`TrackselNoop`) because the widget handles Cross itself (section 6: Cross sets `+0x28 = +0x24` and `+0x51 = 1`).
+The rest of the function: the item id goes to the sub-state halfword `0x80090858[player]`, `TrackselSelectPanelPlayer` (clears `+0x51`, sets `+0x51 = 1` on the next player with the same `+0x4A`), and when all humans have chosen:
+id 9 players are removed (`PlayerBack`, humans and racers -1), then panels rebuilt if someone left, else `TrackselExit(0)` with no human, cursor back on the circuit when state +8 nibble is 15, otherwise `TrackselExit(3)` (TOURNSEL).
+
+### 72.5 Corrections to batch 58
+
+- `TrackselPlayerNameDraw` (`0x80088740`) calls `PadPortLabel` (`0x800416E0`): it draws the **controller port label** (1-A .. 2-D) with a sprite font (jump table `0x80084B88`, sprites 207-215) and a 7-pixel bar, not the profile name.
+  Renamed `TrackselPadPortLabelDraw`. Its callers are `TrackselPanelBoxesDraw` and `TrackselChallengeResultDraw`.
+- `TrackselBoxColourSet` (`0x8008D4F8`) holds no colours: it is a **rectangle tween** (record +0 start, +8 displayed, +16 target, +30 counter, 16 steps): displayed = target + (start - target) * counter / steps.
+  Renamed `TrackselRectTween`. Used for the left panel frame and the four panel boxes, which glide when the screen changes. `0x8008D744` is the early-return tail of this function, not a function.
+- `TrackselBoxRectSet` takes `(box, sprite, x, y, w, h, colour*)`: the second argument is a **sprite index** (field +28 of the slot, drawn by `TrackselPanelBoxesDraw`), not an id. Slots are at `0x800A28A0 + 252 * player + 36 * box`.
+  `TrackselPanelScreenDraw` (draw hook +0x3C of the panel screen, registered at `0x8008DE58`) sets box 2 and 6 (206 x 37, no sprite), box 1 (sprite 195 + character, the character portrait) and box 0 (sprite from `+0x34` and `9 * character + 3`).
+- The row tint table of `TrackselRowTintSet` is `0x800900B4` (9 bytes starting 0, 20 .. 160), not `0x80090198`; `TrackselPanelsDraw` subtracts 8 from every entry per frame with byte wrap, so passed cells pulse in a wave over the rows.
+- The slide x limit used by `TrackselPanelsSettled` is the display width halfword `0x80079258` (the same word gives the half and three-quarter widths in the panel frame and `TrackselTournamentScreenDraw`).
+
+### 72.6 Other answers
+
+- **Icon list `0x80085294` / table `0x800900EC`**: `TrackselIconListDraw` is the background of the right-hand circuit panel (called with 340, 38): a 134 x 165 rectangle filled with the stretched sprite 112 at (x + slide + 5, y + 4)
+  and the **constant** decoration table of 12-byte records (x, y, sprite, flag; -1 skips, -2 ends): a bar of sprites 124, 123, 125 (mirrored end cap) and five 8-pixel markers (121, 126 x 4). The table is never written by TRACKSEL;
+  I do not know what the five markers stand for. Renamed `TrackselInfoPanelFrameDraw`.
+- **Badge zoom `0x80086D9C`**: `TrackselDrawCell` calls it with 1 for an open cell and 0 for a locked one; a per-circuit scale word (table `0x80090604`, 41 words) moves by 819 per frame between 819 and 4096 and the 24 x 14 cell badge
+  (sprite 116, or 283 when the profile has the circuit won, one-player rules) is drawn at that scale. It is the pop-in / pop-out of the cell. `TrackselSpinSpriteDraw` is the companion one-shot animation: the cell of the circuit just
+  passed (state +0xC bits 9-14, passed flag bit 2) spins sprite 282 during the first 3 seconds (counter `0x800905F4`, -409 per call, never reloaded in TRACKSEL).
+- **`TrackselCompletionGlowDraw`**: for each column (8 circuits) and each row (4 circuits) all won in the current mode by the current profile (`ProgressAnyCharacter`), two flickering sprites (296, 297) at the column ends (y 28 and 210) or row ends (x +326 and +478).
+- **`TrackselRoundInfoDraw`**: text 226 PREPARE FOR ROUND %d with row number circuit / 4 + 1; text 227 PREPARE FOR TRAINING ROUND when the item under the cursor is id 9 (MICE N EASY; `TrackselDrawCell` stores the item id in `0x8009008C` at `0x800877A8`);
+  text 241 FINAL RACE! COME 1ST TO WIN! (blinking 500 of 1000 ms) on row 8 in mode 2; RECORD (126) + `FormatTime` of the best time in mode 3 for circuits below 37.
+- **`TrackselLevelUpBannerDraw`**: the level-up test is explicit (`slt` of the old against the new human level at `0x8008A274`); text 234 shows from 2 s to 7 s after entry, sounds 7 and 8.
+- **`TrackselGridInputCb`** (`+0x38` callback of grid, side and tournament screens): Start opens the panel screen (first entry only), and **a pad with no player that presses Start joins a new player and leaves with `TrackselExit(2)` = CHARSEL**,
+  except in VS TEAMS (mode 1). So the "joins a player" guess is right.
+- **Tournament cell** (`0x80087E94`, the real start; `0x80087E9C` is a body half): draws sprites 278 / 279 at x slide + 358, y 190, a marker (280) blinking every 250 ms when selected, and sets the state circuit to 41 while selected.
+- **MDEC driver** (all `understood`): `0x8008F838` DecDCTReset, `0x8008F86C` DecDCTin, `0x8008F8E8` DecDCTout, `0x8008F908` DecDCToutCallback(1, f), `0x8008FC60` status read: instruction-for-instruction the INTRO copies
+  (`0x80085D28`, `0x80085D5C`, `0x80085DD8`, `0x80085E1C`, `0x80086174`). Newer libpress parts: `0x8008F748` (was `MdecVlcDecode`) builds the 0x8800-halfword VLC table from the packed table `0x800908D0` (run-length expansion + running xor)
+  and `0x8008FCF8` (was `MdecTableBuild`) is the resumable table-driven VLC decoder (a0 = 0 resumes from the registers saved at `0x80091834`); `0x80090058` is DecDCTvlcSize; the fragments `0x80090010` (out-of-space exit of the decoder, branch at `0x8008FED0`)
+  and `0x80090078` (tail of DecDCTvlcSize) are body halves, not functions. `TrackselMdecDecodeStep` runs on a 100000-byte private stack: `TrackselPictureDecode` allocates it and calls it through `0x80062C94`
+  (call `f(a2, a3)` with sp = a1). The bitstream size is the first halfword of the picture (`0x80090048`), times 4 for the VLC output buffer.
+- **`0x8008F6A8` is the real start** of the unlock picture loader (the prologue has 4 instructions before `addiu sp`; `0x8008F6B8` is a body half): it decodes the picture of the HIDDEN TRACK announcement into the sprite slot 228 (sheet +6384).
+- **Body halves / fragments left alone**: `0x8008D744`, `0x8008E914` (`TrackselDrawBody`), `0x8008F6B8`, `0x80087E9C`, `0x80090010`, `0x80090078`.
+
+### 72.7 Still `described`
+
+- `TrackselPanelItemDraw` (`0x800892A4`): the PLEASE WAIT / widget split is proven (72.4), but the other branches (mode 3 with `+0x51 == 1`, the `PlayerButtonsMapped` test at `0x800893F8`, the highlight bar and text) were not decoded.
+- What the five markers of `TrackselInfoPanelFrameDraw` show, and what sprites 116 / 282 / 283 look like (no image was rendered).
+- That the outline shape equals the 3D circuit centre line (the data is a closed planar loop; not compared).
+- `TrackselSelectPanelPlayer` is promoted with a "(?)": that two players with equal `+0x4A` share one pad is read from `charsel.md`, not re-proved here.
