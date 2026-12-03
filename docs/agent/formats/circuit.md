@@ -48,8 +48,8 @@ cell: the one holding its centre. Lists follow the table, in cell order.
 | 28 | 64 | 4 | textured quad, colour per vertex |
 | 16 | 40 | 3 | untextured, colour per vertex |
 | 20 | 52 | 4 | untextured quad, colour per vertex (GPU code 0x38) |
-| 0 | 32 | 3 | flat triangle, drawn (batch 51: GPU codes 0x20/0x22 and real colours; first read as collision only; `mm_model.track_polygons` still skips kinds 0 and 4, check with a screenshot) |
-| 4 | 40 | 4 | flat quad, drawn (batch 51, GPU codes 0x28/0x2A; see kind 0) |
+| 0 | 32 | 3 | flat triangle, drawn as F3 (GPU code 0x20/0x22 in the v1 pad; colour r = v0 pad low byte, g = v0 pad high byte, b = v1 pad low byte). Scenery, verified on renders (see below) |
+| 4 | 40 | 4 | flat quad, drawn as F4 (GPU code 0x28/0x2A, same colour layout) |
 
 Record: vertices {s16 x, y, z, u16 pad}, normal {s16 x, y, z, u16 surface flags}, colours
 {r, g, b, code} (the last colour or the uv of vertex 2/3 live in the vertex pads), then for
@@ -57,6 +57,19 @@ textured kinds {u8 u0, v0, u16 clut} {u8 u1, v1, u16 tpage}. Quad order 0 1 2 3 
 triangles (0,1,2) and (1,3,2); its perimeter is 0-1-3-2.
 Kind 20 pads: v0 pad = (r, g) and v1 pad = (b, 0) of colour 4; v2/v3 pads copied from the
 game's quads (146, 1), (192, 192).
+
+Kinds 0 and 4 have no colour/uv tail: the 32/40 bytes are exactly vertices (8 each) plus the
+normal record, so the colour sits in the pads (kind 20 does the same for its fourth colour).
+Verdict (batch 52, `mm_model.track_polygons` now exports them as flat colour): they are
+visible scenery, not collision skins or shadows. BATH.GT: 1112 triangles and 670 quads; 540 of
+the quads are one olive (56,64,40) tiled grid of 1155-unit cells at z=7578 spanning x/y
+-3351..24355, a ground plane far larger than the tub, with surface flags 0; the rest are
+colourful (173 distinct colours) outlines and props around the course. GREENHOU.GT: 869
+triangles, 72 quads, 270 distinct colours, in orange/brown outlines (pot rims, a frame, a
+bar-shaped object) lying on the floor of the circuit. Top-down renders with and without
+them (flat grey for everything else) differ exactly by those objects and the ground. Not
+checked in game; collision flags are unaffected (`track_collision` still reports them as
+"hidden" in the collision OBJ, which is now only a label).
 
 Surface flags: bits 6-11 = material index (chunk 14), bits 14-15 = 3 when set.
 

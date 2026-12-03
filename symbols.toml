@@ -10280,16 +10280,6 @@ status = "confirmed"
 note = "HUD alpha tween 0x800C1158: 0 = 2048, 1 = 0, 2 = fade 2048 to 0 in 1 s, 3 = fade 0 to 2048"
 
 [[func]]
-pc = 0x80099B24
-name = "HudDrawMode0Case"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "RaceViewDraw jump-table case calling per-mode HUD routines 0x800B8060, 0x800B82C8, 0x80086570, 0x800B72B8, 0x80085EC8 for modes 0-4"
-
-[[func]]
 pc = 0x8004A5A0
 name = "ClockNow"
 segment = "EXE"
@@ -11400,16 +11390,6 @@ status = "confirmed"
 note = "item state machine; AI racers fire with 1/8 chance per tick when somebody is in the attack area, else a rising chance with time held, 300 ms minimum interval, then AttackStart clears the AI mode"
 
 [[func]]
-pc = 0x80029B64
-name = "AiHintsFromPickups"
-segment = "EXE"
-subsystem = "ai"
-level = "described"
-emit = false
-status = "guessed"
-note = "loop inside RaceTuningDefault range: one AI hint record per pickup (type 3 for kinds 1,4,6,12,14,16,18,20, type 4 for the others)"
-
-[[func]]
 pc = 0x800855F8
 name = "TournselExit"
 segment = "TOURNSEL.BIN"
@@ -11498,26 +11478,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "race circuit = state bits 0-5, replaced by remap table 0x80067FB8 (identity) when state +0xC bit 1 is set, circuit < 41 and mode < 4"
-
-[[func]]
-pc = 0x800B7F08
-name = "GhostInit"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "writes state +0x20, the time-trial target used by PlayerFailedObjective, from the ghost data"
-
-[[func]]
-pc = 0x800C4554
-name = "ResultsCountWins"
-segment = "RESULTS.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "part of ResultsDecide: rank-0 players (flag table 0x800C52B8) get wins +0x4D + 1; one-player pass on circuits below 28 or 32 adds 1 to the bonus counter +0x14"
 
 [[func]]
 pc = 0x800C4930

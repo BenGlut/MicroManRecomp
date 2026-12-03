@@ -844,10 +844,6 @@
 #define PSX_FN_RaceTuningDefault 0x800299F8u
 #define func_800299F8 RaceTuningDefault  /* alias */
 
-/* guessed: loop inside RaceTuningDefault range: one AI hint record per pickup (type 3 for kinds 1,4,6,12,14,16,18,20, type 4 for the others) */
-#define PSX_FN_AiHintsFromPickups 0x80029B64u
-#define func_80029B64 AiHintsFromPickups  /* alias */
-
 /* confirmed: pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md) */
 #define PSX_FN_RacerPickupCheck 0x80029D48u
 #define func_80029D48 RacerPickupCheck  /* alias */
@@ -4196,10 +4192,6 @@
 #define PSX_FN_RaceViewDraw 0x80099A00u
 #define func_80099A00 RaceViewDraw  /* alias */
 
-/* guessed: RaceViewDraw jump-table case calling per-mode HUD routines 0x800B8060, 0x800B82C8, 0x80086570, 0x800B72B8, 0x80085EC8 for modes 0-4 */
-#define PSX_FN_HudDrawMode0Case 0x80099B24u
-#define func_80099B24 HudDrawMode0Case  /* alias */
-
 /* guessed: loops the pickup records (0x80065444) and draws a camera-facing sprite per pickup with SpriteDraw3D, pulsing colours */
 #define PSX_FN_PickupsDraw 0x80099CE4u
 #define func_80099CE4 PickupsDraw  /* alias */
@@ -5476,10 +5468,6 @@
 #define PSX_FN_GhostInit 0x800B7EB0u
 #define func_800B7EB0 GhostInit  /* alias */
 
-/* guessed: writes state +0x20, the time-trial target used by PlayerFailedObjective, from the ghost data */
-#define PSX_FN_GhostInit 0x800B7F08u
-#define func_800B7F08 GhostInit  /* alias */
-
 /* confirmed: clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC) */
 #define PSX_FN_GhostDisarm 0x800B7F6Cu
 #define func_800B7F6C GhostDisarm  /* alias */
@@ -6071,10 +6059,6 @@
 /* confirmed: ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters */
 #define PSX_FN_ResultsDecide 0x800C3FF8u
 #define func_800C3FF8 ResultsDecide  /* alias */
-
-/* confirmed: part of ResultsDecide: rank-0 players (flag table 0x800C52B8) get wins +0x4D + 1; one-player pass on circuits below 28 or 32 adds 1 to the bonus counter +0x14 */
-#define PSX_FN_ResultsCountWins 0x800C4554u
-#define func_800C4554 ResultsCountWins  /* alias */
 
 /* confirmed: when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u

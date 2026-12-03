@@ -76,6 +76,22 @@ class Disc(unittest.TestCase):
                     for kind, r in mm_model.track_records(data):
                         self.assertLess(mm_model.surface(data, kind, r)[1], max(mats, 1))
 
+    def test_flat_polygon_kinds_are_exported(self):
+        """Kinds 0 and 4 are drawn flat-colour (PolysTransform), so the track export keeps them."""
+        p = next(x for x in circuits() if x.endswith("/BATH.GT"))
+        data = mung.parse(read(p), p)["blocks"][0][2]
+        recs = mm_model.track_records(data)
+        n0 = sum(k == 0 for k, _ in recs)
+        n4 = sum(k == 4 for k, _ in recs)
+        self.assertEqual((n0, n4), (1112, 670))
+        tris = mm_model.track_polygons(data)
+        flat = [t for t in tris if t[4] is not None]
+        self.assertEqual(len(tris), sum(1 if mm_model.TRACK_KINDS[k][1] == 3 else 2 for k, _ in recs))
+        self.assertGreaterEqual(len(flat), n0 + 2 * n4)       # every kind 0/4 polygon, as flat colour
+        for k, r in recs:
+            if k in (0, 4):
+                self.assertIn(data[r + 15], (0x28, 0x2A) if k else (0x20, 0x22))
+
     def test_floor_under_the_racing_line(self):
         found = agree = total = 0
         for p in circuits():
