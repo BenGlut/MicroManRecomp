@@ -51,3 +51,7 @@ memory-only functions.
 |---|---|---|
 | 0x80029330 | trigger code of a floor sub-cell | C, offline test on all circuits; runs in game (160 calls in the first seconds of the demo race, race normal) |
 | 0x800293AC | material of a floor sub-cell | C, offline test on all circuits; hooked, not reached in the first seconds of the demo (called only in some racer states) |
+
+## Other replacements
+
+`mods/plugins/mmr_unlocks.c` (package `mmr.unlocks`, off by default) replaces the lock tests `CharacterOpen` 0x80042D5C, `PlayerCharacterOpen` 0x80042C24 and `CircuitOpen` 0x800430E0 with C that returns 1; the three entries are in `mod_function_entry_funcs`. Tested in game on 2026-12-03 (`decomp/reforged-hooks.md`, "Verified in game so far"). TCP: `{"cmd":"mod_cmd","name":"mmr_unlocks_stats"}`.

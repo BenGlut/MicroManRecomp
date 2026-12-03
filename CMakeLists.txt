@@ -68,6 +68,7 @@ psxrecomp_add_game_runtime(psx-runtime
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_cheats.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_widescreen.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_unlocks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp_core.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp.c")
 

@@ -1,0 +1,33 @@
+format_version = 11
+id = "mmr.unlocks"
+version = "1.0.0"
+name = "Micro Maniacs Unlocks"
+author = "MicroManRecomp"
+description = "Opens every character and circuit by replacing the game's own lock tests with C that answers open. The save is not changed: switch the feature off and the usual locks come back."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "characters"
+name = "All Characters"
+description = "DYNAMO, ROACH, TOXIN and PROJECT X can be chosen from the start, by players and as computer opponents (replaces CharacterOpen 0x80042D5C and PlayerCharacterOpen 0x80042C24)."
+group = "Unlocks"
+default_enabled = false
+
+[[plugin]]
+feature = "characters"
+id = "mmr.unlocks.characters"
+
+[[feature]]
+id = "circuits"
+name = "All Bonus Circuits"
+description = "The four hidden circuits (grid cells 33-36) are open (replaces CircuitOpen 0x800430E0)."
+group = "Unlocks"
+default_enabled = false
+
+[[plugin]]
+feature = "circuits"
+id = "mmr.unlocks.circuits"
