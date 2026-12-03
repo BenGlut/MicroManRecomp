@@ -1960,9 +1960,9 @@
 #define PSX_FN_CircuitOpen 0x800430E0u
 #define func_800430E0 CircuitOpen  /* alias */
 
-/* guessed: 56 instructions; reads state+0x4, state+0x8, state+0x20, state+0x44, state+0x4B */
-#define PSX_FN_E_800432F0 0x800432F0u
-#define func_800432F0 E_800432F0  /* alias */
+/* confirmed: 1 when the one-player objective failed: VS not first, CHALLENGE not 1st-2nd (1st on circuits 28-31), TT not under the target; forced by state +8 bit 30 */
+#define PSX_FN_PlayerFailedObjective 0x800432F0u
+#define func_800432F0 PlayerFailedObjective  /* alias */
 
 /* guessed: 72 instructions; reads a0; calls ProgressGet(a3=2), ProgressGet, ProgressGet(a3=3); 2 loop(s); writes state+0x24 */
 #define PSX_FN_E_800433D0 0x800433D0u
@@ -5284,49 +5284,61 @@
 #define PSX_FN_G_800BD840 0x800BD840u
 #define func_800BD840 G_800BD840  /* alias */
 
-/* guessed: 43 instructions; reads a1; calls 0x80053540, 0x8003C570(a0=&0x80068A80,a1=&0x800C5274), 0x8003AE68(a0=&0x80068A80,a1=&0x800CA4E8), 0x800C4678(a0=&0x80068A80,a1=&0x800CA4E8), 0x8003419C(a0=&0x80068A80,a1=&0x800CA4E8), 0x8002E7E0(a0=1,a1=&0x800CA4E8), 0x8002E7E0(a1=&0x800CA4E8), 0x8006170C; writes 0x800C5298 */
-#define PSX_FN_RS_800C1D68 0x800C1D68u
-#define func_800C1D68 RS_800C1D68  /* alias */
+/* confirmed: jump table on the mode: TEAMS player levels, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte */
+#define PSX_FN_ResultsCommit 0x800C1BB0u
+#define func_800C1BB0 ResultsCommit  /* alias */
+
+/* confirmed: per-frame update of the results menu (loads RESULTS.MNG on the first frame); EXE row 0x80068948 then runs RaceUpdate */
+#define PSX_FN_ResultsUpdate 0x800C1D68u
+#define func_800C1D68 ResultsUpdate  /* alias */
+
+/* confirmed: draws the results widgets; when the menu is finished confirms the overlay switch and commits */
+#define PSX_FN_ResultsDraw 0x800C1E14u
+#define func_800C1E14 ResultsDraw  /* alias */
+
+/* guessed: first-frame set-up: loads PRERACE.MNG, RaceSetup, vehicle selector 0x800682C4, display and OT buffers, model lists 0x80065044/48, camera preset 5 */
+#define PSX_FN_PreraceInit 0x800C1EC8u
+#define func_800C1EC8 PreraceInit  /* alias */
 
 /* guessed: 77 instructions; reads a0; calls 0x80051ED0 x2; reads 0x800C5284, 0x800C52CC */
 #define PSX_FN_RS_800C21C8 0x800C21C8u
 #define func_800C21C8 RS_800C21C8  /* alias */
 
-/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x800C86BC), 0x80052D04(a0=&0x800C86BC) */
-#define PSX_FN_PR_800C21EC 0x800C21ECu
-#define func_800C21EC PR_800C21EC  /* alias */
+/* confirmed: state-table update: first frame StateMachineInit then StateMachineTick of context 0x800C86BC */
+#define PSX_FN_PreraceUpdate 0x800C21ECu
+#define func_800C21EC PreraceUpdate  /* alias */
 
-/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
-#define PSX_FN_PR_800C2238 0x800C2238u
-#define func_800C2238 PR_800C2238  /* alias */
+/* confirmed: state-table draw: StateMachineDrawAll then StateMachineApply */
+#define PSX_FN_PreraceDraw 0x800C2238u
+#define func_800C2238 PreraceDraw  /* alias */
 
-/* guessed: 30 instructions; calls 0x800499E0 x3, 0x80054B1C, 0x8003C804(a0=&0x800C8698,a1=&0x00FF0000); reads 0x800C10B4, 0x800C10B8, 0x800C8858; writes 0x800C85F0 */
-#define PSX_FN_PR_800C226C 0x800C226Cu
-#define func_800C226C PR_800C226C  /* alias */
+/* guessed: exit hook: frees the OT buffers and the PRERACE.MNG record when set up */
+#define PSX_FN_PreraceExit 0x800C226Cu
+#define func_800C226C PreraceExit  /* alias */
 
 /* guessed: 44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2 */
 #define PSX_FN_PR_800C22E4 0x800C22E4u
 #define func_800C22E4 PR_800C22E4  /* alias */
 
-/* guessed: 32 instructions; calls 0x800C1EC0, CircuitCharacterSet, 0x8002BF70(a2=&0x80078710), 0x8002BF70(a0=&0x800C1BA4,a2=&0x800682B4); reads state+0x4, state+0xC, state+0x1A4, 0x800682C4 */
-#define PSX_FN_PR_800C2394 0x800C2394u
-#define func_800C2394 PR_800C2394  /* alias */
+/* confirmed: loads the circuit character-set .GC and, when the vehicle selector 0x800682C4 is non-zero, VEHICLES.MNG with the selector as mask */
+#define PSX_FN_PreraceLoadCharacterSet 0x800C2394u
+#define func_800C2394 PreraceLoadCharacterSet  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_PR_800C2414 0x800C2414u
 #define func_800C2414 PR_800C2414  /* alias */
 
-/* guessed: 77 instructions; reads a0, a1; calls 0x800C8404, 0x8002C0B4(a0=1), 0x80034418, 0x80035DD4, 0x80039808(a1=2047), 0x80039988, 0x800478A4(a0=2,a1=1), CircuitLoad, StateMachineRequest(a3=2), 0x80045B74; 1 loop(s); reads state+0x4, racers[], 0x800C86A8, 0x800C8878 */
-#define PSX_FN_PR_800C241C 0x800C241Cu
-#define func_800C241C PR_800C241C  /* alias */
+/* confirmed: waits for the load then builds models, RacersCreate, queues the race overlay (E_800478A4 2), CircuitLoad, requests state 1 */
+#define PSX_FN_PreraceState0 0x800C241Cu
+#define func_800C241C PreraceState0  /* alias */
 
 /* guessed: 8 instructions; calls 0x800C7CDC */
 #define PSX_FN_PR_800C2550 0x800C2550u
 #define func_800C2550 PR_800C2550  /* alias */
 
-/* guessed: 32 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x8002A69C, 0x8002A79C, StateMachineRequest(a3=2), 0x80053540(a0=&0x800C86BC), 0x800C64A8(a0=&0x800C0D78), 0x80045B74 */
-#define PSX_FN_PR_800C2570 0x800C2570u
-#define func_800C2570 PR_800C2570  /* alias */
+/* confirmed: when loaded runs AttackModulesLoad and ObjectModulesLoad then state 2 */
+#define PSX_FN_PreraceState1 0x800C2570u
+#define func_800C2570 PreraceState1  /* alias */
 
 /* guessed: 8 instructions; calls 0x800C7CDC(a0=1) */
 #define PSX_FN_PR_800C25F0 0x800C25F0u
@@ -5368,13 +5380,17 @@
 #define PSX_FN_PR_800C27DC 0x800C27DCu
 #define func_800C27DC PR_800C27DC  /* alias */
 
-/* guessed: 15 instructions; calls 0x800C7098, 0x800473B0, 0x80045B74 */
-#define PSX_FN_PR_800C27FC 0x800C27FCu
-#define func_800C27FC PR_800C27FC  /* alias */
+/* confirmed: last scene routine 0x800C7098; when done calls E_800473B0 to hand over to the race overlay */
+#define PSX_FN_PreraceState6 0x800C27FCu
+#define func_800C27FC PreraceState6  /* alias */
 
 /* guessed: 8 instructions; calls 0x800C7CDC */
 #define PSX_FN_PR_800C2838 0x800C2838u
 #define func_800C2838 PR_800C2838  /* alias */
+
+/* guessed: draws mode text : circuit name, LOADING while loading and PRESS START when ready */
+#define PSX_FN_PreraceTitleBar 0x800C2858u
+#define func_800C2858 PreraceTitleBar  /* alias */
 
 /* guessed: 86 instructions; calls 0x8002CAB4(a0=&0x800C5398); reads state+0x4, 0x800C5284, 0x800C52CC; writes 0x800C5398, 0x800C539A, 0x800C539C, 0x800C539E, 0x800C53F0, 0x800CA730, 0x800CA732, 0x800CA734 ... */
 #define PSX_FN_RS_800C2A18 0x800C2A18u
@@ -5404,15 +5420,31 @@
 #define PSX_FN_PR_800C2FA4 0x800C2FA4u
 #define func_800C2FA4 PR_800C2FA4  /* alias */
 
-/* guessed: 88 instructions; reads a1; calls SoundPlay(a2=1,a0=&0x800C528C,a1=&0x800C5274), XaStop(a0=&0x800C528C,a1=&0x800C5274), OnePlayerRules(a0=&0x800C528C,a1=&0x800C5274), 0x80033FF0(a0=-1,a2=4096) x3, 0x800C1BA8(a0=3), 0x800479DC(a0=&0x800C528C), 0x800478A4(a0=1,a1=1,a3=1); reads state+0x8, state+0x14, state+0x3A9; writes state+0x12 */
-#define PSX_FN_RS_800C3634 0x800C3634u
-#define func_800C3634 RS_800C3634  /* alias */
+/* guessed: draws RACE RESULTS and one row per player */
+#define PSX_FN_ResultsTableDraw 0x800C3244u
+#define func_800C3244 ResultsTableDraw  /* alias */
+
+/* confirmed: choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race */
+#define PSX_FN_ResultsLeave 0x800C3634u
+#define func_800C3634 ResultsLeave  /* alias */
+
+/* guessed: builds the result row order and tallies for the players */
+#define PSX_FN_ResultsRankPlayers 0x800C3794u
+#define func_800C3794 ResultsRankPlayers  /* alias */
+
+/* confirmed: stores each profile best lap at profile+0x2E4+8*circuit, sets the save flags, turns +0x4B into the time rank */
+#define PSX_FN_ResultsStoreRecords 0x800C3A24u
+#define func_800C3A24 ResultsStoreRecords  /* alias */
 
 /* guessed: 36 instructions; reads a0; 1 loop(s) */
 #define PSX_FN_RS_800C3D60 0x800C3D60u
 #define func_800C3D60 RS_800C3D60  /* alias */
 
-/* confirmed: after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4 */
+/* confirmed: ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters */
+#define PSX_FN_ResultsDecide 0x800C3FF8u
+#define func_800C3FF8 ResultsDecide  /* alias */
+
+/* confirmed: one-player run with race counter 3: keep the mode, set mode 4 and circuit 37 + rand() % 4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
 #define func_800C4930 BonusRoundCheck  /* alias */
 
@@ -5439,6 +5471,14 @@
 /* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x800C528C,a1=&0x800C5274); reads state+0x3A9 */
 #define PSX_FN_RS_800C4B50 0x800C4B50u
 #define func_800C4B50 RS_800C4B50  /* alias */
+
+/* guessed: draws the LIVES panel (text 50) from the lives byte state +0x16 */
+#define PSX_FN_ResultsLivesPanel 0x800C4D84u
+#define func_800C4D84 ResultsLivesPanel  /* alias */
+
+/* guessed: common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar */
+#define PSX_FN_PreraceDrawScene 0x800C7CDCu
+#define func_800C7CDC PreraceDrawScene  /* alias */
 
 /* guessed: 61 instructions; calls 0x8004A09C x3, FixMul(a1=1000), FixMul x2, FixMul(a1=9000); 1 loop(s); writes 0x800C8EF0, 0x800C8EF4, 0x800C8EF8 */
 #define PSX_FN_PR_800C7EB0 0x800C7EB0u

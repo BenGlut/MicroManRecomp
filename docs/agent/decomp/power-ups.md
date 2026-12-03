@@ -253,3 +253,35 @@ Consequences:
   table lacks kind 16 used by blocks 1-6, and which assumes character poses) gave an unreadable
   picture; a viewer for VEHICLES.MNG models is needed.
 - The vehicle blocks carry sounds, so the model may be an engine-driven object (?).
+
+## Addendum (batch 42): what the VEHICLES.MNG models are, final names
+
+Viewer: `tools/reforged/vehicle_view.py` (new; reuses `mm_model.py`, handles chunk type 0, the flat
+kinds 0 / 16 / 1 / 17 and, as a layout guess, kind 20; no animation tracks needed). Usage:
+`tools/mung.py unpack VEHICLES.MNG --out DIR` then `vehicle_view.py DIR OUT`. The renders
+were looked at in the scratch folder only (not stored in the repository).
+
+| Block | Selector / circuits | What the model is (seen in 4 views) |
+|---|---|---|
+| 0 | 1: FLYONBEE | a **bee**: yellow and black striped body, pale translucent wings (7 parts) |
+| 1 | 2: JETSKI | a red and white **jet-ski** with a windscreen |
+| 2 | 4: DARKROOM, CONSOLE, STUDENT, NURSERY | a grey **space fighter** with hexagonal engine pods |
+| 3 | 8: GREENHOU, HANDHURD, CROQUET, DIY, BARBEQUE, JAP, TRAIN2 | a wooden **mallet** (croquet-style, round head on a handle) |
+| 4 | 0x10: RAMPSTEP, TURBOTUR | a red **wheeled vehicle** (a small car, wheel hub visible) (?) |
+| 5 | 0x20: FIGEIGHT, LASER, WARGAME, SCALECTR, RATMAZE2 | an olive **tank** with a turret and tracks |
+| 6 | 0x40: SK8BOARD | a flat board with two bars: a **skateboard** (?) (kind-20 triangles read with a guessed layout) |
+
+So the second instance is **the circuit's themed vehicle or tool**, and the power-ups use it:
+
+- **Type 2 (effect 20)**: the racer's body is hidden except the head (and MAW MAW's part 13), the
+  vehicle is shown, the racer is slowed (locomotion 7) and the attack button lobs a projectile that
+  explodes into the blast wave (effect 62). On a tank circuit this is a **tank with the driver's
+  head out of the hatch firing shells**. Final name: **vehicle mortar** (tank on tank circuits, bee,
+  jet-ski, fighter, mallet... elsewhere: the shell logic is the same) (?: names per circuit
+  follow the model seen, the behaviour is from the code).
+- **Type 0 (effect 19)**: the same vehicle grows to a large size, the racer's negative-x arm
+  is hidden, and the attack button swings it down so that racers in front are flattened (fall
+  reason 8). Final name: **giant vehicle smash** (a giant mallet on the croquet group, a giant tank,
+  bee...) (?).
+- Both need the circuit to have a vehicle: circuits whose selector is 0 or 0x80 have no second
+  instance and `PowerUp0Use` / `PowerUp2Use` return 0 there.

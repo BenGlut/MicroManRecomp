@@ -1194,15 +1194,6 @@ status = "confirmed"
 note = "() -> 1 when fewer than 2 human players (state word bits 13-16), except in time trial without state +8 bit 21: closes the side circuits, allows the bonus round"
 
 [[func]]
-pc = 0x800C4930
-name = "BonusRoundCheck"
-segment = "RESULTS.BIN"
-subsystem = "menus"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "after a race, one player and state +0x14 == 3: keeps the mode in +0xC bits 21-23, mode 4, circuit 37 + rand() % 4"
-[[func]]
 pc = 0x80026A2C
 name = "NodeDraw"
 segment = "EXE"
@@ -6145,16 +6136,6 @@ status = "guessed"
 note = "51 instructions; calls ProgressAnyCharacter x4"
 
 [[func]]
-pc = 0x800432F0
-name = "E_800432F0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "56 instructions; reads state+0x4, state+0x8, state+0x20, state+0x44, state+0x4B"
-
-[[func]]
 pc = 0x800433D0
 name = "E_800433D0"
 segment = "EXE"
@@ -9525,36 +9506,6 @@ status = "guessed"
 note = "89 instructions; reads a0; calls 0x80051ED0 x2; reads state+0x4, 0x8008B368, 0x8008B3B8, 0x8008C290, 0x8008C398"
 
 [[func]]
-pc = 0x800C21EC
-name = "PR_800C21EC"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x800C86BC), 0x80052D04(a0=&0x800C86BC)"
-
-[[func]]
-pc = 0x800C2238
-name = "PR_800C2238"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; calls 0x800536D4, 0x80052EA8"
-
-[[func]]
-pc = 0x800C226C
-name = "PR_800C226C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; calls 0x800499E0 x3, 0x80054B1C, 0x8003C804(a0=&0x800C8698,a1=&0x00FF0000); reads 0x800C10B4, 0x800C10B8, 0x800C8858; writes 0x800C85F0"
-
-[[func]]
 pc = 0x800C22E4
 name = "PR_800C22E4"
 segment = "PRERACE.BIN"
@@ -9563,16 +9514,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "44 instructions; reads a0, a1, a2; calls 0x8002A9A8, 0x8005146C x2"
-
-[[func]]
-pc = 0x800C2394
-name = "PR_800C2394"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; calls 0x800C1EC0, CircuitCharacterSet, 0x8002BF70(a2=&0x80078710), 0x8002BF70(a0=&0x800C1BA4,a2=&0x800682B4); reads state+0x4, state+0xC, state+0x1A4, 0x800682C4"
 
 [[func]]
 pc = 0x800C2414
@@ -9585,16 +9526,6 @@ status = "guessed"
 note = "2 instructions"
 
 [[func]]
-pc = 0x800C241C
-name = "PR_800C241C"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "77 instructions; reads a0, a1; calls 0x800C8404, 0x8002C0B4(a0=1), 0x80034418, 0x80035DD4, 0x80039808(a1=2047), 0x80039988, 0x800478A4(a0=2,a1=1), CircuitLoad, StateMachineRequest(a3=2), 0x80045B74; 1 loop(s); reads state+0x4, racers[], 0x800C86A8, 0x800C8878"
-
-[[func]]
 pc = 0x800C2550
 name = "PR_800C2550"
 segment = "PRERACE.BIN"
@@ -9603,16 +9534,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C2570
-name = "PR_800C2570"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; reads a0, a1; calls 0x8002C0B4(a0=1), 0x8002A69C, 0x8002A79C, StateMachineRequest(a3=2), 0x80053540(a0=&0x800C86BC), 0x800C64A8(a0=&0x800C0D78), 0x80045B74"
 
 [[func]]
 pc = 0x800C25F0
@@ -9703,16 +9624,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "8 instructions; calls 0x800C7CDC"
-
-[[func]]
-pc = 0x800C27FC
-name = "PR_800C27FC"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; calls 0x800C7098, 0x800473B0, 0x80045B74"
 
 [[func]]
 pc = 0x800C2838
@@ -9855,16 +9766,6 @@ status = "guessed"
 note = "38 instructions; reads a0, a1; calls 0x8002CC6C, 0x80053780; reads 0x80069910, 0x80079258, 0x800C8888; writes 0x800C8784, 0x800C878C"
 
 [[func]]
-pc = 0x800C1D68
-name = "RS_800C1D68"
-segment = "RESULTS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; reads a1; calls 0x80053540, 0x8003C570(a0=&0x80068A80,a1=&0x800C5274), 0x8003AE68(a0=&0x80068A80,a1=&0x800CA4E8), 0x800C4678(a0=&0x80068A80,a1=&0x800CA4E8), 0x8003419C(a0=&0x80068A80,a1=&0x800CA4E8), 0x8002E7E0(a0=1,a1=&0x800CA4E8), 0x8002E7E0(a1=&0x800CA4E8), 0x8006170C; writes 0x800C5298"
-
-[[func]]
 pc = 0x800C21C8
 name = "RS_800C21C8"
 segment = "RESULTS.BIN"
@@ -9913,16 +9814,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "93 instructions; reads a0; calls 0x800C27F4, 0x8002CCDC, OnePlayerRules, 0x8004A5A0, 0x8005146C(a1=&0x800C52D0,a3=&0x800C5388); reads state+0x4, 0x800C52CC, 0x800C538B, 0x800C538F; writes 0x800C5388, 0x800C538A, 0x800C538C, 0x800C538E"
-
-[[func]]
-pc = 0x800C3634
-name = "RS_800C3634"
-segment = "RESULTS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "88 instructions; reads a1; calls SoundPlay(a2=1,a0=&0x800C528C,a1=&0x800C5274), XaStop(a0=&0x800C528C,a1=&0x800C5274), OnePlayerRules(a0=&0x800C528C,a1=&0x800C5274), 0x80033FF0(a0=-1,a2=4096) x3, 0x800C1BA8(a0=3), 0x800479DC(a0=&0x800C528C), 0x800478A4(a0=1,a1=1,a3=1); reads state+0x8, state+0x14, state+0x3A9; writes state+0x12"
 
 [[func]]
 pc = 0x800C3D60
@@ -13643,3 +13534,213 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md)"
+
+[[func]]
+pc = 0x800C1EC8
+name = "PreraceInit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "first-frame set-up: loads PRERACE.MNG, RaceSetup, vehicle selector 0x800682C4, display and OT buffers, model lists 0x80065044/48, camera preset 5"
+
+[[func]]
+pc = 0x800C21EC
+name = "PreraceUpdate"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state-table update: first frame StateMachineInit then StateMachineTick of context 0x800C86BC"
+
+[[func]]
+pc = 0x800C2238
+name = "PreraceDraw"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state-table draw: StateMachineDrawAll then StateMachineApply"
+
+[[func]]
+pc = 0x800C226C
+name = "PreraceExit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "exit hook: frees the OT buffers and the PRERACE.MNG record when set up"
+
+[[func]]
+pc = 0x800C2394
+name = "PreraceLoadCharacterSet"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "loads the circuit character-set .GC and, when the vehicle selector 0x800682C4 is non-zero, VEHICLES.MNG with the selector as mask"
+
+[[func]]
+pc = 0x800C241C
+name = "PreraceState0"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "waits for the load then builds models, RacersCreate, queues the race overlay (E_800478A4 2), CircuitLoad, requests state 1"
+
+[[func]]
+pc = 0x800C2570
+name = "PreraceState1"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "when loaded runs AttackModulesLoad and ObjectModulesLoad then state 2"
+
+[[func]]
+pc = 0x800C27FC
+name = "PreraceState6"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "last scene routine 0x800C7098; when done calls E_800473B0 to hand over to the race overlay"
+
+[[func]]
+pc = 0x800C2858
+name = "PreraceTitleBar"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws mode text : circuit name, LOADING while loading and PRESS START when ready"
+
+[[func]]
+pc = 0x800C7CDC
+name = "PreraceDrawScene"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar"
+
+[[func]]
+pc = 0x800C1BB0
+name = "ResultsCommit"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "jump table on the mode: TEAMS player levels, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte"
+
+[[func]]
+pc = 0x800C1D68
+name = "ResultsUpdate"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame update of the results menu (loads RESULTS.MNG on the first frame); EXE row 0x80068948 then runs RaceUpdate"
+
+[[func]]
+pc = 0x800C1E14
+name = "ResultsDraw"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws the results widgets; when the menu is finished confirms the overlay switch and commits"
+
+[[func]]
+pc = 0x800C3FF8
+name = "ResultsDecide"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters"
+
+[[func]]
+pc = 0x800C3A24
+name = "ResultsStoreRecords"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stores each profile best lap at profile+0x2E4+8*circuit, sets the save flags, turns +0x4B into the time rank"
+
+[[func]]
+pc = 0x800C3634
+name = "ResultsLeave"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race"
+
+[[func]]
+pc = 0x800C4930
+name = "BonusRoundCheck"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-player run with race counter 3: keep the mode, set mode 4 and circuit 37 + rand() % 4"
+
+[[func]]
+pc = 0x800C3794
+name = "ResultsRankPlayers"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "guessed"
+note = "builds the result row order and tallies for the players"
+
+[[func]]
+pc = 0x800C3244
+name = "ResultsTableDraw"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws RACE RESULTS and one row per player"
+
+[[func]]
+pc = 0x800C4D84
+name = "ResultsLivesPanel"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws the LIVES panel (text 50) from the lives byte state +0x16"
+
+[[func]]
+pc = 0x800432F0
+name = "PlayerFailedObjective"
+segment = "EXE"
+subsystem = "game"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "1 when the one-player objective failed: VS not first, CHALLENGE not 1st-2nd (1st on circuits 28-31), TT not under the target; forced by state +8 bit 30"
