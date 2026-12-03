@@ -405,6 +405,10 @@ Full layout: `save-data.md` (profile), `memcard.md` (card file and flows), `fron
 
 Only what a doc says was run or seen in game (test copy, headless demo race unless noted).
 
+- 2026-12-03, same test copy, played through the menus (language, CHALLENGE, HEART BYPASS): **MOTION BLUR cheat** = feature 3. Bit 3 of the "switched on" word 0x80065DA4 (state +0x398, the word `FeatureOn` reads) drives the blur state byte 0x800BDD58 to 2 during the race; clearing the bit sets it to 0 within a frame, setting it again back to 2. (0x80065DA0 = state +0x394 holds the earned bits; it read 0x00000F00 with the profile on that copy: features 8-11 earned.)
+- Same run, seen on screen: TRACKSEL shows the circuit picture next to its outline polyline (batch 72); PRERACE title bar "CHALLENGE : HEART BYPASS" over 5 racer cells (1 human + 4 AI, batches 43 and 61); race HUD with LAP, timer, the CHALLENGE rank list of 5 portraits and the racer panel (hud.md).
+- Not testable on that copy: the "all characters" cheat, because the profile on the test copy already opens every character (CHARSEL availability table all 1 before any cheat). Code patches (unlock `slti` words, gravity immediates) cannot be tested by writing RAM: the game runs recompiled code; they need a mod or a rebuild.
+- Tooling note: the debug server's `press` sends its word to the pad as is (active low): Start = 0xFFF7, Cross = 0xBFFF (`tools/re/testgame.py` fixed).
 - 2026-12-03, debug build on the test copy, headless demo race: **WIDESCREEN** byte 0x80065DBA = 1 written before the race gives scale vector x = -4608 (normal -6144), y = -4096 unchanged, so the image is squeezed to 3/4 in width (anamorphic 16:9). Screenshots compared (kept outside the repo).
 - Same runs: the **GAME CREDITS text roll** shows over the demo race (`TextRollDraw`, enabled by state +8 bit 23 after 30 minutes of menu time, reached here through turbo), confirming batch 73.
 

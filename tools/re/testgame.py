@@ -85,6 +85,9 @@ class Debug:
             return None
 
 
+PAD_START, PAD_CROSS = 0xFFF7, 0xBFFF
+
+
 def cmd_race(a):
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -101,12 +104,15 @@ def cmd_race(a):
                 break
             time.sleep(0.5)
         d.q("turbo", enabled=1)
+        # The debug server sends the word as is to the pad, which is active low: a pressed
+        # button is a 0 bit (Start = 0xFFF7, Cross = 0xBFFF). Passing the button's bit alone
+        # presses every other button instead.
         for _ in range(14):                    # Start through the intro and the title
             time.sleep(3)
-            d.q("press", buttons=8, frames=4)
-        for _ in range(3):                     # Cross: language, then the main menu
-            time.sleep(2)
-            d.q("press", buttons=16384, frames=4)
+            d.q("press", buttons=PAD_START, frames=4)
+        time.sleep(2)
+        d.q("press", buttons=PAD_CROSS, frames=4)   # Cross once: the language, then idle on
+                                                    # the main menu until the demo starts
         for _ in range(120):                   # idle until the demo race has its circuit
             time.sleep(2)
             r = d.q("read_ram", addr="0x80065050", len=4)
