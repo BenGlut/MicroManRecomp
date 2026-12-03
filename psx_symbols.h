@@ -480,6 +480,10 @@
 #define PSX_FN_MessageListen 0x800253A4u
 #define func_800253A4 MessageListen  /* alias */
 
+/* guessed: (list, du, dv, mode) walks a model primitive list (24 types, jump table 0x80063440): adds du,dv to the UVs, sets vertex colours to 128, edits the packet code byte (mode 2 clears bit 0, mode 1 sets semi-transparent); called twice from ModelLoadParts */
+#define PSX_FN_ModelPrimsPrepare 0x800253D8u
+#define func_800253D8 ModelPrimsPrepare  /* alias */
+
 /* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
@@ -856,6 +860,10 @@
 #define PSX_FN_PickupsClear 0x8002A0E4u
 #define func_8002A0E4 PickupsClear  /* alias */
 
+/* guessed: (out, zone, zOffset, slot) world point of formation slot from tables 0x8006544C (kind = zone byte +15) and 0x800761F0, scaled by 0x80065578[racer 0 state], rotated by the zone yaw; returns the yaw; used by the PRERACE walk-in */
+#define PSX_FN_ZoneFormationPoint 0x8002A0F8u
+#define func_8002A0F8 ZoneFormationPoint  /* alias */
+
 /* confirmed: register chunk 11 */
 #define PSX_FN_MarkersSet 0x8002A474u
 #define func_8002A474 MarkersSet  /* alias */
@@ -1047,6 +1055,10 @@
 /* guessed: 45 instructions; reads a0, a1; 3 loop(s); reads 0x80076548, 0x80076568 */
 #define PSX_FN_E_8002D0DC 0x8002D0DCu
 #define func_8002D0DC E_8002D0DC  /* alias */
+
+/* confirmed: (player, scheme, buttons) writes 127 or 0 into the current action table 0x800763C8 + player*21 + scheme word for each digital button bit; PadAction reads it, previous frame copy at 0x80076308 saved by 0x8002DC14 */
+#define PSX_FN_PadButtonsToActions 0x8002D1D8u
+#define func_8002D1D8 PadButtonsToActions  /* alias */
 
 /* guessed: 47 instructions; reads a0, a1 */
 #define PSX_FN_E_8002DA00 0x8002DA00u
@@ -1492,6 +1504,10 @@
 #define PSX_FN_E_80036580 0x80036580u
 #define func_80036580 E_80036580  /* alias */
 
+/* guessed: (racer, rgb555, mode 0-6) rewrites the racers 16-colour palette in VRAM with an add or subtract tint, DrawSync wait; used by race state enters (5285,4) and (35939,6) as a colour flash (?); per-mode maths not decoded */
+#define PSX_FN_RacerPaletteTint 0x80036BE8u
+#define func_80036BE8 RacerPaletteTint  /* alias */
+
 /* guessed: 61 instructions; reads a0, a1; calls FixMul, FixMul(a1=4096), FixDiv(a0=4096) */
 #define PSX_FN_E_80037680 0x80037680u
 #define func_80037680 E_80037680  /* alias */
@@ -1771,6 +1787,10 @@
 /* guessed: 40 instructions; reads a0 */
 #define PSX_FN_E_8003B72C 0x8003B72Cu
 #define func_8003B72C E_8003B72C  /* alias */
+
+/* confirmed: animated menu background: pool of 20 floating sprites (60-byte records at 0x80078900, 7 kinds, random respawn), re-seeded when state+0xC bit 0 is set; called by FRONTEND, CHARSEL, TOURNSEL, TRACKSEL draw and used as OverlayRequest load callback */
+#define PSX_FN_MenuBackdropDraw 0x8003B7E0u
+#define func_8003B7E0 MenuBackdropDraw  /* alias */
 
 /* guessed: 16 instructions; reads a0; 1 loop(s); writes 0x800787A0, 0x800787A4, 0x800787A8, 0x800787AC */
 #define PSX_FN_E_8003C530 0x8003C530u
@@ -2140,7 +2160,7 @@
 #define PSX_FN_VibrationPowerBudget 0x80043DCCu
 #define func_80043DCC VibrationPowerBudget  /* alias */
 
-/* guessed: per frame over the 8 ports: runs PadVibrationUpdate and rotates the motor power between pads when the budget is short (outline only) */
+/* confirmed: (mode) per-frame vibration scheduler: updates the 8 ports; with 3 or more motors on only two pads are served at a time, the pair rotating every 160 ms (80 ms when fewer than 2 ports); cuts a pulse older than 15000 ms; others get the actuator template (0x80078DB8-0x80078DC8) */
 #define PSX_FN_VibrationFrame 0x80043EFCu
 #define func_80043EFC VibrationFrame  /* alias */
 
@@ -4328,6 +4348,10 @@
 #define PSX_FN_G_8009C948 0x8009C948u
 #define func_8009C948 G_8009C948  /* alias */
 
+/* confirmed: builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76) */
+#define PSX_FN_PauseMenuBuild 0x8009CC74u
+#define func_8009CC74 PauseMenuBuild  /* alias */
+
 /* guessed: 91 instructions; calls 0x8003AD3C, 0x8003AC74, 0x8006232C x7, 0x8004A35C(a0=&0x800C1208), 0x8009ADA4(a0=&0x800C1208), 0x80045D30, 0x80045EE4, SoundPlay(a2=17,a3=128); reads 0x800BDE68, 0x800BDED0, 0x800C1208, 0x800C1209, 0x800C120A, 0x800C120B, 0x800C120E, 0x800C120F; writes state+0x39F, state+0x3A8, state+0x3AB, state+0x3AC, state+0x3AD, state+0x3AE, 0x800BDE98, 0x800BDE9C ... */
 #define PSX_FN_G_8009D644 0x8009D644u
 #define func_8009D644 G_8009D644  /* alias */
@@ -6064,17 +6088,25 @@
 #define PSX_FN_RS_800C2CD0 0x800C2CD0u
 #define func_800C2CD0 RS_800C2CD0  /* alias */
 
-/* guessed: 88 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=1,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=1 */
-#define PSX_FN_PR_800C2E44 0x800C2E44u
-#define func_800C2E44 PR_800C2E44  /* alias */
+/* guessed: plays a racer voice (SoundPlay kind 1) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 and racer +0xBC */
+#define PSX_FN_PreraceVoice1 0x800C2E44u
+#define func_800C2E44 PreraceVoice1  /* alias */
 
-/* guessed: 87 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=3,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=3 */
-#define PSX_FN_PR_800C2FA4 0x800C2FA4u
-#define func_800C2FA4 PR_800C2FA4  /* alias */
+/* guessed: plays a racer voice (SoundPlay kind 3) with a random pitch shift when feature 10 is on; called by action 14 or 16 in PreraceRacerInput */
+#define PSX_FN_PreraceVoice3 0x800C2FA4u
+#define func_800C2FA4 PreraceVoice3  /* alias */
+
+/* confirmed: (racer, record) integrates the pose position and velocity (z clamped +-5242), picks the animation from speed, ready and vehicle bit 6 of 0x800682C4, plays it and calls RacerSetPosition */
+#define PSX_FN_PreraceRacerPose 0x800C3100u
+#define func_800C3100 PreraceRacerPose  /* alias */
 
 /* guessed: draws RACE RESULTS and one row per player */
 #define PSX_FN_ResultsTableDraw 0x800C3244u
 #define func_800C3244 ResultsTableDraw  /* alias */
+
+/* guessed: (racer, record) builds the racers right axis with VecCross and stores the slide vector in record +72 / +76 (?) */
+#define PSX_FN_PreraceRacerSlide 0x800C3624u
+#define func_800C3624 PreraceRacerSlide  /* alias */
 
 /* confirmed: choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race */
 #define PSX_FN_ResultsLeave 0x800C3634u
@@ -6084,6 +6116,10 @@
 #define PSX_FN_ResultsRankPlayers 0x800C3794u
 #define func_800C3794 ResultsRankPlayers  /* alias */
 
+/* confirmed: (racer, slot, record) input of one pre-race racer: computer racers become ready at the record deadline and wander randomly; humans read PadAction 7/8 steer, 4 forward, 9/10 brake, 5/3 analog, 14 or 16 voice */
+#define PSX_FN_PreraceRacerInput 0x800C38F8u
+#define func_800C38F8 PreraceRacerInput  /* alias */
+
 /* confirmed: stores each profile best lap at profile+0x2E4+8*circuit, sets the save flags, turns +0x4B into the time rank */
 #define PSX_FN_ResultsStoreRecords 0x800C3A24u
 #define func_800C3A24 ResultsStoreRecords  /* alias */
@@ -6091,6 +6127,10 @@
 /* guessed: 36 instructions; reads a0; 1 loop(s) */
 #define PSX_FN_RS_800C3D60 0x800C3D60u
 #define func_800C3D60 RS_800C3D60  /* alias */
+
+/* confirmed: (racer, record) turns the pose (+60 to +64 facing) from the input, picks animation 77 or 5, handles the ready press (PadAction 18: ready bit in 0x800C8774, team mates too in team mode), eases the speed +84 and slides the pose */
+#define PSX_FN_PreraceRacerControl 0x800C3E34u
+#define func_800C3E34 PreraceRacerControl  /* alias */
 
 /* confirmed: ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters */
 #define PSX_FN_ResultsDecide 0x800C3FF8u
@@ -6132,23 +6172,35 @@
 #define PSX_FN_ResultsLivesPanel 0x800C4D84u
 #define func_800C4D84 ResultsLivesPanel  /* alias */
 
-/* guessed: 3-D backdrop: CameraMatrixSet, FixMul 256, two 0x8006319C and two PR_800C4AF0 calls, colour words at 0x800C1BF0 */
+/* guessed: floor grid of 128-unit tiles projected with RTPT, colours blended towards 192 by 0x800C8ED4 when a record is ready; drawn with PR_800C4AF0 */
 #define PSX_FN_PreraceBackdrop 0x800C5150u
 #define func_800C5150 PreraceBackdrop  /* alias */
 
-/* guessed: tick of states 1-3: stores in 0x800C8788 the 1-based first human whose controller 0x8002E8F4 reports 2; first call poses racers (z -819, animation 75 or 5); runs 0x800C3E34 and 0x800C3100 per racer; returns 1 when byte 0x800C8794 is 0xFF */
+/* confirmed: (n, yOffset) lays out n racer cells on screen (columns and rows from table 0x800C87B4, spacing 0x80064C5C scaled by 700) and fills the 192-byte stage records at 0x800C88D0 */
+#define PSX_FN_PreraceLayout 0x800C57F0u
+#define func_800C57F0 PreraceLayout  /* alias */
+
+/* guessed: places a racer from its screen cell (two FixDiv by the screen size, then RacerSetPosition) */
+#define PSX_FN_PreraceRacerPlace 0x800C5AD0u
+#define func_800C5AD0 PreraceRacerPlace  /* alias */
+
+/* guessed: 3-D scene draw: camera preset 5, ModelListDraw x3, RacerRingSpritesDraw, PreraceBackdrop, 0x800C4FB0, 0x800C4C28, then 2-D sprites */
+#define PSX_FN_PreraceSceneDraw 0x800C5C8Cu
+#define func_800C5C8C PreraceSceneDraw  /* alias */
+
+/* confirmed: states 1-3: interactive hold, runs PreraceRacerControl and PreraceRacerPose per racer; returns 1 when the ready mask byte 0x800C8774 equals 0xFF (earlier note said 0x800C8794, wrong) */
 #define PSX_FN_PreraceSceneHold 0x800C64A8u
 #define func_800C64A8 PreraceSceneHold  /* alias */
 
-/* guessed: state 4 scene routine: animations 77 and 5, sound 4, VecScale and RacerModelOrient per racer, then StateMachineRequest(-1, 3) */
-#define PSX_FN_PreraceScenePose 0x800C678Cu
-#define func_800C678C PreraceScenePose  /* alias */
+/* confirmed: state 4: racers walk to their formation points (ZoneFormationPoint) with yaw turn, pose integration and a voice; renamed from PreraceScenePose, the routine is a walk-in */
+#define PSX_FN_PreraceSceneWalkIn 0x800C678Cu
+#define func_800C678C PreraceSceneWalkIn  /* alias */
 
-/* guessed: state 5 scene routine: per racer VecScale / RacerModelOrient, then StateMachineRequest(-1, 3) */
-#define PSX_FN_PreraceSceneNext 0x800C6D78u
-#define func_800C6D78 PreraceSceneNext  /* alias */
+/* confirmed: state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext */
+#define PSX_FN_PreraceSceneWalkInEnd 0x800C6D78u
+#define func_800C6D78 PreraceSceneWalkInEnd  /* alias */
 
-/* guessed: state 6 scene routine: camera preset 6 with 750 ms blend, four RacerSetPosition, animations 5/75, sounds 6 and 3; returns non-zero to hand over to the race */
+/* confirmed: state 6: camera preset 6 with 750 ms blend, racers walk and hop in turn with voices, then animation 65/75/5; returns 1 when the counter 0x800C88C0 reaches 4 (hand over to the race) */
 #define PSX_FN_PreraceSceneFinal 0x800C7098u
 #define func_800C7098 PreraceSceneFinal  /* alias */
 

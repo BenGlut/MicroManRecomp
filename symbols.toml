@@ -6940,26 +6940,6 @@ status = "guessed"
 note = "97 instructions; reads a0, a1; calls 0x8004A5A0(a0=1), FixMul(a0=4096), FixDiv(a1=4096), 0x8004A09C, SoundPlay(a3=1,a0=&0x800C86B0), 0x80046448(a2=1); reads state+0x3A9; stores a0+0x384, a0+0x320=-9; flags +0x320 cleared 0x8"
 
 [[func]]
-pc = 0x800C2E44
-name = "PR_800C2E44"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "88 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=1,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=1"
-
-[[func]]
-pc = 0x800C2FA4
-name = "PR_800C2FA4"
-segment = "PRERACE.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "87 instructions; reads a0, a1; calls 0x80046734, SoundPlay(a2=3,a3=2), 0x8004A09C, FeatureOn(a0=10), 0x80046448; reads state+0x3A9; stores a1+0xBC, a1+0xBE=3"
-
-[[func]]
 pc = 0x800C4980
 name = "PR_800C4980"
 segment = "PRERACE.BIN"
@@ -11000,16 +10980,6 @@ status = "confirmed"
 note = "(port) shared motor power budget 60: small motor costs 10, large motor 20 only above strength 30; -1 when it does not fit (0x80078DC4)"
 
 [[func]]
-pc = 0x80043EFC
-name = "VibrationFrame"
-segment = "EXE"
-subsystem = "pad"
-level = "described"
-emit = false
-status = "guessed"
-note = "per frame over the 8 ports: runs PadVibrationUpdate and rotates the motor power between pads when the budget is short (outline only)"
-
-[[func]]
 pc = 0x800447AC
 name = "VibrationInit"
 segment = "EXE"
@@ -13008,56 +12978,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "(canvas, x, y) zoom-in of the lives sprite: scale 0x800C5378 +819 per 10 ms to 4096, scale matrix 0x8001A9A0, draw 0x80051818"
-
-[[func]]
-pc = 0x800C64A8
-name = "PreraceSceneHold"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "tick of states 1-3: stores in 0x800C8788 the 1-based first human whose controller 0x8002E8F4 reports 2; first call poses racers (z -819, animation 75 or 5); runs 0x800C3E34 and 0x800C3100 per racer; returns 1 when byte 0x800C8794 is 0xFF"
-
-[[func]]
-pc = 0x800C678C
-name = "PreraceScenePose"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 4 scene routine: animations 77 and 5, sound 4, VecScale and RacerModelOrient per racer, then StateMachineRequest(-1, 3)"
-
-[[func]]
-pc = 0x800C6D78
-name = "PreraceSceneNext"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 5 scene routine: per racer VecScale / RacerModelOrient, then StateMachineRequest(-1, 3)"
-
-[[func]]
-pc = 0x800C7098
-name = "PreraceSceneFinal"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "state 6 scene routine: camera preset 6 with 750 ms blend, four RacerSetPosition, animations 5/75, sounds 6 and 3; returns non-zero to hand over to the race"
-
-[[func]]
-pc = 0x800C5150
-name = "PreraceBackdrop"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "3-D backdrop: CameraMatrixSet, FixMul 256, two 0x8006319C and two PR_800C4AF0 calls, colour words at 0x800C1BF0"
 
 [[func]]
 pc = 0x800A4A60
@@ -15438,3 +15358,213 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "type 67 tick: ParticleSpawn while SphereVisible says the point is on screen"
+
+[[func]]
+pc = 0x80043EFC
+name = "VibrationFrame"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode) per-frame vibration scheduler: updates the 8 ports; with 3 or more motors on only two pads are served at a time, the pair rotating every 160 ms (80 ms when fewer than 2 ports); cuts a pulse older than 15000 ms; others get the actuator template (0x80078DB8-0x80078DC8)"
+
+[[func]]
+pc = 0x8003B7E0
+name = "MenuBackdropDraw"
+segment = "EXE"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "animated menu background: pool of 20 floating sprites (60-byte records at 0x80078900, 7 kinds, random respawn), re-seeded when state+0xC bit 0 is set; called by FRONTEND, CHARSEL, TOURNSEL, TRACKSEL draw and used as OverlayRequest load callback"
+
+[[func]]
+pc = 0x8002D1D8
+name = "PadButtonsToActions"
+segment = "EXE"
+subsystem = "input"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, scheme, buttons) writes 127 or 0 into the current action table 0x800763C8 + player*21 + scheme word for each digital button bit; PadAction reads it, previous frame copy at 0x80076308 saved by 0x8002DC14"
+
+[[func]]
+pc = 0x80036BE8
+name = "RacerPaletteTint"
+segment = "EXE"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, rgb555, mode 0-6) rewrites the racers 16-colour palette in VRAM with an add or subtract tint, DrawSync wait; used by race state enters (5285,4) and (35939,6) as a colour flash (?); per-mode maths not decoded"
+
+[[func]]
+pc = 0x800253D8
+name = "ModelPrimsPrepare"
+segment = "EXE"
+subsystem = "model"
+level = "described"
+emit = false
+status = "guessed"
+note = "(list, du, dv, mode) walks a model primitive list (24 types, jump table 0x80063440): adds du,dv to the UVs, sets vertex colours to 128, edits the packet code byte (mode 2 clears bit 0, mode 1 sets semi-transparent); called twice from ModelLoadParts"
+
+[[func]]
+pc = 0x8002A0F8
+name = "ZoneFormationPoint"
+segment = "EXE"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "(out, zone, zOffset, slot) world point of formation slot from tables 0x8006544C (kind = zone byte +15) and 0x800761F0, scaled by 0x80065578[racer 0 state], rotated by the zone yaw; returns the yaw; used by the PRERACE walk-in"
+
+[[func]]
+pc = 0x8009CC74
+name = "PauseMenuBuild"
+segment = "GAME.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76)"
+
+[[func]]
+pc = 0x800C38F8
+name = "PreraceRacerInput"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, slot, record) input of one pre-race racer: computer racers become ready at the record deadline and wander randomly; humans read PadAction 7/8 steer, 4 forward, 9/10 brake, 5/3 analog, 14 or 16 voice"
+
+[[func]]
+pc = 0x800C3E34
+name = "PreraceRacerControl"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) turns the pose (+60 to +64 facing) from the input, picks animation 77 or 5, handles the ready press (PadAction 18: ready bit in 0x800C8774, team mates too in team mode), eases the speed +84 and slides the pose"
+
+[[func]]
+pc = 0x800C3100
+name = "PreraceRacerPose"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) integrates the pose position and velocity (z clamped +-5242), picks the animation from speed, ready and vehicle bit 6 of 0x800682C4, plays it and calls RacerSetPosition"
+
+[[func]]
+pc = 0x800C57F0
+name = "PreraceLayout"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n, yOffset) lays out n racer cells on screen (columns and rows from table 0x800C87B4, spacing 0x80064C5C scaled by 700) and fills the 192-byte stage records at 0x800C88D0"
+
+[[func]]
+pc = 0x800C5AD0
+name = "PreraceRacerPlace"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "places a racer from its screen cell (two FixDiv by the screen size, then RacerSetPosition)"
+
+[[func]]
+pc = 0x800C3624
+name = "PreraceRacerSlide"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, record) builds the racers right axis with VecCross and stores the slide vector in record +72 / +76 (?)"
+
+[[func]]
+pc = 0x800C2E44
+name = "PreraceVoice1"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "plays a racer voice (SoundPlay kind 1) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190 and racer +0xBC"
+
+[[func]]
+pc = 0x800C2FA4
+name = "PreraceVoice3"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "plays a racer voice (SoundPlay kind 3) with a random pitch shift when feature 10 is on; called by action 14 or 16 in PreraceRacerInput"
+
+[[func]]
+pc = 0x800C64A8
+name = "PreraceSceneHold"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 1-3: interactive hold, runs PreraceRacerControl and PreraceRacerPose per racer; returns 1 when the ready mask byte 0x800C8774 equals 0xFF (earlier note said 0x800C8794, wrong)"
+
+[[func]]
+pc = 0x800C678C
+name = "PreraceSceneWalkIn"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 4: racers walk to their formation points (ZoneFormationPoint) with yaw turn, pose integration and a voice; renamed from PreraceScenePose, the routine is a walk-in"
+
+[[func]]
+pc = 0x800C6D78
+name = "PreraceSceneWalkInEnd"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext"
+
+[[func]]
+pc = 0x800C7098
+name = "PreraceSceneFinal"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 6: camera preset 6 with 750 ms blend, racers walk and hop in turn with voices, then animation 65/75/5; returns 1 when the counter 0x800C88C0 reaches 4 (hand over to the race)"
+
+[[func]]
+pc = 0x800C5150
+name = "PreraceBackdrop"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "floor grid of 128-unit tiles projected with RTPT, colours blended towards 192 by 0x800C8ED4 when a record is ready; drawn with PR_800C4AF0"
+
+[[func]]
+pc = 0x800C5C8C
+name = "PreraceSceneDraw"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "guessed"
+note = "3-D scene draw: camera preset 5, ModelListDraw x3, RacerRingSpritesDraw, PreraceBackdrop, 0x800C4FB0, 0x800C4C28, then 2-D sprites"
