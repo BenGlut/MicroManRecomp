@@ -348,7 +348,7 @@ column of 0x800702C0 (the camera z axis in world space) (caller `RacerVsVolumes`
   branch for a preset nobody selects, so it has no effect.
 
 **Widescreen aspect**
-- Native: set the WIDESCREEN option byte 0x80065DBA to 1 before `CameraSetAspect` runs
+- Native: the menu OPTIONS > GRAPHICS OPTIONS > WIDESCREEN (also in the pause menu) sets the option byte 0x80065DBA (batch 60, `frontend.md`); or set it to 1 before `CameraSetAspect` runs
   (or force the `wide` argument): V0 becomes 4608 (x scale 1.125), V1 stays 4096.
 - Arbitrary aspect A (display) with a render width w: `V0 = 4096 * (w / h) / A`; patch the
   constants of `CameraSetAspect`: wide branch `lui a2, 1` (0x800234F8), `ori v1, zero, 0x9000`

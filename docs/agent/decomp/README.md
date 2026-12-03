@@ -114,6 +114,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 59 | RESULTS covered: the post-race menus (CONTINUE / restart / QUIT with confirm), slide-in, panel sizes and row layouts per racer count, cells per mode, WINS counter, team ranking, menu sounds; the LIVES panel belongs to the bonus round (`results-prerace.md`) | 1476 named, 736 understood (39.3%) |
 | 57 | Sound banks reach SPU RAM through the MUNG stream: block sequencer `SpuMalloc` into the bank descriptor, then `SpuWrite` (DMA4) per CD sector; SPU heap of 520 KB; character sound indices 0-8 mapped to events (attack, jump, win, fall, hit, knocked down), 9+ to special attacks (`sound.md`) | 1479 named, 745 understood (39.8%) |
 | 58 | TRACKSEL and TOURNSEL read function by function: 11 + 2 menu screens, lives lost on return after a failure, GAME OVER, unlock announcements, circuit preview pictures decoded with MDEC, wins pips; guessed roles kept at `described` (`tracksel.md`, `tournament.md`) | 1546 named, 793 understood (42.4%) |
+| 60 | FRONTEND read function by function: state machine, menu sound hooks, option screens (position, vibration, language, WIDESCREEN = OPTIONS > GRAPHICS OPTIONS, auto jump, power-ups), backup / restore on BACK, card screens, TIME TRIAL RECORDS, 1P PROGRESS, CHARACTER STATS; entry halves of split functions named once (`frontend.md`) | 1584 named, 867 understood (46.3%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,

@@ -5700,166 +5700,6 @@ status = "guessed"
 note = "2 instructions"
 
 [[func]]
-pc = 0x80085214
-name = "FE_80085214"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "96 instructions; reads a0; calls 0x80055C7C, 0x80056C18(a1=&0x8008E9D0,a2=&0x8008E9CC) x2, 0x80056000(a1=&0x8008E9D0,a2=&0x8008E9CC), 0x800569A8(a1=&0x8008E460,a2=&0x8008E9D8,a3=&0x8008E2FC); reads 0x8008E288, 0x8008E2F8, 0x8008E2FC, 0x8008E9CC; writes 0x8008E284, 0x8008E9C8, 0x8008E9CA, 0x8008F470"
-
-[[func]]
-pc = 0x800872B4
-name = "FE_800872B4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "83 instructions; calls 0x8008840C(a1=&0x8007924C), 0x80052974(a0=109,a1=&0x8007924C), 0x8002F860, 0x8004C82C(a0=&0x8007D3E8), 0x80052974(a0=207), 0x8004A080(a0=&0x8007D3E8,a2=&0x80080000), 0x80053780(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008E284, 0x8008F480"
-
-[[func]]
-pc = 0x80087408
-name = "FE_80087408"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; calls 0x80051ED0, 0x80051ED0(a1=256), 0x8003B7E0; reads 0x8007925A, 0x8008E2DC; writes 0x8008E300, 0x8008E301, 0x8008E302"
-
-[[func]]
-pc = 0x80087D18
-name = "FE_80087D18"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; calls 0x8005313C(a1=1,a0=&0x8008E250), 0x80052D04(a0=&0x8008E250)"
-
-[[func]]
-pc = 0x80087D58
-name = "FE_80087D58"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; calls 0x800536D4, 0x80052EA8, 0x80053388(a0=&0x80068A70), 0x800870CC(a0=&0x80068A70)"
-
-[[func]]
-pc = 0x80087DF8
-name = "FE_80087DF8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x80087E18"
-
-[[func]]
-pc = 0x80087E20
-name = "FE_80087E20"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; calls 0x80087400, 0x800872B4, 0x800629FC x2, 0x80089948, 0x8002E6C0, 0x8003419C, 0x800473B0, 0x800870CC; 1 loop(s); reads 0x8008E274, 0x8008E284, 0x8008F470"
-
-[[func]]
-pc = 0x80087F48
-name = "FE_80087F48"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "42 instructions; reads a0, a1; calls SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008E304, 0x8008E308"
-
-[[func]]
-pc = 0x80087FF8
-name = "FE_80087FF8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "56 instructions; reads a0, a1, a2; calls SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008E30C, 0x8008E310, 0x8008E314"
-
-[[func]]
-pc = 0x800880D8
-name = "FE_800880D8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; calls SoundPlay(a2=6,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x80088144
-name = "FE_80088144"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0; calls SoundPlay(a2=8,a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9"
-
-[[func]]
-pc = 0x800882B0
-name = "FE_800882B0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "87 instructions; reads a0, a1; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x8008E2DC, 0x8008E318, 0x8008F480"
-
-[[func]]
-pc = 0x80088670
-name = "FE_80088670"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "52 instructions; reads a0, a1; calls 0x8004A09C x3; writes 0x8008E31E"
-
-[[func]]
-pc = 0x80088740
-name = "FE_80088740"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; calls 0x80051ED0; 1 loop(s); reads 0x8008E2DC; writes 0x8008E334, 0x8008E335, 0x8008E336, 0x8008EA50"
-
-[[func]]
-pc = 0x800890F4
-name = "FE_800890F4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a0; calls 0x8003419C, 0x800882A8, 0x80088740, 0x8008840C; reads 0x80079258, 0x8008E318; writes 0x8008E31C, 0x8008E320"
-
-[[func]]
-pc = 0x800891BC
-name = "FE_800891BC"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0, a1; calls 0x80053780(a1=16), 0x80088740; reads 0x80079258, 0x8008F480; stores a0+0xE31C"
-
-[[func]]
 pc = 0x80089284
 name = "FE_80089284"
 segment = "FRONTEND.BIN"
@@ -5868,316 +5708,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "16 instructions; reads a0, a1, a3; calls 0x80088D10"
-
-[[func]]
-pc = 0x800892C4
-name = "FE_800892C4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "64 instructions; reads a0, a1, a2, a3; calls 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=53,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x80088D10; reads 0x8008E2C4; stores a1+0x0"
-
-[[func]]
-pc = 0x800893C4
-name = "FE_800893C4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; reads a0, a1, a2, a3; calls 0x8002E6C0, 0x8002F860, 0x80053780, 0x80051ED0(a3=&0x80068B04), 0x80051ED0(a3=&0x80068B28); reads 0x8008E2DC, 0x8008F480"
-
-[[func]]
-pc = 0x800894FC
-name = "FE_800894FC"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a1; calls 0x800882A8"
-
-[[func]]
-pc = 0x80089948
-name = "FE_80089948"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0; calls 0x800894FC(a1=16), 0x80052974(a0=233) x2, 0x800540D0, 0x80051ED0, 0x80053780, 0x8002CCDC(a1=2050) x2; reads 0x80079258, 0x8007925A, 0x8008E2DC, 0x8008F480"
-
-[[func]]
-pc = 0x8008A6DC
-name = "FE_8008A6DC"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; reads a1, a2, a3; calls 0x800892C4"
-
-[[func]]
-pc = 0x8008A810
-name = "FE_8008A810"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; calls 0x800890F4; writes 0x8008F496"
-
-[[func]]
-pc = 0x8008A8EC
-name = "FE_8008A8EC"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a1; calls 0x80084F40, 0x80045774; reads 0x8008E280, 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48; writes state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC"
-
-[[func]]
-pc = 0x8008A984
-name = "FE_8008A984"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; reads state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC; writes 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48"
-
-[[func]]
-pc = 0x8008A9E8
-name = "FE_8008A9E8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a1; calls 0x80084F40; reads 0x8008F498; writes state+0x3A4"
-
-[[func]]
-pc = 0x8008AA1C
-name = "FE_8008AA1C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a1; calls 0x80084F40; reads 0x8008F49C; writes state+0x398"
-
-[[func]]
-pc = 0x8008AA64
-name = "FE_8008AA64"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "13 instructions; reads a1; calls 0x80084F40; reads 0x8008F490; writes state+0x3AE"
-
-[[func]]
-pc = 0x8008AA98
-name = "FE_8008AA98"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "85 instructions; calls 0x8008840C, 0x800541C8, 0x8002F860, 0x80051ED0 x2; reads 0x80079258, 0x8008E2DC, 0x8008F808; writes 0x8008F4A0, 0x8008F4A2, 0x8008F4A4, 0x8008F4A6"
-
-[[func]]
-pc = 0x8008B0B4
-name = "FE_8008B0B4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; calls 0x80062718(a1=52) x2; 1 loop(s); reads 0x8008E2A0; writes 0x8008F5E6"
-
-[[func]]
-pc = 0x8008B9C0
-name = "FE_8008B9C0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "97 instructions; reads a0; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974, 0x8002F860, 0x8004C82C, 0x80053780 x2, 0x80052974(a0=224); reads 0x80079258, 0x8007925A, 0x8008F480, 0x8008F808"
-
-[[func]]
-pc = 0x8008BB44
-name = "FE_8008BB44"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0; calls 0x8008D018 x2, 0x80055C7C, 0x8008C3E0(a0=-4), 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974, 0x8002F860, 0x8004C82C, 0x80053780; reads 0x80079258, 0x8007925A, 0x8008F480, 0x8008F808"
-
-[[func]]
-pc = 0x8008BC88
-name = "FE_8008BC88"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; calls 0x80062718(a1=52), 0x80052974(a0=232); 1 loop(s); reads 0x8008E2A0; writes 0x8008E3A8, 0x8008F5E0, 0x8008F5E6, 0x8008F810"
-
-[[func]]
-pc = 0x8008BD34
-name = "FE_8008BD34"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; calls 0x8008D018, 0x80056C04"
-
-[[func]]
-pc = 0x8008BFA4
-name = "FE_8008BFA4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "41 instructions; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8, 0x80053780(a2=&0x8007D3E8), 0x800541C8(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008F480"
-
-[[func]]
-pc = 0x8008C048
-name = "FE_8008C048"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a3; calls 0x80088D10"
-
-[[func]]
-pc = 0x8008C070
-name = "FE_8008C070"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a3; calls 0x80088D10"
-
-[[func]]
-pc = 0x8008C148
-name = "FE_8008C148"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; calls 0x80052974(a0=28), 0x800894FC, 0x8008AA98, 0x800541C8 x2, 0x80052974(a0=243), 0x80053780; reads 0x80079258, 0x8007925A, 0x8008E298, 0x8008F480; writes 0x8008E3B4, 0x8008F470"
-
-[[func]]
-pc = 0x8008C2D0
-name = "FE_8008C2D0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a0"
-
-[[func]]
-pc = 0x8008D018
-name = "FE_8008D018"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; calls 0x80056C18"
-
-[[func]]
-pc = 0x8008D0B8
-name = "FE_8008D0B8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0, a1; calls 0x8004C82C(a1=&0x80084BF8), 0x8004A080(a1=&0x80084BF8), 0x8005437C x2; 3 loop(s)"
-
-[[func]]
-pc = 0x8008D768
-name = "FE_8008D768"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "75 instructions; calls 0x8002CF94(a0=9,a1=65535), SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC) x2, 0x8002CF94(a0=9,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008F830"
-
-[[func]]
-pc = 0x8008D894
-name = "FE_8008D894"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "54 instructions; calls 0x800609A8(a1=24), 0x80062514(a1=1), 0x8006248C(a1=&0x8008E218), 0x800624F4(a1=1), 0x800628C8(a1=&0x8008D96C,a2=&0x8008D768,a3=&0x8008D504), 0x800624D0(a1=&0x8008D96C,a2=&0x8008D768,a3=&0x8008D504), 0x800612C0(a2=&0x8008D768,a3=&0x8008D504), 0x80062390(a3=8), 0x8006224C(a3=&0x8008D504); writes 0x8008E2B4"
-
-[[func]]
-pc = 0x8008DE64
-name = "FE_8008DE64"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; calls 0x800609A8(a1=25), 0x80062514(a1=1), 0x8006248C(a1=&0x8008E218), 0x800624F4(a1=1), 0x800628C8(a3=&0x8008DF6C), 0x800624D0(a3=&0x8008DF6C), 0x80060B40(a3=3), 0x80062390(a1=&0x8008DB84,a3=&0x8008DF6C), 0x800612C0, 0x80062390(a3=1,a1=&0x8008DF90), 0x8006224C(a1=&0x8008DF90); writes 0x8008E2A4"
-
-[[func]]
-pc = 0x8008DF6C
-name = "FE_8008DF6C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x800894FC(a1=16)"
-
-[[func]]
-pc = 0x8008DF90
-name = "FE_8008DF90"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a3; calls 0x80088D10; reads 0x8007925A"
-
-[[func]]
-pc = 0x8008DFC8
-name = "FE_8008DFC8"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "86 instructions; calls 0x800609A8(a1=26), 0x80062514(a1=1), 0x800624F4, 0x800628C8(a3=&0x8008E120), 0x800624D0(a3=&0x8008E120), 0x800612C0(a3=&0x8008E120), 0x80062390(a3=12,a1=&0x8008922C), 0x800610EC(a3=&0x8008E120), 0x80062390(a1=&0x8008E140), 0x8006224C; 1 loop(s); reads 0x80079258; writes 0x8008E2A8, 0x8008F838"
-
-[[func]]
-pc = 0x8008E120
-name = "FE_8008E120"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x800890F4"
 
 [[func]]
 pc = 0x800852E0
@@ -9530,16 +9060,6 @@ status = "confirmed"
 note = "copies the option bytes state+0x39C, +0x39F, +0x3A4, +0x3A8..+0x3AE and the feature words +0x394/+0x398 into the menu item values"
 
 [[func]]
-pc = 0x80089A8C
-name = "FrontendPlayerToggleItem"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "per-player on/off row (screen res 77, VIBRATION title) writes bit p of state+0x39F (0x80089B2C..0x80089B3C); same byte is tested by voice and audio code"
-
-[[func]]
 pc = 0x80089E74
 name = "OptionEffectsVolume"
 segment = "FRONTEND.BIN"
@@ -9590,16 +9110,6 @@ status = "confirmed"
 note = "POSITION SCREEN: stores x,y in state+0x3AC/+0x3AD and calls E_80048850 (0x8008A298..0x8008A2AC)"
 
 [[func]]
-pc = 0x8008A2D0
-name = "OptionOnOffRow"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "on/off row writing state+0x3AE (WIDESCREEN text 11 (?))"
-
-[[func]]
 pc = 0x8008A30C
 name = "OptionMinRacers"
 segment = "FRONTEND.BIN"
@@ -9620,26 +9130,6 @@ status = "confirmed"
 note = "LAPS IN VS. MODE (text 20): bits 4-8 of state+0x39C (0x8008A414..0x8008A434)"
 
 [[func]]
-pc = 0x8008A49C
-name = "OptionBit9"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "toggles bit 9 of state+0x39C (AUTO JUMP (?))"
-
-[[func]]
-pc = 0x8008A4F4
-name = "OptionBit10"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "toggles bit 10 of state+0x39C (POWER UPS (?))"
-
-[[func]]
 pc = 0x8008A54C
 name = "SecretOptionsSyncEnter"
 segment = "FRONTEND.BIN"
@@ -9648,16 +9138,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "for features 0-11: row item 32+n enabled (255) iff earned bit n of state+0x394, and its value copied to bit n of state+0x398 (0x8008A58C..0x8008A5D0)"
-
-[[func]]
-pc = 0x8008A61C
-name = "SecretOptionsSyncLeave"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "same sync loop without the final store; copies row values into state+0x398 (0x8008A65C..0x8008A6A0)"
 
 [[func]]
 pc = 0x8002C634
@@ -9858,16 +9338,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "common draw of every PRERACE state: OT window, controller prompts, 3-D scene and title bar"
-
-[[func]]
-pc = 0x800C1BB0
-name = "ResultsCommit"
-segment = "RESULTS.BIN"
-subsystem = "results"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "jump table on the mode: TEAMS player levels, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte"
 
 [[func]]
 pc = 0x800C1D68
@@ -12000,16 +11470,6 @@ status = "confirmed"
 note = "YES of the save prompt 0x8008E2B8: clears the overwrite byte and starts the save worker in state 210"
 
 [[func]]
-pc = 0x8008BE84
-name = "CardSavePromptNo"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "described"
-emit = false
-status = "guessed"
-note = "NO of the save prompt: next list entry or back to the main menu; target 0x8008E29C when entries remain not understood"
-
-[[func]]
 pc = 0x8008D080
 name = "CardOverwriteYes"
 segment = "FRONTEND.BIN"
@@ -12020,16 +11480,6 @@ status = "confirmed"
 note = "YES of the overwrite prompt: sets byte 0x8008F478 = 1 and puts the save worker back in state 110"
 
 [[func]]
-pc = 0x8008D04C
-name = "CardFormatSlot"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "MemCardFormat on the current slot; failure shows code -7 (0x8008D044 is the entry that loads the slot word first)"
-
-[[func]]
 pc = 0x8008520C
 name = "CardBootProbe"
 segment = "FRONTEND.BIN"
@@ -12038,16 +11488,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "boot probe of slot 0 (0x8008E2F8 = 0): Exist, Accept on 3, GetDirentry; file found -> state 0x8008E284 = 2 then SaveLoad of profile 0"
-
-[[func]]
-pc = 0x80087540
-name = "FrontendUpdate"
-segment = "FRONTEND.BIN"
-subsystem = "save"
-level = "described"
-emit = false
-status = "guessed"
-note = "contains the boot autoload state machine 0x8008E284: 0 probe, 1, 2, 3 SaveLoad(0x80065DBC, 1080) at 0x800875E0, then 4"
 
 [[func]]
 pc = 0x8008F608
@@ -12078,16 +11518,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "screen draw callback: cover rectangle fade for page changes (state 0x80090C16, +-24 per frame), then letter (entry 0) or panel + portrait (entry > 0)"
-
-[[func]]
-pc = 0x800902C0
-name = "MemoirsInput"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6"
 
 [[func]]
 pc = 0x800905A4
@@ -14750,16 +14180,6 @@ status = "confirmed"
 note = "state 4: racers walk to their formation points (ZoneFormationPoint) with yaw turn, pose integration and a voice; renamed from PreraceScenePose, the routine is a walk-in"
 
 [[func]]
-pc = 0x800C6D78
-name = "PreraceSceneWalkInEnd"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext"
-
-[[func]]
 pc = 0x800C7098
 name = "PreraceSceneFinal"
 segment = "PRERACE.BIN"
@@ -14838,16 +14258,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "portrait cell 40x26 of a row: sprite 38+9*character+frame(+0x34) at x+36, sprite 1+character, translucent dark rect that blinks for the profile player in a 1P race; sprite roles inferred"
-
-[[func]]
-pc = 0x800C2A18
-name = "ResultsPanelDraw"
-segment = "RESULTS.BIN"
-subsystem = "results"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "sizes the panel rect 0x800C5398 by racer count (57,33,398,187 down to 57,71,398,114; bonus 96,30,320,190), sets menu y 0x800C53F0=y+h-31, draws the frame sprite 13"
 
 [[func]]
 pc = 0x800C2B70
@@ -15210,16 +14620,6 @@ status = "confirmed"
 note = "per-frame: init once, gate on TrackselPanelsSettled, then one branch per screen handle: grid (MenuInput per player), post-race screen, unlock announcement, GAME OVER, panel screen; also drops pads reported as removed (PlayerBack) and leaves on invalid VS TEAMS"
 
 [[func]]
-pc = 0x8008E90C
-name = "TrackselDrawEntry"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "2-instruction prologue (frame counter 0x800907D6 += 1) that falls into TrackselDraw"
-
-[[func]]
 pc = 0x8008D744
 name = "TrackselGridInputCbTail"
 segment = "TRACKSEL.BIN"
@@ -15228,16 +14628,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2-instruction fragment (jr ra, sh zero,30(t1)) right before TrackselGridInputCb: delay-slot tail of the previous routine, not a function of its own (?)"
-
-[[func]]
-pc = 0x8008E914
-name = "TrackselDraw"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "draw: backdrop, panel slide update, mode title, bottom bar, MenuDraw of 7 screens, right-hand panels, GAME OVER, unlock announcement, MNG teardown after OverlayAdvance"
 
 [[func]]
 pc = 0x8008D8F4
@@ -16064,7 +15454,7 @@ pc = 0x80086CD0
 name = "TournselDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "described"
 emit = false
 status = "confirmed"
 note = "draw of the progress screen: WINNER screen when a player has the needed wins, otherwise per-player wins rows, title %s TOURNAMENT PROGRESS (58), circuit picture, TRACK %d OF %d, circuit name, button bar"
@@ -16448,3 +15838,993 @@ level = "described"
 emit = false
 status = "guessed"
 note = "4-instruction fragment"
+
+[[func]]
+pc = 0x80085214
+name = "CardBootProbeBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of CardBootProbe (entry 0x8008520C holds the hoisted argument move); MemCardExist/Accept/GetDirentry on slot 0, sets boot state 0x8008E284 to 5 or 2 (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x800870CC
+name = "FrontendFreeScreens"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry of the screen-free routine (jal target; loads flag 0x8008E260); body is 0x800870D4"
+
+[[func]]
+pc = 0x800870D4
+name = "FrontendFreeScreensBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body: MenuDestroy on the 23 screen handles (0x800870F0..0x80087250), clears byte +0x4D and halfword +0x48 of the 8 player records (stride 0x30, 0x80087264..0x80087278), 0x80054B1C(0, 0xFFFFFF), clears flag 0x8008E260 (0x8008729C) (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x800872B4
+name = "FrontendBootCardDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws the boot-time card panel while 0x8008E284 < 3 (texts 109 READING MEMORY CARD, 207 CHECKING MEMORY CARD); called by FrontendDraw 0x80087E5C"
+
+[[func]]
+pc = 0x80087400
+name = "FrontendBackdropBarsDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry (jal target) of the menu bars + backdrop draw; body 0x80087408"
+
+[[func]]
+pc = 0x80087408
+name = "FrontendBackdropBarsDrawBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "two bar sprites slide 0..48 px (+/-8 per frame; direction = leaving flag 0x8008E262) then MenuBackdropDraw 0x8003B7E0 (0x8008751C) (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x80087540
+name = "FrontendUpdate"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "FRONTEND per-frame update: boot card state 0x8008E284, demo timer, pad feed to MenuInput, VS TEAMS / VIBRATION item visibility (0x80087898..0x800878F0)"
+
+[[func]]
+pc = 0x80087D10
+name = "FrontendOverlayTick"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry (jal target) of overlay hook A; body 0x80087D18"
+
+[[func]]
+pc = 0x80087D18
+name = "FrontendOverlayTickBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "while the screens are not built (flag 0x8008E260 == 0): StateMachineInit(ctx 0x8008E250, 1); then StateMachineTick(ctx) (0x80087D34, 0x80087D40) (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x80087D58
+name = "FrontendOverlayApply"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "overlay hook B: StateMachineDrawAll + StateMachineApply on ctx 0x8008E250, then FrontendFreeScreens when StatePending(top ctx 0x80068A70, 0) == 4 (0x80087D84..0x80087D98)"
+
+[[func]]
+pc = 0x80087DF8
+name = "FrontendState0Draw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw hook of machine row 0 (table 0x8008E230 +8): calls FrontendDraw 0x80087E18"
+
+[[func]]
+pc = 0x80087E18
+name = "FrontendDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry (jal target) of the FRONTEND draw (row 1 draw hook, table 0x8008E248); body 0x80087E20"
+
+[[func]]
+pc = 0x80087E20
+name = "FrontendDrawBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "skips when state +8 bit 22 (demo); bars; boot panel; MenuDraw of the current screen (all 8 players on the VIBRATION screen); OverlayAdvance then FrontendFreeScreens (0x80087F10..0x80087F24) (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x80087F40
+name = "MenuSfxMove"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry of style word 0 (sound on cursor move); body 0x80087F48"
+
+[[func]]
+pc = 0x80087F48
+name = "MenuSfxMoveBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "SoundPlay(7) with effects volume state +0x3A9 unless screen and item equal the last ones (0x8008E204, 0x8008E208); called by the engine 0x80061C1C, 0x80061F58 (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x80087FF0
+name = "MenuSfxValue"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry of style word 1 (sound after a value change / confirm on a choice item, engine 0x80062098); body 0x80087FF8"
+
+[[func]]
+pc = 0x80087FF8
+name = "MenuSfxValueBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "SoundPlay(7) unless screen, item and its player value equal the last ones (0x8008E20C..0x8008E214); engine call 0x80062098 (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x800880D8
+name = "MenuSfxSelect"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "style word 2: SoundPlay(6) at a link / forward transition (engine 0x80062138..0x80062174)"
+
+[[func]]
+pc = 0x80088144
+name = "MenuSfxBack"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "style word 3: SoundPlay(8) when the screen has a parent (+0x20) at a back transition"
+
+[[func]]
+pc = 0x800882A8
+name = "MenuTitleBannerDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry (arg: screen width load); body 0x800882B0"
+
+[[func]]
+pc = 0x800882B0
+name = "MenuTitleBannerDrawBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(title text, y): text centred by DrawText plus three frame sprites sized by the text width (0x800540D0) (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x8008840C
+name = "MenuWindowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws a framed panel for the rect (x, y, w, h) in a0: 4 edge sprites, 4 corner pieces, panel fill; callers FrontendBootCardDraw, MenuScreenFrameDraw, record panel"
+
+[[func]]
+pc = 0x80088670
+name = "MenuSparkleSpawn"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "adds one particle (x, y, random vx -4..3, vy 0..7, life 0..127) to the 256-entry ring at 0x8008EA50, index 0x8008E31E"
+
+[[func]]
+pc = 0x80088740
+name = "MenuSparkleDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "steps and draws the 256 particles (life -4 per frame, position += velocity) with a sprite; called each frame by the screen frame draws"
+
+[[func]]
+pc = 0x80088868
+name = "MenuFadeBarDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws the rect a1 in four shaded strips (RGB = a0) with 0x80051738; used by MenuRowDraw (0x80089044) as the fading highlight bar"
+
+[[func]]
+pc = 0x80088A88
+name = "MainMenuDrawStart"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MAIN MENU draw-start (registered 0x80086108): MenuScreenFrameDraw then a caption for the selected item id: 4 -> text 214 1 PLAYER, 2 and 5 -> 215 %d - %d PLAYERS from 1, 3 -> from 3"
+
+[[func]]
+pc = 0x80088D10
+name = "MenuRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "common row draw (screen, item, player, selected, y): slide-in bar, pulsing highlight, label text centred, sparkles while selected"
+
+[[func]]
+pc = 0x800890F4
+name = "MenuScreenFrameDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "common draw-start of the option screens: title banner of the screen (+4), sparkles, panel rect (x, 64..), slide counter 0x8008E31C"
+
+[[func]]
+pc = 0x800891A4
+name = "MenuPromptFrameDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry (jal-less, registered 0x80086280 etc.); body 0x800891BC"
+
+[[func]]
+pc = 0x800891BC
+name = "MenuPromptFrameDrawBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of the three first-run prompts (screens 35, 242, 105/104 families): title text at y 16, sparkles"
+
+[[func]]
+pc = 0x800892C4
+name = "MenuDrawToggleRow"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(screen, item, player, selected, on): label + text 53 ON or 54 OFF into 0x8007D3E8, row y = 56 + 16 (12 on SECRET OPTIONS) x index via MenuRowDraw"
+
+[[func]]
+pc = 0x800893C4
+name = "MenuDrawPlayerPanel"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, x, y, selected): controller-port name from 0x8002F860 plus a pad sprite (43 or 46 by pad presence 0x8002E6C0); used by FrontendPlayerToggleItem"
+
+[[func]]
+pc = 0x800894FC
+name = "MenuTitleDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(title, y) wrapper of MenuTitleBannerDraw"
+
+[[func]]
+pc = 0x80089520
+name = "PositionScreenDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "POSITION SCREEN draw-start (registered 0x80085424): four corner brackets, text 173 USE CONTROLLER TO POSITION SCREEN, text 233 CONFIRM"
+
+[[func]]
+pc = 0x8008975C
+name = "PositionScreenUpdate"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame: pad 9 (any pad) Left/Right changes state +0x3AC (-20..24), Up/Down +0x3AD (0..24), DisplayPositionSet; Cross sound 6 confirm, Triangle restores backup + sound 8"
+
+[[func]]
+pc = 0x8008A23C
+name = "PositionScreenEnter"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "enter: backs up state +0x3AC / +0x3AD into 0x8008F492 / 0x8008F494"
+
+[[func]]
+pc = 0x80089948
+name = "VibrationScreenDrawStart"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start used for the VIBRATION screen by FrontendDraw (0x80087E94): title, text 233 CONFIRM, two button glyphs"
+
+[[func]]
+pc = 0x80089A8C
+name = "FrontendPlayerToggleItem"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "VIBRATION toggle row draw: panel for the player and sets/clears bit p of state +0x39F from the item value (0x80089B2C..0x80089B88)"
+
+[[func]]
+pc = 0x80089BA8
+name = "LanguageFlagDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SELECT LANGUAGE item draw: flag sprite; on the selected item stores the id in language word 0x80065DB0 and refreshes texts (0x80052948, MenuRefreshTexts) = live preview"
+
+[[func]]
+pc = 0x8008A2D0
+name = "OptionOnOffRow"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "WIDESCREEN row (build 0x80085538..0x80085550): draw callback writes state +0x3AE = item value of the player (sb 0x8008A2EC) then MenuDrawToggleRow"
+
+[[func]]
+pc = 0x8008A49C
+name = "OptionAutoJump"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "GAME OPTIONS item id 25, text 21 AUTO JUMP (build 0x800857AC..0x800857C4): writes state +0x39C bit 9; consumer of bit 9 not found (?)"
+
+[[func]]
+pc = 0x8008A4F4
+name = "OptionPowerUps"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "GAME OPTIONS item id 26, text 22 POWER UPS (build 0x800857D8..0x800857F0): writes state +0x39C bit 10; bit 10 read at EXE 0x80029AFC, GAME 0x80098528 (effect not decoded)"
+
+[[func]]
+pc = 0x8008A61C
+name = "SecretOptionsSyncFrame"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "RENAME of SecretOptionsSyncLeave: build 0x80085880 passes it as a2 = per-frame callback +0x38 (engine 0x8006217C), not a leave callback; copies the row values into state +0x398 every frame"
+
+[[func]]
+pc = 0x8008A6DC
+name = "SecretOptionRow"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw callback of the 12 SECRET OPTIONS rows (ids 32..43, build 0x800858BC): MenuDrawToggleRow with the row value"
+
+[[func]]
+pc = 0x8008A708
+name = "MenuCbEmptyA"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty callback (jr ra): VIBRATION screen per-frame slot (0x8008598C)"
+
+[[func]]
+pc = 0x8008A808
+name = "MenuCbEmptyB"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty callback (jr ra): profile list per-frame slot (0x80085B50)"
+
+[[func]]
+pc = 0x8008A810
+name = "ProfileListDrawStart"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "profile list draw-start: clears row counter 0x8008F496 then MenuScreenFrameDraw"
+
+[[func]]
+pc = 0x8008A8E4
+name = "MenuCbEmptyC"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty callback (jr ra): SELECT LANGUAGE draw-start slot (0x8008687C)"
+
+[[func]]
+pc = 0x8008A8EC
+name = "OptionsCancelRestore"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "leave callback (flag a1 = cancel / back): restores state +0x39C..+0x3AC from backup 0x8008EA38, OptionsToWidgets, applies voice volume"
+
+[[func]]
+pc = 0x8008A984
+name = "OptionsBackupSave"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "enter callback of SOUND, GAME OPTIONS, VIBRATION: copies 5 words state +0x39C..+0x3AC to 0x8008EA38"
+
+[[func]]
+pc = 0x8008A9D4
+name = "LanguageBackupSave"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "OPTIONS enter callback (0x80085D14): saves language word 0x80065DB0 to 0x8008F498"
+
+[[func]]
+pc = 0x8008A9E8
+name = "LanguageCancelRestore"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "OPTIONS leave callback (0x80085D14 st16): on cancel restores language 0x80065DB0 and OptionsToWidgets"
+
+[[func]]
+pc = 0x8008AA1C
+name = "SecretOptionsCancelRestore"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SECRET OPTIONS leave callback: on cancel restores state +0x398 from 0x8008F49C"
+
+[[func]]
+pc = 0x8008AA50
+name = "GraphicsBackupSave"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "GRAPHICS OPTIONS enter callback (0x800854E0): saves widescreen byte state +0x3AE to 0x8008F490"
+
+[[func]]
+pc = 0x8008AA64
+name = "GraphicsCancelRestore"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "GRAPHICS OPTIONS leave callback: on cancel restores +0x3AE (0x80065DBA) from 0x8008F490"
+
+[[func]]
+pc = 0x8008AA98
+name = "CardPanelDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "card screen window rect (94,19) + two decorative sprites by the name of the listed slot; exact use of the sprites not read"
+
+[[func]]
+pc = 0x8008ABEC
+name = "LoadGameScreenDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LOAD GAME draw-start: title, a box per slot with status != 0 (table 0x8008E3AC), text 225 NO MEMORY CARDS INSERTED once the scan is done and nothing is present"
+
+[[func]]
+pc = 0x8008AD94
+name = "LoadGameSlotRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of LOAD GAME ids 44-51: selectable only when slot status 3; texts 206 slot name, 207 checking, 208 no data, 209 data found"
+
+[[func]]
+pc = 0x8008B0AC
+name = "LoadGameScanAdvance"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "entry; body 0x8008B0B4"
+
+[[func]]
+pc = 0x8008B0B4
+name = "LoadGameScanAdvanceBody"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "advance slot index 0x8008F5E0; after 8 slots sets scan-done flag 0x8008F5E6 and shows LOAD ALL (item 52 +0xC) only if some slot has status 3 (body of the function starting 2 instructions earlier)"
+
+[[func]]
+pc = 0x8008B9C0
+name = "SavePromptDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of SAVE prompt (screen 242): title 28, CardPanelDraw, text 242 with the slot name, text 224 DO NOT REMOVE THE MEMORY CARD"
+
+[[func]]
+pc = 0x8008BB44
+name = "OverwritePromptDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of OVERWRITE prompt (105): card gone -> CardShowResult(-4); else title, panel, text 105"
+
+[[func]]
+pc = 0x8008BC88
+name = "LoadGameScreenEnter"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LOAD GAME enter: clears 8 slot statuses, index and flags, hides LOAD ALL, title text 232"
+
+[[func]]
+pc = 0x8008BD34
+name = "LoadGameScreenLeave"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LOAD GAME leave: CardSyncResult then MemCardCallback(0)"
+
+[[func]]
+pc = 0x8008BE84
+name = "CardSavePromptNo"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "NO on the save prompt: next list entry, or MAIN MENU at list end (memcard.md)"
+
+[[func]]
+pc = 0x8008BFA4
+name = "CardMessageDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of the PRESS X BUTTON wait screen (0x8008E294): title 28, CardPanelDraw, message buffer 0x8007D3E8 from CardShowResult"
+
+[[func]]
+pc = 0x8008C048
+name = "LoadAllRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of LOAD ALL (id 52): MenuRowDraw at fixed y 215"
+
+[[func]]
+pc = 0x8008C070
+name = "LoadGameBackRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of the MAIN MENU back row (id 62) of LOAD GAME: MenuRowDraw at y 225"
+
+[[func]]
+pc = 0x8008C098
+name = "CardFormatYes"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "YES on the UNFORMATTED prompt (0x8008E290): current screen = save worker 0x8008E298 and its state = 0x6F (format)"
+
+[[func]]
+pc = 0x8008C0C0
+name = "CardMessageContinue"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm of PRESS X screen: next list entry (index 0x8008F808); at list end MAIN MENU, else save prompt + worker state 0xD2 (tail 0x8008C124)"
+
+[[func]]
+pc = 0x8008C148
+name = "CardFormatProgressDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of the FORMAT OK screen: text 243, countdown 0x8008E3B4, then back to the save worker 0x8008E298"
+
+[[func]]
+pc = 0x8008C2D0
+name = "CardTitleCharToSjis"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "ASCII class test + table lookup (0x8008E410 / 0x8008E41C) giving the Shift-JIS halfword for one title character; callers SaveWriteNew 0x8008CA08, SaveWrite 0x8008CD98"
+
+[[func]]
+pc = 0x8008D018
+name = "CardSyncResult"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MemCardSync(0, &cmd, &res), returns res"
+
+[[func]]
+pc = 0x8008D0B8
+name = "TimeTrialCodeText"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(time text, entry index) -> code string shown by text 190 CODE : %s: copies the text, then n permutation rounds of a 16-byte block (table 0x8008E4F4) and adds an 18-byte table (0x8008E4E0); sole caller 0x8008D49C"
+
+[[func]]
+pc = 0x8008D1FC
+name = "TimeTrialRecordPanelDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one record panel (entry, y): window, text 79 TIME, time via FormatTime, text 190 CODE; entries with 0x7FFFFFFF show no time"
+
+[[func]]
+pc = 0x8008D504
+name = "TimeTrialRecordsDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "TIME TRIAL RECORDS draw-start: title, up to 4 panels from the page table 0x8008E4F0, scroll arrows blinking on ClockNow"
+
+[[func]]
+pc = 0x8008D768
+name = "TimeTrialRecordsUpdate"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame pager: Up/Down on pad 9 changes page 0x8008F830 (0..9) with sound 7"
+
+[[func]]
+pc = 0x8008D894
+name = "TimeTrialRecordsBuild"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds screen res 24 TIME TRIAL RECORDS (callbacks 0x8008D96C, 0x8008D768, 0x8008D504), handle 0x8008E2B4"
+
+[[func]]
+pc = 0x8008D96C
+name = "TimeTrialRecordsEnter"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "enter: page 0x8008F830 = 9 (why 9 is the first page shown: open (?))"
+
+[[func]]
+pc = 0x8008D980
+name = "ProgressBoardDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "(x, y): panel of 1P PROGRESS from the 12-byte sprite table at 0x8008E538 (ends at -2), plus fixed sprites; sole caller 0x8008DC98"
+
+[[func]]
+pc = 0x8008DB84
+name = "ProgressRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of 1P PROGRESS: MODE : %s (VS / CHALLENGE / TIME-TRIAL, ids 2 / 4 / 5 table 0x80084C2C), marks for 32 circuits with ProgressAnyCharacter(profile, circuit, mode), mode argument from table 0x80084C20 {2, 0, 3}"
+
+[[func]]
+pc = 0x8008DE64
+name = "ProgressScreenBuild"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds screen res 25 1P PROGRESS (choice of 3, back row), handle 0x8008E2A4"
+
+[[func]]
+pc = 0x8008DF6C
+name = "ProgressScreenTitleDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of 1P PROGRESS: MenuTitleDraw(title, 16)"
+
+[[func]]
+pc = 0x8008DF90
+name = "ProgressBackRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw of the back row (id 1) of 1P PROGRESS: MenuRowDraw"
+
+[[func]]
+pc = 0x8008DFC8
+name = "CharStatsScreenBuild"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds screen res 26 CHARACTER STATS: 12 horizontal items (ids 0-11) with draw 0x8008E140, back row 12; handle 0x8008E2A8"
+
+[[func]]
+pc = 0x8008E120
+name = "CharStatsDrawStart"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw-start of CHARACTER STATS: MenuScreenFrameDraw"
+
+[[func]]
+pc = 0x8008E140
+name = "CharStatsPortraitDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item draw: character portrait sprite at x = (2 id + 1) x step 0x8008F838, y 76; selected one shows CharacterName(id) centred"
+
+[[func]]
+pc = 0x800C1BA8
+name = "ResultsCommit"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "jump table on the mode: TEAMS player levels, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte"
+
+[[func]]
+pc = 0x800C1BB0
+name = "ResultsCommitBody"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of ResultsCommit (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x8008D044
+name = "CardFormatSlot"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MemCardFormat on the current slot; failure shows code -7 (0x8008D044 is the entry that loads the slot word first)"
+
+[[func]]
+pc = 0x8008D04C
+name = "CardFormatSlotBody"
+segment = "FRONTEND.BIN"
+subsystem = "save"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of CardFormatSlot (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x800902B8
+name = "MemoirsInput"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6"
+
+[[func]]
+pc = 0x800902C0
+name = "MemoirsInputBody"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of MemoirsInput (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x800C6D70
+name = "PreraceSceneWalkInEnd"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext"
+
+[[func]]
+pc = 0x800C6D78
+name = "PreraceSceneWalkInEndBody"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PreraceSceneWalkInEnd (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x800C2A10
+name = "ResultsPanelDraw"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "sizes the panel rect 0x800C5398 by racer count (57,33,398,187 down to 57,71,398,114; bonus 96,30,320,190), sets menu y 0x800C53F0=y+h-31, draws the frame sprite 13"
+
+[[func]]
+pc = 0x800C2A18
+name = "ResultsPanelDrawBody"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of ResultsPanelDraw (the entry 2 instructions earlier)"
+
+[[func]]
+pc = 0x8008E90C
+name = "TrackselDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw: backdrop, panel slide update, mode title, bottom bar, MenuDraw of 7 screens, right-hand panels, GAME OVER, unlock announcement, MNG teardown after OverlayAdvance"
+
+[[func]]
+pc = 0x8008E914
+name = "TrackselDrawBody"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of TrackselDraw (the entry 2 instructions earlier)"

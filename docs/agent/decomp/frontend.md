@@ -55,7 +55,7 @@ moment gets record +0x4F = 1 (`0x80084CF4..0x80084D24`), which makes CHARSEL joi
 (`charsel.md`); the 37 circuit flag halfwords (state +0x2F0) are cleared (`0x80084D54..0x80084D74`);
 state +0x12 = 2 (fresh entry flag for CHARSEL and TRACKSEL), state +0x14 = 0, byte state +0x18 =
 the item (`0x80084E4C..0x80084E70`), state +8 low nibble = 15, bit 20 cleared, state +0xC bits 27-28
-cleared; `E_8002C0B4(0)`. If state +8 bit 22 is set or the byte `0x8008E2A1` (set at the end of this
+cleared; `E_8002C0B4(0)`. If state +8 bit 22 is set or the byte `0x8008E261` (corrected in batch 60) (set at the end of this
 function, `0x80084F34`) is clear **the next state is PRERACE with `RaceSetup`** (`0x80084EA4..0x80084EBC`,
 overlay 3) (a direct start, used by the attract demo (?)); else the next overlay is **CHARSEL
 (5)** with a fade (`0x80084EA0`, `0x80084ED8..0x80084EEC`). State +0xC bits 9-20 are set to 1s (nothing
@@ -144,7 +144,7 @@ screens are described in `menus-save.md`. New here: the load step in the update 
 
 - The full menu tree (FE.MNG items and links); which item opens SECRET OPTIONS and whether it is
   visible without a code.
-- Meaning of state `0x8008E284` values 0-3, of screens 232 and 242, and of byte `0x8008E2A1`.
+- Meaning of state `0x8008E284` values 0-3, of screens 232 and 242, and of byte `0x8008E261`.
 - Whether +0x39F is vibration or the voice option (two names for one byte).
 - Mapping of widget items 21, 22 (AUTO JUMP, POWER UPS) to +0x39C bits 9, 10, and what feature
   bit 3 (MOTION BLUR), 4, 5 do in the race (consumers not searched).
@@ -173,3 +173,113 @@ Details and proofs: `intro-script.md` (sections 3, 7, 8). Short version:
   and calls `FrontendStartMode` with item id 2 (`0x80087704..0x800877A8`); `RaceSetup` forces CHALLENGE, 4 AI racers, 15 laps and
   cycles the circuit through `{12, 3, 15, 10}` (EXE `0x80065A08`). Bit 23 is a 30-minute menu-time flag read by `RaceDraw` only.
   See `intro-script.md` section 3.
+
+## Batch 60: FRONTEND.BIN covered (menu callbacks, draw helpers, card screens, player stats)
+
+All addresses FRONTEND.BIN unless noted. "(?)" = one reading. Rows for the symbol table: `scratchpad/w19/rows.py` (not applied).
+Result: 84 functions raised to understood (131 starts, 37 -> 121 understood by the tool's counting). **Honest count:** 10 of those
+are the two halves of one function (see "Prefix halves"), 4 starts are inner labels or data and are not proposed, so about 111 of
+121 real functions; 3 stay described (`0x80089284`, `0x8008AA98`, `0x8008D980`) plus `FrontendSlotRowDraw` (status 2 unproven).
+
+**Prefix halves (tool artefact).** The compiler hoists the first loads of a function above its `addiu sp`, so the tools list two
+starts: the entry (the `jal` target, 2 instructions) and the body. Pairs: `0x800870CC/0x800870D4`, `0x80087400/0x80087408`,
+`0x80087D10/0x80087D18`, `0x80087E18/0x80087E20`, `0x80087F40/0x80087F48`, `0x80087FF0/0x80087FF8`, `0x800882A8/0x800882B0`,
+`0x800891A4/0x800891BC`, `0x8008B0AC/0x8008B0B4`, `0x8008520C/0x80085214` (CardBootProbe). Callers use the entry address; rows name both.
+Not proposed (inner labels, never called): `0x8008BED0` (tail of `CardSavePromptNo`), `0x8008C124` (tail of `CardMessageContinue`),
+`0x8008C380`, `0x8008C3B0` (tails of `CardTitleCharToSjis`); `0x8008E218` is the style table (data). `0x8008D044` is the entry
+half of `CardFormatSlot` `0x8008D04C`.
+
+### 1. Machine and frame (the "5 states")
+
+- The overlay owns one state machine, ctx `0x8008E250 = {1 slot, entries 0x8008EA28, rules 0x8008E228, states 0x8008E230}`; states
+  table (`0x8008E230`, rows `{id, update, draw, 0}`): **row 0** `{0, FrontendState0Tick 0x80087DB0, FrontendState0Draw 0x80087DF8}` (waits for the load,
+  then `FrontendEnter`, then event `0x80033FF0(1, 1, 0x800)` to leave the row), **row 1** `{0xFFFF, FrontendUpdate 0x80087540, FrontendDraw 0x80087E18}`.
+  Overlay hooks (`game-structure.md` table): `0x80087D10` = tick (`StateMachineInit(ctx, 1)` while flag byte `0x8008E260` is 0, then `StateMachineTick`,
+  `0x80087D34`, `0x80087D40`), `0x80087D58` = `StateMachineDrawAll` + `StateMachineApply`, then `FrontendFreeScreens` `0x800870CC` when
+  `StatePending(0x80068A70, 0) == 4` (`0x80087D84..0x80087D98`; the top-level state 4 = PRERACE, `intro-script.md` section 1).
+- **The five-ish states of `0x8008E284`** (card boot, `FrontendUpdate` `0x80087594..0x800875FC`): 0 probe (`CardBootProbe` sets 5, or 2 when
+  `GetDirentry` finds the file, `0x8008525C`, `0x8008534C`), 1 "restart probe" (-> 0), 2 -> 3, 3 `SaveLoad(0x80065DBC, 1080)` -> 4, 4 normal, 5 no
+  file (also normal: any value above 3 falls to the menu code `0x80087600`). `FrontendDraw` shows the card panel (`FrontendBootCardDraw` `0x800872B4`,
+  texts 109, 207) while the value is below 3 (`0x80087E4C`).
+- **Correction (flags).** `0x8008E260` = "screens built" (set `0x80087028`, cleared `0x8008729C`, tested `0x80087D14`, `0x800870D0`);
+  `0x8008E262` = "leaving" (set at the end of `FrontendStartMode`, `0x80084F34`; cleared in `FrontendEnter`, `0x80086D78`): while set the pad is
+  zeroed (`0x80087624`) and the bars retract (`0x80087404`). The byte tested at `0x80084E94` is **`0x8008E261`** (batch 40 wrote `0x8008E2A1`), and the
+  branch is the other way round: nonzero -> `RaceSetup` + PRERACE; **zero -> CHARSEL** (`0x80084E9C` `beq ... 0x80084ECC`). Nothing in FRONTEND writes it, so
+  the CHARSEL path is the normal one.
+- **FrontendUpdate extras** (pad scan `0x800877D4..0x80087848`): counts pads present (`E_8002E6A8`) and connected (`E_8002E6C0`); item 3 VS TEAMS on MAIN MENU
+  visible only with 2 or more pads (`0x80087898..0x800878F0`), item 12 VIBRATION on OPTIONS only when some pad answers `E_8002E6C0` (`0x80087850..0x80087898`).
+  On the VIBRATION screen all 8 players feed `MenuInput` (`0x80087920..0x800879C8`); on the profile / card list screens the pad of the listed slot does (`0x800879E8..0x80087A44`).
+- `FrontendDraw` (`0x80087E20`): skipped in the attract demo (state +8 bit 22); backdrop bars (`0x80087408`); boot card panel; `MenuDraw` of the current screen,
+  or on VIBRATION `VibrationScreenDrawStart` plus `MenuDraw` per connected player (`0x80087E94..0x80087EF8`); `OverlayAdvance`, then `FrontendFreeScreens`.
+
+### 2. Screen callback slots (engine `0x800628C8`, `0x8006157C`, `0x8006217C`, `0x80062A30`)
+
+`MenuSetScreenCallbacks(screen, a1, a2, a3, st16, st20)` = +0x34, +0x38, +0x3C, +0x40, +0x44:
+**+0x34 enter** (called with the screen, `0x800616F0`), **+0x38 per frame** after the input step (`0x8006218C`), **+0x3C draw-start** (`0x80062A40`),
+**+0x40 leave with a flag** (called when a screen change is pending; flag 1 = Triangle cancel or a kind-1 BACK item, 0 = OK / link; `0x800621B8..0x80062208`),
+**+0x44** called on the previous current screen when another is entered (`0x800616A0`). Style words (`0x8008E218`): 0 `MenuSfxMove` (cursor, engine `0x80061C1C`, `0x80061F58`),
+1 `MenuSfxValue` (after a confirm / value step, `0x80062098`), 2 `MenuSfxSelect` (link), 3 `MenuSfxBack` (parent).
+**Consequence: OK keeps changes, BACK or Triangle discards them.** The pairs: enter = backup, leave(flag) = restore:
+SOUND / GAME OPTIONS / VIBRATION `OptionsBackupSave` `0x8008A984` -> `OptionsCancelRestore` `0x8008A8EC` (5 words state +0x39C..+0x3AC at `0x8008EA38`);
+OPTIONS `LanguageBackupSave` `0x8008A9D4` -> `LanguageCancelRestore` `0x8008A9E8` (language word `0x80065DB0` at `0x8008F498`);
+GRAPHICS `GraphicsBackupSave` `0x8008AA50` -> `GraphicsCancelRestore` `0x8008AA64` (widescreen byte +0x3AE at `0x8008F490`);
+POSITION SCREEN `PositionScreenEnter` `0x8008A23C` -> `OptionScreenPosition` `0x8008A270` (x, y at `0x8008F492/4`);
+SECRET OPTIONS `SecretOptionsSyncEnter` (also saves +0x398 to `0x8008F49C`) -> `SecretOptionsCancelRestore` `0x8008AA1C`.
+**`SecretOptionsSyncLeave` `0x8008A61C` is mis-named:** the build passes it as a2 = +0x38 (`0x80085880`, a2 = `0x8008A61C`), so it runs every frame (row -> bit copy); row proposes `SecretOptionsSyncFrame`.
+
+### 3. Option rows (build order read in `FrontendBuildScreens`, text = third argument of the adder, id = `MenuItemSetup` argument)
+
+| Screen | Item id : text | Callback (draw = a1 of `MenuItemSetup`) | Writes |
+|---|---|---|---|
+| GRAPHICS OPTIONS (res 7) | 18 : 12 POSITION SCREEN (link), **19 : 11 WIDESCREEN**, 61 OK | `OptionOnOffRow` `0x8008A2D0` | state +0x3AE |
+| SOUND OPTIONS (8) | 21 : 14 MUSIC VOLUME, 20 : 13 EFFECTS VOLUME, 22 : 15 STEREO | `OptionMusicVolume`, `OptionEffectsVolume`, `OptionStereo` | +0x3A8, +0x3A9, +0x3AA |
+| GAME OPTIONS (16) | 23 : 19 MINIMUM RACERS, 24 : 20 LAPS, **25 : 21 AUTO JUMP, 26 : 22 POWER UPS** | `OptionMinRacers`, `OptionLaps`, `OptionAutoJump` `0x8008A49C` (bit 9), `OptionPowerUps` `0x8008A4F4` (bit 10) | +0x39C |
+| OPTIONS (6) | 15 : 9 LANGUAGE (choice 5) | `OptionLanguage` | +0x3A4 |
+| SELECT LANGUAGE (217) | ids 0-4 | draw `LanguageFlagDraw` `0x80089BA8`, confirm `FrontendLanguageConfirm` | language word `0x80065DB0` |
+| VIBRATION (77) | 53 : 77 toggle per player | `FrontendPlayerToggleItem` | state +0x39F bit p |
+| SECRET OPTIONS (17) | 32..43 : 89..100 | `SecretOptionRow` `0x8008A6DC` | via `SecretOptionsSyncFrame` -> +0x398 |
+
+Text-to-callback mapping of AUTO JUMP / POWER UPS is now proven (the `MenuItemSetup` follows its `AddToggle` of text 21 / 22, `0x800857AC..0x800857F0`). Bit 10 is read at EXE `0x80029AFC`
+(item spawner `0x80029AC8`) and GAME `RacerUpdate` `0x80098528`, `0x80099C7C`, `PauseScreenDraw` `0x8009DB80` (set bit: skips the `(state +4 >> 6 & 7) == 4` test; effect not decoded). No reader of bit 9 found by a scan of `lw/lhu ...,924` in
+all segments (?).
+
+### 4. Where the widescreen byte (state +0x3AE = `0x80065DBA`) is set
+
+Only the options menus set it; no other segment stores to it (scan of every `sb/sh/sw` with offset 942 or 23994 in all segments, plus `lui 0x8006`+`0x5DBA`; the EXE has no hit).
+1. **FRONTEND: OPTIONS > GRAPHICS OPTIONS > WIDESCREEN** (item id 19, text 11; screen build `0x80085490..0x80085588`): the row's draw callback `OptionOnOffRow` stores the item value of the
+   player into state +0x3AE every time the row is drawn (`sb v1,942(v0)` at **`0x8008A2EC`**, value from `item + 0x0E + player`, `0x8008A2D8..0x8008A2E4`). The row's value starts from the state (`OptionsToWidgets`
+   `lbu a0,942(a2)` at `0x800850D4`, also `0x80085534`). Entering the screen backs the byte up (`GraphicsBackupSave` `0x8008AA54`), BACK / Triangle restores it (`0x8008AA84`).
+2. **GAME.BIN pause menu** (GRAPHICS OPTIONS inside the race): `PauseMenuBuild` copies it to the scratch block `0x800C120A` (`0x8009CCBC`), the row's callback `0x8009D7B8` stores into the copy (`0x8009D938`),
+   and the confirm path `0x8009D644` copies it back (`sb t2,942(v0)` at **`0x8009D720`**) (`large-functions.md` section on the pause menu).
+3. **Profile load**: `SaveLoad` of profile 0 copies the 20 option bytes (incl. +0x3AE) into state +0x39C.. (`memcard.md`), then `OptionsToWidgets`. The default is 0 (BSS), widescreen OFF.
+Consumers: `CameraSetAspect` callers `PreraceInit` `0x800C2194` and GAME `0x800A3030`, `0x8009DA88` (`camera.md`).
+
+### 5. Card screens
+
+Item / screen roles proven in the build and the code: LOAD GAME (res 232): enter `LoadGameScreenEnter` `0x8008BC88`, per-frame `CardSlotPoll` `0x8008B19C`, draw-start `LoadGameScreenDraw` `0x8008ABEC`,
+leave `LoadGameScreenLeave` `0x8008BD34`; rows ids 44-51 `LoadGameSlotRowDraw` `0x8008AD94` (selectable only on slot status 3, texts 206-209), 52 LOAD ALL (`LoadAllRowDraw` `0x8008C048`, `CardLoadAllStart`), 62 back
+(`LoadGameBackRowDraw` `0x8008C070`). `LoadGameScanAdvance` `0x8008B0B4` (called from `CardSlotSetStatus`): after all 8 slots are polled sets `0x8008F5E6` and shows LOAD ALL only when a slot holds the game file.
+Save prompt (242): draw `SavePromptDraw` `0x8008B9C0`; overwrite (105): `OverwritePromptDraw` `0x8008BB44` (card removed -> `CardShowResult(-4)`); format-YES (104): `CardFormatYes` `0x8008C098` (worker `0x8008E298` state 0x6F);
+wait screen "PRESS X" (`0x8008E294`): `CardMessageDraw` `0x8008BFA4` + `CardMessageContinue` `0x8008C0C0` (next list entry or MAIN MENU); format progress: `CardFormatProgressDraw` `0x8008C148` (text 243 FORMAT OK, countdown
+`0x8008E3B4`, then back to the save worker). `CardTitleCharToSjis` `0x8008C2D0` (callers `0x8008CA08`, `0x8008CD98`), `CardSyncResult` `0x8008D018`.
+
+### 6. Player stats (PLAYER STATS list > hub)
+
+- Profile list (res 18, ids 44-51): `ProfileListDrawStart` `0x8008A810`, rows `FrontendSlotRowDraw` / `FrontendSlotSelect` (batch 40/large-functions). Hub (res 18): 10 = 1P PROGRESS, 9 = TIME TRIAL RECORDS.
+- TIME TRIAL RECORDS (res 24, `TimeTrialRecordsBuild` `0x8008D894`): enter sets page `0x8008F830` = 9, `TimeTrialRecordsUpdate` pads Up/Down (`0x10`, `0x40`, pad 9 = any) with sound 7 over pages 0..9,
+  `TimeTrialRecordsDraw` shows up to 4 panels from the table `0x8008E490 + page*8` (halfword circuit ids, -1 = empty); each `TimeTrialRecordPanelDraw` shows text 79 TIME, the best time of the profile
+  record (`profile + 1684 + 8 x circuit`, `0x7FFFFFFF` = none, `0x8008D3F8..0x8008D404`) via `FormatTime`, the vehicle sprite from the byte at +1688, and "CODE : %s" (text 190) from `TimeTrialCodeText`
+  `0x8008D0B8` (a scramble of the time text and the entry index (?): looks like the cheat-code / record-code feature, not matched to a decoder).
+- 1P PROGRESS (res 25, `ProgressScreenBuild` `0x8008DE64`): one choice item with 3 values drawn by `ProgressRowDraw` `0x8008DB84`: "MODE : %s" with the mode texts from `0x80084C2C` {4 CHALLENGE, 2 VS, 5 TIME-TRIAL}
+  and 32 circuit marks from `ProgressAnyCharacter(circuit, profile `0x8008F7F8`, mode from 0x80084C20 {2, 0, 3})` (argument order not proven), group marks for circuits 0..3 (`0x8008DDD8`).
+- CHARACTER STATS (res 26, `CharStatsScreenBuild` `0x8008DFC8`): 12 horizontal items (ids 0..11) drawn by `CharStatsPortraitDraw` `0x8008E140` (portrait strip, selected one shows `CharacterName(id)`) and a back row
+  (id 12). **No numeric stat is drawn by this overlay**; the screen is created with parent `0x8008E2AC` but no item links to it (confirmed: no `MenuAddLink` target `0x8008E2A8` in the build).
+
+### Open questions
+
+1. `0x8008E261` (the PRERACE / CHARSEL switch in `FrontendStartMode`): who writes it (nothing in FRONTEND does)? Probably another overlay or never.
+2. Why TIME TRIAL RECORDS starts on page 9 (`0x8008D96C`), and what the 10 pages of `0x8008E490` hold (circuit order not decoded).
+3. `FrontendLanguageConfirm` `0x8008A8C4` sets `0x8008E284` = 1: the card boot sequence then runs again (state 1 -> 0 -> probe -> 2 -> 3 -> `SaveLoad` of profile 0 with the options copy). With a card holding the game file the saved options (including the language) would then overwrite what was just chosen (?): not tested.
+4. `0x80089284` (rows at y = 181 + 16 i) and `0x8008AA98` (card panel sprites): no registration found / sprites not read. `FrontendSlotRowDraw`: status 2 of `E_8002E720` still unproven.
+5. Effects of POWER UPS (bit 10) and AUTO JUMP (bit 9) in the race; `MenuSetScreenCallbacks` +0x44 users (none registered in the FRONTEND build except the cancel slots above).
+6. Caption of MAIN MENU item 3 ("%d - %d PLAYERS" starting at 3, `0x80088BA0`) versus the visibility rule of item 3 (2 pads): both read, not reconciled.
