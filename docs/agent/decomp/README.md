@@ -119,6 +119,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 63 | Racer update core: frame order (progress, average, racers, pair collisions), units (velocity x frame ms / 1000), speed modes incl. AI slow zones from floor byte 5, wall hit -25 %, variable jump, stick steering, surface grip from materials, start boost levels; `RacerAnimUpdate`, `AiFollowFloorDirection` renamed (`racer-physics.md`) | 1607 named, 959 understood (51.3%) |
 | 61 | PRERACE read function by function: 8-row state table, loading bar with weighted steps, title bar, PRESS START pulse, controller prompt, lineup scene with depth-cue fog towards (144, 136, 184), footsteps, chunk 5 / 11 handlers, AI hurry once humans are ready (`results-prerace.md`) | 1616 named, 991 understood (53.0%) |
 | 64 | Models and animation in the EXE: model bank and chunk header, instance create / copy / update, distance level of detail (3687 / 5735), node struct (0x8C bytes) and pool, animator state machine (25 fps, track flags hold / no-interrupt, no blending, default animation), what a renderer or animation mod needs (`models.md`, `animation.md`) | 1622 named, 1021 understood (54.6%) |
+| - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
