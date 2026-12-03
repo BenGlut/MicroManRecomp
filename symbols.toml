@@ -381,16 +381,6 @@ status = "confirmed"
 note = "floor cell, sub-cell and block of a racer (+0x2E0, +0x36A, +0x1F0)"
 
 [[func]]
-pc = 0x800A30E8
-name = "RacerPlaceOnTrack"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "named"
-emit = false
-status = "guessed"
-note = "puts a racer on a marker, sets the camera zone"
-
-[[func]]
 pc = 0x80047490
 name = "GameLoop"
 segment = "EXE"
@@ -489,16 +479,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress"
-
-[[func]]
-pc = 0x8008BFC8
-name = "RacerCollide"
-segment = "GAME.BIN"
-subsystem = "collision"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "per-racer world collision: RacerVsVolumes, floor; trigger-3 zone movement (heading down the slope, actions push sideways) (?)"
 
 [[func]]
 pc = 0x800971F0
@@ -700,16 +680,6 @@ status = "confirmed"
 note = "heading +0x13E: human left/right (actions 7/8) or analog (5), max turn FixMul(+0x13C, dt); AI turns towards +0xEC and brakes into sharp turns; moving floor; slope slide (racer-physics.md)"
 
 [[func]]
-pc = 0x8008CA8C
-name = "RacersCollidePairs"
-segment = "GAME.BIN"
-subsystem = "collision"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4, knock at >= 4096"
-
-[[func]]
 pc = 0x80039204
 name = "RacerSetMoveMode"
 segment = "EXE"
@@ -857,15 +827,6 @@ emit = false
 status = "confirmed"
 note = "(polygon +0x1E >> 6) & 0x3F"
 
-[[func]]
-pc = 0x80092C78
-name = "RacerJump"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "understood"
-emit = false
-status = "guessed"
-note = "(racer, vertical speed) starts a jump/hop with an animation per locomotion state"
 [[func]]
 pc = 0x80029D48
 name = "RacerPickupCheck"
@@ -2164,226 +2125,6 @@ emit = false
 status = "confirmed"
 note = "(racer, effect) same as RacerEffectUnlink, another effect type"
 [[func]]
-pc = 0x80086020
-name = "State11Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 11 enter (racers[slot]): f8004A5A0(a0=2), f800A3AD4, SoundPlay(a2=14,a3=128), SoundPlay(a2=10,a3=128), f80046448(a2=5), f8004A424(a0=2), StateMachineRequest(a0=2,a2=43,a3=4); racer +0x31C sets 0x480000 clears 0x360000; +0x320 sets 0x20000"
-
-[[func]]
-pc = 0x80086240
-name = "State11Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 11 update (racers[slot]): f800A3C30"
-
-[[func]]
-pc = 0x80086274
-name = "State11Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 11 exit (racers[slot]); racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
-
-[[func]]
-pc = 0x800866BC
-name = "State9Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 9 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000"
-
-[[func]]
-pc = 0x80086764
-name = "State9Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 9 update (racers[slot]): f800A3C30"
-
-[[func]]
-pc = 0x80086798
-name = "State9Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 9 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
-
-[[func]]
-pc = 0x8009B174
-name = "State1Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 1 enter (racers[slot]): f8002BF70(a3=1), f8002BF70(a3=1), f8003AB98(a1=255,a3=500), f8004A5A0(a0=1), f8003A3E4(a0=1), f800385AC, f8002C0B4(a0=1), f8003C570, f8003C570, StateMachineRequest(a3=3)"
-
-[[func]]
-pc = 0x8009B3C4
-name = "State2Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 2 enter (racers[slot]): f8002CF94(a0=9), StateMachineRequest(a2=5,a3=3), f80053468(a3=3), StateMachineRequest(a3=3)"
-
-[[func]]
-pc = 0x8009BA30
-name = "State3Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 3 enter (racers[slot]): f8002CF94(a0=9), f8002CF94(a0=9), f80025328, MusicPlay(a0=15), f80025328(a0=15), CameraPresetSelect(a0=9), CameraPresetGet, f80025328, StateMachineRequest(a1=-1,a2=5,a3=3), RacerApplyTuning; racer +0x31C sets 0x1800100"
-
-[[func]]
-pc = 0x8009BC58
-name = "State4to6Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 4/5/6 enter (racers[slot]): f80053360, f80053360, SoundPlay(a2=1), f8009ADA4(a0=2), SoundPlay(a0=2,a2=2), f8003AB98(a1=255,a3=750), StateMachineRequest(a3=4), f8002E720(a1=16,a2=1,a3=4), AnimPlay(a1=16,a2=1,a3=15), f8003689C(a3=15), f80053360, f800534B8, f80053468; racer +0x31C sets 0x"
-
-[[func]]
-pc = 0x8009C0B4
-name = "State4to6Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 4/5/6 update (racers[slot]): f80053360, f8004A5A0(a0=1,a1=1), f8003A3E4, f80051ED0(a2=32), f80036BE8"
-
-[[func]]
-pc = 0x8009C26C
-name = "State1Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 1 update (racers[slot]): f8009A9A4"
-
-[[func]]
-pc = 0x8009C2B8
-name = "State2Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 2 update (racers[slot]): f80052974(a0=191), f8004A5A0(a0=1), f8009B040(a0=1), f8009B814, f8009B5AC"
-
-[[func]]
-pc = 0x8009C3D4
-name = "State3Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 3 update (racers[slot]): f80052974(a0=192), f8004A5A0(a0=1), f8009B040"
-
-[[func]]
-pc = 0x8009C454
-name = "State3Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 3 exit (racers[slot]): MusicStop; racer +0x31C clears 0x1800100"
-
-[[func]]
-pc = 0x8009C4C4
-name = "State4to6Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 4/5/6 exit (racers[slot]): f8003922C, f8004A5A0(a0=1), f8004A5A0(a0=1), f80053360(a0=1), f80097134(a0=2000,a1=1); racer +0x31C clears 0x1880100"
-
-[[func]]
-pc = 0x8009EED8
-name = "State50Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 50 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=11,a3=128), f8009ADA4(a0=3), f80053468, f80094794(a1=2,a2=1), f8003910"
-
-[[func]]
-pc = 0x8009F2C4
-name = "State51Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 51 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), SoundPlay(a2=26,a3=128), f80053468, f80094794(a1=2,a2=1), f80039108(a2=1), RacerIte"
-
-[[func]]
-pc = 0x8009F674
-name = "State51Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 51 update (racers[slot]): f80053468, CircuitCurrent(a0=82,a1=3), f80052974(a0=82), f80052974(a0=84), f8009E710, CircuitCurrent, f80052974(a0=203), f8009E710, f8004A5A0(a0=1), f80051ED0(a0=1,a2=32), f8009ECF8(a1=1)"
-
-[[func]]
-pc = 0x8009F8D0
-name = "State52Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 52 enter (racers[slot]): f80038D44, CameraPresetSelect(a0=8,a1=750), CameraPresetSetTargetPos(a0=8,a1=750), CameraPresetSetTarget(a0=8,a1=750), f800230F4(a0=8,a1=750), RacerItemEnd, SoundPlayId(a2=100), f80039108, RacerItemEnd, f80038AD0, f80034DBC, AnimPlay(a1=18,a2=1,a3=25); racer +0"
-
-[[func]]
-pc = 0x8009FBF8
-name = "State52Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 52 update (racers[slot]): f80053468, f80052974(a0=205), f80052974(a0=84), f80052974(a0=205), f80052974(a0=126), f80052974(a0=205), f80052974(a0=183), f80052974, f8009E710, f8009ECF8(a1=1)"
-
-[[func]]
-pc = 0x800A0D2C
-name = "State50Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 50 update (racers[slot]): f800A0568, f8009A9A4, f80052974(a0=184), f8004A080(a0=184), f800A0754, StateMachineRequest(a3=2)"
-
-[[func]]
 pc = 0x800A0E1C
 name = "State50Exit"
 segment = "GAME.BIN"
@@ -2414,96 +2155,6 @@ status = "confirmed"
 note = "control state 52 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
 
 [[func]]
-pc = 0x800A37AC
-name = "State56Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 56 enter (racers[slot]): RacerItemEnd, f80039894, f80094768, f80093C34, f80044974, AnimPlay(a3=25), f8003C804, f8003C804, f80030E34, MusicStop, f8004630C, f80033FF0(a0=2,a2=4096), f80033FF0(a2=4096), f800478A4, f8004A5A0(a0=1), f8003419C(a0=1), f80053360, CameraZoneSetCurrent, CameraPr"
-
-[[func]]
-pc = 0x800A4550
-name = "State0Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 0 update (racers[slot]): f8009A9A4"
-
-[[func]]
-pc = 0x800A4574
-name = "State0Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 0 exit (racers[slot]): f80044A18, f80053608"
-
-[[func]]
-pc = 0x800A45E0
-name = "State56Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 56 update (racers[slot]): f80053608, f8003419C, f8009A9EC, f8003419C, f800473B0, f80047A18(a0=3), f80053388(a0=3)"
-
-[[func]]
-pc = 0x800A468C
-name = "State56Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 56 exit (racers[slot]): f80053608, f8004A278; racer +0x31C clears 0x1800100"
-
-[[func]]
-pc = 0x800B0458
-name = "State18_19Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 18/19 enter (racers[slot]): RacerItemEnd, f80038D80, f80038E5C, f80039894, f80093C34, SoundPlayId(a2=100), AnimPlay(a2=1,a3=25), MarkerForDistance(a3=25), f80053410(a1=18), f80053410(a1=19), f80053360, StateMachineRequest(a3=2), StateMachineRequest(a3=2); racer +0x320 clears 0x200"
-
-[[func]]
-pc = 0x800B0628
-name = "State20Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 20 enter (racers[slot]): MarkerForDistance, RacerItemEnd, AnimPlay(a2=1,a3=25), f80093C34(a3=25), f80094700, SoundPlayId(a2=100), f80038D50, f80039808(a1=8191), f800A1C64(a1=8191), f80038DB4, f80039568(a1=-1), f80039260(a1=1), f80037920(a1=1), RacerEffectAttach, f80038E5C, f80036580, R"
-
-[[func]]
-pc = 0x800B0A18
-name = "State20Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 20 exit (racers[slot]): f8004A5A0(a0=1), FeatureOn(a0=5), RacerItemGive(a0=5,a1=16), SoundPlayAt(a2=15,a3=1), f8004A5A0(a0=1), RacerEffectAttach(a0=1,a1=7), f80097134(a0=2000), f80038DB4; racer +0x31C clears 0x1000100"
-
-[[func]]
-pc = 0x800B0BD8
-name = "State16Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 16 enter (racers[slot]): RacerItemEnd, f80093C34, AnimPlay(a1=24,a2=1,a3=25), f80094794(a1=4,a2=1), f80053468(a2=1), f800A2214, f800A2344, StateMachineRequest(a3=2), f80039108(a3=2), f80034DBC, f80094594, f80093AF8; racer +0x31C sets 0x1800000"
-
-[[func]]
 pc = 0x800B0DB4
 name = "State23Enter"
 segment = "GAME.BIN"
@@ -2522,16 +2173,6 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "control state 23 exit (racers[slot]): f8002E920, f80053388, f80053388, f80053388, AnimPlay(a1=5,a3=25), f800250EC(a1=2,a3=25), AnimPlay(a1=12,a3=25); racer +0x31C clears 0x80C80000; +0x320 clears 0x40"
-
-[[func]]
-pc = 0x800B1088
-name = "State17Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "named"
-emit = false
-status = "confirmed"
-note = "control state 17 enter (racers[slot]): RacerItemEnd, f80093C34, f80038AD0, AnimPlay(a1=40,a2=1,a3=25), f80053468, f800A2214, StateMachineRequest(a2=12,a3=4), f800A2214(a3=4), f800A2344; racer +0x31C sets 0x1800000 clears 0x80000"
 
 [[func]]
 pc = 0x800B1260
@@ -2814,16 +2455,6 @@ status = "confirmed"
 note = "control state 33 exit (racers[slot]): RacerSetMoveMode(a1=1); racer +0x31C clears 0x1FA0000; +0x320 clears 0x20000"
 
 [[func]]
-pc = 0x800B2BD8
-name = "State16Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "control state 16 exit: plays animation (a2=1,a3=25), restores the move mode, clears racing flag 8 (with bit 6), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
-
-[[func]]
 pc = 0x800B2C70
 name = "State34Exit"
 segment = "GAME.BIN"
@@ -2884,16 +2515,6 @@ status = "confirmed"
 note = "control state 15 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears pickups collected"
 
 [[func]]
-pc = 0x800B33E8
-name = "State17Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 17 exit (racers[slot]): AnimPlay(a2=1,a3=25); racer +0x31C clears 0x1800100; +0x320 clears 0x800000"
-
-[[func]]
 pc = 0x800B347C
 name = "State49Exit"
 segment = "GAME.BIN"
@@ -2923,65 +2544,6 @@ emit = false
 status = "confirmed"
 note = "control state 55 exit: restores the move mode"
 
-[[func]]
-pc = 0x800B754C
-name = "State10Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 10 enter (racers[slot]): f800A3AD4; racer +0x31C sets 0x780000"
-
-[[func]]
-pc = 0x800B75DC
-name = "State10Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 10 update (racers[slot]): f800A3C30"
-
-[[func]]
-pc = 0x800B7610
-name = "State10Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "control state 10 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears wall-hit reaction on, clears push zones apply"
-
-[[func]]
-pc = 0x800B815C
-name = "State7_8Enter"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 7/8 enter (racers[slot]): f800A3AD4, f8009AF30; racer +0x31C sets 0x6C0000; +0x320 sets 0x20000"
-
-[[func]]
-pc = 0x800B8204
-name = "State7_8Update"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 7/8 update (racers[slot]): f800A3C30"
-
-[[func]]
-pc = 0x800B8238
-name = "State7_8Exit"
-segment = "GAME.BIN"
-subsystem = "racer-states"
-level = "described"
-emit = false
-status = "confirmed"
-note = "control state 7/8 exit (racers[slot]): f8009AFC4; racer +0x31C clears 0x7E0000; +0x320 clears 0x20000"
 [[func]]
 pc = 0x80031F6C
 name = "ObjKind0Preset"
@@ -3801,25 +3363,6 @@ emit = false
 status = "confirmed"
 note = "(racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface)"
 
-[[func]]
-pc = 0x800A3AD4
-name = "RaceGoStart"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer) on entering a racing state: sound 3, fade, MusicPlayForCircuit, start time state +0x354/+0x358, a kind-16 pickup when FeatureOn(5) (?)"
-
-[[func]]
-pc = 0x8009AF30
-name = "RacerTargetableUpdate"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer) before the time in +0x28C: clears +0x31C bit 20 (cannot be targeted) and bit 17 unless the item word has bit 20; after it: sets bits 20 and 17 (called on entering the racing states 7-9)"
 [[func]]
 pc = 0x800AFB1C
 name = "ShrinkEffectStart"
@@ -7171,16 +6714,6 @@ status = "guessed"
 note = "50 instructions; calls 0x8004AE44; 1 loop(s)"
 
 [[func]]
-pc = 0x80085EC8
-name = "G_80085EC8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "86 instructions; reads a1; calls 0x8004A5A0(a0=2), 0x80052974(a0=79), 0x8009AA20(a1=25) x2, 0x8009ABD0(a3=17,a2=&0x80084B78), 0x8004C82C(a1=&0x80084B7C), 0x8004C82C(a1=&0x80084B80), 0x8009AA20(a1=61), 0x8009AAA8(a1=29); reads pickup count, state+0xC, state+0x19, 0x80079258, 0x800BDE60, 0x800C1200, 0x800C1204"
-
-[[func]]
 pc = 0x80086580
 name = "G_80086580"
 segment = "GAME.BIN"
@@ -7249,16 +6782,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "94 instructions; reads a0; calls 0x80053360 x2, 0x80053388 x2, RacerSetMoveMode(a1=1) x2; 1 switch(es) through a jump table; stores a0+0x320; flags +0x320 cleared 0x400"
-
-[[func]]
-pc = 0x800939B4
-name = "G_800939B4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0; calls 0x8004A09C x2; 1 loop(s); reads race settings*, state+0x4, 0x800C11F8, 0x800C11FA"
 
 [[func]]
 pc = 0x80093C2C
@@ -7521,16 +7044,6 @@ status = "guessed"
 note = "10 instructions; calls 0x8003C804(a0=&0x800BDD90); writes 0x800BDDB4"
 
 [[func]]
-pc = 0x8009A9A4
-name = "G_8009A9A4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0; writes 0x800BDD80, 0x800BDD81"
-
-[[func]]
 pc = 0x8009A9EC
 name = "G_8009A9EC"
 segment = "GAME.BIN"
@@ -7591,16 +7104,6 @@ status = "guessed"
 note = "38 instructions; reads a0; calls 0x80051ED0(a3=&0x800BDD88), 0x80051ED0(a3=&0x800BDD8C); reads 0x80079258, 0x800BDE60, 0x800C1162"
 
 [[func]]
-pc = 0x8009ADA4
-name = "G_8009ADA4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a0; calls TweenSet16(a1=2048,a0=&0x800C1158), TweenSet16(a0=&0x800C1158), TweenStart16(a2=2048,a3=1000,a0=&0x800C22B0)"
-
-[[func]]
 pc = 0x8009AE54
 name = "G_8009AE54"
 segment = "GAME.BIN"
@@ -7619,16 +7122,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "15 instructions; reads a0; reads state+0x4"
-
-[[func]]
-pc = 0x8009AFC4
-name = "G_8009AFC4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x8003922C"
 
 [[func]]
 pc = 0x8009AFE4
@@ -7871,16 +7364,6 @@ status = "guessed"
 note = "82 instructions; reads a0, a1, a2; calls 0x8004B848; reads 0x800C1218, 0x800C1240, 0x800C1278, 0x800C1280"
 
 [[func]]
-pc = 0x800A2214
-name = "G_800A2214"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); 1 loop(s); reads state+0x4, racers[]"
-
-[[func]]
 pc = 0x800A26CC
 name = "G_800A26CC"
 segment = "GAME.BIN"
@@ -7979,16 +7462,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0"
-
-[[func]]
-pc = 0x800AB9A4
-name = "G_800AB9A4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
 
 [[func]]
 pc = 0x800ABB94
@@ -8439,16 +7912,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "14 instructions; reads 0x800BF9B0, 0x800BF9B4"
-
-[[func]]
-pc = 0x800B8060
-name = "G_800B8060"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "63 instructions; reads a0; calls 0x80038EE0, 0x800992D0, 0x8009A638, 0x8009AB24, 0x80098E64; 1 loop(s); reads racers[]"
 
 [[func]]
 pc = 0x800B86C4
@@ -13169,3 +12632,783 @@ level = "described"
 emit = false
 status = "guessed"
 note = "after the DOB modules load: copies the 5 callbacks of every object type (table 0x800BF9C8, 40 bytes per type, words +0..+0x10) to +0x14..+0x24; for each loaded module (mask 0x80065658) rewrites them of its types (ObjectTypeOfModule) from the link base 0x800C9878 to the module's load address, and zeroes them for modules not loaded (batch 34)"
+
+[[func]]
+pc = 0x8008BFC8
+name = "RacerCollide"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-racer world collision: RacerVsVolumes, floor. On floor trigger code 3 (+0x374) with +0x31C bit 3: event 17 (state 23) at 0x8008C0DC and RacerItemEnd, event 6 when it ends (0x8008C074); inside the zone PadAction 5/7/8/6/2/4 add a sideways vector to the velocity and the velocity is scaled by 819/4096 (collisions.md)"
+
+[[func]]
+pc = 0x8008CA8C
+name = "RacersCollidePairs"
+segment = "GAME.BIN"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4; the racer whose meter >= 4096 acts: its +0x2D8 = 32/34/33 by relative heading (+0x2DC = now+200), the other gets 28/26/29 (now+300); 700 (1800 with FeatureOn(6)) is the knock push strength, not a threshold (collisions.md)"
+
+[[func]]
+pc = 0x80092C78
+name = "RacerJump"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, vertical speed) skipped if +0x31C bit 23; stores the speed in +0x1DC, clears +0x1D4/+0x1D8/+0x1E0/+0x1E4, sets +0x1E8 and plays an animation per locomotion state (+0x17C); called by circuit objects too (DOB module 20)"
+
+[[func]]
+pc = 0x800915C8
+name = "RacerKnockAnimUpdate"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "named"
+emit = false
+status = "guessed"
+note = "animation update of the racer controls (called by RacerHumanControl at 0x800912B4 and RacerAiControl at 0x8008ED6C): clears the knock kind +0x2D8 when now > +0x2DC, else plays animation number = kind (26, 28, 29, 32-34) with AnimPlay; 722 instructions, the rest (idle / steer / skid animations) not read"
+
+[[func]]
+pc = 0x800AB9A4
+name = "RacerBumpEffect"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, strength 4 or 6) hit effect of a racer knock: sprite at the racer, RacerVoice 4, sound; called by RacersCollidePairs at 0x8008D16C"
+
+[[func]]
+pc = 0x800A30E8
+name = "RacerPlaceOnTrack"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 0 tick: first racer resets race clock 2 and GO times, builds the scene once (0x800BE428), sets camera preset 9 on a marker; each racer gets AI bit, laps left +0x259, lap start, grid marker via 0x800A1C64, locked controls; sends event 0 (TT ghosts: hidden, event 11)"
+
+[[func]]
+pc = 0x800A4550
+name = "State0Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 0 draw pass: requests the screen cover with a constant colour (G_8009A9A4)"
+
+[[func]]
+pc = 0x800A4574
+name = "State0Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 0 exit: per-human callback 0x800A2850 via E_80044A18; when all slots are in the same state clears state +8 bit 19"
+
+[[func]]
+pc = 0x8009B174
+name = "State1Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 1 tick: starts loading OSD.MNG (and DEMOLOGO.MNG in demo), 255 to 0 tween of 500 ms, racers fade value from the tween; when load reports 3 and tween is 0 unpacks into 0x800BDE3C (sprites +16, sounds +24) and sends event 0 to all slots"
+
+[[func]]
+pc = 0x8009C26C
+name = "State1Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 1 draw pass: first racer requests the screen cover with the tween value as grey (fade-in from black (?))"
+
+[[func]]
+pc = 0x8009B3C4
+name = "State2Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 2 tick: any pad button (or demo) sends event 5 (countdown) to all (TT: the TT player only); outside TT after 2000 ms sends event 0 (fly-by); TT waits for the button"
+
+[[func]]
+pc = 0x8009C2B8
+name = "State2Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 2 draw pass: blinking text 192 skip fly-by or 191 start time-trial; TT draws the target panel (one human) or a panel per racer"
+
+[[func]]
+pc = 0x8009BA30
+name = "State3Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 3 tick, the fly-by: locks controls, starts scripted camera E_80025328(0x03E80016) and music 15 outside TT; ends with event 5 when the camera leaves preset 7, there is no script, or a button is pressed"
+
+[[func]]
+pc = 0x8009C3D4
+name = "State3Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 3 draw pass: blinking text 192 PRESS ANY BUTTON TO SKIP FLY-BY"
+
+[[func]]
+pc = 0x8009C454
+name = "State3Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 3 exit: clears +0x31C bits 8, 24, 23, speed +0x120 = 0, first racer stops the music"
+
+[[func]]
+pc = 0x8009BC58
+name = "State4to6Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 4-6 tick, the countdown: locks controls, sound 0/1/2 per step and 750 ms tween (none in TT, where each step lasts one tick), animation 16, human start-boost marks in 0x800C11F0/F8/FA"
+
+[[func]]
+pc = 0x8009C0B4
+name = "State4to6Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 4-6 draw pass: numeral sprite 2, 1, 0 (OSD sheet offset 2100 + 28 n) with tween alpha; human racer tinted by the tween; nothing in TT"
+
+[[func]]
+pc = 0x8009C4C4
+name = "State4to6Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 4-6 exit: clears bits 8, 19, 23, 24; AI grace time +0x288 = clock + 5000; state 6 starts camera swing 0x80097134(2000, 1)"
+
+[[func]]
+pc = 0x800B815C
+name = "State7_8Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 7 VS and 8 TEAMS tick: first racer RaceGoStart; first tick sets +0x31C bits 18, 19, 21, 22 and +0x320 bit 17 (knockable, wall-hit, push zones, pickups); RacerTargetableUpdate every tick; code identical to State9"
+
+[[func]]
+pc = 0x800B8204
+name = "State7_8Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "states 7-8 draw pass: first racer calls 0x800A3C30 (GO banner overlay)"
+
+[[func]]
+pc = 0x800B8238
+name = "State7_8Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 7-8 exit: clears +0x31C bits 17-22 and +0x320 bit 17, then G_8009AFC4"
+
+[[func]]
+pc = 0x800866BC
+name = "State9Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 9 CHALLENGE tick: byte-identical to State7_8Enter (RaceGoStart, knockable, wall-hit, push zones, pickups, targetable timer)"
+
+[[func]]
+pc = 0x80086764
+name = "State9Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 9 draw pass: identical to State7_8Update (0x800A3C30)"
+
+[[func]]
+pc = 0x80086798
+name = "State9Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 9 exit: identical to State7_8Exit"
+
+[[func]]
+pc = 0x800B754C
+name = "State10Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 10 TIME-TRIAL tick: RaceGoStart; sets +0x31C bits 19, 20, 21, 22 (always targetable, not knockable); no pickups bit, no targeting timer"
+
+[[func]]
+pc = 0x800B75DC
+name = "State10Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 10 draw pass: first racer calls 0x800A3C30 (GO banner overlay)"
+
+[[func]]
+pc = 0x800B7610
+name = "State10Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 10 exit: clears +0x31C bits 19-22"
+
+[[func]]
+pc = 0x80086020
+name = "State11Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 11 bonus round tick: time limit 60/50/40 s (table 0x800BD880) on race clock 2, ten beeps in the last 10 s, time up = sound 14 + event 44, all tokens = ClockStop(2) + event 43"
+
+[[func]]
+pc = 0x80086240
+name = "State11Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 11 draw pass: first racer calls 0x800A3C30 (GO banner overlay)"
+
+[[func]]
+pc = 0x80086274
+name = "State11Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 11 exit: clears +0x31C bits 17-22, +0x320 bit 17, and a flag bit of the model node"
+
+[[func]]
+pc = 0x800B0BD8
+name = "State16Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 16 fall tick: animation 24; after 1000 ms runs VS knock-out scoring 0x800A2344 in VS-style races; on a floor sends event 0 (state 17), picks fall reason +0x3B4 (trigger or height 3/4) and FallEffectStart"
+
+[[func]]
+pc = 0x800B2BD8
+name = "State16Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 16 exit: clears bits 8, 24, 23; idle animation unless the next state is 17"
+
+[[func]]
+pc = 0x800B1088
+name = "State17Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 17 landed tick: after 1000 ms sends event 11 (state 18) or 12 (state 19, reads uninitialised s1 = slot on most paths); fall reason 12 plays animation 40"
+
+[[func]]
+pc = 0x800B33E8
+name = "State17Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 17 exit: clears bits 8, 24, 23; reason 12 idle animation; clears +0x3B4 and +0x320 bit 23"
+
+[[func]]
+pc = 0x800B0458
+name = "State18_19Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "states 18/19 tick: hides the model, ends power-up, stores nearest marker for +0x234; multi-racer VS waits until all racers are in 18 (or 19), then event 0; TT ghosts stay hidden"
+
+[[func]]
+pc = 0x800B0628
+name = "State20Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 20 re-entry tick: shows model, places racer on marker for its track distance (0x800A1C64), camera preset 6 on it; timeout 1000 ms event 6 to the racing state"
+
+[[func]]
+pc = 0x800B0A18
+name = "State20Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 20 exit: clears bits 8, 24; untargetable 3 s (+0x28C), effect 7, FeatureOn(5) gives kind-16 pickup; camera swing 2000 ms in VS-style races"
+
+[[func]]
+pc = 0x8009EED8
+name = "State50Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 50 POINT WIN tick: camera preset 8 in front of the racer, sound 11, animation 19 or 71 held 3000 ms; entered by event 42 sent to the VS round survivor"
+
+[[func]]
+pc = 0x800A0D2C
+name = "State50Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 50 draw pass: text 184 POINT WIN and banner animation 0x800A0754; its end sends event 0 (state 18)"
+
+[[func]]
+pc = 0x8009F2C4
+name = "State51Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 51 winner/success tick (event 43): camera preset 8, sound 26, animation 21 or 71, controls locked"
+
+[[func]]
+pc = 0x8009F674
+name = "State51Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 51 draw pass: TT texts 82/203/204 with TARGET panel, bonus WELL DONE, else blinking banner; then 0x8009ECF8 (5 s timer to end of race)"
+
+[[func]]
+pc = 0x8009F8D0
+name = "State52Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 52 loser/failure tick (event 44): camera preset 8, animation 18 (CHALLENGE 2nd place: 19 or 71), stop bit outside CHALLENGE, +0x378 = 1500"
+
+[[func]]
+pc = 0x8009FBF8
+name = "State52Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 52 draw pass: humans only; TIME UP (bonus), TOO SLOW with TARGET/RECORD/BEST LAP (TT), ordinal 1ST..8TH (other modes); then 0x8009ECF8"
+
+[[func]]
+pc = 0x800A37AC
+name = "State56Enter"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 56 end of race tick: locks racers, frees OSD resources, stops music, starts fade, passes end codes 0x800BE42C/30 to E_800478A4, loops scripted camera cues in 0x800BE448 sub-states"
+
+[[func]]
+pc = 0x800A45E0
+name = "State56Update"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "state 56 draw pass: when all racers are in 56 and the fade is done sets race-over flag 0x800BE429 = 1"
+
+[[func]]
+pc = 0x800A468C
+name = "State56Exit"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "confirmed"
+note = "state 56 exit: clears +0x31C bits 8, 24, 23; E_8004A278(0) when all slots are in the same state"
+
+[[func]]
+pc = 0x800A3AD4
+name = "RaceGoStart"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-time race start from the first racer of a racing state: if race clock 2 is stopped starts it, sound 3, 1000 ms tween, circuit music, GO time +0x354, FeatureOn(5) gives humans kind-16 pickup"
+
+[[func]]
+pc = 0x800A3C30
+name = "RaceGoUpdate"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "overlay from every racing state draw pass: sprite from OSD sheet offset 5488 for 1000 ms after GO (GO banner (?)), 5 s blinking banner after +0x358 (playoff (?))"
+
+[[func]]
+pc = 0x8009AF30
+name = "RacerTargetableUpdate"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "while clock is before +0x28C (set 3 s after a respawn by State20Exit) clears +0x31C bit 20; afterwards sets bits 20 and 17"
+
+[[func]]
+pc = 0x8009AFC4
+name = "G_8009AFC4"
+segment = "GAME.BIN"
+subsystem = "racer-states"
+level = "described"
+emit = false
+status = "guessed"
+note = "racing state exit helper: calls E_8003922C(racer)"
+
+[[func]]
+pc = 0x800A1C64
+name = "RacerPlaceAtMarker"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(marker table, index, racer, flags) puts a racer on a marker, tries up to 9 next grid slots while another racer is within 40, updates floor, model position and track distance"
+
+[[func]]
+pc = 0x800A1790
+name = "RacerFinish"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "racer finished (modes 1-4): stores finish time +0x248, stop bit, sends event 43 (rank 0 or TT lap better than record/target) or 44 (state 51/52)"
+
+[[func]]
+pc = 0x8009ECF8
+name = "RaceEndTimer"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "tail of states 51/52: at 2 s cuts camera preset 8 to 11 (orbit), at 5 s calls 0x8009EAA8; AI racers do nothing"
+
+[[func]]
+pc = 0x8009EAA8
+name = "RaceLeave"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "TT: next player or event 4 restart; else stores ranks, best laps or finish times in player records, event 3 to all, end codes 0x800BE42C = 4, 0x800BE430 = 1"
+
+[[func]]
+pc = 0x8009E710
+name = "ResultPanelDraw"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws the framed result panel with two text lines and a formatted time (TT and bonus results)"
+
+[[func]]
+pc = 0x800A2214
+name = "G_800A2214"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "number of racers other than a0 in a state with info bit 2 (still racing), with a mode-dependent AI filter"
+
+[[func]]
+pc = 0x800A2344
+name = "RacerKnockOutScore"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "VS fall scoring: adds elimination-order points (table 0x800BDF3C) to the player byte, marks racer out (+0x320 bit 2); last survivor gets event 42 (POINT WIN) or 43 (match won)"
+
+[[func]]
+pc = 0x800A0754
+name = "PointWinBannerAnim"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "timed banner animation of state 50 (3 phases of 4096 then 2000 ms), nonzero at its end (?)"
+
+[[func]]
+pc = 0x800939B4
+name = "RacerStartBoostLevel"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "start boost level 0-2: AI random vs race settings +0xA8/+0xAC; human 2 if marked in 0x800C11F8, 1 if in 0x800C11FA; always 0 in TT"
+
+[[func]]
+pc = 0x80093800
+name = "RacerStartBoost"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "once within 1 s after GO (RacerUpdate 0x80098358): level 1 speed 35 percent, level 2 full, sound 20, voice 31/32; level 0 speed 0; gated by +0x320 bit 31 whose setter is unknown"
+
+[[func]]
+pc = 0x80097134
+name = "CameraSwingToZone"
+segment = "GAME.BIN"
+subsystem = "camera"
+level = "described"
+emit = false
+status = "guessed"
+note = "(ms, force) stores current preset target, duration and start time in 0x800BDD08..14 and cuts to zone preset 6 (blend not read)"
+
+[[func]]
+pc = 0x8009ADA4
+name = "HudFadeSet"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "confirmed"
+note = "HUD alpha tween 0x800C1158: 0 = 2048, 1 = 0, 2 = fade 2048 to 0 in 1 s, 3 = fade 0 to 2048"
+
+[[func]]
+pc = 0x8009A9A4
+name = "ScreenCoverSet"
+segment = "GAME.BIN"
+subsystem = "draw"
+level = "described"
+emit = false
+status = "guessed"
+note = "requests the full-screen cover for the frame (flag 0x800BDD80) with the given colour pointer"
+
+[[func]]
+pc = 0x80099B24
+name = "HudDrawMode0Case"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "RaceViewDraw jump-table case calling per-mode HUD routines 0x800B8060, 0x800B82C8, 0x80086570, 0x800B72B8, 0x80085EC8 for modes 0-4"
+
+[[func]]
+pc = 0x800B8060
+name = "HudDrawVs"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-racer HUD routine for mode 0 VS, picked by the RaceViewDraw jump table 0x800854F0"
+
+[[func]]
+pc = 0x800B82C8
+name = "HudDrawTeams"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-racer HUD routine for mode 1 VS TEAMS, picked by the RaceViewDraw jump table"
+
+[[func]]
+pc = 0x80086570
+name = "HudDrawChallenge"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-racer HUD routine for mode 2 CHALLENGE, picked by the RaceViewDraw jump table"
+
+[[func]]
+pc = 0x800B72B8
+name = "HudDrawTimeTrial"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-racer HUD routine for mode 3 TIME-TRIAL, picked by the RaceViewDraw jump table"
+
+[[func]]
+pc = 0x80085EC8
+name = "HudDrawBonus"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-racer HUD routine for mode 4 bonus round, picked by the RaceViewDraw jump table"
+
+[[func]]
+pc = 0x8004A5A0
+name = "ClockNow"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stopwatch n (0-3): offset 0x80069554[n] plus elapsed since start 0x80069564[n] while running; clock 1 free ms clock, clock 2 race clock"
+
+[[func]]
+pc = 0x8004A3D4
+name = "ClockStart"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "starts stopwatch n: sets running bit in 0x80069574 and records the start time from 0x80069584"
+
+[[func]]
+pc = 0x8004A424
+name = "ClockStop"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stops stopwatch n: adds elapsed time to its offset and clears the running bit"
+
+[[func]]
+pc = 0x8004A630
+name = "ClockIsRunning"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns the running bit of stopwatch n (0-3) from 0x80069574"
+
+[[func]]
+pc = 0x8004A4CC
+name = "ClockReset"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n, run) zeroes stopwatch n and stops it, restarts it when run is non-zero"
+
+[[func]]
+pc = 0x80053608
+name = "StateSlotsInSync"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "1 when every slot above the one being run is in the same state as it"
+
+[[func]]
+pc = 0x800534B8
+name = "StateTimeLeft"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "time left before the current state deadline of the slot being run (0x7FFFFFFF without one)"
+
+[[func]]
+pc = 0x800536D4
+name = "StateMachineDrawAll"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "calls every slot state record field +8 (the draw handler) from RaceDraw"
+
+[[func]]
+pc = 0x80052EA8
+name = "StateMachineApply"
+segment = "EXE"
+subsystem = "state"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "transition step from RaceDraw: calls the old state exit (record +12) and switches queued requests"
