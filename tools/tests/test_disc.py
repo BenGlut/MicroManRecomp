@@ -204,6 +204,23 @@ class Disc(unittest.TestCase):
         self.assertEqual(sorted(mngcode.effects(TRACK1, mods[2][1])), [37, 38, 39, 40])
         self.assertEqual(mngcode.effects(TRACK1, mods[2][1])[37]["start"], 0x800CB2D8)
 
+    def test_attack_functions(self):
+        """Each charge attack has an entry function in its character's SA module (pointer after
+        the four level records, GAME.BIN 0x800BF170 + c * 176 + attack * 88 + 80); the effects it
+        attaches say which effect belongs to which attack (batch 33)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import mngcode
+        mods = dict(mngcode.modules(TRACK1, "SA"))
+        got = {}
+        for c, v, fn in mngcode.attack_functions(TRACK1):
+            self.assertTrue(0x800C9880 <= fn < mngcode.LINK + len(mods[c]))
+            got[(c, v)] = sorted(set(mngcode.attached_by(mods[c], fn)))
+        want = {(0, 1): [32], (0, 2): [30], (1, 1): [23], (1, 2): [21], (2, 1): [39], (2, 2): [37],
+                (3, 1): [24], (3, 2): [25], (4, 1): [46], (4, 2): [48], (5, 1): [59], (5, 2): [58],
+                (6, 1): [50], (6, 2): [53], (7, 1): [43], (7, 2): [45], (8, 1): [34], (8, 2): [35],
+                (9, 1): [42], (9, 2): [41], (10, 1): [54], (10, 2): [56], (11, 1): [26], (11, 2): [28]}
+        self.assertEqual(got, want)
+
     def test_circuit_objects(self):
         """Chunk 1 of a .GT = circuit objects {u16 type, u16 size}; types with code map to
         DOB_BIN modules through the EXE table 0x800655A8 (batch 32)."""
@@ -224,6 +241,28 @@ class Disc(unittest.TestCase):
         self.assertEqual(sorted(set(types)), [11, 13, 37, 50])
         self.assertEqual(sorted({table[x] for x in types if table[x] >= 0}), [26])
         self.assertEqual((table[13], table[55], table[57]), (-1, 19, 19))
+
+    def test_object_modules(self):
+        """DOB modules: types per module (EXE table), the five callbacks per type (GAME.BIN
+        0x800BF9C8 rows) and the circuits using them (batch 34)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "re"))
+        import mngcode
+        types = mngcode.object_types(TRACK1)
+        self.assertEqual(sorted(types), list(range(32)))      # every module has a type
+        self.assertEqual(types[17], [2, 43])
+        self.assertEqual(types[19], [55, 57, 58])
+        slots = dict(zip(mngcode.OBJECT_SLOTS, mngcode.object_slots(TRACK1, 2)))
+        self.assertEqual((slots["create"], slots["tick"], slots["draw"], slots["destroy"]),
+                         (0x800CA1C8, 0x800C9C50, 0x800CA214, 0))
+        use = mngcode.circuit_objects(TRACK1)
+        self.assertEqual(use["LASER"][2], 19)
+        self.assertEqual(use["TRAIN1"][5], 1)
+        for ty in (26, 27, 49):                 # modules 2, 9, 23: no circuit uses them
+            self.assertFalse(any(ty in c for c in use.values()))
+        # type 2's create returns the next record: a0 + size - 4 (0x800CA200: addiu v0,s0,20)
+        mods = dict(mngcode.modules(TRACK1, "DOB"))
+        k = 0x800CA200 - mngcode.LINK
+        self.assertEqual(struct.unpack_from("<I", mods[17], k)[0], 0x26020014)
 
     def test_describe_tool(self):
         """describe.py reports the facts of functions read by hand (batches 20-22)."""

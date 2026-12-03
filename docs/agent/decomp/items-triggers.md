@@ -223,12 +223,12 @@ characters in the race. Calls into the EXE and GAME.BIN are absolute, so
 | 1 VORTEX | through `StateMachineRequest` (computed) | 21-23 | 2 |
 | 2 TWISTER | 23 (29), 30 (39) | 37-40 | 2 |
 | 3 MESME | 18 (24), 28 (36) | 24, 25 | 2 |
-| 4 WALDO | 34 (43) | 46-49 | 6 |
+| 4 WALDO | 34 (43) | 46-49 | 6, 10 (batch 33) |
 | 5 PYRA | none | 58, 59, 62 | |
-| 6 BEATBOX | 38 (44), 39 (45) | 50-53 | 39 (?) |
+| 6 BEATBOX | 38 (44), 39 (45) | 50-53 | 2 (batch 33: the 39 first read was the event constant of the same call) |
 | 7 MAW MAW | 33 (42), 36 (49 = `RacerStun`'s stun) | 43-45, 63 (the stun effect) | computed |
 | 8 DYNAMO | 20 (26), 24 (30) | 34-36 | |
-| 9 ROACH | 31 (40), 32 (41) | 41, 42, 6 | computed |
+| 9 ROACH | 31 (40), 32 (41) | 41, 42, 6 | 2 (batch 33) |
 | 10 TOXIN | 41 (47) | 54-57 | 2 |
 | 11 PROJECT X | 40 (46) | 26-29, 36 | 2 |
 
@@ -290,6 +290,196 @@ Across the 12 modules, the racer given to `RacerControlStateLow` comes from the 
 racer fields (+0x104 / +0x108), the attacker's target list (+0x268, TWISTER and MESME) or a
 loop over the racers: the reaction events go to the **victims** (read in MAW MAW, the others
 by where the racer comes from (?)), and event 6 hands them back to the racing state.
+
+## The special attacks of every character (batch 33)
+
+**Which effect is which attack.** After the four level records of each charge attack
+(`0x800BF170 + character * 176 + attack * 88`, "attack 1" and "attack 2" = the two variants)
+the record table holds one more word: the attack's **entry function**, a link address inside
+the character's `SA_BIN` module (`tools/re/mngcode.py SA <n>` now prints it with the effects
+it attaches; checked for all 24 attacks by `test_attack_functions`). The entry function
+attaches the first effect of the attack with `RacerEffectAttach` and copies the attack level
+(racer +0x2A0 bits 8-10 -> effect +0xF8 bits 8-13, `lw 672(racer)`) and the locked targets
+(racer +0x268 list, count in +0x29C bits 8-11) into it (V4 attack 1: loop 0x800C98D0-0x800C9914). The other effects of a character are
+created by the first one (or by its hit code): `Attach(victim, 40)`, ... The effect object
+fields used everywhere: +0x0C owner (the attacker), +0x104 the attacker or the first victim,
++0x108 the victim, +0x110 flags / variant, +0xF8 bits 8-13 the attack level. A victim is
+chosen by the same few checks: not the attacker, racer +0x31C bit 20 (targetable), a range
+test `0x80030128(effect, racer)` and a gate call `0x800526D8` (returns a count read from the
+structure at 0x8007F750: a free slot in a pool (?)); then `RacerControlStateLow(victim, event)`
+must accept the event (it refuses when the victim is already in a stronger state), the
+victim's power-up is ended (`RacerItemEnd`) and a holding effect is attached **to the
+victim** (`RacerEffectAttach(victim, id)` or an unowned object with the victim in +0x108).
+Event 6 (back to racing) is sent when that holding effect ends, if the victim is still in the
+state the attack put it in: **no reaction state has a time limit** (info bits 0-15 = 0xFFFF
+for 24, 26, 27, 29, 30, 36-47, 49), so the effect's end is what gives the racer back.
+
+| Character | Attack 1 (function -> effects) | Attack 2 (function -> effects) |
+|---|---|---|
+| V4 | 0x800C9880 -> 32 (+33) | 0x800C99F0 -> 30 (+31, spawns more 30) |
+| VORTEX | 0x800CC418 -> 23 | 0x800CC33C -> 21 (+22) |
+| TWISTER | 0x800CC630 -> 39 (+40) | 0x800CC6C4 -> 37 (+38) |
+| MESME | 0x800CDB14 -> 24 | 0x800C9880 -> 25 |
+| WALDO | 0x800C9880 -> 46 (+47) | 0x800C9AB0 -> 48 (+49) |
+| PYRA | 0x800CA728 -> 59 (+GAME effect 62) | 0x800CA7DC -> 58 |
+| BEATBOX | 0x800CBB58 -> 50 (+51, 52) | 0x800C9880 -> 53 |
+| MAW MAW | 0x800C9880 -> 43 (+44) | 0x800CC1EC -> 45 (+GAME effect 63) |
+| DYNAMO | 0x800CBC04 -> 34 (+GAME effect 36) | 0x800CBCD4 -> 35 (+36) |
+| ROACH | 0x800C9880 -> 42 | 0x800C997C -> 41 |
+| TOXIN | 0x800C9880 -> 54 (+55) | 0x800CBF4C -> 56 (+57) |
+| PROJECT X | 0x800CD82C -> 26 (+27, 29) | 0x800CD8A8 -> 28 (+29, 36) |
+
+(The functions of ROACH 2, BEATBOX 2, TOXIN 1 and WALDO 2 start with a `j` to the real body.)
+
+What each effect does to the other racers (events: 18 -> state 24, 20 -> 26, 21 -> 27,
+23 -> 29, 24 -> 30, 28 -> 36, 29 -> 38, 30 -> 39, 31 -> 40, 32 -> 41, 33 -> 42, 34 -> 43,
+38 -> 44, 39 -> 45, 40 -> 46, 41 -> 47, 36 -> 49, rule table 0x800BDF78). "Level" is the attack
+level 1-4; "falls" are `RacerFallOut(victim, reason, 0)`:
+
+| Character, attack | Victim handling (code address) | Event -> state | Falls | End | What it is (plain) |
+|---|---|---|---|---|---|
+| V4 attack 1 | effect 32 update 0x800CC3DC: per locked target, event, voice 8 on the attacker and 9 on the victim (0x800CC780, 0x800CC7AC), `RacerItemEnd`, effect 33 on the victim | 21 -> 27 (0x800CC76C) | reason 2 from effect 33's update (0x800CD77C), only at level 3-4 (levels 1-2 skip at 0x800CD754-0x800CD760) and when the victim's +0x31C bit 3 is set (0x800CD738) | effect 33 end 0x800CE140: event 6 if state 27 (0x800CE174) | homing shots at up to 5 locked racers (?) |
+| V4 attack 2 | effect 30 update 0x800CA018 loops all racers (0x800CA3D4...): range test, bit 20, then by variant (set by the entry function at 0x800C9AA4-0x800C9B24: level 1-2 variant 0, level 3-4 variant 1; a limit field +0x10C set to 450 / 700 / 500 / 800, compared with the life counter +4 at 0x800CA120 (?)) | 29 -> 38 (0x800CA438) at level 1-2 | reason 2 (0x800CA458) at level 3-4 instead of the event | effect 31 update 0x800CB560: event 6 if state 38 (0x800CB6D4) | shock wave around V4: stuns, or knocks off at level 3-4 (?) |
+| VORTEX attack 1 | none: effect 23 (start 0x800CAD00, update 0x800CB17C, end 0x800CCBB4) has no event, fall or push | none | none | | no victim code in the module (?): its effect on others is elsewhere or it is a self effect |
+| VORTEX attack 2 | effect 21 update 0x800C9D3C, in its phase 2 (+0x10E = 2) loops all racers: range test, gate, `RacerFallOut`, `RacerItemEnd`, effect 22 on the victim holding the attacker in +0x104 (0x800CA130; the same body at 0x800CCD30). The entry function counts the live effects 21 (a word in the module's data) and, when 9 exist, ends one first (0x800CC354-0x800CC3B8) | none | reason 2 (0x800CA10C) | effect 22 update 0x800CCA70 stops when the victim leaves state 17 (respawn); its end 0x800CCB50 calls `StateMachineRequest(slot, 0, priority 2)` when the victim is still in state 17 (0x800CCB98) | knocks every racer in range off the track (?) |
+| TWISTER attack 1 | effect 39 update 0x800C9D4C calls 0x800C9880 (0x800C9F58, 0x800CA0D8, 0x800CA338) for each locked target: gate 0x800526D8, aim test 0x800305C0, event, `RacerItemEnd`, unowned effect 40 with attacker +0x104 and victim +0x108 (0x800C99AC-0x800C99E0) | 30 -> 39 (0x800C9978) | reason 2 from effect 40's update 0x800CB108 (0x800CB20C) in its phase 2, when the victim is still in 39 or 17 | effect 40 end 0x800CC934: event 6 if state 39 (0x800CC968) | locked racers are caught, lifted, then dropped (?) |
+| TWISTER attack 2 | effect 37 update 0x800CB8A0 loops all racers (0x800CBB6C-0x800CBBB4), range test 0x80030128, then 0x800CB640(racer, effect): racers inside the inner radius (record table 0x800BEF60, 12 bytes per level): event, `RacerItemEnd`, effect 38 on the victim (0x800CB7E4), recorded once in a mask (+0x10E); racers outside it are pulled to the centre with `RacerAddExternalPush` (0x800CB880) | 23 -> 29 (0x800CB6F4) | none | effect 38 (start 0x800CCAAC, update 0x800CCB64, end 0x800CCBC8): ends when the victim leaves state 29; end sends event 6 if state 29 (0x800CCC0C) | whirlwind that pulls racers in and holds them (?) |
+| MESME attack 1 | one effect 24 per locked target (entry function 0x800CDB14, +0x104 = target, life 10 s). Update 0x800C9FB0: when 0x80030128 says it has reached the target, event + `RacerItemEnd` (0x800CA060-0x800CA078), then the effect rides on the target | 18 -> 24 | none | effect 24 end 0x800CDBDC: event 6 if the target is in state 24 (0x800CDC74) | homing mark that sticks to a racer (?) |
+| MESME attack 2 | entry function 0x800C9880 per locked target: event, `RacerItemEnd`, effect 25 on the target (+0x104 attacker, +0x108 target; 0x800C98CC-0x800C9914) | 28 -> 36 (0x800C98CC) | reason 2 twice from effect 25's update 0x800CBABC (0x800CC3C4, 0x800CC66C) | update sends 6 (0x800CC02C); end 0x800CD998: event 6 if state 36 or 37 (0x800CDA00) | grabs locked racers (state 36, 37 after) and drops them (?) |
+| WALDO attack 1 | effect 46 update 0x800C9EF4 (the entry function 0x800C9880 has three attach sites, 0x800C98D4 / 0x800C9970 / 0x800C99F4: probably 1-3 effects by level (?)): loops racers, aim test 0x800305C0, then at level 1-2 an event + effect 47 on the victim (0x800CA374-0x800CA39C) | 34 -> 43 (0x800CA374) | at level 3-4 reason **10** instead (0x800CA3EC, `a1 = 10` in the branch delay slot 0x800CA36C) | effect 47 end 0x800CD880: event 6 if state 43 (0x800CD8B8) | aimed shots that stun, or knock off at level 3-4 (?) |
+| WALDO attack 2 | effect 48 (entry function 0x800C9AB8, counter) update 0x800CB998 spawns effect 49 (0x800CB7A0 from 0x800CBC88 and 0x800CBE74); effect 49 update 0x800CCFC4 loops all racers but the owner, range test: falls (two code paths by +0x11E: 0x800CD0C8-0x800CD134 and 0x800CD1A8-0x800CD214) | none | reason 6 (0x800CD114, 0x800CD1F4; also the callback 0x800CD940) | | falling objects / bombs that knock racers in range off (?) |
+| PYRA attack 1 | effect 59 (entry function 0x800CA728): update 0x800CA100 attaches the GAME.BIN effect 62 on the owner at the impact point (0x800CA5EC, copies position +0x110.., level) | none in the module | effect 62 update 0x800A7918 loops the racers in range (0x800A79C4) and calls 0x800A7E48(racer, effect) = `RacerFallOut(racer, 10)`, `RacerItemEnd`, effect 60 | | a projectile that, on landing, makes the blast wave of effect 62 (described in `power-ups.md`, which found the same effect in the type 2 power-up): racers inside fall with reason 10 (?) |
+| PYRA attack 2 | effect 58 (entry function 0x800CA7DC): update 0x800C9B78 only moves / draws | none | none | | no victim code found (?) |
+| BEATBOX attack 1 | effect 50 (entry function 0x800CBB58) update 0x800C995C spawns pulses effect 51 (0x800C9A2C); effect 51 update 0x800C9EDC: range test 0x80030128, gate, event 38, `RacerItemEnd`, effect 52 on the victim (0x800CA134-0x800CA158; same body at 0x800CC160) | 38 -> 44 | none | effect 52 end 0x800CBF80: event 6 if state 44 (0x800CBFB8) | sound wave: pulses that stun racers in range (?) |
+| BEATBOX attack 2 | effect 53 (entry function 0x800C9880 -> 0x800C9888) update 0x800CAE60 calls 0x800CAB4C(racer, effect) for one racer (needs +0x108 empty): by level | 39 -> 45 (0x800CAB90) at level 1-2 | reason 2 at level 3-4 (0x800CABA4, `a1 = 2` in the delay slot 0x800CAB8C) | effect 53 end 0x800CBFD0: event 6 if state 45 (0x800CC00C) | one racer is captured by a projectile (?) |
+| DYNAMO attack 1 | effect 34 (entry function 0x800CBC04) start 0x800CB9E4: for each locked target (count in +0x105, list +0x108...): gate, event, voice 12, `RacerItemEnd` | 20 -> 26 (0x800CBA34) | none | effect 34 update 0x800C99DC / timer 0x800CA068 / end 0x800CBB00 send 6 (0x800C9C44, 0x800CA0D0, 0x800CBB60); the update attaches the GAME effect 36 (0x800C9A90...) | all locked racers are held (shocked?) together for the whole attack (?) |
+| DYNAMO attack 2 | effect 35 (entry function 0x800CBCD4) update 0x800CA5D0 loops all racers with a bit mask of those already caught (one bit per racer in a byte of the effect's data): a racer in range gets event 20 + voice 13 and is moved (0x80034B88); a racer that reaches the centre (test 0x8008BE7C) gets event 24 and effect 36; a racer that leaves loses state 26 by event 6 (0x800CAFD4) | 20 -> 26 (0x800CACB8), 24 -> 30 (0x800CAC34, 0x800CAE9C) | none | timer 0x800CB08C and end 0x800CB808 send 6 (0x800CB138, 0x800CB8A4) | attractor: pulls racers in, then holds them (?) |
+| ROACH attack 1 | effect 42 (entry function 0x800C9880): update 0x800CB068, a racer within 6145 (squared distance) of the effect in range of +0x108: when closer than 61, event + `RacerItemEnd` (0x800CB7A4) | 32 -> 41 | reason 2 when the hold (5000 ms, +0x10C) runs out (0x800CBD74, `a1 = 2` in the delay slot 0x800CBCD8) | end 0x800CCB7C: event 6 (0x800CCBD0) | swallows a racer and spits it out off the track (?) |
+| ROACH attack 2 | effect 41 (entry function 0x800C997C -> 0x800C9984): hit code 0x800C9EF8 (inside update 0x800CA05C): one victim (+0x108 must be empty), event, `RacerItemEnd`, hold 5000 ms (2500 ms at level 1-2) | 31 -> 40 (0x800C9F2C) | none | update sends 6 (0x800CA4DC); end 0x800CCA2C (0x800CCA80) | a trap that catches one racer (?) |
+| TOXIN attack 1 | effect 54 (entry function 0x800C9888): update 0x800C9B54 loops all racers but the owner: range test, `RacerFallOut`, `RacerItemEnd`, effect 55 on the victim (0x800CA194-0x800CA1B8) | none | reason 2 | | poison cloud: every racer in range falls (?) |
+| TOXIN attack 2 | effect 56 (entry function 0x800CBF4C) update 0x800CAF40 (it spawns more 56 through 0x800CADBC from 0x800CB0A8): racers in range: gate, bit 20, event, `RacerItemEnd`, effect 57 (0x800CB2C8-0x800CB2EC; same body at 0x800CC0EC) | 41 -> 47 | none | effect 57 end 0x800CBDB8: event 6 if state 47 (0x800CBDF0) | spreading poison puddle that slows racers (?) |
+| PROJECT X attack 1 | effect 26 (entry function 0x800CD82C) update 0x800C99E4 spawns effect 27 (0x800C9B60); effect 27 update 0x800CD958 uses hit code 0x800CB7B8 (pointer at 0x800CD9B4): a racer is hit once (mask +0x106), only when the effect's distance field +0x108 > 1024: level 1-2 event + effect 29, level 3-4 reason 2 + effect 29 | 40 -> 46 (0x800CB82C) | reason 2 (0x800CB890) | effect 29 end 0x800CDBE4: event 6 if state 46 (0x800CDC28) | expanding wave around the character (?) |
+| PROJECT X attack 2 | effect 28 (entry function 0x800CD8A8) update 0x800CC2B4 uses hit code 0x800CC164 (pointer at 0x800CC6F4): level 1-2 event + effect 29; level 3-4 reason 2 when the victim's +0x31C bit 3 is set, else the event | 40 -> 46 (0x800CC194, 0x800CC244) | reason 2 (0x800CC1F4) | same effect 29 | second wave, GAME effect 36 attached at its start (0x800CC018) (?) |
+| MAW MAW | batch 31 (grab: event 33 -> 42 and effect 44; stun area: event 36 -> 49 and effect 63) | 33 -> 42, 36 -> 49 | | | |
+
+Notes:
+
+- A recurring pattern: a hit code with a "level 1-2 = reaction state, level 3-4 = fall-out"
+  split (V4 attack 2 and, through effect 33, attack 1; WALDO 1; BEATBOX 2; PROJECT X both). The
+  level test is `((+0xF8 >> 8) & 0x3F) < 3` (`sltiu 3`) or a compare with 256 / 512 / 768.
+- Fall reasons used: 2 (V4, VORTEX, TWISTER, MESME, BEATBOX 2, ROACH 1, TOXIN 1, PROJECT X),
+  6 (WALDO 2), 10 (WALDO 1 and the GAME.BIN hazard effect 62 of PYRA; the circuit lasers also
+  use 10, batch 34). The reasons pick the respawn animation (14-way switch 0x80093B08).
+- States each attack module sends (all from the table above): 24 (MESME 1), 26 (DYNAMO 1, 2;
+  the circuit objects of type 18 send it too, batch 34), 27 (V4 1), 29 (TWISTER 2), 30 (DYNAMO 2),
+  36 (MESME 2), 38 (V4 2), 39 (TWISTER 1), 40 (ROACH 2), 41 (ROACH 1), 42 (MAW MAW 1), 43
+  (WALDO 1), 44 (BEATBOX 1), 45 (BEATBOX 2), 46 (PROJECT X), 47 (TOXIN 2), 49 (MAW MAW 2, the
+  stun `RacerStun`). VORTEX and PYRA send no event.
+- The gate `0x800526D8` is the same call everywhere; the range test `0x80030128` takes
+  `(effect object, racer, 0, 0)` and is a volume test against the effect's position and size
+  (294 instructions, matrices; not read).
+- Not read: what makes VORTEX attack 1 and PYRA attack 2 matter to other racers (they have
+  no victim code in their module), the movement of the effects (projectile paths), and the
+  per-level radii (the tables 0x800BEF60.. and `0x800BF170` records).
+
+## Circuit object modules (batch 34)
+
+`python3 tools/re/mngcode.py DOB [n]` now lists, for each module, its object types, the five
+callbacks of each type and the circuits that use it.
+
+**How a module is hooked.** The GAME.BIN table at 0x800BF9C8 has one row of 40 bytes per object
+type (0-67): five callbacks as linked (words +0 to +0x10, filled in the file: addresses of the
+module code with the link base 0x800C9878, or addresses in GAME.BIN for the types GAME.BIN
+creates itself) and five **relocated** copies at +0x14 to +0x24. `ObjectModulesHook`
+0x80085B38 first copies +0..+0x10 to +0x14..+0x24 for the types 1-67 (loop 0x80085B74-0x80085BA8);
+then, for each of the 32 module numbers, if its bit is set in the mask 0x80065658 (it was
+loaded) it finds the module's types with `ObjectTypeOfModule` and writes, for each non-zero
+callback, `address - 0x800C9878 + the load address of the module's code` (0x80085C30-0x80085C54;
+the load address is word +8 of the module's 16-byte record in the list at 0x8006565C, plus 12), then calls 0x8002114C with
+the link base (relocation of the module's `j` / `jal`, batch 30 (?)); if the module was not
+loaded the five copies are zeroed (0x80085C14-0x80085C28).
+
+The five slots, in table order, and who calls them (`ObjCreateKind<K>` of GAME.BIN use the same
+table):
+
+| Slot | Table word | Called by | Meaning |
+|---|---|---|---|
+| 0 create | +0x14 | `0x800B91F8` (jalr 0x800B9288): walks the `.GT` chunk 1 records (`0x80064F64`: pointer and count), calls the type's create with `a0 = record + 4` (just after `{u16 type, u16 size}`) | reads the record, allocates the object, returns the address of the next record (`a0 + size - 4`: type 2 of size 24 returns `a0 + 20` at 0x800CA200; type 43 of size 4 returns `a0`) |
+| 1 reset | +0x18 -> object +0x20 | `0x80024368` for every object, from `RacerPlaceOnTrack` (0x800A3194) | puts the object back to its start state (race start) |
+| 2 tick | +0x1C -> object +0x14 | `ObjectsDraw` 0x80023690 (jalr 0x80023728), once per frame for every object, after storing the frame time in 0x80064F6C | per-frame logic and moving of the instance (the racer hit tests are here) |
+| 3 draw | +0x20 -> object +0x18 | 0x80023E88 for every object, from `RaceDraw` (0x800A4398) | drawing of sprites (`SpriteDraw3D`, `Sprite3D*`) |
+| 4 destroy | +0x24 -> object +0x1C | 0x80023EDC at circuit clear (from 0x80028EF8, call at 0x80028F68); default 0x8002432C (frees the instance +0x24 and the object) | |
+
+The copying of slots 1-4 into the object header is done by `ObjectAlloc(kind, size)` 0x800B92C0,
+which every create function of a module calls (it calls the plain allocator 0x80024014, then
+copies the table row of `kind`: 0x800B92EC-0x800B9318). The modules call it with the type number
+and the object size (type 2: 92 bytes, 43: 84, 27: 76); type 2 keeps the record pointer in +0x4C
+and its phase in +0x50. Helpers seen all over the modules: `0x8004A5A0(1)` (a clock in ms (?)) and
+`0x8004A09C` (a random number, usually reduced with the divide-by-1000 constant 0x10624DD3).
+
+**Record layout (two types read).** Type 2 (LASER, 19 records of 24 bytes): payload from
+`record + 4`: s16 x, y, z of a first point (+0, +2, +4) and of a second point (+6, +8, +10), a
+field at +16 (0 and 1 seen; the reset puts the phase +0x50 to 1 when it is below 2), the rest not
+read. The tick (0x800C9C50) loops over the racers; the two points differ along one axis, and the
+test is a thin column along that axis: if the first fields are equal (`lh 0(record)` against
+`lh 6(record)`, 0x800C9D4C-0x800C9D58) the window is on the second field (+2 and +8 with a margin
+of 210) and the circle on the first and third, otherwise the window is on the first (+0 and +6)
+and the circle on the second and third; the racer position is +0x184, +0x188, +0x18C scaled by
+1/32 (+0x18C reduced by half of +0x1EC). **Only while the object phase +0x50 is 1** a racer inside
+gets `RacerFallOut(racer, 10, 0)` (0x800C9EAC and 0x800CA060) and a positional sound. The draw
+callback 0x800CA214 calls the beam drawing (module function 0x800C9880: `Sprite3DPoint` x6,
+`SpriteDraw3D` x2) only in phase 1 (0x800CA21C-0x800CA22C). Type 43 (record of 4 bytes, no payload)
+has a create that only allocates and zeroes +0x4C and +0x50.
+
+**Modules and circuits** (object counts from chunk 1 of every `.GT`; types without a module are
+listed after the table):
+
+| Module (id) | Type -> circuits | What the code does (facts) | Guess |
+|---|---|---|---|
+| 0 (35) | 28 -> RESTAURA x1 | reset and tick use random numbers; draw = `SpriteDraw3D`; create also `HeapAlloc`s a buffer | sprite particle emitter (steam or sparks) (?) |
+| 1 (36) | 30 -> RESTAURA x1 | same family (random numbers, `SpriteDraw3D`, `HeapAlloc`) | sprite particle emitter (?) |
+| 2 (37) | 26 -> none | camera matrix (`CameraMatrixSet`), `RotMatrixYXZ`, `FixDiv`; no circuit has it | unused object type |
+| 3 (38) | 34 -> FIGEIGHT x1 | moves a model instance (`InstanceSetPosition`) from a clock, `ModelSetDepthBias` at create | moving decoration (?) |
+| 4 (39) | 63 -> FLUME x1 | reset plays two sounds (`SoundPlay` x2), tick measures vectors (`VecLength`, `VecDiv`), draw calls `CameraMatrixSet` | sound / camera effect of the gutter (?) |
+| 5 (40) | 16 -> NURSERY x1 | tick: positional sound, instance move; reset: `AnimPlay` | animated decoration with sound (?) |
+| 6 (41) | 21 -> RATMAZE1 x3 | tick: instance move, reset: positional sound and random | decoration that moves and makes a sound (?) |
+| 7 (42) | 19 -> CONSOLE x1 | tick: a racer test (`0x800A2D88`), positional sound, `InstanceHide` / `InstanceShow` | marker or pickup that hides and shows (?) |
+| 8 (43) | 35 -> CROQUET x1, FROZENPO x1 | tick: `AnimPlay` x4, random numbers x7, instance hide / show and move, sounds | animated creature that wanders (?) |
+| 9 (44) | 27 -> none | 96 bytes: create (`ObjectAlloc(27, 76)`), an empty tick and a destroy | unused stub type |
+| 10 (45) | 9 -> NURSERY x1 | tick 0x800C9888: `StateMachineRequest` x4, `RacerItemEnd`, `RacerFallOut(racer, 0, 0)` (0x800CA0FC), voice 27 (0x800CA0A4), `AnimPlay` x2, moves a racer (0x80034B88) and an instance, positional sounds | carries a racer (a toy or ride) and can drop it (?) |
+| 11 (46) | 3 -> LASER x1 | tick: `FixMul` x43, `Sprite3DPoint` x8, `Sprite3DColour` x4, `CameraMatrixSet`; no racer call | light-beam or prism drawing (?) |
+| 12 (47) | 41 -> JAP x9; 45 -> JAP x1 | 41: instance hide / show, random, `VecScale`, `MarkerGet`; 45: for the racer on it (tests on racer +0x31C and on the object pointed to by +0x1D0) `RacerControlStateLow(racer, 35)` (0x800CA2C4) -> state 48, `RacerSetBraking` (0x800CA188, 0x800CA418), `RacerControlStateLow(racer, 6)` (0x800CA238, 0x800CA3D0) | 41: scattered decoration; 45: moving platform that carries a racer (?) |
+| 13 (48) | 24 -> STUDENT x8; 25 -> STUDENT x1 | 24: racer test, voice 24 (0x800C9F30), `StateMachineRequest` (0x800C9B8C), hide / show, positional sounds; 25: `RacerFallOut(racer, 0, 1)` (0x800CA55C), `CameraPresetSelect` (500 and 9), `CameraZoneGet` / `CameraZoneSetCurrent` | 24: pickups or small creatures that react to racers (?); 25: scripted camera scene that can drop a racer (?) |
+| 14 (49) | 18 -> HANDHURD x1, OPERATIN x4, STUDENT x1 | tick (random timing from the clock) puts a segment (two points of the record plus random offset, `0x80096558`) and tests every racer's distance to that segment: closer than 103 -> `RacerControlStateLow(racer, 20)` (0x800C9BF4, -> state 26), `RacerItemEnd`, `RacerStopMotion` (0x800C9C20) | short-lived spark or arc that stuns racers (state 26, the same state as DYNAMO's attacks) (?) |
+| 15 (50) | 6 -> SCALECTR x1 | tick: 8 model loads (`0x8004DF44`), instance hide / show and move, positional sounds, `0x80033C30`; no racer call | moving decoration of the scale (?) |
+| 16 (51) | 48 -> CONSOLE x1 | 27928 bytes, the largest: `PadAction` x7 (0x800CCE74, 0x800CDDEC...), `StateMachineRequest` (states 6, 7, 8: 0x800C9E20, 0x800CA058, 0x800CB404, 0x800CB5C0), `RacerFallOut` with reason 0 (0x800C9E78, 0x800CAF98) and 2 (0x800CA700, 0x800CB1E0), `RacerHideModel` / `RacerShowModel`, camera matrix, `Sprite3D*` x8, `SoundPlay` | a playable retro screen: it takes over a racer, hides its model and reads the pad (?) |
+| 17 (52) | 2 -> LASER x19; 43 -> LASER x1 | see the record layout above: type 2 `RacerFallOut(racer, 10, 0)` in a beam box while the phase is on, sprite beam; type 43: `RacerSetBraking` (0x800CA3BC) and a lookup of other objects (0x800242D8) | 2: **laser beam that knocks racers off**; 43: laser controller (?) |
+| 18 (53) | 47 -> BATHROOM x1 | `RacerEffectAttach(racer, 64)` (0x800C9A8C, 0x800CA624: the flash of effect 64, `power-ups.md`), `RacerFallOut(racer, 0, 0)` (0x800CA0A0), `RaceCameraShake`, voice 25 (0x800CA7F0, 0x800CB330), camera presets and zones, `StateMachineRequest` with state 47 (0x800CA808, 0x800CAAD8, 0x800CB348, 0x800CB618) and 6 / 8, `ParticleSpawn`, `ObjectExpire` | a scripted drain / plug-hole sequence that holds a racer in state 47 with camera shake (?) |
+| 19 (54) | 55 -> RATMAZE2 x8, BONUS1-4 x3 each; 57 -> RATMAZE2 x6, BONUS1-4 x4 each; 58 -> RATMAZE2 x2 | 55: only sets an instance position in create / reset (no tick); 57: positional sound and `0x8004DE84` in tick, `0x8004DEE4` / `0x8004DBD8` / `E_80048AE8` loads x8 in create; 58: tick with random numbers x15, hide / show, `EffectObjectRelease`, and `RacerFallOut(racer, 12, 0)` (0x800CA730) for a racer whose floor trigger code (+0x374) equals a field of the record (`lh 38(record)`, 0x800CA70C-0x800CA718) | 55: static props; 57: bonus-track markers or pickups (?); 58: floor panel that gives way under racers standing on its trigger code (fall reason 12) (?) |
+| 20 (55) | 5 -> TRAIN1 x1 | an object of N parts of 52 bytes (count at +0x108, parts at +0xEC): tick 0x800CA32C, for racers whose floor trigger code (+0x374) is 37 and near a part (< 2048): `RacerJump` (0x800CA52C); `FloorFind`, positional sounds | the moving train / carriage: bounces the racers standing on it (?) |
+| 21 (56) | 52 -> TRAIN2 x1 | tick: `StateGet`, `StateCount` x2, `MarkerForDistance`, the respawn helper 0x800A2214, positional sounds, `ModelSetDepthBias`; no event | train that crosses the track and respawns the racers it meets (?) |
+| 22 (57) | 46 -> SCAFFOLD x2 | `RacerItemEnd`, `RacerControlStateLow(racer, 35)` (0x800CA124) -> state 48, `RacerSetBraking`, `RacerControlStateLow(racer, 6)` (0x800CA228, 0x800CA524); draw uses `GameStateWord` | platform or lift that carries a racer (state 48), like module 12 type 45 (?) |
+| 23 (58) | 49 -> none | tick: positional sound, instance move; reset: `AnimPlay`; no circuit has it | unused object type |
+| 24 (59) | 56 -> FLYONBEE x1 | create uses 0x800B932C; draw = `SpriteDraw3D` x6; tick empty | sprite effect (pollen or sparks) (?) |
+| 25 (60) | 10 -> DOMESTIC x1, OPERATIN x1, LASER x1, WEBWARS x1, RESTAURA x1 (record of 20 bytes) | tick 0x800C9880: a racer entering its volume gets `RacerControlStateLow(racer, 16)` (0x800C9A6C, -> state 22), `RacerItemEnd`, animation 17; while it is inside the object moves it (matrix, `VecScale`) and reads `PadAction(9)` / `PadAction(10)` (0x800CA104, 0x800CA11C); on exit animation 8 and `RacerControlStateLow(racer, 6)` (0x800CA218) | a capturing object the racer rides and steers with two buttons (cannon, tube or similar) (?) |
+| 26 (61) | 37 -> GREENHOU x1 | random numbers, `AnimPlay` x2, `Atan2` (0x80049EC8), instance move, `ObjectFind` (0x800242D8) | wandering animated creature (?) |
+| 27 (62) | 40 -> WEBWARS x2 | same shape as module 26 | wandering animated creature (?) |
+| 28 (63) | 15 -> CONSOLE x1 | random numbers x6, `FixDiv`, instance move | moving decoration (?) |
+| 29 (64) | 33 -> JAP x2, TRAIN2 x2 | random x2, `ObjectFind`, atan2, instance move | moving decoration (?) |
+| 30 (65) | 60 -> FLYONBEE x1 | tick: `CameraMatrixSet`; draw = `SpriteDraw3D` | sprite effect (?) |
+| 31 (66) | 39 -> BATHROOM x1, WEBWARS x1 | same shape as module 26 (random, `AnimPlay`, atan2, instance move) | wandering animated creature (?) |
+
+Types with no module that occur in the 41 circuits (number of circuits): 1 (1), 7 (1), 8 (10),
+11 (10), 13 (41), 14 (2), 17 (6), 22 (1), 29 (1), 32 (4), 36 (3), 42 (1), 44 (1), 50 (17), 51 (3),
+53 (1), 54 (1), 61 (1), 62 (2), 64 (1), 65 (9), 66 (2), 67 (2). Nine of them (1, 29, 36, 50, 61,
+62, 65, 66, 67) are created by `ObjCreateKind<K>` of GAME.BIN (`helpers.md`); the others are
+records read by other code (not read). Types 26, 27 and 49 (modules 2, 9, 23) are in no
+circuit.
+
+What the racer-touching modules send, in short: events 16 (-> 22: module 25), 20 (-> 26: module
+14), 35 (-> 48: modules 12 and 22) and 6; falls with reason 0 (modules 10, 13, 16, 18), 2 (module
+16), 10 (module 17: lasers) and 12 (module 19, type 58); `RacerJump` (module 20); the other
+modules do not touch racers.
 
 ## Live state trace of the demo race (batch 27)
 

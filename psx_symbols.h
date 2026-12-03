@@ -304,7 +304,7 @@
 #define PSX_FN_CameraShake 0x80023674u
 #define func_80023674 CameraShake  /* alias */
 
-/* guessed: objects of the race through ObjTypeCallA */
+/* guessed: per-frame pass over the race objects: stores the frame time in 0x80064F6C, then calls each object's callback +0x14 (the module slot 'tick' of the circuit objects, items-triggers.md batch 34), then the instance lists; it both moves and draws */
 #define PSX_FN_ObjectsDraw 0x80023690u
 #define func_80023690 ObjectsDraw  /* alias */
 
@@ -312,13 +312,13 @@
 #define PSX_FN_E_80023870 0x80023870u
 #define func_80023870 E_80023870  /* alias */
 
-/* guessed: 21 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F5C */
-#define PSX_FN_E_80023E88 0x80023E88u
-#define func_80023E88 E_80023E88  /* alias */
+/* confirmed: (from RaceDraw 0x800A4398) calls every object's callback +0x18 (module slot 'draw': sprites) with the object as argument; walks the list at 0x80064F5C */
+#define PSX_FN_ObjectsCallDraw 0x80023E88u
+#define func_80023E88 ObjectsCallDraw  /* alias */
 
-/* guessed: 49 instructions; calls 0x8004AE44, 0x8002432C, 0x800252AC, 0x8004A5A0(a0=1); 1 call(s) through a pointer; 1 loop(s); reads 0x800702E8; writes 0x80064DD0, 0x80064DD4, 0x80064DD8, 0x80064F5C, 0x80064F60, 0x80064F64, 0x80064F68, 0x800702E0 */
-#define PSX_FN_E_80023EDC 0x80023EDCu
-#define func_80023EDC E_80023EDC  /* alias */
+/* guessed: circuit clear (from 0x80028EF8): calls every object's callback +0x1C (module slot 'destroy', default 0x8002432C) and empties the object lists 0x80064F5C / 0x80064F64 (?) */
+#define PSX_FN_ObjectsClear 0x80023EDCu
+#define func_80023EDC ObjectsClear  /* alias */
 
 /* guessed: 29 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x800252AC; 1 loop(s); writes 0x80064DD4, 0x80064F64, 0x80064F68 */
 #define PSX_FN_E_80023FA0 0x80023FA0u
@@ -356,9 +356,9 @@
 #define PSX_FN_E_8002432C 0x8002432Cu
 #define func_8002432C E_8002432C  /* alias */
 
-/* guessed: 21 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F5C */
-#define PSX_FN_E_80024368 0x80024368u
-#define func_80024368 E_80024368  /* alias */
+/* confirmed: (from RacerPlaceOnTrack 0x800A3194) calls every object's callback +0x20 (module slot 'reset': back to the start state) with the object as argument */
+#define PSX_FN_ObjectsCallReset 0x80024368u
+#define func_80024368 ObjectsCallReset  /* alias */
 
 /* guessed: 15 instructions; reads a0, a1; 1 loop(s); writes 0x80064FA8 */
 #define PSX_FN_E_800245F4 0x800245F4u
@@ -2412,7 +2412,7 @@
 #define PSX_FN_TN_80085A70 0x80085A70u
 #define func_80085A70 TN_80085A70  /* alias */
 
-/* guessed: after the DOB modules load: for each module finds its object types (ObjectTypeOfModule) and fills the per-type table 0x800BFA18 (?) */
+/* guessed: after the DOB modules load: copies the 5 callbacks of every object type (table 0x800BF9C8, 40 bytes per type, words +0..+0x10) to +0x14..+0x24; for each loaded module (mask 0x80065658) rewrites them of its types (ObjectTypeOfModule) from the link base 0x800C9878 to the module's load address, and zeroes them for modules not loaded (batch 34) */
 #define PSX_FN_ObjectModulesHook 0x80085B38u
 #define func_80085B38 ObjectModulesHook  /* alias */
 
@@ -4324,7 +4324,7 @@
 #define PSX_FN_State22Enter 0x800B1480u
 #define func_800B1480 State22Enter  /* alias */
 
-/* confirmed: control state 24 enter (racers[slot]): RacerItemEnd, f8004A5A0(a0=1), f80094794(a1=4,a2=1); racer +0x31C sets 0x680000; +0x320 sets 0x1 */
+/* confirmed: control state 24 enter (racers[slot]): RacerItemEnd, f8004A5A0(a0=1), f80094794(a1=4,a2=1); racer +0x31C sets 0x680000; +0x320 sets 0x1 Reached by event 18 from MESME attack 1 (effect 24 reaches its target) (batch 33). */
 #define PSX_FN_State24Enter 0x800B14F8u
 #define func_800B14F8 State24Enter  /* alias */
 
@@ -4332,11 +4332,11 @@
 #define PSX_FN_State25Enter 0x800B1590u
 #define func_800B1590 State25Enter  /* alias */
 
-/* confirmed: control state 26 enter: ends the power-up, plays animation (a1=40,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 26 enter: ends the power-up, plays animation (a1=40,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 20 from DYNAMO attacks 1 and 2 (effects 34, 35) and the circuit objects of type 18 (batch 33). */
 #define PSX_FN_State26Enter 0x800B1618u
 #define func_800B1618 State26Enter  /* alias */
 
-/* confirmed: control state 27 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 27 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 21 from V4 attack 1 (effect 32 hit) (batch 33). */
 #define PSX_FN_State27Enter 0x800B16A4u
 #define func_800B16A4 State27Enter  /* alias */
 
@@ -4344,11 +4344,11 @@
 #define PSX_FN_State28Enter 0x800B171Cu
 #define func_800B171C State28Enter  /* alias */
 
-/* confirmed: control state 29 enter: ends the power-up, plays animation (a1=24,a2=1,a3=25), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) */
+/* confirmed: control state 29 enter: ends the power-up, plays animation (a1=24,a2=1,a3=25), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 23 from TWISTER attack 2 (effect 37, whirlwind) (batch 33). */
 #define PSX_FN_State29Enter 0x800B17A4u
 #define func_800B17A4 State29Enter  /* alias */
 
-/* confirmed: control state 30 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=27,a2=1,a3=25), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000 */
+/* confirmed: control state 30 enter (racers[slot]): RacerItemEnd, f80038AD0, AnimPlay(a1=27,a2=1,a3=25), f80053468, f800250EC(a1=2,a2=1), f800A448C(a1=6,a2=1); racer +0x31C sets 0x1880000 Reached by event 24 from DYNAMO attack 2 (effect 35, racer reaching the centre) (batch 33). */
 #define PSX_FN_State30Enter 0x800B181Cu
 #define func_800B181C State30Enter  /* alias */
 
@@ -4372,7 +4372,7 @@
 #define PSX_FN_State31Enter 0x800B1C10u
 #define func_800B1C10 State31Enter  /* alias */
 
-/* confirmed: control state 36 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 */
+/* confirmed: control state 36 enter (racers[slot]): RacerItemEnd; racer +0x31C sets 0x1880000 Reached by event 28 from MESME attack 2 (effect 25) (batch 33). */
 #define PSX_FN_State36Enter 0x800B1D10u
 #define func_800B1D10 State36Enter  /* alias */
 
@@ -4380,35 +4380,35 @@
 #define PSX_FN_State37Enter 0x800B1D94u
 #define func_800B1D94 State37Enter  /* alias */
 
-/* confirmed: control state 38 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 38 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 29 from V4 attack 2 at level 1-2 (effect 30) (batch 33). */
 #define PSX_FN_State38Enter 0x800B1DF8u
 #define func_800B1DF8 State38Enter  /* alias */
 
-/* confirmed: control state 39 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) */
+/* confirmed: control state 39 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 30 from TWISTER attack 1 (effect 39, hit code 0x800C9880) (batch 33). */
 #define PSX_FN_State39Enter 0x800B1E68u
 #define func_800B1E68 State39Enter  /* alias */
 
-/* confirmed: control state 40 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 40 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets +0x324 bit 3 (no reader found) Reached by event 31 from ROACH attack 2 (effect 41) (batch 33). */
 #define PSX_FN_State40Enter 0x800B1ED4u
 #define func_800B1ED4 State40Enter  /* alias */
 
-/* confirmed: control state 41 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply */
+/* confirmed: control state 41 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 32 from ROACH attack 1 (effect 42) (batch 33). */
 #define PSX_FN_State41Enter 0x800B1F4Cu
 #define func_800B1F4C State41Enter  /* alias */
 
-/* confirmed: control state 42 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets steering swapped / wobbly */
+/* confirmed: control state 42 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets steering swapped / wobbly Reached by event 33 from MAW MAW attack 1 (effect 43, the grab) (batch 33). */
 #define PSX_FN_State42Enter 0x800B1FB8u
 #define func_800B1FB8 State42Enter  /* alias */
 
-/* confirmed: control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 34 from WALDO attack 1 at level 1-2 (effect 46) (batch 33). */
 #define PSX_FN_State43Enter 0x800B2030u
 #define func_800B2030 State43Enter  /* alias */
 
-/* confirmed: control state 44 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) */
+/* confirmed: control state 44 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 38 from BEATBOX attack 1 (effect 51) (batch 33). */
 #define PSX_FN_State44Enter 0x800B20A8u
 #define func_800B20A8 State44Enter  /* alias */
 
-/* confirmed: control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 39 from BEATBOX attack 2 at level 1-2 (effect 53) (batch 33). */
 #define PSX_FN_State45Enter 0x800B2114u
 #define func_800B2114 State45Enter  /* alias */
 
@@ -4432,11 +4432,11 @@
 #define PSX_FN_State55Enter 0x800B2314u
 #define func_800B2314 State55Enter  /* alias */
 
-/* confirmed: control state 46 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) */
+/* confirmed: control state 46 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 40 from PROJECT X attacks 1 and 2 at level 1-2 (effects 27, 28) (batch 33). */
 #define PSX_FN_State46Enter 0x800B2360u
 #define func_800B2360 State46Enter  /* alias */
 
-/* confirmed: control state 47 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply */
+/* confirmed: control state 47 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 41 from TOXIN attack 2 (effect 56) (batch 33). */
 #define PSX_FN_State47Enter 0x800B23D8u
 #define func_800B23D8 State47Enter  /* alias */
 
@@ -4464,11 +4464,11 @@
 #define PSX_FN_State25Exit 0x800B26E4u
 #define func_800B26E4 State25Exit  /* alias */
 
-/* confirmed: control state 26 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 26 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 34 / 35 updates and ends (batch 33). */
 #define PSX_FN_State26Exit 0x800B2768u
 #define func_800B2768 State26Exit  /* alias */
 
-/* confirmed: control state 30 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) */
+/* confirmed: control state 30 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 35's end (batch 33). */
 #define PSX_FN_State30Exit 0x800B2800u
 #define func_800B2800 State30Exit  /* alias */
 
@@ -4476,11 +4476,11 @@
 #define PSX_FN_State32Exit 0x800B288Cu
 #define func_800B288C State32Exit  /* alias */
 
-/* confirmed: control state 29 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) */
+/* confirmed: control state 29 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 38's end (batch 33). */
 #define PSX_FN_State29Exit 0x800B2918u
 #define func_800B2918 State29Exit  /* alias */
 
-/* confirmed: control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly */
+/* confirmed: control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly Left by event 6 sent by effect 24's end (batch 33). */
 #define PSX_FN_State24Exit 0x800B2998u
 #define func_800B2998 State24Exit  /* alias */
 
@@ -4488,7 +4488,7 @@
 #define PSX_FN_State28Exit 0x800B29ECu
 #define func_800B29EC State28Exit  /* alias */
 
-/* confirmed: control state 27 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 27 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 33's end (batch 33). */
 #define PSX_FN_State27Exit 0x800B2A80u
 #define func_800B2A80 State27Exit  /* alias */
 
@@ -4512,7 +4512,7 @@
 #define PSX_FN_State31Exit 0x800B2D10u
 #define func_800B2D10 State31Exit  /* alias */
 
-/* confirmed: control state 36 exit (racers[slot]): f80053388, f80053388, f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0xA */
+/* confirmed: control state 36 exit (racers[slot]): f80053388, f80053388, f80053388, AnimPlay(a2=1,a3=25), RacerSetMoveMode(a1=1,a3=25); racer +0x31C clears 0x1880000; +0x324 clears 0xA Left by event 6 sent by effect 25's end (state 36 or 37) (batch 33). */
 #define PSX_FN_State36Exit 0x800B2D9Cu
 #define func_800B2D9C State36Exit  /* alias */
 
@@ -4520,35 +4520,35 @@
 #define PSX_FN_State37Exit 0x800B2EA4u
 #define func_800B2EA4 State37Exit  /* alias */
 
-/* confirmed: control state 38 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 38 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 31's update (batch 33). */
 #define PSX_FN_State38Exit 0x800B2F30u
 #define func_800B2F30 State38Exit  /* alias */
 
-/* confirmed: control state 39 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 39 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 40's end (batch 33). */
 #define PSX_FN_State39Exit 0x800B2FC0u
 #define func_800B2FC0 State39Exit  /* alias */
 
-/* confirmed: control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 41's update and end (batch 33). */
 #define PSX_FN_State40Exit 0x800B306Cu
 #define func_800B306C State40Exit  /* alias */
 
-/* confirmed: control state 41 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply */
+/* confirmed: control state 41 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 42's end (batch 33). */
 #define PSX_FN_State41Exit 0x800B30C0u
 #define func_800B30C0 State41Exit  /* alias */
 
-/* confirmed: control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 43's end (batch 33). */
 #define PSX_FN_State42Exit 0x800B310Cu
 #define func_800B310C State42Exit  /* alias */
 
-/* confirmed: control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 47's end (batch 33). */
 #define PSX_FN_State43Exit 0x800B3184u
 #define func_800B3184 State43Exit  /* alias */
 
-/* confirmed: control state 44 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) */
+/* confirmed: control state 44 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 52's end (batch 33). */
 #define PSX_FN_State44Exit 0x800B3220u
 #define func_800B3220 State44Exit  /* alias */
 
-/* confirmed: control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 53's end (batch 33). */
 #define PSX_FN_State45Exit 0x800B32ACu
 #define func_800B32AC State45Exit  /* alias */
 
@@ -4576,11 +4576,11 @@
 #define PSX_FN_State55Exit 0x800B350Cu
 #define func_800B350C State55Exit  /* alias */
 
-/* confirmed: control state 46 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) */
+/* confirmed: control state 46 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 29's end (batch 33). */
 #define PSX_FN_State46Exit 0x800B3558u
 #define func_800B3558 State46Exit  /* alias */
 
-/* confirmed: control state 47 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply */
+/* confirmed: control state 47 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 57's end (batch 33). */
 #define PSX_FN_State47Exit 0x800B35F4u
 #define func_800B35F4 State47Exit  /* alias */
 
@@ -4740,9 +4740,9 @@
 #define PSX_FN_G_800B91AC 0x800B91ACu
 #define func_800B91AC G_800B91AC  /* alias */
 
-/* guessed: 50 instructions; 1 call(s) through a pointer; 1 loop(s); reads 0x80064F64, 0x80064F68 */
-#define PSX_FN_G_800B91F8 0x800B91F8u
-#define func_800B91F8 G_800B91F8  /* alias */
+/* confirmed: walks the circuit's chunk 1 records ({u16 type, u16 size}, pointer 0x80064F64, count +4): for each, checks type 1-67 and calls the relocated create callback of the type (0x800BF9C8 + type * 40 + 0x14) with a0 = record + 4; the callback returns the address of the next record (checked on LASER type 2 / 43); a type outside 1-67 or without a create callback executes a break instruction (debug trap) and the loop goes on */
+#define PSX_FN_ObjectsCreateFromRecords 0x800B91F8u
+#define func_800B91F8 ObjectsCreateFromRecords  /* alias */
 
 /* confirmed: (kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20) */
 #define PSX_FN_ObjectAlloc 0x800B92C0u

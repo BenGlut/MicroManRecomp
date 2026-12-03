@@ -88,8 +88,12 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 30 | Code modules linked at 0x800C9878 and moved to the heap (seen in RAM); effects 21-59 belong to the characters' modules; `mngcode.py --dis` (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
 | 31 | MAW MAW's attack module read: attack 1 grabs a racer (event 33, state 42), attack 2 stuns an area (event 36, state 49); reaction events go to the victims (`items-triggers.md`) | 1265 described, 307 understood (16.4%) |
 | 32 | `DOB_BIN.MNG` = code of circuit objects: chunk 1 of each `.GT` lists objects {u16 type 1-68, size}, the EXE table 0x800655A8 maps a type to its module (`formats/tables.md`, `items-triggers.md`) | 1266 described, 311 understood (16.6%) |
+| 33 | the special attacks of all 12 characters: each attack's entry function (record table word after the 4 levels) gives its effects; victims, events, fall reasons and the end events per effect; the reaction states are tied to their attacks (`items-triggers.md`, test `test_attack_functions`) | 1303 named, 365 understood (19.5%) |
+| 34 | circuit object modules: 5 callbacks per object type (create, reset, tick, draw, destroy) and how `ObjectModulesHook` relocates them, chunk-1 record walk, per-module circuits and behaviour (laser beams, carriers, captures, decorations) (`items-triggers.md`, `mngcode.py DOB`) | 1303 named, 368 understood (19.7%) |
+| 36 | Power-up types 0 (giant stomp (?): flattens racers, fall reason 8) and 2 (head-only form throwing a blast wave (?): fall reason 10), effects 60-67 (`power-ups.md`) | 1273 named, 342 understood |
+| 37 | Character selection: `CharacterOpen` lock test (one `slti` opens all 12), cursor, joining, VS TEAMS rules, AI opponent choice (`charsel.md`) | 1303 named, 365 understood |
 
-Thirty-two batches are done (2026-12-02). Next, by value for "Reforged": go
+Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
 `MeshDraw` per kind), and start rewriting the understood functions in C (`workflows/decompilation.md`).
 
