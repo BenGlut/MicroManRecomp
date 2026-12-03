@@ -79,7 +79,7 @@ The same item state machine `RacerItemGive(racer, kind <= 0)` 0x800B3DA4 runs fo
 ## 6. Stuck, wrong way and falls
 
 - **Stuck detector** `0x8008EDB0` 0x8008EDB0 (every racer, from `RacerAiControl` 0x8008ED84): stores a reference position +0x38C..+0x394 and two times +0x398 / +0x39C. When the racer has left the reference position by more than race settings [33] (default 81, squared in `FixMul`), the reference and timers are renewed (0x8008EE60..0x8008EEB0). Otherwise: after settings [34] ms (default 1000) without progress it **hops** (move mode 6, +0x35C = -2560, 0x8008EF08..0x8008EF50); after settings [32] ms (default 3000) it calls `RacerFallOut(racer, 0)`, which respawns it at the last good marker (0x8008EF54..0x8008EF94). Racers in state 33 or with controls locked (and not in state 33) are skipped (0x8008EEB8..0x8008EEE0). Defaults: the record 0x80065364, words 32-34 = 3000, 81, 1000.
-- **Falling off**: `RacerTrackNodeUpdate` 0x8008FBC8..0x8008FC08: on a floor grid, floating or in locomotion 1 / 8 and a cell with byte 0 bit 5 (0x20, "landing here means falling off"), `RacerFallOut(racer, 0)`, +0x31C bit 15 (falling) and a sound (`RacerSoundPlay`).
+- **Falling off**: `RacerTrackNodeUpdate` 0x8008FBC8..0x8008FC08: on a floor grid, floating or in locomotion 1 / 8 and a cell with byte 0 bit 5 (0x20, "landing here means falling off"), `RacerFallOut(racer, 0)`, +0x31C bit 15 (falling) and a sound (`RacerRumbleRaw`).
 - **Wrong-way**: no separate wrong-way test exists for the AI: it always aims at the next node (+0xD0), and the node tracker re-synchronises (section 2). The human wrong-way logic is not part of this batch (?).
 
 ## 7. Open questions

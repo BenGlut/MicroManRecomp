@@ -101,6 +101,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 42 | Pre-race loading (PRERACE state machine, modules, vehicles) and results: outcome per mode, records, race counter and bonus round, exit paths (`results-prerace.md`); the 7 vehicle models identified (bee, jet-ski, space fighter, mallet, tank...), power-ups 0 / 2 renamed giant vehicle smash / vehicle mortar (`power-ups.md`, viewer `tools/reforged/vehicle_view.py`) | 1347 named, 460 understood (24.6%) |
 | 38 | AI driving: frame order of `RacerAiControl`, racing-line aim with jitter, AI modes, speed factors and rubber band (0.9-1.2), pickup hints, when the AI fires charges, what the player level caps, stuck recovery (`ai.md`) | 1352 named, 473 understood (25.3%) |
 | 43 | Tournament (VS, first to N wins over a circuit list) and the CHALLENGE ladder: pass/fail per mode, RaceSetup per mode, win counting, bonus rounds (`tournament.md`) | 1352 named, 473 understood (25.3%) |
+| 48 | Sound engine (24 voices, banks, pitch, 3D pan, options), music (MUSIC1/2 and ENDMUSIC XA channels and when they play), per-character sound sets; correction: `RacerVoice` / `SoundPlayId` / `AudioUpdate` are the controller vibration driver, renamed `RacerRumble` / `VibrationStart` / `PadVibrationUpdate` (`sound.md`) | 1355 named, 503 understood (26.9%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,

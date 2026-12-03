@@ -206,7 +206,7 @@ rename a function in symbols.toml once its role is understood.
 | `E_800390B0` | 800390B0 | 22 instructions; reads a1, a2; calls RacerPartNode; stores a1+0x0, a1+0x4, a1+0x8 |
 | `E_80039108` | 80039108 | 12 instructions; reads a0; calls 0x80026964 |
 | `E_80039138` | 80039138 | 17 instructions; reads a0, a1, a2, a3; calls 0x80026938 |
-| `E_8003917C` | 8003917C | 34 instructions; reads a0, a1, a2; calls SoundPlayId; reads state+0x39F |
+| `E_8003917C` | 8003917C | 34 instructions; reads a0, a1, a2; calls VibrationStart; reads state+0x39F |
 | `E_8003922C` | 8003922C | 13 instructions; reads a0; calls 0x80036A48 |
 | `E_80039404` | 80039404 | 62 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a0+0x70, a0+0x66=0, a0+0x6C, a0+0x6F=255 |
 | `E_80039510` | 80039510 | 22 instructions; reads a0, a1 |
@@ -301,7 +301,7 @@ rename a function in symbols.toml once its role is understood.
 | `E_80043DCC` | 80043DCC | 76 instructions; reads a0; writes 0x80078DC4 |
 | `E_800447AC` | 800447AC | 30 instructions; calls Record16Clear; 1 loop(s); writes 0x80078DC4, 0x80078DC6, 0x80078DC7, 0x80078DD8 |
 | `E_80044840` | 80044840 | 9 instructions; reads a0, a1 |
-| `E_80044974` | 80044974 | 26 instructions; calls 0x80044840, 0x80043DCC, AudioUpdate; 1 loop(s) |
+| `E_80044974` | 80044974 | 26 instructions; calls 0x80044840, 0x80043DCC, PadVibrationUpdate; 1 loop(s) |
 | `E_800449DC` | 800449DC | 15 instructions; reads a0; calls PlayerPort |
 | `E_80044A18` | 80044A18 | 39 instructions; reads a0, a1; calls 0x8005453C(a2=1); 2 loop(s) |
 | `E_80044AB4` | 80044AB4 | 59 instructions; calls 0x80054E98, 0x800546CC(a0=16,a1=&0x80078E68), 0x80054D68(a1=&0x80071CD0), 0x80054DC8(a1=&0x80071CD0), 0x8005479C(a1=&0x80078EF0); 1 loop(s); writes 0x80078EF0, 0x80078EF1, 0x80078EF2, 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00 ... |

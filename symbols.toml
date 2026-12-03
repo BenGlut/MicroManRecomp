@@ -769,16 +769,6 @@ status = "confirmed"
 note = "(slot) first item event of the frame (0x800BDD38) -> RacerItemGive"
 
 [[func]]
-pc = 0x800B3B70
-name = "RacerVoice"
-segment = "GAME.BIN"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334"
-
-[[func]]
 pc = 0x80092EBC
 name = "RacerTriggerUpdate"
 segment = "GAME.BIN"
@@ -1281,135 +1271,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(preset, blend, position): moves the preset's target (records 0x800700B0 + 36 * preset), 300 ms for preset 6 outside VS"
-[[func]]
-pc = 0x80044F84
-name = "SoundPlay"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(bank, owner, index, group, ...): checks index, allocates a voice, retrigger flag 0x08, volume x option/10, starts it (sound.md)"
-
-[[func]]
-pc = 0x8004542C
-name = "SoundPlayAt"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "SoundPlay with a position: SoundDistancePan gives volume and balance"
-
-[[func]]
-pc = 0x8004521C
-name = "SoundDistancePan"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "distance (FixMul, Sqrt) and direction (atan2) of a sound source"
-
-[[func]]
-pc = 0x80044864
-name = "SoundPlayId"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(bank << 8 | sound, channel, pitch): used by RacerVoice"
-
-[[func]]
-pc = 0x80044BA0
-name = "SoundVoiceAlloc"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none"
-
-[[func]]
-pc = 0x80044DC0
-name = "SoundVoiceStart"
-segment = "EXE"
-subsystem = "sound"
-level = "named"
-emit = false
-status = "guessed"
-note = "sets a voice's volume and starts it (?)"
-
-[[func]]
-pc = 0x80043A74
-name = "AudioUpdate"
-segment = "EXE"
-subsystem = "sound"
-level = "named"
-emit = false
-status = "guessed"
-note = "per frame from main and GameLoop (via 0x80043EFC): volume fades 0x80078DC6/7, CD and SPU calls (?)"
-[[func]]
-pc = 0x8002C1D4
-name = "XaPlay"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md)"
-
-[[func]]
-pc = 0x8002C334
-name = "XaSetChannel"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(channel): switches channel in the XA file already playing"
-
-[[func]]
-pc = 0x8002BCFC
-name = "XaStop"
-segment = "EXE"
-subsystem = "sound"
-level = "named"
-emit = false
-status = "guessed"
-note = "stops XA playback (?)"
-
-[[func]]
-pc = 0x8002C2D8
-name = "XaIsPlaying"
-segment = "EXE"
-subsystem = "sound"
-level = "named"
-emit = false
-status = "guessed"
-note = "non-zero while an XA stream plays (?)"
-
-[[func]]
-pc = 0x800A46F8
-name = "MusicPlay"
-segment = "GAME.BIN"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9"
-
-[[func]]
-pc = 0x800A47F4
-name = "MusicPlayForCircuit"
-segment = "GAME.BIN"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "music byte of the current circuit from 0x800BE45C, then as MusicPlay"
-
 [[func]]
 pc = 0x800B497C
 name = "RacerItemEnd"
@@ -4357,16 +4218,6 @@ status = "guessed"
 note = "3 instructions; reads a0; writes 0x8006566C"
 
 [[func]]
-pc = 0x8002C148
-name = "E_8002C148"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1, a2; calls 0x8005123C; writes 0x800656A4, 0x800656A6"
-
-[[func]]
 pc = 0x8002C3BC
 name = "E_8002C3BC"
 segment = "EXE"
@@ -4405,16 +4256,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "33 instructions; reads a0, a1; 1 loop(s); reads 0x80065668; writes 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE"
-
-[[func]]
-pc = 0x8002C560
-name = "E_8002C560"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0; calls 0x800504D8(a1=4), XaStop x2, 0x80050668, 0x80050E18, 0x80050E38, 0x8002ACC8(a1=&0x80065690), 0x8002AE68(a1=&0x80065690); reads 0x80065670, 0x80065691"
 
 [[func]]
 pc = 0x8002CC6C
@@ -5247,46 +5088,6 @@ status = "guessed"
 note = "33 instructions; calls 0x800382F4; 1 loop(s); reads state+0x4, racers[]"
 
 [[func]]
-pc = 0x80039808
-name = "E_80039808"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls SoundPlayAt(a3=128,a0=&0x80068294); stores a0+0x180=-1"
-
-[[func]]
-pc = 0x80039894
-name = "E_80039894"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; reads a0; calls 0x80045F9C; stores a0+0x180=-1"
-
-[[func]]
-pc = 0x800398D4
-name = "E_800398D4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a3=128,a0=&0x80068294)"
-
-[[func]]
-pc = 0x8003992C
-name = "E_8003992C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a0=&0x80068294)"
-
-[[func]]
 pc = 0x80039988
 name = "E_80039988"
 segment = "EXE"
@@ -6027,56 +5828,6 @@ status = "guessed"
 note = "72 instructions; reads a0; calls ProgressGet(a3=2), ProgressGet, ProgressGet(a3=3); 2 loop(s); writes state+0x24"
 
 [[func]]
-pc = 0x80043DCC
-name = "E_80043DCC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a0; writes 0x80078DC4"
-
-[[func]]
-pc = 0x800447AC
-name = "E_800447AC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; calls Record16Clear; 1 loop(s); writes 0x80078DC4, 0x80078DC6, 0x80078DC7, 0x80078DD8"
-
-[[func]]
-pc = 0x80044840
-name = "E_80044840"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0, a1"
-
-[[func]]
-pc = 0x80044974
-name = "E_80044974"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "26 instructions; calls 0x80044840, 0x80043DCC, AudioUpdate; 1 loop(s)"
-
-[[func]]
-pc = 0x800449DC
-name = "E_800449DC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0; calls PlayerPort"
-
-[[func]]
 pc = 0x80044A18
 name = "E_80044A18"
 segment = "EXE"
@@ -6085,106 +5836,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "39 instructions; reads a0, a1; calls 0x8005453C(a2=1); 2 loop(s)"
-
-[[func]]
-pc = 0x80044AB4
-name = "E_80044AB4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "59 instructions; calls 0x80054E98, 0x800546CC(a0=16,a1=&0x80078E68), 0x80054D68(a1=&0x80071CD0), 0x80054DC8(a1=&0x80071CD0), 0x8005479C(a1=&0x80078EF0); 1 loop(s); writes 0x80078EF0, 0x80078EF1, 0x80078EF2, 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00 ..."
-
-[[func]]
-pc = 0x80045774
-name = "E_80045774"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "63 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1"
-
-[[func]]
-pc = 0x80045870
-name = "E_80045870"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "80 instructions; reads a0, a1, a2, a3; calls 0x80054EB8; reads 0x80078EF1"
-
-[[func]]
-pc = 0x80045B74
-name = "E_80045B74"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; calls 0x80054CDC, 0x80054B1C; 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ..."
-
-[[func]]
-pc = 0x80045C38
-name = "E_80045C38"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "62 instructions; reads a0, a1, a2; calls FixMul, 0x8005472C"
-
-[[func]]
-pc = 0x80045D30
-name = "E_80045D30"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; calls 0x8005472C; 1 loop(s); reads 0x80078F0C; writes 0x80078F0E, 0x80078F0F"
-
-[[func]]
-pc = 0x80045DE8
-name = "E_80045DE8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "63 instructions; reads a0, a1; calls 0x80054EB8; reads 0x80078EF1"
-
-[[func]]
-pc = 0x80045EE4
-name = "E_80045EE4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0; calls 0x80046624, 0x80045870; 1 loop(s); reads 0x80078EF1, 0x80078EF2, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F10; writes 0x80078EF0, 0x80078EF3"
-
-[[func]]
-pc = 0x80045F9C
-name = "E_80045F9C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0, a1; calls 0x80054EB8, 0x80054B1C(a1=1)"
-
-[[func]]
-pc = 0x80046068
-name = "E_80046068"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "94 instructions; calls 0x80045B74, CameraRelative, MatrixApply(a2=&0x800702A0), SoundDistancePan(a2=&0x80070540), 0x80054EB8; 1 loop(s); reads 0x80078EF1, 0x80078EF8, 0x80078EFA, 0x80078EFC, 0x80078F0F; writes 0x80078F00, 0x80078F02"
 
 [[func]]
 pc = 0x800461E0
@@ -6197,16 +5848,6 @@ status = "guessed"
 note = "75 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1"
 
 [[func]]
-pc = 0x8004630C
-name = "E_8004630C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; calls 0x80054EB8, 0x80054B1C(a1=1); 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ..."
-
-[[func]]
 pc = 0x800463A0
 name = "E_800463A0"
 segment = "EXE"
@@ -6215,16 +5856,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "42 instructions; reads a0, a1, a2; calls 0x80054EB8"
-
-[[func]]
-pc = 0x80046448
-name = "E_80046448"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; reads a0, a1, a2; calls 0x8005472C"
 
 [[func]]
 pc = 0x800464F8
@@ -6265,26 +5896,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "21 instructions; reads a0, a1, a2"
-
-[[func]]
-pc = 0x800466D8
-name = "E_800466D8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0; calls 0x80054CDC"
-
-[[func]]
-pc = 0x80046734
-name = "E_80046734"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0, a1, a2, a3; calls 0x80054CDC"
 
 [[func]]
 pc = 0x80046DCC
@@ -6697,16 +6308,6 @@ status = "guessed"
 note = "26 instructions; reads a0; calls RacerEffectFind(a1=67); 1 loop(s)"
 
 [[func]]
-pc = 0x80094794
-name = "G_80094794"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x8004A09C x3, SoundPlayAt(a3=1), FeatureOn(a0=10), 0x80046448; stores a0+0x3A0"
-
-[[func]]
 pc = 0x800948C4
 name = "G_800948C4"
 segment = "GAME.BIN"
@@ -7105,26 +6706,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "76 instructions; calls 0x80085790, 0x80085B38, 0x8009A93C, 0x80028C70, 0x8009C264, 0x80023598, FeatureOn(a0=8), 0x800234D4, NodePoolCreate(a0=32), 0x800488D4(a0=2,a1=1), GameStateWord(a1=512,a0=&0x800724A4), 0x80048864(a0=1), ParticlePoolCreate(a0=&0x800724A4), 0x80029AC8(a0=&0x800724A4), 0x800B91F8(a0=&0x800724A4), 0x80045EE4(a0=&state+0x3A8), 0x8009ADA4(a0=&state+0x3A8), RacerSetSpeedFactors;..."
-
-[[func]]
-pc = 0x800A48E8
-name = "G_800A48E8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a2=1); writes 0x800BE458, 0x800BE459"
-
-[[func]]
-pc = 0x800A49A4
-name = "G_800A49A4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a3=1); writes 0x800BE458, 0x800BE459"
 
 [[func]]
 pc = 0x800A565C
@@ -10017,16 +9598,6 @@ status = "guessed"
 note = "30 instructions; reads a0; calls 0x8003C570(a0=&0x80068A80,a1=&0x80088D88), 0x80048864(a0=1), StateMachineRequest(a1=-1,a3=4); reads 0x80068A98"
 
 [[func]]
-pc = 0x80088334
-name = "SC_80088334"
-segment = "SCRIPT.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; calls 0x80053540, XaPlay(a0=&0x80084B48)"
-
-[[func]]
 pc = 0x80088374
 name = "SC_80088374"
 segment = "SCRIPT.BIN"
@@ -11065,16 +10636,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default"
-
-[[func]]
-pc = 0x8003917C
-name = "RacerSoundPlay"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "SoundPlayId(id, racer voice channel +0x334 >> 8, pitch) unless flags +0x31C & 0x401 or the slot test blocks it"
 
 [[func]]
 pc = 0x80037920
@@ -12987,16 +12548,6 @@ status = "confirmed"
 note = "rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37"
 
 [[func]]
-pc = 0x8008D2C0
-name = "TrackselUnlockAnnounce"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "walks the unlock mask list at 0x8009088C against state+0x34C and shows the first pending announcement"
-
-[[func]]
 pc = 0x8008E028
 name = "TrackselInit"
 segment = "TRACKSEL.BIN"
@@ -13825,3 +13376,483 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4"
+
+[[func]]
+pc = 0x80043A74
+name = "PadVibrationUpdate"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port 0-7) was AudioUpdate: pad state read (0x80052100), vibration option bit +0x39F, sends the 2 motor bytes of the port record 0x80078DE8+16*port with 0x800544FC (PadSetAct)"
+
+[[func]]
+pc = 0x80043DCC
+name = "VibrationPowerBudget"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port) shared motor power budget 60: small motor costs 10, large motor 20 only above strength 30; -1 when it does not fit (0x80078DC4)"
+
+[[func]]
+pc = 0x80043EFC
+name = "VibrationFrame"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "per frame over the 8 ports: runs PadVibrationUpdate and rotates the motor power between pads when the budget is short (outline only)"
+
+[[func]]
+pc = 0x800447AC
+name = "VibrationInit"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the 8 port records (Record16Clear) and the budget counters 0x80078DC4 / 0x80078DC6 / 0x80078DC7"
+
+[[func]]
+pc = 0x80044840
+name = "VibrationSet"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(motors = small<<8 | large, port) writes the two motor bytes of the port record"
+
+[[func]]
+pc = 0x80044864
+name = "VibrationStart"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(motors, player, ms) was SoundPlayId: starts a rumble pulse if none runs or the new one outlasts it; end time = ms clock + ms; 0 = off"
+
+[[func]]
+pc = 0x80044974
+name = "VibrationStopAll"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "motors 0 for ports 0-7, then budget and pad update for each"
+
+[[func]]
+pc = 0x800449DC
+name = "VibrationIsOn"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) non-zero when the port record motor halfword is non-zero"
+
+[[func]]
+pc = 0x800B3B70
+name = "RacerRumble"
+segment = "GAME.BIN"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, line) was RacerVoice: human racer with the vibration bit set starts rumble line of the table 0x800BF050 (bit0 small motor, bits1-8 large strength, bits9+ ms)"
+
+[[func]]
+pc = 0x8003917C
+name = "RacerRumbleRaw"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, motors, ms) was RacerSoundPlay: same gate as RacerRumble, raw motor value and duration from the caller"
+
+[[func]]
+pc = 0x80044AB4
+name = "SoundInit"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SpuInit, SpuInitMalloc(16), clears the 24 voice records, option defaults music 10 effects 10 stereo 1 (0x80078EF0), master volume 16383"
+
+[[func]]
+pc = 0x80044BA0
+name = "SoundVoiceAlloc"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, priority, hint, spu address, flags) voice 0-23 or -1: flags 8 retrigger owner hint, 4 same owner+address, 2 same address, 1 hint on same address, else idle voice, else steal lowest priority (oldest on tie) if priority not lower"
+
+[[func]]
+pc = 0x80044DC0
+name = "SoundVoiceStart"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(descriptor, priority) start address = SPU base + entry offset, pitch = rate*4096/44100, fixed ADSR, reverb off, key on, stores start time and priority"
+
+[[func]]
+pc = 0x80044F84
+name = "SoundPlay"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(bank, owner, index, priority, voice hint, flags, volume 0-16383) volume scaled by effects option/10; flags 0x10 positional 0x20 muted 0x08 retrigger; fills the 28-byte voice record 0x80078EF8"
+
+[[func]]
+pc = 0x8004521C
+name = "SoundDistancePan"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(volume, vec, &left, &right) silent beyond 8192, linear fall-off 2048-8192, mono when stereo option 0, else gains from the sine table 0x80017CC0 by atan2 angle"
+
+[[func]]
+pc = 0x8004542C
+name = "SoundPlayAt"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SoundPlay with a position pointer (flag 0x10): level and pan from SoundDistancePan against the camera matrix 0x800702A0"
+
+[[func]]
+pc = 0x80045774
+name = "SoundVoiceSetVolumeBoth"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice, volume) same level both sides with effects option and fade; clears the muted flag"
+
+[[func]]
+pc = 0x80045870
+name = "SoundVoiceSetVolume"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice, left, right) stores the raw levels and applies effects option x fade/10 via SpuSetVoiceVolume"
+
+[[func]]
+pc = 0x800459B0
+name = "SoundVoiceMove"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice, volume, position) re-pans a positional voice from a new position"
+
+[[func]]
+pc = 0x80045B74
+name = "SoundVoiceReap"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "frees the records of voices whose SPU key status is no longer on and keys them off"
+
+[[func]]
+pc = 0x80045C38
+name = "SoundVoicePitch"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice, step 12.12 semitones) pitch shift limited to +-24 from the ratio table 0x800687D0 times the base pitch"
+
+[[func]]
+pc = 0x80045D30
+name = "SoundPitchFlush"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "applies the pending pitch step of voices flagged 0x80 (setter of the flag not found)"
+
+[[func]]
+pc = 0x80045DE8
+name = "SoundVoiceRefresh"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice) re-applies the stored raw volume with the current options"
+
+[[func]]
+pc = 0x80045EE4
+name = "SoundOptionsApply"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(&state+0x3A8) copies music / effects / stereo / ? bytes to 0x80078EF0, sets the music volume, re-applies all 24 voices if effects or stereo changed"
+
+[[func]]
+pc = 0x80045F9C
+name = "SoundStop"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice) volume 0, key off, voice record reset"
+
+[[func]]
+pc = 0x80046068
+name = "SoundFrameUpdate"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per race frame: SoundVoiceReap, then re-pans every positional voice (flag 0x10) against the camera"
+
+[[func]]
+pc = 0x80046448
+name = "SoundVoiceSetPitchRaw"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "(owner, voice, step) calls SpuSetVoicePitch (0x8005472C); used by the character sound pitch shift"
+
+[[func]]
+pc = 0x8004630C
+name = "SoundStopAll"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "loops the 24 voices: volume 0, key off, record reset (called at the end of a race and in MEMOIRS)"
+
+[[func]]
+pc = 0x80046624
+name = "MusicVolumeSet"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(0-10) CD volume = option*32767/10 on both channels via E_8002C148; mono mix when the stereo option is 0"
+
+[[func]]
+pc = 0x80046734
+name = "SoundVoiceFindPlaying"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "(bank, owner, index) looks for a voice of this owner playing this sample (retrigger test of SoundPlay flag 0x08)"
+
+[[func]]
+pc = 0x800466D8
+name = "SoundVoiceIsOn"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(voice) SPU key status of the voice is on"
+
+[[func]]
+pc = 0x8002C148
+name = "CdVolumeSet"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(left, right, mono) CD audio volume via 0x8005123C; mono = both sides (l+r)/2; keeps the pair in 0x80065AA4 / 0x80065AA6"
+
+[[func]]
+pc = 0x80039808
+name = "RacerLoopSoundStart"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, volume) SoundPlayAt(bank 0x80068294, racer, index = byte 0x80068338[racer+0x17C], priority 128, flags 0x50), voice kept in racer +0x180; negative table byte = none"
+
+[[func]]
+pc = 0x80039894
+name = "RacerLoopSoundStop"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stops the racer loop sound voice (+0x180) with SoundStop and sets it to -1"
+
+[[func]]
+pc = 0x800398D4
+name = "RacerSoundAt"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "SoundPlayAt wrapper on the racer bank 0x80068294, priority 128"
+
+[[func]]
+pc = 0x8003992C
+name = "RacerSoundAtLow"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "SoundPlayAt wrapper on the racer bank 0x80068294, priority 84"
+
+[[func]]
+pc = 0x80094794
+name = "RacerCharSound"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, index, force) plays sound index of the racer own bank (+0x370, character set (?)) at the racer, at most once per 2500 ms unless forced; feature 10 raises the pitch"
+
+[[func]]
+pc = 0x8002C1D4
+name = "XaPlay"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(path, 0, channel, loop) queues an XA task: loop 1 = type 6 restarts at end of stream, 0 = type 5 plays once"
+
+[[func]]
+pc = 0x8002C334
+name = "XaSetChannel"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(channel) CD Setfilter (command 13) with file 1 and the channel"
+
+[[func]]
+pc = 0x8002BCFC
+name = "XaStop"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stops XA: CD volume 0, Setmode restore, task state idle (3)"
+
+[[func]]
+pc = 0x8002C2D8
+name = "XaIsPlaying"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "non-zero when the XA task state is not idle and the task type is 5 or 6"
+
+[[func]]
+pc = 0x8002C560
+name = "XaSectorHandler"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "CD data handler of XA tasks: ends the stream on the end-of-channel sector and restarts it for loop type 6"
+
+[[func]]
+pc = 0x800A46F8
+name = "MusicPlay"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(file<<3 | channel) same file playing: XaSetChannel; different file: only XaStop (starts at the next call); not playing: MUSIC%lu.XA path + XaPlay loop 1; remembers 0x800BE458/9"
+
+[[func]]
+pc = 0x800A47F4
+name = "MusicPlayForCircuit"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "music byte of the current circuit (0x800BE45C + circuit) then as MusicPlay"
+
+[[func]]
+pc = 0x800A48E8
+name = "MusicPlayMusic2Ch1"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "plays MUSIC2.XA channel 1 looped; no caller found in any segment"
+
+[[func]]
+pc = 0x800A49A4
+name = "MusicPlayMusic2Ch0"
+segment = "GAME.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "plays MUSIC2.XA channel 0 looped; no caller found in any segment"
+
+[[func]]
+pc = 0x80088334
+name = "ScriptEndingMusic"
+segment = "SCRIPT.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "XaPlay ENDMUSIC.XA channel 0, once (ending)"
+
+[[func]]
+pc = 0x8008D2C0
+name = "TrackselUnlockAnnounce"
+segment = "TRACKSEL.BIN"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "unlock announcement: ENDMUSIC channel 2 loop for a new character (bits 1 2 4 8), channel 3 loop for a new circuit (bits 16-128), no XA for feature bits"

@@ -47,7 +47,7 @@ CHARACTERS = ["V4", "VORTEX", "TWISTER", "MESME", "WALDO", "PYRA", "BEATBOX", "M
 # calls whose a1 is worth showing (event, effect id, reason, voice)
 WATCH = {0x800A448C: "RacerControlStateLow", 0x800A44E8: "RacerControlState",
          0x800532A0: "StateMachineRequest", 0x800A7FB4: "RacerStun", 0x800A1150: "RacerFallOut",
-         0x800AB908: "RacerEffectAttach", 0x800B3B70: "RacerVoice"}
+         0x800AB908: "RacerEffectAttach", 0x800B3B70: "RacerRumble"}
 
 
 def modules(track1, kind):

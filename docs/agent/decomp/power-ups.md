@@ -63,7 +63,7 @@ jump table at 0x800856D8:
 |---|---|---|
 | 0 | growing: scale = (k, k, t) with t = tween current 40 -> 9216 and k = ((0.6 t)^4 / 4096^3) in 4096 units, so about 3.3 x wide and 2.25 x long at the end (?: which axis is which); when the tween ends -> state 1 | 0x800AE120-0x800AE1B0 |
 | 1 | steady: rotation (1024, 2048, 0) | 0x800AE1B8 |
-| 2 | **stomp**: rotation (-91, 2048, 0), `RaceCameraShake(0)`, `RacerVoice(racer, 34)`; point P = racer position + 262 along the heading + 49 to the side; for every other racer within 122 units of P (3-D distance, positions / 32) and inside a vertical window of the other racer's +0x1EC: `RacerFallOut(other, 8, 0)`; sound 2 at each flattened racer and sound 1 once (`E_800398D4` 0x800398D4); tween +0x98 0 -> 1024 over 150 ms; state 3 | 0x800AE1D8-0x800AE4B0, 0x800AE440 |
+| 2 | **stomp**: rotation (-91, 2048, 0), `RaceCameraShake(0)`, `RacerRumble(racer, 34)`; point P = racer position + 262 along the heading + 49 to the side; for every other racer within 122 units of P (3-D distance, positions / 32) and inside a vertical window of the other racer's +0x1EC: `RacerFallOut(other, 8, 0)`; sound 2 at each flattened racer and sound 1 once (`E_800398D4` 0x800398D4); tween +0x98 0 -> 1024 over 150 ms; state 3 | 0x800AE1D8-0x800AE4B0, 0x800AE440 |
 | 3 | recover: rotation x = tween, back to (1024, 2048, 0) when it ends -> state 1 | 0x800AE4B8-0x800AE4E4 |
 | 4 | shrinking (timer): same scale formula with the tween running 9216 -> 40 | 0x800AE4E8, 0x800B01B8 |
 
@@ -80,14 +80,14 @@ End (0x800B020C): shows parts 5, 6, 16, 17 again, `InstanceHide`, scale 40, rota
   and skips the pose and lean code for it. No speed or grip change was found for type 0.
 - Fall reason 8 -> `FallEffectStart` 0x80093AF8 attaches effect 15 (table at 0x800853C0):
   start 0x800ACD58 stops the racer (`RacerStopMotion` 0x80038AD0), releases the splash object,
-  voice 7, animation 5; update 0x800ACE2C, while the control state is 17 (respawn),
+  rumble 7, animation 5; update 0x800ACE2C, while the control state is 17 (respawn),
   scales the racer's root node matrix by (4096, 4096, 0) (0x800ACE90-0x800ACEA0): the racer is
   **flattened** along one axis. End 0x800ACEE4 restores the tint. Reason 8 = "flattened".
 
 ## Type 2, effect 20 (start 0x800B0344, update 0x800AE580, end 0x800AF530, timer 0x800B040C)
 
 Start: stores the racer, clears the sub-object (+0x108), starts tween +0xD8 0 -> 409 over 327
-ms, plays racer sound 60 (`E_8003917C` 0x8003917C = `SoundPlayId` with the racer's voice channel +0x334 >> 8, only when the racer flags +0x31C & 0x401 are clear and its slot passes a table test)
+ms, plays racer sound 60 (`E_8003917C` 0x8003917C = `VibrationStart` with the racer's voice channel +0x334 >> 8, only when the racer flags +0x31C & 0x401 are clear and its slot passes a table test)
 and starts a looped sound chosen by the locomotion state (`E_80039808` 0x80039808, channel kept in racer +0x180; stopped by 0x80039894), **locomotion = 7** (0x800B03F4, "slowed":
 velocity moves towards half the wanted velocity, `racer-physics.md`).
 

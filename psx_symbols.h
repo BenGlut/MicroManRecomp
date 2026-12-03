@@ -904,7 +904,7 @@
 #define PSX_FN_E_8002BB78 0x8002BB78u
 #define func_8002BB78 E_8002BB78  /* alias */
 
-/* guessed: stops XA playback (?) */
+/* confirmed: stops XA: CD volume 0, Setmode restore, task state idle (3) */
 #define PSX_FN_XaStop 0x8002BCFCu
 #define func_8002BCFC XaStop  /* alias */
 
@@ -932,19 +932,19 @@
 #define PSX_FN_E_8002C13C 0x8002C13Cu
 #define func_8002C13C E_8002C13C  /* alias */
 
-/* guessed: 35 instructions; reads a0, a1, a2; calls 0x8005123C; writes 0x800656A4, 0x800656A6 */
-#define PSX_FN_E_8002C148 0x8002C148u
-#define func_8002C148 E_8002C148  /* alias */
+/* confirmed: (left, right, mono) CD audio volume via 0x8005123C; mono = both sides (l+r)/2; keeps the pair in 0x80065AA4 / 0x80065AA6 */
+#define PSX_FN_CdVolumeSet 0x8002C148u
+#define func_8002C148 CdVolumeSet  /* alias */
 
-/* confirmed: (path, 0, channel, 1): opens an XA file and plays one of its 8 channels (sound.md) */
+/* confirmed: (path, 0, channel, loop) queues an XA task: loop 1 = type 6 restarts at end of stream, 0 = type 5 plays once */
 #define PSX_FN_XaPlay 0x8002C1D4u
 #define func_8002C1D4 XaPlay  /* alias */
 
-/* guessed: non-zero while an XA stream plays (?) */
+/* confirmed: non-zero when the XA task state is not idle and the task type is 5 or 6 */
 #define PSX_FN_XaIsPlaying 0x8002C2D8u
 #define func_8002C2D8 XaIsPlaying  /* alias */
 
-/* confirmed: (channel): switches channel in the XA file already playing */
+/* confirmed: (channel) CD Setfilter (command 13) with file 1 and the channel */
 #define PSX_FN_XaSetChannel 0x8002C334u
 #define func_8002C334 XaSetChannel  /* alias */
 
@@ -964,9 +964,9 @@
 #define PSX_FN_E_8002C4DC 0x8002C4DCu
 #define func_8002C4DC E_8002C4DC  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x800504D8(a1=4), XaStop x2, 0x80050668, 0x80050E18, 0x80050E38, 0x8002ACC8(a1=&0x80065690), 0x8002AE68(a1=&0x80065690); reads 0x80065670, 0x80065691 */
-#define PSX_FN_E_8002C560 0x8002C560u
-#define func_8002C560 E_8002C560  /* alias */
+/* guessed: CD data handler of XA tasks: ends the stream on the end-of-channel sector and restarts it for loop type 6 */
+#define PSX_FN_XaSectorHandler 0x8002C560u
+#define func_8002C560 XaSectorHandler  /* alias */
 
 /* confirmed: per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728) */
 #define PSX_FN_CheatCodeDetector 0x8002C634u
@@ -1528,9 +1528,9 @@
 #define PSX_FN_E_80039138 0x80039138u
 #define func_80039138 E_80039138  /* alias */
 
-/* confirmed: SoundPlayId(id, racer voice channel +0x334 >> 8, pitch) unless flags +0x31C & 0x401 or the slot test blocks it */
-#define PSX_FN_RacerSoundPlay 0x8003917Cu
-#define func_8003917C RacerSoundPlay  /* alias */
+/* confirmed: (racer, motors, ms) was RacerSoundPlay: same gate as RacerRumble, raw motor value and duration from the caller */
+#define PSX_FN_RacerRumbleRaw 0x8003917Cu
+#define func_8003917C RacerRumbleRaw  /* alias */
 
 /* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
 #define PSX_FN_RacerSetMoveMode 0x80039204u
@@ -1576,21 +1576,21 @@
 #define PSX_FN_E_80039784 0x80039784u
 #define func_80039784 E_80039784  /* alias */
 
-/* guessed: 35 instructions; reads a0, a1; calls SoundPlayAt(a3=128,a0=&0x80068294); stores a0+0x180=-1 */
-#define PSX_FN_E_80039808 0x80039808u
-#define func_80039808 E_80039808  /* alias */
+/* confirmed: (racer, volume) SoundPlayAt(bank 0x80068294, racer, index = byte 0x80068338[racer+0x17C], priority 128, flags 0x50), voice kept in racer +0x180; negative table byte = none */
+#define PSX_FN_RacerLoopSoundStart 0x80039808u
+#define func_80039808 RacerLoopSoundStart  /* alias */
 
-/* guessed: 16 instructions; reads a0; calls 0x80045F9C; stores a0+0x180=-1 */
-#define PSX_FN_E_80039894 0x80039894u
-#define func_80039894 E_80039894  /* alias */
+/* confirmed: stops the racer loop sound voice (+0x180) with SoundStop and sets it to -1 */
+#define PSX_FN_RacerLoopSoundStop 0x80039894u
+#define func_80039894 RacerLoopSoundStop  /* alias */
 
-/* guessed: 22 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a3=128,a0=&0x80068294) */
-#define PSX_FN_E_800398D4 0x800398D4u
-#define func_800398D4 E_800398D4  /* alias */
+/* guessed: SoundPlayAt wrapper on the racer bank 0x80068294, priority 128 */
+#define PSX_FN_RacerSoundAt 0x800398D4u
+#define func_800398D4 RacerSoundAt  /* alias */
 
-/* guessed: 23 instructions; reads a0, a1, a2, a3; calls SoundPlayAt(a0=&0x80068294) */
-#define PSX_FN_E_8003992C 0x8003992Cu
-#define func_8003992C E_8003992C  /* alias */
+/* guessed: SoundPlayAt wrapper on the racer bank 0x80068294, priority 84 */
+#define PSX_FN_RacerSoundAtLow 0x8003992Cu
+#define func_8003992C RacerSoundAtLow  /* alias */
 
 /* guessed: 40 instructions; reads a0; calls FeatureOn(a0=10), FixMul(a0=57); reads 0x8006828C; stores a0+0x2EC, a0+0x304 */
 #define PSX_FN_E_80039988 0x80039988u
@@ -1996,117 +1996,125 @@
 #define PSX_FN_ProfileApplyFeatures 0x800439A0u
 #define func_800439A0 ProfileApplyFeatures  /* alias */
 
-/* guessed: per frame from main and GameLoop (via 0x80043EFC): volume fades 0x80078DC6/7, CD and SPU calls (?) */
-#define PSX_FN_AudioUpdate 0x80043A74u
-#define func_80043A74 AudioUpdate  /* alias */
+/* confirmed: (port 0-7) was AudioUpdate: pad state read (0x80052100), vibration option bit +0x39F, sends the 2 motor bytes of the port record 0x80078DE8+16*port with 0x800544FC (PadSetAct) */
+#define PSX_FN_PadVibrationUpdate 0x80043A74u
+#define func_80043A74 PadVibrationUpdate  /* alias */
 
-/* guessed: 76 instructions; reads a0; writes 0x80078DC4 */
-#define PSX_FN_E_80043DCC 0x80043DCCu
-#define func_80043DCC E_80043DCC  /* alias */
+/* confirmed: (port) shared motor power budget 60: small motor costs 10, large motor 20 only above strength 30; -1 when it does not fit (0x80078DC4) */
+#define PSX_FN_VibrationPowerBudget 0x80043DCCu
+#define func_80043DCC VibrationPowerBudget  /* alias */
 
-/* guessed: 30 instructions; calls Record16Clear; 1 loop(s); writes 0x80078DC4, 0x80078DC6, 0x80078DC7, 0x80078DD8 */
-#define PSX_FN_E_800447AC 0x800447ACu
-#define func_800447AC E_800447AC  /* alias */
+/* guessed: per frame over the 8 ports: runs PadVibrationUpdate and rotates the motor power between pads when the budget is short (outline only) */
+#define PSX_FN_VibrationFrame 0x80043EFCu
+#define func_80043EFC VibrationFrame  /* alias */
+
+/* confirmed: clears the 8 port records (Record16Clear) and the budget counters 0x80078DC4 / 0x80078DC6 / 0x80078DC7 */
+#define PSX_FN_VibrationInit 0x800447ACu
+#define func_800447AC VibrationInit  /* alias */
 
 /* confirmed: (r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32} */
 #define PSX_FN_Record16Clear 0x80044824u
 #define func_80044824 Record16Clear  /* alias */
 
-/* guessed: 9 instructions; reads a0, a1 */
-#define PSX_FN_E_80044840 0x80044840u
-#define func_80044840 E_80044840  /* alias */
+/* confirmed: (motors = small<<8 | large, port) writes the two motor bytes of the port record */
+#define PSX_FN_VibrationSet 0x80044840u
+#define func_80044840 VibrationSet  /* alias */
 
-/* confirmed: (bank << 8 | sound, channel, pitch): used by RacerVoice */
-#define PSX_FN_SoundPlayId 0x80044864u
-#define func_80044864 SoundPlayId  /* alias */
+/* confirmed: (motors, player, ms) was SoundPlayId: starts a rumble pulse if none runs or the new one outlasts it; end time = ms clock + ms; 0 = off */
+#define PSX_FN_VibrationStart 0x80044864u
+#define func_80044864 VibrationStart  /* alias */
 
-/* guessed: 26 instructions; calls 0x80044840, 0x80043DCC, AudioUpdate; 1 loop(s) */
-#define PSX_FN_E_80044974 0x80044974u
-#define func_80044974 E_80044974  /* alias */
+/* confirmed: motors 0 for ports 0-7, then budget and pad update for each */
+#define PSX_FN_VibrationStopAll 0x80044974u
+#define func_80044974 VibrationStopAll  /* alias */
 
-/* guessed: 15 instructions; reads a0; calls PlayerPort */
-#define PSX_FN_E_800449DC 0x800449DCu
-#define func_800449DC E_800449DC  /* alias */
+/* confirmed: (player) non-zero when the port record motor halfword is non-zero */
+#define PSX_FN_VibrationIsOn 0x800449DCu
+#define func_800449DC VibrationIsOn  /* alias */
 
 /* guessed: 39 instructions; reads a0, a1; calls 0x8005453C(a2=1); 2 loop(s) */
 #define PSX_FN_E_80044A18 0x80044A18u
 #define func_80044A18 E_80044A18  /* alias */
 
-/* guessed: 59 instructions; calls 0x80054E98, 0x800546CC(a0=16,a1=&0x80078E68), 0x80054D68(a1=&0x80071CD0), 0x80054DC8(a1=&0x80071CD0), 0x8005479C(a1=&0x80078EF0); 1 loop(s); writes 0x80078EF0, 0x80078EF1, 0x80078EF2, 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00 ... */
-#define PSX_FN_E_80044AB4 0x80044AB4u
-#define func_80044AB4 E_80044AB4  /* alias */
+/* confirmed: SpuInit, SpuInitMalloc(16), clears the 24 voice records, option defaults music 10 effects 10 stereo 1 (0x80078EF0), master volume 16383 */
+#define PSX_FN_SoundInit 0x80044AB4u
+#define func_80044AB4 SoundInit  /* alias */
 
-/* confirmed: free SPU voice out of 24 (state 0x80078EF8 + 28 * voice), -1 when none */
+/* confirmed: (owner, priority, hint, spu address, flags) voice 0-23 or -1: flags 8 retrigger owner hint, 4 same owner+address, 2 same address, 1 hint on same address, else idle voice, else steal lowest priority (oldest on tie) if priority not lower */
 #define PSX_FN_SoundVoiceAlloc 0x80044BA0u
 #define func_80044BA0 SoundVoiceAlloc  /* alias */
 
-/* guessed: sets a voice's volume and starts it (?) */
+/* confirmed: (descriptor, priority) start address = SPU base + entry offset, pitch = rate*4096/44100, fixed ADSR, reverb off, key on, stores start time and priority */
 #define PSX_FN_SoundVoiceStart 0x80044DC0u
 #define func_80044DC0 SoundVoiceStart  /* alias */
 
-/* confirmed: (bank, owner, index, group, ...): checks index, allocates a voice, retrigger flag 0x08, volume x option/10, starts it (sound.md) */
+/* confirmed: (bank, owner, index, priority, voice hint, flags, volume 0-16383) volume scaled by effects option/10; flags 0x10 positional 0x20 muted 0x08 retrigger; fills the 28-byte voice record 0x80078EF8 */
 #define PSX_FN_SoundPlay 0x80044F84u
 #define func_80044F84 SoundPlay  /* alias */
 
-/* confirmed: distance (FixMul, Sqrt) and direction (atan2) of a sound source */
+/* confirmed: (volume, vec, &left, &right) silent beyond 8192, linear fall-off 2048-8192, mono when stereo option 0, else gains from the sine table 0x80017CC0 by atan2 angle */
 #define PSX_FN_SoundDistancePan 0x8004521Cu
 #define func_8004521C SoundDistancePan  /* alias */
 
-/* confirmed: SoundPlay with a position: SoundDistancePan gives volume and balance */
+/* confirmed: SoundPlay with a position pointer (flag 0x10): level and pan from SoundDistancePan against the camera matrix 0x800702A0 */
 #define PSX_FN_SoundPlayAt 0x8004542Cu
 #define func_8004542C SoundPlayAt  /* alias */
 
-/* guessed: 63 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1 */
-#define PSX_FN_E_80045774 0x80045774u
-#define func_80045774 E_80045774  /* alias */
+/* confirmed: (owner, voice, volume) same level both sides with effects option and fade; clears the muted flag */
+#define PSX_FN_SoundVoiceSetVolumeBoth 0x80045774u
+#define func_80045774 SoundVoiceSetVolumeBoth  /* alias */
 
-/* guessed: 80 instructions; reads a0, a1, a2, a3; calls 0x80054EB8; reads 0x80078EF1 */
-#define PSX_FN_E_80045870 0x80045870u
-#define func_80045870 E_80045870  /* alias */
+/* confirmed: (owner, voice, left, right) stores the raw levels and applies effects option x fade/10 via SpuSetVoiceVolume */
+#define PSX_FN_SoundVoiceSetVolume 0x80045870u
+#define func_80045870 SoundVoiceSetVolume  /* alias */
 
-/* guessed: 49 instructions; calls 0x80054CDC, 0x80054B1C; 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ... */
-#define PSX_FN_E_80045B74 0x80045B74u
-#define func_80045B74 E_80045B74  /* alias */
+/* confirmed: (owner, voice, volume, position) re-pans a positional voice from a new position */
+#define PSX_FN_SoundVoiceMove 0x800459B0u
+#define func_800459B0 SoundVoiceMove  /* alias */
 
-/* guessed: 62 instructions; reads a0, a1, a2; calls FixMul, 0x8005472C */
-#define PSX_FN_E_80045C38 0x80045C38u
-#define func_80045C38 E_80045C38  /* alias */
+/* confirmed: frees the records of voices whose SPU key status is no longer on and keys them off */
+#define PSX_FN_SoundVoiceReap 0x80045B74u
+#define func_80045B74 SoundVoiceReap  /* alias */
 
-/* guessed: 46 instructions; calls 0x8005472C; 1 loop(s); reads 0x80078F0C; writes 0x80078F0E, 0x80078F0F */
-#define PSX_FN_E_80045D30 0x80045D30u
-#define func_80045D30 E_80045D30  /* alias */
+/* confirmed: (owner, voice, step 12.12 semitones) pitch shift limited to +-24 from the ratio table 0x800687D0 times the base pitch */
+#define PSX_FN_SoundVoicePitch 0x80045C38u
+#define func_80045C38 SoundVoicePitch  /* alias */
 
-/* guessed: 63 instructions; reads a0, a1; calls 0x80054EB8; reads 0x80078EF1 */
-#define PSX_FN_E_80045DE8 0x80045DE8u
-#define func_80045DE8 E_80045DE8  /* alias */
+/* confirmed: applies the pending pitch step of voices flagged 0x80 (setter of the flag not found) */
+#define PSX_FN_SoundPitchFlush 0x80045D30u
+#define func_80045D30 SoundPitchFlush  /* alias */
 
-/* guessed: 46 instructions; reads a0; calls 0x80046624, 0x80045870; 1 loop(s); reads 0x80078EF1, 0x80078EF2, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F10; writes 0x80078EF0, 0x80078EF3 */
-#define PSX_FN_E_80045EE4 0x80045EE4u
-#define func_80045EE4 E_80045EE4  /* alias */
+/* confirmed: (owner, voice) re-applies the stored raw volume with the current options */
+#define PSX_FN_SoundVoiceRefresh 0x80045DE8u
+#define func_80045DE8 SoundVoiceRefresh  /* alias */
 
-/* guessed: 51 instructions; reads a0, a1; calls 0x80054EB8, 0x80054B1C(a1=1) */
-#define PSX_FN_E_80045F9C 0x80045F9Cu
-#define func_80045F9C E_80045F9C  /* alias */
+/* confirmed: (&state+0x3A8) copies music / effects / stereo / ? bytes to 0x80078EF0, sets the music volume, re-applies all 24 voices if effects or stereo changed */
+#define PSX_FN_SoundOptionsApply 0x80045EE4u
+#define func_80045EE4 SoundOptionsApply  /* alias */
 
-/* guessed: 94 instructions; calls 0x80045B74, CameraRelative, MatrixApply(a2=&0x800702A0), SoundDistancePan(a2=&0x80070540), 0x80054EB8; 1 loop(s); reads 0x80078EF1, 0x80078EF8, 0x80078EFA, 0x80078EFC, 0x80078F0F; writes 0x80078F00, 0x80078F02 */
-#define PSX_FN_E_80046068 0x80046068u
-#define func_80046068 E_80046068  /* alias */
+/* confirmed: (owner, voice) volume 0, key off, voice record reset */
+#define PSX_FN_SoundStop 0x80045F9Cu
+#define func_80045F9C SoundStop  /* alias */
+
+/* confirmed: per race frame: SoundVoiceReap, then re-pans every positional voice (flag 0x10) against the camera */
+#define PSX_FN_SoundFrameUpdate 0x80046068u
+#define func_80046068 SoundFrameUpdate  /* alias */
 
 /* guessed: 75 instructions; reads a0, a1, a2; calls 0x80054EB8; reads 0x80078EF1 */
 #define PSX_FN_E_800461E0 0x800461E0u
 #define func_800461E0 E_800461E0  /* alias */
 
-/* guessed: 37 instructions; calls 0x80054EB8, 0x80054B1C(a1=1); 1 loop(s); writes 0x80078EF8, 0x80078EFA, 0x80078EFB, 0x80078EFC, 0x80078F00, 0x80078F02, 0x80078F04, 0x80078F08 ... */
-#define PSX_FN_E_8004630C 0x8004630Cu
-#define func_8004630C E_8004630C  /* alias */
+/* guessed: loops the 24 voices: volume 0, key off, record reset (called at the end of a race and in MEMOIRS) */
+#define PSX_FN_SoundStopAll 0x8004630Cu
+#define func_8004630C SoundStopAll  /* alias */
 
 /* guessed: 42 instructions; reads a0, a1, a2; calls 0x80054EB8 */
 #define PSX_FN_E_800463A0 0x800463A0u
 #define func_800463A0 E_800463A0  /* alias */
 
-/* guessed: 44 instructions; reads a0, a1, a2; calls 0x8005472C */
-#define PSX_FN_E_80046448 0x80046448u
-#define func_80046448 E_80046448  /* alias */
+/* guessed: (owner, voice, step) calls SpuSetVoicePitch (0x8005472C); used by the character sound pitch shift */
+#define PSX_FN_SoundVoiceSetPitchRaw 0x80046448u
+#define func_80046448 SoundVoiceSetPitchRaw  /* alias */
 
 /* guessed: 46 instructions; reads a0, a1; calls 0x8005472C; 2 loop(s); reads 0x80078F10; writes 0x80078F0F */
 #define PSX_FN_E_800464F8 0x800464F8u
@@ -2116,6 +2124,10 @@
 #define PSX_FN_E_800465B0 0x800465B0u
 #define func_800465B0 E_800465B0  /* alias */
 
+/* confirmed: (0-10) CD volume = option*32767/10 on both channels via E_8002C148; mono mix when the stereo option is 0 */
+#define PSX_FN_MusicVolumeSet 0x80046624u
+#define func_80046624 MusicVolumeSet  /* alias */
+
 /* guessed: 17 instructions; calls 0x8002C148; reads state+0x3AA */
 #define PSX_FN_E_80046638 0x80046638u
 #define func_80046638 E_80046638  /* alias */
@@ -2124,13 +2136,13 @@
 #define PSX_FN_E_8004667C 0x8004667Cu
 #define func_8004667C E_8004667C  /* alias */
 
-/* guessed: 23 instructions; reads a0; calls 0x80054CDC */
-#define PSX_FN_E_800466D8 0x800466D8u
-#define func_800466D8 E_800466D8  /* alias */
+/* confirmed: (voice) SPU key status of the voice is on */
+#define PSX_FN_SoundVoiceIsOn 0x800466D8u
+#define func_800466D8 SoundVoiceIsOn  /* alias */
 
-/* guessed: 51 instructions; reads a0, a1, a2, a3; calls 0x80054CDC */
-#define PSX_FN_E_80046734 0x80046734u
-#define func_80046734 E_80046734  /* alias */
+/* guessed: (bank, owner, index) looks for a voice of this owner playing this sample (retrigger test of SoundPlay flag 0x08) */
+#define PSX_FN_SoundVoiceFindPlaying 0x80046734u
+#define func_80046734 SoundVoiceFindPlaying  /* alias */
 
 /* confirmed: (voice) -> 0x80078EF8 + 28 * voice */
 #define PSX_FN_SoundVoiceState 0x80046800u
@@ -2840,9 +2852,9 @@
 #define PSX_FN_SC_800882BC 0x800882BCu
 #define func_800882BC SC_800882BC  /* alias */
 
-/* guessed: 16 instructions; calls 0x80053540, XaPlay(a0=&0x80084B48) */
-#define PSX_FN_SC_80088334 0x80088334u
-#define func_80088334 SC_80088334  /* alias */
+/* confirmed: XaPlay ENDMUSIC.XA channel 0, once (ending) */
+#define PSX_FN_ScriptEndingMusic 0x80088334u
+#define func_80088334 ScriptEndingMusic  /* alias */
 
 /* guessed: 8 instructions; calls XaStop */
 #define PSX_FN_SC_80088374 0x80088374u
@@ -3284,7 +3296,7 @@
 #define PSX_FN_SegmentVsBox 0x8008D2BCu
 #define func_8008D2BC SegmentVsBox  /* alias */
 
-/* guessed: walks the unlock mask list at 0x8009088C against state+0x34C and shows the first pending announcement */
+/* confirmed: unlock announcement: ENDMUSIC channel 2 loop for a new character (bits 1 2 4 8), channel 3 loop for a new circuit (bits 16-128), no XA for feature bits */
 #define PSX_FN_TrackselUnlockAnnounce 0x8008D2C0u
 #define func_8008D2C0 TrackselUnlockAnnounce  /* alias */
 
@@ -3604,9 +3616,9 @@
 #define PSX_FN_RacerSplashEnd 0x80094768u
 #define func_80094768 RacerSplashEnd  /* alias */
 
-/* guessed: 76 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x8004A09C x3, SoundPlayAt(a3=1), FeatureOn(a0=10), 0x80046448; stores a0+0x3A0 */
-#define PSX_FN_G_80094794 0x80094794u
-#define func_80094794 G_80094794  /* alias */
+/* confirmed: (racer, index, force) plays sound index of the racer own bank (+0x370, character set (?)) at the racer, at most once per 2500 ms unless forced; feature 10 raises the pitch */
+#define PSX_FN_RacerCharSound 0x80094794u
+#define func_80094794 RacerCharSound  /* alias */
 
 /* guessed: 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), FixMul; 1 switch(es) through a jump table; stores a0+0x37C, a0+0x380, a0+0xEC */
 #define PSX_FN_G_800948C4 0x800948C4u
@@ -4052,7 +4064,7 @@
 #define PSX_FN_State56Exit 0x800A468Cu
 #define func_800A468C State56Exit  /* alias */
 
-/* confirmed: (code = file << 3 | channel): same file -> XaSetChannel, else MUSIC%d.XA + XaPlay; remembers 0x800BE458/9 */
+/* confirmed: (file<<3 | channel) same file playing: XaSetChannel; different file: only XaStop (starts at the next call); not playing: MUSIC%lu.XA path + XaPlay loop 1; remembers 0x800BE458/9 */
 #define PSX_FN_MusicPlay 0x800A46F8u
 #define func_800A46F8 MusicPlay  /* alias */
 
@@ -4060,17 +4072,17 @@
 #define PSX_FN_MusicStop 0x800A47D4u
 #define func_800A47D4 MusicStop  /* alias */
 
-/* confirmed: music byte of the current circuit from 0x800BE45C, then as MusicPlay */
+/* confirmed: music byte of the current circuit (0x800BE45C + circuit) then as MusicPlay */
 #define PSX_FN_MusicPlayForCircuit 0x800A47F4u
 #define func_800A47F4 MusicPlayForCircuit  /* alias */
 
-/* guessed: 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a2=1); writes 0x800BE458, 0x800BE459 */
-#define PSX_FN_G_800A48E8 0x800A48E8u
-#define func_800A48E8 G_800A48E8  /* alias */
+/* confirmed: plays MUSIC2.XA channel 1 looped; no caller found in any segment */
+#define PSX_FN_MusicPlayMusic2Ch1 0x800A48E8u
+#define func_800A48E8 MusicPlayMusic2Ch1  /* alias */
 
-/* guessed: 47 instructions; calls XaIsPlaying, XaSetChannel, XaStop, 0x8004C82C(a2=2,a1=&0x80085680), XaPlay(a3=1); writes 0x800BE458, 0x800BE459 */
-#define PSX_FN_G_800A49A4 0x800A49A4u
-#define func_800A49A4 G_800A49A4  /* alias */
+/* confirmed: plays MUSIC2.XA channel 0 looped; no caller found in any segment */
+#define PSX_FN_MusicPlayMusic2Ch0 0x800A49A4u
+#define func_800A49A4 MusicPlayMusic2Ch0  /* alias */
 
 /* guessed: 89 instructions; reads a0, a1, a2, a3 */
 #define PSX_FN_G_800A565C 0x800A565Cu
@@ -4780,9 +4792,9 @@
 #define PSX_FN_State47Exit 0x800B35F4u
 #define func_800B35F4 State47Exit  /* alias */
 
-/* confirmed: (racer, line) human racers with voice on: sound table 0x800BF050[line] on channel +0x334 */
-#define PSX_FN_RacerVoice 0x800B3B70u
-#define func_800B3B70 RacerVoice  /* alias */
+/* confirmed: (racer, line) was RacerVoice: human racer with the vibration bit set starts rumble line of the table 0x800BF050 (bit0 small motor, bits1-8 large strength, bits9+ ms) */
+#define PSX_FN_RacerRumble 0x800B3B70u
+#define func_800B3B70 RacerRumble  /* alias */
 
 /* confirmed: (n) CameraShake with entry n of the table 0x800BF0DC {u16 duration, s8, s8} */
 #define PSX_FN_RaceCameraShake 0x800B3C20u

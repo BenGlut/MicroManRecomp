@@ -73,7 +73,7 @@ written back by the item callbacks. Offsets from state:
 | +0x39C (u32) bits 0-3 | MINIMUM RACERS IN VS. MODE (text 19; widget = value - 2) | `0x8008A30C` writes it, `0x80084FC0..0x80084FD0`; read by `RaceSetup` `0x8002F368` (`lhu 924 & 0xF`) |
 | +0x39C bits 4-8 | LAPS IN VS. MODE (text 20; widget = value - 1) | `0x8008A3D0` (`& 0x1F`), `0x80084FE8..0x80084FFC` |
 | +0x39C bit 9, bit 10 | two on/off rows after those (texts 21 AUTO JUMP, 22 POWER UPS (?)) | `0x8008A49C`, `0x8008A4F4`, `0x80085014..0x80085028` |
-| +0x39F (u8) bit p | per-player toggle of screen res 77 (title text "VIBRATION"); it is **also** the byte `RacerVoice`/`RacerSoundPlay`/`AudioUpdate` test (`items-triggers.md` calls it the voice option) | `0x80089A8C` (`0x80089B2C..0x80089B3C`); `0x80085174` copies it back; conflict of names open |
+| +0x39F (u8) bit p | per-player toggle of screen res 77 (title text "VIBRATION"); it is **also** the byte `RacerRumble`/`RacerRumbleRaw`/`PadVibrationUpdate` test (`items-triggers.md` calls it the voice option) | `0x80089A8C` (`0x80089B2C..0x80089B3C`); `0x80085174` copies it back; conflict of names open |
 | +0x3A0 | analog option bit per player (`racer-physics.md`), written elsewhere | not seen in FRONTEND |
 | +0x3A4 | LANGUAGE (text 9, 5 languages) | `0x8008A168`; applied with `E_80052948`, `E_80062920` (`0x80084F9C..0x80084FA4`) |
 | +0x3A8 | MUSIC VOLUME (text 14), applied by `E_80045EE4(&state+0x3A8)` | `0x80089F64` |

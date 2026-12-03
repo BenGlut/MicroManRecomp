@@ -92,9 +92,9 @@ rename a function in symbols.toml once its role is understood.
 | `G_800A5BB4` | 800A5BB4 | 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
 | `G_800A747C` | 800A747C | 85 instructions; reads a0, a1; calls 0x8003D028 x2, FixMul(a1=4096) x2, SpriteDraw3D x2; reads 0x800BDE60 |
 | `G_800A7E48` | 800A7E48 | 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4 |
-| `G_800A7FB4` | 800A7FB4 | 79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerVoice(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28) |
+| `G_800A7FB4` | 800A7FB4 | 79 instructions; reads a0, a1; calls 0x80053360 x2, 0x80053388, RacerEffectFind(a1=63), RacerRumble(a1=23) x2, 0x800526D8, RacerControlStateLow(a1=36), RacerItemEnd, EffectSpawn(a1=63,a0=&0x800BEF28) |
 | `G_800A8764` | 800A8764 | 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 |
-| `G_800AB9A4` | 800AB9A4 | 61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
+| `G_800AB9A4` | 800AB9A4 | 61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerRumble(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... |
 | `G_800ABA98` | 800ABA98 | 29 instructions; reads a0, a1; calls 0x80053360, 0x80053388; stores a1+0x4=0 |
 | `G_800ABB0C` | 800ABB0C | 32 instructions; reads a0, a1; calls ObjectExpire x2, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6) |
 | `G_800ABB8C` | 800ABB8C | 2 instructions |
@@ -123,10 +123,10 @@ rename a function in symbols.toml once its role is understood.
 | `G_800ACB60` | 800ACB60 | 2 instructions |
 | `G_800ACB68` | 800ACB68 | 13 instructions; reads a0; calls 0x80039568(a1=-1), 0x8003922C |
 | `G_800ACB9C` | 800ACB9C | 33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13) |
-| `G_800ACC20` | 800ACC20 | 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4 |
+| `G_800ACC20` | 800ACC20 | 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerRumble(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4 |
 | `G_800ACD10` | 800ACD10 | 16 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434); stores a1+0x4=0 |
 | `G_800ACD50` | 800ACD50 | 2 instructions |
-| `G_800ACD58` | 800ACD58 | 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 |
+| `G_800ACD58` | 800ACD58 | 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerRumble(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 |
 | `G_800ACE2C` | 800ACE2C | 46 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8001A9A0; stores a1+0x4=0 |
 | `G_800ACEE4` | 800ACEE4 | 8 instructions; calls 0x8003922C |
 | `G_800ACF04` | 800ACF04 | 64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 |
