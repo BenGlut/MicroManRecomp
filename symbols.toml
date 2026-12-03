@@ -351,16 +351,6 @@ status = "confirmed"
 note = "world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8)"
 
 [[func]]
-pc = 0x8008E488
-name = "RacerRespawnFacing"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "named"
-emit = false
-status = "guessed"
-note = "uses FloorDirection when the trigger code is 31"
-
-[[func]]
 pc = 0x80093470
 name = "RacerSurfaceUpdate"
 segment = "GAME.BIN"
@@ -461,16 +451,6 @@ status = "confirmed"
 note = "same, fn+12; default 0x8002432C when no function"
 
 [[func]]
-pc = 0x8008E9EC
-name = "RacerAiControl"
-segment = "GAME.BIN"
-subsystem = "ai"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress"
-
-[[func]]
 pc = 0x800971F0
 name = "RacerMotion"
 segment = "GAME.BIN"
@@ -511,36 +491,6 @@ status = "confirmed"
 note = "(racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl"
 
 [[func]]
-pc = 0x8008E58C
-name = "RacerNearbyRacers"
-segment = "GAME.BIN"
-subsystem = "ai"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "racer-vs-racer: flags +0x31C bits 1, 25-27 per probe touched, +0x320 bit 5; random AI attack (+0x35C = -1600)"
-
-[[func]]
-pc = 0x8008E340
-name = "AiAimRacingLine"
-segment = "GAME.BIN"
-subsystem = "ai"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget"
-
-[[func]]
-pc = 0x8008E050
-name = "AiSteerToTarget"
-segment = "GAME.BIN"
-subsystem = "ai"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0)"
-
-[[func]]
 pc = 0x8008FC5C
 name = "RacerSpeedUpdate"
 segment = "GAME.BIN"
@@ -549,16 +499,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects"
-
-[[func]]
-pc = 0x8008FA38
-name = "RacerTrackNodeUpdate"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234"
 
 [[func]]
 pc = 0x800A2044
@@ -739,15 +679,6 @@ status = "confirmed"
 note = "race settings pointer = built-in default record 0x80065364"
 
 [[func]]
-pc = 0x800395A4
-name = "RacerSetSpeedFactors"
-segment = "EXE"
-subsystem = "race"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2"
-[[func]]
 pc = 0x80033320
 name = "RacerZonePushes"
 segment = "EXE"
@@ -826,16 +757,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md)"
-
-[[func]]
-pc = 0x800B3DA4
-name = "RacerItemGive"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md)"
 
 [[func]]
 pc = 0x800987EC
@@ -2795,16 +2716,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) clears +0x31C bit 6 and the model instance flag 0x10"
-
-[[func]]
-pc = 0x80033A84
-name = "ParticlePoolCreate"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "creates the pool at [0x80076630]: 100 items of 56 bytes (0x8004C3F8); returns 1 on success"
 
 [[func]]
 pc = 0x80033AB0
@@ -5036,36 +4947,6 @@ status = "guessed"
 note = "41 instructions; reads a1; stores a1+0x108, a1+0x10C, a1+0x110"
 
 [[func]]
-pc = 0x80033AD8
-name = "E_80033AD8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "6 instructions; reads a0; stores a0+0x32"
-
-[[func]]
-pc = 0x80033AF0
-name = "E_80033AF0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1, a2; calls 0x8004C56C; reads 0x80076630"
-
-[[func]]
-pc = 0x80033B7C
-name = "E_80033B7C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a0; calls 0x800335AC; 1 loop(s); reads 0x80076630"
-
-[[func]]
 pc = 0x80033C54
 name = "E_80033C54"
 segment = "EXE"
@@ -6666,26 +6547,6 @@ status = "guessed"
 note = "14 instructions; reads a0, a1; calls 0x80062C94(a0=&0x8008746C); reads 0x80063334"
 
 [[func]]
-pc = 0x8008E1C0
-name = "G_8008E1C0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "96 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x80049D54, AiSteerToTarget"
-
-[[func]]
-pc = 0x8008E864
-name = "G_8008E864"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "98 instructions; reads a0; calls 0x8004A5A0(a0=2), RacerApplyTuning(a1=4096,a2=3686); reads 0x80065358, state+0x4, state+0x38C, racers[]"
-
-[[func]]
 pc = 0x80093688
 name = "G_80093688"
 segment = "GAME.BIN"
@@ -7616,16 +7477,6 @@ status = "guessed"
 note = "32 instructions; reads a0; calls RacerEffectAttach(a1=17), ColorTweenStart(a3=500)"
 
 [[func]]
-pc = 0x800B3C60
-name = "G_800B3C60"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "39 instructions; reads a0, a1; 1 switch(es) through a jump table; stores a0+0x2A0"
-
-[[func]]
 pc = 0x800B3CFC
 name = "G_800B3CFC"
 segment = "GAME.BIN"
@@ -7656,16 +7507,6 @@ status = "guessed"
 note = "78 instructions; calls SoundPlay(a2=22,a3=1), SoundPlay(a2=23,a3=1); 1 loop(s); reads state+0x4, racers[], 0x800BDE68"
 
 [[func]]
-pc = 0x800B7068
-name = "G_800B7068"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0; calls 0x8004A09C, 0x800B3C60 x2, 0x800B4B1C x2"
-
-[[func]]
 pc = 0x800B7100
 name = "G_800B7100"
 segment = "GAME.BIN"
@@ -7674,16 +7515,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "41 instructions; reads a0, a1, a2; calls PadAction(a1=14,a2=1), PadAction(a1=15,a2=1); stores a2+0x0, a1+0x0"
-
-[[func]]
-pc = 0x800B71A4
-name = "G_800B71A4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0; 1 call(s) through a pointer; stores a0+0x2AC"
 
 [[func]]
 pc = 0x800B86C4
@@ -9246,36 +9077,6 @@ status = "guessed"
 note = "84 instructions; reads a0, a1, a2; calls 0x80087C48, 0x80087D18(a0=&0x800853F8), HeapAlloc x3, 0x80088458, 0x80062C94(a0=&0x8008760C), 0x80087D18, 0x8004DEE4, 0x8004AE44 x3; reads 0x8009A5FA; writes 0x80088498, 0x8009A5F0, 0x8009A5F4, 0x8009A5F8, 0x8009A5FB, 0x8009A5FC, 0x8009A5FF, 0x8009A600 ..."
 
 [[func]]
-pc = 0x800855F8
-name = "TN_800855F8"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a1; calls 0x800478A4(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=6,a1=1,a2=&0x8003B7E0), 0x8002F180(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=3,a1=1,a2=&0x8003B7E0), 0x80033FF0(a0=-1,a2=4096); 1 loop(s); reads state+0x4; writes state+0xC, 0x800884B9"
-
-[[func]]
-pc = 0x80085A70
-name = "TN_80085A70"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "97 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=233) x2, 0x800540D0 x2, 0x80085728, 0x80052974(a0=150), 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=156,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x800858CC, 0x80053780; reads 0x8009A610"
-
-[[func]]
-pc = 0x80085DA4
-name = "TN_80085DA4"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "86 instructions; reads a0, a1; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x80079258, 0x800884BC, 0x800884DC, 0x8009A610"
-
-[[func]]
 pc = 0x80087570
 name = "TN_80087570"
 segment = "TOURNSEL.BIN"
@@ -9336,16 +9137,6 @@ status = "guessed"
 note = "27 instructions; calls SoundPlay(a2=3,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9"
 
 [[func]]
-pc = 0x8008787C
-name = "TN_8008787C"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "54 instructions; calls SoundPlay(a2=1,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9, 0x800884AC; writes state+0x4, state+0x8, 0x800884B4, 0x800884BC, 0x800884BE"
-
-[[func]]
 pc = 0x80087954
 name = "TN_80087954"
 segment = "TOURNSEL.BIN"
@@ -9354,16 +9145,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "55 instructions; reads a0; calls 0x80085EFC, 0x80085DA4, 0x80085BF4; reads 0x80079258, 0x8007925A, 0x800884BC"
-
-[[func]]
-pc = 0x80087A30
-name = "TN_80087A30"
-segment = "TOURNSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; reads a0; calls SoundPlay(a0=&0x800884E4,a1=&0x800884CC), 0x800855F8(a1=&0x800884CC); 1 loop(s); reads state+0x4, state+0x3A9, 0x800884B9; writes 0x800884BC, 0x800884BE"
 
 [[func]]
 pc = 0x80087C48
@@ -11706,16 +11487,6 @@ status = "confirmed"
 note = "per human +0x50 = 4 if FeatureOn(2), else table 0x800687A8[char] with 2+ humans, else PlayerLevelSingle; meaning of the level in the race not read (?)"
 
 [[func]]
-pc = 0x8002E990
-name = "AiLevelFromCircuit"
-segment = "EXE"
-subsystem = "menu"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "AI records +0x50 by circuit: 28-31 -> 4, 20-27 -> 3, 12-19 -> 2, 4-11 -> 1, else 0 (0x8002E9C8..0x8002EAA0)"
-
-[[func]]
 pc = 0x8002EAD4
 name = "AvailableCharacterMask"
 segment = "EXE"
@@ -11734,16 +11505,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "AI characters: pool = humans' characters plus random ones from state +0x10 (or mask 0xA0D when state+0xC bit 3) until 5 distinct; each AI takes a random unused pool character; sets +0x34 team ids (0x8002EE64..0x8002F060)"
-
-[[func]]
-pc = 0x8002F180
-name = "RaceSetup"
-segment = "EXE"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "per mode sets racers (bits 9-12) and AI count (bits 17-20), calls AI level, pool mask, AI characters, random unique +0x4C per racer; modes 0/1 read, 2 partly, 3/4 not fully"
 
 [[func]]
 pc = 0x80035DD4
@@ -13436,16 +13197,6 @@ status = "confirmed"
 note = "per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728)"
 
 [[func]]
-pc = 0x8002FCA0
-name = "CircuitCurrent"
-segment = "EXE"
-subsystem = "menu"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "circuit index for records and files: remap table 0x80067FB8[circuit] when state+0xC bit 1 is set and mode < 4, else the circuit (table is identity today)"
-
-[[func]]
 pc = 0x800B78DC
 name = "GhostStep"
 segment = "GAME.BIN"
@@ -13696,16 +13447,6 @@ status = "confirmed"
 note = "choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race"
 
 [[func]]
-pc = 0x800C4930
-name = "BonusRoundCheck"
-segment = "RESULTS.BIN"
-subsystem = "results"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "one-player run with race counter 3: keep the mode, set mode 4 and circuit 37 + rand() % 4"
-
-[[func]]
 pc = 0x800C3794
 name = "ResultsRankPlayers"
 segment = "RESULTS.BIN"
@@ -13736,11 +13477,351 @@ status = "guessed"
 note = "draws the LIVES panel (text 50) from the lives byte state +0x16"
 
 [[func]]
-pc = 0x800432F0
-name = "PlayerFailedObjective"
-segment = "EXE"
-subsystem = "game"
+pc = 0x8008E9EC
+name = "RacerAiControl"
+segment = "GAME.BIN"
+subsystem = "ai"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "1 when the one-player objective failed: VS not first, CHALLENGE not 1st-2nd (1st on circuits 28-31), TT not under the target; forced by state +8 bit 30"
+note = "AI frame: SLOW CPUS (feature 4) quarters speed, RacerNearbyRacers, target by AI mode +0xF6 (1-6), speed factor (catch-up in modes 2-4, straight/turn factor in VS), RacerTurn, node tracker, stuck check"
+
+[[func]]
+pc = 0x8008E340
+name = "AiAimRacingLine"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "target = racing-line node +0xD0 plus jitter rand%9 from tables 0x800BDAA0/0x800BDAB4 (0 in time-trial); on floor cells with progress state 2 follows the floor direction instead"
+
+[[func]]
+pc = 0x8008E488
+name = "AiFollowFloorDirection"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "described"
+emit = false
+status = "guessed"
+note = "only caller is AiAimRacingLine: wanted heading +0xEC from the floor direction pattern of the cell and sub-cell (old name RacerRespawnFacing looks wrong (?))"
+
+[[func]]
+pc = 0x8008E050
+name = "AiSteerToTarget"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "wanted heading +0xEC = ratan2 to the target, distance +0xF8, wobble table 0x800851E8 re-rolled every second when confused, then turns heading towards it"
+
+[[func]]
+pc = 0x8008E864
+name = "AiCatchUpFactor"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "modes 2-4 rubber band: factor 4096 - d/4 clamped 3686..4915 (d = AI distance ahead of racer 0, none beyond half a lap), minus the per-AI offset, passed to RacerApplyTuning"
+
+[[func]]
+pc = 0x8008E1C0
+name = "AiChasePickup"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI mode 3: steer to the pickup of the hint record +0x3BC while it is not taken, inside its time window and charges are below the maximum; else clears the mode"
+
+[[func]]
+pc = 0x8008E58C
+name = "RacerNearbyRacers"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "contact flags per probe (+0x31C bits 25-27, bit 1, +0x320 bit 5 within 250); AI hops (+0x35C = -1600, move mode 6) with 50 percent on a touched racer whose controls are locked"
+
+[[func]]
+pc = 0x8008EDB0
+name = "RacerStuckCheck"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stuck detector: no move beyond settings[33] for settings[34] ms (1000) = hop (move mode 6, -2560); for settings[32] ms (3000) = RacerFallOut(racer, 0) respawn"
+
+[[func]]
+pc = 0x8008FA38
+name = "RacerTrackNodeUpdate"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "racing-line node tracker: cell node into +0xD4, progress state into +0xDE, resync when not a neighbour; a cell with byte 0 bit 5 (fall-off) calls RacerFallOut"
+
+[[func]]
+pc = 0x80033AF0
+name = "AiHintSpawn"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(pos, type, flags) takes a 56-byte AI hint record from the pool at 0x80076630 (position, type +0x30, flags +0x32, pickup pointer +0x34)"
+
+[[func]]
+pc = 0x80033A84
+name = "AiHintPoolCreate"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "creates the pool of 100 AI hint records of 56 bytes (called by G_800A2FB8)"
+
+[[func]]
+pc = 0x80033AD8
+name = "AiHintKill"
+segment = "EXE"
+subsystem = "ai"
+level = "described"
+emit = false
+status = "confirmed"
+note = "sets flag bit 0 of an AI hint record (called by EffectObjectRelease)"
+
+[[func]]
+pc = 0x80033B7C
+name = "AiHintsUpdate"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "for an AI racer with racer checks on: calls AiHintReact for every live hint record (from RacerNearbyRacers)"
+
+[[func]]
+pc = 0x800335AC
+name = "AiHintReact"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "reaction by hint type (table 0x80063CDC): 1 hop (-2560, mode 6), 2 AI mode 5 window, 3/4 pickup (50 percent AI mode 3 outside VS), 5 AI mode 4 follow object"
+
+[[func]]
+pc = 0x800361F4
+name = "AiOffsetsBuild"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122)"
+
+[[func]]
+pc = 0x800395A4
+name = "RacerSetSpeedFactors"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "player factor 0x80065D78[slot]: 4096 for humans and for AI outside CHALLENGE, settings[35] (+409 with ULTIMATE AI) for AI in CHALLENGE; then AiOffsetsBuild"
+
+[[func]]
+pc = 0x8002E990
+name = "AiLevelFromCircuit"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "player record +0x50 of AI players from the circuit: 28-31 = 4, 20-27 = 3, 12-19 = 2, 4-11 = 1, else 0; the level caps the charge attack level (RacerChargeLevelCap)"
+
+[[func]]
+pc = 0x800B3C60
+name = "RacerChargeLevelCap"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, variant) charge level +0x2A0 bits 8-10 = charges, capped by the player level +0x50: variant 0 caps {2,3,3,4,4}, variant 1 {2,2,3,3,4} for levels 0-4"
+
+[[func]]
+pc = 0x800B7068
+name = "AiPickAttackVariant"
+segment = "GAME.BIN"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI picks the attack variant with rand()&1, applies the level cap and tries G_800B4B1C, then the other variant if it fails"
+
+[[func]]
+pc = 0x800B71A4
+name = "AttackModuleGate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "asks the character attack module (+0x2B0 callback) whether the attack may fire and keeps the answer in +0x2AC"
+
+[[func]]
+pc = 0x800B4C54
+name = "AttackAreaHasTargets"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, radius, height, half-angle, mask) tells whether any racer is inside an attack area; used by the AI fire decision"
+
+[[func]]
+pc = 0x800B3DA4
+name = "RacerItemGive"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "item state machine; AI racers fire with 1/8 chance per tick when somebody is in the attack area, else a rising chance with time held, 300 ms minimum interval, then AttackStart clears the AI mode"
+
+[[func]]
+pc = 0x80029B64
+name = "AiHintsFromPickups"
+segment = "EXE"
+subsystem = "ai"
+level = "described"
+emit = false
+status = "guessed"
+note = "loop inside RaceTuningDefault range: one AI hint record per pickup (type 3 for kinds 1,4,6,12,14,16,18,20, type 4 for the others)"
+
+[[func]]
+pc = 0x800855F8
+name = "TournselExit"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "leave TOURNSEL: a player whose wins +0x4D equals state +4 bits 28-31 ends the tournament (overlay 1 FRONTEND), else RaceSetup and overlay 3 PRERACE for the next race"
+
+[[func]]
+pc = 0x8008787C
+name = "TournselStart"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm on the wins screen: track counter (state +8 low nibble) = 1 and race circuit = list[0] (state +0x33A)"
+
+[[func]]
+pc = 0x80087A30
+name = "TournselContinue"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm on the progress screen: looks for a player with wins equal to the target; winner or flag 0x800884B9 leads to TournselExit, else scrolls the panel"
+
+[[func]]
+pc = 0x80086138
+name = "TournselWinsRow"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "row callback: state +4 bits 28-31 = row value + 2 (wins needed) and draws FIRST TO %d WINS (text 56)"
+
+[[func]]
+pc = 0x80085DA4
+name = "TournselInit"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "builds both TOURNSEL screens; the tail advances the track counter (wraps to 1 past the list) and writes list[counter-1] as the race circuit"
+
+[[func]]
+pc = 0x80085A70
+name = "TournselButtonDraw"
+segment = "TOURNSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "draws a CONFIRM (233) or QUIT (150) / CHANGE CHARACTER (156) button box"
+
+[[func]]
+pc = 0x8002F180
+name = "RaceSetup"
+segment = "EXE"
+subsystem = "race"
+level = "described"
+emit = false
+status = "confirmed"
+note = "sets racers (+4 bits 9-12), AI (17-20) and laps (21-24) per mode (CHALLENGE one human: 5 racers, 4 AI, 3 laps; bonus: 1 racer), then AiLevelFromCircuit, AvailableCharacterMask, RacersAssignCharacters"
+
+[[func]]
+pc = 0x800432F0
+name = "PlayerFailedObjective"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-player pass test: VS rank 0; CHALLENGE rank <= 1 (rank 0 on circuits 28-31); TT best below state +0x20 target; teams and bonus never fail; state +8 bit 30 forces failure"
+
+[[func]]
+pc = 0x8002FCA0
+name = "CircuitCurrent"
+segment = "EXE"
+subsystem = "race"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race circuit = state bits 0-5, replaced by remap table 0x80067FB8 (identity) when state +0xC bit 1 is set, circuit < 41 and mode < 4"
+
+[[func]]
+pc = 0x800B7F08
+name = "GhostInit"
+segment = "GAME.BIN"
+subsystem = "race"
+level = "described"
+emit = false
+status = "guessed"
+note = "writes state +0x20, the time-trial target used by PlayerFailedObjective, from the ghost data"
+
+[[func]]
+pc = 0x800C4554
+name = "ResultsCountWins"
+segment = "RESULTS.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "part of ResultsDecide: rank-0 players (flag table 0x800C52B8) get wins +0x4D + 1; one-player pass on circuits below 28 or 32 adds 1 to the bonus counter +0x14"
+
+[[func]]
+pc = 0x800C4930
+name = "BonusRoundCheck"
+segment = "RESULTS.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4"

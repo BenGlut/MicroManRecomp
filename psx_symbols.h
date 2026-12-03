@@ -800,6 +800,10 @@
 #define PSX_FN_RaceTuningDefault 0x800299F8u
 #define func_800299F8 RaceTuningDefault  /* alias */
 
+/* guessed: loop inside RaceTuningDefault range: one AI hint record per pickup (type 3 for kinds 1,4,6,12,14,16,18,20, type 4 for the others) */
+#define PSX_FN_AiHintsFromPickups 0x80029B64u
+#define func_80029B64 AiHintsFromPickups  /* alias */
+
 /* confirmed: pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md) */
 #define PSX_FN_RacerPickupCheck 0x80029D48u
 #define func_80029D48 RacerPickupCheck  /* alias */
@@ -1104,7 +1108,7 @@
 #define PSX_FN_E_8002E988 0x8002E988u
 #define func_8002E988 E_8002E988  /* alias */
 
-/* confirmed: AI records +0x50 by circuit: 28-31 -> 4, 20-27 -> 3, 12-19 -> 2, 4-11 -> 1, else 0 (0x8002E9C8..0x8002EAA0) */
+/* confirmed: player record +0x50 of AI players from the circuit: 28-31 = 4, 20-27 = 3, 12-19 = 2, 4-11 = 1, else 0; the level caps the charge attack level (RacerChargeLevelCap) */
 #define PSX_FN_AiLevelFromCircuit 0x8002E990u
 #define func_8002E990 AiLevelFromCircuit  /* alias */
 
@@ -1124,7 +1128,7 @@
 #define PSX_FN_E_8002F0A8 0x8002F0A8u
 #define func_8002F0A8 E_8002F0A8  /* alias */
 
-/* confirmed: per mode sets racers (bits 9-12) and AI count (bits 17-20), calls AI level, pool mask, AI characters, random unique +0x4C per racer; modes 0/1 read, 2 partly, 3/4 not fully */
+/* confirmed: sets racers (+4 bits 9-12), AI (17-20) and laps (21-24) per mode (CHALLENGE one human: 5 racers, 4 AI, 3 laps; bonus: 1 racer), then AiLevelFromCircuit, AvailableCharacterMask, RacersAssignCharacters */
 #define PSX_FN_RaceSetup 0x8002F180u
 #define func_8002F180 RaceSetup  /* alias */
 
@@ -1140,7 +1144,7 @@
 #define PSX_FN_E_8002FC28 0x8002FC28u
 #define func_8002FC28 E_8002FC28  /* alias */
 
-/* confirmed: circuit index for records and files: remap table 0x80067FB8[circuit] when state+0xC bit 1 is set and mode < 4, else the circuit (table is identity today) */
+/* confirmed: race circuit = state bits 0-5, replaced by remap table 0x80067FB8 (identity) when state +0xC bit 1 is set, circuit < 41 and mode < 4 */
 #define PSX_FN_CircuitCurrent 0x8002FCA0u
 #define func_8002FCA0 CircuitCurrent  /* alias */
 
@@ -1368,25 +1372,29 @@
 #define PSX_FN_RacerAddExternalPush 0x8003356Cu
 #define func_8003356C RacerAddExternalPush  /* alias */
 
-/* guessed: creates the pool at [0x80076630]: 100 items of 56 bytes (0x8004C3F8); returns 1 on success */
-#define PSX_FN_ParticlePoolCreate 0x80033A84u
-#define func_80033A84 ParticlePoolCreate  /* alias */
+/* confirmed: reaction by hint type (table 0x80063CDC): 1 hop (-2560, mode 6), 2 AI mode 5 window, 3/4 pickup (50 percent AI mode 3 outside VS), 5 AI mode 4 follow object */
+#define PSX_FN_AiHintReact 0x800335ACu
+#define func_800335AC AiHintReact  /* alias */
+
+/* confirmed: creates the pool of 100 AI hint records of 56 bytes (called by G_800A2FB8) */
+#define PSX_FN_AiHintPoolCreate 0x80033A84u
+#define func_80033A84 AiHintPoolCreate  /* alias */
 
 /* guessed: frees the pool at [0x80076630] (0x8004C47C) */
 #define PSX_FN_ParticlePoolFree 0x80033AB0u
 #define func_80033AB0 ParticlePoolFree  /* alias */
 
-/* guessed: 6 instructions; reads a0; stores a0+0x32 */
-#define PSX_FN_E_80033AD8 0x80033AD8u
-#define func_80033AD8 E_80033AD8  /* alias */
+/* confirmed: sets flag bit 0 of an AI hint record (called by EffectObjectRelease) */
+#define PSX_FN_AiHintKill 0x80033AD8u
+#define func_80033AD8 AiHintKill  /* alias */
 
-/* guessed: 35 instructions; reads a0, a1, a2; calls 0x8004C56C; reads 0x80076630 */
-#define PSX_FN_E_80033AF0 0x80033AF0u
-#define func_80033AF0 E_80033AF0  /* alias */
+/* confirmed: (pos, type, flags) takes a 56-byte AI hint record from the pool at 0x80076630 (position, type +0x30, flags +0x32, pickup pointer +0x34) */
+#define PSX_FN_AiHintSpawn 0x80033AF0u
+#define func_80033AF0 AiHintSpawn  /* alias */
 
-/* guessed: 45 instructions; reads a0; calls 0x800335AC; 1 loop(s); reads 0x80076630 */
-#define PSX_FN_E_80033B7C 0x80033B7Cu
-#define func_80033B7C E_80033B7C  /* alias */
+/* confirmed: for an AI racer with racer checks on: calls AiHintReact for every live hint record (from RacerNearbyRacers) */
+#define PSX_FN_AiHintsUpdate 0x80033B7Cu
+#define func_80033B7C AiHintsUpdate  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_E_80033C54 0x80033C54u
@@ -1419,6 +1427,10 @@
 /* confirmed: per racer slot: character = record +0x24 (0 for the Time-Trial ghost), descriptor +0x18 = slot<<8 | char, calls racer create (0x80035E88, 0x80035FF0, 0x80036024) */
 #define PSX_FN_RacersCreate 0x80035DD4u
 #define func_80035DD4 RacersCreate  /* alias */
+
+/* confirmed: builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122) */
+#define PSX_FN_AiOffsetsBuild 0x800361F4u
+#define func_800361F4 AiOffsetsBuild  /* alias */
 
 /* guessed: 79 instructions; reads a0; calls RacingNodeAt, CellRacingNode, RacingNodeIndex, CellProgressState, NodeGet, 0x80037774(a0=1) */
 #define PSX_FN_E_80036580 0x80036580u
@@ -1544,7 +1556,7 @@
 #define PSX_FN_RacerSetShading 0x80039568u
 #define func_80039568 RacerSetShading  /* alias */
 
-/* confirmed: (aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2 */
+/* confirmed: player factor 0x80065D78[slot]: 4096 for humans and for AI outside CHALLENGE, settings[35] (+409 with ULTIMATE AI) for AI in CHALLENGE; then AiOffsetsBuild */
 #define PSX_FN_RacerSetSpeedFactors 0x800395A4u
 #define func_800395A4 RacerSetSpeedFactors  /* alias */
 
@@ -1960,7 +1972,7 @@
 #define PSX_FN_CircuitOpen 0x800430E0u
 #define func_800430E0 CircuitOpen  /* alias */
 
-/* confirmed: 1 when the one-player objective failed: VS not first, CHALLENGE not 1st-2nd (1st on circuits 28-31), TT not under the target; forced by state +8 bit 30 */
+/* confirmed: one-player pass test: VS rank 0; CHALLENGE rank <= 1 (rank 0 on circuits 28-31); TT best below state +0x20 target; teams and bonus never fail; state +8 bit 30 forces failure */
 #define PSX_FN_PlayerFailedObjective 0x800432F0u
 #define func_800432F0 PlayerFailedObjective  /* alias */
 
@@ -2424,9 +2436,9 @@
 #define PSX_FN_IN_800855C4 0x800855C4u
 #define func_800855C4 IN_800855C4  /* alias */
 
-/* guessed: 76 instructions; reads a1; calls 0x800478A4(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=6,a1=1,a2=&0x8003B7E0), 0x8002F180(a0=1,a2=&0x8003B7E0), 0x800478A4(a0=3,a1=1,a2=&0x8003B7E0), 0x80033FF0(a0=-1,a2=4096); 1 loop(s); reads state+0x4; writes state+0xC, 0x800884B9 */
-#define PSX_FN_TN_800855F8 0x800855F8u
-#define func_800855F8 TN_800855F8  /* alias */
+/* confirmed: leave TOURNSEL: a player whose wins +0x4D equals state +4 bits 28-31 ends the tournament (overlay 1 FRONTEND), else RaceSetup and overlay 3 PRERACE for the next race */
+#define PSX_FN_TournselExit 0x800855F8u
+#define func_800855F8 TournselExit  /* alias */
 
 /* guessed: 15 instructions; reads a0, a1; calls 0x80060988(a0=1,a2=-1); reads 0x80086214 */
 #define PSX_FN_IN_80085604 0x80085604u
@@ -2472,9 +2484,9 @@
 #define PSX_FN_CS_800859DC 0x800859DCu
 #define func_800859DC CS_800859DC  /* alias */
 
-/* guessed: 97 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=233) x2, 0x800540D0 x2, 0x80085728, 0x80052974(a0=150), 0x8004A080, 0x8005437C(a1=&0x80084B48), 0x80052974(a0=156,a1=&0x80089690), 0x8005437C(a1=&0x80089690), 0x800858CC, 0x80053780; reads 0x8009A610 */
-#define PSX_FN_TN_80085A70 0x80085A70u
-#define func_80085A70 TN_80085A70  /* alias */
+/* guessed: draws a CONFIRM (233) or QUIT (150) / CHANGE CHARACTER (156) button box */
+#define PSX_FN_TournselButtonDraw 0x80085A70u
+#define func_80085A70 TournselButtonDraw  /* alias */
 
 /* guessed: after the DOB modules load: copies the 5 callbacks of every object type (table 0x800BF9C8, 40 bytes per type, words +0..+0x10) to +0x14..+0x24; for each loaded module (mask 0x80065658) rewrites them of its types (ObjectTypeOfModule) from the link base 0x800C9878 to the module's load address, and zeroes them for modules not loaded (batch 34) */
 #define PSX_FN_ObjectModulesHook 0x80085B38u
@@ -2492,9 +2504,9 @@
 #define PSX_FN_IN_80085D5C 0x80085D5Cu
 #define func_80085D5C IN_80085D5C  /* alias */
 
-/* guessed: 86 instructions; reads a0, a1; calls 0x80053780, 0x800540D0, 0x800519D4, 0x80051ED0 x2; reads 0x80079258, 0x800884BC, 0x800884DC, 0x8009A610 */
-#define PSX_FN_TN_80085DA4 0x80085DA4u
-#define func_80085DA4 TN_80085DA4  /* alias */
+/* confirmed: builds both TOURNSEL screens; the tail advances the track counter (wraps to 1 past the list) and writes list[counter-1] as the race circuit */
+#define PSX_FN_TournselInit 0x80085DA4u
+#define func_80085DA4 TournselInit  /* alias */
 
 /* guessed: 8 instructions; calls 0x80085FC0 */
 #define PSX_FN_IN_80085DD8 0x80085DD8u
@@ -2547,6 +2559,10 @@
 /* guessed: 37 instructions; calls 0x8008618C(a0=&0x80084D4C); 1 loop(s); reads 0x80088424 */
 #define PSX_FN_IN_800860E0 0x800860E0u
 #define func_800860E0 IN_800860E0  /* alias */
+
+/* confirmed: row callback: state +4 bits 28-31 = row value + 2 (wins needed) and draws FIRST TO %d WINS (text 56) */
+#define PSX_FN_TournselWinsRow 0x80086138u
+#define func_80086138 TournselWinsRow  /* alias */
 
 /* confirmed: state 11 draw pass: first racer calls 0x800A3C30 (GO banner overlay) */
 #define PSX_FN_State11Update 0x80086240u
@@ -2676,9 +2692,9 @@
 #define PSX_FN_GridSideCircuitDraw 0x8008783Cu
 #define func_8008783C GridSideCircuitDraw  /* alias */
 
-/* guessed: 54 instructions; calls SoundPlay(a2=1,a0=&0x800884E4,a1=&0x800884CC); reads state+0x3A9, 0x800884AC; writes state+0x4, state+0x8, 0x800884B4, 0x800884BC, 0x800884BE */
-#define PSX_FN_TN_8008787C 0x8008787Cu
-#define func_8008787C TN_8008787C  /* alias */
+/* confirmed: confirm on the wins screen: track counter (state +8 low nibble) = 1 and race circuit = list[0] (state +0x33A) */
+#define PSX_FN_TournselStart 0x8008787Cu
+#define func_8008787C TournselStart  /* alias */
 
 /* guessed: 55 instructions; reads a0; calls 0x80085EFC, 0x80085DA4, 0x80085BF4; reads 0x80079258, 0x8007925A, 0x800884BC */
 #define PSX_FN_TN_80087954 0x80087954u
@@ -2692,9 +2708,9 @@
 #define PSX_FN_SC_80087A18 0x80087A18u
 #define func_80087A18 SC_80087A18  /* alias */
 
-/* guessed: 74 instructions; reads a0; calls SoundPlay(a0=&0x800884E4,a1=&0x800884CC), 0x800855F8(a1=&0x800884CC); 1 loop(s); reads state+0x4, state+0x3A9, 0x800884B9; writes 0x800884BC, 0x800884BE */
-#define PSX_FN_TN_80087A30 0x80087A30u
-#define func_80087A30 TN_80087A30  /* alias */
+/* confirmed: confirm on the progress screen: looks for a player with wins equal to the target; winner or flag 0x800884B9 leads to TournselExit, else scrolls the panel */
+#define PSX_FN_TournselContinue 0x80087A30u
+#define func_80087A30 TournselContinue  /* alias */
 
 /* confirmed: per-player state machine on scene A: state 0 confirm (0x4000) -> 2 (or 4 in Time-Trial), cancel (0x1000) -> 3, counts ready when state 2 (0x80087FE8) */
 #define PSX_FN_CharselUpdateCharPlayer 0x80087B08u
@@ -3308,7 +3324,7 @@
 #define PSX_FN_TrackselInit 0x8008E028u
 #define func_8008E028 TrackselInit  /* alias */
 
-/* confirmed: wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0) */
+/* confirmed: wanted heading +0xEC = ratan2 to the target, distance +0xF8, wobble table 0x800851E8 re-rolled every second when confused, then turns heading towards it */
 #define PSX_FN_AiSteerToTarget 0x8008E050u
 #define func_8008E050 AiSteerToTarget  /* alias */
 
@@ -3316,31 +3332,31 @@
 #define PSX_FN_FE_8008E120 0x8008E120u
 #define func_8008E120 FE_8008E120  /* alias */
 
-/* guessed: 96 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x80049D54, AiSteerToTarget */
-#define PSX_FN_G_8008E1C0 0x8008E1C0u
-#define func_8008E1C0 G_8008E1C0  /* alias */
+/* confirmed: AI mode 3: steer to the pickup of the hint record +0x3BC while it is not taken, inside its time window and charges are below the maximum; else clears the mode */
+#define PSX_FN_AiChasePickup 0x8008E1C0u
+#define func_8008E1C0 AiChasePickup  /* alias */
 
 /* confirmed: feeds pads per scene, removes players whose pad status is 2, exits to FRONTEND if teams invalid or no humans (0x8008E7A0..0x8008E8E0) */
 #define PSX_FN_TrackselUpdate 0x8008E248u
 #define func_8008E248 TrackselUpdate  /* alias */
 
-/* confirmed: target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget */
+/* confirmed: target = racing-line node +0xD0 plus jitter rand%9 from tables 0x800BDAA0/0x800BDAB4 (0 in time-trial); on floor cells with progress state 2 follows the floor direction instead */
 #define PSX_FN_AiAimRacingLine 0x8008E340u
 #define func_8008E340 AiAimRacingLine  /* alias */
 
-/* guessed: uses FloorDirection when the trigger code is 31 */
-#define PSX_FN_RacerRespawnFacing 0x8008E488u
-#define func_8008E488 RacerRespawnFacing  /* alias */
+/* guessed: only caller is AiAimRacingLine: wanted heading +0xEC from the floor direction pattern of the cell and sub-cell (old name RacerRespawnFacing looks wrong (?)) */
+#define PSX_FN_AiFollowFloorDirection 0x8008E488u
+#define func_8008E488 AiFollowFloorDirection  /* alias */
 
-/* confirmed: racer-vs-racer: flags +0x31C bits 1, 25-27 per probe touched, +0x320 bit 5; random AI attack (+0x35C = -1600) */
+/* confirmed: contact flags per probe (+0x31C bits 25-27, bit 1, +0x320 bit 5 within 250); AI hops (+0x35C = -1600, move mode 6) with 50 percent on a touched racer whose controls are locked */
 #define PSX_FN_RacerNearbyRacers 0x8008E58Cu
 #define func_8008E58C RacerNearbyRacers  /* alias */
 
-/* guessed: 98 instructions; reads a0; calls 0x8004A5A0(a0=2), RacerApplyTuning(a1=4096,a2=3686); reads 0x80065358, state+0x4, state+0x38C, racers[] */
-#define PSX_FN_G_8008E864 0x8008E864u
-#define func_8008E864 G_8008E864  /* alias */
+/* confirmed: modes 2-4 rubber band: factor 4096 - d/4 clamped 3686..4915 (d = AI distance ahead of racer 0, none beyond half a lap), minus the per-AI offset, passed to RacerApplyTuning */
+#define PSX_FN_AiCatchUpFactor 0x8008E864u
+#define func_8008E864 AiCatchUpFactor  /* alias */
 
-/* confirmed: AI branch (racer +0x31C bit 0): nearby racers, target by AI mode +0xF6 (1-6, mode 6 calls +0x3C4), speed, animation, heading, progress */
+/* confirmed: AI frame: SLOW CPUS (feature 4) quarters speed, RacerNearbyRacers, target by AI mode +0xF6 (1-6), speed factor (catch-up in modes 2-4, straight/turn factor in VS), RacerTurn, node tracker, stuck check */
 #define PSX_FN_RacerAiControl 0x8008E9ECu
 #define func_8008E9EC RacerAiControl  /* alias */
 
@@ -3359,6 +3375,10 @@
 /* guessed: 27 instructions; calls SoundPlay(a2=3,a0=&0x80090880,a1=&0x80090868); reads state+0x3A9 */
 #define PSX_FN_TS_8008ED04 0x8008ED04u
 #define func_8008ED04 TS_8008ED04  /* alias */
+
+/* confirmed: stuck detector: no move beyond settings[33] for settings[34] ms (1000) = hop (move mode 6, -2560); for settings[32] ms (3000) = RacerFallOut(racer, 0) respawn */
+#define PSX_FN_RacerStuckCheck 0x8008EDB0u
+#define func_8008EDB0 RacerStuckCheck  /* alias */
 
 /* confirmed: heading +0x13E: human left/right (actions 7/8) or analog (5), max turn FixMul(+0x13C, dt); AI turns towards +0xEC and brakes into sharp turns; moving floor; slope slide (racer-physics.md) */
 #define PSX_FN_RacerTurn 0x8008EFB0u
@@ -3400,7 +3420,7 @@
 #define PSX_FN_TS_8008FA1C 0x8008FA1Cu
 #define func_8008FA1C TS_8008FA1C  /* alias */
 
-/* confirmed: racing-line nodes from the floor cell, wrong-node reset 0x800396D8, fall-off (cell flag 0x20 -> +0x31C 0x8000), best distance +0x234 */
+/* confirmed: racing-line node tracker: cell node into +0xD4, progress state into +0xDE, resync when not a neighbour; a cell with byte 0 bit 5 (fall-off) calls RacerFallOut */
 #define PSX_FN_RacerTrackNodeUpdate 0x8008FA38u
 #define func_8008FA38 RacerTrackNodeUpdate  /* alias */
 
@@ -4768,15 +4788,15 @@
 #define PSX_FN_RaceCameraShake 0x800B3C20u
 #define func_800B3C20 RaceCameraShake  /* alias */
 
-/* guessed: 39 instructions; reads a0, a1; 1 switch(es) through a jump table; stores a0+0x2A0 */
-#define PSX_FN_G_800B3C60 0x800B3C60u
-#define func_800B3C60 G_800B3C60  /* alias */
+/* confirmed: (racer, variant) charge level +0x2A0 bits 8-10 = charges, capped by the player level +0x50: variant 0 caps {2,3,3,4,4}, variant 1 {2,2,3,3,4} for levels 0-4 */
+#define PSX_FN_RacerChargeLevelCap 0x800B3C60u
+#define func_800B3C60 RacerChargeLevelCap  /* alias */
 
 /* guessed: 11 instructions; reads a2; stores a2+0x2A0 */
 #define PSX_FN_G_800B3CFC 0x800B3CFCu
 #define func_800B3CFC G_800B3CFC  /* alias */
 
-/* confirmed: (racer, kind): kind 12-21 gives a power-up (type (kind-12)/2, bits 13-19 of +0x2A0, start +0x2A4); kind <= 0 updates: expiry, attack start and targets (items-triggers.md) */
+/* confirmed: item state machine; AI racers fire with 1/8 chance per tick when somebody is in the attack area, else a rising chance with time held, 300 ms minimum interval, then AttackStart clears the AI mode */
 #define PSX_FN_RacerItemGive 0x800B3DA4u
 #define func_800B3DA4 RacerItemGive  /* alias */
 
@@ -4787,6 +4807,10 @@
 /* guessed: 78 instructions; reads a0, a1, a2; calls 0x800B4C54 x2 */
 #define PSX_FN_G_800B4B1C 0x800B4B1Cu
 #define func_800B4B1C G_800B4B1C  /* alias */
+
+/* guessed: (racer, radius, height, half-angle, mask) tells whether any racer is inside an attack area; used by the AI fire decision */
+#define PSX_FN_AttackAreaHasTargets 0x800B4C54u
+#define func_800B4C54 AttackAreaHasTargets  /* alias */
 
 /* confirmed: (racer...): attack record -> duration/start (+0x294/+0x290), charges minus level, state 1 held or 2 instant (calls racer +0x2B0) */
 #define PSX_FN_AttackStart 0x800B5434u
@@ -4808,17 +4832,17 @@
 #define PSX_FN_RacerAttackRecord 0x800B6FA4u
 #define func_800B6FA4 RacerAttackRecord  /* alias */
 
-/* guessed: 38 instructions; reads a0; calls 0x8004A09C, 0x800B3C60 x2, 0x800B4B1C x2 */
-#define PSX_FN_G_800B7068 0x800B7068u
-#define func_800B7068 G_800B7068  /* alias */
+/* confirmed: AI picks the attack variant with rand()&1, applies the level cap and tries G_800B4B1C, then the other variant if it fails */
+#define PSX_FN_AiPickAttackVariant 0x800B7068u
+#define func_800B7068 AiPickAttackVariant  /* alias */
 
 /* guessed: 41 instructions; reads a0, a1, a2; calls PadAction(a1=14,a2=1), PadAction(a1=15,a2=1); stores a2+0x0, a1+0x0 */
 #define PSX_FN_G_800B7100 0x800B7100u
 #define func_800B7100 G_800B7100  /* alias */
 
-/* guessed: 27 instructions; reads a0; 1 call(s) through a pointer; stores a0+0x2AC */
-#define PSX_FN_G_800B71A4 0x800B71A4u
-#define func_800B71A4 G_800B71A4  /* alias */
+/* guessed: asks the character attack module (+0x2B0 callback) whether the attack may fire and keeps the answer in +0x2AC */
+#define PSX_FN_AttackModuleGate 0x800B71A4u
+#define func_800B71A4 AttackModuleGate  /* alias */
 
 /* confirmed: per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared */
 #define PSX_FN_TargetMarksAge 0x800B7210u
@@ -4863,6 +4887,10 @@
 /* confirmed: (A, B, size) from RacerPlaceOnTrack 0x800A3240: A = 0x800C1B60 record buffer, B = loaded .TT payload; capacity (size - 8) / 10 samples; ghost time = count * 20 ms * (byte 0x80079278 >> 4) into state+0x20 and 0x800BF9B8 */
 #define PSX_FN_GhostInit 0x800B7EB0u
 #define func_800B7EB0 GhostInit  /* alias */
+
+/* guessed: writes state +0x20, the time-trial target used by PlayerFailedObjective, from the ghost data */
+#define PSX_FN_GhostInit 0x800B7F08u
+#define func_800B7F08 GhostInit  /* alias */
 
 /* confirmed: clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC) */
 #define PSX_FN_GhostDisarm 0x800B7F6Cu
@@ -5444,7 +5472,11 @@
 #define PSX_FN_ResultsDecide 0x800C3FF8u
 #define func_800C3FF8 ResultsDecide  /* alias */
 
-/* confirmed: one-player run with race counter 3: keep the mode, set mode 4 and circuit 37 + rand() % 4 */
+/* confirmed: part of ResultsDecide: rank-0 players (flag table 0x800C52B8) get wins +0x4D + 1; one-player pass on circuits below 28 or 32 adds 1 to the bonus counter +0x14 */
+#define PSX_FN_ResultsCountWins 0x800C4554u
+#define func_800C4554 ResultsCountWins  /* alias */
+
+/* confirmed: when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4 */
 #define PSX_FN_BonusRoundCheck 0x800C4930u
 #define func_800C4930 BonusRoundCheck  /* alias */
 

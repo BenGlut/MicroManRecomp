@@ -173,3 +173,15 @@ jump table only).
 7. Info byte bit 0x10 and the exact meaning of bit 0x01 (pause owner (?)).
 8. States 12-15, 21-49 and 53-55 are not part of this batch (see `items-triggers.md`).
 9. Animations 10, 18, 19, 21, 24, 25, 40, 71 have no names yet (`animation.md`).
+
+## 7. Addendum (batches 38 and 43): links to the AI and the tournament
+
+- The AI mode +0xF6 is cleared by `State20Enter` (0x800B082C) and `State22Exit` (0x800B2680), as well as by `AttackStart`: a respawn
+  sends the AI back to the racing line (`ai.md` section 2).
+- Event 43 / 44 only choose the banner (states 51 / 52). What is saved after a one-player race is decided separately by
+  `PlayerFailedObjective` (CHALLENGE: first or second place passes, only first on circuits 28-31): `tournament.md` section 4.
+- A race winner (rank byte 0) gets `+0x4D += 1` in RESULTS (0x800C45C0..0x800C45CC); a VS tournament ends when a player's wins reach
+  state +4 bits 28-31 (`tournament.md` section 2). The "state +8 bit 21 (TT challenge)" question above: bit 21 only selects the
+  target (0x800BF9B8) in `RacerFinish`; the time-trial target of `PlayerFailedObjective` is `state +0x20`, written by `GhostInit`.
+- `RaceSetup` (EXE 0x8002F180) fixes the numbers of racers, AI and laps before each race (CHALLENGE one human: 5 racers, 4 AI, 3 laps;
+  bonus round: one racer): `tournament.md` section 3.
