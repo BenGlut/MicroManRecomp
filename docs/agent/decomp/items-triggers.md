@@ -140,7 +140,7 @@ racer-vs-racer knock (+0x2D8 kinds 32-34 come only from `RacersCollidePairs`).
 
 The visible part of a power-up or attack is an effect object: `RacerEffectAttach(racer, id)`
 0x800AB908 -> `EffectSpawn(set, owner, id)` EXE 0x80030C9C, which takes an object from the
-pool 0x80078088 (object type 3) for a model of the race effect set (GAME.BIN 0x800BEF28,
+shared object pool (type descriptor 0x80068088, object type 3; batch 52) for a model of the race effect set (GAME.BIN 0x800BEF28,
 ids 0-67) and links it to the racer (+0x2AC holds the attack's effect object).
 
 Each chosen racer is marked in its own item word +0x2A0 bits 28-29: 2 for a locked target,

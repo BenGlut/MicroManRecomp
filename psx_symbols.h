@@ -160,17 +160,29 @@
 #define PSX_FN_E_8001B1B0 0x8001B1B0u
 #define func_8001B1B0 E_8001B1B0  /* alias */
 
-/* guessed: (sprite, ...) draws a camera-facing textured quad at a world position: camera matrices, RotMatrixYXZ, Sony GPU 0x80048D48; used by the HUD, effects and lock-on markers */
+/* confirmed: (object, colour*, bias, matrix*): projects world position +4..+12 with RTPS; low byte of +0x16 != 0 = camera-facing billboard (roll +0x12, size +0x18 through DQA), 0 = world-space quad; OT slot from the SetOtWindow globals; builds via SpriteQuadBuild */
 #define PSX_FN_SpriteDraw3D 0x8001B2B4u
 #define func_8001B2B4 SpriteDraw3D  /* alias */
 
-/* guessed: GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730) */
+/* confirmed: walks the cell lists at 0x800750D4 (jump table 0x8001B620 by kind/4: F3 F4 FT3 FT4 G3 G4 GT3 GT4): RTPT/RTPS, NCLIP > 0, SXY reject mask 0xF3008600, AVSZ, OTZ < 32 dropped, slot = (OTZ>>5) - 2*((pad2&31)-16) + 256; no lighting */
 #define PSX_FN_PolysTransform 0x8001B6A0u
 #define func_8001B6A0 PolysTransform  /* alias */
 
-/* guessed: polygon lists of a block cell into the scratchpad buffer (no GTE); 0x8001C400 is a block inside it */
+/* confirmed: (block, ..., out*, n): scans the coarse cells under the block footprint and appends their polygon list pointers to the visible list 0x800750D4; the scan algorithm itself is not decoded */
 #define PSX_FN_CellPolysCollect 0x8001C330u
 #define func_8001C330 CellPolysCollect  /* alias */
+
+/* confirmed: (sheet): with H = 1 and OFX = OFY = 0 intersects the view with the sheet plane, then calls 0x8001CFB4 for the visible cells; restores H and offsets */
+#define PSX_FN_SheetDrawView 0x8001CBB0u
+#define func_8001CBB0 SheetDrawView  /* alias */
+
+/* guessed: RTPT / NCLIP / AVSZ4 per cell quad of a sheet, 12-word packets, SXY reject 0xF3008600; not read line by line */
+#define PSX_FN_SheetDrawCells 0x8001CFB4u
+#define func_8001CFB4 SheetDrawCells  /* alias */
+
+/* guessed: same structure as SheetDrawCells for a one-cell sheet (+0x68 = +0x78 = 1); not read line by line */
+#define PSX_FN_SheetDrawSimple 0x8001E0E0u
+#define func_8001E0E0 SheetDrawSimple  /* alias */
 
 /* confirmed: (list, flags, bias, shade): {u16 kind, u16 count} records until FFFF FFFF, 16 kinds (F/FT/G/GT, 3/4, lit) via table 0x8001EB44 */
 #define PSX_FN_MeshDraw 0x8001EBC4u
@@ -204,9 +216,9 @@
 #define PSX_FN_CircuitBlockDraw 0x80020A28u
 #define func_80020A28 CircuitBlockDraw  /* alias */
 
-/* guessed: 4 instructions; reads a3 */
-#define PSX_FN_E_80020FAC 0x80020FACu
-#define func_80020FAC E_80020FAC  /* alias */
+/* confirmed: (x y packed in a0 a1, z a2, radius a3): radius <= 0 returns 1; else MVMVA by the camera rotation and tests the sphere against the frustum planes at 0x80076140..; used for the node 0x18 cull flag; 0x80020FC4 is the same with CameraMatrixSet(0x80070260) first */
+#define PSX_FN_SphereVisible 0x80020FACu
+#define func_80020FAC SphereVisible  /* alias */
 
 /* guessed: 26 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a2+0x0 */
 #define PSX_FN_E_8002114C 0x8002114Cu
@@ -384,9 +396,13 @@
 #define PSX_FN_ObjectsCallReset 0x80024368u
 #define func_80024368 ObjectsCallReset  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1; 1 loop(s); writes 0x80064FA8 */
-#define PSX_FN_E_800245F4 0x800245F4u
-#define func_800245F4 E_800245F4  /* alias */
+/* confirmed: pass 1 start: projects the 4 corner points of every chunk 10 record (RTPS), keeps those not wholly outside (list 0x80074FE4), draws them with SheetDrawView or SheetDrawSimple; BATH has one 23 x 25 cell sheet at z = 0 (ground plane, ?) */
+#define PSX_FN_SheetsDraw 0x800243BCu
+#define func_800243BC SheetsDraw  /* alias */
+
+/* confirmed: chunk 10 handler (table 0x800650AC index 10): sets list head 0x80064FA8 and links the records by their length words */
+#define PSX_FN_SheetsSet 0x800245F4u
+#define func_800245F4 SheetsSet  /* alias */
 
 /* guessed: 9 instructions; writes 0x80064FA8, 0x80064FAC, 0x80074FE4, 0x80074FE8 */
 #define PSX_FN_E_80024630 0x80024630u
@@ -628,7 +644,7 @@
 #define PSX_FN_FloorFind 0x800278ACu
 #define func_800278AC FloorFind  /* alias */
 
-/* guessed: visible circuit blocks -> CircuitBlockDraw */
+/* confirmed: projects the 8 box corners of every circuit block (x * 512 / z against the screen rect), drops blocks wholly off-screen or behind, lists the rest at 0x800760D4, then draws each whole (CircuitCellsAll) or by cells (CircuitBlockDraw) */
 #define PSX_FN_CircuitDrawVisible 0x80027A5Cu
 #define func_80027A5C CircuitDrawVisible  /* alias */
 
@@ -644,9 +660,9 @@
 #define PSX_FN_E_80027FB4 0x80027FB4u
 #define func_80027FB4 E_80027FB4  /* alias */
 
-/* guessed: 34 instructions; reads a0; 1 loop(s); writes 0x80075070 */
-#define PSX_FN_E_80028044 0x80028044u
-#define func_80028044 E_80028044  /* alias */
+/* confirmed: (block): pushes every non-empty coarse-cell list pointer of the block into the visible list 0x800750D4 (count 0x80075070, at most 1024) */
+#define PSX_FN_CircuitCellsAll 0x80028044u
+#define func_80028044 CircuitCellsAll  /* alias */
 
 /* confirmed: (state, delta, end mode, stride mode): moves the 20.12 position by +-delta, end mode 0 clamp 1 wrap 2-3 bounce, ORs the u16 tags of crossed keys and 0x8000 at an end */
 #define PSX_FN_PathAdvance 0x800280CCu
@@ -700,7 +716,7 @@
 #define PSX_FN_ProjectionSetup 0x80028790u
 #define func_80028790 ProjectionSetup  /* alias */
 
-/* guessed: -> PolysTransform on the scratchpad buffer */
+/* confirmed: CameraMatrixSet(0) then PolysTransform: transforms and sorts every collected circuit polygon */
 #define PSX_FN_CircuitFlush 0x80028C48u
 #define func_80028C48 CircuitFlush  /* alias */
 
@@ -1244,117 +1260,121 @@
 #define PSX_FN_E_80031330 0x80031330u
 #define func_80031330 E_80031330  /* alias */
 
-/* guessed: (kind, count?) takes items from the pool 0x80068190 (0x800524F4), inits them with ColorTweenSet and the start time */
+/* confirmed: (kind 0-26, type 0-32) creates a particle EMITTER object (type descriptor 0x80068190) from the shared pool and returns its record (obj+0x20) with life 0x7FFFFFFF; callers patch interval, life, follow pointer and sprite; 21 callers in GAME.BIN plus the character modules */
 #define PSX_FN_ParticleSpawn 0x800313C4u
 #define func_800313C4 ParticleSpawn  /* alias */
 
-/* guessed: 18 instructions; reads a0; 1 call(s) through a pointer */
-#define PSX_FN_E_80031F1C 0x80031F1Cu
-#define func_80031F1C E_80031F1C  /* alias */
+/* confirmed: emitter per-frame: ages the emitter, follows its pointer, and when the interval has passed or it moved far enough creates count particles with ParticleCreate(type) giving each position, velocity, life, colour and sprite pointers from the emitter record */
+#define PSX_FN_EmitterUpdate 0x800315F4u
+#define func_800315F4 EmitterUpdate  /* alias */
+
+/* confirmed: emitter descriptor slot 0: runs the kind preset EXE table 0x800680B8 indexed by flags bits 0-5 */
+#define PSX_FN_EmitterStart 0x80031F1Cu
+#define func_80031F1C EmitterStart  /* alias */
 
 /* confirmed: (object) lifetime +4 = 0: the object ends at its next update (12 callers) */
 #define PSX_FN_ObjectExpire 0x80031F64u
 #define func_80031F64 ObjectExpire  /* alias */
 
-/* guessed: object kind 0 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-163, +0x32=32, +0x34=32, +0x36=32; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind0Preset 0x80031F6Cu
-#define func_80031F6C ObjKind0Preset  /* alias */
+/* confirmed: emitter kind 0 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-163, spreadX=32, spreadY=32, spreadZ=32; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind0Preset 0x80031F6Cu
+#define func_80031F6C EmitterKind0Preset  /* alias */
 
-/* guessed: object kind 1 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=150, +0x30=-32, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind1Preset 0x80031FC4u
-#define func_80031FC4 ObjKind1Preset  /* alias */
+/* confirmed: emitter kind 1 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=150, vz=-32, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind1Preset 0x80031FC4u
+#define func_80031FC4 EmitterKind1Preset  /* alias */
 
-/* guessed: object kind 2 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x4E=20, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000 */
-#define PSX_FN_ObjKind2Preset 0x8003201Cu
-#define func_8003201C ObjKind2Preset  /* alias */
+/* confirmed: emitter kind 2 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, min move=20, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000 */
+#define PSX_FN_EmitterKind2Preset 0x8003201Cu
+#define func_8003201C EmitterKind2Preset  /* alias */
 
-/* guessed: object kind 4 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind4Preset 0x80032068u
-#define func_80032068 ObjKind4Preset  /* alias */
+/* confirmed: emitter kind 4 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-122; emitter flags sets 0x100000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind4Preset 0x80032068u
+#define func_80032068 EmitterKind4Preset  /* alias */
 
-/* guessed: object kind 3 preset (table 0x800680B8, particle-like (?)): +0x4E=61, +0x24=50, +0x32=143, +0x34=143, +0x36=143; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind3Preset 0x800320B0u
-#define func_800320B0 ObjKind3Preset  /* alias */
+/* confirmed: emitter kind 3 preset (table 0x800680B8[kind], called by EmitterStart): min move=61, interval=50, spreadX=143, spreadY=143, spreadZ=143; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind3Preset 0x800320B0u
+#define func_800320B0 EmitterKind3Preset  /* alias */
 
-/* guessed: object kind 15 preset (table 0x800680B8, particle-like (?)): +0x54=1500, +0x24=20, +0x30=-5529, +0x32=614, +0x34=614, +0x36=1228, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD */
-#define PSX_FN_ObjKind15Preset 0x80032100u
-#define func_80032100 ObjKind15Preset  /* alias */
+/* confirmed: emitter kind 15 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1500, interval=20, vz=-5529, spreadX=614, spreadY=614, spreadZ=1228, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD */
+#define PSX_FN_EmitterKind15Preset 0x80032100u
+#define func_80032100 EmitterKind15Preset  /* alias */
 
-/* guessed: object kind 16 preset (table 0x800680B8, particle-like (?)): +0x54=240, +0x24=20, +0x30=-491, +0x32=409, +0x34=409, +0x36=204, +0x50=102, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD */
-#define PSX_FN_ObjKind16Preset 0x80032174u
-#define func_80032174 ObjKind16Preset  /* alias */
+/* confirmed: emitter kind 16 preset (table 0x800680B8[kind], called by EmitterStart): particle life=240, interval=20, vz=-491, spreadX=409, spreadY=409, spreadZ=204, jitter=102, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD */
+#define PSX_FN_EmitterKind16Preset 0x80032174u
+#define func_80032174 EmitterKind16Preset  /* alias */
 
-/* guessed: object kind 7 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40, +0x30=-143; flags +0x0 sets 0x8000000; +0x4C sets 0x6 clears 0xF9 */
-#define PSX_FN_ObjKind7Preset 0x800321F0u
-#define func_800321F0 ObjKind7Preset  /* alias */
+/* confirmed: emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9 */
+#define PSX_FN_EmitterKind7Preset 0x800321F0u
+#define func_800321F0 EmitterKind7Preset  /* alias */
 
-/* guessed: object kind 8 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x2E=163, +0x30=-20, +0x32=122, +0x34=122, +0x2C=0, +0x36=20; flags +0x0 sets 0x8000000; +0x4C clears 0xFFFFF0FF */
-#define PSX_FN_ObjKind8Preset 0x80032244u
-#define func_80032244 ObjKind8Preset  /* alias */
+/* confirmed: emitter kind 8 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vy=163, vz=-20, spreadX=122, spreadY=122, vx=0, spreadZ=20; emitter flags sets 0x8000000; count word clears 0xFFFFF0FF */
+#define PSX_FN_EmitterKind8Preset 0x80032244u
+#define func_80032244 EmitterKind8Preset  /* alias */
 
-/* guessed: object kind 9 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40; flags +0x0 sets 0x8000000; +0x4C sets 0x3 clears 0xFC */
-#define PSX_FN_ObjKind9Preset 0x800322E8u
-#define func_800322E8 ObjKind9Preset  /* alias */
+/* confirmed: emitter kind 9 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40; emitter flags sets 0x8000000; count word sets 0x3 clears 0xFC */
+#define PSX_FN_EmitterKind9Preset 0x800322E8u
+#define func_800322E8 EmitterKind9Preset  /* alias */
 
-/* guessed: object kind 17 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x3 clears 0xFC */
-#define PSX_FN_ObjKind17Preset 0x80032334u
-#define func_80032334 ObjKind17Preset  /* alias */
+/* confirmed: emitter kind 17 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10, vz=-122; emitter flags sets 0x100000; count word sets 0x3 clears 0xFC */
+#define PSX_FN_EmitterKind17Preset 0x80032334u
+#define func_80032334 EmitterKind17Preset  /* alias */
 
-/* guessed: object kind 18 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=81, +0x34=81, +0x54=1000, +0x30=1638, +0x36=1638, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF */
-#define PSX_FN_ObjKind18Preset 0x8003237Cu
-#define func_8003237C ObjKind18Preset  /* alias */
+/* confirmed: emitter kind 18 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=81, spreadY=81, particle life=1000, vz=1638, spreadZ=1638, vx=0, vy=0; flags count word clears 0xFF */
+#define PSX_FN_EmitterKind18Preset 0x8003237Cu
+#define func_8003237C EmitterKind18Preset  /* alias */
 
-/* guessed: object kind 19 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x30=-2048, +0x4E=40, +0x36=409, +0x32=40, +0x34=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000 */
-#define PSX_FN_ObjKind19Preset 0x800323CCu
-#define func_800323CC ObjKind19Preset  /* alias */
+/* confirmed: emitter kind 19 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, vz=-2048, min move=40, spreadZ=409, spreadX=40, spreadY=40, vx=0, vy=0; emitter flags clears 0x100000 */
+#define PSX_FN_EmitterKind19Preset 0x800323CCu
+#define func_800323CC EmitterKind19Preset  /* alias */
 
-/* guessed: object kind 23 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=81; flags +0x4C clears 0xFF */
-#define PSX_FN_ObjKind23Preset 0x80032430u
-#define func_80032430 ObjKind23Preset  /* alias */
+/* confirmed: emitter kind 23 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=81; flags count word clears 0xFF */
+#define PSX_FN_EmitterKind23Preset 0x80032430u
+#define func_80032430 EmitterKind23Preset  /* alias */
 
-/* guessed: object kind 20 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=30, +0x30=-1638, +0x32=1024, +0x34=1024, +0x36=409, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF */
-#define PSX_FN_ObjKind20Preset 0x80032468u
-#define func_80032468 ObjKind20Preset  /* alias */
+/* confirmed: emitter kind 20 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=30, vz=-1638, spreadX=1024, spreadY=1024, spreadZ=409, vx=0, vy=0; flags count word clears 0xFF */
+#define PSX_FN_EmitterKind20Preset 0x80032468u
+#define func_80032468 EmitterKind20Preset  /* alias */
 
-/* guessed: object kind 21 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10; flags +0x0 sets 0x200000 clears 0x100000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind21Preset 0x800324BCu
-#define func_800324BC ObjKind21Preset  /* alias */
+/* confirmed: emitter kind 21 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10; emitter flags sets 0x200000 clears 0x100000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind21Preset 0x800324BCu
+#define func_800324BC EmitterKind21Preset  /* alias */
 
-/* guessed: object kind 22 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=100, +0x30=-204, +0x32=204, +0x34=204, +0x36=204, +0x50=1638, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x1 clears 0xFE */
-#define PSX_FN_ObjKind22Preset 0x80032508u
-#define func_80032508 ObjKind22Preset  /* alias */
+/* confirmed: emitter kind 22 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=100, vz=-204, spreadX=204, spreadY=204, spreadZ=204, jitter=1638, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x1 clears 0xFE */
+#define PSX_FN_EmitterKind22Preset 0x80032508u
+#define func_80032508 EmitterKind22Preset  /* alias */
 
-/* guessed: object kind 6 preset (table 0x800680B8, particle-like (?)): +0x24=10; flags +0x4C clears 0xFFF */
-#define PSX_FN_ObjKind6Preset 0x80032580u
-#define func_80032580 ObjKind6Preset  /* alias */
+/* confirmed: emitter kind 6 preset (table 0x800680B8[kind], called by EmitterStart): interval=10; flags count word clears 0xFFF */
+#define PSX_FN_EmitterKind6Preset 0x80032580u
+#define func_80032580 EmitterKind6Preset  /* alias */
 
-/* guessed: 28 instructions; reads a0; stores a0+0x4C, a0+0x0 */
-#define PSX_FN_E_800325B8 0x800325B8u
-#define func_800325B8 E_800325B8  /* alias */
+/* guessed: per-kind per-frame hook table 0x80068124[6]: counts down the nibbles of the count word and sets the one-shot flag bit 27 at zero (?) */
+#define PSX_FN_EmitterKind6Hook 0x800325B8u
+#define func_800325B8 EmitterKind6Hook  /* alias */
 
-/* guessed: object kind 24 preset (table 0x800680B8, particle-like (?)): +0x24=300, +0x30=-409, +0x4E=40, +0x32=327, +0x34=327, +0x36=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000 */
-#define PSX_FN_ObjKind24Preset 0x80032628u
-#define func_80032628 ObjKind24Preset  /* alias */
+/* confirmed: emitter kind 24 preset (table 0x800680B8[kind], called by EmitterStart): interval=300, vz=-409, min move=40, spreadX=327, spreadY=327, spreadZ=40, vx=0, vy=0; emitter flags clears 0x100000 */
+#define PSX_FN_EmitterKind24Preset 0x80032628u
+#define func_80032628 EmitterKind24Preset  /* alias */
 
-/* guessed: object kind 10 preset (table 0x800680B8, particle-like (?)): +0x24=150, +0x30=-286, +0x32=81, +0x34=81, +0x36=40; flags +0x4C clears 0xFF */
-#define PSX_FN_ObjKind10Preset 0x8003268Cu
-#define func_8003268C ObjKind10Preset  /* alias */
+/* confirmed: emitter kind 10 preset (table 0x800680B8[kind], called by EmitterStart): interval=150, vz=-286, spreadX=81, spreadY=81, spreadZ=40; flags count word clears 0xFF */
+#define PSX_FN_EmitterKind10Preset 0x8003268Cu
+#define func_8003268C EmitterKind10Preset  /* alias */
 
-/* guessed: object kind 11 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x30=-614, +0x32=286, +0x34=286, +0x36=40; flags +0x0 sets 0x8000000; +0x4C clears 0xFF */
-#define PSX_FN_ObjKind11Preset 0x800326D0u
-#define func_800326D0 ObjKind11Preset  /* alias */
+/* confirmed: emitter kind 11 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vz=-614, spreadX=286, spreadY=286, spreadZ=40; emitter flags sets 0x8000000; count word clears 0xFF */
+#define PSX_FN_EmitterKind11Preset 0x800326D0u
+#define func_800326D0 EmitterKind11Preset  /* alias */
 
-/* guessed: object kind 25 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x4E=40; flags +0x0 clears 0x100000; +0x4C clears 0xFF */
-#define PSX_FN_ObjKind25Preset 0x80032728u
-#define func_80032728 ObjKind25Preset  /* alias */
+/* confirmed: emitter kind 25 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, min move=40; emitter flags clears 0x100000; count word clears 0xFF */
+#define PSX_FN_EmitterKind25Preset 0x80032728u
+#define func_80032728 EmitterKind25Preset  /* alias */
 
-/* guessed: object kind 12 preset (table 0x800680B8, particle-like (?)): +0x30=409, +0x36=122, +0x2C=0, +0x2E=0, +0x32=0, +0x34=0; flags +0x4C clears 0xFF */
-#define PSX_FN_ObjKind12Preset 0x8003276Cu
-#define func_8003276C ObjKind12Preset  /* alias */
+/* confirmed: emitter kind 12 preset (table 0x800680B8[kind], called by EmitterStart): vz=409, spreadZ=122, vx=0, vy=0, spreadX=0, spreadY=0; flags count word clears 0xFF */
+#define PSX_FN_EmitterKind12Preset 0x8003276Cu
+#define func_8003276C EmitterKind12Preset  /* alias */
 
-/* guessed: object kind 26 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=20, +0x34=20, +0x54=500, +0x30=-2457, +0x36=204, +0x2C=0, +0x2E=0; flags +0x0 sets 0x8000000 clears 0x280000 */
-#define PSX_FN_ObjKind26Preset 0x800327ACu
-#define func_800327AC ObjKind26Preset  /* alias */
+/* confirmed: emitter kind 26 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=20, spreadY=20, particle life=500, vz=-2457, spreadZ=204, vx=0, vy=0; emitter flags sets 0x8000000 clears 0x280000 */
+#define PSX_FN_EmitterKind26Preset 0x800327ACu
+#define func_800327AC EmitterKind26Preset  /* alias */
 
 /* guessed: (shape, pos, radius, out) push vector of a sphere out of a zone/object shape; nonzero when touching */
 #define PSX_FN_ShapePushOut 0x80032A10u
@@ -1408,9 +1428,9 @@
 #define PSX_FN_AiHintPoolCreate 0x80033A84u
 #define func_80033A84 AiHintPoolCreate  /* alias */
 
-/* guessed: frees the pool at [0x80076630] (0x8004C47C) */
-#define PSX_FN_ParticlePoolFree 0x80033AB0u
-#define func_80033AB0 ParticlePoolFree  /* alias */
+/* confirmed: frees the AI hint pool [0x80076630] created by AiHintPoolCreate (was ParticlePoolFree: not a particle pool) */
+#define PSX_FN_AiHintPoolFree 0x80033AB0u
+#define func_80033AB0 AiHintPoolFree  /* alias */
 
 /* confirmed: sets flag bit 0 of an AI hint record (called by EffectObjectRelease) */
 #define PSX_FN_AiHintKill 0x80033AD8u
@@ -1483,6 +1503,10 @@
 /* confirmed: places and orients the circuit vehicle model (racer +0x2E8) from the locomotion: rider tilt axis copied, yaw only, animation 76/77 offsets, per-character offsets for locomotion 8 and 9 */
 #define PSX_FN_RacerModelOrient 0x80037920u
 #define func_80037920 RacerModelOrient  /* alias */
+
+/* guessed: (racer): when racer +0x334 is 5 and +0x31C bit 2 and +0x324 bit 0 are set, draws 12 SpriteDraw3D sprites around a node of the racer from a table at 0x800783xx; role of the effect not known */
+#define PSX_FN_RacerRingSpritesDraw 0x800382F4u
+#define func_800382F4 RacerRingSpritesDraw  /* alias */
 
 /* confirmed: per frame sound parameters of the loop channel from racer +0x182 (engine value smoothed by RacerMotion) and speed per locomotion; which parameter is pitch is a guess */
 #define PSX_FN_RacerLoopSoundUpdate 0x800385ACu
@@ -1616,6 +1640,10 @@
 #define PSX_FN_E_8003976C 0x8003976Cu
 #define func_8003976C E_8003976C  /* alias */
 
+/* guessed: world pass tail: loops over the racers (count bits 9-12 of 0x80065A10) calling RacerRingSpritesDraw; skipped when 0x80068A9C is set */
+#define PSX_FN_RacerEffectsDraw 0x8003977Cu
+#define func_8003977C RacerEffectsDraw  /* alias */
+
 /* guessed: 33 instructions; calls 0x800382F4; 1 loop(s); reads state+0x4, racers[] */
 #define PSX_FN_E_80039784 0x80039784u
 #define func_80039784 E_80039784  /* alias */
@@ -1668,13 +1696,13 @@
 #define PSX_FN_E_8003A890 0x8003A890u
 #define func_8003A890 E_8003A890  /* alias */
 
-/* guessed: 36 instructions; reads a0, a1; stores a0+0x8, a0+0xA, a0+0xC, a0+0xE, a0+0x10, a0+0x12, a0+0x14, a0+0x16, a0+0x1A=0, a0+0x18 */
-#define PSX_FN_E_8003A89C 0x8003A89Cu
-#define func_8003A89C E_8003A89C  /* alias */
+/* confirmed: (tween, vec3 s16) from, current and to of a 3-axis s16 tween = the vector, duration 0 */
+#define PSX_FN_Vec16TweenSet 0x8003A89Cu
+#define func_8003A89C Vec16TweenSet  /* alias */
 
-/* guessed: 67 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xE, a0+0x8, a0+0x10, a0+0xA, a0+0x12, a0+0xC, a0+0x14, a0+0x16, a0+0x18, a0+0x1A */
-#define PSX_FN_E_8003A92C 0x8003A92Cu
-#define func_8003A92C E_8003A92C  /* alias */
+/* guessed: (tween, from*, to*, ms) 3-axis s16 tween start, used by the hooks of particle types 3, 13, 14; body not read */
+#define PSX_FN_Vec16TweenStart 0x8003A92Cu
+#define func_8003A92C Vec16TweenStart  /* alias */
 
 /* confirmed: (tween, rgb) colour tween held: from +8, current +0xC, to +0x10 = rgb, duration +4 = 0 */
 #define PSX_FN_ColorTweenSet 0x8003AA38u
@@ -1764,181 +1792,249 @@
 #define PSX_FN_E_8003C8FC 0x8003C8FCu
 #define func_8003C8FC E_8003C8FC  /* alias */
 
-/* guessed: 16 instructions; calls 0x8004A09C x2 */
-#define PSX_FN_E_8003D028 0x8003D028u
-#define func_8003D028 E_8003D028  /* alias */
+/* confirmed: (type 0-32) creates one particle object (type descriptor 0x80068794), refuses at 150 live particles (counter 0x800687A4); only caller EmitterUpdate */
+#define PSX_FN_ParticleCreate 0x8003C9C4u
+#define func_8003C9C4 ParticleCreate  /* alias */
 
-/* guessed: 19 instructions; reads a0; 1 call(s) through a pointer */
-#define PSX_FN_E_8003D068 0x8003D068u
-#define func_8003D068 E_8003D068  /* alias */
+/* confirmed: particle per-frame: life, position / velocity / size / angle / colour tweens, gravity, floor stop, kill at life 0, then the per-type update hook table 0x8006868C[type] */
+#define PSX_FN_ParticleUpdate 0x8003CB9Cu
+#define func_8003CB9C ParticleUpdate  /* alias */
 
-/* guessed: 82 instructions; reads a0; calls SpriteDraw3D x2; 1 loop(s) */
-#define PSX_FN_E_8003D4BC 0x8003D4BCu
-#define func_8003D4BC E_8003D4BC  /* alias */
+/* confirmed: particle draw: position from the follow pointer or tween, then the per-type draw hook table 0x80068710[type] or one SpriteDraw3D with the tween colour and depth bias */
+#define PSX_FN_ParticleDraw 0x8003CE24u
+#define func_8003CE24 ParticleDraw  /* alias */
 
-/* guessed: 90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=327), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003D824 0x8003D824u
-#define func_8003D824 E_8003D824  /* alias */
+/* confirmed: (rand & 0x7FFF) >> 3 with a random sign: -4095..4095 */
+#define PSX_FN_RandSigned 0x8003D028u
+#define func_8003D028 RandSigned  /* alias */
 
-/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=286), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003D98C 0x8003D98Cu
-#define func_8003D98C E_8003D98C  /* alias */
+/* confirmed: particle descriptor slot 0: calls the per-type start hook table 0x80068608[type] */
+#define PSX_FN_ParticleStart 0x8003D068u
+#define func_8003D068 ParticleStart  /* alias */
 
-/* guessed: 68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=61,a2=20,a3=1000), ColorTweenStart(a3=400), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003DAF0 0x8003DAF0u
-#define func_8003DAF0 E_8003DAF0  /* alias */
+/* confirmed: (particle) builds the random offsets of the extra sprites of a cluster (radii at +0xE8 / +0xEA, count in +0xEC low nibble) */
+#define PSX_FN_ParticleClusterInit 0x8003D0B4u
+#define func_8003D0B4 ParticleClusterInit  /* alias */
 
-/* guessed: 78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=71,a3=1000), ColorTweenStart(a3=500), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003DC00 0x8003DC00u
-#define func_8003DC00 E_8003DC00  /* alias */
+/* confirmed: (particle) moves the cluster offsets from the old set to the new set over the duration at +0xFC (start +0xF8) */
+#define PSX_FN_ParticleClusterMorph 0x8003D2D4u
+#define func_8003D2D4 ParticleClusterMorph  /* alias */
 
-/* guessed: 73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003DD38 0x8003DD38u
-#define func_8003DD38 E_8003DD38  /* alias */
+/* confirmed: draw hook of 20 particle types: the main sprite plus up to 6 more at random offsets around it (count = low nibble of particle +0xEC) */
+#define PSX_FN_ParticleClusterDraw 0x8003D4BCu
+#define func_8003D4BC ParticleClusterDraw  /* alias */
 
-/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003E28C 0x8003E28Cu
-#define func_8003E28C E_8003E28C  /* alias */
+/* guessed: start hook of particle type 0 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType0Start 0x8003D604u
+#define func_8003D604 ParticleType0Start  /* alias */
 
-/* guessed: 86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, Tween32Set(a1=129), Tween32Set(a1=30), TweenSet16(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC */
-#define PSX_FN_E_8003E3A4 0x8003E3A4u
-#define func_8003E3A4 E_8003E3A4  /* alias */
+/* guessed: start hook of particle type 11 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType11Start 0x8003D824u
+#define func_8003D824 ParticleType11Start  /* alias */
 
-/* guessed: 73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=1000), Tween32Set(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003E708 0x8003E708u
-#define func_8003E708 E_8003E708  /* alias */
+/* guessed: start hook of particle type 12 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType12Start 0x8003D98Cu
+#define func_8003D98C ParticleType12Start  /* alias */
 
-/* guessed: 93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), TweenStart16(a1=40,a3=300), ColorTweenStart(a3=300), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003E82C 0x8003E82Cu
-#define func_8003E82C E_8003E82C  /* alias */
+/* guessed: start hook of particle type 1 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType1Start 0x8003DAF0u
+#define func_8003DAF0 ParticleType1Start  /* alias */
 
-/* guessed: 85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), TweenStart16(a1=4,a3=1000), ColorTweenStart(a3=1500), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC */
-#define PSX_FN_E_8003F044 0x8003F044u
-#define func_8003F044 E_8003F044  /* alias */
+/* guessed: start hook of particle type 15 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType15Start 0x8003DC00u
+#define func_8003DC00 ParticleType15Start  /* alias */
 
-/* guessed: 89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_8003FD44 0x8003FD44u
-#define func_8003FD44 E_8003FD44  /* alias */
+/* guessed: start hook of particle type 2 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType2Start 0x8003DD38u
+#define func_8003DD38 ParticleType2Start  /* alias */
 
-/* guessed: 95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=40), Tween32Set(a1=131), ColorTweenStart; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
-#define PSX_FN_E_800400E8 0x800400E8u
-#define func_800400E8 E_800400E8  /* alias */
+/* guessed: start hook of particle type 4 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType4Start 0x8003DE5Cu
+#define func_8003DE5C ParticleType4Start  /* alias */
 
-/* guessed: 88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=30), Tween32Set(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC */
-#define PSX_FN_E_80040470 0x80040470u
-#define func_80040470 E_80040470  /* alias */
+/* guessed: start hook of particle type 3 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType3Start 0x8003E04Cu
+#define func_8003E04C ParticleType3Start  /* alias */
 
-/* guessed: 70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC */
-#define PSX_FN_E_800405D0 0x800405D0u
-#define func_800405D0 E_800405D0  /* alias */
+/* guessed: start hook of particle type 24 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType24Start 0x8003E28Cu
+#define func_8003E28C ParticleType24Start  /* alias */
 
-/* guessed: 7 instructions; reads a0; stores a0+0x4=0 */
-#define PSX_FN_E_800406E8 0x800406E8u
-#define func_800406E8 E_800406E8  /* alias */
+/* guessed: start hook of particle type 8 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType8Start 0x8003E3A4u
+#define func_8003E3A4 ParticleType8Start  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=600); stores a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_80040704 0x80040704u
-#define func_80040704 E_80040704  /* alias */
+/* guessed: update hook of particle type 8 (table 0x8006868C) */
+#define PSX_FN_ParticleType8Update 0x8003E4FCu
+#define func_8003E4FC ParticleType8Update  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart; stores a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_800407C8 0x800407C8u
-#define func_800407C8 E_800407C8  /* alias */
+/* guessed: start hook of particle type 10 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType10Start 0x8003E708u
+#define func_8003E708 ParticleType10Start  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=500); stores a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_8004088C 0x8004088Cu
-#define func_8004088C E_8004088C  /* alias */
+/* guessed: start hook of particle type 26 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType26Start 0x8003E82Cu
+#define func_8003E82C ParticleType26Start  /* alias */
 
-/* guessed: 58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), ColorTweenStart(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_80040950 0x80040950u
-#define func_80040950 E_80040950  /* alias */
+/* guessed: start hook of particle type 27 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType27Start 0x8003E9A0u
+#define func_8003E9A0 ParticleType27Start  /* alias */
 
-/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
-#define PSX_FN_E_80040A38 0x80040A38u
-#define func_80040A38 E_80040A38  /* alias */
+/* guessed: start hook of particle type 28 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType28Start 0x8003EB38u
+#define func_8003EB38 ParticleType28Start  /* alias */
 
-/* guessed: 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 */
-#define PSX_FN_E_80040A70 0x80040A70u
-#define func_80040A70 E_80040A70  /* alias */
+/* guessed: start hook of particle type 16 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType16Start 0x8003ED04u
+#define func_8003ED04 ParticleType16Start  /* alias */
 
-/* guessed: 45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), TweenSet16(a1=139), 0x8003D028, FixMul(a1=4096), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xC */
-#define PSX_FN_E_80040A9C 0x80040A9Cu
-#define func_80040A9C E_80040A9C  /* alias */
+/* guessed: update hook of particle type 16 (table 0x8006868C) */
+#define PSX_FN_ParticleType16Update 0x8003EEA8u
+#define func_8003EEA8 ParticleType16Update  /* alias */
 
-/* guessed: 5 instructions; reads a0; stores a0+0x66 */
-#define PSX_FN_E_80040B50 0x80040B50u
-#define func_80040B50 E_80040B50  /* alias */
+/* guessed: start hook of particle type 29 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType29Start 0x8003F044u
+#define func_8003F044 ParticleType29Start  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_80040B64 0x80040B64u
-#define func_80040B64 E_80040B64  /* alias */
+/* guessed: start hook of particle type 13 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType13Start 0x8003F198u
+#define func_8003F198 ParticleType13Start  /* alias */
 
-/* guessed: 37 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=800), Tween32Set(a1=130); stores a0+0xC */
-#define PSX_FN_E_80040C28 0x80040C28u
-#define func_80040C28 E_80040C28  /* alias */
+/* guessed: start hook of particle type 14 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType14Start 0x8003F66Cu
+#define func_8003F66C ParticleType14Start  /* alias */
 
-/* guessed: 5 instructions; reads a0; stores a0+0x66 */
-#define PSX_FN_E_80040CBC 0x80040CBCu
-#define func_80040CBC E_80040CBC  /* alias */
+/* guessed: start hook of particle type 30 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType30Start 0x8003FD44u
+#define func_8003FD44 ParticleType30Start  /* alias */
 
-/* guessed: 33 instructions; reads a0; calls FixMul(a1=1638) x3, 0x8003D2D4; stores a0+0x66 */
-#define PSX_FN_E_80040CD0 0x80040CD0u
-#define func_80040CD0 E_80040CD0  /* alias */
+/* guessed: start hook of particle type 20 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType20Start 0x8003FEA8u
+#define func_8003FEA8 ParticleType20Start  /* alias */
 
-/* guessed: 49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0 */
-#define PSX_FN_E_80040D54 0x80040D54u
-#define func_80040D54 E_80040D54  /* alias */
+/* guessed: start hook of particle type 18 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType18Start 0x800400E8u
+#define func_800400E8 ParticleType18Start  /* alias */
 
-/* guessed: 27 instructions; reads a0; calls ColorTweenStart(a3=500); stores a0+0x66 */
-#define PSX_FN_E_80040E18 0x80040E18u
-#define func_80040E18 E_80040E18  /* alias */
+/* guessed: start hook of particle type 19 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType19Start 0x80040264u
+#define func_80040264 ParticleType19Start  /* alias */
 
-/* guessed: 28 instructions; reads a0; calls 0x8003D2D4; stores a0+0x8, a0+0x66=0, a0+0x4=0, a0+0x62=0, a0+0x64=0, a0+0xFC=0 */
-#define PSX_FN_E_80040E84 0x80040E84u
-#define func_80040E84 E_80040E84  /* alias */
+/* guessed: start hook of particle type 17 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType17Start 0x80040470u
+#define func_80040470 ParticleType17Start  /* alias */
 
-/* guessed: 25 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=3276) x3; stores a0+0x62, a0+0x64, a0+0x66, a0+0x4=0 */
-#define PSX_FN_E_80040EF4 0x80040EF4u
-#define func_80040EF4 E_80040EF4  /* alias */
+/* guessed: start hook of particle type 32 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType32Start 0x800405D0u
+#define func_800405D0 ParticleType32Start  /* alias */
 
-/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
-#define PSX_FN_E_80040F58 0x80040F58u
-#define func_80040F58 E_80040F58  /* alias */
+/* confirmed: update hook of types 0 and 11: life := 0 when the colour fade (+0xB4 tween) has finished */
+#define PSX_FN_ParticleFadeEndUpdate 0x800406E8u
+#define func_800406E8 ParticleFadeEndUpdate  /* alias */
 
-/* guessed: 8 instructions; reads a0; stores a0+0x9E */
-#define PSX_FN_E_80040F90 0x80040F90u
-#define func_80040F90 E_80040F90  /* alias */
+/* guessed: update hook of particle type 1 (table 0x8006868C) */
+#define PSX_FN_ParticleType1Update 0x80040704u
+#define func_80040704 ParticleType1Update  /* alias */
 
-/* guessed: 29 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=-3072); stores a0+0x4=0, a0+0x8, a0+0x66 */
-#define PSX_FN_E_80040FB0 0x80040FB0u
-#define func_80040FB0 E_80040FB0  /* alias */
+/* guessed: update hook of particle type 2 (table 0x8006868C) */
+#define PSX_FN_ParticleType2Update 0x800407C8u
+#define func_800407C8 ParticleType2Update  /* alias */
 
-/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
-#define PSX_FN_E_80041024 0x80041024u
-#define func_80041024 E_80041024  /* alias */
+/* guessed: update hook of particle type 15 (table 0x8006868C) */
+#define PSX_FN_ParticleType15Update 0x8004088Cu
+#define func_8004088C ParticleType15Update  /* alias */
 
-/* guessed: 14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0 */
-#define PSX_FN_E_8004105C 0x8004105Cu
-#define func_8004105C E_8004105C  /* alias */
+/* guessed: update hook of particle type 4 (table 0x8006868C) */
+#define PSX_FN_ParticleType4Update 0x80040950u
+#define func_80040950 ParticleType4Update  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_E_80041094 0x80041094u
-#define func_80041094 E_80041094  /* alias */
+/* guessed: update hook of particle type 3 (table 0x8006868C) */
+#define PSX_FN_ParticleType3Update 0x80040A38u
+#define func_80040A38 ParticleType3Update  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_E_8004109C 0x8004109Cu
-#define func_8004109C E_8004109C  /* alias */
+/* guessed: update hook of particle type 24 (table 0x8006868C) */
+#define PSX_FN_ParticleType24Update 0x80040A70u
+#define func_80040A70 ParticleType24Update  /* alias */
 
-/* guessed: 34 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenSet, Tween32Set(a1=130); stores a0+0x8, a0+0xC */
-#define PSX_FN_E_800410A4 0x800410A4u
-#define func_800410A4 E_800410A4  /* alias */
+/* guessed: start hook of particle type 25 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType25Start 0x80040A9Cu
+#define func_80040A9C ParticleType25Start  /* alias */
 
-/* guessed: 45 instructions; reads a0; calls 0x800AB908(a1=65); stores a0+0x4=0 */
-#define PSX_FN_E_8004112C 0x8004112Cu
-#define func_8004112C E_8004112C  /* alias */
+/* guessed: update hook of particle type 25 (table 0x8006868C) */
+#define PSX_FN_ParticleType25Update 0x80040B50u
+#define func_80040B50 ParticleType25Update  /* alias */
 
-/* guessed: 11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66 */
-#define PSX_FN_E_800411E0 0x800411E0u
-#define func_800411E0 E_800411E0  /* alias */
+/* guessed: update hook of particle type 26 (table 0x8006868C) */
+#define PSX_FN_ParticleType26Update 0x80040B64u
+#define func_80040B64 ParticleType26Update  /* alias */
+
+/* guessed: start hook of particle type 9 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType9Start 0x80040C28u
+#define func_80040C28 ParticleType9Start  /* alias */
+
+/* guessed: update hook of particle type 9 (table 0x8006868C) */
+#define PSX_FN_ParticleType9Update 0x80040CBCu
+#define func_80040CBC ParticleType9Update  /* alias */
+
+/* guessed: update hook of particle type 10 (table 0x8006868C) */
+#define PSX_FN_ParticleType10Update 0x80040CD0u
+#define func_80040CD0 ParticleType10Update  /* alias */
+
+/* guessed: update hook of particle type 27 (table 0x8006868C) */
+#define PSX_FN_ParticleType27Update 0x80040D54u
+#define func_80040D54 ParticleType27Update  /* alias */
+
+/* guessed: update hook of particle type 28 (table 0x8006868C) */
+#define PSX_FN_ParticleType28Update 0x80040E18u
+#define func_80040E18 ParticleType28Update  /* alias */
+
+/* guessed: update hook of particle type 29 (table 0x8006868C) */
+#define PSX_FN_ParticleType29Update 0x80040E84u
+#define func_80040E84 ParticleType29Update  /* alias */
+
+/* guessed: update hook of particle types 12, 30 (table 0x8006868C) */
+#define PSX_FN_ParticleType12Update 0x80040EF4u
+#define func_80040EF4 ParticleType12Update  /* alias */
+
+/* guessed: update hook of particle types 13, 14 (table 0x8006868C) */
+#define PSX_FN_ParticleType13Update 0x80040F58u
+#define func_80040F58 ParticleType13Update  /* alias */
+
+/* guessed: update hook of particle type 20 (table 0x8006868C) */
+#define PSX_FN_ParticleType20Update 0x80040F90u
+#define func_80040F90 ParticleType20Update  /* alias */
+
+/* guessed: update hook of particle type 17 (table 0x8006868C) */
+#define PSX_FN_ParticleType17Update 0x80040FB0u
+#define func_80040FB0 ParticleType17Update  /* alias */
+
+/* guessed: update hook of particle type 18 (table 0x8006868C) */
+#define PSX_FN_ParticleType18Update 0x80041024u
+#define func_80041024 ParticleType18Update  /* alias */
+
+/* guessed: update hook of particle type 19 (table 0x8006868C) */
+#define PSX_FN_ParticleType19Update 0x8004105Cu
+#define func_8004105C ParticleType19Update  /* alias */
+
+/* guessed: particle type 31 start hook: empty stub */
+#define PSX_FN_ParticleType31Start 0x80041094u
+#define func_80041094 ParticleType31Start  /* alias */
+
+/* guessed: particle type 31 update hook: empty stub */
+#define PSX_FN_ParticleType31Update 0x8004109Cu
+#define func_8004109C ParticleType31Update  /* alias */
+
+/* guessed: start hook of particle type 21 (table 0x80068608): sets size, colour and blend tweens, see particles.md */
+#define PSX_FN_ParticleType21Start 0x800410A4u
+#define func_800410A4 ParticleType21Start  /* alias */
+
+/* confirmed: update hook of particle type 21: attaches the splash effect 65 (RacerEffectAttach 0, 65 at 0x8004115C) and ends the particle */
+#define PSX_FN_ParticleType21Update 0x8004112Cu
+#define func_8004112C ParticleType21Update  /* alias */
+
+/* guessed: update hook of particle type 32 (table 0x8006868C) */
+#define PSX_FN_ParticleType32Update 0x800411E0u
+#define func_800411E0 ParticleType32Update  /* alias */
 
 /* confirmed: takes the first empty record (8; 1 in mode 2), sets +0x4A = pad, zeroes +0x24/+0x34, state 1 in mode 1 else 0, returns slot+1 or 0 (0x80041218..0x80041498) */
 #define PSX_FN_PlayerJoin 0x8004120Cu
@@ -2244,29 +2340,37 @@
 #define PSX_FN_E_80047B2C 0x80047B2Cu
 #define func_80047B2C E_80047B2C  /* alias */
 
+/* confirmed: mode index -> width, height from table 0x80068AAC into 0x80079258/A, builds both DRAWENV and DISPENV (isinter = height > 256), SetDefDrawEnv/SetDefDispEnv, ClearOTagR; race uses mode 3 = 512 x 256 */
+#define PSX_FN_SetVideoMode 0x80047C3Cu
+#define func_80047C3C SetVideoMode  /* alias */
+
+/* confirmed: end of every GameLoop pass: DrawSync(0), link and compact the OT, VSync pacing, PutDispEnv, PutDrawEnv, DrawOTag(ot+8368), swap buffer, ClearOTagR(ot, 2052); FS+0x24 = ms since last flip */
+#define PSX_FN_FrameFlip 0x80047F1Cu
+#define func_80047F1C FrameFlip  /* alias */
+
 /* guessed: 72 instructions; reads a0, a1; calls 0x8004E794(a2=&0x8007924C); reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
 #define PSX_FN_E_80048600 0x80048600u
 #define func_80048600 E_80048600  /* alias */
 
-/* guessed: 21 instructions; reads a0; calls HeapAlloc; writes 0x80079274, 0x80079320, 0x8007B3D4 */
-#define PSX_FN_E_80048720 0x80048720u
-#define func_80048720 E_80048720  /* alias */
+/* confirmed: (size): allocates 2 x size from the heap once, one half per buffer (buf+160 pointers FS+212 and FS+8584); main passes 0x1FBD0 = 130000 bytes */
+#define PSX_FN_PrimBufferInit 0x80048720u
+#define func_80048720 PrimBufferInit  /* alias */
 
-/* guessed: 55 instructions; reads a0, a1; calls 0x800571E0(a0=1), 0x8004D9CC, 0x80047C3C(a1=&0x8007924C); writes 0x80068AA0, 0x80079260, 0x80079262, 0x80079268, 0x8007926C, 0x80079270, 0x80079278 */
-#define PSX_FN_E_80048774 0x80048774u
-#define func_80048774 E_80048774  /* alias */
+/* confirmed: (mode, interlace): first call only: 0x800571E0(1), 0x8004D9CC(0) (libgpu reset, ?) and default screen offset (5, 20); clears FS counters, sets flag bits 9-10 and 0-3, calls SetVideoMode; boot and race call it with (3, 1) */
+#define PSX_FN_DisplayModeSet 0x80048774u
+#define func_80048774 DisplayModeSet  /* alias */
 
-/* guessed: 5 instructions; reads a0, a1; writes 0x80079260, 0x80079262 */
-#define PSX_FN_E_80048850 0x80048850u
-#define func_80048850 E_80048850  /* alias */
+/* confirmed: (x, y) -> FS+20/22, copied to DISPENV screen.x/y at each flip (0x8004820C); used by the options screen position item */
+#define PSX_FN_DisplayPositionSet 0x80048850u
+#define func_80048850 DisplayPositionSet  /* alias */
 
-/* guessed: 28 instructions; reads a0, a1, a2, a3; writes 0x80079278, 0x8007927A, 0x8007927B, 0x8007927C, 0x8007927D, 0x80079298, 0x80079299, 0x8007929A ... */
-#define PSX_FN_E_80048864 0x80048864u
-#define func_80048864 E_80048864  /* alias */
+/* confirmed: (clear, r, g, b): DRAWENV isbg and background colour of both buffers; boot calls it with 0 so the GPU never clears the frame by itself */
+#define PSX_FN_BackgroundSet 0x80048864u
+#define func_80048864 BackgroundSet  /* alias */
 
-/* guessed: 27 instructions; reads a0, a1; calls 0x8005125C(a0=-1,a3=&0x8007924C), 0x8004A5A0(a3=&0x8007924C); writes 0x80068AA4, 0x80068AA8, 0x80079278 */
-#define PSX_FN_E_800488D4 0x800488D4u
-#define func_800488D4 E_800488D4  /* alias */
+/* confirmed: (vblanks, nowait): FS+0x2C bits 4-7 = vblanks per update, bit 12 = skip the extra VSync(0); resets the VSync target 0x80068AA4; race passes 2 (25 Hz), menus 1 */
+#define PSX_FN_FramePeriodSet 0x800488D4u
+#define func_800488D4 FramePeriodSet  /* alias */
 
 /* guessed: 34 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a1+0x0, a1+0xE, a1+0x16 */
 #define PSX_FN_E_80048940 0x80048940u
@@ -2284,9 +2388,13 @@
 #define PSX_FN_E_80048AE8 0x80048AE8u
 #define func_80048AE8 E_80048AE8  /* alias */
 
-/* guessed: builds the GPU rectangle packet for a sprite descriptor and colour word into the primitive buffer */
+/* confirmed: (descriptor, sub-rect, pos, colour, ot on stack): SPRT 0x64 / 0x66 with a leading E1 word; descriptor +20 clut | tpage << 16, +24 u0 v0 u1 v1; colour byte 3 mode as RectFill */
 #define PSX_FN_SpritePacketBuild 0x80048B58u
 #define func_80048B58 SpritePacketBuild  /* alias */
+
+/* confirmed: (descriptor, sub-rect, 4 points, colour, ot on stack): textured quad FT4 code 0x2C / 0x2E, 10 words, same descriptor and mode byte as SpritePacketBuild */
+#define PSX_FN_SpriteQuadBuild 0x80048D48u
+#define func_80048D48 SpriteQuadBuild  /* alias */
 
 /* confirmed: (matrix, rx, ry, rz) 4096 per turn: Rz(-rz) * Rx(-rx) * Ry(-ry) from the sine table 0x80017CC0 (camera.md) */
 #define PSX_FN_RotMatrixYXZ 0x80048FACu
@@ -2299,6 +2407,10 @@
 /* confirmed: table atan2, 4096 per turn: angle from the +a1 axis toward +a0 (a0 = x, a1 = y); 0 for (0, +y), 1024 for (+x, 0), 2048 for (0, -y) */
 #define PSX_FN_Atan2 0x80049EC8u
 #define func_80049EC8 Atan2  /* alias */
+
+/* confirmed: BIOS call A(0x2F) rand: sets t2 0xA0, t1 0x2F and jumps */
+#define PSX_FN_BiosRand 0x8004A09Cu
+#define func_8004A09C BiosRand  /* alias */
 
 /* confirmed: starts stopwatch n: sets running bit in 0x80069574 and records the start time from 0x80069584 */
 #define PSX_FN_ClockStart 0x8004A3D4u
@@ -2332,13 +2444,61 @@
 #define PSX_FN_HeapRealloc 0x8004AC74u
 #define func_8004AC74 HeapRealloc  /* alias */
 
+/* confirmed: Sony libgpu DrawSync(mode): waits for the GPU, called with 0 first in FrameFlip (0x80047F88) */
+#define PSX_FN_DrawSync 0x8004DBD8u
+#define func_8004DBD8 DrawSync  /* alias */
+
+/* confirmed: Sony libgpu ClearOTagR(ot, n): reverse-linked ordering table, called with n = 2052 (0x80048298, 0x80047ED8) */
+#define PSX_FN_ClearOTagR 0x8004DFFCu
+#define func_8004DFFC ClearOTagR  /* alias */
+
+/* confirmed: Sony libgpu DrawOTag(p): FrameFlip passes buf+8368 = ot[2051], the top slot (0x80048240); highest index is drawn first */
+#define PSX_FN_DrawOTag 0x8004E104u
+#define func_8004E104 DrawOTag  /* alias */
+
+/* confirmed: Sony libgpu PutDrawEnv(env): copies the 92-byte DRAWENV and queues its DR_ENV packet; FrameFlip passes the buffer base (0x80048234) */
+#define PSX_FN_PutDrawEnv 0x8004E174u
+#define func_8004E174 PutDrawEnv  /* alias */
+
+/* confirmed: Sony libgpu PutDispEnv(env): display start GP1(05), mode bits from isinter / isrgb24 / video mode; FrameFlip passes buf+92 (0x80048228) */
+#define PSX_FN_PutDispEnv 0x8004E268u
+#define func_8004E268 PutDispEnv  /* alias */
+
+/* confirmed: Sony libgpu SetDrawArea(p, rect): 2-word packet with the E3 and E4 draw-area words (x+w-1, y+h-1) */
+#define PSX_FN_SetDrawArea 0x8004E794u
+#define func_8004E794 SetDrawArea  /* alias */
+
 /* guessed: SYSTEM.CNF / EXE entry PC (probe seed) */
 #define PSX_FN_BootEntry 0x80050ED0u
 #define func_80050ED0 BootEntry  /* alias */
 
+/* confirmed: Sony libetc VSync(mode): reads root counter 1; mode -1 returns the frame count, 0 waits for the next vblank, 1 returns the h-blank count */
+#define PSX_FN_VSync 0x8005125Cu
+#define func_8005125C VSync  /* alias */
+
+/* confirmed: (rect*, colour*, ot): TILE primitive (code 0x60, 0x62 semi-transparent) with an E1 0xE1000200 word; colour byte 3 = mode: 0 skip, 128 opaque, 129..132 ABR 0..3, 1..127 B+F */
+#define PSX_FN_RectFill 0x8005146Cu
+#define func_8005146C RectFill  /* alias */
+
 /* confirmed: (sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58 */
 #define PSX_FN_SpriteDraw2D 0x80051ED0u
 #define func_80051ED0 SpriteDraw2D  /* alias */
+
+/* confirmed: (count, size >= 28, clock id) creates the generic object pool [0x8007F750]; GameLoop 0x800474C0 calls it with 200 x 400 bytes, shared by emitters, particles and effect objects */
+#define PSX_FN_ObjectPoolCreate 0x8005249Cu
+#define func_8005249C ObjectPoolCreate  /* alias */
+
+/* confirmed: (type descriptor, flag, ptr) takes an item from the generic object pool and links the descriptor at +0x18; returns the object or 0 */
+#define PSX_FN_ObjectCreate 0x800524F4u
+#define func_800524F4 ObjectCreate  /* alias */
+
+/* guessed: sets bit 25 of +4 (end requested) */
+#define PSX_FN_ObjectEnd 0x80052598u
+#define func_80052598 ObjectEnd  /* alias */
+
+/* guessed: sets the state field of +4 to 1 and the first-run bit 24 */
+#define PSX_FN_ObjectStart 0x800525F8u
+#define func_800525F8 ObjectStart  /* alias */
 
 /* confirmed: pointer to text number id of the current language (text table at 0x80010000 is the source) */
 #define PSX_FN_TextGet 0x80052974u
@@ -2411,6 +2571,10 @@
 /* confirmed: (x, y, string, font*, colour*, flags): draws a string; flags high nibble vertical anchor, low nibble horizontal rule */
 #define PSX_FN_DrawText 0x80053780u
 #define func_80053780 DrawText  /* alias */
+
+/* confirmed: (rect*): 12-byte primitive allocation with a SetDrawArea packet inserted at ot[0]; rect offset by the draw env clip; GameLoop calls it with 0 (full screen) each frame, no split screen */
+#define PSX_FN_DrawAreaSet 0x80053E60u
+#define func_80053E60 DrawAreaSet  /* alias */
 
 /* confirmed: InitCARD then StartCARD (BIOS B0:4A, B0:4B) then 0x8005ED48; called with 1 at boot 0x80047174 */
 #define PSX_FN_MemCardInit 0x80055B9Cu
@@ -3816,6 +3980,10 @@
 #define PSX_FN_RacerKnockAnimUpdate 0x800915C8u
 #define func_800915C8 RacerKnockAnimUpdate  /* alias */
 
+/* guessed: (racer, mode 1-3) holds an emitter (kind 0, type 0) in racer +0x3A4 following the racer while speed >= 480, +0x31C bit 2, circuit != 17, locomotion != 5; freed by RacerSplashRelease unless locomotion 4 */
+#define PSX_FN_RacerTrailEmitterAttach 0x80092110u
+#define func_80092110 RacerTrailEmitterAttach  /* alias */
+
 /* confirmed: left/right points (-200/+200, 0, 0) turned by the heading, + position >> 5, at +0x3D8/+0x3E4 */
 #define PSX_FN_RacerSidePoints 0x8009234Cu
 #define func_8009234C RacerSidePoints  /* alias */
@@ -4048,7 +4216,7 @@
 #define PSX_FN_G_8009A97C 0x8009A97Cu
 #define func_8009A97C G_8009A97C  /* alias */
 
-/* guessed: requests the full-screen cover for the frame (flag 0x800BDD80) with the given colour pointer */
+/* confirmed: (colour* or 0): one-frame screen cover: sets 0x800BDD80, 0x800BDD81 (tile) and the colour 0x800BDD84; RaceViewDraw then draws a full-screen RectFill at OT slot 258 and gives pass 3 the window 0x800BDDE0 so those models stay in front */
 #define PSX_FN_ScreenCoverSet 0x8009A9A4u
 #define func_8009A9A4 ScreenCoverSet  /* alias */
 
@@ -4440,13 +4608,37 @@
 #define PSX_FN_State34FxStart 0x800A57C0u
 #define func_800A57C0 State34FxStart  /* alias */
 
-/* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
-#define PSX_FN_G_800A5BB4 0x800A5BB4u
-#define func_800A5BB4 G_800A5BB4  /* alias */
+/* confirmed: effect 2 start: footstep dust puff at a foot part (9 or 12) or the racer, colour = the dust r g b bytes 12-14 of the material record kept in effect +0x104, plus a 128 to 0 fade of the fourth byte */
+#define PSX_FN_DustEffectStart 0x800A5978u
+#define func_800A5978 DustEffectStart  /* alias */
+
+/* confirmed: effect 2 draw: one SpriteDraw3D of OSD sheet sprite 7 (197 for racer byte +0x334 = 7, 198 for 4), size 20 or 40 with FeatureOn(10) */
+#define PSX_FN_DustEffectDraw 0x800A5BB4u
+#define func_800A5BB4 DustEffectDraw  /* alias */
+
+/* guessed: draw of effects 6, 8 and 9: a flat polygon disc with Sprite3D calls (?) */
+#define PSX_FN_EffectDiscDraw 0x800A5CDCu
+#define func_800A5CDC EffectDiscDraw  /* alias */
 
 /* confirmed: draw callback of effect 64 (slot 0x800BE7A8), see power-ups.md */
 #define PSX_FN_Effect64Draw 0x800A5F10u
 #define func_800A5F10 Effect64Draw  /* alias */
+
+/* confirmed: effect 9 start (fall reason 3): three size tweens, two colour tweens, floor material, two sounds, rumble 7 */
+#define PSX_FN_FallEffect9Start 0x800A6730u
+#define func_800A6730 FallEffect9Start  /* alias */
+
+/* confirmed: effect 9 update: ends when the control state leaves the fall states */
+#define PSX_FN_FallEffect9Update 0x800A6960u
+#define func_800A6960 FallEffect9Update  /* alias */
+
+/* confirmed: effect 8 start (fall reason 5): animation 43, head size tween and colour tween over 750 ms, floor material, sound, particle (26, 24) */
+#define PSX_FN_FallEffect8Start 0x800A6B94u
+#define func_800A6B94 FallEffect8Start  /* alias */
+
+/* confirmed: effect 11 start (fall reason 6): animation 25, VecScale, particle (9, 18), sound */
+#define PSX_FN_FallEffect11Start 0x800A6DE8u
+#define func_800A6DE8 FallEffect11Start  /* alias */
 
 /* guessed: effect 63 start: particles (type 3, 30) and a colour tween */
 #define PSX_FN_StunEffectStart 0x800A7088u
@@ -4480,21 +4672,41 @@
 #define PSX_FN_RacerStun 0x800A7FB4u
 #define func_800A7FB4 RacerStun  /* alias */
 
-/* guessed: 94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0 */
-#define PSX_FN_G_800A8764 0x800A8764u
-#define func_800A8764 G_800A8764  /* alias */
+/* confirmed: effect 13 start (fall reason 7): animation 25, rumble, sound, parts 1 and 13 handled, particle (7, 8) */
+#define PSX_FN_FallEffect13Start 0x800A84DCu
+#define func_800A84DC FallEffect13Start  /* alias */
 
-/* guessed: draw callback of effect 4 (slot 0x800BE6B8); Sprite3D camera-relative quads; role of effect 4 unknown */
-#define PSX_FN_Effect4Draw 0x800A88DCu
-#define func_800A88DC Effect4Draw  /* alias */
+/* confirmed: effect 13 update: moves two model nodes, ends when the control state leaves the fall states */
+#define PSX_FN_FallEffect13Update 0x800A8764u
+#define func_800A8764 FallEffect13Update  /* alias */
 
-/* guessed: draw callback of effect 3 (slot 0x800BE6B4); Sprite3D camera-relative quads; role of effect 3 unknown */
-#define PSX_FN_Effect3Draw 0x800A8F4Cu
-#define func_800A8F4C Effect3Draw  /* alias */
+/* guessed: effect 4 draw: 8-point polygon with Sprite3D calls (?) */
+#define PSX_FN_AttackIndicatorBDraw 0x800A88DCu
+#define func_800A88DC AttackIndicatorBDraw  /* alias */
+
+/* guessed: effect 3 draw: polygon fan with Sprite3DBegin / Point / Colour (?) */
+#define PSX_FN_AttackIndicatorADraw 0x800A8F4Cu
+#define func_800A8F4C AttackIndicatorADraw  /* alias */
 
 /* confirmed: draw callback of effect 67 (slot 0x800BE7B4), see power-ups.md */
 #define PSX_FN_Effect67Draw 0x800A99E4u
 #define func_800A99E4 Effect67Draw  /* alias */
+
+/* guessed: effect 0 update: squash and stretch tweens of part 1, racer +0x304 size */
+#define PSX_FN_ReentryEffectUpdate 0x800AA99Cu
+#define func_800AA99C ReentryEffectUpdate  /* alias */
+
+/* guessed: effect 1 update: scale and colour tweens of part 1, racer +0x304 size */
+#define PSX_FN_FallEffect1Update 0x800AAC50u
+#define func_800AAC50 FallEffect1Update  /* alias */
+
+/* confirmed: effect 10 start (fall reason 4): model tilt, tweens of 2000 / 2300 ms, floor material, sounds, particle (7, 0) */
+#define PSX_FN_FallEffect10Start 0x800AB354u
+#define func_800AB354 FallEffect10Start  /* alias */
+
+/* guessed: effect 7 draw: polygon draw with Sprite3D calls (?) */
+#define PSX_FN_ReentryAuraEffectDraw 0x800AB610u
+#define func_800AB610 ReentryAuraEffectDraw  /* alias */
 
 /* guessed: (racer, effect id, 0) creates a visual effect object attached to the racer (?) */
 #define PSX_FN_RacerEffectAttach 0x800AB908u
@@ -4520,93 +4732,93 @@
 #define PSX_FN_State34FxDraw 0x800ABB8Cu
 #define func_800ABB8C State34FxDraw  /* alias */
 
-/* guessed: 65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC */
-#define PSX_FN_G_800ABB94 0x800ABB94u
-#define func_800ABB94 G_800ABB94  /* alias */
+/* guessed: effect 3 start (attached by function 0x800B4E84): tweens and colour sets of a 3-D polygon indicator linked in racer +0x2AC (?) */
+#define PSX_FN_AttackIndicatorAStart 0x800ABB94u
+#define func_800ABB94 AttackIndicatorAStart  /* alias */
 
-/* guessed: 48 instructions; reads a0, a1; calls TweenStart16(a2=98), ColorTweenStart x2; stores a1+0x100, a1+0x116 */
-#define PSX_FN_G_800ABC98 0x800ABC98u
-#define func_800ABC98 G_800ABC98  /* alias */
+/* guessed: effect 3 update: tween and two colour tweens (?) */
+#define PSX_FN_AttackIndicatorAUpdate 0x800ABC98u
+#define func_800ABC98 AttackIndicatorAUpdate  /* alias */
 
 /* confirmed: (racer, effect) clears +0x2AC when it holds this effect */
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
 #define func_800ABD58 RacerEffectUnlink  /* alias */
 
-/* guessed: 35 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), ColorTweenSet x2; stores a1+0x116=0 */
-#define PSX_FN_G_800ABD74 0x800ABD74u
-#define func_800ABD74 G_800ABD74  /* alias */
+/* guessed: effect 4 start (attached by function 0x800B4E84): like effect 3 (?) */
+#define PSX_FN_AttackIndicatorBStart 0x800ABD74u
+#define func_800ABD74 AttackIndicatorBStart  /* alias */
 
-/* guessed: 48 instructions; reads a0, a1; calls TweenStart16(a2=73), ColorTweenStart x2; stores a1+0x100, a1+0x116 */
-#define PSX_FN_G_800ABE00 0x800ABE00u
-#define func_800ABE00 G_800ABE00  /* alias */
+/* guessed: effect 4 update (?) */
+#define PSX_FN_AttackIndicatorBUpdate 0x800ABE00u
+#define func_800ABE00 AttackIndicatorBUpdate  /* alias */
 
 /* confirmed: (racer, effect) same as RacerEffectUnlink, another effect type */
 #define PSX_FN_RacerEffectUnlink2 0x800ABEC0u
 #define func_800ABEC0 RacerEffectUnlink2  /* alias */
 
-/* guessed: 84 instructions; reads a0, a1; calls RacerPartNode(a1=1), TweenStart16(a1=4096,a2=3686,a3=200), TweenStart16(a1=4096,a2=4915,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
-#define PSX_FN_G_800ABEDC 0x800ABEDCu
-#define func_800ABEDC G_800ABEDC  /* alias */
+/* confirmed: effect 1 start (fall reasons 0 and 1): life 950 ms, part 1 scale tweens 4096 to 3686 / 4915 in 200 ms, colour tween 300 ms, sound 7 */
+#define PSX_FN_FallEffect1Start 0x800ABEDCu
+#define func_800ABEDC FallEffect1Start  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800AC02C 0x800AC02Cu
 #define func_800AC02C G_800AC02C  /* alias */
 
-/* guessed: 30 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372); stores a0+0x304=57 */
-#define PSX_FN_G_800AC034 0x800AC034u
-#define func_800AC034 G_800AC034  /* alias */
+/* guessed: effect 1 end: resets racer +0x304 to 57 */
+#define PSX_FN_FallEffect1End 0x800AC034u
+#define func_800AC034 FallEffect1End  /* alias */
 
-/* guessed: 81 instructions; reads a0, a1; calls 0x80038DB4, RacerPartNode(a1=1), TweenStart16(a2=6144,a3=350), TweenStart16(a2=8192,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1 */
-#define PSX_FN_G_800AC0AC 0x800AC0ACu
-#define func_800AC0AC G_800AC0AC  /* alias */
+/* confirmed: effect 0 start (attached by State20Enter): stretches racer part 1 with two s16 tweens, colour tween, sound 6 */
+#define PSX_FN_ReentryEffectStart 0x800AC0ACu
+#define func_800AC0AC ReentryEffectStart  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800AC1F0 0x800AC1F0u
 #define func_800AC1F0 G_800AC1F0  /* alias */
 
-/* guessed: 46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), RacerPartNode(a1=1); stores a0+0x304=57; flags +0x324 set 0x1 */
-#define PSX_FN_G_800AC1F8 0x800AC1F8u
-#define func_800AC1F8 G_800AC1F8  /* alias */
+/* guessed: effect 0 end: resets racer +0x304 to 57 (114 with FeatureOn(10)) and +0x324 bit 0 */
+#define PSX_FN_ReentryEffectEnd 0x800AC1F8u
+#define func_800AC1F8 ReentryEffectEnd  /* alias */
 
-/* guessed: 47 instructions; reads a1; calls ColorTweenSet x2, TweenSet16(a1=81), TweenStart16(a2=-307,a3=300), TweenStart16(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0 */
-#define PSX_FN_G_800AC2B0 0x800AC2B0u
-#define func_800AC2B0 G_800AC2B0  /* alias */
+/* guessed: effect 7 start (attached by State20Exit with the 3 s untargetable window): colour sets, size tweens (?) */
+#define PSX_FN_ReentryAuraEffectStart 0x800AC2B0u
+#define func_800AC2B0 ReentryAuraEffectStart  /* alias */
 
-/* guessed: 73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), ColorTweenStart(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116 */
-#define PSX_FN_G_800AC36C 0x800AC36Cu
-#define func_800AC36C G_800AC36C  /* alias */
+/* guessed: effect 7 update: reads the control state, colour tweens 300 ms (?) */
+#define PSX_FN_ReentryAuraEffectUpdate 0x800AC36Cu
+#define func_800AC36C ReentryAuraEffectUpdate  /* alias */
 
-/* guessed: 9 instructions; reads a0; calls 0x8003922C */
-#define PSX_FN_G_800AC490 0x800AC490u
-#define func_800AC490 G_800AC490  /* alias */
+/* guessed: effect 9 end: one helper call */
+#define PSX_FN_FallEffect9End 0x800AC490u
+#define func_800AC490 FallEffect9End  /* alias */
 
-/* guessed: 85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, TweenStart16(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0 */
-#define PSX_FN_G_800AC4B4 0x800AC4B4u
-#define func_800AC4B4 G_800AC4B4  /* alias */
+/* confirmed: effect 10 update: ends when the control state leaves the fall states */
+#define PSX_FN_FallEffect10Update 0x800AC4B4u
+#define func_800AC4B4 FallEffect10Update  /* alias */
 
-/* guessed: 59 instructions; reads a1; calls SpriteDraw3D x2; reads 0x800BDDB4 */
-#define PSX_FN_G_800AC608 0x800AC608u
-#define func_800AC608 G_800AC608  /* alias */
+/* confirmed: effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4] */
+#define PSX_FN_FallEffect10Draw 0x800AC608u
+#define func_800AC608 FallEffect10Draw  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800AC6F4 0x800AC6F4u
 #define func_800AC6F4 G_800AC6F4  /* alias */
 
-/* guessed: 69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), RacerPartNode(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
-#define PSX_FN_G_800AC6FC 0x800AC6FCu
-#define func_800AC6FC G_800AC6FC  /* alias */
+/* confirmed: effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23 */
+#define PSX_FN_FallEffect8Update 0x800AC6FCu
+#define func_800AC6FC FallEffect8Update  /* alias */
 
-/* guessed: 26 instructions; reads a0; calls RacerPartNode(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000 */
-#define PSX_FN_G_800AC810 0x800AC810u
-#define func_800AC810 G_800AC810  /* alias */
+/* confirmed: effect 8 end: clears +0x31C bit 23 */
+#define PSX_FN_FallEffect8End 0x800AC810u
+#define func_800AC810 FallEffect8End  /* alias */
 
-/* guessed: 34 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8003922C(a0=&0x800BC868); stores a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000 */
-#define PSX_FN_G_800AC878 0x800AC878u
-#define func_800AC878 G_800AC878  /* alias */
+/* confirmed: effect 11 update: ends when the control state leaves the fall states */
+#define PSX_FN_FallEffect11Update 0x800AC878u
+#define func_800AC878 FallEffect11Update  /* alias */
 
-/* guessed: 16 instructions; reads a0; calls 0x8003922C; stores a0+0x31C; flags +0x31C cleared 0x800000 */
-#define PSX_FN_G_800AC900 0x800AC900u
-#define func_800AC900 G_800AC900  /* alias */
+/* guessed: effect 11 end: clears +0x31C bit 23 */
+#define PSX_FN_FallEffect11End 0x800AC900u
+#define func_800AC900 FallEffect11End  /* alias */
 
 /* guessed: effect 12 (fall reason 10) start: colour fades white to black 250 ms and red to dark 850 ms, shading 32 (burnt look (?)) */
 #define PSX_FN_FallBurnEffectStart 0x800AC940u
@@ -4624,17 +4836,17 @@
 #define PSX_FN_G_800ACB68 0x800ACB68u
 #define func_800ACB68 G_800ACB68  /* alias */
 
-/* guessed: 33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13) */
-#define PSX_FN_G_800ACB9C 0x800ACB9Cu
-#define func_800ACB9C G_800ACB9C  /* alias */
+/* guessed: effect 13 end: restores parts 1 and 13 */
+#define PSX_FN_FallEffect13End 0x800ACB9Cu
+#define func_800ACB9C FallEffect13End  /* alias */
 
-/* guessed: 60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4 */
-#define PSX_FN_G_800ACC20 0x800ACC20u
-#define func_800ACC20 G_800ACC20  /* alias */
+/* confirmed: effect 14 start (fall reason 13): animation 27, rumble 21, character sound, particle (7, 8) */
+#define PSX_FN_FallEffect14Start 0x800ACC20u
+#define func_800ACC20 FallEffect14Start  /* alias */
 
-/* guessed: 16 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434); stores a1+0x4=0 */
-#define PSX_FN_G_800ACD10 0x800ACD10u
-#define func_800ACD10 G_800ACD10  /* alias */
+/* confirmed: effect 14 update: ends when the control state leaves the fall states */
+#define PSX_FN_FallEffect14Update 0x800ACD10u
+#define func_800ACD10 FallEffect14Update  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800ACD50 0x800ACD50u
@@ -4652,21 +4864,21 @@
 #define PSX_FN_FlattenEffectEnd 0x800ACEE4u
 #define func_800ACEE4 FlattenEffectEnd  /* alias */
 
-/* guessed: 64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 */
-#define PSX_FN_G_800ACF04 0x800ACF04u
-#define func_800ACF04 G_800ACF04  /* alias */
+/* confirmed: effect 5 start (stun area, spawned by race object type 1): size tweens and colour sets */
+#define PSX_FN_StunAreaStart 0x800ACF04u
+#define func_800ACF04 StunAreaStart  /* alias */
 
 /* guessed: effect 5 per frame: loops over the racers, distance test (VecLength), RacerStun(racer, 1) for those inside; effect 5 is spawned by race object type 1 */
 #define PSX_FN_StunAreaUpdate 0x800AD004u
 #define func_800AD004 StunAreaUpdate  /* alias */
 
-/* guessed: 7 instructions; reads a1; stores a1+0x4=0 */
-#define PSX_FN_G_800AD160 0x800AD160u
-#define func_800AD160 G_800AD160  /* alias */
+/* confirmed: effect 2 update: life := 0 when the fourth-byte fade has finished */
+#define PSX_FN_DustEffectUpdate 0x800AD160u
+#define func_800AD160 DustEffectUpdate  /* alias */
 
-/* guessed: 31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341 */
-#define PSX_FN_G_800AD17C 0x800AD17Cu
-#define func_800AD17C G_800AD17C  /* alias */
+/* guessed: effect 6 start: size tween 40 and a colour tween, fields +0xFE = 12, +0xFC = 341; no attach site found */
+#define PSX_FN_DiscFlashEffect6Start 0x800AD17Cu
+#define func_800AD17C DiscFlashEffect6Start  /* alias */
 
 /* confirmed: effect 63 end: expires the object and, if the racer is still in state 49, sends event 6 (back to racing) */
 #define PSX_FN_StunEffectEnd 0x800AD1F8u
@@ -5687,6 +5899,10 @@
 /* confirmed: (record) kind 66: ObjectAlloc(66, 80), record +0x4C; returns record + 8 */
 #define PSX_FN_ObjCreateKind66 0x800BD5FCu
 #define func_800BD5FC ObjCreateKind66  /* alias */
+
+/* guessed: circuit object slot (table 0x800C0448): spawns the emitter (16, 25) and draws with CameraMatrixSet */
+#define PSX_FN_CircuitObjectParticleDraw 0x800BD630u
+#define func_800BD630 CircuitObjectParticleDraw  /* alias */
 
 /* confirmed: (record) kind 67: ObjectAlloc(67, 140), two 8-byte rectangles copied by 0x800B932C, init 0x800BD840; returns record + 24 */
 #define PSX_FN_ObjCreateKind67 0x800BD7DCu

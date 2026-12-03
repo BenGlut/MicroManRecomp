@@ -79,7 +79,7 @@ racer +0x31C bits 19-24 / 31 and +0x320 / +0x324 bits on enter, cleared on exit 
 
 `ObjKind<N>Preset` for kinds 0-26: each writes constants into a 56-byte object (life +0x24,
 vertical speed +0x30, three values +0x32..+0x36, size +0x4E, durations +0x50 / +0x54,
-blend bits in +0x4C). Particle-like (?): the pool `ParticlePoolCreate` holds 100 x 56 bytes.
+blend bits in +0x4C). The 100 x 56-byte pool (`AiHintPoolCreate`) is the AI hint pool, not particles (batch 52, `particles.md`).
 
 ## Race object types (GAME.BIN 0x800C0468, 16 bytes per type)
 
@@ -108,7 +108,7 @@ code -> fall reason, matching `items-triggers.md`), race sounds 19-21, `RaceCame
   change the model hide and show parts through it.
 - 3D sprites (described): `Sprite3DBegin`, `Sprite3DPoint`, `Sprite3DColour` build camera-
   facing primitives with a packet kept below the stack pointer (75, 51 and 21 callers);
-  `SpriteDraw3D` draws one; `ParticleSpawn` takes particles from the pool 0x80068190.
+  `SpriteDraw3D` draws one; `ParticleSpawn` creates an emitter object (type descriptor 0x80068190) in the shared object pool (batch 52, `particles.md`).
 
 `describe.py batch --apply` was run again so that the generated descriptions use these
 names.

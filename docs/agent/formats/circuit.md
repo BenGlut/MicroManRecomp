@@ -48,8 +48,8 @@ cell: the one holding its centre. Lists follow the table, in cell order.
 | 28 | 64 | 4 | textured quad, colour per vertex |
 | 16 | 40 | 3 | untextured, colour per vertex |
 | 20 | 52 | 4 | untextured quad, colour per vertex (GPU code 0x38) |
-| 0 | 32 | 3 | invisible, collision only |
-| 4 | 40 | 4 | invisible quad, collision only |
+| 0 | 32 | 3 | flat triangle, drawn (batch 51: GPU codes 0x20/0x22 and real colours; first read as collision only; `mm_model.track_polygons` still skips kinds 0 and 4, check with a screenshot) |
+| 4 | 40 | 4 | flat quad, drawn (batch 51, GPU codes 0x28/0x2A; see kind 0) |
 
 Record: vertices {s16 x, y, z, u16 pad}, normal {s16 x, y, z, u16 surface flags}, colours
 {r, g, b, code} (the last colour or the uv of vertex 2/3 live in the vertex pads), then for

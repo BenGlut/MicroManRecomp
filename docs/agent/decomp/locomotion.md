@@ -126,7 +126,7 @@ Loop sounds exist for locomotion 1, 2, 3, 4, 7, 8 only (byte table EXE 0x8006833
 | `RacerSpeedUpdate` 0x800900A8 | the ground speed code runs when on the floor, or in states 1 or 8 (bee and float) |
 | `RacerSpeedUpdate` 0x80090128-0x80090164 | landing (wanted vertical speed > 2048, or the landing animation 5 track 2) in states 2, 3, 4, 7: dust (`SoundPlayAt` effect) and, for 2, sound at 13312 |
 | `RacerSpeedUpdate` 0x80090444 .. 0x80090894 | run animation 6 for 0 and 9, animation 49 for 5, nothing for the others (the vehicle pose is the idle one) |
-| `RacerSpeedUpdate` 0x800909B8 | footstep dust only in states 0 and 9 |
+| `RacerSpeedUpdate` 0x800909B8 | footstep sound (`RacerSoundAt`) only in states 0 and 9; the visible dust is effect 2 (`particles.md`) |
 | `RacerCollide` 0x8008C108 | trigger 3 ignored in state 6 |
 | `RacerCollide` 0x8008C650 | state 1: the contact descriptor kind is forced to 3 |
 | `RacerCollide` 0x8008CA1C | state 1: the racer is placed 1280 above the collision result (`RacerSetPosition` argument z - 1280) and +0x308..+0x30A cleared |

@@ -847,16 +847,6 @@ status = "confirmed"
 note = "(start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58"
 
 [[func]]
-pc = 0x80027A5C
-name = "CircuitDrawVisible"
-segment = "EXE"
-subsystem = "draw"
-level = "named"
-emit = false
-status = "guessed"
-note = "visible circuit blocks -> CircuitBlockDraw"
-
-[[func]]
 pc = 0x80020A28
 name = "CircuitBlockDraw"
 segment = "EXE"
@@ -865,36 +855,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect"
-
-[[func]]
-pc = 0x8001C330
-name = "CellPolysCollect"
-segment = "EXE"
-subsystem = "draw"
-level = "named"
-emit = false
-status = "guessed"
-note = "polygon lists of a block cell into the scratchpad buffer (no GTE); 0x8001C400 is a block inside it"
-
-[[func]]
-pc = 0x80028C48
-name = "CircuitFlush"
-segment = "EXE"
-subsystem = "draw"
-level = "named"
-emit = false
-status = "guessed"
-note = "-> PolysTransform on the scratchpad buffer"
-
-[[func]]
-pc = 0x8001B6A0
-name = "PolysTransform"
-segment = "EXE"
-subsystem = "draw"
-level = "named"
-emit = false
-status = "guessed"
-note = "GTE transform/light of the gathered polygons, packets into the OT (sibling 0x8001B730)"
 
 [[func]]
 pc = 0x80026CD8
@@ -2181,246 +2141,6 @@ status = "confirmed"
 note = "control state 55 exit: restores the move mode"
 
 [[func]]
-pc = 0x80031F6C
-name = "ObjKind0Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 0 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-163, +0x32=32, +0x34=32, +0x36=32; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x80031FC4
-name = "ObjKind1Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 1 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=150, +0x30=-32, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x8003201C
-name = "ObjKind2Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 2 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x4E=20, +0x32=20, +0x34=20, +0x36=20; flags +0x0 sets 0x200000"
-
-[[func]]
-pc = 0x800320B0
-name = "ObjKind3Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 3 preset (table 0x800680B8, particle-like (?)): +0x4E=61, +0x24=50, +0x32=143, +0x34=143, +0x36=143; flags +0x0 sets 0x200000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x80032068
-name = "ObjKind4Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 4 preset (table 0x800680B8, particle-like (?)): +0x4E=204, +0x24=20, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x80032580
-name = "ObjKind6Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 6 preset (table 0x800680B8, particle-like (?)): +0x24=10; flags +0x4C clears 0xFFF"
-
-[[func]]
-pc = 0x800321F0
-name = "ObjKind7Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 7 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40, +0x30=-143; flags +0x0 sets 0x8000000; +0x4C sets 0x6 clears 0xF9"
-
-[[func]]
-pc = 0x80032244
-name = "ObjKind8Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 8 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x2E=163, +0x30=-20, +0x32=122, +0x34=122, +0x2C=0, +0x36=20; flags +0x0 sets 0x8000000; +0x4C clears 0xFFFFF0FF"
-
-[[func]]
-pc = 0x800322E8
-name = "ObjKind9Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 9 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=40; flags +0x0 sets 0x8000000; +0x4C sets 0x3 clears 0xFC"
-
-[[func]]
-pc = 0x8003268C
-name = "ObjKind10Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 10 preset (table 0x800680B8, particle-like (?)): +0x24=150, +0x30=-286, +0x32=81, +0x34=81, +0x36=40; flags +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x800326D0
-name = "ObjKind11Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 11 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x30=-614, +0x32=286, +0x34=286, +0x36=40; flags +0x0 sets 0x8000000; +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x8003276C
-name = "ObjKind12Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 12 preset (table 0x800680B8, particle-like (?)): +0x30=409, +0x36=122, +0x2C=0, +0x2E=0, +0x32=0, +0x34=0; flags +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x80032100
-name = "ObjKind15Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 15 preset (table 0x800680B8, particle-like (?)): +0x54=1500, +0x24=20, +0x30=-5529, +0x32=614, +0x34=614, +0x36=1228, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD"
-
-[[func]]
-pc = 0x80032174
-name = "ObjKind16Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 16 preset (table 0x800680B8, particle-like (?)): +0x54=240, +0x24=20, +0x30=-491, +0x32=409, +0x34=409, +0x36=204, +0x50=102, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x2 clears 0xFD"
-
-[[func]]
-pc = 0x80032334
-name = "ObjKind17Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 17 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10, +0x30=-122; flags +0x0 sets 0x100000; +0x4C sets 0x3 clears 0xFC"
-
-[[func]]
-pc = 0x8003237C
-name = "ObjKind18Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 18 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=81, +0x34=81, +0x54=1000, +0x30=1638, +0x36=1638, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x800323CC
-name = "ObjKind19Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 19 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x30=-2048, +0x4E=40, +0x36=409, +0x32=40, +0x34=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000"
-
-[[func]]
-pc = 0x80032468
-name = "ObjKind20Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 20 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=30, +0x30=-1638, +0x32=1024, +0x34=1024, +0x36=409, +0x2C=0, +0x2E=0; flags +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x800324BC
-name = "ObjKind21Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 21 preset (table 0x800680B8, particle-like (?)): +0x4E=40, +0x24=10; flags +0x0 sets 0x200000 clears 0x100000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x80032508
-name = "ObjKind22Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 22 preset (table 0x800680B8, particle-like (?)): +0x54=1000, +0x24=100, +0x30=-204, +0x32=204, +0x34=204, +0x36=204, +0x50=1638, +0x2C=0, +0x2E=0; flags +0x0 clears 0x280000; +0x4C sets 0x1 clears 0xFE"
-
-[[func]]
-pc = 0x80032430
-name = "ObjKind23Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 23 preset (table 0x800680B8, particle-like (?)): +0x24=50, +0x32=81, +0x34=81, +0x36=81; flags +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x80032628
-name = "ObjKind24Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 24 preset (table 0x800680B8, particle-like (?)): +0x24=300, +0x30=-409, +0x4E=40, +0x32=327, +0x34=327, +0x36=40, +0x2C=0, +0x2E=0; flags +0x0 clears 0x100000"
-
-[[func]]
-pc = 0x80032728
-name = "ObjKind25Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 25 preset (table 0x800680B8, particle-like (?)): +0x24=100, +0x4E=40; flags +0x0 clears 0x100000; +0x4C clears 0xFF"
-
-[[func]]
-pc = 0x800327AC
-name = "ObjKind26Preset"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "object kind 26 preset (table 0x800680B8, particle-like (?)): +0x24=20, +0x32=20, +0x34=20, +0x54=500, +0x30=-2457, +0x36=204, +0x2C=0, +0x2E=0; flags +0x0 sets 0x8000000 clears 0x280000"
-
-[[func]]
 pc = 0x8003112C
 name = "EffectCallSlot16"
 segment = "EXE"
@@ -2489,16 +2209,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) clears +0x31C bit 6 and the model instance flag 0x10"
-
-[[func]]
-pc = 0x80033AB0
-name = "ParticlePoolFree"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "frees the pool at [0x80076630] (0x8004C47C)"
 
 [[func]]
 pc = 0x80026EF8
@@ -3180,26 +2890,6 @@ status = "guessed"
 note = "(r, g, b) appends a colour word to the packet being built below the stack pointer"
 
 [[func]]
-pc = 0x800313C4
-name = "ParticleSpawn"
-segment = "EXE"
-subsystem = "objects"
-level = "described"
-emit = false
-status = "guessed"
-note = "(kind, count?) takes items from the pool 0x80068190 (0x800524F4), inits them with ColorTweenSet and the start time"
-
-[[func]]
-pc = 0x8001B2B4
-name = "SpriteDraw3D"
-segment = "EXE"
-subsystem = "drawing"
-level = "described"
-emit = false
-status = "guessed"
-note = "(sprite, ...) draws a camera-facing textured quad at a world position: camera matrices, RotMatrixYXZ, Sony GPU 0x80048D48; used by the HUD, effects and lock-on markers"
-
-[[func]]
 pc = 0x8001A9A0
 name = "E_8001A9A0"
 segment = "EXE"
@@ -3248,16 +2938,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "25 instructions; reads a0"
-
-[[func]]
-pc = 0x80020FAC
-name = "E_80020FAC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "4 instructions; reads a3"
 
 [[func]]
 pc = 0x8002114C
@@ -3398,16 +3078,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "15 instructions; reads a0; calls 0x800269CC, 0x8004AE44"
-
-[[func]]
-pc = 0x800245F4
-name = "E_800245F4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; 1 loop(s); writes 0x80064FA8"
 
 [[func]]
 pc = 0x80024630
@@ -3658,16 +3328,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "36 instructions; 2 loop(s); writes circuit, 0x80065058"
-
-[[func]]
-pc = 0x80028044
-name = "E_80028044"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; 1 loop(s); writes 0x80075070"
 
 [[func]]
 pc = 0x80028380
@@ -4450,26 +4110,6 @@ status = "guessed"
 note = "37 instructions; reads a0; calls 0x80052598(a2=&0x80076604); reads 0x80076608, 0x8007660C, 0x80076614; writes 0x80076604"
 
 [[func]]
-pc = 0x80031F1C
-name = "E_80031F1C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "18 instructions; reads a0; 1 call(s) through a pointer"
-
-[[func]]
-pc = 0x800325B8
-name = "E_800325B8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0; stores a0+0x4C, a0+0x0"
-
-[[func]]
 pc = 0x80033058
 name = "E_80033058"
 segment = "EXE"
@@ -4900,26 +4540,6 @@ status = "guessed"
 note = "3 instructions; reads a0; stores a0+0x0=0, a0+0x4=0"
 
 [[func]]
-pc = 0x8003A89C
-name = "E_8003A89C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0, a1; stores a0+0x8, a0+0xA, a0+0xC, a0+0xE, a0+0x10, a0+0x12, a0+0x14, a0+0x16, a0+0x1A=0, a0+0x18"
-
-[[func]]
-pc = 0x8003A92C
-name = "E_8003A92C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "67 instructions; reads a0, a1, a2, a3; calls 0x8004A5A0(a0=1); stores a0+0xE, a0+0x8, a0+0x10, a0+0xA, a0+0x12, a0+0xC, a0+0x14, a0+0x16, a0+0x18, a0+0x1A"
-
-[[func]]
 pc = 0x8003AC74
 name = "E_8003AC74"
 segment = "EXE"
@@ -5100,446 +4720,6 @@ status = "guessed"
 note = "50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604"
 
 [[func]]
-pc = 0x8003D028
-name = "E_8003D028"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; calls 0x8004A09C x2"
-
-[[func]]
-pc = 0x8003D068
-name = "E_8003D068"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "19 instructions; reads a0; 1 call(s) through a pointer"
-
-[[func]]
-pc = 0x8003D4BC
-name = "E_8003D4BC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "82 instructions; reads a0; calls SpriteDraw3D x2; 1 loop(s)"
-
-[[func]]
-pc = 0x8003D824
-name = "E_8003D824"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "90 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=327), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003D98C
-name = "E_8003D98C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=81), TweenStart16(a1=286), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003DAF0
-name = "E_8003DAF0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "68 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=61,a2=20,a3=1000), ColorTweenStart(a3=400), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003DC00
-name = "E_8003DC00"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "78 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=71,a3=1000), ColorTweenStart(a3=500), Tween32Set(a1=130); stores a0+0xE8=20, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003DD38
-name = "E_8003DD38"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "73 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=1536), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=130); stores a0+0xE8=40, a0+0xEA=122, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003E28C
-name = "E_8003E28C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003E3A4
-name = "E_8003E3A4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "86 instructions; reads a0; calls 0x8004A5A0(a0=1,a2=204), 0x8003D0B4, Tween32Set(a1=129), Tween32Set(a1=30), TweenSet16(a1=20); stores a0+0xE8=20, a0+0xEA=204, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xE4=1638, a0+0xC"
-
-[[func]]
-pc = 0x8003E708
-name = "E_8003E708"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "73 instructions; reads a0; calls 0x8004A09C x2, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=1000), Tween32Set(a1=130); stores a0+0xE8=0, a0+0xEA=122, a0+0x8, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003E82C
-name = "E_8003E82C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "93 instructions; reads a0; calls 0x8004A09C x5, FixMul(a0=20), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=122), TweenStart16(a1=40,a3=300), ColorTweenStart(a3=300), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x8003F044
-name = "E_8003F044"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "85 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=40), TweenStart16(a1=4,a3=1000), ColorTweenStart(a3=1500), Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0x8, a0+0xC"
-
-[[func]]
-pc = 0x8003FD44
-name = "E_8003FD44"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "89 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=32), 0x8004A5A0(a0=1), 0x8003D0B4, FixMul(a0=204), TweenStart16(a1=40), ColorTweenStart, Tween32Set(a1=131); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x800400E8
-name = "E_800400E8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "95 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1), 0x8003D0B4, TweenSet16(a1=40), Tween32Set(a1=131), ColorTweenStart; stores a0+0xE8=40, a0+0xEA=163, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
-
-[[func]]
-pc = 0x80040470
-name = "E_80040470"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "88 instructions; reads a0; calls 0x8004A09C, 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, TweenStart16(a1=30), Tween32Set(a1=131); stores a0+0xE8=40, a0+0xEA=245, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xE4=1638, a0+0x8, a0+0xC"
-
-[[func]]
-pc = 0x800405D0
-name = "E_800405D0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "70 instructions; reads a0; calls 0x8004A09C x3, FixMul(a0=204), 0x8004A5A0(a0=1,a1=-16), 0x8003D0B4, FixMul(a0=20), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xE8, a0+0xEA, a0+0xEC, a0+0xF8, a0+0xFC, a0+0xC"
-
-[[func]]
-pc = 0x800406E8
-name = "E_800406E8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0; stores a0+0x4=0"
-
-[[func]]
-pc = 0x80040704
-name = "E_80040704"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=600); stores a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x800407C8
-name = "E_800407C8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart; stores a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x8004088C
-name = "E_8004088C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=500); stores a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x80040950
-name = "E_80040950"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; reads a0; calls 0x8003D2D4, 0x8003D028, FixMul(a1=4096), ColorTweenStart(a3=200); stores a0+0x9E, a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x80040A38
-name = "E_80040A38"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0"
-
-[[func]]
-pc = 0x80040A70
-name = "E_80040A70"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66"
-
-[[func]]
-pc = 0x80040A9C
-name = "E_80040A9C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a0; calls 0x8004A09C x2, FixMul(a0=65), TweenSet16(a1=139), 0x8003D028, FixMul(a1=4096), TweenSet16, ColorTweenSet, Tween32Set(a1=130); stores a0+0xC"
-
-[[func]]
-pc = 0x80040B50
-name = "E_80040B50"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "5 instructions; reads a0; stores a0+0x66"
-
-[[func]]
-pc = 0x80040B64
-name = "E_80040B64"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x80040C28
-name = "E_80040C28"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "37 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenStart(a3=800), Tween32Set(a1=130); stores a0+0xC"
-
-[[func]]
-pc = 0x80040CBC
-name = "E_80040CBC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "5 instructions; reads a0; stores a0+0x66"
-
-[[func]]
-pc = 0x80040CD0
-name = "E_80040CD0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0; calls FixMul(a1=1638) x3, 0x8003D2D4; stores a0+0x66"
-
-[[func]]
-pc = 0x80040D54
-name = "E_80040D54"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0; calls 0x8003D2D4, ColorTweenStart(a3=200); stores a0+0x8, a0+0x4=0"
-
-[[func]]
-pc = 0x80040E18
-name = "E_80040E18"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0; calls ColorTweenStart(a3=500); stores a0+0x66"
-
-[[func]]
-pc = 0x80040E84
-name = "E_80040E84"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0; calls 0x8003D2D4; stores a0+0x8, a0+0x66=0, a0+0x4=0, a0+0x62=0, a0+0x64=0, a0+0xFC=0"
-
-[[func]]
-pc = 0x80040EF4
-name = "E_80040EF4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=3276) x3; stores a0+0x62, a0+0x64, a0+0x66, a0+0x4=0"
-
-[[func]]
-pc = 0x80040F58
-name = "E_80040F58"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0"
-
-[[func]]
-pc = 0x80040F90
-name = "E_80040F90"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; stores a0+0x9E"
-
-[[func]]
-pc = 0x80040FB0
-name = "E_80040FB0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; reads a0; calls 0x8003D2D4, FixMul(a1=-3072); stores a0+0x4=0, a0+0x8, a0+0x66"
-
-[[func]]
-pc = 0x80041024
-name = "E_80041024"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0"
-
-[[func]]
-pc = 0x8004105C
-name = "E_8004105C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0; calls 0x8003D2D4; stores a0+0x4=0"
-
-[[func]]
-pc = 0x80041094
-name = "E_80041094"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x8004109C
-name = "E_8004109C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800410A4
-name = "E_800410A4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; calls TweenStart16(a1=16,a2=49,a3=800), ColorTweenSet, Tween32Set(a1=130); stores a0+0x8, a0+0xC"
-
-[[func]]
-pc = 0x8004112C
-name = "E_8004112C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a0; calls 0x800AB908(a1=65); stores a0+0x4=0"
-
-[[func]]
-pc = 0x800411E0
-name = "E_800411E0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; reads a0; calls 0x8003D2D4; stores a0+0x66"
-
-[[func]]
 pc = 0x80042130
 name = "E_80042130"
 segment = "EXE"
@@ -5708,56 +4888,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "72 instructions; reads a0, a1; calls 0x8004E794(a2=&0x8007924C); reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00"
-
-[[func]]
-pc = 0x80048720
-name = "E_80048720"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "21 instructions; reads a0; calls HeapAlloc; writes 0x80079274, 0x80079320, 0x8007B3D4"
-
-[[func]]
-pc = 0x80048774
-name = "E_80048774"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "55 instructions; reads a0, a1; calls 0x800571E0(a0=1), 0x8004D9CC, 0x80047C3C(a1=&0x8007924C); writes 0x80068AA0, 0x80079260, 0x80079262, 0x80079268, 0x8007926C, 0x80079270, 0x80079278"
-
-[[func]]
-pc = 0x80048850
-name = "E_80048850"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "5 instructions; reads a0, a1; writes 0x80079260, 0x80079262"
-
-[[func]]
-pc = 0x80048864
-name = "E_80048864"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "28 instructions; reads a0, a1, a2, a3; writes 0x80079278, 0x8007927A, 0x8007927B, 0x8007927C, 0x8007927D, 0x80079298, 0x80079299, 0x8007929A ..."
-
-[[func]]
-pc = 0x800488D4
-name = "E_800488D4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "27 instructions; reads a0, a1; calls 0x8005125C(a0=-1,a3=&0x8007924C), 0x8004A5A0(a3=&0x8007924C); writes 0x80068AA4, 0x80068AA8, 0x80079278"
 
 [[func]]
 pc = 0x80048940
@@ -6400,76 +5530,6 @@ status = "guessed"
 note = "89 instructions; reads a0, a1, a2, a3"
 
 [[func]]
-pc = 0x800A5BB4
-name = "G_800A5BB4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
-
-[[func]]
-pc = 0x800A8764
-name = "G_800A8764"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "94 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80026BFC(a1=1024) x2, 0x80026C7C x2, NodeSetPosition x2, TweenStart16(a3=500), 0x8003A890; stores a1+0x116=1, a1+0x4=0"
-
-[[func]]
-pc = 0x800ABB94
-name = "G_800ABB94"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC"
-
-[[func]]
-pc = 0x800ABC98
-name = "G_800ABC98"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; reads a0, a1; calls TweenStart16(a2=98), ColorTweenStart x2; stores a1+0x100, a1+0x116"
-
-[[func]]
-pc = 0x800ABD74
-name = "G_800ABD74"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), ColorTweenSet x2; stores a1+0x116=0"
-
-[[func]]
-pc = 0x800ABE00
-name = "G_800ABE00"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; reads a0, a1; calls TweenStart16(a2=73), ColorTweenStart x2; stores a1+0x100, a1+0x116"
-
-[[func]]
-pc = 0x800ABEDC
-name = "G_800ABEDC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "84 instructions; reads a0, a1; calls RacerPartNode(a1=1), TweenStart16(a1=4096,a2=3686,a3=200), TweenStart16(a1=4096,a2=4915,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=7,a3=1); reads 0x800BDE68; stores a1+0x4=950, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
-
-[[func]]
 pc = 0x800AC02C
 name = "G_800AC02C"
 segment = "GAME.BIN"
@@ -6478,26 +5538,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2 instructions"
-
-[[func]]
-pc = 0x800AC034
-name = "G_800AC034"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372); stores a0+0x304=57"
-
-[[func]]
-pc = 0x800AC0AC
-name = "G_800AC0AC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "81 instructions; reads a0, a1; calls 0x80038DB4, RacerPartNode(a1=1), TweenStart16(a2=6144,a3=350), TweenStart16(a2=8192,a3=200), ColorTweenStart(a3=300), SoundPlayAt(a2=6,a3=1); reads 0x800BDE68; stores a1+0x4, a0+0x324, a1+0x116=0; flags +0x324 cleared 0x1"
 
 [[func]]
 pc = 0x800AC1F0
@@ -6510,66 +5550,6 @@ status = "guessed"
 note = "2 instructions"
 
 [[func]]
-pc = 0x800AC1F8
-name = "G_800AC1F8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0; calls 0x8003922C, FeatureOn(a0=10) x2, FixMul(a0=57,a1=7372), RacerPartNode(a1=1); stores a0+0x304=57; flags +0x324 set 0x1"
-
-[[func]]
-pc = 0x800AC2B0
-name = "G_800AC2B0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; reads a1; calls ColorTweenSet x2, TweenSet16(a1=81), TweenStart16(a2=-307,a3=300), TweenStart16(a2=4096,a3=1500); stores a1+0x116=0, a1+0x117=0"
-
-[[func]]
-pc = 0x800AC36C
-name = "G_800AC36C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "73 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), ColorTweenStart(a3=300,a0=&0x800BC868) x2; stores a1+0x100, a1+0x4=0, a1+0x117=4, a1+0x116"
-
-[[func]]
-pc = 0x800AC490
-name = "G_800AC490"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x8003922C"
-
-[[func]]
-pc = 0x800AC4B4
-name = "G_800AC4B4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "85 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8004A5A0(a0=1), 0x80038E5C(a0=&0x800BC868), 0x80038DB4, TweenStart16(a3=250); stores a1+0x116, a1+0xC=0, a1+0x4=0"
-
-[[func]]
-pc = 0x800AC608
-name = "G_800AC608"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "59 instructions; reads a1; calls SpriteDraw3D x2; reads 0x800BDDB4"
-
-[[func]]
 pc = 0x800AC6F4
 name = "G_800AC6F4"
 segment = "GAME.BIN"
@@ -6578,46 +5558,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2 instructions"
-
-[[func]]
-pc = 0x800AC6FC
-name = "G_800AC6FC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "69 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), FixMul(a1=122), RacerPartNode(a1=1); reads 0x80079270; stores a1+0x104, a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000"
-
-[[func]]
-pc = 0x800AC810
-name = "G_800AC810"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "26 instructions; reads a0; calls RacerPartNode(a1=1); stores a0+0x31C; flags +0x31C cleared 0x800000"
-
-[[func]]
-pc = 0x800AC878
-name = "G_800AC878"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8003922C(a0=&0x800BC868); stores a0+0x31C, a1+0xC=0, a1+0x4=0; flags +0x31C cleared 0x800000"
-
-[[func]]
-pc = 0x800AC900
-name = "G_800AC900"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; reads a0; calls 0x8003922C; stores a0+0x31C; flags +0x31C cleared 0x800000"
 
 [[func]]
 pc = 0x800ACB60
@@ -6640,36 +5580,6 @@ status = "guessed"
 note = "13 instructions; reads a0; calls 0x80039568(a1=-1), 0x8003922C"
 
 [[func]]
-pc = 0x800ACB9C
-name = "G_800ACB9C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0, a1; calls 0x80027034, RacerPartNode(a1=1), RacerPartNode(a1=13)"
-
-[[func]]
-pc = 0x800ACC20
-name = "G_800ACC20"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0; calls RacerStopMotion, AnimPlay(a1=27,a2=1,a3=20), RacerVoice(a1=21), 0x80094794(a1=7,a2=1), ParticleSpawn(a0=7,a1=8), ColorTweenSet; reads 0x800BDDB4"
-
-[[func]]
-pc = 0x800ACD10
-name = "G_800ACD10"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434); stores a1+0x4=0"
-
-[[func]]
 pc = 0x800ACD50
 name = "G_800ACD50"
 segment = "GAME.BIN"
@@ -6678,36 +5588,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "2 instructions"
-
-[[func]]
-pc = 0x800ACF04
-name = "G_800ACF04"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0"
-
-[[func]]
-pc = 0x800AD160
-name = "G_800AD160"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a1; stores a1+0x4=0"
-
-[[func]]
-pc = 0x800AD17C
-name = "G_800AD17C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341"
 
 [[func]]
 pc = 0x800AF90C
@@ -11400,16 +10280,6 @@ status = "confirmed"
 note = "HUD alpha tween 0x800C1158: 0 = 2048, 1 = 0, 2 = fade 2048 to 0 in 1 s, 3 = fade 0 to 2048"
 
 [[func]]
-pc = 0x8009A9A4
-name = "ScreenCoverSet"
-segment = "GAME.BIN"
-subsystem = "draw"
-level = "described"
-emit = false
-status = "guessed"
-note = "requests the full-screen cover for the frame (flag 0x800BDD80) with the given colour pointer"
-
-[[func]]
 pc = 0x80099B24
 name = "HudDrawMode0Case"
 segment = "GAME.BIN"
@@ -11708,16 +10578,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58"
-
-[[func]]
-pc = 0x80048B58
-name = "SpritePacketBuild"
-segment = "EXE"
-subsystem = "gpu"
-level = "described"
-emit = false
-status = "guessed"
-note = "builds the GPU rectangle packet for a sprite descriptor and colour word into the primitive buffer"
 
 [[func]]
 pc = 0x80053780
@@ -14790,26 +13650,6 @@ status = "confirmed"
 note = "draw callback of effect 5 (table 0x800BE6A8 + 4*5 = 0x800BE6BC), the stun area of race object type 1; Sprite3D ring mesh, shape not decoded"
 
 [[func]]
-pc = 0x800A88DC
-name = "Effect4Draw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "draw callback of effect 4 (slot 0x800BE6B8); Sprite3D camera-relative quads; role of effect 4 unknown"
-
-[[func]]
-pc = 0x800A8F4C
-name = "Effect3Draw"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "draw callback of effect 3 (slot 0x800BE6B4); Sprite3D camera-relative quads; role of effect 3 unknown"
-
-[[func]]
 pc = 0x800949B0
 name = "Effect36Start"
 segment = "GAME.BIN"
@@ -14848,3 +13688,1703 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "draw callback of effect 67 (slot 0x800BE7B4), see power-ups.md"
+
+[[func]]
+pc = 0x800313C4
+name = "ParticleSpawn"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(kind 0-26, type 0-32) creates a particle EMITTER object (type descriptor 0x80068190) from the shared pool and returns its record (obj+0x20) with life 0x7FFFFFFF; callers patch interval, life, follow pointer and sprite; 21 callers in GAME.BIN plus the character modules"
+
+[[func]]
+pc = 0x80031F1C
+name = "EmitterStart"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter descriptor slot 0: runs the kind preset EXE table 0x800680B8 indexed by flags bits 0-5"
+
+[[func]]
+pc = 0x800315F4
+name = "EmitterUpdate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter per-frame: ages the emitter, follows its pointer, and when the interval has passed or it moved far enough creates count particles with ParticleCreate(type) giving each position, velocity, life, colour and sprite pointers from the emitter record"
+
+[[func]]
+pc = 0x8003C9C4
+name = "ParticleCreate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(type 0-32) creates one particle object (type descriptor 0x80068794), refuses at 150 live particles (counter 0x800687A4); only caller EmitterUpdate"
+
+[[func]]
+pc = 0x8003D068
+name = "ParticleStart"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "particle descriptor slot 0: calls the per-type start hook table 0x80068608[type]"
+
+[[func]]
+pc = 0x8003CB9C
+name = "ParticleUpdate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "particle per-frame: life, position / velocity / size / angle / colour tweens, gravity, floor stop, kill at life 0, then the per-type update hook table 0x8006868C[type]"
+
+[[func]]
+pc = 0x8003CE24
+name = "ParticleDraw"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "particle draw: position from the follow pointer or tween, then the per-type draw hook table 0x80068710[type] or one SpriteDraw3D with the tween colour and depth bias"
+
+[[func]]
+pc = 0x8003D4BC
+name = "ParticleClusterDraw"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draw hook of 20 particle types: the main sprite plus up to 6 more at random offsets around it (count = low nibble of particle +0xEC)"
+
+[[func]]
+pc = 0x8003D0B4
+name = "ParticleClusterInit"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(particle) builds the random offsets of the extra sprites of a cluster (radii at +0xE8 / +0xEA, count in +0xEC low nibble)"
+
+[[func]]
+pc = 0x8003D2D4
+name = "ParticleClusterMorph"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(particle) moves the cluster offsets from the old set to the new set over the duration at +0xFC (start +0xF8)"
+
+[[func]]
+pc = 0x8004A09C
+name = "BiosRand"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "BIOS call A(0x2F) rand: sets t2 0xA0, t1 0x2F and jumps"
+
+[[func]]
+pc = 0x8003D028
+name = "RandSigned"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rand & 0x7FFF) >> 3 with a random sign: -4095..4095"
+
+[[func]]
+pc = 0x8003A89C
+name = "Vec16TweenSet"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(tween, vec3 s16) from, current and to of a 3-axis s16 tween = the vector, duration 0"
+
+[[func]]
+pc = 0x8003A92C
+name = "Vec16TweenStart"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "(tween, from*, to*, ms) 3-axis s16 tween start, used by the hooks of particle types 3, 13, 14; body not read"
+
+[[func]]
+pc = 0x80033AB0
+name = "AiHintPoolFree"
+segment = "EXE"
+subsystem = "ai"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "frees the AI hint pool [0x80076630] created by AiHintPoolCreate (was ParticlePoolFree: not a particle pool)"
+
+[[func]]
+pc = 0x8005249C
+name = "ObjectPoolCreate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(count, size >= 28, clock id) creates the generic object pool [0x8007F750]; GameLoop 0x800474C0 calls it with 200 x 400 bytes, shared by emitters, particles and effect objects"
+
+[[func]]
+pc = 0x800524F4
+name = "ObjectCreate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(type descriptor, flag, ptr) takes an item from the generic object pool and links the descriptor at +0x18; returns the object or 0"
+
+[[func]]
+pc = 0x800525F8
+name = "ObjectStart"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "sets the state field of +4 to 1 and the first-run bit 24"
+
+[[func]]
+pc = 0x80052598
+name = "ObjectEnd"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "sets bit 25 of +4 (end requested)"
+
+[[func]]
+pc = 0x80031F6C
+name = "EmitterKind0Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 0 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-163, spreadX=32, spreadY=32, spreadZ=32; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80031FC4
+name = "EmitterKind1Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 1 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=150, vz=-32, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x8003201C
+name = "EmitterKind2Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 2 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, min move=20, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000"
+
+[[func]]
+pc = 0x800320B0
+name = "EmitterKind3Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 3 preset (table 0x800680B8[kind], called by EmitterStart): min move=61, interval=50, spreadX=143, spreadY=143, spreadZ=143; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032068
+name = "EmitterKind4Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 4 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-122; emitter flags sets 0x100000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032580
+name = "EmitterKind6Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 6 preset (table 0x800680B8[kind], called by EmitterStart): interval=10; flags count word clears 0xFFF"
+
+[[func]]
+pc = 0x800321F0
+name = "EmitterKind7Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9"
+
+[[func]]
+pc = 0x80032244
+name = "EmitterKind8Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 8 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vy=163, vz=-20, spreadX=122, spreadY=122, vx=0, spreadZ=20; emitter flags sets 0x8000000; count word clears 0xFFFFF0FF"
+
+[[func]]
+pc = 0x800322E8
+name = "EmitterKind9Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 9 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40; emitter flags sets 0x8000000; count word sets 0x3 clears 0xFC"
+
+[[func]]
+pc = 0x8003268C
+name = "EmitterKind10Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 10 preset (table 0x800680B8[kind], called by EmitterStart): interval=150, vz=-286, spreadX=81, spreadY=81, spreadZ=40; flags count word clears 0xFF"
+
+[[func]]
+pc = 0x800326D0
+name = "EmitterKind11Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 11 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vz=-614, spreadX=286, spreadY=286, spreadZ=40; emitter flags sets 0x8000000; count word clears 0xFF"
+
+[[func]]
+pc = 0x8003276C
+name = "EmitterKind12Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 12 preset (table 0x800680B8[kind], called by EmitterStart): vz=409, spreadZ=122, vx=0, vy=0, spreadX=0, spreadY=0; flags count word clears 0xFF"
+
+[[func]]
+pc = 0x80032100
+name = "EmitterKind15Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 15 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1500, interval=20, vz=-5529, spreadX=614, spreadY=614, spreadZ=1228, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD"
+
+[[func]]
+pc = 0x80032174
+name = "EmitterKind16Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 16 preset (table 0x800680B8[kind], called by EmitterStart): particle life=240, interval=20, vz=-491, spreadX=409, spreadY=409, spreadZ=204, jitter=102, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD"
+
+[[func]]
+pc = 0x80032334
+name = "EmitterKind17Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 17 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10, vz=-122; emitter flags sets 0x100000; count word sets 0x3 clears 0xFC"
+
+[[func]]
+pc = 0x8003237C
+name = "EmitterKind18Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 18 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=81, spreadY=81, particle life=1000, vz=1638, spreadZ=1638, vx=0, vy=0; flags count word clears 0xFF"
+
+[[func]]
+pc = 0x800323CC
+name = "EmitterKind19Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 19 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, vz=-2048, min move=40, spreadZ=409, spreadX=40, spreadY=40, vx=0, vy=0; emitter flags clears 0x100000"
+
+[[func]]
+pc = 0x80032468
+name = "EmitterKind20Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 20 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=30, vz=-1638, spreadX=1024, spreadY=1024, spreadZ=409, vx=0, vy=0; flags count word clears 0xFF"
+
+[[func]]
+pc = 0x800324BC
+name = "EmitterKind21Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 21 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10; emitter flags sets 0x200000 clears 0x100000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032508
+name = "EmitterKind22Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 22 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=100, vz=-204, spreadX=204, spreadY=204, spreadZ=204, jitter=1638, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x1 clears 0xFE"
+
+[[func]]
+pc = 0x80032430
+name = "EmitterKind23Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 23 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=81; flags count word clears 0xFF"
+
+[[func]]
+pc = 0x80032628
+name = "EmitterKind24Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 24 preset (table 0x800680B8[kind], called by EmitterStart): interval=300, vz=-409, min move=40, spreadX=327, spreadY=327, spreadZ=40, vx=0, vy=0; emitter flags clears 0x100000"
+
+[[func]]
+pc = 0x80032728
+name = "EmitterKind25Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 25 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, min move=40; emitter flags clears 0x100000; count word clears 0xFF"
+
+[[func]]
+pc = 0x800327AC
+name = "EmitterKind26Preset"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "emitter kind 26 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=20, spreadY=20, particle life=500, vz=-2457, spreadZ=204, vx=0, vy=0; emitter flags sets 0x8000000 clears 0x280000"
+
+[[func]]
+pc = 0x800325B8
+name = "EmitterKind6Hook"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "per-kind per-frame hook table 0x80068124[6]: counts down the nibbles of the count word and sets the one-shot flag bit 27 at zero (?)"
+
+[[func]]
+pc = 0x8003D604
+name = "ParticleType0Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 0 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003D824
+name = "ParticleType11Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 11 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003D98C
+name = "ParticleType12Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 12 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003DAF0
+name = "ParticleType1Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 1 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003DC00
+name = "ParticleType15Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 15 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003DD38
+name = "ParticleType2Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 2 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003DE5C
+name = "ParticleType4Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 4 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E04C
+name = "ParticleType3Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 3 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E28C
+name = "ParticleType24Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 24 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E3A4
+name = "ParticleType8Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 8 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E708
+name = "ParticleType10Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 10 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E82C
+name = "ParticleType26Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 26 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E9A0
+name = "ParticleType27Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 27 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003EB38
+name = "ParticleType28Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 28 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003ED04
+name = "ParticleType16Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 16 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003F044
+name = "ParticleType29Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 29 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003F198
+name = "ParticleType13Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 13 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003F66C
+name = "ParticleType14Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 14 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003FD44
+name = "ParticleType30Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 30 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003FEA8
+name = "ParticleType20Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 20 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x800400E8
+name = "ParticleType18Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 18 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x80040264
+name = "ParticleType19Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 19 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x80040470
+name = "ParticleType17Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 17 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x800405D0
+name = "ParticleType32Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 32 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x80040A9C
+name = "ParticleType25Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 25 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x80040C28
+name = "ParticleType9Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 9 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x80041094
+name = "ParticleType31Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "particle type 31 start hook: empty stub"
+
+[[func]]
+pc = 0x800410A4
+name = "ParticleType21Start"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "start hook of particle type 21 (table 0x80068608): sets size, colour and blend tweens, see particles.md"
+
+[[func]]
+pc = 0x8003E4FC
+name = "ParticleType8Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 8 (table 0x8006868C)"
+
+[[func]]
+pc = 0x8003EEA8
+name = "ParticleType16Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 16 (table 0x8006868C)"
+
+[[func]]
+pc = 0x800406E8
+name = "ParticleFadeEndUpdate"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "update hook of types 0 and 11: life := 0 when the colour fade (+0xB4 tween) has finished"
+
+[[func]]
+pc = 0x80040704
+name = "ParticleType1Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 1 (table 0x8006868C)"
+
+[[func]]
+pc = 0x800407C8
+name = "ParticleType2Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 2 (table 0x8006868C)"
+
+[[func]]
+pc = 0x8004088C
+name = "ParticleType15Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 15 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040950
+name = "ParticleType4Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 4 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040A38
+name = "ParticleType3Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 3 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040A70
+name = "ParticleType24Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 24 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040B50
+name = "ParticleType25Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 25 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040B64
+name = "ParticleType26Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 26 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040CBC
+name = "ParticleType9Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 9 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040CD0
+name = "ParticleType10Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 10 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040D54
+name = "ParticleType27Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 27 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040E18
+name = "ParticleType28Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 28 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040E84
+name = "ParticleType29Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 29 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040EF4
+name = "ParticleType12Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle types 12, 30 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040F58
+name = "ParticleType13Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle types 13, 14 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040F90
+name = "ParticleType20Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 20 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80040FB0
+name = "ParticleType17Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 17 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80041024
+name = "ParticleType18Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 18 (table 0x8006868C)"
+
+[[func]]
+pc = 0x8004105C
+name = "ParticleType19Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 19 (table 0x8006868C)"
+
+[[func]]
+pc = 0x8004109C
+name = "ParticleType31Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "particle type 31 update hook: empty stub"
+
+[[func]]
+pc = 0x8004112C
+name = "ParticleType21Update"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "update hook of particle type 21: attaches the splash effect 65 (RacerEffectAttach 0, 65 at 0x8004115C) and ends the particle"
+
+[[func]]
+pc = 0x800411E0
+name = "ParticleType32Update"
+segment = "EXE"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "update hook of particle type 32 (table 0x8006868C)"
+
+[[func]]
+pc = 0x80092110
+name = "RacerTrailEmitterAttach"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer, mode 1-3) holds an emitter (kind 0, type 0) in racer +0x3A4 following the racer while speed >= 480, +0x31C bit 2, circuit != 17, locomotion != 5; freed by RacerSplashRelease unless locomotion 4"
+
+[[func]]
+pc = 0x800A5978
+name = "DustEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 2 start: footstep dust puff at a foot part (9 or 12) or the racer, colour = the dust r g b bytes 12-14 of the material record kept in effect +0x104, plus a 128 to 0 fade of the fourth byte"
+
+[[func]]
+pc = 0x800AD160
+name = "DustEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 2 update: life := 0 when the fourth-byte fade has finished"
+
+[[func]]
+pc = 0x800A5BB4
+name = "DustEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 2 draw: one SpriteDraw3D of OSD sheet sprite 7 (197 for racer byte +0x334 = 7, 198 for 4), size 20 or 40 with FeatureOn(10)"
+
+[[func]]
+pc = 0x800AC0AC
+name = "ReentryEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 0 start (attached by State20Enter): stretches racer part 1 with two s16 tweens, colour tween, sound 6"
+
+[[func]]
+pc = 0x800AA99C
+name = "ReentryEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 0 update: squash and stretch tweens of part 1, racer +0x304 size"
+
+[[func]]
+pc = 0x800AC1F8
+name = "ReentryEffectEnd"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 0 end: resets racer +0x304 to 57 (114 with FeatureOn(10)) and +0x324 bit 0"
+
+[[func]]
+pc = 0x800ABEDC
+name = "FallEffect1Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 1 start (fall reasons 0 and 1): life 950 ms, part 1 scale tweens 4096 to 3686 / 4915 in 200 ms, colour tween 300 ms, sound 7"
+
+[[func]]
+pc = 0x800AAC50
+name = "FallEffect1Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 1 update: scale and colour tweens of part 1, racer +0x304 size"
+
+[[func]]
+pc = 0x800AC034
+name = "FallEffect1End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 1 end: resets racer +0x304 to 57"
+
+[[func]]
+pc = 0x800ABB94
+name = "AttackIndicatorAStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 3 start (attached by function 0x800B4E84): tweens and colour sets of a 3-D polygon indicator linked in racer +0x2AC (?)"
+
+[[func]]
+pc = 0x800ABC98
+name = "AttackIndicatorAUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 3 update: tween and two colour tweens (?)"
+
+[[func]]
+pc = 0x800A8F4C
+name = "AttackIndicatorADraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 3 draw: polygon fan with Sprite3DBegin / Point / Colour (?)"
+
+[[func]]
+pc = 0x800ABD74
+name = "AttackIndicatorBStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 4 start (attached by function 0x800B4E84): like effect 3 (?)"
+
+[[func]]
+pc = 0x800ABE00
+name = "AttackIndicatorBUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 4 update (?)"
+
+[[func]]
+pc = 0x800A88DC
+name = "AttackIndicatorBDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 4 draw: 8-point polygon with Sprite3D calls (?)"
+
+[[func]]
+pc = 0x800ACF04
+name = "StunAreaStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 5 start (stun area, spawned by race object type 1): size tweens and colour sets"
+
+[[func]]
+pc = 0x800AD17C
+name = "DiscFlashEffect6Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 6 start: size tween 40 and a colour tween, fields +0xFE = 12, +0xFC = 341; no attach site found"
+
+[[func]]
+pc = 0x800A5CDC
+name = "EffectDiscDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "draw of effects 6, 8 and 9: a flat polygon disc with Sprite3D calls (?)"
+
+[[func]]
+pc = 0x800AC2B0
+name = "ReentryAuraEffectStart"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 7 start (attached by State20Exit with the 3 s untargetable window): colour sets, size tweens (?)"
+
+[[func]]
+pc = 0x800AC36C
+name = "ReentryAuraEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 7 update: reads the control state, colour tweens 300 ms (?)"
+
+[[func]]
+pc = 0x800AB610
+name = "ReentryAuraEffectDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 7 draw: polygon draw with Sprite3D calls (?)"
+
+[[func]]
+pc = 0x800A6B94
+name = "FallEffect8Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 8 start (fall reason 5): animation 43, head size tween and colour tween over 750 ms, floor material, sound, particle (26, 24)"
+
+[[func]]
+pc = 0x800AC6FC
+name = "FallEffect8Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23"
+
+[[func]]
+pc = 0x800AC810
+name = "FallEffect8End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 8 end: clears +0x31C bit 23"
+
+[[func]]
+pc = 0x800A6730
+name = "FallEffect9Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 9 start (fall reason 3): three size tweens, two colour tweens, floor material, two sounds, rumble 7"
+
+[[func]]
+pc = 0x800A6960
+name = "FallEffect9Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 9 update: ends when the control state leaves the fall states"
+
+[[func]]
+pc = 0x800AC490
+name = "FallEffect9End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 9 end: one helper call"
+
+[[func]]
+pc = 0x800AB354
+name = "FallEffect10Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 10 start (fall reason 4): model tilt, tweens of 2000 / 2300 ms, floor material, sounds, particle (7, 0)"
+
+[[func]]
+pc = 0x800AC4B4
+name = "FallEffect10Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 10 update: ends when the control state leaves the fall states"
+
+[[func]]
+pc = 0x800AC608
+name = "FallEffect10Draw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4]"
+
+[[func]]
+pc = 0x800A6DE8
+name = "FallEffect11Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 11 start (fall reason 6): animation 25, VecScale, particle (9, 18), sound"
+
+[[func]]
+pc = 0x800AC878
+name = "FallEffect11Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 11 update: ends when the control state leaves the fall states"
+
+[[func]]
+pc = 0x800AC900
+name = "FallEffect11End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 11 end: clears +0x31C bit 23"
+
+[[func]]
+pc = 0x800A84DC
+name = "FallEffect13Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 13 start (fall reason 7): animation 25, rumble, sound, parts 1 and 13 handled, particle (7, 8)"
+
+[[func]]
+pc = 0x800A8764
+name = "FallEffect13Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 13 update: moves two model nodes, ends when the control state leaves the fall states"
+
+[[func]]
+pc = 0x800ACB9C
+name = "FallEffect13End"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 13 end: restores parts 1 and 13"
+
+[[func]]
+pc = 0x800ACC20
+name = "FallEffect14Start"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 14 start (fall reason 13): animation 27, rumble 21, character sound, particle (7, 8)"
+
+[[func]]
+pc = 0x800ACD10
+name = "FallEffect14Update"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 14 update: ends when the control state leaves the fall states"
+
+[[func]]
+pc = 0x800BD630
+name = "CircuitObjectParticleDraw"
+segment = "GAME.BIN"
+subsystem = "effects"
+level = "described"
+emit = false
+status = "guessed"
+note = "circuit object slot (table 0x800C0448): spawns the emitter (16, 25) and draws with CameraMatrixSet"
+
+[[func]]
+pc = 0x80047F1C
+name = "FrameFlip"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "end of every GameLoop pass: DrawSync(0), link and compact the OT, VSync pacing, PutDispEnv, PutDrawEnv, DrawOTag(ot+8368), swap buffer, ClearOTagR(ot, 2052); FS+0x24 = ms since last flip"
+
+[[func]]
+pc = 0x8004DBD8
+name = "DrawSync"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu DrawSync(mode): waits for the GPU, called with 0 first in FrameFlip (0x80047F88)"
+
+[[func]]
+pc = 0x8004DFFC
+name = "ClearOTagR"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu ClearOTagR(ot, n): reverse-linked ordering table, called with n = 2052 (0x80048298, 0x80047ED8)"
+
+[[func]]
+pc = 0x8004E104
+name = "DrawOTag"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu DrawOTag(p): FrameFlip passes buf+8368 = ot[2051], the top slot (0x80048240); highest index is drawn first"
+
+[[func]]
+pc = 0x8004E174
+name = "PutDrawEnv"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu PutDrawEnv(env): copies the 92-byte DRAWENV and queues its DR_ENV packet; FrameFlip passes the buffer base (0x80048234)"
+
+[[func]]
+pc = 0x8004E268
+name = "PutDispEnv"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu PutDispEnv(env): display start GP1(05), mode bits from isinter / isrgb24 / video mode; FrameFlip passes buf+92 (0x80048228)"
+
+[[func]]
+pc = 0x8004E794
+name = "SetDrawArea"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libgpu SetDrawArea(p, rect): 2-word packet with the E3 and E4 draw-area words (x+w-1, y+h-1)"
+
+[[func]]
+pc = 0x8005125C
+name = "VSync"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "Sony libetc VSync(mode): reads root counter 1; mode -1 returns the frame count, 0 waits for the next vblank, 1 returns the h-blank count"
+
+[[func]]
+pc = 0x80047C3C
+name = "SetVideoMode"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "mode index -> width, height from table 0x80068AAC into 0x80079258/A, builds both DRAWENV and DISPENV (isinter = height > 256), SetDefDrawEnv/SetDefDispEnv, ClearOTagR; race uses mode 3 = 512 x 256"
+
+[[func]]
+pc = 0x80048774
+name = "DisplayModeSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode, interlace): first call only: 0x800571E0(1), 0x8004D9CC(0) (libgpu reset, ?) and default screen offset (5, 20); clears FS counters, sets flag bits 9-10 and 0-3, calls SetVideoMode; boot and race call it with (3, 1)"
+
+[[func]]
+pc = 0x80048720
+name = "PrimBufferInit"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(size): allocates 2 x size from the heap once, one half per buffer (buf+160 pointers FS+212 and FS+8584); main passes 0x1FBD0 = 130000 bytes"
+
+[[func]]
+pc = 0x800488D4
+name = "FramePeriodSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(vblanks, nowait): FS+0x2C bits 4-7 = vblanks per update, bit 12 = skip the extra VSync(0); resets the VSync target 0x80068AA4; race passes 2 (25 Hz), menus 1"
+
+[[func]]
+pc = 0x80048864
+name = "BackgroundSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(clear, r, g, b): DRAWENV isbg and background colour of both buffers; boot calls it with 0 so the GPU never clears the frame by itself"
+
+[[func]]
+pc = 0x80048850
+name = "DisplayPositionSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y) -> FS+20/22, copied to DISPENV screen.x/y at each flip (0x8004820C); used by the options screen position item"
+
+[[func]]
+pc = 0x80053E60
+name = "DrawAreaSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect*): 12-byte primitive allocation with a SetDrawArea packet inserted at ot[0]; rect offset by the draw env clip; GameLoop calls it with 0 (full screen) each frame, no split screen"
+
+[[func]]
+pc = 0x8005146C
+name = "RectFill"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect*, colour*, ot): TILE primitive (code 0x60, 0x62 semi-transparent) with an E1 0xE1000200 word; colour byte 3 = mode: 0 skip, 128 opaque, 129..132 ABR 0..3, 1..127 B+F"
+
+[[func]]
+pc = 0x80048B58
+name = "SpritePacketBuild"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(descriptor, sub-rect, pos, colour, ot on stack): SPRT 0x64 / 0x66 with a leading E1 word; descriptor +20 clut | tpage << 16, +24 u0 v0 u1 v1; colour byte 3 mode as RectFill"
+
+[[func]]
+pc = 0x80048D48
+name = "SpriteQuadBuild"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(descriptor, sub-rect, 4 points, colour, ot on stack): textured quad FT4 code 0x2C / 0x2E, 10 words, same descriptor and mode byte as SpritePacketBuild"
+
+[[func]]
+pc = 0x8001B2B4
+name = "SpriteDraw3D"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object, colour*, bias, matrix*): projects world position +4..+12 with RTPS; low byte of +0x16 != 0 = camera-facing billboard (roll +0x12, size +0x18 through DQA), 0 = world-space quad; OT slot from the SetOtWindow globals; builds via SpriteQuadBuild"
+
+[[func]]
+pc = 0x80027A5C
+name = "CircuitDrawVisible"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "projects the 8 box corners of every circuit block (x * 512 / z against the screen rect), drops blocks wholly off-screen or behind, lists the rest at 0x800760D4, then draws each whole (CircuitCellsAll) or by cells (CircuitBlockDraw)"
+
+[[func]]
+pc = 0x80028044
+name = "CircuitCellsAll"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(block): pushes every non-empty coarse-cell list pointer of the block into the visible list 0x800750D4 (count 0x80075070, at most 1024)"
+
+[[func]]
+pc = 0x8001C330
+name = "CellPolysCollect"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(block, ..., out*, n): scans the coarse cells under the block footprint and appends their polygon list pointers to the visible list 0x800750D4; the scan algorithm itself is not decoded"
+
+[[func]]
+pc = 0x80028C48
+name = "CircuitFlush"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "CameraMatrixSet(0) then PolysTransform: transforms and sorts every collected circuit polygon"
+
+[[func]]
+pc = 0x8001B6A0
+name = "PolysTransform"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "walks the cell lists at 0x800750D4 (jump table 0x8001B620 by kind/4: F3 F4 FT3 FT4 G3 G4 GT3 GT4): RTPT/RTPS, NCLIP > 0, SXY reject mask 0xF3008600, AVSZ, OTZ < 32 dropped, slot = (OTZ>>5) - 2*((pad2&31)-16) + 256; no lighting"
+
+[[func]]
+pc = 0x800245F4
+name = "SheetsSet"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "chunk 10 handler (table 0x800650AC index 10): sets list head 0x80064FA8 and links the records by their length words"
+
+[[func]]
+pc = 0x800243BC
+name = "SheetsDraw"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "pass 1 start: projects the 4 corner points of every chunk 10 record (RTPS), keeps those not wholly outside (list 0x80074FE4), draws them with SheetDrawView or SheetDrawSimple; BATH has one 23 x 25 cell sheet at z = 0 (ground plane, ?)"
+
+[[func]]
+pc = 0x8001CBB0
+name = "SheetDrawView"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(sheet): with H = 1 and OFX = OFY = 0 intersects the view with the sheet plane, then calls 0x8001CFB4 for the visible cells; restores H and offsets"
+
+[[func]]
+pc = 0x8001CFB4
+name = "SheetDrawCells"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "RTPT / NCLIP / AVSZ4 per cell quad of a sheet, 12-word packets, SXY reject 0xF3008600; not read line by line"
+
+[[func]]
+pc = 0x8001E0E0
+name = "SheetDrawSimple"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "same structure as SheetDrawCells for a one-cell sheet (+0x68 = +0x78 = 1); not read line by line"
+
+[[func]]
+pc = 0x80020FAC
+name = "SphereVisible"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x y packed in a0 a1, z a2, radius a3): radius <= 0 returns 1; else MVMVA by the camera rotation and tests the sphere against the frustum planes at 0x80076140..; used for the node 0x18 cull flag; 0x80020FC4 is the same with CameraMatrixSet(0x80070260) first"
+
+[[func]]
+pc = 0x800382F4
+name = "RacerRingSpritesDraw"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer): when racer +0x334 is 5 and +0x31C bit 2 and +0x324 bit 0 are set, draws 12 SpriteDraw3D sprites around a node of the racer from a table at 0x800783xx; role of the effect not known"
+
+[[func]]
+pc = 0x8003977C
+name = "RacerEffectsDraw"
+segment = "EXE"
+subsystem = "drawing"
+level = "described"
+emit = false
+status = "guessed"
+note = "world pass tail: loops over the racers (count bits 9-12 of 0x80065A10) calling RacerRingSpritesDraw; skipped when 0x80068A9C is set"
+
+[[func]]
+pc = 0x8009A9A4
+name = "ScreenCoverSet"
+segment = "GAME.BIN"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(colour* or 0): one-frame screen cover: sets 0x800BDD80, 0x800BDD81 (tile) and the colour 0x800BDD84; RaceViewDraw then draws a full-screen RectFill at OT slot 258 and gives pass 3 the window 0x800BDDE0 so those models stay in front"
