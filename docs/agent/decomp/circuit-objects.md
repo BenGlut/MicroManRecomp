@@ -140,7 +140,7 @@ WEBWARS 100 and 200 against its two type 40 objects' +14 = 100 and 200; STUDENT 
 110 + index (?)); NURSERY 103-109; CROQUET, FROZENPO, JAP 100; BATHROOM 0, 100, 101; DOMESTIC 2, 2 / 3, 3; RESTAURA 1.
 Type 39's +14 (BATHROOM 200, WEBWARS 300) matches no waypoint id, so it is not used that way (?)
 and type 35's +14 is not an id either (3072, 2458). Id kinds 1-6 map to `RaceObjType<id>` (effect spawners: type 2 spawns effect
-0x800313C4(24, 20), type 5 (22, 29), type 6 (16, 25); type 3 and 4 do little); only ids 2 and 3
+0x800313C4(24, 20), type 5 (22, 29), type 6 (16, 25); type 3 is a stun zone of radius 472 and type 4 a slow-down zone of radius 205 that halves the velocity: corrected in batch 65, `game-sweep.md`); only ids 2 and 3
 occur on the disc (DOMESTIC).
 
 ### Type 22: cylinder pusher (0x800B8940)
