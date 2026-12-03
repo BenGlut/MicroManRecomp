@@ -226,3 +226,15 @@ No AI in mode 1: racers = humans.
 - CharacterOpen vs `save-data.md`: that file names `FeatureOn(1)` as the "everything" cheat for
   circuits; the character test is **FeatureOn(0)** (`0x80042D84`), circuits use feature 1
   (`0x800430F0`).
+
+## Addendum (batches 40-41)
+
+- Record +0x4F = 1 means that pad was holding `Cross` when the mode was chosen in FRONTEND
+  (`0x80084CF4..0x80084D24`, `frontend.md` section 2); CHARSEL init then joins it at once
+  (`0x800887B8..0x800887CC`). Resolves the open question about +0x4F.
+- Overlay indices of `E_800478A4` are the overlay-table rows (`0x800689B8`: 0 INTRO, 1 FRONTEND,
+  2 GAME, 3 PRERACE, 4 RESULTS, 5 CHARSEL, 6 TRACKSEL, 7 TOURNSEL, 8 SCRIPT, 9 MEMOIRS), so the
+  CHARSEL exit with 6 is TRACKSEL as stated above.
+- The cheat features: feature 0 (UNLOCK ALL CHARACTERS) and its button code are in `frontend.md`
+  section 4; the `FeatureOn(0)` test is the one at `0x80042D84`.
+- TRACKSEL repeats the 5-distinct-characters rule (`tracksel.md` section 6).

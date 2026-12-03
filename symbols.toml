@@ -1145,16 +1145,6 @@ status = "confirmed"
 note = "(player, circuit 33-36): circuits 8(c-33)..+3 won in the player's profile, current mode"
 
 [[func]]
-pc = 0x800430E0
-name = "CircuitOpen"
-segment = "EXE"
-subsystem = "save"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(circuit 33-36): any profile won circuits 8(c-33)..+3 in mode 0, 2 or 3; used by TRACKSEL"
-
-[[func]]
 pc = 0x800434F0
 name = "ProfileFeatureEarned"
 segment = "EXE"
@@ -1212,26 +1202,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "() -> 1 when fewer than 2 human players (state word bits 13-16), except in time trial without state +8 bit 21: closes the side circuits, allows the bonus round"
-
-[[func]]
-pc = 0x8008CDB8
-name = "ChallengeGridBuild"
-segment = "TRACKSEL.BIN"
-subsystem = "menus"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "rebuilds the per-circuit grid flags state +0x2F0 + 2c (bit 0 open, bit 1 won): entry MICE N EASY, then row by row (game-modes.md)"
-
-[[func]]
-pc = 0x8008783C
-name = "GridSideCircuitDraw"
-segment = "TRACKSEL.BIN"
-subsystem = "menus"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules"
 
 [[func]]
 pc = 0x800C4930
@@ -1538,15 +1508,6 @@ emit = false
 status = "confirmed"
 note = "music byte of the current circuit from 0x800BE45C, then as MusicPlay"
 
-[[func]]
-pc = 0x8002FCA0
-name = "CircuitCurrent"
-segment = "EXE"
-subsystem = "content"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1)"
 [[func]]
 pc = 0x800B497C
 name = "RacerItemEnd"
@@ -8694,136 +8655,6 @@ status = "guessed"
 note = "81 instructions; reads a0; calls 0x800894FC(a1=16), 0x80052974(a0=233) x2, 0x800540D0, 0x80051ED0, 0x80053780, 0x8002CCDC(a1=2050) x2; reads 0x80079258, 0x8007925A, 0x8008E2DC, 0x8008F480"
 
 [[func]]
-pc = 0x80089A8C
-name = "FE_80089A8C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "71 instructions; reads a1, a2; calls 0x800893C4, 0x80051ED0(a3=&0x80068B04), 0x80051ED0(a3=&0x80068B28); reads 0x8008E2DC; writes state+0x39F"
-
-[[func]]
-pc = 0x80089E74
-name = "FE_80089E74"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "60 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=13), 0x80052974(a0=13,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C; writes state+0x3A9; stores a1+0x0"
-
-[[func]]
-pc = 0x80089F64
-name = "FE_80089F64"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=14), 0x80052974(a0=14,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C, 0x800463A0; reads 0x8008E280; writes state+0x3A8"
-
-[[func]]
-pc = 0x8008A08C
-name = "FE_8008A08C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "55 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=15), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x80052974(a0=53,a1=&0x80089700), 0x8005437C(a1=&0x80089700), 0x8008922C; writes state+0x3AA; stores a1+0x0"
-
-[[func]]
-pc = 0x8008A168
-name = "FE_8008A168"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0, a1, a2, a3; calls 0x80052948, 0x80062920, 0x80052974(a0=9), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x8005437C, 0x8008922C; writes state+0x3A4"
-
-[[func]]
-pc = 0x8008A270
-name = "FE_8008A270"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a1; calls 0x80048850; reads 0x8008E2BC, 0x8008F492, 0x8008F494; writes state+0x3AC, state+0x3AD, 0x8008F470"
-
-[[func]]
-pc = 0x8008A2D0
-name = "FE_8008A2D0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x3AE"
-
-[[func]]
-pc = 0x8008A30C
-name = "FE_8008A30C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "49 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=19,a1=-16), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C"
-
-[[func]]
-pc = 0x8008A3D0
-name = "FE_8008A3D0"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=20,a1=-497), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C"
-
-[[func]]
-pc = 0x8008A49C
-name = "FE_8008A49C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C"
-
-[[func]]
-pc = 0x8008A4F4
-name = "FE_8008A4F4"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C"
-
-[[func]]
-pc = 0x8008A54C
-name = "FE_8008A54C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "52 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398, 0x8008F49C"
-
-[[func]]
-pc = 0x8008A61C
-name = "FE_8008A61C"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "48 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398"
-
-[[func]]
 pc = 0x8008A6DC
 name = "FE_8008A6DC"
 segment = "FRONTEND.BIN"
@@ -9334,26 +9165,6 @@ status = "guessed"
 note = "47 instructions; calls 0x8003419C; 1 loop(s); reads 0x80079258"
 
 [[func]]
-pc = 0x8008C25C
-name = "TS_8008C25C"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "41 instructions; reads a0; 1 loop(s); writes 0x800907D4"
-
-[[func]]
-pc = 0x8008C300
-name = "TS_8008C300"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "94 instructions; calls 0x8004A068(a2=8), 0x80062718(a1=8) x2, 0x80062718(a1=7); 1 loop(s); reads state+0x4, 0x800907D8, 0x80090800; writes state+0xC, 0x800907FC"
-
-[[func]]
 pc = 0x8008C478
 name = "TS_8008C478"
 segment = "TRACKSEL.BIN"
@@ -9362,26 +9173,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "48 instructions; calls 0x8006232C x6, 0x80054B1C, XaStop, 0x8003C804(a0=&0x80090868); 1 loop(s); writes 0x800907E0, 0x800907F8, 0x80090800, 0x80090804, 0x80090808, 0x8009080C"
-
-[[func]]
-pc = 0x8008C780
-name = "TS_8008C780"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "84 instructions; reads a0; calls 0x80062494; 1 switch(es) through a jump table; reads 0x800907E0, 0x800907F0, 0x800907F4; writes state+0x4, 0x800907FC"
-
-[[func]]
-pc = 0x8008C8D0
-name = "TS_8008C8D0"
-segment = "TRACKSEL.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; reads a1; calls OnePlayerRules, 0x80041FF4, 0x8008C780(a0=1), 0x8008C538(a0=3); 1 loop(s); reads state+0x4; writes state+0x8"
 
 [[func]]
 pc = 0x8008EBC0
@@ -13512,3 +13303,333 @@ level = "described"
 emit = false
 status = "guessed"
 note = "(ms, buffer): turns a millisecond time into display text, used by every HUD time function (digit layout not read)"
+
+[[func]]
+pc = 0x8008708C
+name = "TrackselDrawCell"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "draws one grid cell (open/locked/won by flag halfword state+0x2F0+2c); the highlighted cell writes state bits 0-5 = its circuit (0x800877F4..0x80087808)"
+
+[[func]]
+pc = 0x8008783C
+name = "GridSideCircuitDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "cells 33-36 at the row ends: drawn if CircuitOpen(n), flag bit 0 set when OnePlayerRules is false and cleared when true (0x80087914..0x80087968)"
+
+[[func]]
+pc = 0x80087BB8
+name = "TrackselTournamentCell"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "highlighted tournament cell: state circuit = 41 and bits 25-27 = tournament number; fills the random list at 0x80090848 (0x80087CE8..0x80087DCC)"
+
+[[func]]
+pc = 0x80088E84
+name = "TrackselChangeCharacter"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "CHANGE CHARACTER panel: left/right step +0x24 0..11 until CharacterOpen and TrackselCharacterAllowed hold, Cross keeps it (0x8008911C..0x80089260)"
+
+[[func]]
+pc = 0x80088CF0
+name = "TrackselCharacterAllowed"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "false when the humans would hold 6 or more distinct characters, or in VS TEAMS a team-mate has the same character (0x80088DB0, 0x80088E2C)"
+
+[[func]]
+pc = 0x8008C25C
+name = "TrackselSelectPanelPlayer"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "clears record +0x51 of the player and flags the first later player on the same pad; sets 0x800907D4"
+
+[[func]]
+pc = 0x8008C300
+name = "TrackselInitPanels"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "sets record +0x51 = 1 for the first player of each pad whose +0x3C is 0 and picks the panel scene (0x8008C37C..0x8008C3B0)"
+
+[[func]]
+pc = 0x8008C538
+name = "TrackselExit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "code 0 FRONTEND (circuit cleared), 2 CHARSEL, 3 TOURNSEL with RaceSetup, other PRERACE with RaceSetup; fade then overlay switch (0x8008C5E4..0x8008C764)"
+
+[[func]]
+pc = 0x8008C780
+name = "TrackselCursorToCircuit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "puts the grid cursor on state circuit c (c >= 37 -> 32): row (31-c)>>2, column c&3, special cells 32-36 by jump table"
+
+[[func]]
+pc = 0x8008C8D0
+name = "TrackselConfirmCircuit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "confirm: circuit < 41 -> exit code 1 (PRERACE); >= 41 copies the 14-byte tournament row from 0x80090810 to state+0x33A and exits with code 3 (0x8008C924..0x8008C9D8)"
+
+[[func]]
+pc = 0x8008CDB8
+name = "ChallengeGridBuild"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37"
+
+[[func]]
+pc = 0x8008D2C0
+name = "TrackselUnlockAnnounce"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "walks the unlock mask list at 0x8009088C against state+0x34C and shows the first pending announcement"
+
+[[func]]
+pc = 0x8008E028
+name = "TrackselInit"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "sets state+0xC bits 0,1 (variant flag), forces circuit 32 on a non-fresh entry, builds scenes, calls ChallengeGridBuild (0x8008E0E0..0x8008E184)"
+
+[[func]]
+pc = 0x8008E248
+name = "TrackselUpdate"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "feeds pads per scene, removes players whose pad status is 2, exits to FRONTEND if teams invalid or no humans (0x8008E7A0..0x8008E8E0)"
+
+[[func]]
+pc = 0x800430E0
+name = "CircuitOpen"
+segment = "EXE"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "bonus circuits 33-36: true when FeatureOn(1) (branch 0x80043120) or any profile won the 4 circuits 8*(n-33)..+3 in mode 0, 2 or 3"
+
+[[func]]
+pc = 0x80084C48
+name = "FrontendStartMode"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "main menu item 2/3/4/5 -> mode 0/1/2/3 in state bits 6-8, marks pads holding Cross (+0x4F), clears circuit flags, state+0x12 = 2, next overlay CHARSEL (0x80084D7C..0x80084EEC)"
+
+[[func]]
+pc = 0x80084F40
+name = "OptionsToWidgets"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "copies the option bytes state+0x39C, +0x39F, +0x3A4, +0x3A8..+0x3AE and the feature words +0x394/+0x398 into the menu item values"
+
+[[func]]
+pc = 0x80087540
+name = "FrontendUpdate"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "arms the cheat detector when the current screen is SECRET OPTIONS (0x80087550..0x80087580), runs the load steps and feeds pad 0 to the menu engine (0x80087ACC..0x80087B0C)"
+
+[[func]]
+pc = 0x80089A8C
+name = "FrontendPlayerToggleItem"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "per-player on/off row (screen res 77, VIBRATION title) writes bit p of state+0x39F (0x80089B2C..0x80089B3C); same byte is tested by voice and audio code"
+
+[[func]]
+pc = 0x80089E74
+name = "OptionEffectsVolume"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "EFFECTS VOLUME (text 13) item callback: writes state+0x3A9 and applies it (0x80089EAC..0x80089EB8)"
+
+[[func]]
+pc = 0x80089F64
+name = "OptionMusicVolume"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MUSIC VOLUME (text 14) item callback: writes state+0x3A8 and applies it (0x80089F9C..0x80089FA8)"
+
+[[func]]
+pc = 0x8008A08C
+name = "OptionStereo"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "STEREO (text 15): state+0x3AA, shows ON (text 53) when 1 else OFF (54) (0x8008A0D4, 0x8008A100..0x8008A110)"
+
+[[func]]
+pc = 0x8008A168
+name = "OptionLanguage"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LANGUAGE (text 9) item callback writes state+0x3A4"
+
+[[func]]
+pc = 0x8008A270
+name = "OptionScreenPosition"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "POSITION SCREEN: stores x,y in state+0x3AC/+0x3AD and calls E_80048850 (0x8008A298..0x8008A2AC)"
+
+[[func]]
+pc = 0x8008A2D0
+name = "OptionOnOffRow"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "on/off row writing state+0x3AE (WIDESCREEN text 11 (?))"
+
+[[func]]
+pc = 0x8008A30C
+name = "OptionMinRacers"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "MINIMUM RACERS IN VS. MODE (text 19): low nibble of state+0x39C, read by RaceSetup at 0x8002F368"
+
+[[func]]
+pc = 0x8008A3D0
+name = "OptionLaps"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "LAPS IN VS. MODE (text 20): bits 4-8 of state+0x39C (0x8008A414..0x8008A434)"
+
+[[func]]
+pc = 0x8008A49C
+name = "OptionBit9"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "toggles bit 9 of state+0x39C (AUTO JUMP (?))"
+
+[[func]]
+pc = 0x8008A4F4
+name = "OptionBit10"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "guessed"
+note = "toggles bit 10 of state+0x39C (POWER UPS (?))"
+
+[[func]]
+pc = 0x8008A54C
+name = "SecretOptionsSyncEnter"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "for features 0-11: row item 32+n enabled (255) iff earned bit n of state+0x394, and its value copied to bit n of state+0x398 (0x8008A58C..0x8008A5D0)"
+
+[[func]]
+pc = 0x8008A61C
+name = "SecretOptionsSyncLeave"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "same sync loop without the final store; copies row values into state+0x398 (0x8008A65C..0x8008A6A0)"
+
+[[func]]
+pc = 0x8002C634
+name = "CheatCodeDetector"
+segment = "EXE"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728)"
+
+[[func]]
+pc = 0x8002FCA0
+name = "CircuitCurrent"
+segment = "EXE"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "circuit index for records and files: remap table 0x80067FB8[circuit] when state+0xC bit 1 is set and mode < 4, else the circuit (table is identity today)"

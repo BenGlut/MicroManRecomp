@@ -964,6 +964,10 @@
 #define PSX_FN_E_8002C560 0x8002C560u
 #define func_8002C560 E_8002C560  /* alias */
 
+/* confirmed: per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728) */
+#define PSX_FN_CheatCodeDetector 0x8002C634u
+#define func_8002C634 CheatCodeDetector  /* alias */
+
 /* guessed: 13 instructions; reads a0; 1 switch(es) through a jump table */
 #define PSX_FN_E_8002CC6C 0x8002CC6Cu
 #define func_8002CC6C E_8002CC6C  /* alias */
@@ -1136,7 +1140,7 @@
 #define PSX_FN_E_8002FC28 0x8002FC28u
 #define func_8002FC28 E_8002FC28  /* alias */
 
-/* confirmed: current circuit index from the state word bits 0-5, remapped in the variant mode (state +0xC bit 1) */
+/* confirmed: circuit index for records and files: remap table 0x80067FB8[circuit] when state+0xC bit 1 is set and mode < 4, else the circuit (table is identity today) */
 #define PSX_FN_CircuitCurrent 0x8002FCA0u
 #define func_8002FCA0 CircuitCurrent  /* alias */
 
@@ -1952,7 +1956,7 @@
 #define PSX_FN_E_80043014 0x80043014u
 #define func_80043014 E_80043014  /* alias */
 
-/* confirmed: (circuit 33-36): any profile won circuits 8(c-33)..+3 in mode 0, 2 or 3; used by TRACKSEL */
+/* confirmed: bonus circuits 33-36: true when FeatureOn(1) (branch 0x80043120) or any profile won the 4 circuits 8*(n-33)..+3 in mode 0, 2 or 3 */
 #define PSX_FN_CircuitOpen 0x800430E0u
 #define func_800430E0 CircuitOpen  /* alias */
 
@@ -2336,6 +2340,10 @@
 #define PSX_FN_CharselAssignIds 0x80084C20u
 #define func_80084C20 CharselAssignIds  /* alias */
 
+/* confirmed: main menu item 2/3/4/5 -> mode 0/1/2/3 in state bits 6-8, marks pads holding Cross (+0x4F), clears circuit flags, state+0x12 = 2, next overlay CHARSEL (0x80084D7C..0x80084EEC) */
+#define PSX_FN_FrontendStartMode 0x80084C48u
+#define func_80084C48 FrontendStartMode  /* alias */
+
 /* guessed: 47 instructions; reads a0; writes 0x800900E4, 0x800900E5, 0x800900E6 */
 #define PSX_FN_TS_80084CD0 0x80084CD0u
 #define func_80084CD0 TS_80084CD0  /* alias */
@@ -2355,6 +2363,10 @@
 /* confirmed: moves a rect (x,y,w,h) toward its target in a given number of steps; draw helper */
 #define PSX_FN_CharselRectStep 0x80084E64u
 #define func_80084E64 CharselRectStep  /* alias */
+
+/* confirmed: copies the option bytes state+0x39C, +0x39F, +0x3A4, +0x3A8..+0x3AE and the feature words +0x394/+0x398 into the menu item values */
+#define PSX_FN_OptionsToWidgets 0x80084F40u
+#define func_80084F40 OptionsToWidgets  /* alias */
 
 /* confirmed: rebuilds 12-byte table 0x8008B5E0: 1 = may be locked; max 5 distinct characters, 8-11 need CharacterOpen, VS TEAMS max 4 per character (0x80085148, 0x8008529C) */
 #define PSX_FN_CharselBuildAvailable 0x8008502Cu
@@ -2596,6 +2608,10 @@
 #define PSX_FN_CS_80086D1C 0x80086D1Cu
 #define func_80086D1C CS_80086D1C  /* alias */
 
+/* confirmed: draws one grid cell (open/locked/won by flag halfword state+0x2F0+2c); the highlighted cell writes state bits 0-5 = its circuit (0x800877F4..0x80087808) */
+#define PSX_FN_TrackselDrawCell 0x8008708Cu
+#define func_8008708C TrackselDrawCell  /* alias */
+
 /* guessed: 83 instructions; calls 0x8008840C(a1=&0x8007924C), 0x80052974(a0=109,a1=&0x8007924C), 0x8002F860, 0x8004C82C(a0=&0x8007D3E8), 0x80052974(a0=207), 0x8004A080(a0=&0x8007D3E8,a2=&0x80080000), 0x80053780(a2=&0x8007D3E8); reads 0x80079258, 0x8007925A, 0x8008E284, 0x8008F480 */
 #define PSX_FN_FE_800872B4 0x800872B4u
 #define func_800872B4 FE_800872B4  /* alias */
@@ -2615,6 +2631,10 @@
 /* confirmed: cursor event: +0x24 = row*4 + column; if state != 0 or CharacterOpen is false the char reverts to +0x28 (0x80087540..0x80087588) */
 #define PSX_FN_CharselCursorCallback 0x800874DCu
 #define func_800874DC CharselCursorCallback  /* alias */
+
+/* confirmed: arms the cheat detector when the current screen is SECRET OPTIONS (0x80087550..0x80087580), runs the load steps and feeds pad 0 to the menu engine (0x80087ACC..0x80087B0C) */
+#define PSX_FN_FrontendUpdate 0x80087540u
+#define func_80087540 FrontendUpdate  /* alias */
 
 /* guessed: 29 instructions; calls 0x8003B7E0, 0x800629FC, 0x8006232C x2, 0x8003C804(a0=&0x800884CC); reads 0x800884B4, 0x800884B8; writes 0x800884AC, 0x800884B0 */
 #define PSX_FN_TN_80087570 0x80087570u
@@ -2652,7 +2672,7 @@
 #define PSX_FN_TN_80087810 0x80087810u
 #define func_80087810 TN_80087810  /* alias */
 
-/* confirmed: the circuits 33-36 at the row ends: drawn only when CircuitOpen, closed (bit 0) with OnePlayerRules */
+/* confirmed: cells 33-36 at the row ends: drawn if CircuitOpen(n), flag bit 0 set when OnePlayerRules is false and cleared when true (0x80087914..0x80087968) */
 #define PSX_FN_GridSideCircuitDraw 0x8008783Cu
 #define func_8008783C GridSideCircuitDraw  /* alias */
 
@@ -2679,6 +2699,10 @@
 /* confirmed: per-player state machine on scene A: state 0 confirm (0x4000) -> 2 (or 4 in Time-Trial), cancel (0x1000) -> 3, counts ready when state 2 (0x80087FE8) */
 #define PSX_FN_CharselUpdateCharPlayer 0x80087B08u
 #define func_80087B08 CharselUpdateCharPlayer  /* alias */
+
+/* confirmed: highlighted tournament cell: state circuit = 41 and bits 25-27 = tournament number; fills the random list at 0x80090848 (0x80087CE8..0x80087DCC) */
+#define PSX_FN_TrackselTournamentCell 0x80087BB8u
+#define func_80087BB8 TrackselTournamentCell  /* alias */
 
 /* guessed: 13 instructions; reads a0; calls 0x80055558, 0x80087D3C */
 #define PSX_FN_TN_80087C48 0x80087C48u
@@ -2900,6 +2924,14 @@
 #define PSX_FN_SC_80088BE8 0x80088BE8u
 #define func_80088BE8 SC_80088BE8  /* alias */
 
+/* confirmed: false when the humans would hold 6 or more distinct characters, or in VS TEAMS a team-mate has the same character (0x80088DB0, 0x80088E2C) */
+#define PSX_FN_TrackselCharacterAllowed 0x80088CF0u
+#define func_80088CF0 TrackselCharacterAllowed  /* alias */
+
+/* confirmed: CHANGE CHARACTER panel: left/right step +0x24 0..11 until CharacterOpen and TrackselCharacterAllowed hold, Cross keeps it (0x8008911C..0x80089260) */
+#define PSX_FN_TrackselChangeCharacter 0x80088E84u
+#define func_80088E84 TrackselChangeCharacter  /* alias */
+
 /* confirmed: feeds pads to the scene engine, ready check humans == ready, writes humans to state bits 13-16 and leaves to TRACKSEL via RaceSetup (0x800892E4..0x800893CC) */
 #define PSX_FN_CharselUpdate 0x8008906Cu
 #define func_8008906C CharselUpdate  /* alias */
@@ -2956,73 +2988,73 @@
 #define PSX_FN_CharselCountHumans 0x80089A50u
 #define func_80089A50 CharselCountHumans  /* alias */
 
-/* guessed: 71 instructions; reads a1, a2; calls 0x800893C4, 0x80051ED0(a3=&0x80068B04), 0x80051ED0(a3=&0x80068B28); reads 0x8008E2DC; writes state+0x39F */
-#define PSX_FN_FE_80089A8C 0x80089A8Cu
-#define func_80089A8C FE_80089A8C  /* alias */
+/* confirmed: per-player on/off row (screen res 77, VIBRATION title) writes bit p of state+0x39F (0x80089B2C..0x80089B3C); same byte is tested by voice and audio code */
+#define PSX_FN_FrontendPlayerToggleItem 0x80089A8Cu
+#define func_80089A8C FrontendPlayerToggleItem  /* alias */
 
 /* confirmed: sound 6, ends the held/split state of the earlier same-pad player, calls PlayerBack, resets ready count and cursor cells */
 #define PSX_FN_CharselStepBack 0x80089E60u
 #define func_80089E60 CharselStepBack  /* alias */
 
-/* guessed: 60 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=13), 0x80052974(a0=13,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C; writes state+0x3A9; stores a1+0x0 */
-#define PSX_FN_FE_80089E74 0x80089E74u
-#define func_80089E74 FE_80089E74  /* alias */
+/* confirmed: EFFECTS VOLUME (text 13) item callback: writes state+0x3A9 and applies it (0x80089EAC..0x80089EB8) */
+#define PSX_FN_OptionEffectsVolume 0x80089E74u
+#define func_80089E74 OptionEffectsVolume  /* alias */
 
-/* guessed: 74 instructions; reads a0, a1, a2, a3; calls 0x80045EE4(a0=&state+0x3A8), 0x80052974(a0=14), 0x80052974(a0=14,a1=&0x80084B84), 0x80052974(a0=54,a1=&0x80084B84), 0x8004C82C(a0=&0x8007D3E8,a1=&0x80084B8C), 0x8008922C, 0x800463A0; reads 0x8008E280; writes state+0x3A8 */
-#define PSX_FN_FE_80089F64 0x80089F64u
-#define func_80089F64 FE_80089F64  /* alias */
+/* confirmed: MUSIC VOLUME (text 14) item callback: writes state+0x3A8 and applies it (0x80089F9C..0x80089FA8) */
+#define PSX_FN_OptionMusicVolume 0x80089F64u
+#define func_80089F64 OptionMusicVolume  /* alias */
 
 /* guessed: draws a prompt frame with two choices */
 #define PSX_FN_CharselDrawPromptBox 0x8008A040u
 #define func_8008A040 CharselDrawPromptBox  /* alias */
 
-/* guessed: 55 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=15), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x80052974(a0=53,a1=&0x80089700), 0x8005437C(a1=&0x80089700), 0x8008922C; writes state+0x3AA; stores a1+0x0 */
-#define PSX_FN_FE_8008A08C 0x8008A08Cu
-#define func_8008A08C FE_8008A08C  /* alias */
+/* confirmed: STEREO (text 15): state+0x3AA, shows ON (text 53) when 1 else OFF (54) (0x8008A0D4, 0x8008A100..0x8008A110) */
+#define PSX_FN_OptionStereo 0x8008A08Cu
+#define func_8008A08C OptionStereo  /* alias */
 
-/* guessed: 53 instructions; reads a0, a1, a2, a3; calls 0x80052948, 0x80062920, 0x80052974(a0=9), 0x8004A080, 0x8005437C(a1=&0x80084B80), 0x8005437C, 0x8008922C; writes state+0x3A4 */
-#define PSX_FN_FE_8008A168 0x8008A168u
-#define func_8008A168 FE_8008A168  /* alias */
+/* confirmed: LANGUAGE (text 9) item callback writes state+0x3A4 */
+#define PSX_FN_OptionLanguage 0x8008A168u
+#define func_8008A168 OptionLanguage  /* alias */
 
-/* guessed: 24 instructions; reads a1; calls 0x80048850; reads 0x8008E2BC, 0x8008F492, 0x8008F494; writes state+0x3AC, state+0x3AD, 0x8008F470 */
-#define PSX_FN_FE_8008A270 0x8008A270u
-#define func_8008A270 FE_8008A270  /* alias */
+/* confirmed: POSITION SCREEN: stores x,y in state+0x3AC/+0x3AD and calls E_80048850 (0x8008A298..0x8008A2AC) */
+#define PSX_FN_OptionScreenPosition 0x8008A270u
+#define func_8008A270 OptionScreenPosition  /* alias */
 
 /* guessed: draws prompt text lines and calls CharselDrawPromptBox */
 #define PSX_FN_CharselDrawPromptText 0x8008A280u
 #define func_8008A280 CharselDrawPromptText  /* alias */
 
-/* guessed: 15 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x3AE */
-#define PSX_FN_FE_8008A2D0 0x8008A2D0u
-#define func_8008A2D0 FE_8008A2D0  /* alias */
+/* guessed: on/off row writing state+0x3AE (WIDESCREEN text 11 (?)) */
+#define PSX_FN_OptionOnOffRow 0x8008A2D0u
+#define func_8008A2D0 OptionOnOffRow  /* alias */
 
-/* guessed: 49 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=19,a1=-16), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C */
-#define PSX_FN_FE_8008A30C 0x8008A30Cu
-#define func_8008A30C FE_8008A30C  /* alias */
+/* confirmed: MINIMUM RACERS IN VS. MODE (text 19): low nibble of state+0x39C, read by RaceSetup at 0x8002F368 */
+#define PSX_FN_OptionMinRacers 0x8008A30Cu
+#define func_8008A30C OptionMinRacers  /* alias */
 
-/* guessed: 51 instructions; reads a0, a1, a2, a3; calls 0x80052974(a0=20,a1=-497), 0x8004C82C(a1=&0x80084B84), 0x8008922C; writes state+0x39C */
-#define PSX_FN_FE_8008A3D0 0x8008A3D0u
-#define func_8008A3D0 FE_8008A3D0  /* alias */
+/* confirmed: LAPS IN VS. MODE (text 20): bits 4-8 of state+0x39C (0x8008A414..0x8008A434) */
+#define PSX_FN_OptionLaps 0x8008A3D0u
+#define func_8008A3D0 OptionLaps  /* alias */
 
 /* guessed: shared prompt logic: left/right choice cursor with tick sound 8 */
 #define PSX_FN_CharselPromptCommon 0x8008A464u
 #define func_8008A464 CharselPromptCommon  /* alias */
 
-/* guessed: 22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C */
-#define PSX_FN_FE_8008A49C 0x8008A49Cu
-#define func_8008A49C FE_8008A49C  /* alias */
+/* guessed: toggles bit 9 of state+0x39C (AUTO JUMP (?)) */
+#define PSX_FN_OptionBit9 0x8008A49Cu
+#define func_8008A49C OptionBit9  /* alias */
 
-/* guessed: 22 instructions; reads a1, a2, a3; calls 0x800892C4; writes state+0x39C */
-#define PSX_FN_FE_8008A4F4 0x8008A4F4u
-#define func_8008A4F4 FE_8008A4F4  /* alias */
+/* guessed: toggles bit 10 of state+0x39C (POWER UPS (?)) */
+#define PSX_FN_OptionBit10 0x8008A4F4u
+#define func_8008A4F4 OptionBit10  /* alias */
 
-/* guessed: 52 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398, 0x8008F49C */
-#define PSX_FN_FE_8008A54C 0x8008A54Cu
-#define func_8008A54C FE_8008A54C  /* alias */
+/* confirmed: for features 0-11: row item 32+n enabled (255) iff earned bit n of state+0x394, and its value copied to bit n of state+0x398 (0x8008A58C..0x8008A5D0) */
+#define PSX_FN_SecretOptionsSyncEnter 0x8008A54Cu
+#define func_8008A54C SecretOptionsSyncEnter  /* alias */
 
-/* guessed: 48 instructions; reads a0; calls 0x8006257C, 0x80062694(a2=255); 1 loop(s); reads state+0x394; writes state+0x398 */
-#define PSX_FN_FE_8008A61C 0x8008A61Cu
-#define func_8008A61C FE_8008A61C  /* alias */
+/* confirmed: same sync loop without the final store; copies row values into state+0x398 (0x8008A65C..0x8008A6A0) */
+#define PSX_FN_SecretOptionsSyncLeave 0x8008A61Cu
+#define func_8008A61C SecretOptionsSyncLeave  /* alias */
 
 /* guessed: 11 instructions; reads a1, a2, a3; calls 0x800892C4 */
 #define PSX_FN_FE_8008A6DC 0x8008A6DCu
@@ -3168,37 +3200,41 @@
 #define PSX_FN_TS_8008C1A0 0x8008C1A0u
 #define func_8008C1A0 TS_8008C1A0  /* alias */
 
-/* guessed: 41 instructions; reads a0; 1 loop(s); writes 0x800907D4 */
-#define PSX_FN_TS_8008C25C 0x8008C25Cu
-#define func_8008C25C TS_8008C25C  /* alias */
+/* confirmed: clears record +0x51 of the player and flags the first later player on the same pad; sets 0x800907D4 */
+#define PSX_FN_TrackselSelectPanelPlayer 0x8008C25Cu
+#define func_8008C25C TrackselSelectPanelPlayer  /* alias */
 
 /* guessed: 44 instructions; reads a0 */
 #define PSX_FN_FE_8008C2D0 0x8008C2D0u
 #define func_8008C2D0 FE_8008C2D0  /* alias */
 
-/* guessed: 94 instructions; calls 0x8004A068(a2=8), 0x80062718(a1=8) x2, 0x80062718(a1=7); 1 loop(s); reads state+0x4, 0x800907D8, 0x80090800; writes state+0xC, 0x800907FC */
-#define PSX_FN_TS_8008C300 0x8008C300u
-#define func_8008C300 TS_8008C300  /* alias */
+/* confirmed: sets record +0x51 = 1 for the first player of each pad whose +0x3C is 0 and picks the panel scene (0x8008C37C..0x8008C3B0) */
+#define PSX_FN_TrackselInitPanels 0x8008C300u
+#define func_8008C300 TrackselInitPanels  /* alias */
 
 /* guessed: 48 instructions; calls 0x8006232C x6, 0x80054B1C, XaStop, 0x8003C804(a0=&0x80090868); 1 loop(s); writes 0x800907E0, 0x800907F8, 0x80090800, 0x80090804, 0x80090808, 0x8009080C */
 #define PSX_FN_TS_8008C478 0x8008C478u
 #define func_8008C478 TS_8008C478  /* alias */
 
+/* confirmed: code 0 FRONTEND (circuit cleared), 2 CHARSEL, 3 TOURNSEL with RaceSetup, other PRERACE with RaceSetup; fade then overlay switch (0x8008C5E4..0x8008C764) */
+#define PSX_FN_TrackselExit 0x8008C538u
+#define func_8008C538 TrackselExit  /* alias */
+
 /* confirmed: (profile, length): reads the card, checks the first 2 checksum characters, copies, ProfileApplyFeatures, profile 0 also restores the options */
 #define PSX_FN_SaveLoad 0x8008C668u
 #define func_8008C668 SaveLoad  /* alias */
 
-/* guessed: 84 instructions; reads a0; calls 0x80062494; 1 switch(es) through a jump table; reads 0x800907E0, 0x800907F0, 0x800907F4; writes state+0x4, 0x800907FC */
-#define PSX_FN_TS_8008C780 0x8008C780u
-#define func_8008C780 TS_8008C780  /* alias */
+/* confirmed: puts the grid cursor on state circuit c (c >= 37 -> 32): row (31-c)>>2, column c&3, special cells 32-36 by jump table */
+#define PSX_FN_TrackselCursorToCircuit 0x8008C780u
+#define func_8008C780 TrackselCursorToCircuit  /* alias */
 
 /* guessed: 51 instructions; calls 0x80056C18 x3, 0x80055C7C, 0x8008C3E0, 0x80056000, 0x80062494(a2=1); reads 0x8008E290, 0x8008F7F8; writes 0x8008F470, 0x8008F810 */
 #define PSX_FN_FE_8008C84C 0x8008C84Cu
 #define func_8008C84C FE_8008C84C  /* alias */
 
-/* guessed: 74 instructions; reads a1; calls OnePlayerRules, 0x80041FF4, 0x8008C780(a0=1), 0x8008C538(a0=3); 1 loop(s); reads state+0x4; writes state+0x8 */
-#define PSX_FN_TS_8008C8D0 0x8008C8D0u
-#define func_8008C8D0 TS_8008C8D0  /* alias */
+/* confirmed: confirm: circuit < 41 -> exit code 1 (PRERACE); >= 41 copies the 14-byte tournament row from 0x80090810 to state+0x33A and exits with code 3 (0x8008C924..0x8008C9D8) */
+#define PSX_FN_TrackselConfirmCircuit 0x8008C8D0u
+#define func_8008C8D0 TrackselConfirmCircuit  /* alias */
 
 /* guessed: (buffer, length) like SaveWrite but creates the file first (0x80062494) (?) */
 #define PSX_FN_SaveWriteNew 0x8008C918u
@@ -3212,7 +3248,7 @@
 #define PSX_FN_SaveWrite 0x8008CC9Cu
 #define func_8008CC9C SaveWrite  /* alias */
 
-/* confirmed: rebuilds the per-circuit grid flags state +0x2F0 + 2c (bit 0 open, bit 1 won): entry MICE N EASY, then row by row (game-modes.md) */
+/* confirmed: rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37 */
 #define PSX_FN_ChallengeGridBuild 0x8008CDB8u
 #define func_8008CDB8 ChallengeGridBuild  /* alias */
 
@@ -3231,6 +3267,10 @@
 /* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
 #define PSX_FN_SegmentVsBox 0x8008D2BCu
 #define func_8008D2BC SegmentVsBox  /* alias */
+
+/* guessed: walks the unlock mask list at 0x8009088C against state+0x34C and shows the first pending announcement */
+#define PSX_FN_TrackselUnlockAnnounce 0x8008D2C0u
+#define func_8008D2C0 TrackselUnlockAnnounce  /* alias */
 
 /* guessed: 75 instructions; calls 0x8002CF94(a0=9,a1=65535), SoundPlay(a2=7,a0=&0x8008E2E4,a1=&0x8008E2CC) x2, 0x8002CF94(a0=9,a1=&0x8008E2CC); reads state+0x3A9; writes 0x8008F830 */
 #define PSX_FN_FE_8008D768 0x8008D768u
@@ -3264,6 +3304,10 @@
 #define PSX_FN_FE_8008DFC8 0x8008DFC8u
 #define func_8008DFC8 FE_8008DFC8  /* alias */
 
+/* confirmed: sets state+0xC bits 0,1 (variant flag), forces circuit 32 on a non-fresh entry, builds scenes, calls ChallengeGridBuild (0x8008E0E0..0x8008E184) */
+#define PSX_FN_TrackselInit 0x8008E028u
+#define func_8008E028 TrackselInit  /* alias */
+
 /* confirmed: wanted heading +0xEC = ratan2(target - model pos), wobble when +0x320 bit 0, distance +0xF8, turn heading +0x13E towards it (0x80062CD0) */
 #define PSX_FN_AiSteerToTarget 0x8008E050u
 #define func_8008E050 AiSteerToTarget  /* alias */
@@ -3275,6 +3319,10 @@
 /* guessed: 96 instructions; reads a0; calls 0x8004A5A0(a0=1), 0x80049D54, AiSteerToTarget */
 #define PSX_FN_G_8008E1C0 0x8008E1C0u
 #define func_8008E1C0 G_8008E1C0  /* alias */
+
+/* confirmed: feeds pads per scene, removes players whose pad status is 2, exits to FRONTEND if teams invalid or no humans (0x8008E7A0..0x8008E8E0) */
+#define PSX_FN_TrackselUpdate 0x8008E248u
+#define func_8008E248 TrackselUpdate  /* alias */
 
 /* confirmed: target = racing-line node +0xD0 + random jitter (tables 0x800BDAA0/0x800BDAB4) -> +0xE0/+0xE4, then AiSteerToTarget */
 #define PSX_FN_AiAimRacingLine 0x8008E340u
