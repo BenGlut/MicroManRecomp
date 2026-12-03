@@ -2542,26 +2542,6 @@ status = "guessed"
 note = "39 instructions; reads a0; calls 0x800BCC10, 0x800BCE14; 1 loop(s)"
 
 [[func]]
-pc = 0x80089284
-name = "FE_80089284"
-segment = "FRONTEND.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "16 instructions; reads a0, a1, a3; calls 0x80088D10"
-
-[[func]]
-pc = 0x800C3D60
-name = "RS_800C3D60"
-segment = "RESULTS.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0; 1 loop(s)"
-
-[[func]]
 pc = 0x80093AF8
 name = "FallEffectStart"
 segment = "GAME.BIN"
@@ -4692,16 +4672,6 @@ status = "confirmed"
 note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md)"
 
 [[func]]
-pc = 0x800C1EC0
-name = "PreraceInit"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "first-frame set-up: loads PRERACE.MNG, RaceSetup, vehicle selector 0x800682C4, display and OT buffers, model lists 0x80065044/48, camera preset 5"
-
-[[func]]
 pc = 0x800C21EC
 name = "PreraceUpdate"
 segment = "PRERACE.BIN"
@@ -4800,16 +4770,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race"
-
-[[func]]
-pc = 0x800C3794
-name = "ResultsRankPlayers"
-segment = "RESULTS.BIN"
-subsystem = "results"
-level = "described"
-emit = false
-status = "guessed"
-note = "builds the result row order and tallies for the players"
 
 [[func]]
 pc = 0x8008E9EC
@@ -6852,16 +6812,6 @@ status = "confirmed"
 note = "select callback of items 44-51: stores item-44 in 0x8008F7F8 (card slot being worked on) and copies word 0x8008E2AC to 0x8008F470"
 
 [[func]]
-pc = 0x8008A710
-name = "FrontendSlotRowDraw"
-segment = "FRONTEND.BIN"
-subsystem = "menus"
-level = "described"
-emit = false
-status = "guessed"
-note = "draw callback of items 44-51: hidden when 0x8002E720(slot) is 2, else label text 239 + 0x8002F860(slot) at y 56+16*visible rows (counter 0x8008F496)"
-
-[[func]]
 pc = 0x800C4D84
 name = "ResultsLivesPanel"
 segment = "RESULTS.BIN"
@@ -8260,16 +8210,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(n, yOffset) lays out n racer cells on screen (columns and rows from table 0x800C87B4, spacing 0x80064C5C scaled by 700) and fills the 192-byte stage records at 0x800C88D0"
-
-[[func]]
-pc = 0x800C3624
-name = "PreraceRacerSlide"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer, record) builds the racers right axis with VecCross and stores the slide vector in record +72 / +76 (?)"
 
 [[func]]
 pc = 0x800C64A8
@@ -9772,16 +9712,6 @@ status = "confirmed"
 note = "GRAPHICS OPTIONS leave callback: on cancel restores +0x3AE (0x80065DBA) from 0x8008F490"
 
 [[func]]
-pc = 0x8008AA98
-name = "CardPanelDraw"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "card screen window rect (94,19) + two decorative sprites by the name of the listed slot; exact use of the sprites not read"
-
-[[func]]
 pc = 0x8008ABEC
 name = "LoadGameScreenDraw"
 segment = "FRONTEND.BIN"
@@ -10010,16 +9940,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "enter: page 0x8008F830 = 9 (why 9 is the first page shown: open (?))"
-
-[[func]]
-pc = 0x8008D980
-name = "ProgressBoardDraw"
-segment = "FRONTEND.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "(x, y): panel of 1P PROGRESS from the 12-byte sprite table at 0x8008E538 (ends at -2), plus fixed sprites; sole caller 0x8008DC98"
 
 [[func]]
 pc = 0x8008DB84
@@ -10352,16 +10272,6 @@ status = "confirmed"
 note = "draws, for the player current character (+0x24), one of two 12-sprite series (128 x 16 from sprite 153, or 80 x 10 from sprite 165 with 3+ humans) at the panel (0x80086B68..0x80086D18); that they are name banners is not checked (?)"
 
 [[func]]
-pc = 0x80086D1C
-name = "CharselDrawLevelBadge"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "two sprites chosen by the player record +0x50 (level 0-4) from tables 0x8008B344 / 0x8008B350 at the panel; skipped in mode 3 with 2+ humans (0x80086D44..0x80086E78); what they look like not seen (?)"
-
-[[func]]
 pc = 0x80086E80
 name = "CharselDrawPadIcon"
 segment = "CHARSEL.BIN"
@@ -10380,16 +10290,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "draws the controller port label of the player (string of PadLabel 0x800416E0: 1-A .. 2-D) as glyph sprites 144.. through a jump table, then an underline RectFill (0x8008707C..0x800872C8)"
-
-[[func]]
-pc = 0x800872CC
-name = "CharselDrawPlayerFrame"
-segment = "CHARSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "draws the animated cursor rectangle of the player (displayed rect +16..22, 0x80048D48 quad); an unavailable character (table 0x8008B5E0 == 0) gets another sprite (0x800873D4..0x800874D4); exact look not seen (?)"
 
 [[func]]
 pc = 0x800874DC
@@ -10992,16 +10892,6 @@ status = "confirmed"
 note = "overlay draw entry (game-structure row 9): MenuDraw; when no fade and OverlayAdvance returns 1 destroys the screen, calls SoundStopAll (0x8004630C) and MngUnload (0x80090A58..0x80090AA0)"
 
 [[func]]
-pc = 0x80090AB8
-name = "MemoirsMngIndex"
-segment = "MEMOIRS.BIN"
-subsystem = "memoirs"
-level = "described"
-emit = false
-status = "guessed"
-note = "MNG chunk handler in the block 0x80090FEC: stores n consecutive record pointers (size at +8) into the table 0x80091018 and returns the end pointer (0x80090AB8..0x80090AF0); which chunk type is it for not checked (?)"
-
-[[func]]
 pc = 0x80090AF4
 name = "MemoirsCursorSound"
 segment = "MEMOIRS.BIN"
@@ -11222,16 +11112,6 @@ status = "confirmed"
 note = "builds up to 8 load-step weights (20 vehicles file, 1000 largest, 114 only circuit 12, 25 only mode 3, 100 x n, 15 x n), normalises to 4096 and hands them to E_8002C4DC for the LOADING bar"
 
 [[func]]
-pc = 0x800C1EC8
-name = "PreraceInit"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "one-time set-up run from table row 0 (real entry is 0x800C1EC0, two instructions earlier): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights"
-
-[[func]]
 pc = 0x800C226C
 name = "PreraceExit"
 segment = "PRERACE.BIN"
@@ -11442,46 +11322,6 @@ status = "confirmed"
 note = "(verts, colours, mode, depth) writes a code 0x38 Gouraud quad with an E1 mode word into the primitive buffer and links it into the ordering table slot"
 
 [[func]]
-pc = 0x800C4C28
-name = "PreraceCellRing"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(record, fade) ring of 32 segments around the cell centre, radii scaled by the scene fade 0x800C8878, Gouraud mode 131 plus flat quads; visual role not proven"
-
-[[func]]
-pc = 0x800C4FB0
-name = "PreraceCellPanel"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(record) flat quad of the cell size, colour 143 136 183 pulled towards 192 by the pulse 0x800C8ED4 when the racer is ready"
-
-[[func]]
-pc = 0x800C5150
-name = "PreraceBackdrop"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(record, i) floor grid of 128-unit tiles per cell, GTE far colour FC set at 0x800C5488 from the colour word at 0x800C1BF0 and depth-cued (DPCS), blended towards 192 when ready, drawn with PreraceQuadG4"
-
-[[func]]
-pc = 0x800C5AD0
-name = "PreraceRacerPlace"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer, record) inverts the cell projection stored in record +168 to +176 and calls RacerSetPosition so a racer does not jump when the view changes from cell to world (?)"
-
-[[func]]
 pc = 0x800C5C8C
 name = "PreraceSceneDraw"
 segment = "PRERACE.BIN"
@@ -11510,26 +11350,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(flag) draw of every row: controller prompt, pulse envelope 0x800C8ED4, PreraceLayout, PreraceTitleBar, PreraceSceneDraw, and PreraceWorldPass when the row flag has bit 1"
-
-[[func]]
-pc = 0x800C7EB0
-name = "PreraceDriftInit"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "fills 32 random points (x y from a random angle and radius 1000-2000, z -5000 to 4000) at 0x800C8EF0"
-
-[[func]]
-pc = 0x800C7FA4
-name = "PreraceDriftDraw"
-segment = "PRERACE.BIN"
-subsystem = "prerace"
-level = "described"
-emit = false
-status = "guessed"
-note = "(recycle) moves the 32 points 256 per frame towards the camera, wraps to +4000 when recycle is set, draws a small faded quad per point; decorative field (?)"
 
 [[func]]
 pc = 0x800C826C
@@ -17342,16 +17162,6 @@ status = "confirmed"
 note = "libpress DecDCTvlcSize (size): returns the old limit word 0x80091860; stores size * 2, or 0x00FFFFFF when size <= 1 (tail at 0x80090078, not a function); 7 of 8 instructions identical to INTRO 0x800859A8 (the note stores a0 - 1 was wrong)"
 
 [[func]]
-pc = 0x800892A4
-name = "TrackselPanelItemDraw"
-segment = "TRACKSEL.BIN"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "guessed"
-note = "item draw callback of the three panel buttons (MenuItemSetup at 0x8008DE84): for the panel player (0x800907D4) at the slot origin of table 0x800906D0, RectFill highlight, text drawn under a clip rectangle; item id 8 draws the TrackselChangeCharacter widget when the player value +0x51 is 2 (batch 72: 2 = widget active) and text 164 PLEASE WAIT otherwise; what the other branches show (mode 3 and +0x51 == 1, PlayerButtonsMapped test) is not decoded"
-
-[[func]]
 pc = 0x800853F8
 name = "TournselPictureStripDone"
 segment = "TOURNSEL.BIN"
@@ -18180,3 +17990,203 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(racer) needs +0x320 bit 16 (not steering), nodes +0xD0 and +0xD8 set, node +6 != 0 and racer within 512 units of the line: yaw of node(+0xD0) - node(+0xD8) into +0xEC; heading +0x13E := that yaw or its reverse when within 30 x the turn per frame (angles wrapped by 0x80062CD0); caller RacerTurn 0x8008F748"
+
+[[func]]
+pc = 0x800C3054
+name = "ResultsMenuItemDraw"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(screen, item, player, selected) item draw callback of the RESULTS menus (registered with MenuItemSetup at 0x800C4738 and 0x800C48A4): nothing while the slide offset 0x800C52CC is non-zero, row = (item - (screen + 0x50)) >> 5 (+1 on screen A), selected item = colour 0 text plus MenuRowHighlightDraw and the screen title in colour 3, unselected item with its +0x0C byte set = colour 1"
+
+[[func]]
+pc = 0x800C3794
+name = "ResultsRankTeams"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "VS TEAMS ranking (jal at 0x800C41A4, mode 1 of ResultsDecide): marks the teams in play (bytes 0x800C52C4, count 0x800C52C2), walks the win target state+8 bits 25-29 down to 0 and gives each team whose point byte state+0x364+team equals it the next rank (record +0x4B), adds a win (+0x4D) to the winning team, copies the row slots from layout 0x800C530C (3-4 teams) or 0x800C531C (2 teams); the old name ResultsRankPlayers said players, it ranks teams"
+
+[[func]]
+pc = 0x800C3D60
+name = "ResultsRowSlotsFill"
+segment = "RESULTS.BIN"
+subsystem = "results"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(n) fills the row slot table 0x800C53C0 (x, y halfwords) for rank slots 0..n-1 through the rank order table 0x800C53A8 from the layout chosen by n: 7+ 0x800C5324, 5-6 0x800C5344, 3-4 0x800C535C, 2 0x800C536C, 1 0x800C5374; calls at 0x800C41C8 and 0x800C41E8 from ResultsDecide; 0x800C3DF0 0x800C3E74 0x800C3EF8 0x800C3F7C are its branch targets"
+
+[[func]]
+pc = 0x80090AB8
+name = "MemoirsMngIndex"
+segment = "MEMOIRS.BIN"
+subsystem = "memoirs"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(payload, count, chunk header) handler of MNG chunk type 1 (table 0x80090FEC, word 0x80090FF0, record 0x80090FF4 with size 2): stores the payload pointer in slot 0 of the table 0x80091018 (slots 1.. would get the chunk end) and returns the chunk end; MEMOIRS.MNG has one type 1 chunk of 948 bytes of plain text; nothing in MEMOIRS or the EXE ever reads 0x80091018 (scan of every lui / addiu / lw with that address), so the stored pointer is unused (?)"
+
+[[func]]
+pc = 0x800C1EC0
+name = "PreraceInit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one-time set-up run from table row 0 (called at 0x800C239C; flag 0x800C85F0 loaded by the first two instructions, tested at 0x800C1ED4): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights; the body half is 0x800C1EC8"
+
+[[func]]
+pc = 0x800C3624
+name = "PreraceRacerTilt"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) PRERACE counterpart of RacerModelTilt: record +72 roll and +76 pitch follow their targets (roll = speed +80 x blend +84 x 8 unless selector bit 6, pitch = blend x 1228 unless selector bits 0x51) by FixMul with race settings 13 / 14 and 16 / 17 (0x800C3748-0x800C3804), then the lean vector (0, 0, -4096) plus right x roll plus heading x pitch is normalised into the model node +18 / +20 / +22 of racer +740 (0x800C3808-0x800C38D4); jal at 0x800C46D8"
+
+[[func]]
+pc = 0x800C4C28
+name = "PreraceCellRing"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(cell, ...) ring of 32 segments (angle step 128) around the cell centre +8 / +12: inner radius fade x (h / 2 - 7), outer fade x h / 2 (fade 0x800C8878), one gouraud quad (mode 131) and one flat quad per segment (0x800C4C5C-0x800C4F78), drawn by PreraceSceneDraw after the panel (jal 0x800C60DC); a frame ring around the racer cell (?)"
+
+[[func]]
+pc = 0x800C4FB0
+name = "PreraceCellPanel"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(cell) one flat quad {0, 0, +4, +136} in (143, 136, 183) brightened towards 192 by the pulse 0x800C8ED4 when the record is ready (+32): the background panel of a racer cell, drawn between the backdrop and the ring (jal 0x800C60D0)"
+
+[[func]]
+pc = 0x800C5150
+name = "PreraceBackdrop"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(cell, ...) tiled 3-D backdrop of a racer cell: sets the GTE far colour from the colour words 0x800C1BF0.. (ctc2 at 0x800C5488-0x800C5490), depth-cues the tile colours (DPCS 0x800C54CC / 0x800C54EC), projects rows x columns of 128-unit tiles (RTPT) and draws them with PreraceQuadG4; writes the vertical extent +136 read by PreraceCellPanel; jal 0x800C60C4; what the tiles look like on screen is not seen (?)"
+
+[[func]]
+pc = 0x800C5AD0
+name = "PreraceRacerPlace"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, record) inverse of the cell projection: from the saved projected foot point +168 / +170 and depth +172 / +176 computes a world position with FixDiv and calls RacerSetPosition, so the racer keeps its place when the walk-in starts (jal at 0x800C6838); the aim of avoiding a jump is inferred (?)"
+
+[[func]]
+pc = 0x800C7EB0
+name = "PreraceDriftInit"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "() seeds 32 points of 12 bytes at 0x800C8EF0: x, y = sin / cos of a random angle x (1000 + random), z random in 0..9000 minus 5000 (0x800C7EE4-0x800C7F70); called by PreraceStageReset (jal 0x800C48B0)"
+
+[[func]]
+pc = 0x800C7FA4
+name = "PreraceDriftDraw"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(recycle) moves each drift point z -= 256 per frame (wraps to 4000 when recycle, else holds at -5000), fades its colour for z above 1000, projects it (RTPT 0x800C80E8) and draws a small semi-transparent quad; called by PreraceWorldPass with recycle = (now > 0x800C8EE4) (0x800C6450-0x800C6474); an ambient point field flowing towards the camera (?)"
+
+[[func]]
+pc = 0x80089284
+name = "FrontendPromptRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(screen, item, player, selected) draw callback of the two choice rows (texts 33 and 34) of the save prompt screen 242 and the overwrite prompt screen 105 (registered with MenuItemSetup at 0x800863C0, 0x800863EC, 0x8008649C, 0x800864C4): MenuRowDraw at y = 181 + 16 x row, row = (item - (screen + 0x50)) >> 5"
+
+[[func]]
+pc = 0x8008A710
+name = "FrontendSlotRowDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menus"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(screen, item, player, selected) draw callback of items 44-51 of the PLAYER STATS list (MenuItemSetup ids 44-51 at 0x80085B84-0x80085C14): slot = item - 44, hidden (+0x0C = 0) when PadPortType(slot) is 2 (neither digital nor analog pad, so no usable pad (?)), else the label text 239 plus the port label from PadPortLabelByPort at y = 56 + 16 x visible rows (counter 0x8008F496)"
+
+[[func]]
+pc = 0x8008AA98
+name = "CardPanelDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "common panel of the four memory-card prompt screens (callers SavePromptDraw 0x8008B9F4, OverwritePromptDraw 0x8008BBBC, CardMessageDraw 0x8008BFC0, CardFormatProgressDraw 0x8008C164): sets the window rect (94, 19, width - 188, 194) at 0x8008F4A0, MenuWindowDraw, then two sprites (sheet +1148 and +1092) beside the port label unless it is the no-port label, then shrinks the rect by 8 / 16 for the caller text; what the two sprites show is not read (?)"
+
+[[func]]
+pc = 0x8008D980
+name = "ProgressBoardDraw"
+segment = "FRONTEND.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x, y) board behind the 32 circuit marks of 1P PROGRESS: draws the 12-byte sprite table at 0x8008E538 (x, y, sprite, flag; -1 skipped, -2 ends; flag set uses the alternate draw 0x80051F04), the fixed sprite +1960 at (x + 67, y + 140) and the stretched sprite +1736 over the rect (x + 5, y + 4, 134, 150); sole caller ProgressRowDraw at 0x8008DC98 with x = centre - 72, y = 48"
+
+[[func]]
+pc = 0x80086D1C
+name = "CharselDrawLevelBadge"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) level icon of a player panel: two sprites picked by the player record +0x50 (0-4) from the halfword tables 0x8008B344 and 0x8008B350 at the panel +100 / +102 (y + 2 and y + 13); skipped in time trial (mode 3) when halfword 0x8008C298 is 2 or more (read as 2+ humans (?)); jal 0x8008772C in the per-player draw; the look of the icons is not seen (?)"
+
+[[func]]
+pc = 0x800872CC
+name = "CharselDrawPlayerFrame"
+segment = "CHARSEL.BIN"
+subsystem = "menu"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) selection frame of a player: builds the corners of the displayed cell rect (+16..+22 of the player cell record) and draws it as a textured quad with SpriteQuadBuild (0x800874BC); a character whose availability byte (table 0x8008B5E0) is 0 gets the extra sprite +6356 and the other tint (0x800873D4-0x80087414); jal 0x80087748 after the panels"
+
+[[func]]
+pc = 0x800892A4
+name = "TrackselPanelItemDraw"
+segment = "TRACKSEL.BIN"
+subsystem = "menu"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(screen, item, player, selected) draw callback of the three panel buttons (ids 7, 8, 9; MenuItemSetup 0x8008DE84): only when its panel is the current one (0x800907FC == 0x80090800), the item is visible and block +30 of 0x800A28A0 + 252 x panel is 0; slot x / y from table 0x800906D0, x + 110 with fewer than 5 humans, colour from 0x80090710 (fewer than 2 humans) or 0x8009070C; selected: highlight RectFill 119 wide and the item text; item 8 draws the TrackselChangeCharacter widget while +0x51 is 2, else text 164; the time-trial branch 0x800893C8-0x800894C8 (pad share, PlayerButtonsMapped, moves +0x51 between players) is not decoded"
+
+[[func]]
+pc = 0x800C1EC8
+name = "PreraceInitBody"
+segment = "PRERACE.BIN"
+subsystem = "prerace"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of PreraceInit (its entry 0x800C1EC0 is two instructions earlier, before the stack frame)"

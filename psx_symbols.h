@@ -3452,7 +3452,7 @@
 #define PSX_FN_TournselDraw 0x80086CD0u
 #define func_80086CD0 TournselDraw  /* alias */
 
-/* guessed: two sprites chosen by the player record +0x50 (level 0-4) from tables 0x8008B344 / 0x8008B350 at the panel; skipped in mode 3 with 2+ humans (0x80086D44..0x80086E78); what they look like not seen (?) */
+/* confirmed: (player) level icon of a player panel: two sprites picked by the player record +0x50 (0-4) from the halfword tables 0x8008B344 and 0x8008B350 at the panel +100 / +102 (y + 2 and y + 13); skipped in time trial (mode 3) when halfword 0x8008C298 is 2 or more (read as 2+ humans (?)); jal 0x8008772C in the per-player draw; the look of the icons is not seen (?) */
 #define PSX_FN_CharselDrawLevelBadge 0x80086D1Cu
 #define func_80086D1C CharselDrawLevelBadge  /* alias */
 
@@ -3492,7 +3492,7 @@
 #define PSX_FN_FrontendBootCardDraw 0x800872B4u
 #define func_800872B4 FrontendBootCardDraw  /* alias */
 
-/* guessed: draws the animated cursor rectangle of the player (displayed rect +16..22, 0x80048D48 quad); an unavailable character (table 0x8008B5E0 == 0) gets another sprite (0x800873D4..0x800874D4); exact look not seen (?) */
+/* confirmed: (player) selection frame of a player: builds the corners of the displayed cell rect (+16..+22 of the player cell record) and draws it as a textured quad with SpriteQuadBuild (0x800874BC); a character whose availability byte (table 0x8008B5E0) is 0 gets the extra sprite +6356 and the other tint (0x800873D4-0x80087414); jal 0x80087748 after the panels */
 #define PSX_FN_CharselDrawPlayerFrame 0x800872CCu
 #define func_800872CC CharselDrawPlayerFrame  /* alias */
 
@@ -3972,11 +3972,11 @@
 #define PSX_FN_MenuDrawRow 0x8008922Cu
 #define func_8008922C MenuDrawRow  /* alias */
 
-/* guessed: 16 instructions; reads a0, a1, a3; calls 0x80088D10 */
-#define PSX_FN_FE_80089284 0x80089284u
-#define func_80089284 FE_80089284  /* alias */
+/* confirmed: (screen, item, player, selected) draw callback of the two choice rows (texts 33 and 34) of the save prompt screen 242 and the overwrite prompt screen 105 (registered with MenuItemSetup at 0x800863C0, 0x800863EC, 0x8008649C, 0x800864C4): MenuRowDraw at y = 181 + 16 x row, row = (item - (screen + 0x50)) >> 5 */
+#define PSX_FN_FrontendPromptRowDraw 0x80089284u
+#define func_80089284 FrontendPromptRowDraw  /* alias */
 
-/* guessed: item draw callback of the three panel buttons (MenuItemSetup at 0x8008DE84): for the panel player (0x800907D4) at the slot origin of table 0x800906D0, RectFill highlight, text drawn under a clip rectangle; item id 8 draws the TrackselChangeCharacter widget when the player value +0x51 is 2 (batch 72: 2 = widget active) and text 164 PLEASE WAIT otherwise; what the other branches show (mode 3 and +0x51 == 1, PlayerButtonsMapped test) is not decoded */
+/* confirmed: (screen, item, player, selected) draw callback of the three panel buttons (ids 7, 8, 9; MenuItemSetup 0x8008DE84): only when its panel is the current one (0x800907FC == 0x80090800), the item is visible and block +30 of 0x800A28A0 + 252 x panel is 0; slot x / y from table 0x800906D0, x + 110 with fewer than 5 humans, colour from 0x80090710 (fewer than 2 humans) or 0x8009070C; selected: highlight RectFill 119 wide and the item text; item 8 draws the TrackselChangeCharacter widget while +0x51 is 2, else text 164; the time-trial branch 0x800893C8-0x800894C8 (pad share, PlayerButtonsMapped, moves +0x51 between players) is not decoded */
 #define PSX_FN_TrackselPanelItemDraw 0x800892A4u
 #define func_800892A4 TrackselPanelItemDraw  /* alias */
 
@@ -4124,7 +4124,7 @@
 #define PSX_FN_MenuCbEmptyA 0x8008A708u
 #define func_8008A708 MenuCbEmptyA  /* alias */
 
-/* guessed: draw callback of items 44-51: hidden when 0x8002E720(slot) is 2, else label text 239 + 0x8002F860(slot) at y 56+16*visible rows (counter 0x8008F496) */
+/* confirmed: (screen, item, player, selected) draw callback of items 44-51 of the PLAYER STATS list (MenuItemSetup ids 44-51 at 0x80085B84-0x80085C14): slot = item - 44, hidden (+0x0C = 0) when PadPortType(slot) is 2 (neither digital nor analog pad, so no usable pad (?)), else the label text 239 plus the port label from PadPortLabelByPort at y = 56 + 16 x visible rows (counter 0x8008F496) */
 #define PSX_FN_FrontendSlotRowDraw 0x8008A710u
 #define func_8008A710 FrontendSlotRowDraw  /* alias */
 
@@ -4188,7 +4188,7 @@
 #define PSX_FN_GraphicsCancelRestore 0x8008AA64u
 #define func_8008AA64 GraphicsCancelRestore  /* alias */
 
-/* guessed: card screen window rect (94,19) + two decorative sprites by the name of the listed slot; exact use of the sprites not read */
+/* confirmed: common panel of the four memory-card prompt screens (callers SavePromptDraw 0x8008B9F4, OverwritePromptDraw 0x8008BBBC, CardMessageDraw 0x8008BFC0, CardFormatProgressDraw 0x8008C164): sets the window rect (94, 19, width - 188, 194) at 0x8008F4A0, MenuWindowDraw, then two sprites (sheet +1148 and +1092) beside the port label unless it is the no-port label, then shrinks the rect by 8 / 16 for the caller text; what the two sprites show is not read (?) */
 #define PSX_FN_CardPanelDraw 0x8008AA98u
 #define func_8008AA98 CardPanelDraw  /* alias */
 
@@ -4472,7 +4472,7 @@
 #define PSX_FN_TimeTrialRecordsEnter 0x8008D96Cu
 #define func_8008D96C TimeTrialRecordsEnter  /* alias */
 
-/* guessed: (x, y): panel of 1P PROGRESS from the 12-byte sprite table at 0x8008E538 (ends at -2), plus fixed sprites; sole caller 0x8008DC98 */
+/* confirmed: (x, y) board behind the 32 circuit marks of 1P PROGRESS: draws the 12-byte sprite table at 0x8008E538 (x, y, sprite, flag; -1 skipped, -2 ends; flag set uses the alternate draw 0x80051F04), the fixed sprite +1960 at (x + 67, y + 140) and the stretched sprite +1736 over the rect (x + 5, y + 4, 134, 150); sole caller ProgressRowDraw at 0x8008DC98 with x = centre - 72, y = 48 */
 #define PSX_FN_ProgressBoardDraw 0x8008D980u
 #define func_8008D980 ProgressBoardDraw  /* alias */
 
@@ -4748,7 +4748,7 @@
 #define PSX_FN_MemoirsFrame 0x80090A44u
 #define func_80090A44 MemoirsFrame  /* alias */
 
-/* guessed: MNG chunk handler in the block 0x80090FEC: stores n consecutive record pointers (size at +8) into the table 0x80091018 and returns the end pointer (0x80090AB8..0x80090AF0); which chunk type is it for not checked (?) */
+/* confirmed: (payload, count, chunk header) handler of MNG chunk type 1 (table 0x80090FEC, word 0x80090FF0, record 0x80090FF4 with size 2): stores the payload pointer in slot 0 of the table 0x80091018 (slots 1.. would get the chunk end) and returns the chunk end; MEMOIRS.MNG has one type 1 chunk of 948 bytes of plain text; nothing in MEMOIRS or the EXE ever reads 0x80091018 (scan of every lui / addiu / lw with that address), so the stored pointer is unused (?) */
 #define PSX_FN_MemoirsMngIndex 0x80090AB8u
 #define func_80090AB8 MemoirsMngIndex  /* alias */
 
@@ -6952,13 +6952,13 @@
 #define PSX_FN_ResultsWinsPlayerDraw 0x800C1E70u
 #define func_800C1E70 ResultsWinsPlayerDraw  /* alias */
 
-/* guessed: first-frame set-up: loads PRERACE.MNG, RaceSetup, vehicle selector 0x800682C4, display and OT buffers, model lists 0x80065044/48, camera preset 5 */
+/* confirmed: one-time set-up run from table row 0 (called at 0x800C239C; flag 0x800C85F0 loaded by the first two instructions, tested at 0x800C1ED4): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights; the body half is 0x800C1EC8 */
 #define PSX_FN_PreraceInit 0x800C1EC0u
 #define func_800C1EC0 PreraceInit  /* alias */
 
-/* confirmed: one-time set-up run from table row 0 (real entry is 0x800C1EC0, two instructions earlier): PRERACE.MNG, RaceSetup, vehicle selector and state 0xC bits 5-8, ambient back colour 128, drawing lists, camera, stage reset, load weights */
-#define PSX_FN_PreraceInit 0x800C1EC8u
-#define func_800C1EC8 PreraceInit  /* alias */
+/* confirmed: body of PreraceInit (its entry 0x800C1EC0 is two instructions earlier, before the stack frame) */
+#define PSX_FN_PreraceInitBody 0x800C1EC8u
+#define func_800C1EC8 PreraceInitBody  /* alias */
 
 /* confirmed: rank medal of a player row from rank byte +0x4B: sprite 25+rank at x+3 plus a suffix sprite 34+(rank+1 or 0); ordinal glyph meaning inferred */
 #define PSX_FN_ResultsRankMedalDraw 0x800C21C8u
@@ -7100,6 +7100,10 @@
 #define PSX_FN_PreraceVoice3 0x800C2FA4u
 #define func_800C2FA4 PreraceVoice3  /* alias */
 
+/* confirmed: (screen, item, player, selected) item draw callback of the RESULTS menus (registered with MenuItemSetup at 0x800C4738 and 0x800C48A4): nothing while the slide offset 0x800C52CC is non-zero, row = (item - (screen + 0x50)) >> 5 (+1 on screen A), selected item = colour 0 text plus MenuRowHighlightDraw and the screen title in colour 3, unselected item with its +0x0C byte set = colour 1 */
+#define PSX_FN_ResultsMenuItemDraw 0x800C3054u
+#define func_800C3054 ResultsMenuItemDraw  /* alias */
+
 /* confirmed: (racer, record) integrates the pose position and velocity (z clamped +-5242), picks the animation from speed, ready and vehicle bit 6 of 0x800682C4, plays it and calls RacerSetPosition */
 #define PSX_FN_PreraceRacerPose 0x800C3100u
 #define func_800C3100 PreraceRacerPose  /* alias */
@@ -7108,17 +7112,17 @@
 #define PSX_FN_ResultsTableDraw 0x800C3244u
 #define func_800C3244 ResultsTableDraw  /* alias */
 
-/* guessed: (racer, record) builds the racers right axis with VecCross and stores the slide vector in record +72 / +76 (?) */
-#define PSX_FN_PreraceRacerSlide 0x800C3624u
-#define func_800C3624 PreraceRacerSlide  /* alias */
+/* confirmed: (racer, record) PRERACE counterpart of RacerModelTilt: record +72 roll and +76 pitch follow their targets (roll = speed +80 x blend +84 x 8 unless selector bit 6, pitch = blend x 1228 unless selector bits 0x51) by FixMul with race settings 13 / 14 and 16 / 17 (0x800C3748-0x800C3804), then the lean vector (0, 0, -4096) plus right x roll plus heading x pitch is normalised into the model node +18 / +20 / +22 of racer +740 (0x800C3808-0x800C38D4); jal at 0x800C46D8 */
+#define PSX_FN_PreraceRacerTilt 0x800C3624u
+#define func_800C3624 PreraceRacerTilt  /* alias */
 
 /* confirmed: choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race */
 #define PSX_FN_ResultsLeave 0x800C3634u
 #define func_800C3634 ResultsLeave  /* alias */
 
-/* guessed: builds the result row order and tallies for the players */
-#define PSX_FN_ResultsRankPlayers 0x800C3794u
-#define func_800C3794 ResultsRankPlayers  /* alias */
+/* confirmed: VS TEAMS ranking (jal at 0x800C41A4, mode 1 of ResultsDecide): marks the teams in play (bytes 0x800C52C4, count 0x800C52C2), walks the win target state+8 bits 25-29 down to 0 and gives each team whose point byte state+0x364+team equals it the next rank (record +0x4B), adds a win (+0x4D) to the winning team, copies the row slots from layout 0x800C530C (3-4 teams) or 0x800C531C (2 teams); the old name ResultsRankPlayers said players, it ranks teams */
+#define PSX_FN_ResultsRankTeams 0x800C3794u
+#define func_800C3794 ResultsRankTeams  /* alias */
 
 /* confirmed: (racer, slot, record) input of one pre-race racer: computer racers become ready at the record deadline and wander randomly; humans read PadAction 7/8 steer, 4 forward, 9/10 brake, 5/3 analog, 14 or 16 voice */
 #define PSX_FN_PreraceRacerInput 0x800C38F8u
@@ -7128,9 +7132,9 @@
 #define PSX_FN_ResultsStoreRecords 0x800C3A24u
 #define func_800C3A24 ResultsStoreRecords  /* alias */
 
-/* guessed: 36 instructions; reads a0; 1 loop(s) */
-#define PSX_FN_RS_800C3D60 0x800C3D60u
-#define func_800C3D60 RS_800C3D60  /* alias */
+/* confirmed: (n) fills the row slot table 0x800C53C0 (x, y halfwords) for rank slots 0..n-1 through the rank order table 0x800C53A8 from the layout chosen by n: 7+ 0x800C5324, 5-6 0x800C5344, 3-4 0x800C535C, 2 0x800C536C, 1 0x800C5374; calls at 0x800C41C8 and 0x800C41E8 from ResultsDecide; 0x800C3DF0 0x800C3E74 0x800C3EF8 0x800C3F7C are its branch targets */
+#define PSX_FN_ResultsRowSlotsFill 0x800C3D60u
+#define func_800C3D60 ResultsRowSlotsFill  /* alias */
 
 /* confirmed: (racer, record) turns the pose (+60 to +64 facing) from the input, picks animation 77 or 5, handles the ready press (PadAction 18: ready bit in 0x800C8774, team mates too in team mode), eases the speed +84 and slides the pose */
 #define PSX_FN_PreraceRacerControl 0x800C3E34u
@@ -7184,7 +7188,7 @@
 #define PSX_FN_ResultsLivesIconZoom 0x800C4BC8u
 #define func_800C4BC8 ResultsLivesIconZoom  /* alias */
 
-/* guessed: (record, fade) ring of 32 segments around the cell centre, radii scaled by the scene fade 0x800C8878, Gouraud mode 131 plus flat quads; visual role not proven */
+/* confirmed: (cell, ...) ring of 32 segments (angle step 128) around the cell centre +8 / +12: inner radius fade x (h / 2 - 7), outer fade x h / 2 (fade 0x800C8878), one gouraud quad (mode 131) and one flat quad per segment (0x800C4C5C-0x800C4F78), drawn by PreraceSceneDraw after the panel (jal 0x800C60DC); a frame ring around the racer cell (?) */
 #define PSX_FN_PreraceCellRing 0x800C4C28u
 #define func_800C4C28 PreraceCellRing  /* alias */
 
@@ -7192,11 +7196,11 @@
 #define PSX_FN_ResultsLivesPanel 0x800C4D84u
 #define func_800C4D84 ResultsLivesPanel  /* alias */
 
-/* guessed: (record) flat quad of the cell size, colour 143 136 183 pulled towards 192 by the pulse 0x800C8ED4 when the racer is ready */
+/* confirmed: (cell) one flat quad {0, 0, +4, +136} in (143, 136, 183) brightened towards 192 by the pulse 0x800C8ED4 when the record is ready (+32): the background panel of a racer cell, drawn between the backdrop and the ring (jal 0x800C60D0) */
 #define PSX_FN_PreraceCellPanel 0x800C4FB0u
 #define func_800C4FB0 PreraceCellPanel  /* alias */
 
-/* guessed: (record, i) floor grid of 128-unit tiles per cell, GTE far colour FC set at 0x800C5488 from the colour word at 0x800C1BF0 and depth-cued (DPCS), blended towards 192 when ready, drawn with PreraceQuadG4 */
+/* confirmed: (cell, ...) tiled 3-D backdrop of a racer cell: sets the GTE far colour from the colour words 0x800C1BF0.. (ctc2 at 0x800C5488-0x800C5490), depth-cues the tile colours (DPCS 0x800C54CC / 0x800C54EC), projects rows x columns of 128-unit tiles (RTPT) and draws them with PreraceQuadG4; writes the vertical extent +136 read by PreraceCellPanel; jal 0x800C60C4; what the tiles look like on screen is not seen (?) */
 #define PSX_FN_PreraceBackdrop 0x800C5150u
 #define func_800C5150 PreraceBackdrop  /* alias */
 
@@ -7204,7 +7208,7 @@
 #define PSX_FN_PreraceLayout 0x800C57F0u
 #define func_800C57F0 PreraceLayout  /* alias */
 
-/* guessed: (racer, record) inverts the cell projection stored in record +168 to +176 and calls RacerSetPosition so a racer does not jump when the view changes from cell to world (?) */
+/* confirmed: (racer, record) inverse of the cell projection: from the saved projected foot point +168 / +170 and depth +172 / +176 computes a world position with FixDiv and calls RacerSetPosition, so the racer keeps its place when the walk-in starts (jal at 0x800C6838); the aim of avoiding a jump is inferred (?) */
 #define PSX_FN_PreraceRacerPlace 0x800C5AD0u
 #define func_800C5AD0 PreraceRacerPlace  /* alias */
 
@@ -7244,11 +7248,11 @@
 #define PSX_FN_PreraceDrawScene 0x800C7CDCu
 #define func_800C7CDC PreraceDrawScene  /* alias */
 
-/* guessed: fills 32 random points (x y from a random angle and radius 1000-2000, z -5000 to 4000) at 0x800C8EF0 */
+/* confirmed: () seeds 32 points of 12 bytes at 0x800C8EF0: x, y = sin / cos of a random angle x (1000 + random), z random in 0..9000 minus 5000 (0x800C7EE4-0x800C7F70); called by PreraceStageReset (jal 0x800C48B0) */
 #define PSX_FN_PreraceDriftInit 0x800C7EB0u
 #define func_800C7EB0 PreraceDriftInit  /* alias */
 
-/* guessed: (recycle) moves the 32 points 256 per frame towards the camera, wraps to +4000 when recycle is set, draws a small faded quad per point; decorative field (?) */
+/* confirmed: (recycle) moves each drift point z -= 256 per frame (wraps to 4000 when recycle, else holds at -5000), fades its colour for z above 1000, projects it (RTPT 0x800C80E8) and draws a small semi-transparent quad; called by PreraceWorldPass with recycle = (now > 0x800C8EE4) (0x800C6450-0x800C6474); an ambient point field flowing towards the camera (?) */
 #define PSX_FN_PreraceDriftDraw 0x800C7FA4u
 #define func_800C7FA4 PreraceDriftDraw  /* alias */
 
