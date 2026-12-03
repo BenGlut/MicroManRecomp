@@ -1,0 +1,32 @@
+format_version = 11
+id = "mmr.tuning"
+version = "1.0.0"
+name = "Micro Maniacs Tuning"
+author = "MicroManRecomp"
+description = "Changes game physics constants that are written into the code, so they cannot be edited in the game files. They change game logic, so in netplay the host's selection applies to every player."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "gravity"
+name = "Gravity"
+description = "Scales the game's gravity (6021 units per second, for every racer and ROACH's attack object): lower values give longer, floatier jumps."
+group = "Physics"
+default_enabled = false
+
+[[option]]
+feature = "gravity"
+id = "percent"
+label = "Gravity (%)"
+type = "integer"
+min = 10
+max = 300
+step = 10
+default = 50
+
+[[plugin]]
+feature = "gravity"
+id = "mmr.tuning.gravity"
