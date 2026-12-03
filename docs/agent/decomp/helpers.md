@@ -143,7 +143,7 @@ Fixed point with 4096 = 1.0 and 4096 = one turn. `FixReciprocal(x)` 0x80019D0C =
 0x80019E00 (= ArcSin - 1024); `FixTan(angle)` 0x80019E18 (sine table 0x80017CC0, 0x7FFFFFFF
 when the cosine is 0); `VecLengthXY` 0x8001A44C, `VecLengthSq` 0x8001A71C (x²+y²+z² >> 12),
 `VecScaleXY(out, v, s)` 0x8001A4AC, `VecDiv(out, v, d)` 0x8001A684. Only described (GTE code,
-not checked value by value): `FixInvSqrt` 0x8001A0A8 and the matrix products `MatrixMul`
+not checked value by value): `FixSqrt` 0x8001A0A8 (a 4.12 square root, renamed in batch 66; first read as an inverse) and the matrix products `MatrixMul`
 0x8001AA6C (used by `NodeDraw` and `CameraMatrixSet`), 0x8001A11C, 0x8001A248.
 
 The machine itself (batch 28): `StateMachineInit` EXE 0x8005313C, `StateMachineTick`

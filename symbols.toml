@@ -41,16 +41,6 @@ status = "confirmed"
 note = "edge A,B of a BSP node's polygon (selector table 0x8001ADA0)"
 
 [[func]]
-pc = 0x8001AE7C
-name = "BspSegmentCross"
-segment = "EXE"
-subsystem = "collision"
-level = "named"
-emit = false
-status = "guessed"
-note = "segment / edge intersection"
-
-[[func]]
 pc = 0x80023668
 name = "CameraZoneSetCurrent"
 segment = "EXE"
@@ -2562,16 +2552,6 @@ status = "guessed"
 note = "(r, g, b) appends a colour word to the packet being built below the stack pointer"
 
 [[func]]
-pc = 0x8001A9A0
-name = "E_8001A9A0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "51 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x2=0, a0+0x4=0, a0+0x6=0, a0+0x8, a0+0xA=0, a0+0xC=0, a0+0xE=0, a0+0x10, a0+0x14=0"
-
-[[func]]
 pc = 0x8001B1B0
 name = "E_8001B1B0"
 segment = "EXE"
@@ -2612,16 +2592,6 @@ status = "guessed"
 note = "25 instructions; reads a0"
 
 [[func]]
-pc = 0x8002114C
-name = "E_8002114C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "26 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a2+0x0"
-
-[[func]]
 pc = 0x800211E8
 name = "E_800211E8"
 segment = "EXE"
@@ -2640,26 +2610,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "47 instructions; reads a0, a1, a2"
-
-[[func]]
-pc = 0x80023FA0
-name = "E_80023FA0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1), 0x800252AC; 1 loop(s); writes 0x80064DD4, 0x80064F64, 0x80064F68"
-
-[[func]]
-pc = 0x80024014
-name = "E_80024014"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0, a1; calls HeapAlloc; writes 0x80064F5C, 0x80064F60"
 
 [[func]]
 pc = 0x800241E4
@@ -2690,26 +2640,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "30 instructions; reads a0; calls 0x800269F4; reads 0x80065048"
-
-[[func]]
-pc = 0x800242D8
-name = "E_800242D8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "19 instructions; reads a0, a1; 1 loop(s); reads 0x80064F5C"
-
-[[func]]
-pc = 0x8002432C
-name = "E_8002432C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0; calls 0x800269CC, 0x8004AE44"
 
 [[func]]
 pc = 0x80024630
@@ -2782,16 +2712,6 @@ status = "guessed"
 note = "36 instructions; 2 loop(s); writes circuit, 0x80065058"
 
 [[func]]
-pc = 0x80028380
-name = "E_80028380"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "22 instructions; 2 loop(s); writes 0x80076114, 0x80076118, 0x80076138, 0x8007613C"
-
-[[func]]
 pc = 0x800283F4
 name = "E_800283F4"
 segment = "EXE"
@@ -2812,26 +2732,6 @@ status = "guessed"
 note = "23 instructions; reads a0, a1; stores a0+0x0, a0+0x8=-1, a0+0x4=1"
 
 [[func]]
-pc = 0x8002848C
-name = "E_8002848C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; reads a0, a2; calls 0x8001AC78, 0x80049EC8; stores a2+0x0=0, a2+0x2=0, a2+0x4"
-
-[[func]]
-pc = 0x80028508
-name = "E_80028508"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; reads a0, a2; calls 0x8001AC78, 0x80049EC8 x2, FixMul x2, Sqrt; stores a2+0x4, a2+0x0, a2+0x2=0"
-
-[[func]]
 pc = 0x8002864C
 name = "E_8002864C"
 segment = "EXE"
@@ -2840,46 +2740,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "77 instructions; reads a0, a1, a2; calls FixMul x2; 1 loop(s); stores a1+0x4=0, a1+0x8, a1+0x0"
-
-[[func]]
-pc = 0x80028C70
-name = "E_80028C70"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; calls 0x8003C570(a0=&0x8006512C), 0x8003C570, 0x8003C570(a0=&0x8006513C,a1=&0x8006528C), 0x8003C570(a0=&0x800761A4,a1=&0x80065258); 1 loop(s); reads 0x800650A8, 0x8006519C, state+0x4, state+0x8; writes 0x80065110, 0x80065288, 0x800761B4"
-
-[[func]]
-pc = 0x800290A8
-name = "E_800290A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "12 instructions; reads a0; calls 0x8003C570(a0=&0x8006512C,a1=&0x80065108); writes 0x80065110"
-
-[[func]]
-pc = 0x80029130
-name = "E_80029130"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0, a1; calls 0x8004D0CC, 0x8004D0BC; 1 loop(s); writes 0x800761B4"
-
-[[func]]
-pc = 0x80029700
-name = "E_80029700"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "91 instructions; reads a0, a1; calls GteSetBackColor, 0x800498C0, 0x80049A88(a1=1); 1 loop(s); reads 0x8006535C"
 
 [[func]]
 pc = 0x8002986C
@@ -2902,16 +2762,6 @@ status = "guessed"
 note = "16 instructions; calls 0x800495F4(a2=3)"
 
 [[func]]
-pc = 0x800298E0
-name = "E_800298E0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "12 instructions; reads a0; calls GteSetBackColor(a0=&0x8006535E)"
-
-[[func]]
 pc = 0x8002A4B8
 name = "E_8002A4B8"
 segment = "EXE"
@@ -2920,36 +2770,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "46 instructions; calls 0x8004D368(a1=&0x80063560,a2=&0x80063580); 2 loop(s); reads 0x80065574, state+0x1100"
-
-[[func]]
-pc = 0x8002A5A8
-name = "E_8002A5A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "40 instructions; calls 0x8004A09C x2, FixMul(a1=16) x2; 1 loop(s); writes 0x800761F0, 0x800761F2"
-
-[[func]]
-pc = 0x8002A9A8
-name = "E_8002A9A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; reads a3; calls FixMul; 1 loop(s); reads 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE"
-
-[[func]]
-pc = 0x8002AA90
-name = "E_8002AA90"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; reads a0, a1, a2, a3; calls 0x80050778(a0=14), 0x80050668 x3, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=14), 0x800508B4(a0=2), 0x8004A5A0(a0=2), 0x80050648(a0=1); 1 call(s) through a pointer; 2 loop(s); writes 0x80065668, 0x80065694, 0x800656C8, 0x800656CC"
 
 [[func]]
 pc = 0x8002ACC8
@@ -2962,46 +2782,6 @@ status = "guessed"
 note = "58 instructions; reads a0, a1; calls 0x80050738(a0=1), 0x8002C148, 0x80050778(a0=13), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=13), 0x800510AC, 0x8002AA90(a2=27,a3=&0x8002BB78); 1 loop(s); reads 0x80065684, 0x8006568C, 0x800656A4, 0x800656A6; writes 0x80065670, 0x80065690, 0x80065693, 0x80065694"
 
 [[func]]
-pc = 0x8002ADB0
-name = "E_8002ADB0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; calls 0x80050738(a0=1), 0x8002C148, 0x800510AC, 0x800508B4(a0=2), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=2), 0x80050688(a0=448); 1 loop(s); reads 0x80065684, 0x800656A4, 0x800656A6; writes 0x80065668, 0x80065694"
-
-[[func]]
-pc = 0x8002AF70
-name = "E_8002AF70"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "50 instructions; calls 0x8004A5A0, 0x80050668, 0x80050E18(a1=&0x80060000), 0x80050E38(a1=&0x80060000), 0x800510AC(a1=&0x80060000), 0x8002AA90(a1=&0x80060000,a3=&0x8002BB78); reads 0x80065660, 0x80065668, 0x80065670, 0x80065680, 0x80065694, 0x800656C8, 0x800656CC"
-
-[[func]]
-pc = 0x8002B038
-name = "E_8002B038"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "58 instructions; reads a0, a1; calls 0x800509E8(a0=16), 0x80050668, 0x80050E18 x2, 0x80050E38 x2, 0x8004A5A0(a0=16), 0x800511BC(a0=&0x800762F8), 0x80050668(a0=&0x8007C5F0), 0x800510AC, 0x8002AA90(a3=&0x8002BB78); 1 loop(s); reads 0x800656C8, 0x800656CC; writes 0x80065694"
-
-[[func]]
-pc = 0x8002BDAC
-name = "E_8002BDAC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "44 instructions; calls 0x80050738, 0x8005123C, 0x80050E18 x2, 0x80050778(a0=14), 0x80050668, 0x80050E38, 0x8004A5A0(a0=14); 1 loop(s); writes 0x80065668, 0x80065670, 0x80065694, 0x800656C8"
-
-[[func]]
 pc = 0x8002BE5C
 name = "E_8002BE5C"
 segment = "EXE"
@@ -3010,26 +2790,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "38 instructions; reads a0, a2; calls 0x800504F8, 0x80050FFC, 0x8002C3BC(a0=1), 0x8002C13C, 0x80046F50(a1=1,a0=&0x8006362C), 0x80050668(a0=&0x8006362C), 0x80050E18, 0x80050E38; 1 loop(s); writes 0x80065668, 0x80065670"
-
-[[func]]
-pc = 0x8002BEF4
-name = "E_8002BEF4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "31 instructions; calls 0x800509E8(a0=9), 0x80050668, 0x80050E18, 0x80050E38, 0x8004A5A0(a0=9); 1 loop(s); writes 0x80065694"
-
-[[func]]
-pc = 0x8002C0B4
-name = "E_8002C0B4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0; calls 0x8002AF70 x2, 0x8004DBD8(a0=&0x80065660), 0x8005125C; 1 loop(s); reads 0x80065668"
 
 [[func]]
 pc = 0x8002C13C
@@ -3060,26 +2820,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "5 instructions; writes 0x8006568C"
-
-[[func]]
-pc = 0x8002C408
-name = "E_8002C408"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0, a1; calls 0x80046DCC, HeapAlloc(a0=24), 0x8004C29C(a0=&0x800656C0), 0x8002AE68(a0=&0x800656C0); reads 0x80065668"
-
-[[func]]
-pc = 0x8002C4DC
-name = "E_8002C4DC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0, a1; 1 loop(s); reads 0x80065668; writes 0x800656B4, 0x800656B8, 0x800656BA, 0x800656BC, 0x800656BE"
 
 [[func]]
 pc = 0x8002CC6C
@@ -3132,36 +2872,6 @@ status = "guessed"
 note = "3 instructions"
 
 [[func]]
-pc = 0x8002CCDC
-name = "E_8002CCDC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "76 instructions; reads a0, a1; calls 0x8005146C x4"
-
-[[func]]
-pc = 0x8002CE0C
-name = "E_8002CE0C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "98 instructions; reads a0, a1; 1 loop(s); reads 0x800765B8"
-
-[[func]]
-pc = 0x8002CF94
-name = "E_8002CF94"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "82 instructions; reads a0, a1; calls 0x8002CE0C x2; 1 loop(s); reads 0x800764EA, 0x80076548, 0x80076568"
-
-[[func]]
 pc = 0x8002D0DC
 name = "E_8002D0DC"
 segment = "EXE"
@@ -3170,26 +2880,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "45 instructions; reads a0, a1; 3 loop(s); reads 0x80076548, 0x80076568"
-
-[[func]]
-pc = 0x8002DA00
-name = "E_8002DA00"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "47 instructions; reads a0, a1"
-
-[[func]]
-pc = 0x8002DB1C
-name = "E_8002DB1C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "62 instructions; 1 loop(s); writes 0x80076540, 0x80076546"
 
 [[func]]
 pc = 0x8002E3B8
@@ -3222,56 +2912,6 @@ status = "guessed"
 note = "12 instructions; reads a0; calls 0x8002E428"
 
 [[func]]
-pc = 0x8002E568
-name = "E_8002E568"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "12 instructions; reads a0, a1; calls 0x8002CF94"
-
-[[func]]
-pc = 0x8002E598
-name = "E_8002E598"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0; 2 loop(s); writes 0x800764DC, 0x80076508, 0x80076538, 0x8007653C, 0x80076540"
-
-[[func]]
-pc = 0x8002E5F8
-name = "E_8002E5F8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0, a1; writes 0x800764DC"
-
-[[func]]
-pc = 0x8002E658
-name = "E_8002E658"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "20 instructions; reads a0"
-
-[[func]]
-pc = 0x8002E6A8
-name = "E_8002E6A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "6 instructions; reads a0; reads 0x80076540"
-
-[[func]]
 pc = 0x8002E6C0
 name = "E_8002E6C0"
 segment = "EXE"
@@ -3280,76 +2920,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "24 instructions; reads a0; calls 0x80052100, 0x80052000(a1=2)"
-
-[[func]]
-pc = 0x8002E720
-name = "E_8002E720"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "7 instructions; reads a0"
-
-[[func]]
-pc = 0x8002E75C
-name = "E_8002E75C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0; 1 loop(s); reads state+0x4"
-
-[[func]]
-pc = 0x8002E7E0
-name = "E_8002E7E0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "39 instructions; reads a0; calls 0x8002E0A4; 1 loop(s)"
-
-[[func]]
-pc = 0x8002E87C
-name = "E_8002E87C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "12 instructions; reads a0, a1; writes 0x800765CA"
-
-[[func]]
-pc = 0x8002E8D4
-name = "E_8002E8D4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; reads 0x800765CA"
-
-[[func]]
-pc = 0x8002E920
-name = "E_8002E920"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0"
-
-[[func]]
-pc = 0x8002E948
-name = "E_8002E948"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0"
 
 [[func]]
 pc = 0x8002E970
@@ -3452,26 +3022,6 @@ status = "guessed"
 note = "18 instructions; reads a0; writes 0x80068084, 0x80068085, 0x800765F0, 0x800765F4, 0x800765F8, 0x800765FC, 0x80076600, 0x80076602"
 
 [[func]]
-pc = 0x80030E34
-name = "E_80030E34"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0; calls 0x80030E58(a0=255)"
-
-[[func]]
-pc = 0x80030E58
-name = "E_80030E58"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "18 instructions; reads a0, a1; calls 0x80052470(a0=&0x80031330); writes 0x80076604, 0x80076608, 0x8007660C, 0x80076614"
-
-[[func]]
 pc = 0x80030EA0
 name = "E_80030EA0"
 segment = "EXE"
@@ -3560,26 +3110,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "6 instructions; reads a0; stores a0+0x0"
-
-[[func]]
-pc = 0x800332AC
-name = "E_800332AC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; reads a2, a3; calls ShapePushOut; stores a2+0x0, a2+0x4, a2+0x8"
-
-[[func]]
-pc = 0x80033390
-name = "E_80033390"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "74 instructions; reads a0, a1; calls 0x800332AC; stores a1+0x108, a1+0x10C, a1+0x110"
 
 [[func]]
 pc = 0x800334C8
@@ -3752,36 +3282,6 @@ status = "guessed"
 note = "3 instructions; reads a0; writes 0x800682EC"
 
 [[func]]
-pc = 0x80038DB4
-name = "E_80038DB4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "42 instructions; reads a0; calls InstanceShow x2, NodeShow, InstanceHide; stores a0+0x31C, a0+0x324; flags +0x31C set 0x20; flags +0x324 set 0x1"
-
-[[func]]
-pc = 0x80038E5C
-name = "E_80038E5C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0; calls InstanceHide x2, NodeHide; stores a0+0x31C, a0+0x324; flags +0x31C cleared 0x20; flags +0x324 cleared 0x1"
-
-[[func]]
-pc = 0x80038EE0
-name = "E_80038EE0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0; 1 loop(s); reads state+0x4, racers[]"
-
-[[func]]
 pc = 0x80039054
 name = "E_80039054"
 segment = "EXE"
@@ -3952,26 +3452,6 @@ status = "guessed"
 note = "3 instructions; reads a0; stores a0+0x0=0, a0+0x4=0"
 
 [[func]]
-pc = 0x8003AC74
-name = "E_8003AC74"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x800683A8); 1 loop(s); reads state+0x4"
-
-[[func]]
-pc = 0x8003AD3C
-name = "E_8003AD3C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "50 instructions; calls 0x8002E598, 0x8002E5F8(a0=&0x80068498); 1 loop(s); reads state+0x4"
-
-[[func]]
 pc = 0x8003AE04
 name = "E_8003AE04"
 segment = "EXE"
@@ -4122,16 +3602,6 @@ status = "guessed"
 note = "50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604"
 
 [[func]]
-pc = 0x80042130
-name = "E_80042130"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0; 1 loop(s)"
-
-[[func]]
 pc = 0x80042A54
 name = "E_80042A54"
 segment = "EXE"
@@ -4182,16 +3652,6 @@ status = "guessed"
 note = "42 instructions; reads a0, a1, a2; calls 0x80054EB8"
 
 [[func]]
-pc = 0x800464F8
-name = "E_800464F8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0, a1; calls 0x8005472C; 2 loop(s); reads 0x80078F10; writes 0x80078F0F"
-
-[[func]]
 pc = 0x800465B0
 name = "E_800465B0"
 segment = "EXE"
@@ -4210,16 +3670,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "17 instructions; calls 0x8002C148; reads state+0x3AA"
-
-[[func]]
-pc = 0x8004667C
-name = "E_8004667C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "21 instructions; reads a0, a1, a2"
 
 [[func]]
 pc = 0x80046DCC
@@ -5002,16 +4452,6 @@ status = "confirmed"
 note = "(v) (x*x + y*y + z*z) >> 12"
 
 [[func]]
-pc = 0x8001A0A8
-name = "FixInvSqrt"
-segment = "EXE"
-subsystem = "math"
-level = "described"
-emit = false
-status = "guessed"
-note = "(x) uses the GTE leading-zero count and the table 0x80068BB0 to give 1/sqrt(x) (?)"
-
-[[func]]
 pc = 0x8001AA6C
 name = "MatrixMul"
 segment = "EXE"
@@ -5770,26 +5210,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "VS TEAMS: true when 2+ teams are used, one has 2+ players and none has 6+ (0x80041B88..0x80041BF4)"
-
-[[func]]
-pc = 0x80041C14
-name = "CharacterLevelsBuild"
-segment = "EXE"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "fills the 12 halfwords at 0x800687A8 with 0..4 from the highest circuit group won per character (0x80041D24..0x80041DFC)"
-
-[[func]]
-pc = 0x80041E58
-name = "PlayerLevelSingle"
-segment = "EXE"
-subsystem = "menu"
-level = "described"
-emit = false
-status = "confirmed"
-note = "one human: record +0x50 from the highest circuit won by the profile (0x80041F7C..0x80041FD4)"
 
 [[func]]
 pc = 0x80041FF4
@@ -7112,16 +6532,6 @@ status = "confirmed"
 note = "pointer to text number id of the current language (text table at 0x80010000 is the source)"
 
 [[func]]
-pc = 0x8004681C
-name = "FormatTime"
-segment = "EXE"
-subsystem = "text"
-level = "described"
-emit = false
-status = "guessed"
-note = "(ms, buffer): turns a millisecond time into display text, used by every HUD time function (digit layout not read)"
-
-[[func]]
 pc = 0x8008708C
 name = "TrackselDrawCell"
 segment = "TRACKSEL.BIN"
@@ -7782,16 +7192,6 @@ status = "confirmed"
 note = "confirm on the progress screen: looks for a player with wins equal to the target; winner or flag 0x800884B9 leads to TournselExit, else scrolls the panel"
 
 [[func]]
-pc = 0x8002F180
-name = "RaceSetup"
-segment = "EXE"
-subsystem = "race"
-level = "described"
-emit = false
-status = "confirmed"
-note = "sets racers (+4 bits 9-12), AI (17-20) and laps (21-24) per mode (CHALLENGE one human: 5 racers, 4 AI, 3 laps; bonus: 1 racer), then AiLevelFromCircuit, AvailableCharacterMask, RacersAssignCharacters"
-
-[[func]]
 pc = 0x800432F0
 name = "PlayerFailedObjective"
 segment = "EXE"
@@ -8072,26 +7472,6 @@ status = "confirmed"
 note = "per race frame: SoundVoiceReap, then re-pans every positional voice (flag 0x10) against the camera"
 
 [[func]]
-pc = 0x80046448
-name = "SoundVoiceSetPitchRaw"
-segment = "EXE"
-subsystem = "sound"
-level = "described"
-emit = false
-status = "guessed"
-note = "(owner, voice, step) calls SpuSetVoicePitch (0x8005472C); used by the character sound pitch shift"
-
-[[func]]
-pc = 0x8004630C
-name = "SoundStopAll"
-segment = "EXE"
-subsystem = "sound"
-level = "described"
-emit = false
-status = "guessed"
-note = "loops the 24 voices: volume 0, key off, record reset (called at the end of a race and in MEMOIRS)"
-
-[[func]]
 pc = 0x80046624
 name = "MusicVolumeSet"
 segment = "EXE"
@@ -8100,16 +7480,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "(0-10) CD volume = option*32767/10 on both channels via E_8002C148; mono mix when the stereo option is 0"
-
-[[func]]
-pc = 0x80046734
-name = "SoundVoiceFindPlaying"
-segment = "EXE"
-subsystem = "sound"
-level = "described"
-emit = false
-status = "guessed"
-note = "(bank, owner, index) looks for a voice of this owner playing this sample (retrigger test of SoundPlay flag 0x08)"
 
 [[func]]
 pc = 0x800466D8
@@ -9200,16 +8570,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "chunk 19 handler (table 0x800650AC index 19): up to 4 blobs {u32 size incl. itself, payload}, pointers 0x80076108[4], count 0x80076118"
-
-[[func]]
-pc = 0x800282C0
-name = "ChunkBlobsRegister"
-segment = "EXE"
-subsystem = "camera"
-level = "described"
-emit = false
-status = "guessed"
-note = "handler of chunk 15 (table 0x800650AC): up to 8 blobs {u32 size, payload}, pointers 0x8007611C[8], count 0x8007613C; role of the data not read"
 
 [[func]]
 pc = 0x80025328
@@ -12110,16 +11470,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "(racer, rgb555, mode 0-6) rewrites the racers 16-colour palette in VRAM with an add or subtract tint, DrawSync wait; used by race state enters (5285,4) and (35939,6) as a colour flash (?); per-mode maths not decoded"
-
-[[func]]
-pc = 0x8002A0F8
-name = "ZoneFormationPoint"
-segment = "EXE"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "(out, zone, zOffset, slot) world point of formation slot from tables 0x8006544C (kind = zone byte +15) and 0x800761F0, scaled by 0x80065578[racer 0 state], rotated by the zone yaw; returns the yaw; used by the PRERACE walk-in"
 
 [[func]]
 pc = 0x8009CC74
@@ -15782,16 +15132,6 @@ status = "confirmed"
 note = "once per racer in the first 1000 ms after GO (RacerUpdate 0x80098358, bit +0x320 29 marks it done): needs +0x320 bit 31 (set at placement by EXE 0x8002A2C8: always for humans, from a table for AI); level 1 speed = FixMul(+0x114, 1433), level 2 speed = +0x114, level 0 speed 0 and velocities cleared; exhaust particle and sound, rumble 31/32 for humans"
 
 [[func]]
-pc = 0x8002A2C8
-name = "RacerPlaceAtPoint"
-segment = "EXE"
-subsystem = "physics"
-level = "described"
-emit = false
-status = "guessed"
-note = "places a racer at a marker point (position, facing, track distance +0x230/+0x234) and sets +0x320 bit 31 (start boost eligible): always for humans, for AI from bit 0 of a halfword of a table at 0x8006544C indexed by marker byte 15 and formation index; calls RacerModelTilt, then RacerSetPosition, RacerStopMotion; callers RacerPlaceAtMarker 0x800A1D0C, 0x800A1D3C"
-
-[[func]]
 pc = 0x80093C2C
 name = "RacerEmptyHookA"
 segment = "GAME.BIN"
@@ -17370,3 +16710,803 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "start function of power-up type 4 (confusion): RacerEffectAttach(racer, 17) and a 500 ms colour tween"
+
+[[func]]
+pc = 0x8001A0A8
+name = "FixSqrt"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(x) 4.12 square root sqrt(x*4096): GTE LZCR + table 0x80068BB0 (checked numerically: 4096->4096, 65536->16384); divisor in the row normaliser at 0x80019ED8; renamed from FixInvSqrt (it is not an inverse)"
+
+[[func]]
+pc = 0x8001A9A0
+name = "MatrixScaleByVec"
+segment = "EXE"
+subsystem = "math"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, m, vec*) builds diag(s32[3] at a2) as s16 matrix on the stack and jumps to MatrixMul(out, m, diag); 8001A9E8 (uniform scalar a2) and 8001AA24 (store diag(a1) in a0) are sibling entries the tool does not list"
+
+[[func]]
+pc = 0x8001AE7C
+name = "BspSegmentCross"
+segment = "EXE"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(p, b, c, d) intersects line p-b with segment c-d in the plane of the s32 words +0 and +4; p = point on c-d at t (third axis +8 interpolated by GTE GPL), returns t in 4.12 (0x800 if parallel)"
+
+[[func]]
+pc = 0x8002CE0C
+name = "PadStickDirections"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(pad 0-7 or 9 = all, edgeFlag) turns the analog stick bytes at 0x80076588+4*pad (bytes 0 and 1) into d-pad bits (byte 0: >= 93 gives 0x20, < -92 gives 0x80; byte 1: >= 93 gives 0x40, < -92 gives 0x10); with edgeFlag != 0 the directions already set in the table 0x800765B8 (written by PadStickDecode) are removed; returns the bits"
+
+[[func]]
+pc = 0x8002CCDC
+name = "RectFrameDraw"
+segment = "EXE"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rect s16 {x,y,w,h}, prim list) four 1-pixel RectFill edges (top and left in colour word 0x800657E8, bottom and right in 0x800657E4) = a rectangle outline; callers CHARSEL frame and FRONTEND vibration screen"
+
+[[func]]
+pc = 0x80028EF8
+name = "CircuitUnload"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "undoes CircuitLoad: if flag 0x80065134 is set clears the circuit pointer globals and every table (zones, direction, pickups, racing line, markers, materials, triggers, objects, chunk blobs), restores RaceTuningDefault, MngUnload of the circuit, racer and attack files, clears the flag; called at the end of the race teardown in RaceDraw 0x800A4424"
+
+[[func]]
+pc = 0x80028C70
+name = "CircuitUnpack"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "after the files of CircuitLoad are in memory: MngUnpack of the circuit (descriptor 0x8006512C -> record 0x80065108, handlers 0x800650AC), of each racer file (0x8006514C+16*i -> 0x800651A0+36*i, count = bits 8-11 of 0x80065A14), of 0x8006513C -> 0x8006528C and (mode 3) 0x800761A4 -> 0x80065258; sets 0x80065288 = record+24"
+
+[[func]]
+pc = 0x80028380
+name = "ChunkBlobTablesClear"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "zeroes the chunk 15 blob table (8 pointers 0x8007611C, count 0x8007613C) and the chunk 19 table (4 pointers 0x80076108, count 0x80076118); called by CircuitUnload"
+
+[[func]]
+pc = 0x8003C570
+name = "MngUnpack"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(queue {s8 dx, s8 dy, u32 value, ptr data}, record) walks the chunk chain {i32 type, u32 count, u32 length} of a loaded MUNG data block: type -2 = records of 28 bytes whose texture page / CLUT words are shifted by dx*32, dy*32; type -1 ends; other types below the table size go to the handler pointer table at record+8 (jalr, a0 = payload, a1 = count, a2 = chunk header; the handler returns the address after the chunk); record+12 = block pointer; used by race load, MEMOIRS, PRERACE, RESULTS, SCRIPT"
+
+[[func]]
+pc = 0x8002848C
+name = "PathYawGet"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(path state, ?, out s16[3]) PathEval at the current position, out = {0, 0, atan2(x, y) + 2048}; returns the u16 tag of the current key (record +36 of the key table at state+12); callers in GAME.BIN 0x80094234.."
+
+[[func]]
+pc = 0x80028508
+name = "PathYawPitchGet"
+segment = "EXE"
+subsystem = "engine"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(path state, ?, out s16[3]) like PathYawGet and also out[0] = atan2(z, sqrt(x*x + y*y)) of the tangent; returns the key tag"
+
+[[func]]
+pc = 0x8002DC14
+name = "PadsUpdate"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame pad poll (GameLoop 0x80047558): copies the action table 0x800763C8 to 0x80076308, reads the 8 raw pad buffers 0x80076498 (34 bytes per port, ids 0x41 digital, 0x73 analog, 0x80 multitap), fills buttons 0x80076548 / mask 0x80076568, port type +2 of 0x800764E8 (0 digital 0x41, 1 analog 0x73, 2 other), connected mask 0x80076540, decodes the sticks and writes the action table of each human slot"
+
+[[func]]
+pc = 0x8002DB1C
+name = "PadsScan"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "first-half copy of PadsUpdate used at boot (E_80047294): reads the 8 raw pad buffers, buttons into 0x80076548, connected-pad mask into 0x80076540 for ids 0x41 / 0x73"
+
+[[func]]
+pc = 0x8002D7F8
+name = "PadStickDecode"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(pad, raw bytes) first stores the stick direction bits of the stick values still in 0x80076588+4*pad into 0x800765B8[pad] (previous frame), then converts the 4 raw analog bytes (right X, Y, left X, Y) to signed bytes at +2, +3, +0, +1 of that entry: raw 81..175 gives 0 (dead zone) else raw - 128; caller PadsUpdate 0x8002DDE0"
+
+[[func]]
+pc = 0x8002DA00
+name = "PadAnalogToActions"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot, map) copies the 4 stick bytes of the slot's port into the action table 0x800763C8 at the map's analog action numbers (+56 / +60 / +64 / +68); -128 is clamped to -127 for sticks when the racer control scheme (+60) is 0, and bytes 2 and 3 are negated"
+
+[[func]]
+pc = 0x8002E6A8
+name = "PadIsConnected"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(slot) bit of the connected-pad mask 0x80076540 set by PadsUpdate for ids 0x41 / 0x73 (FRONTEND screens use it)"
+
+[[func]]
+pc = 0x8002E75C
+name = "PadPlayerOfPort"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port) index of the port in the player list 0x80076488 (bytes), -1 when absent; searches as many entries as bits 9-12 of 0x80065A10; used by PadVibrationUpdate"
+
+[[func]]
+pc = 0x8002E658
+name = "PadMultitapPresent"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port 0 or 1) 1 when the raw buffer 0x80076498 + 34*port has status 0 and id 0x80 (multitap, 34-byte buffers = 2 + 4 x 8); used by PlayerJoin"
+
+[[func]]
+pc = 0x8002E598
+name = "PadMapsReset"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(defaultMap) player list count 0x800764DC = 0, 9 port types cleared, 9 map pointers 0x80076518 = a0, 0x8007653C = 0xFFFF, mask 0x80076540 = 0; menus pass 0 or the INTRO map 0x80068358"
+
+[[func]]
+pc = 0x8002E5F8
+name = "PadMapAdd"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(map, port) appends a player: list byte 0x80076488[n] = port, map pointer 0x80076518[n] = map, port type +0 = 1, count 0x800764DC++; returns the new count"
+
+[[func]]
+pc = 0x8003AC74
+name = "PadMapsForRace"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "resets the pad maps then adds every human racer (count = bits 13-16 of 0x80065A10) with the map chosen by its control scheme (racer +0x3C: 1 = 0x800683F8, 2 = 0x80068448, else 0x800683A8) and its port (+0x4A)"
+
+[[func]]
+pc = 0x8003AD3C
+name = "PadMapsForMenu"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "same loop as PadMapsForRace with the maps 0x800684E8 / 0x80068538 / 0x80068498 (scheme 1 / 2 / other); callers not read"
+
+[[func]]
+pc = 0x8002CF94
+name = "PadButtonsGet"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port 0-7 or 9 = all ports, edgeMask) buttons held (0x80076548, 1 = pressed) plus the stick directions of analog pads (PadStickDirections); bits in edgeMask report only new presses (held now and clear in 0x80076568 = not-held-last-frame, written by PadsUpdate), the other bits report held; 9 ORs the 8 ports; callers CheatCodeDetector, PlayerButtonsGet, E_80047294"
+
+[[func]]
+pc = 0x8002E568
+name = "PlayerButtonsGet"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player, mask) PadButtonsGet(port = 0x80076488[player], mask) as u16"
+
+[[func]]
+pc = 0x8002E7E0
+name = "PadActionsAll"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "(mask) ORs the result of 0x8002E0A4(slot, mask) over the 8 player slots whose port (+0x4A of the 48-byte record at 0x80065A0C+48*slot) is not -1; RESULTS and TOURNSEL menus use it as 'any player pressed'"
+
+[[func]]
+pc = 0x8003282C
+name = "ZonePushVisit"
+segment = "EXE"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-object callback of the object walk 0x80052470 used by RacerZonePushes (racer-physics.md): for a push zone of kind 1 whose type byte matches 0x80076624 it runs ShapePushOut on the racer sphere (+0x190, radius +0x138); flag 0x100 keeps the strongest push (0x80076628 / 0x8007662C), otherwise the push is added to the racer external push through E_800332AC"
+
+[[func]]
+pc = 0x800305C0
+name = "SphereVsSegment"
+segment = "EXE"
+subsystem = "collision"
+level = "described"
+emit = false
+status = "guessed"
+note = "(shape, racer, p0, p1, hitOut, flag3d) tests the racer sphere (centre +0x190, radius FixMul(s16 shape+0x20 + racer+0x160)) against the endpoints then the projection on the segment p0-p1, writes the nearest point, returns 1 on hit; nothing calls it (dead code or table call)"
+
+[[func]]
+pc = 0x80024014
+name = "ObjectLinkNew"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(kind, size) HeapAlloc(size), appends at the tail of the object list (head 0x80064F5C, tail 0x80064F60) and initialises next 0, kind +8, +0xC = -1, instance +0x24 = 0, +0x40 = -1; only caller ObjectAlloc 0x800B92C0"
+
+[[func]]
+pc = 0x800242D8
+name = "ObjectFindByKind"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(kind, id) walks the list from 0x80064F5C for an object with +8 == kind and +0xC == id, returns it or 0; callers ObjKind62Tick"
+
+[[func]]
+pc = 0x8002432C
+name = "ObjectDestroyDefault"
+segment = "EXE"
+subsystem = "objects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(object) default destroy callback of the object modules: InstanceRemove of the instance +0x24 if any, then frees the object (0x8004AE44); called by ObjectsClear and by the race object destroy hooks"
+
+[[func]]
+pc = 0x800332AC
+name = "ShapePushAdd"
+segment = "EXE"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(shape, pos, acc s32[3], radius) ShapePushOut into a temporary vector and adds it to acc when the sphere touches; used by ZonePushVisit, ZonePushApply and RacerObjectPushes 0x800B8A7C"
+
+[[func]]
+pc = 0x80033390
+name = "ZonePushApply"
+segment = "EXE"
+subsystem = "collision"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(zone, racer) applies one push zone: skipped when bit racer[+0x336] of the zone mask +2 is set, when racer +0x31C bit 22 is clear, or (zone flag 0x2000) bit 20 is clear; unpacks the racer zone push +0x108..+0x110 (x32 units), ShapePushAdd with the sphere (+0x190, radius +0x138), repacks; called by RacerZonePushes at 0x80033374"
+
+[[func]]
+pc = 0x80046448
+name = "SoundVoiceSetPitchRaw"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner, voice 0-23, step -24..24) when the owner matches (or 0) and flag 0x80 of +0x17 is clear: stores the step in +0x16 and sets the pitch = base u16 +0x14 x ratio[step + 24] (halfword table 0x800687D0) >> 12 through SpuSetVoicePitch; voice records are 28 bytes at 0x80078EF8"
+
+[[func]]
+pc = 0x800464F8
+name = "SoundVoicesMuteExcept"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "(owner list, count) for each of the 24 voices whose owner +0x18 is not in the list: SpuSetVoicePitch(voice, 0) and flag 0x80 of +0x17 set (only caller PauseMenuBuild)"
+
+[[func]]
+pc = 0x8004667C
+name = "SoundVoiceSetParam"
+segment = "EXE"
+subsystem = "sound"
+level = "described"
+emit = false
+status = "guessed"
+note = "(owner, voice, value) when the owner matches (or 0) and flag 0x10 of +0x17 is set: stores the u16 value at +0 of the voice record, returns the voice; RacerLoopSoundUpdate uses it"
+
+[[func]]
+pc = 0x8002C824
+name = "MenuRowHighlightDraw"
+segment = "EXE"
+subsystem = "text"
+level = "described"
+emit = false
+status = "guessed"
+note = "(x, y, w) draws the 4-piece selection frame of a menu row (rect x, y+3, w+48, 10; colour tables 0x80063654 / 0x80063664) with 0x80051738 four times; called by MenuRowDraw, LoadGameSlotRowDraw and CHARSEL prompts"
+
+[[func]]
+pc = 0x8002E948
+name = "PadPortInUse"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port) 1 when the u16 +0 of the port record 0x800764E8+4*port is 1 (set by PadMapAdd, cleared by PadMapsReset); used by PadVibrationUpdate"
+
+[[func]]
+pc = 0x8002E87C
+name = "PadSlotFlagSet"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "(slot, on) sets bit slot of the byte 0x800765CA when on != 0; called by PlayerJoin and PauseScreenDraw; meaning of the flag unknown"
+
+[[func]]
+pc = 0x8002E8D4
+name = "PadSlotFlagGet"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "(slot) tests bit slot of the byte 0x800765CA; callers PauseScreenDraw and PreraceControllerPrompt"
+
+[[func]]
+pc = 0x8002E920
+name = "PadPortSlotByte"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "(player) byte of the table 0x800657EC indexed by the port of the player (0x80076488[player]); callers State23Enter / State23Exit"
+
+[[func]]
+pc = 0x80042130
+name = "PadPortPlayerCount"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port) number of the 8 player records (48 bytes at 0x80065A0C, port byte +0x4A) that use this port; TrackselGridInputCb"
+
+[[func]]
+pc = 0x8002AA90
+name = "CdCommandStart"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(mode, loc, cmd, callback) saves mode / command in 0x800656C8 / 0x800656CC, issues Setmode (14) with retry, then Setloc and the read command (27 = ReadS) and installs the sector callback; stamps ClockNow in 0x80065694; callers MungStreamBegin, XA start, CdStallRetry, CdPositionCheck"
+
+[[func]]
+pc = 0x8002AF70
+name = "CdStallRetry"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "every frame (GameLoop 0x80047734): when 2000 clock ticks passed since the last stamp 0x80065694 and the task state 0x80065668 is 0 or (1 and type 5 / 6) it restarts the read at sector 0x80065680 + 0x80065660 through CdCommandStart with the saved mode and callback 0x8002BB78"
+
+[[func]]
+pc = 0x8002C0B4
+name = "CdWaitIdle"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(poll) poll != 0 runs CdStallRetry once; else loops DrawSync / VSync / CdStallRetry until the task state 0x80065668 is 3 (idle); callers OverlayAdvance 0x80047414, 0x80046BC0, 0x80047064, 0x80047260"
+
+[[func]]
+pc = 0x8002BDAC
+name = "CdStreamStop"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "ends a CD stream: libcd commands then Setmode 128 (double speed) with retry, task type 0x80065670 = 0, state 0x80065668 = 3; callers INTRO / SCRIPT stream stops"
+
+[[func]]
+pc = 0x8002BEF4
+name = "CdPauseBoot"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "boot: sends CD command 9 (Pause) with retry and stamps ClockNow in 0x80065694; called once by main 0x80047380"
+
+[[func]]
+pc = 0x8002C408
+name = "CdQueueRawFile"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "(name, pos/size ptr or 0) resolves the file (0x80046DCC) when no position is given, queues a 24-byte type 4 task {position, size} on queue 0x800656C0 and starts it when idle; returns the size in sectors; callers INTRO 0x80085048 and SCRIPT 0x80087940 (movie streams (?))"
+
+[[func]]
+pc = 0x8002B4E4
+name = "CdFileSectorHandler"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "confirmed"
+note = "CD sector handler of the load types 1, 2 and 4 (chosen by 0x8002BB78): CdGetSector 512 words per sector into the buffer 0x80065678, first sector reads the header and grows the buffer with HeapRealloc, counts sectors in 0x80065660 against the total +4, then marks the task done (0x80065698) and starts the next with MungTaskStart"
+
+[[func]]
+pc = 0x8002B038
+name = "CdPositionCheck"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "(sector, flag) reads the current CD position (command 16 = GetlocL) and compares it with the target; equal returns 1, otherwise restarts the read at the target through CdCommandStart; callers MungSectorHandler3, CdFileSectorHandler"
+
+[[func]]
+pc = 0x8002ADB0
+name = "CdTask4Start"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "start of a type 4 task (jump table 0x80063614, MungTaskStart 0x8002AF04): CdVolumeSet from 0x800656A4 / A6, Setloc, stamp; state 1 when the command is accepted"
+
+[[func]]
+pc = 0x8002C4DC
+name = "LoadWeightsSet"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(count, s16 weights) when the CD task state is 3: checks sum within 4096 +- count, stores the table in 0x800656B4 {ptr, count, +6 = started, +10 = finished}; PreraceLoadWeights feeds the PRERACE progress bar (results-prerace.md 61.2)"
+
+[[func]]
+pc = 0x800416E0
+name = "PadPortLabel"
+segment = "EXE"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(player) text of the pad port of the player in buffer 0x80078DB4, returned: port code (+0x4A): 0-3 = '1-A'..'1-D' strings from 0x80063F14, 4-19 jump table to '2-A'..'2-D', else 'XXX'; multitap present test through PadMultitapPresent; then the control scheme letter 'L' (+0x3C = 1) or 'R' (2) is appended with sprintf 0x8005437C; callers CharselDrawPortLabel, TrackselPlayerNameDraw"
+
+[[func]]
+pc = 0x8002F860
+name = "PadPortLabelByPort"
+segment = "EXE"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port code, short flag) same labels from the table 0x80063BC0 ('---', '1-A'..'2-D') into the buffer 0x800765D0, with the multitap test and the 4..19 jump table; callers CharselAnotherPlayerPrompt, CharselSplitPrompt, FrontendBootCardDraw"
+
+[[func]]
+pc = 0x8002114C
+name = "CodeJumpsRelocate"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(size, oldBase, words*, delta) for every word of the code block that is a j / jal (top 5 bits = 1) whose 26-bit target lies inside [oldBase, oldBase + size) subtracts delta / 4: moves the internal jumps of a code module copied to the heap; caller ObjectModulesHook 0x80085CAC (mung.md: internal j / jal moved)"
+
+[[func]]
+pc = 0x800282C0
+name = "ChunkBlobsRegister"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "handler of chunk 15 in the table 0x800650AC: up to 8 blobs {u32 size incl. itself, payload} stored as pointers at 0x8007611C, count 0x8007613C; the object paths of circuit-objects.md"
+
+[[func]]
+pc = 0x8002A0F8
+name = "ZoneFormationPoint"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out s32[3], marker record or 0, zOffset, slot) world offset of a start-grid slot: formation kind = marker byte +0xF (5 without marker), slot offsets from the table 0x8006544C (6 bytes per slot, 0x30 per kind) scaled by FixMul with the entry of the table 0x80065578 indexed by the locomotion mode (+0x17C) of racer 0 plus 0x800761F0[slot]; mode 3 uses (0, zOffset, 0); rotated by the marker heading (atan2 of +6, +8) through MatrixApply; returns the heading; callers RacerPlaceAtPoint, PreraceSceneWalkIn (racer-physics.md batch 63, results-prerace.md 287)"
+
+[[func]]
+pc = 0x8002A2C8
+name = "RacerPlaceAtPoint"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(marker, current distance, racer, slot) places a racer on a chunk 11 marker: track distance +0x230 / +0x234 = marker distance (24 bits) + clamp(current - distance, 0, +16), ZoneFormationPoint offset added to the marker position, RacerModelTilt, RacerSetPosition, RacerStopMotion, sets +0x320 bit 31 (start boost allowed: humans always, AI from the table 0x8006544C +4); caller RacerPlaceAtMarker (racer-physics.md 254)"
+
+[[func]]
+pc = 0x8002A9A8
+name = "LoadProgress"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "() progress of the pre-race load in 4.12 (4096 = done): 4096 when started count 0x800656BA >= count 0x800656B8, else the sum of the weights of the started loads plus FixMul((finished sectors +10 << 12) / total sectors +8, current weight); weights from LoadWeightsSet; caller PreraceLoadingBar 0x800C2320"
+
+[[func]]
+pc = 0x8002A5A8
+name = "StartJitterRoll"
+segment = "EXE"
+subsystem = "track"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "rolls 8 random (x, z) offsets in [-8, 8) (BiosRand, FixMul 16) into 0x800761F0 (4 bytes per slot), added by ZoneFormationPoint to the start-grid positions; caller PreraceInit 0x800C21A0"
+
+[[func]]
+pc = 0x80029AC8
+name = "PickupsSpawn"
+segment = "EXE"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "race-start item spawner (frontend.md 243, ai.md 4): for every chunk 6 pickup record (16 bytes at [0x80065444], count 0x80065448; skipped when option bit 10 (POWER UPS) is clear or mode 4) fixes the kind in the low byte of +6 per game mode (jump table 0x80063538 for kinds 12-21), resets +8 / +0xC, and registers an AI hint (AiHintSpawn type 3 with value -409 for kinds 1, 4, 6, 12, 14, 16, 18, 20, else type 4 with 614) pointing at the record; caller G_800A2FB8"
+
+[[func]]
+pc = 0x80029700
+name = "ChunkLightsLoad"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "handler of chunk 2 (table 0x800650AC index 2): walks records of 24 bytes, packs three signed colour bytes (+4..+6) into the lighting table 0x8006535C (count byte, 3 bytes per entry from 0x8006535E), calls GteSetBackColor and the GTE set-up 0x800498C0 / 0x80049A88; read back by 0x800298E0 (index -> back colour) in NodeDraw"
+
+[[func]]
+pc = 0x800298E0
+name = "BackColorSetIndexed"
+segment = "EXE"
+subsystem = "drawing"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(index) GteSetBackColor from the 3-byte entry index of the circuit lighting table 0x8006535E; caller NodeDraw 0x80026A7C"
+
+[[func]]
+pc = 0x80023FA0
+name = "ObjectRecordsSet"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "handler of chunk 1 (circuit objects): 0x80064F64 = records pointer, 0x80064F68 = count, stamps ClockNow in 0x80064DD4, calls MessageChannelsInit; returns the chunk end (+8 of the chunk header); the records are walked by the object create hook (items-triggers.md 417)"
+
+[[func]]
+pc = 0x80029130
+name = "ChunkStringUpper"
+segment = "EXE"
+subsystem = "loading"
+level = "described"
+emit = false
+status = "guessed"
+note = "handler of chunk 13 (table index 13): stores the payload pointer in 0x800761B4 when the count is 1 and upper-cases the NUL terminated string in place through the ctype table 0x800695BD; returns the pointer after the string"
+
+[[func]]
+pc = 0x800290A8
+name = "CircuitUnpackWith"
+segment = "EXE"
+subsystem = "loading"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(handlerTable) sets the handler table of the circuit record (0x80065110 = a0) and runs MngUnpack(0x8006512C, 0x80065108); callers ObjectModulesLoad 0x8002A7A8 and PreraceSceneWalkIn 0x800C67D0"
+
+[[func]]
+pc = 0x80030E58
+name = "EffectsEnd"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(effect id or 255 = any, owner or 0 = any) walks the objects with callback 0x80031330 and ObjectEnd of every effect object (type 3) whose id (+0xF8 of the record) and owner (+0xC) match; mode word 0x80076614 = 1; find-first twin of RacerEffectFind; callers RaceObjType1Draw / Slot8"
+
+[[func]]
+pc = 0x80030E34
+name = "EffectsEndOfOwner"
+segment = "EXE"
+subsystem = "effects"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(owner) EffectsEnd(255, owner): ends every effect object of that owner; callers RacerPlaceOnTrack, State56Enter, G_8009C5D8"
+
+[[func]]
+pc = 0x80023990
+name = "SwayApply"
+segment = "EXE"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "guessed"
+note = "(pos s32[3], rotOut s16[3] or 0) advances two sine phases 0x80064F84 / 0x80064F94 by their rates 0x80064F8C / 0x80064F9C once per frame (flag 0x80064F80), adds amplitude x sin to pos +0 / +4 / +8 (divisors 0x80064F90 / 0x80064FA0, amplitudes 0x80064F88 / 0x80064F98 / 0x80064FA4) and writes the matching -cos / 32 tilt to rotOut; no direct caller (circuit object sway, circuit-objects.md 162 (?))"
+
+[[func]]
+pc = 0x8004681C
+name = "FormatTime"
+segment = "EXE"
+subsystem = "text"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(ms, buffer or 0 = 0x800791B0) writes 'MM:SS.cc' with sprintf (format 0x80063FA8 '%02d:%02d.%02d'; seconds = ms / 1000 by the 0x10624DD3 magic, centiseconds = remainder / 10, minutes = seconds / 60); 0x7FFFFFFF gives '--:--.--'; returns the buffer; callers HudRankRow, TimeTrialRecordPanelDraw and every HUD time"
+
+[[func]]
+pc = 0x8004630C
+name = "SoundStopAll"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "clears the 24 voice records (28 bytes at 0x80078EF8: volume +0, id +2 = 255, owner +0x18, flags +0x17, pitch +0x14 ...) and for each voice sets the SPU volume to 0 (0x80054EB8) and keys it off (0x80054B1C, mask 1 << voice); callers State56Enter, MemoirsFrame"
+
+[[func]]
+pc = 0x80046734
+name = "SoundVoiceFindPlaying"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(bank, owner, entry, voice) -1 when the voice number is >= 24 or the owner differs, -2 when the voice holds another sample (bank base + entry word compared with +0x10 of the voice record), else reads the SPU voice status (0x80054CDC into 0x80079198) and returns 1 when the voice is still playing it; retrigger test of SoundPlay 0x80045030 and SoundPlayAt 0x800454F8"
+
+[[func]]
+pc = 0x80038EE0
+name = "RacerAtRank"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(rank) racer whose rank byte +0x258 equals rank among the racers (count = bits 9-12 of 0x80065A10), racers[0] when none; same walk as the HUD rank list (hud.md 119); callers RaceViewCamera, RaceLeave, RacerLapDone, RaceDraw"
+
+[[func]]
+pc = 0x80038DB4
+name = "RacerShowAll"
+segment = "EXE"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer) sets +0x31C bit 5, shows the model instance +0x2E4 and node +0x30C, shows the second instance +0x2E8 when +0x320 bit 30 is set (else hides it) and sets +0x324 bit 0; callers RacersCreate, RacerPlaceOnTrack, effect starts"
+
+[[func]]
+pc = 0x80038E5C
+name = "RacerHideAll"
+segment = "EXE"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "(racer) clears +0x31C bit 5 and +0x324 bit 0 and hides the instances +0x2E4 / +0x2E8 and the node +0x30C; callers RacerPlaceOnTrack, FallEffect9Update, FallEffect11Start"
+
+[[func]]
+pc = 0x8002F180
+name = "RaceSetup"
+segment = "EXE"
+subsystem = "race-rules"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-mode racer / AI / lap counts (state +4 bits 9-12, 17-20, 21-24) then AiLevelFromCircuit, AvailableCharacterMask, RacersAssignCharacters; table with proving addresses in tournament.md section 3"
+
+[[func]]
+pc = 0x80041C14
+name = "CharacterLevelsBuild"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "fills the 12 halfwords at 0x800687A8 with a special-attack level 0-4 per character from the highest circuit won in the profiles (by groups of 8 circuits), read by PlayerLevelsSet for 2+ humans (charsel.md 188-195)"
+
+[[func]]
+pc = 0x80041E58
+name = "PlayerLevelSingle"
+segment = "EXE"
+subsystem = "save"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "one human: record +0x50 (level) from the highest circuit won by his profile / character (ProgressGet kinds 2 and 3), PlayerLevelsSet for one human (charsel.md 188-195)"
+
+[[func]]
+pc = 0x8002E720
+name = "PadPortType"
+segment = "EXE"
+subsystem = "pad"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(port) u16 +2 of the port record 0x800764E8+4*port written by PadsUpdate: 0 digital pad (id 0x41), 1 analog pad (0x73), 2 anything else; 2 hides the row in FRONTEND slot lists (large-functions.md 110) and PadButtonsGet merges stick directions only for 1"
+
+[[func]]
+pc = 0x8002E0A4
+name = "PlayerButtonsMapped"
+segment = "EXE"
+subsystem = "pad"
+level = "described"
+emit = false
+status = "guessed"
+note = "(slot, edgeFlag) button word of the pad of a player slot (port byte +0x4A, -1 = all ports) read through 0x8002D0DC, remapped for control scheme 1 or 2 through the 6-entry tables 0x800657F8 / 0x80065804 / 0x80065810 and merged with the stick directions (PadStickDirections) of analog pads; callers PadActionsAll and CHARSEL"
+
+[[func]]
+pc = 0x80023998
+name = "SwayApplyBody"
+segment = "EXE"
+subsystem = "objects"
+level = "described"
+emit = false
+status = "confirmed"
+note = "body of SwayApply (its entry is 2 instructions earlier, before the stack frame)"
