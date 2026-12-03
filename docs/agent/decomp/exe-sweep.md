@@ -929,3 +929,189 @@ names when the role is proven; one existing name is wrong (`ResultsInit` 0x80021
 * Open: what `FeatureOn(9)` / `FeatureOn(11)` are called in the menu (`RaceSettingsFeatureScale`); the unit of the frame time word 0x80079270 (used as
   `/ 40` by the sparks and `/ 1000` by `ObjectsDraw`); whether the table `+0x1A8` of `RecordTimesFromProfiles` is the time-trial reference time; what 0x8006535D (directional light count)
   and 0x80029890 (a per-object light byte lookup through 0x800495F4) do exactly; the reader of the chunk 13 string 0x800761B4; second-camera meaning of +0x31C bit 2.
+
+## Batch 73
+
+Fourth pass over the 55 EXE functions listed in 70.5 as left (plus the two neighbours 0x80027EEC and 0x80027F50 that the tools see as starts), read in full. Callers were searched in the
+EXE, in every overlay and, new in this batch, in the 44 code modules of SA_BIN.MNG / DOB_BIN.MNG (`tools/re/mngcode.py K i --dis`, link address 0x800C9878): **ten of the
+"no caller" functions are called from modules**. Result: 45 EXE functions `understood` (the 43 of the 55 plus the two block-group starts), 10 stay `described`, 2 start-looking entries are fragments (0x80042A54, 0x80043014), one start
+(0x8001B1B0) is a non-standard helper of 0x8001AFA4 and is not named, one entry is the body half of its own entry (0x800298A0 of 0x80029890). Rows: `rows.py` of the batch (62 rows: 55 EXE and the 7 GAME.BIN
+physics rows of `racer-physics.md` batch 73; 52 `understood`, 10 `described`), not applied; every pc is a start of `g.starts` of its segment. No game data is quoted.
+
+### 73.1 Corrections to earlier text
+
+* **0x8001AFA4 is not dead**: `RacerVsVolumes` calls it four times (0x80087DAC, 0x80088144, 0x8008A470, 0x8008A66C) right after `BspWalk` with the hit list (exe-sweep 2.1 and the
+  70.5 text said "dead BSP / matrix code"). **`SphereVsSegment` is not uncalled**: TWISTER attack 1 and WALDO attack 1 use it as the aim test (SA 2 at 0x800C9954, SA 4 at 0x800CA340 and
+  0x800CBE38). **0x80027D6C** is called by circuit object type 10 (DOB 25, 0x800C9E0C). `BlockGroupDeactivate` / `BlockGroupActivate` are called by LASER and TRAIN2 objects (73.3).
+* 0x80042A54 is the middle of `ProgressGet` 0x8004296C (the branch for characters 16 to 31, entered at 0x80042A00) and 0x80043014 is the loop body of `PlayerCircuitOpen` 0x80042FBC
+  (that function runs from 0x80042FBC to 0x800430DC, 292 bytes, not 52): **fragments, not functions** (the only "callers" the tools list for them are data words that decode as `jal`: 0x8006B1E8 in the data area and 0x8001886C inside the language text blocks).
+* `sound.md` section 8 calls 84 a priority: for `RacerSoundAtLow` 84 = 0x54 is the **flags** word (positional | 0x40 | 0x04); the priority is the caller argument (0 in `RacerMotion`).
+* `racer-struct.md` +0x138 ("body radius for push zones"): `ShapePushOut` only **divides** by it (73.4); it is not used as a radius there (mass-like (?)).
+* Type 4 of the CD queue stays the STR stream (batch 68.4); the Setmode written by its start is 0xC0 = double speed + XA-ADPCM, which fits a movie with XA audio.
+* `intro-script.md` open question 3 (what state +8 bit 23 changes in `RaceDraw`) is answered in `racer-physics.md` batch 73 (73.P3): a text roll.
+
+### 73.2 Results table (EXE; U = understood, D = stays described)
+
+| Address | Name | | Role (proof) |
+|---|---|---|---|
+| 0x8001A11C | `MatrixMul2` | U | `(a, b)` 3x3 s16 product a x b kept in the GTE light matrix (ctc2 cr8-12 at 0x8001A210-0x8001A220), back colour reloaded from 0x80019E54; only caller is unreferenced code at 0x80019E5C (dead) |
+| 0x8001A248 | `MatrixMul3` | U | `(out, a, b)` the same product written row-major to out (0x8001A300-0x8001A32C); returns 0; only the same dead wrapper calls it |
+| 0x8001AA6C | `MatrixMul` | U | `(out, a, b)` rotation b x a (b in the light matrix 0x8001AA8C-0x8001AAA8, columns of a through MVMVA), then `j 0x8001A7F4` (MatrixApply tail) gives translation = b rotation x a translation + b translation; 49 module call sites and about a dozen in the EXE |
+| 0x8001AFA4 | `BspHitsPlaneOffsets` | U | `(hits, count)` post-pass over the `BspWalk` hit list 0x800C0928 (56-byte hits, count u16 0x800C1098, at most 33: bound tests at 0x80087D98 / 0x8008811C): polygon index u16 +52 (0xFFFF = none; `BspWalk` writes it at 0x80086CD8, 0x80086F74, 0x800870E4, 0x80087274; vertex table [0x800C10E0]); builds the two edge vectors of the triangle, 1 / cross(x, y) in 4.12 (0x8001B0A8), and stores in +24 / +28 the z offset of the segment end points (+8, +20) from the plane (barycentric through the helper 0x8001B1B0); a hit that continues the previous one copies its +28 into +24 |
+| 0x8001B1B0 | (not named) | - | non-standard helper of the above: argument in v0 (a point), edge data in s0-s4 / t1-t3 / t8 set by the caller (0x8001B0EC, 0x8001B124): clamps the barycentric coordinates to >= 0 and returns the plane height; not a standalone function |
+| 0x8002054C | `LightRowsSet` | U | `(out, m)` normalises the three rows (+0, +6, +12) of m (GTE SQR, `IntSqrtLzcr`, divide by length unless the squared length is 4096, 0x80020580-0x80020730) and multiplies the matrix 0x80068B9C by them; caller `NodeLightsUpdate` 0x800204FC passes out = node +0x78 and m = node +0x30 (mesh nodes with +0x6F != 255): the light matrix rotated into the node frame; out = 0 keeps it in the GTE and loads the colour matrix from 0x80068B7C (0x80020740-0x80020778) |
+| 0x80020798 | `LightMatrixMul` | U | `(out, a, b)` the product with a in the light registers, stored at out; path of `LightRowsSet` when out != 0 |
+| 0x80020888 | `LightMatrixMulKeep` | U | `(a, b)` same product left in the light matrix, back colour 0x80019E54 reloaded (twin of `MatrixMul2`); path with out == 0 |
+| 0x800213A8 | `Sprite3DTriangleAdd` | D | appends one 8-byte entry (word 0 bit 31 set) built from three packed arguments to the `Sprite3D` packet below the caller sp (count byte +43, size half +54 += 8); callers `Effect64Draw` 0x800A6160-0x800A61E0; the fields are read by `Sprite3DEnd` 0x80021464, still only described |
+| 0x80024238 | `ObjectBlockSizeGet` | U | `InstanceSizeGet(desc) + extra`; callers: create functions of DOB 3 (type 34, 0x800C99E4), DOB 15 (type 6, 0x800CA248), DOB 27 (type 40, 0x800C9D20), `ObjCreateKind4` 0x800BC4E4 (extra 76) |
+| 0x80024260 | `ModelSlotInstanceSize` | U | `ModelSlotDescBuild` (0x80024140) without the bounding sphere copy: descriptor {8, [0x80065048], slot +4, slot +8} from a 616-byte slot (base 0x800702E4), returns `InstanceSizeGet`; callers: create of DOB 13 (type 24, 0x800CA148 / 0x800CA154) |
+| 0x800270E0 | `NodePoolFreeCount` | U | `32 - [pool + 4]`, -1 without pool; 32 is the argument of `NodePoolCreate` at 0x800A303C; caller ROACH attack 1 entry (SA 9, 0x800C9890): gives up when no node is free |
+| 0x80027D6C | `BlockUnderPointFind` | U | `(any, point*, out*, zlimit)` first half of `FloorFind` (0x8002790C-0x800279F8) with a z limit instead of 0 and a flag that also accepts blocks whose +0xC2 is 0; caller type 10 (DOB 25, `a2 = racer +0x310`, the translation of the racer sprite node) |
+| 0x80027EEC | `BlockGroupDeactivate` | U | `(group)` blocks with byte +0xC4 == group move from the active list [0x80065050] to the parked list [0x80065058] (0x80027F18-0x80027F34) |
+| 0x80027F50 | `BlockGroupActivate` | U | inverse move (0x80027F7C-0x80027F98) |
+| 0x80027FB4 | `BlockGroupsPark` | U | end of `TrackLoadBlocks`: group 1 becomes 0, every other non-zero group is parked |
+| 0x800283F4 | `PathSeekTagFromStart` | U | `(state, tag)` position := 0 then `PathSeekTag`; caller SCAFFOLD (type 46, DOB 22, 0x800C9D70, tag 2) in its reset when the object flag +12 is set |
+| 0x80028414 | `PathSeekTag` | U | `(state, tag)` scans the 36-byte keys from the current index for the u16 tag; found: position = index << 12, last key -1, direction 1 (0x80028454-0x80028468) |
+| 0x8002864C | `PathMarkValuesGet` | D | see 73.5 |
+| 0x80029890 | `NodeLightMaskGet` | U | see 73.5 |
+| 0x8002ADB0 | `CdTask4Start` | U | see 73.5 |
+| 0x8002C13C | `CdTaskField12Set` | D | write-only (73.6) |
+| 0x8002E920 | `PadPortSlotByte` | D | (73.6) |
+| 0x8002E970 / 0x8002E978 | `DescriptorFlagClear` / `SectorHookStub` | D | (73.6) |
+| 0x8002FF0C | `FileLoadStateInit` | D | (73.6) |
+| 0x800305C0 | `SphereVsSegment` | U | `(obj, racer, p0, p1, out*, ends)`: radius = obj s16 +32 + racer +0x160, FixMul squared (0x8003060C-0x8003061C); centre racer +0x190 (0x800305E4-0x80030608); with `ends` != 0 (stack byte 164) an end point inside returns it (0x8003069C-0x800306BC, 0x80030750-0x80030774); otherwise VecDot range tests, `VecNormalize` 0x80049D54, `VecScale` and the squared perpendicular distance (0x800307B0-0x80030838) return p0 + projection; result 1 / 0. Callers TWISTER attack 1 and WALDO attack 1 (aim test, `items-triggers.md`) |
+| 0x80030EA0 | `EffectMatrixFromYaw` | U | `(obj, racer)` orientation s16 3x3 at obj +40..+56: columns right, up, heading with heading = (sin yaw, cos yaw, 0) from racer instance +16 (sine table 0x80017CC0, 0x80030EDC-0x80030F24), up = 0x80063CA0 = (0, 0, -4096), right = up x heading (`VecCross` 0x8001A520); callers VORTEX (SA 1: 0x800C9924, 0x800CADA8), MESME (SA 3: 0x800CB588, 0x800CC848), the effect object is s3 / the racer s5 there |
+| 0x80030FC4 | `EffectMatrixFromAxes` | U | same layout; a2 (use up): up = racer instance +18..+22 else (0, 0, -4096); a3 (use heading): (sin, cos, 0) else (4096, 0, 0); callers V4 (SA 0, 0x800CB240, 0x800CB5BC, 0x800CB7A0, 0x800CDA74) and VORTEX (SA 1, 0x800CC658) |
+| 0x800325B8 | `EmitterKind6Hook` | U | called for every emission through the hook table 0x80068124[kind] (`jalr` at 0x80031EEC): nibbles bits 8-11 and 0-3 of +76 decremented mod 16, flag bit 27 (one-shot) set when bits 8-11 are 0 (0x800325E4-0x80032620); no preset creates a kind 6 emitter, so it never runs in the game as shipped (?) |
+| 0x80032A10 | `ShapePushOut` | U | see 73.4 |
+| 0x80033DF4 / 0x80033FF0 | `TransitionDraw` / `TransitionStart` | U | see 73.7 |
+| 0x800346C8 | `RacerCreateFromDescriptor` | U | see 73.8 |
+| 0x80038894 | `RacerSetPositionOffset` | U | `(racer, x, y, z)`; subtracts the model up vector (instance +0x12..+0x16, s16) x racer +0x1EC from the target when instance +0x38 bit 0 is set (0x800388D4-0x80038914), else z += +0x1EC (0x8003891C), then `RacerSetPosition` 0x80034B88: the ground contact, not the centre, lands on the target; caller DOB 25 (type 10) at 0x800C9DC4 |
+| 0x80039404 | `NodePartBind` | U | `(node, racer, partId, set)`: skips the parts of the earlier detail sets (0x80039440-0x80039458), compares the part id (record +4 -> +6) and binds node +112 = the part record, +102 = 0, +108 low 6 bits = palette field of the player slot (0x80065A0C + 48 slot, +52, & 0x3F), +111 = 255 (0x800394B8-0x800394F8); callers TWISTER (SA 2, 0x800CAF2C), MAW MAW (SA 7, 0x800C9CA4), GAME.BIN 0x800A8564 |
+| 0x80039510 | `CharEntryTableAt` | U | `(racer, i)` = [slot +564] + 28 i, slot = 0x80076664 + 616 x racer byte +0x334; 28-byte records are the image records of `MngUnpack` type -2 (texture page / CLUT words) and the 3rd argument of `Sprite3DBegin`; caller `BlastWaveEffectDraw` 0x800A7B68 |
+| 0x800398D4 / 0x8003992C | `RacerSoundAt` / `RacerSoundAtLow` | U | `SoundPlayAt(bank 0x80068294, owner racer, index, priority, hint -1, flags, volume, pos)`: priority 128 and flags 0x10 for the first; caller priority (stack) and flags 0x54 for the second. Callers in `RacerSpeedUpdate` (index 1, volume 13312), `RacerJump`, `RacerMotion` (Low: priority 0, volume 8192, 0x80097698), `PowerUp0EffectUpdate`, `PowerUp2EffectUpdate`, `ShrinkEffectUpdate` / `Fade` |
+| 0x80039A28 | `CharEntry28Ptr` | U | `*out = [0x8006828C] + 28 i` when the vehicle table pointer is set; caller `Effect67Draw` 0x800A9A88 (index 1) |
+| 0x80039A54 / 0x80039A94 | `ChunkSetCharRecordPtr` / `ChunkSetPtr_800682A4` | U | chunk handlers in the table 0x800681B8 (words 0x800681C0, 0x800681C4, types 2 and 3): character slot +0 = payload (slot index byte 0x800682B0 written at 0x800344F4 by `CharacterModelsBuild`), and [0x800682A4] = payload (VEHICLES.MNG buffer base); both return header + [header +8] |
+| 0x8003A92C | `Vec16TweenStart` | U | `(tween, from*, to*, ms, mode, curve, count)` fields as in `Vec16TweenUpdate`: from +8..+0xC and current +0xE..+0x12, to +0x14..+0x18, duration +4, start +0 = ClockNow(1), mode bits 24-27 and curve bits 28-31 of +0x18, counter +0x1A (0 for modes 1, 2, 5; mode 5 forces curve 0); callers 0x8003E190, 0x8003F3B4, 0x8003F888 |
+| 0x8003B490 | `BackdropKindBounce` | U | position += velocity; velocity pulled toward the home point (+16, +20) by 819 per call while within +-10240 (0x8003B530-0x8003B63C); counter +42 cycles 0-3; heading +32 = Atan2(velocity); caller `MenuBackdropDraw` 0x8003BB34 |
+| 0x8003C8FC | `MngFontChunkRegister` | U | see 73.5 |
+| 0x8003E4FC | `ParticleType8Update` | U | see 73.5 |
+| 0x800464F8 | `SoundVoicesMuteExcept` | U | `(owners*, count)`: for the 24 voice records (28 bytes at 0x80078EF8 -> 0x800783F8 + 28 v +24 owner) not owned by a listed owner: `0x8005472C(v, 0)` writes pitch 0 into the SPU voice register +4 and flag +0x17 |= 0x80; only caller `PauseMenuBuild` 0x8009CD0C with count 0: every voice silent while the pause menu is open |
+| 0x8004667C | `SoundVoiceSetParam` | U | `(owner, voice, value)`: when voice < 24, owner matches (or 0) and flag +0x17 bit 4 (positional) is set: record +0 (source volume) = value, returns voice (0x8004669C-0x800466CC); else -1; callers `RacerLoopSoundUpdate` (0x80038664, 0x80038680, 0x800386EC) and DYNAMO (SA 8, 0x800CA9FC volume 5461, 0x800CAA0C volume 2730) |
+| 0x800472DC | `main` | U | straight line: 0x80050FF4, 0x80055558, `PrimBufferInit(0x1FBD0)`, `EngineBoot` 0x8004714C (0x80047308), `PadsInit`, 0x80057000, 0x8005125C(5), 0x800447AC, 0x80043EFC(0), `GameLoop` 0x80047490 (call 0x80047340), then key off all 24 voices (0x80054B1C(0, 0xFFFFFF)), `CdPauseBoot`, 0x8004A670, 0x80055618 and `return 0`; caller is the startup code 0x80050FAC |
+| 0x800479DC | `OverlayEventForce` | U | see 73.9 |
+| 0x80047A18 | `OverlaySwitchAllowed` | D | see 73.9 |
+| 0x80047B2C | `FrameAreaPrimsInit` | U | `(rects*)`, only caller `SetVideoMode` 0x80047CE4 with the rect array it builds on the stack (positions (0, 0) and (0, 256 or 0), size = screen): for each of the two frame buffers (stride 8372) two `0x8004E794` area primitives (0x80079288 + 8372 i, 0x80079294 + 8372 i) and two `0x8004E814` offset primitives (0x80079270 and 0x8007927C + 8372 i) |
+| 0x800482C4 | `OtViewportSet` | U | see 73.10 |
+| 0x80048600 | `OtAreaSet` | U | see 73.10 |
+| 0x80048940 | `PrimTemplateCopy` | D | word copy plus a tweak of two halves (73.6) |
+| 0x800489E8 | `ColourScale7` | D | colour scale (73.6) |
+| 0x80042A54, 0x80043014 | fragments | - | 73.1 |
+
+### 73.3 Circuit block groups (answers the "what is +0xC4" question of 2.2 item 7)
+
+Byte / word +0xC4 of a circuit block is a **group id from the file** (no code writes it). `BlockGroupsPark` leaves group 0 and group 1 (rewritten to 0) on the active list [0x80065050] (the list `FloorFind`,
+`BlockUnderPointFind` and the circuit draw scan) and parks every other group on [0x80065058]. Objects switch groups at run time: **LASER** (type 3, DOB 11) keeps the group number in +82, deactivates it, adds +84 and
+activates the next one (0x800CAE88-0x800CAEAC; the reset deactivates the whole range record +24 .. +24 + (+26) at 0x800CAF78 and activates +82 at 0x800CAFB0): the beam moves by showing one block group at a time;
+**TRAIN2** (type 52, DOB 21) activates group 2 when the train starts (0x800CA1AC) and deactivates it at its end and reset (0x800C9DA0, 0x800CA2C0, 0x800CA40C). Objects with no module caller (the second list is also
+cleared by `CircuitPointersClear`) behave as before. A parked block is neither drawn nor found by the floor search, so the collision of a switched group disappears with its drawing.
+
+### 73.4 `ShapePushOut` case by case (jump table 0x80063CAC, 12 entries; kind = byte 0; anything above 11 hits the `break` at 0x80033030)
+
+`ShapePushOut(shape, pos*, div, out*)` returns 1 and writes a push vector, or 0. Shape fields: +4 / +8 / +12 centre (s32), +16 vector, +28 strength, +32 second strength (s32), +36 inner radius, +38 outer
+radius, +40 height (s16), +44 matrix pointer, +0 flag bits 11-12 (mode 3 = rotate the vector). `d = pos - centre`, `len` = `VecLength` (0x80049C04), `div` = racer +0x138 (from `ShapePushAdd`,
+`ZonePushVisit`) only divides: `FixDiv(x, div)` or `VecDiv`. The push is `VecScale(unit(d), magnitude)` (0x80049D54 normalise, 0x8001A60C scale).
+
+| Kind | Entry | Zone | Magnitude (proof) |
+|---|---|---|---|
+| 0 | 0x80032B24 | sphere | `len > r` (+36): none; else strength x ((r - len) / r) / div: full at the centre, 0 at the edge (0x80032B64-0x80032BAC) |
+| 9 | 0x80032B0C | half sphere | as 0, but none when the shape z (+12) is below the racer z (0x80032B10-0x80032B20) |
+| 1, 3, 4 | 0x80033034 | - | no push |
+| 2 | 0x80032A6C | constant | out = vector +16 / div (`VecDiv`); in mode 3 with a matrix at +44 the vector is first rotated (translation words zeroed, `MatrixApply`, 0x80032A80-0x80032AE0) |
+| 5 | 0x80032BB4 | soft sphere | inner < outer: inside inner `min(FixDiv(strength, div), 1228)`; between: strength x ((outer - len) / (outer - inner))^2 / div, capped at 1228 (0.3); beyond outer none; inner >= outer: quadratic in (inner - len) / inner (0x80032C0C-0x80032D00) |
+| 7 | 0x80032D08 | growing sphere | `len > r` none; else strength x (len / r) / div: 0 at the centre, full at the edge; a negative strength pulls inward (0x80032D48-0x80032FE0) |
+| 10 | 0x80032D64 | ramp sphere | inside inner `FixDiv(strength, div)` (no cap); between inner and outer strength x ((outer - len) / (outer - inner)) / div; beyond outer none (needs inner < outer) |
+| 11 | 0x80032DF4 | interpolated sphere | `len > r` none; else (strength + (strength2 - strength) x len / r) / div (0x80032E48-0x80032E70) |
+| 6 | 0x80032E7C | ring in a height band | needs z offset dz = pos z - centre z in [+40 (negative), 0]; horizontal distance h = `Sqrt(dx^2 + dy^2)` (0x80019D20) between inner and outer; magnitude = -strength x ((outer - h) / (outer - inner)) / div along unit(dx, dy, dz): an inward pull, strongest at the inner edge (0x80032EB4-0x80032F5C) |
+| 8 | 0x80032F64 | vertical cylinder | 3D `len <= r` and |dz| < 203 (0x80032FC0-0x80032FD0); dz zeroed so the push is horizontal; magnitude as kind 7 (the static cylinder pusher of circuit object type 22) |
+
+Callers: `ShapePushAdd` 0x800332AC (accumulates into the racer push, called by `RacerZonePushes` 0x80033470 and `RacerObjectPushes` 0x800B8A7C) and `ZonePushVisit` 0x800328A0.
+
+### 73.5 Functions that needed their own reading
+
+* **`NodeLightMaskGet(pos, group)` 0x80029890** (entry 16 bytes, body at 0x800298A0): `n` = byte 0x8006535D; `mask = ((1 << n) - 1) << (group n)`; `0x800495F4(pos, mask, 3)` walks the light list
+  [0x80068B74], keeps the lights allowed by the mask (a light whose flag bits 26-27 equal 2 gets the distance 0x0FFFFFFF, the others the `VecLength` to pos, 0x8004967C-0x80049714), sorts them with 0x8005453C and returns a bit mask of the nearest 3 (the light index sits in the top nibble of each sort word); the function
+  returns `(that >> (group n)) & 0xFF`. Callers: `ObjectsDraw` 0x800237F0 (group = (node +0x6C >> 22) & 3, result stored in node +0x6F at 0x800237FC, which `NodeLightsUpdate` tests against 255), `RacerModelOrient` 0x80038008,
+  `RacerCollide` 0x8008C9F4: each model gets the three lights nearest to it. Answers the open question of 70.5 (0x80029890).
+* **`CdTask4Start` 0x8002ADB0**: `0x80050738(1)` (sets bit 0 of a library state halfword), `CdVolumeSet(left, right from 0x800656A4 / 6, 0)`, `CdIntToPos` of the task sector 0x80065684, `CdControl(2 = Setloc)` in a retry loop (0x8002ADF4-0x8002AE20,
+  recovery calls 0x80050668 / 0x80050E18 / 0x80050E38), `ClockNow(0)` into +52 (0x80065694), `0x80050688(448)`: Setmode with byte 0xC0 and, because bit 8 of the argument is set, the data-ready callback is installed and ReadS
+  (27) is issued (0x80050688-0x80050708); task state +8 := 2, returns 1 (0 when the command fails). Reached from `MungTaskStart` for type 4 (the STR movie stream queued by `CdQueueRawFile`).
+* **`MngFontChunkRegister` 0x8003C8FC** is the type 0 chunk handler: its address is a word in the handler table of nine segments (CHARSEL, FRONTEND, GAME, MEMOIRS, PRERACE, RESULTS, SCRIPT, TOURNSEL, TRACKSEL). The current MNG record is
+  0x80068600 (+2 u16 base index, +4 array of record pointers, +16 table of 28-byte rects). Per font: `rec[i]` = cursor, `0x8005404C(rec, rect table + 28 (base + i))` (adds the font to a list through 0x8004C258 once and stores the rect
+  table at font +4), cursor += 272 + 4 x byte +264 (glyph count); the first font is saved at 0x80068604. The font record: char to glyph map +8 (256 bytes), glyph count +264, height +265, space width +266, letter spacing +267,
+  line spacing +268, glyph words +272 (`0x800540D0` sums widths from them): FE.MNG type 0 chunk of 908 bytes = 272 + 4 x 159.
+* **`ParticleType8Update` 0x8003E4FC** (word 0x800686AC = hook table 0x8006868C entry 8): phase = flag bits 6-9. Phase 0 and not landed (flag bit 14 clear): `0x8003D2D4` (cluster morph). Landed: angle tweens set to 1024 / 0 / 0
+  (`TweenSet16` on +0x84, +0x94, +0xA4: the sprite lies flat), then by the emitter count bits 22-25: 0 or 1 colour tween to black over 1500 ms and size 40 to 81 over 1500 ms, phase 1; 2 size 20 to 40 over 750 ms with curve 3, phase 2;
+  3 and above life := 0. Phase 1 ends the particle when the colour tween is idle; phase 2 starts size to 0 over 1500 ms and goes to phase 3; phase 3 ends when idle (0x8003E694-0x8003E6F8).
+  Used by emitter kind 7 / type 8 (MAW MAW), `particles.md` 4.1.
+* **`PathMarkValuesGet` 0x8002864C** (stays described): flag 0x100 in a2 selects the look-ahead: from key index + 1 it finds the first key whose u16 tag has bit 8 set; out[8] = `FixMul((tag & 0x7F) << 12, 0x14000)` of it and
+  out[0] the same value of the current key, then out[0] +- 20480 (5.0) toward out[8], out[4] = 0. Only the JAP objects (type 41 and 45, DOB 12, 0x800C9978 / 0x800C9C6C) call it, with the object vector +124 and with flags 256 or the
+  tag bits returned by `PathAdvance`; what that vector drives was not followed.
+
+### 73.6 What stays `described` and why
+
+* `CdTaskField12Set` 0x8002C13C: the word 0x8006566C is written once (-1 from `CdBoot`); a scan of all 27 `addiu 22112` uses of the CD task record found no load of +12: write-only.
+* `PadPortSlotByte` 0x8002E920: returns the byte of 0x800657EC for the pad port of a player. The same table indexed by player is tested at 0x8002D4F8 in `PadButtonsToActions`: a non-zero byte switches the analog action byte to a ramped
+  path (0x8002D528-0x8002D578, steps of 24 toward the stick range, button bit 0x80). The only non-zero entries are 12 and 14, and ports are 0-8 (`PadMapsReset` clears 9 port types): the value read is always 0 (?).
+  `State23Enter` stores it (0x800B0E3C) and `State23Exit` passes it back as a second argument that the function ignores.
+* `0x8002E970` / `0x8002E978`: a stub pair of a removed feature. `CircuitLoad` (0x80028E1C) clears byte +12 of the block 0x8006512C; `MungSectorHandler3` (0x8002B834-0x8002B848) tests byte +12 of the stream descriptor
+  [0x800762C4] and then calls the stub that returns 1; the neighbours 0x8002E980 / 0x8002E988 are empty boot stubs. What the flag once did is unknown.
+* `0x8002FF0C`: called by `CdFileSectorHandler` (0x8002B624) with the destination of the file just allocated; writes 0 / dest / 1 / 1 / 0 into 0x800765F0..0x80076602 and 0x80068084 / 0x80068085; no `lui` pair or word anywhere reads
+  them.
+* `0x80048940` `PrimTemplateCopy` and `0x800489E8` `ColourScale7`: leaf helpers called by `RectFill` (0x80051634 with 24 bytes mode 0; 0x8005164C with k = the mode byte 1..127) and by the primitive code at 0x8004B0D8..0x8004BE50.
+  The copy adds 64 to two halves (mode 1: +22; mode 2: +14 and bits 5-6 of +22 := 2), the scale does `rgb x k >> 7` and `k x k >> 7`; which fields these are in each primitive was not decided.
+* `0x800213A8` `Sprite3DTriangleAdd`: the packing is known (73.2) but the reader is `Sprite3DEnd` (186 words, described).
+* `OverlaySwitchAllowed` 0x80047A18: see 73.9.
+
+### 73.7 Screen transition (answers the 70.5 open item)
+
+`TransitionStart(kind, result, seconds, colour*)`: kind -1 is changed to 0, kinds 3 and above return at once (0x8003400C-0x80034014). Stores the phase byte 0x800681B4 := 3, the 4-byte colour (default the word at 0x80068B0C) at 0x80076660, duration =
+seconds (4.12) x 1000 at 0x8007664C (the draw divides by 4096 to get ms), kind 0x80076654, result 0x800681B0, start clock -1 (0x80076658), screen size words (0x80079258 / A) shifted into 0x80076634.. and bar sizes (size >> 5 for the
+kinds below 5), then calls `TransitionDraw` at once. All callers pass seconds 4096 (1 s) or 2048 (0.5 s): kind -1 (letterbox bars) from CHARSEL, FRONTEND, RESULTS, TOURNSEL, TRACKSEL, PRERACE; kind 1 (no drawing, timer and result
+only) from CHARSEL, FRONTEND, TOURNSEL, TRACKSEL, `State56Enter`; kind 2 (fade) from `State56Enter`, MEMOIRS, SCRIPT, TRACKSEL. `TransitionDraw`: elapsed = ClockNow(0) - start, clamped to the duration, ratio = `FixDiv(elapsed << 12, duration)`
+into 0x80076650, reversed (4096 - ratio) when the result word is 1 (opening); kind 0 `TransitionBarsDraw`, kind 2 one full-screen `RectFill` whose grey = ratio x 255 / 4096 with mode byte 131 (ABR 2, subtract: fade to black), kind 1 nothing. After
+the end (elapsed >= duration): result 0 and kind != 1 give a solid full-screen fill in the stored colour, then the phase byte counts down once per call (`TransitionActive` is true while it is not 0).
+
+### 73.8 `RacerCreateFromDescriptor` 0x800346C8 `(desc, vehicleDesc, cpu, ghost)`
+
+One heap block (`0x8004AB74`) of 0x404 bytes (the racer record) + the character model instance (size from the part count, +0x2E4) + optionally the vehicle instance (+0x2E8, `desc` of the second model, 0x80025DB0). The vehicle gets
+rotation 1024 and scale 40 when the selector word 0x800682C4 is 8, scale 7577 when 32, scale 6144 otherwise (halved when `FeatureOn(10)`), up vector (0, 0, -4096) (0x80034878-0x80034920). Unless `ghost` (a3 != 0): a sprite node is created (`NodeCreate`
+0x80026DF8, flags 16, parent [0x80065044]) with identity matrix, +102 = 73, scale field +84 = 1024, +112 = &racer +0x2EC, racer +0x30C / +0x310 (translation pointer) / +0x314 (matrix); the 8 words at 0x80068314 are copied to +0x2EC..+0x308. For
+character 8 (DYNAMO, desc byte +24) an extra node of the part id 1 is added (`RacerPartNode`, +102 = 122, +108 byte -2). Then +0x334 / +0x336 = desc +24 / +26, `RacerFlagsClear`, +0x31C bit 0 = the cpu flag, +0x320 bit 30 = selector word & 0x53,
++0x370 = desc +16, words 0x338..0x354 cleared, instance +0x44 = 65 (selector & 0x13) / 75 (selector & 0x40) / 0. Caller `RacersCreate` (0x80036024). The node +0x30C is the sprite whose tint `RacerShadowTintUpdate` eases (`racer-physics.md` batch 73).
+
+### 73.9 Overlay switching helpers
+
+`OverlayAdvance` 0x800473B0 sends the event [0x80068A64] when it is not 255 (and clears it, returning 1) before it falls back to the overlay row event. `OverlayEventForce(kind)` 0x800479DC fills that word only while it is 255: kind 0 = event 14, kind 1 = event 15.
+Rule table: state 5 (RESULTS) -14-> 3 (GAME): "restart the race"; no rule uses 15. `ResultsLeave` calls it with 0 in its restart branch (0x800C3728). `OverlaySwitchAllowed(state)` 0x80047A18 (caller `State56Update` 0x800A4644 with state 3): 0
+without a pending request 0x80068A5A; the state rows 0x800688F8 (16 bytes) hold a group byte at +3 (0 boot, 1 INTRO / GAME / CHARSEL / TRACKSEL / TOURNSEL / SCRIPT / MEMOIRS, 2 PRERACE, 3 FRONTEND / RESULTS) and the overlay rows 0x800689B8 a
+shift word at +0 (1 for PRERACE and RESULTS, else 0): the result is 1 when bit shift of the group byte of the given state is set, else 0 when the current state shares a group bit with it, else 1. What the group bits mean was not found.
+
+### 73.10 Draw-order helpers
+
+`OtViewportSet(slot, area, offset)` (0x800482C4) takes the draw area rect of the display env (word 0x80079250 pointer: x, y, w, h), builds offset = base + offset and area = base + area clipped to the base rectangle (negative start moved to the base and the
+size reduced, overflow cut, negative size zeroed, 0x800483F8-0x800484C0), allocates two 12-byte primitives from the primitive buffer ([0x80068AFC], limit [0x80079254], counter 0x80068B00 += 2), fills them with 0x8004E814 (offset) and 0x8004E794 (area) and links both at the
+head of the order table chain of the slot (word at table + 164 + 4 slot, 0x80048530-0x800485E0). `OtAreaSet(slot, area* or 0)` (0x80048600, callers 0x8009FEC8 and 0x800A07D4 of the POINT WIN banner) is the one-primitive variant without clipping.
+
+### 73.11 Final list of what stays not understood (EXE) and why
+
+* `Sprite3DTriangleAdd` 0x800213A8: consumer `Sprite3DEnd` is only described.
+* `PathMarkValuesGet` 0x8002864C: data driven, one caller family (JAP objects) whose use of the output vector was not followed.
+* `CdTaskField12Set` 0x8002C13C, `FileLoadStateInit` 0x8002FF0C: write-only, no reader exists.
+* `PadPortSlotByte` 0x8002E920: the table is always 0 for reachable ports (?); the returned byte has no effect in the shipped build.
+* `DescriptorFlagClear` 0x8002E970, `SectorHookStub` 0x8002E978: stubs of a removed feature, meaning of the flag unknown.
+* `OverlaySwitchAllowed` 0x80047A18: meaning of the state group bits unproven.
+* `PrimTemplateCopy` 0x80048940, `ColourScale7` 0x800489E8: SDK-side primitive helpers with unknown field roles.
+* Not functions: 0x80042A54, 0x80043014 (fragments), 0x800298A0 (body of 0x80029890), 0x8001B1B0 (helper with caller-set registers), 0x80019E5C (unreferenced wrapper code inside the 596-byte area at 0x80019E54, which the tools see as one start).
+* Open questions: what 0x8005404C does exactly beyond registering the font (batch 73 only read its two library calls); what the group bits of the overlay rows mean; whether the vector +124 of the JAP objects is a speed or a tilt;
+  whether the two unreferenced data bytes of the CD descriptor flag exist in any retail path; the units of +0x138 (mass-like (?)).

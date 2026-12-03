@@ -36,11 +36,11 @@
 #define PSX_FN_FixSqrt 0x8001A0A8u
 #define func_8001A0A8 FixSqrt  /* alias */
 
-/* guessed: (a, b) 3x3 product through the GTE light registers (variant of MatrixMul) */
+/* confirmed: (a, b) 3x3 s16 product a x b left in the GTE light matrix (cr8-12), back colour reloaded from 0x80019E54; only called from unreferenced code at 0x80019E5C (dead PsyQ-style wrapper) */
 #define PSX_FN_MatrixMul2 0x8001A11Cu
 #define func_8001A11C MatrixMul2  /* alias */
 
-/* guessed: (out, a, b) 3x3 product through the GTE light registers (variant of MatrixMul) */
+/* confirmed: (out, a, b) 3x3 s16 product a x b (a in the light matrix, columns of b through MVMVA) stored row-major at out +0..+16; returns 0; only called from unreferenced code at 0x80019E5C (dead) */
 #define PSX_FN_MatrixMul3 0x8001A248u
 #define func_8001A248 MatrixMul3  /* alias */
 
@@ -124,7 +124,7 @@
 #define PSX_FN_MatrixScaleByVec 0x8001A9A0u
 #define func_8001A9A0 MatrixScaleByVec  /* alias */
 
-/* guessed: (out, a, b) product of two MATRIX through the GTE (b in the light registers), translations combined; NodeDraw uses it for world x camera */
+/* confirmed: (out, a, b) out rotation = b x a (b loaded in the light matrix, columns of a), out translation = b rotation x a translation + b translation through the MatrixApply tail 0x8001A7F4; world x camera in NodeDraw; used by every module draw */
 #define PSX_FN_MatrixMul 0x8001AA6Cu
 #define func_8001AA6C MatrixMul  /* alias */
 
@@ -155,6 +155,10 @@
 /* confirmed: (p, b, c, d) intersects line p-b with segment c-d in the plane of the s32 words +0 and +4; p = point on c-d at t (third axis +8 interpolated by GTE GPL), returns t in 4.12 (0x800 if parallel) */
 #define PSX_FN_BspSegmentCross 0x8001AE7Cu
 #define func_8001AE7C BspSegmentCross  /* alias */
+
+/* confirmed: (hits, count) second pass over the BspWalk hit list 0x800C0928 (56-byte records, count u16 0x800C1098 max 33): for the polygon index at +52 (0xFFFF none, table [0x800C10E0]) stores in +24 and +28 the z offset of the segment end points (+8, +20) from the polygon plane; consecutive hits reuse the previous end; four callers in RacerVsVolumes (0x80087DAC, 0x80088144, 0x8008A470, 0x8008A66C) */
+#define PSX_FN_BspHitsPlaneOffsets 0x8001AFA4u
+#define func_8001AFA4 BspHitsPlaneOffsets  /* alias */
 
 /* guessed: 65 instructions */
 #define PSX_FN_E_8001B1B0 0x8001B1B0u
@@ -200,15 +204,15 @@
 #define PSX_FN_NodeLightsUpdate 0x800202ACu
 #define func_800202AC NodeLightsUpdate  /* alias */
 
-/* confirmed: (index, matrix* 3x3 s16 + extra) normalises the three rows of a light-direction matrix (GTE SQR sums, IntSqrtLzcr, divide by the length when the squared length is not 4096) on the stack, then index 0 passes it to E_80020888 (light matrix kept in the GTE with the default back colour reloaded, table 0x80068B9C) and loads the GTE light matrix regs from 0x80068B7C, other indexes call E_80020798; caller NodeLightsUpdate */
+/* confirmed: (out, m) normalises the three s16 rows of the node world rotation (node +0x30) to 4096 (GTE SQR, IntSqrtLzcr) and rotates the light matrix 0x80068B9C into the node frame: out = node +0x78 through LightMatrixMul, or out 0 = GTE light matrix kept (LightMatrixMulKeep) plus colour matrix from 0x80068B7C; only caller NodeLightsUpdate 0x800204FC */
 #define PSX_FN_LightRowsSet 0x8002054Cu
 #define func_8002054C LightRowsSet  /* alias */
 
-/* confirmed: (out, a, b) loads matrix a into the GTE light matrix registers (ctc2 cr8..cr12), multiplies it by the three columns of b (MVMVA) and stores the 3x3 s16 product at out; only caller 0x8002054C */
+/* confirmed: (out, a, b) a loaded in the GTE light matrix, columns of b multiplied (MVMVA), 3x3 s16 product stored at out; path of LightRowsSet when out is not 0 */
 #define PSX_FN_LightMatrixMul 0x80020798u
 #define func_80020798 LightMatrixMul  /* alias */
 
-/* confirmed: (a, b) same product as LightMatrixMul but the result stays in the GTE light matrix and the default back colour 0x80019E54.. is reloaded (twin of MatrixMul2); only caller 0x8002054C */
+/* confirmed: (a, b) same product but the result stays in the GTE light matrix and the default back colour 0x80019E54 is reloaded (twin of MatrixMul2); path of LightRowsSet when out is 0 */
 #define PSX_FN_LightMatrixMulKeep 0x80020888u
 #define func_80020888 LightMatrixMulKeep  /* alias */
 
@@ -248,9 +252,9 @@
 #define PSX_FN_Sprite3DColour 0x80021370u
 #define func_80021370 Sprite3DColour  /* alias */
 
-/* guessed: 47 instructions; reads a0, a1, a2 */
-#define PSX_FN_E_800213A8 0x800213A8u
-#define func_800213A8 E_800213A8  /* alias */
+/* guessed: (a, b, c) appends one packed 8-byte entry (bit 31 set, three fields of 7 / 7 / 6 bits and 7 / 7 / 7 / 7 / 2 bits taken from a, b, c) to the Sprite3D packet below the caller sp (count byte +43, size half +54); callers Effect64Draw 0x800A6160-0x800A61E0 and others; fields are read by Sprite3DEnd 0x80021464 which is still only described */
+#define PSX_FN_Sprite3DTriangleAdd 0x800213A8u
+#define func_800213A8 Sprite3DTriangleAdd  /* alias */
 
 /* guessed: (kind) ends a Sprite3D batch: for each queued vertex set builds 12-word packets (sizes 0x28 / 0x24, tag lengths 9 / 8, command words 0x30000000 / 0x32000000 / 0x34000000), AVSZ4 depth, links them into the ordering table slot and advances the primitive pointer 0x80068AFC and count 0x80068B00 (written back at 0x80021704-0x80021708; 0x80021490-0x800216FC); 6 callers (Effect36Draw, Effect5Draw, EffectDiscDraw, Effect64Draw); not decoded word by word */
 #define PSX_FN_Sprite3DEnd 0x80021464u
@@ -396,13 +400,13 @@
 #define PSX_FN_FrameDeltaTicks 0x800241E4u
 #define func_800241E4 FrameDeltaTicks  /* alias */
 
-/* guessed: 10 instructions; reads a1; calls 0x800269F4 */
-#define PSX_FN_E_80024238 0x80024238u
-#define func_80024238 E_80024238  /* alias */
+/* confirmed: (desc, extra) = InstanceSizeGet(desc) + extra: size of a circuit object block that embeds a model instance; callers in the create functions of DOB 3 (type 34), DOB 15 (type 6), DOB 27 (type 40) and ObjCreateKind4 0x800BC4E4 */
+#define PSX_FN_ObjectBlockSizeGet 0x80024238u
+#define func_80024238 ObjectBlockSizeGet  /* alias */
 
-/* guessed: 30 instructions; reads a0; calls 0x800269F4; reads 0x80065048 */
-#define PSX_FN_E_80024260 0x80024260u
-#define func_80024260 E_80024260  /* alias */
+/* confirmed: (slot) InstanceSizeGet of the descriptor built from a model slot (616-byte slots at 0x800702E4): ModelSlotDescBuild without the bounding sphere copy; callers: create of DOB 13 (type 24) 0x800CA148 / 0x800CA154 */
+#define PSX_FN_ModelSlotInstanceSize 0x80024260u
+#define func_80024260 ModelSlotInstanceSize  /* alias */
 
 /* confirmed: (kind, id) walks the list from 0x80064F5C for an object with +8 == kind and +0xC == id, returns it or 0; callers ObjKind62Tick */
 #define PSX_FN_ObjectFindByKind 0x800242D8u
@@ -636,7 +640,7 @@
 #define PSX_FN_NodePoolFree 0x80027094u
 #define func_80027094 NodePoolFree  /* alias */
 
-/* confirmed: () 32 minus the used count of the node pool, -1 without a pool; no caller found, capacity 32 is a constant (real capacity not traced) */
+/* confirmed: () free blocks of the node pool at [0x80065040]: 32 - used count (+4), -1 without a pool; capacity 32 is the argument of NodePoolCreate at 0x800A303C; caller ROACH attack 1 entry (SA 9, 0x800C9890) which gives up when none is free */
 #define PSX_FN_NodePoolFreeCount 0x800270E0u
 #define func_800270E0 NodePoolFreeCount  /* alias */
 
@@ -696,13 +700,21 @@
 #define PSX_FN_CircuitPointersClear 0x80027D50u
 #define func_80027D50 CircuitPointersClear  /* alias */
 
-/* guessed: 96 instructions; reads a0, a1, a2, a3; calls MatrixApply; 1 loop(s); reads circuit */
-#define PSX_FN_E_80027D6C 0x80027D6Cu
-#define func_80027D6C E_80027D6C  /* alias */
+/* confirmed: (any, point*, out*, zlimit) first half of FloorFind: walks the circuit block list [0x80065050], local position through MatrixApply (+0x3C), grid test +176 x +180 / +178 x +182, highest block not below zlimit, out = local position; a low byte != 0 also accepts blocks with +0xC2 == 0; caller circuit object type 10 (DOB 25, 0x800C9E0C) with out = racer +0x310 */
+#define PSX_FN_BlockUnderPointFind 0x80027D6Cu
+#define func_80027D6C BlockUnderPointFind  /* alias */
 
-/* guessed: 36 instructions; 2 loop(s); writes circuit, 0x80065058 */
-#define PSX_FN_E_80027FB4 0x80027FB4u
-#define func_80027FB4 E_80027FB4  /* alias */
+/* confirmed: (group) moves every block whose byte +0xC4 equals group from the active list [0x80065050] (seen by FloorFind and the circuit draw) to the parked list [0x80065058]; callers LASER (type 3, DOB 11: turns the beam group off before the next) and TRAIN2 (type 52, DOB 21, group 2) */
+#define PSX_FN_BlockGroupDeactivate 0x80027EECu
+#define func_80027EEC BlockGroupDeactivate  /* alias */
+
+/* confirmed: (group) inverse of BlockGroupDeactivate: parked blocks with +0xC4 == group go back to the active list; callers LASER (type 3, steps through the groups from record +24, count +26) and TRAIN2 (group 2 while the train runs) */
+#define PSX_FN_BlockGroupActivate 0x80027F50u
+#define func_80027F50 BlockGroupActivate  /* alias */
+
+/* confirmed: () end of TrackLoadBlocks: blocks with +0xC4 == 1 get 0 (always active), then every block with +0xC4 != 0 is moved to the parked list [0x80065058] until an object calls BlockGroupActivate; +0xC4 is file data (group id), never written by code */
+#define PSX_FN_BlockGroupsPark 0x80027FB4u
+#define func_80027FB4 BlockGroupsPark  /* alias */
 
 /* confirmed: (block): pushes every non-empty coarse-cell list pointer of the block into the visible list 0x800750D4 (count 0x80075070, at most 1024) */
 #define PSX_FN_CircuitCellsAll 0x80028044u
@@ -728,13 +740,13 @@
 #define PSX_FN_PathStateInit 0x800283D8u
 #define func_800283D8 PathStateInit  /* alias */
 
-/* guessed: 8 instructions; reads a0; calls 0x80028414; stores a0+0x0=0 */
-#define PSX_FN_E_800283F4 0x800283F4u
-#define func_800283F4 E_800283F4  /* alias */
+/* confirmed: (state, tag) position := 0 then PathSeekTag; caller SCAFFOLD platform reset (type 46, DOB 22, 0x800C9D70, tag 2) which parks the platform on the key tagged 2 */
+#define PSX_FN_PathSeekTagFromStart 0x800283F4u
+#define func_800283F4 PathSeekTagFromStart  /* alias */
 
-/* guessed: 23 instructions; reads a0, a1; stores a0+0x0, a0+0x8=-1, a0+0x4=1 */
-#define PSX_FN_E_80028414 0x80028414u
-#define func_80028414 E_80028414  /* alias */
+/* confirmed: (state, tag) scans the 36-byte keys from the current index for u16 tag == tag; found: position = index << 12, last key -1, direction 1, returns 1; else 0 */
+#define PSX_FN_PathSeekTag 0x80028414u
+#define func_80028414 PathSeekTag  /* alias */
 
 /* confirmed: (path state, ?, out s16[3]) PathEval at the current position, out = {0, 0, atan2(x, y) + 2048}; returns the u16 tag of the current key (record +36 of the key table at state+12); callers in GAME.BIN 0x80094234.. */
 #define PSX_FN_PathYawGet 0x8002848Cu
@@ -748,9 +760,9 @@
 #define PSX_FN_PathEvalPair 0x800285B4u
 #define func_800285B4 PathEvalPair  /* alias */
 
-/* guessed: 77 instructions; reads a0, a1, a2; calls FixMul x2; 1 loop(s); stores a1+0x4=0, a1+0x8, a1+0x0 */
-#define PSX_FN_E_8002864C 0x8002864Cu
-#define func_8002864C E_8002864C  /* alias */
+/* guessed: (state, out*, flags) when flags bit 8 is set: out[8] = FixMul((tag & 0x7F) << 12, 0x14000) of the next key (index + 1 up) whose tag bit 8 is set, out[0] = same for the current key then moved by +-20480 toward it, out[4] = 0; callers only the JAP objects type 41 / 45 (DOB 12, 0x800C9978 and 0x800C9C6C) with the object vector +124; what that vector drives was not followed */
+#define PSX_FN_PathMarkValuesGet 0x8002864Cu
+#define func_8002864C PathMarkValuesGet  /* alias */
 
 /* confirmed: (v) sets 3 s32 to 0 */
 #define PSX_FN_Vec3Zero 0x80028780u
@@ -876,6 +888,10 @@
 #define PSX_FN_CircuitLightsClear 0x8002986Cu
 #define func_8002986C CircuitLightsClear  /* alias */
 
+/* confirmed: (pos*, group) mask of the nearest (at most 3) lights of light group a1 (lights group x n .. +n, n = byte 0x8006535D) at pos through 0x800495F4 (sorted by distance), returns (mask >> group x n) & 0xFF; callers ObjectsDraw 0x800237F0 (stored in node +0x6F, group = (+0x6C >> 22) & 3), RacerModelOrient 0x80038008, RacerCollide 0x8008C9F4; the body half 0x800298A0 is not a function */
+#define PSX_FN_NodeLightMaskGet 0x80029890u
+#define func_80029890 NodeLightMaskGet  /* alias */
+
 /* guessed: 16 instructions; calls 0x800495F4(a2=3) */
 #define PSX_FN_E_800298A0 0x800298A0u
 #define func_800298A0 E_800298A0  /* alias */
@@ -984,7 +1000,7 @@
 #define PSX_FN_XaStart 0x8002ACC8u
 #define func_8002ACC8 XaStart  /* alias */
 
-/* confirmed: () start of a type 4 (movie) task: CdVolumeSet, CdIntToPos of the task sector 0x80065684, Setloc (command 2) with retry, ClockNow stamp at 0x80065694, then 0x80050688(448) (not decoded) and state 2; called by MungTaskStart through the jump table 0x80063614 */
+/* confirmed: () start of CD task type 4 (raw / STR stream queued by CdQueueRawFile for the INTRO and SCRIPT movies): 0x80050738(1), CdVolumeSet from 0x800656A4 / 6, CdIntToPos of the task sector 0x80065684, Setloc with retry, ClockNow stamp +52, then 0x80050688(0x1C0) = Setmode 0xC0 (double speed + XA-ADPCM) and ReadS; task state +8 = 2; returns 1 or 0; reached from MungTaskStart jump table */
 #define PSX_FN_CdTask4Start 0x8002ADB0u
 #define func_8002ADB0 CdTask4Start  /* alias */
 
@@ -1040,7 +1056,7 @@
 #define PSX_FN_CdWaitIdle 0x8002C0B4u
 #define func_8002C0B4 CdWaitIdle  /* alias */
 
-/* confirmed: (v) stores a0 in 0x8006566C (the CD task record 0x80065660 + 12); CdBoot passes -1; no instruction anywhere loads that absolute address (only record-relative reads could) */
+/* confirmed: (v) stores v in 0x8006566C (CD task record 0x80065660 + 12); CdBoot passes -1; no load of that word or of record +12 exists in the EXE (all 27 base uses scanned): write-only */
 #define PSX_FN_CdTaskField12Set 0x8002C13Cu
 #define func_8002C13C CdTaskField12Set  /* alias */
 
@@ -1220,7 +1236,7 @@
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
 
-/* confirmed: (player) byte of the 16-byte table 0x800657EC indexed by the player port (0x80076488[player]); the table is 0 in the EXE image except entries 12 (128) and 14 (32); State23Enter stores the byte in 0x800C1338 (what writes the table is not found) */
+/* confirmed: (player) byte of the 16-byte table 0x800657EC indexed by the pad port of the player (0x80076488[player]); same table read per player by PadButtonsToActions 0x8002D4F8 to pick a ramped analog path; entries are 0 except 12 and 14 which no port (0-8) reaches; the second argument given by State23Exit is ignored */
 #define PSX_FN_PadPortSlotByte 0x8002E920u
 #define func_8002E920 PadPortSlotByte  /* alias */
 
@@ -1228,13 +1244,13 @@
 #define PSX_FN_PadPortInUse 0x8002E948u
 #define func_8002E948 PadPortInUse  /* alias */
 
-/* guessed: 2 instructions; reads a0; stores a0+0xC=0 */
-#define PSX_FN_E_8002E970 0x8002E970u
-#define func_8002E970 E_8002E970  /* alias */
+/* guessed: (a0) sb zero at a0 +12; caller CircuitLoad 0x80028E1C on the block 0x8006512C; the byte is tested by MungSectorHandler3 (0x8002B834) before the stub 0x8002E978 */
+#define PSX_FN_DescriptorFlagClear 0x8002E970u
+#define func_8002E970 DescriptorFlagClear  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_E_8002E978 0x8002E978u
-#define func_8002E978 E_8002E978  /* alias */
+/* guessed: () returns 1; stub of a removed per-sector hook: MungSectorHandler3 calls it at 0x8002B848 when byte +12 of the stream descriptor [0x800762C4] is not 0 (the result is ignored); neighbours 0x8002E980 / 0x8002E988 are empty boot stubs */
+#define PSX_FN_SectorHookStub 0x8002E978u
+#define func_8002E978 SectorHookStub  /* alias */
 
 /* confirmed: empty function (jr ra) called by main 0x80047300 right after PrimBufferInit */
 #define PSX_FN_BootStubAfterPrimInit 0x8002E980u
@@ -1304,9 +1320,9 @@
 #define PSX_FN_CharacterName 0x8002FEF0u
 #define func_8002FEF0 CharacterName  /* alias */
 
-/* guessed: 18 instructions; reads a0; writes 0x80068084, 0x80068085, 0x800765F0, 0x800765F4, 0x800765F8, 0x800765FC, 0x80076600, 0x80076602 */
-#define PSX_FN_E_8002FF0C 0x8002FF0Cu
-#define func_8002FF0C E_8002FF0C  /* alias */
+/* guessed: (dest) writes 0 / dest / 1 / 1 / 0 into 0x800765F0..0x80076602 and 0x80068084 / 5; only caller CdFileSectorHandler 0x8002B624 right after the file block is allocated; nothing reads any of those words (lui scan): write-only state */
+#define PSX_FN_FileLoadStateInit 0x8002FF0Cu
+#define func_8002FF0C FileLoadStateInit  /* alias */
 
 /* confirmed: (effect body, owner racer) writes the effect position (body +0x3C..+0x44) from an anchor of the owner chosen by bits 4-6 of the flags +0xFA: 0x20 current position +0x19C, 0x30 previous position +0x190, 0x40 / 0x50 position of model part node 1 / 2 (RacerPartPositionGet) when racer +0x31C bit 2 is set, else the same as 0x20 / 0x30, anything else the x32 position +0x184 >> 5; what each anchor stands for is not established (?) */
 #define PSX_FN_EffectFollowOwner 0x8002FF54u
@@ -1316,7 +1332,7 @@
 #define PSX_FN_EffectRangeTest 0x80030128u
 #define func_80030128 EffectRangeTest  /* alias */
 
-/* guessed: (shape, racer, p0, p1, hitOut, flag3d) tests the racer sphere (centre +0x190, radius FixMul(s16 shape+0x20 + racer+0x160)) against the endpoints then the projection on the segment p0-p1, writes the nearest point, returns 1 on hit; nothing calls it (dead code or table call) */
+/* confirmed: (obj, racer, p0, p1, out*, ends) sphere centre racer +0x190, radius = obj s16 +32 + racer +0x160 (squared with FixMul); ends != 0: p0 inside then p1 inside (p1 may be 0) return that end point; else foot of the perpendicular on p0-p1 (VecDot range tests, VecNormalize) inside the radius returns p0 + projection; returns 1 / 0; callers aim tests of TWISTER attack 1 (SA 2, 0x800C9954) and WALDO attack 1 (SA 4, 0x800CA340, 0x800CBE38) */
 #define PSX_FN_SphereVsSegment 0x800305C0u
 #define func_800305C0 SphereVsSegment  /* alias */
 
@@ -1340,11 +1356,11 @@
 #define PSX_FN_EffectsEnd 0x80030E58u
 #define func_80030E58 EffectsEnd  /* alias */
 
-/* confirmed: (effect body, owner) dead twin of the 0x80 branch of EffectUpdate: heading (sin, cos of owner model yaw +0x10 from the table 0x80017CC0, 0) crossed with the up vector 0x80063CA0 (0, 0, -4096) gives the side axis; writes the three axes as columns of the s16 matrix at body +0x28; no caller */
+/* confirmed: (obj, racer) effect orientation: s16 3x3 at obj +40..+56, columns right = up x heading, up = 0x80063CA0 (0, 0, -4096), heading = (sin yaw, cos yaw, 0) from racer instance +16; callers VORTEX (SA 1, 0x800C9924, 0x800CADA8) and MESME (SA 3, 0x800CB588, 0x800CC848) */
 #define PSX_FN_EffectMatrixFromYaw 0x80030EA0u
 #define func_80030EA0 EffectMatrixFromYaw  /* alias */
 
-/* confirmed: (effect body, owner, useModelUp, useYaw) dead twin of the 0x100 / 0x180 branches of EffectUpdate: axes from the owner yaw or (4096, 0, 0) and from the owner model vector +0x12..+0x16 or (0, 0, -4096), crossed, stored as matrix columns at body +0x28; no caller */
+/* confirmed: (obj, racer, useUp, useHeading) same matrix layout: up = racer instance +18..+22 when useUp else (0, 0, -4096); heading = (sin yaw, cos yaw, 0) when useHeading else (4096, 0, 0); right = up x heading; callers V4 (SA 0, four) and VORTEX (SA 1, 0x800CC658) */
 #define PSX_FN_EffectMatrixFromAxes 0x80030FC4u
 #define func_80030FC4 EffectMatrixFromAxes  /* alias */
 
@@ -1460,7 +1476,7 @@
 #define PSX_FN_EmitterKind6Preset 0x80032580u
 #define func_80032580 EmitterKind6Preset  /* alias */
 
-/* guessed: per-kind per-frame hook table 0x80068124[6]: counts down the nibbles of the count word and sets the one-shot flag bit 27 at zero (?) */
+/* confirmed: (emitter) post-emission hook of kind 6 (table 0x80068124 called by jalr at 0x80031EEC after each emission): decrements the count nibbles of +76 (bits 8-11 and bits 0-3, mod 16) and sets one-shot flag bit 27 of the emitter when bits 8-11 reach 0; no preset uses kind 6 */
 #define PSX_FN_EmitterKind6Hook 0x800325B8u
 #define func_800325B8 EmitterKind6Hook  /* alias */
 
@@ -1492,7 +1508,7 @@
 #define PSX_FN_ZonePushVisit 0x8003282Cu
 #define func_8003282C ZonePushVisit  /* alias */
 
-/* confirmed: (shape, pos, radius, out) switch on the shape byte +0 (table 0x80063CAC): types 1, 3, 4 return 0; type 2 returns 1 with a constant push along the zone direction +0x10 (rotated by the matrix +0x2C when flags bits 11-12 = 3, divided by the radius); types 0 and 9 push radially away from the centre +4..+0xC inside the radius +0x24 (type 9 only below the height +0xC) with strength +0x1C; types 5-8, 10 and 11 are falloff variants with inner and outer radius (+0x26 / +0x24, clamp 1228) not decoded case by case */
+/* confirmed: (shape, pos*, div, out*) push of a sphere at pos by a shape, kind = byte 0 (jump table 0x80063CAC, 12 kinds); 0 sphere, 5 / 10 inner-outer falloff, 6 height-band ring (pull), 7 / 11 growing or interpolated strength, 8 vertical cylinder, 9 half sphere, 2 constant vector, 1 / 3 / 4 none; div = racer +0x138 only divides (not a radius); returns 1 with out set, else 0; see exe-sweep batch 73 */
 #define PSX_FN_ShapePushOut 0x80032A10u
 #define func_80032A10 ShapePushOut  /* alias */
 
@@ -1572,11 +1588,11 @@
 #define PSX_FN_TransitionBarsDraw 0x80033D1Cu
 #define func_80033D1C TransitionBarsDraw  /* alias */
 
-/* confirmed: () per-frame transition step: ClockNow progress against the start / duration (FixDiv), draws the bars with E_80033D1C (two RectFill with blend byte 131 and the colour 0x80076660) and finishes the phase byte 0x800681B4; not decoded in full */
+/* confirmed: () per-frame step of the screen transition: elapsed ms from the start clock (set on first call) clamped to the duration, ratio 4.12 -> 0x80076650 (4096 - ratio when result word 0x800681B0 is 1); kind 0 TransitionBarsDraw, kind 1 nothing, kind 2 full-screen RectFill grey = ratio x 255 / 4096 with mode byte 131 (ABR 2); after the end with result 0 and kind != 1 a solid fill in the stored colour; phase byte 0x800681B4 counts down; callers TransitionStart and the per-frame pass 0x80047598 */
 #define PSX_FN_TransitionDraw 0x80033DF4u
 #define func_80033DF4 TransitionDraw  /* alias */
 
-/* confirmed: (kind -1..2, result, seconds, colour* or 0) starts a screen transition: phase byte 0x800681B4 = 3, result stored at 0x800681B0, duration 1000 x seconds ms at 0x8007664C, kind at 0x80076654, colour (4 bytes, default 0x80068B0C) at 0x80076660, screen size words 0x80076634..0x80076648, then 0x80033DF4; callers CHARSEL, FRONTEND, TOURNSEL, RaceFrameUpdate */
+/* confirmed: (kind, result, seconds 4.12, colour*) kind -1 = 0 (letterbox bars), 1 timer only, 2 fade, others ignored; stores duration x 1000, kind 0x80076654, result 0x800681B0, colour (default 0x80068B0C) at 0x80076660, phase byte 0x800681B4 = 3, bar sizes from the screen words, start clock -1, then calls TransitionDraw; callers CHARSEL, FRONTEND, RESULTS, TOURNSEL, TRACKSEL, PRERACE, MEMOIRS, SCRIPT, State56Enter */
 #define PSX_FN_TransitionStart 0x80033FF0u
 #define func_80033FF0 TransitionStart  /* alias */
 
@@ -1596,7 +1612,7 @@
 #define PSX_FN_CharacterModelsBuild 0x80034418u
 #define func_80034418 CharacterModelsBuild  /* alias */
 
-/* confirmed: allocates and builds a racer from a descriptor; stores descriptor +0x18 into racer +0x334 and +0x1A into +0x336 (0x80034A88..0x80034AA0) */
+/* confirmed: (desc, vehicleDesc, cpu, ghost) allocates one block: racer record 0x404 bytes + character model instance (-> +0x2E4) + optional vehicle instance (-> +0x2E8, scale by selector 0x800682C4: 8 -> 40, 32 -> 7577, else 6144, halved with FeatureOn(10)); builds the sprite node +0x30C (flags 16, +102 = 73, +112 = &racer +0x2EC, translation pointer +0x310, matrix +0x314), copies 8 words 0x80068314 to +0x2EC, node RacerPartNode(1) child for character 8, +0x334 / +0x336 from desc +24 / +26, RacerFlagsClear, +0x31C bit 0 = cpu flag, +0x320 bit 30 = selector & 0x53, +0x370 = desc +16; caller RacersCreate 0x80036024 */
 #define PSX_FN_RacerCreateFromDescriptor 0x800346C8u
 #define func_800346C8 RacerCreateFromDescriptor  /* alias */
 
@@ -1688,7 +1704,7 @@
 #define PSX_FN_RacerSetRotation 0x80038830u
 #define func_80038830 RacerSetRotation  /* alias */
 
-/* confirmed: (racer, x, y, z, ...) RacerSetPosition with the target reduced by the model vector +0x12..+0x16 scaled by racer +0x1EC when model flag +0x38 bit 0 is set, else z + scale; no caller */
+/* confirmed: (racer, x, y, z) RacerSetPosition at the target minus the model up vector (instance +0x12..+0x16) x racer +0x1EC when instance +0x38 bit 0 is set, else z + (+0x1EC): places the ground contact on the target; 0 without instance; caller circuit object type 10 (DOB 25, 0x800C9DC4) */
 #define PSX_FN_RacerSetPositionOffset 0x80038894u
 #define func_80038894 RacerSetPositionOffset  /* alias */
 
@@ -1780,11 +1796,11 @@
 #define PSX_FN_RacerPartNode 0x80039260u
 #define func_80039260 RacerPartNode  /* alias */
 
-/* guessed: 62 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a0+0x70, a0+0x66=0, a0+0x6C, a0+0x6F=255 */
-#define PSX_FN_E_80039404 0x80039404u
-#define func_80039404 E_80039404  /* alias */
+/* confirmed: (node, racer, partId, set) finds the part with id partId (part record +4 -> +6) in detail set `set` of the racer model and binds node +112 to that part record, +102 = 0, +108 low 6 bits = palette of the player slot (0x80065A0C + 48 x slot, +52 & 0x3F), +111 = 255; callers TWISTER (SA 2, 0x800CAF2C), MAW MAW (SA 7, 0x800C9CA4), GAME.BIN 0x800A8564 */
+#define PSX_FN_NodePartBind 0x80039404u
+#define func_80039404 NodePartBind  /* alias */
 
-/* confirmed: (racer, i) returns the i-th 28-byte entry of the table whose pointer is at +0x234 of the racer character record (0x80076664 + 616 x racer byte +0x334), 0 without a table; caller BlastWaveEffectDraw */
+/* confirmed: (racer, i) address of the 28-byte image record i (the MngUnpack type -2 kind: texture page / CLUT words) in the table [character slot +564], slot = 0x80076664 + 616 x byte racer +0x334; 0 without table; caller BlastWaveEffectDraw 0x800A7B68 (3rd argument of Sprite3DBegin) */
 #define PSX_FN_CharEntryTableAt 0x80039510u
 #define func_80039510 CharEntryTableAt  /* alias */
 
@@ -1824,11 +1840,11 @@
 #define PSX_FN_RacerLoopSoundStop 0x80039894u
 #define func_80039894 RacerLoopSoundStop  /* alias */
 
-/* guessed: SoundPlayAt wrapper on the racer bank 0x80068294, priority 128 */
+/* confirmed: (racer, index, volume s16, pos*) SoundPlayAt(bank 0x80068294, owner racer, index, priority 128, hint -1, flags 0x10, volume, pos); callers RacerSpeedUpdate, RacerJump, RacerMotion, PowerUp0 / PowerUp2 / Shrink effect updates */
 #define PSX_FN_RacerSoundAt 0x800398D4u
 #define func_800398D4 RacerSoundAt  /* alias */
 
-/* guessed: SoundPlayAt wrapper on the racer bank 0x80068294, priority 84 */
+/* confirmed: (racer, index, volume s16, pos*, priority on the stack) same call with the caller priority and flags 0x54 (positional | 0x40 | 0x04); the 84 in sound.md is these flags, not a priority; caller RacerMotion 0x80097698 (priority 0) */
 #define PSX_FN_RacerSoundAtLow 0x8003992Cu
 #define func_8003992C RacerSoundAtLow  /* alias */
 
@@ -1836,15 +1852,15 @@
 #define PSX_FN_RacerSizeSet 0x80039988u
 #define func_80039988 RacerSizeSet  /* alias */
 
-/* confirmed: (out*, i) stores 0x8006828C pointer + 28 i in *out (nothing when the pointer is 0); table of 28-byte records; caller Effect67Draw */
+/* confirmed: (out*, i) when the vehicle table pointer [0x8006828C] is set: *out = it + 28 x i (the second-model image records); caller Effect67Draw 0x800A9A88 (index 1) */
 #define PSX_FN_CharEntry28Ptr 0x80039A28u
 #define func_80039A28 CharEntry28Ptr  /* alias */
 
-/* confirmed: (payload, count, chunk header) chunk handler: stores the payload pointer in the first word of the character record (0x80076664 + 616 x byte 0x800682B0) and returns the address after the chunk (header +8); no direct caller (called through a MUNG handler table) */
+/* confirmed: (payload, _, chunk header) chunk handler (word 0x800681C0): stores payload at +0 of the character slot 0x80076664 + 616 x [0x800682B0] (index byte written by CharacterModelsBuild 0x800344F4); returns the chunk end header + [header +8] */
 #define PSX_FN_ChunkSetCharRecordPtr 0x80039A54u
 #define func_80039A54 ChunkSetCharRecordPtr  /* alias */
 
-/* confirmed: (payload, count, chunk header) chunk handler: stores the payload pointer in 0x800682A4 and returns the address after the chunk; no direct caller */
+/* confirmed: (payload, _, chunk header) chunk handler (word 0x800681C4) of the VEHICLES.MNG load: [0x800682A4] = payload (buffer base); returns the chunk end */
 #define PSX_FN_ChunkSetPtr_800682A4 0x80039A94u
 #define func_80039A94 ChunkSetPtr_800682A4  /* alias */
 
@@ -1884,7 +1900,7 @@
 #define PSX_FN_Vec16TweenSet 0x8003A89Cu
 #define func_8003A89C Vec16TweenSet  /* alias */
 
-/* guessed: (tween, from*, to*, ms) 3-axis s16 tween start, used by the hooks of particle types 3, 13, 14; body not read */
+/* confirmed: (tween, from*, to*, ms, mode, curve, count on the stack) from -> +8..+0xC and current +0xE..+0x12, to -> +0x14..+0x18, duration +4, start +0 = ClockNow(1); word +0x18 bits 24-27 = mode, bits 28-31 = curve, counter byte +0x1A = count for modes 0, 3, 4 else 0 (mode 5 forces curve 0); callers 0x8003E190, 0x8003F3B4, 0x8003F888 (particle hooks) */
 #define PSX_FN_Vec16TweenStart 0x8003A92Cu
 #define func_8003A92C Vec16TweenStart  /* alias */
 
@@ -1952,7 +1968,7 @@
 #define PSX_FN_BackdropKindJitter 0x8003B390u
 #define func_8003B390 BackdropKindJitter  /* alias */
 
-/* confirmed: (i) moves with the heading from the velocity and keeps the sprite inside its bounds (+0x10, +0x14) by pushing the speed +-819 per call within +-10240; caller MenuBackdropDraw */
+/* confirmed: (i) menu backdrop sprite kind: counter +42 cycles 0-3, heading +32 = Atan2(velocity), position += velocity, velocity +8 / +12 pulled toward the home point +16 / +20 by 819 per call with a cap of +-10240; caller MenuBackdropDraw 0x8003BB34 */
 #define PSX_FN_BackdropKindBounce 0x8003B490u
 #define func_8003B490 BackdropKindBounce  /* alias */
 
@@ -1988,9 +2004,9 @@
 #define PSX_FN_MngUnload 0x8003C804u
 #define func_8003C804 MngUnload  /* alias */
 
-/* guessed: 50 instructions; reads a0, a1; calls 0x8005404C; 1 loop(s); reads 0x80068600; writes 0x80068604 */
-#define PSX_FN_E_8003C8FC 0x8003C8FCu
-#define func_8003C8FC E_8003C8FC  /* alias */
+/* confirmed: (payload, count) chunk handler of type 0 in the table of every screen overlay (words in 9 segments): for each font record (272 + 4 x glyph count [+264] bytes: glyph map +8, height +265, space +266, spacing +267, line +268) registers it with 0x8005404C and the rect table [MNG record +16] + 28 x (base + i), first font -> 0x80068604; returns the end */
+#define PSX_FN_MngFontChunkRegister 0x8003C8FCu
+#define func_8003C8FC MngFontChunkRegister  /* alias */
 
 /* confirmed: (type 0-32) creates one particle object (type descriptor 0x80068794), refuses at 150 live particles (counter 0x800687A4); only caller EmitterUpdate */
 #define PSX_FN_ParticleCreate 0x8003C9C4u
@@ -2064,7 +2080,7 @@
 #define PSX_FN_ParticleType8Start 0x8003E3A4u
 #define func_8003E3A4 ParticleType8Start  /* alias */
 
-/* guessed: update hook of particle type 8 (table 0x8006868C) */
+/* confirmed: (particle) update hook of type 8 (0x8006868C[8]), phase = flag bits 6-9: 0 not landed -> cluster morph 0x8003D2D4, landed -> angles x 1024 / 0 / 0 and by emitter count bits 22-25 n: 0-1 colour to black 1500 ms + size 40 -> 81 (phase 1), 2 size 20 -> 40 in 750 ms (phase 2), >= 3 life := 0; 1 ends when the colour tween is idle, 2 shrinks size to 0 in 1500 ms (phase 3), 3 ends when idle */
 #define PSX_FN_ParticleType8Update 0x8003E4FCu
 #define func_8003E4FC ParticleType8Update  /* alias */
 
@@ -2464,7 +2480,7 @@
 #define PSX_FN_SoundVoiceSetPitchRaw 0x80046448u
 #define func_80046448 SoundVoiceSetPitchRaw  /* alias */
 
-/* guessed: (owner list, count) for each of the 24 voices whose owner +0x18 is not in the list: SpuSetVoicePitch(voice, 0) and flag 0x80 of +0x17 set (only caller PauseMenuBuild) */
+/* confirmed: (owners*, count) for each of the 24 voices whose owner (+0x18) is not in the list: SPU pitch register := 0 (0x8005472C) and flags +0x17 |= 0x80; sole caller PauseMenuBuild 0x8009CD0C with count 0 (every voice held silent while paused) */
 #define PSX_FN_SoundVoicesMuteExcept 0x800464F8u
 #define func_800464F8 SoundVoicesMuteExcept  /* alias */
 
@@ -2480,7 +2496,7 @@
 #define PSX_FN_E_80046638 0x80046638u
 #define func_80046638 E_80046638  /* alias */
 
-/* guessed: (owner, voice, value) when the owner matches (or 0) and flag 0x10 of +0x17 is set: stores the u16 value at +0 of the voice record, returns the voice; RacerLoopSoundUpdate uses it */
+/* confirmed: (owner, voice, value) voice < 24, owner matches or 0, flag 0x10 (positional) set: voice record +0 (source volume, re-panned every frame by SoundFrameUpdate) := value, returns voice; else -1; callers RacerLoopSoundUpdate and DYNAMO (SA 8, 5461 / 2730) */
 #define PSX_FN_SoundVoiceSetParam 0x8004667Cu
 #define func_8004667C SoundVoiceSetParam  /* alias */
 
@@ -2524,7 +2540,7 @@
 #define PSX_FN_VSyncPadScan 0x80047294u
 #define func_80047294 VSyncPadScan  /* alias */
 
-/* guessed: called by the startup code with sp on the scratchpad */
+/* confirmed: () boot and shutdown: library inits, PrimBufferInit(0x1FBD0), EngineBoot 0x8004714C, PadsInit, GameLoop 0x80047490, then key off all voices (0x80054B1C(0, 0xFFFFFF)), CdPauseBoot and library shutdown calls; returns 0; called by the startup code */
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
 
@@ -2544,21 +2560,21 @@
 #define PSX_FN_OverlayRequest 0x800478A4u
 #define func_800478A4 OverlayRequest  /* alias */
 
-/* guessed: 10 instructions; reads a0; writes 0x80068A64 */
-#define PSX_FN_E_800479DC 0x800479DCu
-#define func_800479DC E_800479DC  /* alias */
+/* confirmed: (kind) when no forced event is pending ([0x80068A64] == 255): kind 0 -> 14, kind 1 -> 15; OverlayAdvance 0x800473B0 sends that event (priority 3) instead of the overlay row event and clears it; rule 5 -14-> 3 = RESULTS back to GAME (restart); caller ResultsLeave 0x800C3728 (kind 0) */
+#define PSX_FN_OverlayEventForce 0x800479DCu
+#define func_800479DC OverlayEventForce  /* alias */
 
-/* guessed: 44 instructions; reads a0; calls 0x80053388(a0=&0x80068A70); reads 0x80068A5A, 0x80068A5C */
-#define PSX_FN_E_80047A18 0x80047A18u
-#define func_80047A18 E_80047A18  /* alias */
+/* guessed: (state) 0 without a pending overlay request 0x80068A5A; 1 when bit [overlay row word 0] of the group byte (+3) of state row a0 is set; else 0 when the current state group byte shares a bit with it, else 1; meaning of the group bits unproven; caller State56Update 0x800A4644 (state 3) */
+#define PSX_FN_OverlaySwitchAllowed 0x80047A18u
+#define func_80047A18 OverlaySwitchAllowed  /* alias */
 
 /* confirmed: top-level state 0: first tick OverlayRequest(0=INTRO,1,0,1), then OverlayAdvance once 5000 ms have passed (0x80047AF0, 0x80047B14) */
 #define PSX_FN_BootStateTick 0x80047AC8u
 #define func_80047AC8 BootStateTick  /* alias */
 
-/* guessed: 68 instructions; reads a0; calls 0x8004E794 x2, 0x8004E814 x2; 1 loop(s) */
-#define PSX_FN_E_80047B2C 0x80047B2Cu
-#define func_80047B2C E_80047B2C  /* alias */
+/* confirmed: (rects*) called by SetVideoMode: for both frame buffers (stride 8372) builds the two area primitives (0x8004E794, rect = rects[i] position + size at +8 / +10) and the two offset primitives (0x8004E814, rects + 4 i) at the head of the buffer; buffer 1 sits at y 256 or 0 as set by SetVideoMode */
+#define PSX_FN_FrameAreaPrimsInit 0x80047B2Cu
+#define func_80047B2C FrameAreaPrimsInit  /* alias */
 
 /* confirmed: mode index -> width, height from table 0x80068AAC into 0x80079258/A, builds both DRAWENV and DISPENV (isinter = height > 256), SetDefDrawEnv/SetDefDispEnv, ClearOTagR; race uses mode 3 = 512 x 256 */
 #define PSX_FN_SetVideoMode 0x80047C3Cu
@@ -2568,13 +2584,13 @@
 #define PSX_FN_FrameFlip 0x80047F1Cu
 #define func_80047F1C FrameFlip  /* alias */
 
-/* confirmed: (ot slot, area rect*, offset rect*) builds a clipped sub-window: the draw area rectangle (display env 0x80079250) is intersected with area + offset, two 12 / 24-byte primitives (SetDrawArea 0x8004E794 and 0x8004E814) are taken from the primitive buffer (0x80068AFC) and linked into the order table entry slot (+164); callers PreraceSceneDraw and PreraceWorldPassBody (not decoded further) */
+/* confirmed: (slot, area*, offset*) clipped sub-window: base = draw area rect of the display env, offset = base + offset, area = base + area clipped to base, two 12-byte primitives from the primitive buffer ([0x80068AFC], counter 0x80068B00) built by 0x8004E814 / 0x8004E794 and linked at the head of OT slot (+164 + 4 x slot); PRERACE scene passes */
 #define PSX_FN_OtViewportSet 0x800482C4u
 #define func_800482C4 OtViewportSet  /* alias */
 
-/* guessed: 72 instructions; reads a0, a1; calls 0x8004E794(a2=&0x8007924C); reads 0x80079250, 0x80079254; writes 0x80068AFC, 0x80068B00 */
-#define PSX_FN_E_80048600 0x80048600u
-#define func_80048600 E_80048600  /* alias */
+/* confirmed: (slot, area* or 0) single unclipped variant: one 12-byte primitive by 0x8004E794 with the draw area rect (a1 = 0) or its origin + a1 position and a1 size, linked at the head of OT slot; callers GAME.BIN 0x8009FEC8 and 0x800A07D4 (POINT WIN banner) */
+#define PSX_FN_OtAreaSet 0x80048600u
+#define func_80048600 OtAreaSet  /* alias */
 
 /* confirmed: (size): allocates 2 x size from the heap once, one half per buffer (buf+160 pointers FS+212 and FS+8584); main passes 0x1FBD0 = 130000 bytes */
 #define PSX_FN_PrimBufferInit 0x80048720u
@@ -2596,13 +2612,13 @@
 #define PSX_FN_FramePeriodSet 0x800488D4u
 #define func_800488D4 FramePeriodSet  /* alias */
 
-/* guessed: 34 instructions; reads a0, a1, a2, a3; 1 loop(s); stores a1+0x0, a1+0xE, a1+0x16 */
-#define PSX_FN_E_80048940 0x80048940u
-#define func_80048940 E_80048940  /* alias */
+/* guessed: (src, dst, bytes, mode) word copy of bytes / 4 words; mode 1 adds 64 to the half at dst +22, mode 2 adds 64 to dst +14 and sets bits 5-6 of dst +22 to 2; callers RectFill 0x80051634 (24 bytes, mode 0) and the SDK primitive code 0x8004B0D8..; field meaning (clut / tpage) assumed from a quad layout */
+#define PSX_FN_PrimTemplateCopy 0x80048940u
+#define func_80048940 PrimTemplateCopy  /* alias */
 
-/* guessed: 27 instructions; reads a0, a1, a2; stores a0+0x0, a0+0x1, a0+0x2, a1+0x0, a1+0x1, a1+0x2 */
-#define PSX_FN_E_800489E8 0x800489E8u
-#define func_800489E8 E_800489E8  /* alias */
+/* guessed: (rgb*, out*, k) rgb[i] = rgb[i] x k >> 7 for 3 bytes and out[0..2] = k x k >> 7; callers RectFill 0x8005164C (k = mode byte 1..127) and the SDK primitive code 0x8004B0F0..; role in each caller not decided */
+#define PSX_FN_ColourScale7 0x800489E8u
+#define func_800489E8 ColourScale7  /* alias */
 
 /* guessed: 8 instructions; reads a0, a1 */
 #define PSX_FN_E_80048A54 0x80048A54u
@@ -3396,9 +3412,9 @@
 #define PSX_FN_State9Exit 0x80086798u
 #define func_80086798 State9Exit  /* alias */
 
-/* guessed: 90 instructions; reads a0; calls PolyTrigger x2; stores a0+0x308=96, a0+0x309=96, a0+0x30A=96 */
-#define PSX_FN_G_80086828 0x80086828u
-#define func_80086828 G_80086828  /* alias */
+/* guessed: (racer) eases the three tint bytes +0x308..+0x30A (colour bytes of the part record at +0x2EC used by the sprite node +0x30C, probably the blob shadow (?)): target 0 without floor block +0x1F0, +0x318 > 0x7FFFFF, trigger byte +0x374 == 6 or floor polygon trigger 3 / 6; 48 in state 1; else 96 - |+0x318 x 96 / 2048|; step = delta / 8 (state 1) or / 4, clamp 0..96; caller RacerCollide 0x8008C874 */
+#define PSX_FN_RacerShadowTintUpdate 0x80086828u
+#define func_80086828 RacerShadowTintUpdate  /* alias */
 
 /* confirmed: draws a player wins as +0x4D pips (0x80051738, widths table 0x80088610 by wins needed); sets 0x800884BA when +0x4D equals the wins needed */
 #define PSX_FN_TournselWinsPipsDraw 0x800868E8u
@@ -4280,9 +4296,9 @@
 #define PSX_FN_TrackselPictureDecode 0x8008BE70u
 #define func_8008BE70 TrackselPictureDecode  /* alias */
 
-/* guessed: 83 instructions; reads a0; calls VecScale(a0=&0x800786B4), FeatureOn(a0=10), FixMul(a1=2560), 0x80062C94(a3=40,a0=&0x8008746C); reads 0x80063334, race settings*, 0x800786F0; writes 0x80078664, 0x80078668, 0x8007866C, 0x80078670, 0x80078674, 0x80078678, 0x8007867C, 0x80078680 ... */
-#define PSX_FN_G_8008BE7C 0x8008BE7Cu
-#define func_8008BE7C G_8008BE7C  /* alias */
+/* confirmed: (pos*, vel*) fills the scratch collision block 0x800786E4 (position x 32, velocity block +80 = VecScale(vel, 0x19A41), radius +104 = FixMul(race settings +0x50, 2560 or 5120 with FeatureOn(10)), flags cleared) and runs RacerVsVolumes(block, 40) on the private stack; returns contact kind (+140) != 0; no caller (PowerUp2EffectUpdate 0x800AF26C-0x800AF354 inlines the same set-up) */
+#define PSX_FN_WorldSphereProbe 0x8008BE7Cu
+#define func_8008BE7C WorldSphereProbe  /* alias */
 
 /* confirmed: NO on the save prompt: next list entry, or MAIN MENU at list end (memcard.md) */
 #define PSX_FN_CardSavePromptNo 0x8008BE84u
@@ -4416,7 +4432,7 @@
 #define PSX_FN_TimeTrialRecordPanelDraw 0x8008D1FCu
 #define func_8008D1FC TimeTrialRecordPanelDraw  /* alias */
 
-/* guessed: motion segment against a box (s16 min/max) grown by an extent; used for volume types 4 and 5 */
+/* confirmed: (pos*, move*, box*, ext*) swept point against an axis-aligned box (s16 min +0..+4, max +8..+12, any order) grown by |ext|; returns 0 when the end point is not strictly inside; else pos += move and by the entry face (smallest signed distance, jump table 0x80084BD0): pos on the face -4 / +4 and move component := -0.5 x |move| (returns 1), or when the ext component of that axis is negative and dominant pos 8 inside and factor 409 (returns 2 = floor); callers RacerVsVolumes volume types 4 and 5 */
 #define PSX_FN_SegmentVsBox 0x8008D2BCu
 #define func_8008D2BC SegmentVsBox  /* alias */
 
@@ -4460,13 +4476,21 @@
 #define PSX_FN_ProgressBoardDraw 0x8008D980u
 #define func_8008D980 ProgressBoardDraw  /* alias */
 
-/* guessed: 14 instructions; reads a0, a1; calls 0x80062C94(a0=&0x8008746C); reads 0x80063334 */
-#define PSX_FN_G_8008DB34 0x8008DB34u
-#define func_8008DB34 G_8008DB34  /* alias */
+/* confirmed: (block, ticks s16) RacerVsVolumes(block, ticks) through the private-stack trampoline 0x80062C94 (stack [0x80063334] = 0x800C1B60); caller PowerUp2EffectUpdate 0x800AF368 (projectile block 0x800786E4) */
+#define PSX_FN_RacerVsVolumesRun 0x8008DB34u
+#define func_8008DB34 RacerVsVolumesRun  /* alias */
+
+/* confirmed: (out*, pos*, locoState) ground lookup under a point: scratch block at pos x 32 (z raised by 1280 in state 1), RacerVsVolumes(block, -1) = probe mode, out = settled position / 32, then FloorCellInBlock on the floor block found, else FloorFind; returns the floor cell; callers RacerPlaceOnTrack 0x800A3290 / 0x800A32F0, State20Enter 0x800B0958, CameraZoneAimBlend 0x80096CA4 */
+#define PSX_FN_GroundCellProbe 0x8008DB6Cu
+#define func_8008DB6C GroundCellProbe  /* alias */
 
 /* confirmed: item draw of 1P PROGRESS: MODE : %s (VS / CHALLENGE / TIME-TRIAL, ids 2 / 4 / 5 table 0x80084C2C), marks for 32 circuits with ProgressAnyCharacter(profile, circuit, mode), mode argument from table 0x80084C20 {2, 0, 3} */
 #define PSX_FN_ProgressRowDraw 0x8008DB84u
 #define func_8008DB84 ProgressRowDraw  /* alias */
+
+/* guessed: (reset, font) vertical text roll (credits (?)): line pointer table 0x800BD8A8 (125 entries, a one-character line = blank, not drawn), y at 0x800BDA98 reset to screen height - 1, each visible line DrawText centred at width / 2 with step line height + 2, scroll -1 per 10 ms of ClockNow(2); returns 1 when nothing was drawn; caller RaceDraw 0x800A4378 inside the block gated by state +8 bit 23 (30 minutes of menu time) */
+#define PSX_FN_TextRollDraw 0x8008DCD8u
+#define func_8008DCD8 TextRollDraw  /* alias */
 
 /* confirmed: builds screen res 25 1P PROGRESS (choice of 3, back row), handle 0x8008E2A4 */
 #define PSX_FN_ProgressScreenBuild 0x8008DE64u
@@ -4612,7 +4636,7 @@
 #define PSX_FN_MdecVlcTableBuild 0x8008F748u
 #define func_8008F748 MdecVlcTableBuild  /* alias */
 
-/* guessed: called by RacerTurn 0x8008F748 in the stick-steer mode when the heading error is 0 and the stick is centred: if +0x320 bit 16 is set it snaps heading +0x13E to the direction of the racing-line segment between nodes +0xD0 and +0xD8 (or its reverse) when within 30 times the max turn per frame (?) */
+/* confirmed: (racer) needs +0x320 bit 16 (not steering), nodes +0xD0 and +0xD8 set, node +6 != 0 and racer within 512 units of the line: yaw of node(+0xD0) - node(+0xD8) into +0xEC; heading +0x13E := that yaw or its reverse when within 30 x the turn per frame (angles wrapped by 0x80062CD0); caller RacerTurn 0x8008F748 */
 #define PSX_FN_RacerHeadingSnapToLine 0x8008F7D0u
 #define func_8008F7D0 RacerHeadingSnapToLine  /* alias */
 

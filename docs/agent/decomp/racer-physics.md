@@ -383,3 +383,63 @@ a returned floor distance below -57 clears +0x31C bit 3 (0x800940EC-0x80094108; 
 8. `RacerHeadingSnapToLine` conditions beyond the call site; the second node +0xD8 meaning.
 9. `RacerAnimUpdate`: 722 instructions, only the structure and the speed / knock / jump branches were read.
 10. `E_80039650`'s player record field +0x3C (control scheme) values 0/1/2 and the +0x3B2 +2048 case.
+
+## Batch 73
+
+The eight GAME.BIN leftovers of batch 71 (0x80086828, 0x8008BE7C, 0x8008D2BC, 0x8008DB34, 0x8008DB6C, 0x8008DCD8, 0x8008F7D0, 0x80086580), read in full. Seven are `understood`; **0x80086580 is not a function** but the body half of `HudChallenge` (73.P5).
+Rows in `rows.py` of the batch (not applied; the EXE part is in `exe-sweep.md` batch 73), every pc a start of `g.starts('GAME.BIN')`. No game data is quoted.
+
+### 73.P1 Results
+
+| Address | Name | | Role (proof) |
+|---|---|---|---|
+| 0x80086828 | `RacerShadowTintUpdate` | U | called by `RacerCollide` at 0x8008C874 (when the racer is not in the "just placed" branch that writes 96 to the three bytes, 0x8008C860-0x8008C870). Eases racer bytes +0x308, +0x309, +0x30A (all three get the same value, 0..96) toward a target: 0 without a floor block (+0x1F0 == 0) or when +0x318 > 0x7FFFFF (0x80086840-0x80086864); 48 in locomotion state 1 (0x80086870-0x80086880); 0 when the trigger byte +0x374 is 6 (0x80086888-0x80086890) or the floor polygon (+0x1F8) trigger (`PolyTrigger`) is 6 or 3 (0x80086898-0x800868D4); else 96 - abs(+0x318 x 96 / 2048) (0x800868D8-0x8008690C). Step = (target - current) / 8 in state 1, / 4 otherwise, clamped to 0..96 (0x80086910-0x8008696C) |
+| 0x8008BE7C | `WorldSphereProbe` | U | `(pos*, vel*)`: fills the scratch collision block 0x800786E4 like a racer block: position x 32 (0x8008BE9C-0x8008BEC8), velocity +80 = `VecScale(vel, 0x19A41)` (x 25.6), radius +104 = FixMul(race settings +0x50, 2560, or 5120 with `FeatureOn(10)`) (0x8008BECC-0x8008BF08), previous / target positions copied (+12, +24), +36..+76 zeroed, flags +148 cleared (0x8008BF4C-0x8008BFA8); `RacerVsVolumes(block, 40)` through the private-stack trampoline 0x80062C94; returns block +140 (contact kind) != 0. **No caller anywhere** (EXE, overlays, modules); `PowerUp2EffectUpdate` inlines the same set-up (0x800AF26C-0x800AF354) with radius 0 |
+| 0x8008D2BC | `SegmentVsBox` | U | 73.P2 |
+| 0x8008DB34 | `RacerVsVolumesRun` | U | `(block, ticks s16)`: `0x80062C94(RacerVsVolumes, [0x80063334], block, ticks)`; caller `PowerUp2EffectUpdate` 0x800AF368 with the block 0x800786E4 and the elapsed time since the last call |
+| 0x8008DB6C | `GroundCellProbe` | U | `(out*, pos*, locoState)`: stack block with position = pos x 32 (0x8008DB98-0x8008DBF4), `RacerVsVolumes(block, -1)` (the -1 selects probe mode: block field 404 := 0x7FFFFFFF at 0x800874D4); state 1 raises the probe by 40960 (1280 units, 0x8008DC1C-0x8008DC34); out = settled position >> 5; then `FloorCellInBlock(floor block +108, pos, 0)` and, when that finds nothing, `FloorFind(pos, 0, 0, 0)`; returns the floor cell. Callers `RacerPlaceOnTrack` 0x800A3290 and 0x800A32F0, `State20Enter` 0x800B0958, `CameraZoneAimBlend` 0x80096CA4 (out 0, state from racer +380) |
+| 0x8008DCD8 | `TextRollDraw` | U | 73.P3 |
+| 0x8008F7D0 | `RacerHeadingSnapToLine` | U | 73.P4 |
+| 0x80086580 | body of `HudChallenge` | - | 73.P5 |
+
+### 73.P2 `SegmentVsBox(pos*, move*, box*, ext*)` (volume types 4 and 5 of `RacerVsVolumes`, callers 0x80088C84, 0x80089E48, 0x8008A034)
+
+* Box: s16 min at +0..+4 and max at +8..+12 in either order (the compares at 0x8008D2D8 / 0x8008D358 / 0x8008D3D4 swap them); each axis is grown by the absolute value of the 4th argument component (a signed vector). The end point q = pos + move must lie strictly
+  inside the grown box on all three axes (0x8008D450-0x8008D4C8) else the function returns 0 and changes nothing.
+* The entry face is the smallest signed distance of the **start** point (pos before the move): x low (1), x high (2), y low (3), y high (4), z low (5), z high (6) (0x8008D4D0-0x8008D544). pos then becomes pos + move (0x8008D548-0x8008D574) and the jump table 0x80084BD0 (6 words) picks the face code.
+* Per face (x low shown, the others are the same code on another axis and side): if the extent component of that axis is negative **and** its magnitude is larger than both others (0x8008D5A0-0x8008D628), pos.axis = face + 8 (inside, high faces -8), the move component is reflected with factor 409 (0.1) and the result is 2; otherwise
+  pos.axis = face - 4 (outside, high faces + 4), the move component is replaced by -FixMul(abs(component), 2048) (restitution 0.5, `FixMul` 0x80019CC0) and the result is 1 (0x8008D654-0x8008D684).
+* Use: `RacerVsVolumes` rotates the extent into the box frame (0x80088C48-0x80088C74); the third caller passes z = -(radius / 2) (block +104 / 2, 0x8008A000-0x8008A030). A result 2 sets the contact normal (0, 0, -4096) (block +112, +124, +128, +132) and flag bit 1 of block +148 (on a floor) at 0x80088D4C-0x80088D78 = **a floor contact from the top face**; result 1 stores contact kind 1 (wall) in block +140 (0x80088D7C; where its normal comes from was not followed). This is the box part of the step-up / slide rule left open in section 7 item 5.
+
+### 73.P3 `TextRollDraw(reset, font)` 0x8008DCD8 and state +8 bit 23
+
+`RaceDraw` calls it every frame at 0x800A4378, inside the block gated by **state +8 bit 23** (set by the FRONTEND menu clock after 1 799 999 ms = 30 minutes of menu time, `intro-script.md` 3.1; this answers its open question 3). The same block draws a 24-pixel bar at
+the bottom of the screen (`RectFill`, 0x800A4310-0x800A4360). (Just before the gate, 0x800A4224-0x800A42F4, `RaceDraw` also draws two sprites and a text 172 for 500 ms of every second, clock test at 0x800A4298; that part is not under the bit 23 test and was not read further.) The roll: the pointer table 0x800BD8A8 (125 entries, ending at the first pointer outside the image;
+a one-character line (a caret) is not drawn and acts as a blank line); y position u16 0x800BDA98 is reset to the screen height - 1 (word 0x8007925A) when `reset` is not 0 (the byte 0x800BE450 is 1 in the image, cleared after the call at 0x800A4380, and nothing else
+writes it); every call draws the lines that are inside the screen (y < height and y > -step) with `DrawText` (centred on width / 2, flags 18, colour word 0x80068B28), step = line height (`0x80054178` on a 3-character string at 0x800851E0) + 2; then, when `ClockNow(2)` is not 0, y -= (ClockNow(0) - last) / 10 (multiplier 0x66666667 at 0x8008DE74), with
+y -= 1 when `last` is 0, and `last` (0x800BDA9C) = ClockNow(0). It returns 1 when no line was drawn and 0 otherwise. The look of the lines (names) suggests a **credits roll (?)**, an Easter-egg-like reward for leaving the game on the menu for half an hour; no text is quoted here.
+
+### 73.P4 `RacerHeadingSnapToLine(racer)` 0x8008F7D0 (answers open question 8 of section 7)
+
+Conditions, in code order: halfword +0x322 bit 0 (= +0x320 bit 16, "not steering", 0x8008F7F8-0x8008F804); line nodes +0xD0 (current / aimed) and +0xD8 both different from -1 (0x8008F80C-0x8008F814), `NodeGet` of both (0x8008F81C-0x8008F82C) and the halfword +6 of the first node not 0 (0x8008F834);
+the line yaw `Atan2(dx, dy)` of node(+0xD0) - node(+0xD8) is stored in +0xEC (0x8008F85C-0x8008F870), so **+0xD8 is the other end of the segment** (the node the racer came from (?)). The unit normal (dy, -dx, 0) is built (0x8008F874-0x8008F884) and the racer position (+0x184.. >> 5) is projected on it;
+`|n . (node(+0xD8) - position)| > 0x1FFFFF` (512 units in 4.12 dot units) returns without change (0x8008F90C-0x8008F948). The allowance is 30 x the turn per frame: (+0x13C x byte 0x80079278 / 16) / 10 x 30 (0x8008F94C-0x8008F9BC). `0x80062CD0` wraps both angles to 12 bits and moves the first within 2048 of the second. If `|yaw - heading +0x13E|` is below the allowance the heading is set to the line yaw (0x8008F9C0-0x8008F9CC), else the reversed yaw (+2048) is tried with the
+same test (0x8008F9D4-0x8008FA10). Caller `RacerTurn` 0x8008F748 (stick-steer mode, heading error 0 and the stick centred).
+
+### 73.P5 `0x80086580` is the body of `HudChallenge`
+
+`HudChallenge` 0x80086570 has a four-word entry (`lui`, `lh -28072`, `nop`, `mult a1, v0` at 0x80086570-0x8008657C) that falls into the frame setup at 0x80086580; the `mflo` at 0x800865A8 reads that multiplication. The body calls `HudLapCounter`, `HudRaceTime`, `HudRankRow` for each rank and `HudRacerPanel`
+(batch 71 rows already describe `HudChallenge`). The symbol `G_80086580` should be removed or merged (same pattern as 0x80029890 / 0x800298A0): 0x80086580 is not a function start.
+
+### 73.P6 Other answers
+
+* Section 7 item 6 (`G_80086828`): **+0x318 is the plane distance of the contact** (collision result +168, copied by `RacerCollide` at 0x8008C774-0x8008C780 together with the contact point +156..+164 that becomes the translation of the sprite node, 0x8008C75C-0x8008C76C). The three bytes are colour bytes of the part record at +0x2EC used by the
+  sprite node +0x30C made in `RacerCreateFromDescriptor` (`exe-sweep.md` batch 73.8): the node sits on the floor contact and fades with the height, so the sprite is probably the **blob shadow (?)** of the racer; the target is 0 on trigger 6 / 3 floors (no shadow there) and the fade ends at a plane distance of 2048.
+* `RacerVsVolumes` second argument: `ticks` s16; 40 = one logic frame; -1 (0xFFFF) = probe mode (block field 404 = 0x7FFFFFFF and flag byte 408 = 1, 0x800874B4-0x800874DC), used by `GroundCellProbe`.
+* The private-stack trampoline 0x80062C94 (`sw sp,0x2C90(at)`, `sp := a1`, `a0 := a2`, `jalr a0 old`, `a1 := a3`) is the way `RacerVsVolumes` (464-byte frame) is called by all of these.
+
+### 73.P7 Final list of what stays not understood (GAME.BIN physics)
+
+* Nothing of the eight remains `described`; 0x80086580 is a body half, not a function.
+* Unproven inferences: the sprite node +0x30C being a shadow; the roll being credits; the writer of the roll reset byte 0x800BE450 (none found); who would call `WorldSphereProbe` (no caller anywhere).
+* Still open from section 7: items 1 to 5 and 7, 9, 10 (not touched here).
