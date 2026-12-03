@@ -819,3 +819,113 @@ the first colour tween is idle, stage 1 ends the particle when it is idle.
 3. What writes the byte table 0x800657EC; whether any code reads the CD task field +12 (0x8006566C).
 4. The meaning of racer +0x31C bit 2 (on-screen flag per `RacerScreenPositionUpdate`, "racer-vs-racer checks" per racer-struct.md): readers
    `0x80035xxx` collision code were not rechecked.
+
+
+## Batch 70
+
+Third pass over the EXE starts below 0x80049000 that are not `understood`. The list was regenerated with `g.starts`, `g.syms`,
+`real_starts` and a check for entries with a few instructions before the frame: **217 starts** (122 named `described`, 3 `named`,
+9 unnamed real starts, 6 body halves found by the tool, 77 fragments or data). Reading them showed that 95 of the 217 are not
+functions: the 77 fragments / data, 8 body halves (`0x80023998` `SwayApplyBody`, `0x80028798`, `0x8002A4B8`, `0x800361FC`, `0x80038968`, `0x80039784`,
+and two the tool does not pair: `0x80046638` is the body of `MusicVolumeSet` 0x80046624, 5 words before its frame, and `0x800298A0` is the body of the
+entry `0x80029890`, 4 words before its frame), 5 jump-table cases (`0x8002CCA0`, `0x8002CCAC`, `0x8002CCB8`, `0x8002CCC4` are the cases
+of `UiColourGet`, table 0x80063674; `0x8002C3F4` from batch 68) and 5 fragments with a name (`0x8001B1B0`, `0x800334C8` use registers
+nobody sets, `0x80048A54`, `0x80048AE8` are the tails of the compiler division-by-zero trap, `0x80042FF0` is a branch target). The **real
+total is therefore 122 functions**; this batch proposes **67 rows** (`rows.py` of the batch, not applied): 58 `understood`, 9 `described`,
+every pc checked with `g.starts`. 55 real functions are left (list in 70.5). Existing placeholder names `E_xxxxxxxx` are replaced by real
+names when the role is proven; one existing name is wrong (`ResultsInit` 0x800211B4 is the update word of a state row).
+
+### 70.1 Racer +0x31C bit 2 is the "on screen" flag (answer to open question 4 of batch 68)
+
+* **Writers** (every `lw` / `sw` of +796 in the EXE and all overlays was scanned, plus every constant `-5` / 0xFFFB mask): only
+  `RacerScreenPositionUpdate` 0x80038C64 clears (0x80038CD4-0x80038CE8, `and` with -5) and sets (0x80038D28-0x80038D2C, `ori 4`) it; the only other
+  way to change it is the 12-byte zeroing of `RacerFlagsClear` 0x80038750 (called by `RacerCreateFromDescriptor` and `RacerPlaceOnTrack`).
+* The projection is run for **every racer** (count = state +4 bits 9-12, not the human count) by `FrameModelsUpdate(1)` 0x800271F0
+  (call at 0x80027248; callers RaceFrameUpdate, PRERACE scenes) and by `RacersScreenPositionsUpdate` 0x80027374 (call at 0x800273CC, caller
+  `RaceViewCamera` 0x80096F40 / 0x80096FD0). The bit is true when the racer centre is inside the screen rectangle (words 0x80079258 / 0x8007925A).
+* **It is not a human flag** (a human has +0x31C bit 0 clear, bit 0 set = AI) **and not a collision switch.** Readers use it as a
+  "visible, so spend effort on it" gate:
+
+| Reader | Address | Use |
+|---|---|---|
+| `EffectFollowOwner` anchors 0x40 / 0x50 | 0x80030008, 0x80030054 | on screen: `RacerPartPositionGet(part 1 / 2)`, else the plain position +0x19C |
+| `AiHintsUpdate` | 0x80033B98 (needs bit 0 AI, a non-zero hint pointer in 0x80076630, then bit 2) | AI hints only run for an AI racer that is on screen |
+| `RacerRingSpritesDraw` | 0x80038364 | PYRA sparks only when on screen |
+| `RacerNearbyRacers` | 0x8008E5F4 (the AI) and 0x8008E648 (each other racer) | the AI hop / reaction checks only look at racers that are on screen too |
+| `AiCatchUpFactor` | 0x8008E908 | an on-screen AI farther than half a lap from racer 0 gets factor 4096 (no catch-up) |
+| `RacersCollidePairs` | 0x8008D018 | the hit effect `0x800AB9A4` only for an on-screen racer (collisions.md cites 0x8008D160) |
+| `HudTargetMarkers` | 0x800B67FC, 0x800B6BA8 | corner brackets only for an on-screen target |
+| effect starts and draws | `RacerTrailEmitterAttach` 0x80092150, `FallEffectStart` 0x80093B84, `Effect36Draw` 0x800954C0-0x80095880 (7 tests), `DustEffectStart` 0x800A5990, `StunEffectStart` 0x800A70C0, `StunEffectUpdate` 0x800A7270, `FallEffect13Start` 0x800A85C8, `ShrinkEffectDraw` 0x800AD7F8, `ConfuseEffectDraw` 0x800AFDEC, `G_800B6530` 0x800B6584 | tests of the bit (what each does with it was not read, except dust: part 9 / 12 when set, per particles.md) |
+
+* `racer-struct.md` ("racer-vs-racer checks on") and `ai.md` section 3 ("racer-vs-racer checks on") are wrong: read "on screen".
+  `RacersCollidePairs` itself skips pairs on +0x31C bits 23 and 18 (collisions.md), never on bit 2. Split screen: the projection uses
+  `CameraMatrixSet(0)` and the full screen size, so the bit means "visible in the main view" (what it means for the second camera was not checked).
+
+### 70.2 The "left" list of batch 68
+
+* **`0x80037774` `RacerForkChoose(racer)`** returns 0 / 1 = the next node taken at a racing-line fork: with `NodeGet(racer +0xD0)` it reads the
+  two next nodes (node +8 / +10), the distances from the x32 position (+0x184..+0x18C >> 5) to both and the node costs (+12). A human takes the
+  smaller `distance + cost`; an AI weights the two distances by node +16 / +18 and draws with the probability of
+  **`0x80037680` `ForkChoiceProbability(a, b)` = 1 / (1 + 2^(10 (a - b)))** (4.12, table 0x80063DB8 = 2^(i/32) x 4096) against `BiosRand`
+  (0x800378CC-0x800378F8). Callers: `0x80036580` `RacerRacingLineReset(slot)` (at 0x8003665C; callers RacerPlaceAtMarker, State20Enter) and
+  `0x800396D8` `RacerRacingLineAdvance(racer)` (at 0x8003971C; caller RacerTrackNodeUpdate). Open: ForkChoose reads node +0xD0, which Reset leaves at -1.
+* **`0x8003689C` `RacerCountdownRev`** (a "gauge" in batch 68): for a human racer the speed +0x120 is ramped by +0x130 up to +0x114 while the
+  throttle is on (pad action 2, negative action 3, or an analog stick within +-226 of the racer heading) and decays by 1/4 of +0x130 otherwise; it runs from
+  `State4to6Enter` (0x8009BF1C), and the start-boost code reads that speed to flag a false start.
+* **`0x80038064` `SparkPoolUpdate`** is the pool of 12 sparks (20-byte records at 0x80078574: x, y +-30, z, spin, colour word 0x8200A0C0, life 40,
+  fall speed 4-27); **the drawing side is `RacerRingSpritesDraw` 0x800382F4** (reads the pool at 0x800384F4 and calls `SpriteDraw3D` 12 times). It only shows for
+  **character 5 (PYRA)**: racer byte +0x334 is the character, so `drawing.md` item 3 ("locomotion state 5") is wrong. Gate: on screen
+  (+0x31C bit 2) and shown (+0x324 bit 0). Called through `RacerEffectsDraw` 0x8003977C (skipped when byte 0x80068B1C is not 0).
+* **`0x80036BE8` `RacerPaletteTint(racer, rgb555, mode)`**: for each of the racer palettes (count bits 16-19 of the character word +0x238,
+  skip mask bits 20+) copies the saved 16 colours, applies the mode per colour (0 and > 6 flat colour, 1 add, 2 subtract, 3 add clamped to 31, 4 subtract
+  clamped to 0, 5 shift left, 6 shift right; jump table 0x80063D64; 0 and the STP bit are kept) and uploads it (LoadImage 0x8004DE84, DrawSync). So
+  the race uses are a darkening: (5285 = 5/5/5, mode 4) = subtract 5 per channel (countdown fade), (35939 = 3/3/3, mode 6) = shift right by 3.
+* `SheetDrawCells` 0x8001CFB4 / `SheetDrawSimple` 0x8001E0E0: structure read at the GTE ops (RTPT, NCLIP, RTPS, AVSZ4, reject mask 0xF3008600, tag
+  length 12): they emit the visible cells of a ground sheet as GT4-sized packets. Per-cell data stays undecoded, so both remain `described`.
+* **Text and results helpers 0x800461E0..0x80046638 are the SPU voice helpers**, not text: `SoundVoiceFadeSet(owner, voice, fade)` (byte +2
+  fade x sound option byte 0x80078EF1 x +8 / +0xA volumes / 2560), `SoundVoiceVolumeSet` (both volumes, clears the positional flag; caller OptionMusicVolume),
+  `SoundVoiceMute` (volume 0, flag 0x20); `0x80046638` is the body of `MusicVolumeSet`. 0x80047A18..0x80048AE8 are mostly SDK-side leaf
+  helpers (division trap stubs, a colour scale, a packet word copy): not promoted.
+* `0x8003A92C`, `0x800482C4`, `ShapePushOut`, `0x8002054C`, the matrix helpers: not read this time (70.5).
+
+### 70.3 Other findings
+
+* **Character loading**: `0x80034418` `CharacterModelsBuild` (PRERACE state 0) walks the 12-bit mask `state +0x1A4`, unpacks each character file
+  (`MngUnpack`), sizes the model parts, allocates one heap block, calls `0x800341D0` `CharacterModelBuild` per character (parts, palette word +0x238) and builds
+  the ride-on vehicle model. **`0x8002F0A8` `RaceCharacterMaskBuild`** is what fills that mask (bit per record +0x24) and the count in state +8 bits 8-11; this
+  answers `charsel.md` ("state +0x1A4 not found as a character store"): it is. `0x8002F774` `CircuitVehicleSelector` (vehicle word table 0x8006805C by the
+  circuit flag nibble) feeds the vehicle part.
+* **Circuit table accessors**: `CircuitIndexRemap` 0x8002FC28 and `CircuitDisplayName` 0x8002FD28 (circuit 3 switches to the string at 0x80063B44, the
+  second spelling of the name, when the language word 0x80065DB0 is 1).
+* **Hit-area object** of the blast wave (descriptor 0x800681A0): `HitAreaCreate` 0x80033058, update `HitAreaUpdate` 0x8003313C (follows an anchor,
+  flags bits 11-12 = mode), `HitAreaEnd` 0x80033294 (bit 10), empty slot 0x8003328C.
+* **State rows**: `0x800211B4` / `0x800211E8` are the update and draw words of the row 0x80068948 (`ResultsUpdate` then `RaceUpdate`, `ResultsDraw` then `RaceDraw`).
+* **Rank sort** `RacersRankSort` 0x80044A18 (sort of the racer indices, rank written to +0x258); race camera target `RaceViewRacerSet` 0x80038D44 (word 0x800682EC).
+* **Menu backdrop**: four of the five kind updaters read (`BackdropKindTurnA` / `TurnB` / `Damp` / `Jitter`); `BackdropKindBounce` 0x8003B490 not read.
+  `MenuBackdropSheetCopy` 0x8003C530 copies the 12 x 28-byte sprite records at 0x800787A0 that `MenuBackdropDraw` indexes; `VramTileUpload` 0x8003C794 is the
+  32 x 32 half-word tile upload of `MungSectorHandler3`.
+* **Sprite3D family** (the packet is built in the 16..56 bytes below the caller stack pointer): `Sprite3DBegin` 0x8002121C, `Sprite3DPoint` 0x800212C8,
+  `Sprite3DColour` 0x80021370 understood; `0x80021464` `Sprite3DEnd` (the packet writer, 186 words) and `0x800213A8` (packs three 3-field words) only described.
+* **Wave motion** `SwayApply` 0x80023990: sine of (phase + x / divisor) times sine of (phase + y / divisor) times amplitudes, added to z, plus a tilt; phases advance once
+  per frame (flag 0x80064F80, cleared by `ObjectsDraw`).
+* Dead code confirmed by a missing caller: `RacerModelZAxis` 0x80039054, `AnimQueueNext`, `ModelKeyBlendIndexed` 0x80024678.
+* Pad: `PadMainModeSet` / `PadMainModeSetIfReady` switch a pad to main mode 2 (blocking and polling forms), `VSyncPadScan` runs `PadsScan` each VSync.
+
+### 70.4 Corrections to earlier text
+
+* `racer-struct.md` and `ai.md`: bit 2 = on screen (70.1). `drawing.md` item 3: character 5, not locomotion state 5. `charsel.md` line about +0x1A4: it is the character mask (70.3).
+* Existing names: `ResultsInit` is the update word of the results state row, not an init; `E_80046638`, `E_8002CCA0`, `E_8002CCAC`, `E_8002CCB8`, `E_8002CCC4`, `E_800298A0`,
+  `E_8002A4B8`, `E_80038968`, `E_80039784`, `SwayApplyBody` are body halves or jump-table cases, not starts (their symbols should be removed or merged).
+
+### 70.5 Left and open
+
+* 55 real functions left, mostly not read: `MatrixMul2`, `MatrixMul3`, `MatrixMul`, `0x8001AFA4` (dead BSP / matrix code), `LightRowsSet`, `LightMatrixMul`, `LightMatrixMulKeep`,
+  `0x800213A8`, `0x80024238`, `0x80024260`, `NodePoolFreeCount`, `0x80027D6C`, `0x80027FB4`, `0x800283F4`, `0x80028414`, `0x8002864C`, `0x80029890`, `CdTask4Start`,
+  `CdTaskField12Set`, `PadPortSlotByte`, `0x8002E970`, `0x8002E978`, `0x8002FF0C`, `SphereVsSegment`, `EffectMatrixFromYaw`, `EffectMatrixFromAxes`, `EmitterKind6Hook`,
+  `ShapePushOut` (cases 5-8, 10, 11 still open), `TransitionDraw`, `TransitionStart`, `RacerCreateFromDescriptor`, `RacerSetPositionOffset`, `0x80039404`, `CharEntryTableAt`,
+  `RacerSoundAt` / `RacerSoundAtLow` (not identical: the second passes 84 in the stack slot where the first passes 16 and takes its fourth argument from the stack; priority
+  meaning unchecked), `CharEntry28Ptr`, `ChunkSetCharRecordPtr`, `ChunkSetPtr_800682A4`, `Vec16TweenStart`, `BackdropKindBounce`, `0x8003C8FC`, `ParticleType8Update`, `0x80042A54`, `0x80043014`,
+  `SoundVoicesMuteExcept`, `SoundVoiceSetParam`, `main`, `0x800479DC`, `0x80047A18`, `0x80047B2C`, `OtViewportSet`, `0x80048600`, `0x80048940`, `0x800489E8`.
+* Open: what `FeatureOn(9)` / `FeatureOn(11)` are called in the menu (`RaceSettingsFeatureScale`); the unit of the frame time word 0x80079270 (used as
+  `/ 40` by the sparks and `/ 1000` by `ObjectsDraw`); whether the table `+0x1A8` of `RecordTimesFromProfiles` is the time-trial reference time; what 0x8006535D (directional light count)
+  and 0x80029890 (a per-object light byte lookup through 0x800495F4) do exactly; the reader of the chunk 13 string 0x800761B4; second-camera meaning of +0x31C bit 2.

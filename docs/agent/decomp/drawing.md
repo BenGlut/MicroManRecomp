@@ -75,7 +75,7 @@ PutDispEnv, VSync) are recognised by their code shape (PsyQ), they sit above the
 3. `0x8003977C` ("shadows / effects?") loops over the racers (count = bits 9-12 of the mode word
    0x80065A10) and calls `0x800382F4(racer)` (0x80039794..0x800397E8): a ring of 12 `SpriteDraw3D`
    sprites placed from a table at 0x800783xx (0x800384F4..0x80038574) for a racer in locomotion
-   state 5 with racer +0x31C bit 2 and +0x324 bit 0 (0x80038354..0x80038388). It is not a shadow. No
+   character 5 (PYRA: racer byte +0x334 = 5, corrected in batch 70) with racer +0x31C bit 2 (on screen) and +0x324 bit 0 (0x80038354..0x80038388). It is not a shadow. No
    shadow or ground-blob function was found (open).
 4. `0x80099CDC` "2D overlay: 0x8001B2B4 -> 0x80048D48/FAC": `SpriteDraw3D` 0x8001B2B4 projects a
    **world position** (RTPS at 0x8001B38C), it is a 3-D billboard, not a 2D overlay (`NodeDraw`

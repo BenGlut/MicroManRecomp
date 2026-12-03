@@ -146,7 +146,7 @@ ids 0-67) and links it to the racer (+0x2AC holds the attack's effect object).
 Each chosen racer is marked in its own item word +0x2A0 bits 28-29: 2 for a locked target,
 1 for an area target (not overwriting a 2); the attacker counts them in +0x29C bits 8-11
 (locked) and 12-15. Readers of those bits: 0x800B6580 plays sound 22 (warning) when a human
-racer (+0x31C bit 2) is targeted, and the function around 0x800B67E8 uses the target's
+racer that is on screen (+0x31C bit 2; batch 70: the on-screen flag, not a human flag) is targeted, and the function around 0x800B67E8 uses the target's
 screen position (+0x328 / +0x32A) for each marked racer: the lock-on marker of the HUD (?).
 
 Not found yet: what an attack does to each target (slow-down, spin, shrink...). It is not in
