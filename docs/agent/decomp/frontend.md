@@ -148,3 +148,28 @@ screens are described in `menus-save.md`. New here: the load step in the update 
 - Whether +0x39F is vibration or the voice option (two names for one byte).
 - Mapping of widget items 21, 22 (AUTO JUMP, POWER UPS) to +0x39C bits 9, 10, and what feature
   bit 3 (MOTION BLUR), 4, 5 do in the race (consumers not searched).
+
+## Batch 46 additions: menu tree and corrections
+
+Details and proofs: `intro-script.md` (sections 3, 7, 8). Short version:
+
+- **The menu tree is code, not FE.MNG data.** FE.MNG only holds 89 sprite rects, the font glyph map and 9 sounds.
+  Every screen is a 1104-byte object built by `FrontendBuildScreens` `0x80085394` (called once by `FrontendEnter`
+  `0x80086D4C`) with the EXE calls `MenuScreenCreate` `0x800609A8`, `MenuAdd*` `0x80060B40..0x80061410`,
+  `MenuItemSetup` `0x80062390` (id, draw callback +24, confirm callback +28), `MenuSetParent` `0x800625F0`.
+  Layouts: `intro-script.md` 7.1 / 7.2. The title text index is the resource id.
+- **Correction of section 1.** The handle table above is shifted by one screen: the handle store sits in the delay slot of
+  the next call. Corrected: `0x8008E288` MAIN MENU (res 1, the screen the demo timer and the card prompts return to),
+  `0x8008E264` OPTIONS (6), `0x8008E2BC` GRAPHICS OPTIONS (7), `0x8008E268` SOUND OPTIONS (8), `0x8008E26C` POSITION SCREEN (12),
+  `0x8008E270` GAME OPTIONS (16), `0x8008E2C4` SECRET OPTIONS (17, as before), `0x8008E274` VIBRATION (77), `0x8008E2B0` /
+  `0x8008E2AC` PLAYER STATS list / hub (18), `0x8008E2A0` LOAD GAME (232), `0x8008E2C0` / `0x8008E2B8` / `0x8008E28C` /
+  `0x8008E290` the card prompts (35 / 242 / 105 / 104), `0x8008E278` SELECT LANGUAGE (217). `0x8008E2A0` is **not** the main menu.
+- **Tree:** MAIN MENU: CHALLENGE (4), TIME-TRIAL (5), VS (2), VS TEAMS (3) -> `FrontendStartMode`; OPTIONS (6); MEMOIRS (7, overlay);
+  LOAD GAME (8). OPTIONS: GRAPHICS (13) > POSITION SCREEN (18) + WIDESCREEN (19); SOUND (14); VIBRATION (12, hidden at build);
+  GAME OPTIONS (9); **SECRET OPTIONS (10)**; PLAYER STATS (11) > profile list > hub > 1P PROGRESS / TIME TRIAL RECORDS; LANGUAGE (15);
+  PLAY SHOWREEL (28 -> SCRIPT video 0); OK (61).
+- **SECRET OPTIONS is reached** from MAIN MENU > OPTIONS > item id 10 (`0x80085DE0`), always visible; only its rows are greyed.
+- **Attract demo** (the "bit 23" guess in section 1 is wrong): 30 s without any button **on the MAIN MENU** sets state +8 bit 22
+  and calls `FrontendStartMode` with item id 2 (`0x80087704..0x800877A8`); `RaceSetup` forces CHALLENGE, 4 AI racers, 15 laps and
+  cycles the circuit through `{12, 3, 15, 10}` (EXE `0x80065A08`). Bit 23 is a 30-minute menu-time flag read by `RaceDraw` only.
+  See `intro-script.md` section 3.

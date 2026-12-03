@@ -2184,21 +2184,21 @@
 #define PSX_FN_main 0x800472DCu
 #define func_800472DC main  /* alias */
 
-/* guessed: 56 instructions; calls StateMachineRequest(a3=3,a0=&0x80068A70) x2, 0x8002C0B4(a0=1); reads 0x80068A58, 0x80068A5A, 0x80068A5C; writes 0x80068A59, 0x80068A64 */
-#define PSX_FN_E_800473B0 0x800473B0u
-#define func_800473B0 E_800473B0  /* alias */
+/* confirmed: once the overlay load reports 3 sends the row id (+12 of the overlay row) as an event to the top-level machine 0x80068A70, prio 3 (0x8004744C..0x80047468) */
+#define PSX_FN_OverlayAdvance 0x800473B0u
+#define func_800473B0 OverlayAdvance  /* alias */
 
 /* confirmed: state machine: loads the overlay of the current state, calls its frame function (pointer at 0x80068A6C) each frame */
 #define PSX_FN_GameLoop 0x80047490u
 #define func_80047490 GameLoop  /* alias */
 
-/* guessed: 71 instructions; reads a0, a2, a3; calls 0x8005125C, 0x8004DBD8, 0x800571B0, 0x800571A0, 0x80057190, 0x8002BF70, 0x8002BF70(a2=&0x80068A80); reads 0x80068A38, 0x80068A3C, 0x80068A40, 0x80068A60; writes 0x80068A58, 0x80068A5A, 0x80068A5C, 0x80068A68, 0x80068A6C, 0x80068A90, 0x80068A94, 0x80068A98 */
-#define PSX_FN_E_80047788 0x80047788u
-#define func_80047788 E_80047788  /* alias */
+/* confirmed: (video, ?, returnRow, returnFade): stores 0x80068A98 / 0x80068A90 / 0x80068A94 and requests overlay row 8 SCRIPT (0x80047790..0x80047898) */
+#define PSX_FN_ScriptRequest 0x80047788u
+#define func_80047788 ScriptRequest  /* alias */
 
-/* guessed: 78 instructions; reads a0, a1; calls 0x8005125C, 0x8004DBD8, 0x800571B0, 0x800571A0, 0x80057190, 0x8002BF70, 0x8002BF70(a2=&0x80068A80); reads 0x80068A60; writes 0x80068A58, 0x80068A5A, 0x80068A5C, 0x80068A68, 0x80068A6C */
-#define PSX_FN_E_800478A4 0x800478A4u
-#define func_800478A4 E_800478A4  /* alias */
+/* confirmed: (row, fade, loadFn, kind): queue a switch to overlay-table row (0 INTRO..9 MEMOIRS), sets 0x80068A5C/5A, starts the load (0x800478B8..0x800479B4) */
+#define PSX_FN_OverlayRequest 0x800478A4u
+#define func_800478A4 OverlayRequest  /* alias */
 
 /* guessed: 10 instructions; reads a0; writes 0x80068A64 */
 #define PSX_FN_E_800479DC 0x800479DCu
@@ -2208,9 +2208,9 @@
 #define PSX_FN_E_80047A18 0x80047A18u
 #define func_80047A18 E_80047A18  /* alias */
 
-/* guessed: 25 instructions; reads a0; calls 0x80053540, 0x800478A4(a1=1), 0x80053468, 0x800473B0 */
-#define PSX_FN_E_80047AC8 0x80047AC8u
-#define func_80047AC8 E_80047AC8  /* alias */
+/* confirmed: top-level state 0: first tick OverlayRequest(0=INTRO,1,0,1), then OverlayAdvance once 5000 ms have passed (0x80047AF0, 0x80047B14) */
+#define PSX_FN_BootStateTick 0x80047AC8u
+#define func_80047AC8 BootStateTick  /* alias */
 
 /* guessed: 68 instructions; reads a0; calls 0x8004E794 x2, 0x8004E814 x2; 1 loop(s) */
 #define PSX_FN_E_80047B2C 0x80047B2Cu
@@ -2376,6 +2376,106 @@
 #define PSX_FN_DrawText 0x80053780u
 #define func_80053780 DrawText  /* alias */
 
+/* confirmed: (owner, resId, arg, parent or -1): allocates a 1104-byte screen, +8 bits 0-11 = res id (= title text index), +0x20 = parent, links it in the screen list (0x800609CC..0x80060B14) */
+#define PSX_FN_MenuScreenCreate 0x800609A8u
+#define func_800609A8 MenuScreenCreate  /* alias */
+
+/* confirmed: (screen, ptr, textId, count, defaultValue, flag): item kind 3 whose value 0..count-1 is changed with left/right (volumes 11, language 5, min racers 7, laps 6) */
+#define PSX_FN_MenuAddChoice 0x80060B40u
+#define func_80060B40 MenuAddChoice  /* alias */
+
+/* guessed: same as MenuAddChoice with item kind 5 (only CharselInit calls it) */
+#define PSX_FN_MenuAddChoiceKind5 0x80060D28u
+#define func_80060D28 MenuAddChoiceKind5  /* alias */
+
+/* confirmed: (screen, ptr, textId): kind 2 item with no link (+8 = 0); confirm handled by its callback (menu modes, OK, YES) */
+#define PSX_FN_MenuAddButton 0x80060F10u
+#define func_80060F10 MenuAddButton  /* alias */
+
+/* confirmed: (screen, ptr, textId, value): on/off row, kind 3 + flag bit 22 (STEREO, WIDESCREEN, AUTO JUMP, POWER UPS, secret rows) */
+#define PSX_FN_MenuAddToggle 0x800610ECu
+#define func_800610EC MenuAddToggle  /* alias */
+
+/* confirmed: (screen, ptr, textId): kind 1 item = go to the parent screen on confirm (0x80062100..0x80062110) */
+#define PSX_FN_MenuAddBack 0x800612C0u
+#define func_800612C0 MenuAddBack  /* alias */
+
+/* confirmed: (screen, ptr, textId, targetScreen): kind 2 item with +8 = target screen, followed on confirm (0x80062138..0x80062148) */
+#define PSX_FN_MenuAddLink 0x80061410u
+#define func_80061410 MenuAddLink  /* alias */
+
+/* confirmed: (screen, player, pressed, held): moves the cursor, changes values, calls item confirm +28 then follows kind 1 (parent) / kind 2 (+8) / cancel (parent); returns the next screen or 0 */
+#define PSX_FN_MenuInput 0x8006170Cu
+#define func_8006170C MenuInput  /* alias */
+
+/* confirmed: resolves the title (TextGet(res id)) and each item text pointer (item +0) and trims the allocation (0x80062284..0x80062304); returns the screen pointer */
+#define PSX_FN_MenuFinish 0x8006224Cu
+#define func_8006224C MenuFinish  /* alias */
+
+/* confirmed: unlinks the screen from the list and frees it (0x8006234C, 0x80062370) */
+#define PSX_FN_MenuDestroy 0x8006232Cu
+#define func_8006232C MenuDestroy  /* alias */
+
+/* confirmed: (screen, drawCb, confirmCb, id): on the LAST item sets id (+4 byte), draw callback +24, confirm callback +28 */
+#define PSX_FN_MenuItemSetup 0x80062390u
+#define func_80062390 MenuItemSetup  /* alias */
+
+/* confirmed: screen +0x48 = style table (FRONTEND 0x8008E218: 4 function pointers + colour) */
+#define PSX_FN_MenuSetStyle 0x8006248Cu
+#define func_8006248C MenuSetStyle  /* alias */
+
+/* confirmed: (screen, player, itemIndex): per-player cursor byte screen +0x2C+player if index < item count */
+#define PSX_FN_MenuSetCursor 0x80062494u
+#define func_80062494 MenuSetCursor  /* alias */
+
+/* confirmed: screen +8 bit 17: cursor wraps around at the ends (0x80061A18..0x80061A3C) */
+#define PSX_FN_MenuSetWrap 0x800624D0u
+#define func_800624D0 MenuSetWrap  /* alias */
+
+/* confirmed: screen +8 bit 12: 1 = Up/Down navigation, 0 = Left/Right (0x80061838..0x80061874) */
+#define PSX_FN_MenuSetVertical 0x800624F4u
+#define func_800624F4 MenuSetVertical  /* alias */
+
+/* guessed: (screen, b13, b14, b15, b16) screen +8 bits 13-16: direction input, value change, confirm enabled (bit 15), cancel enabled (bit 16) */
+#define PSX_FN_MenuSetInputFlags 0x80062514u
+#define func_80062514 MenuSetInputFlags  /* alias */
+
+/* confirmed: (screen, parent): screen +0x20 = parent (target of kind 1 items and of cancel) */
+#define PSX_FN_MenuSetParent 0x800625F0u
+#define func_800625F0 MenuSetParent  /* alias */
+
+/* confirmed: (screen, itemId, target): item +8 = target when the item is kind 2 */
+#define PSX_FN_MenuSetItemLink 0x800625F8u
+#define func_800625F8 MenuSetItemLink  /* alias */
+
+/* confirmed: (screen, itemId, mask): item +13 = per-player enabled mask (255 usable, 0 greyed) */
+#define PSX_FN_MenuSetItemEnabled 0x80062694u
+#define func_80062694 MenuSetItemEnabled  /* alias */
+
+/* confirmed: (screen, itemId): index of the item whose +4 byte equals the id, or -1 */
+#define PSX_FN_MenuFindItem 0x80062718u
+#define func_80062718 MenuFindItem  /* alias */
+
+/* confirmed: (screen, cb34, cb38, cb3C, cb40, cb44) stores five screen callbacks at +0x34..+0x44; +0x3C is the per-frame draw prefix (0x80062A30) */
+#define PSX_FN_MenuSetScreenCallbacks 0x800628C8u
+#define func_800628C8 MenuSetScreenCallbacks  /* alias */
+
+/* confirmed: after a language change re-resolves the title and item texts of every screen in the list */
+#define PSX_FN_MenuRefreshTexts 0x80062920u
+#define func_80062920 MenuRefreshTexts  /* alias */
+
+/* confirmed: (screen, player): calls screen +0x3C then every item draw callback +24 with the selected flag (0x80062A30, 0x80062A9C) */
+#define PSX_FN_MenuDraw 0x800629FCu
+#define func_800629FC MenuDraw  /* alias */
+
+/* confirmed: (up, down, left, right, confirm, cancel) pad masks stored at 0x8006FDA0..0x8006FDB4; FRONTEND passes 0x10, 0x40, 0x80, 0x20, 0x4000, 0x1000 */
+#define PSX_FN_MenuSetInputMasks 0x80062AE4u
+#define func_80062AE4 MenuSetInputMasks  /* alias */
+
+/* confirmed: stores a screen as the pending next screen 0x8006FD98 (returned by MenuInput) */
+#define PSX_FN_MenuGoTo 0x80062B20u
+#define func_80062B20 MenuGoTo  /* alias */
+
 /* guessed: non-team modes: gives each human with +0x34 == 0 the first unused number (role of the number later overwritten by RaceSetup (?)) */
 #define PSX_FN_CharselAssignIds 0x80084C20u
 #define func_80084C20 CharselAssignIds  /* alias */
@@ -2408,21 +2508,33 @@
 #define PSX_FN_OptionsToWidgets 0x80084F40u
 #define func_80084F40 OptionsToWidgets  /* alias */
 
+/* guessed: sets frame window (+12, +14) and the destination rect, opens the file with E_8002C408 and waits for the stream; returns 1 if opened */
+#define PSX_FN_StrOpen 0x80084F54u
+#define func_80084F54 StrOpen  /* alias */
+
 /* confirmed: rebuilds 12-byte table 0x8008B5E0: 1 = may be locked; max 5 distinct characters, 8-11 need CharacterOpen, VS TEAMS max 4 per character (0x80085148, 0x8008529C) */
 #define PSX_FN_CharselBuildAvailable 0x8008502Cu
 #define func_8008502C CharselBuildAvailable  /* alias */
 
-/* guessed: 85 instructions; calls 0x80085D5C, 0x80085DD8, 0x80062E68, 0x800855C4, 0x80062F28; 2 loop(s); reads 0x80086210, 0x80086214 */
-#define PSX_FN_IN_80085120 0x80085120u
-#define func_80085120 IN_80085120  /* alias */
+/* confirmed: per-tick: decodes/uploads the next frame; returns 0 when the stream state is 2 or the frame number reaches the last-frame limit (0x800851CC..0x800851E8), else 1 */
+#define PSX_FN_StrTick 0x80085120u
+#define func_80085120 StrTick  /* alias */
 
 /* guessed: 96 instructions; reads a0; calls 0x80055C7C, 0x80056C18(a1=&0x8008E9D0,a2=&0x8008E9CC) x2, 0x80056000(a1=&0x8008E9D0,a2=&0x8008E9CC), 0x800569A8(a1=&0x8008E460,a2=&0x8008E9D8,a3=&0x8008E2FC); reads 0x8008E288, 0x8008E2F8, 0x8008E2FC, 0x8008E9CC; writes 0x8008E284, 0x8008E9C8, 0x8008E9CA, 0x8008F470 */
 #define PSX_FN_FE_80085214 0x80085214u
 #define func_80085214 FE_80085214  /* alias */
 
+/* confirmed: (path, rect*, lastFrame): allocates 3 buffers sized from the rect, sets the MDEC/stream state, calls StrOpen; returns 1 if the STR file opened */
+#define PSX_FN_StrPlay 0x80085274u
+#define func_80085274 StrPlay  /* alias */
+
 /* guessed: 74 instructions; calls 0x80051ED0; 1 loop(s); reads 0x8008B3B8; writes 0x8008B3CC, 0x8008B3CD, 0x8008B3CE, 0x8008B520 */
 #define PSX_FN_CS_800852E0 0x800852E0u
 #define func_800852E0 CS_800852E0  /* alias */
+
+/* confirmed: builds 20 FRONTEND screens (3 more through FE_8008D894/DE64/DFC8) with the Menu* calls, sets the parents and the input masks (0x80086974..0x80086A7C) */
+#define PSX_FN_FrontendBuildScreens 0x80085394u
+#define func_80085394 FrontendBuildScreens  /* alias */
 
 /* guessed: 44 instructions; calls 0x8004DBD8, 0x8004DE84(a0=&0x8009A600), 0x80087CF8; reads 0x8009A5F4, 0x8009A5F8, 0x8009A5FA, 0x8009A5FC, 0x8009A604, 0x8009A606; writes 0x8009A600, 0x8009A602 */
 #define PSX_FN_TN_800853F8 0x800853F8u
@@ -2444,13 +2556,13 @@
 #define PSX_FN_CharselDrawPanelFrame 0x800854D8u
 #define func_800854D8 CharselDrawPanelFrame  /* alias */
 
-/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x8008627C), 0x80052D04(a0=&0x8008627C) */
-#define PSX_FN_IN_8008552C 0x8008552Cu
-#define func_8008552C IN_8008552C  /* alias */
+/* confirmed: frame update: StateMachineInit(0x8008627C, 1 slot) on the first tick, then StateMachineTick; 5 states 0-4 (0x80085534..0x80085564) */
+#define PSX_FN_IntroUpdate 0x8008552Cu
+#define func_8008552C IntroUpdate  /* alias */
 
-/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
-#define PSX_FN_IN_80085578 0x80085578u
-#define func_80085578 IN_80085578  /* alias */
+/* confirmed: StateMachineDrawAll + StateMachineApply on the INTRO machine 0x8008627C (0x8008558C..0x80085598) */
+#define PSX_FN_IntroDraw 0x80085578u
+#define func_80085578 IntroDraw  /* alias */
 
 /* guessed: 2 instructions; reads a0, a1; stores a0+0x2C */
 #define PSX_FN_IN_800855AC 0x800855ACu
@@ -2472,37 +2584,41 @@
 #define PSX_FN_IN_80085604 0x80085604u
 #define func_80085604 IN_80085604  /* alias */
 
-/* guessed: 17 instructions; reads a0, a1; calls 0x8003AE04, StateMachineRequest(a3=4) */
-#define PSX_FN_IN_80085640 0x80085640u
-#define func_80085640 IN_80085640  /* alias */
+/* confirmed: state 0: input state reset E_8003AE04 (?) then event 0 prio 4 -> state 1 */
+#define PSX_FN_IntroState0Tick 0x80085640u
+#define func_80085640 IntroState0Tick  /* alias */
 
-/* guessed: 9 instructions; calls StateMachineRequest(a3=2) */
-#define PSX_FN_IN_80085684 0x80085684u
-#define func_80085684 IN_80085684  /* alias */
+/* confirmed: state 1: empty, event 0 prio 2 -> state 2 */
+#define PSX_FN_IntroState1Tick 0x80085684u
+#define func_80085684 IntroState1Tick  /* alias */
 
-/* guessed: 43 instructions; reads a0, a1; calls 0x80053540, 0x800488D4(a0=1), 0x80085274(a2=215,a0=&0x80084B48,a1=&0x8008628C), 0x80085120, 0x8002CF94(a0=9), StateMachineRequest(a3=3) */
-#define PSX_FN_IN_800856A8 0x800856A8u
-#define func_800856A8 IN_800856A8  /* alias */
+/* confirmed: state 2: StrPlay CODELOGO.STR rect 0,0,320,256 last frame 215; ends at movie end or any of Start/L1/R1/Cross (mask 0x4C08) -> state 3 */
+#define PSX_FN_IntroState2CodemastersLogo 0x800856A8u
+#define func_800856A8 IntroState2CodemastersLogo  /* alias */
 
 /* guessed: draws one grid cell frame for a character */
 #define PSX_FN_CharselDrawCell 0x80085718u
 #define func_80085718 CharselDrawCell  /* alias */
 
-/* guessed: 41 instructions; calls 0x8002BDAC, 0x80085D28(a0=1), 0x80085E1C, 0x80085DF8, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80086210, 0x80086214, 0x80099450, 0x80099454, 0x80099458 */
-#define PSX_FN_IN_80085754 0x80085754u
-#define func_80085754 IN_80085754  /* alias */
+/* confirmed: state 2 exit: releases the 3 StrPlay buffers (0x80099450/54/58) and restores the display mode */
+#define PSX_FN_IntroStrStop2 0x80085754u
+#define func_80085754 IntroStrStop2  /* alias */
 
-/* guessed: 43 instructions; reads a0, a1; calls 0x80053540, 0x800488D4(a0=1), 0x80085274(a2=2262,a0=&0x80084B60,a1=&0x80086294), 0x80085120, 0x8002CF94(a0=9), StateMachineRequest(a3=3) */
-#define PSX_FN_IN_800857F8 0x800857F8u
-#define func_800857F8 IN_800857F8  /* alias */
+/* confirmed: state 3: StrPlay INTRO.STR rect 0,48,320,160 last frame 2262; same skip mask 0x4C08 -> state 4 */
+#define PSX_FN_IntroState3IntroMovie 0x800857F8u
+#define func_800857F8 IntroState3IntroMovie  /* alias */
 
-/* guessed: 41 instructions; calls 0x8002BDAC, 0x80085D28(a0=1), 0x80085E1C, 0x80085DF8, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80086210, 0x80086214, 0x80099450, 0x80099454, 0x80099458 */
-#define PSX_FN_IN_800858A4 0x800858A4u
-#define func_800858A4 IN_800858A4  /* alias */
+/* confirmed: state 3 exit: same body as the state 2 exit */
+#define PSX_FN_IntroStrStop3 0x800858A4u
+#define func_800858A4 IntroStrStop3  /* alias */
 
-/* guessed: 15 instructions; calls 0x80053540, 0x800478A4(a0=1) */
-#define PSX_FN_IN_80085948 0x80085948u
-#define func_80085948 IN_80085948  /* alias */
+/* confirmed: state 4 tick: first tick OverlayRequest(1 FRONTEND, 1, 0, 1) */
+#define PSX_FN_IntroState4Leave 0x80085948u
+#define func_80085948 IntroState4Leave  /* alias */
+
+/* confirmed: state 4 draw: calls OverlayAdvance every frame (commits the switch to FRONTEND) */
+#define PSX_FN_IntroState4Draw 0x80085984u
+#define func_80085984 IntroState4Draw  /* alias */
 
 /* guessed: 8 instructions; reads a0; writes 0x800882D0 */
 #define PSX_FN_IN_800859A8 0x800859A8u
@@ -2652,6 +2768,10 @@
 #define PSX_FN_CS_80086D1C 0x80086D1Cu
 #define func_80086D1C CS_80086D1C  /* alias */
 
+/* confirmed: state 0 of FRONTEND: builds screens once, picks the first screen, clears state +8 bit 22 (demo) and +0xC bit 3, unpacks FE.MNG (0x80086FD4..0x80087014) */
+#define PSX_FN_FrontendEnter 0x80086D4Cu
+#define func_80086D4C FrontendEnter  /* alias */
+
 /* confirmed: draws one grid cell (open/locked/won by flag halfword state+0x2F0+2c); the highlighted cell writes state bits 0-5 = its circuit (0x800877F4..0x80087808) */
 #define PSX_FN_TrackselDrawCell 0x8008708Cu
 #define func_8008708C TrackselDrawCell  /* alias */
@@ -2720,6 +2840,10 @@
 #define PSX_FN_GridSideCircuitDraw 0x8008783Cu
 #define func_8008783C GridSideCircuitDraw  /* alias */
 
+/* guessed: same code as INTRO StrOpen */
+#define PSX_FN_ScriptStrOpen 0x8008784Cu
+#define func_8008784C ScriptStrOpen  /* alias */
+
 /* confirmed: confirm on the wins screen: track counter (state +8 low nibble) = 1 and race circuit = list[0] (state +0x33A) */
 #define PSX_FN_TournselStart 0x8008787Cu
 #define func_8008787C TournselStart  /* alias */
@@ -2732,9 +2856,9 @@
 #define PSX_FN_CharselSplitOnSelect 0x80087978u
 #define func_80087978 CharselSplitOnSelect  /* alias */
 
-/* guessed: 85 instructions; calls 0x80088864, 0x800888E0, 0x80062E68, 0x80088240, 0x80062F28; 2 loop(s); reads 0x80088D18, 0x80088D1C */
-#define PSX_FN_SC_80087A18 0x80087A18u
-#define func_80087A18 SC_80087A18  /* alias */
+/* confirmed: same code as INTRO StrTick */
+#define PSX_FN_ScriptStrTick 0x80087A18u
+#define func_80087A18 ScriptStrTick  /* alias */
 
 /* confirmed: confirm on the progress screen: looks for a player with wins equal to the target; winner or flag 0x800884B9 leads to TournselExit, else scrolls the panel */
 #define PSX_FN_TournselContinue 0x80087A30u
@@ -2743,6 +2867,10 @@
 /* confirmed: per-player state machine on scene A: state 0 confirm (0x4000) -> 2 (or 4 in Time-Trial), cancel (0x1000) -> 3, counts ready when state 2 (0x80087FE8) */
 #define PSX_FN_CharselUpdateCharPlayer 0x80087B08u
 #define func_80087B08 CharselUpdateCharPlayer  /* alias */
+
+/* confirmed: state 1 draw: ending text of character X-1 in the current language (table 0x80088DAC, 12 per language), 40-column wrap, 450 draws then fade, then event 0 prio 4 -> state 2 */
+#define PSX_FN_ScriptState1EndingText 0x80087B6Cu
+#define func_80087B6C ScriptState1EndingText  /* alias */
 
 /* confirmed: highlighted tournament cell: state circuit = 41 and bits 25-27 = tournament number; fills the random list at 0x80090848 (0x80087CE8..0x80087DCC) */
 #define PSX_FN_TrackselTournamentCell 0x80087BB8u
@@ -2776,9 +2904,9 @@
 #define PSX_FN_FE_80087D58 0x80087D58u
 #define func_80087D58 FE_80087D58  /* alias */
 
-/* guessed: 18 instructions; calls 0x80053570, 0x80086D4C, 0x80033FF0(a0=1,a2=2048) */
-#define PSX_FN_FE_80087DB0 0x80087DB0u
-#define func_80087DB0 FE_80087DB0  /* alias */
+/* confirmed: FRONTEND machine state 0 (0x8008E250): first tick FrontendEnter + fade, then event 0 -> state 1 (FrontendUpdate) */
+#define PSX_FN_FrontendState0Tick 0x80087DB0u
+#define func_80087DB0 FrontendState0Tick  /* alias */
 
 /* guessed: 8 instructions; calls 0x80087E18 */
 #define PSX_FN_FE_80087DF8 0x80087DF8u
@@ -2791,6 +2919,10 @@
 /* guessed: 36 instructions; reads a0, a1; calls 0x80087F48; reads 0x80089550, 0x80089554, 0x80089558, 0x80089580, 0x80089588 */
 #define PSX_FN_TN_80087E2C 0x80087E2Cu
 #define func_80087E2C TN_80087E2C  /* alias */
+
+/* confirmed: state 2: first tick plays the STR of table 0x80088EA0[X] (0 SHOWREEL rect 0,8,320,240; 1-12 characters rect 0,48,320,144) with its last frame; ends at movie end or mask 0x4C08 -> state 3 */
+#define PSX_FN_ScriptState2Tick 0x80087E44u
+#define func_80087E44 ScriptState2Tick  /* alias */
 
 /* guessed: 92 instructions; reads a0, a3; calls 0x8004A5A0, 0x80051ED0(a2=190,a3=&0x80068B28), 0x80062494(a2=9,a3=&0x80068B28), 0x80051ED0(a2=196,a3=&0x80068B28), 0x80051ED0(a2=192,a3=&0x80068B04); reads 0x80084B80, 0x80084B83, 0x800907E4, 0x80090878; writes state+0x4, 0x800907FC */
 #define PSX_FN_TS_80087E9C 0x80087E9Cu
@@ -2828,17 +2960,21 @@
 #define PSX_FN_FE_80088144 0x80088144u
 #define func_80088144 FE_80088144  /* alias */
 
-/* guessed: 19 instructions; calls 0x80053540, 0x8005313C(a1=1,a0=&0x80088D74), 0x80052D04(a0=&0x80088D74) */
-#define PSX_FN_SC_800881A8 0x800881A8u
-#define func_800881A8 SC_800881A8  /* alias */
+/* confirmed: frame update: StateMachineInit(0x80088D74, 1 slot) then StateMachineTick; states 0-3 */
+#define PSX_FN_ScriptUpdate 0x800881A8u
+#define func_800881A8 ScriptUpdate  /* alias */
 
-/* guessed: 17 instructions; calls 0x800478A4(a0=9,a1=1,a2=&0x8003B7E0), 0x80033FF0(a0=-1,a2=4096) */
-#define PSX_FN_FE_800881BC 0x800881BCu
-#define func_800881BC FE_800881BC  /* alias */
+/* confirmed: MAIN MENU item MEMOIRS: OverlayRequest(9 MEMOIRS, 1, ..., 1) */
+#define PSX_FN_FrontendOpenMemoirs 0x800881BCu
+#define func_800881BC FrontendOpenMemoirs  /* alias */
 
-/* guessed: 13 instructions; calls 0x800536D4, 0x80052EA8 */
-#define PSX_FN_SC_800881F4 0x800881F4u
-#define func_800881F4 SC_800881F4  /* alias */
+/* confirmed: StateMachineDrawAll + StateMachineApply on the SCRIPT machine */
+#define PSX_FN_ScriptDraw 0x800881F4u
+#define func_800881F4 ScriptDraw  /* alias */
+
+/* confirmed: OPTIONS item PLAY SHOWREEL: sets state +0xC bit 4 and ScriptRequest(0, 0, return FRONTEND, 1) */
+#define PSX_FN_FrontendPlayShowreel 0x80088200u
+#define func_80088200 FrontendPlayShowreel  /* alias */
 
 /* guessed: draws the team screen of VS TEAMS */
 #define PSX_FN_CharselDrawTeamScreen 0x80088220u
@@ -2864,29 +3000,29 @@
 #define PSX_FN_FE_800882B0 0x800882B0u
 #define func_800882B0 FE_800882B0  /* alias */
 
-/* guessed: 30 instructions; reads a0; calls 0x8003C570(a0=&0x80068A80,a1=&0x80088D88), 0x80048864(a0=1), StateMachineRequest(a1=-1,a3=4); reads 0x80068A98 */
-#define PSX_FN_SC_800882BC 0x800882BCu
-#define func_800882BC SC_800882BC  /* alias */
+/* confirmed: state 0: unpacks SCRIPT.MNG, then event 3 -> state 2 when the video index 0x80068A98 is 0 (SHOWREEL) else event 0 -> state 1 (ending text) */
+#define PSX_FN_ScriptState0Tick 0x800882BCu
+#define func_800882BC ScriptState0Tick  /* alias */
 
-/* confirmed: XaPlay ENDMUSIC.XA channel 0, once (ending) */
-#define PSX_FN_ScriptEndingMusic 0x80088334u
-#define func_80088334 ScriptEndingMusic  /* alias */
+/* confirmed: state 1 tick: first tick XaPlay(ENDMUSIC.XA, 0, 0, 0) */
+#define PSX_FN_ScriptState1Tick 0x80088334u
+#define func_80088334 ScriptState1Tick  /* alias */
 
-/* guessed: 8 instructions; calls XaStop */
-#define PSX_FN_SC_80088374 0x80088374u
-#define func_80088374 SC_80088374  /* alias */
+/* confirmed: state 1 exit: XaStop */
+#define PSX_FN_ScriptState1Exit 0x80088374u
+#define func_80088374 ScriptState1Exit  /* alias */
 
-/* guessed: 41 instructions; calls 0x8002BDAC, 0x80088830(a0=1), 0x80088924, 0x80088900, 0x80062DE8, 0x8004AE44 x3, 0x80048774(a0=3,a1=1); reads 0x80088D18, 0x80088D1C, 0x8009A0B8, 0x8009A0BC, 0x8009A0C0 */
-#define PSX_FN_SC_80088394 0x80088394u
-#define func_80088394 SC_80088394  /* alias */
+/* confirmed: state 2 exit: releases the STR buffers (0x8009A0B8/BC/C0) */
+#define PSX_FN_ScriptStrStop 0x80088394u
+#define func_80088394 ScriptStrStop  /* alias */
 
 /* confirmed: team cursor event: record +0x2C = event[4] while state is 1, else restored from +0x30; tick sound 8 on change (0x80088434..0x800884F4) */
 #define PSX_FN_CharselTeamCursorCallback 0x800883DCu
 #define func_800883DC CharselTeamCursorCallback  /* alias */
 
-/* guessed: 30 instructions; calls 0x80053540, 0x800478A4(a3=1), 0x8003419C, 0x800473B0, 0x8003C804(a0=&0x80088D88); reads 0x80068A90, 0x80068A94 */
-#define PSX_FN_SC_80088438 0x80088438u
-#define func_80088438 SC_80088438  /* alias */
+/* confirmed: state 3: first tick OverlayRequest(0x80068A90, 0x80068A94, 0, 1) = back to the caller; then OverlayAdvance and frees SCRIPT.MNG */
+#define PSX_FN_ScriptState3Return 0x80088438u
+#define func_80088438 ScriptState3Return  /* alias */
 
 /* guessed: 8 instructions; reads a0; writes 0x800895C0 */
 #define PSX_FN_TN_80088468 0x80088468u
@@ -2988,9 +3124,9 @@
 #define PSX_FN_FE_800891BC 0x800891BCu
 #define func_800891BC FE_800891BC  /* alias */
 
-/* guessed: 22 instructions; reads a0, a1, a3; calls 0x80088D10; reads 0x8008E2C4 */
-#define PSX_FN_FE_8008922C 0x8008922Cu
-#define func_8008922C FE_8008922C  /* alias */
+/* confirmed: item draw callback: text row at y = index * 16 + 56 (12 per row on SECRET OPTIONS) through 0x80088D10 */
+#define PSX_FN_MenuDrawRow 0x8008922Cu
+#define func_8008922C MenuDrawRow  /* alias */
 
 /* guessed: 16 instructions; reads a0, a1, a3; calls 0x80088D10 */
 #define PSX_FN_FE_80089284 0x80089284u
@@ -3112,9 +3248,9 @@
 #define PSX_FN_FE_8008A810 0x8008A810u
 #define func_8008A810 FE_8008A810  /* alias */
 
-/* guessed: 35 instructions; calls SoundPlay(a2=6,a0=&0x8008E2E4,a1=&0x8008E2CC), 0x80084F40(a0=&0x8008E2E4,a1=&0x8008E2CC); reads state+0x3A9, 0x8008E2C0; writes 0x8008E284, 0x8008F470 */
-#define PSX_FN_FE_8008A858 0x8008A858u
-#define func_8008A858 FE_8008A858  /* alias */
+/* confirmed: confirm of the SELECT LANGUAGE items (also the idle timeout): sound, OptionsToWidgets, load sequence 0x8008E284 = 1, next screen = the memory card load prompt 0x8008E2C0 */
+#define PSX_FN_FrontendLanguageConfirm 0x8008A858u
+#define func_8008A858 FrontendLanguageConfirm  /* alias */
 
 /* guessed: 38 instructions; reads a1; calls 0x80084F40, 0x80045774; reads 0x8008E280, 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48; writes state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC */
 #define PSX_FN_FE_8008A8EC 0x8008A8ECu
@@ -3127,6 +3263,10 @@
 /* guessed: 16 instructions; reads state+0x39C, state+0x3A0, state+0x3A4, state+0x3A8, state+0x3AC; writes 0x8008EA38, 0x8008EA3C, 0x8008EA40, 0x8008EA44, 0x8008EA48 */
 #define PSX_FN_FE_8008A984 0x8008A984u
 #define func_8008A984 FE_8008A984  /* alias */
+
+/* confirmed: confirm callback of OK items: current screen 0x8008F470 = screen +0x20 (parent) */
+#define PSX_FN_MenuCbGoParent 0x8008A9C4u
+#define func_8008A9C4 MenuCbGoParent  /* alias */
 
 /* guessed: 13 instructions; reads a1; calls 0x80084F40; reads 0x8008F498; writes state+0x3A4 */
 #define PSX_FN_FE_8008A9E8 0x8008A9E8u

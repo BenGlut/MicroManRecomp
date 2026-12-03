@@ -103,6 +103,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 43 | Tournament (VS, first to N wins over a circuit list) and the CHALLENGE ladder: pass/fail per mode, RaceSetup per mode, win counting, bonus rounds (`tournament.md`) | 1352 named, 473 understood (25.3%) |
 | 48 | Sound engine (24 voices, banks, pitch, 3D pan, options), music (MUSIC1/2 and ENDMUSIC XA channels and when they play), per-character sound sets; correction: `RacerVoice` / `SoundPlayId` / `AudioUpdate` are the controller vibration driver, renamed `RacerRumble` / `VibrationStart` / `PadVibrationUpdate` (`sound.md`) | 1355 named, 503 understood (26.9%) |
 | 47 | Locomotion modes (racer +0x17C): 1-4 are the ride-on circuits (bee, skateboard, wheeled, jet-ski), 5-9 slide, hop, slowed, float, giant; physics per mode, gravity 6021, the constants a tuning mod changes (`locomotion.md`) | 1359 named, 510 understood (27.3%) |
+| 46 | Boot and overlay switching (top-level state = overlay row + 1), INTRO (logo and intro movies, skip keys), the attract demo (30 s idle on MAIN MENU, CHALLENGE with 4 AI over circuits 12, 3, 15, 10), SCRIPT = ending texts and character videos, the menu engine and the full front-end menu tree; SECRET OPTIONS = OPTIONS item 10 (`intro-script.md`, `frontend.md`) | 1369 named, 543 understood (29.0%) |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
 deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`,
