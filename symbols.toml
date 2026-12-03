@@ -61,16 +61,6 @@ status = "confirmed"
 note = "store the current chunk 5 record at 0x800700A8"
 
 [[func]]
-pc = 0x80025B4C
-name = "ModelLoadParts"
-segment = "EXE"
-subsystem = "characters"
-level = "named"
-emit = false
-status = "guessed"
-note = "chunk 2 parts and typed volume records, pointer fix-ups"
-
-[[func]]
 pc = 0x8002740C
 name = "TrackLoadBlocks"
 segment = "EXE"
@@ -1066,16 +1056,6 @@ status = "confirmed"
 note = "(key, matrix): 3 angle bytes x 16 -> rotation, 3 s16 -> translation"
 
 [[func]]
-pc = 0x80026DF8
-name = "NodeCreate"
-segment = "EXE"
-subsystem = "drawing"
-level = "named"
-emit = false
-status = "guessed"
-note = "allocates and initialises a node (+0x6C = -4, +0x6D = -1, light group 1) (?)"
-
-[[func]]
 pc = 0x80026EB8
 name = "NodeHide"
 segment = "EXE"
@@ -1124,15 +1104,6 @@ emit = false
 status = "confirmed"
 note = "(animator): per part node, key (joint * frames + frame) * 6 -> NodeSetPoseBytes (or NodeSetPose for key format 1)"
 
-[[func]]
-pc = 0x8002661C
-name = "ModelInstanceUpdate"
-segment = "EXE"
-subsystem = "animation"
-level = "named"
-emit = false
-status = "guessed"
-note = "per model instance: AnimUpdate and more (?)"
 [[func]]
 pc = 0x80048FAC
 name = "RotMatrixYXZ"
@@ -2760,16 +2731,6 @@ status = "confirmed"
 note = "(racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts"
 
 [[func]]
-pc = 0x80024D38
-name = "AnimReset"
-segment = "EXE"
-subsystem = "animation"
-level = "described"
-emit = false
-status = "guessed"
-note = "(instance) rewrites the animator fields +0x3C..+0x58 (current, next, track, frame 0, start time now): restarts the current animation (?)"
-
-[[func]]
 pc = 0x8002121C
 name = "Sprite3DBegin"
 segment = "EXE"
@@ -2880,26 +2841,6 @@ status = "guessed"
 note = "47 instructions; reads a0, a1, a2"
 
 [[func]]
-pc = 0x800233CC
-name = "E_800233CC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "25 instructions; reads a0; calls VecLength(a1=&0x800702C0); reads 0x800702D4, 0x800702D8, 0x800702DC"
-
-[[func]]
-pc = 0x80023870
-name = "E_80023870"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "72 instructions; reads a0, a1, a2; calls 0x80025D8C, HeapAlloc, ModelLoadParts, 0x80024E8C; 2 loop(s); writes 0x80064DD0, 0x800702E4"
-
-[[func]]
 pc = 0x80023FA0
 name = "E_80023FA0"
 segment = "EXE"
@@ -2918,26 +2859,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "35 instructions; reads a0, a1; calls HeapAlloc; writes 0x80064F5C, 0x80064F60"
-
-[[func]]
-pc = 0x800240A0
-name = "E_800240A0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "40 instructions; reads a0, a1; calls RotMatrixYXZ, 0x8001AA6C"
-
-[[func]]
-pc = 0x80024140
-name = "E_80024140"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "41 instructions; reads a0, a1; calls 0x800269F4; reads 0x80065048; stores a0+0x0=8, a0+0x14=0, a0+0x18=0, a0+0x24=0, a0+0x8, a0+0xC, a0+0x4, a0+0x1F, a0+0x1C, a0+0x23"
 
 [[func]]
 pc = 0x800241E4
@@ -3028,186 +2949,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "68 instructions; reads a0, a1; 2 loop(s)"
-
-[[func]]
-pc = 0x80024E8C
-name = "E_80024E8C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "56 instructions; reads a0, a1; 1 loop(s); stores a1+0x21C=0, a1+0x214, a1+0x216, a1+0x220, a1+0x218, a1+0x224, a1+0x20C, a1+0x0, a1+0x4, a1+0x208=2"
-
-[[func]]
-pc = 0x80024F80
-name = "E_80024F80"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "30 instructions; reads a0; stores a0+0x4A=0, a0+0x4E=0, a0+0x3C=0, a0+0x40=0, a0+0x44=0, a0+0x38, a0+0x48=0, a0+0x50=0, a0+0x52=0"
-
-[[func]]
-pc = 0x800250EC
-name = "E_800250EC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x4E=0, a0+0x52, a0+0x54, a0+0x58"
-
-[[func]]
-pc = 0x800251D8
-name = "E_800251D8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "17 instructions; reads a0; calls 0x8002521C; stores a0+0x38"
-
-[[func]]
-pc = 0x8002521C
-name = "E_8002521C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0"
-
-[[func]]
-pc = 0x80025288
-name = "E_80025288"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0, a1; stores a0+0x38"
-
-[[func]]
-pc = 0x80025D8C
-name = "E_80025D8C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a0, a1; 1 loop(s)"
-
-[[func]]
-pc = 0x800268F0
-name = "E_800268F0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0, a1, a2, a3; stores a0+0x12, a0+0x14, a0+0x16, a0+0x38"
-
-[[func]]
-pc = 0x80026938
-name = "E_80026938"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "11 instructions; reads a0, a1, a2, a3; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x26, a0+0x28, a0+0x2A, a0+0x38"
-
-[[func]]
-pc = 0x80026964
-name = "E_80026964"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; reads a0; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x38"
-
-[[func]]
-pc = 0x800269CC
-name = "E_800269CC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0; calls 0x8004C324(a0=&0x80065030)"
-
-[[func]]
-pc = 0x800269F4
-name = "E_800269F4"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "14 instructions; reads a0"
-
-[[func]]
-pc = 0x80026BFC
-name = "E_80026BFC"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; reads a0, a1, a2, a3; calls RotMatrixYXZ; stores a0+0x54, a0+0x56, a0+0x58, a0+0x52"
-
-[[func]]
-pc = 0x80026C7C
-name = "E_80026C7C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "23 instructions; reads a0, a1, a2, a3; calls 0x8001A9A0; stores a0+0x5A, a0+0x5C, a0+0x5E, a0+0x52"
-
-[[func]]
-pc = 0x80026E98
-name = "E_80026E98"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x8004A914"
-
-[[func]]
-pc = 0x80026F40
-name = "E_80026F40"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "61 instructions; reads a0, a1; calls 0x8004C56C, 0x8004C1B0, 0x8004C19C, 0x80027034; reads 0x80065040"
-
-[[func]]
-pc = 0x80027034
-name = "E_80027034"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "24 instructions; reads a0; calls 0x8004C16C, 0x8004C610; reads 0x80065040"
-
-[[func]]
-pc = 0x800271F0
-name = "E_800271F0"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "43 instructions; reads a0; calls CameraPresetUpdate(a0=1) x2, 0x80038C64, ModelInstanceUpdate; 1 loop(s); reads state+0x4, racers[]"
 
 [[func]]
 pc = 0x80027374
@@ -12980,16 +12721,6 @@ status = "guessed"
 note = "(racer, rgb555, mode 0-6) rewrites the racers 16-colour palette in VRAM with an add or subtract tint, DrawSync wait; used by race state enters (5285,4) and (35939,6) as a colour flash (?); per-mode maths not decoded"
 
 [[func]]
-pc = 0x800253D8
-name = "ModelPrimsPrepare"
-segment = "EXE"
-subsystem = "model"
-level = "described"
-emit = false
-status = "guessed"
-note = "(list, du, dv, mode) walks a model primitive list (24 types, jump table 0x80063440): adds du,dv to the UVs, sets vertex colours to 128, edits the packet code byte (mode 2 clears bit 0, mode 1 sets semi-transparent); called twice from ModelLoadParts"
-
-[[func]]
 pc = 0x8002A0F8
 name = "ZoneFormationPoint"
 segment = "EXE"
@@ -17148,3 +16879,333 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "body of PreraceWorldPass (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x80024D38
+name = "AnimTrackNext"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) skip to the next track now (or next animation after the last track), frame 0, start = now; refused (returns 0) for a track with flag 0x20; was AnimReset, not a reset (animation.md Batch 64)"
+
+[[func]]
+pc = 0x80024E8C
+name = "ModelDataParse"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(chunk, struct) fills the 0x260-byte loaded-model struct: anim index and track pointers, 128 key pointers, anim and track counts, three part counts and cumulative set starts; returns 0 without tracks"
+
+[[func]]
+pc = 0x80024F80
+name = "AnimInit"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) animation 0, track 0, frame 0, 25 fps, flag bit 1 set when the model has tracks; called by ModelInstanceCreate"
+
+[[func]]
+pc = 0x80025080
+name = "AnimQueueNext"
+segment = "EXE"
+subsystem = "animation"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(inst, anim, track) sets the next animation and its first track, returns 1 when animated; no caller found anywhere"
+
+[[func]]
+pc = 0x800250EC
+name = "AnimSetTrack"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst, track, force) jump to a track of the current animation, frame 0, start = now; refused for track flag 0x20 without force; returns 1 or 0"
+
+[[func]]
+pc = 0x800251D8
+name = "AnimReleaseHold"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) when the current track holds its last frame (flag 0x10) sets instance flag bit 25 so AnimUpdate goes on; returns whether it was holding"
+
+[[func]]
+pc = 0x8002521C
+name = "AnimTrackIsHold"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) 1 when animated and the current track has flag 0x10 (hold the last frame)"
+
+[[func]]
+pc = 0x80025288
+name = "AnimSetFps"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst, fps) writes bits 18-24 of the instance flags (frames per second of the animator)"
+
+[[func]]
+pc = 0x800253D8
+name = "ModelPrimsPrepare"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(list, pageAdd, clutAdd, mode) adds a VRAM column offset to each primitive texture page and CLUT word, colours to 128, GPU code bit 0 cleared (mode 2) or bit 1 set (mode 1); not du/dv (models.md Batch 64)"
+
+[[func]]
+pc = 0x80025B4C
+name = "ModelLoadParts"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(chunk, dst, vramColumn, mode, withExtra) builds 16-byte part records (primitive list, part table entry, aux pointers) for the three detail sets and runs ModelPrimsPrepare on each part"
+
+[[func]]
+pc = 0x80025D8C
+name = "ModelPartsSize"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(chunk, acc) bytes of part records for a model: (n0 + n1 + n2 + acc) * 16"
+
+[[func]]
+pc = 0x80025DB0
+name = "ModelInstanceCreate"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(desc, mem, nodeFlags, extra) links an instance into list 0x80065030, creates the root node at +0x80 and one 0x8C-byte part node per part, assigns part records, calls AnimInit; returns mem or 0"
+
+[[func]]
+pc = 0x800260E8
+name = "ModelInstanceCopy"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(dst, src) copies instance fields and per node flags, mesh pointers, shade, light matrix (not matrices, not animator); used so the ghost wears the player's character (GhostLapDone)"
+
+[[func]]
+pc = 0x80026340
+name = "InstanceMatrixBuild"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) builds the root local matrix from angles, or from heading plus up vector (flag bit 0), optional spin, scale and s16 position; saves it at +0x5C or composes with the parent"
+
+[[func]]
+pc = 0x8002661C
+name = "ModelInstanceUpdate"
+segment = "EXE"
+subsystem = "animation"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame over list 0x80065030, visible instances only: LOD set by camera distance (3687, 5735) re-points part meshes, InstanceMatrixBuild, AnimUpdate when the clock runs"
+
+[[func]]
+pc = 0x800268F0
+name = "InstanceSetUpVector"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst, x, y, z) stores the up vector at +0x12..+0x16 and sets flag bit 0 (heading plus up-vector orientation)"
+
+[[func]]
+pc = 0x80026938
+name = "InstanceSetSpin"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst, rx, ry, rz) zeroes spin angles +0x20..+0x24, stores rates +0x26..+0x2A, sets flag bit 8; tumble of the heading reference (?)"
+
+[[func]]
+pc = 0x80026964
+name = "InstanceClearSpin"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) zeroes the spin angles and clears flag bit 8"
+
+[[func]]
+pc = 0x800269CC
+name = "InstanceRemove"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(inst) unlinks the instance from list 0x80065030 (ListRemove 0x8004C324); used by the racer and object destroy code"
+
+[[func]]
+pc = 0x800269F4
+name = "InstanceSizeGet"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(desc) bytes of an instance: 0x80 + 0x8C * (part count of the set + 1)"
+
+[[func]]
+pc = 0x80026BFC
+name = "NodeSetRotation"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node, x, y, z) RotMatrixYXZ into the local matrix, remembers the angles at +0x54..+0x58, clears +0x52 bit 0, returns the node"
+
+[[func]]
+pc = 0x80026C7C
+name = "NodeSetScale"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node, x, y, z) scales the existing local matrix, remembers the factors at +0x5A..+0x5E, clears +0x52 bit 0, returns the node"
+
+[[func]]
+pc = 0x80026DF8
+name = "NodeCreate"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(parent, node, flags) pushes on node list 0x80069594, becomes first child of the parent, identity matrices, defaults: bias -4, shade -1, mesh 0, light group 1; returns node or 0"
+
+[[func]]
+pc = 0x80026E98
+name = "NodeUnlink"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(node) wrapper of 0x8004A914: removes the node from list 0x80069594 and from its parent's child chain"
+
+[[func]]
+pc = 0x80026F40
+name = "NodePoolAlloc"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(parent, flags) takes a 144-byte block from the node pool (0x80065040), builds a node at block + 4 like NodeCreate; returns the block or 0"
+
+[[func]]
+pc = 0x80027034
+name = "NodePoolRelease"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(block) NodeUnlink of block + 4, then returns the block to the pool"
+
+[[func]]
+pc = 0x800270E0
+name = "NodePoolFreeCount"
+segment = "EXE"
+subsystem = "models"
+level = "described"
+emit = false
+status = "confirmed"
+note = "() 32 minus the used count of the node pool, -1 without a pool; no caller found, capacity 32 is a constant (real capacity not traced)"
+
+[[func]]
+pc = 0x800233CC
+name = "ModelCameraDistance"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(vec3) VecLength of the point minus the camera position at 0x800702D4; used for the model LOD in ModelInstanceUpdate"
+
+[[func]]
+pc = 0x80023870
+name = "ModelBankLoad"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(list, count, hdr) fills 616-byte model slots at 0x800702E4 (chunk, part records, loaded-model struct) from a list of size-prefixed model chunks; returns the end of the block"
+
+[[func]]
+pc = 0x80023C1C
+name = "ModelSlotInstanceCreate"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(out, pos, ang, scale, slot, mem) builds a descriptor from a slot, creates the instance, registers it in the 32-entry table 0x80064DD8, sets position, rotation, scale; returns the size"
+
+[[func]]
+pc = 0x80024140
+name = "ModelSlotDescBuild"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(desc, slot) fills an instance descriptor from a model slot (flags 8, parent [0x80065048], records, struct, bounding sphere) and returns the instance size"
+
+[[func]]
+pc = 0x800240A0
+name = "InstanceAttachMatrix"
+segment = "EXE"
+subsystem = "models"
+level = "described"
+emit = false
+status = "confirmed"
+note = "(inst, parent) rebuilds the local matrix and stores parent root matrix x local at inst +0x5C; only reached when inst +0x7C is non-zero, no such setter found"
+
+[[func]]
+pc = 0x800271F0
+name = "FrameModelsUpdate"
+segment = "EXE"
+subsystem = "models"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(flag) CameraPresetUpdate(1); with flag projects every racer on screen (0x80038C64) and runs ModelInstanceUpdate"

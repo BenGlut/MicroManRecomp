@@ -304,9 +304,9 @@
 #define PSX_FN_CameraRelative 0x80023384u
 #define func_80023384 CameraRelative  /* alias */
 
-/* guessed: 25 instructions; reads a0; calls VecLength(a1=&0x800702C0); reads 0x800702D4, 0x800702D8, 0x800702DC */
-#define PSX_FN_E_800233CC 0x800233CCu
-#define func_800233CC E_800233CC  /* alias */
+/* confirmed: (vec3) VecLength of the point minus the camera position at 0x800702D4; used for the model LOD in ModelInstanceUpdate */
+#define PSX_FN_ModelCameraDistance 0x800233CCu
+#define func_800233CC ModelCameraDistance  /* alias */
 
 /* guessed: copies the third column (+4, +10, +16) of 0x800702C0 to s32[3]: camera z axis in world space (?); caller RacerVsVolumes */
 #define PSX_FN_CameraZAxisGet 0x80023430u
@@ -344,9 +344,13 @@
 #define PSX_FN_ObjectsDraw 0x80023690u
 #define func_80023690 ObjectsDraw  /* alias */
 
-/* guessed: 72 instructions; reads a0, a1, a2; calls 0x80025D8C, HeapAlloc, ModelLoadParts, 0x80024E8C; 2 loop(s); writes 0x80064DD0, 0x800702E4 */
-#define PSX_FN_E_80023870 0x80023870u
-#define func_80023870 E_80023870  /* alias */
+/* confirmed: (list, count, hdr) fills 616-byte model slots at 0x800702E4 (chunk, part records, loaded-model struct) from a list of size-prefixed model chunks; returns the end of the block */
+#define PSX_FN_ModelBankLoad 0x80023870u
+#define func_80023870 ModelBankLoad  /* alias */
+
+/* confirmed: (out, pos, ang, scale, slot, mem) builds a descriptor from a slot, creates the instance, registers it in the 32-entry table 0x80064DD8, sets position, rotation, scale; returns the size */
+#define PSX_FN_ModelSlotInstanceCreate 0x80023C1Cu
+#define func_80023C1C ModelSlotInstanceCreate  /* alias */
 
 /* confirmed: (from RaceDraw 0x800A4398) calls every object's callback +0x18 (module slot 'draw': sprites) with the object as argument; walks the list at 0x80064F5C */
 #define PSX_FN_ObjectsCallDraw 0x80023E88u
@@ -364,13 +368,13 @@
 #define PSX_FN_E_80024014 0x80024014u
 #define func_80024014 E_80024014  /* alias */
 
-/* guessed: 40 instructions; reads a0, a1; calls RotMatrixYXZ, 0x8001AA6C */
-#define PSX_FN_E_800240A0 0x800240A0u
-#define func_800240A0 E_800240A0  /* alias */
+/* confirmed: (inst, parent) rebuilds the local matrix and stores parent root matrix x local at inst +0x5C; only reached when inst +0x7C is non-zero, no such setter found */
+#define PSX_FN_InstanceAttachMatrix 0x800240A0u
+#define func_800240A0 InstanceAttachMatrix  /* alias */
 
-/* guessed: 41 instructions; reads a0, a1; calls 0x800269F4; reads 0x80065048; stores a0+0x0=8, a0+0x14=0, a0+0x18=0, a0+0x24=0, a0+0x8, a0+0xC, a0+0x4, a0+0x1F, a0+0x1C, a0+0x23 */
-#define PSX_FN_E_80024140 0x80024140u
-#define func_80024140 E_80024140  /* alias */
+/* confirmed: (desc, slot) fills an instance descriptor from a model slot (flags 8, parent [0x80065048], records, struct, bounding sphere) and returns the instance size */
+#define PSX_FN_ModelSlotDescBuild 0x80024140u
+#define func_80024140 ModelSlotDescBuild  /* alias */
 
 /* guessed: 21 instructions; calls 0x8004A5A0(a0=1), FixDiv; writes 0x80064DD4 */
 #define PSX_FN_E_800241E4 0x800241E4u
@@ -432,41 +436,45 @@
 #define PSX_FN_AnimPlay 0x80024B78u
 #define func_80024B78 AnimPlay  /* alias */
 
-/* guessed: (instance) rewrites the animator fields +0x3C..+0x58 (current, next, track, frame 0, start time now): restarts the current animation (?) */
-#define PSX_FN_AnimReset 0x80024D38u
-#define func_80024D38 AnimReset  /* alias */
+/* confirmed: (inst) skip to the next track now (or next animation after the last track), frame 0, start = now; refused (returns 0) for a track with flag 0x20; was AnimReset, not a reset (animation.md Batch 64) */
+#define PSX_FN_AnimTrackNext 0x80024D38u
+#define func_80024D38 AnimTrackNext  /* alias */
 
-/* guessed: 56 instructions; reads a0, a1; 1 loop(s); stores a1+0x21C=0, a1+0x214, a1+0x216, a1+0x220, a1+0x218, a1+0x224, a1+0x20C, a1+0x0, a1+0x4, a1+0x208=2 */
-#define PSX_FN_E_80024E8C 0x80024E8Cu
-#define func_80024E8C E_80024E8C  /* alias */
+/* confirmed: (chunk, struct) fills the 0x260-byte loaded-model struct: anim index and track pointers, 128 key pointers, anim and track counts, three part counts and cumulative set starts; returns 0 without tracks */
+#define PSX_FN_ModelDataParse 0x80024E8Cu
+#define func_80024E8C ModelDataParse  /* alias */
 
 /* confirmed: (?, model data) clears +0x208 (bit 1 = animated, read by AnimPlay); returns 0 */
 #define PSX_FN_ModelDataAnimOff 0x80024F6Cu
 #define func_80024F6C ModelDataAnimOff  /* alias */
 
-/* guessed: 30 instructions; reads a0; stores a0+0x4A=0, a0+0x4E=0, a0+0x3C=0, a0+0x40=0, a0+0x44=0, a0+0x38, a0+0x48=0, a0+0x50=0, a0+0x52=0 */
-#define PSX_FN_E_80024F80 0x80024F80u
-#define func_80024F80 E_80024F80  /* alias */
+/* confirmed: (inst) animation 0, track 0, frame 0, 25 fps, flag bit 1 set when the model has tracks; called by ModelInstanceCreate */
+#define PSX_FN_AnimInit 0x80024F80u
+#define func_80024F80 AnimInit  /* alias */
 
-/* guessed: 59 instructions; reads a0, a1, a2; calls 0x8004A5A0(a0=1); stores a0+0x4A, a0+0x4E=0, a0+0x52, a0+0x54, a0+0x58 */
-#define PSX_FN_E_800250EC 0x800250ECu
-#define func_800250EC E_800250EC  /* alias */
+/* confirmed: (inst, anim, track) sets the next animation and its first track, returns 1 when animated; no caller found anywhere */
+#define PSX_FN_AnimQueueNext 0x80025080u
+#define func_80025080 AnimQueueNext  /* alias */
 
-/* guessed: 17 instructions; reads a0; calls 0x8002521C; stores a0+0x38 */
-#define PSX_FN_E_800251D8 0x800251D8u
-#define func_800251D8 E_800251D8  /* alias */
+/* confirmed: (inst, track, force) jump to a track of the current animation, frame 0, start = now; refused for track flag 0x20 without force; returns 1 or 0 */
+#define PSX_FN_AnimSetTrack 0x800250ECu
+#define func_800250EC AnimSetTrack  /* alias */
 
-/* guessed: 24 instructions; reads a0 */
-#define PSX_FN_E_8002521C 0x8002521Cu
-#define func_8002521C E_8002521C  /* alias */
+/* confirmed: (inst) when the current track holds its last frame (flag 0x10) sets instance flag bit 25 so AnimUpdate goes on; returns whether it was holding */
+#define PSX_FN_AnimReleaseHold 0x800251D8u
+#define func_800251D8 AnimReleaseHold  /* alias */
+
+/* confirmed: (inst) 1 when animated and the current track has flag 0x10 (hold the last frame) */
+#define PSX_FN_AnimTrackIsHold 0x8002521Cu
+#define func_8002521C AnimTrackIsHold  /* alias */
 
 /* confirmed: (instance) current animation (+0x3C) */
 #define PSX_FN_AnimCurrent 0x8002527Cu
 #define func_8002527C AnimCurrent  /* alias */
 
-/* guessed: 9 instructions; reads a0, a1; stores a0+0x38 */
-#define PSX_FN_E_80025288 0x80025288u
-#define func_80025288 E_80025288  /* alias */
+/* confirmed: (inst, fps) writes bits 18-24 of the instance flags (frames per second of the animator) */
+#define PSX_FN_AnimSetFps 0x80025288u
+#define func_80025288 AnimSetFps  /* alias */
 
 /* confirmed: clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26) */
 #define PSX_FN_MessageChannelsInit 0x800252ACu
@@ -480,19 +488,31 @@
 #define PSX_FN_MessageListen 0x800253A4u
 #define func_800253A4 MessageListen  /* alias */
 
-/* guessed: (list, du, dv, mode) walks a model primitive list (24 types, jump table 0x80063440): adds du,dv to the UVs, sets vertex colours to 128, edits the packet code byte (mode 2 clears bit 0, mode 1 sets semi-transparent); called twice from ModelLoadParts */
+/* confirmed: (list, pageAdd, clutAdd, mode) adds a VRAM column offset to each primitive texture page and CLUT word, colours to 128, GPU code bit 0 cleared (mode 2) or bit 1 set (mode 1); not du/dv (models.md Batch 64) */
 #define PSX_FN_ModelPrimsPrepare 0x800253D8u
 #define func_800253D8 ModelPrimsPrepare  /* alias */
 
-/* guessed: chunk 2 parts and typed volume records, pointer fix-ups */
+/* confirmed: (chunk, dst, vramColumn, mode, withExtra) builds 16-byte part records (primitive list, part table entry, aux pointers) for the three detail sets and runs ModelPrimsPrepare on each part */
 #define PSX_FN_ModelLoadParts 0x80025B4Cu
 #define func_80025B4C ModelLoadParts  /* alias */
 
-/* guessed: 9 instructions; reads a0, a1; 1 loop(s) */
-#define PSX_FN_E_80025D8C 0x80025D8Cu
-#define func_80025D8C E_80025D8C  /* alias */
+/* confirmed: (chunk, acc) bytes of part records for a model: (n0 + n1 + n2 + acc) * 16 */
+#define PSX_FN_ModelPartsSize 0x80025D8Cu
+#define func_80025D8C ModelPartsSize  /* alias */
 
-/* guessed: per model instance: AnimUpdate and more (?) */
+/* confirmed: (desc, mem, nodeFlags, extra) links an instance into list 0x80065030, creates the root node at +0x80 and one 0x8C-byte part node per part, assigns part records, calls AnimInit; returns mem or 0 */
+#define PSX_FN_ModelInstanceCreate 0x80025DB0u
+#define func_80025DB0 ModelInstanceCreate  /* alias */
+
+/* confirmed: (dst, src) copies instance fields and per node flags, mesh pointers, shade, light matrix (not matrices, not animator); used so the ghost wears the player's character (GhostLapDone) */
+#define PSX_FN_ModelInstanceCopy 0x800260E8u
+#define func_800260E8 ModelInstanceCopy  /* alias */
+
+/* confirmed: (inst) builds the root local matrix from angles, or from heading plus up vector (flag bit 0), optional spin, scale and s16 position; saves it at +0x5C or composes with the parent */
+#define PSX_FN_InstanceMatrixBuild 0x80026340u
+#define func_80026340 InstanceMatrixBuild  /* alias */
+
+/* confirmed: per frame over list 0x80065030, visible instances only: LOD set by camera distance (3687, 5735) re-points part meshes, InstanceMatrixBuild, AnimUpdate when the clock runs */
 #define PSX_FN_ModelInstanceUpdate 0x8002661Cu
 #define func_8002661C ModelInstanceUpdate  /* alias */
 
@@ -508,21 +528,21 @@
 #define PSX_FN_InstanceSetRotation 0x800268A8u
 #define func_800268A8 InstanceSetRotation  /* alias */
 
-/* guessed: 8 instructions; reads a0, a1, a2, a3; stores a0+0x12, a0+0x14, a0+0x16, a0+0x38 */
-#define PSX_FN_E_800268F0 0x800268F0u
-#define func_800268F0 E_800268F0  /* alias */
+/* confirmed: (inst, x, y, z) stores the up vector at +0x12..+0x16 and sets flag bit 0 (heading plus up-vector orientation) */
+#define PSX_FN_InstanceSetUpVector 0x800268F0u
+#define func_800268F0 InstanceSetUpVector  /* alias */
 
 /* confirmed: stores a scale vector at instance +0x2C..+0x34; ModelInstanceUpdate applies it with the scale-matrix routine 0x8001A9A0 (4096 = 1.0) */
 #define PSX_FN_InstanceSetScale 0x80026910u
 #define func_80026910 InstanceSetScale  /* alias */
 
-/* guessed: 11 instructions; reads a0, a1, a2, a3; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x26, a0+0x28, a0+0x2A, a0+0x38 */
-#define PSX_FN_E_80026938 0x80026938u
-#define func_80026938 E_80026938  /* alias */
+/* confirmed: (inst, rx, ry, rz) zeroes spin angles +0x20..+0x24, stores rates +0x26..+0x2A, sets flag bit 8; tumble of the heading reference (?) */
+#define PSX_FN_InstanceSetSpin 0x80026938u
+#define func_80026938 InstanceSetSpin  /* alias */
 
-/* guessed: 8 instructions; reads a0; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x38 */
-#define PSX_FN_E_80026964 0x80026964u
-#define func_80026964 E_80026964  /* alias */
+/* confirmed: (inst) zeroes the spin angles and clears flag bit 8 */
+#define PSX_FN_InstanceClearSpin 0x80026964u
+#define func_80026964 InstanceClearSpin  /* alias */
 
 /* confirmed: (instance) clears +0x38 bit 4, root node flag 0x02 (hidden) */
 #define PSX_FN_InstanceHide 0x80026984u
@@ -532,13 +552,13 @@
 #define PSX_FN_InstanceShow 0x800269A8u
 #define func_800269A8 InstanceShow  /* alias */
 
-/* guessed: 10 instructions; reads a0; calls 0x8004C324(a0=&0x80065030) */
-#define PSX_FN_E_800269CC 0x800269CCu
-#define func_800269CC E_800269CC  /* alias */
+/* confirmed: (inst) unlinks the instance from list 0x80065030 (ListRemove 0x8004C324); used by the racer and object destroy code */
+#define PSX_FN_InstanceRemove 0x800269CCu
+#define func_800269CC InstanceRemove  /* alias */
 
-/* guessed: 14 instructions; reads a0 */
-#define PSX_FN_E_800269F4 0x800269F4u
-#define func_800269F4 E_800269F4  /* alias */
+/* confirmed: (desc) bytes of an instance: 0x80 + 0x8C * (part count of the set + 1) */
+#define PSX_FN_InstanceSizeGet 0x800269F4u
+#define func_800269F4 InstanceSizeGet  /* alias */
 
 /* confirmed: (node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw */
 #define PSX_FN_NodeDraw 0x80026A2Cu
@@ -548,13 +568,13 @@
 #define PSX_FN_NodeSetPosition 0x80026BDCu
 #define func_80026BDC NodeSetPosition  /* alias */
 
-/* guessed: 32 instructions; reads a0, a1, a2, a3; calls RotMatrixYXZ; stores a0+0x54, a0+0x56, a0+0x58, a0+0x52 */
-#define PSX_FN_E_80026BFC 0x80026BFCu
-#define func_80026BFC E_80026BFC  /* alias */
+/* confirmed: (node, x, y, z) RotMatrixYXZ into the local matrix, remembers the angles at +0x54..+0x58, clears +0x52 bit 0, returns the node */
+#define PSX_FN_NodeSetRotation 0x80026BFCu
+#define func_80026BFC NodeSetRotation  /* alias */
 
-/* guessed: 23 instructions; reads a0, a1, a2, a3; calls 0x8001A9A0; stores a0+0x5A, a0+0x5C, a0+0x5E, a0+0x52 */
-#define PSX_FN_E_80026C7C 0x80026C7Cu
-#define func_80026C7C E_80026C7C  /* alias */
+/* confirmed: (node, x, y, z) scales the existing local matrix, remembers the factors at +0x5A..+0x5E, clears +0x52 bit 0, returns the node */
+#define PSX_FN_NodeSetScale 0x80026C7Cu
+#define func_80026C7C NodeSetScale  /* alias */
 
 /* confirmed: (root): CameraMatrixSet, NodeTransformUpdate, NodeLightsUpdate, NodeTreeWalk(root, NodeDraw) (models.md) */
 #define PSX_FN_ModelListDraw 0x80026CD8u
@@ -568,13 +588,13 @@
 #define PSX_FN_NodeSetPose 0x80026D94u
 #define func_80026D94 NodeSetPose  /* alias */
 
-/* guessed: allocates and initialises a node (+0x6C = -4, +0x6D = -1, light group 1) (?) */
+/* confirmed: (parent, node, flags) pushes on node list 0x80069594, becomes first child of the parent, identity matrices, defaults: bias -4, shade -1, mesh 0, light group 1; returns node or 0 */
 #define PSX_FN_NodeCreate 0x80026DF8u
 #define func_80026DF8 NodeCreate  /* alias */
 
-/* guessed: 8 instructions; calls 0x8004A914 */
-#define PSX_FN_E_80026E98 0x80026E98u
-#define func_80026E98 E_80026E98  /* alias */
+/* confirmed: (node) wrapper of 0x8004A914: removes the node from list 0x80069594 and from its parent's child chain */
+#define PSX_FN_NodeUnlink 0x80026E98u
+#define func_80026E98 NodeUnlink  /* alias */
 
 /* confirmed: (node) sets flag 0x02 */
 #define PSX_FN_NodeHide 0x80026EB8u
@@ -588,17 +608,21 @@
 #define PSX_FN_NodePoolCreate 0x80026EF8u
 #define func_80026EF8 NodePoolCreate  /* alias */
 
-/* guessed: 61 instructions; reads a0, a1; calls 0x8004C56C, 0x8004C1B0, 0x8004C19C, 0x80027034; reads 0x80065040 */
-#define PSX_FN_E_80026F40 0x80026F40u
-#define func_80026F40 E_80026F40  /* alias */
+/* confirmed: (parent, flags) takes a 144-byte block from the node pool (0x80065040), builds a node at block + 4 like NodeCreate; returns the block or 0 */
+#define PSX_FN_NodePoolAlloc 0x80026F40u
+#define func_80026F40 NodePoolAlloc  /* alias */
 
-/* guessed: 24 instructions; reads a0; calls 0x8004C16C, 0x8004C610; reads 0x80065040 */
-#define PSX_FN_E_80027034 0x80027034u
-#define func_80027034 E_80027034  /* alias */
+/* confirmed: (block) NodeUnlink of block + 4, then returns the block to the pool */
+#define PSX_FN_NodePoolRelease 0x80027034u
+#define func_80027034 NodePoolRelease  /* alias */
 
 /* confirmed: frees the node pool at [0x80065040] and clears the pointer */
 #define PSX_FN_NodePoolFree 0x80027094u
 #define func_80027094 NodePoolFree  /* alias */
+
+/* confirmed: () 32 minus the used count of the node pool, -1 without a pool; no caller found, capacity 32 is a constant (real capacity not traced) */
+#define PSX_FN_NodePoolFreeCount 0x800270E0u
+#define func_800270E0 NodePoolFreeCount  /* alias */
 
 /* confirmed: (root, value) every node +0x6D = value (NodeTreeWalk) */
 #define PSX_FN_ModelSetShade 0x8002710Cu
@@ -624,9 +648,9 @@
 #define PSX_FN_NodeSetMeshFlagsCallback 0x800271C0u
 #define func_800271C0 NodeSetMeshFlagsCallback  /* alias */
 
-/* guessed: 43 instructions; reads a0; calls CameraPresetUpdate(a0=1) x2, 0x80038C64, ModelInstanceUpdate; 1 loop(s); reads state+0x4, racers[] */
-#define PSX_FN_E_800271F0 0x800271F0u
-#define func_800271F0 E_800271F0  /* alias */
+/* confirmed: (flag) CameraPresetUpdate(1); with flag projects every racer on screen (0x80038C64) and runs ModelInstanceUpdate */
+#define PSX_FN_FrameModelsUpdate 0x800271F0u
+#define func_800271F0 FrameModelsUpdate  /* alias */
 
 /* confirmed: (?, list1 window, list2 window, circuit window) circuit pass, two model lists [0x80065048]/[0x80065044], effects, each in an OT window */
 #define PSX_FN_WorldDraw 0x8002729Cu
