@@ -671,3 +671,151 @@ code (`0x80046924`, `0x80046B0C`, `0x80046F50`), `0x800482C4` (display area set-
 6. Chunk 13 string (0x800761B4): which text, who reads it. Chunk 2 lighting table: which blocks use which colour index.
 7. Pad byte flag 0x800765CA and byte table 0x800657EC; the contents of the action maps at 0x800683A8 / 0x800683F8 / 0x80068448 / 0x80068498 / 0x800684E8 / 0x80068538.
 8. `PadMapsForMenu` 0x8003AD3C: which screens call it (no caller was read).
+
+## Batch 68
+
+Second pass over the EXE starts below 0x80049000 that were not `understood` after batch 66. The list was regenerated with
+`g.starts`, `g.syms` and `real_starts` (336 entries: 225 named, 32 unnamed real starts, 26 tails of 2-3 words, 51 fragments or
+data, 2 body halves). 142 rows are proposed (`rows.py` of the batch, not applied): 117 `understood`, 25 `described`; every
+address was checked with `g.starts`. Rules kept: no jump-table case, no fragment, no body half is named; entries with two
+instructions before the frame are named at the entry (`0x80038960` `RacersDestroy`, body `0x80038968`; `0x8003977C`
+`RacerEffectsDraw`, body `0x80039784`; `0x80023990`, body `0x80023998`). Register values of the 60 particle hooks were
+checked with a straight-line register simulator over each body (constants of `TweenStart16` / `ColorTweenStart` calls).
+
+### 68.1 The four "recursive routines" are the tween updates (batch 66 open item)
+
+`0x80039AA8`, `0x80039D48`, `0x8003A0A0`, `0x8003A3E4` are `TweenUpdate16`, `Vec16TweenUpdate`, `ColorTweenUpdate`,
+`Tween32Update`: `(tween, now ms)`; they recurse once when a repeat or ping-pong finishes a period while time is still
+left. Common layout of the words that matter:
+
+| Tween | from / current / to | counter | mode (end behaviour) | curve |
+|---|---|---|---|---|
+| s16 (`0x8003A784` set, `0x8003A7C0` start) | +8 / +0xA / +0xC | byte +0xE | low nibble of byte +0xF (word +0xC bits 24-27) | high nibble of +0xF (bits 28-31) |
+| vec16 | +8..+0xC / +0xE..+0x12 / +0x14..+0x18 | byte +0x1A | low nibble of +0x1B | high nibble of +0x1B |
+| colour (rgb bytes) | **current +8..+0xA**, from +0xC..+0xE, to +0x10..+0x12 | byte +0xB | byte +0xF | byte +0x13 |
+| s32 | **current +8**, from +0xC, to +0x10 | byte +0x14 | bits 8-11 of word +0x14 | bits 12-15 |
+
+Everywhere +0 is the start time (ms clock) and +4 the duration; duration 0 = idle (every update starts with `blez`). t = (now -
+start) << 12 / duration (`div`), eased, then current = from + FixMul(to - from, e) (the colour and s32 versions keep 12 more bits:
+`(from << 12 + (to - from) * e) >> 12`). Proofs: s16 0x80039BE4-0x80039D2C; colour 0x8003A238-0x8003A3C8; s32 0x8003A51C-0x8003A66C.
+
+* **Mode** (end of the period, 0x80039AF0-0x80039BD4): 0 one shot (current := to, start := duration := 0), 1 repeat, 2 ping-pong (from and to
+  swapped, 0x80039B94-0x80039BB4), 3 repeat n times, 4 ping-pong n times (n in the counter byte, decremented per period; at 0 modes 3 and 4
+  stop on `to`), 5 never ends (the interpolation just keeps extrapolating, used by ramps). `TweenStart16` / `ColorTweenStart` /
+  `Tween32Start` take (mode, curve, count) as their three stack arguments (0x8003AB98-0x8003AC54; mode 5 stores curve 0 and count 0).
+* **Curves** (jump table 0x80063E64, 0x80063E7C, 0x80063E94, 0x80063EAC, same 5 entries): 0 linear, 1 quadratic in-out (2t^2 below 0.5,
+  4t - 2t^2 - 1 above), 2 quadratic out (1 - (1-t)^2), 3 circular out (sqrt(1 - (1-t)^2)), 4 quadratic in (t^2), 5 circular in (1 - sqrt(1 - t^2)).
+  `0x8003A684` is the same set as a function (`EaseCurve(t, curve)`, caller `ParticleClusterMorph`); `0x8003A890` `TweenStop`.
+* Correction: the symbol notes of `ColorTweenSet` and `Tween32Set` put "from" at +8 and "current" at +0xC; the update code reads from at
+  +0xC and writes the current value at +8 (colour: current +8..+0xA, from +0xC..+0xE; s32: current +8, from +0xC).
+* Callers: `EffectUpdate` (6 s16 + 4 colour), `ParticleUpdate` (2 vec16, 1 s16, 1 colour, 1 s32), GAME.BIN `0x800A95C8` (colour),
+  `State1Enter`, `State4to6Update`, `RaceGoUpdate` (s32).
+
+### 68.2 Effect objects (descriptor 0x80068088)
+
+The type descriptor of the effect objects of `EffectSpawn` 0x80030C9C has: +0 `EffectStart` 0x80031188, +4 `EffectCallSlot4` (end), +8
+`EffectUpdate` 0x800308B8, +0xC `EffectCallSlot12` (draw). Body = object + 0x20: +0 model set, +4 life ms (0x7FFFFFFF endless), +8 last
+update time, +0xC owner racer, +0xF8 id byte, bits 14-15 of the word +0xF8 = active (set to 0x4000 by `EffectStart`; slots 4 and 12 skip
+the object when both are 0), +0xFA flags: bits 4-6 follow anchor, bits 7-8 orientation mode. Six s16 tweens at object +0xB8, +0xC8,
++0xD8, +0xE8, +0xF8, +0x108 and four colour tweens at object +0x68, +0x7C, +0x90, +0xA4.
+
+* `EffectUpdate`: life -= elapsed; the ten tweens are updated; orientation matrix (body +0x28) rebuilt from the owner heading (0x80: axes
+  (sin yaw, cos yaw, 0) x up (0, 0, -4096), up = **-z**), fixed axes (0x100) or the owner's own vector (0x180); `EffectFollowOwner`
+  0x8002FF54 when bits 4-6 are set (anchor: 0x20 current position +0x19C, 0x30 previous +0x190, 0x40 / 0x50 part node 1 / 2 through
+  `RacerPartPositionGet` when racer +0x31C bit 2 is set, else the x32 position); at life <= 0 `ObjectEnd` and bit 24 cleared; otherwise the
+  per-effect update callback of the set (table at set +8, index = id) is called with `(owner, effect)`.
+* `0x80030EA0` and `0x80030FC4` are the dead stand-alone versions of the orientation code; `0x80031330` is the walk callback shared by
+  `EffectsEnd` / `RacerEffectFind`; `0x80030128` is the range test `(effect, racer, angleMin, angleMax)` of the attack effects (sphere, or
+  box in the effect frame, plus a bearing window; needs racer +0x31C bit 20).
+
+### 68.3 Racer helpers, palettes and the distance table
+
+* The racer character table is `0x80076664` + 616 x racer byte +0x334. Its words +0x234 (pointer to 28-byte entries), +0x238 (u16 first
+  CLUT x / y base, bits 16-19 = number of palettes, bits 20+ = skip mask), +0x23C (index list), +0x240 + 4 i (saved palette buffers).
+  `0x80036A48` `RacerPalettesRestore` uploads the saved 16-colour palettes with `LoadImage` (0x8004DE84 = rect + data; 0x8004DEE4 is the
+  `StoreImage`); `0x8003922C` is the same for the racer's own CLUT row; `0x800372B8` `RacerPaletteTintOps(racer, rgb[3], op[3])` reads the
+  saved palette, applies per channel one of 7 operations (add, subtract, saturating add to 31, saturating subtract to 1, shift left,
+  shift right, set; jump table 0x80063D84) and uploads it: this is the engine behind `RacerPaletteTint` 0x80036BE8 (still `described`).
+* `RacerDistancesUpdate` 0x80038B38 (per racer) and `RacerDistancesAll` 0x800363EC (all racers) fill racer +0x338 + 4 j with the distance of
+  the previous positions (+0x190) when it is smaller than every earlier one of the loop (so the table is only a "closest so far" list).
+* `0x80038C64` `RacerScreenPositionUpdate`: GTE RTPS of the racer position, screen x / y to +0x328 / +0x32A, and **+0x31C bit 2 = on screen**
+  (set when 0 < x < width and 0 < y < height). `racer-struct.md` calls this bit "racer-vs-racer checks on": the only writer found is this one
+  (0x80038CD8-0x80038D2C), the readers (`EffectFollowOwner`, the speed trail at 0x80092124) use it as an on-screen test.
+* `RacersDestroy` 0x80038960, `RacerFilesUnload` 0x80038778, `RacerSetRotation`, `RacerMoveRel`, `RacerPartPositionGet`, `RacerSpinClear / Set`,
+  `RacerHeadingToNode`, `PadDigitalSteerGet`, `RacerStickHeadingBuild` (already documented in racer-physics.md as `E_800366BC`).
+* `0x8003FBAC` `BlastWaveParticleHit`: called by the update hook of particle type 16 (the blast wave ring); every racer that is not the owner
+  (particle +0x70), targetable (+0x31C bit 20, state mask 0x440 = 0x40), within 4096 (+0x338) and within the ring (squared distance <=
+  size^2 x 2 and <= 0x1000000, ring size >= 12) gets GAME.BIN `0x800A7FB4(racer, flags >> 22 & 0xF)`.
+* Not read: `0x8003689C` (a gauge adjusted per frame while the stick heading is within +-226 of the racer heading, called by `State4to6Enter`),
+  `0x80037774` / `0x80037680` (fork choice of the racing-node path: distances to the two next nodes weighted through an exponential table,
+  random for AI racers), `0x80038064` (pool of 12 spark records at 0x80078574 updated by `RaceUpdate` and PRERACE; the drawing side was
+  not found), `0x80036BE8`.
+
+### 68.4 CD layer, path cache, boot (answers to open questions 3 and 4)
+
+* **Type 4 of the CD queue is the movie (STR) stream.** `CdQueueRawFile` 0x8002C408 has two callers, INTRO 0x80085048 and SCRIPT 0x80087940,
+  and both call `StrSetFrameRange` / `ScriptStrSetFrameRange` immediately before (0x8008503C, 0x80087934); the end of the stream is
+  `CdStreamStop` (INTRO / SCRIPT `...StrStop`). The data is read raw (no MUNG header). Task start `CdTask4Start` 0x8002ADB0 stays `described`
+  (it ends with 0x80050688(448), not decoded).
+* **`0x8002C3BC` is `CdModeSet(n)`** and **`0x8006568C` is the CD mode byte** sent by `CdCommandStart` as Setmode: even n -> 104 (0x68), odd n -> 232
+  (0xE8 = 0x68 | 0x80, double speed); `0x8002C3F4` is a jump-table case, not a function. `CdBoot` calls it with 1 (double speed).
+  `0x8002C13C` stores its argument (-1 from `CdBoot`) at 0x8006566C = field +12 of the CD task record 0x80065660: no instruction loads that absolute
+  address, so only record-relative reads could use it (open).
+* **File lookup by path** (`0x80046924`, `0x80046B0C`, `0x80046DCC`, `0x80046F50`): a cache of the ISO 9660 directory tree. `CdPathCacheBuild`
+  (only caller `CdBoot`, path `\MANIACS`, 1 level) allocates 4004 bytes (500 entries of 8 bytes + header) in 0x8006883C and calls
+  `CdDirectoryScan`, which reads the directory (extent +2, size +10, flags +25 bit 1 = directory, name length +32, name +33), builds the full
+  path in 0x80068844 and adds each file with `CdPathCacheAdd` (key = two hash bytes of the path: xor and weighted sum with the table 0x80068848).
+  `CdPathCacheFind(out, path)` returns {extent, size}; callers `MungLoadAsync`, `XaPlay`, `CdQueueRawFile`.
+* **Boot**: `main` -> `EngineBoot` 0x8004714C (library init, `MemCardInit`, VSync callback `VSyncPadScan` 0x80047294, `CdBoot`, GTE projection
+  (width / 2, height / 2, 512), `ClockStart(1)`, `SoundInit`, then `\MANIACS\CODIES.TIM;1` through `MungLoadAsync`).
+* `CdFileSectorHandler`, `CdPositionCheck`, `CdStreamStop`, `CdPauseBoot`, `XaStart` (0x8002ACC8: command 13 Setfilter, Setloc, ReadS), `XaSectorHandler`
+  are promoted with the addresses in their rows.
+
+### 68.5 Pad layer (answers to open questions 7 and 8)
+
+* **Byte 0x800765CA is a per-pad multitap flag**: `PadMultitapFlagSet(pad, 1)` is called by `PlayerJoin` 0x8004120C right after
+  `PadMultitapPresent` says the joining pad sits on a multitap (`PadSlotFlagSet` renamed); read by `PauseScreenDraw` and
+  `PreraceControllerPrompt`; cleared at boot by `PadsInit` 0x8002E3B8.
+* The byte table 0x800657EC (16 bytes, all 0 in the image except entry 12 = 128 and entry 14 = 32) is read through `PadPortSlotByte` by
+  `State23Enter`, which stores the byte in 0x800C1338; no writer was found: left `described`.
+* `PlayerButtonsMapped` 0x8002E0A4 is the split-controller remap: for a player record with +0x3C = 1 or 2 (`PlayerJoin(pad, 1)`, "SPLIT
+  CONTROLLER" in CHARSEL) the buttons of one half of the pad are mapped through the tables 0x80065804 / 0x80065810 -> 0x800657F8 and the left
+  (scheme 1) or right (scheme 2) stick bytes of 0x80076588 beyond +-93 add the d-pad bits. `PadActionsAll` returned button words, renamed
+  `PlayersButtonsAny`; `PadButtonsAllPorts` 0x8002D0DC is its all-pads (pad 9) helper.
+* **`PadMapsForMenu` 0x8003AD3C is called by `PauseMenuClose` (GAME.BIN 0x8009D63C / 0x8009D644)** when the byte 0x80068B1C is not 0, else
+  `PadMapsForRace`; the maps 0x800684E8 / 0x80068538 / 0x80068498 are the pause-menu action maps. `0x8003AE04` (INTRO map 0x80068358),
+  `0x8003AE28` / `0x8003AE48` (no map) and `0x8003AE68` (empty) are the trivial siblings.
+
+### 68.6 Menu backdrop, transition, drawing helpers
+
+* Menu backdrop (`MenuBackdropDraw` 0x8003B7E0, 20 sprites of 60 bytes at 0x80078900: +0 x, +4 y in 16.16, +8 / +0xC velocity, +0x10 / +0x14 home
+  point, +0x18 / +0x1C second velocity, +0x26 kind (index mod 11), +0x28 timer, +0x2A heading, +0x30 state, +0x34 next state): `MenuBackdropInit`
+  0x8003C138 seeds it (caller FRONTEND `ProfilesReset`); `BackdropSpriteWrap` (re-enter on the opposite side), `BackdropSpriteSeek` (pull to
+  the home point, limits 0x800788F0 / 4), `BackdropSpriteDrift`, `BackdropCornersDraw` (four 63 x 67 corner sprites) are understood; the
+  five kind updaters (`0x8003B0E8`, `0x8003B1CC`, `0x8003B2AC`, `0x8003B390`, `0x8003B490`) stay `described`.
+* Screen transition (letterbox bars): `TransitionStart` 0x80033FF0 `(kind, result, seconds, colour*)`, `TransitionDraw` 0x80033DF4,
+  `TransitionBarsDraw` 0x80033D1C (two `RectFill` bars sized by FixMul with the progress), `TransitionActive` 0x8003419C (the phase byte
+  0x800681B4 is not 0) and `TransitionResult` 0x800341AC (word 0x800681B0): used by CHARSEL, FRONTEND, TOURNSEL, RESULTS and the race.
+* `0x8002CAB4` `PanelFrameDraw(rect, sheet)` (window frame: 4 corner sprites, 4 stretched edges, outline); `MenuRowHighlightDraw` promoted.
+* Light helpers: `IntSqrtLzcr` 0x800209B4 (integer square root with LZCR and the table 0x80068BB0, the same table as `FixSqrt`), `LightRowsSet`
+  0x8002054C (normalises the three rows of a light matrix, then sets the GTE light matrix), `LightMatrixMul`, `LightMatrixMulKeep`.
+* `0x800482C4` `OtViewportSet(slot, area, offset)` builds a clipped draw area (two primitives linked into an order table slot), used by the
+  PRERACE scene passes: `described`.
+
+### 68.7 Particle hooks
+
+All 30 start hooks and the update hooks of `particles.md` section 4.1 were re-read (hook tables 0x80068608 / 0x8006868C) and promoted; the
+values of that table were confirmed except: type 8 sets the fourth colour byte 131 (not 129), type 16's colour is (0, 10, ?) and the
+update of types 12 / 30 damps the three velocity components (x 3276 / 4096) before subtracting 81 from the vertical one. Types 31 are
+two empty hooks. Update hooks of types 1, 2, 4, 15 use the stage field (flags bits 6-9): stage 0 starts a short colour fade to black once
+the first colour tween is idle, stage 1 ends the particle when it is idle.
+
+### 68.8 Still open
+
+1. `ShapePushOut` types 5-8, 10 and 11 (falloff shapes with inner / outer radius) were not decoded case by case; types 0, 2 and 9 and the "no push"
+   types 1, 3, 4 are noted in the row.
+2. `SheetDrawCells` / `SheetDrawSimple` (1000 instructions), the model / node / animation area, `RacerPaletteTint` 0x80036BE8, `0x80037774` fork
+   choice, `0x80038064` spark pool, `0x8003689C` gauge, the text and results helpers 0x800461E0..0x80046638 and 0x80047A18..0x80048AE8 were not read.
+3. What writes the byte table 0x800657EC; whether any code reads the CD task field +12 (0x8006566C).
+4. The meaning of racer +0x31C bit 2 (on-screen flag per `RacerScreenPositionUpdate`, "racer-vs-racer checks" per racer-struct.md): readers
+   `0x80035xxx` collision code were not rechecked.
