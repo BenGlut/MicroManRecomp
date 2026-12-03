@@ -198,7 +198,7 @@ every id except 1 and 13: only the head remains of the body (the hide list jumps
   ground branch as 0); type 2 is slowed by locomotion 7. Whether the attack record flag word
   (+0x00 bit 4 copied to item word bit 20) changes anything for these two types is not read.
 - `E_80039988` 0x80039988 writes racer +0x2EC (748) and +0x304 (772) from the locomotion state
-  (2-4 and 7 use the word at 0x80068174, others use the argument): role of those fields open.
+  (2-4 and 7 use the word at 0x8006828C (corrected in batch 47, `locomotion.md`), others use the argument): role of those fields open.
 - Effect 61 (control state 34): who attaches it and which event leads to state 34.
 - Effect 64: which circuit object (DOB 18) it belongs to; effect 65's second creator at EXE
   0x8004112C.

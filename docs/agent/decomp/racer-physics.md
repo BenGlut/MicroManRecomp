@@ -166,3 +166,23 @@ the step-up rule, flags 0x80 / 0x10 of the records.
 Not read yet: the
 trigger-3 zone in `RacerCollide` (heading faces down the slope, actions push the velocity
 sideways, 80% damping) (?).
+
+## Addendum (batch 47): locomotion states, corrections
+
+Full table, writers and constants: `locomotion.md`. Corrections to the text above:
+
+- Section 4 / `racer-struct.md` +0x17C named the states from the code shape. They are: 1 bee flight
+  (FLYONBEE; not "floating / water"), 2 skateboard (SK8BOARD; not "catch-up"), 3 wheeled vehicle
+  (RAMPSTEP, TURBOTUR; not just "ground"), 4 jet-ski (JETSKI; not "splash"). The state is set at race
+  start from the circuit's vehicle selector (PRERACE 0x800C1F44-0x800C1FF8 -> game state +0xC bits
+  5-8 -> `RacerReset` 0x80035974-0x8003599C). 5 slide (trigger 49), 6 hop (set by the shrink
+  power-up, `ShrinkEffectUpdate` 0x800AFB88), 7 slowed (power-up 2), 8 float (power-up 3, not "a
+  surface"), 9 giant (power-up 0) are as before except the writers of 6 and 8.
+- The "+0x35C ... -1536 - random for a hop" line: the hop state 6 is the shrink power-up, not a
+  generic hop; state 6 forces speed 819 and a jump every frame.
+- `collisions.md` (`RacerJump` row): the animation by state is 0, 1, 6-9 -> 5, 2 -> 77, 3 and 4 -> 68,
+  5 -> 50, not "0-1 -> 77 or 68".
+- `power-ups.md` addendum: the word `E_80039988` reads for states 2, 3, 4, 7 is at 0x8006828C, not
+  0x80068174.
+- Gravity was not listed: 6021 per second, added to velocity z and wanted z off the floor except in
+  states 1 and 8 (`RacerHumanControl` 0x80091268, 0x80091284; AI `G_80093ED4` 0x80093F7C, 0x80093F98).

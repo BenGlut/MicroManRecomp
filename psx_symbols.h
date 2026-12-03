@@ -1420,6 +1420,18 @@
 #define PSX_FN_RacerCreateFromDescriptor 0x800346C8u
 #define func_800346C8 RacerCreateFromDescriptor  /* alias */
 
+/* confirmed: stores the racer position (x32 at +0x184, world units at +0x19C) and places its model instance; locomotion 7 shifts the model per character */
+#define PSX_FN_RacerSetPosition 0x80034B88u
+#define func_80034B88 RacerSetPosition  /* alias */
+
+/* confirmed: builds the rider model up axis (roll from turn x speed, pitch per locomotion: jet-ski bow, skateboard slope); locomotion 2 also adds the slope to the speed; roll and pitch formulas not written out */
+#define PSX_FN_RacerModelTilt 0x80034DBCu
+#define func_80034DBC RacerModelTilt  /* alias */
+
+/* confirmed: per-racer reset at race start, called by RacersCreate and RacerPlaceOnTrack; sets racer +0x17C locomotion from game state +0xC bits 5-8 (vehicle circuit) and copies the race settings */
+#define PSX_FN_RacerReset 0x800357DCu
+#define func_800357DC RacerReset  /* alias */
+
 /* guessed: 82 instructions; calls FeatureOn(a0=9), FixMul(a1=6144) x5, FeatureOn(a0=11), FixMul(a1=2048) x2; reads race settings*, state+0x4, state+0x8 */
 #define PSX_FN_E_80035C8C 0x80035C8Cu
 #define func_80035C8C E_80035C8C  /* alias */
@@ -1440,9 +1452,13 @@
 #define PSX_FN_E_80037680 0x80037680u
 #define func_80037680 E_80037680  /* alias */
 
-/* guessed: orients the racer model instances from heading and velocity; locomotion 9 copies only the heading into the second instance */
+/* confirmed: places and orients the circuit vehicle model (racer +0x2E8) from the locomotion: rider tilt axis copied, yaw only, animation 76/77 offsets, per-character offsets for locomotion 8 and 9 */
 #define PSX_FN_RacerModelOrient 0x80037920u
 #define func_80037920 RacerModelOrient  /* alias */
+
+/* confirmed: per frame sound parameters of the loop channel from racer +0x182 (engine value smoothed by RacerMotion) and speed per locomotion; which parameter is pitch is a guess */
+#define PSX_FN_RacerLoopSoundUpdate 0x800385ACu
+#define func_800385AC RacerLoopSoundUpdate  /* alias */
 
 /* confirmed: (racer) zeroes the flag words +0x31C, +0x320, +0x324 */
 #define PSX_FN_RacerFlagsClear 0x80038750u
@@ -1576,11 +1592,11 @@
 #define PSX_FN_E_80039784 0x80039784u
 #define func_80039784 E_80039784  /* alias */
 
-/* confirmed: (racer, volume) SoundPlayAt(bank 0x80068294, racer, index = byte 0x80068338[racer+0x17C], priority 128, flags 0x50), voice kept in racer +0x180; negative table byte = none */
+/* confirmed: starts the racer looped sound (channel in racer +0x180) when the per-locomotion byte table 0x80068338 allows: bee, skateboard, wheeled, jet-ski, slowed, float */
 #define PSX_FN_RacerLoopSoundStart 0x80039808u
 #define func_80039808 RacerLoopSoundStart  /* alias */
 
-/* confirmed: stops the racer loop sound voice (+0x180) with SoundStop and sets it to -1 */
+/* confirmed: stops the loop channel in racer +0x180 and sets it to -1 */
 #define PSX_FN_RacerLoopSoundStop 0x80039894u
 #define func_80039894 RacerLoopSoundStop  /* alias */
 
@@ -3544,13 +3560,13 @@
 #define PSX_FN_PolyMaterial 0x80093DDCu
 #define func_80093DDC PolyMaterial  /* alias */
 
-/* guessed: 57 instructions; reads a0; calls PolyMaterial x2, FloorMaterialAt; stores a0+0x375, a0+0x376 */
-#define PSX_FN_G_80093DF0 0x80093DF0u
-#define func_80093DF0 G_80093DF0  /* alias */
+/* confirmed: refreshes the material bytes +0x375 / +0x376 under the racer from the contact polygon or the floor cell and returns the material index */
+#define PSX_FN_RacerMaterialUpdate 0x80093DF0u
+#define func_80093DF0 RacerMaterialUpdate  /* alias */
 
-/* guessed: 64 instructions; reads a0; calls FixMul(a0=6021) x2; reads 0x80079270 */
-#define PSX_FN_G_80093ED4 0x80093ED4u
-#define func_80093ED4 G_80093ED4  /* alias */
+/* confirmed: AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl) */
+#define PSX_FN_RacerGravity 0x80093ED4u
+#define func_80093ED4 RacerGravity  /* alias */
 
 /* guessed: 15 instructions; reads a0; stores a0+0x382 */
 #define PSX_FN_G_80093FD4 0x80093FD4u

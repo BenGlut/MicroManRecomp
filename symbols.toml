@@ -6198,26 +6198,6 @@ status = "guessed"
 note = "82 instructions; reads a0; calls PolyTrigger x3, FloorTriggerAt; stores a0+0x374"
 
 [[func]]
-pc = 0x80093DF0
-name = "G_80093DF0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "57 instructions; reads a0; calls PolyMaterial x2, FloorMaterialAt; stores a0+0x375, a0+0x376"
-
-[[func]]
-pc = 0x80093ED4
-name = "G_80093ED4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "64 instructions; reads a0; calls FixMul(a0=6021) x2; reads 0x80079270"
-
-[[func]]
 pc = 0x80093FD4
 name = "G_80093FD4"
 segment = "GAME.BIN"
@@ -10638,16 +10618,6 @@ status = "confirmed"
 note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default"
 
 [[func]]
-pc = 0x80037920
-name = "RacerModelOrient"
-segment = "EXE"
-subsystem = "racer"
-level = "described"
-emit = false
-status = "guessed"
-note = "orients the racer model instances from heading and velocity; locomotion 9 copies only the heading into the second instance"
-
-[[func]]
 pc = 0x80084C20
 name = "CharselAssignIds"
 segment = "CHARSEL.BIN"
@@ -13698,26 +13668,6 @@ status = "confirmed"
 note = "(left, right, mono) CD audio volume via 0x8005123C; mono = both sides (l+r)/2; keeps the pair in 0x80065AA4 / 0x80065AA6"
 
 [[func]]
-pc = 0x80039808
-name = "RacerLoopSoundStart"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "(racer, volume) SoundPlayAt(bank 0x80068294, racer, index = byte 0x80068338[racer+0x17C], priority 128, flags 0x50), voice kept in racer +0x180; negative table byte = none"
-
-[[func]]
-pc = 0x80039894
-name = "RacerLoopSoundStop"
-segment = "EXE"
-subsystem = "sound"
-level = "understood"
-emit = false
-status = "confirmed"
-note = "stops the racer loop sound voice (+0x180) with SoundStop and sets it to -1"
-
-[[func]]
 pc = 0x800398D4
 name = "RacerSoundAt"
 segment = "EXE"
@@ -13856,3 +13806,93 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "unlock announcement: ENDMUSIC channel 2 loop for a new character (bits 1 2 4 8), channel 3 loop for a new circuit (bits 16-128), no XA for feature bits"
+
+[[func]]
+pc = 0x800357DC
+name = "RacerReset"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-racer reset at race start, called by RacersCreate and RacerPlaceOnTrack; sets racer +0x17C locomotion from game state +0xC bits 5-8 (vehicle circuit) and copies the race settings"
+
+[[func]]
+pc = 0x80034B88
+name = "RacerSetPosition"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stores the racer position (x32 at +0x184, world units at +0x19C) and places its model instance; locomotion 7 shifts the model per character"
+
+[[func]]
+pc = 0x80037920
+name = "RacerModelOrient"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "places and orients the circuit vehicle model (racer +0x2E8) from the locomotion: rider tilt axis copied, yaw only, animation 76/77 offsets, per-character offsets for locomotion 8 and 9"
+
+[[func]]
+pc = 0x80034DBC
+name = "RacerModelTilt"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "builds the rider model up axis (roll from turn x speed, pitch per locomotion: jet-ski bow, skateboard slope); locomotion 2 also adds the slope to the speed; roll and pitch formulas not written out"
+
+[[func]]
+pc = 0x80039808
+name = "RacerLoopSoundStart"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "starts the racer looped sound (channel in racer +0x180) when the per-locomotion byte table 0x80068338 allows: bee, skateboard, wheeled, jet-ski, slowed, float"
+
+[[func]]
+pc = 0x80039894
+name = "RacerLoopSoundStop"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stops the loop channel in racer +0x180 and sets it to -1"
+
+[[func]]
+pc = 0x800385AC
+name = "RacerLoopSoundUpdate"
+segment = "EXE"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per frame sound parameters of the loop channel from racer +0x182 (engine value smoothed by RacerMotion) and speed per locomotion; which parameter is pitch is a guess"
+
+[[func]]
+pc = 0x80093ED4
+name = "RacerGravity"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl)"
+
+[[func]]
+pc = 0x80093DF0
+name = "RacerMaterialUpdate"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "refreshes the material bytes +0x375 / +0x376 under the racer from the contact polygon or the floor cell and returns the material index"
