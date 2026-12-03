@@ -3863,26 +3863,6 @@ status = "confirmed"
 note = "effect 18 timer (set +0x10): colour fade to black in 500 ms, lifetime 500"
 
 [[func]]
-pc = 0x800B01B8
-name = "EffectGrow300"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 19 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms), lifetime 300"
-
-[[func]]
-pc = 0x800B040C
-name = "EffectGrow327"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 20 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327"
-
-[[func]]
 pc = 0x8009449C
 name = "ObjectPositionGet"
 segment = "GAME.BIN"
@@ -4269,66 +4249,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "effect 18 end (set +4): hides the effect model, animation 5, locomotion state 0 (back on the ground)"
-
-[[func]]
-pc = 0x800B00A8
-name = "PowerUp0EffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "power-up type 0 (pickup 12-13, 10 s, effect 19) start: racer locomotion 9, model parts 5, 6, 16, 17 switched (0x80039260), instance angles"
-
-[[func]]
-pc = 0x800AE09C
-name = "PowerUp0EffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 19 per frame: movement with camera shake, voice line 34, can make the racer fall (RacerFallOut reason 8)"
-
-[[func]]
-pc = 0x800B020C
-name = "PowerUp0EffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 19 end: model parts 5, 6, 16, 17 back, effect model hidden"
-
-[[func]]
-pc = 0x800B0344
-name = "PowerUp2EffectStart"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "power-up type 2 (pickup 16-17, 15 s, effect 20) start: 0x8003917C(60), ramp, sprite reset"
-
-[[func]]
-pc = 0x800AE580
-name = "PowerUp2EffectUpdate"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 20 per frame (1004 instructions): switches the model parts 2-17, attaches effect 62, sets/clears +0x31C bit 23 (?)"
-
-[[func]]
-pc = 0x800AF530
-name = "PowerUp2EffectEnd"
-segment = "GAME.BIN"
-subsystem = "items"
-level = "described"
-emit = false
-status = "guessed"
-note = "effect 20 end: model parts 2-17 back, effect model hidden, clears +0x31C bit 23"
 
 [[func]]
 pc = 0x8003A784
@@ -4931,16 +4851,6 @@ status = "guessed"
 note = "9 instructions; reads a0, a1; 1 loop(s)"
 
 [[func]]
-pc = 0x800268A8
-name = "E_800268A8"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "18 instructions; reads a0, a1, a2, a3; stores a0+0x10, a0+0x12, a0+0x14"
-
-[[func]]
 pc = 0x800268F0
 name = "E_800268F0"
 segment = "EXE"
@@ -4949,16 +4859,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "8 instructions; reads a0, a1, a2, a3; stores a0+0x12, a0+0x14, a0+0x16, a0+0x38"
-
-[[func]]
-pc = 0x80026910
-name = "E_80026910"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "10 instructions; reads a0, a1, a2, a3; stores a0+0x2C, a0+0x30, a0+0x34"
 
 [[func]]
 pc = 0x80026938
@@ -6321,16 +6221,6 @@ status = "guessed"
 note = "17 instructions; reads a0, a1, a2, a3; calls 0x80026938"
 
 [[func]]
-pc = 0x8003917C
-name = "E_8003917C"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "34 instructions; reads a0, a1, a2; calls SoundPlayId; reads state+0x39F"
-
-[[func]]
 pc = 0x8003922C
 name = "E_8003922C"
 segment = "EXE"
@@ -6359,16 +6249,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "22 instructions; reads a0, a1"
-
-[[func]]
-pc = 0x80039568
-name = "E_80039568"
-segment = "EXE"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0, a1; 1 loop(s)"
 
 [[func]]
 pc = 0x80039650
@@ -7951,26 +7831,6 @@ status = "guessed"
 note = "47 instructions; reads a0, a1, a2; calls 0x80062CD0; stores a0+0x0, a1+0x0"
 
 [[func]]
-pc = 0x800945F0
-name = "G_800945F0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67)"
-
-[[func]]
-pc = 0x80094670
-name = "G_80094670"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67), 0x800AA254"
-
-[[func]]
 pc = 0x80094700
 name = "G_80094700"
 segment = "GAME.BIN"
@@ -8551,16 +8411,6 @@ status = "guessed"
 note = "74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
 
 [[func]]
-pc = 0x800A7E48
-name = "G_800A7E48"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4"
-
-[[func]]
 pc = 0x800A8764
 name = "G_800A8764"
 segment = "GAME.BIN"
@@ -8579,36 +8429,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "61 instructions; reads a0, a1; calls 0x800390B0, SpriteDraw3D(a2=-4,a0=&0x800765D4), RacerVoice(a1=4), 0x80094794(a1=7,a2=1), SoundPlayAt(a2=4); reads 0x800BDE60, 0x800BDE68; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ..."
-
-[[func]]
-pc = 0x800ABA98
-name = "G_800ABA98"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "29 instructions; reads a0, a1; calls 0x80053360, 0x80053388; stores a1+0x4=0"
-
-[[func]]
-pc = 0x800ABB0C
-name = "G_800ABB0C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "32 instructions; reads a0, a1; calls ObjectExpire x2, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6)"
-
-[[func]]
-pc = 0x800ABB8C
-name = "G_800ABB8C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
 
 [[func]]
 pc = 0x800ABB94
@@ -8811,26 +8631,6 @@ status = "guessed"
 note = "16 instructions; reads a0; calls 0x8003922C; stores a0+0x31C; flags +0x31C cleared 0x800000"
 
 [[func]]
-pc = 0x800AC940
-name = "G_800AC940"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "70 instructions; reads a0, a1; calls 0x80039568(a1=32), RacerPartNode(a1=1), ColorTweenStart(a3=250), ColorTweenStart(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1"
-
-[[func]]
-pc = 0x800ACA58
-name = "G_800ACA58"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, RacerPartNode(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0"
-
-[[func]]
 pc = 0x800ACB60
 name = "G_800ACB60"
 segment = "GAME.BIN"
@@ -8891,36 +8691,6 @@ status = "guessed"
 note = "2 instructions"
 
 [[func]]
-pc = 0x800ACD58
-name = "G_800ACD58"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1"
-
-[[func]]
-pc = 0x800ACE2C
-name = "G_800ACE2C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8001A9A0; stores a1+0x4=0"
-
-[[func]]
-pc = 0x800ACEE4
-name = "G_800ACEE4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "8 instructions; calls 0x8003922C"
-
-[[func]]
 pc = 0x800ACF04
 name = "G_800ACF04"
 segment = "GAME.BIN"
@@ -8951,156 +8721,6 @@ status = "guessed"
 note = "31 instructions; reads a1; calls TweenStart16(a1=40), ColorTweenStart; stores a1+0xFE=12, a1+0xFC=341"
 
 [[func]]
-pc = 0x800AD270
-name = "G_800AD270"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a1; calls 0x80033294"
-
-[[func]]
-pc = 0x800AD294
-name = "G_800AD294"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "45 instructions; reads a1; calls 0x80025288, ColorTweenStart(a3=800), 0x80039568(a1=32); stores a1+0x104=0"
-
-[[func]]
-pc = 0x800AD348
-name = "G_800AD348"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "66 instructions; reads a1; calls 0x80053360 x2, 0x80036BE8, 0x8003922C, 0x80039568(a1=-1); stores a1+0x104=2, a1+0x4=0"
-
-[[func]]
-pc = 0x800AD450
-name = "G_800AD450"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD458
-name = "G_800AD458"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "9 instructions; reads a1; calls 0x8003922C"
-
-[[func]]
-pc = 0x800AD47C
-name = "G_800AD47C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "39 instructions; reads a1; calls TweenStart16, TweenStart16(a1=12), ColorTweenStart; stores a1+0xFE=15, a1+0xFC=273"
-
-[[func]]
-pc = 0x800AD518
-name = "G_800AD518"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "68 instructions; reads a1; calls TweenStart16(a1=40,a2=-2457,a3=400), TweenStart16(a1=57,a2=81,a3=400), TweenStart16(a1=40,a2=327,a3=400), TweenStart16(a1=61,a2=655,a3=400), ColorTweenSet x2, ColorTweenStart(a3=1000)"
-
-[[func]]
-pc = 0x800AD628
-name = "G_800AD628"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "36 instructions; reads a1; calls 0x8004A09C, TweenStart16(a3=150)"
-
-[[func]]
-pc = 0x800AD6B8
-name = "G_800AD6B8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD6C0
-name = "G_800AD6C0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD6C8
-name = "G_800AD6C8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD6D0
-name = "G_800AD6D0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD6D8
-name = "G_800AD6D8"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x800AD6E0
-name = "G_800AD6E0"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "46 instructions; reads a0, a1; calls HeapAlloc(a0=2340), 0x8004A5A0(a0=1), 0x800AA254; 1 loop(s); stores a1+0x104"
-
-[[func]]
-pc = 0x800AF864
-name = "G_800AF864"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "42 instructions; reads a0; calls RacerEffectFind(a1=19), RacerEffectAttach(a1=19)"
-
-[[func]]
 pc = 0x800AF90C
 name = "G_800AF90C"
 segment = "GAME.BIN"
@@ -9109,16 +8729,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "31 instructions; reads a0; calls RacerEffectAttach(a1=16), ColorTweenStart(a3=500)"
-
-[[func]]
-pc = 0x800AF988
-name = "G_800AF988"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "35 instructions; reads a0; calls RacerEffectFind(a1=20), RacerEffectAttach(a1=20)"
 
 [[func]]
 pc = 0x800AFA14
@@ -12799,3 +12409,463 @@ level = "described"
 emit = false
 status = "guessed"
 note = "after the DOB modules load: for each module finds its object types (ObjectTypeOfModule) and fills the per-type table 0x800BFA18 (?)"
+
+[[func]]
+pc = 0x800AF864
+name = "PowerUp0Use"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 0 use function (record +0x14): first call attaches effect 19, later attack presses with effect state 1 on a floor grid set state 2 (stomp)"
+
+[[func]]
+pc = 0x800AF988
+name = "PowerUp2Use"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "type 2 use function: first call attaches effect 20, later attack press with effect state 2 sets state 3 (throw)"
+
+[[func]]
+pc = 0x800B00A8
+name = "PowerUp0EffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 19 start: hides parts 5 6 16 17, second instance rotation set, tween 40 to 9216 in 300 ms, locomotion 9"
+
+[[func]]
+pc = 0x800AE09C
+name = "PowerUp0EffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 19 update: locomotion 9 each frame; states 0 grow 1 steady 2 stomp (fall reason 8 within 122 of a point 262 ahead) 3 recover 4 shrink"
+
+[[func]]
+pc = 0x800B020C
+name = "PowerUp0EffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 19 end: shows parts 5 6 16 17, hides second instance, scale 40, locomotion 0"
+
+[[func]]
+pc = 0x800B01B8
+name = "EffectGrow300"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "timer of effect 19: state 4, tween 9216 to 40 in 300 ms, 300 ms of life left"
+
+[[func]]
+pc = 0x800B0344
+name = "PowerUp2EffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 20 start: tween 0 to 409 in 327 ms, sound 60, locomotion 7"
+
+[[func]]
+pc = 0x800AE580
+name = "PowerUp2EffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 20 update: puff then radius 102 and parts 2-12 14-17 hidden; aim; throw a projectile that spawns effect 62 on landing"
+
+[[func]]
+pc = 0x800AF530
+name = "PowerUp2EffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 20 end: shows parts 2-12 14-17, hides second instance, locomotion 0, radius back to race setting 21, clears flag bit 23"
+
+[[func]]
+pc = 0x800B040C
+name = "EffectGrow327"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "timer of effect 20: state 4, tween 409 to 0 in 327 ms, 327 ms of life left"
+
+[[func]]
+pc = 0x800A75D0
+name = "BlastWaveEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 62 start: reads a 20-byte record of table 0x800BEFB8 by parameter, tweens 0 to record+4 and 0 to 614, spawns a hit-area object"
+
+[[func]]
+pc = 0x800A7918
+name = "BlastWaveEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 62 update: state 0 tests every other racer and calls BlastWaveHitRacer, then progress by record duration"
+
+[[func]]
+pc = 0x800A7AE8
+name = "BlastWaveEffectDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 62 3-D draw (camera matrix, cull test, polygons)"
+
+[[func]]
+pc = 0x800AD270
+name = "BlastWaveEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "confirmed"
+note = "effect 62 end: updates flags of the hit-area object (0x80033294)"
+
+[[func]]
+pc = 0x800A7E48
+name = "BlastWaveHitRacer"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "RacerFallOut(racer 10), RacerItemEnd, effect 60 on the victim, particle 19/27, hit-mask bit"
+
+[[func]]
+pc = 0x800AD294
+name = "BlastVictimTintStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 60 start: tint (31 11 1) to black over 800 ms, shading 32"
+
+[[func]]
+pc = 0x800AD348
+name = "BlastVictimTintUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 60 update: keeps the tint while the victim control state is 17, ends the effect when it changes"
+
+[[func]]
+pc = 0x800AD450
+name = "BlastVictimTintDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 60 draw: empty"
+
+[[func]]
+pc = 0x800AD458
+name = "BlastVictimTintEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "confirmed"
+note = "effect 60 end: calls 0x8003922C on the victim (restores the mesh tint (?))"
+
+[[func]]
+pc = 0x800ACD58
+name = "FlattenEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 15 (fall reason 8) start: stop motion, release splash object, voice 7, animation 5"
+
+[[func]]
+pc = 0x800ACE2C
+name = "FlattenEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 15 update: in control state 17 scales the racer root matrix by (4096 4096 0): flattens it"
+
+[[func]]
+pc = 0x800ACEE4
+name = "FlattenEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "confirmed"
+note = "effect 15 end: calls 0x8003922C on the racer"
+
+[[func]]
+pc = 0x800AC940
+name = "FallBurnEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 12 (fall reason 10) start: colour fades white to black 250 ms and red to dark 850 ms, shading 32 (burnt look (?))"
+
+[[func]]
+pc = 0x800ACA58
+name = "FallBurnEffectUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 12 update: follows the respawn control state 17"
+
+[[func]]
+pc = 0x800A57C0
+name = "State34FxStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 61 start: two particle objects (3 s and 5 s) following the racer when its control state is or is requested as 34"
+
+[[func]]
+pc = 0x800ABA98
+name = "State34FxUpdate"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 61 update: ends the effect when the racer control state is no longer 34"
+
+[[func]]
+pc = 0x800ABB0C
+name = "State34FxEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 61 end: releases both particles and sends event 6 if the racer is still in state 34"
+
+[[func]]
+pc = 0x800ABB8C
+name = "State34FxDraw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 61 draw: empty"
+
+[[func]]
+pc = 0x800AD518
+name = "Effect64Start"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 64 start (attached by circuit-object module DOB 18): four tweens and a colour fade 0 to (47 0 0) over 1000 ms"
+
+[[func]]
+pc = 0x800AD628
+name = "Effect64Update"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 64 update: restarts a random swing tween when the first one is done"
+
+[[func]]
+pc = 0x800AD6B8
+name = "Effect64End"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 64 end: empty"
+
+[[func]]
+pc = 0x800AD47C
+name = "SplashEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 65 start (RacerMotion locomotion 4 at vertical speed >= 738): two tweens and a colour fade over its 750 ms life (splash (?))"
+
+[[func]]
+pc = 0x800AD6C0
+name = "Effect66Start"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 66 start: empty, effect 66 is unused"
+
+[[func]]
+pc = 0x800AD6C8
+name = "Effect66Update"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 66 update: empty"
+
+[[func]]
+pc = 0x800AD6D0
+name = "Effect66End"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 66 end: empty"
+
+[[func]]
+pc = 0x800AD6D8
+name = "Effect66Draw"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "effect 66 draw: empty"
+
+[[func]]
+pc = 0x800AD6E0
+name = "WakeTrailEffectStart"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "guessed"
+note = "effect 67 start: allocates 2340 bytes (15 entries of 156) with flag bits cleared, then 0x800AA254 (trail while locomotion 4 (?))"
+
+[[func]]
+pc = 0x800AD798
+name = "WakeTrailEffectEnd"
+segment = "GAME.BIN"
+subsystem = "items"
+level = "described"
+emit = false
+status = "confirmed"
+note = "effect 67 end: frees the block (0x8004AE44)"
+
+[[func]]
+pc = 0x800945F0
+name = "WakeTrailAttachOnce"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "when locomotion is 4 and no effect 67 exists: attaches effect 67 with unlimited life; called by RacerPlaceOnTrack"
+
+[[func]]
+pc = 0x80094670
+name = "WakeTrailAttachOrFeed"
+segment = "GAME.BIN"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "locomotion 4: attaches effect 67 or feeds the existing one (0x800AA254)"
+
+[[func]]
+pc = 0x80026910
+name = "InstanceSetScale"
+segment = "EXE"
+subsystem = "model"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stores a scale vector at instance +0x2C..+0x34; ModelInstanceUpdate applies it with the scale-matrix routine 0x8001A9A0 (4096 = 1.0)"
+
+[[func]]
+pc = 0x800268A8
+name = "InstanceSetRotation"
+segment = "EXE"
+subsystem = "model"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "stores three angles at instance +0x10 +0x12 +0x14 (fed to RotMatrixYXZ) and clears the node bit 0 of +0x52"
+
+[[func]]
+pc = 0x80039568
+name = "RacerSetShading"
+segment = "EXE"
+subsystem = "racer"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default"
+
+[[func]]
+pc = 0x8003917C
+name = "RacerSoundPlay"
+segment = "EXE"
+subsystem = "sound"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "SoundPlayId(id, racer voice channel +0x334 >> 8, pitch) unless flags +0x31C & 0x401 or the slot test blocks it"
+
+[[func]]
+pc = 0x80037920
+name = "RacerModelOrient"
+segment = "EXE"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "orients the racer model instances from heading and velocity; locomotion 9 copies only the heading into the second instance"
+
+[[func]]
+pc = 0x800346C8
+name = "RacerModelsCreate"
+segment = "EXE"
+subsystem = "racer"
+level = "described"
+emit = false
+status = "guessed"
+note = "creates the character model instance (+0x2E4) and the optional second instance (+0x2E8) from two model data blocks"

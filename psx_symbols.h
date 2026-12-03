@@ -460,17 +460,17 @@
 #define PSX_FN_InstanceMove 0x80026868u
 #define func_80026868 InstanceMove  /* alias */
 
-/* guessed: 18 instructions; reads a0, a1, a2, a3; stores a0+0x10, a0+0x12, a0+0x14 */
-#define PSX_FN_E_800268A8 0x800268A8u
-#define func_800268A8 E_800268A8  /* alias */
+/* confirmed: stores three angles at instance +0x10 +0x12 +0x14 (fed to RotMatrixYXZ) and clears the node bit 0 of +0x52 */
+#define PSX_FN_InstanceSetRotation 0x800268A8u
+#define func_800268A8 InstanceSetRotation  /* alias */
 
 /* guessed: 8 instructions; reads a0, a1, a2, a3; stores a0+0x12, a0+0x14, a0+0x16, a0+0x38 */
 #define PSX_FN_E_800268F0 0x800268F0u
 #define func_800268F0 E_800268F0  /* alias */
 
-/* guessed: 10 instructions; reads a0, a1, a2, a3; stores a0+0x2C, a0+0x30, a0+0x34 */
-#define PSX_FN_E_80026910 0x80026910u
-#define func_80026910 E_80026910  /* alias */
+/* confirmed: stores a scale vector at instance +0x2C..+0x34; ModelInstanceUpdate applies it with the scale-matrix routine 0x8001A9A0 (4096 = 1.0) */
+#define PSX_FN_InstanceSetScale 0x80026910u
+#define func_80026910 InstanceSetScale  /* alias */
 
 /* guessed: 11 instructions; reads a0, a1, a2, a3; stores a0+0x20=0, a0+0x22=0, a0+0x24=0, a0+0x26, a0+0x28, a0+0x2A, a0+0x38 */
 #define PSX_FN_E_80026938 0x80026938u
@@ -1396,6 +1396,10 @@
 #define PSX_FN_E_800341AC 0x800341ACu
 #define func_800341AC E_800341AC  /* alias */
 
+/* guessed: creates the character model instance (+0x2E4) and the optional second instance (+0x2E8) from two model data blocks */
+#define PSX_FN_RacerModelsCreate 0x800346C8u
+#define func_800346C8 RacerModelsCreate  /* alias */
+
 /* guessed: 82 instructions; calls FeatureOn(a0=9), FixMul(a1=6144) x5, FeatureOn(a0=11), FixMul(a1=2048) x2; reads race settings*, state+0x4, state+0x8 */
 #define PSX_FN_E_80035C8C 0x80035C8Cu
 #define func_80035C8C E_80035C8C  /* alias */
@@ -1407,6 +1411,10 @@
 /* guessed: 61 instructions; reads a0, a1; calls FixMul, FixMul(a1=4096), FixDiv(a0=4096) */
 #define PSX_FN_E_80037680 0x80037680u
 #define func_80037680 E_80037680  /* alias */
+
+/* guessed: orients the racer model instances from heading and velocity; locomotion 9 copies only the heading into the second instance */
+#define PSX_FN_RacerModelOrient 0x80037920u
+#define func_80037920 RacerModelOrient  /* alias */
 
 /* confirmed: (racer) zeroes the flag words +0x31C, +0x320, +0x324 */
 #define PSX_FN_RacerFlagsClear 0x80038750u
@@ -1492,9 +1500,9 @@
 #define PSX_FN_E_80039138 0x80039138u
 #define func_80039138 E_80039138  /* alias */
 
-/* guessed: 34 instructions; reads a0, a1, a2; calls SoundPlayId; reads state+0x39F */
-#define PSX_FN_E_8003917C 0x8003917Cu
-#define func_8003917C E_8003917C  /* alias */
+/* confirmed: SoundPlayId(id, racer voice channel +0x334 >> 8, pitch) unless flags +0x31C & 0x401 or the slot test blocks it */
+#define PSX_FN_RacerSoundPlay 0x8003917Cu
+#define func_8003917C RacerSoundPlay  /* alias */
 
 /* confirmed: (racer, mode) +0x368 = mode (1 accelerate, 2 brake, 8 coast), previous in +0x369; mode 1 resets +0x134 */
 #define PSX_FN_RacerSetMoveMode 0x80039204u
@@ -1516,9 +1524,9 @@
 #define PSX_FN_E_80039510 0x80039510u
 #define func_80039510 E_80039510  /* alias */
 
-/* guessed: 15 instructions; reads a0, a1; 1 loop(s) */
-#define PSX_FN_E_80039568 0x80039568u
-#define func_80039568 E_80039568  /* alias */
+/* confirmed: writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default */
+#define PSX_FN_RacerSetShading 0x80039568u
+#define func_80039568 RacerSetShading  /* alias */
 
 /* confirmed: (aiFactor) EXE 0x80065D78[slot] = 4096, or aiFactor (settings[35], +409 with option 7) for AI racers in game mode 2 */
 #define PSX_FN_RacerSetSpeedFactors 0x800395A4u
@@ -3324,13 +3332,13 @@
 #define PSX_FN_TriggerFallReason 0x80094594u
 #define func_80094594 TriggerFallReason  /* alias */
 
-/* guessed: 32 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67) */
-#define PSX_FN_G_800945F0 0x800945F0u
-#define func_800945F0 G_800945F0  /* alias */
+/* guessed: when locomotion is 4 and no effect 67 exists: attaches effect 67 with unlimited life; called by RacerPlaceOnTrack */
+#define PSX_FN_WakeTrailAttachOnce 0x800945F0u
+#define func_800945F0 WakeTrailAttachOnce  /* alias */
 
-/* guessed: 36 instructions; reads a0; calls RacerEffectFind(a1=67), RacerEffectAttach(a1=67), 0x800AA254 */
-#define PSX_FN_G_80094670 0x80094670u
-#define func_80094670 G_80094670  /* alias */
+/* guessed: locomotion 4: attaches effect 67 or feeds the existing one (0x800AA254) */
+#define PSX_FN_WakeTrailAttachOrFeed 0x80094670u
+#define func_80094670 WakeTrailAttachOrFeed  /* alias */
 
 /* guessed: 26 instructions; reads a0; calls RacerEffectFind(a1=67); 1 loop(s) */
 #define PSX_FN_G_80094700 0x80094700u
@@ -3752,6 +3760,10 @@
 #define PSX_FN_G_800A565C 0x800A565Cu
 #define func_800A565C G_800A565C  /* alias */
 
+/* confirmed: effect 61 start: two particle objects (3 s and 5 s) following the racer when its control state is or is requested as 34 */
+#define PSX_FN_State34FxStart 0x800A57C0u
+#define func_800A57C0 State34FxStart  /* alias */
+
 /* guessed: 74 instructions; reads a0, a1; calls FeatureOn(a0=10,a2=198), SpriteDraw3D(a0=&0x800765D4,a1=&0x80070000); reads 0x800BDE60; writes 0x800765D4, 0x800765D8, 0x800765DC, 0x800765E0, 0x800765E4, 0x800765E6, 0x800765E8, 0x800765EA ... */
 #define PSX_FN_G_800A5BB4 0x800A5BB4u
 #define func_800A5BB4 G_800A5BB4  /* alias */
@@ -3768,9 +3780,21 @@
 #define PSX_FN_StunEffectDraw 0x800A747Cu
 #define func_800A747C StunEffectDraw  /* alias */
 
-/* guessed: 91 instructions; reads a0, a1; calls RacerFallOut(a1=10), RacerItemEnd, EffectSpawn(a1=60,a0=&0x800BEF28), ParticleSpawn(a0=19,a1=27); reads 0x800BDDB4 */
-#define PSX_FN_G_800A7E48 0x800A7E48u
-#define func_800A7E48 G_800A7E48  /* alias */
+/* confirmed: effect 62 start: reads a 20-byte record of table 0x800BEFB8 by parameter, tweens 0 to record+4 and 0 to 614, spawns a hit-area object */
+#define PSX_FN_BlastWaveEffectStart 0x800A75D0u
+#define func_800A75D0 BlastWaveEffectStart  /* alias */
+
+/* confirmed: effect 62 update: state 0 tests every other racer and calls BlastWaveHitRacer, then progress by record duration */
+#define PSX_FN_BlastWaveEffectUpdate 0x800A7918u
+#define func_800A7918 BlastWaveEffectUpdate  /* alias */
+
+/* guessed: effect 62 3-D draw (camera matrix, cull test, polygons) */
+#define PSX_FN_BlastWaveEffectDraw 0x800A7AE8u
+#define func_800A7AE8 BlastWaveEffectDraw  /* alias */
+
+/* confirmed: RacerFallOut(racer 10), RacerItemEnd, effect 60 on the victim, particle 19/27, hit-mask bit */
+#define PSX_FN_BlastWaveHitRacer 0x800A7E48u
+#define func_800A7E48 BlastWaveHitRacer  /* alias */
 
 /* confirmed: (racer, amount) already stunned (state 49 now or queued): adds amount to the stun effect's counter (+0x11A, max 5); else, unless respawning (state 17), event 36 -> state 49, ends the power-up, attaches effect 63 with the counter = amount, voice 23 */
 #define PSX_FN_RacerStun 0x800A7FB4u
@@ -3792,17 +3816,17 @@
 #define PSX_FN_G_800AB9A4 0x800AB9A4u
 #define func_800AB9A4 G_800AB9A4  /* alias */
 
-/* guessed: 29 instructions; reads a0, a1; calls 0x80053360, 0x80053388; stores a1+0x4=0 */
-#define PSX_FN_G_800ABA98 0x800ABA98u
-#define func_800ABA98 G_800ABA98  /* alias */
+/* confirmed: effect 61 update: ends the effect when the racer control state is no longer 34 */
+#define PSX_FN_State34FxUpdate 0x800ABA98u
+#define func_800ABA98 State34FxUpdate  /* alias */
 
-/* guessed: 32 instructions; reads a0, a1; calls ObjectExpire x2, 0x80053360(a0=&0x800BE434), RacerControlStateLow(a1=6) */
-#define PSX_FN_G_800ABB0C 0x800ABB0Cu
-#define func_800ABB0C G_800ABB0C  /* alias */
+/* confirmed: effect 61 end: releases both particles and sends event 6 if the racer is still in state 34 */
+#define PSX_FN_State34FxEnd 0x800ABB0Cu
+#define func_800ABB0C State34FxEnd  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800ABB8C 0x800ABB8Cu
-#define func_800ABB8C G_800ABB8C  /* alias */
+/* confirmed: effect 61 draw: empty */
+#define PSX_FN_State34FxDraw 0x800ABB8Cu
+#define func_800ABB8C State34FxDraw  /* alias */
 
 /* guessed: 65 instructions; reads a1; calls TweenStart16(a2=4096,a3=1500), TweenSet16(a1=122), TweenStart16(a1=4096), ColorTweenSet x3; stores a1+0x116=0, a1+0xFC */
 #define PSX_FN_G_800ABB94 0x800ABB94u
@@ -3892,13 +3916,13 @@
 #define PSX_FN_G_800AC900 0x800AC900u
 #define func_800AC900 G_800AC900  /* alias */
 
-/* guessed: 70 instructions; reads a0, a1; calls 0x80039568(a1=32), RacerPartNode(a1=1), ColorTweenStart(a3=250), ColorTweenStart(a3=850); stores a1+0xFA=80, a1+0x116=0; flags +0x324 cleared 0x1 */
-#define PSX_FN_G_800AC940 0x800AC940u
-#define func_800AC940 G_800AC940  /* alias */
+/* guessed: effect 12 (fall reason 10) start: colour fades white to black 250 ms and red to dark 850 ms, shading 32 (burnt look (?)) */
+#define PSX_FN_FallBurnEffectStart 0x800AC940u
+#define func_800AC940 FallBurnEffectStart  /* alias */
 
-/* guessed: 66 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x80038E5C, 0x80036BE8, 0x80039568(a1=-1), 0x8003922C, RacerPartNode(a1=1); stores a1+0x116=1, a1+0xC=0, a1+0x4=0 */
-#define PSX_FN_G_800ACA58 0x800ACA58u
-#define func_800ACA58 G_800ACA58  /* alias */
+/* guessed: effect 12 update: follows the respawn control state 17 */
+#define PSX_FN_FallBurnEffectUpdate 0x800ACA58u
+#define func_800ACA58 FallBurnEffectUpdate  /* alias */
 
 /* guessed: 2 instructions */
 #define PSX_FN_G_800ACB60 0x800ACB60u
@@ -3924,17 +3948,17 @@
 #define PSX_FN_G_800ACD50 0x800ACD50u
 #define func_800ACD50 G_800ACD50  /* alias */
 
-/* guessed: 53 instructions; reads a0; calls 0x80039108, RacerSplashRelease, RacerStopMotion, RacerVoice(a1=7), AnimPlay(a1=5,a2=1), 0x80025288, 0x80036BE8(a1=5285,a2=4), RacerPartNode(a1=1); stores a0+0x31C, a0+0x324; flags +0x31C set 0x800000; flags +0x324 cleared 0x1 */
-#define PSX_FN_G_800ACD58 0x800ACD58u
-#define func_800ACD58 G_800ACD58  /* alias */
+/* confirmed: effect 15 (fall reason 8) start: stop motion, release splash object, voice 7, animation 5 */
+#define PSX_FN_FlattenEffectStart 0x800ACD58u
+#define func_800ACD58 FlattenEffectStart  /* alias */
 
-/* guessed: 46 instructions; reads a0, a1; calls 0x80053360(a0=&0x800BE434), 0x8001A9A0; stores a1+0x4=0 */
-#define PSX_FN_G_800ACE2C 0x800ACE2Cu
-#define func_800ACE2C G_800ACE2C  /* alias */
+/* confirmed: effect 15 update: in control state 17 scales the racer root matrix by (4096 4096 0): flattens it */
+#define PSX_FN_FlattenEffectUpdate 0x800ACE2Cu
+#define func_800ACE2C FlattenEffectUpdate  /* alias */
 
-/* guessed: 8 instructions; calls 0x8003922C */
-#define PSX_FN_G_800ACEE4 0x800ACEE4u
-#define func_800ACEE4 G_800ACEE4  /* alias */
+/* confirmed: effect 15 end: calls 0x8003922C on the racer */
+#define PSX_FN_FlattenEffectEnd 0x800ACEE4u
+#define func_800ACEE4 FlattenEffectEnd  /* alias */
 
 /* guessed: 64 instructions; reads a1; calls TweenSet16(a1=286), TweenStart16(a1=491,a2=471,a3=100), TweenStart16(a1=-163,a2=-204,a3=200), ColorTweenSet x4; stores a1+0xFE=8, a1+0xFC, a1+0x101=1, a1+0x22=0, a1+0x114=0 */
 #define PSX_FN_G_800ACF04 0x800ACF04u
@@ -3956,61 +3980,65 @@
 #define PSX_FN_StunEffectEnd 0x800AD1F8u
 #define func_800AD1F8 StunEffectEnd  /* alias */
 
-/* guessed: 9 instructions; reads a1; calls 0x80033294 */
-#define PSX_FN_G_800AD270 0x800AD270u
-#define func_800AD270 G_800AD270  /* alias */
+/* confirmed: effect 62 end: updates flags of the hit-area object (0x80033294) */
+#define PSX_FN_BlastWaveEffectEnd 0x800AD270u
+#define func_800AD270 BlastWaveEffectEnd  /* alias */
 
-/* guessed: 45 instructions; reads a1; calls 0x80025288, ColorTweenStart(a3=800), 0x80039568(a1=32); stores a1+0x104=0 */
-#define PSX_FN_G_800AD294 0x800AD294u
-#define func_800AD294 G_800AD294  /* alias */
+/* confirmed: effect 60 start: tint (31 11 1) to black over 800 ms, shading 32 */
+#define PSX_FN_BlastVictimTintStart 0x800AD294u
+#define func_800AD294 BlastVictimTintStart  /* alias */
 
-/* guessed: 66 instructions; reads a1; calls 0x80053360 x2, 0x80036BE8, 0x8003922C, 0x80039568(a1=-1); stores a1+0x104=2, a1+0x4=0 */
-#define PSX_FN_G_800AD348 0x800AD348u
-#define func_800AD348 G_800AD348  /* alias */
+/* confirmed: effect 60 update: keeps the tint while the victim control state is 17, ends the effect when it changes */
+#define PSX_FN_BlastVictimTintUpdate 0x800AD348u
+#define func_800AD348 BlastVictimTintUpdate  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD450 0x800AD450u
-#define func_800AD450 G_800AD450  /* alias */
+/* confirmed: effect 60 draw: empty */
+#define PSX_FN_BlastVictimTintDraw 0x800AD450u
+#define func_800AD450 BlastVictimTintDraw  /* alias */
 
-/* guessed: 9 instructions; reads a1; calls 0x8003922C */
-#define PSX_FN_G_800AD458 0x800AD458u
-#define func_800AD458 G_800AD458  /* alias */
+/* confirmed: effect 60 end: calls 0x8003922C on the victim (restores the mesh tint (?)) */
+#define PSX_FN_BlastVictimTintEnd 0x800AD458u
+#define func_800AD458 BlastVictimTintEnd  /* alias */
 
-/* guessed: 39 instructions; reads a1; calls TweenStart16, TweenStart16(a1=12), ColorTweenStart; stores a1+0xFE=15, a1+0xFC=273 */
-#define PSX_FN_G_800AD47C 0x800AD47Cu
-#define func_800AD47C G_800AD47C  /* alias */
+/* guessed: effect 65 start (RacerMotion locomotion 4 at vertical speed >= 738): two tweens and a colour fade over its 750 ms life (splash (?)) */
+#define PSX_FN_SplashEffectStart 0x800AD47Cu
+#define func_800AD47C SplashEffectStart  /* alias */
 
-/* guessed: 68 instructions; reads a1; calls TweenStart16(a1=40,a2=-2457,a3=400), TweenStart16(a1=57,a2=81,a3=400), TweenStart16(a1=40,a2=327,a3=400), TweenStart16(a1=61,a2=655,a3=400), ColorTweenSet x2, ColorTweenStart(a3=1000) */
-#define PSX_FN_G_800AD518 0x800AD518u
-#define func_800AD518 G_800AD518  /* alias */
+/* guessed: effect 64 start (attached by circuit-object module DOB 18): four tweens and a colour fade 0 to (47 0 0) over 1000 ms */
+#define PSX_FN_Effect64Start 0x800AD518u
+#define func_800AD518 Effect64Start  /* alias */
 
-/* guessed: 36 instructions; reads a1; calls 0x8004A09C, TweenStart16(a3=150) */
-#define PSX_FN_G_800AD628 0x800AD628u
-#define func_800AD628 G_800AD628  /* alias */
+/* guessed: effect 64 update: restarts a random swing tween when the first one is done */
+#define PSX_FN_Effect64Update 0x800AD628u
+#define func_800AD628 Effect64Update  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD6B8 0x800AD6B8u
-#define func_800AD6B8 G_800AD6B8  /* alias */
+/* confirmed: effect 64 end: empty */
+#define PSX_FN_Effect64End 0x800AD6B8u
+#define func_800AD6B8 Effect64End  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD6C0 0x800AD6C0u
-#define func_800AD6C0 G_800AD6C0  /* alias */
+/* confirmed: effect 66 start: empty, effect 66 is unused */
+#define PSX_FN_Effect66Start 0x800AD6C0u
+#define func_800AD6C0 Effect66Start  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD6C8 0x800AD6C8u
-#define func_800AD6C8 G_800AD6C8  /* alias */
+/* confirmed: effect 66 update: empty */
+#define PSX_FN_Effect66Update 0x800AD6C8u
+#define func_800AD6C8 Effect66Update  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD6D0 0x800AD6D0u
-#define func_800AD6D0 G_800AD6D0  /* alias */
+/* confirmed: effect 66 end: empty */
+#define PSX_FN_Effect66End 0x800AD6D0u
+#define func_800AD6D0 Effect66End  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_800AD6D8 0x800AD6D8u
-#define func_800AD6D8 G_800AD6D8  /* alias */
+/* confirmed: effect 66 draw: empty */
+#define PSX_FN_Effect66Draw 0x800AD6D8u
+#define func_800AD6D8 Effect66Draw  /* alias */
 
-/* guessed: 46 instructions; reads a0, a1; calls HeapAlloc(a0=2340), 0x8004A5A0(a0=1), 0x800AA254; 1 loop(s); stores a1+0x104 */
-#define PSX_FN_G_800AD6E0 0x800AD6E0u
-#define func_800AD6E0 G_800AD6E0  /* alias */
+/* guessed: effect 67 start: allocates 2340 bytes (15 entries of 156) with flag bits cleared, then 0x800AA254 (trail while locomotion 4 (?)) */
+#define PSX_FN_WakeTrailEffectStart 0x800AD6E0u
+#define func_800AD6E0 WakeTrailEffectStart  /* alias */
+
+/* confirmed: effect 67 end: frees the block (0x8004AE44) */
+#define PSX_FN_WakeTrailEffectEnd 0x800AD798u
+#define func_800AD798 WakeTrailEffectEnd  /* alias */
 
 /* guessed: effect 16 draw (set +0xC): sprite 0x800C1318 at the racer through 0x8001B2B4 */
 #define PSX_FN_ShrinkEffectDraw 0x800AD7C0u
@@ -4020,29 +4048,29 @@
 #define PSX_FN_FloatEffectDraw 0x800ADBA0u
 #define func_800ADBA0 FloatEffectDraw  /* alias */
 
-/* guessed: effect 19 per frame: movement with camera shake, voice line 34, can make the racer fall (RacerFallOut reason 8) */
+/* confirmed: effect 19 update: locomotion 9 each frame; states 0 grow 1 steady 2 stomp (fall reason 8 within 122 of a point 262 ahead) 3 recover 4 shrink */
 #define PSX_FN_PowerUp0EffectUpdate 0x800AE09Cu
 #define func_800AE09C PowerUp0EffectUpdate  /* alias */
 
-/* guessed: effect 20 per frame (1004 instructions): switches the model parts 2-17, attaches effect 62, sets/clears +0x31C bit 23 (?) */
+/* confirmed: effect 20 update: puff then radius 102 and parts 2-12 14-17 hidden; aim; throw a projectile that spawns effect 62 on landing */
 #define PSX_FN_PowerUp2EffectUpdate 0x800AE580u
 #define func_800AE580 PowerUp2EffectUpdate  /* alias */
 
-/* guessed: effect 20 end: model parts 2-17 back, effect model hidden, clears +0x31C bit 23 */
+/* confirmed: effect 20 end: shows parts 2-12 14-17, hides second instance, locomotion 0, radius back to race setting 21, clears flag bit 23 */
 #define PSX_FN_PowerUp2EffectEnd 0x800AF530u
 #define func_800AF530 PowerUp2EffectEnd  /* alias */
 
-/* guessed: 42 instructions; reads a0; calls RacerEffectFind(a1=19), RacerEffectAttach(a1=19) */
-#define PSX_FN_G_800AF864 0x800AF864u
-#define func_800AF864 G_800AF864  /* alias */
+/* confirmed: type 0 use function (record +0x14): first call attaches effect 19, later attack presses with effect state 1 on a floor grid set state 2 (stomp) */
+#define PSX_FN_PowerUp0Use 0x800AF864u
+#define func_800AF864 PowerUp0Use  /* alias */
 
 /* guessed: 31 instructions; reads a0; calls RacerEffectAttach(a1=16), ColorTweenStart(a3=500) */
 #define PSX_FN_G_800AF90C 0x800AF90Cu
 #define func_800AF90C G_800AF90C  /* alias */
 
-/* guessed: 35 instructions; reads a0; calls RacerEffectFind(a1=20), RacerEffectAttach(a1=20) */
-#define PSX_FN_G_800AF988 0x800AF988u
-#define func_800AF988 G_800AF988  /* alias */
+/* confirmed: type 2 use function: first call attaches effect 20, later attack press with effect state 2 sets state 3 (throw) */
+#define PSX_FN_PowerUp2Use 0x800AF988u
+#define func_800AF988 PowerUp2Use  /* alias */
 
 /* guessed: 34 instructions; reads a0; calls RacerEffectAttach(a1=18), ColorTweenStart(a3=1000) */
 #define PSX_FN_G_800AFA14 0x800AFA14u
@@ -4104,23 +4132,23 @@
 #define PSX_FN_FloatEffectEnd 0x800B0038u
 #define func_800B0038 FloatEffectEnd  /* alias */
 
-/* guessed: power-up type 0 (pickup 12-13, 10 s, effect 19) start: racer locomotion 9, model parts 5, 6, 16, 17 switched (0x80039260), instance angles */
+/* confirmed: effect 19 start: hides parts 5 6 16 17, second instance rotation set, tween 40 to 9216 in 300 ms, locomotion 9 */
 #define PSX_FN_PowerUp0EffectStart 0x800B00A8u
 #define func_800B00A8 PowerUp0EffectStart  /* alias */
 
-/* guessed: effect 19 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (9216, 40, 300 ms), lifetime 300 */
+/* confirmed: timer of effect 19: state 4, tween 9216 to 40 in 300 ms, 300 ms of life left */
 #define PSX_FN_EffectGrow300 0x800B01B8u
 #define func_800B01B8 EffectGrow300  /* alias */
 
-/* guessed: effect 19 end: model parts 5, 6, 16, 17 back, effect model hidden */
+/* confirmed: effect 19 end: shows parts 5 6 16 17, hides second instance, scale 40, locomotion 0 */
 #define PSX_FN_PowerUp0EffectEnd 0x800B020Cu
 #define func_800B020C PowerUp0EffectEnd  /* alias */
 
-/* guessed: power-up type 2 (pickup 16-17, 15 s, effect 20) start: 0x8003917C(60), ramp, sprite reset */
+/* confirmed: effect 20 start: tween 0 to 409 in 327 ms, sound 60, locomotion 7 */
 #define PSX_FN_PowerUp2EffectStart 0x800B0344u
 #define func_800B0344 PowerUp2EffectStart  /* alias */
 
-/* guessed: effect 20 timer (set +0x10): +0x10C = 4, value ramp at +0xD8 (409, 0, 327 ms), lifetime 327 */
+/* confirmed: timer of effect 20: state 4, tween 409 to 0 in 327 ms, 327 ms of life left */
 #define PSX_FN_EffectGrow327 0x800B040Cu
 #define func_800B040C EffectGrow327  /* alias */
 
