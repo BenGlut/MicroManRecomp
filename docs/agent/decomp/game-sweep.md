@@ -644,3 +644,156 @@ period).
 | `0x800AF90C` | `PowerUp1Use` | understood | power-up record +0x14 at 0x800BF124 (type 1); items-triggers.md line 96; RacerEffectAttach(16) and ColorTweenStart 500 (describe) |
 | `0x800AFA14` | `PowerUp3Use` | understood | power-up record +0x14 at 0x800BF154 (type 3); RacerEffectAttach(18), ColorTweenStart 1000 |
 | `0x800AFA9C` | `PowerUp4Use` | understood | power-up record +0x14 at 0x800BF16C (type 4); RacerEffectAttach(17), ColorTweenStart 500 |
+
+## Batch 67
+
+Scope: GAME.BIN starts that were not `understood` when this batch ran (235 starts, symbols as of
+2026-12-03), minus the physics path and the starts that are not functions. 71 rows proposed (64
+understood, 7 described), file `scratchpad/w26/rows.py`, not applied. Every address of the rows was
+checked against `g.starts('GAME.BIN')`; only entries are named (bodies 8 bytes after an entry are
+not: 0x800A075C, 0x800A0420, 0x80085E00, 0x80099A08, 0x80099CE4, 0x8009C854, 0x8009D644, 0x8009D7B8).
+
+### Starts that must not be named
+
+* Data: 0x800BD880 is the bonus-round time limit table `{60000, 50000, 40000, 0}`, not code.
+* Labels / tails with no caller and no table word (judged from the callers and a word scan of every
+  segment; the first six were read as code fragments): 0x800B6FD4, 0x800B6FEC, 0x800B700C,
+  0x800B7820, 0x800B787C, 0x800B7884, 0x800B3D28 (a `jr` jump-table case next to
+  `AttackLevelCap3`), 0x800BCCF0 (loop tail of the previous function); 0x800BB8DC, 0x800BB8E4,
+  0x800BB8F0 and 0x800BBCAC were only checked for callers and table words (none), not read.
+* Not read (physics path, excluded as in batch 65): 0x80086828, 0x8008BE7C, 0x8008D2BC, 0x8008DB34,
+  0x8008DB6C, 0x8008DCD8, 0x8008F7D0, 0x8009414C-0x800944D8.
+
+### Reaction states (control states 17, 23-36)
+
+Which event reaches which state (rule list 0x800BDF78, decoded again: event 15 + n goes to state
+21 + n for n up to 10, event 26 -> 34, 27 -> 35, 28 -> 36, 37 -> 33, 35 -> 48; event 0 from 27 -> 32
+and from 36 -> 37) and who sends it (SA modules from `items-triggers.md`, DOB modules from
+`mngcode.py DOB`):
+
+| State | Event | Sender found | What the handler does (proof in the rows) |
+|---|---|---|---|
+| 23 | 17 | `RacerCollide`, floor trigger 3 (collisions.md) | slide zone: bits 31, 23, 22, 19, animations 9-12 by +0x320 bits 12-13 |
+| 24 | 18 | MESME attack 1, effect 24 | steering swapped / wobbly (+0x320 bit 0) until effect 24 ends (State24Exit) |
+| 28 | 22 | none found (no SA / DOB / EXE site with constant 22) | racer stopped and spun (rate 227) |
+| 30 | 24 | DYNAMO attack 2, racer at the centre | animation 27, hold up to 3000 ms, then back to racing |
+| 31 | 25 | DOB module 18 (circuit object type 47, BATHROOM drain (?)) | animation 25, same hold logic |
+| 32 | 0 from 27 | V4 attack 1 hit follow-up | keeps animation 27, same hold logic |
+| 33 | 37 | none found | holds animation 27 on its last frame, goes to the next track, leaves outside animations 26-29 |
+| 34 | 26 | none found | palette flash 35939 (mode 6) + effect 61 particles; exit restores the palette |
+| 36 | 28 | MESME attack 2, effect 25 holds the victim | flags only, the effect drives it; 37 follows by event 0 |
+
+States 30, 31, 32 share one body shape (hold time = min(+0x378, 3000) ms; once `StateElapsed` passes
+it and the animation reports its last frame the code selects animation track 2; event 6 when the
+animation id is no longer the state's own). The exits 28, 33, 34, 36 and 17 clear exactly the bits
+their enter set and call `RacerSetMoveMode(1)` only when `+0x31C` bit 0 (AI driven) is set.
+State 24 is the one with a gameplay consequence found here: MESME attack 1 swaps the human steering.
+
+### Race ranking (corrects the names "per human")
+
+`0x800A2850` and `0x800A2AD0` are not per-human callbacks. They are the **comparators** of the EXE
+helper `E_80044A18(count, cmp)`: it builds the byte array 0..count-1, sorts it with the EXE sort
+0x8005453C (element size 1, comparator `cmp`) and writes each racer position into byte `+0x258`
+(0x80044A18-0x80044AA0). `RaceStartPerHumanDispatch` (0x800A2E20) is therefore the **ranking
+refresh**: once per 500 ms slot of the race clock 1 (the clock rounded down to 500 ms is kept in
+0x800BDF38), mode not 3, it sorts with 0x800A2850, or 0x800A2AD0 on circuit id 12. `State0Exit` does
+the first ranking. Keys of the comparator: stopped racers first (+0x31C bit 12, ties by the old
+rank), then the racing flag, bit 11 (lap line), laps left +0x259 (fewer first), +0x25B when
++0x259 is 15, and last the track progress +0x230 (larger first); the circuit-12 variant adds the
+bytes +0x262 and +0x261. The middle keys were read, their exact order not re-verified.
+Proposed names: `RacerRankCompare`, `RacerRankCompareCircuit12`, `RaceRankUpdate`.
+
+### VS knock-out scoring (`RacerKnockOutScore` 0x800A2344)
+
+Run from the falling states 16 / 17 when a racer is out. Points are a **signed byte table at
+0x800BDF3C, 8 bytes per racer count (count - 2)**, indexed by the elimination order (counter byte
+0x800BDF34): 2 racers `{-1, +1}`, 3 racers `{-1, 0, +1}`, 4 racers `{-2, -1, +1, +2}` (the next
+row starts `{-2, -1, 0, +1}`). The points go to the score byte `state +0x364 + player` (the team record
++44 in mode 1), a negative total clamps to 0, reaching the win threshold (state +8 bits 25-29) sets
+the "match won" return when the racer holds rank 0 (else the score stays at threshold - 1). The racer
+is marked out (`+0x324` bit 2, out time +0x25C = clock + 2000, order byte +0x260). When one racer is
+left the function scores it by recursion and requests event 43 (match won, state 51) or 42 (POINT
+WIN, state 50) with priority 4, then copies the survivor bytes +0x259 / +0x25A / +0x25B to every
+racer.
+
+### Motion blur and the HUD driver
+
+`FeatureOn(3)` is the MOTION BLUR cheat (`frontend.md` list). `0x80099930` (called every frame by
+`RaceUpdate` 0x800A4010) sets the state byte 0x800BDD58 to 1 while the cheat is on and 0 otherwise,
+runs `0x80099614`, the ranking refresh and `FrameModelsUpdate(1)`. `0x80099614` in state 2 emits a
+128 x 128 sprite grid (semi-transparent, texpage 0xE1000200) that copies the display page back over
+the new frame, which is the blur; state 1 draws one textured quad and moves to 2 (its purpose not
+decoded). `0x8009A9EC(flag)` arms or clears the state and is also called by `PauseMenuBuild` and
+`State56Update` (arg `E_8003419C() == 0`). This answers the open question of `hud.md` for
+0x80099614 and 0x80099930.
+
+### Pause menu details
+
+The four words at 0x800BDEB4 (0x8009DE8C, 0x8009DED4, 0x8009DF1C, 0x8009DF64) are the **style table
+of the pause screens** (`MenuSetStyle` at 0x8009CD78, seven screens): move sound 19, value sound 19,
+link sound 20, back sound 21 (only when the screen has a parent, a0 +32). The six callbacks
+0x8009E1EC, 0x8009E224, 0x8009E2BC, 0x8009E334, 0x8009E3FC, 0x8009E460 are the enter / leave pairs
+of the GRAPHICS, SOUND and VIBRATION screens. The leave callbacks take the flag (frontend.md: 1 =
+BACK or Triangle, 0 = OK): flag set restores the working bytes 0x800C1208..0F from the state bytes
+(+0x3A8..+0x3AE, +0x39F), flag clear commits them.
+
+### Circuit object tables
+
+The hook table 0x800BF9C8 has rows of 40 bytes whose first five words are create, reset, tick, draw,
+destroy and whose next five words are the unrelocated copy made by `ObjectModulesHook`
+(0x80085B38: the DOB module relocation, see the row). With it the following starts were placed:
+type 1 reset 0x800BC744 (empty), type 36 reset 0x800BC4B8 (empty), type 51 reset / destroy 0x800BB540
+/ 0x800BB548 (empty; correction of open question 6: 0x800BB548 is not the entry of `ObjCreateKind50`,
+which starts at 0x800BB550 and has no 2-instruction entry), type 61 reset 0x800BC3EC (clears +80),
+type 62 reset 0x800BBDC0 (empty), type 65 reset 0x800BD514 (clears byte +80) and draw 0x800BD51C
+(empty), type 67 reset 0x800BD840 (empty) and destroy 0x800BD848 (`ObjectExpire` of +80, then the
+default destroy).
+
+### Effect-count cap callbacks (the six search callbacks of open question 1)
+
+0x800B3868, 0x800B38E8, 0x800B3968, 0x800B39EC, 0x800B3A6C, 0x800B3AEC are referenced from the
+**entry functions of the attack modules** (lui / addiu pairs in the SA modules, not by data words):
+each entry first tests a count word (0x800BF008, `< 12` or `< 9`) and, when the cap is reached,
+walks the objects with 0x80052470 and this callback, and ends the best candidate with 0x8003112C
+before attaching a new effect. The callback matches an effect object (kind +28 = 3, effect id +248 =
+key[8], a tag byte = key[12]) and keeps the one with the smallest word (+268 or +260). Mapping:
+0x800B3868 ROACH effect 42 (SA module 0x800C98B8, cap 12), 0x800B38E8 WALDO effect 48 (0x800C9AD8,
+cap 9), 0x800B3968 BEATBOX effect 53 (0x800C98A8, cap 12), 0x800B39EC TOXIN effect 54 (0x800C98A8,
+cap 9), 0x800B3A6C ROACH effect 41 (0x800C99A4, cap 12), 0x800B3AEC VORTEX effect 21 (0x800CC364,
+cap 9). The variants differ only by the tag-byte offset (+326, +278, +284, +264, +312, +270). Whether
+the smallest field is the oldest effect and what the tag byte is: not decoded (?).
+
+### Other rows
+
+`RaceGoUpdate` (GO sprite 1000 ms, blinking banner 5000 ms), `PointWinBannerStart` (first tick of
+state 50), `ObjectModulesHook`, `AttackModuleGate` (+0x2B0 callback, answer kept in +0x2AC),
+`ReentryEffectEnd` / `FallEffect1End` (palette restore, racer scale +0x304 = 57, 114 with
+FeatureOn(10), x 1.8 on locomotion 4), the racing state updates 7 / 8 / 9 / 10 / 11 (first racer
+runs `RaceGoUpdate`), `State0Update`, `State1Update`, `State56Exit`, the HUD helpers `HudPanelRect`
+(0x8009AE54, 8-byte panel rectangle slot of a racer at 0x800C1168 + 8 * slot) and the empty stub
+0x8009C264 called by `RaceSceneBuild`. The POINT WIN animation body (0x800A075C and its helpers
+0x8009FDCC, 0x8009FEE0, 0x800A0194, 0x800A0418 / 0x800A0420) is only
+described: a phase counter in 4096ths (0x800C1248) drives clip rectangles and coloured bands around
+the screen centre; the draw order and the colours were not decoded.
+
+### Correction of an earlier reading
+
+`ReentryAuraEffectUpdate` (0x800AC36C, effect 7): it ends the effect as soon as the racer leaves the
+racing states 7-11 (0x800AC3A0-0x800AC3B4 sets the life word +4 to 0), and fades when the clock
+passes the untargetable time +0x28C; `particles.md` says it lasts while the racer is in the re-entry
+states. Not edited here (no other doc is touched), the row stays described.
+
+### Not done / open questions
+
+1. Event senders for states 28 (event 22), 33 (event 37) and 34 (event 26): no constant 22 / 26 /
+   37 found in the SA and DOB modules or the EXE; they may be computed or unused.
+2. What `E_80044A18`'s positions are used for besides the HUD (+0x258 rank) is already covered by
+   `hud.md`; the middle comparator keys deserve a second read.
+3. State 1 of `MotionBlurDraw` (the single quad).
+4. The effect draw callbacks (0x80095440, 0x800A5F10, 0x800A99E4, 0x800A7AE8, 0x800A88DC, 0x800A8F4C,
+   0x800AD7C0, 0x800ADBA0, 0x800AFDD8, 0x800A5CDC and the unnamed 0x800A80F0, 0x800A9548, 0x800AA254,
+   0x800AA598, 0x800AAF6C, 0x800A53C8, 0x80095024), the result panels (0x8009E4E8, 0x8009E710),
+   `PauseScreenDraw`, `RaceAbort`, the object kind ticks (7, 8, 29, 32, 61, 62, 66, 67) and the
+   attack code 0x800B3638 / 0x800B4C54 / 0x800B4E84 / 0x800B5F4C / 0x800B6220 / 0x800B6530 were
+   not read in this batch.
+5. Sender of the slide banner pair 0x8009B020 / 0x8009A758 (no static caller in any segment).
