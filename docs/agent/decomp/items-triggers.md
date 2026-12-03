@@ -54,7 +54,7 @@ player's state (0x80053360 / 0x80053388 on the race context) is 21 or 22. Table 
 | 32 | +0x36F = random byte |
 | 3 | special movement zone handled in `RacerCollide` (`racer-physics.md`) |
 | 23 | +0x168 counter (+819) (?) |
-| 31 | `RacerRespawnFacing` uses the floor direction |
+| 31 | `AiFollowFloorDirection` uses the floor direction |
 | 49 | slope slide (locomotion state 5) |
 
 `RacerFallOut(racer, reason, ?)` 0x800A1150 sets +0x31C bit 15 (falling), stores the reason in

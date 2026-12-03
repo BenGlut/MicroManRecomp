@@ -14,7 +14,7 @@ data tails of their overlays, not code, and are left out. "(?)" = inferred. Coun
 | 1 | 1099 | EXE | `0x8001CFB4` | (no entry) | missing |
 | 2 | 980 | GAME.BIN | `0x80095440` | (no entry) | missing |
 | 3 | 785 | PRERACE.BIN | `0x800C7098` | (no entry) | missing |
-| 4 | 722 | GAME.BIN | `0x800915C8` | RacerKnockAnimUpdate | named |
+| 4 | 722 | GAME.BIN | `0x800915C8` | RacerAnimUpdate | named |
 | 5 | 665 | EXE | `0x8001E0E0` | (no entry) | missing |
 | 6 | 642 | EXE | `0x8001B6A0` | PolysTransform | named |
 | 7 | 640 | TRACKSEL.BIN | `0x8008B2A0` | (no entry) | missing |

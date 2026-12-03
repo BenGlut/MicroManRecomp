@@ -186,3 +186,201 @@ Full table, writers and constants: `locomotion.md`. Corrections to the text abov
   0x80068174.
 - Gravity was not listed: 6021 per second, added to velocity z and wanted z off the floor except in
   states 1 and 8 (`RacerHumanControl` 0x80091268, 0x80091284; AI `G_80093ED4` 0x80093F7C, 0x80093F98).
+
+## Batch 63: the racer update core, frame by frame
+
+Read in this batch (GAME.BIN unless noted): `RaceUpdate` 0x800A3E1C, `RacerUpdate` 0x800982D4, `RacerHumanControl`
+0x80090F3C, `RacerSpeedUpdate` 0x8008FC5C, `RacerTurn` 0x8008EFB0, `RacerCollide` 0x8008BFC8 (world driver part),
+`RacerSurfaceUpdate` 0x80093470, `RacerFloorUpdate` 0x80094010, `RacerGravity` 0x80093ED4, `RacerHeadingVector`
+0x8008DEF0, the grip branch of `RacerMotion` 0x800971F0, and the 18 functions of the racer path that were below
+`understood` (list in the last section). "(?)" = inferred. Units: velocity is world units per second: the world
+driver moves the racer by `VecScale(velocity, ticks*4096/1000)` = velocity x 163 / 4096 per 40-tick logic frame
+(0x800890C8-0x80089118; `VecScale` EXE 0x8001A60C is `a*b>>12`), motion per pass clamped to 245 units (0x8008912C-0x8008913C).
+`ticks` = u16 at 0x80079270 (40 = one logic frame); `dt = FixDiv(ticks<<12, 0x28000)` = 4096 at 40 ticks.
+
+### 1. Order of one logic frame (proof addresses)
+
+`RaceUpdate` (0x800A3E1C), after `StateMachineTick` 0x800A3EC0:
+
+| # | Step | Address |
+|---|---|---|
+| 1 | for every racer `RacerProgressUpdate` (track distance, laps). **It runs before `RacerUpdate`**, not after the pair test | 0x800A3EE8-0x800A3F08 |
+| 2 | `RaceAverageProgress` (G_800A26CC): mean race distance of the racing racers into 0x80065D9C | 0x800A3F0C |
+| 3 | if the race-running byte 0x800BE428 is set: game mode 3 (time trial) = `RacerUpdate` of one racer (state +8 bits 12-15) then `GhostStep`; every other mode = `TargetMarksAge`, `RacerUpdate(slot)` for all racers in slot order, `RaceItemEvents` for all, `G_800B6530` | 0x800A3F18-0x800A4000 |
+| 4 | `RacersCollidePairs` (racer against racer), always | 0x800A4008 |
+
+`RacerUpdate(slot)` (0x800982D4), one racer:
+
+| # | Step | Address |
+|---|---|---|
+| a | `PadConfig` -> +0x36B | 0x80098310 |
+| b | start boost: `now - [0x80065D60] < 1000` and +0x320 bit 29 clear -> `RacerStartBoost`, then set bit 29 | 0x80098330-0x8009836C |
+| c | only if `(+0x31C & 0x140) == 0x40` (racing): `RacerProbeSegments`, `RacerSidePoints`, then `RacerAiControl` (bit 0 set) or `RacerHumanControl` (section 3) | 0x80098370-0x800983BC |
+| d | `RacerCollide(racer, ticks)` (argument: the frame ticks 0x80079270; in game mode 3 a value derived from byte 0x80079278). Steps d-f are all skipped when +0x320 bit 8 is set | 0x800983C0-0x80098424 |
+| e | bump vibration: contact kind +0x210 != 0 -> `RacerRumble(level)` from |velocity|, halved for kinds 2/3: 1000-1600 level 0, 1601-2200 level 1, >= 2201 level 2 | 0x80098428-0x800984A8 |
+| f | `RacerMotion` + `RacerModelTilt` + heading copy to the model (+0x2E4 +0x10), skipped when the floor trigger +0x374 is 3 and locomotion is not 6 | 0x800984AC-0x800984E8 |
+| g | `RacerFloorUpdate`, `RacerSurfaceUpdate`, `RacerModelOrient`, `E_80038B38` (distances to the other racers) | 0x800984EC-0x80098504 |
+| h | pickup events under the racer `0x80029D48` when +0x320 bit 17 (mode flag 0x400 or game mode 4), then +0x320 bit 18 cleared | 0x80098528-0x800986F4 |
+| i | tail, also when not racing: `RacerPauseOwnerClaim` (pause owner), and in game mode 2 a request of event 44 to the racer's control state when `RacerIsRacing` and byte 0x800BE444 >= 3 (meaning (?)) | 0x800986F8-0x800987CC |
+
+Inside step c, the human path (`RacerHumanControl`) is, in order: `RacerTrackNodeUpdate`, `RacerNearbyRacers`;
+pad actions 9/10 (jump button); the **jump state machine** (+0x358); **gravity**; `RacerSpeedUpdate`; `RacerAnimUpdate`; pad
+actions 2, 4, 3 and the analog axis; stick-steer set-up (+0x3AC); `RacerTurn` unless action 11 is held or +0x31C bit 31;
+**move mode** from the inputs; `RacerHeadingVector` (wanted velocity) when the racer is on the floor or in locomotion 1/8 and +0x31C bit 29 is clear
+(0x80091530-0x80091574); 0x8003976C (heading copy to the object at +0x30C, +0x58); +0x31C bit 24 (control locked) set -> mode 8 (0x80091584-0x80091598).
+The AI path (`RacerAiControl`) has the same steps with a target instead of pads (`ai.md` section 1). Earlier text in
+section 6 above ("Then RaceUpdate: pairs, laps") is therefore wrong on the laps: progress is updated at the start of the next
+`RaceUpdate`, before the racers move.
+
+Inside `RacerSurfaceUpdate` (0x80093470): trigger code -> +0x374 (priority below), material -> +0x375 / +0x376, then
+`RacerCellSpeedHint` (0x80093654), `RacerTriggerUpdate` (0x8009365C), `RacerSurfaceGrip` (0x80093664),
+`RacerAiSpeedZone` (0x8009366C). So the grip values written in frame n are used by `RacerMotion` of frame n+1.
+
+### 2. Roles established in this batch
+
+| Function | Role | Proof |
+|---|---|---|
+| `RacerTriggerCode` 0x80093C88 | trigger code under the racer -> +0x374: contact polygon (+0x1FC) `PolyTrigger`, else floor polygon (+0x1F4), else volume byte +0x20D, else the floor cell trigger pattern (not on +0x31C bit 4); a contact polygon trigger 48 or 30 overrides | 0x80093C9C-0x80093DB8; same code inline at 0x80093484-0x80093598 |
+| `RacerCellSpeedHint` 0x80093FD4 | +0x382 = floor cell byte 5 on a floor grid (+0x31C bit 3), else 0 | 0x80093FD4-0x80094004 |
+| `RacerAiSpeedZone` 0x80093688 | AI only: floor cell byte 5 -> move mode through the table 0x80085368 (21 entries): 17 -> 8 coast, 18 -> mode 3, 19 -> mode 4, 20 -> mode 5, all others -> 1; control states 21/22 force 1; +0x320 bit 10 (set by `RacerSpeedUpdate` when the zone speed is reached, 0x8009091C) clears the mode back to 1 (?) | 0x800936A0-0x800937E8, table words |
+| `RacerSurfaceGrip` 0x800932D4 | material effect, section 4 | 0x800932F8-0x80093464 |
+| `AiFollowFloorDirection` 0x8008E488 | the old name `RacerRespawnFacing` (`ai.md`) is wrong: wanted heading +0xEC = floor arrow direction, then the heading is turned towards it; skipped on trigger 31 when the random byte +0x36F >= 100 | 0x8008E4A4-0x8008E56C |
+| `RacerAnimUpdate` 0x800915C8 (was `RacerKnockAnimUpdate`) | chooses the rider animation each frame: jump table 0x80085240 by +0x17C; knock kind +0x2D8 is the animation number until +0x2DC; speed < 160 -> animation 1, < 640 -> 2, else 3 (on foot); the skateboard jump (`RacerJump`) fires here when animation 77 reaches track 1 | 0x80091620, 0x800917AC-0x800917F0, 0x800917FC-0x80091858, 0x80091F3C |
+| `RacerTrailEmitterAttach` 0x80092110 | dust / skid smoke emitter at +0x3A4, argument = skid level (+0x320 bits 19-20); see below | 0x80092124-0x80092330 |
+| `RacerSplashRelease` 0x80093C34 | frees the emitter at +0x3A4 unless locomotion 4 | 0x80093C44-0x80093C6C |
+| `RacerStartBoost` 0x80093800 | see section 4 | 0x80093818-0x8009399C |
+| `RacerIsRacing` 0x800A2D88, `RacersStillRacing` 0x800A2214, `RaceAverageProgress` 0x800A26CC | "racer counts as racing": control state info bit 2 (`race-states.md`), then +0x31C bit 6, with a mode filter when byte 0x80068A9C is non-zero (mode 3: bit 6; else 1 if state +4 bits 13-16 >= 2 or game mode 0) | 0x800A2DA0-0x800A2E10, 0x800A2280-0x800A22F0, 0x800A272C-0x800A279C |
+| `RacerEmptyHookA/B` 0x80093C2C, 0x80093C80 | empty functions (`jr ra; nop`), called at 0x80092E54 (`RacerJump`) and 0x80090FE0 | disassembly |
+| `WakeTrailAttachOrFeed` 0x80094670 | jet-ski wake effect 67 attach / feed | 0x80094680-0x800946E8 |
+| EXE 0x8002A2C8 (`RacerPlaceAtPoint`) | sets +0x320 bit 31 (start boost allowed): humans always (0x8002A408-0x8002A414), AI from a table bit | 0x8002A3A8-0x8002A414 |
+
+`RacerTrailEmitterAttach(racer, level)`: runs when the locomotion state is not 5, the circuit is not 17 (`CircuitCurrent`),
++0x31C bit 2 is set and speed (+0x120) >= 480; creates the emitter with `0x800313C4` (stored at +0x3A4, owner = racer position
++0x184); level 1/2/3 sets three sizes 819 / 901 / 983 and three 204, and links the **slip direction** +0x170..+0x178
+(zeroed on creation) so the smoke leaves along it; level 0 links nothing. `RacerSpeedUpdate` calls it with the skid level
+only while skidding (+0x320 bits 19-20 != 0, not +0x320 bit 27, state not 23) with move mode 1 or 8 or locomotion 3
+(0x80090254-0x800902DC), and with 0 from the run cases. So **+0x3A4 is the emitter pointer, not a "slip direction wanted"**
+(`racer-struct.md`); `RacerMotion` writes +0x170.. only while it is non-zero.
+
+### 3. Input to intent (human), corrections to section 1
+
+- Pad actions read in `RacerHumanControl` (0x800912C0-0x80091330): 2 -> `s4` accelerate button, 4 -> `s5` brake button, 3 -> signed
+  axis (`s3 = -action3`: negative action = forward), then `0x8002E720(pad)` = control scheme (1 = analog). Move mode
+  (0x800913E8-0x800914D0): accelerate (mode 1) when `s4` or `s3 > 0`; brake (mode 2) when `s5` or `s3 < 0`; neither -> coast (8).
+  Section 1 above lists action 3 as "brake" and 4 as the trigger-3 zone back key; both are read here as stated.
+- **Stick-steer mode**: with the analog option bit (EXE 0x80065A0C +0x3A0, per player) and the analog scheme, a digital left /
+  right press (`E_80039650`) gives normal steering (+0x3AC = 0); otherwise +0x3AC = 1 and `E_800366BC` (EXE 0x800366BC)
+  builds the target heading +0x3B0 from the stick (actions 5 and 6, x32, rotated by the camera matrix at 0x800702C0) and
+  stores the **stick magnitude (0-4096) in +0x3B2** (`racer-struct.md` calls it a "reversed flag": wrong; +2048 is added to
+  the target when the player record +0x3C == 2). `RacerTurn` turns the heading towards +0x3B0 by at most the turn rate
+  (0x8008F638-0x8008F6D8; error stored in +0x3AE); `RacerHumanControl` then drives by the heading error: error < 512 ->
+  accelerate and P+0x2C (+0x134, the second top speed factor) = the stick magnitude (speed follows the stick), 512-1649 ->
+  coast, >= 1650 -> brake (0x80091448-0x800914A8). Stick centred and heading on target -> `RacerHeadingSnapToLine`.
+- **Jump** (`+0x358` phase, +0x35C vertical speed, +0x168 counter): idle phase 0 -> pad 9/10 pressed, +0x16C == 0, locomotion not 1/6/8: move
+  mode 6 with `+0x35C = -2560 - (+0x168)`, phase 1, +0x320 bit 24 cleared (0x80091044-0x800910AC); in phase 1 on the way up
+  (`vz < 0`) releasing the button cuts the jump: vertical velocity and wanted z x1228/4096 and `+0x35C = -960` when
+  `-2239 <= vz < -1920`, otherwise x1638/4096 and `-1600` (0x800910B0-0x80091124); phase 3 resets when the button is released.
+  A variable jump height. `RacerSpeedUpdate` then runs `RacerJump(+0x35C)` when the mode is 6 on the floor (0x8008FFF4-0x80090034).
+- **Gravity**: off the floor (+0x31C bit 3 clear) and locomotion not 1 or 8: `FixMul(6021, ticks*4096/1000)` (the `/1000` is
+  the multiply by 0x10624DD3 at 0x80091258-0x80091278) added to velocity z (+0x1DC) and wanted z (+0x1E8) = 239 per 40-tick frame
+  (z up is negative; jump -2560 -> apex about 544 units (?, computed 2560^2 / (2*6021))).
+
+### 4. Formulas and constants
+
+**Speed** (`RacerSpeedUpdate`; P = +0x108, `top = FixMul(P.scale +0x114, P.top +0x124)`), move mode jump table 0x80085220:
+
+| Mode | Rule | Address |
+|---|---|---|
+| any | `speed > top`: `speed = max(top, speed - FixMul(P.decel +0x14C, dt))` | 0x800901FC-0x80090248 |
+| 1 accelerate | if `speed < top`: `speed += FixMul(FixMul(P.accel +0x130, 4096 - speed*4096 / FixMul(scale, +0x134)), dt)` | 0x80090314-0x800903B0 |
+| 2 brake | `speed -= FixMul(P.decel, dt)`; when `speed <= P.decel` it becomes 0. **There is no reverse gear**: speed never goes below 0 here (the skid code does allow a negative speed) (?) | 0x800903B8-0x80090508 |
+| 3 / 4 / 5 | slow zone: target = `FixMul(race settings [1], 1024 / 2048 / 3072)` (25 / 50 / 75 percent of the base top speed); above it `speed -= FixMul(decel x f, dt)` with f = 1 (mode 3), settings [30] = 3072 (mode 4), settings [31] = 2048 (mode 5) (values read from every circuit: 3072 and 2048); at or below the target the code **sets speed = target** and +0x320 bit 10 (read as written, (?): this raises a slower racer) | 0x80090524-0x80090924, 0x80090538 (1024), 0x800906B0 (2048), 0x800907E0 (3072), 0x800906D0, 0x800907F8 |
+| 8 coast | `c = FixMul(P.accel, 2048)`; `speed > c`: `speed -= FixMul(c, dt)`, else 0: coasting brakes at half the acceleration | 0x80090928-0x8009096C |
+| 6 hop, 7 | no speed rule here (6 runs `RacerJump`) | table 0x80090970 |
+
+Modes 3-5 are produced only for the AI (`RacerAiSpeedZone`, section 2): floor cell byte 5 = 18 / 19 / 20 are **AI corner speed zones**
+(also 17 coast, 23 no catch-up in `AiCatchUpFactor`). Per-circuit race settings (chunk 18) seen on all 41 circuits: [30] = 3072, [31] = 2048,
+[7] decel 81-409, [8] skid speed loss 0 or 40, [5] grip limit start 110-311, [6] grip start 90-327 (min-max over the 41 circuits, read from the disc).
+
+**Turning** (`RacerTurn`): human `maxTurn = FixMul(P.turnRate +0x13C, dt)` per frame, independent of speed (so the turn radius
+grows with speed); AI turns towards +0xEC at the same rate; stick mode above; state 5 slide 34 per frame; from rest in
+locomotion 2/3/4 (on the floor, steering, racing): `|velocity| < 819` -> velocity += 81 along the heading and speed = |velocity| + 81
+(0x8008F0B4-0x8008F198). Bits +0x320 25/26 = turning left / right (0x8008F700-0x8008F728); **bit 16 is set when no steering
+is applied** (0x8008F72C-0x8008F738) and cleared while turning (the earlier "was turning" reading was inverted (?)).
+
+**Wanted velocity** (`RacerHeadingVector`): `h = (sin heading, cos heading, 0)` (table 0x80017CC0, cos = +1024) projected onto
+the floor plane (floor normal +0x200 on a floor grid, else the model's up axis) and normalised, times speed (x4/3 in locomotion 8)
+-> +0x1E0 (0x8008DF0C-0x8008E02C).
+
+**Grip and drift** (`RacerMotion` 0x80097404-0x80097610, constants in `locomotion.md` 2.1): while `|wanted - velocity| < gripLimit
+(+0x128)` and the racer was not bumped (+0x36E) the velocity snaps to wanted (full grip, skid level 0); otherwise the speed loses
+P.skidLoss (+0x150; it also moves towards 0 from a negative speed) and the velocity moves by exactly `+0x144` along
+`normalize(wanted - velocity)`; skid level (bits 19-20) = 3 / 2 / 1 for `|diff| / gripLimit` above 3.0 / 2.25 / ~1.5
+(0xC000, 0x9000, 24577). Material byte 6 = 255 disables skidding on that surface (0x800974B8-0x800974C0). Derived (?): the wanted
+velocity turns by `speed * 2*pi * maxTurn / 4096` per frame, so with turn rate 69 the skid starts when
+`speed * 0.106 > gripLimit`: at limit 183 about 1730 (the demo cruises at 1200-1400, below it).
+
+**Surface** (`RacerSurfaceGrip`): record = chunk 14 entry of +0x375 (16 bytes; offsets 6, 7, 15 read here):
+`+0x128 = FixMul(+0x12C, (rec[6]<<12)>>7)`, `+0x144 = FixMul(+0x148, same)` (rec[6] = 128 is neutral; of the 556 records on the 41 circuits 301 are 128, 243 lie in 90-140, 11 in 200-250, one is 255 = untouched), `+0x114 = FixMul(+0x11C, ((256 - rec[7])<<12)>>7)` (rec[7] = 128 neutral on 541 records,
+150 / 160 / 200 / 250 on 15: slower ground; 255 = untouched). A record with byte 15 != 255 (0 on 18 records, 2 on 5, 255 on 533) touched on a
+floor grid is **remembered for 3000 ms** (+0x400 = now + 3000, +0x320 bit 9, +0x377 = material): its rec[6] keeps applying even
+over other floors until the timer ends (0x800933D8-0x80093454, 0x80093324-0x80093368). Bytes 8 and 9 of the record (byte 8 is 25 on 4
+records, byte 9 is 100-200 on 26) are not read by any function of this path.
+
+**Walls**: contact kind 1 (wall, from `RacerVsVolumes`) costs **25 percent of the speed once per frame**: `speed = FixMul(speed, 3072)`
+(`RacerCollide` 0x8008C7D0-0x8008C7EC, immediate at 0x8008C7E8). The slide along the wall itself is inside `RacerVsVolumes` (not read; it removes
+the velocity part into the contact plane when starting on a floor, 0x80088FE8-0x8008905C, keeping -40). With +0x31C bit 21 set a wall
+contact at |velocity| >= 410 plays an impact particle / sound by the contact material (+0x376) and, for humans, rumble
+of strength `150 * |v| / base top speed (+0x11C)` (byte, 200 ms, `0x8003917C`; `RacerSpeedUpdate` 0x8008FFC4-0x8008FFF0); that code changes no velocity. Racer against racer: `racer-physics.md` 5 and `collisions.md`.
+
+**Landing**: when the wanted vertical speed (+0x1E8) > 2048 on touching the floor in locomotion 2, 3, 4 or 7 (or animation 5 track 2)
+dust effect and, for 2, sound 13312 (0x80090104-0x800901F4). Nothing else slows a landing in the speed code; the floor contact removes the
+vertical velocity (`RacerVsVolumes`, 0x80088FE8).
+
+**Start boost** (`RacerStartBoost`): needs +0x320 bit 31 (humans: always; AI: bit 0 of a table halfword at 0x8006544C
+indexed by marker byte 15 and formation index, EXE 0x8002A3B8-0x8002A414). `RacerStartBoostLevel` gives 0-2. Level 1: speed =
+`FixMul(+0x114, 1433)` (35 percent, 0x80093850-0x80093854); level 2: speed = `+0x114`, i.e. the full scale (0x8009385C-0x80093868); wanted
+velocity is rebuilt and copied into the velocity (0x80093870-0x80093890); level 0: speed and both velocities = 0 (0x80093980-0x80093998). Emits the exhaust
+particle (life 750 ms at 0x800938B8) and rumble 31 / 32 for humans.
+
+**Floor probe** (`RacerFloorUpdate`): probes a point 40 units off the racer position in z (0x80094070); no floor found -> `RacerFallOut(racer, 0)`;
+a returned floor distance below -57 clears +0x31C bit 3 (0x800940EC-0x80094108; sign as returned by 0x800278AC).
+
+### 5. Constants a tuning mod changes (new ones; the rest in `locomotion.md` section 5 and the batch 3 table)
+
+| What | Value | Where |
+|---|---|---|
+| wall speed loss | x0.75 (3072) per wall frame | GAME 0x8008C7E8 |
+| start boost level 1 speed | 1433 (35 percent) | GAME 0x80093854 |
+| AI slow zones | 1024 / 2048 / 3072 of base top speed; settings [30] / [31] | GAME 0x80090538, 0x800906B0, 0x800907E0; chunk 18 words 30, 31 |
+| coast braking | acceleration x 2048 / 4096 | GAME 0x80090930 |
+| jump cut (button released early) | x1228 and -960, x1638 and -1600 | GAME 0x800910DC-0x800910F8, 0x80091108-0x80091120 |
+| jump speed | -2560 minus counter (+0x168) | GAME 0x80091084 |
+| gravity | 6021 (4 sites) | GAME 0x80091268, 0x80091284, 0x80093F7C, 0x80093F98 |
+| stick-steer thresholds | 512 (accelerate), 1650 (brake) | GAME 0x80091464, 0x8009148C |
+| surface grip scale | record byte 6, speed record byte 7, 3000 ms memory | chunk 14, GAME 0x80093400 (`addiu v0,s3,3000`) |
+| skid smoke minimum speed | 480; sizes 819 / 901 / 983 | GAME 0x80092170, 0x800922B0-0x800922D8 |
+| drift | settings [5] [6] [8] per circuit, materials (rec 6, 7), skid thresholds `locomotion.md` | chunk 18, chunk 14 |
+| floor contact lost | distance below -57 | GAME 0x800940F0 |
+
+### 6. Corrections to earlier text
+
+- `racer-physics.md` section 6 / `game-structure.md`: `RacerProgressUpdate` runs before the racers move (section 1 above), and in game mode 3 only one racer
+  (plus the ghost) is updated, `RacersCollidePairs` still runs.
+- `racer-struct.md`: +0x3A4 is the dust / smoke emitter pointer; +0x3B2 is the stick magnitude; +0x382 is floor cell byte 5 every frame on a floor grid (not "in some states");
+  +0x320 bit 16 is "not steering"; action 3 is a signed axis, action 4 the brake button.
+- `ai.md` open question 6: `RacerRespawnFacing` = `AiFollowFloorDirection`, the AI floor-arrow follower (renamed in `symbols.toml` already).
+- `race-states.md` (`0x80093800` row): the setter of +0x320 bit 31 is EXE 0x8002A40C (humans) and 0x8002A3F0-0x8002A404 (AI, from the table).
+
+### 7. Open questions
+
+1. Which AI racers get the start boost: the table at EXE 0x8006544C (halfword +4, bit 0) was not decoded.
+2. Consumer of 0x80065D9C (average race distance): no read found.
+3. Byte 0x80068A9C in the "is racing" filter, and what state +4 bits 13-16 count.
+4. Floor cell byte 5 on the circuits: which cells carry 17-20 and 23; life cycle of +0x320 bit 10; whether "speed = target" in modes 3-5 really lifts a slow racer.
+5. `RacerVsVolumes` slide rules after a wall hit (only the 25 percent speed cost is read), step-up rule, record bytes 8-9 of chunk 14 (not read by this path).
+6. `G_80086828` 0x80086828 (called by `RacerCollide`): eases the three model tint bytes +0x308..+0x30A (0-96) towards a value from +0x318; 0 on trigger 6; meaning of +0x318 (height above the floor (?)).
+7. Whether a reverse gear exists elsewhere (nothing in the move modes lowers speed below 0 except the skid branch).
+8. `RacerHeadingSnapToLine` conditions beyond the call site; the second node +0xD8 meaning.
+9. `RacerAnimUpdate`: 722 instructions, only the structure and the speed / knock / jump branches were read.
+10. `E_80039650`'s player record field +0x3C (control scheme) values 0/1/2 and the +0x3B2 +2048 case.

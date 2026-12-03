@@ -864,6 +864,10 @@
 #define PSX_FN_ZoneFormationPoint 0x8002A0F8u
 #define func_8002A0F8 ZoneFormationPoint  /* alias */
 
+/* guessed: places a racer at a marker point (position, facing, track distance +0x230/+0x234) and sets +0x320 bit 31 (start boost eligible): always for humans, for AI from bit 0 of a halfword of a table at 0x8006544C indexed by marker byte 15 and formation index; calls RacerModelTilt, then RacerSetPosition, RacerStopMotion; callers RacerPlaceAtMarker 0x800A1D0C, 0x800A1D3C */
+#define PSX_FN_RacerPlaceAtPoint 0x8002A2C8u
+#define func_8002A2C8 RacerPlaceAtPoint  /* alias */
+
 /* confirmed: register chunk 11 */
 #define PSX_FN_MarkersSet 0x8002A474u
 #define func_8002A474 MarkersSet  /* alias */
@@ -4308,7 +4312,7 @@
 #define PSX_FN_AiAimRacingLine 0x8008E340u
 #define func_8008E340 AiAimRacingLine  /* alias */
 
-/* guessed: only caller is AiAimRacingLine: wanted heading +0xEC from the floor direction pattern of the cell and sub-cell (old name RacerRespawnFacing looks wrong (?)) */
+/* confirmed: AI on cells without a racing-line step: wanted heading +0xEC = direction of the floor pattern (FloorDirection) turned by the floor block matrix, heading then turned towards it (0x80062CD0); skipped on trigger 31 when random byte +0x36F >= 100; only caller AiAimRacingLine 0x8008E464 (the old name RacerRespawnFacing is wrong) */
 #define PSX_FN_AiFollowFloorDirection 0x8008E488u
 #define func_8008E488 AiFollowFloorDirection  /* alias */
 
@@ -4403,6 +4407,10 @@
 /* guessed: bitstream VLC decode (4 loops over the 0x800908D0 table); libpress-style */
 #define PSX_FN_MdecVlcDecode 0x8008F748u
 #define func_8008F748 MdecVlcDecode  /* alias */
+
+/* guessed: called by RacerTurn 0x8008F748 in the stick-steer mode when the heading error is 0 and the stick is centred: if +0x320 bit 16 is set it snaps heading +0x13E to the direction of the racing-line segment between nodes +0xD0 and +0xD8 (or its reverse) when within 30 times the max turn per frame (?) */
+#define PSX_FN_RacerHeadingSnapToLine 0x8008F7D0u
+#define func_8008F7D0 RacerHeadingSnapToLine  /* alias */
 
 /* guessed: calls 0x80055558 then MdecReset(0) */
 #define PSX_FN_MdecInit 0x8008F838u
@@ -4528,11 +4536,11 @@
 #define PSX_FN_RacerHumanControl 0x80090F3Cu
 #define func_80090F3C RacerHumanControl  /* alias */
 
-/* guessed: animation update of the racer controls (called by RacerHumanControl at 0x800912B4 and RacerAiControl at 0x8008ED6C): clears the knock kind +0x2D8 when now > +0x2DC, else plays animation number = kind (26, 28, 29, 32-34) with AnimPlay; 722 instructions, the rest (idle / steer / skid animations) not read */
-#define PSX_FN_RacerKnockAnimUpdate 0x800915C8u
-#define func_800915C8 RacerKnockAnimUpdate  /* alias */
+/* confirmed: per-frame rider animation chooser (old name RacerKnockAnimUpdate is misleading): jump table 0x80085240 by locomotion state; on foot speed bands 160 / 640 pick animation 1 / 2 / 3 (skid level 0); knock kind +0x2D8 (26, 28, 29, 32-34) is the animation number until +0x2DC; plays landing, slide (48/49), skateboard jump (RacerJump fires at 0x80091F3C when animation 77 reaches track 1 and +0x35C != 0); called by RacerHumanControl 0x800912B4 and RacerAiControl 0x8008ED6C */
+#define PSX_FN_RacerAnimUpdate 0x800915C8u
+#define func_800915C8 RacerAnimUpdate  /* alias */
 
-/* guessed: (racer, mode 1-3) holds an emitter (kind 0, type 0) in racer +0x3A4 following the racer while speed >= 480, +0x31C bit 2, circuit != 17, locomotion != 5; freed by RacerSplashRelease unless locomotion 4 */
+/* confirmed: (racer, skid level 0-3) creates or feeds the dust / skid smoke emitter held at +0x3A4 when speed >= 480, +0x31C bit 2, not circuit 17 and locomotion != 5; level 1/2/3 sets size 819/901/983 and links the slip direction +0x170 (level 0 none); returns 1 when an emitter exists; called by RacerSpeedUpdate 0x800902D4 (skid) and 0x800904B4, 0x80090648, 0x80090780, 0x800908B0 (level 0) */
 #define PSX_FN_RacerTrailEmitterAttach 0x80092110u
 #define func_80092110 RacerTrailEmitterAttach  /* alias */
 
@@ -4552,15 +4560,19 @@
 #define PSX_FN_RacerTriggerUpdate 0x80092EBCu
 #define func_80092EBC RacerTriggerUpdate  /* alias */
 
+/* confirmed: per-frame material effect: grip limit +0x128 = FixMul(+0x12C, rec6<<12>>7), grip +0x144 = FixMul(+0x148, same), speed scale +0x114 = FixMul(+0x11C, (256-rec7)<<12>>7) from the chunk 14 record of +0x375 (255 = leave); a material with particle byte 15 != 255 on a floor grid is remembered 3000 ms (+0x400, +0x377, +0x320 bit 9) and its rec6 keeps applying; called from RacerSurfaceUpdate 0x80093664 */
+#define PSX_FN_RacerSurfaceGrip 0x800932D4u
+#define func_800932D4 RacerSurfaceGrip  /* alias */
+
 /* confirmed: trigger code and material under the racer (+0x374, +0x375) */
 #define PSX_FN_RacerSurfaceUpdate 0x80093470u
 #define func_80093470 RacerSurfaceUpdate  /* alias */
 
-/* guessed: 94 instructions; reads a0; calls 0x80053360 x2, 0x80053388 x2, RacerSetMoveMode(a1=1) x2; 1 switch(es) through a jump table; stores a0+0x320; flags +0x320 cleared 0x400 */
-#define PSX_FN_G_80093688 0x80093688u
-#define func_80093688 G_80093688  /* alias */
+/* confirmed: AI only (+0x31C bit 0): sets the next move mode from floor cell byte 5 (+0x382): 17 coast (8), 18 mode 3 (slow to 25 percent of base top speed), 19 mode 4 (50), 20 mode 5 (75), anything else mode 1; control states 21/22 force mode 1; +0x320 bit 10 handling is (?); jump table 0x80085368, called from RacerSurfaceUpdate 0x8009366C */
+#define PSX_FN_RacerAiSpeedZone 0x80093688u
+#define func_80093688 RacerAiSpeedZone  /* alias */
 
-/* guessed: once within 1 s after GO (RacerUpdate 0x80098358): level 1 speed 35 percent, level 2 full, sound 20, voice 31/32; level 0 speed 0; gated by +0x320 bit 31 whose setter is unknown */
+/* confirmed: once per racer in the first 1000 ms after GO (RacerUpdate 0x80098358, bit +0x320 29 marks it done): needs +0x320 bit 31 (set at placement by EXE 0x8002A2C8: always for humans, from a table for AI); level 1 speed = FixMul(+0x114, 1433), level 2 speed = +0x114, level 0 speed 0 and velocities cleared; exhaust particle and sound, rumble 31/32 for humans */
 #define PSX_FN_RacerStartBoost 0x80093800u
 #define func_80093800 RacerStartBoost  /* alias */
 
@@ -4572,21 +4584,21 @@
 #define PSX_FN_FallEffectStart 0x80093AF8u
 #define func_80093AF8 FallEffectStart  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_80093C2C 0x80093C2Cu
-#define func_80093C2C G_80093C2C  /* alias */
+/* confirmed: empty function (jr ra, nop); called by RacerJump 0x80092E54 (skateboard branch) */
+#define PSX_FN_RacerEmptyHookA 0x80093C2Cu
+#define func_80093C2C RacerEmptyHookA  /* alias */
 
-/* guessed: (racer) frees the object at +0x3A4 unless locomotion state is 4 (splash) */
+/* confirmed: frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states */
 #define PSX_FN_RacerSplashRelease 0x80093C34u
 #define func_80093C34 RacerSplashRelease  /* alias */
 
-/* guessed: 2 instructions */
-#define PSX_FN_G_80093C80 0x80093C80u
-#define func_80093C80 G_80093C80  /* alias */
+/* confirmed: empty function (jr ra, nop); called by RacerHumanControl 0x80090FE0 when the hop marker bit of the slot is set */
+#define PSX_FN_RacerEmptyHookB 0x80093C80u
+#define func_80093C80 RacerEmptyHookB  /* alias */
 
-/* guessed: 82 instructions; reads a0; calls PolyTrigger x3, FloorTriggerAt; stores a0+0x374 */
-#define PSX_FN_G_80093C88 0x80093C88u
-#define func_80093C88 G_80093C88  /* alias */
+/* confirmed: computes the floor trigger code under the racer into +0x374: contact polygon (+0x1FC) trigger, else floor polygon (+0x1F4), else volume byte +0x20D, else floor cell pattern (FloorTriggerAt); a polygon trigger 48 or 30 on the contact wins; called by RacerCollide 0x8008C858 (RacerSurfaceUpdate inlines the same code) */
+#define PSX_FN_RacerTriggerCode 0x80093C88u
+#define func_80093C88 RacerTriggerCode  /* alias */
 
 /* confirmed: polygon +0x1E & 0x3F */
 #define PSX_FN_PolyTrigger 0x80093DD0u
@@ -4604,9 +4616,9 @@
 #define PSX_FN_RacerGravity 0x80093ED4u
 #define func_80093ED4 RacerGravity  /* alias */
 
-/* guessed: 15 instructions; reads a0; stores a0+0x382 */
-#define PSX_FN_G_80093FD4 0x80093FD4u
-#define func_80093FD4 G_80093FD4  /* alias */
+/* confirmed: +0x382 = byte 5 of the floor cell under the racer when it is on a floor grid (+0x31C bit 3), else 0; read by RacerAiSpeedZone and by the AI catch-up (23 = no catch-up); called from RacerSurfaceUpdate 0x80093654 */
+#define PSX_FN_RacerCellSpeedHint 0x80093FD4u
+#define func_80093FD4 RacerCellSpeedHint  /* alias */
 
 /* confirmed: floor cell, sub-cell and block of a racer (+0x2E0, +0x36A, +0x1F0) */
 #define PSX_FN_RacerFloorUpdate 0x80094010u
@@ -4656,7 +4668,7 @@
 #define PSX_FN_WakeTrailAttachOnce 0x800945F0u
 #define func_800945F0 WakeTrailAttachOnce  /* alias */
 
-/* guessed: locomotion 4: attaches effect 67 or feeds the existing one (0x800AA254) */
+/* confirmed: jet-ski only (locomotion 4): finds the racer's wake effect 67, attaches a new one (life 0x7FFFFFFF, owner racer) when none, else feeds it through 0x800AA254; called by RacerMotion 0x80097A6C and 0x80097AAC */
 #define PSX_FN_WakeTrailAttachOrFeed 0x80094670u
 #define func_80094670 WakeTrailAttachOrFeed  /* alias */
 
@@ -4900,9 +4912,9 @@
 #define PSX_FN_PauseScreenDraw 0x8009DAE4u
 #define func_8009DAE4 PauseScreenDraw  /* alias */
 
-/* guessed: 33 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); writes 0x800BDED4 */
-#define PSX_FN_G_8009DDDC 0x8009DDDCu
-#define func_8009DDDC G_8009DDDC  /* alias */
+/* guessed: if byte 0x800BDED4 is 255, racer +0x31C bit 10 is clear and its control state has info bit 0, stores the slot in 0x800BDED4 (pause owner (?)); called at the end of RacerUpdate 0x80098774 */
+#define PSX_FN_RacerPauseOwnerClaim 0x8009DDDCu
+#define func_8009DDDC RacerPauseOwnerClaim  /* alias */
 
 /* guessed: 4 instructions; reads 0x800BDED6 */
 #define PSX_FN_G_8009DE60 0x8009DE60u
@@ -5052,25 +5064,25 @@
 #define PSX_FN_RacerProgressUpdate 0x800A2044u
 #define func_800A2044 RacerProgressUpdate  /* alias */
 
-/* guessed: number of racers other than a0 in a state with info bit 2 (still racing), with a mode-dependent AI filter */
-#define PSX_FN_G_800A2214 0x800A2214u
-#define func_800A2214 G_800A2214  /* alias */
+/* confirmed: (exclude racer) number of other racers that pass the RacerIsRacing test (inline copy of it); used by RacerFallOut, State16Enter, State17Enter, RacerItemGive (attack release odds) */
+#define PSX_FN_RacersStillRacing 0x800A2214u
+#define func_800A2214 RacersStillRacing  /* alias */
 
 /* guessed: VS fall scoring: adds elimination-order points (table 0x800BDF3C) to the player byte, marks racer out (+0x320 bit 2); last survivor gets event 42 (POINT WIN) or 43 (match won) */
 #define PSX_FN_RacerKnockOutScore 0x800A2344u
 #define func_800A2344 RacerKnockOutScore  /* alias */
 
-/* guessed: 97 instructions; reads a2, a3; calls 0x800533DC(a0=&0x800BE434); 1 loop(s); reads 0x80065358, state+0x4, racers[]; writes state+0x390 */
-#define PSX_FN_G_800A26CC 0x800A26CCu
-#define func_800A26CC G_800A26CC  /* alias */
+/* confirmed: average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found */
+#define PSX_FN_RaceAverageProgress 0x800A26CCu
+#define func_800A26CC RaceAverageProgress  /* alias */
 
 /* guessed: 3 instructions; writes 0x800BDF34 */
 #define PSX_FN_G_800A2D7C 0x800A2D7Cu
 #define func_800A2D7C G_800A2D7C  /* alias */
 
-/* guessed: 38 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); reads state+0x4 */
-#define PSX_FN_G_800A2D88 0x800A2D88u
-#define func_800A2D88 G_800A2D88  /* alias */
+/* confirmed: returns 1 when the racer counts as racing: control state info bit 2 of its slot (StateFlagsOfSlot) and then +0x31C bit 6, when byte 0x80068A9C is non-zero: game mode 3 uses bit 6, else 1 when state +4 bits 13-16 >= 2 or game mode is 0, else bit 6 (meaning of that byte (?)); used by RacerTurn, RacerTrackNodeUpdate, RacerTriggerUpdate, RacerProgressUpdate, RacerUpdate */
+#define PSX_FN_RacerIsRacing 0x800A2D88u
+#define func_800A2D88 RacerIsRacing  /* alias */
 
 /* guessed: 50 instructions; calls 0x8004A5A0(a0=1), CircuitCurrent, 0x80044A18(a1=&0x800A2850); reads state+0x4; writes 0x800BDF38 */
 #define PSX_FN_G_800A2E20 0x800A2E20u

@@ -14,14 +14,14 @@ each claim; "(?)" = inferred. The racer fields are in `racer-struct.md` (AI bloc
 | 3 | Target by AI mode +0xF6 (jump table 0x80085208, modes 1-6; other = racing line) | 0x8008EA5C..0x8008EA88 |
 | 4 | `G_80093ED4`, then `RacerSpeedUpdate` | 0x8008EC88, 0x8008EC90 |
 | 5 | **Speed factor** (section 3): `RacerApplyTuning` | 0x8008EC98..0x8008ED50 |
-| 6 | `RacerTurn` unless +0x31C bit 31 is set, `RacerKnockAnimUpdate`, `RacerTrackNodeUpdate`, `RacerHeadingVector`, stuck detector `0x8008EDB0` | 0x8008ED54..0x8008ED84 |
+| 6 | `RacerTurn` unless +0x31C bit 31 is set, `RacerAnimUpdate`, `RacerTrackNodeUpdate`, `RacerHeadingVector`, stuck detector `0x8008EDB0` | 0x8008ED54..0x8008ED84 |
 
 ## 2. Following the racing line
 
 - Racing line = chunk 9 nodes `{s16 x, y, z, ... u16 index, ... distance}` (`formats/tables.md`); the racer's current node is +0xD0.
   `RacerTrackNodeUpdate` 0x8008FA38 moves it: it reads the floor cell's racing node (`CellRacingNode` EXE 0x8002963C, `RacingNodeIndex` 0x8002968C) into +0xD4 and the cell's progress state (`CellProgressState` 0x800296DC) into +0xDE. If the new node is not a neighbour (node fields +8 / +10) of the current or previous one, `E_800396D8` re-synchronises (0x8008FB88).
 - **Mode 0 (default) and mode 5 aim**: `AiAimRacingLine` 0x8008E340 takes the node (`NodeGet` 0x800294C4) and adds a random jitter picked with `rand() % 9` from two tables of nine s16 (x: 0x800BDAA0 = {100, -70, 40, 10, 0, -10, -40, 70, -100}; y: 0x800BDAB4 = {-100, 70, -40, 10, 0, 10, 40, -70, 100}); the jitter is 0 in TIME-TRIAL (0x8008E398..0x8008E3A8). The sum is the target +0xE0 / +0xE4, then `AiSteerToTarget`.
-- **Cells without a racing-line step**: when `CellProgressState` returns 2 (floor cell byte 0 bit 0, `formats/floor-grid.md`), `AiAimRacingLine` calls `RacerRespawnFacing` 0x8008E488 instead (0x8008E368..0x8008E464). That function takes the floor's direction pattern (`FloorDirection` EXE 0x80029258 on cell and sub-cell), rotates it by the cell matrix and sets the wanted heading +0xEC from it (0x8008E4D0..0x8008E55C): on those cells the AI follows the floor direction, not nodes. (The name `RacerRespawnFacing` looks wrong; it is only reached from here, 0x8008E464.)
+- **Cells without a racing-line step**: when `CellProgressState` returns 2 (floor cell byte 0 bit 0, `formats/floor-grid.md`), `AiAimRacingLine` calls `AiFollowFloorDirection` 0x8008E488 instead (0x8008E368..0x8008E464). That function takes the floor's direction pattern (`FloorDirection` EXE 0x80029258 on cell and sub-cell), rotates it by the cell matrix and sets the wanted heading +0xEC from it (0x8008E4D0..0x8008E55C): on those cells the AI follows the floor direction, not nodes. (The name `AiFollowFloorDirection` looks wrong; it is only reached from here, 0x8008E464.)
 - **`AiSteerToTarget`** 0x8008E050: wanted heading +0xEC = `ratan2(target - model position)`; +0xF8 = distance; when +0x320 bit 0 (confusion) is set a wobble from the table 0x800851E8 (682, -682, 512, -512, 341, -341, 170, -170) is added, re-rolled every 1000 ms (0x8008E0B8..0x8008E168); then the heading +0x13E is turned towards +0xEC by `0x80062CD0`.
 - **`RacerTurn`** 0x8008EFB0 (AI branch, `racer-physics.md` section 2): max turn per frame = `FixMul(turn rate, dt)`; when the heading error is larger than a speed-dependent limit the AI sets move mode 2 (brake) (0x8008F2F0..0x8008F350).
 
@@ -89,7 +89,7 @@ The same item state machine `RacerItemGive(racer, kind <= 0)` 0x800B3DA4 runs fo
 3. The exact probability numbers in the held-attack branch were read from the code but not verified in a live trace.
 4. How the second-level values [36]-[39], [40], [41] look on the circuits (only the default record 0x80065364 was read, all zero there); a table per circuit would show how hard each CHALLENGE circuit is.
 5. `G_80093ED4` (called after the target step) and +0x31C bit 31 (skips `RacerTurn`): not read.
-6. Whether `RacerRespawnFacing` is really the "floor direction follower" or has another caller path.
+6. Whether `AiFollowFloorDirection` is really the "floor direction follower" or has another caller path.
 
 ## 8. Secret options that change the AI (names from `frontend.md` section 4: feature n = row n)
 

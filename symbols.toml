@@ -2351,16 +2351,6 @@ status = "confirmed"
 note = "(trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0"
 
 [[func]]
-pc = 0x80093C34
-name = "RacerSplashRelease"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer) frees the object at +0x3A4 unless locomotion state is 4 (splash)"
-
-[[func]]
 pc = 0x800BAE48
 name = "RaceObjType1Slot0"
 segment = "GAME.BIN"
@@ -4860,56 +4850,6 @@ status = "guessed"
 note = "14 instructions; reads a0, a1; calls 0x80062C94(a0=&0x8008746C); reads 0x80063334"
 
 [[func]]
-pc = 0x80093688
-name = "G_80093688"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "94 instructions; reads a0; calls 0x80053360 x2, 0x80053388 x2, RacerSetMoveMode(a1=1) x2; 1 switch(es) through a jump table; stores a0+0x320; flags +0x320 cleared 0x400"
-
-[[func]]
-pc = 0x80093C2C
-name = "G_80093C2C"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x80093C80
-name = "G_80093C80"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "2 instructions"
-
-[[func]]
-pc = 0x80093C88
-name = "G_80093C88"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "82 instructions; reads a0; calls PolyTrigger x3, FloorTriggerAt; stores a0+0x374"
-
-[[func]]
-pc = 0x80093FD4
-name = "G_80093FD4"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "15 instructions; reads a0; stores a0+0x382"
-
-[[func]]
 pc = 0x8009414C
 name = "G_8009414C"
 segment = "GAME.BIN"
@@ -5180,16 +5120,6 @@ status = "guessed"
 note = "91 instructions; calls 0x8003AD3C, 0x8003AC74, 0x8006232C x7, 0x8004A35C(a0=&0x800C1208), 0x8009ADA4(a0=&0x800C1208), 0x80045D30, 0x80045EE4, SoundPlay(a2=17,a3=128); reads 0x800BDE68, 0x800BDED0, 0x800C1208, 0x800C1209, 0x800C120A, 0x800C120B, 0x800C120E, 0x800C120F; writes state+0x39F, state+0x3A8, state+0x3AB, state+0x3AC, state+0x3AD, state+0x3AE, 0x800BDE98, 0x800BDE9C ..."
 
 [[func]]
-pc = 0x8009DDDC
-name = "G_8009DDDC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "33 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); writes 0x800BDED4"
-
-[[func]]
 pc = 0x8009DE60
 name = "G_8009DE60"
 segment = "GAME.BIN"
@@ -5340,16 +5270,6 @@ status = "guessed"
 note = "82 instructions; reads a0, a1, a2; calls 0x8004B848; reads 0x800C1218, 0x800C1240, 0x800C1278, 0x800C1280"
 
 [[func]]
-pc = 0x800A26CC
-name = "G_800A26CC"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "97 instructions; reads a2, a3; calls 0x800533DC(a0=&0x800BE434); 1 loop(s); reads 0x80065358, state+0x4, racers[]; writes state+0x390"
-
-[[func]]
 pc = 0x800A2D7C
 name = "G_800A2D7C"
 segment = "GAME.BIN"
@@ -5358,16 +5278,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "3 instructions; writes 0x800BDF34"
-
-[[func]]
-pc = 0x800A2D88
-name = "G_800A2D88"
-segment = "GAME.BIN"
-subsystem = "described"
-level = "described"
-emit = false
-status = "guessed"
-note = "38 instructions; reads a0; calls 0x800533DC(a0=&0x800BE434); reads state+0x4"
 
 [[func]]
 pc = 0x800A2E20
@@ -6730,16 +6640,6 @@ status = "guessed"
 note = "when locomotion is 4 and no effect 67 exists: attaches effect 67 with unlimited life; called by RacerPlaceOnTrack"
 
 [[func]]
-pc = 0x80094670
-name = "WakeTrailAttachOrFeed"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "described"
-emit = false
-status = "guessed"
-note = "locomotion 4: attaches effect 67 or feeds the existing one (0x800AA254)"
-
-[[func]]
 pc = 0x80026910
 name = "InstanceSetScale"
 segment = "EXE"
@@ -7440,16 +7340,6 @@ status = "confirmed"
 note = "(racer, vertical speed) skipped if +0x31C bit 23; stores the speed in +0x1DC, clears +0x1D4/+0x1D8/+0x1E0/+0x1E4, sets +0x1E8 and plays an animation per locomotion state (+0x17C); called by circuit objects too (DOB module 20)"
 
 [[func]]
-pc = 0x800915C8
-name = "RacerKnockAnimUpdate"
-segment = "GAME.BIN"
-subsystem = "racer"
-level = "named"
-emit = false
-status = "guessed"
-note = "animation update of the racer controls (called by RacerHumanControl at 0x800912B4 and RacerAiControl at 0x8008ED6C): clears the knock kind +0x2D8 when now > +0x2DC, else plays animation number = kind (26, 28, 29, 32-34) with AnimPlay; 722 instructions, the rest (idle / steer / skid animations) not read"
-
-[[func]]
 pc = 0x800AB9A4
 name = "RacerBumpEffect"
 segment = "GAME.BIN"
@@ -7960,16 +7850,6 @@ status = "guessed"
 note = "draws the framed result panel with two text lines and a formatted time (TT and bonus results)"
 
 [[func]]
-pc = 0x800A2214
-name = "G_800A2214"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "number of racers other than a0 in a state with info bit 2 (still racing), with a mode-dependent AI filter"
-
-[[func]]
 pc = 0x800A2344
 name = "RacerKnockOutScore"
 segment = "GAME.BIN"
@@ -7998,16 +7878,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "start boost level 0-2: AI random vs race settings +0xA8/+0xAC; human 2 if marked in 0x800C11F8, 1 if in 0x800C11FA; always 0 in TT"
-
-[[func]]
-pc = 0x80093800
-name = "RacerStartBoost"
-segment = "GAME.BIN"
-subsystem = "race"
-level = "described"
-emit = false
-status = "guessed"
-note = "once within 1 s after GO (RacerUpdate 0x80098358): level 1 speed 35 percent, level 2 full, sound 20, voice 31/32; level 0 speed 0; gated by +0x320 bit 31 whose setter is unknown"
 
 [[func]]
 pc = 0x8009ADA4
@@ -8818,16 +8688,6 @@ level = "understood"
 emit = false
 status = "confirmed"
 note = "target = racing-line node +0xD0 plus jitter rand%9 from tables 0x800BDAA0/0x800BDAB4 (0 in time-trial); on floor cells with progress state 2 follows the floor direction instead"
-
-[[func]]
-pc = 0x8008E488
-name = "AiFollowFloorDirection"
-segment = "GAME.BIN"
-subsystem = "ai"
-level = "described"
-emit = false
-status = "guessed"
-note = "only caller is AiAimRacingLine: wanted heading +0xEC from the floor direction pattern of the cell and sub-cell (old name RacerRespawnFacing looks wrong (?))"
 
 [[func]]
 pc = 0x8008E050
@@ -12008,16 +11868,6 @@ level = "described"
 emit = false
 status = "guessed"
 note = "update hook of particle type 32 (table 0x8006868C)"
-
-[[func]]
-pc = 0x80092110
-name = "RacerTrailEmitterAttach"
-segment = "GAME.BIN"
-subsystem = "effects"
-level = "described"
-emit = false
-status = "guessed"
-note = "(racer, mode 1-3) holds an emitter (kind 0, type 0) in racer +0x3A4 following the racer while speed >= 480, +0x31C bit 2, circuit != 17, locomotion != 5; freed by RacerSplashRelease unless locomotion 4"
 
 [[func]]
 pc = 0x800A5978
@@ -17028,3 +16878,183 @@ level = "described"
 emit = false
 status = "confirmed"
 note = "body of MemoirsSelect (its entry is 2 instructions earlier, before the stack frame)"
+
+[[func]]
+pc = 0x80093C88
+name = "RacerTriggerCode"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "computes the floor trigger code under the racer into +0x374: contact polygon (+0x1FC) trigger, else floor polygon (+0x1F4), else volume byte +0x20D, else floor cell pattern (FloorTriggerAt); a polygon trigger 48 or 30 on the contact wins; called by RacerCollide 0x8008C858 (RacerSurfaceUpdate inlines the same code)"
+
+[[func]]
+pc = 0x80093FD4
+name = "RacerCellSpeedHint"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "+0x382 = byte 5 of the floor cell under the racer when it is on a floor grid (+0x31C bit 3), else 0; read by RacerAiSpeedZone and by the AI catch-up (23 = no catch-up); called from RacerSurfaceUpdate 0x80093654"
+
+[[func]]
+pc = 0x80093688
+name = "RacerAiSpeedZone"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI only (+0x31C bit 0): sets the next move mode from floor cell byte 5 (+0x382): 17 coast (8), 18 mode 3 (slow to 25 percent of base top speed), 19 mode 4 (50), 20 mode 5 (75), anything else mode 1; control states 21/22 force mode 1; +0x320 bit 10 handling is (?); jump table 0x80085368, called from RacerSurfaceUpdate 0x8009366C"
+
+[[func]]
+pc = 0x800932D4
+name = "RacerSurfaceGrip"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame material effect: grip limit +0x128 = FixMul(+0x12C, rec6<<12>>7), grip +0x144 = FixMul(+0x148, same), speed scale +0x114 = FixMul(+0x11C, (256-rec7)<<12>>7) from the chunk 14 record of +0x375 (255 = leave); a material with particle byte 15 != 255 on a floor grid is remembered 3000 ms (+0x400, +0x377, +0x320 bit 9) and its rec6 keeps applying; called from RacerSurfaceUpdate 0x80093664"
+
+[[func]]
+pc = 0x8008E488
+name = "AiFollowFloorDirection"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "AI on cells without a racing-line step: wanted heading +0xEC = direction of the floor pattern (FloorDirection) turned by the floor block matrix, heading then turned towards it (0x80062CD0); skipped on trigger 31 when random byte +0x36F >= 100; only caller AiAimRacingLine 0x8008E464 (the old name RacerRespawnFacing is wrong)"
+
+[[func]]
+pc = 0x8008F7D0
+name = "RacerHeadingSnapToLine"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "described"
+emit = false
+status = "guessed"
+note = "called by RacerTurn 0x8008F748 in the stick-steer mode when the heading error is 0 and the stick is centred: if +0x320 bit 16 is set it snaps heading +0x13E to the direction of the racing-line segment between nodes +0xD0 and +0xD8 (or its reverse) when within 30 times the max turn per frame (?)"
+
+[[func]]
+pc = 0x800915C8
+name = "RacerAnimUpdate"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "per-frame rider animation chooser (old name RacerKnockAnimUpdate is misleading): jump table 0x80085240 by locomotion state; on foot speed bands 160 / 640 pick animation 1 / 2 / 3 (skid level 0); knock kind +0x2D8 (26, 28, 29, 32-34) is the animation number until +0x2DC; plays landing, slide (48/49), skateboard jump (RacerJump fires at 0x80091F3C when animation 77 reaches track 1 and +0x35C != 0); called by RacerHumanControl 0x800912B4 and RacerAiControl 0x8008ED6C"
+
+[[func]]
+pc = 0x80092110
+name = "RacerTrailEmitterAttach"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(racer, skid level 0-3) creates or feeds the dust / skid smoke emitter held at +0x3A4 when speed >= 480, +0x31C bit 2, not circuit 17 and locomotion != 5; level 1/2/3 sets size 819/901/983 and links the slip direction +0x170 (level 0 none); returns 1 when an emitter exists; called by RacerSpeedUpdate 0x800902D4 (skid) and 0x800904B4, 0x80090648, 0x80090780, 0x800908B0 (level 0)"
+
+[[func]]
+pc = 0x80093C34
+name = "RacerSplashRelease"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states"
+
+[[func]]
+pc = 0x80093800
+name = "RacerStartBoost"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "once per racer in the first 1000 ms after GO (RacerUpdate 0x80098358, bit +0x320 29 marks it done): needs +0x320 bit 31 (set at placement by EXE 0x8002A2C8: always for humans, from a table for AI); level 1 speed = FixMul(+0x114, 1433), level 2 speed = +0x114, level 0 speed 0 and velocities cleared; exhaust particle and sound, rumble 31/32 for humans"
+
+[[func]]
+pc = 0x8002A2C8
+name = "RacerPlaceAtPoint"
+segment = "EXE"
+subsystem = "physics"
+level = "described"
+emit = false
+status = "guessed"
+note = "places a racer at a marker point (position, facing, track distance +0x230/+0x234) and sets +0x320 bit 31 (start boost eligible): always for humans, for AI from bit 0 of a halfword of a table at 0x8006544C indexed by marker byte 15 and formation index; calls RacerModelTilt, then RacerSetPosition, RacerStopMotion; callers RacerPlaceAtMarker 0x800A1D0C, 0x800A1D3C"
+
+[[func]]
+pc = 0x80093C2C
+name = "RacerEmptyHookA"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty function (jr ra, nop); called by RacerJump 0x80092E54 (skateboard branch)"
+
+[[func]]
+pc = 0x80093C80
+name = "RacerEmptyHookB"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "empty function (jr ra, nop); called by RacerHumanControl 0x80090FE0 when the hop marker bit of the slot is set"
+
+[[func]]
+pc = 0x800A2D88
+name = "RacerIsRacing"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "returns 1 when the racer counts as racing: control state info bit 2 of its slot (StateFlagsOfSlot) and then +0x31C bit 6, when byte 0x80068A9C is non-zero: game mode 3 uses bit 6, else 1 when state +4 bits 13-16 >= 2 or game mode is 0, else bit 6 (meaning of that byte (?)); used by RacerTurn, RacerTrackNodeUpdate, RacerTriggerUpdate, RacerProgressUpdate, RacerUpdate"
+
+[[func]]
+pc = 0x800A2214
+name = "RacersStillRacing"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "(exclude racer) number of other racers that pass the RacerIsRacing test (inline copy of it); used by RacerFallOut, State16Enter, State17Enter, RacerItemGive (attack release odds)"
+
+[[func]]
+pc = 0x800A26CC
+name = "RaceAverageProgress"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found"
+
+[[func]]
+pc = 0x8009DDDC
+name = "RacerPauseOwnerClaim"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "described"
+emit = false
+status = "guessed"
+note = "if byte 0x800BDED4 is 255, racer +0x31C bit 10 is clear and its control state has info bit 0, stores the slot in 0x800BDED4 (pause owner (?)); called at the end of RacerUpdate 0x80098774"
+
+[[func]]
+pc = 0x80094670
+name = "WakeTrailAttachOrFeed"
+segment = "GAME.BIN"
+subsystem = "physics"
+level = "understood"
+emit = false
+status = "confirmed"
+note = "jet-ski only (locomotion 4): finds the racer's wake effect 67, attaches a new one (life 0x7FFFFFFF, owner racer) when none, else feeds it through 0x800AA254; called by RacerMotion 0x80097A6C and 0x80097AAC"
