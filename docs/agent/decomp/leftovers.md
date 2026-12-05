@@ -9,7 +9,7 @@ Starts that were not `understood` in RESULTS, MEMOIRS, INTRO, SCRIPT, PRERACE, F
 - **fragment**: a branch target inside another function (found by scanning every `beq` / `bne` / `blez` / `j` of the segment).
 - **data**: words that are not code (tables, rules, lookup tables, BSS).
 
-"(?)" = inferred, not proven. Levels in the last column are the levels proposed in `rows.py` of this batch (not applied);
+"(?)" = inferred, not proven. Levels in the last column are the levels proposed by this batch (applied to `symbols.toml` after review);
 `-` = not a function. Addresses in the proof column are the ones read in this batch. Method: disassembly of every real
 function, call and registration search (`jal`, `lui` / `addiu` pairs, pointer words) in the segment and in the EXE,
 branch-target scan, `MngUnpack` tables, and the MEMOIRS.MNG chunk list read with `tools/mung.py`.
@@ -83,7 +83,7 @@ Counts (82 starts): real 19 (18 proposed `understood`, 1 stays `described`), bod
 
 | Address | Class | Role | Proof | Level |
 |---|---|---|---|---|
-| `0x800C1EC0` | real | `PreraceInit` (the real entry; today the symbol sits on the body half `0x800C1EC8`, so the pair is swapped in `rows.py`: `0x800C1EC0` understood, `0x800C1EC8` `PreraceInitBody` described) | `jal 0x800C1EC0` at `0x800C239C`; `0x800C1EC0-0x800C1EC4` load the flag `0x800C85F0` tested by the `bne` at `0x800C1ED4`; `results-prerace.md` (batch 42, init entry) | understood |
+| `0x800C1EC0` | real | `PreraceInit` (the real entry; the name was on the body half `0x800C1EC8` before this batch and has been moved: `0x800C1EC0` understood, `0x800C1EC8` `PreraceInitBody` described) | `jal 0x800C1EC0` at `0x800C239C`; `0x800C1EC0-0x800C1EC4` load the flag `0x800C85F0` tested by the `bne` at `0x800C1ED4`; `results-prerace.md` (batch 42, init entry) | understood |
 | `0x800C2CC0` | body half | body of `PreraceFootstep` (entry `0x800C2CB8`) | `lui` / `lw -32060` (vehicle selector) before `addiu sp` | - |
 | `0x800C3624` | real | `PreraceRacerTilt` (was `PreraceRacerSlide`): roll (+72) and pitch (+76) of the walking racer follow targets with the race settings 13 / 14 and 16 / 17, the lean vector is normalised into the model node +18 / +20 / +22; PRERACE counterpart of `RacerModelTilt` | `jal` at `0x800C46D8` with the blend +84; `FixMul` `0x80019CC0`, `VecCross` `0x8001A520`, `VecScale` `0x8001A60C`; settings words +52 / +56 / +64 / +68 of `[0x80065440]` (`large-functions.md` 5); base vector `(0, 0, -4096)` at `0x800C1BE4`; stores `0x800C38B4-0x800C38D4` | understood |
 | `0x800C4C28` | real | `PreraceCellRing`: 32-segment ring around the cell centre, gouraud and flat quads, radius from the fade `0x800C8878`; a frame ring around the cell (?) | `jal` at `0x800C60DC` in `PreraceSceneDraw` after the panel; quads `0x800C4E8C` (mode 131) and `0x800C4F18-0x800C4F2C` (code 0x28); loop bound `slti 32` at `0x800C4F74` | understood |

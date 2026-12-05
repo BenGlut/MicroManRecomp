@@ -563,7 +563,7 @@ period).
    0x8009FEE0, 0x800A0194, 0x800A0418, 0x800A0568), 0x800A2344 `RacerKnockOutScore`, 0x80099614,
    0x8009A758.
 
-## 4. Proposed rows (file `scratchpad/w24/rows.py`, not applied)
+## 4. Rows (applied to `symbols.toml`)
 
 | Address | Name | Level | Proof / evidence |
 |---|---|---|---|
@@ -649,7 +649,7 @@ period).
 
 Scope: GAME.BIN starts that were not `understood` when this batch ran (235 starts, symbols as of
 2026-12-03), minus the physics path and the starts that are not functions. 71 rows proposed (64
-understood, 7 described), file `scratchpad/w26/rows.py`, not applied. Every address of the rows was
+understood, 7 described), applied to `symbols.toml` after review. Every address of the rows was
 checked against `g.starts('GAME.BIN')`; only entries are named (bodies 8 bytes after an entry are
 not: 0x800A075C, 0x800A0420, 0x80085E00, 0x80099A08, 0x80099CE4, 0x8009C854, 0x8009D644, 0x8009D7B8).
 
@@ -802,7 +802,7 @@ states. Not edited here (no other doc is touched), the row stays described.
 
 Scope: GAME.BIN starts not `understood` (171 listed by `funcs.py list`), minus the physics path
 (batch 65), data, labels, fragments and body halves. 101 rows proposed (80 understood, 21
-described), file `scratchpad/w28/rows.py`, not applied. Every row address was checked against
+described), applied to `symbols.toml` after review. Every row address was checked against
 `g.starts('GAME.BIN')`. No game data is quoted.
 
 ### Not named (new in this batch)
@@ -965,8 +965,7 @@ that routine attaches the indicator effect 3 or 4.
 ## Batch 71
 
 Scope: the 91 GAME.BIN starts that were not `understood` (`funcs.py list GAME.BIN`, 2026-12-03,
-606 functions, 515 understood). 45 rows proposed (34 understood, 11 described), file
-`scratchpad/w30/rows.py`, not applied. Every row address was checked against `g.starts('GAME.BIN')`
+606 functions, 515 understood). 45 rows proposed (34 understood, 11 described), applied to `symbols.toml` after review. Every row address was checked against `g.starts('GAME.BIN')`
 and no existing understood name is changed. The draw table is `0x800BE6A8 + 4 * id` (start
 0x800BE488, update 0x800BE598, end 0x800BE7B8); the slot addresses below were read from it. No game
 data is quoted.

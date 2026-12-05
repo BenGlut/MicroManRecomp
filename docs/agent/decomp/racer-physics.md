@@ -387,7 +387,7 @@ a returned floor distance below -57 clears +0x31C bit 3 (0x800940EC-0x80094108; 
 ## Batch 73
 
 The eight GAME.BIN leftovers of batch 71 (0x80086828, 0x8008BE7C, 0x8008D2BC, 0x8008DB34, 0x8008DB6C, 0x8008DCD8, 0x8008F7D0, 0x80086580), read in full. Seven are `understood`; **0x80086580 is not a function** but the body half of `HudChallenge` (73.P5).
-Rows in `rows.py` of the batch (not applied; the EXE part is in `exe-sweep.md` batch 73), every pc a start of `g.starts('GAME.BIN')`. No game data is quoted.
+Rows of the batch (applied to `symbols.toml` after review; the EXE part is in `exe-sweep.md` batch 73), every pc a start of `g.starts('GAME.BIN')`. No game data is quoted.
 
 ### 73.P1 Results
 

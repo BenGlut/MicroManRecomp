@@ -176,7 +176,7 @@ Details and proofs: `intro-script.md` (sections 3, 7, 8). Short version:
 
 ## Batch 60: FRONTEND.BIN covered (menu callbacks, draw helpers, card screens, player stats)
 
-All addresses FRONTEND.BIN unless noted. "(?)" = one reading. Rows for the symbol table: `scratchpad/w19/rows.py` (not applied).
+All addresses FRONTEND.BIN unless noted. "(?)" = one reading. Rows applied to `symbols.toml`.
 Result: 84 functions raised to understood (131 starts, 37 -> 121 understood by the tool's counting). **Honest count:** 10 of those
 are the two halves of one function (see "Prefix halves"), 4 starts are inner labels or data and are not proposed, so about 111 of
 121 real functions; 3 stay described (`0x80089284`, `0x8008AA98`, `0x8008D980`) plus `FrontendSlotRowDraw` (status 2 unproven).

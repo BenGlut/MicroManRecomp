@@ -2,8 +2,8 @@
 
 Goal: list every EXE function start below 0x80049000 whose level is not `understood`, then read as
 many as possible area by area. Tools: `funcs.py status`, `describe.py one`, a disassembler that
-annotates `lui` constants and call names (scratch tool, not in the repo). Rows are in `rows.py`
-(scratchpad `w25`, not applied): 79 rows, 58 `understood` and 21 `described`.
+annotates `lui` constants and call names (scratch tool, not in the repo). Rows (applied to
+`symbols.toml`): 79 rows, 58 `understood` and 21 `described`.
 
 Reading the list: the tool lists every start it finds, but many are not functions. Three kinds were
 found by reading and are marked in the tables, **never name them**:
@@ -676,7 +676,7 @@ code (`0x80046924`, `0x80046B0C`, `0x80046F50`), `0x800482C4` (display area set-
 
 Second pass over the EXE starts below 0x80049000 that were not `understood` after batch 66. The list was regenerated with
 `g.starts`, `g.syms` and `real_starts` (336 entries: 225 named, 32 unnamed real starts, 26 tails of 2-3 words, 51 fragments or
-data, 2 body halves). 142 rows are proposed (`rows.py` of the batch, not applied): 117 `understood`, 25 `described`; every
+data, 2 body halves). 142 rows are proposed (applied to `symbols.toml` after review): 117 `understood`, 25 `described`; every
 address was checked with `g.starts`. Rules kept: no jump-table case, no fragment, no body half is named; entries with two
 instructions before the frame are named at the entry (`0x80038960` `RacersDestroy`, body `0x80038968`; `0x8003977C`
 `RacerEffectsDraw`, body `0x80039784`; `0x80023990`, body `0x80023998`). Register values of the 60 particle hooks were
@@ -831,7 +831,7 @@ and two the tool does not pair: `0x80046638` is the body of `MusicVolumeSet` 0x8
 entry `0x80029890`, 4 words before its frame), 5 jump-table cases (`0x8002CCA0`, `0x8002CCAC`, `0x8002CCB8`, `0x8002CCC4` are the cases
 of `UiColourGet`, table 0x80063674; `0x8002C3F4` from batch 68) and 5 fragments with a name (`0x8001B1B0`, `0x800334C8` use registers
 nobody sets, `0x80048A54`, `0x80048AE8` are the tails of the compiler division-by-zero trap, `0x80042FF0` is a branch target). The **real
-total is therefore 122 functions**; this batch proposes **67 rows** (`rows.py` of the batch, not applied): 58 `understood`, 9 `described`,
+total is therefore 122 functions**; this batch proposes **67 rows** (applied to `symbols.toml` after review): 58 `understood`, 9 `described`,
 every pc checked with `g.starts`. 55 real functions are left (list in 70.5). Existing placeholder names `E_xxxxxxxx` are replaced by real
 names when the role is proven; one existing name is wrong (`ResultsInit` 0x800211B4 is the update word of a state row).
 
@@ -935,8 +935,8 @@ names when the role is proven; one existing name is wrong (`ResultsInit` 0x80021
 Fourth pass over the 55 EXE functions listed in 70.5 as left (plus the two neighbours 0x80027EEC and 0x80027F50 that the tools see as starts), read in full. Callers were searched in the
 EXE, in every overlay and, new in this batch, in the 44 code modules of SA_BIN.MNG / DOB_BIN.MNG (`tools/re/mngcode.py K i --dis`, link address 0x800C9878): **ten of the
 "no caller" functions are called from modules**. Result: 45 EXE functions `understood` (the 43 of the 55 plus the two block-group starts), 10 stay `described`, 2 start-looking entries are fragments (0x80042A54, 0x80043014), one start
-(0x8001B1B0) is a non-standard helper of 0x8001AFA4 and is not named, one entry is the body half of its own entry (0x800298A0 of 0x80029890). Rows: `rows.py` of the batch (62 rows: 55 EXE and the 7 GAME.BIN
-physics rows of `racer-physics.md` batch 73; 52 `understood`, 10 `described`), not applied; every pc is a start of `g.starts` of its segment. No game data is quoted.
+(0x8001B1B0) is a non-standard helper of 0x8001AFA4 and is not named, one entry is the body half of its own entry (0x800298A0 of 0x80029890). Rows (62, applied to `symbols.toml` after review: 55 EXE and the 7 GAME.BIN
+physics rows of `racer-physics.md` batch 73; 52 `understood`, 10 `described`), applied to `symbols.toml` after review; every pc is a start of `g.starts` of its segment. No game data is quoted.
 
 ### 73.1 Corrections to earlier text
 
