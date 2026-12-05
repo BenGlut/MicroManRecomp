@@ -4,8 +4,9 @@ This branch pins the `psxrecomp` submodule to the public `micro-maniacs` branch 
 [Taktloss/psxrecomp](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs). Framework
 changes that are not there yet are kept here as patches.
 
-| Patch | What it does | Needed for |
+| Patch | What it does | Status |
 |---|---|---|
-| `0001-runtime-optionally-attach-the-second-multitap-later.patch` | `PSX_MTAP_DUAL_AFTER=fmv` keeps the second multitap unplugged until the intro video ends, then plugs it in | the experimental 8-player build (`-DMM_MAX_PLAYERS=8`) only |
+| `0001-cdrom-start-a-queued-command-after-the-ack.patch` | A CD command queued behind an unacknowledged INT starts 2000 cycles after the ack instead of inside it. Fixes the intro-movie freeze with two multitaps (8-player build, `-DMM_MAX_PLAYERS=8`); 5-player builds are unchanged. | sent as Taktloss/psxrecomp#2; RetroPortingToolKit/psxrecomp master has its own equivalent (bb487397) |
 
-Apply with `git -C psxrecomp am ../patches/psxrecomp/<patch>`; the default build does not need them.
+Apply with `git -C psxrecomp am ../patches/psxrecomp/<patch>`. The 8-player build also needs
+`players = 8` in `build-8p/game.toml` (the build copies `game.toml`, which says 5).
