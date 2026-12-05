@@ -821,10 +821,10 @@ def cmd_track(a):
     name = a.name or "track_%02d" % entry
     n = write_obj(a.out, name, tris, V, "%s entry %d, z up is negative" % (os.path.basename(folder), entry))
     with open(os.path.join(a.out, name + "_collision.obj"), "w") as fh:
-        fh.write("# every surface, one group per surface flag; 'hidden' = invisible collision only\n")
+        fh.write("# every surface, one group per surface flag; '_flat' = kinds 0 and 4 (flat colour, no texture)\n")
         vi = 1
         for key in sorted({(m, vis) for _, m, vis in coll}):
-            fh.write("g flag_%d_%02d%s\n" % (key[0] // 64, key[0] % 64, "" if key[1] else "_hidden"))
+            fh.write("g flag_%d_%02d%s\n" % (key[0] // 64, key[0] % 64, "" if key[1] else "_flat"))
             for pts, m, vis in coll:
                 if (m, vis) != key:
                     continue
