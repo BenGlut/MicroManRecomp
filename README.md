@@ -24,6 +24,7 @@ multiplayer, built by static recompilation of your own disc.
 ## Contents
 
 - [Features](#features)
+- [Reforged branch: decompilation and mods](#reforged-branch-decompilation-and-mods)
 - [Playing](#playing)
 - [Retro Launcher](#retro-launcher)
 - [Building from source](#building-from-source)
@@ -53,6 +54,51 @@ game's own draw lists.
 - Adds up to one game frame of latency.
 - Turns itself off for a few seconds when the PC falls behind.
 - OpenGL only.
+
+## Reforged branch: decompilation and mods
+
+The `reforged-sandbox` branch documents how the game works and adds gameplay mods on top
+of the port. It contains no game code or data either: every tool reads your own disc.
+
+**Decompilation.** 1871 function starts across the executable and its overlays: 1720
+(91.9%) are described and 1620 (86.6%, about 96% of the real functions) are understood
+(two counters, explained in `docs/agent/decomp/described/README.md`). The names live in
+`symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
+physics and locomotion, AI, collisions, camera, HUD, power-ups, menus, memory card,
+drawing, models, animation, sound, circuit objects, save data). Start with
+[`docs/agent/README.md`](docs/agent/README.md); the current numbers are in
+[`docs/agent/STATUS.md`](docs/agent/STATUS.md).
+
+**What can be changed, and where.**
+[`docs/agent/decomp/reforged-hooks.md`](docs/agent/decomp/reforged-hooks.md) indexes every
+mod-relevant address (display, camera, gameplay tuning, AI, unlocks and cheats, circuits,
+characters, sound, save layout, renderer hook points), each marked as checked in game,
+read in the code, or a guess.
+
+**Mods** (launcher, **Mods** page; all off by default):
+
+| Group | Mod | Options | Checked in game |
+|---|---|---|---|
+| Race | Race Tuning | top speed, acceleration and steering, computer speed, computer catch-up on/off | demo race, by measurement |
+| Physics | Gravity | 10-300 % | gravity steps replaced; feel not judged yet |
+| Camera | Chase Camera (one player), experimental | distance, height | one circuit (HEART BYPASS) |
+| Unlocks | All Characters, All Bonus Circuits | | yes (all 12 characters, bonus circuit cells) |
+| Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
+| Visual | Widescreen, experimental | aspect ratio | in use, not measured |
+| Decompilation | Floor grid lookups in C, experimental | | yes (first decompiled function running in game) |
+
+The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
+`mods/preloaded/packages/`. Most replace one game function through
+`mod_function_entry_funcs` in `game.toml`
+([`docs/agent/workflows/decompilation.md`](docs/agent/workflows/decompilation.md)).
+Changing that list needs a regenerate and a rebuild; old save states then stop working.
+
+**Data mods.** `tools/reforged/make_mod.py` edits circuit files on a copy of the disc
+(race settings, camera zones, added blocks, model scale and palettes)
+([`docs/agent/workflows/modding.md`](docs/agent/workflows/modding.md)).
+
+**Tests.** `python3 -m unittest discover -s tools/tests -p 'test_*.py'` (needs your disc
+in `disc/`).
 
 ## Playing
 
@@ -218,7 +264,9 @@ forked packager.
 | `symbols.toml` | Progressive symbol map |
 | `psxrecomp/`, `recomp-ui/` | Framework submodules |
 | `scripts/` | Release and kit packaging |
-| `tools/` | Helper scripts |
+| `tools/` | Helper scripts; `tools/re/` reverse-engineering tools, `tools/reforged/` data mods, `tools/tests/` |
+| `docs/agent/` | Decompilation notes, workflows, file formats (Reforged branch) |
+| `patches/psxrecomp/` | Framework changes not upstream yet (optional) |
 | `assets/` | App icon |
 
 ### Symbols
