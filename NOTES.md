@@ -41,6 +41,14 @@ committet. Wartet auf OK.
   Framework über Fork Taktloss/psxrecomp (Branch micro-maniacs), Submodul-URL
   zeigt dorthin. Release = Setup-Host-Kit ohne Spielcode (erzeugt beim ersten
   Start aus der eigenen Disc), keine fertige EXE.
+- 2026-12-05 (Nutzer, Branch official-psxrecomp) – Framework auf das offizielle
+  RetroPortingToolKit/psxrecomp master umgestellt statt Fork; Verbesserungen gehen
+  als PRs ans offizielle Projekt. Submodul zeigt auf BenGlut/psxrecomp
+  (Branch micro-maniacs-official = master + #1068 + #1070), bis beide gemergt
+  sind. Die Fork-Commits von Taktloss (FSR, [widescreen.cull], Smooth motion,
+  CD-Seek-Zeit, Netplay-Boot-Plan, …) laufen auf master nicht und fehlen hier,
+  bis sie für master neu geschrieben und gemergt sind; Liste in
+  patches/psxrecomp/README.md.
 - 2026-11-05 – Referenzmaterial nach docs/reference/; Video und psx-spx-Kopie
   per .gitignore ausgeschlossen (Fremdmaterial, groß).
 

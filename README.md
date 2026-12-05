@@ -16,7 +16,7 @@ multiplayer, built by static recompilation of your own disc.
 | Players | 1–5 (local multitap, online netplay) |
 | Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
 | macOS | release kit, or build from source ([notes](#macos)) |
-| Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) ([Taktloss/psxrecomp](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs), with this title's framework changes) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
+| Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) (official `master`; until its open pull requests are merged, pinned to [BenGlut/psxrecomp `micro-maniacs-official`](https://github.com/BenGlut/psxrecomp/tree/micro-maniacs-official), see `patches/psxrecomp/README.md`) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
 
 > You must own the original game. This repository contains no game code or
 > data: the game is generated from your own disc on first start. See [Legal](#legal).

@@ -1,12 +1,31 @@
-# psxrecomp patches not upstream yet
+# psxrecomp on the official framework
 
-This branch pins the `psxrecomp` submodule to the public `micro-maniacs` branch of
-[Taktloss/psxrecomp](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs). Framework
-changes that are not there yet are kept here as patches.
+This branch pins the `psxrecomp` submodule to
+[BenGlut/psxrecomp `micro-maniacs-official`](https://github.com/BenGlut/psxrecomp/tree/micro-maniacs-official):
+the official [RetroPortingToolKit/psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp)
+`master` plus the pull requests below that are not merged yet. When they are merged, the
+submodule goes back to the official repository.
 
-| Patch | What it does | Status |
+| Commit on the branch | Why | Status |
 |---|---|---|
-| `0001-cdrom-start-a-queued-command-after-the-ack.patch` | A CD command queued behind an unacknowledged INT starts 2000 cycles after the ack instead of inside it. Fixes the intro-movie freeze with two multitaps (8-player build, `-DMM_MAX_PLAYERS=8`); 5-player builds are unchanged. | sent as Taktloss/psxrecomp#2; RetroPortingToolKit/psxrecomp master has its own equivalent (bb487397) |
+| Register the audited region cache and debug transport tool tests with ctest | `master` does not configure without it (`check_test_registration.cmake`) | RetroPortingToolKit/psxrecomp#1068 |
+| cdrom: answer a command only after the controller's latency | the controller answered a command at the register write; Beetle keeps it busy ~22k cycles (Micro Machines V3 loaded its front end one sector late) | RetroPortingToolKit/psxrecomp#1070 |
 
-Apply with `git -C psxrecomp am ../patches/psxrecomp/<patch>`. The 8-player build also needs
-`players = 8` in `build-8p/game.toml` (the build copies `game.toml`, which says 5).
+The old patch `0001-cdrom-start-a-queued-command-after-the-ack.patch` (intro-movie freeze with
+two multitaps) is not needed: `master` picks up a held command after the ack (issue #873).
+
+## Not on the official framework yet
+
+These came from [Taktloss/psxrecomp `micro-maniacs`](https://github.com/Taktloss/psxrecomp/tree/micro-maniacs)
+and do not apply to `master` as they are. Until each one is rewritten for `master` and merged
+there, this branch runs without it.
+
+| Fork commit | What is missing here |
+|---|---|
+| `de784845` Add FSR 1 upscaling and `[widescreen.cull] sxy_read_sites` | `[widescreen.cull]` in `game.toml` is ignored (no error): the widescreen mod does not fill the revealed edges of the track; no FSR 1 filter |
+| `531e47b3` `[video] offer_frame_generation` | the key is ignored: the launcher has no Smooth motion row |
+| `b70c538b` cdrom: distance-based seek time (Beetle CalcSeekTime) | relocated ReadN/ReadS seek in a fixed time |
+| `5fbfb0ac` netplay: enforce identical BIOS boot plan | no boot-plan check between peers |
+| `de869762` sio: DualShock config replies match Beetle | `master` has its own config-mode replies; to compare |
+| `46ae0977` Linux/macOS portable toolchain fallback | `master` has its own fallback; to compare |
+| `eea891a2` package_setup_host: default title files | to compare with `master` packaging |
