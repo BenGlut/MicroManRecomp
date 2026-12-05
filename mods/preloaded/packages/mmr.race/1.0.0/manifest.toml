@@ -1,0 +1,63 @@
+format_version = 11
+id = "mmr.race"
+version = "1.0.0"
+name = "Micro Maniacs Race Tuning"
+author = "MicroManRecomp"
+description = "Race settings: top speed, acceleration, computer speed and the computer catch-up (rubber band). They change game logic, so in netplay the host's selection applies to every player."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "tuning"
+name = "Race Tuning"
+description = "Scales each circuit's race settings for every racer, and the computer racers' speed. Takes effect from the next circuit loaded."
+group = "Race"
+default_enabled = false
+
+[[option]]
+feature = "tuning"
+id = "speed"
+label = "Top speed (%)"
+description = "Top speed of every racer. The computer racers keep up, but may overshoot corners at high values."
+type = "integer"
+min = 50
+max = 200
+step = 5
+default = 100
+
+[[option]]
+feature = "tuning"
+id = "accel"
+label = "Acceleration and steering (%)"
+description = "How fast racers reach top speed and how sharply they turn (one setting in the game drives both)."
+type = "integer"
+min = 50
+max = 300
+step = 10
+default = 100
+
+[[option]]
+feature = "tuning"
+id = "ai"
+label = "Computer speed (%)"
+description = "Speed of the computer racers only, on top of Top speed."
+type = "integer"
+min = 50
+max = 200
+step = 5
+default = 100
+
+[[option]]
+feature = "tuning"
+id = "catch_up"
+label = "Computer catch-up (rubber band)"
+description = "When ticked (the original game), computer racers slow down by up to 10% when ahead of you and speed up by up to 20% when behind (CHALLENGE, time trial, bonus rounds). Untick for a fair race."
+type = "boolean"
+default = "true"
+
+[[plugin]]
+feature = "tuning"
+id = "mmr.race.tuning"

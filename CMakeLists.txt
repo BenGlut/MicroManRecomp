@@ -71,6 +71,7 @@ target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_unlocks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_tuning.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_camera.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_race.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp_core.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp.c")
 
