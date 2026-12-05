@@ -61,4 +61,4 @@ model (steering, grip, skid, bumps) and where to change the handling: `decomp/ra
 
 ## Where the history is
 
-`git log reforged-sandbox` (local) and `console/ROADMAP.md` (local, git-excluded).
+`git log -- docs/agent tools symbols.toml`; each decompilation batch is listed in `decomp/README.md`.

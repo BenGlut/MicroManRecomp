@@ -1,6 +1,6 @@
-# Reforged sandbox
+# Reforged tools
 
-Branch `reforged-sandbox`: experiments towards a "Reforged" Micro Maniacs (edited textures,
+Experiments towards a "Reforged" Micro Maniacs (edited textures,
 models and circuits). Everything here builds **from the player's own disc**; no file derived
 from the disc is committed. Test packages are written into a game build's
 `mods/installed/` and enabled in that build's `mods/state.toml`.
