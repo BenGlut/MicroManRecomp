@@ -185,30 +185,30 @@ pc = 0x8002963C
 name = "CellRacingNode"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "node of a cell + progress flag"
+note = "node of a cell + progress flag; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002968C
 name = "RacingNodeIndex"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "node pointer to index"
+note = "node pointer to index; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800296DC
 name = "CellProgressState"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "floor byte 0 bits 0-1 -> 2/1/0"
+note = "floor byte 0 bits 0-1 -> 2/1/0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A474
@@ -643,10 +643,10 @@ pc = 0x800334B8
 name = "RacerExternalPush"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "force sum P+0 += external push +0x3C8..+0x3D0"
+note = "force sum P+0 += external push +0x3C8..+0x3D0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093DD0
@@ -1856,10 +1856,10 @@ pc = 0x800B264C
 name = "State22Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 22 exit: clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears +0x320 bit 7 (no reader found), clears no world collision, clears pickups collected"
+note = "control state 22 exit: clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears +0x320 bit 7 (no reader found), clears no world collision, clears pickups collected; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B26E4
@@ -2126,10 +2126,10 @@ pc = 0x80031F64
 name = "ObjectExpire"
 segment = "EXE"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(object) lifetime +4 = 0: the object ends at its next update (12 callers)"
+note = "(object) lifetime +4 = 0: the object ends at its next update (12 callers); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E73C
@@ -2176,10 +2176,10 @@ pc = 0x80038AD0
 name = "RacerStopMotion"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface)"
+note = "(racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AFB1C
@@ -3336,10 +3336,10 @@ pc = 0x800B2998
 name = "State24Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly Left by event 6 sent by effect 24's end (batch 33)."
+note = "control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly Left by event 6 sent by effect 24's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2A80
@@ -3376,10 +3376,10 @@ pc = 0x800B306C
 name = "State40Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 41's update and end (batch 33)."
+note = "control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 41's update and end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B30C0
@@ -3396,10 +3396,10 @@ pc = 0x800B310C
 name = "State42Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 43's end (batch 33)."
+note = "control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 43's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B3184
@@ -3686,10 +3686,10 @@ pc = 0x80086274
 name = "State11Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 11 exit: clears +0x31C bits 17-22, +0x320 bit 17, and a flag bit of the model node"
+note = "state 11 exit: clears +0x31C bits 17-22, +0x320 bit 17, and a flag bit of the model node; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B0BD8
@@ -7146,20 +7146,20 @@ pc = 0x800AC6FC
 name = "FallEffect8Update"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23"
+note = "effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AC810
 name = "FallEffect8End"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 8 end: clears +0x31C bit 23"
+note = "effect 8 end: clears +0x31C bit 23; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A6730
@@ -10546,10 +10546,10 @@ pc = 0x80093C34
 name = "RacerSplashRelease"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states"
+note = "frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093800
@@ -10606,10 +10606,10 @@ pc = 0x800A26CC
 name = "RaceAverageProgress"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found"
+note = "average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80094670
@@ -12566,20 +12566,20 @@ pc = 0x800A2850
 name = "RacerRankCompare"
 segment = "GAME.BIN"
 subsystem = "race-rules"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "sort comparator for E_80044A18 (a0, a1 = pointers to two slot bytes): order = stopped racers first (+0x31C bit 12, ties by old rank +0x258), then racing flag, lap line crossed (bit 11), laps left +0x259 lower first, +0x25B when +0x259 == 15, then track progress +0x230 higher first; returns -1 / 0 / 1 (0x800A2984-0x800A2AB8). Renamed: the old name RaceStartPerHumanA was wrong, it does not run per human"
+note = "sort comparator for E_80044A18 (a0, a1 = pointers to two slot bytes): order = stopped racers first (+0x31C bit 12, ties by old rank +0x258), then racing flag, lap line crossed (bit 11), laps left +0x259 lower first, +0x25B when +0x259 == 15, then track progress +0x230 higher first; returns -1 / 0 / 1 (0x800A2984-0x800A2AB8). Renamed: the old name RaceStartPerHumanA was wrong, it does not run per human; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A2AD0
 name = "RacerRankCompareCircuit12"
 segment = "GAME.BIN"
 subsystem = "race-rules"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "variant of RacerRankCompare chosen when CircuitCurrent() == 12 (0x800A2E9C): same keys plus bytes +0x262 and +0x261 compared after +0x25B (0x800A2CE8-0x800A2D24); what they hold is not read (?)"
+note = "variant of RacerRankCompare chosen when CircuitCurrent() == 12 (0x800A2E9C): same keys plus bytes +0x262 and +0x261 compared after +0x25B (0x800A2CE8-0x800A2D24); what they hold is not read (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A2E20
@@ -15366,10 +15366,10 @@ pc = 0x80037680
 name = "ForkChoiceProbability"
 segment = "EXE"
 subsystem = "ai"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(costA, costB) chance to take A as 4.12 fixed point = 1 / (1 + 2^(10 x (costA - costB))): FixMul by 10.0, 2^x from the 32-entry table 0x80063DB8 (2^(i/32) x 4096, first words 0x1000, 0x105A) with a shift for the integer part, then FixDiv (0x80037684-0x8003775C); only caller RacerForkChoose 0x800378C4"
+note = "(costA, costB) chance to take A as 4.12 fixed point = 1 / (1 + 2^(10 x (costA - costB))): FixMul by 10.0, 2^x from the 32-entry table 0x80063DB8 (2^(i/32) x 4096, first words 0x1000, 0x105A) with a shift for the integer part, then FixDiv (0x80037684-0x8003775C); only caller RacerForkChoose 0x800378C4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80036580
@@ -17806,10 +17806,10 @@ pc = 0x80086828
 name = "RacerShadowTintUpdate"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "called by RacerCollide at 0x8008C874; eases racer bytes +0x308..+0x30A (0-96) to 0 (no floor block, trigger 6 or 3), 48 (locomotion 1) or 96 - abs(+0x318 x 96 / 2048); step 1/8 or 1/4; blob shadow reading is a guess (?)"
+note = "called by RacerCollide at 0x8008C874; eases racer bytes +0x308..+0x30A (0-96) to 0 (no floor block, trigger 6 or 3), 48 (locomotion 1) or 96 - abs(+0x318 x 96 / 2048); step 1/8 or 1/4; blob shadow reading is a guess (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DCD8
@@ -18026,10 +18026,10 @@ pc = 0x800BBCAC
 name = "RacerMotionClear"
 segment = "GAME.BIN"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer): leaf, zeroes the velocity +0x1D4/+0x1D8/+0x1DC and the wanted velocity +0x1E0/+0x1E4; called (jal) from DOB modules 10 and 18, loaded at run time (tools/re/mngcode.py)"
+note = "(racer): leaf, zeroes the velocity +0x1D4/+0x1D8/+0x1DC and the wanted velocity +0x1E0/+0x1E4; called (jal) from DOB modules 10 and 18, loaded at run time (tools/re/mngcode.py); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC4C0

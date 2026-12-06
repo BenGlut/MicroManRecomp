@@ -932,3 +932,475 @@ int mmr_racer_trigger_code(const MmrGuest* g, uint32_t racer, uint32_t* out)
     *out = t;
     return 1;
 }
+
+/* ---- Batch 6: racer physics, locomotion states, laps and progress ----------------------------------------
+ * 20 functions. FixMul (0x80019CC0) is the only callee that is not C: it is computed inline (`fixmul`, bits
+ * 12..43 of the signed product). The gravity mod replaces FixMul for the calls whose first argument is 6021,
+ * so a function whose first argument is data DECLINES (returns 0, nothing written, the original runs) when
+ * that argument is 6021: the original then calls the real FixMul and the mod sees the call as before. */
+
+static uint32_t fixmul(uint32_t a, uint32_t b)
+{
+    return fx12(a, b);
+}
+
+#define MMR_GRAVITY_ARG 6021u            /* first FixMul argument the gravity mod rescales */
+#define MMR_FRAME_TICKS 0x80079270u      /* u16: ticks of the logic frame */
+#define MMR_SIN_TABLE   0x80017CC0u      /* s16 sine, 4096 per turn, 4096 = 1.0 */
+#define MMR_AVG_PROGRESS 0x80065D9Cu     /* word written by RaceAverageProgress */
+#define MMR_PROGRESS_SCALE 0x80065358u   /* word: progress per lap */
+#define MMR_FORK_TABLE  0x80063DB8u      /* s16, 2^(i/32) * 4096 for the 32 entries */
+
+/* EXE 0x800334B8 RacerExternalPush(racer): +0x108 / +0x10C / +0x110 (the force sum of the motion block) are
+ * cut to units of 32 (divide by 32 rounding towards zero), the external push words +0x3C8 / +0x3CC / +0x3D0 are
+ * added, and the sums are stored multiplied by 32. All reads come before the first store. v0 = the value
+ * stored at +0x110. */
+uint32_t mmr_racer_external_push(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t x = g->read_word(racer + 0x108u);
+    uint32_t y = g->read_word(racer + 0x10Cu);
+    uint32_t z = g->read_word(racer + 0x110u);
+    x = (uint32_t)((int32_t)((int32_t)x < 0 ? x + 31u : x) >> 5);          /* bgez / addiu 31 / sra 5 */
+    y = (uint32_t)((int32_t)((int32_t)y < 0 ? y + 31u : y) >> 5);
+    z = (uint32_t)((int32_t)((int32_t)z < 0 ? z + 31u : z) >> 5);
+    x += g->read_word(racer + 0x3C8u);
+    y += g->read_word(racer + 0x3CCu);
+    z += g->read_word(racer + 0x3D0u);
+    g->write_word(racer + 0x108u, x << 5);
+    g->write_word(racer + 0x10Cu, y << 5);
+    g->write_word(racer + 0x110u, z << 5);
+    return z << 5;
+}
+
+/* EXE 0x80038AD0 RacerStopMotion(racer): zeroes +0x1E0..+0x1E8, +0x1D4..+0x1DC, the nine words +0x1A8..+0x1C8,
+ * the half +0x1CC, the words +0x1D0, +0x108, +0x10C, +0x110, +0x120; then +0x31C (loaded before the stores) with
+ * bit 4 cleared. v0 = the new +0x31C. */
+uint32_t mmr_racer_stop_motion(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t off;
+    g->write_word(racer + 0x1E0u, 0);
+    g->write_word(racer + 0x1E4u, 0);
+    g->write_word(racer + 0x1E8u, 0);
+    g->write_word(racer + 0x1D4u, 0);
+    g->write_word(racer + 0x1D8u, 0);
+    g->write_word(racer + 0x1DCu, 0);
+    for (off = 0x1A8u; off <= 0x1C8u; off += 4u)
+        g->write_word(racer + off, 0);
+    g->write_half(racer + 0x1CCu, 0);
+    g->write_word(racer + 0x1D0u, 0);
+    g->write_word(racer + 0x108u, 0);
+    g->write_word(racer + 0x10Cu, 0);
+    g->write_word(racer + 0x110u, 0);
+    g->write_word(racer + 0x120u, 0);
+    w &= 0xFFFFFFEFu;
+    g->write_word(racer + 0x31Cu, w);
+    return w;
+}
+
+/* EXE 0x8002963C CellRacingNode(cell, out): 0 for a null cell. node = [0x80065350] + 20 * byte [cell+2]; when
+ * out is not null, [out] = node (stored before the flag byte is read). Byte [cell] bit 0 set: returns 0, else the node. */
+uint32_t mmr_cell_racing_node(const MmrGuest* g, uint32_t cell, uint32_t out)
+{
+    uint32_t node;
+    if (cell == 0u)
+        return 0;
+    node = g->read_word(MMR_LINE_NODES) + 20u * g->read_byte(cell + 2u);
+    if (out != 0u)
+        g->write_word(out, node);
+    if ((g->read_byte(cell) & 1u) != 0u)
+        return 0;
+    return node;
+}
+
+/* EXE 0x8002968C RacingNodeIndex(node): -1 when the node table is unset or node is null, else
+ * (node - table) / 20 as the multiply by the inverse of 5 and a shift (exact for 20-byte steps; the same
+ * wrapping arithmetic for any other difference). */
+uint32_t mmr_racing_node_index(const MmrGuest* g, uint32_t node)
+{
+    uint32_t base = g->read_word(MMR_LINE_NODES);
+    uint32_t d, v;
+    if (base == 0u || node == 0u)
+        return 0xFFFFFFFFu;
+    d = node - base;
+    v = (d << 1) + d;                                 /* x3 */
+    v += v << 4;                                      /* x17 */
+    v += v << 8;                                      /* x257 */
+    v += v << 16;                                     /* x65537: d * 0x33333333 */
+    v = 0u - v;
+    return (uint32_t)((int32_t)v >> 2);
+}
+
+/* EXE 0x800296DC CellProgressState(cell): byte [cell] bit 0 set: 2; else bit 1 set: 1; else 0. */
+uint32_t mmr_cell_progress_state(const MmrGuest* g, uint32_t cell)
+{
+    uint32_t b = g->read_byte(cell);
+    if ((b & 1u) != 0u)
+        return 2u;
+    return (b & 2u) != 0u ? 1u : 0u;
+}
+
+/* EXE 0x80031F64 ObjectExpire(object): [object+4] = 0. A leaf that never writes v0: the override leaves it alone. */
+void mmr_object_expire(const MmrGuest* g, uint32_t object)
+{
+    g->write_word(object + 4u, 0);
+}
+
+/* EXE 0x80037680 ForkChoiceProbability(costA, costB): chance (4.12) to take branch A, 1 / (1 + 2^(10 (A - B))).
+ * d = |A - B| (signed compare), r = FixMul(d, 0xA000); t = table[((-r) & 0xFFF) >> 7] shifted by (-r) >> 12
+ * (left when -r >= 0, else right by ((r - 1) >> 12) + 1, the shift counts taken mod 32 like sllv / srav);
+ * A < B... : FixDiv(t, t + 4096) when costB < costA, FixDiv(4096, 4096 + t) otherwise.
+ * Declines (returns 0) when the first FixMul argument is 6021 (gravity mod) or the FixDiv divisor is 0. */
+int mmr_fork_choice_probability(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* out)
+{
+    int a_first = (int32_t)b < (int32_t)a;
+    uint32_t d = a_first ? a - b : b - a;
+    uint32_t r, n, t, num, den;
+    if (d == MMR_GRAVITY_ARG)
+        return 0;
+    r = fixmul(d, 0xA000u);
+    n = 0u - r;
+    t = (uint32_t)(int32_t)(int16_t)g->read_half(MMR_FORK_TABLE + 2u * ((n & 0xFFFu) >> 7));
+    if ((int32_t)n >= 0)
+        t <<= ((uint32_t)((int32_t)n >> 12) & 31u);
+    else
+        t = (uint32_t)((int32_t)t >> ((((uint32_t)((int32_t)(r - 1u) >> 12)) + 1u) & 31u));
+    num = a_first ? t : 4096u;
+    den = a_first ? t + 4096u : 4096u + t;
+    return mmr_fix_div(num, den, out);
+}
+
+/* GAME.BIN 0x800BBCAC RacerMotionClear(racer): zeroes +0x1D4..+0x1DC and +0x1E0..+0x1E8. Touches no register. */
+void mmr_racer_motion_clear(const MmrGuest* g, uint32_t racer)
+{
+    g->write_word(racer + 0x1D4u, 0);
+    g->write_word(racer + 0x1D8u, 0);
+    g->write_word(racer + 0x1DCu, 0);
+    g->write_word(racer + 0x1E0u, 0);
+    g->write_word(racer + 0x1E4u, 0);
+    g->write_word(racer + 0x1E8u, 0);
+}
+
+/* GAME.BIN 0x80093C34 RacerSplashRelease(racer): the emitter object [racer+0x3A4], unless null or the locomotion
+ * state (+0x17C) is 4, ends (ObjectExpire) and the pointer is cleared. v0 = 4 on every path. */
+uint32_t mmr_racer_splash_release(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t emitter = g->read_word(racer + 0x3A4u);
+    if (emitter != 0u && g->read_word(racer + 0x17Cu) != 4u) {
+        mmr_object_expire(g, emitter);
+        g->write_word(racer + 0x3A4u, 0);
+    }
+    return 4u;
+}
+
+/* GAME.BIN 0x80086274 State11Exit(_, idx): racer = table[idx]; +0x31C loses bits 17-22 (stored first); +0x320 loses
+ * bit 17 (read after that store, stored); then the model root's node flags: u16 [[[racer+0x2E4]+4]+0x50] &= ~2,
+ * the pointer chain read after the +0x320 store. v0 = the new half. */
+uint32_t mmr_state11_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v, model, node, h;
+    g->write_word(racer + 0x31Cu, w & 0xFF81FFFFu);   /* bits 17..22 */
+    v = g->read_word(racer + 0x320u);
+    model = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x320u, v & 0xFFFDFFFFu);
+    node = g->read_word(model + 4u);
+    h = (uint32_t)g->read_half(node + 0x50u) & 0xFFFDu;
+    g->write_half(node + 0x50u, (uint16_t)h);
+    return h;
+}
+
+/* GAME.BIN 0x800B264C State22Exit(_, idx): racer = table[idx]; byte +0xF6 = 0; +0x31C loses bits 23 and 31
+ * (loaded before the byte store); +0x320 loses bits 6, 7, 8, 17; +0x360 = [+0x1A4] + 3072 (read after the +0x320
+ * store). v0 = +0x360. (The original also copies +0x19C..+0x1A4 to its stack frame: no effect.) */
+uint32_t mmr_state22_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v;
+    g->write_byte(racer + 0xF6u, 0);
+    g->write_word(racer + 0x31Cu, w & 0xFF7FFFFFu & 0x7FFFFFFFu);
+    v = g->read_word(racer + 0x320u) & 0xFFFFFFBFu & 0xFFFFFF7Fu & 0xFFFFFEFFu & 0xFFFDFFFFu;
+    g->write_word(racer + 0x320u, v);
+    v = g->read_word(racer + 0x1A4u) + 3072u;
+    g->write_word(racer + 0x360u, v);
+    return v;
+}
+
+/* GAME.BIN 0x800B2998 State24Exit(_, idx): +0x31C loses bits 19, 21, 22; +0x320 loses bit 0. v0 = the new +0x320. */
+uint32_t mmr_state24_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v;
+    g->write_word(racer + 0x31Cu, w & 0xFFF7FFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu);
+    v = g->read_word(racer + 0x320u) & 0xFFFFFFFEu;
+    g->write_word(racer + 0x320u, v);
+    return v;
+}
+
+/* GAME.BIN 0x800B306C State40Exit(_, idx): +0x31C loses bits 19, 21, 22; +0x324 loses bit 3. v0 = the new +0x324. */
+uint32_t mmr_state40_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v;
+    g->write_word(racer + 0x31Cu, w & 0xFFF7FFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu);
+    v = g->read_word(racer + 0x324u) & 0xFFFFFFF7u;
+    g->write_word(racer + 0x324u, v);
+    return v;
+}
+
+/* GAME.BIN 0x800B310C State42Exit(_, idx): +0x31C loses bits 19, 21, 22 (stored), +0x320 loses bit 0 (stored),
+ * then +0x324 (loaded) and +0x31C (re-read) lose bit 3 and bit 24: +0x324 is stored first, +0x31C last.
+ * v0 = the new +0x324. */
+uint32_t mmr_state42_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v, f;
+    g->write_word(racer + 0x31Cu, w & 0xFFF7FFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu);
+    v = g->read_word(racer + 0x320u) & 0xFFFFFFFEu;
+    g->write_word(racer + 0x320u, v);
+    v = g->read_word(racer + 0x324u);
+    f = g->read_word(racer + 0x31Cu);
+    v &= 0xFFFFFFF7u;
+    f &= 0xFEFFFFFFu;
+    g->write_word(racer + 0x324u, v);
+    g->write_word(racer + 0x31Cu, f);
+    return v;
+}
+
+/* GAME.BIN 0x800AC810 FallEffect8End(racer, _): the node of the racer's part 1 (RacerPartNode), when it has a
+ * node object [node+8], u16 [obj+0x50] &= ~2; then +0x31C loses bit 23. v0 = the new +0x31C. A null racer leaves v0
+ * as the caller had it: declined (returns 0, original runs). Returns 1 with *out = v0. */
+int mmr_fall_effect8_end(const MmrGuest* g, uint32_t racer, uint32_t* out)
+{
+    uint32_t node, obj, w;
+    if (racer == 0u)
+        return 0;
+    node = mmr_racer_part_node(g, racer, 1u);
+    if (node != 0u) {
+        obj = g->read_word(node + 8u);
+        if (obj != 0u)
+            g->write_half(obj + 0x50u, (uint16_t)(g->read_half(obj + 0x50u) & 0xFFFDu));
+    }
+    w = g->read_word(racer + 0x31Cu) & 0xFF7FFFFFu;
+    g->write_word(racer + 0x31Cu, w);
+    *out = w;
+    return 1;
+}
+
+/* GAME.BIN 0x800AC6FC FallEffect8Update(racer, effect): racer non-null: control state (StateGet) 17: phase
+ * [effect+0x104] = (phase + 2 * u16 [0x80079270]) & 0xFFF, then the part node's value at [[[[effect+0xC]+0x2E4]+4]+0x2C] +=
+ * FixMul(sine[phase], 122); any other state: like FallEffect8End on the part node and +0x31C (bit 23), and
+ * [effect+0xC] = 0. Then, when [effect+0xDC] is 0 and the racer is null, [effect+4] = 0. v0 = [effect+0xDC].
+ * Declines (returns 0, memory as it was) when the sine value is 6021 (gravity mod; the table never holds it). */
+int mmr_fall_effect8_update(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* out)
+{
+    uint32_t v;
+    if (racer != 0u) {
+        if (mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u)) == 17u) {
+            uint32_t old = g->read_word(effect + 0x104u);
+            uint32_t phase = (old + 2u * g->read_half(MMR_FRAME_TICKS)) & 0xFFFu;
+            uint32_t s, node, p;
+            g->write_word(effect + 0x104u, phase);
+            s = (uint32_t)(int32_t)(int16_t)g->read_half(MMR_SIN_TABLE + 2u * phase);
+            if (s == MMR_GRAVITY_ARG) {
+                g->write_word(effect + 0x104u, old);
+                return 0;
+            }
+            v = fixmul(s, 122u);
+            node = g->read_word(g->read_word(g->read_word(effect + 0xCu) + 0x2E4u) + 4u);
+            p = g->read_word(node + 0x2Cu);
+            g->write_word(node + 0x2Cu, p + v);
+        } else {
+            uint32_t n = mmr_racer_part_node(g, racer, 1u), obj;
+            if (n != 0u) {
+                obj = g->read_word(n + 8u);
+                if (obj != 0u)
+                    g->write_half(obj + 0x50u, (uint16_t)(g->read_half(obj + 0x50u) & 0xFFFDu));
+            }
+            g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) & 0xFF7FFFFFu);
+            g->write_word(effect + 0xCu, 0);
+        }
+    }
+    v = g->read_word(effect + 0xDCu);
+    if (v == 0u && racer == 0u)
+        g->write_word(effect + 4u, 0);
+    *out = v;
+    return 1;
+}
+
+/* GAME.BIN 0x80086828 RacerShadowTintUpdate(racer): bytes +0x308..+0x30A (0..96) ease towards a target:
+ * no floor block ([+0x1F0] = 0) or +0x318 > 0x7FFFFF (signed): the byte is reset to 0 and the target is 0;
+ * locomotion state +0x17C == 1: 48; byte +0x374 == 6: 0; polygon [+0x1F8] with PolyTrigger 6 (or, read again, 3): 0;
+ * else 96 - |(+0x318 * 96) / 2048| (division towards zero). The byte moves by (target - byte) / 8 when the locomotion
+ * state is 1, else / 4 (towards zero), clamped to 0..96, and all three bytes get it. v0 = 1 when the unclamped
+ * value was below 97, else 0 (slti left in v0). */
+uint32_t mmr_racer_shadow_tint_update(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t cur = g->read_byte(racer + 0x308u);
+    int32_t target, d, step, v;
+    uint32_t poly, w;
+    uint32_t below;
+    if (g->read_word(racer + 0x1F0u) == 0u || (int32_t)g->read_word(racer + 0x318u) > 0x7FFFFF) {
+        cur = 0u;
+        target = 0;
+    } else if (g->read_word(racer + 0x17Cu) == 1u) {
+        target = 48;
+    } else if (g->read_byte(racer + 0x374u) == 6u) {
+        target = 0;
+    } else {
+        poly = g->read_word(racer + 0x1F8u);
+        if (poly != 0u && mmr_poly_trigger(g, poly) == 6u) {
+            target = 0;
+        } else if (poly != 0u && mmr_poly_trigger(g, g->read_word(racer + 0x1F8u)) == 3u) {
+            target = 0;
+        } else {
+            w = g->read_word(racer + 0x318u);
+            w = ((w << 1) + w) << 5;                  /* * 96, wrapping */
+            v = (int32_t)((int32_t)w < 0 ? w + 2047u : w) >> 11;
+            target = v < 0 ? v + 96 : 96 - v;
+        }
+    }
+    d = target - (int32_t)cur;
+    if (g->read_word(racer + 0x17Cu) == 1u)
+        step = (int32_t)((d < 0 ? d + 7 : d)) >> 3;
+    else
+        step = (int32_t)((d < 0 ? d + 3 : d)) >> 2;
+    v = (int32_t)cur + step;
+    if (v < 0)
+        v = 0;
+    below = v < 97 ? 1u : 0u;
+    if (!below)
+        v = 96;
+    g->write_byte(racer + 0x308u, (uint8_t)v);
+    g->write_byte(racer + 0x309u, (uint8_t)v);
+    g->write_byte(racer + 0x30Au, (uint8_t)v);
+    return below;
+}
+
+/* The "is this racer racing" value used by the rank comparators: 0 unless StateFlagsOfSlot has bit 2, then the shared
+ * racing test (low byte). */
+static uint32_t racer_racing_flag(const MmrGuest* g, uint32_t racer)
+{
+    if ((mmr_state_flags_of_slot(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u)) & 4u) == 0u)
+        return 0u;
+    return racing_test(g, racer) & 0xFFu;
+}
+
+/* GAME.BIN 0x800A26CC RaceAverageProgress(): over the racers (count in bits 9-12 of 0x80065A10, re-read each pass)
+ * that are racing (same test as RacersStillRacing), n = how many and sum = sum of byte [racer+0x25A] *
+ * [0x80065358] + [racer+0x230]; [0x80065D9C] = sum / n (signed), or 0 when n = 0. v0 = 0x80060000 on every path. */
+uint32_t mmr_race_average_progress(const MmrGuest* g)
+{
+    uint32_t i = 0, sum = 0;
+    int32_t n = 0;
+    while ((int32_t)i < (int32_t)((g->read_word(MMR_PLAYER_RECORDS + 4u) >> 9) & 0xFu)) {
+        uint32_t racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (racer_racing_flag(g, racer) != 0u) {
+            sum += g->read_byte(racer + 0x25Au) * g->read_word(MMR_PROGRESS_SCALE) + g->read_word(racer + 0x230u);
+            ++n;
+        }
+        ++i;
+    }
+    g->write_word(MMR_AVG_PROGRESS, n > 0 ? (uint32_t)((int32_t)sum / n) : 0u);
+    return 0x80060000u;
+}
+
+/* The part of the rank comparators before the progress keys: stopped racers (+0x31C bit 12) first. Returns 1 with
+ * *result when decided. */
+static int rank_stopped(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* result)
+{
+    uint32_t wa = g->read_word(a + 0x31Cu), wb = g->read_word(b + 0x31Cu);
+    if (((wa >> 12) & 1u) != 0u) {
+        *result = ((wb >> 12) & 1u) == 0u ? 0xFFFFFFFFu
+                                          : (uint32_t)g->read_byte(a + 0x258u) - (uint32_t)g->read_byte(b + 0x258u);
+        return 1;
+    }
+    if (((wb >> 12) & 1u) != 0u) {
+        *result = 1u;
+        return 1;
+    }
+    return 0;
+}
+
+/* bit 11 of +0x31C (lap line crossed): racer a with it, b without: -1; the opposite: 1. */
+static int rank_line(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* result)
+{
+    uint32_t wa = (g->read_word(a + 0x31Cu) >> 11) & 1u, wb = (g->read_word(b + 0x31Cu) >> 11) & 1u;
+    if (wa != 0u && wb == 0u) {
+        *result = 0xFFFFFFFFu;
+        return 1;
+    }
+    if (wa == 0u && wb != 0u) {
+        *result = 1u;
+        return 1;
+    }
+    return 0;
+}
+
+/* byte +0x259 (a larger: 1, smaller: -1) and, when it is 15, byte +0x25B (a smaller: 1, larger: -1). */
+static int rank_laps(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* result)
+{
+    uint32_t x = g->read_byte(a + 0x259u), y = g->read_byte(b + 0x259u);
+    if (y < x) { *result = 1u; return 1; }
+    if (x < y) { *result = 0xFFFFFFFFu; return 1; }
+    if (x == 15u) {
+        x = g->read_byte(a + 0x25Bu);
+        y = g->read_byte(b + 0x25Bu);
+        if (x < y) { *result = 1u; return 1; }
+        if (y < x) { *result = 0xFFFFFFFFu; return 1; }
+    }
+    return 0;
+}
+
+/* GAME.BIN 0x800A2850 RacerRankCompare(pa, pb): sort comparator on two slot bytes (racers table[*pa], table[*pb]).
+ * Keys in order: stopped racers first (ties: byte +0x258 difference); racing before not racing (-1 when only a races,
+ * 1 when only b); lap line crossed (+0x31C bit 11); byte +0x259 (a larger: 1); with +0x259 = 15, byte +0x25B (a smaller:
+ * 1); then [b+0x230] - [a+0x230]. Pure: reads only. */
+uint32_t mmr_racer_rank_compare(const MmrGuest* g, uint32_t pa, uint32_t pb)
+{
+    uint32_t a = g->read_word(MMR_RACER_TABLE + ((uint32_t)g->read_byte(pa) << 2));
+    uint32_t b = g->read_word(MMR_RACER_TABLE + ((uint32_t)g->read_byte(pb) << 2));
+    uint32_t ra = racer_racing_flag(g, a), rb = racer_racing_flag(g, b), r;
+    if (rank_stopped(g, a, b, &r))
+        return r;
+    if (ra == 0u) {
+        if (rb != 0u)
+            return 1u;
+    } else if (rb == 0u) {
+        return 0xFFFFFFFFu;
+    }
+    if (rank_line(g, a, b, &r) || rank_laps(g, a, b, &r))
+        return r;
+    return g->read_word(b + 0x230u) - g->read_word(a + 0x230u);
+}
+
+/* GAME.BIN 0x800A2AD0 RacerRankCompareCircuit12(pa, pb): same keys in another order (lap line, laps, +0x25B, then bytes
+ * +0x262 (a smaller: 1) and +0x261 (a larger: 1), then racing before not racing, then the progress difference). */
+uint32_t mmr_racer_rank_compare_circuit12(const MmrGuest* g, uint32_t pa, uint32_t pb)
+{
+    uint32_t a = g->read_word(MMR_RACER_TABLE + ((uint32_t)g->read_byte(pa) << 2));
+    uint32_t b = g->read_word(MMR_RACER_TABLE + ((uint32_t)g->read_byte(pb) << 2));
+    uint32_t ra = racer_racing_flag(g, a), rb = racer_racing_flag(g, b), r, x, y;
+    if (rank_stopped(g, a, b, &r) || rank_line(g, a, b, &r) || rank_laps(g, a, b, &r))
+        return r;
+    x = g->read_byte(a + 0x262u);
+    y = g->read_byte(b + 0x262u);
+    if (x < y) return 1u;
+    if (y < x) return 0xFFFFFFFFu;
+    x = g->read_byte(a + 0x261u);
+    y = g->read_byte(b + 0x261u);
+    if (y < x) return 1u;
+    if (x < y) return 0xFFFFFFFFu;
+    if (ra != 0u) {
+        if (rb == 0u)
+            return 0xFFFFFFFFu;
+    } else if (rb != 0u) {
+        return 1u;
+    }
+    return g->read_word(b + 0x230u) - g->read_word(a + 0x230u);
+}

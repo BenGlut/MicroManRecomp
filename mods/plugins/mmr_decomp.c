@@ -30,6 +30,13 @@
  *   0x800B3320 State48Exit, 0x800B32AC State45Exit, 0x800B1D94 State37Enter, 0x8009DDDC RacerPauseOwnerClaim,
  *   0x800A2F20 RacerInAttackOrRespawnState, 0x800A2D88 RacerIsRacing, 0x800A2214 RacersStillRacing,
  *   0x800B7100 AttackButtonsRead, 0x80093DF0 RacerMaterialUpdate, 0x80093C88 RacerTriggerCode.
+ * Batch 6 (racer physics, locomotion states, laps and progress; FixMul inline, declines on a first argument of 6021):
+ *   EXE 0x800334B8 RacerExternalPush, 0x80038AD0 RacerStopMotion, 0x8002963C CellRacingNode, 0x8002968C RacingNodeIndex,
+ *   0x800296DC CellProgressState, 0x80031F64 ObjectExpire, 0x80037680 ForkChoiceProbability;
+ *   GAME.BIN 0x800BBCAC RacerMotionClear, 0x80093C34 RacerSplashRelease, 0x80086274 State11Exit, 0x800B264C State22Exit,
+ *   0x800B2998 State24Exit, 0x800B306C State40Exit, 0x800B310C State42Exit, 0x800AC810 FallEffect8End,
+ *   0x800AC6FC FallEffect8Update, 0x80086828 RacerShadowTintUpdate, 0x800A26CC RaceAverageProgress,
+ *   0x800A2850 RacerRankCompare, 0x800A2AD0 RacerRankCompareCircuit12.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -441,6 +448,98 @@ static void register_batch5(void)
         g_calls_b5[i] = 0;
 }
 
+/* ---- batch 6: racer physics, locomotion states, laps and progress ---- */
+
+enum {
+    B6_EXTERNAL_PUSH, B6_STOP_MOTION, B6_CELL_RACING_NODE, B6_RACING_NODE_INDEX, B6_CELL_PROGRESS_STATE,
+    B6_OBJECT_EXPIRE, B6_FORK_CHOICE, B6_MOTION_CLEAR, B6_SPLASH_RELEASE, B6_STATE11_EXIT, B6_STATE22_EXIT,
+    B6_STATE24_EXIT, B6_STATE40_EXIT, B6_STATE42_EXIT, B6_FALL8_END, B6_FALL8_UPDATE, B6_SHADOW_TINT,
+    B6_AVG_PROGRESS, B6_RANK_COMPARE, B6_RANK_COMPARE_C12, B6_COUNT
+};
+static uint64_t g_calls_b6[B6_COUNT];
+static const char* const k_b6_names[B6_COUNT] = {
+    "racer_external_push", "racer_stop_motion", "cell_racing_node", "racing_node_index", "cell_progress_state",
+    "object_expire", "fork_choice_probability", "racer_motion_clear", "racer_splash_release", "state11_exit",
+    "state22_exit", "state24_exit", "state40_exit", "state42_exit", "fall_effect8_end", "fall_effect8_update",
+    "racer_shadow_tint_update", "race_average_progress", "racer_rank_compare", "racer_rank_compare_circuit12"};
+
+#define B6_CALLBACK(fn, id, call)                                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b6[id];                                          \
+        return 1;                                                  \
+    }
+/* the two functions that never write v0 leave it as the caller had it, like the original */
+#define B6_VOID_CALLBACK(fn, id, call)                             \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        call;                                                      \
+        ++g_calls_b6[id];                                          \
+        return 1;                                                  \
+    }
+B6_CALLBACK(b6_external_push, B6_EXTERNAL_PUSH, mmr_racer_external_push(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_stop_motion, B6_STOP_MOTION, mmr_racer_stop_motion(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_cell_racing_node, B6_CELL_RACING_NODE, mmr_cell_racing_node(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B6_CALLBACK(b6_racing_node_index, B6_RACING_NODE_INDEX, mmr_racing_node_index(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_cell_progress_state, B6_CELL_PROGRESS_STATE, mmr_cell_progress_state(&k_guest, cpu->gpr[4]))
+B6_VOID_CALLBACK(b6_object_expire, B6_OBJECT_EXPIRE, mmr_object_expire(&k_guest, cpu->gpr[4]))
+B6_VOID_CALLBACK(b6_motion_clear, B6_MOTION_CLEAR, mmr_racer_motion_clear(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_splash_release, B6_SPLASH_RELEASE, mmr_racer_splash_release(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_state11_exit, B6_STATE11_EXIT, mmr_state11_exit(&k_guest, cpu->gpr[5]))
+B6_CALLBACK(b6_state22_exit, B6_STATE22_EXIT, mmr_state22_exit(&k_guest, cpu->gpr[5]))
+B6_CALLBACK(b6_state24_exit, B6_STATE24_EXIT, mmr_state24_exit(&k_guest, cpu->gpr[5]))
+B6_CALLBACK(b6_state40_exit, B6_STATE40_EXIT, mmr_state40_exit(&k_guest, cpu->gpr[5]))
+B6_CALLBACK(b6_state42_exit, B6_STATE42_EXIT, mmr_state42_exit(&k_guest, cpu->gpr[5]))
+B6_CALLBACK(b6_shadow_tint, B6_SHADOW_TINT, mmr_racer_shadow_tint_update(&k_guest, cpu->gpr[4]))
+B6_CALLBACK(b6_avg_progress, B6_AVG_PROGRESS, mmr_race_average_progress(&k_guest))
+B6_CALLBACK(b6_rank_compare, B6_RANK_COMPARE, mmr_racer_rank_compare(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B6_CALLBACK(b6_rank_compare_c12, B6_RANK_COMPARE_C12, mmr_racer_rank_compare_circuit12(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+
+/* These three decline (the original runs, nothing written): a first FixMul argument of 6021 (the gravity mod's
+ * constant, the original then calls the real FixMul), a zero FixDiv divisor, a null racer whose v0 is undefined. */
+static int b6_fork_choice(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out;
+    (void)address;
+    if (!mmr_fork_choice_probability(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b6[B6_FORK_CHOICE];
+    return 1;
+}
+
+static int b6_fall8_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out;
+    (void)address;
+    if (!mmr_fall_effect8_end(&k_guest, cpu->gpr[4], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b6[B6_FALL8_END];
+    return 1;
+}
+
+static int b6_fall8_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out;
+    (void)address;
+    if (!mmr_fall_effect8_update(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b6[B6_FALL8_UPDATE];
+    return 1;
+}
+
+static void register_batch6(void)
+{
+    int i;
+    for (i = 0; i < B6_COUNT; ++i)
+        g_calls_b6[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -465,6 +564,7 @@ static void decomp_activate(void)
     g_calls_racer_add_external_push = 0;
     register_batch4();
     register_batch5();
+    register_batch6();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -496,6 +596,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B5_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b5_names[i],
                                      (unsigned long long)g_calls_b5[i]);
+    }
+    {                                                 /* batch 6 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B6_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b6_names[i],
+                                     (unsigned long long)g_calls_b6[i]);
     }
     return 0;
 }
@@ -577,6 +684,27 @@ static int ov_b5_attack_buttons_read(struct CPUState* cpu) { return b5_attack_bu
 static int ov_b5_material_update(struct CPUState* cpu) { return b5_material_update(cpu, 0u); }
 static int ov_b5_trigger_code(struct CPUState* cpu) { return b5_trigger_code(cpu, 0u); }
 
+static int ov_b6_external_push(struct CPUState* cpu) { return b6_external_push(cpu, 0u); }
+static int ov_b6_stop_motion(struct CPUState* cpu) { return b6_stop_motion(cpu, 0u); }
+static int ov_b6_cell_racing_node(struct CPUState* cpu) { return b6_cell_racing_node(cpu, 0u); }
+static int ov_b6_racing_node_index(struct CPUState* cpu) { return b6_racing_node_index(cpu, 0u); }
+static int ov_b6_cell_progress_state(struct CPUState* cpu) { return b6_cell_progress_state(cpu, 0u); }
+static int ov_b6_object_expire(struct CPUState* cpu) { return b6_object_expire(cpu, 0u); }
+static int ov_b6_fork_choice(struct CPUState* cpu) { return b6_fork_choice(cpu, 0u); }
+static int ov_b6_motion_clear(struct CPUState* cpu) { return b6_motion_clear(cpu, 0u); }
+static int ov_b6_splash_release(struct CPUState* cpu) { return b6_splash_release(cpu, 0u); }
+static int ov_b6_state11_exit(struct CPUState* cpu) { return b6_state11_exit(cpu, 0u); }
+static int ov_b6_state22_exit(struct CPUState* cpu) { return b6_state22_exit(cpu, 0u); }
+static int ov_b6_state24_exit(struct CPUState* cpu) { return b6_state24_exit(cpu, 0u); }
+static int ov_b6_state40_exit(struct CPUState* cpu) { return b6_state40_exit(cpu, 0u); }
+static int ov_b6_state42_exit(struct CPUState* cpu) { return b6_state42_exit(cpu, 0u); }
+static int ov_b6_fall8_end(struct CPUState* cpu) { return b6_fall8_end(cpu, 0u); }
+static int ov_b6_fall8_update(struct CPUState* cpu) { return b6_fall8_update(cpu, 0u); }
+static int ov_b6_shadow_tint(struct CPUState* cpu) { return b6_shadow_tint(cpu, 0u); }
+static int ov_b6_avg_progress(struct CPUState* cpu) { return b6_avg_progress(cpu, 0u); }
+static int ov_b6_rank_compare(struct CPUState* cpu) { return b6_rank_compare(cpu, 0u); }
+static int ov_b6_rank_compare_c12(struct CPUState* cpu) { return b6_rank_compare_c12(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -610,6 +738,19 @@ static const uint32_t g_guard_b5_attack_buttons_read[4] = {0x27BDFFE0u, 0xAFB000
 static const uint32_t g_guard_b5_material_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF0018u};
 static const uint32_t g_guard_b5_trigger_code[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
 static const uint32_t g_guard_b5_still_racing[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB3001Cu};
+static const uint32_t g_guard_b6_motion_clear[4] = {0xAC8001D4u, 0xAC8001D8u, 0xAC8001DCu, 0xAC8001E0u};
+static const uint32_t g_guard_b6_splash_release[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b6_state11_exit[4] = {0x3C0AFFEFu, 0x354AFFFFu, 0x3C09FFDFu, 0x3529FFFFu};
+static const uint32_t g_guard_b6_state22_exit[4] = {0x27BDFFF0u, 0x3C06FF7Fu, 0x34C6FFFFu, 0x3C037FFFu};
+static const uint32_t g_guard_b6_state24_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu, 0x34C6FFFFu};
+static const uint32_t g_guard_b6_state40_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu, 0x34C6FFFFu};
+static const uint32_t g_guard_b6_state42_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu, 0x34C6FFFFu};
+static const uint32_t g_guard_b6_fall8_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000012u};
+static const uint32_t g_guard_b6_fall8_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b6_shadow_tint[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b6_avg_progress[4] = {0x27BDFFD0u, 0xAFB20018u, 0x00009021u, 0xAFB40020u};
+static const uint32_t g_guard_b6_rank_compare[4] = {0x27BDFFE0u, 0x3C03800Cu, 0xAFBF001Cu, 0xAFB20018u};
+static const uint32_t g_guard_b6_rank_compare_c12[4] = {0x27BDFFE0u, 0x3C03800Cu, 0xAFBF001Cu, 0xAFB20018u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -684,7 +825,29 @@ static const MmrOverride k_overrides[] = {
     {0x800A2214u, "b5_still_racing", ov_b5_still_racing, g_guard_b5_still_racing, 103},
     {0x800B7100u, "b5_attack_buttons_read", ov_b5_attack_buttons_read, g_guard_b5_attack_buttons_read, 68},
     {0x80093DF0u, "b5_material_update", ov_b5_material_update, g_guard_b5_material_update, 34},
-    {0x80093C88u, "b5_trigger_code", ov_b5_trigger_code, g_guard_b5_trigger_code, 38}
+    {0x80093C88u, "b5_trigger_code", ov_b5_trigger_code, g_guard_b5_trigger_code, 38},
+    /* batch 6: credit = mean number of instructions the original executes (callees and delay slots included) over the
+     * test cases of tools/tests/test_decomp.py DecompBatch6, rounded (a lower bound of the cycle cost) */
+    {0x800334B8u, "b6_external_push", ov_b6_external_push, NULL, 42},
+    {0x80038AD0u, "b6_stop_motion", ov_b6_stop_motion, NULL, 26},
+    {0x8002963Cu, "b6_cell_racing_node", ov_b6_cell_racing_node, NULL, 16},
+    {0x8002968Cu, "b6_racing_node_index", ov_b6_racing_node_index, NULL, 14},
+    {0x800296DCu, "b6_cell_progress_state", ov_b6_cell_progress_state, NULL, 7},
+    {0x80031F64u, "b6_object_expire", ov_b6_object_expire, NULL, 2},
+    {0x80037680u, "b6_fork_choice", ov_b6_fork_choice, NULL, 50},
+    {0x800BBCACu, "b6_motion_clear", ov_b6_motion_clear, g_guard_b6_motion_clear, 7},
+    {0x80093C34u, "b6_splash_release", ov_b6_splash_release, g_guard_b6_splash_release, 17},
+    {0x80086274u, "b6_state11_exit", ov_b6_state11_exit, g_guard_b6_state11_exit, 36},
+    {0x800B264Cu, "b6_state22_exit", ov_b6_state22_exit, g_guard_b6_state22_exit, 38},
+    {0x800B2998u, "b6_state24_exit", ov_b6_state24_exit, g_guard_b6_state24_exit, 21},
+    {0x800B306Cu, "b6_state40_exit", ov_b6_state40_exit, g_guard_b6_state40_exit, 21},
+    {0x800B310Cu, "b6_state42_exit", ov_b6_state42_exit, g_guard_b6_state42_exit, 30},
+    {0x800AC810u, "b6_fall8_end", ov_b6_fall8_end, g_guard_b6_fall8_end, 56},
+    {0x800AC6FCu, "b6_fall8_update", ov_b6_fall8_update, g_guard_b6_fall8_update, 61},
+    {0x80086828u, "b6_shadow_tint", ov_b6_shadow_tint, g_guard_b6_shadow_tint, 44},
+    {0x800A26CCu, "b6_avg_progress", ov_b6_avg_progress, g_guard_b6_avg_progress, 120},
+    {0x800A2850u, "b6_rank_compare", ov_b6_rank_compare, g_guard_b6_rank_compare, 101},
+    {0x800A2AD0u, "b6_rank_compare_c12", ov_b6_rank_compare_c12, g_guard_b6_rank_compare_c12, 104}
 };
 
 static void register_overrides(void)

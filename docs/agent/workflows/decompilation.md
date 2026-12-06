@@ -28,9 +28,9 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The table holds 128 overrides (66 used); the framework session plans a growable table with a
+The table holds 128 overrides (86 used); the framework session plans a growable table with a
 hashed lookup when we get near it. Check what is armed: `{"cmd":"func_override"}` on the
-debug server. Until 2026-12-06 the C used `mod_function_entry_funcs` +
+debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
 ## Steps for one more function
@@ -119,6 +119,22 @@ memory-only functions.
 | 0x800B7100 (GAME.BIN) | `AttackButtonsRead(racer, a, b)`: zeroes both outputs, reads pad actions 14 / 15 (edge) when item bits 21-23 are 0 or +0x320 bit 11; v0 = last action or 0 | C; `test_attack_buttons_read` (outputs overlapping the racer record) |
 | 0x80093DF0 (GAME.BIN) | `RacerMaterialUpdate`: bytes +0x375 / +0x376 from the contact polygon, floor polygon or floor cell (`PolyMaterial`, chunk 21 pattern); v0 = +0x375; **declines** when the pattern table is not registered | C; `test_racer_material_update` |
 | 0x80093C88 (GAME.BIN) | `RacerTriggerCode`: byte +0x374 from contact polygon, floor polygon, volume byte +0x20D, floor cell (chunk 20 pattern); declines like the one above; the last stage reads `PolyTrigger([racer+0x1FC])` even for a null pointer (address 0x1E, as the original) | C; `test_racer_trigger_code` (all six outcomes) |
+| 0x800334B8 | `RacerExternalPush`: racer +0x108 / +0x10C / +0x110 = (x / 32 towards zero + push +0x3C8 / +0x3CC / +0x3D0) * 32, reads before stores, v0 = last stored | C; `test_racer_external_push` (negative and extreme words) |
+| 0x80038AD0 | `RacerStopMotion`: zeroes velocity, wanted velocity, +0x1A8..+0x1D0, +0x108..+0x110, +0x120, clears +0x31C bit 4 (read first); v0 = new +0x31C | C; `test_racer_stop_motion` |
+| 0x8002963C | `CellRacingNode(cell, out)`: racing-line node `[0x80065350] + 20 * byte cell+2`, stored at out (before the flag byte is read), 0 for a null cell or flag bit 0 | C; `test_racing_line_cells` (out aliasing the cell) |
+| 0x8002968C | `RacingNodeIndex`: (node - table) / 20 as the inverse multiply, -1 when the table or node is null | C; same test |
+| 0x800296DC | `CellProgressState`: floor byte 0 bit 0 -> 2, bit 1 -> 1, else 0 | C; same test |
+| 0x80031F64 | `ObjectExpire`: [object+4] = 0; never writes v0 (the override leaves it alone) | C; `test_object_expire_motion_clear_splash_release` |
+| 0x80037680 | `ForkChoiceProbability(costA, costB)`: chance 4.12 to take branch A, FixMul inline, 2^x from the table `0x80063DB8`, FixDiv; **declines** when the FixMul argument is 6021 (gravity mod) or the divisor is 0 | C; `test_fork_choice_probability` (6000 pairs, decline checked both ways) |
+| 0x800BBCAC (GAME.BIN) | `RacerMotionClear`: zeroes +0x1D4..+0x1DC and +0x1E0..+0x1E8; no register touched | C; same test as ObjectExpire |
+| 0x80093C34 (GAME.BIN) | `RacerSplashRelease`: ends the emitter object +0x3A4 (`ObjectExpire`) and clears the pointer unless null or locomotion 4; v0 = 4 | C; same test |
+| 0x80086274 (GAME.BIN) | `State11Exit`: +0x31C bits 17-22 and +0x320 bit 17 cleared, then u16 `[[[racer+0x2E4]+4]+0x50] &= ~2` (pointer chain read after the +0x320 store) | C; `test_state_exits` (model chain aliasing the flag words) |
+| 0x800B264C / 0x800B2998 / 0x800B306C / 0x800B310C (GAME.BIN) | `State22Exit` / `State24Exit` / `State40Exit` / `State42Exit`: clear control-state flag bits of +0x31C / +0x320 / +0x324 (State22 also byte +0xF6 = 0 and +0x360 = +0x1A4 + 3072; State42 stores +0x324 then +0x31C); v0 = last stored word | C; same test (racer record overlapping the table) |
+| 0x800AC810 (GAME.BIN) | `FallEffect8End`: part-1 node object half +0x50 &= ~2, +0x31C bit 23 cleared; **declines** a null racer (v0 undefined there) | C; `test_fall_effect8` |
+| 0x800AC6FC (GAME.BIN) | `FallEffect8Update`: control state 17: phase +0x104 += 2 * ticks, `FixMul(sin[phase], 122)` added to the model node word +0x2C; other states: End body and [effect+0xC] = 0; ends the effect for a null racer with +0xDC = 0; v0 = [effect+0xDC]; **declines** (phase put back) on a sine value of 6021 | C; `test_fall_effect8` (all four paths, decline) |
+| 0x80086828 (GAME.BIN) | `RacerShadowTintUpdate`: bytes +0x308..+0x30A eased (1/8 or 1/4 step) towards 0, 48, 96 - abs(+0x318 * 96 / 2048); v0 = 1 when the unclamped value was below 97 | C; `test_racer_shadow_tint_update` |
+| 0x800A26CC (GAME.BIN) | `RaceAverageProgress`: mean of byte +0x25A * [0x80065358] + [+0x230] over the racers still racing into `0x80065D9C`; v0 = 0x80060000 | C; `test_race_average_progress` |
+| 0x800A2850 / 0x800A2AD0 (GAME.BIN) | `RacerRankCompare` / `RacerRankCompareCircuit12`: race position sort comparators (stopped first, racing, lap line, laps left, +0x25B, [+0x262, +0x261 in the circuit 12 variant], progress +0x230); return -1 / 1 / differences | C; `test_rank_compare` (12000 random pairs, forced ties) |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -162,3 +178,20 @@ differ); `OverrideTable` checks that the GAME.BIN guards equal the disc words an
 other mods' hooks. Overlay check: none of the 17 GAME.BIN addresses is a function start in any other overlay (INTRO, SCRIPT,
 FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, MEMOIRS, PRERACE, RESULTS). Counters appended to the `mmr_decomp_stats` reply by name
 (`racer_set_braking=` ... `racer_trigger_code=`). Test class `DecompBatch5`.
+
+Batch 6 (20 functions from the racer update: speed / progress bookkeeping, locomotion state exits, effects, rank sort; 7 in the EXE,
+13 in GAME.BIN): the override table now holds 86 of its 128 slots. Every callee is C (`RacerPartNode`, `StateGet`, `StateFlagsOfSlot`,
+`PolyTrigger`, `FixDiv`, `ObjectExpire`) except `FixMul`, which is computed inline (`fixmul`, bits 12..43 of the signed product).
+`FixMul` is also the gravity mod's hook (it rescales the calls whose first argument is 6021), so a function whose first argument is
+data **declines** when that argument is 6021: `ForkChoiceProbability` (the difference of the two costs) and `FallEffect8Update` (a
+sine-table value, never 6021 in the real table; the phase store is undone before declining). No function of the batch passes the
+literal 6021 (`RacerGravity`, `RacerApplyTuning` and everything that calls `FixMul(6021, ...)` stay original). Other declines:
+`ForkChoiceProbability` on a zero `FixDiv` divisor, `FallEffect8End` on a null racer (v0 undefined there). `ObjectExpire` and
+`RacerMotionClear` never write v0, so their overrides leave it as the caller had it. Overlay check (`funcs.functions` on INTRO,
+SCRIPT, FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, MEMOIRS, PRERACE, RESULTS): none of the 13 GAME.BIN addresses is a function start in
+another overlay; all are below 0x800C1B60. The test class `DecompBatch6` adds a coverage check on top of the batch-5 comparison:
+`run_mips` can record the executed addresses (`trace=`), and `assert_all_executed` requires every reachable instruction of each
+original (branches followed, `break` excluded, a few documented impossible ones allowed) to run in at least one case. A mutation
+(swapping the orientation of one key in the circuit 12 comparator) is caught. `credit` = mean instruction count over the test
+cases (the rank comparators and `RaceAverageProgress` vary with the path: 79-170 and 30-270 instructions). Counters appended to the
+`mmr_decomp_stats` reply by name (`racer_external_push=` ... `racer_rank_compare_circuit12=`).

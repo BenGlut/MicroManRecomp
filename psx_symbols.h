@@ -904,15 +904,15 @@
 #define PSX_FN_NodeTrackDistance 0x8002958Cu
 #define func_8002958C NodeTrackDistance  /* alias */
 
-/* confirmed: node of a cell + progress flag */
+/* confirmed: node of a cell + progress flag; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_CellRacingNode 0x8002963Cu
 #define func_8002963C CellRacingNode  /* alias */
 
-/* confirmed: node pointer to index */
+/* confirmed: node pointer to index; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacingNodeIndex 0x8002968Cu
 #define func_8002968C RacingNodeIndex  /* alias */
 
-/* confirmed: floor byte 0 bits 0-1 -> 2/1/0 */
+/* confirmed: floor byte 0 bits 0-1 -> 2/1/0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_CellProgressState 0x800296DCu
 #define func_800296DC CellProgressState  /* alias */
 
@@ -1440,7 +1440,7 @@
 #define PSX_FN_EmitterStart 0x80031F1Cu
 #define func_80031F1C EmitterStart  /* alias */
 
-/* confirmed: (object) lifetime +4 = 0: the object ends at its next update (12 callers) */
+/* confirmed: (object) lifetime +4 = 0: the object ends at its next update (12 callers); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_ObjectExpire 0x80031F64u
 #define func_80031F64 ObjectExpire  /* alias */
 
@@ -1580,7 +1580,7 @@
 #define PSX_FN_ZonePushApply 0x80033390u
 #define func_80033390 ZonePushApply  /* alias */
 
-/* confirmed: force sum P+0 += external push +0x3C8..+0x3D0 */
+/* confirmed: force sum P+0 += external push +0x3C8..+0x3D0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerExternalPush 0x800334B8u
 #define func_800334B8 RacerExternalPush  /* alias */
 
@@ -1716,7 +1716,7 @@
 #define PSX_FN_RacerPaletteTintOps 0x800372B8u
 #define func_800372B8 RacerPaletteTintOps  /* alias */
 
-/* confirmed: (costA, costB) chance to take A as 4.12 fixed point = 1 / (1 + 2^(10 x (costA - costB))): FixMul by 10.0, 2^x from the 32-entry table 0x80063DB8 (2^(i/32) x 4096, first words 0x1000, 0x105A) with a shift for the integer part, then FixDiv (0x80037684-0x8003775C); only caller RacerForkChoose 0x800378C4 */
+/* confirmed: (costA, costB) chance to take A as 4.12 fixed point = 1 / (1 + 2^(10 x (costA - costB))): FixMul by 10.0, 2^x from the 32-entry table 0x80063DB8 (2^(i/32) x 4096, first words 0x1000, 0x105A) with a shift for the integer part, then FixDiv (0x80037684-0x8003775C); only caller RacerForkChoose 0x800378C4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_ForkChoiceProbability 0x80037680u
 #define func_80037680 ForkChoiceProbability  /* alias */
 
@@ -1768,7 +1768,7 @@
 #define PSX_FN_RacerMoveRel 0x80038A54u
 #define func_80038A54 RacerMoveRel  /* alias */
 
-/* confirmed: (racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface) */
+/* confirmed: (racer) zeroes velocity +0x1D4..+0x1DC, wanted velocity +0x1E0..+0x1E8 and +0x1A8..+0x1B4, clears +0x31C bit 4 (skip surface); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerStopMotion 0x80038AD0u
 #define func_80038AD0 RacerStopMotion  /* alias */
 
@@ -3420,7 +3420,7 @@
 #define PSX_FN_State11Update 0x80086240u
 #define func_80086240 State11Update  /* alias */
 
-/* confirmed: state 11 exit: clears +0x31C bits 17-22, +0x320 bit 17, and a flag bit of the model node */
+/* confirmed: state 11 exit: clears +0x31C bits 17-22, +0x320 bit 17, and a flag bit of the model node; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State11Exit 0x80086274u
 #define func_80086274 State11Exit  /* alias */
 
@@ -3464,7 +3464,7 @@
 #define PSX_FN_State9Exit 0x80086798u
 #define func_80086798 State9Exit  /* alias */
 
-/* confirmed: called by RacerCollide at 0x8008C874; eases racer bytes +0x308..+0x30A (0-96) to 0 (no floor block, trigger 6 or 3), 48 (locomotion 1) or 96 - abs(+0x318 x 96 / 2048); step 1/8 or 1/4; blob shadow reading is a guess (?) */
+/* confirmed: called by RacerCollide at 0x8008C874; eases racer bytes +0x308..+0x30A (0-96) to 0 (no floor block, trigger 6 or 3), 48 (locomotion 1) or 96 - abs(+0x318 x 96 / 2048); step 1/8 or 1/4; blob shadow reading is a guess (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerShadowTintUpdate 0x80086828u
 #define func_80086828 RacerShadowTintUpdate  /* alias */
 
@@ -4856,7 +4856,7 @@
 #define PSX_FN_RacerEmptyHookA 0x80093C2Cu
 #define func_80093C2C RacerEmptyHookA  /* alias */
 
-/* confirmed: frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states */
+/* confirmed: frees the emitter object held at +0x3A4 (ObjectExpire) and clears it, unless the locomotion state is 4 (jet-ski); name kept, it releases the dust / wake emitter of RacerTrailEmitterAttach; called by RacerSpeedUpdate 0x80090E2C, fall and warp states; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerSplashRelease 0x80093C34u
 #define func_80093C34 RacerSplashRelease  /* alias */
 
@@ -5440,15 +5440,15 @@
 #define PSX_FN_RacerKnockOutScore 0x800A2344u
 #define func_800A2344 RacerKnockOutScore  /* alias */
 
-/* confirmed: average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found */
+/* confirmed: average over the racing racers of lap +0x25A * lap length (0x80065358) + track distance +0x230, stored at 0x80065D9C (0 when none); called by RaceUpdate 0x800A3F0C every frame; consumer not found; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RaceAverageProgress 0x800A26CCu
 #define func_800A26CC RaceAverageProgress  /* alias */
 
-/* confirmed: sort comparator for E_80044A18 (a0, a1 = pointers to two slot bytes): order = stopped racers first (+0x31C bit 12, ties by old rank +0x258), then racing flag, lap line crossed (bit 11), laps left +0x259 lower first, +0x25B when +0x259 == 15, then track progress +0x230 higher first; returns -1 / 0 / 1 (0x800A2984-0x800A2AB8). Renamed: the old name RaceStartPerHumanA was wrong, it does not run per human */
+/* confirmed: sort comparator for E_80044A18 (a0, a1 = pointers to two slot bytes): order = stopped racers first (+0x31C bit 12, ties by old rank +0x258), then racing flag, lap line crossed (bit 11), laps left +0x259 lower first, +0x25B when +0x259 == 15, then track progress +0x230 higher first; returns -1 / 0 / 1 (0x800A2984-0x800A2AB8). Renamed: the old name RaceStartPerHumanA was wrong, it does not run per human; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerRankCompare 0x800A2850u
 #define func_800A2850 RacerRankCompare  /* alias */
 
-/* confirmed: variant of RacerRankCompare chosen when CircuitCurrent() == 12 (0x800A2E9C): same keys plus bytes +0x262 and +0x261 compared after +0x25B (0x800A2CE8-0x800A2D24); what they hold is not read (?) */
+/* confirmed: variant of RacerRankCompare chosen when CircuitCurrent() == 12 (0x800A2E9C): same keys plus bytes +0x262 and +0x261 compared after +0x25B (0x800A2CE8-0x800A2D24); what they hold is not read (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerRankCompareCircuit12 0x800A2AD0u
 #define func_800A2AD0 RacerRankCompareCircuit12  /* alias */
 
@@ -5780,11 +5780,11 @@
 #define PSX_FN_EffectEndNop10 0x800AC6F4u
 #define func_800AC6F4 EffectEndNop10  /* alias */
 
-/* confirmed: effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23 */
+/* confirmed: effect 8 update: ends (life := 0) when the control state leaves the fall states, clears +0x31C bit 23; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_FallEffect8Update 0x800AC6FCu
 #define func_800AC6FC FallEffect8Update  /* alias */
 
-/* confirmed: effect 8 end: clears +0x31C bit 23 */
+/* confirmed: effect 8 end: clears +0x31C bit 23; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_FallEffect8End 0x800AC810u
 #define func_800AC810 FallEffect8End  /* alias */
 
@@ -6216,7 +6216,7 @@
 #define PSX_FN_State21Exit 0x800B25E4u
 #define func_800B25E4 State21Exit  /* alias */
 
-/* confirmed: control state 22 exit: clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears +0x320 bit 7 (no reader found), clears no world collision, clears pickups collected */
+/* confirmed: control state 22 exit: clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears +0x320 bit 7 (no reader found), clears no world collision, clears pickups collected; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State22Exit 0x800B264Cu
 #define func_800B264C State22Exit  /* alias */
 
@@ -6240,7 +6240,7 @@
 #define PSX_FN_State29Exit 0x800B2918u
 #define func_800B2918 State29Exit  /* alias */
 
-/* confirmed: control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly Left by event 6 sent by effect 24's end (batch 33). */
+/* confirmed: control state 24 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears steering swapped / wobbly Left by event 6 sent by effect 24's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State24Exit 0x800B2998u
 #define func_800B2998 State24Exit  /* alias */
 
@@ -6288,7 +6288,7 @@
 #define PSX_FN_State39Exit 0x800B2FC0u
 #define func_800B2FC0 State39Exit  /* alias */
 
-/* confirmed: control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 41's update and end (batch 33). */
+/* confirmed: control state 40 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 41's update and end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State40Exit 0x800B306Cu
 #define func_800B306C State40Exit  /* alias */
 
@@ -6296,7 +6296,7 @@
 #define PSX_FN_State41Exit 0x800B30C0u
 #define func_800B30C0 State41Exit  /* alias */
 
-/* confirmed: control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 43's end (batch 33). */
+/* confirmed: control state 42 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply, clears control locked (no steering, coasting), clears steering swapped / wobbly, clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 43's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State42Exit 0x800B310Cu
 #define func_800B310C State42Exit  /* alias */
 
@@ -6804,7 +6804,7 @@
 #define PSX_FN_ArcFlightEnd 0x800BBBC4u
 #define func_800BBBC4 ArcFlightEnd  /* alias */
 
-/* confirmed: (racer): leaf, zeroes the velocity +0x1D4/+0x1D8/+0x1DC and the wanted velocity +0x1E0/+0x1E4; called (jal) from DOB modules 10 and 18, loaded at run time (tools/re/mngcode.py) */
+/* confirmed: (racer): leaf, zeroes the velocity +0x1D4/+0x1D8/+0x1DC and the wanted velocity +0x1E0/+0x1E4; called (jal) from DOB modules 10 and 18, loaded at run time (tools/re/mngcode.py); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerMotionClear 0x800BBCACu
 #define func_800BBCAC RacerMotionClear  /* alias */
 

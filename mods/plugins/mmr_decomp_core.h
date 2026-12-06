@@ -222,4 +222,46 @@ int mmr_racer_material_update(const MmrGuest* g, uint32_t racer, uint32_t* out);
 /* GAME.BIN 0x80093C88 RacerTriggerCode(racer): 1 with *out = v0, or 0 (decline). */
 int mmr_racer_trigger_code(const MmrGuest* g, uint32_t racer, uint32_t* out);
 
+/* ---- Batch 6: racer physics, locomotion states, laps and progress (20 functions). Same convention. FixMul is
+ * computed inline; the functions that call it with data as the first argument DECLINE (return 0, nothing written)
+ * when that argument is 6021, the constant the gravity mod rescales. The void ones touch no result register: the
+ * override leaves v0 alone. ---- */
+
+/* EXE 0x800334B8 RacerExternalPush(racer): +0x108/+0x10C/+0x110 = ((x / 32) + push +0x3C8/+0x3CC/+0x3D0) * 32; returns the last. */
+uint32_t mmr_racer_external_push(const MmrGuest* g, uint32_t racer);
+/* EXE 0x80038AD0 RacerStopMotion(racer): zeroes the velocity words, clears +0x31C bit 4; returns the new +0x31C. */
+uint32_t mmr_racer_stop_motion(const MmrGuest* g, uint32_t racer);
+/* EXE 0x8002963C CellRacingNode(cell, out): racing-line node of a floor cell (0 when null or flag bit 0), also stored at out. */
+uint32_t mmr_cell_racing_node(const MmrGuest* g, uint32_t cell, uint32_t out);
+/* EXE 0x8002968C RacingNodeIndex(node): index of a racing-line node, -1 when unset. */
+uint32_t mmr_racing_node_index(const MmrGuest* g, uint32_t node);
+/* EXE 0x800296DC CellProgressState(cell): floor byte 0 bit 0 -> 2, bit 1 -> 1, else 0. */
+uint32_t mmr_cell_progress_state(const MmrGuest* g, uint32_t cell);
+/* EXE 0x80031F64 ObjectExpire(object): [object+4] = 0 (no result). */
+void mmr_object_expire(const MmrGuest* g, uint32_t object);
+/* EXE 0x80037680 ForkChoiceProbability(costA, costB): 1 with *out = chance 4.12; 0 (decline) when the FixMul argument is 6021 or the divisor 0. */
+int mmr_fork_choice_probability(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* out);
+/* GAME.BIN 0x800BBCAC RacerMotionClear(racer): zeroes the velocity and wanted velocity words (no result). */
+void mmr_racer_motion_clear(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x80093C34 RacerSplashRelease(racer): ends the emitter object +0x3A4 unless locomotion 4; returns 4. */
+uint32_t mmr_racer_splash_release(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x80086274 State11Exit(_, idx), 0x800B264C State22Exit, 0x800B2998 State24Exit, 0x800B306C State40Exit,
+ * 0x800B310C State42Exit: clear control-state flag bits of racer table[idx]. */
+uint32_t mmr_state11_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state22_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state24_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state40_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state42_exit(const MmrGuest* g, uint32_t idx);
+/* GAME.BIN 0x800AC810 FallEffect8End(racer, _): 1 with *out = new +0x31C; 0 (decline) for a null racer (v0 undefined there). */
+int mmr_fall_effect8_end(const MmrGuest* g, uint32_t racer, uint32_t* out);
+/* GAME.BIN 0x800AC6FC FallEffect8Update(racer, effect): 1 with *out = [effect+0xDC]; 0 (decline) when the sine value is 6021. */
+int mmr_fall_effect8_update(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* out);
+/* GAME.BIN 0x80086828 RacerShadowTintUpdate(racer): eases the shadow tint bytes +0x308..+0x30A; v0 = 1 when the value was below 97. */
+uint32_t mmr_racer_shadow_tint_update(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x800A26CC RaceAverageProgress(): [0x80065D9C] = mean progress of the racers still racing; v0 = 0x80060000. */
+uint32_t mmr_race_average_progress(const MmrGuest* g);
+/* GAME.BIN 0x800A2850 RacerRankCompare(pa, pb) and 0x800A2AD0 RacerRankCompareCircuit12: sort comparators on two slot bytes. */
+uint32_t mmr_racer_rank_compare(const MmrGuest* g, uint32_t pa, uint32_t pb);
+uint32_t mmr_racer_rank_compare_circuit12(const MmrGuest* g, uint32_t pa, uint32_t pb);
+
 #endif
