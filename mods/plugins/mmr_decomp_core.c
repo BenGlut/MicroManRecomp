@@ -1404,3 +1404,395 @@ uint32_t mmr_racer_rank_compare_circuit12(const MmrGuest* g, uint32_t pa, uint32
     }
     return g->read_word(b + 0x230u) - g->read_word(a + 0x230u);
 }
+
+/* ---- Batch 7: functions that run in an ordinary race (20 functions) ------------------------------------------
+ * The clock and the state machine (every racer, every frame), the pad words, the pickup test, a few vector / camera
+ * helpers. Same convention as batch 6: every callee is C (called directly) except FixMul (inline, and the one
+ * function that passes data to it, RacerPickupCheck, DECLINES when that argument is 6021, before it wrote anything).
+ * A function that returns 0 through `int` declined: nothing was written and the original must run. */
+
+#define MMR_CLOCK_MASK   0x80069574u     /* word: bit n set = stopwatch n runs */
+#define MMR_CLOCK_BASE   0x80069554u     /* 4 words: value of the stopwatches while stopped */
+#define MMR_CLOCK_START  0x80069564u     /* 4 words: free counter when stopwatch n started */
+#define MMR_CLOCK_FREE   0x80069584u     /* word: the free running counter */
+#define MMR_PAD_HELD     0x80076548u     /* 8 u16: buttons held, one per port */
+#define MMR_PAD_NOT_HELD 0x80076568u     /* 8 u16: buttons not held on the previous frame */
+#define MMR_PAD_STICKS   0x80076588u     /* 4 bytes per port: left x, left y, right x, right y */
+#define MMR_PAD_STICK_DIRS 0x800765B8u   /* 8 u16: directions already decoded by PadStickDecode */
+#define MMR_CAMERA_REC   0x800702C0u     /* camera record: position at +0x14 .. +0x1C */
+#define MMR_TRANSITION_PHASE 0x800681B4u /* byte: menu transition phase */
+#define MMR_PAUSE_FLAG  0x800BDED6u      /* byte: a human has the pause menu open */
+#define MMR_PICKUPS     0x80065444u      /* {pointer, count}: 16-byte pickup records (chunk 6) */
+
+/* EXE 0x8004A5A0 ClockNow(id): stopwatch id (0-3): base[id], plus (free - start[id]) while its bit of the run mask
+ * is set. An id of 4 or more reaches a `break` in the original: declines (returns 0, nothing written). */
+int mmr_clock_now(const MmrGuest* g, uint32_t id, uint32_t* out)
+{
+    uint32_t v;
+    if (id >= 4u)
+        return 0;                                     /* sltiu v0,a1,4 ; bne ... ; break */
+    v = g->read_word(MMR_CLOCK_BASE + (id << 2));
+    if ((g->read_word(MMR_CLOCK_MASK) & (1u << id)) != 0u)
+        v += g->read_word(MMR_CLOCK_FREE) - g->read_word(MMR_CLOCK_START + (id << 2));
+    *out = v;
+    return 1;
+}
+
+/* EXE 0x8001A4AC VecScaleXY(out, v, s): out.x = v.x * s >> 12 ; out.y = v.y * s >> 12 ; returns s. Both inputs are
+ * read before the first store (out may alias v). */
+uint32_t mmr_vec_scale_xy(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t s)
+{
+    uint32_t x = g->read_word(v), y = g->read_word(v + 4u);
+    g->write_word(out, fx12(x, s));
+    g->write_word(out + 4u, fx12(y, s));
+    return s;
+}
+
+/* EXE 0x8001A71C VecLengthSq(v): (x*x >> 12) + (y*y >> 12) + (z*z >> 12), each product cut like VecScale, the sum wraps
+ * (`add`, which would trap on overflow on real hardware; the recompiler wraps). */
+uint32_t mmr_vec_length_sq(const MmrGuest* g, uint32_t v)
+{
+    uint32_t x = g->read_word(v), y = g->read_word(v + 4u), z = g->read_word(v + 8u);
+    return fx12(x, x) + fx12(y, y) + fx12(z, z);
+}
+
+/* EXE 0x80023384 CameraRelative(out, pos): out[i] = pos[i] - camera[i] (camera record 0x800702C0 +0x14 / +0x18 / +0x1C).
+ * Per component: load pos, load camera, store (so an out that overlaps pos or the camera record behaves as the
+ * original). Returns the last difference. */
+uint32_t mmr_camera_relative(const MmrGuest* g, uint32_t out, uint32_t pos)
+{
+    uint32_t d;
+    d = g->read_word(pos);
+    d -= g->read_word(MMR_CAMERA_REC + 0x14u);
+    g->write_word(out, d);
+    d = g->read_word(pos + 4u);
+    d -= g->read_word(MMR_CAMERA_REC + 0x18u);
+    g->write_word(out + 4u, d);
+    d = g->read_word(pos + 8u);
+    d -= g->read_word(MMR_CAMERA_REC + 0x1Cu);
+    g->write_word(out + 8u, d);
+    return d;
+}
+
+/* The direction bits of one analog stick pair: byte x (>= 93: 0x20, < -92: 0x80), byte y (>= 93: 0x40, < -92: 0x10). */
+static uint32_t stick_dirs(const MmrGuest* g, uint32_t addr)
+{
+    int32_t x = (int8_t)g->read_byte(addr), y = (int8_t)g->read_byte(addr + 1u);
+    uint32_t bits = 0u;
+    if (x >= 93)
+        bits = 0x20u;
+    else if (x < -92)
+        bits = 0x80u;
+    if (y >= 93)
+        bits |= 0x40u;
+    else if (y < -92)
+        bits |= 0x10u;
+    return bits;
+}
+
+/* EXE 0x8002CE0C PadStickDirections(pad, edge): the stick bytes of the pad (4 bytes per pad at 0x80076588, index cut
+ * to 16 bits) as d-pad bits. Pad 9 = the OR over the 8 pads, and with edge (low byte) != 0 the bits already in any of
+ * the 8 u16 of 0x800765B8 are removed; a single pad removes the bits of its own u16 (index NOT cut: pad * 2). Returns the
+ * low 16 bits. */
+uint32_t mmr_pad_stick_directions(const MmrGuest* g, uint32_t pad, uint32_t edge)
+{
+    uint32_t bits = 0u, seen = 0u, i;
+    if (pad == 9u) {
+        for (i = 0; i < 8u; ++i) {
+            bits |= stick_dirs(g, MMR_PAD_STICKS + ((i & 0xFFFFu) << 2));
+            seen |= g->read_half(MMR_PAD_STICK_DIRS + 2u * i);
+        }
+        if ((edge & 0xFFu) != 0u)
+            bits &= ~seen;
+        return bits & 0xFFFFu;
+    }
+    bits = stick_dirs(g, MMR_PAD_STICKS + ((pad & 0xFFFFu) << 2));
+    if ((edge & 0xFFu) != 0u)
+        bits &= ~(uint32_t)g->read_half(MMR_PAD_STICK_DIRS + 2u * pad);
+    return bits & 0xFFFFu;
+}
+
+/* EXE 0x8002CF94 PadButtonsGet(port, mask): buttons held (u16 at 0x80076548 + 2 port), plus PadStickDirections(port,
+ * mask & 0xFF) when the port record (0x800764E8 + 4 port) has type 1 in its second half; the bits of the mask give only
+ * the new presses (held now AND not held last frame, word 0x80076568), the other bits give the held state. Port 9 ORs the
+ * 8 ports. Returns the low 16 bits. */
+uint32_t mmr_pad_buttons_get(const MmrGuest* g, uint32_t port, uint32_t mask)
+{
+    uint32_t acc = 0u, i, held, prev, sel;
+    if (port == 9u) {
+        for (i = 0; i < 8u; ++i) {
+            held = g->read_half(MMR_PAD_HELD + 2u * i);
+            if (g->read_half(MMR_PAD_PORT_RECORDS + 4u * i + 2u) == 1u)
+                held |= mmr_pad_stick_directions(g, i, mask & 0xFFu);
+            prev = g->read_half(MMR_PAD_NOT_HELD + 2u * i);
+            sel = held & mask;
+            acc |= (prev & sel) | (held & ~mask);
+        }
+        return acc & 0xFFFFu;
+    }
+    held = g->read_half(MMR_PAD_HELD + (port << 1));
+    if (g->read_half(MMR_PAD_PORT_RECORDS + (port << 2) + 2u) == 1u)
+        held |= mmr_pad_stick_directions(g, port, mask & 0xFFu);
+    prev = g->read_half(MMR_PAD_NOT_HELD + (port << 1));
+    sel = held & mask;
+    return ((prev & sel) | (held & ~mask)) & 0xFFFFu;
+}
+
+/* EXE 0x8002E568 PlayerButtonsGet(player, mask): PadButtonsGet(port byte 0x80076488[player] (no sign extension, the index
+ * is not cut), mask & 0xFFFF) & 0xFFFF. */
+uint32_t mmr_player_buttons_get(const MmrGuest* g, uint32_t player, uint32_t mask)
+{
+    return mmr_pad_buttons_get(g, g->read_byte(MMR_PLAYER_PORT_TABLE + player), mask & 0xFFFFu) & 0xFFFFu;
+}
+
+/* EXE 0x8002FCA0 CircuitCurrent(): c = state word +4 bits 0-5. State word +0xC bit 1 clear: c below 41 stays, else 12.
+ * Bit 1 set: c >= 41 gives 12; else with mode (bits 6-8) below 4 the remap table 0x80067FB8[c], else c. */
+uint32_t mmr_circuit_current(const MmrGuest* g)
+{
+    uint32_t w4 = g->read_word(MMR_STATE_BASE + 4u), wc = g->read_word(MMR_STATE_BASE + 0xCu);
+    uint32_t c = w4 & 0x3Fu;
+    if (((wc >> 1) & 1u) == 0u)
+        return c < 41u ? c : 12u;
+    if (c >= 41u)
+        return 12u;
+    if (((w4 >> 6) & 7u) < 4u)
+        return g->read_word(MMR_FEATURE_CAP_TABLE + 4u * c);
+    return c;
+}
+
+/* EXE 0x80053410 StateCount(ctx, state): how many of the [ctx] & 0xFFF slots (12-byte entries at [ctx+4]) are in that
+ * state (bits 7-13 of the entry, compared with the full 32-bit argument). */
+uint32_t mmr_state_count(const MmrGuest* g, uint32_t ctx, uint32_t state)
+{
+    uint32_t n = g->read_word(ctx) & 0xFFFu, count = 0u, i, e;
+    uint32_t p;
+    if (n == 0u)
+        return 0u;
+    p = g->read_word(ctx + 4u);
+    for (i = 0; (int32_t)i < (int32_t)n; ++i, p += 12u) {
+        e = g->read_word(p);
+        if (((e >> 7) & 0x7Fu) == state)
+            ++count;
+    }
+    return count;
+}
+
+/* EXE 0x80053468 StateElapsed(ctx): ClockNow(clock id = [ctx] bits 24-27) - [entry+4] of the slot being run (bits 12-23).
+ * Declines when the clock id is 4 or more (ClockNow breaks). */
+int mmr_state_elapsed(const MmrGuest* g, uint32_t ctx, uint32_t* out)
+{
+    uint32_t w = g->read_word(ctx), entry = g->read_word(ctx + 4u) + ((w >> 12) & 0xFFFu) * 12u, now;
+    if (!mmr_clock_now(g, (w >> 24) & 0xFu, &now))
+        return 0;
+    *out = now - g->read_word(entry + 4u);
+    return 1;
+}
+
+/* EXE 0x800534B8 StateTimeLeft(ctx): of the slot being run: entry bit 30 set: 0x7FFFFFFF (no deadline); priority bits
+ * 21-23 not 0: 0; else [entry+8] - ClockNow(clock id). Declines on a clock id of 4 or more, only on that last path. */
+int mmr_state_time_left(const MmrGuest* g, uint32_t ctx, uint32_t* out)
+{
+    uint32_t w = g->read_word(ctx), entry = g->read_word(ctx + 4u) + ((w >> 12) & 0xFFFu) * 12u;
+    uint32_t e = g->read_word(entry), now;
+    if (((e >> 30) & 1u) != 0u) {
+        *out = 0x7FFFFFFFu;
+        return 1;
+    }
+    if (((e >> 21) & 7u) != 0u) {
+        *out = 0u;
+        return 1;
+    }
+    if (!mmr_clock_now(g, (w >> 24) & 0xFu, &now))
+        return 0;
+    *out = g->read_word(entry + 8u) - now;
+    return 1;
+}
+
+/* EXE 0x80053570 StateFirstOfState(ctx): 1 when no lower slot (0 .. slot being run - 1) is in the same state as the slot
+ * being run (the slot index is re-read every pass), else 0. */
+uint32_t mmr_state_first_of_state(const MmrGuest* g, uint32_t ctx)
+{
+    uint32_t mine = mmr_state_get(g, ctx, (g->read_word(ctx) >> 12) & 0xFFFu), i = 0u;
+    if (((g->read_word(ctx) >> 12) & 0xFFFu) == 0u)
+        return 1u;
+    do {
+        if (mmr_state_get(g, ctx, i++) == mine)
+            return 0u;
+    } while ((int32_t)i < (int32_t)((g->read_word(ctx) >> 12) & 0xFFFu));
+    return 1u;
+}
+
+/* EXE 0x80053608 StateSlotsInSync(ctx): 0 when a slot above the one being run is in the same state as it, else 1 (the
+ * symbol note says the opposite; the code is what this follows). The slot count is re-read every pass. */
+uint32_t mmr_state_slots_in_sync(const MmrGuest* g, uint32_t ctx)
+{
+    uint32_t w = g->read_word(ctx), mine = mmr_state_get(g, ctx, (w >> 12) & 0xFFFu), i;
+    w = g->read_word(ctx);
+    i = ((w >> 12) & 0xFFFu) + 1u;
+    if (!((int32_t)i < (int32_t)(w & 0xFFFu)))
+        return 1u;
+    do {
+        if (mmr_state_get(g, ctx, i++) == mine)
+            return 0u;
+    } while ((int32_t)i < (int32_t)(g->read_word(ctx) & 0xFFFu));
+    return 1u;
+}
+
+/* EXE 0x80052B7C StateSlotEvent(ctx, slot, event, priority): entry = [ctx+4] + 12 slot; refused (0) when the priority is not
+ * above the queued one (entry bits 21-23). Event 1 queues the previous state (bits 0-6), event 2 queues the current state
+ * again (bits 7-13); another event is looked up in the rule list [ctx+8] ({u8 event, from state, from group, to state}, 255 =
+ * any, a word of -1 ends): the first rule whose event, state (bits 7-13) and group (bits 24-29) match queues its target.
+ * Queueing = priority into bits 21-23, target into bits 14-20 (stored twice, as the original does). Returns 1 / 0. */
+uint32_t mmr_state_slot_event(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t event, uint32_t prio)
+{
+    uint32_t t0 = g->read_word(ctx + 4u) + slot * 12u;
+    uint32_t e = g->read_word(t0), queued = (e >> 21) & 7u, w, rules, p, cur, group;
+    if (prio <= queued)
+        return 0u;
+    if (event == 1u || event == 2u) {
+        w = (e & 0xFF1FFFFFu) | ((prio & 7u) << 21);
+        cur = (event == 1u) ? (w & 0x7Fu) : ((w >> 7) & 0x7Fu);
+        g->write_word(t0, (w & 0xFFE03FFFu) | (cur << 14));
+        return 1u;
+    }
+    cur = (e >> 7) & 0x7Fu;
+    group = (e >> 24) & 0x3Fu;
+    rules = g->read_word(ctx + 8u);
+    if (g->read_word(rules) == 0xFFFFFFFFu)
+        return 0u;
+    p = rules;
+    do {
+        if (g->read_byte(p) == event) {
+            uint32_t from = g->read_byte(p + 1u), fgroup = g->read_byte(p + 2u);
+            if ((from == 255u || from == cur) && (fgroup == 255u || fgroup == group)) {
+                uint32_t a = g->read_word(t0);
+                a = (a & 0xFF1FFFFFu) | ((prio & 7u) << 21);
+                g->write_word(t0, a);
+                g->write_word(t0, (a & 0xFFE03FFFu) | ((uint32_t)(g->read_byte(p + 3u) & 0x7Fu) << 14));
+                return 1u;
+            }
+        }
+        p += 4u;
+    } while (g->read_word(p) != 0xFFFFFFFFu);
+    return 0u;
+}
+
+/* EXE 0x800532A0 StateMachineRequest(ctx, slot, event, priority): slot -1 = every slot ([ctx] & 0xFFF, re-read each pass):
+ * 1 when all accepted the event, else 0; any other slot: StateSlotEvent(...) & 0xFF. */
+uint32_t mmr_state_machine_request(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t event, uint32_t prio)
+{
+    uint32_t all = 1u, i;
+    if (slot != 0xFFFFFFFFu)
+        return mmr_state_slot_event(g, ctx, slot, event, prio) & 0xFFu;
+    if ((g->read_word(ctx) & 0xFFFu) == 0u)
+        return 1u;
+    i = 0u;
+    do {
+        if ((mmr_state_slot_event(g, ctx, i, event, prio) & 0xFFu) == 0u)
+            all = 0u;
+        ++i;
+    } while ((int32_t)i < (int32_t)(g->read_word(ctx) & 0xFFFu));
+    return all;
+}
+
+/* EXE 0x8003419C TransitionActive(): byte 0x800681B4 not 0. */
+uint32_t mmr_transition_active(const MmrGuest* g)
+{
+    return g->read_byte(MMR_TRANSITION_PHASE) != 0u ? 1u : 0u;
+}
+
+/* GAME.BIN 0x8009DE60 PauseFlagGet(): the byte 0x800BDED6. */
+uint32_t mmr_pause_flag_get(const MmrGuest* g)
+{
+    return g->read_byte(MMR_PAUSE_FLAG);
+}
+
+/* GAME.BIN 0x800A44E8 RacerControlState(racer, event, priority): 0 unless RacerIsRacing(racer); else
+ * StateMachineRequest(0x800BE434, u16 [racer+0x336], event, priority) & 0xFF. */
+uint32_t mmr_racer_control_state(const MmrGuest* g, uint32_t racer, uint32_t event, uint32_t prio)
+{
+    if ((mmr_racer_is_racing(g, racer) & 0xFFu) == 0u)
+        return 0u;
+    return mmr_state_machine_request(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u), event, prio) & 0xFFu;
+}
+
+/* GAME.BIN 0x800A448C RacerControlStateLow(racer, event): RacerControlState with priority 1. */
+uint32_t mmr_racer_control_state_low(const MmrGuest* g, uint32_t racer, uint32_t event)
+{
+    return mmr_racer_control_state(g, racer, event, 1u);
+}
+
+/* EXE 0x80029D48 RacerPickupCheck(racer): the first pickup record (16 bytes at [0x80065444], count [0x80065448]) that is
+ * not kind 3, not taken (u16 +0xC bit 0) and within 163 of the racer in z (|s16 +4 - [racer+0x18C] / 32| < 163, or
+ * |s16 +4 - [racer+0x1A4]| < 163) and whose squared x / y distance to ([racer+0x184] / 32, [racer+0x188] / 32) is below
+ * 163 * 163 (FixMul): marks it taken (+0xC bit 0), stamps +8 with the race clock (ClockNow(1)), minus 1800 unless the racer
+ * item nibbles allow it or the kind is 12..21; returns the kind (+6), or 0 for a kind 12..21 in a race mode other than
+ * 0 / 1, and 0 when nothing was found, no table, or race mode 3. DECLINES (nothing written) when a FixMul first argument
+ * is 6021. */
+int mmr_racer_pickup_check(const MmrGuest* g, uint32_t racer, uint32_t* out)
+{
+    uint32_t now, cx, cy, cz, z2, i, rec, kind, d, a, b, c, mode;
+    int32_t t;
+    (void)mmr_clock_now(g, 1u, &now);
+    t = (int32_t)g->read_word(racer + 0x184u);
+    cx = (uint32_t)((t < 0 ? t + 31 : t) >> 5);
+    t = (int32_t)g->read_word(racer + 0x188u);
+    cy = (uint32_t)((t < 0 ? t + 31 : t) >> 5);
+    t = (int32_t)g->read_word(racer + 0x18Cu);
+    cz = (uint32_t)((t < 0 ? t + 31 : t) >> 5);
+    z2 = g->read_word(racer + 0x1A4u);
+    if (g->read_word(MMR_PICKUPS) == 0u) {
+        *out = 0u;
+        return 1;
+    }
+    if (((g->read_word(MMR_RACE_FLAGS) >> 6) & 7u) == 3u) {
+        *out = 0u;
+        return 1;
+    }
+    for (i = 0u; i < g->read_word(MMR_PICKUPS + 4u); ++i) {      /* the count is re-read every pass */
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        if (g->read_byte(rec + 6u) == 3u || (g->read_half(rec + 0xCu) & 1u) != 0u)
+            continue;
+        d = (uint32_t)(int32_t)(int16_t)g->read_half(rec + 4u);
+        if (!(((int32_t)(d - cz) >= 0 ? (int32_t)(d - cz) : (int32_t)(cz - d)) < 163)) {
+            rec = g->read_word(MMR_PICKUPS) + 16u * i;
+            d = (uint32_t)(int32_t)(int16_t)g->read_half(rec + 4u);
+            if (!(((int32_t)(d - z2) >= 0 ? (int32_t)(d - z2) : (int32_t)(z2 - d)) < 163))
+                continue;
+        }
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        a = (uint32_t)(int32_t)(int16_t)g->read_half(rec) - cx;
+        if (a == MMR_GRAVITY_ARG)
+            return 0;
+        b = fixmul(a, a);
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        c = (uint32_t)(int32_t)(int16_t)g->read_half(rec + 2u) - cy;
+        if (c == MMR_GRAVITY_ARG)
+            return 0;
+        b += fixmul(c, c);
+        if (!((int32_t)b < (int32_t)fixmul(163u, 163u)))
+            continue;
+        mode = g->read_word(racer + 0x2A0u);
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        if ((int32_t)(mode & 0xFu) < (int32_t)((mode >> 4) & 0xFu) || (uint32_t)(g->read_byte(rec + 6u) - 12u) < 10u)
+            g->write_word(rec + 8u, now);
+        else
+            g->write_word(rec + 8u, now - 1800u);
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        g->write_half(rec + 0xCu, (uint16_t)(g->read_half(rec + 0xCu) | 1u));
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        kind = g->read_byte(rec + 6u);
+        if ((uint32_t)(kind - 12u) < 10u) {
+            mode = (g->read_word(MMR_RACE_FLAGS) >> 6) & 7u;
+            if (mode != 0u && mode != 1u) {
+                *out = 0u;
+                return 1;
+            }
+        }
+        rec = g->read_word(MMR_PICKUPS) + 16u * i;
+        *out = g->read_byte(rec + 6u);
+        return 1;
+    }
+    *out = 0u;
+    return 1;
+}

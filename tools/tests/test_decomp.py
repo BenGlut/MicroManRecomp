@@ -269,6 +269,12 @@ BATCH6_U32 = ('mmr_racer_external_push', 'mmr_racer_stop_motion', 'mmr_cell_raci
               'mmr_race_average_progress', 'mmr_racer_rank_compare', 'mmr_racer_rank_compare_circuit12')
 BATCH6_INT = ('mmr_fork_choice_probability', 'mmr_fall_effect8_end', 'mmr_fall_effect8_update')
 BATCH6_VOID = ('mmr_object_expire', 'mmr_racer_motion_clear')
+BATCH7_U32 = ('mmr_vec_scale_xy', 'mmr_vec_length_sq', 'mmr_camera_relative', 'mmr_pad_stick_directions',
+              'mmr_pad_buttons_get', 'mmr_player_buttons_get', 'mmr_circuit_current', 'mmr_state_count',
+              'mmr_state_first_of_state', 'mmr_state_slots_in_sync', 'mmr_state_slot_event',
+              'mmr_state_machine_request', 'mmr_transition_active', 'mmr_pause_flag_get', 'mmr_racer_control_state',
+              'mmr_racer_control_state_low')
+BATCH7_INT = ('mmr_clock_now', 'mmr_state_elapsed', 'mmr_state_time_left', 'mmr_racer_pickup_check')
 
 
 def reachable(ram, entry):
@@ -319,13 +325,13 @@ class _OriginalVsC:
         cls.core = ctypes.CDLL(lib)
         u32 = ctypes.c_uint32
         for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint",
-                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT):
+                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in BATCH6_VOID:
             getattr(cls.core, name).restype = None
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
                      "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
-                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32):
+                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -1605,6 +1611,320 @@ class DecompBatch6(_OriginalVsC, unittest.TestCase):
         self.assert_all_executed("racer_rank_compare", 0x800A2850)
         self.assert_all_executed("racer_rank_compare_circuit12", 0x800A2AD0)
 
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch7(_OriginalVsC, unittest.TestCase):
+    """Batch 7: functions of an ordinary race (clock, state machine, pad words, pickups, vector / camera helpers).
+    Same comparison as batch 6 (v0 and every byte of RAM against the original instructions, callees included) and the
+    same coverage check. A function that declines is checked on both sides: the C wrote nothing, and the original really
+    reaches the thing the C refuses (a `break`, or a FixMul call with 6021)."""
+
+    c = DecompBatch5.c
+    world = DecompBatch5.world
+    racer_flags = DecompBatch5.racer_flags
+
+    CTX = 0x80144000
+
+    def check_int(self, ram, entry, args, name, tag):
+        """C function `name(g, *args, &out)` -> 1 (out = v0) or 0 (declined, nothing written). Returns v0, or None."""
+        probe = ram.copy()
+        out = ctypes.c_uint32(0xDEAD)
+        took = self.c(name)(ctypes.byref(probe.guest()), *args, ctypes.byref(out))
+        if not took:
+            self.assertEqual(probe.m == ram.m, True, "declined but wrote")
+            return None
+        got = ctypes.c_uint32(0)
+
+        def call(g):
+            self.assertEqual(self.c(name)(ctypes.byref(g), *args, ctypes.byref(got)), 1)
+            return got.value
+        return self.check(ram, entry, args, call, tag=tag)
+
+    def breaks(self, ram, entry, args):
+        """The original breaks (the interpreter has no `break`)."""
+        with self.assertRaises(AssertionError):
+            run_mips(ram.copy(), entry, args)
+
+    def state_world(self, ram, ctx=None):
+        """A state machine context ([ctx] clock id / slot / count, [ctx+4] 12-byte entries, [ctx+8] rule list) whose
+        values come from small sets, so that states, groups and rules match often."""
+        rng = self.rng
+        ctx = ctx or self.CTX
+        n, slot = rng.randrange(0, 9), rng.randrange(0, 11)
+        ram.wr(ctx, 4, (rng.getrandbits(4) << 28) | (rng.choice([0, 1, 2, 3, 3, 1, 4, 7, 15]) << 24) | (slot << 12) | n)
+        entries, rules = ctx + 0x100, ctx + 0x800
+        ram.wr(ctx + 4, 4, entries)
+        ram.wr(ctx + 8, 4, rules)
+        for k in range(24):
+            e = ((rng.getrandbits(1) << 31) | (rng.getrandbits(1) << 30) | (rng.choice([0, 1, 2, 63, 5]) << 24) |
+                 (rng.choice([0, 0, 1, 3, 7, rng.randrange(0, 8)]) << 21) | (rng.getrandbits(7) << 14) |
+                 (rng.choice([0, 1, 2, 3, 40]) << 7) | rng.getrandbits(7))
+            ram.wr(entries + 12 * k, 4, e)
+            ram.wr(entries + 12 * k + 4, 4, rng.choice([0, rng.getrandbits(32), rng.randrange(0, 5000)]))
+            ram.wr(entries + 12 * k + 8, 4, rng.choice([0, rng.getrandbits(32), rng.randrange(0, 5000)]))
+        self.rule_list(ram, rules)
+        return ctx
+
+    def rule_list(self, ram, rules):
+        rng = self.rng
+        k = rng.choice([0, 1, 2, 3, 4, 6])
+        for i in range(k):
+            ram.wr(rules + 4 * i, 1, rng.choice([1, 2, 3, 4, 5, 255, 0, 13, 6]))
+            ram.wr(rules + 4 * i + 1, 1, rng.choice([0, 1, 2, 3, 255, 255, 40]))
+            ram.wr(rules + 4 * i + 2, 1, rng.choice([0, 1, 2, 5, 255, 255, 63]))
+            ram.wr(rules + 4 * i + 3, 1, rng.choice([rng.getrandbits(8), 0x80 | rng.getrandbits(7), 5, 17]))
+        ram.wr(rules + 4 * k, 4, 0xFFFFFFFF)
+
+    def test_clock_now(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            ram.wr(0x80069574, 4, rng.choice([0, 0xF, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(4)]))
+            for k in range(4):
+                ram.wr(0x80069554 + 4 * k, 4, rng.getrandbits(32))
+                ram.wr(0x80069564 + 4 * k, 4, rng.getrandbits(32))
+            ram.wr(0x80069584, 4, rng.getrandbits(32))
+            cid = rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 15, 16, 0x80000001, 0xFFFFFFFF, rng.getrandbits(32)])
+            v = self.check_int(ram, 0x8004A5A0, (cid,), 'mmr_clock_now', "clock_now")
+            if v is None:
+                self.assertGreaterEqual(cid, 4)
+                self.breaks(ram, 0x8004A5A0, (cid,))
+            seen.add((cid if cid < 4 else "declined", bool(ram.rd(0x80069574, 4) >> (cid & 31) & 1) if cid < 4 else None))
+        self.assertEqual(len(seen), 4 * 2 + 1)
+        self.assert_all_executed("clock_now", 0x8004A5A0)
+
+    def test_state_queries(self):
+        rng = self.rng
+        declined = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            ctx = self.state_world(ram)
+            st = rng.choice([0, 1, 2, 3, 40, 0x80, 0xFFFFFF, rng.getrandbits(32)])
+            self.check(ram, 0x80053410, (ctx, st), lambda g: self.c('mmr_state_count')(ctypes.byref(g), ctx, st),
+                       tag="state_count")
+            self.check(ram, 0x80053570, (ctx,), lambda g: self.c('mmr_state_first_of_state')(ctypes.byref(g), ctx),
+                       tag="state_first_of_state")
+            self.check(ram, 0x80053608, (ctx,), lambda g: self.c('mmr_state_slots_in_sync')(ctypes.byref(g), ctx),
+                       tag="state_slots_in_sync")
+            for entry, name, tag in ((0x80053468, 'mmr_state_elapsed', "state_elapsed"),
+                                     (0x800534B8, 'mmr_state_time_left', "state_time_left")):
+                v = self.check_int(ram, entry, (ctx,), name, tag)
+                if v is None:
+                    self.assertGreaterEqual((ram.rd(ctx, 4) >> 24) & 15, 4)
+                    self.breaks(ram, entry, (ctx,))
+                    declined.add(tag)
+        self.assertEqual(declined, {"state_elapsed", "state_time_left"})
+        for tag, entry in (("state_count", 0x80053410), ("state_first_of_state", 0x80053570),
+                           ("state_slots_in_sync", 0x80053608), ("state_elapsed", 0x80053468),
+                           ("state_time_left", 0x800534B8)):
+            self.assert_all_executed(tag, entry)
+
+    def test_state_events(self):
+        rng = self.rng
+        results = set()
+        for _ in range(5000):
+            ram = self.base.copy()
+            ctx = self.state_world(ram)
+            slot = rng.choice([0, 1, 2, 3, 5, 7, rng.randrange(0, 20), 0xFFFFFFFF, 0xFFFFFFFF])
+            event = rng.choice([1, 2, 3, 4, 5, 6, 13, 255, 0, 0x103])
+            prio = rng.choice([0, 1, 2, 3, 4, 7, 8, 9, rng.getrandbits(32)])
+            if slot != 0xFFFFFFFF:
+                v = self.check(ram, 0x80052B7C, (ctx, slot, event, prio),
+                               lambda g: self.c('mmr_state_slot_event')(ctypes.byref(g), ctx, slot, event, prio),
+                               tag="state_slot_event")
+                results.add(("event", min(event, 3), v))
+            v = self.check(ram, 0x800532A0, (ctx, slot, event, prio),
+                           lambda g: self.c('mmr_state_machine_request')(ctypes.byref(g), ctx, slot, event, prio),
+                           tag="state_machine_request")
+            results.add(("request", slot == 0xFFFFFFFF, v))
+        for e in (1, 2, 3):
+            self.assertIn(("event", e, 0), results)
+            self.assertIn(("event", e, 1), results)
+        for a in (True, False):
+            for v in (0, 1):
+                self.assertIn(("request", a, v), results)
+        self.assert_all_executed("state_slot_event", 0x80052B7C)
+        self.assert_all_executed("state_machine_request", 0x800532A0)
+
+    def test_racer_control_state(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.world(self.base.copy())
+            self.rule_list(ram, 0x80143000)
+            ram.wr(0x800BE434 + 8, 4, 0x80143000)
+            for r in RACERS:
+                self.racer_flags(ram, r, 0x31C, bits=(6,), p=0.8)
+                ram.wr(r + 0x336, 2, rng.choice([0, 1, 2, 3, rng.randrange(0, 24)]))
+            for k in range(24):                               # small state / group sets, so the rules match
+                ram.wr(0x80121000 + 12 * k, 4, (rng.getrandbits(1) << 31) | (rng.choice([0, 1, 2, 5, 63]) << 24) |
+                       (rng.choice([0, 0, 1, 3, 7]) << 21) | (rng.getrandbits(7) << 14) | (rng.choice([0, 1, 2, 3, 40]) << 7) |
+                       rng.getrandbits(7))
+            racer = rng.choice(RACERS)
+            event = rng.choice([1, 2, 3, 4, 5, 6, 13, 255, 0x103])
+            prio = rng.choice([0, 1, 2, 3, 7, 9, rng.getrandbits(32)])
+            v = self.check(ram, 0x800A44E8, (racer, event, prio),
+                           lambda g: self.c('mmr_racer_control_state')(ctypes.byref(g), racer, event, prio),
+                           tag="racer_control_state")
+            seen.add(("full", v))
+            v = self.check(ram, 0x800A448C, (racer, event),
+                           lambda g: self.c('mmr_racer_control_state_low')(ctypes.byref(g), racer, event),
+                           tag="racer_control_state_low")
+            seen.add(("low", v))
+        self.assertEqual(seen, {("full", 0), ("full", 1), ("low", 0), ("low", 1)})
+        self.assert_all_executed("racer_control_state", 0x800A44E8)
+        self.assert_all_executed("racer_control_state_low", 0x800A448C)
+
+    def pad_world(self, ram):
+        rng = self.rng
+        stick = lambda: rng.choice([0, 92, 93, 94, 0x7F, 0x80, 0xFF, 0xA3, 0xA4, 0xA5, 0x9C, rng.getrandbits(8)])
+        for k in range(8):
+            ram.wr(0x80076548 + 2 * k, 2, rng.getrandbits(16))
+            ram.wr(0x80076568 + 2 * k, 2, rng.getrandbits(16))
+            ram.wr(0x800765B8 + 2 * k, 2, rng.choice([0, 0xFFFF, rng.getrandbits(16), 0x00F0, 0x0050, 0x00A0]))
+            ram.wr(0x800764E8 + 4 * k + 2, 2, rng.choice([1, 1, 0, 2, 4, 0xFFFF]))
+            for b in range(4):
+                ram.wr(0x80076588 + 4 * k + b, 1, stick())
+        for k in range(8):
+            ram.wr(0x80076488 + k, 1, rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 9, 9, rng.getrandbits(8)]))
+
+    def test_pad_words(self):
+        rng = self.rng
+        results = set()
+        for _ in range(5000):
+            ram = self.base.copy()
+            self.pad_world(ram)
+            pad = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 9, 9, 9, 8, 10, 255, 0x10003, 0x10009])
+            edge = rng.choice([0, 1, 0xFF, 0x100, 0x1FF, rng.getrandbits(32)])
+            v = self.check(ram, 0x8002CE0C, (pad, edge),
+                           lambda g: self.c('mmr_pad_stick_directions')(ctypes.byref(g), pad, edge), tag="pad_stick_directions")
+            results.add(("stick", pad == 9, bool(edge & 0xFF), v != 0))
+            mask = rng.choice([0, 0xFFFF, 0xFFFFFFFF, 0xFF, 0xF0F0, 0x00FF, rng.getrandbits(16), rng.getrandbits(32),
+                               0x100, 0xF0])
+            v = self.check(ram, 0x8002CF94, (pad, mask),
+                           lambda g: self.c('mmr_pad_buttons_get')(ctypes.byref(g), pad, mask), tag="pad_buttons_get")
+            results.add(("buttons", pad == 9, v != 0))
+            player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 100, 255])
+            pmask = rng.choice([0, 0xFFFF, 0xFFFFFFFF, 0xFF, 0x1FFFF, rng.getrandbits(16), rng.getrandbits(32), 0xF0])
+            self.check(ram, 0x8002E568, (player, pmask),
+                       lambda g: self.c('mmr_player_buttons_get')(ctypes.byref(g), player, pmask), tag="player_buttons_get")
+        for a in (True, False):
+            self.assertIn(("buttons", a, True), results)
+            self.assertIn(("buttons", a, False), results) if not a else None
+            for edge in (True, False):
+                self.assertIn(("stick", a, edge, True), results)
+        self.assertIn(("stick", True, True, False), results)           # all pads, edge: the decoded bits are removed
+        self.assertIn(("stick", False, True, False), results)
+        self.assert_all_executed("pad_stick_directions", 0x8002CE0C)
+        self.assert_all_executed("pad_buttons_get", 0x8002CF94)
+        self.assert_all_executed("player_buttons_get", 0x8002E568)
+
+    def test_circuit_current(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            w4 = rng.choice([rng.getrandbits(32), rng.randrange(0, 64) | (rng.randrange(0, 8) << 6) | (rng.getrandbits(20) << 9)])
+            ram.wr(0x80065A0C + 4, 4, w4)
+            ram.wr(0x80065A0C + 0xC, 4, rng.getrandbits(32))
+            for k in range(64):
+                ram.wr(0x80067FB8 + 4 * k, 4, rng.getrandbits(32))
+            v = self.check(ram, 0x8002FCA0, (), lambda g: self.c('mmr_circuit_current')(ctypes.byref(g)), tag="circuit_current")
+            seen.add((bool(ram.rd(0x80065A0C + 0xC, 4) & 2), (w4 & 63) < 41, ((w4 >> 6) & 7) < 4))
+        self.assertGreaterEqual(len(seen), 6)
+        # 0x8002FCE0: the signed test of a value masked with 7 (never negative)
+        self.assert_all_executed("circuit_current", 0x8002FCA0, impossible=(0x8002FCE0, 0x8002FCE4))
+
+    def test_small_helpers(self):
+        rng = self.rng
+        for _ in range(1500):
+            ram = self.base.copy()
+            o, i, _x = self.vectors(ram)
+            if rng.random() < 0.3:
+                o = i
+            s = self.rnd32()
+            self.check(ram, 0x8001A4AC, (o, i, s), lambda g: self.c('mmr_vec_scale_xy')(ctypes.byref(g), o, i, s),
+                       tag="vec_scale_xy")
+            self.check(ram, 0x8001A71C, (i,), lambda g: self.c('mmr_vec_length_sq')(ctypes.byref(g), i), tag="vec_length_sq")
+            for k in range(8):
+                ram.wr(0x800702C0 + 4 * k, 4, self.rnd32())
+            out = rng.choice([o, i, 0x80100000, 0x800702C0 + 0x10, 0x800702C0 + 0x14, 0x800702C0 + 0x18, 0x800702C0 + 0x10,
+                              0x80100004 + 4 * rng.randrange(0, 8)])
+            pos = rng.choice([i, i, 0x800702C0, 0x800702C0 + 0x14, o])
+            self.check(ram, 0x80023384, (out, pos), lambda g: self.c('mmr_camera_relative')(ctypes.byref(g), out, pos),
+                       tag="camera_relative")
+            ram.wr(0x800681B4, 1, rng.choice([0, 1, 2, 0xFF, rng.getrandbits(8)]))
+            ram.wr(0x800BDED6, 1, rng.choice([0, 1, 2, 0xFF, rng.getrandbits(8)]))
+            self.check(ram, 0x8003419C, (), lambda g: self.c('mmr_transition_active')(ctypes.byref(g)), tag="transition_active")
+            self.check(ram, 0x8009DE60, (), lambda g: self.c('mmr_pause_flag_get')(ctypes.byref(g)), tag="pause_flag_get")
+        for tag, entry in (("vec_scale_xy", 0x8001A4AC), ("vec_length_sq", 0x8001A71C), ("camera_relative", 0x80023384),
+                           ("transition_active", 0x8003419C), ("pause_flag_get", 0x8009DE60)):
+            self.assert_all_executed(tag, entry)
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+
+    def spy_on_fixmul(self, ram):
+        """FixMul (0x80019CC0) that also stores 6021 at SPY_FLAG when its first argument is 6021: the original code then
+        tells whether the gravity mod would see one of its calls."""
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD6A0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    def test_racer_pickup_check(self):
+        rng = self.rng
+        seen = set()
+        for k in range(6000):
+            ram = self.base.copy()
+            racer = 0x80130000
+            for off in range(0, 0x400, 4):
+                ram.wr(racer + off, 4, rng.getrandbits(32))
+            cx, cy, cz = (rng.randrange(-3000, 3000) for _ in range(3))
+            for off, c in ((0x184, cx), (0x188, cy), (0x18C, cz)):
+                ram.wr(racer + off, 4, (c * 32 + rng.choice([0, 1, 31, -1, -31, rng.randrange(-31, 32)])) & 0xFFFFFFFF)
+            ram.wr(racer + 0x1A4, 4, (cz + rng.choice([0, 100, -100, 161, 162, 163, -162, -163, 400, rng.randrange(-300, 300)])) & 0xFFFFFFFF)
+            ram.wr(racer + 0x2A0, 4, rng.choice([0, 0x10, 0x21, 0x12, 0x33, rng.getrandbits(32)]))
+            n = rng.choice([0, 1, 2, 4, 6, 12])
+            table = 0x80150000
+            ram.wr(0x80065444, 4, rng.choice([table, table, table, table, 0]))
+            ram.wr(0x80065448, 4, n)
+            ram.wr(0x80065A10, 4, (ram.rd(0x80065A10, 4) & ~(7 << 6)) | (rng.choice([0, 1, 2, 3, 4, 7, 0, 1]) << 6))
+            ram.wr(0x80069574, 4, rng.getrandbits(32))
+            ram.wr(0x80069554 + 4, 4, rng.getrandbits(32))
+            ram.wr(0x80069564 + 4, 4, rng.getrandbits(32))
+            ram.wr(0x80069584, 4, rng.getrandbits(32))
+            for j in range(n):
+                rec = table + 16 * j
+                near = rng.random() < 0.8
+                dx = rng.choice([0, 5, -5, 60, -60, 100, 156, -157, 170, rng.randrange(-200, 200)]) if near else rng.randrange(-400, 400)
+                dy = rng.choice([0, 5, -5, 60, -60, 100, 155, -157, 170, rng.randrange(-200, 200)]) if near else rng.randrange(-400, 400)
+                if rng.random() < 0.03:
+                    dx = 6021 - 0 if rng.random() < 0.5 else dx
+                if rng.random() < 0.03:
+                    dy = 6021
+                dz = rng.choice([0, 100, -100, 161, 162, 163, -162, -163, 400, rng.randrange(-300, 300)])
+                zbase = cz if rng.random() < 0.6 else (ram.rd(racer + 0x1A4, 4) | (-(ram.rd(racer + 0x1A4, 4) & 0x80000000))) % (1 << 32)
+                ram.wr(rec, 2, (cx + dx) & 0xFFFF)
+                ram.wr(rec + 2, 2, (cy + dy) & 0xFFFF)
+                ram.wr(rec + 4, 2, (zbase + dz) & 0xFFFF)
+                ram.wr(rec + 6, 1, rng.choice([3, 0, 1, 2, 11, 12, 13, 21, 22, 30, rng.getrandbits(8)]))
+                ram.wr(rec + 8, 4, rng.getrandbits(32))
+                ram.wr(rec + 0xC, 2, rng.choice([0, 0, 0, 1, 0xFFFF, 0xFFFE, rng.getrandbits(16)]))
+            spied = ram.copy()
+            self.spy_on_fixmul(spied)
+            run_mips(spied, 0x80029D48, (racer,))
+            hit6021 = spied.rd(self.SPY_FLAG, 4) != 0
+            v = self.check_int(ram, 0x80029D48, (racer,), 'mmr_racer_pickup_check', "racer_pickup_check")
+            self.assertEqual(v is None, hit6021, "declines exactly when the original passes 6021 to FixMul")
+            seen.add(("declined",) if v is None else ("kind", v if v in (0, 3) else "other", ram.rd(0x80065444, 4) != 0))
+        self.assertIn(("declined",), seen)
+        self.assertTrue({("kind", 0, True), ("kind", 0, False), ("kind", "other", True)} <= seen)
+        self.assert_all_executed("racer_pickup_check", 0x80029D48)
 
 
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")

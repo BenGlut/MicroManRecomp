@@ -63,8 +63,8 @@ of the port. It contains no game code or data either: every tool reads your own 
 **Decompilation.** 1871 function starts across the executable and its overlays, of which
 1686 are real functions (the rest are body halves, fragments and data, listed in
 `tools/re/nonfunc.toml`): all 1686 are described and 1658 (98.3%) are understood (two
-counters, explained in `docs/agent/decomp/described/README.md`). 86 are rewritten in C,
-42 of them seen running in game instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
+counters, explained in `docs/agent/decomp/described/README.md`). 106 are rewritten in C,
+58 of them seen running in game instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
 physics and locomotion, AI, collisions, camera, HUD, power-ups, menus, memory card,
 drawing, models, animation, sound, circuit objects, save data). Start with
@@ -87,7 +87,7 @@ read in the code, or a guess.
 | Unlocks | All Characters, All Bonus Circuits | | yes (all 12 characters, bonus circuit cells) |
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
 | Visual | Widescreen, experimental | aspect ratio | in use, not measured |
-| Decompilation | Game functions in C, experimental | | yes (42 functions seen running in a one-minute demo race on the official framework) |
+| Decompilation | Game functions in C, experimental | | yes (58 functions seen running in a one-minute demo race on the official framework) |
 
 The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
 `mods/preloaded/packages/`. Most replace one game function through

@@ -264,4 +264,47 @@ uint32_t mmr_race_average_progress(const MmrGuest* g);
 uint32_t mmr_racer_rank_compare(const MmrGuest* g, uint32_t pa, uint32_t pb);
 uint32_t mmr_racer_rank_compare_circuit12(const MmrGuest* g, uint32_t pa, uint32_t pb);
 
+/* ---- Batch 7: functions of an ordinary race (clock, state machine, pad words, pickups, vector / camera helpers).
+ * Same convention; `int` results return 0 to DECLINE (nothing written, the original runs). ---- */
+
+/* EXE 0x8004A5A0 ClockNow(id): stopwatch id (0-3); 0 (decline) for id >= 4 (the original breaks). */
+int mmr_clock_now(const MmrGuest* g, uint32_t id, uint32_t* out);
+/* EXE 0x8001A4AC VecScaleXY(out, v, s): out.xy = v.xy * s >> 12 ; returns s. */
+uint32_t mmr_vec_scale_xy(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t s);
+/* EXE 0x8001A71C VecLengthSq(v): sum of the three squares, each >> 12. */
+uint32_t mmr_vec_length_sq(const MmrGuest* g, uint32_t v);
+/* EXE 0x80023384 CameraRelative(out, pos): out = pos - camera position; returns the last difference. */
+uint32_t mmr_camera_relative(const MmrGuest* g, uint32_t out, uint32_t pos);
+/* EXE 0x8002CE0C PadStickDirections(pad, edge): stick bytes of the pad (9 = all) as d-pad bits. */
+uint32_t mmr_pad_stick_directions(const MmrGuest* g, uint32_t pad, uint32_t edge);
+/* EXE 0x8002CF94 PadButtonsGet(port, mask): buttons held (mask bits: only new presses); port 9 = all. */
+uint32_t mmr_pad_buttons_get(const MmrGuest* g, uint32_t port, uint32_t mask);
+/* EXE 0x8002E568 PlayerButtonsGet(player, mask): PadButtonsGet of the player's port. */
+uint32_t mmr_player_buttons_get(const MmrGuest* g, uint32_t player, uint32_t mask);
+/* EXE 0x8002FCA0 CircuitCurrent(): race circuit number of the state block (remapped, clamped). */
+uint32_t mmr_circuit_current(const MmrGuest* g);
+/* EXE 0x80053410 StateCount(ctx, state): number of slots in that state. */
+uint32_t mmr_state_count(const MmrGuest* g, uint32_t ctx, uint32_t state);
+/* EXE 0x80053468 StateElapsed(ctx): 1 with *out = time in the state; 0 (decline) for a clock id of 4 or more. */
+int mmr_state_elapsed(const MmrGuest* g, uint32_t ctx, uint32_t* out);
+/* EXE 0x800534B8 StateTimeLeft(ctx): 1 with *out; 0 (decline) for a clock id of 4 or more on the path that reads the clock. */
+int mmr_state_time_left(const MmrGuest* g, uint32_t ctx, uint32_t* out);
+/* EXE 0x80053570 StateFirstOfState(ctx): no lower slot in the same state. */
+uint32_t mmr_state_first_of_state(const MmrGuest* g, uint32_t ctx);
+/* EXE 0x80053608 StateSlotsInSync(ctx): no higher slot in the same state (the symbol note has it the other way round). */
+uint32_t mmr_state_slots_in_sync(const MmrGuest* g, uint32_t ctx);
+/* EXE 0x80052B7C StateSlotEvent(ctx, slot, event, priority): queue the next state of a slot; 1 accepted, 0 refused. */
+uint32_t mmr_state_slot_event(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t event, uint32_t prio);
+/* EXE 0x800532A0 StateMachineRequest(ctx, slot or -1, event, priority). */
+uint32_t mmr_state_machine_request(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t event, uint32_t prio);
+/* EXE 0x8003419C TransitionActive(): transition phase byte not 0. */
+uint32_t mmr_transition_active(const MmrGuest* g);
+/* GAME.BIN 0x8009DE60 PauseFlagGet(): the pause latch byte. */
+uint32_t mmr_pause_flag_get(const MmrGuest* g);
+/* GAME.BIN 0x800A44E8 RacerControlState(racer, event, priority) and 0x800A448C RacerControlStateLow(racer, event). */
+uint32_t mmr_racer_control_state(const MmrGuest* g, uint32_t racer, uint32_t event, uint32_t prio);
+uint32_t mmr_racer_control_state_low(const MmrGuest* g, uint32_t racer, uint32_t event);
+/* EXE 0x80029D48 RacerPickupCheck(racer): 1 with *out = kind of the pickup taken (0 for none); 0 (decline) when a FixMul argument is 6021. */
+int mmr_racer_pickup_check(const MmrGuest* g, uint32_t racer, uint32_t* out);
+
 #endif

@@ -72,7 +72,7 @@
 #define PSX_FN_VecLengthXY 0x8001A44Cu
 #define func_8001A44C VecLengthXY  /* alias */
 
-/* confirmed: (out, v, s) out.xy = v.xy * s >> 12 */
+/* confirmed: (out, v, s) out.xy = v.xy * s >> 12; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_VecScaleXY 0x8001A4ACu
 #define func_8001A4AC VecScaleXY  /* alias */
 
@@ -96,7 +96,7 @@
 #define PSX_FN_VecDot 0x8001A6A0u
 #define func_8001A6A0 VecDot  /* alias */
 
-/* confirmed: (v) (x*x + y*y + z*z) >> 12 */
+/* confirmed: (v) (x*x + y*y + z*z) >> 12; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_VecLengthSq 0x8001A71Cu
 #define func_8001A71C VecLengthSq  /* alias */
 
@@ -336,7 +336,7 @@
 #define PSX_FN_CameraPresetSelect 0x8002334Cu
 #define func_8002334C CameraPresetSelect  /* alias */
 
-/* confirmed: (out, position) out = position - camera position (0x800702D4..0x800702DC) */
+/* confirmed: (out, position) out = position - camera position (0x800702D4..0x800702DC); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_CameraRelative 0x80023384u
 #define func_80023384 CameraRelative  /* alias */
 
@@ -952,7 +952,7 @@
 #define PSX_FN_PickupsSpawn 0x80029AC8u
 #define func_80029AC8 PickupsSpawn  /* alias */
 
-/* confirmed: pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md) */
+/* confirmed: pickups chunk 6 within 163 units: mark taken, respawn time, return kind (items-triggers.md); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerPickupCheck 0x80029D48u
 #define func_80029D48 RacerPickupCheck  /* alias */
 
@@ -1172,11 +1172,11 @@
 #define PSX_FN_RectFrameDraw 0x8002CCDCu
 #define func_8002CCDC RectFrameDraw  /* alias */
 
-/* confirmed: (pad 0-7 or 9 = all, edgeFlag) turns the analog stick bytes at 0x80076588+4*pad (bytes 0 and 1) into d-pad bits (byte 0: >= 93 gives 0x20, < -92 gives 0x80; byte 1: >= 93 gives 0x40, < -92 gives 0x10); with edgeFlag != 0 the directions already set in the table 0x800765B8 (written by PadStickDecode) are removed; returns the bits */
+/* confirmed: (pad 0-7 or 9 = all, edgeFlag) turns the analog stick bytes at 0x80076588+4*pad (bytes 0 and 1) into d-pad bits (byte 0: >= 93 gives 0x20, < -92 gives 0x80; byte 1: >= 93 gives 0x40, < -92 gives 0x10); with edgeFlag != 0 the directions already set in the table 0x800765B8 (written by PadStickDecode) are removed; returns the bits; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_PadStickDirections 0x8002CE0Cu
 #define func_8002CE0C PadStickDirections  /* alias */
 
-/* confirmed: (port 0-7 or 9 = all ports, edgeMask) buttons held (0x80076548, 1 = pressed) plus the stick directions of analog pads (PadStickDirections); bits in edgeMask report only new presses (held now and clear in 0x80076568 = not-held-last-frame, written by PadsUpdate), the other bits report held; 9 ORs the 8 ports; callers CheatCodeDetector, PlayerButtonsGet, E_80047294 */
+/* confirmed: (port 0-7 or 9 = all ports, edgeMask) buttons held (0x80076548, 1 = pressed) plus the stick directions of analog pads (PadStickDirections); bits in edgeMask report only new presses (held now and clear in 0x80076568 = not-held-last-frame, written by PadsUpdate), the other bits report held; 9 ORs the 8 ports; callers CheatCodeDetector, PlayerButtonsGet, E_80047294; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PadButtonsGet 0x8002CF94u
 #define func_8002CF94 PadButtonsGet  /* alias */
 
@@ -1224,7 +1224,7 @@
 #define PSX_FN_PadAction 0x8002E500u
 #define func_8002E500 PadAction  /* alias */
 
-/* confirmed: (player, mask) PadButtonsGet(port = 0x80076488[player], mask) as u16 */
+/* confirmed: (player, mask) PadButtonsGet(port = 0x80076488[player], mask) as u16; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_PlayerButtonsGet 0x8002E568u
 #define func_8002E568 PlayerButtonsGet  /* alias */
 
@@ -1340,7 +1340,7 @@
 #define PSX_FN_CircuitIndexRemap 0x8002FC28u
 #define func_8002FC28 CircuitIndexRemap  /* alias */
 
-/* confirmed: race circuit = state bits 0-5, replaced by remap table 0x80067FB8 (identity) when state +0xC bit 1 is set, circuit < 41 and mode < 4 */
+/* confirmed: race circuit = state bits 0-5, replaced by remap table 0x80067FB8 (identity) when state +0xC bit 1 is set, circuit < 41 and mode < 4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_CircuitCurrent 0x8002FCA0u
 #define func_8002FCA0 CircuitCurrent  /* alias */
 
@@ -1640,7 +1640,7 @@
 #define PSX_FN_TransitionStart 0x80033FF0u
 #define func_80033FF0 TransitionStart  /* alias */
 
-/* confirmed: () returns 1 when the transition phase byte 0x800681B4 is not 0; callers CHARSEL, FRONTEND, TOURNSEL, RESULTS and State56Update (docs: is the menu finished) */
+/* confirmed: () returns 1 when the transition phase byte 0x800681B4 is not 0; callers CHARSEL, FRONTEND, TOURNSEL, RESULTS and State56Update (docs: is the menu finished); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_TransitionActive 0x8003419Cu
 #define func_8003419C TransitionActive  /* alias */
 
@@ -2712,7 +2712,7 @@
 #define PSX_FN_ClockReset 0x8004A4CCu
 #define func_8004A4CC ClockReset  /* alias */
 
-/* confirmed: stopwatch n (0-3): offset 0x80069554[n] plus elapsed since start 0x80069564[n] while running; clock 1 free ms clock, clock 2 race clock */
+/* confirmed: stopwatch n (0-3): offset 0x80069554[n] plus elapsed since start 0x80069564[n] while running; clock 1 free ms clock, clock 2 race clock; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_ClockNow 0x8004A5A0u
 #define func_8004A5A0 ClockNow  /* alias */
 
@@ -2812,7 +2812,7 @@
 #define PSX_FN_TextGet 0x80052974u
 #define func_80052974 TextGet  /* alias */
 
-/* confirmed: (ctx, slot, event, priority) refused if priority is below the queued one; event 1 queues the previous state (bits 0-6), event 2 the current one again, other events go through the rule list ctx+8 ({u8 event, from state, from group, to state}, 255 = any, -1 ends) and queue the target state with the priority */
+/* confirmed: (ctx, slot, event, priority) refused if priority is below the queued one; event 1 queues the previous state (bits 0-6), event 2 the current one again, other events go through the rule list ctx+8 ({u8 event, from state, from group, to state}, 255 = any, -1 ends) and queue the target state with the priority; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateSlotEvent 0x80052B7Cu
 #define func_80052B7C StateSlotEvent  /* alias */
 
@@ -2828,7 +2828,7 @@
 #define PSX_FN_StateMachineInit 0x8005313Cu
 #define func_8005313C StateMachineInit  /* alias */
 
-/* confirmed: (ctx, slot or -1 for all, event, priority) sends an event to one slot or all (StateSlotEvent); the rule list turns it into the state to queue */
+/* confirmed: (ctx, slot or -1 for all, event, priority) sends an event to one slot or all (StateSlotEvent); the rule list turns it into the state to queue; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
 
@@ -2848,15 +2848,15 @@
 #define PSX_FN_StateFlagsOfSlot 0x800533DCu
 #define func_800533DC StateFlagsOfSlot  /* alias */
 
-/* confirmed: (context, state) how many slots are in that state */
+/* confirmed: (context, state) how many slots are in that state; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_StateCount 0x80053410u
 #define func_80053410 StateCount  /* alias */
 
-/* confirmed: (context) time spent in its state by the slot being run (context word bits 12-23), on the clock given by bits 24-27 (0x8004A5A0) */
+/* confirmed: (context) time spent in its state by the slot being run (context word bits 12-23), on the clock given by bits 24-27 (0x8004A5A0); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateElapsed 0x80053468u
 #define func_80053468 StateElapsed  /* alias */
 
-/* confirmed: time left before the current state deadline of the slot being run (0x7FFFFFFF without one) */
+/* confirmed: time left before the current state deadline of the slot being run (0x7FFFFFFF without one); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_StateTimeLeft 0x800534B8u
 #define func_800534B8 StateTimeLeft  /* alias */
 
@@ -2864,11 +2864,11 @@
 #define PSX_FN_StateJustEntered 0x80053540u
 #define func_80053540 StateJustEntered  /* alias */
 
-/* confirmed: (context) true when no lower slot is in the same state as the slot being run: work done once for all racers in a state (music, start sound) */
+/* confirmed: (context) true when no lower slot is in the same state as the slot being run: work done once for all racers in a state (music, start sound); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateFirstOfState 0x80053570u
 #define func_80053570 StateFirstOfState  /* alias */
 
-/* confirmed: 1 when every slot above the one being run is in the same state as it */
+/* confirmed: 1 when every slot above the one being run is in the same state as it; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateSlotsInSync 0x80053608u
 #define func_80053608 StateSlotsInSync  /* alias */
 
@@ -5252,7 +5252,7 @@
 #define PSX_FN_RacerPauseOwnerClaim 0x8009DDDCu
 #define func_8009DDDC RacerPauseOwnerClaim  /* alias */
 
-/* confirmed: returns the byte 0x800BDED6 (a human has the pause menu open, latched by PauseFlagUpdate); called by RaceUpdate and twice by RaceDraw to skip race work while paused */
+/* confirmed: returns the byte 0x800BDED6 (a human has the pause menu open, latched by PauseFlagUpdate); called by RaceUpdate and twice by RaceDraw to skip race work while paused; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PauseFlagGet 0x8009DE60u
 #define func_8009DE60 PauseFlagGet  /* alias */
 
@@ -5500,11 +5500,11 @@
 #define PSX_FN_RaceDraw 0x800A40E8u
 #define func_800A40E8 RaceDraw  /* alias */
 
-/* confirmed: (racer, event) like RacerControlState with priority 1 */
+/* confirmed: (racer, event) like RacerControlState with priority 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerControlStateLow 0x800A448Cu
 #define func_800A448C RacerControlStateLow  /* alias */
 
-/* confirmed: (racer, event, priority) sends an event to the racer's control state machine (context 0x800BE434, slot +0x336) while racing (0x800A2D88); event 13 = attack (state 14), 6 = back to racing */
+/* confirmed: (racer, event, priority) sends an event to the racer's control state machine (context 0x800BE434, slot +0x336) while racing (0x800A2D88); event 13 = attack (state 14), 6 = back to racing; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerControlState 0x800A44E8u
 #define func_800A44E8 RacerControlState  /* alias */
 
@@ -5716,7 +5716,7 @@
 #define PSX_FN_AttackIndicatorAUpdate 0x800ABC98u
 #define func_800ABC98 AttackIndicatorAUpdate  /* alias */
 
-/* confirmed: (racer, effect) clears +0x2AC when it holds this effect; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
+/* confirmed: (racer, effect) clears +0x2AC when it holds this effect; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
 #define func_800ABD58 RacerEffectUnlink  /* alias */
 

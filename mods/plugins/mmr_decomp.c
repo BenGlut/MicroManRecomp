@@ -37,6 +37,12 @@
  *   0x800B2998 State24Exit, 0x800B306C State40Exit, 0x800B310C State42Exit, 0x800AC810 FallEffect8End,
  *   0x800AC6FC FallEffect8Update, 0x80086828 RacerShadowTintUpdate, 0x800A26CC RaceAverageProgress,
  *   0x800A2850 RacerRankCompare, 0x800A2AD0 RacerRankCompareCircuit12.
+ * Batch 7 (an ordinary race: clock, state machine, pad words, pickups, vector / camera helpers; FixMul inline in the pickup test):
+ *   EXE 0x8004A5A0 ClockNow, 0x8001A4AC VecScaleXY, 0x8001A71C VecLengthSq, 0x80023384 CameraRelative, 0x8002CE0C PadStickDirections,
+ *   0x8002CF94 PadButtonsGet, 0x8002E568 PlayerButtonsGet, 0x8002FCA0 CircuitCurrent, 0x80053410 StateCount, 0x80053468 StateElapsed,
+ *   0x800534B8 StateTimeLeft, 0x80053570 StateFirstOfState, 0x80053608 StateSlotsInSync, 0x80052B7C StateSlotEvent,
+ *   0x800532A0 StateMachineRequest, 0x8003419C TransitionActive, 0x80029D48 RacerPickupCheck;
+ *   GAME.BIN 0x800A44E8 RacerControlState, 0x800A448C RacerControlStateLow, 0x8009DE60 PauseFlagGet.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -540,6 +546,75 @@ static void register_batch6(void)
         g_calls_b6[i] = 0;
 }
 
+/* ---- batch 7: functions of an ordinary race ---- */
+
+enum {
+    B7_CLOCK_NOW, B7_VEC_SCALE_XY, B7_VEC_LENGTH_SQ, B7_CAMERA_RELATIVE, B7_PAD_STICK_DIRECTIONS, B7_PAD_BUTTONS_GET,
+    B7_PLAYER_BUTTONS_GET, B7_CIRCUIT_CURRENT, B7_STATE_COUNT, B7_STATE_ELAPSED, B7_STATE_TIME_LEFT,
+    B7_STATE_FIRST_OF_STATE, B7_STATE_SLOTS_IN_SYNC, B7_STATE_SLOT_EVENT, B7_STATE_MACHINE_REQUEST,
+    B7_TRANSITION_ACTIVE, B7_PAUSE_FLAG_GET, B7_RACER_CONTROL_STATE, B7_RACER_CONTROL_STATE_LOW,
+    B7_RACER_PICKUP_CHECK, B7_COUNT
+};
+static uint64_t g_calls_b7[B7_COUNT];
+static const char* const k_b7_names[B7_COUNT] = {
+    "clock_now", "vec_scale_xy", "vec_length_sq", "camera_relative", "pad_stick_directions", "pad_buttons_get",
+    "player_buttons_get", "circuit_current", "state_count", "state_elapsed", "state_time_left", "state_first_of_state",
+    "state_slots_in_sync", "state_slot_event", "state_machine_request", "transition_active", "pause_flag_get",
+    "racer_control_state", "racer_control_state_low", "racer_pickup_check"};
+
+/* every function of the batch writes v0, so a handled call sets it; a declined call (the int ones) changes nothing */
+#define B7_CALLBACK(fn, id, call)                                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b7[id];                                          \
+        return 1;                                                  \
+    }
+/* the functions that can decline: clock id 4 or more (the original breaks), a FixMul argument of 6021 (gravity mod) */
+#define B7_DECLINING_CALLBACK(fn, id, call)                        \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out;                                              \
+        (void)address;                                             \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b7[id];                                          \
+        return 1;                                                  \
+    }
+B7_DECLINING_CALLBACK(b7_clock_now, B7_CLOCK_NOW, mmr_clock_now(&k_guest, cpu->gpr[4], &out))
+B7_CALLBACK(b7_vec_scale_xy, B7_VEC_SCALE_XY, mmr_vec_scale_xy(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B7_CALLBACK(b7_vec_length_sq, B7_VEC_LENGTH_SQ, mmr_vec_length_sq(&k_guest, cpu->gpr[4]))
+B7_CALLBACK(b7_camera_relative, B7_CAMERA_RELATIVE, mmr_camera_relative(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_CALLBACK(b7_pad_stick_directions, B7_PAD_STICK_DIRECTIONS, mmr_pad_stick_directions(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_CALLBACK(b7_pad_buttons_get, B7_PAD_BUTTONS_GET, mmr_pad_buttons_get(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_CALLBACK(b7_player_buttons_get, B7_PLAYER_BUTTONS_GET, mmr_player_buttons_get(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_CALLBACK(b7_circuit_current, B7_CIRCUIT_CURRENT, mmr_circuit_current(&k_guest))
+B7_CALLBACK(b7_state_count, B7_STATE_COUNT, mmr_state_count(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_DECLINING_CALLBACK(b7_state_elapsed, B7_STATE_ELAPSED, mmr_state_elapsed(&k_guest, cpu->gpr[4], &out))
+B7_DECLINING_CALLBACK(b7_state_time_left, B7_STATE_TIME_LEFT, mmr_state_time_left(&k_guest, cpu->gpr[4], &out))
+B7_CALLBACK(b7_state_first_of_state, B7_STATE_FIRST_OF_STATE, mmr_state_first_of_state(&k_guest, cpu->gpr[4]))
+B7_CALLBACK(b7_state_slots_in_sync, B7_STATE_SLOTS_IN_SYNC, mmr_state_slots_in_sync(&k_guest, cpu->gpr[4]))
+B7_CALLBACK(b7_state_slot_event, B7_STATE_SLOT_EVENT,
+            mmr_state_slot_event(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B7_CALLBACK(b7_state_machine_request, B7_STATE_MACHINE_REQUEST,
+            mmr_state_machine_request(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B7_CALLBACK(b7_transition_active, B7_TRANSITION_ACTIVE, mmr_transition_active(&k_guest))
+B7_CALLBACK(b7_pause_flag_get, B7_PAUSE_FLAG_GET, mmr_pause_flag_get(&k_guest))
+B7_CALLBACK(b7_racer_control_state, B7_RACER_CONTROL_STATE,
+            mmr_racer_control_state(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B7_CALLBACK(b7_racer_control_state_low, B7_RACER_CONTROL_STATE_LOW,
+            mmr_racer_control_state_low(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B7_DECLINING_CALLBACK(b7_racer_pickup_check, B7_RACER_PICKUP_CHECK, mmr_racer_pickup_check(&k_guest, cpu->gpr[4], &out))
+
+static void register_batch7(void)
+{
+    int i;
+    for (i = 0; i < B7_COUNT; ++i)
+        g_calls_b7[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -565,6 +640,7 @@ static void decomp_activate(void)
     register_batch4();
     register_batch5();
     register_batch6();
+    register_batch7();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -603,6 +679,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B6_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b6_names[i],
                                      (unsigned long long)g_calls_b6[i]);
+    }
+    {                                                 /* batch 7 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B7_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b7_names[i],
+                                     (unsigned long long)g_calls_b7[i]);
     }
     return 0;
 }
@@ -705,6 +788,27 @@ static int ov_b6_avg_progress(struct CPUState* cpu) { return b6_avg_progress(cpu
 static int ov_b6_rank_compare(struct CPUState* cpu) { return b6_rank_compare(cpu, 0u); }
 static int ov_b6_rank_compare_c12(struct CPUState* cpu) { return b6_rank_compare_c12(cpu, 0u); }
 
+static int ov_b7_clock_now(struct CPUState* cpu) { return b7_clock_now(cpu, 0u); }
+static int ov_b7_vec_scale_xy(struct CPUState* cpu) { return b7_vec_scale_xy(cpu, 0u); }
+static int ov_b7_vec_length_sq(struct CPUState* cpu) { return b7_vec_length_sq(cpu, 0u); }
+static int ov_b7_camera_relative(struct CPUState* cpu) { return b7_camera_relative(cpu, 0u); }
+static int ov_b7_pad_stick_directions(struct CPUState* cpu) { return b7_pad_stick_directions(cpu, 0u); }
+static int ov_b7_pad_buttons_get(struct CPUState* cpu) { return b7_pad_buttons_get(cpu, 0u); }
+static int ov_b7_player_buttons_get(struct CPUState* cpu) { return b7_player_buttons_get(cpu, 0u); }
+static int ov_b7_circuit_current(struct CPUState* cpu) { return b7_circuit_current(cpu, 0u); }
+static int ov_b7_state_count(struct CPUState* cpu) { return b7_state_count(cpu, 0u); }
+static int ov_b7_state_elapsed(struct CPUState* cpu) { return b7_state_elapsed(cpu, 0u); }
+static int ov_b7_state_time_left(struct CPUState* cpu) { return b7_state_time_left(cpu, 0u); }
+static int ov_b7_state_first_of_state(struct CPUState* cpu) { return b7_state_first_of_state(cpu, 0u); }
+static int ov_b7_state_slots_in_sync(struct CPUState* cpu) { return b7_state_slots_in_sync(cpu, 0u); }
+static int ov_b7_state_slot_event(struct CPUState* cpu) { return b7_state_slot_event(cpu, 0u); }
+static int ov_b7_state_machine_request(struct CPUState* cpu) { return b7_state_machine_request(cpu, 0u); }
+static int ov_b7_transition_active(struct CPUState* cpu) { return b7_transition_active(cpu, 0u); }
+static int ov_b7_pause_flag_get(struct CPUState* cpu) { return b7_pause_flag_get(cpu, 0u); }
+static int ov_b7_racer_control_state(struct CPUState* cpu) { return b7_racer_control_state(cpu, 0u); }
+static int ov_b7_racer_control_state_low(struct CPUState* cpu) { return b7_racer_control_state_low(cpu, 0u); }
+static int ov_b7_racer_pickup_check(struct CPUState* cpu) { return b7_racer_pickup_check(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -751,6 +855,9 @@ static const uint32_t g_guard_b6_shadow_tint[4] = {0x27BDFFE0u, 0xAFB00010u, 0x0
 static const uint32_t g_guard_b6_avg_progress[4] = {0x27BDFFD0u, 0xAFB20018u, 0x00009021u, 0xAFB40020u};
 static const uint32_t g_guard_b6_rank_compare[4] = {0x27BDFFE0u, 0x3C03800Cu, 0xAFBF001Cu, 0xAFB20018u};
 static const uint32_t g_guard_b6_rank_compare_c12[4] = {0x27BDFFE0u, 0x3C03800Cu, 0xAFBF001Cu, 0xAFB20018u};
+static const uint32_t g_guard_b7_racer_control_state[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b7_racer_control_state_low[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b7_pause_flag_get[4] = {0x3C02800Cu, 0x9042DED6u, 0x03E00008u, 0x00000000u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -847,7 +954,30 @@ static const MmrOverride k_overrides[] = {
     {0x80086828u, "b6_shadow_tint", ov_b6_shadow_tint, g_guard_b6_shadow_tint, 44},
     {0x800A26CCu, "b6_avg_progress", ov_b6_avg_progress, g_guard_b6_avg_progress, 120},
     {0x800A2850u, "b6_rank_compare", ov_b6_rank_compare, g_guard_b6_rank_compare, 101},
-    {0x800A2AD0u, "b6_rank_compare_c12", ov_b6_rank_compare_c12, g_guard_b6_rank_compare_c12, 104}
+    {0x800A2AD0u, "b6_rank_compare_c12", ov_b6_rank_compare_c12, g_guard_b6_rank_compare_c12, 104},
+    /* batch 7: credit = mean number of instructions the original executes (callees and delay slots included) over the
+     * test cases of tools/tests/test_decomp.py DecompBatch7, rounded (a lower bound of the cycle cost; the pad
+     * functions are pulled up by the "all ports" case, 9, which the tests draw more often than the game does) */
+    {0x8004A5A0u, "b7_clock_now", ov_b7_clock_now, NULL, 25},
+    {0x8001A4ACu, "b7_vec_scale_xy", ov_b7_vec_scale_xy, NULL, 23},
+    {0x8001A71Cu, "b7_vec_length_sq", ov_b7_vec_length_sq, NULL, 28},
+    {0x80023384u, "b7_camera_relative", ov_b7_camera_relative, NULL, 18},
+    {0x8002CE0Cu, "b7_pad_stick_directions", ov_b7_pad_stick_directions, NULL, 83},
+    {0x8002CF94u, "b7_pad_buttons_get", ov_b7_pad_buttons_get, NULL, 102},
+    {0x8002E568u, "b7_player_buttons_get", ov_b7_player_buttons_get, NULL, 105},
+    {0x8002FCA0u, "b7_circuit_current", ov_b7_circuit_current, NULL, 18},
+    {0x80053410u, "b7_state_count", ov_b7_state_count, NULL, 54},
+    {0x80053468u, "b7_state_elapsed", ov_b7_state_elapsed, NULL, 40},
+    {0x800534B8u, "b7_state_time_left", ov_b7_state_time_left, NULL, 28},
+    {0x80053570u, "b7_state_first_of_state", ov_b7_state_first_of_state, NULL, 92},
+    {0x80053608u, "b7_state_slots_in_sync", ov_b7_state_slots_in_sync, NULL, 50},
+    {0x80052B7Cu, "b7_state_slot_event", ov_b7_state_slot_event, NULL, 43},
+    {0x800532A0u, "b7_state_machine_request", ov_b7_state_machine_request, NULL, 111},
+    {0x8003419Cu, "b7_transition_active", ov_b7_transition_active, NULL, 4},
+    {0x80029D48u, "b7_racer_pickup_check", ov_b7_racer_pickup_check, NULL, 173},
+    {0x800A44E8u, "b7_racer_control_state", ov_b7_racer_control_state, g_guard_b7_racer_control_state, 86},
+    {0x800A448Cu, "b7_racer_control_state_low", ov_b7_racer_control_state_low, g_guard_b7_racer_control_state_low, 79},
+    {0x8009DE60u, "b7_pause_flag_get", ov_b7_pause_flag_get, g_guard_b7_pause_flag_get, 4}
 };
 
 static void register_overrides(void)

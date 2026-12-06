@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The table holds 128 overrides (86 used); the framework session plans a growable table with a
+The table holds 128 overrides (106 used); the framework session plans a growable table with a
 hashed lookup when we get near it. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
@@ -135,6 +135,26 @@ memory-only functions.
 | 0x80086828 (GAME.BIN) | `RacerShadowTintUpdate`: bytes +0x308..+0x30A eased (1/8 or 1/4 step) towards 0, 48, 96 - abs(+0x318 * 96 / 2048); v0 = 1 when the unclamped value was below 97 | C; `test_racer_shadow_tint_update` |
 | 0x800A26CC (GAME.BIN) | `RaceAverageProgress`: mean of byte +0x25A * [0x80065358] + [+0x230] over the racers still racing into `0x80065D9C`; v0 = 0x80060000 | C; `test_race_average_progress` |
 | 0x800A2850 / 0x800A2AD0 (GAME.BIN) | `RacerRankCompare` / `RacerRankCompareCircuit12`: race position sort comparators (stopped first, racing, lap line, laps left, +0x25B, [+0x262, +0x261 in the circuit 12 variant], progress +0x230); return -1 / 1 / differences | C; `test_rank_compare` (12000 random pairs, forced ties) |
+| 0x8004A5A0 | `ClockNow(id)`: stopwatch 0-3: `base[id]`, plus `free - start[id]` while its bit of the run mask `0x80069574` is set; **declines** id >= 4 (the original hits a `break`) | C; `test_clock_now` (both modes, all four ids, declined ids checked against the original's `break`) |
+| 0x8001A4AC | `VecScaleXY`: `out.xy = v.xy * s >> 12`, returns s; both inputs read before the first store | C; `test_small_helpers` (out aliasing v) |
+| 0x8001A71C | `VecLengthSq`: sum of the three squares, each `>> 12`, wrapping sum | C; `test_small_helpers` |
+| 0x80023384 | `CameraRelative`: `out = pos - camera position (0x800702D4..)`, load / load / store per component, returns the z difference | C; `test_small_helpers` (out overlapping pos and the camera record) |
+| 0x8002CE0C | `PadStickDirections(pad, edge)`: stick bytes of `0x80076588` to d-pad bits (>= 93: 0x20 / 0x40, < -92: 0x80 / 0x10); pad 9 = OR of the 8 pads, edge removes the bits already decoded in `0x800765B8` (single pad: its own u16, index not cut to 16 bits) | C; `test_pad_words` (pads 0-10, 255, 0x1000x, all edge / stick values) |
+| 0x8002CF94 | `PadButtonsGet(port, mask)`: held u16 `0x80076548` plus the stick bits for a port record of type 1; mask bits report only new presses (held now, clear in `0x80076568`); port 9 ORs the 8 ports | C; `test_pad_words` |
+| 0x8002E568 | `PlayerButtonsGet(player, mask)`: `PadButtonsGet(byte 0x80076488[player], mask & 0xFFFF) & 0xFFFF` (no sign extension) | C; `test_pad_words` |
+| 0x8002FCA0 | `CircuitCurrent`: circuit = state word +4 bits 0-5, clamped to 12 from 41, remap table `0x80067FB8` when state +0xC bit 1 is set and mode (bits 6-8) < 4 | C; `test_circuit_current` |
+| 0x80053410 | `StateCount(ctx, state)`: slots whose state (entry bits 7-13) equals the argument | C; `test_state_queries` |
+| 0x80053468 | `StateElapsed(ctx)`: `ClockNow(id = [ctx] bits 24-27) - [entry+4]` of the slot being run; **declines** a clock id of 4 or more | C; `test_state_queries` |
+| 0x800534B8 | `StateTimeLeft(ctx)`: entry bit 30: 0x7FFFFFFF; queued priority not 0: 0; else `[entry+8] - ClockNow(id)`; declines a clock id of 4 or more on that last path only | C; `test_state_queries` |
+| 0x80053570 | `StateFirstOfState(ctx)`: 1 when no lower slot is in the state of the slot being run | C; `test_state_queries` |
+| 0x80053608 | `StateSlotsInSync(ctx)`: **0 when a slot above the one being run is in the same state, else 1** (the symbol note says the opposite) | C; `test_state_queries` |
+| 0x80052B7C | `StateSlotEvent(ctx, slot, event, priority)`: refused (0) when `priority <= queued priority`; event 1 queues the previous state, 2 the current one, other events go through the rule list `[ctx+8]` (first rule whose event / state / group match, 255 = any) and queue its target; the entry is stored twice | C; `test_state_events` (all outcomes of the three event kinds) |
+| 0x800532A0 | `StateMachineRequest(ctx, slot or -1, event, priority)`: one slot: `StateSlotEvent & 0xFF`; -1: every slot (count re-read each pass), 1 when all accepted | C; `test_state_events` |
+| 0x8003419C | `TransitionActive`: byte `0x800681B4` not 0 | C; `test_small_helpers` |
+| 0x80029D48 | `RacerPickupCheck(racer)`: first untaken pickup record of `[0x80065444]` within 163 of the racer in z (against `[+0x18C] / 32` or `[+0x1A4]`) and whose FixMul squared x / y distance is below `FixMul(163, 163)`: marks it taken, stamps +8 with `ClockNow(1)` (minus 1800 unless the racer item nibbles or the kind 12..21 allow it), returns its kind (0 for kinds 12..21 outside race modes 0 / 1); **declines** (nothing written) when a FixMul first argument is 6021 | C; `test_racer_pickup_check` (6000 worlds; the decline is compared with a copy of the original whose FixMul records a first argument of 6021, both ways) |
+| 0x800A44E8 (GAME.BIN) | `RacerControlState(racer, event, priority)`: 0 unless `RacerIsRacing`, else `StateMachineRequest(0x800BE434, u16 [racer+0x336], event, priority) & 0xFF` | C; `test_racer_control_state` |
+| 0x800A448C (GAME.BIN) | `RacerControlStateLow(racer, event)`: the same with priority 1 | C; same test |
+| 0x8009DE60 (GAME.BIN) | `PauseFlagGet`: byte `0x800BDED6` | C; `test_small_helpers` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -195,3 +215,22 @@ original (branches followed, `break` excluded, a few documented impossible ones 
 (swapping the orientation of one key in the circuit 12 comparator) is caught. `credit` = mean instruction count over the test
 cases (the rank comparators and `RaceAverageProgress` vary with the path: 79-170 and 30-270 instructions). Counters appended to the
 `mmr_decomp_stats` reply by name (`racer_external_push=` ... `racer_rank_compare_circuit12=`).
+
+Batch 7 (20 functions that run in an ordinary race: the engine clock, the state machine that drives every racer, the pad words, the pickup test,
+a few vector / camera helpers; 17 in the EXE, 3 in GAME.BIN): the override table now holds 106 of its 128 slots. Every callee is C
+(`ClockNow`, `StateGet`, `StateSlotEvent`, `StateMachineRequest`, `PadStickDirections`, `PadButtonsGet`, `RacerIsRacing`) except `FixMul`, computed
+inline in `RacerPickupCheck`, the only function of the batch that passes data to it (the two squared distances; the third call is the constant
+163): it **declines** when one of those first arguments is 6021, before it wrote anything (the original then runs and the gravity mod sees its
+calls as before; the test runs a copy of the original whose FixMul records a first argument of 6021 and requires the C to decline exactly
+then). `ClockNow`, `StateElapsed` and `StateTimeLeft` decline a clock id of 4 or more (the original hits a `break`). Frequency: `RacerUpdate`
+calls `RacerPickupCheck`, `StateMachineRequest`, `PlayerButtonsGet`, `ClockNow` for each racer every frame; `StateMachineTick` calls
+`StateSlotEvent` and `ClockNow`; `VSyncPadScan` calls `PadButtonsGet` (and so `PadStickDirections`) at every vsync; `RaceUpdate` / `RaceFrameUpdate` /
+`RaceDraw` / `RaceRankUpdate` call `TransitionActive`, `PauseFlagGet`, `StateFirstOfState`, `StateSlotsInSync`, `CircuitCurrent`; `SoundFrameUpdate`
+calls `CameraRelative`; `VecLength` calls `VecLengthSq`; `RacerMotion` calls `VecScaleXY`. Overlay check (`funcs.functions` on INTRO, SCRIPT, FRONTEND,
+TRACKSEL, TOURNSEL, CHARSEL, MEMOIRS, PRERACE, RESULTS): none of the 3 GAME.BIN addresses is a function start in another overlay (all below
+0x800C1B60); the EXE ones are always resident, and the menus that call them reach the same C. `RacerControlState` and `RacerControlStateLow` have the
+same first four words (the guard cannot tell them apart; their addresses differ). `credit` = mean instruction count over the test cases
+(the pad functions are pulled up by the "all ports" case, 9, that the tests draw about one time in five). The test class `DecompBatch7`
+uses the same comparison and coverage check as batch 6; spot mutations (queued priority `<` for `<=`, the edge index of a single pad, the
+6021 test, the clock's start index, the priority test of `StateTimeLeft`) are all caught. Counters appended to the `mmr_decomp_stats` reply by name
+(`clock_now=` ... `racer_pickup_check=`).
