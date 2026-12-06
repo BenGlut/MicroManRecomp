@@ -13,7 +13,7 @@ game_id = "SLES-01921"
 [[feature]]
 id = "floor"
 name = "Game functions in C"
-description = "143 game functions rewritten in C (floor grid lookups, fixed-point and vector math, the feature-word test, pad reads, the control state queries, racer helpers, polygon triggers, ghost laps, attack effects, racer state changes, race ranking and progress, pad reading, the control-state machine, model show / hide, rumble, tweens, animation start, camera presets, motion blur, menu text) run instead of the originals, from mods/plugins/mmr_decomp_core.c."
+description = "159 game functions rewritten in C (floor grid lookups, fixed-point and vector math, the feature-word test, pad reads, the control state queries, racer helpers, polygon triggers, ghost laps, attack effects, racer state changes, race ranking and progress, pad reading, the control-state machine, model show / hide, rumble, tweens, animation start, camera presets, motion blur, menu text, square root and vector lengths, racer distances, collision pushes, heading, surface grip, AI steering) run instead of the originals, from mods/plugins/mmr_decomp_core.c."
 group = "Decompilation"
 channel = "experimental"
 default_enabled = false

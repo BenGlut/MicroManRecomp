@@ -737,7 +737,8 @@ the object when both are 0), +0xFA flags: bits 4-6 follow anchor, bits 7-8 orien
   saved palette, applies per channel one of 7 operations (add, subtract, saturating add to 31, saturating subtract to 1, shift left,
   shift right, set; jump table 0x80063D84) and uploads it: this is the engine behind `RacerPaletteTint` 0x80036BE8 (still `described`).
 * `RacerDistancesUpdate` 0x80038B38 (per racer) and `RacerDistancesAll` 0x800363EC (all racers) fill racer +0x338 + 4 j with the distance of
-  the previous positions (+0x190) when it is smaller than every earlier one of the loop (so the table is only a "closest so far" list).
+  the previous positions (+0x190) for every non-null other racer: the store sits in the delay slot of the compare, so only the returned
+  smallest distance is conditional (`RacerDistancesAll` keeps no best and returns 0). Read from the C rewrite, batch 10.
 * `0x80038C64` `RacerScreenPositionUpdate`: GTE RTPS of the racer position, screen x / y to +0x328 / +0x32A, and **+0x31C bit 2 = on screen**
   (set when 0 < x < width and 0 < y < height). `racer-struct.md` calls this bit "racer-vs-racer checks on": the only writer found is this one
   (0x80038CD8-0x80038D2C), the readers (`EffectFollowOwner`, the speed trail at 0x80092124) use it as an on-screen test.

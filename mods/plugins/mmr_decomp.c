@@ -55,6 +55,12 @@
  *   0x80019D0C FixReciprocal, 0x8002315C CameraPresetSetTargetPos, 0x8002333C CameraPresetGet, 0x8002345C CameraPresetTargetGet,
  *   0x80023498 CameraPresetScreenOffsetGet, 0x80043DCC VibrationPowerBudget, 0x80052974 TextGet, 0x80062390 MenuItemSetup;
  *   GAME.BIN 0x80093C2C RacerEmptyHookA, 0x80093C80 RacerEmptyHookB, 0x80099614 MotionBlurDraw, 0x800B7660 GhostArm.
+ * Batch 10 (square root, vector lengths, atan2, racer distances, shape pushes, heading / grip / AI steering; the GTE leading-zero
+ *   registers set by Sqrt are set by the C too, MmrGuest.gte_set; FixMul inline, declined on a first argument of 6021):
+ *   EXE 0x80019D20 Sqrt, 0x8001A78C VecLength, 0x8001A44C VecLengthXY, 0x80049EC8 Atan2, 0x8002958C NodeTrackDistance,
+ *   0x80038B38 RacerDistancesUpdate, 0x800363EC RacerDistancesAll, 0x800233CC ModelCameraDistance, 0x80029258 FloorDirection,
+ *   0x80032A10 ShapePushOut, 0x800332AC ShapePushAdd, 0x80033390 ZonePushApply;
+ *   GAME.BIN 0x8008DEF0 RacerHeadingVector, 0x800B89D0 RacerObjectPushes, 0x800932D4 RacerSurfaceGrip, 0x8008E050 AiSteerToTarget.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -67,8 +73,20 @@
 #include "mod_plugins.h"
 #include "mmr_decomp_core.h"
 
+/* Batch 10: the C of a function that calls Sqrt leaves LZCS / LZCR (GTE data registers 30 / 31) as the original's `mtc2 a0,$30`
+ * does. The adapter of such a function records the CPU for the hook (single threaded: one call at a time). */
+static struct CPUState* g_b10_cpu;
+
+static void b10_gte_set(uint32_t lzcs, uint32_t lzcr)
+{
+    if (g_b10_cpu) {
+        g_b10_cpu->gte_data[30] = lzcs;
+        g_b10_cpu->gte_data[31] = lzcr;
+    }
+}
+
 static const MmrGuest k_guest = {psx_mod_read_word,  psx_mod_read_half,  psx_mod_read_byte,
-                                 psx_mod_write_word, psx_mod_write_half, psx_mod_write_byte};
+                                 psx_mod_write_word, psx_mod_write_half, psx_mod_write_byte, b10_gte_set};
 static uint64_t g_calls_trigger, g_calls_material;
 static uint64_t g_calls_fix_div, g_calls_vec_scale, g_calls_vec_div, g_calls_vec_dot,
     g_calls_vec_cross, g_calls_feature_on, g_calls_pad_action, g_calls_node_get,
@@ -770,6 +788,71 @@ static void register_batch9(void)
         g_calls_b9[i] = 0;
 }
 
+/* ---- batch 10: square root, vector lengths, atan2, racer distances, shape pushes, heading / grip / AI steering ---- */
+
+enum {
+    B10_SQRT, B10_VEC_LENGTH, B10_VEC_LENGTH_XY, B10_ATAN2, B10_NODE_TRACK_DISTANCE, B10_RACER_DISTANCES_UPDATE,
+    B10_RACER_DISTANCES_ALL, B10_MODEL_CAMERA_DISTANCE, B10_FLOOR_DIRECTION, B10_SHAPE_PUSH_OUT, B10_SHAPE_PUSH_ADD,
+    B10_ZONE_PUSH_APPLY, B10_RACER_OBJECT_PUSHES, B10_RACER_HEADING_VECTOR, B10_RACER_SURFACE_GRIP, B10_AI_STEER_TO_TARGET,
+    B10_COUNT
+};
+static uint64_t g_calls_b10[B10_COUNT];
+static const char* const k_b10_names[B10_COUNT] = {
+    "sqrt", "vec_length", "vec_length_xy", "atan2", "node_track_distance", "racer_distances_update", "racer_distances_all",
+    "model_camera_distance", "floor_direction", "shape_push_out", "shape_push_add", "zone_push_apply", "racer_object_pushes",
+    "racer_heading_vector", "racer_surface_grip", "ai_steer_to_target"};
+
+/* the functions that always write v0 (and may set the GTE registers through the hook) */
+#define B10_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b10[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that can decline (a break, a divide by zero, a FixMul first argument of 6021, a case the C does not have): a
+ * declined call writes nothing, GTE registers included, and lets the original run */
+#define B10_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b10[id];                                         \
+        return 1;                                                  \
+    }
+B10_CALLBACK(b10_sqrt, B10_SQRT, mmr_sqrt(&k_guest, cpu->gpr[4]))
+B10_CALLBACK(b10_vec_length, B10_VEC_LENGTH, mmr_vec_length(&k_guest, cpu->gpr[4]))
+B10_CALLBACK(b10_vec_length_xy, B10_VEC_LENGTH_XY, mmr_vec_length_xy(&k_guest, cpu->gpr[4]))
+B10_DECLINING_CALLBACK(b10_atan2, B10_ATAN2, mmr_atan2(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B10_CALLBACK(b10_node_track_distance, B10_NODE_TRACK_DISTANCE, mmr_node_track_distance(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B10_CALLBACK(b10_racer_distances_update, B10_RACER_DISTANCES_UPDATE, mmr_racer_distances_update(&k_guest, cpu->gpr[4]))
+B10_CALLBACK(b10_racer_distances_all, B10_RACER_DISTANCES_ALL, mmr_racer_distances_all(&k_guest))
+B10_CALLBACK(b10_model_camera_distance, B10_MODEL_CAMERA_DISTANCE, mmr_model_camera_distance(&k_guest, cpu->gpr[4]))
+B10_DECLINING_CALLBACK(b10_floor_direction, B10_FLOOR_DIRECTION,
+                       mmr_floor_direction(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B10_DECLINING_CALLBACK(b10_shape_push_out, B10_SHAPE_PUSH_OUT,
+                       mmr_shape_push_out(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B10_DECLINING_CALLBACK(b10_shape_push_add, B10_SHAPE_PUSH_ADD,
+                       mmr_shape_push_add(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B10_DECLINING_CALLBACK(b10_zone_push_apply, B10_ZONE_PUSH_APPLY, mmr_zone_push_apply(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B10_DECLINING_CALLBACK(b10_racer_object_pushes, B10_RACER_OBJECT_PUSHES, mmr_racer_object_pushes(&k_guest, cpu->gpr[4], &out))
+B10_DECLINING_CALLBACK(b10_racer_heading_vector, B10_RACER_HEADING_VECTOR, mmr_racer_heading_vector(&k_guest, cpu->gpr[4], &out))
+B10_DECLINING_CALLBACK(b10_racer_surface_grip, B10_RACER_SURFACE_GRIP, mmr_racer_surface_grip(&k_guest, cpu->gpr[4], &out))
+B10_DECLINING_CALLBACK(b10_ai_steer_to_target, B10_AI_STEER_TO_TARGET, mmr_ai_steer_to_target(&k_guest, cpu->gpr[4], &out))
+
+static void register_batch10(void)
+{
+    int i;
+    for (i = 0; i < B10_COUNT; ++i)
+        g_calls_b10[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -798,6 +881,7 @@ static void decomp_activate(void)
     register_batch7();
     register_batch8();
     register_batch9();
+    register_batch10();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -857,6 +941,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B9_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b9_names[i],
                                      (unsigned long long)g_calls_b9[i]);
+    }
+    {                                                 /* batch 10 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B10_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b10_names[i],
+                                     (unsigned long long)g_calls_b10[i]);
     }
     return 0;
 }
@@ -1019,6 +1110,23 @@ static int ov_b9_racer_empty_hook_b(struct CPUState* cpu) { return b9_racer_empt
 static int ov_b9_motion_blur_draw(struct CPUState* cpu) { return b9_motion_blur_draw(cpu, 0u); }
 static int ov_b9_ghost_arm(struct CPUState* cpu) { return b9_ghost_arm(cpu, 0u); }
 
+static int ov_b10_sqrt(struct CPUState* cpu) { return b10_sqrt(cpu, 0u); }
+static int ov_b10_vec_length(struct CPUState* cpu) { return b10_vec_length(cpu, 0u); }
+static int ov_b10_vec_length_xy(struct CPUState* cpu) { return b10_vec_length_xy(cpu, 0u); }
+static int ov_b10_atan2(struct CPUState* cpu) { return b10_atan2(cpu, 0u); }
+static int ov_b10_node_track_distance(struct CPUState* cpu) { return b10_node_track_distance(cpu, 0u); }
+static int ov_b10_racer_distances_update(struct CPUState* cpu) { return b10_racer_distances_update(cpu, 0u); }
+static int ov_b10_racer_distances_all(struct CPUState* cpu) { return b10_racer_distances_all(cpu, 0u); }
+static int ov_b10_model_camera_distance(struct CPUState* cpu) { return b10_model_camera_distance(cpu, 0u); }
+static int ov_b10_floor_direction(struct CPUState* cpu) { return b10_floor_direction(cpu, 0u); }
+static int ov_b10_shape_push_out(struct CPUState* cpu) { return b10_shape_push_out(cpu, 0u); }
+static int ov_b10_shape_push_add(struct CPUState* cpu) { return b10_shape_push_add(cpu, 0u); }
+static int ov_b10_zone_push_apply(struct CPUState* cpu) { return b10_zone_push_apply(cpu, 0u); }
+static int ov_b10_racer_object_pushes(struct CPUState* cpu) { return b10_racer_object_pushes(cpu, 0u); }
+static int ov_b10_racer_heading_vector(struct CPUState* cpu) { return b10_racer_heading_vector(cpu, 0u); }
+static int ov_b10_racer_surface_grip(struct CPUState* cpu) { return b10_racer_surface_grip(cpu, 0u); }
+static int ov_b10_ai_steer_to_target(struct CPUState* cpu) { return b10_ai_steer_to_target(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -1074,6 +1182,10 @@ static const uint32_t g_guard_b9_racer_empty_hook_a[4] = {0x03E00008u, 0x0000000
 static const uint32_t g_guard_b9_racer_empty_hook_b[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE0u, 0xAFB10014u};
 static const uint32_t g_guard_b9_motion_blur_draw[4] = {0x27BDFFF8u, 0x3C0A800Cu, 0x8D43DD58u, 0x24020001u};
 static const uint32_t g_guard_b9_ghost_arm[4] = {0x10A00019u, 0x00804021u, 0x3C02800Cu, 0x8C44F9B4u};
+static const uint32_t g_guard_b10_racer_heading_vector[4] = {0x27BDFFA8u, 0xAFB20048u, 0x00809021u, 0xAFB3004Cu};
+static const uint32_t g_guard_b10_racer_object_pushes[4] = {0x27BDFFC0u, 0x3C028006u, 0xAFB10034u, 0x8C514F5Cu};
+static const uint32_t g_guard_b10_racer_surface_grip[4] = {0x27BDFFD8u, 0xAFB10014u, 0x00808821u, 0x24040001u};
+static const uint32_t g_guard_b10_ai_steer_to_target[4] = {0x27BDFFD8u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -1234,7 +1346,25 @@ static const MmrOverride k_overrides[] = {
     {0x80093C2Cu, "b9_racer_empty_hook_a", ov_b9_racer_empty_hook_a, g_guard_b9_racer_empty_hook_a, 2},
     {0x80093C80u, "b9_racer_empty_hook_b", ov_b9_racer_empty_hook_b, g_guard_b9_racer_empty_hook_b, 2},
     {0x80099614u, "b9_motion_blur_draw", ov_b9_motion_blur_draw, g_guard_b9_motion_blur_draw, 72},
-    {0x800B7660u, "b9_ghost_arm", ov_b9_ghost_arm, g_guard_b9_ghost_arm, 37}
+    {0x800B7660u, "b9_ghost_arm", ov_b9_ghost_arm, g_guard_b9_ghost_arm, 37},
+    /* batch 10: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch10, rounded (a lower bound of the cycle cost) */
+    {0x80019D20u, "b10_sqrt", ov_b10_sqrt, NULL, 24},
+    {0x8001A78Cu, "b10_vec_length", ov_b10_vec_length, NULL, 62},
+    {0x8001A44Cu, "b10_vec_length_xy", ov_b10_vec_length_xy, NULL, 46},
+    {0x80049EC8u, "b10_atan2", ov_b10_atan2, NULL, 35},
+    {0x8002958Cu, "b10_node_track_distance", ov_b10_node_track_distance, NULL, 80},
+    {0x80038B38u, "b10_racer_distances_update", ov_b10_racer_distances_update, NULL, 358},
+    {0x800363ECu, "b10_racer_distances_all", ov_b10_racer_distances_all, NULL, 1561},
+    {0x800233CCu, "b10_model_camera_distance", ov_b10_model_camera_distance, NULL, 88},
+    {0x80029258u, "b10_floor_direction", ov_b10_floor_direction, NULL, 20},
+    {0x80032A10u, "b10_shape_push_out", ov_b10_shape_push_out, NULL, 186},
+    {0x800332ACu, "b10_shape_push_add", ov_b10_shape_push_add, NULL, 218},
+    {0x80033390u, "b10_zone_push_apply", ov_b10_zone_push_apply, NULL, 109},
+    {0x8008DEF0u, "b10_racer_heading_vector", ov_b10_racer_heading_vector, g_guard_b10_racer_heading_vector, 317},
+    {0x800B89D0u, "b10_racer_object_pushes", ov_b10_racer_object_pushes, g_guard_b10_racer_object_pushes, 205},
+    {0x800932D4u, "b10_racer_surface_grip", ov_b10_racer_surface_grip, g_guard_b10_racer_surface_grip, 108},
+    {0x8008E050u, "b10_ai_steer_to_target", ov_b10_ai_steer_to_target, g_guard_b10_ai_steer_to_target, 164}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

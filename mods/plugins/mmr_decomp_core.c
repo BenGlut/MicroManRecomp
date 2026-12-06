@@ -2680,3 +2680,912 @@ uint32_t mmr_motion_blur_draw(const MmrGuest* g)
     } while ((int32_t)y < (int32_t)h);
     return 0u;
 }
+
+/* ---- Batch 10: square root, vector lengths, atan2, racer distances, shape pushes, heading / grip / AI steering ----------
+ * The original Sqrt (0x80019D20) is the only code that touches the GTE here: `mtc2 a0,$30` always runs, and the
+ * hardware derives LZCR (register 31) from LZCS (register 30). Every function that calls Sqrt leaves the last argument it
+ * passed in those two registers (psxrecomp runtime/src/gte.cpp: LZCR = count of leading bits equal to bit 31, 32 for 0 and
+ * for -1). The C collects that last value in a `Gte` and hands it to MmrGuest.gte_set ONLY when it handles the call, so a
+ * decline leaves the registers alone. The tables the originals read (square root, atan, jump tables) are read from guest
+ * memory at run time. FixMul is inline: a function whose first FixMul argument is data declines when it is 6021 (gravity mod),
+ * a FixDiv with a zero divisor declines (undefined on hardware). Stack locals of the originals are C locals. */
+
+#define MMR_SQRT_TABLE   0x80068BB0u     /* s16, 192 entries: sqrt mantissa */
+#define MMR_ATAN_TABLE   0x80068D44u     /* s16: angle of a ratio in 4.10 */
+#define MMR_LAP_LENGTH   0x80065358u     /* word: progress per lap */
+#define MMR_CAMERA_POS   0x800702D4u     /* 3 words: camera position */
+#define MMR_FLOOR_REMAP_PTR 0x800652B0u  /* pointer to the 64-byte remap blocks */
+#define MMR_FLOOR_REMAP_CNT 0x800652B4u  /* u16 count of blocks */
+#define MMR_FLOOR_DIR_TABLE 0x800652B8u  /* 16-byte rows indexed by (flags >> 2) & 7 */
+#define MMR_SHAPE_JUMP_TABLE 0x80063CACu /* 12 words: code address of each shape kind */
+#define MMR_OBJECT_LIST  0x80064F5Cu     /* head of the moving objects */
+#define MMR_AI_WOBBLE_TABLE 0x800851E8u  /* GAME.BIN: 8 words, code address of each wobble value */
+
+typedef struct { uint32_t lzcs; int set; } Gte;
+
+uint32_t mmr_gte_lzcr(uint32_t lzcs)
+{
+    uint32_t bits = (lzcs & 0x80000000u) ? ~lzcs : lzcs, n = 0u;
+    if (bits == 0u)
+        return 32u;
+    while ((bits & 0x80000000u) == 0u) {
+        bits <<= 1;
+        ++n;
+    }
+    return n;
+}
+
+static void gte_flush(const MmrGuest* g, const Gte* gt)
+{
+    if (gt->set && g->gte_set)
+        g->gte_set(gt->lzcs, mmr_gte_lzcr(gt->lzcs));
+}
+
+static int fixmul_ok(uint32_t first)
+{
+    return first != MMR_GRAVITY_ARG;
+}
+
+/* 0x80019D20 Sqrt(a): mtc2 a0,$30; a == 0 returns 0; else lzcr = mfc2 $31, t2 = lzcr & ~1, shift the argument so its top bit
+ * sits at bit 7 (even shifts only: srav / sllv by |t2 - 24|), table index (that - 64) * 2 (the shifted value is in -256..255
+ * for every a: the `addi` cannot overflow), s16 mantissa, shifted by (19 - t2) >> 1 (left, or logically right when negative). */
+static uint32_t sqrt_calc(const MmrGuest* g, Gte* gt, uint32_t a)
+{
+    uint32_t t2, t4, t5;
+    int32_t t1, t3;
+    gt->lzcs = a;
+    gt->set = 1;
+    if (a == 0u)
+        return 0u;
+    t2 = mmr_gte_lzcr(a) & 0xFFFEu;
+    t1 = (int32_t)(0x13u - t2) >> 1;
+    t3 = (int32_t)t2 - 24;
+    if (t3 >= 0)
+        t4 = a << ((uint32_t)t3 & 31u);
+    else
+        t4 = (uint32_t)((int32_t)a >> ((24u - t2) & 31u));
+    t4 = (t4 - 64u) << 1;
+    t5 = sext16(g->read_half(MMR_SQRT_TABLE + t4));
+    if (t1 < 0)
+        return t5 >> ((0u - (uint32_t)t1) & 31u);
+    return t5 << ((uint32_t)t1 & 31u);
+}
+
+uint32_t mmr_sqrt(const MmrGuest* g, uint32_t a)
+{
+    Gte gt;
+    uint32_t r;
+    gt.set = 0;
+    r = sqrt_calc(g, &gt, a);
+    gte_flush(g, &gt);
+    return r;
+}
+
+/* VecLengthSq of a local vector, then Sqrt: the body of 0x8001A78C VecLength. */
+static uint32_t vec3_len(const MmrGuest* g, Gte* gt, const uint32_t v[3])
+{
+    return sqrt_calc(g, gt, fx12(v[0], v[0]) + fx12(v[1], v[1]) + fx12(v[2], v[2]));
+}
+
+/* 0x8001A78C VecLength: VecLengthSq (0x8001A71C), then Sqrt. */
+uint32_t mmr_vec_length(const MmrGuest* g, uint32_t v)
+{
+    Gte gt;
+    uint32_t w[3], r;
+    gt.set = 0;
+    w[0] = g->read_word(v);
+    w[1] = g->read_word(v + 4u);
+    w[2] = g->read_word(v + 8u);
+    r = vec3_len(g, &gt, w);
+    gte_flush(g, &gt);
+    return r;
+}
+
+/* 0x8001A44C VecLengthXY: Sqrt(x*x>>12 + y*y>>12) (z is not read). */
+uint32_t mmr_vec_length_xy(const MmrGuest* g, uint32_t v)
+{
+    Gte gt;
+    uint32_t x = g->read_word(v), y = g->read_word(v + 4u), r;
+    gt.set = 0;
+    r = sqrt_calc(g, &gt, fx12(x, x) + fx12(y, y));
+    gte_flush(g, &gt);
+    return r;
+}
+
+/* Signed divide of the original's `div`: 0 where it ends in a `break` (zero divisor, INT_MIN / -1). */
+static int sdiv_checked(uint32_t a, uint32_t b, uint32_t* q)
+{
+    if (b == 0u || (b == 0xFFFFFFFFu && a == 0x80000000u))
+        return 0;
+    *q = (uint32_t)((int32_t)a / (int32_t)b);
+    return 1;
+}
+
+/* 0x80049EC8 Atan2(x = a0, y = a1): signs folded into a2 (y) / a3 (x) and the arguments made positive (INT_MIN stays negative);
+ * both 0 returns 0; else the smaller over the larger (4.10 ratio: the dividend << 10, or the divisor >> 10 and the dividend as is
+ * when it has bits in 0x7FE00000) indexes the s16 table at 0x80068D44: x < y gives the table value, else 1024 - value; y < 0
+ * gives 2048 - that; x < 0 negates it. Each `div` is followed by the original's break checks: declined. */
+int mmr_atan2(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t* out)
+{
+    uint32_t a0 = x, a1 = y, a2 = 0u, a3 = 0u, num, den, q, v1;
+    if ((int32_t)a1 < 0) {
+        a2 = 1u;
+        a1 = 0u - a1;
+    }
+    if ((int32_t)a0 < 0) {
+        a3 = 1u;
+        a0 = 0u - a0;
+    }
+    if (a1 == 0u && a0 == 0u) {
+        *out = 0u;
+        return 1;
+    }
+    if ((int32_t)a0 < (int32_t)a1) {
+        if ((a0 & 0x7FE00000u) == 0u) {
+            num = a0 << 10;
+            den = a1;
+        } else {
+            num = a0;
+            den = (uint32_t)((int32_t)a1 >> 10);
+        }
+        if (!sdiv_checked(num, den, &q))
+            return 0;
+        v1 = sext16(g->read_half(MMR_ATAN_TABLE + (q << 1)));
+    } else {
+        if ((a1 & 0x7FE00000u) == 0u) {
+            num = a1 << 10;
+            den = a0;
+        } else {
+            num = a1;
+            den = (uint32_t)((int32_t)a0 >> 10);
+        }
+        if (!sdiv_checked(num, den, &q))
+            return 0;
+        v1 = 1024u - sext16(g->read_half(MMR_ATAN_TABLE + (q << 1)));
+    }
+    if (a2 != 0u)
+        v1 = 2048u - v1;
+    if (a3 != 0u)
+        v1 = 0u - v1;
+    *out = v1;
+    return 1;
+}
+
+/* 0x8002958C NodeTrackDistance(node, pos): no node: the lap length (word 0x80065358). Else the vector (s16 node x / y / z) -
+ * pos (words) goes through VecLength; v1 = word node+12 - length, wrapped into 0..lap (the lap length is read again for the
+ * wrap): negative + lap, else - lap when not below it (signed). */
+uint32_t mmr_node_track_distance(const MmrGuest* g, uint32_t node, uint32_t pos)
+{
+    Gte gt;
+    uint32_t d[3], v1, lap;
+    if (node == 0u)
+        return g->read_word(MMR_LAP_LENGTH);
+    gt.set = 0;
+    d[0] = sext16(g->read_half(node)) - g->read_word(pos);
+    d[1] = sext16(g->read_half(node + 2u)) - g->read_word(pos + 4u);
+    d[2] = sext16(g->read_half(node + 4u)) - g->read_word(pos + 8u);
+    v1 = g->read_word(node + 12u) - vec3_len(g, &gt, d);
+    if ((int32_t)v1 >= 0) {
+        lap = g->read_word(MMR_LAP_LENGTH);
+        if (!((int32_t)v1 < (int32_t)lap))
+            v1 -= lap;
+    } else {
+        v1 += g->read_word(MMR_LAP_LENGTH);
+    }
+    gte_flush(g, &gt);
+    return v1;
+}
+
+static uint32_t racer_count(const MmrGuest* g)
+{
+    return (g->read_word(MMR_RACE_FLAGS) >> 9) & 0xFu;
+}
+
+/* The distance from `own` to the racer `other`: VecLength of (other +0x190 / +0x194 / +0x198) - own. */
+static uint32_t racer_distance(const MmrGuest* g, Gte* gt, const uint32_t own[3], uint32_t other)
+{
+    uint32_t d[3];
+    d[0] = g->read_word(other + 0x190u) - own[0];
+    d[1] = g->read_word(other + 0x194u) - own[1];
+    d[2] = g->read_word(other + 0x198u) - own[2];
+    return vec3_len(g, gt, d);
+}
+
+/* 0x80038B38 RacerDistancesUpdate(racer): position +0x190 / +0x194 / +0x198 read once; for each of the n racers of the table
+ * 0x800682C8 (n re-read after each step) that is neither null nor the racer: distance to it, STORED at racer + 0x338 + 4 j
+ * whether or not it is the smallest (the delay slot of the original's compare: the symbol note says "when smaller"), the
+ * smallest unsigned kept. Returns it (0x7FFFFFFF when n is 0 or no other racer). */
+uint32_t mmr_racer_distances_update(const MmrGuest* g, uint32_t racer)
+{
+    Gte gt;
+    uint32_t own[3], best = 0x7FFFFFFFu, j = 0u, other, dist;
+    gt.set = 0;
+    own[0] = g->read_word(racer + 0x190u);
+    own[1] = g->read_word(racer + 0x194u);
+    own[2] = g->read_word(racer + 0x198u);
+    if (racer_count(g) == 0u)
+        return best;
+    do {
+        other = g->read_word(MMR_RACER_TABLE + 4u * j);
+        if (other != 0u && other != racer) {
+            dist = racer_distance(g, &gt, own, other);
+            g->write_word(racer + 0x338u + 4u * j, dist);
+            if (dist < best)
+                best = dist;
+        }
+        ++j;
+    } while ((int32_t)j < (int32_t)racer_count(g));
+    gte_flush(g, &gt);
+    return best;
+}
+
+/* 0x800363EC RacerDistancesAll(): RacerDistancesUpdate for every racer of the table (a null entry skipped), the racer count
+ * re-read at every step; v0 is always 0 (the last loop test). */
+uint32_t mmr_racer_distances_all(const MmrGuest* g)
+{
+    Gte gt;
+    uint32_t i = 0u, j, racer, own[3], other, dist;
+    gt.set = 0;
+    if (racer_count(g) == 0u)
+        return 0u;
+    do {
+        racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (racer != 0u) {
+            own[0] = g->read_word(racer + 0x190u);
+            own[1] = g->read_word(racer + 0x194u);
+            own[2] = g->read_word(racer + 0x198u);
+            if (racer_count(g) != 0u) {
+                j = 0u;
+                do {
+                    other = g->read_word(MMR_RACER_TABLE + 4u * j);
+                    if (other != 0u && other != racer) {
+                        dist = racer_distance(g, &gt, own, other);
+                        g->write_word(racer + 0x338u + 4u * j, dist);
+                    }
+                    ++j;
+                } while ((int32_t)j < (int32_t)racer_count(g));
+            }
+        }
+        ++i;
+    } while ((int32_t)i < (int32_t)racer_count(g));
+    gte_flush(g, &gt);
+    return 0u;
+}
+
+/* 0x800233CC ModelCameraDistance(vec): VecLength of vec - the camera position (words 0x800702D4 / D8 / DC). */
+uint32_t mmr_model_camera_distance(const MmrGuest* g, uint32_t vec)
+{
+    Gte gt;
+    uint32_t d[3], r, k;
+    gt.set = 0;
+    for (k = 0u; k < 3u; ++k)
+        d[k] = g->read_word(vec + 4u * k) - g->read_word(MMR_CAMERA_POS + 4u * k);
+    r = vec3_len(g, &gt, d);
+    gte_flush(g, &gt);
+    return r;
+}
+
+/* 0x80029258 FloorDirection(cell, sub, dir): no cell: the s16 of `dir`. Else byte 0 >> 2 & 7 selects a 16-byte row; byte 1 under
+ * 16 is the direction code itself, from 16 up it indexes the block list (pointer 0x800652B0, u16 count 0x800652B4; the block
+ * is used when the index is below the count, 64 bytes each) and the byte `sub & 0xFF` of it goes through the row table at
+ * 0x800652B8. Result = (2048 - (code << 8)) & 0xF00. A missing block list is a `break`: declined. */
+int mmr_floor_direction(const MmrGuest* g, uint32_t cell, uint32_t sub, uint32_t dir, uint32_t* out)
+{
+    uint32_t b1, row, code, blocks, idx;
+    if (cell == 0u) {
+        *out = (uint32_t)((int32_t)(dir << 16) >> 16);
+        return 1;
+    }
+    row = (g->read_byte(cell) >> 2) & 7u;
+    b1 = g->read_byte(cell + 1u);
+    if (b1 < 16u) {
+        code = b1;
+    } else {
+        blocks = g->read_word(MMR_FLOOR_REMAP_PTR);
+        if (blocks == 0u)
+            return 0;
+        idx = (b1 - 16u) & 0xFFFFu;
+        if (idx < g->read_half(MMR_FLOOR_REMAP_CNT))
+            blocks += idx << 6;
+        code = g->read_byte(blocks + (sub & 0xFFu));
+        code = g->read_byte(MMR_FLOOR_DIR_TABLE + code + (row << 4));
+    }
+    *out = (2048u - (code << 8)) & 0xF00u;
+    return 1;
+}
+
+/* ---- the shape push (EXE 0x80032A10 and the two callers that feed it) ---- */
+
+/* VecDiv on locals: out = in * (0x01000000 / d) >> 12; 0 (declined) for d == 0. out may be in. */
+static int vec_div3(const uint32_t in[3], uint32_t d, uint32_t out[3])
+{
+    uint32_t q, a, b, c;
+    if (d == 0u)
+        return 0;
+    q = (uint32_t)((int32_t)0x01000000 / (int32_t)d);
+    a = fx12(in[0], q);
+    b = fx12(in[1], q);
+    c = fx12(in[2], q);
+    out[0] = a;
+    out[1] = b;
+    out[2] = c;
+    return 1;
+}
+
+/* EXE 0x80049C04 (a vector length that survives large components): all components within +-409600: when they are also within
+ * +-2048 the vector is scaled up by 128 before VecLength (result / 128, rounded towards zero); otherwise VecLength as is. A
+ * component outside +-409600: the vector divided by 512 (towards zero), VecLength, the result * 512. */
+static uint32_t vec_len_big(const MmrGuest* g, Gte* gt, const uint32_t v[3])
+{
+    uint32_t w[3], r, i;
+    if (0xC8000u < v[0] + 0x64000u || (int32_t)v[1] > 409600 || (int32_t)v[1] < -409600 ||
+        (int32_t)v[2] > 409600 || (int32_t)v[2] < -409600) {
+        for (i = 0u; i < 3u; ++i)
+            w[i] = (uint32_t)((int32_t)v[i] / 512);
+        return vec3_len(g, gt, w) << 9;
+    }
+    if (v[0] + 2048u < 4097u && (int32_t)v[1] < 2049 && (int32_t)v[1] >= -2048 && (int32_t)v[2] < 2049 &&
+        (int32_t)v[2] >= -2048) {
+        for (i = 0u; i < 3u; ++i)
+            w[i] = v[i] << 7;
+        r = vec3_len(g, gt, w);
+        return (uint32_t)(((int32_t)r >= 0 ? (int32_t)r : (int32_t)(r + 127u)) >> 7);
+    }
+    return vec3_len(g, gt, v);
+}
+
+/* EXE 0x80049D54 (normalise): the same three cases, then VecDiv(out, the (scaled) vector, its length). Declined for a zero length. */
+static int vec_normalize(const MmrGuest* g, Gte* gt, uint32_t out[3], const uint32_t v[3])
+{
+    uint32_t w[3], i, len;
+    const uint32_t* in = v;
+    if (0xC8000u < v[0] + 0x64000u || (int32_t)v[1] > 409600 || (int32_t)v[1] < -409600 ||
+        (int32_t)v[2] > 409600 || (int32_t)v[2] < -409600) {
+        for (i = 0u; i < 3u; ++i)
+            w[i] = (uint32_t)((int32_t)v[i] / 512);
+        in = w;
+    } else if (v[0] + 2048u < 4097u && (int32_t)v[1] < 2049 && (int32_t)v[1] >= -2048 && (int32_t)v[2] < 2049 &&
+               (int32_t)v[2] >= -2048) {
+        for (i = 0u; i < 3u; ++i)
+            w[i] = v[i] << 7;
+        in = w;
+    }
+    len = vec3_len(g, gt, in);
+    return vec_div3(in, len, out);
+}
+
+static void push_diff(const MmrGuest* g, uint32_t shape, const uint32_t pos[3], uint32_t d[3])
+{
+    d[0] = pos[0] - g->read_word(shape + 4u);
+    d[1] = pos[1] - g->read_word(shape + 8u);
+    d[2] = pos[2] - g->read_word(shape + 12u);
+}
+
+/* The ending of most kinds (0x8003300C): normalise the offset, scale it by the strength: out = n * s >> 12; the push is 1. */
+static int push_tail(const MmrGuest* g, Gte* gt, const uint32_t d[3], uint32_t s, uint32_t out[3], uint32_t* pushed)
+{
+    uint32_t n[3];
+    if (!vec_normalize(g, gt, n, d))
+        return 0;
+    out[0] = fx12(n[0], s);
+    out[1] = fx12(n[1], s);
+    out[2] = fx12(n[2], s);
+    *pushed = 1u;
+    return 1;
+}
+
+/* 0x80032FE0: strength = FixMul(word shape+28, FixDiv(FixDiv(a0, a1), div)). */
+static int push_strength(const MmrGuest* g, uint32_t shape, uint32_t a0, uint32_t a1, uint32_t div, uint32_t* s)
+{
+    uint32_t q, a = g->read_word(shape + 28u);
+    if (!mmr_fix_div(a0, a1, &q) || !mmr_fix_div(q, div, &q) || !fixmul_ok(a))
+        return 0;
+    *s = fixmul(a, q);
+    return 1;
+}
+
+/* EXE 0x80032A10 ShapePushOut(shape, pos, div, out) on local position / output: byte 0 of the shape selects the code through
+ * the jump table 0x80063CAC (12 words, read here; every target other than the ones listed is declined, so is a kind of 12 or
+ * more: the original breaks). *pushed is the original's v0 (0 / 1). Nothing outside `out` is produced, and the GTE state is
+ * left in `gt` for the caller to flush; returns 0 (declined) for what the header says. Targets:
+ *   0x80033034 no push (kinds 1, 3, 4)       0x80032A6C kind 2: the vector at +16 / div (matrix form: GTE, declined)
+ *   0x80032B24 kind 0 sphere                 0x80032B0C kind 9: the same above the centre only
+ *   0x80032BB4 kind 5 inner / outer falloff  0x80032E7C kind 6 height-band ring (pulls)
+ *   0x80032D08 kind 7 growing                0x80032F64 kind 8 vertical cylinder
+ *   0x80032D64 kind 10 falloff               0x80032DF4 kind 11 interpolated strength */
+static int shape_push_out_calc(const MmrGuest* g, Gte* gt, uint32_t shape, const uint32_t pos[3], uint32_t div,
+                               uint32_t out[3], uint32_t* pushed)
+{
+    uint32_t kind = g->read_byte(shape), target, d[3], a2, a1, v1, s, q, in[3];
+    *pushed = 0u;
+    if (kind >= 12u)
+        return 0;                                      /* break */
+    target = g->read_word(MMR_SHAPE_JUMP_TABLE + 4u * kind);
+    switch (target) {
+    case 0x80033034u:
+        return 1;
+    case 0x80032A6Cu:                                  /* kind 2 */
+        if ((g->read_word(shape) & 0x1800u) == 0x1800u && g->read_word(shape + 0x2Cu) != 0u)
+            return 0;                                  /* the matrix transform: GTE, the original runs */
+        in[0] = g->read_word(shape + 16u);
+        in[1] = g->read_word(shape + 20u);
+        in[2] = g->read_word(shape + 24u);
+        if (!vec_div3(in, div, out))
+            return 0;
+        *pushed = 1u;
+        return 1;
+    case 0x80032B0Cu:                                  /* kind 9: below the centre no push, else as kind 0 */
+        if ((int32_t)g->read_word(shape + 12u) < (int32_t)pos[2])
+            return 1;
+        /* fall through */
+    case 0x80032B24u:                                  /* kind 0 */
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        a1 = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)a1 < (int32_t)a2)
+            return 1;
+        if (!push_strength(g, shape, a1 - a2, a1, div, &s))
+            return 0;
+        return push_tail(g, gt, d, s, out, pushed);
+    case 0x80032BB4u: {                                /* kind 5 */
+        uint32_t outer, inner, span, d1;
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        outer = sext16(g->read_half(shape + 0x26u));
+        inner = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)inner < (int32_t)outer) {
+            if (!((int32_t)inner < (int32_t)a2)) {      /* inside the inner radius: FixDiv(+28, div), at most 1228 */
+                if (!mmr_fix_div(g->read_word(shape + 28u), div, &s))
+                    return 0;
+                if (!((int32_t)s < 1228))
+                    s = 1228u;
+                return push_tail(g, gt, d, s, out, pushed);
+            }
+            if ((int32_t)outer < (int32_t)a2)
+                return 1;
+            d1 = outer - a2;                            /* between the radii: ((outer - dist)^2 / (outer - inner)^2) */
+            span = outer - inner;
+            if (!fixmul_ok(d1))
+                return 0;
+            s = fixmul(d1, d1);
+            if (!fixmul_ok(span))
+                return 0;
+            if (!mmr_fix_div(s, fixmul(span, span), &q) || !mmr_fix_div(q, div, &q) ||
+                !fixmul_ok(g->read_word(shape + 28u)))
+                return 0;
+            s = fixmul(g->read_word(shape + 28u), q);
+        } else {
+            if ((int32_t)inner < (int32_t)a2)
+                return 1;
+            d1 = inner - a2;                            /* inner not below outer: ((inner - dist)^2 / inner^2) */
+            if (!fixmul_ok(d1))
+                return 0;
+            s = fixmul(d1, d1);
+            if (!fixmul_ok(inner))
+                return 0;
+            if (!mmr_fix_div(s, fixmul(inner, inner), &q) || !mmr_fix_div(q, div, &q) ||
+                !fixmul_ok(g->read_word(shape + 28u)))
+                return 0;
+            s = fixmul(g->read_word(shape + 28u), q);
+        }
+        if (!((int32_t)s < 1228))
+            s = 1228u;
+        return push_tail(g, gt, d, s, out, pushed);
+    }
+    case 0x80032D08u:                                  /* kind 7 */
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        a1 = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)a1 < (int32_t)a2)
+            return 1;
+        if (!push_strength(g, shape, a2, a1, div, &s))
+            return 0;
+        return push_tail(g, gt, d, s, out, pushed);
+    case 0x80032F64u:                                  /* kind 8: vertical cylinder, z of the offset dropped */
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        a1 = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)a1 < (int32_t)a2)
+            return 1;
+        if (!(d[2] + 203u < 407u))
+            return 1;
+        d[2] = 0u;
+        if (!push_strength(g, shape, a2, a1, div, &s))
+            return 0;
+        return push_tail(g, gt, d, s, out, pushed);
+    case 0x80032D64u: {                                /* kind 10 */
+        uint32_t outer;
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        v1 = sext16(g->read_half(shape + 0x24u));
+        if (!((int32_t)v1 < (int32_t)a2)) {
+            if (!mmr_fix_div(g->read_word(shape + 28u), div, &s))
+                return 0;
+            return push_tail(g, gt, d, s, out, pushed);
+        }
+        outer = sext16(g->read_half(shape + 0x26u));
+        if ((int32_t)outer < (int32_t)a2 || !((int32_t)v1 < (int32_t)outer))
+            return 1;
+        if (!push_strength(g, shape, outer - a2, outer - v1, div, &s))
+            return 0;
+        return push_tail(g, gt, d, s, out, pushed);
+    }
+    case 0x80032DF4u: {                                /* kind 11 */
+        uint32_t a, b;
+        push_diff(g, shape, pos, d);
+        a2 = vec_len_big(g, gt, d);
+        v1 = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)v1 < (int32_t)a2)
+            return 1;
+        a = g->read_word(shape + 28u);
+        b = g->read_word(shape + 32u) - a;
+        if (!fixmul_ok(b))
+            return 0;
+        if (!mmr_fix_div(fixmul(b, a2), v1, &q) || !mmr_fix_div(a + q, div, &s))
+            return 0;
+        return push_tail(g, gt, d, s, out, pushed);
+    }
+    case 0x80032E7Cu: {                                /* kind 6 */
+        uint32_t dx, dy, dz, outer, inner, hd, sq;
+        dx = pos[0] - g->read_word(shape + 4u);
+        dy = pos[1] - g->read_word(shape + 8u);
+        dz = pos[2] - g->read_word(shape + 12u);
+        if ((int32_t)dz > 0 || (int32_t)dz < (int32_t)sext16(g->read_half(shape + 0x28u)))
+            return 1;
+        if (!fixmul_ok(dx))
+            return 0;
+        sq = fixmul(dx, dx);
+        if (!fixmul_ok(dy))
+            return 0;
+        hd = sqrt_calc(g, gt, sq + fixmul(dy, dy));
+        outer = sext16(g->read_half(shape + 0x26u));
+        inner = sext16(g->read_half(shape + 0x24u));
+        if ((int32_t)outer < (int32_t)hd || (int32_t)hd < (int32_t)inner)
+            return 1;
+        if (!mmr_fix_div(outer - hd, outer - inner, &q) || !mmr_fix_div(q, div, &q) ||
+            !fixmul_ok(0u - g->read_word(shape + 28u)))
+            return 0;
+        s = fixmul(0u - g->read_word(shape + 28u), q);
+        d[0] = dx;
+        d[1] = dy;
+        d[2] = dz;
+        return push_tail(g, gt, d, s, out, pushed);
+    }
+    default:
+        return 0;                                      /* a jump-table target the original has no code for */
+    }
+}
+
+/* ShapePushOut as a function of guest memory: the position is read first (nothing is written before the push), `out` gets
+ * three words when there is a push. */
+int mmr_shape_push_out(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t div, uint32_t out, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t p[3], o[3], pushed;
+    gt.set = 0;
+    p[0] = g->read_word(pos);
+    p[1] = g->read_word(pos + 4u);
+    p[2] = g->read_word(pos + 8u);
+    if (!shape_push_out_calc(g, &gt, shape, p, div, o, &pushed))
+        return 0;
+    if (pushed) {
+        g->write_word(out, o[0]);
+        g->write_word(out + 4u, o[1]);
+        g->write_word(out + 8u, o[2]);
+    }
+    gte_flush(g, &gt);
+    *v0 = pushed;
+    return 1;
+}
+
+/* 0x800332AC on locals: ShapePushOut into a temporary, added to acc when it pushes; *v0 = the new acc[2] then, else 0. */
+static int shape_push_add_calc(const MmrGuest* g, Gte* gt, uint32_t shape, const uint32_t pos[3], uint32_t acc[3],
+                               uint32_t radius, uint32_t* v0)
+{
+    uint32_t o[3], pushed;
+    if (!shape_push_out_calc(g, gt, shape, pos, radius, o, &pushed))
+        return 0;
+    *v0 = 0u;
+    if (pushed) {
+        acc[0] += o[0];
+        acc[1] += o[1];
+        acc[2] += o[2];
+        *v0 = acc[2];
+    }
+    return 1;
+}
+
+/* 0x800332AC ShapePushAdd(shape, pos, acc, radius): the three words of acc (a guest vector) += the push. v0 = the last sum, 0 without a push. */
+int mmr_shape_push_add(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t acc, uint32_t radius, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t p[3], o[3], pushed;
+    gt.set = 0;
+    p[0] = g->read_word(pos);
+    p[1] = g->read_word(pos + 4u);
+    p[2] = g->read_word(pos + 8u);
+    if (!shape_push_out_calc(g, &gt, shape, p, radius, o, &pushed))
+        return 0;
+    *v0 = 0u;
+    if (pushed) {
+        g->write_word(acc, g->read_word(acc) + o[0]);
+        g->write_word(acc + 4u, g->read_word(acc + 4u) + o[1]);
+        *v0 = g->read_word(acc + 8u) + o[2];
+        g->write_word(acc + 8u, *v0);
+    }
+    gte_flush(g, &gt);
+    return 1;
+}
+
+/* The racer's push words +0x108 / +0x10C / +0x110 in units (divided by 32, towards zero), and back (times 32). */
+static void racer_push_unpack(const MmrGuest* g, uint32_t racer, uint32_t acc[3])
+{
+    uint32_t k;
+    for (k = 0u; k < 3u; ++k)
+        acc[k] = (uint32_t)((int32_t)g->read_word(racer + 0x108u + 4u * k) / 32);
+}
+
+static void racer_sphere(const MmrGuest* g, uint32_t racer, uint32_t pos[3])
+{
+    pos[0] = g->read_word(racer + 0x190u);
+    pos[1] = g->read_word(racer + 0x194u);
+    pos[2] = g->read_word(racer + 0x198u);
+}
+
+/* 0x80033390 ZonePushApply(zone, racer): skipped (v0 = 1) when bit (u16 racer+0x336 & 31) of the u16 zone+2 is set; v0 = 0
+ * when racer +0x31C bit 22 is clear, or when the zone word has 0x2000 and bit 20 is clear. Else the racer's push words
+ * (/ 32) take ShapePushAdd(zone, sphere +0x190, radius +0x138) and go back * 32; v0 = the stored +0x110. */
+int mmr_zone_push_apply(const MmrGuest* g, uint32_t zone, uint32_t racer, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t acc[3], pos[3], flags, unused, k;
+    gt.set = 0;
+    if (((g->read_half(zone + 2u) >> (g->read_half(racer + 0x336u) & 31u)) & 1u) != 0u) {
+        *v0 = 1u;
+        return 1;
+    }
+    flags = g->read_word(racer + 0x31Cu);
+    if (((flags >> 22) & 1u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    if ((g->read_word(zone) & 0x2000u) != 0u && ((flags >> 20) & 1u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    racer_push_unpack(g, racer, acc);
+    racer_sphere(g, racer, pos);
+    if (!shape_push_add_calc(g, &gt, zone, pos, acc, g->read_word(racer + 0x138u), &unused))
+        return 0;
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x108u + 4u * k, acc[k] << 5);
+    gte_flush(g, &gt);
+    *v0 = acc[2] << 5;
+    return 1;
+}
+
+/* GAME.BIN 0x800B89D0 RacerObjectPushes(racer): the list at [0x80064F5C] (next pointer at +0); each object whose word +8 is 22
+ * pushes the racer: ZonePushApply's body with the shape at object + 0x4C. v0 = 0x80060000 for an empty list, else 22 after an
+ * object of another type, else the last stored +0x110. A decline in a later object undoes the earlier objects' stores. */
+int mmr_racer_object_pushes(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t obj = g->read_word(MMR_OBJECT_LIST), acc[3], pos[3], unused, k, v = 22u, saved[3];
+    if (obj == 0u) {
+        *v0 = 0x80060000u;
+        return 1;
+    }
+    gt.set = 0;
+    for (k = 0u; k < 3u; ++k)
+        saved[k] = g->read_word(racer + 0x108u + 4u * k);
+    do {
+        v = 22u;
+        if (g->read_word(obj + 8u) == 22u) {
+            racer_push_unpack(g, racer, acc);
+            racer_sphere(g, racer, pos);
+            if (!shape_push_add_calc(g, &gt, obj + 0x4Cu, pos, acc, g->read_word(racer + 0x138u), &unused)) {
+                for (k = 0u; k < 3u; ++k)
+                    g->write_word(racer + 0x108u + 4u * k, saved[k]);
+                return 0;
+            }
+            for (k = 0u; k < 3u; ++k)
+                g->write_word(racer + 0x108u + 4u * k, acc[k] << 5);
+            v = acc[2] << 5;
+        }
+        obj = g->read_word(obj);
+    } while (obj != 0u);
+    gte_flush(g, &gt);
+    *v0 = v;
+    return 1;
+}
+
+/* GAME.BIN 0x8008DEF0 RacerHeadingVector(racer): the surface up vector (words +0x200 when racer +0x31C bit 3 is set, else the
+ * s16 +0x12 / +0x14 / +0x16 of the model [+0x2E4]) crossed with (sin, cos, 0) of the heading u16 +0x13E (table 0x80017CC0, 4096 per
+ * turn), normalised (VecLength, VecDiv: a zero length is declined), crossed with up again, and scaled by the speed word +0x120
+ * (x 4 / 3 for locomotion 8 at +0x17C, by the compiler's multiply-by-reciprocal) into +0x1E0..+0x1E8. v0 = the scale. */
+int mmr_racer_heading_vector(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t up[3], h[3], c[3], model = g->read_word(racer + 0x2E4u), ang, len, s, x, k, hi;
+    gt.set = 0;
+    if ((g->read_word(racer + 0x31Cu) >> 3) & 1u) {
+        up[0] = g->read_word(racer + 0x200u);
+        up[1] = g->read_word(racer + 0x204u);
+        up[2] = g->read_word(racer + 0x208u);
+    } else {
+        up[0] = sext16(g->read_half(model + 0x12u));
+        up[1] = sext16(g->read_half(model + 0x14u));
+        up[2] = sext16(g->read_half(model + 0x16u));
+    }
+    ang = g->read_half(racer + 0x13Eu);
+    h[0] = sext16(g->read_half(MMR_SIN_TABLE + ((ang & 0xFFFu) << 1)));
+    h[1] = sext16(g->read_half(MMR_SIN_TABLE + (((ang + 1024u) & 0xFFFu) << 1)));
+    h[2] = 0u;
+    c[0] = fx12(up[1], h[2]) - fx12(up[2], h[1]);
+    c[1] = fx12(up[2], h[0]) - fx12(up[0], h[2]);
+    c[2] = fx12(up[0], h[1]) - fx12(up[1], h[0]);
+    len = vec3_len(g, &gt, c);
+    if (!vec_div3(c, len, c))
+        return 0;
+    h[0] = fx12(c[1], up[2]) - fx12(c[2], up[1]);
+    h[1] = fx12(c[2], up[0]) - fx12(c[0], up[2]);
+    h[2] = fx12(c[0], up[1]) - fx12(c[1], up[0]);
+    s = g->read_word(racer + 0x120u);
+    if (g->read_word(racer + 0x17Cu) == 8u) {
+        x = s << 2;
+        hi = (uint32_t)(((int64_t)(int32_t)x * (int64_t)0x55555556) >> 32);
+        s = hi - (uint32_t)((int32_t)x >> 31);
+    }
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x1E0u + 4u * k, fx12(h[k], s));
+    gte_flush(g, &gt);
+    *v0 = s;
+    return 1;
+}
+
+/* GAME.BIN 0x800932D4 RacerSurfaceGrip(racer): clock 1 now; the material record of byte +0x375 (MaterialGet, 0 = none):
+ *  - byte 6 under 255: s = (byte 6 of the remembered material (+0x377, when +0x320 bit 9 and it exists) else of this record)
+ *    << 12 >> 7; +0x128 = FixMul(+0x12C, s), +0x144 = FixMul(+0x148, s);
+ *  - byte 7 under 255: +0x114 = FixMul(+0x11C, (256 - byte 7) << 12 >> 7);
+ *  - byte 15 under 255 and +0x31C bit 3: +0x400 = now + 3000, +0x320 |= 0x200, byte +0x377 = byte +0x375.
+ * Then a remembered material (+0x320 bit 9) older than +0x400 (signed, against now) is forgotten (bit cleared, +0x377 = 0).
+ * v0: 0 (no memory), 0xFFFFFDFF (still remembered) or the new +0x320. The three FixMul first arguments are data: 6021 is declined,
+ * the stores already made are undone. */
+int mmr_racer_surface_grip(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t now = 0u, rec, m, s, a0, a1, f, b7, o128, o144;
+    mmr_clock_now(g, 1u, &now);
+    rec = mmr_material_get(g, g->read_byte(racer + 0x375u));
+    o128 = g->read_word(racer + 0x128u);
+    o144 = g->read_word(racer + 0x144u);
+    if (rec != 0u) {
+        if (g->read_byte(rec + 6u) < 255u) {
+            s = g->read_byte(rec + 6u) << 12;
+            if ((g->read_word(racer + 0x320u) >> 9) & 1u) {
+                m = mmr_material_get(g, g->read_byte(racer + 0x377u));
+                if (m != 0u)
+                    s = g->read_byte(m + 6u) << 12;
+                else
+                    s = g->read_byte(rec + 6u) << 12;
+            }
+            s = (uint32_t)((int32_t)s >> 7);
+            a0 = g->read_word(racer + 0x12Cu);
+            if (!fixmul_ok(a0))
+                return 0;
+            f = fixmul(a0, s);
+            a1 = g->read_word(racer + 0x148u);
+            if (!fixmul_ok(a1))
+                return 0;
+            g->write_word(racer + 0x128u, f);
+            g->write_word(racer + 0x144u, fixmul(a1, s));
+        }
+        if (g->read_byte(rec + 7u) < 255u) {
+            b7 = g->read_byte(rec + 7u);
+            a1 = (uint32_t)((int32_t)((256u - b7) << 12) >> 7);
+            a0 = g->read_word(racer + 0x11Cu);
+            if (!fixmul_ok(a0)) {
+                g->write_word(racer + 0x128u, o128);
+                g->write_word(racer + 0x144u, o144);
+                return 0;
+            }
+            g->write_word(racer + 0x114u, fixmul(a0, a1));
+        }
+        if (g->read_byte(rec + 15u) < 255u && ((g->read_word(racer + 0x31Cu) >> 3) & 1u)) {
+            g->write_word(racer + 0x400u, now + 3000u);
+            f = g->read_word(racer + 0x320u) | 0x200u;
+            a0 = g->read_byte(racer + 0x375u);
+            g->write_word(racer + 0x320u, f);
+            g->write_byte(racer + 0x377u, (uint8_t)a0);
+        }
+    }
+    f = g->read_word(racer + 0x320u);
+    if (((f >> 9) & 1u) == 0u) {
+        *v0 = 0u;
+    } else if (!((int32_t)g->read_word(racer + 0x400u) < (int32_t)now)) {
+        *v0 = 0xFFFFFDFFu;
+    } else {
+        *v0 = f & 0xFFFFFDFFu;
+        g->write_word(racer + 0x320u, *v0);
+        g->write_byte(racer + 0x377u, 0u);
+    }
+    return 1;
+}
+
+/* EXE 0x80062CD0 AngleFold(p, q) (called by AiSteerToTarget; not an override of its own): both u16 angles masked to 12 bits and stored;
+ * p is moved by +-4096 so that it is within 2048 of q. Returns the last v0: p - 4096 (stored) when q + 2048 < s16 p, else
+ * p + 4096 (stored only when p + 2048 < q); p as read after the mask. */
+static uint32_t angle_fold(const MmrGuest* g, uint32_t p, uint32_t q)
+{
+    uint32_t v, a2, a1, v1;
+    v = g->read_half(p) & 0xFFFu;
+    g->write_half(p, (uint16_t)v);
+    v = g->read_half(q) & 0xFFFu;
+    a2 = v;
+    g->write_half(q, (uint16_t)v);
+    a1 = sext16(g->read_half(p));
+    v1 = g->read_half(p);
+    if ((int32_t)(a2 + 2048u) < (int32_t)a1) {
+        v = v1 - 4096u;
+        g->write_half(p, (uint16_t)v);
+        return v;
+    }
+    v = v1 + 4096u;
+    if ((int32_t)(a1 + 2048u) < (int32_t)a2)
+        g->write_half(p, (uint16_t)v);
+    return v;
+}
+
+/* GAME.BIN 0x8008E050 AiSteerToTarget(racer): d = target (+0xE0 / +0xE4) minus the model position (s16 +0x18 / +0x1A of [+0x2E4]);
+ * u16 +0xEC = Atan2(dx, dy); while +0x320 bit 0 (confused): once per 1000 ticks of clock 1 (+0x37C) a wobble from the 8-entry
+ * jump table at 0x800851E8 (682, -682, 512, -512, 341, -341, 170, -170, picked by the clock's low 3 bits) goes to s16 +0x380, and
+ * +0xEC += +0x380 (12 bits). +0xF8 = Sqrt(dx*dx>>12 + dy*dy>>12); then AngleFold(+0xEC, +0x13E) and its result is v0. Declined:
+ * Atan2's break, FixMul first arguments dx / dy of 6021, a wobble target the original has no code for. Every store comes
+ * after the last decline. */
+int mmr_ai_steer_to_target(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t model = g->read_word(racer + 0x2E4u), dx, dy, ang, now = 0u, v, target, wobble = 0u, last, w380, dist;
+    int stamp = 0, store380 = 0;
+    gt.set = 0;
+    dx = g->read_word(racer + 0xE0u) - sext16(g->read_half(model + 0x18u));
+    dy = g->read_word(racer + 0xE4u) - sext16(g->read_half(model + 0x1Au));
+    if (!mmr_atan2(g, dx, dy, &ang))
+        return 0;
+    ang &= 0xFFFFu;
+    w380 = g->read_half(racer + 0x380u);
+    last = g->read_word(racer + 0x37Cu);
+    if (g->read_word(racer + 0x320u) & 1u) {
+        mmr_clock_now(g, 1u, &now);
+        if ((int32_t)1000 < (int32_t)(now - last)) {
+            target = g->read_word(MMR_AI_WOBBLE_TABLE + 4u * (now & 7u));
+            switch (target) {
+            case 0x8008E104u: wobble = 682u; break;
+            case 0x8008E10Cu: wobble = 0xFFFFFD56u; break;
+            case 0x8008E114u: wobble = 512u; break;
+            case 0x8008E11Cu: wobble = 0xFFFFFE00u; break;
+            case 0x8008E124u: wobble = 341u; break;
+            case 0x8008E12Cu: wobble = 0xFFFFFEABu; break;
+            case 0x8008E134u: wobble = 170u; break;
+            case 0x8008E13Cu: wobble = 0xFFFFFF56u; break;
+            default: return 0;
+            }
+            stamp = 1;
+            store380 = 1;
+            w380 = wobble & 0xFFFFu;                    /* FixMul(wobble, 4096) = wobble */
+        }
+        ang = (ang + w380) & 0xFFFu;
+    }
+    if (!fixmul_ok(dx) || !fixmul_ok(dy))
+        return 0;
+    dist = sqrt_calc(g, &gt, fixmul(dx, dx) + fixmul(dy, dy));
+    g->write_half(racer + 0xECu, (uint16_t)ang);
+    if (stamp)
+        g->write_word(racer + 0x37Cu, now);
+    if (store380)
+        g->write_half(racer + 0x380u, (uint16_t)w380);
+    g->write_word(racer + 0xF8u, dist);
+    v = angle_fold(g, racer + 0xECu, racer + 0x13Eu);
+    gte_flush(g, &gt);
+    *v0 = v;
+    return 1;
+}

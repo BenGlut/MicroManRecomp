@@ -85,10 +85,10 @@ pc = 0x80029258
 name = "FloorDirection"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "direction angle of a cell / sub-cell (remap 0x800652B8)"
+note = "direction angle of a cell / sub-cell (remap 0x800652B8); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029300
@@ -465,10 +465,10 @@ pc = 0x8008DEF0
 name = "RacerHeadingVector"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed"
+note = "wanted velocity +0x1E0 = heading direction in the floor plane (normal +0x200 or model) x speed; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038F3C
@@ -525,20 +525,20 @@ pc = 0x80019D20
 name = "Sqrt"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "integer square root (GTE leading-zero count + table)"
+note = "integer square root (GTE leading-zero count + table); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002958C
 name = "NodeTrackDistance"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(node, pos) node distance (+12) minus |node - pos|, wrapped to the lap length 0x80065358"
+note = "(node, pos) node distance (+12) minus |node - pos|, wrapped to the lap length 0x80065358; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 [[func]]
 pc = 0x8008EFB0
 name = "RacerTurn"
@@ -594,10 +594,10 @@ pc = 0x8001A78C
 name = "VecLength"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "Sqrt(self dot 0x8001A71C)"
+note = "Sqrt(self dot 0x8001A71C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 [[func]]
 pc = 0x80029910
 name = "RaceTuningLoad"
@@ -626,17 +626,17 @@ subsystem = "race"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "push zones (objects of kind 12, walk 0x80052470 + callback 0x8003282C) add to the force sum P+0"
+note = "push zones (objects of kind 12, walk 0x80052470 + callback 0x8003282C) add to the force sum P+0; stays in MIPS: 0x80052470 is not a plain function but a thin tail into the object walker 0x8004C6A8 (after context words at 0x8007661C) that calls the callback through a pointer"
 
 [[func]]
 pc = 0x800B89D0
 name = "RacerObjectPushes"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut"
+note = "moving objects of type 22 (list [0x80064F5C]) push the racer sphere (radius +0x138) via ShapePushOut; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800334B8
@@ -2486,10 +2486,10 @@ pc = 0x8001A44C
 name = "VecLengthXY"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(v) sqrt(x*x + y*y) in 12-bit fixed point (Sqrt)"
+note = "(v) sqrt(x*x + y*y) in 12-bit fixed point (Sqrt); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A4AC
@@ -4596,10 +4596,10 @@ pc = 0x8008E050
 name = "AiSteerToTarget"
 segment = "GAME.BIN"
 subsystem = "ai"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "wanted heading +0xEC = ratan2 to the target, distance +0xF8, wobble table 0x800851E8 re-rolled every second when confused, then turns heading towards it"
+note = "wanted heading +0xEC = ratan2 to the target, distance +0xF8; when confused, a wobble re-rolled every second from the low 3 bits of clock 1 through the jump table 0x800851E8 (8 cases: +-682, +-512, +-341, +-170), then turns heading towards it (angle fold 0x80062CD0); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008E864
@@ -5249,7 +5249,7 @@ subsystem = "physics"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl)"
+note = "AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl); stays in MIPS: its FixMul(6021, ...) is the gravity mod's hook (mods/plugins/mmr_tuning.c)"
 
 [[func]]
 pc = 0x80093DF0
@@ -5896,10 +5896,10 @@ pc = 0x80049EC8
 name = "Atan2"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "table atan2, 4096 per turn: angle from the +a1 axis toward +a0 (a0 = x, a1 = y); 0 for (0, +y), 1024 for (+x, 0), 2048 for (0, -y)"
+note = "table atan2, 4096 per turn: angle from the +a1 axis toward +a0 (a0 = x, a1 = y); 0 for (0, +y), 1024 for (+x, 0), 2048 for (0, -y); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800228F4
@@ -10506,10 +10506,10 @@ pc = 0x800932D4
 name = "RacerSurfaceGrip"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-frame material effect: grip limit +0x128 = FixMul(+0x12C, rec6<<12>>7), grip +0x144 = FixMul(+0x148, same), speed scale +0x114 = FixMul(+0x11C, (256-rec7)<<12>>7) from the chunk 14 record of +0x375 (255 = leave); a material with particle byte 15 != 255 on a floor grid is remembered 3000 ms (+0x400, +0x377, +0x320 bit 9) and its rec6 keeps applying; called from RacerSurfaceUpdate 0x80093664"
+note = "per-frame material effect: grip limit +0x128 = FixMul(+0x12C, rec6<<12>>7), grip +0x144 = FixMul(+0x148, same), speed scale +0x114 = FixMul(+0x11C, (256-rec7)<<12>>7) from the chunk 14 record of +0x375 (255 = leave); a material with particle byte 15 != 255 on a floor grid is remembered 3000 ms (+0x400, +0x377, +0x320 bit 9) and its rec6 keeps applying; called from RacerSurfaceUpdate 0x80093664; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008E488
@@ -11196,10 +11196,10 @@ pc = 0x800233CC
 name = "ModelCameraDistance"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(vec3) VecLength of the point minus the camera position at 0x800702D4; used for the model LOD in ModelInstanceUpdate"
+note = "(vec3) VecLength of the point minus the camera position at 0x800702D4; used for the model LOD in ModelInstanceUpdate; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023870
@@ -12106,20 +12106,20 @@ pc = 0x800332AC
 name = "ShapePushAdd"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(shape, pos, acc s32[3], radius) ShapePushOut into a temporary vector and adds it to acc when the sphere touches; used by ZonePushVisit, ZonePushApply and RacerObjectPushes 0x800B8A7C"
+note = "(shape, pos, acc s32[3], radius) ShapePushOut into a temporary vector and adds it to acc when the sphere touches; used by ZonePushVisit, ZonePushApply and RacerObjectPushes 0x800B8A7C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80033390
 name = "ZonePushApply"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(zone, racer) applies one push zone: skipped when bit racer[+0x336] of the zone mask +2 is set, when racer +0x31C bit 22 is clear, or (zone flag 0x2000) bit 20 is clear; unpacks the racer zone push +0x108..+0x110 (x32 units), ShapePushAdd with the sphere (+0x190, radius +0x138), repacks; called by RacerZonePushes at 0x80033374"
+note = "(zone, racer) applies one push zone: skipped when bit racer[+0x336] of the zone mask +2 is set, when racer +0x31C bit 22 is clear, or (zone flag 0x2000) bit 20 is clear; unpacks the racer zone push +0x108..+0x110 (x32 units), ShapePushAdd with the sphere (+0x190, radius +0x138), repacks; called by RacerZonePushes at 0x80033374; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80046448
@@ -13176,20 +13176,20 @@ pc = 0x800363EC
 name = "RacerDistancesAll"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() for every racer slot (count = bits 9-12 of 0x80065A10) runs the RacerDistancesUpdate loop on the table 0x800682C8: distance (VecLength of the previous positions +0x190) to each other racer stored at +0x338 + 4 j when smaller than the best seen so far; caller RacerSetPosition"
+note = "() for every racer slot (count = bits 9-12 of 0x80065A10) runs the RacerDistancesUpdate loop on the table 0x800682C8: distance (VecLength of the previous positions +0x190) to each other non-null racer stored at +0x338 + 4 j, no best kept; returns 0; caller RacerSetPosition; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038B38
 name = "RacerDistancesUpdate"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) distance (VecLength of the previous position +0x190 difference) to every other racer of the table 0x800682C8, stored at racer +0x338 + 4 j when smaller than the previous best; returns the smallest; callers RacerUpdate, RacerPlaceAtMarker"
+note = "(racer) distance (VecLength of the previous position +0x190 difference) to every other racer of the table 0x800682C8, stored at racer +0x338 + 4 j for every non-null other racer (the store sits in the delay slot of the compare); returns the smallest; callers RacerUpdate, RacerPlaceAtMarker; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-07 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038C64
@@ -16846,10 +16846,10 @@ pc = 0x80032A10
 name = "ShapePushOut"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(shape, pos*, div, out*) push of a sphere at pos by a shape, kind = byte 0 (jump table 0x80063CAC, 12 kinds); 0 sphere, 5 / 10 inner-outer falloff, 6 height-band ring (pull), 7 / 11 growing or interpolated strength, 8 vertical cylinder, 9 half sphere, 2 constant vector, 1 / 3 / 4 none; div = racer +0x138 only divides (not a radius); returns 1 with out set, else 0; see exe-sweep batch 73"
+note = "(shape, pos*, div, out*) push of a sphere at pos by a shape, kind = byte 0 (jump table 0x80063CAC, 12 kinds); 0 sphere, 5 / 10 inner-outer falloff, 6 height-band ring (pull), 7 / 11 growing or interpolated strength, 8 vertical cylinder, 9 half sphere, 2 constant vector, 1 / 3 / 4 none; div = racer +0x138 only divides (not a radius); returns 1 with out set, else 0; see exe-sweep batch 73; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80033DF4

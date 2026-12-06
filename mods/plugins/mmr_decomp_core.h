@@ -14,6 +14,10 @@ typedef struct {
     void (*write_word)(uint32_t address, uint32_t value);
     void (*write_half)(uint32_t address, uint16_t value);
     void (*write_byte)(uint32_t address, uint8_t value);
+    /* Batch 10: GTE data registers 30 / 31 (LZCS / LZCR), written by the original `Sqrt` (mtc2 a0,$30 ... mfc2 v0,$31).
+     * Called once per C function that handled a call (never on a decline) with the last value passed to Sqrt and its
+     * leading-sign-bit count. May be NULL (functions that do not touch the GTE never call it). */
+    void (*gte_set)(uint32_t lzcs, uint32_t lzcr);
 } MmrGuest;
 
 /* Registered 64-byte pattern tables of the floor grid: {pointer, u16 count}. */
@@ -382,5 +386,43 @@ int mmr_racer_empty_hook(const MmrGuest* g, uint32_t* v0);
 uint32_t mmr_motion_blur_draw(const MmrGuest* g);
 /* GAME.BIN 0x800B7660 GhostArm(racer, ghost): arms the ghost buffers at a lap start; 0 (v0 untouched) when both are null. */
 int mmr_ghost_arm(const MmrGuest* g, uint32_t racer, uint32_t ghost, uint32_t* v0);
+
+
+/* ---- Batch 10: square root, vector lengths, atan2, racer distances, shape pushes, heading / grip / AI steering.
+ * Same convention as batch 9 (`int` return 0 = DECLINE: nothing written, the original runs). The functions that call the
+ * original Sqrt (0x80019D20) also set the GTE registers it sets (mmr_gte_lzcr, MmrGuest.gte_set). ---- */
+
+/* The GTE rule for LZCR (gte.cpp): the count of leading bits equal to bit 31 of LZCS (1 to 32; 32 for 0 and for -1). */
+uint32_t mmr_gte_lzcr(uint32_t lzcs);
+/* EXE 0x80019D20 Sqrt(a): table square root (0x80068BB0), the GTE leading-zero counter as the normaliser; 0 for 0. */
+uint32_t mmr_sqrt(const MmrGuest* g, uint32_t a);
+/* EXE 0x8001A78C VecLength(v) = Sqrt(VecLengthSq(v)); 0x8001A44C VecLengthXY(v) = Sqrt(x*x>>12 + y*y>>12). */
+uint32_t mmr_vec_length(const MmrGuest* g, uint32_t v);
+uint32_t mmr_vec_length_xy(const MmrGuest* g, uint32_t v);
+/* EXE 0x80049EC8 Atan2(x, y): table angle (0x80068D44), 4096 per turn; 0 (decline) where the original breaks (divide by zero). */
+int mmr_atan2(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t* out);
+/* EXE 0x8002958C NodeTrackDistance(node, pos): node distance (+12) minus |node - pos|, wrapped to the lap length. */
+uint32_t mmr_node_track_distance(const MmrGuest* g, uint32_t node, uint32_t pos);
+/* EXE 0x80038B38 RacerDistancesUpdate(racer) / 0x800363EC RacerDistancesAll(): distances to the other racers into +0x338 + 4 j. */
+uint32_t mmr_racer_distances_update(const MmrGuest* g, uint32_t racer);
+uint32_t mmr_racer_distances_all(const MmrGuest* g);
+/* EXE 0x800233CC ModelCameraDistance(vec): VecLength(vec - camera). */
+uint32_t mmr_model_camera_distance(const MmrGuest* g, uint32_t vec);
+/* EXE 0x80029258 FloorDirection(cell, sub, dir): direction angle of a floor cell; 0 (decline) where the original breaks. */
+int mmr_floor_direction(const MmrGuest* g, uint32_t cell, uint32_t sub, uint32_t dir, uint32_t* out);
+/* EXE 0x80032A10 ShapePushOut(shape, pos, div, out): 1 with *v0 = 0 / 1 (out written when 1); 0 (decline) for a FixMul first
+ * argument of 6021, a zero divisor, a kind or jump-table target the original has no case for, a break, or the kind-2 matrix
+ * transform (GTE command). 0x800332AC ShapePushAdd(shape, pos, acc, radius), 0x80033390 ZonePushApply(zone, racer). */
+int mmr_shape_push_out(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t div, uint32_t out, uint32_t* v0);
+int mmr_shape_push_add(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t acc, uint32_t radius, uint32_t* v0);
+int mmr_zone_push_apply(const MmrGuest* g, uint32_t zone, uint32_t racer, uint32_t* v0);
+/* GAME.BIN 0x800B89D0 RacerObjectPushes(racer): every type 22 object of the list pushes the racer sphere (ShapePushAdd). */
+int mmr_racer_object_pushes(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* GAME.BIN 0x8008DEF0 RacerHeadingVector(racer): wanted velocity +0x1E0 = heading direction in the floor plane x speed; declines a zero length. */
+int mmr_racer_heading_vector(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* GAME.BIN 0x800932D4 RacerSurfaceGrip(racer): grip limits and speed scale from the material record of +0x375. */
+int mmr_racer_surface_grip(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* GAME.BIN 0x8008E050 AiSteerToTarget(racer): wanted heading +0xEC and distance +0xF8 to the AI target; declines like Atan2 / FixMul 6021 / an unknown wobble target. */
+int mmr_ai_steer_to_target(const MmrGuest* g, uint32_t racer, uint32_t* v0);
 
 #endif

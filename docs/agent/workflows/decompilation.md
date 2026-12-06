@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 143. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 159. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 15 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 31 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -187,6 +187,19 @@ memory-only functions.
 | 0x80093C2C / 0x80093C80 (GAME.BIN) | `RacerEmptyHookA` / `B`: empty; v0 left as the caller had it | C; `test_racer_empty_hooks` |
 | 0x80099614 (GAME.BIN) | `MotionBlurDraw`: state 1 links one 40-byte quad and moves to 2; state 2 emits the grid of 128 x 128 sprite packets; state 0 nothing | C; `test_motion_blur_draw` |
 | 0x800B7660 (GAME.BIN) | `GhostArm(racer, ghost)`: arms the ghost buffers at a lap start; v0 untouched when both are 0 | C; `test_ghost_arm` |
+| 0x80019D20 | `Sqrt(x)`: integer square root from the GTE leading-zero count and a table; the C also leaves LZCS / LZCR (GTE data 30 / 31) as `mtc2 a0,$30` does, through `MmrGuest.gte_set` | C; `test_sqrt`, `test_gte_lzcr_rule` |
+| 0x8001A78C / 0x8001A44C | `VecLength(v)`, `VecLengthXY(v)`: `Sqrt` of the dot product; GTE registers as above | C; `test_vec_length_and_xy` |
+| 0x80049EC8 | `Atan2(x, y)` (4096 per turn, table): **declines** a zero divisor (x = 0 and y = INT_MIN, or the reverse) | C; `test_atan2` |
+| 0x8002958C | `NodeTrackDistance(node, pos)`: node distance minus the length to pos, wrapped to the lap length | C; `test_node_track_distance` |
+| 0x80038B38 / 0x800363EC | `RacerDistancesUpdate(racer)`, `RacerDistancesAll()`: distance to every other racer at +0x338 + 4 j, **stored for every racer** (the store is in the delay slot of the compare); v0 = the smallest / 0 | C; `test_racer_distances` |
+| 0x800233CC | `ModelCameraDistance(pos)`: length to the camera position 0x800702D4 (model LOD) | C; `test_model_camera_distance` |
+| 0x80029258 | `FloorDirection(cell, sub, ...)`: direction angle of a cell; **declines** the `break` (byte + 1 >= 16 without a block list) | C; `test_floor_direction` |
+| 0x80032A10 | `ShapePushOut(shape, pos, div, out)`: the 12 push shapes through the jump table read from 0x80063CAC at run time; **declines** FixMul 6021, divide by zero, kind >= 12, an unknown table target and the `MatrixApply` (GTE) sub-path of kind 2 | C; `test_shape_push_out`, `test_shape_push_out_unknown_target` |
+| 0x800332AC / 0x80033390 | `ShapePushAdd(shape, pos, acc, radius)`, `ZonePushApply(zone, racer)`: same declines | C; `test_shape_push_add_and_zone` |
+| 0x8008DEF0 (GAME.BIN) | `RacerHeadingVector(racer)`: wanted velocity = heading in the floor plane x speed; **declines** a zero cross product | C; `test_racer_heading_vector` |
+| 0x800B89D0 (GAME.BIN) | `RacerObjectPushes(racer)`: moving objects of type 22 push the racer sphere; a later decline restores +0x108..+0x110 | C; `test_racer_object_pushes` |
+| 0x800932D4 (GAME.BIN) | `RacerSurfaceGrip(racer)`: grip limit, grip and speed scale from the material record; **declines** a FixMul first argument of 6021 | C; `test_racer_surface_grip` |
+| 0x8008E050 (GAME.BIN) | `AiSteerToTarget(racer)`: wanted heading and distance to the target, the confusion wobble (jump table 0x800851E8), the angle fold 0x80062CD0 in C | C; `test_ai_steer_to_target`, `test_ai_steer_unknown_wobble_target` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -301,3 +314,26 @@ TOURNSEL and TRACKSEL hold data there, which the guards reject). Test class `Dec
 `GhostArm`, the 0xFFFF duration test of `StateMachineInit` (caught once the tests drew durations near it). In game (demo race,
 growable-table build): 14 of the 17 took real calls (`TextGet` 135 000, `AnimPlay` 9 800, `FixReciprocal` 8 400 in the run), none
 missed a guard; `PlayerButtonsMapped` (menus and pause), `RacerEmptyHookB` (a hop marker) and `GhostArm` (Time Trial) were not reached.
+
+Batch 10 (16 functions, the physics and AI foundations: square root and vector lengths, `Atan2`, track and racer distances, the
+floor direction, the collision pushes, and in GAME.BIN the heading vector, object pushes, surface grip and AI steering; 12 in the EXE,
+4 in GAME.BIN): the plugin registers 159 overrides (the official pin arms the first 128, the batch-10 rows run as original code
+there). `Sqrt` reads the GTE leading-zero count (`mtc2 a0,$30`, `mfc2 $31`), so every C function that calls it also sets GTE data
+registers 30 / 31 to what the last `Sqrt` left (the hook `MmrGuest.gte_set`, NULL allowed; a declined call leaves them untouched); the
+test interpreter models `mtc2` / `mfc2` of 30 / 31 with its own LZCR rule and compares both registers for every function. Two picked
+functions stay in MIPS: `RacerGravity` (its `FixMul(6021, ...)` is the gravity mod's hook) and `RacerZonePushes` (0x80052470 is a thin
+tail into the object walker 0x8004C6A8 with a callback, not a plain function). Three non-override helpers became private C:
+the angle fold 0x80062CD0 and the large-vector length / normalise 0x80049C04 / 0x80049D54. Declines: divide by zero (`Atan2`,
+`FixDiv` / `VecDiv` in the push shapes and the heading vector), `break` (`FloorDirection`, a push kind >= 12), a FixMul first
+argument of 6021 on any path, a jump-table word (read from guest memory at run time) that is not one of the known targets, and
+the `MatrixApply` (GTE `RTV`) sub-path of push kind 2; `RacerObjectPushes` and `RacerSurfaceGrip` restore what they stored before a
+later decline. No call site reads HI / LO after any of the 16. Three symbol notes corrected from the code: the racer distance
+table is written for every racer (only the returned minimum is conditional), and the AI wobble at 0x800851E8 is a jump table, not a
+table of values. Test class `DecompBatch10` (15 tests, up to 12 600 cases per function); ten spot mutations caught (the LZCR mask,
+the LZCS value, an `Atan2` offset, a block shift, a conditional distance store, an AI threshold, a heading shift, the grip memory
+time, a push falloff, the 6021 decline). Overlay check: the four GAME.BIN addresses are function starts only in GAME.BIN; FRONTEND
+has code mid-function at two of them and other overlays hold data, which the guards reject. In game (demo race, growable-table
+build): 13 of the 16 took real calls (`VecLength` 68 000, `Atan2` 63 600, `ModelCameraDistance` 18 600, every per-racer function
+about 9 000), none missed a guard; the races run to the finish at the usual top speeds. `ShapePushOut`, `ShapePushAdd` and
+`ZonePushApply` were not reached (no push zone or pushing object on the demo circuit). With the gravity mod at 50 % on top, its 6021
+steps still run (4 249 in the run) and the races finish.
