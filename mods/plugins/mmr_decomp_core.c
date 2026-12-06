@@ -1796,3 +1796,376 @@ int mmr_racer_pickup_check(const MmrGuest* g, uint32_t racer, uint32_t* out)
     *out = 0u;
     return 1;
 }
+
+/* ---- Batch 8: instances and nodes (show / hide / rotation), racer visibility, tweens, vibration, pad and sound words ------- */
+
+#define MMR_VOICE_RECORDS   0x80078EF8u  /* 28-byte sound voice records (24): u16 +0 volume, u8 +0x17 flags, word +0x18 owner */
+#define MMR_PORT_RECORDS    0x80078DE8u  /* 16-byte port records: motor bytes +0 / +1, end time +8, start time +0xC */
+#define MMR_BLUR_STATE      0x800BDD58u  /* word: 1 while the motion blur runs */
+#define MMR_RUMBLE_TABLE    0x800BF050u  /* GAME.BIN: one word per rumble line (read at run time, never copied here) */
+#define MMR_TRANSITION_RESULT 0x800681B0u /* word stored by TransitionStart */
+#define MMR_RUMBLE_ENABLE   0x80065DABu  /* byte: bit n set = player slot n has vibration on (state block + 0x39F) */
+
+static uint32_t sext16(uint32_t v)
+{
+    return (uint32_t)(int32_t)(int16_t)v;
+}
+
+/* EXE 0x800268A8 InstanceSetRotation(inst, a, b, c): when bit 0 of the u16 +0x38 (up vector in use) is set, only c is
+ * stored (s16 +0x10); else a, b, c at +0x10 / +0x12 / +0x14. Then bit 0 of the u16 at [inst+4]+0x52 is cleared (pointer
+ * read after the stores). Returns inst. */
+uint32_t mmr_instance_set_rotation(const MmrGuest* g, uint32_t inst, uint32_t a, uint32_t b, uint32_t c)
+{
+    uint32_t node, v;
+    if ((g->read_half(inst + 0x38u) & 1u) != 0u) {
+        g->write_half(inst + 0x10u, (uint16_t)c);
+    } else {
+        g->write_half(inst + 0x10u, (uint16_t)a);
+        g->write_half(inst + 0x12u, (uint16_t)b);
+        g->write_half(inst + 0x14u, (uint16_t)c);
+    }
+    node = g->read_word(inst + 4u);
+    v = g->read_half(node + 0x52u) & 0xFFFEu;
+    g->write_half(node + 0x52u, (uint16_t)v);
+    return inst;
+}
+
+/* EXE 0x800268F0 InstanceSetUpVector(inst, x, y, z): s16 +0x12 / +0x14 / +0x16 = x, y, z; bit 0 of the u16 +0x38 set (read
+ * before the stores). Returns inst. */
+uint32_t mmr_instance_set_up_vector(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z)
+{
+    uint32_t flags = g->read_half(inst + 0x38u);
+    g->write_half(inst + 0x12u, (uint16_t)x);
+    g->write_half(inst + 0x14u, (uint16_t)y);
+    g->write_half(inst + 0x16u, (uint16_t)z);
+    g->write_half(inst + 0x38u, (uint16_t)(flags | 1u));
+    return inst;
+}
+
+/* EXE 0x80026984 InstanceHide(inst): u16 +0x38 bit 4 cleared (the node pointer [inst+4] is read before that store), then
+ * u16 +0x50 of the node gets bit 1 (read after the store). Returns the new node flags. */
+uint32_t mmr_instance_hide(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t flags = g->read_half(inst + 0x38u), node = g->read_word(inst + 4u), v;
+    g->write_half(inst + 0x38u, (uint16_t)(flags & 0xFFEFu));
+    v = g->read_half(node + 0x50u) | 2u;
+    g->write_half(node + 0x50u, (uint16_t)v);
+    return v;
+}
+
+/* EXE 0x800269A8 InstanceShow(inst): u16 +0x38 bit 4 set (node pointer read before the store), then bit 1 of the node's
+ * u16 +0x50 cleared. Returns the new node flags. */
+uint32_t mmr_instance_show(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t flags = g->read_half(inst + 0x38u), node = g->read_word(inst + 4u), v;
+    g->write_half(inst + 0x38u, (uint16_t)(flags | 0x10u));
+    v = g->read_half(node + 0x50u) & 0xFFFDu;
+    g->write_half(node + 0x50u, (uint16_t)v);
+    return v;
+}
+
+/* EXE 0x80026EB8 NodeHide(node): a null node does nothing and leaves v0 as the caller had it (returns 0, the override must
+ * not touch v0); else u16 +0x50 |= 2, v0 = the new value (returns 1, *v0 set). Never declines. */
+int mmr_node_hide(const MmrGuest* g, uint32_t node, uint32_t* v0)
+{
+    uint32_t v;
+    if (node == 0u)
+        return 0;
+    v = g->read_half(node + 0x50u) | 2u;
+    g->write_half(node + 0x50u, (uint16_t)v);
+    *v0 = v;
+    return 1;
+}
+
+/* EXE 0x80026ED8 NodeShow(node): the same with bit 1 cleared. */
+int mmr_node_show(const MmrGuest* g, uint32_t node, uint32_t* v0)
+{
+    uint32_t v;
+    if (node == 0u)
+        return 0;
+    v = g->read_half(node + 0x50u) & 0xFFFDu;
+    g->write_half(node + 0x50u, (uint16_t)v);
+    *v0 = v;
+    return 1;
+}
+
+/* EXE 0x80038830 RacerSetRotation(racer, rx, ry, yaw): no model ([racer+0x2E4] = 0): returns 0, nothing written. Else
+ * InstanceSetRotation(model, s16 rx, s16 ry, s16 yaw) (jal), then u16 racer+0x13E = yaw; returns the racer. */
+uint32_t mmr_racer_set_rotation(const MmrGuest* g, uint32_t racer, uint32_t rx, uint32_t ry, uint32_t yaw)
+{
+    uint32_t inst = g->read_word(racer + 0x2E4u);
+    if (inst == 0u)
+        return 0u;
+    mmr_instance_set_rotation(g, inst, sext16(rx), sext16(ry), sext16(yaw));
+    g->write_half(racer + 0x13Eu, (uint16_t)yaw);
+    return racer;
+}
+
+/* EXE 0x80038DB4 RacerShowAll(racer): null racer: nothing, v0 untouched (returns 0). Else +0x31C |= 0x20 (the model pointer
+ * +0x2E4 is read before that store), InstanceShow(+0x2E4) if set, NodeShow(+0x30C) if set, then the second instance +0x2E8 if
+ * set: InstanceShow when +0x320 bit 30 else InstanceHide (every pointer is read after the previous callee ran); +0x324 |= 1,
+ * v0 = that new word (returns 1). */
+int mmr_racer_show_all(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t flags, inst, node, d;
+    if (racer == 0u)
+        return 0;
+    flags = g->read_word(racer + 0x31Cu);
+    inst = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, flags | 0x20u);
+    if (inst != 0u)
+        mmr_instance_show(g, inst);
+    node = g->read_word(racer + 0x30Cu);
+    if (node != 0u)
+        (void)mmr_node_show(g, node, &d);
+    inst = g->read_word(racer + 0x2E8u);
+    if (inst != 0u) {
+        if (((g->read_word(racer + 0x320u) >> 30) & 1u) != 0u)
+            mmr_instance_show(g, inst);
+        else
+            mmr_instance_hide(g, inst);
+    }
+    *v0 = g->read_word(racer + 0x324u) | 1u;
+    g->write_word(racer + 0x324u, *v0);
+    return 1;
+}
+
+/* EXE 0x80038E5C RacerHideAll(racer): the mirror image: +0x31C &= ~0x20, InstanceHide(+0x2E4), NodeHide(+0x30C),
+ * InstanceHide(+0x2E8), +0x324 &= ~1; null racer: nothing, v0 untouched (returns 0). */
+int mmr_racer_hide_all(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t flags, inst, node, d;
+    if (racer == 0u)
+        return 0;
+    flags = g->read_word(racer + 0x31Cu);
+    inst = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, flags & 0xFFFFFFDFu);
+    if (inst != 0u)
+        mmr_instance_hide(g, inst);
+    node = g->read_word(racer + 0x30Cu);
+    if (node != 0u)
+        (void)mmr_node_hide(g, node, &d);
+    inst = g->read_word(racer + 0x2E8u);
+    if (inst != 0u)
+        mmr_instance_hide(g, inst);
+    *v0 = g->read_word(racer + 0x324u) & 0xFFFFFFFEu;
+    g->write_word(racer + 0x324u, *v0);
+    return 1;
+}
+
+/* EXE 0x8003A784 TweenSet16(tween, value): u16 +0xC = value, byte +0xE = 0, the word +0xC is read back, u16 +8 and +0xA =
+ * value, words +4 and +0 = 0, then word +0xC = the word read masked with 0x00FFFFFF (the curve nibbles cleared). Returns the
+ * masked word. */
+uint32_t mmr_tween_set16(const MmrGuest* g, uint32_t tween, uint32_t value)
+{
+    uint32_t w;
+    g->write_half(tween + 0xCu, (uint16_t)value);
+    g->write_byte(tween + 0xEu, 0u);
+    w = g->read_word(tween + 0xCu);
+    g->write_half(tween + 8u, (uint16_t)value);
+    g->write_half(tween + 0xAu, (uint16_t)value);
+    g->write_word(tween + 4u, 0u);
+    g->write_word(tween, 0u);
+    w = (w & 0xF0FFFFFFu) & 0x0FFFFFFFu;
+    g->write_word(tween + 0xCu, w);
+    return w;
+}
+
+/* EXE 0x8003AA38 ColorTweenSet(tween, rgb): three bytes of rgb copied to +8 / +0xC / +0x10 (rgb re-read for every copy: a
+ * copy that overlaps rgb changes the next one), bytes +0xB, +0xF, +0x13 = 0, words +4 and +0 = 0. Returns the first byte of the
+ * last read, sign extended. */
+uint32_t mmr_color_tween_set(const MmrGuest* g, uint32_t tween, uint32_t rgb)
+{
+    uint32_t dst, r = 0u, gr, b;
+    for (dst = 8u; dst <= 0x10u; dst += 4u) {
+        r = g->read_byte(rgb);
+        gr = g->read_byte(rgb + 1u);
+        b = g->read_byte(rgb + 2u);
+        g->write_byte(tween + dst, (uint8_t)r);
+        g->write_byte(tween + dst + 1u, (uint8_t)gr);
+        g->write_byte(tween + dst + 2u, (uint8_t)b);
+    }
+    r = (uint32_t)(int32_t)(int8_t)r;
+    g->write_byte(tween + 0xBu, 0u);
+    g->write_byte(tween + 0xFu, 0u);
+    g->write_byte(tween + 0x13u, 0u);
+    g->write_word(tween + 4u, 0u);
+    g->write_word(tween, 0u);
+    return r;
+}
+
+/* EXE 0x800341AC TransitionResult(): the word 0x800681B0. The original first tests the address of TransitionActive
+ * (a link-time constant, never 0) and would return 2 otherwise: that path cannot run. */
+uint32_t mmr_transition_result(const MmrGuest* g)
+{
+    return g->read_word(MMR_TRANSITION_RESULT);
+}
+
+/* EXE 0x80033C5C PointInTriangle2D(point, tri): 1 when the (x +0, y +4) point is on the inner side of all three edges of the
+ * triangle of 12-byte vertices (x +0, y +4), (+12, +16), (+24, +28): each edge is a comparison of two 32-bit products
+ * (products cut to 32 bits, compared signed, strictly: a point exactly on an edge gives 0, so the edges are OUTSIDE; the
+ * symbol note says included). */
+uint32_t mmr_point_in_triangle_2d(const MmrGuest* g, uint32_t point, uint32_t tri)
+{
+    uint32_t y0 = g->read_word(tri + 4u), px = g->read_word(point), x0 = g->read_word(tri), y1 = g->read_word(tri + 0x10u);
+    uint32_t a, b, x1, py, y2, x2;
+    a = (y1 - y0) * (px - x0);
+    x1 = g->read_word(tri + 0xCu);
+    py = g->read_word(point + 4u);
+    b = (x1 - x0) * (py - y0);
+    if (!((int32_t)b < (int32_t)a))
+        return 0u;
+    y2 = g->read_word(tri + 0x1Cu);
+    a = (y2 - y1) * (px - x1);
+    x2 = g->read_word(tri + 0x18u);
+    b = (x2 - x1) * (py - y1);
+    if (!((int32_t)b < (int32_t)a))
+        return 0u;
+    a = (y0 - y2) * (px - x2);
+    b = (x0 - x2) * (py - y2);
+    return (int32_t)b < (int32_t)a ? 1u : 0u;
+}
+
+/* EXE 0x8002D0DC PadButtonsAllPorts(pad, edge): pad 9: the OR of the 8 held words 0x80076548; with edge != 0 (whole word)
+ * only the buttons held on a port AND new (not held last frame, 0x80076568) on ANY port: OR of held[i] & (OR of
+ * new[i] & held[i]). Any other pad: its own held word (index pad * 2, not cut), or held & not-held-last-frame with edge.
+ * Low 16 bits. (The symbol note says other pads return 0: the code returns their word.) */
+uint32_t mmr_pad_buttons_all_ports(const MmrGuest* g, uint32_t pad, uint32_t edge)
+{
+    uint32_t i, any = 0u, acc = 0u;
+    if (pad == 9u) {
+        if (edge != 0u) {
+            for (i = 0u; i < 8u; ++i)
+                any |= g->read_half(MMR_PAD_NOT_HELD + 2u * i) & g->read_half(MMR_PAD_HELD + 2u * i);
+            for (i = 0u; i < 8u; ++i)
+                acc |= g->read_half(MMR_PAD_HELD + 2u * i) & any;
+        } else {
+            for (i = 0u; i < 8u; ++i)
+                acc |= g->read_half(MMR_PAD_HELD + 2u * i);
+        }
+        return acc & 0xFFFFu;
+    }
+    acc = g->read_half(MMR_PAD_HELD + (pad << 1));
+    if (edge == 0u)
+        return acc;
+    return g->read_half(MMR_PAD_NOT_HELD + (pad << 1)) & acc;
+}
+
+/* EXE 0x8004667C SoundVoiceSetParam(owner, voice, value): voice >= 24 (unsigned): -1. Voice record 0x80078EF8 + 28 voice: owner
+ * word +0x18 must equal owner unless owner is 0, and byte +0x17 bit 4 must be set, else -1; then u16 +0 = value, returns voice. */
+uint32_t mmr_sound_voice_set_param(const MmrGuest* g, uint32_t owner, uint32_t voice, uint32_t value)
+{
+    uint32_t rec;
+    if (voice >= 24u)
+        return 0xFFFFFFFFu;
+    rec = MMR_VOICE_RECORDS + voice * 28u;
+    if (g->read_word(rec + 0x18u) != owner && owner != 0u)
+        return 0xFFFFFFFFu;
+    if ((g->read_byte(rec + 0x17u) & 0x10u) == 0u)
+        return 0xFFFFFFFFu;
+    g->write_half(rec, (uint16_t)value);
+    return voice;
+}
+
+/* EXE 0x80044840 VibrationSet(motors, port): port record 0x80078DE8 + 16 * s16 port: byte +0 = motors >> 8, byte +1 = motors.
+ * Returns motors >> 8 (the full logical shift). */
+uint32_t mmr_vibration_set(const MmrGuest* g, uint32_t motors, uint32_t port)
+{
+    uint32_t rec = MMR_PORT_RECORDS + (uint32_t)((int32_t)(port << 16) >> 12);
+    g->write_byte(rec, (uint8_t)(motors >> 8));
+    g->write_byte(rec + 1u, (uint8_t)motors);
+    return motors >> 8;
+}
+
+/* EXE 0x80044864 VibrationStart(motors, player, ms): starts when no pulse runs (VibrationIsOn(s16 player) is 0), or when a pulse
+ * runs and both: the word at ABSOLUTE ADDRESS 8 (the original reads `8(s1)` with s1 still 0, not the port record) is not below
+ * ClockNow(1), and (that word - ClockNow(1)) < s16 ms. Start: port record of PlayerPort(s16 player): bytes +0 / +1 = motors
+ * >> 8 / motors, word +8 = ClockNow(1) + s16 ms (stored before the second clock read), word +0xC = ClockNow(1). v0 = that last
+ * clock value, 0 when it does not start. */
+uint32_t mmr_vibration_start(const MmrGuest* g, uint32_t motors, uint32_t player, uint32_t ms)
+{
+    uint32_t p = sext16(player), now, rec, start = 0u;
+    if ((mmr_vibration_is_on(g, p) & 0xFFu) == 0u) {
+        start = 1u;
+    } else {
+        (void)mmr_clock_now(g, 1u, &now);
+        if (!((int32_t)g->read_word(8u) < (int32_t)now)) {
+            (void)mmr_clock_now(g, 1u, &now);
+            if ((int32_t)(g->read_word(8u) - now) < (int32_t)sext16(ms))
+                start = 1u;
+        }
+    }
+    if (!start)
+        return 0u;
+    rec = MMR_PORT_RECORDS + (uint32_t)((int32_t)((mmr_player_port(g, p) & 0xFFu) << 16) >> 12);
+    g->write_byte(rec, (uint8_t)(motors >> 8));
+    g->write_byte(rec + 1u, (uint8_t)motors);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(rec + 8u, now + sext16(ms));
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(rec + 0xCu, now);
+    return now;
+}
+
+/* EXE 0x8003917C RacerRumbleRaw(racer, motors, ms): v0 is whatever ends it: racer +0x31C & 0x401 non zero (busy: the delay slot of
+ * that branch has loaded 0x80060000 into v0), the word +0x3C of the player record 0x80065A0C + 48 * u16 racer+0x336 when it is
+ * not 0 (pad lock), 0 when bit (slot & 31) of the byte 0x80065DAB is clear; else VibrationStart(s16 motors,
+ * u16 racer+0x334 >> 8, s16 ms) and its v0. No null test. */
+uint32_t mmr_racer_rumble_raw(const MmrGuest* g, uint32_t racer, uint32_t motors, uint32_t ms)
+{
+    uint32_t v = g->read_word(racer + 0x31Cu) & 0x401u, slot, rec;
+    if (v != 0u)
+        return 0x80060000u;
+    slot = g->read_half(racer + 0x336u);
+    rec = MMR_PLAYER_RECORDS + slot * 48u;
+    v = g->read_word(rec + 0x3Cu);
+    if (v != 0u)
+        return v;
+    if (((g->read_byte(MMR_RUMBLE_ENABLE) >> (slot & 31u)) & 1u) == 0u)
+        return 0u;
+    return mmr_vibration_start(g, sext16(motors), g->read_half(racer + 0x334u) >> 8, sext16(ms));
+}
+
+/* GAME.BIN 0x800B3B70 RacerRumble(racer, line): null racer: v0 untouched (returns 0). Else the same gates as the raw one (busy:
+ * v0 = 0x80060000, pad lock: that word, bit clear: 0), but the bit tested is (s8 byte +0x4A of the player record) & 31; then the
+ * table word t = [0x800BF050 + 4 line]: VibrationStart(((t & 1) << 8) | ((t >> 1) & 0xFF), u16 racer+0x334 >> 8,
+ * s16 of bits 9..24 of t). Returns 1 with *v0. */
+int mmr_racer_rumble(const MmrGuest* g, uint32_t racer, uint32_t line, uint32_t* v0)
+{
+    uint32_t v, rec, t;
+    if (racer == 0u)
+        return 0;
+    v = g->read_word(racer + 0x31Cu) & 0x401u;
+    if (v != 0u) {
+        *v0 = 0x80060000u;
+        return 1;
+    }
+    rec = MMR_PLAYER_RECORDS + g->read_half(racer + 0x336u) * 48u;
+    v = g->read_word(rec + 0x3Cu);
+    if (v != 0u) {
+        *v0 = v;
+        return 1;
+    }
+    v = g->read_byte(MMR_RUMBLE_ENABLE);
+    if (((v >> ((uint32_t)(int32_t)(int8_t)g->read_byte(rec + 0x4Au) & 31u)) & 1u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    t = g->read_word(MMR_RUMBLE_TABLE + (line << 2));
+    *v0 = mmr_vibration_start(g, ((t & 1u) << 8) | ((t >> 1) & 0xFFu), g->read_half(racer + 0x334u) >> 8,
+                              (uint32_t)((int32_t)(t << 7) >> 16));
+    return 1;
+}
+
+/* GAME.BIN 0x8009A9EC MotionBlurSet(on): low byte of the argument 0: the blur word 0x800BDD58 = 0, v0 = 0x800C0000 (the
+ * leftover of the address build); else the word is set to 1 when it was 0, v0 = 1. */
+uint32_t mmr_motion_blur_set(const MmrGuest* g, uint32_t on)
+{
+    if ((on & 0xFFu) == 0u) {
+        g->write_word(MMR_BLUR_STATE, 0u);
+        return 0x800C0000u;
+    }
+    if (g->read_word(MMR_BLUR_STATE) == 0u)
+        g->write_word(MMR_BLUR_STATE, 1u);
+    return 1u;
+}

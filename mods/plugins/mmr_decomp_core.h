@@ -307,4 +307,47 @@ uint32_t mmr_racer_control_state_low(const MmrGuest* g, uint32_t racer, uint32_t
 /* EXE 0x80029D48 RacerPickupCheck(racer): 1 with *out = kind of the pickup taken (0 for none); 0 (decline) when a FixMul argument is 6021. */
 int mmr_racer_pickup_check(const MmrGuest* g, uint32_t racer, uint32_t* out);
 
+/* ---- Batch 8: instances / nodes (show, hide, rotation), racer visibility, tweens, vibration, a pad word and a sound word.
+ * Same convention. The `int` ones with a `uint32_t* v0` return 1 with *v0 = what the original leaves in v0, or 0 when the
+ * original leaves v0 as the caller had it (the override must not write it): they never decline. ---- */
+
+/* EXE 0x800268A8 InstanceSetRotation(inst, a, b, c): s16 +0x10 / +0x12 / +0x14 (only c at +0x10 when +0x38 bit 0 is set), node bit 0 of +0x52 cleared; returns inst. */
+uint32_t mmr_instance_set_rotation(const MmrGuest* g, uint32_t inst, uint32_t a, uint32_t b, uint32_t c);
+/* EXE 0x800268F0 InstanceSetUpVector(inst, x, y, z): s16 +0x12 / +0x14 / +0x16, +0x38 bit 0 set; returns inst. */
+uint32_t mmr_instance_set_up_vector(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z);
+/* EXE 0x80026984 InstanceHide(inst): +0x38 bit 4 cleared, node +0x50 bit 1 set; returns the node flags. */
+uint32_t mmr_instance_hide(const MmrGuest* g, uint32_t inst);
+/* EXE 0x800269A8 InstanceShow(inst): +0x38 bit 4 set, node +0x50 bit 1 cleared; returns the node flags. */
+uint32_t mmr_instance_show(const MmrGuest* g, uint32_t inst);
+/* EXE 0x80026EB8 NodeHide(node) / 0x80026ED8 NodeShow(node): u16 +0x50 bit 1 set / cleared; a null node leaves v0 alone. */
+int mmr_node_hide(const MmrGuest* g, uint32_t node, uint32_t* v0);
+int mmr_node_show(const MmrGuest* g, uint32_t node, uint32_t* v0);
+/* EXE 0x80038830 RacerSetRotation(racer, rx, ry, yaw): InstanceSetRotation of the model, u16 +0x13E = yaw; returns the racer, 0 without a model. */
+uint32_t mmr_racer_set_rotation(const MmrGuest* g, uint32_t racer, uint32_t rx, uint32_t ry, uint32_t yaw);
+/* EXE 0x80038DB4 RacerShowAll(racer) / 0x80038E5C RacerHideAll(racer): visibility bits and the model, node and second instance; null racer leaves v0 alone. */
+int mmr_racer_show_all(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+int mmr_racer_hide_all(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* EXE 0x8003A784 TweenSet16(tween, value): s16 tween held at value, duration and start 0; returns the word +0xC. */
+uint32_t mmr_tween_set16(const MmrGuest* g, uint32_t tween, uint32_t value);
+/* EXE 0x8003AA38 ColorTweenSet(tween, rgb): colour tween held at the three signed bytes of rgb; returns the sign extended first byte. */
+uint32_t mmr_color_tween_set(const MmrGuest* g, uint32_t tween, uint32_t rgb);
+/* EXE 0x800341AC TransitionResult(): the word 0x800681B0. */
+uint32_t mmr_transition_result(const MmrGuest* g);
+/* EXE 0x80033C5C PointInTriangle2D(point, tri): 1 when the x / y point is inside the triangle of the three 12-byte vertices. */
+uint32_t mmr_point_in_triangle_2d(const MmrGuest* g, uint32_t point, uint32_t tri);
+/* EXE 0x8002D0DC PadButtonsAllPorts(pad, edge): held buttons of pad 9 (all) or of one pad; with edge only the new presses. */
+uint32_t mmr_pad_buttons_all_ports(const MmrGuest* g, uint32_t pad, uint32_t edge);
+/* EXE 0x8004667C SoundVoiceSetParam(owner, voice, value): voice volume := value, returns voice; -1 when refused. */
+uint32_t mmr_sound_voice_set_param(const MmrGuest* g, uint32_t owner, uint32_t voice, uint32_t value);
+/* EXE 0x80044840 VibrationSet(motors, port): the two motor bytes of the port record; returns motors >> 8. */
+uint32_t mmr_vibration_set(const MmrGuest* g, uint32_t motors, uint32_t port);
+/* EXE 0x80044864 VibrationStart(motors, player, ms): starts a rumble pulse (see the .c); v0 = last clock value or 0. */
+uint32_t mmr_vibration_start(const MmrGuest* g, uint32_t motors, uint32_t player, uint32_t ms);
+/* EXE 0x8003917C RacerRumbleRaw(racer, motors, ms): gates, then VibrationStart. */
+uint32_t mmr_racer_rumble_raw(const MmrGuest* g, uint32_t racer, uint32_t motors, uint32_t ms);
+/* GAME.BIN 0x800B3B70 RacerRumble(racer, line): gates, then VibrationStart with the word of the rumble table; null racer leaves v0 alone. */
+int mmr_racer_rumble(const MmrGuest* g, uint32_t racer, uint32_t line, uint32_t* v0);
+/* GAME.BIN 0x8009A9EC MotionBlurSet(on): the blur word 0x800BDD58 cleared (argument low byte 0) or set to 1 when it was 0. */
+uint32_t mmr_motion_blur_set(const MmrGuest* g, uint32_t on);
+
 #endif

@@ -28,8 +28,9 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The table holds 128 overrides (106 used); the framework session plans a growable table with a
-hashed lookup when we get near it. Check what is armed: `{"cmd":"func_override"}` on the
+The table holds 128 overrides (126 used). The framework's growable table (4096 entries, hashed
+lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
+that need more than 128 use its branch. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -155,6 +156,23 @@ memory-only functions.
 | 0x800A44E8 (GAME.BIN) | `RacerControlState(racer, event, priority)`: 0 unless `RacerIsRacing`, else `StateMachineRequest(0x800BE434, u16 [racer+0x336], event, priority) & 0xFF` | C; `test_racer_control_state` |
 | 0x800A448C (GAME.BIN) | `RacerControlStateLow(racer, event)`: the same with priority 1 | C; same test |
 | 0x8009DE60 (GAME.BIN) | `PauseFlagGet`: byte `0x800BDED6` | C; `test_small_helpers` |
+| 0x800268A8 | `InstanceSetRotation(inst, a, b, c)`: s16 +0x10 / +0x12 / +0x14 = a / b / c, only +0x10 = c when u16 +0x38 bit 0 is set; then bit 0 of u16 `[[inst+4]+0x52]` cleared; returns inst | C; `test_instance_functions` |
+| 0x800268F0 | `InstanceSetUpVector(inst, x, y, z)`: s16 +0x12..+0x16, u16 +0x38 \|= 1 (read before the stores); returns inst | C; same test |
+| 0x80026984 / 0x800269A8 | `InstanceHide` / `InstanceShow`: u16 +0x38 bit 4 cleared / set, node half `[inst+4]+0x50` bit 1 set / cleared (node pointer read first); v0 = new node half | C; same test |
+| 0x80026EB8 / 0x80026ED8 | `NodeHide` / `NodeShow`: node half +0x50 bit 1 set / cleared; a null node leaves v0 as the caller had it | C; `test_node_hide_show` |
+| 0x80038830 | `RacerSetRotation(racer, rx, ry, yaw)`: `InstanceSetRotation(model +0x2E4, ...)` then u16 +0x13E = yaw; 0 when there is no model | C; `test_racer_set_rotation` |
+| 0x80038DB4 / 0x80038E5C | `RacerShowAll` / `RacerHideAll`: +0x31C bit 5, model, shadow node and second instance shown / hidden, +0x324 bit 0; null racer leaves v0 alone | C; `test_racer_show_hide_all` |
+| 0x8003A784 | `TweenSet16(tween, value)`: a 16-bit tween set to a fixed value (both ends, step 0) | C; `test_tweens` |
+| 0x8003AA38 | `ColorTweenSet(tween, rgb)`: the three colour triplets set to rgb (re-read for each copy), step 0 | C; `test_tweens` (rgb overlapping the tween) |
+| 0x800341AC | `TransitionResult`: word `0x800681B0` (the "else 2" path tests a link-time address and never runs) | C; `test_transition_result_and_point_in_triangle` |
+| 0x80033C5C | `PointInTriangle2D(point, tri)`: three edge cross products, **strict** (a point on an edge returns 0) | C; same test (points exactly on edges) |
+| 0x8002D0DC | `PadButtonsAllPorts(pad, edge)`: pad 9 ORs the 8 held words (edge: AND the OR of the new presses), other pads their own word | C; `test_pad_buttons_all_ports` |
+| 0x8004667C | `SoundVoiceSetParam(owner, voice, value)`: u16 `0x80078EF8 + 28 voice` = value when the voice is valid, owned and active, else -1 | C; `test_sound_voice_set_param` |
+| 0x80044840 | `VibrationSet(motors, port)`: port record `0x80078DE8 + 16 port` bytes +0 / +1 | C; `test_vibration_set_and_start` |
+| 0x80044864 | `VibrationStart(motors, player, ms)`: starts a pulse when the motors are off; when they run, the original compares with the word at **address 8** (`lw 8(s1)`, s1 still 0: a game bug, reproduced); v0 = ms clock or 0 | C; same test |
+| 0x8003917C | `RacerRumbleRaw(racer, motors, ms)`: busy / pad-lock / enable-bit gates, then `VibrationStart`; busy returns 0x80060000 (delay-slot `lui`) | C; `test_racer_rumble` |
+| 0x800B3B70 (GAME.BIN) | `RacerRumble(racer, line)`: the same gates (enable bit from the player record byte +0x4A), motors and duration from the table `0x800BF050`; null racer leaves v0 alone | C; same test |
+| 0x8009A9EC (GAME.BIN) | `MotionBlurSet(on)`: word `0x800BDD58` = 1 when it was 0, or 0; v0 = 1, or 0x800C0000 when clearing | C; `test_transition_result_and_point_in_triangle` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -234,3 +252,21 @@ same first four words (the guard cannot tell them apart; their addresses differ)
 uses the same comparison and coverage check as batch 6; spot mutations (queued priority `<` for `<=`, the edge index of a single pad, the
 6021 test, the clock's start index, the priority test of `StateTimeLeft`) are all caught. Counters appended to the `mmr_decomp_stats` reply by name
 (`clock_now=` ... `racer_pickup_check=`).
+
+Batch 8 (20 functions: model show / hide / rotation, tweens, rumble, pad words, the AI's point-in-triangle test, motion blur; 18 in the
+EXE, 2 in GAME.BIN): the override table now holds 126 of its 128 slots, so this batch still runs on the official framework pin. Every
+callee is C (`InstanceShow` / `Hide`, `NodeShow` / `Hide`, `InstanceSetRotation`, `PlayerPort`, `VibrationIsOn`, `ClockNow`,
+`VibrationStart`), no function needs `FixMul`, the GTE or a function pointer, and none declines. Five functions leave v0 as the caller
+had it on one path (`NodeHide` / `NodeShow` with a null node, `RacerShowAll` / `RacerHideAll` / `RacerRumble` with a null racer):
+their adapters write `gpr[2]` only on the other paths, and the tests start the original from a v0 marker to check it. `VibrationStart`
+reads the word at address 8 where the port record's end time was meant (a bug of the game, kept). Overlay check: the two GAME.BIN
+addresses are function starts only in GAME.BIN (TRACKSEL.BIN holds data at 0x8009A9EC, which the guard rejects); no `j` tail transfer,
+function pointer or address constant reaches any of the 20 entries, so call-site keying covers every use. `credit` = mean
+instruction count over the test cases (6 to 129). Test class `DecompBatch8` (same comparison and coverage as batch 7; the only
+excluded instructions are the dead "return 2" path of `TransitionResult`); spot mutations caught: a store added on the bit-0 path of
+`InstanceSetRotation`, `<=` on one edge of `PointInTriangle2D` (caught once the tests drew points on the edges), a comparison of
+`VibrationStart`, a load hoisted in `RacerHideAll`, `rgb` read once in `ColorTweenSet`, a shift in `RacerRumble`. In game (demo
+race, growable-table build): 11 of the 20 took real calls (`PointInTriangle2D` 36 000 in 80 s); `InstanceShow` / `Hide`, `NodeShow` /
+`Hide` also ran, as C, inside `RacerShowAll` / `RacerHideAll`, but are not counted live until a caller reaches their own entry.
+The `mmr_decomp_stats` reply no longer fits the debug server's 1 KB `mod_cmd` buffer (it is cut after the batch-4 counters); use
+`{"cmd":"func_override"}` (`handled` per entry) for the full picture.

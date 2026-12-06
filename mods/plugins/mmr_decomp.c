@@ -43,6 +43,12 @@
  *   0x800534B8 StateTimeLeft, 0x80053570 StateFirstOfState, 0x80053608 StateSlotsInSync, 0x80052B7C StateSlotEvent,
  *   0x800532A0 StateMachineRequest, 0x8003419C TransitionActive, 0x80029D48 RacerPickupCheck;
  *   GAME.BIN 0x800A44E8 RacerControlState, 0x800A448C RacerControlStateLow, 0x8009DE60 PauseFlagGet.
+ * Batch 8 (instance / node show, hide and rotation, racer visibility, tweens, vibration, a pad word, a sound word, the blur flag):
+ *   EXE 0x800268A8 InstanceSetRotation, 0x800268F0 InstanceSetUpVector, 0x80026984 InstanceHide, 0x800269A8 InstanceShow,
+ *   0x80026EB8 NodeHide, 0x80026ED8 NodeShow, 0x80038830 RacerSetRotation, 0x80038DB4 RacerShowAll, 0x80038E5C RacerHideAll,
+ *   0x8003A784 TweenSet16, 0x8003AA38 ColorTweenSet, 0x800341AC TransitionResult, 0x80033C5C PointInTriangle2D,
+ *   0x8002D0DC PadButtonsAllPorts, 0x8004667C SoundVoiceSetParam, 0x80044840 VibrationSet, 0x80044864 VibrationStart,
+ *   0x8003917C RacerRumbleRaw; GAME.BIN 0x800B3B70 RacerRumble, 0x8009A9EC MotionBlurSet.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -615,6 +621,73 @@ static void register_batch7(void)
         g_calls_b7[i] = 0;
 }
 
+/* ---- batch 8: instances, nodes, racer visibility, tweens, vibration ---- */
+
+enum {
+    B8_INSTANCE_SET_ROTATION, B8_INSTANCE_SET_UP_VECTOR, B8_INSTANCE_HIDE, B8_INSTANCE_SHOW, B8_NODE_HIDE, B8_NODE_SHOW,
+    B8_RACER_SET_ROTATION, B8_RACER_SHOW_ALL, B8_RACER_HIDE_ALL, B8_TWEEN_SET16, B8_COLOR_TWEEN_SET, B8_TRANSITION_RESULT,
+    B8_POINT_IN_TRIANGLE_2D, B8_PAD_BUTTONS_ALL_PORTS, B8_SOUND_VOICE_SET_PARAM, B8_VIBRATION_SET, B8_VIBRATION_START,
+    B8_RACER_RUMBLE_RAW, B8_RACER_RUMBLE, B8_MOTION_BLUR_SET, B8_COUNT
+};
+static uint64_t g_calls_b8[B8_COUNT];
+static const char* const k_b8_names[B8_COUNT] = {
+    "instance_set_rotation", "instance_set_up_vector", "instance_hide", "instance_show", "node_hide", "node_show",
+    "racer_set_rotation", "racer_show_all", "racer_hide_all", "tween_set16", "color_tween_set", "transition_result",
+    "point_in_triangle_2d", "pad_buttons_all_ports", "sound_voice_set_param", "vibration_set", "vibration_start",
+    "racer_rumble_raw", "racer_rumble", "motion_blur_set"};
+
+/* the functions that always write v0 */
+#define B8_CALLBACK(fn, id, call)                                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b8[id];                                          \
+        return 1;                                                  \
+    }
+/* the functions whose null case leaves v0 as the caller had it (the C returns 0 there, 1 when it sets v0); none declines */
+#define B8_V0_CALLBACK(fn, id, call)                               \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out;                                              \
+        (void)address;                                             \
+        if (call)                                                  \
+            cpu->gpr[2] = out;                                     \
+        ++g_calls_b8[id];                                          \
+        return 1;                                                  \
+    }
+B8_CALLBACK(b8_instance_set_rotation, B8_INSTANCE_SET_ROTATION,
+            mmr_instance_set_rotation(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B8_CALLBACK(b8_instance_set_up_vector, B8_INSTANCE_SET_UP_VECTOR,
+            mmr_instance_set_up_vector(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B8_CALLBACK(b8_instance_hide, B8_INSTANCE_HIDE, mmr_instance_hide(&k_guest, cpu->gpr[4]))
+B8_CALLBACK(b8_instance_show, B8_INSTANCE_SHOW, mmr_instance_show(&k_guest, cpu->gpr[4]))
+B8_V0_CALLBACK(b8_node_hide, B8_NODE_HIDE, mmr_node_hide(&k_guest, cpu->gpr[4], &out))
+B8_V0_CALLBACK(b8_node_show, B8_NODE_SHOW, mmr_node_show(&k_guest, cpu->gpr[4], &out))
+B8_CALLBACK(b8_racer_set_rotation, B8_RACER_SET_ROTATION,
+            mmr_racer_set_rotation(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B8_V0_CALLBACK(b8_racer_show_all, B8_RACER_SHOW_ALL, mmr_racer_show_all(&k_guest, cpu->gpr[4], &out))
+B8_V0_CALLBACK(b8_racer_hide_all, B8_RACER_HIDE_ALL, mmr_racer_hide_all(&k_guest, cpu->gpr[4], &out))
+B8_CALLBACK(b8_tween_set16, B8_TWEEN_SET16, mmr_tween_set16(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B8_CALLBACK(b8_color_tween_set, B8_COLOR_TWEEN_SET, mmr_color_tween_set(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B8_CALLBACK(b8_transition_result, B8_TRANSITION_RESULT, mmr_transition_result(&k_guest))
+B8_CALLBACK(b8_point_in_triangle_2d, B8_POINT_IN_TRIANGLE_2D, mmr_point_in_triangle_2d(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B8_CALLBACK(b8_pad_buttons_all_ports, B8_PAD_BUTTONS_ALL_PORTS, mmr_pad_buttons_all_ports(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B8_CALLBACK(b8_sound_voice_set_param, B8_SOUND_VOICE_SET_PARAM,
+            mmr_sound_voice_set_param(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B8_CALLBACK(b8_vibration_set, B8_VIBRATION_SET, mmr_vibration_set(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B8_CALLBACK(b8_vibration_start, B8_VIBRATION_START, mmr_vibration_start(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B8_CALLBACK(b8_racer_rumble_raw, B8_RACER_RUMBLE_RAW, mmr_racer_rumble_raw(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B8_V0_CALLBACK(b8_racer_rumble, B8_RACER_RUMBLE, mmr_racer_rumble(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B8_CALLBACK(b8_motion_blur_set, B8_MOTION_BLUR_SET, mmr_motion_blur_set(&k_guest, cpu->gpr[4]))
+
+static void register_batch8(void)
+{
+    int i;
+    for (i = 0; i < B8_COUNT; ++i)
+        g_calls_b8[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -641,6 +714,7 @@ static void decomp_activate(void)
     register_batch5();
     register_batch6();
     register_batch7();
+    register_batch8();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -686,6 +760,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B7_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b7_names[i],
                                      (unsigned long long)g_calls_b7[i]);
+    }
+    {                                                 /* batch 8 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B8_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b8_names[i],
+                                     (unsigned long long)g_calls_b8[i]);
     }
     return 0;
 }
@@ -809,6 +890,27 @@ static int ov_b7_racer_control_state(struct CPUState* cpu) { return b7_racer_con
 static int ov_b7_racer_control_state_low(struct CPUState* cpu) { return b7_racer_control_state_low(cpu, 0u); }
 static int ov_b7_racer_pickup_check(struct CPUState* cpu) { return b7_racer_pickup_check(cpu, 0u); }
 
+static int ov_b8_instance_set_rotation(struct CPUState* cpu) { return b8_instance_set_rotation(cpu, 0u); }
+static int ov_b8_instance_set_up_vector(struct CPUState* cpu) { return b8_instance_set_up_vector(cpu, 0u); }
+static int ov_b8_instance_hide(struct CPUState* cpu) { return b8_instance_hide(cpu, 0u); }
+static int ov_b8_instance_show(struct CPUState* cpu) { return b8_instance_show(cpu, 0u); }
+static int ov_b8_node_hide(struct CPUState* cpu) { return b8_node_hide(cpu, 0u); }
+static int ov_b8_node_show(struct CPUState* cpu) { return b8_node_show(cpu, 0u); }
+static int ov_b8_racer_set_rotation(struct CPUState* cpu) { return b8_racer_set_rotation(cpu, 0u); }
+static int ov_b8_racer_show_all(struct CPUState* cpu) { return b8_racer_show_all(cpu, 0u); }
+static int ov_b8_racer_hide_all(struct CPUState* cpu) { return b8_racer_hide_all(cpu, 0u); }
+static int ov_b8_tween_set16(struct CPUState* cpu) { return b8_tween_set16(cpu, 0u); }
+static int ov_b8_color_tween_set(struct CPUState* cpu) { return b8_color_tween_set(cpu, 0u); }
+static int ov_b8_transition_result(struct CPUState* cpu) { return b8_transition_result(cpu, 0u); }
+static int ov_b8_point_in_triangle_2d(struct CPUState* cpu) { return b8_point_in_triangle_2d(cpu, 0u); }
+static int ov_b8_pad_buttons_all_ports(struct CPUState* cpu) { return b8_pad_buttons_all_ports(cpu, 0u); }
+static int ov_b8_sound_voice_set_param(struct CPUState* cpu) { return b8_sound_voice_set_param(cpu, 0u); }
+static int ov_b8_vibration_set(struct CPUState* cpu) { return b8_vibration_set(cpu, 0u); }
+static int ov_b8_vibration_start(struct CPUState* cpu) { return b8_vibration_start(cpu, 0u); }
+static int ov_b8_racer_rumble_raw(struct CPUState* cpu) { return b8_racer_rumble_raw(cpu, 0u); }
+static int ov_b8_racer_rumble(struct CPUState* cpu) { return b8_racer_rumble(cpu, 0u); }
+static int ov_b8_motion_blur_set(struct CPUState* cpu) { return b8_motion_blur_set(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -858,6 +960,8 @@ static const uint32_t g_guard_b6_rank_compare_c12[4] = {0x27BDFFE0u, 0x3C03800Cu
 static const uint32_t g_guard_b7_racer_control_state[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
 static const uint32_t g_guard_b7_racer_control_state_low[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
 static const uint32_t g_guard_b7_pause_flag_get[4] = {0x3C02800Cu, 0x9042DED6u, 0x03E00008u, 0x00000000u};
+static const uint32_t g_guard_b8_racer_rumble[4] = {0x27BDFFE8u, 0x00803821u, 0x10E00025u, 0xAFBF0010u};
+static const uint32_t g_guard_b8_motion_blur_set[4] = {0x308400FFu, 0x10800007u, 0x3C03800Cu, 0x8C62DD58u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -977,7 +1081,29 @@ static const MmrOverride k_overrides[] = {
     {0x80029D48u, "b7_racer_pickup_check", ov_b7_racer_pickup_check, NULL, 173},
     {0x800A44E8u, "b7_racer_control_state", ov_b7_racer_control_state, g_guard_b7_racer_control_state, 86},
     {0x800A448Cu, "b7_racer_control_state_low", ov_b7_racer_control_state_low, g_guard_b7_racer_control_state_low, 79},
-    {0x8009DE60u, "b7_pause_flag_get", ov_b7_pause_flag_get, g_guard_b7_pause_flag_get, 4}
+    {0x8009DE60u, "b7_pause_flag_get", ov_b7_pause_flag_get, g_guard_b7_pause_flag_get, 4},
+    /* batch 8: credit = mean number of instructions the original executes (callees and delay slots included) over the
+     * test cases of tools/tests/test_decomp.py DecompBatch8, rounded (a lower bound of the cycle cost) */
+    {0x800268A8u, "b8_instance_set_rotation", ov_b8_instance_set_rotation, NULL, 15},
+    {0x800268F0u, "b8_instance_set_up_vector", ov_b8_instance_set_up_vector, NULL, 8},
+    {0x80026984u, "b8_instance_hide", ov_b8_instance_hide, NULL, 9},
+    {0x800269A8u, "b8_instance_show", ov_b8_instance_show, NULL, 9},
+    {0x80026EB8u, "b8_node_hide", ov_b8_node_hide, NULL, 6},
+    {0x80026ED8u, "b8_node_show", ov_b8_node_show, NULL, 6},
+    {0x80038830u, "b8_racer_set_rotation", ov_b8_racer_set_rotation, NULL, 34},
+    {0x80038DB4u, "b8_racer_show_all", ov_b8_racer_show_all, NULL, 50},
+    {0x80038E5Cu, "b8_racer_hide_all", ov_b8_racer_hide_all, NULL, 46},
+    {0x8003A784u, "b8_tween_set16", ov_b8_tween_set16, NULL, 15},
+    {0x8003AA38u, "b8_color_tween_set", ov_b8_color_tween_set, NULL, 24},
+    {0x800341ACu, "b8_transition_result", ov_b8_transition_result, NULL, 7},
+    {0x80033C5Cu, "b8_point_in_triangle_2d", ov_b8_point_in_triangle_2d, NULL, 30},
+    {0x8002D0DCu, "b8_pad_buttons_all_ports", ov_b8_pad_buttons_all_ports, NULL, 32},
+    {0x8004667Cu, "b8_sound_voice_set_param", ov_b8_sound_voice_set_param, NULL, 15},
+    {0x80044840u, "b8_vibration_set", ov_b8_vibration_set, NULL, 9},
+    {0x80044864u, "b8_vibration_start", ov_b8_vibration_start, NULL, 129},
+    {0x8003917Cu, "b8_racer_rumble_raw", ov_b8_racer_rumble_raw, NULL, 49},
+    {0x800B3B70u, "b8_racer_rumble", ov_b8_racer_rumble, g_guard_b8_racer_rumble, 43},
+    {0x8009A9ECu, "b8_motion_blur_set", ov_b8_motion_blur_set, g_guard_b8_motion_blur_set, 8}
 };
 
 static void register_overrides(void)

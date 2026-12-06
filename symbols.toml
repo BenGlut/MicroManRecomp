@@ -1010,20 +1010,20 @@ pc = 0x80026EB8
 name = "NodeHide"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node) sets flag 0x02"
+note = "(node) sets flag 0x02; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026ED8
 name = "NodeShow"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node) clears flag 0x02"
+note = "(node) clears flag 0x02; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 [[func]]
 pc = 0x80024B78
 name = "AnimPlay"
@@ -1457,20 +1457,20 @@ pc = 0x80026984
 name = "InstanceHide"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(instance) clears +0x38 bit 4, root node flag 0x02 (hidden)"
+note = "(instance) clears +0x38 bit 4, root node flag 0x02 (hidden); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800269A8
 name = "InstanceShow"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(instance) sets +0x38 bit 4, clears root node flag 0x02"
+note = "(instance) sets +0x38 bit 4, clears root node flag 0x02; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80027190
@@ -2226,10 +2226,10 @@ pc = 0x8003A784
 name = "TweenSet16"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, value) s16 tween held at value: from +8 = current +0xA = to +0xC = value, duration +4 = 0, curve bits of +0xC.. cleared"
+note = "(tween, value) s16 tween held at value: from +8 = current +0xA = to +0xC = value, duration +4 = 0, curve bits of +0xC.. cleared; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003A7C0
@@ -2246,10 +2246,10 @@ pc = 0x8003AA38
 name = "ColorTweenSet"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, rgb) colour tween held: current +8, from +0xC, to +0x10 = rgb, duration +4 = 0 (fields corrected in batch 68)"
+note = "(tween, rgb) colour tween held: current +8, from +0xC, to +0x10 = rgb, duration +4 = 0 (fields corrected in batch 68); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003AA98
@@ -2926,10 +2926,10 @@ pc = 0x800268A8
 name = "InstanceSetRotation"
 segment = "EXE"
 subsystem = "model"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "stores three angles at instance +0x10 +0x12 +0x14 (fed to RotMatrixYXZ) and clears the node bit 0 of +0x52"
+note = "stores the three angles at instance +0x10 +0x12 +0x14 (only the third, at +0x10, when u16 +0x38 bit 0 is set) (fed to RotMatrixYXZ) and clears the node bit 0 of +0x52; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80039568
@@ -4846,20 +4846,20 @@ pc = 0x80044840
 name = "VibrationSet"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(motors = small<<8 | large, port) writes the two motor bytes of the port record"
+note = "(motors = small<<8 | large, port) writes the two motor bytes of the port record; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80044864
 name = "VibrationStart"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(motors, player, ms) was SoundPlayId: starts a rumble pulse if none runs or the new one outlasts it; end time = ms clock + ms; 0 = off"
+note = "(motors, player, ms) was SoundPlayId: starts a rumble pulse when the player's motors are off; when they run, the original compares with the word at absolute address 8 (lw 8(s1) with s1 still 0, a game bug: the port record end time +8 was meant); on start bytes +0 / +1 = motors, +8 = ms clock + ms, +0xC = ms clock; v0 = ms clock, 0 when skipped; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80044974
@@ -4886,20 +4886,20 @@ pc = 0x800B3B70
 name = "RacerRumble"
 segment = "GAME.BIN"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, line) was RacerVoice: human racer with the vibration bit set starts rumble line of the table 0x800BF050 (bit0 small motor, bits1-8 large strength, bits9+ ms)"
+note = "(racer, line) was RacerVoice: human racer with the vibration bit set starts rumble line of the table 0x800BF050 (bit0 small motor, bits1-8 large strength, bits9+ ms); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003917C
 name = "RacerRumbleRaw"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, motors, ms) was RacerSoundPlay: same gate as RacerRumble, raw motor value and duration from the caller"
+note = "(racer, motors, ms) was RacerSoundPlay: raw motor value and duration from the caller; no null-racer test; gates: +0x31C & 0x401 (v0 0x80060000), player record +0x3C (pad lock), enable bit (slot & 31) of byte 0x80065DAB (RacerRumble tests bit (s8 [record+0x4A]) & 31 instead); then VibrationStart(motors, u16 +0x334 >> 8, ms); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80044AB4
@@ -11086,10 +11086,10 @@ pc = 0x800268F0
 name = "InstanceSetUpVector"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(inst, x, y, z) stores the up vector at +0x12..+0x16 and sets flag bit 0 (heading plus up-vector orientation)"
+note = "(inst, x, y, z) stores the up vector at +0x12..+0x16 and sets flag bit 0 (heading plus up-vector orientation); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80026938
@@ -12656,10 +12656,10 @@ pc = 0x8009A9EC
 name = "MotionBlurSet"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "arg non-zero: starts the blur (0x800BDD58 = 1 if it was 0); arg zero: clears it (tail 0x8009AA10); callers PauseMenuBuild (0x8009CCE8) and State56Update (0x800A4614, arg = E_8003419C() == 0)"
+note = "arg non-zero: starts the blur (0x800BDD58 = 1 if it was 0); arg zero: clears it (tail 0x8009AA10); callers PauseMenuBuild (0x8009CCE8) and State56Update (0x800A4614, arg = E_8003419C() == 0); v0 = 0x800C0000 when clearing (address-build leftover), else 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009AE54
@@ -13246,10 +13246,10 @@ pc = 0x80038830
 name = "RacerSetRotation"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, rx, ry, yaw) InstanceSetRotation(model, rx, ry, yaw) and stores yaw at +0x13E; returns the racer or 0 without a model; callers RacerPlaceAtPoint, GhostStep, PreraceRacerControl, PreraceSceneWalkIn"
+note = "(racer, rx, ry, yaw) InstanceSetRotation(model, rx, ry, yaw) and stores yaw at +0x13E; returns the racer or 0 without a model; callers RacerPlaceAtPoint, GhostStep, PreraceRacerControl, PreraceSceneWalkIn; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038A54
@@ -14076,10 +14076,10 @@ pc = 0x8002D0DC
 name = "PadButtonsAllPorts"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(pad, edgeFlag) for pad 9 (all) returns the OR over the 8 pads of the held buttons 0x80076548, or with edgeFlag the newly pressed ones (held AND the not-held-last-frame word 0x80076568); other pad numbers return 0 here (the single-pad case is handled by the caller); caller PlayerButtonsMapped"
+note = "(pad, edgeFlag) for pad 9 (all) returns the OR over the 8 pads of the held buttons 0x80076548, or with edgeFlag the newly pressed ones (held AND the not-held-last-frame word 0x80076568); other pad numbers return that pad's own held word (with edgeFlag ANDed with its new-press word); pad 9 with edgeFlag ORs each pad's held word ANDed with the OR of every pad's new presses; caller PlayerButtonsMapped; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E3B8
@@ -14176,10 +14176,10 @@ pc = 0x800341AC
 name = "TransitionResult"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() returns the result word 0x800681B0 stored by TransitionStart when the weak test of TransitionActive passes, else 2; callers CHARSEL, FRONTEND, TOURNSEL, RaceFrameUpdate"
+note = "() returns the result word 0x800681B0 stored by TransitionStart always: the 'else 2' branch tests the link-time address of TransitionActive, never 0, so it never runs; callers CHARSEL, FRONTEND, TOURNSEL, RaceFrameUpdate; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80033AD8
@@ -15566,10 +15566,10 @@ pc = 0x80033C5C
 name = "PointInTriangle2D"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(point s32[2], tri) returns 1 when the x / y point lies inside (edges included) the triangle of three 12-byte vertices (x +0, y +4), (x +12, y +16), (x +24, y +28), by three edge cross products (0x80033C5C-0x80033D14); callers AiHintReact 0x8003386C (steering window hint, triangle at hint +44) and RacerNearbyRacers (4 calls 0x8008E718-0x8008E784)"
+note = "(point s32[2], tri) returns 1 when the x / y point lies inside (strictly: a point exactly on an edge returns 0) the triangle of three 12-byte vertices (x +0, y +4), (x +12, y +16), (x +24, y +28), by three edge cross products (0x80033C5C-0x80033D14); callers AiHintReact 0x8003386C (steering window hint, triangle at hint +44) and RacerNearbyRacers (4 calls 0x8008E718-0x8008E784); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038D44
@@ -15706,20 +15706,20 @@ pc = 0x80038DB4
 name = "RacerShowAll"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) sets +0x31C bit 5 (visible), InstanceShow of +0x2E4, NodeShow of +0x30C, shows or hides the second instance +0x2E8 by +0x320 bit 30 and sets +0x324 bit 0 (0x80038DC8-0x80038E48)"
+note = "(racer) sets +0x31C bit 5 (visible), InstanceShow of +0x2E4, NodeShow of +0x30C, shows or hides the second instance +0x2E8 by +0x320 bit 30 and sets +0x324 bit 0 (0x80038DC8-0x80038E48); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038E5C
 name = "RacerHideAll"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) clears +0x31C bit 5 and +0x324 bit 0 and hides instance +0x2E4, node +0x30C and instance +0x2E8 (0x80038E70-0x80038ECC)"
+note = "(racer) clears +0x31C bit 5 and +0x324 bit 0 and hides instance +0x2E4, node +0x30C and instance +0x2E8 (0x80038E70-0x80038ECC); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002F0A8
@@ -17016,10 +17016,10 @@ pc = 0x8004667C
 name = "SoundVoiceSetParam"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(owner, voice, value) voice < 24, owner matches or 0, flag 0x10 (positional) set: voice record +0 (source volume, re-panned every frame by SoundFrameUpdate) := value, returns voice; else -1; callers RacerLoopSoundUpdate and DYNAMO (SA 8, 5461 / 2730)"
+note = "(owner, voice, value) voice < 24, owner matches or 0, flag 0x10 (positional) set: voice record +0 (source volume, re-panned every frame by SoundFrameUpdate) := value, returns voice; else -1; callers RacerLoopSoundUpdate and DYNAMO (SA 8, 5461 / 2730); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800472DC

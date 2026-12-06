@@ -77,15 +77,17 @@ def s32(x):
     return x - (1 << 32) if x & 0x80000000 else x
 
 
-def run_mips(ram, pc, args, limit=20000, counter=None, trace=None):
+def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0):
     """Run the ORIGINAL MIPS code found in `ram` from `pc` with a0..a3 = args until it
     returns to the sentinel; returns v0. A small R3000 interpreter (integer subset, branch
     delay slots, hi/lo, jal / jalr with the link in ra, so callees run their own original
     instructions and `jr ra` nests) so the C is compared with the real instructions from the
     disc. `counter`, a list, receives the number of instructions executed (delay slots and
     callees included): a lower bound of the cycle cost, used for the override credits. `trace`, a set,
-    receives every address executed (the tests check that each instruction of a function ran at least once)."""
+    receives every address executed (the tests check that each instruction of a function ran at least once). `v0` is the
+    value of v0 on entry (a test that wants to know whether the function writes v0 at all starts it from a marker)."""
     r = [0] * 32
+    r[2] = v0
     for i, a in enumerate(args):
         r[4 + i] = a & 0xFFFFFFFF
     r[29] = 0x801F0000
@@ -275,6 +277,11 @@ BATCH7_U32 = ('mmr_vec_scale_xy', 'mmr_vec_length_sq', 'mmr_camera_relative', 'm
               'mmr_state_machine_request', 'mmr_transition_active', 'mmr_pause_flag_get', 'mmr_racer_control_state',
               'mmr_racer_control_state_low')
 BATCH7_INT = ('mmr_clock_now', 'mmr_state_elapsed', 'mmr_state_time_left', 'mmr_racer_pickup_check')
+BATCH8_U32 = ('mmr_instance_set_rotation', 'mmr_instance_set_up_vector', 'mmr_instance_hide', 'mmr_instance_show',
+              'mmr_racer_set_rotation', 'mmr_tween_set16', 'mmr_color_tween_set', 'mmr_transition_result',
+              'mmr_point_in_triangle_2d', 'mmr_pad_buttons_all_ports', 'mmr_sound_voice_set_param', 'mmr_vibration_set',
+              'mmr_vibration_start', 'mmr_racer_rumble_raw', 'mmr_motion_blur_set')
+BATCH8_KEEP = ('mmr_node_hide', 'mmr_node_show', 'mmr_racer_show_all', 'mmr_racer_hide_all', 'mmr_racer_rumble')
 
 
 def reachable(ram, entry):
@@ -325,13 +332,13 @@ class _OriginalVsC:
         cls.core = ctypes.CDLL(lib)
         u32 = ctypes.c_uint32
         for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint",
-                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT):
+                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT, *BATCH8_KEEP):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in BATCH6_VOID:
             getattr(cls.core, name).restype = None
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
                      "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
-                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32):
+                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32, *BATCH8_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -347,12 +354,13 @@ class _OriginalVsC:
     icounts = {}                                                   # tag -> instruction counts of the original
     covered = {}                                                   # tag -> addresses executed by the original
 
-    def check(self, ram, entry, args, call, v0=True, tag=None):
+    def check(self, ram, entry, args, call, v0=True, tag=None, v0init=0):
         """Original MIPS on one copy of `ram`, the C (`call(guest)` -> v0) on another. The original's own
         stack frame (saved ra / s registers, below 0x801F0000) is not compared: no caller can read it."""
         ref = ram.copy()
         counter = []
-        want = run_mips(ref, entry, args, counter=counter, trace=self.covered.setdefault(tag, set()) if tag else None)
+        want = run_mips(ref, entry, args, counter=counter, trace=self.covered.setdefault(tag, set()) if tag else None,
+                        v0=v0init)
         if tag:
             self.icounts.setdefault(tag, []).append(counter[0])
         got = ram.copy()
@@ -1925,6 +1933,378 @@ class DecompBatch7(_OriginalVsC, unittest.TestCase):
         self.assertIn(("declined",), seen)
         self.assertTrue({("kind", 0, True), ("kind", 0, False), ("kind", "other", True)} <= seen)
         self.assert_all_executed("racer_pickup_check", 0x80029D48)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch8(_OriginalVsC, unittest.TestCase):
+    """Batch 8: instance / node show, hide and rotation, racer visibility, tweens, vibration, a pad word, a sound word, the
+    blur flag. Same comparison as batch 7 (v0 and every byte of RAM against the original instructions, callees included) and
+    the same coverage check. The functions whose null case leaves v0 untouched are run from a v0 marker: the C must say
+    "untouched" exactly when the original returns the marker."""
+
+    c = DecompBatch5.c
+    pad_world = DecompBatch7.pad_world
+
+    KEEP = 0xCAFE0001                       # v0 marker for the functions that may not write v0
+    INST, NODES, TWEEN = 0x80140000, 0x80142000, 0x80148000
+
+    def fill(self, ram, lo, n):
+        ram.load(lo, self.rng.getrandbits(8 * n).to_bytes(n, "little"))
+
+    def inst_world(self, ram):
+        """8 instances (0x100 apart) with random flags and a node pointer, 16 nodes with random flag halfwords."""
+        rng = self.rng
+        self.fill(ram, self.INST, 0x3000)
+        for k in range(8):
+            inst = self.INST + 0x100 * k
+            ram.wr(inst + 0x38, 2, rng.choice([0, 1, 0x10, 0x11, 0xFFFF, 0xFFEF, rng.getrandbits(16), rng.getrandbits(16) | 1]))
+            ram.wr(inst + 4, 4, self.node_ptr(inst))
+        for k in range(16):
+            ram.wr(self.NODES + 0x100 * k + 0x50, 2, rng.choice([0, 2, 0xFFFF, 0xFFFD, rng.getrandbits(16)]))
+
+    def node_ptr(self, inst):
+        """A node pointer: a node of the node pool, or one placed so that its flag halfwords overlap the instance's own
+        fields (the stores of the original are then visible to its later loads)."""
+        rng = self.rng
+        if rng.random() < 0.55:
+            return self.NODES + 0x100 * rng.randrange(16)
+        return inst + rng.choice([0x10 - 0x52, 0x12 - 0x52, 0x14 - 0x52, 0x38 - 0x50, 0x38 - 0x52, 0x37 - 0x50 + 1, 4 - 0x50,
+                                  2 * rng.randrange(-0x32, 0x10)]) // 2 * 2
+
+    def inst_ptr(self):
+        return self.INST + 0x100 * self.rng.randrange(8)
+
+    def check_keep(self, ram, entry, args, name, tag):
+        """C function `name(g, *args, &v0)` -> 1 (v0 set) or 0 (original leaves v0 alone): compared with the original
+        started from the KEEP marker, memory included. Returns True when the C wrote v0."""
+        got = ctypes.c_uint32(0)
+        wrote = []
+
+        def call(g):
+            r = self.c(name)(ctypes.byref(g), *args, ctypes.byref(got))
+            wrote.append(r)
+            return got.value if r else self.KEEP
+        self.check(ram, entry, args, call, tag=tag, v0init=self.KEEP)
+        return bool(wrote[0])
+
+    def test_instance_functions(self):
+        for _ in range(2500):
+            ram = self.base.copy()
+            self.inst_world(ram)
+            inst = self.inst_ptr()
+            a, b, c = self.rnd32(), self.rnd32(), self.rnd32()
+            v = self.check(ram, 0x800268A8, (inst, a, b, c),
+                           lambda g: self.c('mmr_instance_set_rotation')(ctypes.byref(g), inst, a, b, c), tag="instance_set_rotation")
+            self.assertEqual(v, inst)
+            v = self.check(ram, 0x800268F0, (inst, a, b, c),
+                           lambda g: self.c('mmr_instance_set_up_vector')(ctypes.byref(g), inst, a, b, c), tag="instance_set_up_vector")
+            self.assertEqual(v, inst)
+            self.check(ram, 0x80026984, (inst,), lambda g: self.c('mmr_instance_hide')(ctypes.byref(g), inst), tag="instance_hide")
+            self.check(ram, 0x800269A8, (inst,), lambda g: self.c('mmr_instance_show')(ctypes.byref(g), inst), tag="instance_show")
+        for tag, entry in (("instance_set_rotation", 0x800268A8), ("instance_set_up_vector", 0x800268F0),
+                           ("instance_hide", 0x80026984), ("instance_show", 0x800269A8)):
+            self.assert_all_executed(tag, entry)
+
+    def test_node_hide_show(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(1500):
+            ram = self.base.copy()
+            self.inst_world(ram)
+            node = rng.choice([0, 0, self.NODES + 0x100 * rng.randrange(16), self.NODES + 0x100 * rng.randrange(16) + 0x10])
+            ram.wr(node + 0x50, 2, rng.choice([0, 2, 0xFFFF, 0xFFFD, rng.getrandbits(16)]))
+            for name, entry in (('mmr_node_hide', 0x80026EB8), ('mmr_node_show', 0x80026ED8)):
+                wrote = self.check_keep(ram, entry, (node,), name, name)
+                self.assertEqual(wrote, node != 0)
+                seen.add((name, wrote))
+        self.assertEqual(len(seen), 4)
+        self.assert_all_executed('mmr_node_hide', 0x80026EB8)
+        self.assert_all_executed('mmr_node_show', 0x80026ED8)
+
+    PROTECTED = ((0x2E4, 8), (0x30C, 4))          # racer pointer fields: a store that lands there would redirect later stores
+
+    def racer_world(self, ram):
+        """A racer (random words) whose model / node / second-instance pointers are 0, pool objects or objects placed inside
+        the racer record itself (so their stores can hit the flag words +0x31C..+0x327 and the yaw halfword +0x13E that the
+        original reads or writes afterwards); never on the pointer fields. Returns the racer."""
+        rng = self.rng
+        while True:
+            self.inst_world(ram)
+            racer = rng.choice(RACERS)
+            self.fill(ram, racer, 0x400)
+            ptrs = []
+            for _ in range(2):
+                p = rng.choice([0, self.inst_ptr(), self.inst_ptr(), racer + 4 * rng.randrange(0x38, 0xB0)])
+                if racer <= p < racer + 0x400:
+                    ram.wr(p + 4, 4, self.node_ptr(p))
+                    ram.wr(p + 0x38, 2, rng.getrandbits(16) | rng.choice([0, 1]))
+                ptrs.append(p)
+            node = rng.choice([0, self.NODES + 0x100 * rng.randrange(16), racer + 0x2D0 + 2 * rng.randrange(0, 0x30)])
+            ram.wr(racer + 0x2E4, 4, ptrs[0])
+            ram.wr(racer + 0x2E8, 4, ptrs[1])
+            ram.wr(racer + 0x30C, 4, node)
+            touched = []                           # (address, size) of every halfword the show / hide / rotation can store
+            for p in ptrs + [node]:
+                if not p:
+                    continue
+                touched += [(p + 0x10, 6), (p + 0x38, 2), (p + 0x50, 4)]
+                if p != node:
+                    n = ram.rd(p + 4, 4)
+                    touched += [(n + 0x50, 4), (n + 0x52, 2)]
+            if all(not (lo < racer + po + sz and racer + po < lo + n) for po, sz in self.PROTECTED for lo, n in touched):
+                return racer
+
+    def test_racer_set_rotation(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(2500):
+            ram = self.base.copy()
+            racer = self.racer_world(ram)
+            if rng.random() < 0.3:
+                inst = rng.choice([racer + 0x13E - 0x10, racer + 0x13E - 0x12, racer + 0x13E - 0x14, racer + 0x13C - 0x12,
+                                   racer + 0x13C])
+                ram.wr(inst + 4, 4, self.node_ptr(inst))
+                ram.wr(racer + 0x2E4, 4, inst)
+            args = (racer, self.rnd32(), self.rnd32(), self.rnd32())
+            v = self.check(ram, 0x80038830, args, lambda g: self.c('mmr_racer_set_rotation')(ctypes.byref(g), *args),
+                           tag="racer_set_rotation")
+            seen.add(v == 0)
+            if v != 0:
+                self.assertEqual(v, racer)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("racer_set_rotation", 0x80038830)
+
+    def test_racer_show_hide_all(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            racer = self.racer_world(ram)
+            if rng.random() < 0.08:
+                racer = 0
+            for name, entry in (('mmr_racer_show_all', 0x80038DB4), ('mmr_racer_hide_all', 0x80038E5C)):
+                wrote = self.check_keep(ram, entry, (racer,), name, name)
+                self.assertEqual(wrote, racer != 0)
+                seen.add((name, wrote))
+                if racer:
+                    seen.add((name, "second", bool(ram.rd(racer + 0x2E8, 4)), bool(ram.rd(racer + 0x320, 4) >> 30 & 1)))
+        self.assertTrue({('mmr_racer_show_all', False), ('mmr_racer_show_all', True), ('mmr_racer_hide_all', False),
+                         ('mmr_racer_hide_all', True), ('mmr_racer_show_all', "second", True, True),
+                         ('mmr_racer_show_all', "second", True, False)} <= seen)
+        self.assert_all_executed('mmr_racer_show_all', 0x80038DB4)
+        self.assert_all_executed('mmr_racer_hide_all', 0x80038E5C)
+
+    def test_tweens(self):
+        rng = self.rng
+        for _ in range(2000):
+            ram = self.base.copy()
+            self.fill(ram, self.TWEEN, 0x200)
+            tween = self.TWEEN + 4 * rng.randrange(0, 16)
+            value = self.rnd32()
+            v = self.check(ram, 0x8003A784, (tween, value), lambda g: self.c('mmr_tween_set16')(ctypes.byref(g), tween, value),
+                           tag="tween_set16")
+            self.assertEqual(v, value & 0xFFFF)
+            rgb = rng.choice([self.TWEEN + 0x100 + 4 * rng.randrange(16), tween + rng.randrange(-6, 0x16), tween + 8, tween + 0xA,
+                              tween + 0xC, tween + 0x10, tween + 7, tween + 0x13])
+            self.check(ram, 0x8003AA38, (tween, rgb), lambda g: self.c('mmr_color_tween_set')(ctypes.byref(g), tween, rgb),
+                       tag="color_tween_set")
+        self.assert_all_executed("tween_set16", 0x8003A784)
+        self.assert_all_executed("color_tween_set", 0x8003AA38)
+
+    def test_transition_result_and_point_in_triangle(self):
+        rng = self.rng
+        for _ in range(200):
+            ram = self.base.copy()
+            ram.wr(0x800681B0, 4, self.rnd32())
+            self.check(ram, 0x800341AC, (), lambda g: self.c('mmr_transition_result')(ctypes.byref(g)), tag="transition_result")
+        # 0x800341BC / 0x800341C0: the "address of TransitionActive is zero" return of 2, a link-time constant that is never 0
+        self.assert_all_executed("transition_result", 0x800341AC, impossible=(0x800341BC, 0x800341C0))
+        tri_at, pt_at = 0x80149000, 0x80149100
+        results = set()
+        for _ in range(6000):
+            ram = self.base.copy()
+            self.fill(ram, tri_at, 0x40)
+            self.fill(ram, pt_at, 0x10)
+            big = rng.random() < 0.1
+            rc = (lambda: self.rnd32()) if big else (lambda: rng.randrange(-1000, 1000) & 0xFFFFFFFF)
+            verts = [(rc(), rc()) for _ in range(3)]
+            for k, (x, y) in enumerate(verts):
+                ram.wr(tri_at + 12 * k, 4, x)
+                ram.wr(tri_at + 12 * k + 4, 4, y)
+            on_edge = None
+            if rng.random() < 0.25 and not big:                    # a point exactly on one edge (lattice edge: exact products)
+                e, k = rng.randrange(3), rng.randrange(2, 7)
+                m = rng.randrange(1, k)
+                dx, dy = rng.randrange(-60, 60), rng.randrange(-60, 60)
+                ax, ay = s32(verts[e][0]), s32(verts[e][1])
+                verts[(e + 1) % 3] = ((ax + k * dx) & 0xFFFFFFFF, (ay + k * dy) & 0xFFFFFFFF)
+                for k2, (x, y) in enumerate(verts):
+                    ram.wr(tri_at + 12 * k2, 4, x)
+                    ram.wr(tri_at + 12 * k2 + 4, 4, y)
+                on_edge = (ax + m * dx, ay + m * dy)
+            if on_edge is not None:
+                px, py = on_edge
+            elif rng.random() < 0.5 and not big:
+                w = [rng.randrange(1, 10) for _ in range(3)]
+                sx = [s32(x) for x, _ in verts]
+                sy = [s32(y) for _, y in verts]
+                px = sum(a * b for a, b in zip(w, sx)) // sum(w)
+                py = sum(a * b for a, b in zip(w, sy)) // sum(w)
+                if rng.random() < 0.2:
+                    px, py = sx[rng.randrange(3)], sy[rng.randrange(3)]          # on a vertex: the edges give "equal"
+            else:
+                px, py = rc(), rc()
+            ram.wr(pt_at, 4, px & 0xFFFFFFFF)
+            ram.wr(pt_at + 4, 4, py & 0xFFFFFFFF)
+            v = self.check(ram, 0x80033C5C, (pt_at, tri_at),
+                           lambda g: self.c('mmr_point_in_triangle_2d')(ctypes.byref(g), pt_at, tri_at), tag="point_in_triangle_2d")
+            results.add(v)
+            if on_edge is not None:
+                self.assertEqual(v, 0, "a point on an edge is outside")
+        self.assertEqual(results, {0, 1})
+        # the first, second and third edge failing and the success each have their own instruction count
+        self.assertGreaterEqual(len(set(self.icounts["point_in_triangle_2d"])), 4)
+        self.assert_all_executed("point_in_triangle_2d", 0x80033C5C)
+
+    def test_pad_buttons_all_ports(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            self.pad_world(ram)
+            if rng.random() < 0.1:
+                for k in range(8):
+                    ram.wr(0x80076568 + 2 * k, 2, 0)                         # no new press anywhere
+            pad = rng.choice([9, 9, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 100, 255, 0x8000, 0xFFFFFFFF, 0x10009])
+            edge = rng.choice([0, 0, 1, 0xFF, 0x100, 0x80000000, 0xFFFFFFFF, rng.getrandbits(32)])
+            v = self.check(ram, 0x8002D0DC, (pad, edge), lambda g: self.c('mmr_pad_buttons_all_ports')(ctypes.byref(g), pad, edge),
+                           tag="pad_buttons_all_ports")
+            seen.add((pad == 9, edge != 0, v != 0))
+        for all_ports in (True, False):
+            for edge in (True, False):
+                self.assertIn((all_ports, edge, True), seen)
+        self.assertIn((True, True, False), seen)
+        self.assert_all_executed("pad_buttons_all_ports", 0x8002D0DC)
+
+    def test_sound_voice_set_param(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            for v in range(26):
+                rec = 0x80078EF8 + 28 * v
+                self.fill(ram, rec, 28)
+                ram.wr(rec + 0x17, 1, rng.choice([0, 0x10, 0xEF, 0xFF, rng.getrandbits(8)]))
+                ram.wr(rec + 0x18, 4, rng.choice([0, 1, 2, 5, 5, rng.getrandbits(32)]))
+            voice = rng.choice(list(range(24)) + [24, 25, 100, 0xFFFFFFFF, 0x80000000, rng.getrandbits(32)])
+            owner = rng.choice([0, 0, 1, 2, 5, 5, rng.getrandbits(32)])
+            value = self.rnd32()
+            v = self.check(ram, 0x8004667C, (owner, voice, value),
+                           lambda g: self.c('mmr_sound_voice_set_param')(ctypes.byref(g), owner, voice, value),
+                           tag="sound_voice_set_param")
+            seen.add("stored" if v == voice else "refused")
+        self.assertEqual(seen, {"stored", "refused"})
+        self.assert_all_executed("sound_voice_set_param", 0x8004667C)
+
+    def vibration_world(self, ram):
+        """Port table, motor records, stopwatch 1 and the word at address 8 that VibrationStart reads (set around the
+        stopwatch value so both sides of both comparisons are reached)."""
+        rng = self.rng
+        for k in range(8):
+            ram.wr(0x80076488 + k, 1, rng.choice([0, 1, 2, 3, 0, 1, rng.getrandbits(8)]))
+        for k in range(4):
+            ram.wr(0x80078DE8 + 16 * k, 2, rng.choice([0, 0, 1, 0x8000, rng.getrandbits(16)]))
+            for off in range(4, 16, 4):
+                ram.wr(0x80078DE8 + 16 * k + off, 4, rng.getrandbits(32))
+        ram.wr(0x80069574, 4, rng.choice([0, 2, 0xF, 0xFFFFFFFF, rng.getrandbits(32)]))
+        for k in range(4):
+            ram.wr(0x80069554 + 4 * k, 4, rng.getrandbits(32) if rng.random() < 0.3 else rng.randrange(0, 100000))
+            ram.wr(0x80069564 + 4 * k, 4, rng.randrange(0, 100000))
+        ram.wr(0x80069584, 4, rng.randrange(0, 200000))
+        now = ram.rd(0x80069554 + 4, 4)
+        if ram.rd(0x80069574, 4) >> 1 & 1:
+            now = (now + ram.rd(0x80069584, 4) - ram.rd(0x80069564 + 4, 4)) & 0xFFFFFFFF
+        ram.wr(8, 4, (now + rng.choice([-1000, -1, 0, 1, 5, 50, 100, 1000, 5000, rng.getrandbits(32), 0x7FFFFFFF])) & 0xFFFFFFFF)
+
+    def test_vibration_set_and_start(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(2000):
+            ram = self.base.copy()
+            motors, port = self.rnd32(), rng.choice([0, 1, 2, 3, 0x10002, 0xFFFF, 0x8000, 0x7FFF, self.rnd32()])
+            v = self.check(ram, 0x80044840, (motors, port), lambda g: self.c('mmr_vibration_set')(ctypes.byref(g), motors, port),
+                           tag="vibration_set")
+            self.assertEqual(v, motors >> 8)
+        self.assert_all_executed("vibration_set", 0x80044840)
+        for _ in range(8000):
+            ram = self.base.copy()
+            self.vibration_world(ram)
+            motors = self.rnd32()
+            player = rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 0x10001, 0xFFFF0002, 0xFFFF, 0x8000, 4, 7, rng.getrandbits(32)])
+            ms = rng.choice([0, 1, 5, 50, 100, 1000, 0xFFFF, 0xFFFFFFFF, 0x7FFF, 0x8000, 0x18000, rng.getrandbits(32)])
+            p16 = player & 0xFFFF
+            p16 = p16 - 0x10000 if p16 & 0x8000 else p16
+            running = ram.rd(0x80078DE8 + 16 * ram.rd(0x80076488 + p16, 1), 2) != 0
+            args = (motors, player, ms)
+            v = self.check(ram, 0x80044864, args, lambda g: self.c('mmr_vibration_start')(ctypes.byref(g), *args),
+                           tag="vibration_start")
+            seen.add((running, v != 0))
+        self.assertTrue({(True, True), (True, False), (False, True)} <= seen)
+        self.assert_all_executed("vibration_start", 0x80044864)
+
+    def rumble_world(self, ram):
+        """A racer with the fields the rumble gates read, the player record of its slot, the enable byte and the line table."""
+        rng = self.rng
+        racer = rng.choice(RACERS)
+        ram.wr(racer + 0x31C, 4, rng.choice([0, 0, 0, 1, 0x400, 0x401, 0x10, rng.getrandbits(32), rng.getrandbits(32) & ~0x401]))
+        slot = rng.choice([0, 1, 2, 3, 5, 31, 32, 33])
+        ram.wr(racer + 0x336, 2, slot)
+        ram.wr(racer + 0x334, 2, rng.choice([0, 1, 0x100, 0x0201, 0x7FFF, 0xFFFF, rng.getrandbits(16)]))
+        rec = 0x80065A0C + 48 * slot
+        ram.wr(rec + 0x3C, 4, rng.choice([0, 0, 0, 1, rng.getrandbits(32)]))
+        ram.wr(rec + 0x4A, 1, rng.choice([slot, slot, slot, 0, 1, 31, 32, 0x80, 0xFF, 0xE1, rng.getrandbits(8)]))
+        ram.wr(0x80065DAB, 1, rng.choice([0, 0xFF, 0xFF, 0x0F, 1 << (slot & 7), rng.getrandbits(8)]))
+        for k in range(20):
+            ram.wr(0x800BF050 + 4 * k, 4, rng.getrandbits(32))
+        return racer
+
+    def test_racer_rumble(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(8000):
+            ram = self.base.copy()
+            self.vibration_world(ram)
+            racer = self.rumble_world(ram)
+            motors, ms = self.rnd32(), rng.choice([0, 5, 100, 0xFFFF, 0x8000, 0xFFFFFFFF, rng.getrandbits(32)])
+            v = self.check(ram, 0x8003917C, (racer, motors, ms),
+                           lambda g: self.c('mmr_racer_rumble_raw')(ctypes.byref(g), racer, motors, ms), tag="racer_rumble_raw")
+            seen.add(("raw", "busy" if ram.rd(racer + 0x31C, 4) & 0x401 else "free", v != 0))
+            if rng.random() < 0.06:
+                racer = 0
+            line = rng.choice([0, 1, 2, 7, 19, 0x40000000, rng.getrandbits(32)])
+            wrote = self.check_keep(ram, 0x800B3B70, (racer, line), 'mmr_racer_rumble', "racer_rumble")
+            self.assertEqual(wrote, racer != 0)
+            seen.add(("rumble", wrote))
+        self.assertIn(("raw", "busy", True), seen)
+        self.assertIn(("raw", "free", False), seen)
+        self.assertIn(("raw", "free", True), seen)
+        self.assertIn(("rumble", False), seen)
+        self.assert_all_executed("racer_rumble_raw", 0x8003917C)
+        self.assert_all_executed("racer_rumble", 0x800B3B70)
+
+    def test_motion_blur_set(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(1500):
+            ram = self.base.copy()
+            ram.wr(0x800BDD58, 4, rng.choice([0, 0, 1, 2, rng.getrandbits(32)]))
+            arg = rng.choice([0, 1, 0x100, 0xFF, 0xFFFFFF00, 0xFFFFFFFF, rng.getrandbits(32)])
+            v = self.check(ram, 0x8009A9EC, (arg,), lambda g: self.c('mmr_motion_blur_set')(ctypes.byref(g), arg),
+                           tag="motion_blur_set")
+            seen.add(((arg & 0xFF) != 0, v))
+        self.assertEqual(seen, {(True, 1), (False, 0x800C0000)})
+        self.assert_all_executed("motion_blur_set", 0x8009A9EC)
 
 
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
