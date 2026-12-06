@@ -35,6 +35,7 @@
 #define MMR_APPLY_TUNING   0x80038F3Cu
 #define MMR_CATCHUP_RA     0x8008E9D4u   /* return address of the jal at GAME 0x8008E9CC */
 #define MMR_SETTINGS_PTR   0x80065440u
+#define MMR_SETTINGS_STOCK 0x80065364u   /* EXE default record, used while no circuit is loaded */
 #define MMR_STATE_WORD     0x80065A10u   /* bits 13-16 humans, 17-20 computer racers */
 #define MMR_PLAYER_FACTOR  0x80065D78u   /* s32 per slot, 4096 = 1.0 */
 #define MMR_AI_OFFSETS     0x80078760u   /* s32 per computer racer */
@@ -101,6 +102,7 @@ static void race_vblank(void)
     if (!psx_mod_game_started()) return;
     uint32_t record = psx_mod_read_word(MMR_SETTINGS_PTR);
     if (record < 0x80000000u || record >= 0x80200000u) return;
+    if (record == MMR_SETTINGS_STOCK) return;    /* no circuit loaded: leave the EXE default alone */
     if (record != g_record) {
         g_record = record;
         memset(g_have, 0, sizeof g_have);
