@@ -18,6 +18,10 @@ Knowledge lives in symbols.toml, one [[func]] per function:
          unknown) < understood (role, arguments, effects and data documented)
          < c (rewritten in mods/plugins/mmr_decomp_core.c, tested) < live (runs in game),
   status (framework field: guessed | confirmed), note.
+Starts that are not functions (body halves, fragments after a `jr ra`, jump-table cases,
+branch targets, data) are listed in tools/re/nonfunc.toml, one [[start]] each (segment, pc,
+kind, evidence); `status` leaves them out of every count, so the percentages are over real
+functions, and `list` shows their kind instead of a level.
 Standard library only.
 """
 import argparse
@@ -93,6 +97,20 @@ def load_symbols():
     return out
 
 
+def load_nonfunc():
+    import tomllib
+    path = os.path.join(HERE, "nonfunc.toml")
+    if not os.path.exists(path):
+        return {}
+    with open(path, "rb") as fh:
+        data = tomllib.load(fh)
+    out = {}
+    for e in data.get("start", []):
+        pc = e["pc"] if isinstance(e["pc"], int) else int(e["pc"], 0)
+        out[(e.get("segment", "EXE"), pc)] = e
+    return out
+
+
 def seg_of(segs, addr):
     for name, base, img in segs:
         if base <= addr < base + len(img):
@@ -121,25 +139,29 @@ def main(argv=None):
             if x >> 26 == 3:
                 _EXTRA.add((base & 0xF0000000) | ((x & 0x3FFFFFF) << 2))
     syms = load_symbols()
+    nonfunc = load_nonfunc()
     if a.cmd == "status":
-        print("%-14s %6s %6s %6s %6s %6s %6s %7s %7s" % ("segment", "funcs", "named", "descr", "underst", "C",
-                                                        "live", "descr%", "done%"))
-        tot = [0] * 6
+        print("%-14s %6s %6s %6s %6s %6s %6s %6s %7s %7s" % ("segment", "starts", "funcs", "named", "descr", "underst",
+                                                             "C", "live", "descr%", "done%"))
+        tot = [0] * 7
         for name, base, img in segs:
             starts, _ = functions(base, img)
             if name == "EXE":
                 lib = [s for s in starts if s >= LIB_START]
                 starts = [s for s in starts if s < LIB_START]
                 print("%-14s %6d   (Sony SDK, not decompiled)" % ("EXE libraries", len(lib)))
-            have = [syms.get((name, s)) for s in starts]
-            counts = [len(starts)] + [sum(1 for f in have if f and LEVELS.index(f.get("level", "named")) >= k)
-                                      for k in range(5)]
+            real = [s for s in starts if (name, s) not in nonfunc]
+            have = [syms.get((name, s)) for s in real]
+            counts = [len(starts), len(real)] + [sum(1 for f in have if f and LEVELS.index(f.get("level", "named")) >= k)
+                                                 for k in range(5)]
             tot = [x + y for x, y in zip(tot, counts)]
-            print("%-14s %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % (name, *counts, 100.0 * counts[2] / max(counts[0], 1),
-                                                               100.0 * counts[3] / max(counts[0], 1)))
-        print("%-14s %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % ("GAME TOTAL", *tot, 100.0 * tot[2] / max(tot[0], 1),
-                                                           100.0 * tot[3] / max(tot[0], 1)))
-        print("descr% = described or better, done% = understood or better (columns count that level or better)")
+            print("%-14s %6d %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % (name, *counts, 100.0 * counts[3] / max(counts[1], 1),
+                                                                   100.0 * counts[4] / max(counts[1], 1)))
+        print("%-14s %6d %6d %6d %6d %6d %6d %6d %6.1f%% %6.1f%%" % ("GAME TOTAL", *tot, 100.0 * tot[3] / max(tot[1], 1),
+                                                               100.0 * tot[4] / max(tot[1], 1)))
+        print("starts = found by the scan; funcs = starts minus the non-functions of tools/re/nonfunc.toml")
+        print("descr% = described or better, done% = understood or better, both over funcs "
+              "(columns count that level or better)")
     elif a.cmd == "list":
         for name, base, img in segs:
             if name != a.segment:
@@ -147,9 +169,11 @@ def main(argv=None):
             starts, _ = functions(base, img)
             for s in starts:
                 f = syms.get((name, s))
-                if a.todo and f:
+                nf = nonfunc.get((name, s))
+                if a.todo and (f or nf):
                     continue
-                print("%08X %-12s %-28s %s" % (s, f.get("level", "named") if f else "-", f["name"] if f else "",
+                level = ("not-fn:" + nf.get("kind", "?")) if nf else (f.get("level", "named") if f else "-")
+                print("%08X %-12s %-28s %s" % (s, level, f["name"] if f else "",
                                               f.get("subsystem", "") if f else ""))
     else:
         target = int(a.addr, 16)

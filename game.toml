@@ -37,7 +37,9 @@ strict = true
 # character / circuit lock tests (mods/plugins/mmr_unlocks.c), FixMul for the gravity scale
 # (mods/plugins/mmr_tuning.c), CameraPresetSelect for the chase camera (mods/plugins/mmr_camera.c).
 mod_function_entry_funcs = ["0x80029330", "0x800293AC", "0x80042D5C", "0x80042C24", "0x800430E0",
-                            "0x80019CC0", "0x8002334C", "0x80038F3C"]
+                            "0x80019CC0", "0x8002334C", "0x80038F3C", "0x80019CDC", "0x8001A520",
+                            "0x8001A60C", "0x8001A684", "0x8001A6A0", "0x800294C4", "0x8002A678",
+                            "0x8002E500", "0x8002FB10", "0x80039204", "0x80093DD0", "0x80093DDC"]
 
 [runtime]
 window_title = "Micro Maniacs Recompiled"

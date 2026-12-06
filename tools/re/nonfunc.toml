@@ -1,0 +1,1114 @@
+# Starts found by tools/re/funcs.py that are not functions: body halves (the first 1-2
+# instructions are hoisted above addiu sp, so the scan sees an entry and a body start),
+# fragments after a jr ra, jump-table cases, branch targets, data. funcs.py status leaves
+# them out of the counts. One [[start]] each: segment, pc, kind, evidence.
+
+[[start]]
+segment = "CHARSEL.BIN"
+pc = 0x800877A8
+kind = "body-half"
+evidence = "entry 0x800877A0 CharselJoinOnStart; lui/lw 23056 hoisted before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "CHARSEL.BIN"
+pc = 0x8008B2E8
+kind = "data"
+evidence = "12 pairs of cell geometry halfwords (0x001F0016, 0x004D0016, 0x007A0016, 0x00A90016, 0x001F003C ...), no code reference"
+
+[[start]]
+segment = "EXE"
+pc = 0x80019D84
+kind = "branch-target"
+evidence = "branch or jump at 0x80019D74 in Sqrt (0x80019D20) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80019D8C
+kind = "branch-target"
+evidence = "branch or jump at 0x80019D24 in Sqrt (0x80019D20) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80019DCC
+kind = "fragment"
+evidence = "branch or jump at 0x80019D9C in ArcSin (0x80019D94) targets it; the previous code ends with a return (13 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80019E54
+kind = "data"
+evidence = "three halfwords 0x0800, 0x0800, 0x0800 (the default GTE back colour copy, read by lui / ori at 0x8001A228, 0x8001A354, 0x8001A378, 0x8001A42C, 0x80020994) that disassemble as j 0x80002000; the real code at 0x80019E5C (addi sp, a dead matrix row normaliser, not a start of the tool because it uses addi) follows"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001A10C
+kind = "branch-target"
+evidence = "branch or jump at 0x8001A0FC in FixSqrt (0x8001A0A8) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001A114
+kind = "branch-target"
+evidence = "branch or jump at 0x8001A0AC in FixSqrt (0x8001A0A8) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001ADA4
+kind = "data"
+evidence = "part of the table of 8 byte pairs at 0x8001ADA0 (0, 8, 8, 16, ...) that the polygon edge vertex fetch at 0x8001ADE0 indexes (lui / ori 0x8001ADA0 at 0x8001AE0C-0x8001AE10)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001B620
+kind = "data"
+evidence = "32 words that are code addresses (0x8001B768, 0x8001B97C, 0x8001B878, ...), the jump table of PolysTransform by polygon kind / 4 (drawing.md, kinds F3 F4 FT3 FT4 G3 G4 GT3 GT4)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001C0A8
+kind = "fragment"
+evidence = "branch or jump at 0x8001B834 in PolysTransform (0x8001B6A0) targets it; the previous code ends with a return (162 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8001EB44
+kind = "data"
+evidence = "32 words that are code addresses (0x8001F684, 0x8001F864, 0x8001F764, ...), the table of MeshDraw 0x8001EBC4 by kind index 0-31 (drawing.md)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80020A18
+kind = "branch-target"
+evidence = "branch or jump at 0x80020A08 in IntSqrtLzcr (0x800209B4) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80020A20
+kind = "branch-target"
+evidence = "branch or jump at 0x800209B8 in IntSqrtLzcr (0x800209B4) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80020F4C
+kind = "fragment"
+evidence = "branch or jump at 0x80020D20 in CircuitBlockDraw (0x80020A28) targets it; the previous code ends with a return (24 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80020FBC
+kind = "branch-target"
+evidence = "branch or jump at 0x80020FAC in SphereVisible (0x80020FAC) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80023998
+kind = "body-half"
+evidence = "body of SwayApply 0x80023990: lui / lw 20352 hoisted, addiu sp at 0x80023998; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x80024324
+kind = "branch-target"
+evidence = "branch or jump at 0x80024304 in ObjectFindByKind (0x800242D8) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80024F78
+kind = "branch-target"
+evidence = "branch or jump at 0x80024F20 in ModelDataParse (0x80024E8C) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80024FF8
+kind = "fragment"
+evidence = "branch or jump at 0x80024FD4 in AnimInit (0x80024F80) targets it; the previous code ends with a return (34 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800250E4
+kind = "branch-target"
+evidence = "branch or jump at 0x80025094 in AnimQueueNext (0x80025080) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800270FC
+kind = "fragment"
+evidence = "branch or jump at 0x800270EC in NodePoolFreeCount (0x800270E0) targets it; the previous code ends with a return (4 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80028470
+kind = "fragment"
+evidence = "branch or jump at 0x80028454 in PathSeekTag (0x80028414) targets it; the previous code ends with a return (7 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80028798
+kind = "body-half"
+evidence = "body of ProjectionSetup 0x80028790: lui / lw 23056 hoisted, addiu sp -64 at 0x80028798; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x80029100
+kind = "fragment"
+evidence = "branch or jump at 0x800290F0 in CircuitUnpackWith (0x800290A8) targets it; the previous code ends with a return (12 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800292F8
+kind = "branch-target"
+evidence = "branch or jump at 0x80029258 in FloorDirection (0x80029258) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80029370
+kind = "branch-target"
+evidence = "branch or jump at 0x8002933C in FloorTriggerAt (0x80029330) targets it; the previous code ends with a return (3 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800293EC
+kind = "branch-target"
+evidence = "branch or jump at 0x800293B8 in FloorMaterialAt (0x800293AC) targets it; the previous code ends with a return (3 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80029448
+kind = "fragment"
+evidence = "branch or jump at 0x80029434 in CameraZoneGet (0x80029428) targets it; the previous code ends with a return (11 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800294FC
+kind = "branch-target"
+evidence = "branch or jump at 0x800294D0 in NodeGet (0x800294C4); 0x800294E4 in NodeGet (0x800294C4) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800296D4
+kind = "branch-target"
+evidence = "branch or jump at 0x80029698 in RacingNodeIndex (0x8002968C); 0x800296A0 in RacingNodeIndex (0x8002968C) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800296F8
+kind = "branch-target"
+evidence = "branch or jump at 0x800296E8 in CellProgressState (0x800296DC) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800298A0
+kind = "body-half"
+evidence = "body of NodeLightMaskGet 0x80029890: lui / lbu 21341 / nop / mult hoisted, addiu sp at 0x800298A0; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002A4B8
+kind = "body-half"
+evidence = "body of MarkerForDistance 0x8002A4B0: lui / lw 21872 hoisted, addiu sp at 0x8002A4B8; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002A590
+kind = "fragment"
+evidence = "branch or jump at 0x8002A580 in MarkerGet (0x8002A570) targets it; the previous code ends with a return (6 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002A694
+kind = "branch-target"
+evidence = "branch or jump at 0x8002A684 in MaterialGet (0x8002A678) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002A8A0
+kind = "branch-target"
+evidence = "branch or jump at 0x8002A880 in ObjectTypeOfModule (0x8002A864) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002C3F4
+kind = "jump-case"
+evidence = "the word at 0x80063640, 0x80063648 and 0x80063650 (odd cases) of the jump table 0x8006363C used by CdModeSet 0x8002C3BC (jr v0 at 0x8002C3DC): sets the CD mode byte 0x8006568C to 232; the symbol E_8002C3F4 should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002CCA0
+kind = "jump-case"
+evidence = "the word at 0x80063678 of the jump table 0x80063674 used by UiColourGet 0x8002CC6C (sltiu 6, jr v0 at 0x8002CC8C): returns a colour table address; the symbol should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002CCAC
+kind = "jump-case"
+evidence = "the word at 0x8006367C of the jump table 0x80063674 used by UiColourGet 0x8002CC6C (sltiu 6, jr v0 at 0x8002CC8C): returns a colour table address; the symbol should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002CCB8
+kind = "jump-case"
+evidence = "the word at 0x80063680 of the jump table 0x80063674 used by UiColourGet 0x8002CC6C (sltiu 6, jr v0 at 0x8002CC8C): returns a colour table address; the symbol should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002CCC4
+kind = "jump-case"
+evidence = "the word at 0x80063684 and 0x80063688 of the jump table 0x80063674 used by UiColourGet 0x8002CC6C (sltiu 6, jr v0 at 0x8002CC8C): returns a colour table address; the symbol should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002CCD0
+kind = "branch-target"
+evidence = "branch or jump at 0x8002CC70 in UiColourGet (0x8002CC6C) targets it; the previous code ends with a return (3 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002D190
+kind = "fragment"
+evidence = "branch or jump at 0x8002D0E0 in PadButtonsAllPorts (0x8002D0DC) targets it; the previous code ends with a return (8 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002D1B0
+kind = "fragment"
+evidence = "branch or jump at 0x8002D190 in PadButtonsAllPorts (0x8002D0DC) targets it; the previous code ends with a return (10 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002D9F8
+kind = "branch-target"
+evidence = "branch or jump at 0x8002D9E8 in PadStickDecode (0x8002D7F8) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002DABC
+kind = "fragment"
+evidence = "branch or jump at 0x8002DA88 in PadAnalogToActions (0x8002DA00) targets it; the previous code ends with a return (24 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002E55C
+kind = "branch-target"
+evidence = "branch or jump at 0x8002E538 in PadAction (0x8002E500) targets it; the previous code ends with a return (3 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002E8AC
+kind = "fragment"
+evidence = "branch or jump at 0x8002E880 in PadMultitapFlagSet (0x8002E87C) targets it; the previous code ends with a return (10 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FB70
+kind = "fragment"
+evidence = "branch or jump at 0x8002FB58 in FeatureOn (0x8002FB10) targets it; the previous code ends with a return (44 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FC20
+kind = "branch-target"
+evidence = "branch or jump at 0x8002FB3C in FeatureOn (0x8002FB10) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FC44
+kind = "fragment"
+evidence = "branch or jump at 0x8002FC34 in CircuitIndexRemap (0x8002FC28) targets it; the previous code ends with a return (15 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FC80
+kind = "branch-target"
+evidence = "branch or jump at 0x8002FC58 in CircuitIndexRemap (0x8002FC28); 0x8002FC60 in CircuitIndexRemap (0x8002FC28) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FC88
+kind = "fragment"
+evidence = "branch or jump at 0x8002FC2C in CircuitIndexRemap (0x8002FC28) targets it; the previous code ends with a return (6 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FD00
+kind = "fragment"
+evidence = "branch or jump at 0x8002FCD8 in CircuitCurrent (0x8002FCA0); 0x8002FCE0 in CircuitCurrent (0x8002FCA0) targets it; the previous code ends with a return (10 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8002FDB0
+kind = "fragment"
+evidence = "branch or jump at 0x8002FD88 in CircuitDisplayName (0x8002FD28); 0x8002FD9C in CircuitDisplayName (0x8002FD28) targets it; the previous code ends with a return (8 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800334C8
+kind = "body-half"
+evidence = "body of RacerExternalPush 0x800334B8: addu a1 / lw v1 / nop / bgez hoisted, the addiu sp is the delay slot at 0x800334C8; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x800341C4
+kind = "branch-target"
+evidence = "branch or jump at 0x800341B4 in TransitionResult (0x800341AC) targets it; the previous code ends with a return (3 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800361FC
+kind = "body-half"
+evidence = "body of AiOffsetsBuild 0x800361F4: lui / lw 23056 hoisted, addiu sp at 0x800361FC; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x80038968
+kind = "body-half"
+evidence = "body of RacersDestroy 0x80038960: lui / lw 23056 hoisted, addiu sp at 0x80038968; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x800392C0
+kind = "fragment"
+evidence = "branch or jump at 0x80039294 in RacerPartNode (0x80039260) targets it; the previous code ends with a return (19 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800393FC
+kind = "branch-target"
+evidence = "branch or jump at 0x8003933C in RacerPartNode (0x80039260); 0x80039358 in RacerPartNode (0x80039260) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800394FC
+kind = "fragment"
+evidence = "branch or jump at 0x800394B0 in NodePartBind (0x80039404) targets it; the previous code ends with a return (5 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80039784
+kind = "body-half"
+evidence = "body of RacerEffectsDraw 0x8003977C: lui / lbu -30052 hoisted, addiu sp at 0x80039784; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x8003AF2C
+kind = "fragment"
+evidence = "branch or jump at 0x8003AF0C in BackdropSpriteWrap (0x8003AE70) targets it; the previous code ends with a return (10 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8003B080
+kind = "fragment"
+evidence = "branch or jump at 0x8003B04C in BackdropSpriteSeek (0x8003AF54); 0x8003B064 in BackdropSpriteSeek (0x8003AF54) targets it; the previous code ends with a return (26 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8003B298
+kind = "fragment"
+evidence = "branch or jump at 0x8003B284 in BackdropKindDamp (0x8003B1CC) targets it; the previous code ends with a return (5 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x8003B7CC
+kind = "fragment"
+evidence = "branch or jump at 0x8003B7B8 in BackdropSpriteDrift (0x8003B72C) targets it; the previous code ends with a return (5 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040004
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040018
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040020
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040024
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040028
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x8004002C
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040030
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040034
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x8003FEA8 ParticleType20Start and this address (the instruction before it is inside a run of jal delay slots and arithmetic); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80040FFC
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x80040FB0 ParticleType17Update and this address (the instruction before it is inside the body); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80041004
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x80040FB0 ParticleType17Update and this address (the instruction before it is inside the body); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x80041514
+kind = "fragment"
+evidence = "branch or jump at 0x80041500 in PlayerBack (0x800414D8) targets it; the previous code ends with a return (5 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80041528
+kind = "fragment"
+evidence = "branch or jump at 0x80041518 in PlayerBack (0x800414D8) targets it; the previous code ends with a return (110 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80041A34
+kind = "fragment"
+evidence = "branch or jump at 0x80041A24 in CharacterFreeForTeam (0x80041A0C) targets it; the previous code ends with a return (45 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80041FFC
+kind = "fragment"
+evidence = "mid-function start: no jr ra between 0x80041FF4 PlayerLevelsSet and this address (the instruction before it is addu a1,zero,zero after sw ra; the frame was set up 8 bytes earlier); the only listed callers are table words of the MDEC decoder data in INTRO, SCRIPT, TRACKSEL and TOURNSEL that decode as jal / j"
+
+[[start]]
+segment = "EXE"
+pc = 0x8004284C
+kind = "fragment"
+evidence = "branch or jump at 0x800427B8 in ProgressClear (0x80042758) targets it; the previous code ends with a return (37 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800428E0
+kind = "fragment"
+evidence = "branch or jump at 0x8004284C in ProgressClear (0x80042758) targets it; the previous code ends with a return (35 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80042A00
+kind = "fragment"
+evidence = "branch or jump at 0x80042978 in ProgressGet (0x8004296C) targets it; the previous code ends with a return (21 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80042A54
+kind = "fragment"
+evidence = "mid-function start inside the ProgressGet fragment 0x80042A00 (branch at 0x80042978 enters it, jr ra at 0x80042A84): the fall-through from 0x80042A50 sll to 0x80042A54 sra v1 is one sequence; the only listed caller is the data word at 0x8006B1E8 that decodes as jal; the symbol E_80042A54 should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x80042A8C
+kind = "fragment"
+evidence = "branch or jump at 0x80042A04 in ProgressGet (0x8004296C) targets it; the previous code ends with a return (32 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80042FF0
+kind = "fragment"
+evidence = "mid-function start inside PlayerCircuitOpen 0x80042FBC: it is a beq (the delay slot of the jal at 0x80042FE4 returns to 0x80042FEC); the only listed caller is the data word at 0x80018110 that decodes as jal"
+
+[[start]]
+segment = "EXE"
+pc = 0x80043014
+kind = "fragment"
+evidence = "mid-function start inside PlayerCircuitOpen 0x80042FBC (jr ra only at 0x800430DC): 0x80043010 sll / 0x80043014 sra is one sequence; the only listed caller is the data word at 0x8001886C (language text) that decodes as jal; the symbol E_80043014 should go"
+
+[[start]]
+segment = "EXE"
+pc = 0x80046638
+kind = "body-half"
+evidence = "body of MusicVolumeSet 0x80046624: constant, shifts and mult hoisted (5 words), addiu sp at 0x80046638; no jr ra between the two starts and no jal, branch or pointer word reaches the body"
+
+[[start]]
+segment = "EXE"
+pc = 0x800466D0
+kind = "branch-target"
+evidence = "branch or jump at 0x80046680 in SoundVoiceSetParam (0x8004667C); 0x800466AC in SoundVoiceSetParam (0x8004667C); 0x800466C0 in SoundVoiceSetParam (0x8004667C) targets it; the previous code ends with a return (2 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80047A04
+kind = "fragment"
+evidence = "branch or jump at 0x800479F0 in OverlayEventForce (0x800479DC) targets it; the previous code ends with a return (5 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x800489C8
+kind = "fragment"
+evidence = "branch or jump at 0x80048978 in PrimTemplateCopy (0x80048940); 0x800489A8 in PrimTemplateCopy (0x80048940) targets it; the previous code ends with a return (8 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80048A74
+kind = "fragment"
+evidence = "branch or jump at 0x80048A60 in Rect8ToVram (0x80048A54) targets it; the previous code ends with a return (29 words to the next start)"
+
+[[start]]
+segment = "EXE"
+pc = 0x80048AFC
+kind = "fragment"
+evidence = "branch or jump at 0x80048AE8 in ClutRectGet (0x80048AE8) targets it; the previous code ends with a return (23 words to the next start)"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80085214
+kind = "body-half"
+evidence = "entry 0x8008520C CardBootProbe; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x800870D4
+kind = "body-half"
+evidence = "entry 0x800870CC FrontendFreeScreens; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80087408
+kind = "body-half"
+evidence = "entry 0x80087400 FrontendBackdropBarsDraw; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80087D18
+kind = "body-half"
+evidence = "entry 0x80087D10 FrontendOverlayTick; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80087E20
+kind = "body-half"
+evidence = "entry 0x80087E18 FrontendDraw; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80087F48
+kind = "body-half"
+evidence = "entry 0x80087F40 MenuSfxMove; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x80087FF8
+kind = "body-half"
+evidence = "entry 0x80087FF0 MenuSfxValue; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x800882B0
+kind = "body-half"
+evidence = "entry 0x800882A8 MenuTitleBannerDraw; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008B0B4
+kind = "body-half"
+evidence = "entry 0x8008B0AC LoadGameScanAdvance; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008BED0
+kind = "branch-target"
+evidence = "tail of CardSavePromptNo (0x8008BE84): bne at 0x8008BEB4 targets it"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008C124
+kind = "branch-target"
+evidence = "tail of CardMessageContinue (0x8008C0C0): bne at 0x8008C108 targets it"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008C380
+kind = "branch-target"
+evidence = "shared exit of CardTitleCharToSjis (0x8008C2D0): j at 0x8008C2EC, 0x8008C318, 0x8008C330, 0x8008C348, 0x8008C360 and bne at 0x8008C300, 0x8008C370 target it"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008C3B0
+kind = "fragment"
+evidence = "second tail of CardTitleCharToSjis, reached from the fragment 0x8008C380 (bne at 0x8008C384), no frame"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008D04C
+kind = "body-half"
+evidence = "entry 0x8008D044 CardFormatSlot; 2 hoisted instructions before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "FRONTEND.BIN"
+pc = 0x8008E218
+kind = "data"
+evidence = "style table {0x80087F40, 0x80087FF0, 0x800880D8, 0x80088144, colour 0x01FF0000, -1}: words are function entries registered by MenuSetStyle"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x80085E00
+kind = "body-half"
+evidence = "entry 0x80085DF8 ObjectModulesFree; lui/lw 22100 hoisted at 0x80085DF8-0x80085DFC, addiu sp at 0x80085E00; entry called from RaceDraw 0x800A440C; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x80086580
+kind = "body-half"
+evidence = "entry 0x80086570 HudChallenge; lui, lh -28072, nop, mult hoisted at 0x80086570-0x8008657C; mflo at 0x800865A8 reads that mult; body calls HudLapCounter, HudRaceTime, HudRankRow, HudRacerPanel; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x80098BE0
+kind = "body-half"
+evidence = "entry 0x80098BC4 HudScoreRow; 7 instructions (lh, lh, mult) hoisted at 0x80098BC4-0x80098BDC; body reads stack args kept by the entry (lw t5,64(sp) at 0x80098BE8); no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x80099A08
+kind = "body-half"
+evidence = "entry 0x80099A00 RaceViewDraw; lui/lw 23056 hoisted at 0x80099A00-0x80099A04; entry called from RaceDraw 0x800A41E4; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x80099CE4
+kind = "body-half"
+evidence = "entry 0x80099CDC PickupsDraw; lui/lw 21572 hoisted at 0x80099CDC-0x80099CE0; entry called from 0x80099CA8 and PauseScreenDraw 0x8009DBAC; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009A71C
+kind = "branch-target"
+evidence = "tail of HudPanelPosition (0x8009A638): a j inside it targets this address, no addiu sp, ends in its own jr ra"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009A9C0
+kind = "branch-target"
+evidence = "tail of ScreenCoverSet (0x8009A9A4): bne at 0x8009A9AC targets it (second sb of the flag word and the lwl/lwr copy of the 4-byte colour)"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009AA10
+kind = "branch-target"
+evidence = "tail of MotionBlurSet (0x8009A9EC): beq at 0x8009A9F0 (argument 0) targets it; it clears the blur state word 0x800BDD58"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009AE8C
+kind = "branch-target"
+evidence = "tail of HudPanelRect (0x8009AE54): branch at 0x8009AE6C targets it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009AEF8
+kind = "branch-target"
+evidence = "tail of HudPanelColour (0x8009AEBC): branch at 0x8009AED4 targets it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009B018
+kind = "branch-target"
+evidence = "tail of OsdSpriteEntry (0x8009AFE4): branch at 0x8009AFF0 targets it; jr ra with v0 = 0"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009C854
+kind = "body-half"
+evidence = "entry 0x8009C84C PauseMenuTitle; lui/lw 4608 hoisted at 0x8009C84C-0x8009C850; entry stored as heading callback by PauseMenuBuild; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009D644
+kind = "body-half"
+evidence = "entry 0x8009D63C PauseMenuClose; 2 hoisted instructions at 0x8009D63C; entry called from PauseScreenDraw 0x8009DDAC; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x8009D7B8
+kind = "body-half"
+evidence = "entry 0x8009D7B0 PauseUpdate; lui/lbu -8489 hoisted at 0x8009D7B0-0x8009D7B4; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800A0420
+kind = "body-half"
+evidence = "entry 0x800A0418 PointWinBannerBand; 2 hoisted instructions; entry has 12 callers inside the banner body; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800A075C
+kind = "body-half"
+evidence = "entry 0x800A0754 PointWinBannerAnim; lui/lbu -30052 hoisted at 0x800A0754-0x800A0758; entry called by State50Update 0x800A0DE0; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B3D28
+kind = "branch-target"
+evidence = "continuation of RacerChargeLevelCap (0x800B3C60) placed after AttackLevelCap3: bne at 0x800B3C7C targets it; no table word points at it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B6FD4
+kind = "branch-target"
+evidence = "part of RacerAttackRecord (0x800B6FA4): bne at 0x800B6FC4 targets it (index 0-4 into the table at 0x800BF0F8)"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B6FEC
+kind = "branch-target"
+evidence = "part of RacerAttackRecord (0x800B6FA4): beq at 0x800B6FB4 targets it (path when item bit 19 is clear)"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B700C
+kind = "branch-target"
+evidence = "part of RacerAttackRecord (0x800B6FA4): bne at 0x800B6FF8 targets it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B7820
+kind = "branch-target"
+evidence = "part of GhostIsNewBest (0x800B7804): branch at 0x800B7810 targets it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B787C
+kind = "fragment"
+evidence = "part of GhostIsNewBest: reached from the fragment 0x800B7820 (branch at 0x800B7850), no frame"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B7884
+kind = "fragment"
+evidence = "part of GhostIsNewBest: reached from the fragment 0x800B7820 (branch at 0x800B7834), no frame"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800B9398
+kind = "body-half"
+evidence = "entry 0x800B9390 ObjKind7RacerTest; lui/lw 23056 hoisted at 0x800B9390-0x800B9394; entry has 1 jal; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800BAA14
+kind = "body-half"
+evidence = "entry 0x800BAA0C RaceObjType3Draw; lui/lw 23056 hoisted at 0x800BAA0C-0x800BAA10; entry is table word 0x800C049C; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800BCB74
+kind = "body-half"
+evidence = "entry 0x800BCB6C ObjKind44Tick; lui/lw 20340 hoisted at 0x800BCB6C-0x800BCB70; entry is table word 0x800C00B0; no jal or pointer to the body start"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800BCCF0
+kind = "branch-target"
+evidence = "loop tail of ObjKind44Spawn (0x800BCC54): branch at 0x800BCC98 targets it"
+
+[[start]]
+segment = "GAME.BIN"
+pc = 0x800BD880
+kind = "data"
+evidence = "bonus-round time limit table {0xEA60, 0xC350, 0x9C40, 0} = 60000, 50000, 40000, 0 ms; followed by other data words (0x81FFFFFF, 0x81E88000 ...), not code"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80084E28
+kind = "body-half"
+evidence = "entry 0x80084E20 StrOutDmaDoneFlip; lui/lw 25108 hoisted before addiu sp; entry is a callback address built by lui/addiu at 0x800853D0-0x800853D8; no jal or pointer to the body start"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80084F5C
+kind = "body-half"
+evidence = "entry 0x80084F54 StrOpen; lui/lw 25104 hoisted before addiu sp; entry has 1 jal; no jal or pointer to the body start"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x800859C8
+kind = "branch-target"
+evidence = "tail of DecDCTvlcSize (0x800859A8): bne at 0x800859B4 targets it"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80085CF4
+kind = "branch-target"
+evidence = "state-save tail of DecDCTvlc (0x800859D8): bne at 0x80085BB4 targets it"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80086218
+kind = "data"
+evidence = "rule table of the INTRO state machine (0x01FF0000, 0x02FF0100, ..., end 0xFFFFFFFF) then states and streams up to 0x80098DDF; word 0x80086284 points at it"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80098DE0
+kind = "data"
+evidence = "decoder lookup table words (0x040E0008 pairs), undecodable as code"
+
+[[start]]
+segment = "INTRO.BIN"
+pc = 0x80098DE4
+kind = "data"
+evidence = "decoder lookup table words, same table"
+
+[[start]]
+segment = "MEMOIRS.BIN"
+pc = 0x8008F168
+kind = "body-half"
+evidence = "entry 0x8008F160 MemoirsSelect; lui/lb 3094 hoisted before addiu sp; entry is a callback pointer; no jal or pointer to the body start"
+
+[[start]]
+segment = "MEMOIRS.BIN"
+pc = 0x800902C0
+kind = "body-half"
+evidence = "entry 0x800902B8 MemoirsInput; 2 hoisted instructions before addiu sp; entry is a callback pointer; no jal or pointer to the body start"
+
+[[start]]
+segment = "MEMOIRS.BIN"
+pc = 0x80090608
+kind = "branch-target"
+evidence = "middle of the loop of WordWrapLine (0x800905A4): bne at 0x800905F8 targets it; no frame"
+
+[[start]]
+segment = "MEMOIRS.BIN"
+pc = 0x80090C1C
+kind = "data"
+evidence = "five language tables of letter line pointers (words 0x80084F2C, 0x80084F28, ...), read by MemoirsLetterPage"
+
+[[start]]
+segment = "PRERACE.BIN"
+pc = 0x800C1EC8
+kind = "body-half"
+evidence = "entry 0x800C1EC0 PreraceInit; lui/lw flag 0x800C85F0 hoisted before addiu sp; PreraceInit is the jal target at 0x800C239C; no jal or pointer to the body start"
+
+[[start]]
+segment = "PRERACE.BIN"
+pc = 0x800C2CC0
+kind = "body-half"
+evidence = "entry 0x800C2CB8 PreraceFootstep; lui/lw -32060 hoisted before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "PRERACE.BIN"
+pc = 0x800C626C
+kind = "body-half"
+evidence = "entry 0x800C6264 PreraceWorldPass; lui/lw -32056 hoisted before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "PRERACE.BIN"
+pc = 0x800C6D78
+kind = "body-half"
+evidence = "entry 0x800C6D70 PreraceSceneWalkInEnd; lui/lw 23056 hoisted before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "PRERACE.BIN"
+pc = 0x800C85F4
+kind = "data"
+evidence = "rule list {event 0, from n, any group, to n + 1} (0x01FF0000, 0x02FF0100, ...); pointer word 0x800C86C4 points at it"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C1BB0
+kind = "body-half"
+evidence = "entry 0x800C1BA8 ResultsCommit; lui/lw 23056 hoisted before addiu sp; 2 jal to the entry; no jal or pointer to the body start"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C1E1C
+kind = "body-half"
+evidence = "entry 0x800C1E14 ResultsDraw; lui/lw 21144 hoisted before addiu sp; 1 jal to the entry; no jal or pointer to the body start"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C2A18
+kind = "body-half"
+evidence = "entry 0x800C2A10 ResultsPanelDraw; lui/lw 23056 hoisted before addiu sp; 1 jal to the entry; no jal or pointer to the body start"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C39B0
+kind = "branch-target"
+evidence = "2-team case of ResultsRankTeams (0x800C3794): bne at 0x800C3934 (teams < 3) targets it; reads layout 0x800C531C"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C3DF0
+kind = "branch-target"
+evidence = "n 5-6 case of ResultsRowSlotsFill (0x800C3D60): bne at 0x800C3D6C targets it; reads layout 0x800C5344"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C3E74
+kind = "branch-target"
+evidence = "n 3-4 case of ResultsRowSlotsFill: bne at 0x800C3DF0 (n < 5) targets it; reads layout 0x800C535C"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C3EF8
+kind = "branch-target"
+evidence = "n 2 case of ResultsRowSlotsFill: bne at 0x800C3E74 (n < 3) targets it; reads layout 0x800C536C"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C3F7C
+kind = "branch-target"
+evidence = "n 1 case of ResultsRowSlotsFill: bne at 0x800C3EF8 (n < 2) targets it; reads layout 0x800C5374"
+
+[[start]]
+segment = "RESULTS.BIN"
+pc = 0x800C5270
+kind = "data"
+evidence = "MngUnpack handler table (0x8003C8FC, 0x101, 0x800C53E0, 0x800C5270 ...), record and screen variables up to 0x800C53F8; word 0x800C527C points into it"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x80087720
+kind = "body-half"
+evidence = "entry 0x80087718 ScriptStrOutDmaDoneFlip; lui/lw -29412 hoisted before addiu sp; callback entry like the INTRO twin; no jal or pointer to the body start"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x80087854
+kind = "body-half"
+evidence = "entry 0x8008784C ScriptStrOpen; lui/lw -29416 hoisted before addiu sp; entry has 1 jal; no jal or pointer to the body start"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x800884D0
+kind = "branch-target"
+evidence = "tail of ScriptDecDCTvlcSize (0x800884B0): bne at 0x800884BC targets it"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x800887FC
+kind = "branch-target"
+evidence = "state-save tail of ScriptDecDCTvlc (0x800884E0): bne at 0x800886BC targets it"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x80088D20
+kind = "data"
+evidence = "rule table of the SCRIPT state machine (0x01FF0000, 0x02FF0003, ..., end 0xFFFFFFFF) then data to 0x80099A17; word 0x80088D7C points at it"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x80099A18
+kind = "data"
+evidence = "decoder lookup table words (0x040E0008 pairs)"
+
+[[start]]
+segment = "SCRIPT.BIN"
+pc = 0x80099A1C
+kind = "data"
+evidence = "decoder lookup table words, same table"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80086CD0
+kind = "body-half"
+evidence = "entry 0x80086CC8 TournselProgressDraw (now named TournselProgressDrawEntry); 2 hoisted instructions (lui, lbu -31559 = flag 0x800884B9) before addiu sp; +0x3C screen callback of the progress screen; no jal or pointer to the body start"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80088420
+kind = "branch-target"
+evidence = "register-save tail of MdecVlcDecode (0x80088108): bne at 0x800882E0 targets it"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80088488
+kind = "branch-target"
+evidence = "tail of MdecVlcSizeSet (0x80088468): bne at 0x80088474 targets it"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80088498
+kind = "data"
+evidence = "72424 bytes: pointer tables (1, 0x800876CC, 0x80087738, ...), MngUnpack handler table, record, then data"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80099F80
+kind = "data"
+evidence = "decoder lookup table words (0x040E0008 pairs)"
+
+[[start]]
+segment = "TOURNSEL.BIN"
+pc = 0x80099F84
+kind = "data"
+evidence = "decoder lookup table words, same table"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x80087E9C
+kind = "body-half"
+evidence = "entry 0x80087E94 TrackselTournamentEntryDraw (now named TrackselTournamentEntryDrawEntry); 2 hoisted instructions (lui, lhu 12448) before addiu sp; draw callback of the 10th grid item registered in TrackselBuildScreens; no jal or pointer to the body start"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x8008D744
+kind = "branch-target"
+evidence = "tail of TrackselRectTween (0x8008D4F8): beq at 0x8008D59C targets it; 2 instructions (jr ra, sh zero,30(t1)); not a grid input callback tail"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x8008E914
+kind = "body-half"
+evidence = "entry 0x8008E90C TrackselDraw; 2 hoisted instructions (lui, lhu 2006) before addiu sp; no jal or pointer to the body start"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x8008F6B8
+kind = "body-half"
+evidence = "entry 0x8008F6A8 TrackselUnlockPictureLoad; 4 hoisted instructions (lui, lui, lw 2168, lh 2248) before addiu sp; jr-free, no pointer to the body; no jal or pointer to the body start"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x80090010
+kind = "branch-target"
+evidence = "register-save tail of MdecVlcDecode (0x8008FCF8): bne at 0x8008FED0 targets it; stores a0, a1, v0, v1, t4.. to a save area"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x80090078
+kind = "branch-target"
+evidence = "tail of MdecVlcSizeSet (0x80090058): bne at 0x80090064 targets it"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x8009008C
+kind = "data"
+evidence = "74132 bytes of tables and pictures: first words 0x0000FFFF, 0x80202020, 0x80FF2020"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x800A2220
+kind = "data"
+evidence = "decoder lookup table words (0x040E0008 pairs), undecodable as code"
+
+[[start]]
+segment = "TRACKSEL.BIN"
+pc = 0x800A2224
+kind = "data"
+evidence = "decoder lookup table words, same table as 0x800A2220"

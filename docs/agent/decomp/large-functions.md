@@ -175,7 +175,7 @@ effect 67 at 0x800BE7B4). By that column:
 
 | Callback | Effect | What is known | Level |
 |---|---|---|---|
-| `0x800A4A60` (602) | 5 (0x800BE6BC) | draw of the effect spawned by race object type 1, the stun area (`items-triggers.md`, `StunAreaUpdate`): a 3-D mesh of `Sprite3DPoint` rings (ordinate steps 1024 / 2048 / 3072) coloured by `Sprite3DColour` triples | understood as the draw callback; the mesh shape not decoded |
+| `0x800A4A60` (602) | 5 (0x800BE6BC) | draw of the effect spawned by race object type 1, the stun area (`items-triggers.md`, `StunAreaUpdate`): a 3-D mesh of `Sprite3DPoint` rings (ordinate steps 1024 / 2048 / 3072) coloured by `Sprite3DTriangle` triples | understood as the draw callback; the mesh shape not decoded |
 | `0x800A88DC` (412) / `0x800A8F4C` (383) | 4 / 3 | `Sprite3D` quads, camera-relative; roles of effects 3 and 4 not known (`RacerItemGive` 0x800B4E84 attaches 4 then 3 (?)) | described |
 | `0x800949B0` (413) / `0x80095440` (980) | 36 (start in the first column 0x800BE518, draw 0x800BE738) | the GAME.BIN effect shared by DYNAMO and PROJECT X (`items-triggers.md`); start sets eight colour tweens and a jump table, draw builds 18 `Sprite3DPoint`s with `FixMul` by 2048 / 3547 and `Atan2` | described |
 | `0x800A5F10` / `0x800A99E4` | 64 / 67 draw | already documented in `power-ups.md` | described |

@@ -12,8 +12,8 @@ game_id = "SLES-01921"
 
 [[feature]]
 id = "floor"
-name = "Floor grid lookups in C"
-description = "Trigger code and material of the floor under each racer (0x80029330, 0x800293AC), from mods/plugins/mmr_decomp_core.c."
+name = "Game functions in C"
+description = "14 game functions rewritten in C (floor grid lookups, fixed-point and vector math, the feature-word test, pad actions, racer move mode, polygon trigger and material) run instead of the originals, from mods/plugins/mmr_decomp_core.c."
 group = "Decompilation"
 channel = "experimental"
 default_enabled = false

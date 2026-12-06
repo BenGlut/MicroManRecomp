@@ -106,7 +106,7 @@ code -> fall reason, matching `items-triggers.md`), race sounds 19-21, `RaceCame
   are tweens.
 - `RacerPartNode(racer, part id)`: a node of the racer's model by part id; the power-ups that
   change the model hide and show parts through it.
-- 3D sprites (described): `Sprite3DBegin`, `Sprite3DPoint`, `Sprite3DColour` build camera-
+- 3D sprites (described): `Sprite3DBegin`, `Sprite3DPoint`, `Sprite3DTriangle` build camera-
   facing primitives with a packet kept below the stack pointer (75, 51 and 21 callers);
   `SpriteDraw3D` draws one; `ParticleSpawn` creates an emitter object (type descriptor 0x80068190) in the shared object pool (batch 52, `particles.md`).
 

@@ -13,7 +13,7 @@ N64 decompilation projects that ended in native PC ports.
 | Package that switches it on | `mods/preloaded/packages/mmr.decomp/1.0.0/manifest.toml` (feature `floor`, off by default) |
 | Build | `CMakeLists.txt` `target_sources(psx-runtime ...)` |
 | Hooks | `game.toml` `[recompiler] mod_function_entry_funcs = ["0x80029330", "0x800293AC"]` |
-| Offline test | `tools/tests/test_decomp.py` (builds the core as a shared library, compares on every circuit) |
+| Offline test | `tools/tests/test_decomp.py` (builds the core as a shared library; batch 2 compares every function with the original MIPS code, executed from the disc's EXE / GAME.BIN bytes by a small R3000 interpreter in the test, on v0 and all of memory) |
 
 Runtime API (`psxrecomp/runtime/include/mod_plugins.h`, `docs/MOD_FUNCTION_REPLACEMENTS.md`):
 `psx_mod_set_function_replacement(address, cb)` with
@@ -51,6 +51,25 @@ memory-only functions.
 |---|---|---|
 | 0x80029330 | trigger code of a floor sub-cell | C, offline test on all circuits; runs in game (160 calls in the first seconds of the demo race, race normal) |
 | 0x800293AC | material of a floor sub-cell | C, offline test on all circuits; hooked, not reached in the first seconds of the demo (called only in some racer states) |
+| 0x80019CDC | `FixDiv`: `a * (0x1000000 / b) >> 12` (20.12 divide); declines b = 0 (the original then runs) | C; `test_fix_div` (3000 random + edge inputs vs the original MIPS run in the interpreter) |
+| 0x8001A60C | `VecScale`: `out[i] = in[i] * s >> 12`, returns s; reads the three components before writing (out may alias in) | C; `test_vec_scale` (aliasing and overlap, memory compared) |
+| 0x8001A684 | `VecDiv`: `VecScale(out, in, 0x1000000 / d)`, returns the quotient; declines d = 0 | C; `test_vec_div` |
+| 0x8001A6A0 | `VecDot`: fixed-point dot product, each term `>> 12`, sum wraps | C; `test_vec_dot` |
+| 0x8001A520 | `VecCross`: fixed-point cross product into `out`, no return value | C; `test_vec_cross` (out aliasing a or b) |
+| 0x8002FB10 | `FeatureOn`: bit n of `state+0x394 & state+0x398` (state 0x80065A0C); feature 5 has the extra mode / remap-table / jump-table rules; declines a jump-table target the original does not have | C; `test_feature_on` (6000 random states incl. random remap table, plus a declined case) |
+| 0x8002E500 | `PadAction`: action byte of a player (signed 8 bit), with edge only when it changed since the previous frame | C; `test_pad_action` |
+| 0x800294C4 | `NodeGet`: racing-line node pointer `base + 20 i`, 0 when unset or i >= count | C; `test_node_and_material_get` |
+| 0x8002A678 | `MaterialGet`: chunk 14 record pointer `base + 16 i`, 0 when unset (no range check) | C; `test_node_and_material_get` |
+| 0x80039204 | `RacerSetMoveMode`: racer +0x369 = old +0x368, +0x368 = mode, mode 1 sets +0x134 = 4096; v0 = 4096 | C; `test_racer_set_move_mode` (memory compared) |
+| 0x80093DD0 (GAME.BIN) | `PolyTrigger`: polygon u16 +0x1E & 0x3F | C; `test_poly_trigger_and_material` (also over the real GAME.BIN bytes) |
+| 0x80093DDC (GAME.BIN) | `PolyMaterial`: (polygon u16 +0x1E >> 6) & 0x3F | C; `test_poly_trigger_and_material` |
+
+Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
+to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
+decline a zero divisor (hardware `div` by zero leaves lo = -1,
+not reproduced); `FeatureOn` declines a jump-table target other than `0x8002FB68` / `0x8002FC18`.
+The two `Poly*` functions live in GAME.BIN; the other overlays have no function at those
+addresses (checked), so keying the replacement on the address is safe.
 
 ## Other replacements
 

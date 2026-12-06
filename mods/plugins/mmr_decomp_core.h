@@ -11,6 +11,9 @@ typedef struct {
     uint32_t (*read_word)(uint32_t address);
     uint16_t (*read_half)(uint32_t address);
     uint8_t (*read_byte)(uint32_t address);
+    void (*write_word)(uint32_t address, uint32_t value);
+    void (*write_half)(uint32_t address, uint16_t value);
+    void (*write_byte)(uint32_t address, uint8_t value);
 } MmrGuest;
 
 /* Registered 64-byte pattern tables of the floor grid: {pointer, u16 count}. */
@@ -23,5 +26,63 @@ typedef struct {
  * pattern index is out of range. */
 int mmr_pattern_byte(const MmrGuest* g, uint32_t table, uint32_t pattern, uint32_t sub,
                      uint32_t* out);
+
+/* ---- Batch 2: math helpers, feature test, pad actions, small table lookups ----
+ * All take the 32-bit argument registers as they are (a0..a3) and return what the MIPS
+ * leaves in v0. Functions returning int with an out pointer return 0 to DECLINE (the
+ * original must run, nothing was written) in the one case where the original relies on
+ * hardware behaviour not reproduced here (division by zero, unknown jump-table entry). */
+
+/* 0x80019CDC FixDiv(a, b): a * (0x01000000 / b) >> 12 (signed, low 32 bits). Declines b == 0. */
+int mmr_fix_div(uint32_t a, uint32_t b, uint32_t* out);
+
+/* 0x8001A60C VecScale(out, in, s): out[i] = (in[i] * s) >> 12 for the three s32 of the
+ * vector; returns s. Writes out[0..2] (12 bytes). */
+uint32_t mmr_vec_scale(const MmrGuest* g, uint32_t out, uint32_t in, uint32_t s);
+
+/* 0x8001A684 VecDiv(out, in, d): q = 0x01000000 / d (signed), then VecScale(out, in, q);
+ * returns q in *quotient. Declines d == 0. */
+int mmr_vec_div(const MmrGuest* g, uint32_t out, uint32_t in, uint32_t d, uint32_t* quotient);
+
+/* 0x8001A6A0 VecDot(a, b): sum of (a[i] * b[i]) >> 12, each term cut to 32 bits, sum wraps. */
+uint32_t mmr_vec_dot(const MmrGuest* g, uint32_t a, uint32_t b);
+
+/* 0x8001A520 VecCross(out, a, b): fixed-point cross product, each product >> 12.
+ * Writes out[0..2]; returns nothing (v0 is not set by the original). */
+void mmr_vec_cross(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b);
+
+#define MMR_STATE_BASE 0x80065A0Cu     /* game state block (feature words at +0x394 / +0x398) */
+#define MMR_FEATURE_JUMP_TABLE 0x80063C24u
+#define MMR_FEATURE_CAP_TABLE  0x80067FB8u
+
+/* 0x8002FB10 FeatureOn(n): bit n (mod 32) of (state+0x394 & state+0x398), with the extra
+ * rules of feature 5. Returns 1 with *out = result, or 0 (decline) when the jump table
+ * holds a target other than the two the original has. */
+int mmr_feature_on(const MmrGuest* g, uint32_t n, uint32_t* out);
+
+#define MMR_PAD_NOW  0x800763C8u       /* action table, 21 bytes per player */
+#define MMR_PAD_PREV 0x80076308u
+
+/* 0x8002E500 PadAction(player, action, edge): the action byte as a signed 8-bit value;
+ * with edge != 0 (low byte) only when it differs from the previous frame, else 0. */
+uint32_t mmr_pad_action(const MmrGuest* g, uint32_t player, uint32_t action, uint32_t edge);
+
+#define MMR_LINE_NODES    0x80065350u  /* {pointer, count}, 20-byte nodes (chunk 9) */
+#define MMR_MATERIALS_PTR 0x800655A0u  /* chunk 14 records, 16 bytes each */
+
+/* 0x800294C4 NodeGet(i): racing-line node pointer, 0 when unset or i >= count (unsigned). */
+uint32_t mmr_node_get(const MmrGuest* g, uint32_t i);
+
+/* 0x8002A678 MaterialGet(i): chunk 14 record pointer base + i * 16, 0 when unset (no range check). */
+uint32_t mmr_material_get(const MmrGuest* g, uint32_t i);
+
+/* 0x80039204 RacerSetMoveMode(racer, mode): racer+0x369 = old +0x368; +0x368 = mode (low
+ * byte); mode 1 also sets +0x134 = 4096. Returns 4096 (what the original leaves in v0). */
+uint32_t mmr_racer_set_move_mode(const MmrGuest* g, uint32_t racer, uint32_t mode);
+
+/* GAME.BIN 0x80093DD0 PolyTrigger(poly): u16 at +0x1E & 0x3F. */
+uint32_t mmr_poly_trigger(const MmrGuest* g, uint32_t poly);
+/* GAME.BIN 0x80093DDC PolyMaterial(poly): (u16 at +0x1E >> 6) & 0x3F. */
+uint32_t mmr_poly_material(const MmrGuest* g, uint32_t poly);
 
 #endif

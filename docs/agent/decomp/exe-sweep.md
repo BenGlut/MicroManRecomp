@@ -75,7 +75,7 @@ was **not read** (other workers).
 | 800211E8 | 13 | E_800211E8 | described | function |  |
 | 8002121C | 43 | Sprite3DBegin | described | function |  |
 | 800212C8 | 42 | Sprite3DPoint | described | function |  |
-| 80021370 | 14 | Sprite3DColour | described | function |  |
+| 80021370 | 14 | Sprite3DTriangle | described | function |  |
 | 800213A8 | 47 | E_800213A8 | described | function |  |
 
 ### Camera and sprite helpers (0x80021460-0x80023690): 3 entries
@@ -905,7 +905,7 @@ names when the role is proven; one existing name is wrong (`ResultsInit` 0x80021
   `MenuBackdropSheetCopy` 0x8003C530 copies the 12 x 28-byte sprite records at 0x800787A0 that `MenuBackdropDraw` indexes; `VramTileUpload` 0x8003C794 is the
   32 x 32 half-word tile upload of `MungSectorHandler3`.
 * **Sprite3D family** (the packet is built in the 16..56 bytes below the caller stack pointer): `Sprite3DBegin` 0x8002121C, `Sprite3DPoint` 0x800212C8,
-  `Sprite3DColour` 0x80021370 understood; `0x80021464` `Sprite3DEnd` (the packet writer, 186 words) and `0x800213A8` (packs three 3-field words) only described.
+  `Sprite3DTriangle` 0x80021370 understood; `0x80021464` `Sprite3DEnd` (the packet writer, 186 words) and `0x800213A8` (packs three 3-field words) only described.
 * **Wave motion** `SwayApply` 0x80023990: sine of (phase + x / divisor) times sine of (phase + y / divisor) times amplitudes, added to z, plus a tilt; phases advance once
   per frame (flag 0x80064F80, cleared by `ObjectsDraw`).
 * Dead code confirmed by a missing caller: `RacerModelZAxis` 0x80039054, `AnimQueueNext`, `ModelKeyBlendIndexed` 0x80024678.

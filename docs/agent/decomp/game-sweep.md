@@ -979,7 +979,7 @@ data is quoted.
   (0x80095910-0x80095988) turn it into a yaw and pitch, a rotation matrix is built from the sine
   table (0x80095994-0x80095AC0), multiplied with the camera (`MatrixMul`, `CameraMatrixSet`) and the
   arc is culled with `SphereVisible` (0x80095B0C). It is drawn as `Sprite3D` strips (`Sprite3DBegin`,
-  `Sprite3DPoint`, `Sprite3DColour`, the primitive end call 0x80021464 with 130) over the 10 jitter
+  `Sprite3DPoint`, `Sprite3DTriangle`, the primitive end call 0x80021464 with 130) over the 10 jitter
   points of the update, in two passes (the colour sets at +80 and +100, one pass when flag bit 30 of
   +28 is clear, two in the flicker state), 4 x 3 columns of quads. Kinds 2 and 7 add, when bit 31 of
   +28 is set (the victim palette flicker of batch 69), a `ProjectedRingDraw` (radius 204, 13
