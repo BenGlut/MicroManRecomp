@@ -4884,7 +4884,7 @@
 #define PSX_FN_RacerGravity 0x80093ED4u
 #define func_80093ED4 RacerGravity  /* alias */
 
-/* confirmed: +0x382 = byte 5 of the floor cell under the racer when it is on a floor grid (+0x31C bit 3), else 0; read by RacerAiSpeedZone and by the AI catch-up (23 = no catch-up); called from RacerSurfaceUpdate 0x80093654 */
+/* confirmed: +0x382 = byte 5 of the floor cell under the racer when it is on a floor grid (+0x31C bit 3), else 0; read by RacerAiSpeedZone and by the AI catch-up (23 = no catch-up); called from RacerSurfaceUpdate 0x80093654; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerCellSpeedHint 0x80093FD4u
 #define func_80093FD4 RacerCellSpeedHint  /* alias */
 
@@ -4920,7 +4920,7 @@
 #define PSX_FN_ObjPathPointYMinus3000 0x80094400u
 #define func_80094400 ObjPathPointYMinus3000  /* alias */
 
-/* confirmed: (?, object, out) out = s16 position of the object's instance (+0x24 -> +0x18..+0x1C) */
+/* confirmed: (?, object, out) out = s16 position of the object's instance (+0x24 -> +0x18..+0x1C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_ObjectPositionGet 0x8009449Cu
 #define func_8009449C ObjectPositionGet  /* alias */
 
@@ -4928,7 +4928,7 @@
 #define PSX_FN_AngleStepToward 0x800944D8u
 #define func_800944D8 AngleStepToward  /* alias */
 
-/* confirmed: (trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0 */
+/* confirmed: (trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_TriggerFallReason 0x80094594u
 #define func_80094594 TriggerFallReason  /* alias */
 
@@ -5464,7 +5464,7 @@
 #define PSX_FN_RaceRankUpdate 0x800A2E20u
 #define func_800A2E20 RaceRankUpdate  /* alias */
 
-/* confirmed: (slot*, slot*) sort comparator: best lap (+0x240) of the first racer minus the second */
+/* confirmed: (slot*, slot*) sort comparator: best lap (+0x240) of the first racer minus the second; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_BestLapCompare 0x800A2EE8u
 #define func_800A2EE8 BestLapCompare  /* alias */
 
@@ -5680,7 +5680,7 @@
 #define PSX_FN_ReentryAuraEffectDraw 0x800AB610u
 #define func_800AB610 ReentryAuraEffectDraw  /* alias */
 
-/* confirmed: (angle a, angle b): wraps b into +-2048 of a (4096 per turn) and returns (a + b) / 2, the shortest-way mean angle (0x800AB874-0x800AB900); callers: SA module 0 (jal at 0x800CA6B4, 0x800CA6EC, 0x800CCD68) */
+/* confirmed: (angle a, angle b): wraps b into +-2048 of a (4096 per turn) and returns (a + b) / 2, the shortest-way mean angle (0x800AB874-0x800AB900); callers: SA module 0 (jal at 0x800CA6B4, 0x800CA6EC, 0x800CCD68); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_AngleMidpoint 0x800AB85Cu
 #define func_800AB85C AngleMidpoint  /* alias */
 
@@ -5716,7 +5716,7 @@
 #define PSX_FN_AttackIndicatorAUpdate 0x800ABC98u
 #define func_800ABC98 AttackIndicatorAUpdate  /* alias */
 
-/* confirmed: (racer, effect) clears +0x2AC when it holds this effect */
+/* confirmed: (racer, effect) clears +0x2AC when it holds this effect; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerEffectUnlink 0x800ABD58u
 #define func_800ABD58 RacerEffectUnlink  /* alias */
 
@@ -5848,7 +5848,7 @@
 #define PSX_FN_StunAreaUpdate 0x800AD004u
 #define func_800AD004 StunAreaUpdate  /* alias */
 
-/* confirmed: effect 2 update: life := 0 when the fourth-byte fade has finished */
+/* confirmed: effect 2 update: life := 0 when the fourth-byte fade has finished; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_DustEffectUpdate 0x800AD160u
 #define func_800AD160 DustEffectUpdate  /* alias */
 
@@ -6348,27 +6348,27 @@
 #define PSX_FN_Effect42PairSeparate 0x800B3638u
 #define func_800B3638 Effect42PairSeparate  /* alias */
 
-/* confirmed: walker callback: among effect objects (kind +28 == 3) with effect id (+248) == key[8] and tag byte +326 == key[12] it keeps the one with the smallest word +268 in 0x80076604 (key at 0x80076604, best value 0x80076618); used by the ROACH attack entry 0x800C98B8 (effect 42, tag 1, cap 12, counter word 0x800BF008 (?)) to end one effect before a new one (the smallest +268 is probably the oldest (?)) */
+/* confirmed: walker callback: among effect objects (kind +28 == 3) with effect id (+248) == key[8] and tag byte +326 == key[12] it keeps the one with the smallest word +268 in 0x80076604 (key at 0x80076604, best value 0x80076618); used by the ROACH attack entry 0x800C98B8 (effect 42, tag 1, cap 12, counter word 0x800BF008 (?)) to end one effect before a new one (the smallest +268 is probably the oldest (?)); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindRoach1 0x800B3868u
 #define func_800B3868 EffectOldestFindRoach1  /* alias */
 
-/* confirmed: same search with tag byte +278 and compare word +260; used by the WALDO attack entry at 0x800C9AD8 (effect 48, tag 2, cap 9) */
+/* confirmed: same search with tag byte +278 and compare word +260; used by the WALDO attack entry at 0x800C9AD8 (effect 48, tag 2, cap 9); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindWaldo 0x800B38E8u
 #define func_800B38E8 EffectOldestFindWaldo  /* alias */
 
-/* confirmed: same search with tag byte +284 and compare word +260; used by the BEATBOX attack entry at 0x800C98A8 (effect 53, tag 1, cap 12) */
+/* confirmed: same search with tag byte +284 and compare word +260; used by the BEATBOX attack entry at 0x800C98A8 (effect 53, tag 1, cap 12); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindBeatbox 0x800B3968u
 #define func_800B3968 EffectOldestFindBeatbox  /* alias */
 
-/* confirmed: same search with tag byte +264 and compare word +260; used by the TOXIN attack entry at 0x800C98A8 (effect 54, tag 2, cap 9) */
+/* confirmed: same search with tag byte +264 and compare word +260; used by the TOXIN attack entry at 0x800C98A8 (effect 54, tag 2, cap 9); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindToxin 0x800B39ECu
 #define func_800B39EC EffectOldestFindToxin  /* alias */
 
-/* confirmed: same search with tag byte +312 and compare word +260; used by the ROACH attack 2 entry at 0x800C99A4 (effect 41, tag 1, cap 12) */
+/* confirmed: same search with tag byte +312 and compare word +260; used by the ROACH attack 2 entry at 0x800C99A4 (effect 41, tag 1, cap 12); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindRoach2 0x800B3A6Cu
 #define func_800B3A6C EffectOldestFindRoach2  /* alias */
 
-/* confirmed: same search with tag byte +270 and compare word +260; used by the VORTEX attack 2 entry at 0x800CC364 (effect 21, tag 2, cap 9) */
+/* confirmed: same search with tag byte +270 and compare word +260; used by the VORTEX attack 2 entry at 0x800CC364 (effect 21, tag 2, cap 9); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_EffectOldestFindVortex 0x800B3AECu
 #define func_800B3AEC EffectOldestFindVortex  /* alias */
 
@@ -6448,7 +6448,7 @@
 #define PSX_FN_AttackModuleGate 0x800B71A4u
 #define func_800B71A4 AttackModuleGate  /* alias */
 
-/* confirmed: per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared */
+/* confirmed: per frame from RaceUpdate: item word bits 28-29 (targeted) -> bits 30-31, then cleared; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_TargetMarksAge 0x800B7210u
 #define func_800B7210 TargetMarksAge  /* alias */
 
@@ -6476,7 +6476,7 @@
 #define PSX_FN_GhostCommit 0x800B7748u
 #define func_800B7748 GhostCommit  /* alias */
 
-/* confirmed: (racer) true when the lap just done (+0x240) is the racer's best of the session (+0x23C) and, with state+8 bit 21, faster than the ghost time 0x800BF9B8 */
+/* confirmed: (racer) true when the lap just done (+0x240) is the racer's best of the session (+0x23C) and, with state+8 bit 21, faster than the ghost time 0x800BF9B8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_GhostIsNewBest 0x800B7804u
 #define func_800B7804 GhostIsNewBest  /* alias */
 
@@ -6492,7 +6492,7 @@
 #define PSX_FN_GhostInit 0x800B7EB0u
 #define func_800B7EB0 GhostInit  /* alias */
 
-/* confirmed: clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC) */
+/* confirmed: clears bit 16 (armed) of both ghost buffers (from RacerPlaceOnTrack 0x800A354C and 0x8009C6DC); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_GhostDisarm 0x800B7F6Cu
 #define func_800B7F6C GhostDisarm  /* alias */
 

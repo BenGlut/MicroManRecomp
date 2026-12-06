@@ -133,4 +133,50 @@ uint32_t mmr_instance_set_position(const MmrGuest* g, uint32_t inst, uint32_t x,
  * last sum (the value stored at +0x3D0). */
 uint32_t mmr_racer_add_external_push(const MmrGuest* g, uint32_t racer, uint32_t vec);
 
+/* ---- Batch 4: race code from GAME.BIN (loaded at 0x80084B40; every address below was checked
+ * against the function starts of all the other overlays: none shares it) ----
+ * Same convention as batch 3: arguments as a0..a3, result = v0, nothing declines. The v0 of
+ * functions that are "void" in the game is still what the MIPS leaves (a value it loaded or
+ * computed on every path), so callers that happen to look at it see the same thing. */
+
+#define MMR_GHOST_PTR_A    0x800BF9B0u /* ghost buffer pointers, flag word at +4 */
+#define MMR_GHOST_PTR_B    0x800BF9B4u
+#define MMR_GHOST_BEST     0x800BF9B8u /* lap time of the stored ghost */
+#define MMR_OLDEST_KEY     0x80076604u /* effect search record: best, ?, id, tag, ?, best age */
+
+/* GAME.BIN 0x80093FD4 RacerCellSpeedHint(racer): byte 5 of the floor cell [racer+0x2E0] when
+ * the racer is on a floor grid ([racer+0x31C] bit 3), else 0; stored as u16 at racer+0x382; returned. */
+uint32_t mmr_racer_cell_speed_hint(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x8009449C ObjectPositionGet(_, obj, out): out[0..2] = s16 +0x18..+0x1C of [obj+0x24]
+ * (sign extended words); returns the last one. */
+uint32_t mmr_object_position_get(const MmrGuest* g, uint32_t obj, uint32_t out);
+/* GAME.BIN 0x80094594 TriggerFallReason(code): 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0. */
+uint32_t mmr_trigger_fall_reason(uint32_t code);
+/* GAME.BIN 0x800A2EE8 BestLapCompare(a, b): best lap (+0x240) of racer table[*a] minus that of table[*b]. */
+uint32_t mmr_best_lap_compare(const MmrGuest* g, uint32_t a, uint32_t b);
+/* GAME.BIN 0x800AB85C AngleMidpoint(a, b): b wrapped to within +-2048 of a (4096 per turn), then (a + b) / 2.
+ * Returns 1 with *out = v0, or 0 (decline, original runs) for the inputs on which the original loops forever. */
+int mmr_angle_midpoint(uint32_t a, uint32_t b, uint32_t* out);
+/* GAME.BIN 0x800ABD58 RacerEffectUnlink(racer, effect): [racer+0x2AC] = 0 when it equals effect;
+ * returns the old value. */
+uint32_t mmr_racer_effect_unlink(const MmrGuest* g, uint32_t racer, uint32_t effect);
+/* GAME.BIN 0x800AD160 DustEffectUpdate(_, fx): [fx+4] = 0 when [fx+0x60] is 0; returns [fx+0x60]. */
+uint32_t mmr_dust_effect_update(const MmrGuest* g, uint32_t fx);
+/* GAME.BIN 0x800B7804 GhostIsNewBest(racer): 1 when the lap just finished replaces the ghost. */
+uint32_t mmr_ghost_is_new_best(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x800B7F6C GhostDisarm(): clears bit 16 of the flag word (+4) of both ghost buffers;
+ * returns the new flag word of the first-loaded pointer 0x800BF9B0. */
+uint32_t mmr_ghost_disarm(const MmrGuest* g);
+/* GAME.BIN 0x800B7210 TargetMarksAge(): for every racer, item word +0x2A0 bits 28-29 move to
+ * bits 30-31 and bits 28-31 are cleared first; returns 0. */
+uint32_t mmr_target_marks_age(const MmrGuest* g);
+/* GAME.BIN 0x800B3868 / 38E8 / 3968 / 39EC / 3A6C / 3AEC EffectOldestFind*(effect): walker
+ * callbacks that keep the effect with the smallest age word in the record at 0x80076604. */
+uint32_t mmr_effect_oldest_find_roach1(const MmrGuest* g, uint32_t effect);
+uint32_t mmr_effect_oldest_find_waldo(const MmrGuest* g, uint32_t effect);
+uint32_t mmr_effect_oldest_find_beatbox(const MmrGuest* g, uint32_t effect);
+uint32_t mmr_effect_oldest_find_toxin(const MmrGuest* g, uint32_t effect);
+uint32_t mmr_effect_oldest_find_roach2(const MmrGuest* g, uint32_t effect);
+uint32_t mmr_effect_oldest_find_vortex(const MmrGuest* g, uint32_t effect);
+
 #endif

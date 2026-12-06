@@ -12,15 +12,26 @@ N64 decompilation projects that ended in native PC ports.
 | Plugin: registers C replacements at activation, counts calls | `mods/plugins/mmr_decomp.c` (plugin id `mmr.decomp.floor`) |
 | Package that switches it on | `mods/preloaded/packages/mmr.decomp/1.0.0/manifest.toml` (feature `floor`, off by default) |
 | Build | `CMakeLists.txt` `target_sources(psx-runtime ...)` |
-| Hooks | `game.toml` `[recompiler] mod_function_entry_funcs = ["0x80029330", "0x800293AC"]` |
+| Hooks | function overrides, registered in `mmr_decomp.c` (`k_overrides`): no `game.toml` entry, no regeneration |
 | Offline test | `tools/tests/test_decomp.py` (builds the core as a shared library; batch 2 compares every function with the original MIPS code, executed from the disc's EXE / GAME.BIN bytes by a small R3000 interpreter in the test, on v0 and all of memory) |
 
-Runtime API (`psxrecomp/runtime/include/mod_plugins.h`, `docs/MOD_FUNCTION_REPLACEMENTS.md`):
-`psx_mod_set_function_replacement(address, cb)` with
-`int cb(struct CPUState* cpu, uint32_t address)`: arguments in `cpu->gpr[4..7]`, result in
-`cpu->gpr[2]`; return 1 when done (the runtime returns to `$ra`), 0 to let the original run
+Runtime API: function overrides (`psxrecomp/runtime/include/func_override.h`, package-gated
+through `psx_mod_register_function_override` in `mod_plugins.h`), the framework's tier for
+progressive decompilation. Registered from the plugin constructor under
+`mmr.decomp.floor:<name>`, armed only while the package plan selects the plugin. The hook is
+consulted by the dispatcher before every game backend, so it covers the EXE, overlays and the
+interpreter; it is call-site keyed (a `j` / `jr` tail transfer into the address does not
+reach it). `int fn(struct CPUState* cpu)`: arguments in `cpu->gpr[4..7]`, result in
+`cpu->gpr[2]`; return 1 when done (the guest resumes at `$ra`), 0 to let the original run
 (then change nothing). Guest memory: `psx_mod_read_word/half/byte`, `psx_mod_write_*`.
-Max 64 replaced functions. No emulated cycles are charged.
+GAME.BIN overrides carry the first two words of the original as a residency guard. Each one
+states a cycle `credit` (charged per handled call): today the original's straight-line length
+up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
+delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
+The table holds 128 overrides (46 used); the framework session plans a growable table with a
+hashed lookup when we get near it. Check what is armed: `{"cmd":"func_override"}` on the
+debug server. Until 2026-12-06 the C used `mod_function_entry_funcs` +
+`psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
 ## Steps for one more function
 
@@ -29,9 +40,10 @@ Max 64 replaced functions. No emulated cycles are charged.
 2. Write it in `mmr_decomp_core.c` behind a `MmrGuest` reader (no engine calls), comment the
    original address and instructions it mirrors.
 3. Test it offline in `tools/tests/test_decomp.py` against the data formats (all circuits).
-4. Add the address to `mod_function_entry_funcs`, register the replacement in
-   `mmr_decomp.c`, regenerate and rebuild **the test copy** (below), enable `mmr.decomp`,
-   run a race, read the counters: `{"cmd":"mod_cmd","name":"mmr_decomp_stats"}`.
+4. Add a callback and a `k_overrides` row (address, label, credit, guard for GAME.BIN) in
+   `mmr_decomp.c`, rebuild **the test copy** (no regeneration needed), enable `mmr.decomp`,
+   run a race, read the counters: `{"cmd":"mod_cmd","name":"mmr_decomp_stats"}` and
+   `{"cmd":"func_override"}`.
 
 ```bash
 cd <test-copy>
@@ -79,6 +91,17 @@ memory-only functions.
 | 0x8001A960 | `MatrixIdentity`: 4096 on the diagonal (s16), translation words 0, returns m (+18 untouched) | C; `test_matrix_identity` (memory compared, unaligned m) |
 | 0x80026840 | `InstanceSetPosition`: s16 x/y/z at +0x18..+0x1C, bit 0 of `[inst+4]+0x52` cleared (read after the stores), returns inst | C; `test_instance_set_position` (root flags overlapping the position) |
 | 0x8003356C | `RacerAddExternalPush`: racer +0x3C8..+0x3D0 += vec, load/add/store in order, returns the last sum | C; `test_racer_add_external_push` (vec overlapping the sums) |
+| 0x80093FD4 (GAME.BIN) | `RacerCellSpeedHint`: u16 racer+0x382 = byte 5 of the floor cell `[racer+0x2E0]` when `[racer+0x31C]` bit 3 and a cell exist, else 0; returns it | C; `test_racer_cell_speed_hint` |
+| 0x8009449C (GAME.BIN) | `ObjectPositionGet`: out[0..2] = s16 +0x18..+0x1C of `[obj+0x24]` as words, instance pointer re-read before each load; returns the last | C; `test_object_position_get` (out overlapping the object) |
+| 0x80094594 (GAME.BIN) | `TriggerFallReason`: trigger code to fall-out reason (51-52 -> 5, 53-54 -> 6, 11 / 63 -> 1, 15 -> 12, else 0) | C; `test_trigger_fall_reason` (0..299, edge and random 32-bit) |
+| 0x800A2EE8 (GAME.BIN) | `BestLapCompare`: sort comparator, best lap (+0x240) of racer `table[*a]` minus that of `table[*b]` | C; `test_best_lap_compare` |
+| 0x800AB85C (GAME.BIN) | `AngleMidpoint`: shortest-way mean of two 4096-per-turn angles; **declines** the inputs on which the original loops forever (a near 0x7FFF / 0x8000, a loop not ended after 16 steps) | C; `test_angle_midpoint` (decline checked both ways: the C declines exactly when the interpreter never returns) |
+| 0x800ABD58 (GAME.BIN) | `RacerEffectUnlink`: racer+0x2AC = 0 when it holds the effect; returns the old value | C; `test_racer_effect_unlink_and_dust_update` |
+| 0x800AD160 (GAME.BIN) | `DustEffectUpdate`: effect+4 = 0 when effect+0x60 is 0; returns effect+0x60 | C; `test_racer_effect_unlink_and_dust_update` |
+| 0x800B7804 (GAME.BIN) | `GhostIsNewBest`: does the finished lap replace the ghost (time trial: best lap == last lap, and faster than the ghost when state+8 bit 21; other modes: strictly faster than the best lap of the first n racers) | C; `test_ghost_is_new_best` (all outcomes of both modes) |
+| 0x800B7F6C (GAME.BIN) | `GhostDisarm`: clears bit 16 of the flag word (+4) of both ghost buffers (0x800BF9B4 then 0x800BF9B0); returns the last new flag word | C; `test_ghost_disarm` (both pointers equal, overlapping the globals) |
+| 0x800B7210 (GAME.BIN) | `TargetMarksAge`: per racer, item word +0x2A0 bits 28-29 move to 30-31, then 28-29 cleared; returns 0 | C; `test_target_marks_age` (zero entries, the same racer twice, the racer count word inside the item word) |
+| 0x800B3868 / 0x800B38E8 / 0x800B3968 / 0x800B39EC / 0x800B3A6C / 0x800B3AEC (GAME.BIN) | `EffectOldestFind` Roach1 / Waldo / Beatbox / Toxin / Roach2 / Vortex: effect-walker callbacks keeping the smallest age word in the record at 0x80076604 (id byte, signed tag byte; Beatbox accepts tag <= wanted, the others tag == wanted) | C (one routine, six entry points); `test_effect_oldest_find` (3000 random effects each) |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -100,3 +123,11 @@ tables, the engine state-machine tables and three small writers. None declines: 
 reproduced. The addresses are to be added to `mod_function_entry_funcs` by the person who builds the test copy;
 counters are appended to the `mmr_decomp_stats` reply (`racer_part_node=`, `racer_at_rank=`, ... `racer_add_external_push=`).
 The test class `DecompBatch3` runs the original instructions from the disc's EXE and compares v0 and all of RAM.
+
+Batch 4 (16 functions, all race code in GAME.BIN, none in the EXE): the 16 addresses above marked GAME.BIN are to be added to
+`mod_function_entry_funcs` by the person who builds the test copy. Overlay check: no other overlay (INTRO, SCRIPT,
+FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, MEMOIRS at 0x80084B40; PRERACE / RESULTS at 0x800C1B60, above all these addresses) has
+a function start at any of them (`funcs.py list` plus the start finder on every overlay). Counters are appended to the
+`mmr_decomp_stats` reply by name (`racer_cell_speed_hint=` ... `effect_oldest_find_vortex=`). Only `AngleMidpoint` can decline;
+the others reproduce every path, and the v0 they return is what the MIPS leaves (every path of these functions sets v0).
+Test class `DecompBatch4`: the original instructions run in the interpreter with GAME.BIN mapped at 0x80084B40.

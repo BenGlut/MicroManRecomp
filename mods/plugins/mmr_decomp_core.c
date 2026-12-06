@@ -364,3 +364,219 @@ uint32_t mmr_racer_add_external_push(const MmrGuest* g, uint32_t racer, uint32_t
     g->write_word(racer + 0x3D0u, v);
     return v;
 }
+
+/* ---- Batch 4: race code (GAME.BIN) -------------------------------------------------- */
+
+/* GAME.BIN 0x80093FD4 RacerCellSpeedHint: a1 = [a0+0x2E0] ; v1 = 0 ; when a1 != 0 and bit 3 of
+ * [a0+0x31C]: v1 = lbu 5(a1) ; sh v1,0x382(a0) ; v0 = v1. */
+uint32_t mmr_racer_cell_speed_hint(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t cell = g->read_word(racer + 0x2E0u);
+    uint32_t hint = 0;
+    if (cell != 0u && ((g->read_word(racer + 0x31Cu) >> 3) & 1u))
+        hint = g->read_byte(cell + 5u);
+    g->write_half(racer + 0x382u, (uint16_t)hint);
+    return hint;
+}
+
+/* GAME.BIN 0x8009449C ObjectPositionGet: three times lw a1+0x24 ; lh 0x18/0x1A/0x1C ; sw out[0..2].
+ * The instance pointer is read again before each load (out may overlap the object); v0 = last lh. */
+uint32_t mmr_object_position_get(const MmrGuest* g, uint32_t obj, uint32_t out)
+{
+    uint32_t v;
+    v = (uint32_t)(int32_t)(int16_t)g->read_half(g->read_word(obj + 0x24u) + 0x18u);
+    g->write_word(out, v);
+    v = (uint32_t)(int32_t)(int16_t)g->read_half(g->read_word(obj + 0x24u) + 0x1Au);
+    g->write_word(out + 4u, v);
+    v = (uint32_t)(int32_t)(int16_t)g->read_half(g->read_word(obj + 0x24u) + 0x1Cu);
+    g->write_word(out + 8u, v);
+    return v;
+}
+
+/* GAME.BIN 0x80094594 TriggerFallReason: (a0 - 51) < 2 (unsigned) -> 5 ; (a0 - 53) < 2 -> 6 ;
+ * a0 == 11 or 63 -> 1 ; a0 == 15 -> 12 ; else 0. */
+uint32_t mmr_trigger_fall_reason(uint32_t code)
+{
+    if (code - 51u < 2u)
+        return 5u;
+    if (code - 53u < 2u)
+        return 6u;
+    if (code == 11u || code == 63u)
+        return 1u;
+    if (code == 15u)
+        return 12u;
+    return 0u;
+}
+
+/* GAME.BIN 0x800A2EE8 BestLapCompare: v1 = table[lbu a0], v0 = table[lbu a1] (table 0x800682C8),
+ * result = [v1+0x240] - [v0+0x240] (subu). */
+uint32_t mmr_best_lap_compare(const MmrGuest* g, uint32_t a, uint32_t b)
+{
+    uint32_t ra = g->read_byte(a), rb = g->read_byte(b);
+    uint32_t pa = g->read_word(MMR_RACER_TABLE + 4u * ra);
+    uint32_t pb = g->read_word(MMR_RACER_TABLE + 4u * rb);
+    return g->read_word(pa + 0x240u) - g->read_word(pb + 0x240u);
+}
+
+/* GAME.BIN 0x800AB85C AngleMidpoint. a, b as s16. Pass 1 (0x800AB874-0x800AB8A4): when
+ * a + 2048 < b, b -= 4096 at least once and again while (s16) b > a + 2048. Pass 2
+ * (0x800AB8A8-0x800AB8DC): when (s16) b < a - 2048, b += 4096 at least once and again while
+ * (s16) b < a - 2048. Then (a + (s16) b) / 2 as ((s + (s >>> 31)) << 15) >> 16 (sll 15 ; sra 16).
+ * b is kept as the full register: only its low 16 bits are read, always sign extended.
+ * The original loops forever for some inputs (a near 0x7FFF or 0x8000: the 16 values b takes,
+ * 4096 apart, never satisfy the exit test). A loop that has not ended after 16 steps never
+ * will: DECLINE (return 0, nothing written), the original then runs exactly as before. */
+int mmr_angle_midpoint(uint32_t a, uint32_t b, uint32_t* out)
+{
+    int32_t sa = (int16_t)a, sb = (int16_t)b, hi, lo, sum;
+    uint32_t reg = b, t;
+    int steps;
+    hi = sa + 2048;                                   /* addiu v0,a0,2048 */
+    if (hi < sb) {                                    /* slt a1,v0,a1 */
+        steps = 0;
+        do {
+            if (++steps > 16)
+                return 0;
+            reg -= 4096u;                             /* addiu v0,a2,-4096 ; addu a2,v0,zero */
+        } while (hi < (int16_t)reg);                  /* slt v0,a0,v0 ; bne */
+    }
+    lo = (int16_t)a - 2048;                           /* addiu v0,v0,-2048 */
+    if ((int16_t)reg < lo) {                          /* slt v1,v1,v0 */
+        steps = 0;
+        do {
+            if (++steps > 16)
+                return 0;
+            reg += 4096u;                             /* addiu v0,a2,4096 ; addu a2,v0,zero */
+        } while ((int16_t)reg < lo);
+    }
+    sum = (int16_t)a + (int16_t)reg;
+    t = (uint32_t)sum + ((uint32_t)sum >> 31);        /* srl 31 ; addu */
+    *out = (uint32_t)((int32_t)(t << 15) >> 16);      /* sll 15 ; sra 16 */
+    return 1;
+}
+
+/* GAME.BIN 0x800ABD58 RacerEffectUnlink: v0 = [a0+0x2AC] ; if v0 == a1: sw zero ; v0 stays the old value. */
+uint32_t mmr_racer_effect_unlink(const MmrGuest* g, uint32_t racer, uint32_t effect)
+{
+    uint32_t held = g->read_word(racer + 0x2ACu);
+    if (held == effect)
+        g->write_word(racer + 0x2ACu, 0);
+    return held;
+}
+
+/* GAME.BIN 0x800AD160 DustEffectUpdate: v0 = [a1+0x60] ; if 0: sw zero,4(a1). */
+uint32_t mmr_dust_effect_update(const MmrGuest* g, uint32_t fx)
+{
+    uint32_t fade = g->read_word(fx + 0x60u);
+    if (fade == 0u)
+        g->write_word(fx + 4u, 0);
+    return fade;
+}
+
+/* GAME.BIN 0x800B7804 GhostIsNewBest. best = [racer+0x240] ; 0x7FFFFFFF (no lap) -> 0.
+ * Mode ([state+4] bits 13-16) == 1 (time trial): same = ([racer+0x23C] == best); when
+ * [state+8] bit 21 is clear the result is `same`, else `same` and (s32) last < [0x800BF9B8].
+ * Other modes: n = [state+8] bits 12-15; 0 -> 1 ; else 1 when best < the best lap of each of the
+ * first n racers of the table (signed compare, 0 at the first racer that is not slower). */
+uint32_t mmr_ghost_is_new_best(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t best = g->read_word(racer + 0x240u);
+    uint32_t n, i;
+    if (best == 0x7FFFFFFFu)
+        return 0;
+    if (((g->read_word(MMR_STATE_BASE + 4u) >> 13) & 0xFu) == 1u) {
+        uint32_t last = g->read_word(racer + 0x23Cu);
+        uint32_t same = (last == best) ? 1u : 0u;     /* xor ; sltiu 1 */
+        if (((g->read_word(MMR_STATE_BASE + 8u) >> 21) & 1u) == 0u)
+            return same;
+        if (!same)
+            return 0;
+        return (int32_t)last < (int32_t)g->read_word(MMR_GHOST_BEST) ? 1u : 0u;
+    }
+    n = (g->read_word(MMR_STATE_BASE + 8u) >> 12) & 0xFu;
+    if (n == 0u)
+        return 1u;
+    i = 0;
+    do {
+        uint32_t other = g->read_word(g->read_word(MMR_RACER_TABLE + 4u * i) + 0x240u);
+        if (!((int32_t)best < (int32_t)other))
+            return 0;
+    } while (++i < n);
+    return 1u;
+}
+
+/* GAME.BIN 0x800B7F6C GhostDisarm: a0 = [0x800BF9B4] ; v0 = [a0+4] & 0xFFFEFFFF ; sw ; v1 = [0x800BF9B0]
+ * (read before the store) ; v0 = [v1+4] & 0xFFFEFFFF ; sw ; v0 is that last value. */
+uint32_t mmr_ghost_disarm(const MmrGuest* g)
+{
+    uint32_t b = g->read_word(MMR_GHOST_PTR_B);
+    uint32_t flags = g->read_word(b + 4u) & 0xFFFEFFFFu;
+    uint32_t a = g->read_word(MMR_GHOST_PTR_A);
+    g->write_word(b + 4u, flags);
+    flags = g->read_word(a + 4u) & 0xFFFEFFFFu;
+    g->write_word(a + 4u, flags);
+    return flags;
+}
+
+/* GAME.BIN 0x800B7210 TargetMarksAge. n = [0x80065A10] bits 9-12 (read again every pass); for each
+ * of the first n table entries that is non-zero: w = [racer+0x2A0] ; w = (w & 0x3FFFFFFF) |
+ * ((w >> 28) << 30) ; store ; then the word is read back and bits 28-29 cleared (& 0xCFFFFFFF).
+ * v0 is 0 on every path. */
+uint32_t mmr_target_marks_age(const MmrGuest* g)
+{
+    uint32_t i = 0;
+    if (((g->read_word(MMR_RACE_FLAGS) >> 9) & 0xFu) == 0u)
+        return 0;
+    do {
+        uint32_t racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (racer != 0u) {
+            uint32_t w = g->read_word(racer + 0x2A0u);
+            g->write_word(racer + 0x2A0u, (w & 0x3FFFFFFFu) | ((w >> 28) << 30));
+            racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+            g->write_word(racer + 0x2A0u, g->read_word(racer + 0x2A0u) & 0xCFFFFFFFu);
+        }
+        ++i;
+    } while ((int32_t)i < (int32_t)((g->read_word(MMR_RACE_FLAGS) >> 9) & 0xFu));
+    return 0;
+}
+
+/* The six EffectOldestFind* callbacks are one routine with a different tag byte offset (and, for
+ * Beatbox, a different tag test) and age word offset. fx = a0 ; the effect record is fx + 32.
+ * v0 of every path: 3 (not kind 3), the wanted id word, the wanted tag word / 1 (Beatbox:
+ * tag too high), 0 (not older), or the age that was stored. The record at 0x80076604:
+ * +0 best effect, +8 wanted id (byte compare), +12 tag, +0x14 best age. */
+static uint32_t effect_oldest_find(const MmrGuest* g, uint32_t fx, uint32_t tag_off,
+                                   uint32_t age_off, int tag_at_most)
+{
+    uint32_t e, want, tag, age;
+    if (g->read_word(fx + 28u) != 3u)
+        return 3u;
+    e = fx + 32u;
+    want = g->read_word(MMR_OLDEST_KEY + 8u);
+    if ((uint32_t)g->read_byte(e + 0xF8u) != want)    /* lbu v1,248 ; bne v1,v0 */
+        return want;
+    tag = (uint32_t)(int32_t)(int8_t)g->read_byte(e + tag_off);   /* lb */
+    want = g->read_word(MMR_OLDEST_KEY + 12u);
+    if (!tag_at_most) {
+        if (tag != want)
+            return want;
+    } else if ((int32_t)want < (int32_t)tag) {        /* slt v0,v0,v1 ; bne -> v0 = 1 */
+        return 1u;
+    }
+    if (g->read_word(MMR_OLDEST_KEY) != 0u) {         /* a best is already kept */
+        age = g->read_word(e + age_off);
+        if (!((int32_t)age < (int32_t)g->read_word(MMR_OLDEST_KEY + 0x14u)))
+            return 0;
+    }
+    g->write_word(MMR_OLDEST_KEY, e);
+    age = g->read_word(e + age_off);
+    g->write_word(MMR_OLDEST_KEY + 0x14u, age);
+    return age;
+}
+
+uint32_t mmr_effect_oldest_find_roach1(const MmrGuest* g, uint32_t fx) { return effect_oldest_find(g, fx, 0x146u, 0x10Cu, 0); }
+uint32_t mmr_effect_oldest_find_waldo(const MmrGuest* g, uint32_t fx)  { return effect_oldest_find(g, fx, 0x116u, 0x104u, 0); }
+uint32_t mmr_effect_oldest_find_beatbox(const MmrGuest* g, uint32_t fx){ return effect_oldest_find(g, fx, 0x11Cu, 0x104u, 1); }
+uint32_t mmr_effect_oldest_find_toxin(const MmrGuest* g, uint32_t fx)  { return effect_oldest_find(g, fx, 0x108u, 0x104u, 0); }
+uint32_t mmr_effect_oldest_find_roach2(const MmrGuest* g, uint32_t fx) { return effect_oldest_find(g, fx, 0x138u, 0x104u, 0); }
+uint32_t mmr_effect_oldest_find_vortex(const MmrGuest* g, uint32_t fx) { return effect_oldest_find(g, fx, 0x10Eu, 0x104u, 0); }
