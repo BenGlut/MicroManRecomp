@@ -495,10 +495,10 @@ pc = 0x8002E8F4
 name = "PadConfig"
 segment = "EXE"
 subsystem = "input"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(player) controller config: table 0x80076488[4 * 0x80076428[player]] +2"
+note = "(player) controller config: table 0x80076488[4 * 0x80076428[player]] +2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80019CC0
@@ -1138,10 +1138,10 @@ pc = 0x80039040
 name = "RacerRootMatrix"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock"
+note = "(racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 [[func]]
 pc = 0x800B7210
 name = "TargetMarksAge"
@@ -1377,10 +1377,10 @@ pc = 0x8001A960
 name = "MatrixIdentity"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(m) identity rotation (4096), translation 0; returns m"
+note = "(m) identity rotation (4096), translation 0; returns m; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001AC04
@@ -1437,10 +1437,10 @@ pc = 0x80026840
 name = "InstanceSetPosition"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off)"
+note = "(instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80026868
@@ -1996,10 +1996,10 @@ pc = 0x8003356C
 name = "RacerAddExternalPush"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush)"
+note = "(racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80038750
@@ -2136,10 +2136,10 @@ pc = 0x8002E73C
 name = "PlayerPort"
 segment = "EXE"
 subsystem = "input"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(player) pad port of a player: byte 0x80076488[player]"
+note = "(player) pad port of a player: byte 0x80076488[player]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024F6C
@@ -2286,10 +2286,10 @@ pc = 0x80039260
 name = "RacerPartNode"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts"
+note = "(racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C3F4
@@ -2356,40 +2356,40 @@ pc = 0x80053360
 name = "StateGet"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries)"
+note = "(context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80053388
 name = "StatePending"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255"
+note = "(context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800533C4
 name = "StateInfoFlags"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC)"
+note = "(context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800533DC
 name = "StateFlagsOfSlot"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(context, slot) byte 3 of the record of the slot's current state"
+note = "(context, slot) byte 3 of the record of the slot's current state; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80053410
@@ -2416,10 +2416,10 @@ pc = 0x80053540
 name = "StateJustEntered"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work"
+note = "(context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80053570
@@ -11986,10 +11986,10 @@ pc = 0x8002E6A8
 name = "PadIsConnected"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(slot) bit of the connected-pad mask 0x80076540 set by PadsUpdate for ids 0x41 / 0x73 (FRONTEND screens use it)"
+note = "(slot) bit of the connected-pad mask 0x80076540 set by PadsUpdate for ids 0x41 / 0x73 (FRONTEND screens use it); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E75C
@@ -12366,10 +12366,10 @@ pc = 0x80038EE0
 name = "RacerAtRank"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(rank) racer whose rank byte +0x258 equals rank among the racers (count = bits 9-12 of 0x80065A10), racers[0] when none; same walk as the HUD rank list (hud.md 119); callers RaceViewCamera, RaceLeave, RacerLapDone, RaceDraw"
+note = "(rank) racer whose rank byte +0x258 equals rank among the racers (count = bits 9-12 of 0x80065A10), racers[0] when none; same walk as the HUD rank list (hud.md 119); callers RaceViewCamera, RaceLeave, RacerLapDone, RaceDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002F180
@@ -12406,10 +12406,10 @@ pc = 0x8002E720
 name = "PadPortType"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(port) u16 +2 of the port record 0x800764E8+4*port written by PadsUpdate: 0 digital pad (id 0x41), 1 analog pad (0x73), 2 anything else; 2 hides the row in FRONTEND slot lists (large-functions.md 110) and PadButtonsGet merges stick directions only for 1"
+note = "(port) u16 +2 of the port record 0x800764E8+4*port written by PadsUpdate: 0 digital pad (id 0x41), 1 analog pad (0x73), 2 anything else; 2 hides the row in FRONTEND slot lists (large-functions.md 110) and PadButtonsGet merges stick directions only for 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B0DB4
@@ -13236,10 +13236,10 @@ pc = 0x8003976C
 name = "RacerHeadingToNode"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) stores the racer heading +0x13E into the halfword +0x58 of its logic node (+0x30C)"
+note = "(racer) stores the racer heading +0x13E into the halfword +0x58 of its logic node (+0x30C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038830

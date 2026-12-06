@@ -178,3 +178,189 @@ uint32_t mmr_poly_material(const MmrGuest* g, uint32_t poly)
 {
     return (g->read_half(poly + 0x1Eu) >> 6) & 0x3Fu;
 }
+
+/* ---- Batch 3 ---------------------------------------------------------------------- */
+
+/* 0x80039260 RacerPartNode. model = [racer+0x2E4]; count = [model+0x38] >> 26 (logical).
+ * Pass 1 (0x80039280-0x800392A8): walk `count` 8-byte entries of the list at [[model+12]+4]
+ * and remember the index (t0, -1 = none) of the first one whose byte +6 equals the id
+ * (compared as a full 32-bit register). None: return 0 (0x800392B8). Pass 2
+ * (0x800392C8-0x80039304): start at a0 = [[model+4]+8] with v1 = count - 1 and follow the
+ * +12 links, v1 counting down, until v1 equals the index (return that node); v1 < 0 first:
+ * return 0. */
+uint32_t mmr_racer_part_node(const MmrGuest* g, uint32_t racer, uint32_t id)
+{
+    uint32_t model = g->read_word(racer + 0x2E4u);
+    uint32_t count = g->read_word(model + 0x38u) >> 26;
+    int32_t found = -1, v1, i;
+    uint32_t node;
+    if (count != 0u) {
+        uint32_t entry = g->read_word(g->read_word(model + 12u) + 4u);
+        for (i = 0; (uint32_t)i < count; ++i, entry += 8u) {
+            if ((uint32_t)g->read_byte(entry + 6u) == id) {   /* beq v0,a1 */
+                found = i;
+                break;
+            }
+        }
+    }
+    if (found == -1)
+        return 0;
+    model = g->read_word(racer + 0x2E4u);                     /* lw v1,740(a0) again */
+    count = g->read_word(model + 0x38u) >> 26;
+    node = g->read_word(g->read_word(model + 4u) + 8u);
+    v1 = (int32_t)count - 1;
+    if (v1 == found)
+        return node;
+    for (;;) {
+        node = g->read_word(node + 12u);
+        --v1;
+        if (v1 < 0)
+            return 0;                                         /* bltz v1 -> jr ra, v0 = 0 */
+        if (v1 == found)
+            return node;
+    }
+}
+
+/* 0x80038EE0 RacerAtRank. n = ([0x80065A10] >> 9) & 0xF; result starts as the first racer
+ * pointer [0x800682C8]; walks the n pointers of the table (4 bytes each) and takes the first
+ * whose byte +0x258 equals the rank (full register compare). n = 0: the first pointer. */
+uint32_t mmr_racer_at_rank(const MmrGuest* g, uint32_t rank)
+{
+    uint32_t first = g->read_word(MMR_RACER_TABLE);
+    uint32_t n = (g->read_word(MMR_RACE_FLAGS) >> 9) & 0xFu;
+    uint32_t i;
+    for (i = 0; i < n; ++i) {
+        uint32_t racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if ((uint32_t)g->read_byte(racer + 0x258u) == rank)
+            return racer;
+    }
+    return first;
+}
+
+/* 0x80039040 RacerRootMatrix: lw v0,740(a0) ; lw v0,4(v0) ; addiu v0,v0,16. */
+uint32_t mmr_racer_root_matrix(const MmrGuest* g, uint32_t racer)
+{
+    return g->read_word(g->read_word(racer + 0x2E4u) + 4u) + 16u;
+}
+
+/* 0x8003976C RacerHeadingToNode: v1 = [a0+0x30C] ; v0 = lhu 0x13E(a0) ; sh v0,0x58(v1). */
+uint32_t mmr_racer_heading_to_node(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t node = g->read_word(racer + 0x30Cu);
+    uint16_t heading = g->read_half(racer + 0x13Eu);
+    g->write_half(node + 0x58u, heading);
+    return heading;
+}
+
+/* 0x8002E6A8 PadIsConnected: lw [0x80076540] ; srlv by a0 (low 5 bits) ; andi 1. */
+uint32_t mmr_pad_is_connected(const MmrGuest* g, uint32_t slot)
+{
+    return (g->read_word(MMR_PAD_CONNECTED_MASK) >> (slot & 31u)) & 1u;
+}
+
+/* 0x8002E720 PadPortType: lhu 2(0x800764E8 + (a0 << 2)). */
+uint32_t mmr_pad_port_type(const MmrGuest* g, uint32_t port)
+{
+    return g->read_half(MMR_PAD_PORT_RECORDS + (port << 2) + 2u);
+}
+
+/* 0x8002E73C PlayerPort: a0 = (s16) a0 (sll 16 ; sra 16) ; lbu 0x80076488(a0). */
+uint32_t mmr_player_port(const MmrGuest* g, uint32_t player)
+{
+    return g->read_byte(MMR_PLAYER_PORT_TABLE + (uint32_t)(int32_t)(int16_t)player);
+}
+
+/* 0x8002E8F4 PadConfig: lbu 0x80076488(a0) (no sign extension) ; lhu 2(0x800764E8 + (v0 << 2)). */
+uint32_t mmr_pad_config(const MmrGuest* g, uint32_t player)
+{
+    uint32_t port = g->read_byte(MMR_PLAYER_PORT_TABLE + player);
+    return g->read_half(MMR_PAD_PORT_RECORDS + (port << 2) + 2u);
+}
+
+/* The state machine context: [ctx+4] = 12-byte entries per slot, [ctx+0xC] = 16-byte state
+ * records. entry(slot) = [ [ctx+4] + 12 * slot ]. */
+static uint32_t state_entry(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    return g->read_word(g->read_word(ctx + 4u) + slot * 12u);
+}
+
+/* 0x80053360 StateGet: srl 7 ; andi 0x7F. */
+uint32_t mmr_state_get(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    return (state_entry(g, ctx, slot) >> 7) & 0x7Fu;
+}
+
+/* 0x80053388 StatePending: priority = (e >> 21) & 7; 0 -> 255 (0x800533BC), else (e >> 14) & 0x7F. */
+uint32_t mmr_state_pending(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t e = state_entry(g, ctx, slot);
+    if (((e >> 21) & 7u) == 0u)
+        return 255u;
+    return (e >> 14) & 0x7Fu;
+}
+
+/* 0x800533C4 StateInfoFlags: lbu 3([ctx+12] + (a1 << 4)). */
+uint32_t mmr_state_info_flags(const MmrGuest* g, uint32_t ctx, uint32_t state)
+{
+    return g->read_byte(g->read_word(ctx + 12u) + (state << 4) + 3u);
+}
+
+/* 0x800533DC StateFlagsOfSlot: lbu 3([ctx+12] + ((e >> 3) & 0x7F0)), i.e. 16 * StateGet. */
+uint32_t mmr_state_flags_of_slot(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t e = state_entry(g, ctx, slot);   /* the original reads [ctx+4] part first, then [ctx+12] */
+    return g->read_byte(g->read_word(ctx + 12u) + ((e >> 3) & 0x7F0u) + 3u);
+}
+
+/* 0x80053540 StateJustEntered: slot = ([ctx] >> 12) & 0xFFF ; entry as above ; slti v0,0 (bit 31). */
+uint32_t mmr_state_just_entered(const MmrGuest* g, uint32_t ctx)
+{
+    uint32_t slot = (g->read_word(ctx) >> 12) & 0xFFFu;
+    return (int32_t)state_entry(g, ctx, slot) < 0 ? 1u : 0u;
+}
+
+/* 0x8001A960 MatrixIdentity: sh 4096 at +0, +8, +16 ; sh 0 at +2,+4,+6,+10,+12,+14 ; sw 0 at +20,+24,+28. */
+uint32_t mmr_matrix_identity(const MmrGuest* g, uint32_t m)
+{
+    g->write_half(m, 4096u);
+    g->write_half(m + 2u, 0);
+    g->write_half(m + 4u, 0);
+    g->write_half(m + 6u, 0);
+    g->write_half(m + 8u, 4096u);
+    g->write_half(m + 10u, 0);
+    g->write_half(m + 12u, 0);
+    g->write_half(m + 14u, 0);
+    g->write_half(m + 16u, 4096u);
+    g->write_word(m + 20u, 0);
+    g->write_word(m + 24u, 0);
+    g->write_word(m + 28u, 0);
+    return m;
+}
+
+/* 0x80026840 InstanceSetPosition: v0 = a0 ; a0 = [v0+4] ; sh a1,24(v0) ; sh a2,26(v0) ;
+ * sh a3,28(v0) ; v1 = lhu 82(a0) (read after the stores) & 0xFFFE ; sh v1,82(a0). */
+uint32_t mmr_instance_set_position(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z)
+{
+    uint32_t root = g->read_word(inst + 4u);
+    uint16_t flags;
+    g->write_half(inst + 24u, (uint16_t)x);
+    g->write_half(inst + 26u, (uint16_t)y);
+    g->write_half(inst + 28u, (uint16_t)z);
+    flags = g->read_half(root + 82u);
+    g->write_half(root + 82u, (uint16_t)(flags & 0xFFFEu));
+    return inst;
+}
+
+/* 0x8003356C RacerAddExternalPush: three load / add / store steps in order (the vector may
+ * overlap the racer record); v0 is the last sum. */
+uint32_t mmr_racer_add_external_push(const MmrGuest* g, uint32_t racer, uint32_t vec)
+{
+    uint32_t v;
+    v = g->read_word(racer + 0x3C8u) + g->read_word(vec);
+    g->write_word(racer + 0x3C8u, v);
+    v = g->read_word(racer + 0x3CCu) + g->read_word(vec + 4u);
+    g->write_word(racer + 0x3CCu, v);
+    v = g->read_word(racer + 0x3D0u) + g->read_word(vec + 8u);
+    g->write_word(racer + 0x3D0u, v);
+    return v;
+}

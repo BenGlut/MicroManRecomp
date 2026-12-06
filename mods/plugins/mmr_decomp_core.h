@@ -85,4 +85,52 @@ uint32_t mmr_poly_trigger(const MmrGuest* g, uint32_t poly);
 /* GAME.BIN 0x80093DDC PolyMaterial(poly): (u16 at +0x1E >> 6) & 0x3F. */
 uint32_t mmr_poly_material(const MmrGuest* g, uint32_t poly);
 
+/* ---- Batch 3: racer helpers, pad / player port tables, state-machine tables, small writers ----
+ * Same convention as batch 2: arguments as the 32-bit a0..a3 registers, result = v0. None of
+ * these declines: every path of the original is reproduced (memory reads outside RAM are
+ * whatever the reader returns, exactly as for the original loads). */
+
+#define MMR_RACER_TABLE 0x800682C8u    /* pointers to the racer records, 4 bytes each */
+#define MMR_RACE_FLAGS  0x80065A10u    /* bits 9..12: number of racers */
+#define MMR_PAD_CONNECTED_MASK 0x80076540u
+#define MMR_PAD_PORT_RECORDS   0x800764E8u  /* 4 bytes per port: {u16, u16 type} */
+#define MMR_PLAYER_PORT_TABLE  0x80076488u  /* one byte per player */
+
+/* 0x80039260 RacerPartNode(racer, part id): node of the racer's model whose part byte (+6 of
+ * the 8-byte list entries) equals the id; 0 when none. */
+uint32_t mmr_racer_part_node(const MmrGuest* g, uint32_t racer, uint32_t id);
+/* 0x80038EE0 RacerAtRank(rank): racer whose byte +0x258 equals rank (first match among the
+ * racers), else the first racer record pointer. */
+uint32_t mmr_racer_at_rank(const MmrGuest* g, uint32_t rank);
+/* 0x80039040 RacerRootMatrix(racer): [[racer+0x2E4]+4] + 16. */
+uint32_t mmr_racer_root_matrix(const MmrGuest* g, uint32_t racer);
+/* 0x8003976C RacerHeadingToNode(racer): u16 [[racer+0x30C]+0x58] = u16 [racer+0x13E]; returns it. */
+uint32_t mmr_racer_heading_to_node(const MmrGuest* g, uint32_t racer);
+/* 0x8002E6A8 PadIsConnected(slot): (mask >> (slot & 31)) & 1. */
+uint32_t mmr_pad_is_connected(const MmrGuest* g, uint32_t slot);
+/* 0x8002E720 PadPortType(port): u16 at 0x800764E8 + 4 * port + 2. */
+uint32_t mmr_pad_port_type(const MmrGuest* g, uint32_t port);
+/* 0x8002E73C PlayerPort(player): byte at 0x80076488 + (s16) player. */
+uint32_t mmr_player_port(const MmrGuest* g, uint32_t player);
+/* 0x8002E8F4 PadConfig(player): u16 at 0x800764E8 + 4 * byte[0x80076488 + player] + 2. */
+uint32_t mmr_pad_config(const MmrGuest* g, uint32_t player);
+/* 0x80053360 StateGet(ctx, slot): bits 7..13 of word [[ctx+4] + 12 * slot]. */
+uint32_t mmr_state_get(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+/* 0x80053388 StatePending(ctx, slot): bits 14..20 of that word when bits 21..23 are non-zero, else 255. */
+uint32_t mmr_state_pending(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+/* 0x800533C4 StateInfoFlags(ctx, state): byte 3 of the 16-byte record [ctx+0xC] + 16 * state. */
+uint32_t mmr_state_info_flags(const MmrGuest* g, uint32_t ctx, uint32_t state);
+/* 0x800533DC StateFlagsOfSlot(ctx, slot): byte 3 of the record of the slot's current state. */
+uint32_t mmr_state_flags_of_slot(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+/* 0x80053540 StateJustEntered(ctx): bit 31 of the entry of the slot at bits 12..23 of [ctx]. */
+uint32_t mmr_state_just_entered(const MmrGuest* g, uint32_t ctx);
+/* 0x8001A960 MatrixIdentity(m): identity rotation 4096 as 9 s16, translation 3 words 0 at +20; returns m. */
+uint32_t mmr_matrix_identity(const MmrGuest* g, uint32_t m);
+/* 0x80026840 InstanceSetPosition(inst, x, y, z): s16 +0x18/0x1A/0x1C, then bit 0 of the u16 at
+ * [inst+4]+0x52 cleared; returns inst. */
+uint32_t mmr_instance_set_position(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z);
+/* 0x8003356C RacerAddExternalPush(racer, vec): racer +0x3C8/+0x3CC/+0x3D0 += vec[0..2]; returns the
+ * last sum (the value stored at +0x3D0). */
+uint32_t mmr_racer_add_external_push(const MmrGuest* g, uint32_t racer, uint32_t vec);
+
 #endif

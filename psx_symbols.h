@@ -120,7 +120,7 @@
 #define PSX_FN_GteSetTranslation 0x8001A950u
 #define func_8001A950 GteSetTranslation  /* alias */
 
-/* confirmed: (m) identity rotation (4096), translation 0; returns m */
+/* confirmed: (m) identity rotation (4096), translation 0; returns m; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_MatrixIdentity 0x8001A960u
 #define func_8001A960 MatrixIdentity  /* alias */
 
@@ -560,7 +560,7 @@
 #define PSX_FN_ModelInstanceUpdate 0x8002661Cu
 #define func_8002661C ModelInstanceUpdate  /* alias */
 
-/* confirmed: (instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off) */
+/* confirmed: (instance, x, y, z) s16 position +0x18..+0x1C, root node takes its own matrix again (+0x52 bit 0 off); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_InstanceSetPosition 0x80026840u
 #define func_80026840 InstanceSetPosition  /* alias */
 
@@ -1240,7 +1240,7 @@
 #define PSX_FN_PadMultitapPresent 0x8002E658u
 #define func_8002E658 PadMultitapPresent  /* alias */
 
-/* confirmed: (slot) bit of the connected-pad mask 0x80076540 set by PadsUpdate for ids 0x41 / 0x73 (FRONTEND screens use it) */
+/* confirmed: (slot) bit of the connected-pad mask 0x80076540 set by PadsUpdate for ids 0x41 / 0x73 (FRONTEND screens use it); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PadIsConnected 0x8002E6A8u
 #define func_8002E6A8 PadIsConnected  /* alias */
 
@@ -1248,11 +1248,11 @@
 #define PSX_FN_PadMainModeSetIfReady 0x8002E6C0u
 #define func_8002E6C0 PadMainModeSetIfReady  /* alias */
 
-/* confirmed: (port) u16 +2 of the port record 0x800764E8+4*port written by PadsUpdate: 0 digital pad (id 0x41), 1 analog pad (0x73), 2 anything else; 2 hides the row in FRONTEND slot lists (large-functions.md 110) and PadButtonsGet merges stick directions only for 1 */
+/* confirmed: (port) u16 +2 of the port record 0x800764E8+4*port written by PadsUpdate: 0 digital pad (id 0x41), 1 analog pad (0x73), 2 anything else; 2 hides the row in FRONTEND slot lists (large-functions.md 110) and PadButtonsGet merges stick directions only for 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PadPortType 0x8002E720u
 #define func_8002E720 PadPortType  /* alias */
 
-/* confirmed: (player) pad port of a player: byte 0x80076488[player] */
+/* confirmed: (player) pad port of a player: byte 0x80076488[player]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PlayerPort 0x8002E73Cu
 #define func_8002E73C PlayerPort  /* alias */
 
@@ -1272,7 +1272,7 @@
 #define PSX_FN_PadMultitapFlagGet 0x8002E8D4u
 #define func_8002E8D4 PadMultitapFlagGet  /* alias */
 
-/* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2 */
+/* confirmed: (player) controller config: table 0x80076488[4 * 0x80076428[player]] +2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_PadConfig 0x8002E8F4u
 #define func_8002E8F4 PadConfig  /* alias */
 
@@ -1588,7 +1588,7 @@
 #define PSX_FN_RacerExternalPushBody 0x800334C8u
 #define func_800334C8 RacerExternalPushBody  /* alias */
 
-/* confirmed: (racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush) */
+/* confirmed: (racer, vec) adds vec to the external push +0x3C8..+0x3D0 (read by RacerExternalPush); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerAddExternalPush 0x8003356Cu
 #define func_8003356C RacerAddExternalPush  /* alias */
 
@@ -1800,7 +1800,7 @@
 #define PSX_FN_RacerHideAll 0x80038E5Cu
 #define func_80038E5C RacerHideAll  /* alias */
 
-/* confirmed: (rank) racer whose rank byte +0x258 equals rank among the racers (count = bits 9-12 of 0x80065A10), racers[0] when none; same walk as the HUD rank list (hud.md 119); callers RaceViewCamera, RaceLeave, RacerLapDone, RaceDraw */
+/* confirmed: (rank) racer whose rank byte +0x258 equals rank among the racers (count = bits 9-12 of 0x80065A10), racers[0] when none; same walk as the HUD rank list (hud.md 119); callers RaceViewCamera, RaceLeave, RacerLapDone, RaceDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerAtRank 0x80038EE0u
 #define func_80038EE0 RacerAtRank  /* alias */
 
@@ -1808,7 +1808,7 @@
 #define PSX_FN_RacerApplyTuning 0x80038F3Cu
 #define func_80038F3C RacerApplyTuning  /* alias */
 
-/* confirmed: (racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock */
+/* confirmed: (racer) -> &model instance root node +0x10 (local matrix); used for the relative heading of a knock; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerRootMatrix 0x80039040u
 #define func_80039040 RacerRootMatrix  /* alias */
 
@@ -1840,7 +1840,7 @@
 #define PSX_FN_RacerPalettesReset 0x8003922Cu
 #define func_8003922C RacerPalettesReset  /* alias */
 
-/* confirmed: (racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts */
+/* confirmed: (racer, part id) the node of the racer's model whose part id (byte +6 of the 8-byte part list) is the given one, 0 if none; used by power-ups 0 and 2 to switch model parts; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerPartNode 0x80039260u
 #define func_80039260 RacerPartNode  /* alias */
 
@@ -1872,7 +1872,7 @@
 #define PSX_FN_RacerRacingLineAdvance 0x800396D8u
 #define func_800396D8 RacerRacingLineAdvance  /* alias */
 
-/* confirmed: (racer) stores the racer heading +0x13E into the halfword +0x58 of its logic node (+0x30C) */
+/* confirmed: (racer) stores the racer heading +0x13E into the halfword +0x58 of its logic node (+0x30C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerHeadingToNode 0x8003976Cu
 #define func_8003976C RacerHeadingToNode  /* alias */
 
@@ -2832,19 +2832,19 @@
 #define PSX_FN_StateMachineRequest 0x800532A0u
 #define func_800532A0 StateMachineRequest  /* alias */
 
-/* confirmed: (context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries) */
+/* confirmed: (context, slot) current state of a slot: bits 7-13 of its 12-byte entry (context +4 = entries); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateGet 0x80053360u
 #define func_80053360 StateGet  /* alias */
 
-/* confirmed: (context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255 */
+/* confirmed: (context, slot) the requested next state (entry bits 14-20) when a request is pending (priority bits 21-23 non-zero), else 255; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StatePending 0x80053388u
 #define func_80053388 StatePending  /* alias */
 
-/* confirmed: (context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC) */
+/* confirmed: (context, state) byte 3 of the state's 16-byte record (info flags; table at context +0xC); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_StateInfoFlags 0x800533C4u
 #define func_800533C4 StateInfoFlags  /* alias */
 
-/* confirmed: (context, slot) byte 3 of the record of the slot's current state */
+/* confirmed: (context, slot) byte 3 of the record of the slot's current state; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateFlagsOfSlot 0x800533DCu
 #define func_800533DC StateFlagsOfSlot  /* alias */
 
@@ -2860,7 +2860,7 @@
 #define PSX_FN_StateTimeLeft 0x800534B8u
 #define func_800534B8 StateTimeLeft  /* alias */
 
-/* confirmed: (context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work */
+/* confirmed: (context) true on the first run of a state for the slot being run (entry bit 31): state handlers check it before their one-time work; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_StateJustEntered 0x80053540u
 #define func_80053540 StateJustEntered  /* alias */
 

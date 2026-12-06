@@ -63,6 +63,22 @@ memory-only functions.
 | 0x80039204 | `RacerSetMoveMode`: racer +0x369 = old +0x368, +0x368 = mode, mode 1 sets +0x134 = 4096; v0 = 4096 | C; `test_racer_set_move_mode` (memory compared) |
 | 0x80093DD0 (GAME.BIN) | `PolyTrigger`: polygon u16 +0x1E & 0x3F | C; `test_poly_trigger_and_material` (also over the real GAME.BIN bytes) |
 | 0x80093DDC (GAME.BIN) | `PolyMaterial`: (polygon u16 +0x1E >> 6) & 0x3F | C; `test_poly_trigger_and_material` |
+| 0x80039260 | `RacerPartNode`: node of the racer's model whose part byte (+6 of the 8-byte list entries) equals the id, 0 when none | C; `test_racer_part_node` (random part lists and node chains vs the original MIPS) |
+| 0x80038EE0 | `RacerAtRank`: first racer (of the count in `0x80065A10` bits 9-12) whose +0x258 equals the rank, else racer 0 | C; `test_racer_at_rank` |
+| 0x80039040 | `RacerRootMatrix`: `[[racer+0x2E4]+4] + 16` | C; `test_racer_root_matrix_and_heading` |
+| 0x8003976C | `RacerHeadingToNode`: u16 `[[racer+0x30C]+0x58] = [racer+0x13E]`, returns it | C; `test_racer_root_matrix_and_heading` (memory compared, node aliasing the heading) |
+| 0x8002E6A8 | `PadIsConnected`: bit (slot & 31) of `0x80076540` | C; `test_pad_and_port_tables` |
+| 0x8002E720 | `PadPortType`: u16 at `0x800764E8 + 4 port + 2` | C; `test_pad_and_port_tables` |
+| 0x8002E73C | `PlayerPort`: byte `0x80076488[(s16) player]` | C; `test_pad_and_port_tables` (sign extension of the low 16 bits) |
+| 0x8002E8F4 | `PadConfig`: port record type of the player's port (no sign extension here) | C; `test_pad_and_port_tables` |
+| 0x80053360 | `StateGet`: bits 7-13 of the slot's 12-byte entry | C; `test_state_functions` |
+| 0x80053388 | `StatePending`: bits 14-20 of the entry when bits 21-23 are not 0, else 255 | C; `test_state_functions` |
+| 0x800533C4 | `StateInfoFlags`: byte 3 of the 16-byte state record | C; `test_state_functions` |
+| 0x800533DC | `StateFlagsOfSlot`: byte 3 of the record of the slot's current state | C; `test_state_functions` |
+| 0x80053540 | `StateJustEntered`: bit 31 of the entry of the slot at `[ctx]` bits 12-23 | C; `test_state_functions` |
+| 0x8001A960 | `MatrixIdentity`: 4096 on the diagonal (s16), translation words 0, returns m (+18 untouched) | C; `test_matrix_identity` (memory compared, unaligned m) |
+| 0x80026840 | `InstanceSetPosition`: s16 x/y/z at +0x18..+0x1C, bit 0 of `[inst+4]+0x52` cleared (read after the stores), returns inst | C; `test_instance_set_position` (root flags overlapping the position) |
+| 0x8003356C | `RacerAddExternalPush`: racer +0x3C8..+0x3D0 += vec, load/add/store in order, returns the last sum | C; `test_racer_add_external_push` (vec overlapping the sums) |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -78,3 +94,9 @@ addresses (checked), so keying the replacement on the address is safe.
 `mods/plugins/mmr_tuning.c` (package `mmr.tuning`, feature `gravity`, option `percent`, default 50) replaces `FixMul` 0x80019CC0 and rescales only the gravity calls (first argument 6021); every other call runs the original. TCP: `{"cmd":"mod_cmd","name":"mmr_tuning_stats"}`.
 
 `mods/plugins/mmr_race.c` (package `mmr.race`, feature `tuning`) rescales the race settings record and the computer player factors from a VBlank plugin, and replaces `RacerApplyTuning` 0x80038F3C only to change its factor argument when the caller is the catch-up step (it returns 0, so the original runs with the new argument). TCP: `{"cmd":"mod_cmd","name":"mmr_race_stats"}`.
+
+Batch 3 (16 functions, all in the EXE below 0x80084B40, so no overlay can share the address): racer helpers, pad / player port
+tables, the engine state-machine tables and three small writers. None declines: every path of the original is
+reproduced. The addresses are to be added to `mod_function_entry_funcs` by the person who builds the test copy;
+counters are appended to the `mmr_decomp_stats` reply (`racer_part_node=`, `racer_at_rank=`, ... `racer_add_external_push=`).
+The test class `DecompBatch3` runs the original instructions from the disc's EXE and compares v0 and all of RAM.

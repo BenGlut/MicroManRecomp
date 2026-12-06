@@ -235,11 +235,13 @@ def game_bin():
 
 
 STATE = 0x80065A0C
+BATCH3_U32 = ('mmr_racer_part_node', 'mmr_racer_at_rank', 'mmr_racer_root_matrix', 'mmr_racer_heading_to_node',
+              'mmr_pad_is_connected', 'mmr_pad_port_type', 'mmr_player_port', 'mmr_pad_config', 'mmr_state_get',
+              'mmr_state_pending', 'mmr_state_info_flags', 'mmr_state_flags_of_slot', 'mmr_state_just_entered',
+              'mmr_matrix_identity', 'mmr_instance_set_position', 'mmr_racer_add_external_push')
 
 
-@unittest.skipUnless(CC, "no C compiler")
-@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
-class DecompBatch2(unittest.TestCase):
+class _OriginalVsC:
     """Each C function runs on the same guest memory as the ORIGINAL MIPS code (executed by
     the interpreter above from the EXE / GAME.BIN bytes of the disc): v0 and every byte of
     memory must come out identical, on random inputs plus every edge case."""
@@ -255,7 +257,8 @@ class DecompBatch2(unittest.TestCase):
         for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on"):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
-                     "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material"):
+                     "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
+                     *BATCH3_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -291,6 +294,11 @@ class DecompBatch2(unittest.TestCase):
                 ram.wr(a + 4 * k, 4, self.rnd32())
         return addrs
 
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch2(_OriginalVsC, unittest.TestCase):
     def test_fix_div(self):
         fd = self.core.mmr_fix_div
         out = ctypes.c_uint32()
@@ -429,6 +437,172 @@ class DecompBatch2(unittest.TestCase):
         ram.wr(0x80120000 + 0x1E, 2, 0x1234)
         self.assertEqual(self.core.mmr_poly_trigger(ctypes.byref(ram.guest()), 0x80120000), 0x34)
         self.assertEqual(self.core.mmr_poly_material(ctypes.byref(ram.guest()), 0x80120000), (0x1234 >> 6) & 0x3F)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch3(_OriginalVsC, unittest.TestCase):
+    """Batch 3: the same comparison (v0 and all of RAM) against the original MIPS code."""
+
+    def c(self, name):
+        return getattr(self.core, name)
+
+    def rand_ptr(self, lo=0x80100000, span=0x4000):
+        return lo + 4 * self.rng.randrange(0, span // 4)
+
+    def test_racer_part_node(self):
+        rng = self.rng
+        seen = set()
+        for k in range(3000):
+            ram = self.base.copy()
+            racer = 0x80120000 + 0x400 * rng.randrange(0, 4)
+            model, plist, nodes, root = 0x80130000, 0x80131000, 0x80132000, 0x80133000
+            count = rng.choice([0, 1, 2, 3, 5, 8, rng.randrange(0, 16), rng.randrange(0, 64)])
+            ram.wr(racer + 0x2E4, 4, model)
+            ram.wr(model + 0x38, 4, (count << 26) | rng.getrandbits(26))
+            ram.wr(model + 12, 4, plist)
+            ram.wr(model + 4, 4, root)
+            ram.wr(plist + 4, 4, plist + 0x40)
+            ids = [rng.randrange(0, 6) for _ in range(count)]
+            for i, v in enumerate(ids):                       # 8-byte entries, id at +6
+                for b in range(8):
+                    ram.wr(plist + 0x40 + 8 * i + b, 1, rng.getrandbits(8))
+                ram.wr(plist + 0x40 + 8 * i + 6, 1, v)
+            # linked list of nodes: node[i].next at +12 (a few lists end early or hold 0)
+            ram.wr(root + 8, 4, nodes)
+            for i in range(80):
+                nxt = nodes + 0x20 * (i + 1) if rng.random() > 0.03 else rng.choice([0, nodes])
+                ram.wr(nodes + 0x20 * i + 12, 4, nxt)
+            key = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 255, 256, 0x100, 0xFFFFFFFF, rng.getrandbits(32)])
+            want = self.check(ram, 0x80039260, (racer, key),
+                              lambda g: self.c('mmr_racer_part_node')(ctypes.byref(g), racer, key))
+            seen.add((count > 0 and key in ids, want == 0))
+        self.assertEqual(len(seen), 3)                        # found / not found / found-but-walk-fails all met
+
+    def test_racer_at_rank(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            n = rng.choice([0, 1, 2, 4, 6, 8, rng.randrange(0, 16)])
+            ram.wr(0x80065A10, 4, (rng.getrandbits(32) & ~0x1E00) | (n << 9))
+            racers = [0x80120000 + 0x400 * i for i in range(16)]
+            for i in range(16):
+                ram.wr(0x800682C8 + 4 * i, 4, racers[i])
+                ram.wr(racers[i] + 0x258, 1, rng.choice([rng.randrange(0, 8), rng.getrandbits(8)]))
+            rank = rng.choice([0, 1, 2, 3, 7, 8, 255, 0x100, 0xFFFFFFFF, rng.randrange(0, 8)])
+            want = self.check(ram, 0x80038EE0, (rank,), lambda g: self.c('mmr_racer_at_rank')(ctypes.byref(g), rank))
+            seen.add((n > 0, want == racers[0]))
+        self.assertGreaterEqual(len(seen), 3)
+
+    def test_racer_root_matrix_and_heading(self):
+        rng = self.rng
+        for _ in range(1000):
+            ram = self.base.copy()
+            racer = 0x80120000 + 4 * rng.randrange(0, 2000)
+            model = 0x80140000 + 4 * rng.randrange(0, 100)
+            ram.wr(racer + 0x2E4, 4, model)
+            ram.wr(model + 4, 4, rng.choice([0x80150000, 0xFFFFFFF8, rng.getrandbits(32)]))
+            self.check(ram, 0x80039040, (racer,), lambda g: self.c('mmr_racer_root_matrix')(ctypes.byref(g), racer))
+            node = 0x80160000 + 4 * rng.randrange(0, 100)
+            ram.wr(racer + 0x30C, 4, node if rng.random() < 0.9 else racer + 0x13E - 0x58)   # node aliasing the heading
+            ram.wr(racer + 0x13E, 2, rng.getrandbits(16))
+            for off in range(0, 0x80, 2):
+                ram.wr(node + off, 2, rng.getrandbits(16))
+            self.check(ram, 0x8003976C, (racer,), lambda g: self.c('mmr_racer_heading_to_node')(ctypes.byref(g), racer))
+
+    def test_pad_and_port_tables(self):
+        rng = self.rng
+        for _ in range(3000):
+            ram = self.base.copy()
+            ram.wr(0x80076540, 4, rng.choice([0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32)]))
+            for i in range(16):
+                ram.wr(0x800764E8 + 4 * i, 4, rng.getrandbits(32))
+            for i in range(32):
+                ram.wr(0x80076488 + i, 1, rng.choice([rng.randrange(0, 4), rng.getrandbits(8)]))
+            slot = rng.choice([0, 1, 2, 3, 31, 32, 33, 0xFFFFFFFF, rng.getrandbits(32)])
+            self.check(ram, 0x8002E6A8, (slot,), lambda g: self.c('mmr_pad_is_connected')(ctypes.byref(g), slot))
+            port = rng.choice([0, 1, 2, 3, 4, 15, rng.randrange(0, 16), 0x40000000, 0xFFFFFFFF])
+            self.check(ram, 0x8002E720, (port,), lambda g: self.c('mmr_pad_port_type')(ctypes.byref(g), port))
+            player = rng.choice([0, 1, 2, 3, 7, 31, 0x10001, 0x1FFFF, 0xFFFF, 0xFFFFFFFF, 0x8000, rng.randrange(0, 32)])
+            self.check(ram, 0x8002E73C, (player,), lambda g: self.c('mmr_player_port')(ctypes.byref(g), player))
+            player = rng.choice([0, 1, 2, 3, 7, 31, rng.randrange(0, 32), 0xFFFFFFFF, 0x80000000])
+            self.check(ram, 0x8002E8F4, (player,), lambda g: self.c('mmr_pad_config')(ctypes.byref(g), player))
+
+    def state_ctx(self, ram):
+        rng = self.rng
+        ctx, entries, records = 0x80120000, 0x80121000, 0x80122000
+        ram.wr(ctx, 4, rng.getrandbits(32))
+        ram.wr(ctx + 4, 4, entries)
+        ram.wr(ctx + 12, 4, records)
+        for i in range(64):
+            ram.wr(entries + 4 * i, 4, rng.getrandbits(32))
+        for i in range(0x800):
+            ram.wr(records + i, 1, rng.getrandbits(8))
+        return ctx
+
+    def test_state_functions(self):
+        rng = self.rng
+        outcomes = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            ctx = self.state_ctx(ram)
+            slot = rng.choice([0, 1, 2, 3, 7, rng.randrange(0, 16)])
+            state = rng.choice([0, 1, 5, 0x7F, rng.randrange(0, 0x7F)])
+            self.check(ram, 0x80053360, (ctx, slot), lambda g: self.c('mmr_state_get')(ctypes.byref(g), ctx, slot))
+            if rng.random() < 0.3:                            # priority bits 21..23 zero: the 255 path
+                e = ram.rd(0x80121000 + 12 * slot, 4) & ~(7 << 21)
+                ram.wr(0x80121000 + 12 * slot, 4, e)
+            outcomes.add(self.check(ram, 0x80053388, (ctx, slot),
+                                    lambda g: self.c('mmr_state_pending')(ctypes.byref(g), ctx, slot)) == 255)
+            self.check(ram, 0x800533C4, (ctx, state), lambda g: self.c('mmr_state_info_flags')(ctypes.byref(g), ctx, state))
+            self.check(ram, 0x800533DC, (ctx, slot), lambda g: self.c('mmr_state_flags_of_slot')(ctypes.byref(g), ctx, slot))
+            ram.wr(ctx, 4, (rng.getrandbits(32) & ~(0xFFF << 12)) | (slot << 12))
+            want = self.check(ram, 0x80053540, (ctx,), lambda g: self.c('mmr_state_just_entered')(ctypes.byref(g), ctx))
+            outcomes.add(("entered", want))
+        self.assertEqual(outcomes, {True, False, ("entered", 0), ("entered", 1)})
+
+    def test_matrix_identity(self):
+        rng = self.rng
+        for _ in range(500):
+            ram = self.base.copy()
+            m = 0x80120000 + 2 * rng.randrange(0, 4000)
+            if rng.random() < 0.5:
+                m &= ~3
+            for off in range(-4, 40, 2):
+                ram.wr(m + off, 2, rng.getrandbits(16))
+            want = self.check(ram, 0x8001A960, (m,), lambda g: self.c('mmr_matrix_identity')(ctypes.byref(g), m))
+            self.assertEqual(want, m)
+
+    def test_instance_set_position(self):
+        rng = self.rng
+        for _ in range(2000):
+            ram = self.base.copy()
+            inst = 0x80120000 + 4 * rng.randrange(0, 1000)
+            root = rng.choice([0x80140000 + 4 * rng.randrange(0, 100), inst + 4 * rng.randrange(0, 20) - 0x52 + 0x14,
+                               inst - 0x52 + 0x18 + rng.randrange(0, 8)])   # the root flags may overlap the position
+            for off in range(0, 0x60, 2):
+                ram.wr(inst + off, 2, rng.getrandbits(16))
+                ram.wr((root & ~1) + off, 2, rng.getrandbits(16))
+            ram.wr(inst + 4, 4, root & ~1)
+            x, y, z = (rng.choice([0, 1, 0xFFFF, 0x10000, 0xFFFFFFFF, rng.getrandbits(32)]) for _ in range(3))
+            want = self.check(ram, 0x80026840, (inst, x, y, z),
+                              lambda g: self.c('mmr_instance_set_position')(ctypes.byref(g), inst, x, y, z))
+            self.assertEqual(want, inst)
+
+    def test_racer_add_external_push(self):
+        rng = self.rng
+        for _ in range(2000):
+            ram = self.base.copy()
+            racer = 0x80120000 + 4 * rng.randrange(0, 1000)
+            vec = rng.choice([0x80150000 + 4 * rng.randrange(0, 50), racer + 0x3C8, racer + 0x3C4,
+                              racer + 0x3CC, racer + 0x3D0 - 8, racer + 0x3D4])  # overlapping the sums
+            for off in range(0x3B8, 0x3E8, 4):
+                ram.wr(racer + off, 4, self.rnd32())
+            for off in range(0, 12, 4):
+                ram.wr(vec + off, 4, self.rnd32())
+            self.check(ram, 0x8003356C, (racer, vec),
+                       lambda g: self.c('mmr_racer_add_external_push')(ctypes.byref(g), racer, vec))
 
 
 if __name__ == "__main__":
