@@ -179,4 +179,47 @@ uint32_t mmr_effect_oldest_find_toxin(const MmrGuest* g, uint32_t effect);
 uint32_t mmr_effect_oldest_find_roach2(const MmrGuest* g, uint32_t effect);
 uint32_t mmr_effect_oldest_find_vortex(const MmrGuest* g, uint32_t effect);
 
+/* ---- Batch 5: functions that call other functions (their callees are C above; the callee C is called
+ * directly with the arguments the original passes). Same convention: a0..a3 in, v0 out. The racer
+ * stack frames are not reproduced. mmr_racer_material_update / mmr_racer_trigger_code return 0 (DECLINE,
+ * nothing written, the original runs) when the floor-grid pattern table they read is not registered. ---- */
+
+/* GAME.BIN 0x8009412C RacerSetBraking(racer): RacerSetMoveMode(racer, 2). */
+uint32_t mmr_racer_set_braking(const MmrGuest* g, uint32_t racer);
+/* EXE 0x800449DC VibrationIsOn(player): 1 when the motor halfword of the player's port record is non-zero. */
+uint32_t mmr_vibration_is_on(const MmrGuest* g, uint32_t player);
+/* EXE 0x800390B0 RacerPartPositionGet(racer, out, id): out[0..2] = translation of the part node, returns 1; 0 when no node. */
+uint32_t mmr_racer_part_position_get(const MmrGuest* g, uint32_t racer, uint32_t out, uint32_t id);
+/* EXE 0x80039650 PadDigitalSteerGet(player): PadAction 7 | PadAction 8 unless the player record word +0x3C is set. */
+uint32_t mmr_pad_digital_steer_get(const MmrGuest* g, uint32_t player);
+/* GAME.BIN 0x800ACD10 FallEffect14Update(racer, effect): ends the effect unless the control state is 17; returns the state. */
+uint32_t mmr_fall_effect14_update(const MmrGuest* g, uint32_t racer, uint32_t effect);
+/* GAME.BIN 0x800ABA98 State34FxUpdate(racer, effect): ends the effect unless the current or pending state is 34. */
+uint32_t mmr_state34_fx_update(const MmrGuest* g, uint32_t racer, uint32_t effect);
+/* GAME.BIN 0x800B34C0 / 0x800B350C State54Exit / State55Exit(_, idx): move mode restored when racer +0x31C bit 0. */
+uint32_t mmr_state54_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state55_exit(const MmrGuest* g, uint32_t idx);
+/* GAME.BIN 0x800B24C4 State13_53Exit(_, idx), 0x800B2B2C State33Exit, 0x800B3320 State48Exit, 0x800B32AC State45Exit:
+ * clear control-state flags of racer table[idx], restore the move mode when +0x31C bit 0. */
+uint32_t mmr_state13_53_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state33_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state48_exit(const MmrGuest* g, uint32_t idx);
+uint32_t mmr_state45_exit(const MmrGuest* g, uint32_t idx);
+/* GAME.BIN 0x800B1D94 State37Enter(ctx, idx): sets flag bits 19, 23, 24 of racer table[idx] when StateJustEntered(ctx). */
+uint32_t mmr_state37_enter(const MmrGuest* g, uint32_t ctx, uint32_t idx);
+/* GAME.BIN 0x8009DDDC RacerPauseOwnerClaim(slot). */
+uint32_t mmr_racer_pause_owner_claim(const MmrGuest* g, uint32_t slot);
+/* GAME.BIN 0x800A2F20 RacerInAttackOrRespawnState(racer): current or pending state is 12, 13, 22 or 55. */
+uint32_t mmr_racer_in_attack_or_respawn_state(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x800A2D88 RacerIsRacing(racer). */
+uint32_t mmr_racer_is_racing(const MmrGuest* g, uint32_t racer);
+/* GAME.BIN 0x800A2214 RacersStillRacing(exclude): number of the other racers that pass the RacerIsRacing test. */
+uint32_t mmr_racers_still_racing(const MmrGuest* g, uint32_t exclude);
+/* GAME.BIN 0x800B7100 AttackButtonsRead(racer, out_a, out_b). */
+uint32_t mmr_attack_buttons_read(const MmrGuest* g, uint32_t racer, uint32_t out_a, uint32_t out_b);
+/* GAME.BIN 0x80093DF0 RacerMaterialUpdate(racer): 1 with *out = v0, or 0 (decline). */
+int mmr_racer_material_update(const MmrGuest* g, uint32_t racer, uint32_t* out);
+/* GAME.BIN 0x80093C88 RacerTriggerCode(racer): 1 with *out = v0, or 0 (decline). */
+int mmr_racer_trigger_code(const MmrGuest* g, uint32_t racer, uint32_t* out);
+
 #endif

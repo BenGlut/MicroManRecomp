@@ -580,3 +580,355 @@ uint32_t mmr_effect_oldest_find_beatbox(const MmrGuest* g, uint32_t fx){ return 
 uint32_t mmr_effect_oldest_find_toxin(const MmrGuest* g, uint32_t fx)  { return effect_oldest_find(g, fx, 0x108u, 0x104u, 0); }
 uint32_t mmr_effect_oldest_find_roach2(const MmrGuest* g, uint32_t fx) { return effect_oldest_find(g, fx, 0x138u, 0x104u, 0); }
 uint32_t mmr_effect_oldest_find_vortex(const MmrGuest* g, uint32_t fx) { return effect_oldest_find(g, fx, 0x10Eu, 0x104u, 0); }
+
+/* ---- Batch 5: functions that call other functions (the callees are already C above) ---------
+ * Each C function calls the C of its callees directly, with the arguments the original passes.
+ * The stack frames of the originals (saved ra / s registers) are not reproduced: nothing the
+ * caller can read lives there. v0 is what the MIPS leaves on every path (a few "void" functions
+ * leave a loaded value). */
+
+#define MMR_RACE_STATE_CTX  0x800BE434u  /* state-machine context of the racers (StateGet & co.) */
+#define MMR_PLAYER_RECORDS  0x80065A0Cu  /* game state block; 48 bytes per player, word +0x3C = pad lock */
+#define MMR_PORT_MOTORS     0x80078DE8u  /* 16-byte port records: u16 +0 = motor */
+#define MMR_PAUSE_OWNER     0x800BDED4u  /* byte: slot that owns the pause, 255 = none */
+#define MMR_PAUSE_MODE_BYTE 0x80068A9Cu  /* byte tested by RacerIsRacing (meaning unknown) */
+
+/* racer pointer of slot `idx`: sll a1,a1,2 ; addu a1,a1,0x800682C8 ; lw */
+static uint32_t racer_of_slot(const MmrGuest* g, uint32_t idx)
+{
+    return g->read_word(MMR_RACER_TABLE + (idx << 2));
+}
+
+/* GAME.BIN 0x8009412C RacerSetBraking(racer): jal 0x80039204 with a1 = 2; returns its v0 (4096). */
+uint32_t mmr_racer_set_braking(const MmrGuest* g, uint32_t racer)
+{
+    return mmr_racer_set_move_mode(g, racer, 2u);
+}
+
+/* EXE 0x800449DC VibrationIsOn(player): port = PlayerPort((s16) player); u16 at 0x80078DE8 + 16 * port
+ * (sll 16 ; sra 12) is the motor value; v0 = (motor != 0), sltu v0,zero,v0. */
+uint32_t mmr_vibration_is_on(const MmrGuest* g, uint32_t player)
+{
+    uint32_t port = mmr_player_port(g, (uint32_t)(int32_t)(int16_t)player);
+    uint32_t off = (uint32_t)((int32_t)(port << 16) >> 12);
+    return g->read_half(MMR_PORT_MOTORS + off) != 0u ? 1u : 0u;
+}
+
+/* EXE 0x800390B0 RacerPartPositionGet(racer, out, id): node = RacerPartNode(racer, id) (a1 = a2);
+ * no node: v0 = 0. Else out[0..2] = node words +0x44, +0x48, +0x4C (each load then its store, in
+ * that order) and v0 = 1. */
+uint32_t mmr_racer_part_position_get(const MmrGuest* g, uint32_t racer, uint32_t out, uint32_t id)
+{
+    uint32_t node = mmr_racer_part_node(g, racer, id);
+    if (node == 0u)
+        return 0;
+    g->write_word(out, g->read_word(node + 0x44u));
+    g->write_word(out + 4u, g->read_word(node + 0x48u));
+    g->write_word(out + 8u, g->read_word(node + 0x4Cu));
+    return 1u;
+}
+
+/* EXE 0x80039650 PadDigitalSteerGet(player): the record word at 0x80065A0C + 48 * player + 0x3C
+ * non-zero: 0. Else PadAction(player, 7, 0) | PadAction(player, 8, 0), both as signed bytes. */
+uint32_t mmr_pad_digital_steer_get(const MmrGuest* g, uint32_t player)
+{
+    uint32_t left, right;
+    if (g->read_word(MMR_PLAYER_RECORDS + player * 48u + 0x3Cu) != 0u)
+        return 0;
+    left = (uint32_t)(int32_t)(int8_t)mmr_pad_action(g, player, 7u, 0u);
+    right = (uint32_t)(int32_t)(int8_t)mmr_pad_action(g, player, 8u, 0u);
+    return left | right;
+}
+
+/* GAME.BIN 0x800ACD10 FallEffect14Update(racer, effect): state = StateGet(ctx, u16 [racer+0x336]);
+ * when it is not 17 the effect word +4 is cleared (the effect ends). Returns the state. */
+uint32_t mmr_fall_effect14_update(const MmrGuest* g, uint32_t racer, uint32_t effect)
+{
+    uint32_t state = mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u));
+    if (state != 17u)
+        g->write_word(effect + 4u, 0);
+    return state;
+}
+
+/* GAME.BIN 0x800ABA98 State34FxUpdate(racer, effect): the effect ends (word +4 = 0) unless the
+ * current state (StateGet) or the pending one (StatePending, the slot re-read) is 34.
+ * v0 = the last callee result. */
+uint32_t mmr_state34_fx_update(const MmrGuest* g, uint32_t racer, uint32_t effect)
+{
+    uint32_t v = mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u));
+    if (v == 34u)
+        return v;
+    v = mmr_state_pending(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u));
+    if (v != 34u)
+        g->write_word(effect + 4u, 0);
+    return v;
+}
+
+/* GAME.BIN 0x800B34C0 State54Exit / 0x800B350C State55Exit (identical code): racer = table[idx];
+ * when racer +0x31C bit 0 is set, RacerSetMoveMode(racer, 1) (v0 = 4096), else v0 = 0. */
+static uint32_t state_exit_restore_move_mode(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    if ((g->read_word(racer + 0x31Cu) & 1u) == 0u)
+        return 0;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+uint32_t mmr_state54_exit(const MmrGuest* g, uint32_t idx) { return state_exit_restore_move_mode(g, idx); }
+uint32_t mmr_state55_exit(const MmrGuest* g, uint32_t idx) { return state_exit_restore_move_mode(g, idx); }
+
+/* GAME.BIN 0x800B24C4 State13_53Exit: racer = table[idx]; w = [racer+0x31C]; [racer+0x31C] = w with
+ * bits 23 and 24 cleared (stored before the test); bit 0 of the OLD w set: RacerSetMoveMode(racer, 1).
+ * v0 = 4096 or (w & 1) = 0. */
+uint32_t mmr_state13_53_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    g->write_word(racer + 0x31Cu, w & 0xFF7FFFFFu & 0xFEFFFFFFu);
+    if ((w & 1u) == 0u)
+        return 0;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+
+/* GAME.BIN 0x800B1D94 State37Enter(ctx, idx): racer = table[idx]; StateJustEntered(ctx) & 0xFF
+ * non-zero: [racer+0x31C] |= 0x01880000 (bits 19, 23, 24), v0 = the new word; else v0 = 0. */
+uint32_t mmr_state37_enter(const MmrGuest* g, uint32_t ctx, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w;
+    if ((mmr_state_just_entered(g, ctx) & 0xFFu) == 0u)
+        return 0;
+    w = g->read_word(racer + 0x31Cu) | 0x01000000u | 0x00080000u | 0x00800000u;
+    g->write_word(racer + 0x31Cu, w);
+    return w;
+}
+
+/* GAME.BIN 0x800B2B2C State33Exit: racer = table[idx]; [+0x31C] loses bits 24, 20, 21, 22, 17, 23 and 19;
+ * v = [+0x320] & ~bit 17 (loaded before the next step); bit 0 of +0x31C is re-read from memory; then
+ * +0x320 = v; bit 0 set: RacerSetMoveMode(racer, 1). v0 = 4096 or v. */
+uint32_t mmr_state33_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v, bit0;
+    w &= 0xFEFFFFFFu;                                 /* bit 24 */
+    w &= 0xFFEFFFFFu;                                 /* bit 20 */
+    w &= 0xFFDFFFFFu;                                 /* bit 21 */
+    w &= 0xFFBFFFFFu;                                 /* bit 22 */
+    w &= 0xFFFDFFFFu;                                 /* bit 17 */
+    w &= 0xFF7FFFFFu;                                 /* bit 23 */
+    w &= 0xFFF7FFFFu;                                 /* bit 19 */
+    g->write_word(racer + 0x31Cu, w);
+    v = g->read_word(racer + 0x320u) & 0xFFFDFFFFu;
+    bit0 = g->read_word(racer + 0x31Cu) & 1u;
+    g->write_word(racer + 0x320u, v);
+    if (bit0 == 0u)
+        return v;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+
+/* GAME.BIN 0x800B3320 State48Exit: racer = table[idx]; w = [+0x31C] & ~bit 19 (loaded first); +0x124 = 4096;
+ * +0x31C = w; v = [+0x320] & ~0x40 ; bit 0 of +0x31C (re-read) ; +0x320 = v ; bit 0 set:
+ * RacerSetMoveMode(racer, 1). v0 = 4096 or v. */
+uint32_t mmr_state48_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v, bit0;
+    g->write_word(racer + 0x124u, 4096u);
+    g->write_word(racer + 0x31Cu, w & 0xFFF7FFFFu);
+    v = g->read_word(racer + 0x320u) & 0xFFFFFFBFu;
+    bit0 = g->read_word(racer + 0x31Cu) & 1u;
+    g->write_word(racer + 0x320u, v);
+    if (bit0 == 0u)
+        return v;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+
+/* GAME.BIN 0x800B32AC State45Exit: racer = table[idx]; [+0x31C] &= ~(bits 24, 19); v = [+0x324] & ~8
+ * (read after that store); bit 0 of +0x31C (re-read); +0x324 = v; bit 0 set: RacerSetMoveMode(racer, 1).
+ * v0 = 4096 or v. */
+uint32_t mmr_state45_exit(const MmrGuest* g, uint32_t idx)
+{
+    uint32_t racer = racer_of_slot(g, idx);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t v, bit0;
+    g->write_word(racer + 0x31Cu, w & 0xFEFFFFFFu & 0xFFF7FFFFu);
+    v = g->read_word(racer + 0x324u) & 0xFFFFFFF7u;
+    bit0 = g->read_word(racer + 0x31Cu) & 1u;
+    g->write_word(racer + 0x324u, v);
+    if (bit0 == 0u)
+        return v;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+
+/* GAME.BIN 0x8009DDDC RacerPauseOwnerClaim(slot): an owner already set (byte 0x800BDED4 != 255): v0 = 255.
+ * Racer table[slot] with +0x31C bit 10 set: v0 = 1. Else v0 = StateFlagsOfSlot(ctx, slot) & 1 and, when
+ * it is 1, the slot becomes the owner (byte store). */
+uint32_t mmr_racer_pause_owner_claim(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t v;
+    if (g->read_byte(MMR_PAUSE_OWNER) != 255u)
+        return 255u;
+    if (((g->read_word(racer_of_slot(g, slot) + 0x31Cu) >> 10) & 1u) != 0u)
+        return 1u;
+    v = mmr_state_flags_of_slot(g, MMR_RACE_STATE_CTX, slot) & 1u;
+    if (v != 0u)
+        g->write_byte(MMR_PAUSE_OWNER, (uint8_t)slot);
+    return v;
+}
+
+/* GAME.BIN 0x800A2F20 RacerInAttackOrRespawnState(racer): s = StateGet and p = StatePending of the
+ * slot u16 [racer+0x336] (read again for the second call); 1 when either is 12, 13, 55 or 22. */
+uint32_t mmr_racer_in_attack_or_respawn_state(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t s = mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u));
+    uint32_t p = mmr_state_pending(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u));
+    return (s == 12u || p == 12u || s == 13u || p == 13u || s == 55u || p == 55u || s == 22u || p == 22u) ? 1u : 0u;
+}
+
+/* The racing test shared by RacerIsRacing and the inline copy in RacersStillRacing, from
+ * the racer's +0x31C word and the game mode word at 0x80065A10: byte 0x80068A9C zero: bit 6
+ * of +0x31C; else mode (bits 6-8) 3: bit 6; mode != 0 and bits 13-16 >= 2: 1; mode 0: 1; else bit 6. */
+static uint32_t racing_test(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t mode, w;
+    if (g->read_byte(MMR_PAUSE_MODE_BYTE) != 0u) {
+        w = g->read_word(MMR_PLAYER_RECORDS + 4u);
+        mode = (w >> 6) & 7u;
+        if (mode != 3u) {
+            if (((w >> 13) & 0xFu) >= 2u)
+                return 1u;
+            if (mode == 0u)
+                return 1u;
+        }
+    }
+    return (g->read_word(racer + 0x31Cu) >> 6) & 1u;
+}
+
+/* GAME.BIN 0x800A2D88 RacerIsRacing(racer): 0 unless StateFlagsOfSlot(ctx, u16 [racer+0x336]) has bit 2,
+ * then the racing test above. */
+uint32_t mmr_racer_is_racing(const MmrGuest* g, uint32_t racer)
+{
+    if ((mmr_state_flags_of_slot(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u)) & 4u) == 0u)
+        return 0;
+    return racing_test(g, racer);
+}
+
+/* GAME.BIN 0x800A2214 RacersStillRacing(exclude): number of racers (count = bits 9-12 of 0x80065A10,
+ * re-read every pass) other than `exclude` that pass the same test as RacerIsRacing (inline). */
+uint32_t mmr_racers_still_racing(const MmrGuest* g, uint32_t exclude)
+{
+    uint32_t count = 0, i = 0;
+    while ((int32_t)i < (int32_t)((g->read_word(MMR_PLAYER_RECORDS + 4u) >> 9) & 0xFu)) {
+        uint32_t racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (racer != exclude) {
+            if ((mmr_state_flags_of_slot(g, MMR_RACE_STATE_CTX, g->read_half(racer + 0x336u)) & 4u) != 0u &&
+                (racing_test(g, racer) & 0xFFu) != 0u)
+                ++count;
+        }
+        ++i;
+    }
+    return count;
+}
+
+/* GAME.BIN 0x800B7100 AttackButtonsRead(racer, out_a, out_b): both outputs = 0 (b first). When bits 21-23 of
+ * [racer+0x2A0] are 0 or [racer+0x320] bit 11 is set: out_a = PadAction(slot, 14, 1) and out_b =
+ * PadAction(slot, 15, 1) as signed bytes (slot = u16 [racer+0x336], re-read); v0 = the last one.
+ * Otherwise v0 = 0. */
+uint32_t mmr_attack_buttons_read(const MmrGuest* g, uint32_t racer, uint32_t out_a, uint32_t out_b)
+{
+    uint32_t v;
+    g->write_word(out_b, 0);
+    g->write_word(out_a, 0);
+    if (((g->read_word(racer + 0x2A0u) >> 21) & 7u) != 0u &&
+        ((g->read_word(racer + 0x320u) >> 11) & 1u) == 0u)
+        return 0;
+    v = (uint32_t)(int32_t)(int8_t)mmr_pad_action(g, g->read_half(racer + 0x336u), 14u, 1u);
+    g->write_word(out_a, v);
+    v = (uint32_t)(int32_t)(int8_t)mmr_pad_action(g, g->read_half(racer + 0x336u), 15u, 1u);
+    g->write_word(out_b, v);
+    return v;
+}
+
+/* GAME.BIN 0x80093DF0 RacerMaterialUpdate(racer): s = 0; when [racer+0x31C] bit 3: contact polygon [+0x1F4]
+ * non-zero: s = PolyMaterial(it); else when [+0x1F0] and the floor cell [+0x2E0] exist: s =
+ * MaterialPattern(cell byte +7, byte [+0x36A]) & 0xFF (the floor-grid pattern table; declines, with nothing
+ * written, when it is not registered: the original then breaks). byte [+0x375] = s. When [+0x210] is
+ * non-zero: polygon [+0x1FC] non-zero: byte [+0x376] = PolyMaterial(it); else byte [+0x20C] non-zero:
+ * byte [+0x376] = it; else byte [+0x376] = s. Returns 1 with *out = s. */
+int mmr_racer_material_update(const MmrGuest* g, uint32_t racer, uint32_t* out)
+{
+    uint32_t s = 0, poly, cell, v;
+    if (((g->read_word(racer + 0x31Cu) >> 3) & 1u) != 0u) {
+        poly = g->read_word(racer + 0x1F4u);
+        if (poly != 0u) {
+            s = mmr_poly_material(g, poly);
+        } else if (g->read_word(racer + 0x1F0u) != 0u) {
+            cell = g->read_word(racer + 0x2E0u);
+            if (cell != 0u) {
+                if (!mmr_pattern_byte(g, MMR_MATERIAL_TABLE, g->read_byte(cell + 7u),
+                                      g->read_byte(racer + 0x36Au), &v))
+                    return 0;
+                s = v & 0xFFu;
+            }
+        }
+    }
+    g->write_byte(racer + 0x375u, (uint8_t)s);
+    if (g->read_word(racer + 0x210u) != 0u) {
+        poly = g->read_word(racer + 0x1FCu);
+        if (poly != 0u) {
+            g->write_byte(racer + 0x376u, (uint8_t)mmr_poly_material(g, poly));
+        } else {
+            v = g->read_byte(racer + 0x20Cu);
+            g->write_byte(racer + 0x376u, v != 0u ? (uint8_t)v : (uint8_t)s);
+        }
+    }
+    *out = s;
+    return 1;
+}
+
+/* GAME.BIN 0x80093C88 RacerTriggerCode(racer): t = 0. [+0x210] and polygon [+0x1FC] non-zero: t = PolyTrigger.
+ * Still 0: polygon [+0x1F4] non-zero: t = PolyTrigger. Still 0: t = byte [+0x20D]. Still 0: when [+0x1F0], the
+ * cell [+0x2E0] exist and [+0x31C] bit 4 is clear: t = TriggerPattern(cell byte +3, byte [+0x36A]) & 0xFF
+ * (declines, nothing written, when the pattern table is not registered). Still 0: when [+0x210] is non-zero and
+ * [+0x31C] bit 4 clear: p = PolyTrigger([+0x1FC]) (called even for a null polygon, like the original) and t = p
+ * when p is 0x30 or 0x1E. byte [+0x374] = t. Returns 1 with *out = t. */
+int mmr_racer_trigger_code(const MmrGuest* g, uint32_t racer, uint32_t* out)
+{
+    uint32_t t = 0, poly, cell, v;
+    if (g->read_word(racer + 0x210u) != 0u) {
+        poly = g->read_word(racer + 0x1FCu);
+        if (poly != 0u)
+            t = mmr_poly_trigger(g, poly);
+    }
+    if (t == 0u) {
+        poly = g->read_word(racer + 0x1F4u);
+        if (poly != 0u)
+            t = mmr_poly_trigger(g, poly);
+        if (t == 0u) {
+            v = g->read_byte(racer + 0x20Du);
+            if (v != 0u)
+                t = v;
+            if (t == 0u) {
+                if (g->read_word(racer + 0x1F0u) != 0u) {
+                    cell = g->read_word(racer + 0x2E0u);
+                    if (cell != 0u && ((g->read_word(racer + 0x31Cu) >> 4) & 1u) == 0u) {
+                        if (!mmr_pattern_byte(g, MMR_TRIGGER_TABLE, g->read_byte(cell + 3u),
+                                              g->read_byte(racer + 0x36Au), &v))
+                            return 0;
+                        t = v & 0xFFu;
+                    }
+                }
+                if (t == 0u && g->read_word(racer + 0x210u) != 0u &&
+                    ((g->read_word(racer + 0x31Cu) >> 4) & 1u) == 0u) {
+                    v = mmr_poly_trigger(g, g->read_word(racer + 0x1FCu));
+                    if (v == 0x30u || v == 0x1Eu)
+                        t = v;
+                }
+            }
+        }
+    }
+    g->write_byte(racer + 0x374u, (uint8_t)t);
+    *out = t;
+    return 1;
+}

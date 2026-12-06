@@ -1816,7 +1816,7 @@
 #define PSX_FN_RacerModelZAxis 0x80039054u
 #define func_80039054 RacerModelZAxis  /* alias */
 
-/* confirmed: (racer, out vec*, part id) RacerPartNode(racer, part); returns 0 when there is no node, else copies its translation (node +0x44, +0x48, +0x4C) to out and returns 1; callers EffectFollowOwner, FallEffectStart, Effect36Draw */
+/* confirmed: (racer, out vec*, part id) RacerPartNode(racer, part); returns 0 when there is no node, else copies its translation (node +0x44, +0x48, +0x4C) to out and returns 1; callers EffectFollowOwner, FallEffectStart, Effect36Draw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerPartPositionGet 0x800390B0u
 #define func_800390B0 RacerPartPositionGet  /* alias */
 
@@ -1864,7 +1864,7 @@
 #define PSX_FN_RacerSetSpeedFactors 0x800395A4u
 #define func_800395A4 RacerSetSpeedFactors  /* alias */
 
-/* confirmed: (player) returns PadAction 7 | PadAction 8 (digital steer left / right) when the player record word +0x3C (0x80065A0C + 48 player) is 0, else 0; callers RacerHumanControl, PreraceRacerInput */
+/* confirmed: (player) returns PadAction 7 | PadAction 8 (digital steer left / right) when the player record word +0x3C (0x80065A0C + 48 player) is 0, else 0; callers RacerHumanControl, PreraceRacerInput; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_PadDigitalSteerGet 0x80039650u
 #define func_80039650 PadDigitalSteerGet  /* alias */
 
@@ -2440,7 +2440,7 @@
 #define PSX_FN_VibrationStopAll 0x80044974u
 #define func_80044974 VibrationStopAll  /* alias */
 
-/* confirmed: (player) non-zero when the port record motor halfword is non-zero */
+/* confirmed: (player) non-zero when the port record motor halfword is non-zero; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_VibrationIsOn 0x800449DCu
 #define func_800449DC VibrationIsOn  /* alias */
 
@@ -4864,7 +4864,7 @@
 #define PSX_FN_RacerEmptyHookB 0x80093C80u
 #define func_80093C80 RacerEmptyHookB  /* alias */
 
-/* confirmed: computes the floor trigger code under the racer into +0x374: contact polygon (+0x1FC) trigger, else floor polygon (+0x1F4), else volume byte +0x20D, else floor cell pattern (FloorTriggerAt); a polygon trigger 48 or 30 on the contact wins; called by RacerCollide 0x8008C858 (RacerSurfaceUpdate inlines the same code) */
+/* confirmed: computes the floor trigger code under the racer into +0x374: contact polygon (+0x1FC) trigger, else floor polygon (+0x1F4), else volume byte +0x20D, else floor cell pattern (FloorTriggerAt); a polygon trigger 48 or 30 on the contact wins; called by RacerCollide 0x8008C858 (RacerSurfaceUpdate inlines the same code); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerTriggerCode 0x80093C88u
 #define func_80093C88 RacerTriggerCode  /* alias */
 
@@ -4876,7 +4876,7 @@
 #define PSX_FN_PolyMaterial 0x80093DDCu
 #define func_80093DDC PolyMaterial  /* alias */
 
-/* confirmed: refreshes the material bytes +0x375 / +0x376 under the racer from the contact polygon or the floor cell and returns the material index */
+/* confirmed: refreshes the material bytes +0x375 / +0x376 under the racer from the contact polygon or the floor cell and returns the material index; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerMaterialUpdate 0x80093DF0u
 #define func_80093DF0 RacerMaterialUpdate  /* alias */
 
@@ -4892,7 +4892,7 @@
 #define PSX_FN_RacerFloorUpdate 0x80094010u
 #define func_80094010 RacerFloorUpdate  /* alias */
 
-/* confirmed: (racer) RacerSetMoveMode(racer, 2) */
+/* confirmed: (racer) RacerSetMoveMode(racer, 2); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerSetBraking 0x8009412Cu
 #define func_8009412C RacerSetBraking  /* alias */
 
@@ -5248,7 +5248,7 @@
 #define PSX_FN_PauseScreenDraw 0x8009DAE4u
 #define func_8009DAE4 PauseScreenDraw  /* alias */
 
-/* confirmed: (slot): while no pause owner is set (byte 0x800BDED4 == 0xFF), the slot racer is not in the +0x31C bit 10 state and its control state flags have bit 0, the slot becomes the pause owner (0x8009DDF0-0x8009DE48); called from RacerUpdate 0x80098774 */
+/* confirmed: (slot): while no pause owner is set (byte 0x800BDED4 == 0xFF), the slot racer is not in the +0x31C bit 10 state and its control state flags have bit 0, the slot becomes the pause owner (0x8009DDF0-0x8009DE48); called from RacerUpdate 0x80098774; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerPauseOwnerClaim 0x8009DDDCu
 #define func_8009DDDC RacerPauseOwnerClaim  /* alias */
 
@@ -5432,7 +5432,7 @@
 #define PSX_FN_RacerProgressUpdate 0x800A2044u
 #define func_800A2044 RacerProgressUpdate  /* alias */
 
-/* confirmed: (exclude racer) number of other racers that pass the RacerIsRacing test (inline copy of it); used by RacerFallOut, State16Enter, State17Enter, RacerItemGive (attack release odds) */
+/* confirmed: (exclude racer) number of other racers that pass the RacerIsRacing test (inline copy of it); used by RacerFallOut, State16Enter, State17Enter, RacerItemGive (attack release odds); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacersStillRacing 0x800A2214u
 #define func_800A2214 RacersStillRacing  /* alias */
 
@@ -5456,7 +5456,7 @@
 #define PSX_FN_EliminationCounterReset 0x800A2D7Cu
 #define func_800A2D7C EliminationCounterReset  /* alias */
 
-/* confirmed: returns 1 when the racer counts as racing: control state info bit 2 of its slot (StateFlagsOfSlot) and then +0x31C bit 6, when byte 0x80068A9C is non-zero: game mode 3 uses bit 6, else 1 when state +4 bits 13-16 >= 2 or game mode is 0, else bit 6 (meaning of that byte (?)); used by RacerTurn, RacerTrackNodeUpdate, RacerTriggerUpdate, RacerProgressUpdate, RacerUpdate */
+/* confirmed: returns 1 when the racer counts as racing: control state info bit 2 of its slot (StateFlagsOfSlot) and then +0x31C bit 6, when byte 0x80068A9C is non-zero: game mode 3 uses bit 6, else 1 when state +4 bits 13-16 >= 2 or game mode is 0, else bit 6 (meaning of that byte (?)); used by RacerTurn, RacerTrackNodeUpdate, RacerTriggerUpdate, RacerProgressUpdate, RacerUpdate; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp) */
 #define PSX_FN_RacerIsRacing 0x800A2D88u
 #define func_800A2D88 RacerIsRacing  /* alias */
 
@@ -5468,7 +5468,7 @@
 #define PSX_FN_BestLapCompare 0x800A2EE8u
 #define func_800A2EE8 BestLapCompare  /* alias */
 
-/* confirmed: (racer) returns 1 when the current or pending control state (StateGet on +0x336) is 12, 13, 22 or 55, else 0; same test inlined at 0x800A16B8 of the elimination rule; no caller; 12/13 are attack states, 22 capture, 55 unknown (?) so the name is partly guessed; called (jal) from DOB module 16, loaded at run time (tools/re/mngcode.py) */
+/* confirmed: (racer) returns 1 when the current or pending control state (StateGet on +0x336) is 12, 13, 22 or 55, else 0; same test inlined at 0x800A16B8 of the elimination rule; no caller; 12/13 are attack states, 22 capture, 55 unknown (?) so the name is partly guessed; called (jal) from DOB module 16, loaded at run time (tools/re/mngcode.py); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_RacerInAttackOrRespawnState 0x800A2F20u
 #define func_800A2F20 RacerInAttackOrRespawnState  /* alias */
 
@@ -5696,7 +5696,7 @@
 #define PSX_FN_RacerBumpEffect 0x800AB9A4u
 #define func_800AB9A4 RacerBumpEffect  /* alias */
 
-/* confirmed: effect 61 update: ends the effect when the racer control state is no longer 34 */
+/* confirmed: effect 61 update: ends the effect when the racer control state is no longer 34; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State34FxUpdate 0x800ABA98u
 #define func_800ABA98 State34FxUpdate  /* alias */
 
@@ -5820,7 +5820,7 @@
 #define PSX_FN_FallEffect14Start 0x800ACC20u
 #define func_800ACC20 FallEffect14Start  /* alias */
 
-/* confirmed: effect 14 update: ends when the control state leaves the fall states */
+/* confirmed: effect 14 update: ends when the control state leaves the fall states; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_FallEffect14Update 0x800ACD10u
 #define func_800ACD10 FallEffect14Update  /* alias */
 
@@ -6136,7 +6136,7 @@
 #define PSX_FN_State36Enter 0x800B1D10u
 #define func_800B1D10 State36Enter  /* alias */
 
-/* confirmed: control state 37 enter: sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) */
+/* confirmed: control state 37 enter: sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State37Enter 0x800B1D94u
 #define func_800B1D94 State37Enter  /* alias */
 
@@ -6204,7 +6204,7 @@
 #define PSX_FN_State12Exit 0x800B2444u
 #define func_800B2444 State12Exit  /* alias */
 
-/* confirmed: control state 13/53 exit: restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) */
+/* confirmed: control state 13/53 exit: restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State13_53Exit 0x800B24C4u
 #define func_800B24C4 State13_53Exit  /* alias */
 
@@ -6252,7 +6252,7 @@
 #define PSX_FN_State27Exit 0x800B2A80u
 #define func_800B2A80 State27Exit  /* alias */
 
-/* confirmed: control state 33 exit: clears 0x1FA0000 on +0x31C and 0x20000 on +0x320, RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2B84-0x800B2BC4) */
+/* confirmed: control state 33 exit: clears 0x1FA0000 on +0x31C and 0x20000 on +0x320, RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2B84-0x800B2BC4); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State33Exit 0x800B2B2Cu
 #define func_800B2B2C State33Exit  /* alias */
 
@@ -6308,11 +6308,11 @@
 #define PSX_FN_State44Exit 0x800B3220u
 #define func_800B3220 State44Exit  /* alias */
 
-/* confirmed: control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 53's end (batch 33). */
+/* confirmed: control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 53's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State45Exit 0x800B32ACu
 #define func_800B32AC State45Exit  /* alias */
 
-/* confirmed: control state 48 exit: restores the move mode, clears bit 19 (no reader found), clears +0x320 bit 6 (no reader found) */
+/* confirmed: control state 48 exit: restores the move mode, clears bit 19 (no reader found), clears +0x320 bit 6 (no reader found); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State48Exit 0x800B3320u
 #define func_800B3320 State48Exit  /* alias */
 
@@ -6328,11 +6328,11 @@
 #define PSX_FN_State49Exit 0x800B347Cu
 #define func_800B347C State49Exit  /* alias */
 
-/* confirmed: control state 54 exit: restores the move mode */
+/* confirmed: control state 54 exit: restores the move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State54Exit 0x800B34C0u
 #define func_800B34C0 State54Exit  /* alias */
 
-/* confirmed: control state 55 exit: restores the move mode */
+/* confirmed: control state 55 exit: restores the move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_State55Exit 0x800B350Cu
 #define func_800B350C State55Exit  /* alias */
 
@@ -6440,7 +6440,7 @@
 #define PSX_FN_AiPickAttackVariant 0x800B7068u
 #define func_800B7068 AiPickAttackVariant  /* alias */
 
-/* confirmed: (racer, out a, out b): zeroes both outputs, and when the item word bits 21-23 are 0 or +0x320 bit 11 is set reads the racer pad actions 14 and 15 (PadAction(slot, 14 / 15, 1), signed byte) into the outputs; called by RacerItemGive */
+/* confirmed: (racer, out a, out b): zeroes both outputs, and when the item word bits 21-23 are 0 or +0x320 bit 11 is set reads the racer pad actions 14 and 15 (PadAction(slot, 14 / 15, 1), signed byte) into the outputs; called by RacerItemGive; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet */
 #define PSX_FN_AttackButtonsRead 0x800B7100u
 #define func_800B7100 AttackButtonsRead  /* alias */
 

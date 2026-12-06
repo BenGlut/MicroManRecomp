@@ -23,6 +23,13 @@
  *   0x800AD160 DustEffectUpdate, 0x800B7804 GhostIsNewBest, 0x800B7F6C GhostDisarm,
  *   0x800B7210 TargetMarksAge, 0x800B3868 / 0x800B38E8 / 0x800B3968 / 0x800B39EC / 0x800B3A6C /
  *   0x800B3AEC EffectOldestFind (Roach1, Waldo, Beatbox, Toxin, Roach2, Vortex).
+ * Batch 5 (functions that call other functions, callees already C; the C calls them directly):
+ *   EXE 0x800449DC VibrationIsOn, 0x800390B0 RacerPartPositionGet, 0x80039650 PadDigitalSteerGet;
+ *   GAME.BIN 0x8009412C RacerSetBraking, 0x800ACD10 FallEffect14Update, 0x800ABA98 State34FxUpdate,
+ *   0x800B34C0 / 0x800B350C State54Exit / State55Exit, 0x800B24C4 State13_53Exit, 0x800B2B2C State33Exit,
+ *   0x800B3320 State48Exit, 0x800B32AC State45Exit, 0x800B1D94 State37Enter, 0x8009DDDC RacerPauseOwnerClaim,
+ *   0x800A2F20 RacerInAttackOrRespawnState, 0x800A2D88 RacerIsRacing, 0x800A2214 RacersStillRacing,
+ *   0x800B7100 AttackButtonsRead, 0x80093DF0 RacerMaterialUpdate, 0x80093C88 RacerTriggerCode.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -361,6 +368,79 @@ static void register_batch4(void)
         g_calls_b4[i] = 0;
 }
 
+/* ---- batch 5: functions that call other functions (their callees are C, called directly) ---- */
+
+enum {
+    B5_SET_BRAKING, B5_VIBRATION_IS_ON, B5_PART_POSITION_GET, B5_PAD_DIGITAL_STEER_GET, B5_FALL_EFFECT14_UPDATE,
+    B5_STATE34_FX_UPDATE, B5_STATE54_EXIT, B5_STATE55_EXIT, B5_STATE13_53_EXIT, B5_STATE33_EXIT, B5_STATE48_EXIT,
+    B5_STATE45_EXIT, B5_STATE37_ENTER, B5_PAUSE_OWNER_CLAIM, B5_IN_ATTACK_OR_RESPAWN, B5_IS_RACING,
+    B5_STILL_RACING, B5_ATTACK_BUTTONS_READ, B5_MATERIAL_UPDATE, B5_TRIGGER_CODE, B5_COUNT
+};
+static uint64_t g_calls_b5[B5_COUNT];
+static const char* const k_b5_names[B5_COUNT] = {
+    "racer_set_braking", "vibration_is_on", "racer_part_position_get", "pad_digital_steer_get",
+    "fall_effect14_update", "state34_fx_update", "state54_exit", "state55_exit", "state13_53_exit",
+    "state33_exit", "state48_exit", "state45_exit", "state37_enter", "racer_pause_owner_claim",
+    "racer_in_attack_or_respawn_state", "racer_is_racing", "racers_still_racing", "attack_buttons_read",
+    "racer_material_update", "racer_trigger_code"};
+
+#define B5_CALLBACK(fn, id, call)                                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b5[id];                                          \
+        return 1;                                                  \
+    }
+B5_CALLBACK(b5_set_braking, B5_SET_BRAKING, mmr_racer_set_braking(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_vibration_is_on, B5_VIBRATION_IS_ON, mmr_vibration_is_on(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_part_position_get, B5_PART_POSITION_GET, mmr_racer_part_position_get(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B5_CALLBACK(b5_pad_digital_steer_get, B5_PAD_DIGITAL_STEER_GET, mmr_pad_digital_steer_get(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_fall_effect14_update, B5_FALL_EFFECT14_UPDATE, mmr_fall_effect14_update(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B5_CALLBACK(b5_state34_fx_update, B5_STATE34_FX_UPDATE, mmr_state34_fx_update(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B5_CALLBACK(b5_state54_exit, B5_STATE54_EXIT, mmr_state54_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state55_exit, B5_STATE55_EXIT, mmr_state55_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state13_53_exit, B5_STATE13_53_EXIT, mmr_state13_53_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state33_exit, B5_STATE33_EXIT, mmr_state33_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state48_exit, B5_STATE48_EXIT, mmr_state48_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state45_exit, B5_STATE45_EXIT, mmr_state45_exit(&k_guest, cpu->gpr[5]))
+B5_CALLBACK(b5_state37_enter, B5_STATE37_ENTER, mmr_state37_enter(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B5_CALLBACK(b5_pause_owner_claim, B5_PAUSE_OWNER_CLAIM, mmr_racer_pause_owner_claim(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_in_attack_or_respawn, B5_IN_ATTACK_OR_RESPAWN, mmr_racer_in_attack_or_respawn_state(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_is_racing, B5_IS_RACING, mmr_racer_is_racing(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_still_racing, B5_STILL_RACING, mmr_racers_still_racing(&k_guest, cpu->gpr[4]))
+B5_CALLBACK(b5_attack_buttons_read, B5_ATTACK_BUTTONS_READ, mmr_attack_buttons_read(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+
+/* These two decline (the original runs, nothing written) when the floor-grid pattern table they read is not registered. */
+static int b5_material_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out;
+    (void)address;
+    if (!mmr_racer_material_update(&k_guest, cpu->gpr[4], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b5[B5_MATERIAL_UPDATE];
+    return 1;
+}
+
+static int b5_trigger_code(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out;
+    (void)address;
+    if (!mmr_racer_trigger_code(&k_guest, cpu->gpr[4], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b5[B5_TRIGGER_CODE];
+    return 1;
+}
+
+static void register_batch5(void)
+{
+    int i;
+    for (i = 0; i < B5_COUNT; ++i)
+        g_calls_b5[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -384,6 +464,7 @@ static void decomp_activate(void)
     g_calls_instance_set_position = 0;
     g_calls_racer_add_external_push = 0;
     register_batch4();
+    register_batch5();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -409,6 +490,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b4_names[i],
                                      (unsigned long long)g_calls_b4[i]);
     }
+    {                                                 /* batch 5 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B5_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b5_names[i],
+                                     (unsigned long long)g_calls_b5[i]);
+    }
     return 0;
 }
 
@@ -416,7 +504,7 @@ static int decomp_stats(const char* args, char* reply, int cap)
  * psx_mod_register_function_override): armed only while the package plan selects the
  * plugin "mmr.decomp.floor". They need no game.toml entry and no regeneration, and the
  * table holds up to 128 overrides (the old mod_function_entry_funcs path stops at 64).
- * GAME.BIN entries carry the first two instruction words of the original as a residency
+ * GAME.BIN entries carry the first four instruction words of the original as a residency
  * guard, so nothing fires while another overlay sits at that address.
  * credit = guest cycles charged per handled call: the original's straight-line length up
  * to its jr ra (instructions, a lower bound; loops, loads and mult/div latency are not
@@ -468,24 +556,62 @@ static int ov_matrix_identity(struct CPUState* cpu) { return matrix_identity(cpu
 static int ov_instance_set_position(struct CPUState* cpu) { return instance_set_position(cpu, 0u); }
 static int ov_racer_add_external_push(struct CPUState* cpu) { return racer_add_external_push(cpu, 0u); }
 
-static const uint32_t g_guard_b4_cell_speed_hint[2] = {0x8C8502E0u, 0x00000000u};
-static const uint32_t g_guard_b4_object_position_get[2] = {0x8CA20024u, 0x00000000u};
-static const uint32_t g_guard_b4_trigger_fall_reason[2] = {0x2482FFCDu, 0x2C420002u};
-static const uint32_t g_guard_b4_best_lap_compare[2] = {0x3C068007u, 0x24C682C8u};
-static const uint32_t g_guard_b4_angle_midpoint[2] = {0x00A03021u, 0x00803821u};
-static const uint32_t g_guard_b4_racer_effect_unlink[2] = {0x8C8202ACu, 0x00000000u};
-static const uint32_t g_guard_b4_dust_effect_update[2] = {0x8CA20060u, 0x00000000u};
-static const uint32_t g_guard_b4_ghost_is_new_best[2] = {0x3C027FFFu, 0x8C850240u};
-static const uint32_t g_guard_b4_ghost_disarm[2] = {0x3C05FFFEu, 0x34A5FFFFu};
-static const uint32_t g_guard_b4_target_marks_age[2] = {0x3C028006u, 0x24435A0Cu};
-static const uint32_t g_guard_b4_find_roach1[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_b4_find_waldo[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_b4_find_beatbox[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_b4_find_toxin[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_b4_find_roach2[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_b4_find_vortex[2] = {0x8C83001Cu, 0x24020003u};
-static const uint32_t g_guard_poly_trigger[2] = {0x9482001Eu, 0x03E00008u};
-static const uint32_t g_guard_poly_material[2] = {0x9482001Eu, 0x00000000u};
+static int ov_b5_set_braking(struct CPUState* cpu) { return b5_set_braking(cpu, 0u); }
+static int ov_b5_vibration_is_on(struct CPUState* cpu) { return b5_vibration_is_on(cpu, 0u); }
+static int ov_b5_part_position_get(struct CPUState* cpu) { return b5_part_position_get(cpu, 0u); }
+static int ov_b5_pad_digital_steer_get(struct CPUState* cpu) { return b5_pad_digital_steer_get(cpu, 0u); }
+static int ov_b5_fall_effect14_update(struct CPUState* cpu) { return b5_fall_effect14_update(cpu, 0u); }
+static int ov_b5_state34_fx_update(struct CPUState* cpu) { return b5_state34_fx_update(cpu, 0u); }
+static int ov_b5_state54_exit(struct CPUState* cpu) { return b5_state54_exit(cpu, 0u); }
+static int ov_b5_state55_exit(struct CPUState* cpu) { return b5_state55_exit(cpu, 0u); }
+static int ov_b5_state13_53_exit(struct CPUState* cpu) { return b5_state13_53_exit(cpu, 0u); }
+static int ov_b5_state33_exit(struct CPUState* cpu) { return b5_state33_exit(cpu, 0u); }
+static int ov_b5_state48_exit(struct CPUState* cpu) { return b5_state48_exit(cpu, 0u); }
+static int ov_b5_state45_exit(struct CPUState* cpu) { return b5_state45_exit(cpu, 0u); }
+static int ov_b5_state37_enter(struct CPUState* cpu) { return b5_state37_enter(cpu, 0u); }
+static int ov_b5_pause_owner_claim(struct CPUState* cpu) { return b5_pause_owner_claim(cpu, 0u); }
+static int ov_b5_in_attack_or_respawn(struct CPUState* cpu) { return b5_in_attack_or_respawn(cpu, 0u); }
+static int ov_b5_is_racing(struct CPUState* cpu) { return b5_is_racing(cpu, 0u); }
+static int ov_b5_still_racing(struct CPUState* cpu) { return b5_still_racing(cpu, 0u); }
+static int ov_b5_attack_buttons_read(struct CPUState* cpu) { return b5_attack_buttons_read(cpu, 0u); }
+static int ov_b5_material_update(struct CPUState* cpu) { return b5_material_update(cpu, 0u); }
+static int ov_b5_trigger_code(struct CPUState* cpu) { return b5_trigger_code(cpu, 0u); }
+
+static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
+static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
+static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
+static const uint32_t g_guard_b4_best_lap_compare[4] = {0x3C068007u, 0x24C682C8u, 0x90830000u, 0x90A20000u};
+static const uint32_t g_guard_b4_angle_midpoint[4] = {0x00A03021u, 0x00803821u, 0x00052C00u, 0x00052C03u};
+static const uint32_t g_guard_b4_racer_effect_unlink[4] = {0x8C8202ACu, 0x00000000u, 0x14450002u, 0x00000000u};
+static const uint32_t g_guard_b4_dust_effect_update[4] = {0x8CA20060u, 0x00000000u, 0x14400002u, 0x00000000u};
+static const uint32_t g_guard_b4_ghost_is_new_best[4] = {0x3C027FFFu, 0x8C850240u, 0x3442FFFFu, 0x14A20003u};
+static const uint32_t g_guard_b4_ghost_disarm[4] = {0x3C05FFFEu, 0x34A5FFFFu, 0x3C02800Cu, 0x8C44F9B4u};
+static const uint32_t g_guard_b4_target_marks_age[4] = {0x3C028006u, 0x24435A0Cu, 0x8C620004u, 0x00000000u};
+static const uint32_t g_guard_b4_find_roach1[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Bu, 0x24840020u};
+static const uint32_t g_guard_b4_find_waldo[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Bu, 0x24840020u};
+static const uint32_t g_guard_b4_find_beatbox[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Cu, 0x24840020u};
+static const uint32_t g_guard_b4_find_toxin[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Bu, 0x24840020u};
+static const uint32_t g_guard_b4_find_roach2[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Bu, 0x24840020u};
+static const uint32_t g_guard_b4_find_vortex[4] = {0x8C83001Cu, 0x24020003u, 0x1462001Bu, 0x24840020u};
+static const uint32_t g_guard_b5_set_braking[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00E481u, 0x24050002u};
+static const uint32_t g_guard_b5_fall_effect14_update[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00A08021u, 0x3C02800Cu};
+static const uint32_t g_guard_b5_state54_exit[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b5_state55_exit[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b5_state13_53_exit[4] = {0x27BDFFE8u, 0x3C03FF7Fu, 0x3463FFFFu, 0x3C028007u};
+static const uint32_t g_guard_b5_state37_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b5_state48_exit[4] = {0x27BDFFE8u, 0x3C04FFF7u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b5_state34_fx_update[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFB3001Cu};
+static const uint32_t g_guard_b5_state45_exit[4] = {0x27BDFFE8u, 0x3C04FEFFu, 0x3484FFFFu, 0x3C028007u};
+static const uint32_t g_guard_b5_state33_exit[4] = {0x27BDFFE8u, 0x3C0AFEFFu, 0x354AFFFFu, 0x3C09FFEFu};
+static const uint32_t g_guard_b5_pause_owner_claim[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b5_in_attack_or_respawn[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b5_is_racing[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x3C04800Cu};
+static const uint32_t g_guard_b5_attack_buttons_read[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b5_material_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF0018u};
+static const uint32_t g_guard_b5_trigger_code[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b5_still_racing[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB3001Cu};
+static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
+static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
 typedef struct { uint32_t addr; const char* label; PSXModFunctionOverrideFn fn; const uint32_t* guard; int32_t credit; } MmrOverride;
 
@@ -535,7 +661,30 @@ static const MmrOverride k_overrides[] = {
     {0x80053540u, "state_just_entered", ov_state_just_entered, NULL, 12},
     {0x8001A960u, "matrix_identity", ov_matrix_identity, NULL, 16},
     {0x80026840u, "instance_set_position", ov_instance_set_position, NULL, 10},
-    {0x8003356Cu, "racer_add_external_push", ov_racer_add_external_push, NULL, 16}
+    {0x8003356Cu, "racer_add_external_push", ov_racer_add_external_push, NULL, 16},
+    /* batch 5: credit = mean number of instructions the original executes (callees and delay slots
+     * included) over the test cases of tools/tests/test_decomp.py DecompBatch5, rounded; an instruction
+     * count is a lower bound of the cycle cost (loads, mult / div latency not counted) */
+    {0x800449DCu, "b5_vibration_is_on", ov_b5_vibration_is_on, NULL, 23},
+    {0x800390B0u, "b5_part_position_get", ov_b5_part_position_get, NULL, 52},
+    {0x80039650u, "b5_pad_digital_steer_get", ov_b5_pad_digital_steer_get, NULL, 47},
+    {0x8009412Cu, "b5_set_braking", ov_b5_set_braking, g_guard_b5_set_braking, 17},
+    {0x800ACD10u, "b5_fall_effect14_update", ov_b5_fall_effect14_update, g_guard_b5_fall_effect14_update, 26},
+    {0x800ABA98u, "b5_state34_fx_update", ov_b5_state34_fx_update, g_guard_b5_state34_fx_update, 50},
+    {0x800B34C0u, "b5_state54_exit", ov_b5_state54_exit, g_guard_b5_state54_exit, 23},
+    {0x800B350Cu, "b5_state55_exit", ov_b5_state55_exit, g_guard_b5_state55_exit, 23},
+    {0x800B24C4u, "b5_state13_53_exit", ov_b5_state13_53_exit, g_guard_b5_state13_53_exit, 27},
+    {0x800B2B2Cu, "b5_state33_exit", ov_b5_state33_exit, g_guard_b5_state33_exit, 46},
+    {0x800B3320u, "b5_state48_exit", ov_b5_state48_exit, g_guard_b5_state48_exit, 31},
+    {0x800B32ACu, "b5_state45_exit", ov_b5_state45_exit, g_guard_b5_state45_exit, 32},
+    {0x800B1D94u, "b5_state37_enter", ov_b5_state37_enter, g_guard_b5_state37_enter, 33},
+    {0x8009DDDCu, "b5_pause_owner_claim", ov_b5_pause_owner_claim, g_guard_b5_pause_owner_claim, 25},
+    {0x800A2F20u, "b5_in_attack_or_respawn", ov_b5_in_attack_or_respawn, g_guard_b5_in_attack_or_respawn, 54},
+    {0x800A2D88u, "b5_is_racing", ov_b5_is_racing, g_guard_b5_is_racing, 36},
+    {0x800A2214u, "b5_still_racing", ov_b5_still_racing, g_guard_b5_still_racing, 103},
+    {0x800B7100u, "b5_attack_buttons_read", ov_b5_attack_buttons_read, g_guard_b5_attack_buttons_read, 68},
+    {0x80093DF0u, "b5_material_update", ov_b5_material_update, g_guard_b5_material_update, 34},
+    {0x80093C88u, "b5_trigger_code", ov_b5_trigger_code, g_guard_b5_trigger_code, 38}
 };
 
 static void register_overrides(void)
@@ -544,7 +693,7 @@ static void register_overrides(void)
     for (size_t i = 0; i < sizeof k_overrides / sizeof k_overrides[0]; i++) {
         const MmrOverride* o = &k_overrides[i];
         snprintf(id, sizeof id, "mmr.decomp.floor:%s", o->label);
-        psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? 2 : 0, o->credit);
+        psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? 4 : 0, o->credit);
     }
 }
 

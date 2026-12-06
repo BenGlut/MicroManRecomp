@@ -24,11 +24,11 @@ interpreter; it is call-site keyed (a `j` / `jr` tail transfer into the address 
 reach it). `int fn(struct CPUState* cpu)`: arguments in `cpu->gpr[4..7]`, result in
 `cpu->gpr[2]`; return 1 when done (the guest resumes at `$ra`), 0 to let the original run
 (then change nothing). Guest memory: `psx_mod_read_word/half/byte`, `psx_mod_write_*`.
-GAME.BIN overrides carry the first two words of the original as a residency guard. Each one
+GAME.BIN overrides carry the first four words of the original as a residency guard. Each one
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The table holds 128 overrides (46 used); the framework session plans a growable table with a
+The table holds 128 overrides (66 used); the framework session plans a growable table with a
 hashed lookup when we get near it. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
@@ -102,6 +102,23 @@ memory-only functions.
 | 0x800B7F6C (GAME.BIN) | `GhostDisarm`: clears bit 16 of the flag word (+4) of both ghost buffers (0x800BF9B4 then 0x800BF9B0); returns the last new flag word | C; `test_ghost_disarm` (both pointers equal, overlapping the globals) |
 | 0x800B7210 (GAME.BIN) | `TargetMarksAge`: per racer, item word +0x2A0 bits 28-29 move to 30-31, then 28-29 cleared; returns 0 | C; `test_target_marks_age` (zero entries, the same racer twice, the racer count word inside the item word) |
 | 0x800B3868 / 0x800B38E8 / 0x800B3968 / 0x800B39EC / 0x800B3A6C / 0x800B3AEC (GAME.BIN) | `EffectOldestFind` Roach1 / Waldo / Beatbox / Toxin / Roach2 / Vortex: effect-walker callbacks keeping the smallest age word in the record at 0x80076604 (id byte, signed tag byte; Beatbox accepts tag <= wanted, the others tag == wanted) | C (one routine, six entry points); `test_effect_oldest_find` (3000 random effects each) |
+| 0x8009412C (GAME.BIN) | `RacerSetBraking`: `RacerSetMoveMode(racer, 2)`, v0 = 4096 | C; `test_racer_set_braking_and_vibration` (callee run from its original instructions) |
+| 0x800449DC | `VibrationIsOn`: motor halfword of the port record `0x80078DE8 + 16 * PlayerPort((s16) player)` non-zero | C; same test |
+| 0x800390B0 | `RacerPartPositionGet`: `RacerPartNode(racer, id)`; no node: 0, else out[0..2] = node +0x44/+0x48/+0x4C (load, store, in order; out may overlap the node), 1 | C; `test_racer_part_position_get` |
+| 0x80039650 | `PadDigitalSteerGet`: 0 when player record word +0x3C is set, else `PadAction(p, 7, 0) \| PadAction(p, 8, 0)` (signed bytes) | C; `test_pad_digital_steer_get` |
+| 0x800ACD10 (GAME.BIN) | `FallEffect14Update`: effect+4 = 0 unless `StateGet(0x800BE434, u16 racer+0x336)` is 17; returns the state | C; `test_fall_effect_and_state34_update` |
+| 0x800ABA98 (GAME.BIN) | `State34FxUpdate`: effect+4 = 0 unless the current or the pending state is 34; v0 = last callee result | C; same test |
+| 0x800B34C0 / 0x800B350C (GAME.BIN) | `State54Exit` / `State55Exit` (identical code): racer = table[idx]; `RacerSetMoveMode(racer, 1)` when racer+0x31C bit 0, else v0 = 0 | C; `test_state_exits_and_enter` (also with the racer record overlapping the table and its own flags) |
+| 0x800B24C4 (GAME.BIN) | `State13_53Exit`: +0x31C loses bits 23, 24 (stored first), move mode restored when the old bit 0 | C; same test |
+| 0x800B2B2C / 0x800B3320 / 0x800B32AC (GAME.BIN) | `State33Exit` / `State48Exit` / `State45Exit`: clear control-state flag bits of +0x31C (and one bit of +0x320 / +0x320 / +0x324), re-read +0x31C bit 0 to restore the move mode; v0 = 4096 or the new word | C; same test |
+| 0x800B1D94 (GAME.BIN) | `State37Enter(ctx, idx)`: `StateJustEntered(ctx)` (a0 passed through): racer +0x31C \|= bits 19, 23, 24, v0 = new word | C; same test |
+| 0x8009DDDC (GAME.BIN) | `RacerPauseOwnerClaim`: owner byte `0x800BDED4` != 255: 255; racer +0x31C bit 10: 1; else `StateFlagsOfSlot & 1`, and the slot becomes owner when 1 | C; `test_racer_pause_owner_claim` |
+| 0x800A2F20 (GAME.BIN) | `RacerInAttackOrRespawnState`: current or pending state (slot re-read) is 12, 13, 22 or 55 | C; `test_racer_state_predicates` |
+| 0x800A2D88 (GAME.BIN) | `RacerIsRacing`: state flags bit 2, then the mode-dependent test of `+0x31C` bit 6 / game mode word `0x80065A10` | C; same test |
+| 0x800A2214 (GAME.BIN) | `RacersStillRacing(exclude)`: count of the other racers that pass the RacerIsRacing test (inline copy; racer count re-read every pass) | C; same test |
+| 0x800B7100 (GAME.BIN) | `AttackButtonsRead(racer, a, b)`: zeroes both outputs, reads pad actions 14 / 15 (edge) when item bits 21-23 are 0 or +0x320 bit 11; v0 = last action or 0 | C; `test_attack_buttons_read` (outputs overlapping the racer record) |
+| 0x80093DF0 (GAME.BIN) | `RacerMaterialUpdate`: bytes +0x375 / +0x376 from the contact polygon, floor polygon or floor cell (`PolyMaterial`, chunk 21 pattern); v0 = +0x375; **declines** when the pattern table is not registered | C; `test_racer_material_update` |
+| 0x80093C88 (GAME.BIN) | `RacerTriggerCode`: byte +0x374 from contact polygon, floor polygon, volume byte +0x20D, floor cell (chunk 20 pattern); declines like the one above; the last stage reads `PolyTrigger([racer+0x1FC])` even for a null pointer (address 0x1E, as the original) | C; `test_racer_trigger_code` (all six outcomes) |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -131,3 +148,17 @@ a function start at any of them (`funcs.py list` plus the start finder on every 
 `mmr_decomp_stats` reply by name (`racer_cell_speed_hint=` ... `effect_oldest_find_vortex=`). Only `AngleMidpoint` can decline;
 the others reproduce every path, and the v0 they return is what the MIPS leaves (every path of these functions sets v0).
 Test class `DecompBatch4`: the original instructions run in the interpreter with GAME.BIN mapped at 0x80084B40.
+
+Batch 5 (20 functions that call other functions, first step above the leaves; 3 in the EXE, 17 in GAME.BIN): every callee is
+already C, and the C calls the callee C directly with the same arguments (no `FixMul`, no GTE, no function pointer, no stack
+argument). Nothing of the original's stack frame is reproduced (saved ra / s registers). Two decline (return 0, original
+runs, nothing written): `RacerMaterialUpdate` and `RacerTriggerCode` when the floor-grid pattern table is not registered.
+Interpreter: `run_mips` now follows `jal` / `jalr` / `jr ra` so callees run their own original instructions
+(`InterpreterCalls` tests the nesting, the link register and the count), and can report the number of instructions executed
+(`counter=`); `_OriginalVsC.check` ignores the interpreter's own stack frame (0x801EF000-0x801F0000) when comparing RAM.
+The `credit` of each batch-5 row is the **mean instruction count** of the original (callees and delay slots included) over
+the test cases (a lower bound of the cycle cost; branch coverage in the tests is deliberately uniform, so a real mean can
+differ); `OverrideTable` checks that the GAME.BIN guards equal the disc words and that no address is used twice or is one of the
+other mods' hooks. Overlay check: none of the 17 GAME.BIN addresses is a function start in any other overlay (INTRO, SCRIPT,
+FRONTEND, TRACKSEL, TOURNSEL, CHARSEL, MEMOIRS, PRERACE, RESULTS). Counters appended to the `mmr_decomp_stats` reply by name
+(`racer_set_braking=` ... `racer_trigger_code=`). Test class `DecompBatch5`.

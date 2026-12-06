@@ -77,10 +77,13 @@ def s32(x):
     return x - (1 << 32) if x & 0x80000000 else x
 
 
-def run_mips(ram, pc, args, limit=2000):
+def run_mips(ram, pc, args, limit=20000, counter=None):
     """Run the ORIGINAL MIPS code found in `ram` from `pc` with a0..a3 = args until it
     returns to the sentinel; returns v0. A small R3000 interpreter (integer subset, branch
-    delay slots, hi/lo) so the C is compared with the real instructions from the disc."""
+    delay slots, hi/lo, jal / jalr with the link in ra, so callees run their own original
+    instructions and `jr ra` nests) so the C is compared with the real instructions from the
+    disc. `counter`, a list, receives the number of instructions executed (delay slots and
+    callees included): a lower bound of the cycle cost, used for the override credits."""
     r = [0] * 32
     for i, a in enumerate(args):
         r[4 + i] = a & 0xFFFFFFFF
@@ -88,8 +91,10 @@ def run_mips(ram, pc, args, limit=2000):
     r[31] = SENTINEL
     hi = lo = 0
     npc = pc + 4
-    for _ in range(limit):
+    for n in range(limit):
         if pc == SENTINEL:
+            if counter is not None:
+                counter.append(n)
             return r[2]
         x = ram.rd(pc, 4)
         op, rs, rt, rd, sh, fn = x >> 26, (x >> 21) & 31, (x >> 16) & 31, (x >> 11) & 31, (x >> 6) & 31, x & 63
@@ -106,6 +111,7 @@ def run_mips(ram, pc, args, limit=2000):
             elif fn == 6: w = (rd, b >> (a & 31))
             elif fn == 7: w = (rd, s32(b) >> (a & 31))
             elif fn == 8: tgt = a
+            elif fn == 9: tgt = a; w = (rd, npc + 4)             # jalr: link = address after the delay slot
             elif fn == 0x10: w = (rd, hi)
             elif fn == 0x12: w = (rd, lo)
             elif fn == 0x18:
@@ -131,6 +137,7 @@ def run_mips(ram, pc, args, limit=2000):
             if (rt & 1) == (s32(a) >= 0): tgt = npc + 4 * simm
             if rt in (0x10, 0x11): raise AssertionError("bal")
         elif op == 2: tgt = (npc & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+        elif op == 3: tgt = (npc & 0xF0000000) | ((x & 0x3FFFFFF) << 2); w = (31, npc + 4)   # jal
         elif op == 4:
             if a == b: tgt = npc + 4 * simm
         elif op == 5:
@@ -246,6 +253,12 @@ BATCH4_U32 = ('mmr_racer_cell_speed_hint', 'mmr_object_position_get', 'mmr_trigg
               'mmr_effect_oldest_find_roach1', 'mmr_effect_oldest_find_waldo', 'mmr_effect_oldest_find_beatbox',
               'mmr_effect_oldest_find_toxin', 'mmr_effect_oldest_find_roach2', 'mmr_effect_oldest_find_vortex')
 
+BATCH5_U32 = ('mmr_racer_set_braking', 'mmr_vibration_is_on', 'mmr_racer_part_position_get', 'mmr_pad_digital_steer_get',
+              'mmr_fall_effect14_update', 'mmr_state34_fx_update', 'mmr_state54_exit', 'mmr_state55_exit',
+              'mmr_state13_53_exit', 'mmr_state33_exit', 'mmr_state48_exit', 'mmr_state45_exit', 'mmr_state37_enter',
+              'mmr_racer_pause_owner_claim', 'mmr_racer_in_attack_or_respawn_state', 'mmr_racer_is_racing',
+              'mmr_racers_still_racing', 'mmr_attack_buttons_read')
+
 
 class _OriginalVsC:
     """Each C function runs on the same guest memory as the ORIGINAL MIPS code (executed by
@@ -260,11 +273,12 @@ class _OriginalVsC:
         subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-o", lib, src])
         cls.core = ctypes.CDLL(lib)
         u32 = ctypes.c_uint32
-        for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint"):
+        for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint",
+                     "mmr_racer_material_update", "mmr_racer_trigger_code"):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
                      "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
-                     *BATCH3_U32, *BATCH4_U32):
+                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -276,12 +290,21 @@ class _OriginalVsC:
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
-    def check(self, ram, entry, args, call, v0=True):
-        """Original MIPS on one copy of `ram`, the C (`call(guest)` -> v0) on another."""
+    STACK = (0x801EF000 & 0x1FFFFF, 0x801F0000 & 0x1FFFFF)       # the interpreter's stack: register saves
+    icounts = {}                                                   # tag -> instruction counts of the original
+
+    def check(self, ram, entry, args, call, v0=True, tag=None):
+        """Original MIPS on one copy of `ram`, the C (`call(guest)` -> v0) on another. The original's own
+        stack frame (saved ra / s registers, below 0x801F0000) is not compared: no caller can read it."""
         ref = ram.copy()
-        want = run_mips(ref, entry, args)
+        counter = []
+        want = run_mips(ref, entry, args, counter=counter)
+        if tag:
+            self.icounts.setdefault(tag, []).append(counter[0])
         got = ram.copy()
         have = call(got.guest())
+        lo, hi = self.STACK
+        ref.m[lo:hi] = got.m[lo:hi]
         if v0:
             self.assertEqual(have, want, "v0 for %s" % [hex(a) for a in args])
         self.assertEqual(got.m == ref.m, True, "memory differs for %s" % [hex(a) for a in args])
@@ -829,3 +852,435 @@ class DecompBatch4(_OriginalVsC, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _mips_i(op, rs, rt, imm):
+    return (op << 26) | (rs << 21) | (rt << 16) | (imm & 0xFFFF)
+
+
+def _mips_r(rs, rt, rd, sh, fn):
+    return (rs << 21) | (rt << 16) | (rd << 11) | (sh << 6) | fn
+
+
+class InterpreterCalls(unittest.TestCase):
+    """The interpreter runs callees: `jal` links ra after the delay slot, `jr ra` returns into the
+    caller, calls nest, and the instruction count includes the callees and the delay slots."""
+
+    def test_jal_nesting_and_count(self):
+        ram = Ram()
+        outer, inner = 0x80100000, 0x80100100
+        code = [
+            _mips_i(9, 29, 29, -8),                      # addiu sp,sp,-8
+            _mips_i(0x2B, 29, 31, 0),                    # sw ra,0(sp)
+            (3 << 26) | ((inner >> 2) & 0x3FFFFFF),      # jal inner
+            _mips_i(9, 4, 4, 1),                         #   delay: a0 += 1 (runs before inner)
+            (3 << 26) | ((inner >> 2) & 0x3FFFFFF),      # jal inner
+            _mips_r(2, 0, 4, 0, 0x21),                   #   delay: a0 = v0 + 0 (v0 from the first call)
+            _mips_i(0x23, 29, 31, 0),                    # lw ra,0(sp)
+            _mips_i(9, 29, 29, 8),                       # addiu sp,sp,8
+            _mips_r(31, 0, 0, 0, 8),                     # jr ra
+            0,                                           #   nop
+        ]
+        callee = [_mips_r(31, 0, 0, 0, 8),               # jr ra
+                  _mips_r(0, 4, 2, 1, 0)]                #   delay: v0 = a0 << 1
+        ram.load(outer, b"".join(struct.pack("<I", w) for w in code))
+        ram.load(inner, b"".join(struct.pack("<I", w) for w in callee))
+        for a0 in (5, 0, 0x7FFFFFFF):
+            counter = []
+            v0 = run_mips(ram, outer, (a0,), counter=counter)
+            self.assertEqual(v0, (((a0 + 1) << 1) << 1) & 0xFFFFFFFF)   # inner(a0 + 1), then inner of that
+            self.assertEqual(counter, [14])                              # 10 outer + 2 + 2 inner
+        # the caller's return address and stack survive the nested calls
+        self.assertEqual(ram.rd(0x801F0000 - 8, 4), SENTINEL)
+
+    def test_jalr_links_after_delay_slot(self):
+        ram = Ram()
+        base, target = 0x80100000, 0x80100100
+        code = [_mips_i(15, 0, 8, 0x8010), _mips_i(13, 8, 8, 0x0100),   # t0 = target
+                _mips_i(9, 31, 16, 0),                                     # s0 = ra (saved by hand)
+                _mips_r(8, 0, 31, 0, 9),                                   # jalr ra,t0
+                _mips_i(9, 0, 5, 7),                                       #   delay: a1 = 7
+                _mips_r(16, 0, 31, 0, 0x21),                               # ra = s0
+                _mips_r(31, 0, 0, 0, 8), 0]                                # jr ra ; nop
+        callee = [_mips_r(31, 0, 0, 0, 8), _mips_r(5, 4, 2, 0, 0x21)]      # jr ra ; v0 = a0 + a1
+        ram.load(base, b"".join(struct.pack("<I", w) for w in code))
+        ram.load(target, b"".join(struct.pack("<I", w) for w in callee))
+        self.assertEqual(run_mips(ram, base, (35,)), 42)
+
+
+STATE_CTX = 0x800BE434
+RACERS = [0x80130000 + 0x400 * i for i in range(4)]
+SPECIAL_STATES = (12, 13, 17, 22, 34, 55)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch5(_OriginalVsC, unittest.TestCase):
+    """Batch 5: functions that call other functions. The original instructions run in the interpreter
+    callees included (the callee C is then what the C of the function calls directly); v0 and every
+    byte of RAM must come out identical, except the original's own stack frame."""
+
+    def c(self, name):
+        return getattr(self.core, name)
+
+    def world(self, ram, n=4):
+        """Racer table (4 racers of 0x400 random bytes), the racing state context at its real address
+        (12-byte entries, 16-byte state records) and the game mode words."""
+        rng = self.rng
+        for i, r in enumerate(RACERS[:n]):
+            ram.wr(0x800682C8 + 4 * i, 4, r)
+            for off in range(0, 0x400, 4):
+                ram.wr(r + off, 4, rng.getrandbits(32))
+            ram.wr(r + 0x336, 2, rng.choice([0, 1, 2, 3, rng.randrange(0, 24)]))      # state slot
+        entries, records = 0x80121000, 0x80122000
+        ram.wr(STATE_CTX, 4, rng.getrandbits(32))
+        ram.wr(STATE_CTX + 4, 4, entries)
+        ram.wr(STATE_CTX + 12, 4, records)
+        for s in range(32):
+            st = rng.choice(SPECIAL_STATES + (rng.randrange(128),))
+            pend = rng.choice(SPECIAL_STATES + (rng.randrange(128),))
+            prio = rng.choice([0, 0, 1, 3, 7])
+            e = (rng.getrandbits(1) << 31) | (prio << 21) | (pend << 14) | (st << 7) | rng.getrandbits(7)
+            ram.wr(entries + 12 * s, 4, e)
+        for i in range(128 * 16):
+            ram.wr(records + i, 1, rng.getrandbits(8))
+        ram.wr(0x80065A10, 4, rng.getrandbits(32))                                      # game mode word
+        ram.wr(0x80068A9C, 1, rng.choice([0, 1, 5]))
+        return ram
+
+    def racer_flags(self, ram, racer, off, bits=(), p=0.5):
+        """Random bits in the word at racer+off, each of `bits` forced with probability p."""
+        w = self.rng.getrandbits(32)
+        for b in bits:
+            w = (w | (1 << b)) if self.rng.random() < p else (w & ~(1 << b))
+        ram.wr(racer + off, 4, w)
+
+    def test_racer_set_braking_and_vibration(self):
+        rng = self.rng
+        for _ in range(500):
+            ram = self.world(self.base.copy())
+            racer = rng.choice(RACERS)
+            want = self.check(ram, 0x8009412C, (racer,), lambda g: self.c('mmr_racer_set_braking')(ctypes.byref(g), racer),
+                              tag="set_braking")
+            self.assertEqual(want, 4096)
+        seen = set()
+        for _ in range(1500):
+            ram = self.base.copy()
+            for k in range(8):
+                ram.wr(0x80076488 + k, 1, rng.randrange(0, 4))
+            for k in range(4):
+                ram.wr(0x80078DE8 + 16 * k, 2, rng.choice([0, 0, 1, 0x8000, rng.getrandbits(16)]))
+            player = rng.choice([0, 1, 2, 3, 0x10002, 0xFFFF0001, rng.randrange(0, 5)])
+            want = self.check(ram, 0x800449DC, (player,), lambda g: self.c('mmr_vibration_is_on')(ctypes.byref(g), player),
+                              tag="vibration_is_on")
+            seen.add(want)
+        self.assertEqual(seen, {0, 1})
+
+    def test_racer_part_position_get(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(2500):
+            ram = self.world(self.base.copy())
+            racer = RACERS[0]
+            model, plist, nodes, root = 0x80140000, 0x80141000, 0x80142000, 0x80143000
+            count = rng.choice([0, 1, 2, 3, 5, rng.randrange(0, 12)])
+            ram.wr(racer + 0x2E4, 4, model)
+            ram.wr(model + 0x38, 4, (count << 26) | rng.getrandbits(26))
+            ram.wr(model + 12, 4, plist)
+            ram.wr(model + 4, 4, root)
+            ram.wr(plist + 4, 4, plist + 0x40)
+            ids = [rng.randrange(0, 5) for _ in range(count)]
+            for i, v in enumerate(ids):
+                for b in range(8):
+                    ram.wr(plist + 0x40 + 8 * i + b, 1, rng.getrandbits(8))
+                ram.wr(plist + 0x40 + 8 * i + 6, 1, v)
+            ram.wr(root + 8, 4, nodes)
+            for i in range(40):
+                for off in range(0, 0x60, 4):
+                    ram.wr(nodes + 0x80 * i + off, 4, rng.getrandbits(32))
+                ram.wr(nodes + 0x80 * i + 12, 4, nodes + 0x80 * (i + 1) if rng.random() > 0.05 else 0)
+            key = rng.choice([0, 1, 2, 3, 4, 7, 0x100, rng.getrandbits(32)])
+            # the output may overlap the node it is copied from (loads and stores interleave)
+            out = rng.choice([0x80150000, 0x80150010, nodes + 0x44 - 4, nodes + 0x44 + 4, nodes + 0x80 * 2 + 0x40, nodes + 0x80 * 3 + 0x4C - 8])
+            seen.add(self.check(ram, 0x800390B0, (racer, out, key),
+                                lambda g: self.c('mmr_racer_part_position_get')(ctypes.byref(g), racer, out, key),
+                                tag="racer_part_position_get"))
+        self.assertEqual(seen, {0, 1})
+
+    def test_pad_digital_steer_get(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            for k in range(100):
+                cur = rng.choice([0, 0, rng.getrandbits(8)])
+                ram.wr(0x800763C8 + k, 1, cur)
+                ram.wr(0x80076308 + k, 1, cur if rng.random() < 0.4 else rng.getrandbits(8))
+            for p in range(4):
+                ram.wr(0x80065A0C + 48 * p + 0x3C, 4, rng.choice([0, 0, 0, 1, 0x80000000, rng.getrandbits(32)]))
+            player = rng.randrange(0, 4)
+            v = self.check(ram, 0x80039650, (player,), lambda g: self.c('mmr_pad_digital_steer_get')(ctypes.byref(g), player),
+                           tag="pad_digital_steer_get")
+            seen.add((ram.rd(0x80065A0C + 48 * player + 0x3C, 4) != 0, v == 0))
+        self.assertEqual(len(seen), 3)                        # locked / free and zero / free and non-zero
+
+    def test_fall_effect_and_state34_update(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.world(self.base.copy())
+            racer = rng.choice(RACERS)
+            fx = rng.choice([0x80160000, 0x80160100, racer + 0x300, racer + 0x336 - 4])
+            ram.wr(fx + 4, 4, rng.getrandbits(32) | 1)
+            v = self.check(ram, 0x800ACD10, (racer, fx), lambda g: self.c('mmr_fall_effect14_update')(ctypes.byref(g), racer, fx),
+                           tag="fall_effect14_update")
+            seen.add(("14", v == 17))
+            ram.wr(fx + 4, 4, rng.getrandbits(32) | 1)
+            v = self.check(ram, 0x800ABA98, (racer, fx), lambda g: self.c('mmr_state34_fx_update')(ctypes.byref(g), racer, fx),
+                           tag="state34_fx_update")
+            seen.add(("34", v == 34))
+        self.assertEqual(len(seen), 4)
+
+    def test_state_exits_and_enter(self):
+        rng = self.rng
+        funcs = [(0x800B34C0, 'mmr_state54_exit', "state54_exit"), (0x800B350C, 'mmr_state55_exit', "state55_exit"),
+                 (0x800B24C4, 'mmr_state13_53_exit', "state13_53_exit"), (0x800B2B2C, 'mmr_state33_exit', "state33_exit"),
+                 (0x800B3320, 'mmr_state48_exit', "state48_exit"), (0x800B32AC, 'mmr_state45_exit', "state45_exit")]
+        seen = set()
+        for k in range(3000):
+            ram = self.world(self.base.copy())
+            idx = rng.randrange(0, 4)
+            racer = RACERS[idx]
+            aliased = rng.random() < 0.15
+            if aliased:                                       # the racer record overlaps the table / its own flags
+                ram.wr(0x800682C8 + 4 * idx, 4, 0x800682C8 - 0x31C + 4 * rng.randrange(0, 6))
+            racer = ram.rd(0x800682C8 + 4 * idx, 4)
+            self.racer_flags(ram, racer, 0x31C, bits=(0,))
+            for entry, name, tag in funcs:
+                r = ram.copy()
+                v = self.check(r, entry, (rng.getrandbits(32), idx),
+                               lambda g: self.c(name)(ctypes.byref(g), idx), tag=tag)
+                if not aliased:
+                    seen.add((name, ram.rd(racer + 0x31C, 4) & 1, v == 4096))
+            # StateJustEntered is a0 = the context of the original call, not read from the table
+            ctx = rng.choice([STATE_CTX, 0x80124000])
+            if ctx != STATE_CTX:
+                ram.wr(ctx, 4, (rng.getrandbits(32) & ~(0xFFF << 12)) | (rng.randrange(0, 32) << 12))
+                ram.wr(ctx + 4, 4, 0x80121000)
+                ram.wr(ctx + 12, 4, 0x80122000)
+            else:
+                ram.wr(ctx, 4, (rng.getrandbits(32) & ~(0xFFF << 12)) | (rng.randrange(0, 32) << 12))
+            v = self.check(ram, 0x800B1D94, (ctx, idx), lambda g: self.c('mmr_state37_enter')(ctypes.byref(g), ctx, idx),
+                           tag="state37_enter")
+            seen.add(("enter", v != 0, None))
+        for _, name, _ in funcs:                          # bit 0 clear: no call (v0 != 4096 unless the word says so); set: v0 = 4096
+            self.assertEqual({(bit, called) for n, bit, called in seen if n == name and bit == 1}, {(1, True)})
+            self.assertIn((name, 0, False), seen)
+        self.assertIn(("enter", True, None), seen)
+        self.assertIn(("enter", False, None), seen)
+
+    def test_racer_pause_owner_claim(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.world(self.base.copy())
+            owner = rng.choice([255, 255, 255, 0, 3, rng.getrandbits(8)])
+            ram.wr(0x800BDED4, 1, owner)
+            slot = rng.randrange(0, 4)
+            for r in RACERS:
+                self.racer_flags(ram, r, 0x31C, bits=(10,))
+            ram.wr(RACERS[slot] + 0x336, 2, rng.randrange(0, 24))
+            bit10 = (ram.rd(RACERS[slot] + 0x31C, 4) >> 10) & 1
+            v = self.check(ram, 0x8009DDDC, (slot,), lambda g: self.c('mmr_racer_pause_owner_claim')(ctypes.byref(g), slot),
+                           tag="racer_pause_owner_claim")
+            seen.add("owned" if owner != 255 else "bit 10" if bit10 else "claimed" if v == 1 else "refused")
+            self.assertEqual(v, 255 if owner != 255 else 1 if bit10 else v)
+        self.assertEqual(seen, {"owned", "bit 10", "claimed", "refused"})
+
+    def test_racer_state_predicates(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.world(self.base.copy())
+            racer = rng.choice(RACERS)
+            v = self.check(ram, 0x800A2F20, (racer,), lambda g: self.c('mmr_racer_in_attack_or_respawn_state')(ctypes.byref(g), racer),
+                           tag="racer_in_attack_or_respawn_state")
+            seen.add(("attack", v))
+            for r in RACERS:
+                self.racer_flags(ram, r, 0x31C, bits=(6,))
+            v = self.check(ram, 0x800A2D88, (racer,), lambda g: self.c('mmr_racer_is_racing')(ctypes.byref(g), racer),
+                           tag="racer_is_racing")
+            mode = (ram.rd(0x80065A10, 4) >> 6) & 7
+            seen.add(("racing", v, ram.rd(0x80068A9C, 1) != 0, mode == 3, mode == 0))
+            n = rng.randrange(0, 5)
+            ram.wr(0x80065A10, 4, (ram.rd(0x80065A10, 4) & ~(0xF << 9)) | (n << 9))
+            exclude = rng.choice(RACERS + [0, 0x1234])
+            v = self.check(ram, 0x800A2214, (exclude,), lambda g: self.c('mmr_racers_still_racing')(ctypes.byref(g), exclude),
+                           tag="racers_still_racing")
+            seen.add(("still", v))
+        self.assertTrue({("attack", 0), ("attack", 1)} <= seen)
+        self.assertTrue({("still", i) for i in range(4)} <= seen)
+        racing = {k[1:] for k in seen if k[0] == "racing"}
+        for flag in (0, 1):                                   # mode byte clear, mode 3, mode 0, other: both results
+            self.assertIn((flag, False, False, False), racing)
+            self.assertIn((flag, True, True, False), racing)
+            self.assertIn((flag, True, False, True), racing)
+        self.assertIn((1, True, False, False), racing)
+
+    def test_attack_buttons_read(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.world(self.base.copy())
+            racer = rng.choice(RACERS)
+            for k in range(100):
+                cur = rng.getrandbits(8)
+                ram.wr(0x800763C8 + k, 1, cur)
+                ram.wr(0x80076308 + k, 1, cur if rng.random() < 0.4 else rng.getrandbits(8))
+            ram.wr(racer + 0x336, 2, rng.randrange(0, 4))
+            item = rng.getrandbits(32) & ~(7 << 21)
+            if rng.random() < 0.5:
+                item |= rng.randrange(1, 8) << 21
+            ram.wr(racer + 0x2A0, 4, item)
+            self.racer_flags(ram, racer, 0x320, bits=(11,))
+            oa, ob = rng.choice([(0x80170000, 0x80170004), (racer + 0x336, 0x80170004), (0x80170000, racer + 0x336),
+                                 (racer + 0x2A0, 0x80170008), (0x80170008, racer + 0x320)])
+            ram.wr(oa, 4, rng.getrandbits(32))
+            ram.wr(ob, 4, rng.getrandbits(32))
+            v = self.check(ram, 0x800B7100, (racer, oa, ob), lambda g: self.c('mmr_attack_buttons_read')(ctypes.byref(g), racer, oa, ob),
+                           tag="attack_buttons_read")
+            reads = ((item >> 21) & 7) == 0 or (ram.rd(racer + 0x320, 4) >> 11) & 1
+            seen.add(bool(reads))
+        self.assertEqual(seen, {True, False})
+
+    def floor_tables(self, ram, registered=True):
+        """Floor-grid pattern tables: 4 patterns of 64 bytes for the trigger code (0x80065338) and the
+        material (0x80065340)."""
+        rng = self.rng
+        for table, at in ((0x80065338, 0x80180000), (0x80065340, 0x80181000)):
+            ram.wr(table, 4, at if registered else 0)
+            ram.wr(table + 4, 2, rng.choice([4, 4, 2, 8]))
+            for i in range(8 * 64):
+                ram.wr(at + i, 1, rng.choice([0, 0, rng.getrandbits(8)]))
+
+    def physics_world(self, ram):
+        """A racer whose polygons / cells are random pointers (zero half of the time) to random data."""
+        rng = self.rng
+        self.world(ram)
+        racer = rng.choice(RACERS)
+        for k, off in enumerate((0x1F0, 0x1F4, 0x1FC, 0x210, 0x2E0)):
+            ram.wr(racer + off, 4, rng.choice([0, 0, 0x80190000 + 0x100 * k]) if off != 0x2E0 else rng.choice([0, 0x80198000]))
+        for k in range(8):
+            ram.wr(0x80190000 + 0x100 * k + 0x1E, 2, rng.getrandbits(16) if rng.random() < 0.8 else
+                   rng.choice([0x30, 0x1E, 0xC0, 0xC0 | 0x30, 0x1E | 0x40, 0]))
+        for k in range(16):
+            ram.wr(0x80198000 + k, 1, rng.choice([0, 1, 2, 3, rng.getrandbits(8)]))
+        ram.wr(racer + 0x20C, 1, rng.choice([0, 0, rng.getrandbits(8)]))
+        ram.wr(racer + 0x20D, 1, rng.choice([0, 0, rng.getrandbits(8)]))
+        ram.wr(racer + 0x36A, 1, rng.randrange(0, 64))
+        ram.wr(racer + 0x31C, 4, ram.rd(racer + 0x31C, 4) & ~0x18 | (8 if rng.random() < 0.7 else 0) | (16 if rng.random() < 0.3 else 0))
+        # the flag bits may also be those of the data blocks: leave the rest random
+        return racer
+
+    def test_racer_material_update(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            racer = self.physics_world(ram)
+            self.floor_tables(ram)
+            v = self.check(ram, 0x80093DF0, (racer,), lambda g: self.material_call(g, racer), tag="racer_material_update")
+            seen.add((ram.rd(racer + 0x31C, 4) >> 3 & 1, ram.rd(racer + 0x1F4, 4) != 0, ram.rd(racer + 0x1F0, 4) != 0,
+                      ram.rd(racer + 0x2E0, 4) != 0, ram.rd(racer + 0x210, 4) != 0, ram.rd(racer + 0x1FC, 4) != 0,
+                      ram.rd(racer + 0x20C, 1) != 0, v != 0))
+        self.assertGreater(len(seen), 40)
+        # table not registered: the C declines and writes nothing (the original would hit its break)
+        ram = self.base.copy()
+        racer = self.physics_world(ram)
+        self.floor_tables(ram, registered=False)
+        ram.wr(racer + 0x31C, 4, ram.rd(racer + 0x31C, 4) | 8)
+        ram.wr(racer + 0x1F4, 4, 0)
+        ram.wr(racer + 0x1F0, 4, 0x80190000)
+        ram.wr(racer + 0x2E0, 4, 0x80198000)
+        got = ram.copy()
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_racer_material_update')(ctypes.byref(got.guest()), racer, ctypes.byref(out)), 0)
+        self.assertEqual(got.m == ram.m, True)
+
+    def material_call(self, g, racer):
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_racer_material_update')(ctypes.byref(g), racer, ctypes.byref(out)), 1)
+        return out.value
+
+    def trigger_call(self, g, racer):
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_racer_trigger_code')(ctypes.byref(g), racer, ctypes.byref(out)), 1)
+        return out.value
+
+    def test_racer_trigger_code(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(6000):
+            ram = self.base.copy()
+            racer = self.physics_world(ram)
+            self.floor_tables(ram)
+            ram.wr(0x1E, 2, rng.choice([0x30, 0x1E, 0x31, 0, 0xFFF0]))   # what PolyTrigger(0) reads (address 0x1E)
+            v = self.check(ram, 0x80093C88, (racer,), lambda g: self.trigger_call(g, racer), tag="racer_trigger_code")
+            p = lambda off: ram.rd(racer + off, 4)
+            poly = lambda a: ram.rd(a + 0x1E, 2) & 0x3F
+            if p(0x210) and p(0x1FC) and poly(p(0x1FC)):
+                seen.add("contact")
+            elif p(0x1F4) and poly(p(0x1F4)):
+                seen.add("floor polygon")
+            elif ram.rd(racer + 0x20D, 1):
+                seen.add("volume byte")
+            elif v in (0x30, 0x1E) and p(0x210) and p(0x1FC) == 0:
+                seen.add("contact 48 / 30")                  # PolyTrigger(0) read at address 0x1E
+            elif v:
+                seen.add("cell")
+            else:
+                seen.add("none")
+        self.assertEqual(seen, {"contact", "floor polygon", "volume byte", "cell", "contact 48 / 30", "none"})
+        ram = self.base.copy()
+        racer = self.physics_world(ram)
+        self.floor_tables(ram, registered=False)
+        ram.wr(racer + 0x1F4, 4, 0)
+        ram.wr(racer + 0x210, 4, 0)
+        ram.wr(racer + 0x20D, 1, 0)
+        ram.wr(racer + 0x31C, 4, ram.rd(racer + 0x31C, 4) & ~0x10)
+        ram.wr(racer + 0x1F0, 4, 0x80190000)
+        ram.wr(racer + 0x2E0, 4, 0x80198000)
+        got = ram.copy()
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_racer_trigger_code')(ctypes.byref(got.guest()), racer, ctypes.byref(out)), 0)
+        self.assertEqual(got.m == ram.m, True)
+
+
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class OverrideTable(unittest.TestCase):
+    """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every
+    GAME.BIN guard equals the first four instruction words of the original on the disc."""
+
+    def test_table(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        guards = {m.group(1): tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(2))) for m in
+                  re.finditer(r"g_guard_(\w+)\[4\] = \{([^}]*)\}", src)}
+        table = src[src.index("k_overrides[] = {"):]
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"(\w+)\", ov_\w+, (NULL|g_guard_\w+), (\d+)\}", table)
+        self.assertGreater(len(rows), 60)
+        addrs = [int(a, 16) for a, *_ in rows]
+        self.assertEqual(len(addrs), len(set(addrs)))
+        self.assertFalse(set(addrs) & {0x80042D5C, 0x80042C24, 0x800430E0, 0x80019CC0, 0x8002334C, 0x80038F3C})
+        gb = game_bin()
+        for addr, label, guard, credit in rows:
+            addr = int(addr, 16)
+            self.assertGreater(int(credit), 0, label)
+            if addr >= 0x80084B40:
+                self.assertNotEqual(guard, "NULL", label)
+                i = (addr - 0x80084B40) // 4
+                words = struct.unpack_from("<IIII", gb, 4 * i)
+                self.assertEqual(guards[guard[len("g_guard_"):]], words, label)
+            else:
+                self.assertEqual(guard, "NULL", label)
