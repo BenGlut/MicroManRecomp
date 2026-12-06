@@ -1029,10 +1029,10 @@ pc = 0x80024B78
 name = "AnimPlay"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(animator, anim, force, fps): default anim when out of range, no restart unless force (index flag bit 0: never), resets track/frame/start time (animation.md)"
+note = "(animator, anim, force, fps): default anim when out of range, no restart unless force (index flag bit 0: never), resets track/frame/start time (animation.md); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024948
@@ -1069,10 +1069,10 @@ pc = 0x8002333C
 name = "CameraPresetGet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() -> current preset [0x8006FFAC]"
+note = "() -> current preset [0x8006FFAC]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B497C
@@ -1417,10 +1417,10 @@ pc = 0x8002345C
 name = "CameraPresetTargetGet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out) target position of the current preset (0x800700B0 + 36 * preset)"
+note = "(out) target position of the current preset (0x800700B0 + 36 * preset); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002527C
@@ -2239,7 +2239,7 @@ subsystem = "tween"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(tween, from, to, duration ms, curve, a, b on the stack) s16 tween: from/current +8/+0xA, to +0xC, duration +4, curve type in the top nibble of word +0xC, start time +0 = now (ms clock 0x8004A5A0)"
+note = "(tween, from, to, duration ms; curve, a, b on the stack at sp+16 / +20 / +24) s16 tween: from/current +8/+0xA, to +0xC, duration +4, curve type in the top nibble of word +0xC, start time +0 = now (ms clock 0x8004A5A0)"
 
 [[func]]
 pc = 0x8003AA38
@@ -2446,20 +2446,20 @@ pc = 0x80019D0C
 name = "FixReciprocal"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x) 0x1000000 / x: 1/x in 12-bit fixed point"
+note = "(x) 0x1000000 / x: 1/x in 12-bit fixed point; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80019D94
 name = "ArcSin"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(s) angle (4096 per turn) whose sine is s, s clamped to -4096..4096, from the table 0x80015CBC; negative s gives the negated angle"
+note = "(s) angle (4096 per turn) whose sine is s, s clamped to -4096..4096, from the table 0x80015CBC; negative s gives the negated angle; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80019E00
@@ -2476,10 +2476,10 @@ pc = 0x80019E18
 name = "FixTan"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(angle) sin / cos from the sine table 0x80017CC0 (FixDiv), 0x7FFFFFFF when the cosine is 0"
+note = "(angle) sin / cos from the sine table 0x80017CC0 (FixDiv), 0x7FFFFFFF when the cosine is 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A44C
@@ -2546,10 +2546,10 @@ pc = 0x8005313C
 name = "StateMachineInit"
 segment = "EXE"
 subsystem = "state"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(ctx, slots, state, group) sets the slot count and puts every slot in `state` (current and previous) with `group` in bits 24-29 and the start time; RaceUpdate passes the racer count and the game mode as group"
+note = "(ctx, slots, state, group) sets the slot count and puts every slot in `state` (current and previous) with `group` in bits 24-29 and the start time; RaceUpdate passes the racer count and the game mode as group; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800532A0
@@ -4166,10 +4166,10 @@ pc = 0x80052974
 name = "TextGet"
 segment = "EXE"
 subsystem = "text"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "pointer to text number id of the current language (text table at 0x80010000 is the source)"
+note = "pointer to text number id of the current language (text table at 0x80010000 is the source); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008708C
@@ -4396,10 +4396,10 @@ pc = 0x800B7660
 name = "GhostArm"
 segment = "GAME.BIN"
 subsystem = "ghost"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, ghost racer) arms the buffers at a lap start: index 0, bit 16 of the flags word +4, locomotion (+0x17C & 7) in bits 17-19, character (+0x334) in bits 20-23, kind 3 for the recording (formats/ghost.md)"
+note = "(racer, ghost racer) arms the buffers at a lap start: index 0, bit 16 of the flags word +4, locomotion (+0x17C & 7) in bits 17-19, character (+0x334) in bits 20-23, kind 3 for the recording (formats/ghost.md); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B7FA4
@@ -4826,10 +4826,10 @@ pc = 0x80043DCC
 name = "VibrationPowerBudget"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(port) shared motor power budget 60: small motor costs 10, large motor 20 only above strength 30; -1 when it does not fit (0x80078DC4)"
+note = "(port) shared motor power budget 60: small motor costs 10, large motor 20 only above strength 30; -1 when it does not fit (0x80078DC4); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800447AC
@@ -5596,10 +5596,10 @@ pc = 0x80062390
 name = "MenuItemSetup"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, drawCb, confirmCb, id): on the LAST item sets id (+4 byte), draw callback +24, confirm callback +28"
+note = "(screen, drawCb, confirmCb, id): on the LAST item sets id (+4 byte), draw callback +24, confirm callback +28 (count re-read before each store), then spins count - 1 empty turns; v0 = 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800628C8
@@ -5916,10 +5916,10 @@ pc = 0x8002315C
 name = "CameraPresetSetTargetPos"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(preset, blend_ms, pos s32[3]) writes record +0 +4 +8 and the x y z slot durations; z uses 300 ms for preset 6 when the mode word bits 6-8 are 2 or more and blend is not 0"
+note = "(preset, blend_ms, pos s32[3]) for each axis whose record word (+0 +4 +8) differs from pos, writes the slot duration then the word (pos re-read); z uses 300 ms for preset 6 when the mode word bits 6-8 are 2 or more and blend is 0 (any other blend is used as is); v0 = the new z, or 0x80070000 when z did not change; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002334C
@@ -6056,10 +6056,10 @@ pc = 0x80023498
 name = "CameraPresetScreenOffsetGet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "returns the current preset record's +32/+34 (screen centre x, y) as one word; caller CameraSwingToZone"
+note = "(out) copies the 4 bytes at the current preset record +32/+34 (screen centre x, y) to *out (unaligned lwl / lwr / swl / swr); v0 = the record address 0x800700B0 + 36 * preset, not the data; caller CameraSwingToZone; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800280CC
@@ -10566,20 +10566,20 @@ pc = 0x80093C2C
 name = "RacerEmptyHookA"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra, nop); called by RacerJump 0x80092E54 (skateboard branch)"
+note = "empty function (jr ra, nop); called by RacerJump 0x80092E54 (skateboard branch); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093C80
 name = "RacerEmptyHookB"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra, nop); called by RacerHumanControl 0x80090FE0 when the hop marker bit of the slot is set"
+note = "empty function (jr ra, nop); called by RacerHumanControl 0x80090FE0 when the hop marker bit of the slot is set; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A2D88
@@ -12636,10 +12636,10 @@ pc = 0x80099614
 name = "MotionBlurDraw"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draws the MOTION BLUR cheat effect (cheat 3 of frontend.md): state byte 0x800BDD58 = 1 builds one 40-byte textured quad (code 0x2E) over the screen and moves to 2; state 2 emits a grid of 128 x 128 semi-transparent sprites (code 0x66, texpage 0xE1000200) that copy the display page back over the new frame (0x80099640-0x800997AC, 0x800997B4-0x80099920); state 0 does nothing. What the state-1 quad is for: not decoded (?)"
+note = "draws the MOTION BLUR cheat effect (cheat 3 of frontend.md): state byte 0x800BDD58 = 1 builds one 40-byte textured quad (code 0x2E) over the screen and moves to 2; state 2 emits a grid of 128 x 128 semi-transparent sprites (code 0x66, texpage 0xE1000200) that copy the display page back over the new frame (0x80099640-0x800997AC, 0x800997B4-0x80099920); state 0 does nothing. What the state-1 quad is for: not decoded (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-06 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80099930
@@ -14056,10 +14056,10 @@ pc = 0x8002E0A4
 name = "PlayerButtonsMapped"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(slot, edgeFlag) button word of the pad of a player slot (port byte +0x4A of the 48-byte player record at 0x80065A0C + 48 slot) through PadButtonsAllPorts; for a split pad (record word +0x3C = 1 or 2, PlayerJoin split) the six buttons of one half are remapped through the mask / result tables 0x80065804 or 0x80065810 and 0x800657F8, and the left (scheme 1) or right (scheme 2) stick bytes of 0x80076588 beyond +-93 add the d-pad bits 0x20 / 0x80 / 0x40 / 0x10; otherwise PadStickDirections is ORed in (0x8002E384)"
+note = "(slot, edgeFlag) button word of the pad of a player slot (port byte +0x4A of the 48-byte player record at 0x80065A0C + 48 slot) through PadButtonsAllPorts; for a split pad (record word +0x3C = 1 or 2, PlayerJoin split) the six buttons of one half are remapped through the mask / result tables 0x80065804 or 0x80065810 and 0x800657F8, and the left (scheme 1) or right (scheme 2) stick bytes of 0x80076588 beyond +-93 add the d-pad bits 0x20 / 0x80 / 0x40 / 0x10; otherwise PadStickDirections is ORed in (0x8002E384); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E7E0

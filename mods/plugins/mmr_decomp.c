@@ -49,6 +49,12 @@
  *   0x8003A784 TweenSet16, 0x8003AA38 ColorTweenSet, 0x800341AC TransitionResult, 0x80033C5C PointInTriangle2D,
  *   0x8002D0DC PadButtonsAllPorts, 0x8004667C SoundVoiceSetParam, 0x80044840 VibrationSet, 0x80044864 VibrationStart,
  *   0x8003917C RacerRumbleRaw; GAME.BIN 0x800B3B70 RacerRumble, 0x8009A9EC MotionBlurSet.
+ * Batch 9 (animation, state machine init, split pad buttons, fixed-point math, camera presets, vibration budget, text lookup,
+ *   menu item setup, two empty racer hooks, the motion blur packets, ghost arming):
+ *   EXE 0x80024B78 AnimPlay, 0x8005313C StateMachineInit, 0x8002E0A4 PlayerButtonsMapped, 0x80019E18 FixTan, 0x80019D94 ArcSin,
+ *   0x80019D0C FixReciprocal, 0x8002315C CameraPresetSetTargetPos, 0x8002333C CameraPresetGet, 0x8002345C CameraPresetTargetGet,
+ *   0x80023498 CameraPresetScreenOffsetGet, 0x80043DCC VibrationPowerBudget, 0x80052974 TextGet, 0x80062390 MenuItemSetup;
+ *   GAME.BIN 0x80093C2C RacerEmptyHookA, 0x80093C80 RacerEmptyHookB, 0x80099614 MotionBlurDraw, 0x800B7660 GhostArm.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -688,6 +694,82 @@ static void register_batch8(void)
         g_calls_b8[i] = 0;
 }
 
+/* ---- batch 9: animation, state machine init, pad / math / camera / text helpers, motion blur, ghost arming ---- */
+
+enum {
+    B9_ANIM_PLAY, B9_STATE_MACHINE_INIT, B9_PLAYER_BUTTONS_MAPPED, B9_FIX_TAN, B9_ARC_SIN, B9_FIX_RECIPROCAL,
+    B9_CAMERA_SET_TARGET_POS, B9_CAMERA_PRESET_GET, B9_CAMERA_TARGET_GET, B9_CAMERA_SCREEN_OFFSET_GET,
+    B9_VIBRATION_POWER_BUDGET, B9_TEXT_GET, B9_MENU_ITEM_SETUP, B9_RACER_EMPTY_HOOK_A, B9_RACER_EMPTY_HOOK_B,
+    B9_MOTION_BLUR_DRAW, B9_GHOST_ARM, B9_COUNT
+};
+static uint64_t g_calls_b9[B9_COUNT];
+static const char* const k_b9_names[B9_COUNT] = {
+    "anim_play", "state_machine_init", "player_buttons_mapped", "fix_tan", "arc_sin", "fix_reciprocal",
+    "camera_set_target_pos", "camera_preset_get", "camera_target_get", "camera_screen_offset_get",
+    "vibration_power_budget", "text_get", "menu_item_setup", "racer_empty_hook_a", "racer_empty_hook_b",
+    "motion_blur_draw", "ghost_arm"};
+
+/* the functions that always write v0 */
+#define B9_CALLBACK(fn, id, call)                                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b9[id];                                          \
+        return 1;                                                  \
+    }
+/* the functions that can decline (a clock id of 4 or more, a divide by zero, an `addi` / `sub` overflow): a declined call
+ * writes nothing and lets the original run */
+#define B9_DECLINING_CALLBACK(fn, id, call)                        \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out;                                              \
+        (void)address;                                             \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b9[id];                                          \
+        return 1;                                                  \
+    }
+/* the functions that may leave v0 as the caller had it (the C returns 0 there, 1 when it sets v0); none declines */
+#define B9_V0_CALLBACK(fn, id, call)                               \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        if (call)                                                  \
+            cpu->gpr[2] = out;                                     \
+        ++g_calls_b9[id];                                          \
+        return 1;                                                  \
+    }
+B9_CALLBACK(b9_anim_play, B9_ANIM_PLAY, mmr_anim_play(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B9_DECLINING_CALLBACK(b9_state_machine_init, B9_STATE_MACHINE_INIT,
+                      mmr_state_machine_init(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B9_CALLBACK(b9_player_buttons_mapped, B9_PLAYER_BUTTONS_MAPPED, mmr_player_buttons_mapped(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B9_DECLINING_CALLBACK(b9_fix_tan, B9_FIX_TAN, mmr_fix_tan(&k_guest, cpu->gpr[4], &out))
+B9_DECLINING_CALLBACK(b9_arc_sin, B9_ARC_SIN, mmr_arc_sin(&k_guest, cpu->gpr[4], &out))
+B9_DECLINING_CALLBACK(b9_fix_reciprocal, B9_FIX_RECIPROCAL, mmr_fix_reciprocal(cpu->gpr[4], &out))
+B9_CALLBACK(b9_camera_set_target_pos, B9_CAMERA_SET_TARGET_POS,
+            mmr_camera_preset_set_target_pos(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B9_CALLBACK(b9_camera_preset_get, B9_CAMERA_PRESET_GET, mmr_camera_preset_get(&k_guest))
+B9_CALLBACK(b9_camera_target_get, B9_CAMERA_TARGET_GET, mmr_camera_preset_target_get(&k_guest, cpu->gpr[4]))
+B9_CALLBACK(b9_camera_screen_offset_get, B9_CAMERA_SCREEN_OFFSET_GET, mmr_camera_preset_screen_offset_get(&k_guest, cpu->gpr[4]))
+B9_CALLBACK(b9_vibration_power_budget, B9_VIBRATION_POWER_BUDGET, mmr_vibration_power_budget(&k_guest, cpu->gpr[4]))
+B9_CALLBACK(b9_text_get, B9_TEXT_GET, mmr_text_get(&k_guest, cpu->gpr[4]))
+B9_CALLBACK(b9_menu_item_setup, B9_MENU_ITEM_SETUP,
+            mmr_menu_item_setup(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B9_V0_CALLBACK(b9_racer_empty_hook_a, B9_RACER_EMPTY_HOOK_A, mmr_racer_empty_hook(&k_guest, &out))
+B9_V0_CALLBACK(b9_racer_empty_hook_b, B9_RACER_EMPTY_HOOK_B, mmr_racer_empty_hook(&k_guest, &out))
+B9_CALLBACK(b9_motion_blur_draw, B9_MOTION_BLUR_DRAW, mmr_motion_blur_draw(&k_guest))
+B9_V0_CALLBACK(b9_ghost_arm, B9_GHOST_ARM, mmr_ghost_arm(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+
+static void register_batch9(void)
+{
+    int i;
+    for (i = 0; i < B9_COUNT; ++i)
+        g_calls_b9[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -715,6 +797,7 @@ static void decomp_activate(void)
     register_batch6();
     register_batch7();
     register_batch8();
+    register_batch9();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -767,6 +850,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B8_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b8_names[i],
                                      (unsigned long long)g_calls_b8[i]);
+    }
+    {                                                 /* batch 9 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B9_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b9_names[i],
+                                     (unsigned long long)g_calls_b9[i]);
     }
     return 0;
 }
@@ -911,6 +1001,24 @@ static int ov_b8_racer_rumble_raw(struct CPUState* cpu) { return b8_racer_rumble
 static int ov_b8_racer_rumble(struct CPUState* cpu) { return b8_racer_rumble(cpu, 0u); }
 static int ov_b8_motion_blur_set(struct CPUState* cpu) { return b8_motion_blur_set(cpu, 0u); }
 
+static int ov_b9_anim_play(struct CPUState* cpu) { return b9_anim_play(cpu, 0u); }
+static int ov_b9_state_machine_init(struct CPUState* cpu) { return b9_state_machine_init(cpu, 0u); }
+static int ov_b9_player_buttons_mapped(struct CPUState* cpu) { return b9_player_buttons_mapped(cpu, 0u); }
+static int ov_b9_fix_tan(struct CPUState* cpu) { return b9_fix_tan(cpu, 0u); }
+static int ov_b9_arc_sin(struct CPUState* cpu) { return b9_arc_sin(cpu, 0u); }
+static int ov_b9_fix_reciprocal(struct CPUState* cpu) { return b9_fix_reciprocal(cpu, 0u); }
+static int ov_b9_camera_set_target_pos(struct CPUState* cpu) { return b9_camera_set_target_pos(cpu, 0u); }
+static int ov_b9_camera_preset_get(struct CPUState* cpu) { return b9_camera_preset_get(cpu, 0u); }
+static int ov_b9_camera_target_get(struct CPUState* cpu) { return b9_camera_target_get(cpu, 0u); }
+static int ov_b9_camera_screen_offset_get(struct CPUState* cpu) { return b9_camera_screen_offset_get(cpu, 0u); }
+static int ov_b9_vibration_power_budget(struct CPUState* cpu) { return b9_vibration_power_budget(cpu, 0u); }
+static int ov_b9_text_get(struct CPUState* cpu) { return b9_text_get(cpu, 0u); }
+static int ov_b9_menu_item_setup(struct CPUState* cpu) { return b9_menu_item_setup(cpu, 0u); }
+static int ov_b9_racer_empty_hook_a(struct CPUState* cpu) { return b9_racer_empty_hook_a(cpu, 0u); }
+static int ov_b9_racer_empty_hook_b(struct CPUState* cpu) { return b9_racer_empty_hook_b(cpu, 0u); }
+static int ov_b9_motion_blur_draw(struct CPUState* cpu) { return b9_motion_blur_draw(cpu, 0u); }
+static int ov_b9_ghost_arm(struct CPUState* cpu) { return b9_ghost_arm(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -962,6 +1070,10 @@ static const uint32_t g_guard_b7_racer_control_state_low[4] = {0x27BDFFE0u, 0xAF
 static const uint32_t g_guard_b7_pause_flag_get[4] = {0x3C02800Cu, 0x9042DED6u, 0x03E00008u, 0x00000000u};
 static const uint32_t g_guard_b8_racer_rumble[4] = {0x27BDFFE8u, 0x00803821u, 0x10E00025u, 0xAFBF0010u};
 static const uint32_t g_guard_b8_motion_blur_set[4] = {0x308400FFu, 0x10800007u, 0x3C03800Cu, 0x8C62DD58u};
+static const uint32_t g_guard_b9_racer_empty_hook_a[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE8u, 0xAFB00010u};
+static const uint32_t g_guard_b9_racer_empty_hook_b[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE0u, 0xAFB10014u};
+static const uint32_t g_guard_b9_motion_blur_draw[4] = {0x27BDFFF8u, 0x3C0A800Cu, 0x8D43DD58u, 0x24020001u};
+static const uint32_t g_guard_b9_ghost_arm[4] = {0x10A00019u, 0x00804021u, 0x3C02800Cu, 0x8C44F9B4u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -1103,13 +1215,44 @@ static const MmrOverride k_overrides[] = {
     {0x80044864u, "b8_vibration_start", ov_b8_vibration_start, NULL, 129},
     {0x8003917Cu, "b8_racer_rumble_raw", ov_b8_racer_rumble_raw, NULL, 49},
     {0x800B3B70u, "b8_racer_rumble", ov_b8_racer_rumble, g_guard_b8_racer_rumble, 43},
-    {0x8009A9ECu, "b8_motion_blur_set", ov_b8_motion_blur_set, g_guard_b8_motion_blur_set, 8}
+    {0x8009A9ECu, "b8_motion_blur_set", ov_b8_motion_blur_set, g_guard_b8_motion_blur_set, 8},
+    /* batch 9: credit = mean number of instructions the original executes (callees and delay slots included) over the
+     * test cases of tools/tests/test_decomp.py DecompBatch9, rounded (a lower bound of the cycle cost) */
+    {0x80024B78u, "b9_anim_play", ov_b9_anim_play, NULL, 65},
+    {0x8005313Cu, "b9_state_machine_init", ov_b9_state_machine_init, NULL, 227},
+    {0x8002E0A4u, "b9_player_buttons_mapped", ov_b9_player_buttons_mapped, NULL, 143},
+    {0x80019E18u, "b9_fix_tan", ov_b9_fix_tan, NULL, 25},
+    {0x80019D94u, "b9_arc_sin", ov_b9_arc_sin, NULL, 15},
+    {0x80019D0Cu, "b9_fix_reciprocal", ov_b9_fix_reciprocal, NULL, 5},
+    {0x8002315Cu, "b9_camera_set_target_pos", ov_b9_camera_set_target_pos, NULL, 41},
+    {0x8002333Cu, "b9_camera_preset_get", ov_b9_camera_preset_get, NULL, 4},
+    {0x8002345Cu, "b9_camera_target_get", ov_b9_camera_target_get, NULL, 15},
+    {0x80023498u, "b9_camera_screen_offset_get", ov_b9_camera_screen_offset_get, NULL, 15},
+    {0x80043DCCu, "b9_vibration_power_budget", ov_b9_vibration_power_budget, NULL, 36},
+    {0x80052974u, "b9_text_get", ov_b9_text_get, NULL, 15},
+    {0x80062390u, "b9_menu_item_setup", ov_b9_menu_item_setup, NULL, 76},
+    {0x80093C2Cu, "b9_racer_empty_hook_a", ov_b9_racer_empty_hook_a, g_guard_b9_racer_empty_hook_a, 2},
+    {0x80093C80u, "b9_racer_empty_hook_b", ov_b9_racer_empty_hook_b, g_guard_b9_racer_empty_hook_b, 2},
+    {0x80099614u, "b9_motion_blur_draw", ov_b9_motion_blur_draw, g_guard_b9_motion_blur_draw, 72},
+    {0x800B7660u, "b9_ghost_arm", ov_b9_ghost_arm, g_guard_b9_ghost_arm, 37}
 };
 
+/* The runtime arms a package's overrides all or nothing: one row past the table's capacity
+ * stops the package (and the game) at activation. The official framework pin holds 128
+ * (FO_MAX_OVERRIDES, func_override.h); the growable table (psxrecomp PR 1084) holds 4096.
+ * Register only what the framework this plugin is built against can hold: the rows past it
+ * (the newest batches) are skipped and those functions run their original instructions. */
 static void register_overrides(void)
 {
     char id[64];
-    for (size_t i = 0; i < sizeof k_overrides / sizeof k_overrides[0]; i++) {
+    size_t n = sizeof k_overrides / sizeof k_overrides[0];
+    if (n > (size_t)FO_MAX_OVERRIDES) {
+        fprintf(stderr, "mmr.decomp: the framework holds %d function overrides; %zu of %zu registered, "
+                "the newest %zu run as original code\n", FO_MAX_OVERRIDES, (size_t)FO_MAX_OVERRIDES, n,
+                n - (size_t)FO_MAX_OVERRIDES);
+        n = (size_t)FO_MAX_OVERRIDES;
+    }
+    for (size_t i = 0; i < n; i++) {
         const MmrOverride* o = &k_overrides[i];
         snprintf(id, sizeof id, "mmr.decomp.floor:%s", o->label);
         psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? 4 : 0, o->credit);

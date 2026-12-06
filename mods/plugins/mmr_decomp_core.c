@@ -2169,3 +2169,514 @@ uint32_t mmr_motion_blur_set(const MmrGuest* g, uint32_t on)
         g->write_word(MMR_BLUR_STATE, 1u);
     return 1u;
 }
+
+/* ---- Batch 9: animation, state machine init, split pad buttons, fixed-point math, camera presets, vibration power budget,
+ * text lookup, menu item setup, two empty racer hooks, the motion blur packets, ghost arming. ---- */
+
+#define MMR_ARCSIN_TABLE    0x80015CBCu  /* u16, 4097 entries: angle (4096 per turn) of a sine 0..4096 */
+#define MMR_SPLIT_MASKS_1   0x80065804u  /* 6 u16: button masks of the left half of a split pad */
+#define MMR_SPLIT_MASKS_2   0x80065810u  /* 6 u16: button masks of the right half */
+#define MMR_SPLIT_RESULTS   0x800657F8u  /* 6 u16: the button each mask turns into */
+#define MMR_CAMERA_PRESET   0x8006FFACu  /* word: current camera preset */
+#define MMR_CAMERA_TARGETS  0x800700B0u  /* 36-byte preset records: target position +0 +4 +8, screen centre +32 */
+#define MMR_CAMERA_BLENDS   0x80070000u  /* word +0 / +0x1C / +0x38: blend time of the x / y / z target */
+#define MMR_POWER_USED      0x80078DC4u  /* u16: vibration power budget in use (limit 60) */
+#define MMR_TEXT_COUNT      0x800698D6u  /* u16: texts per language */
+#define MMR_TEXT_LANGUAGE   0x800698D4u  /* byte: language */
+#define MMR_TEXT_TABLE      0x800698D0u  /* pointer: text pointers, language-major */
+#define MMR_TEXT_MISSING    0x80064570u  /* what TextGet returns for an id out of range */
+#define MMR_BLUR_ENV        0x800BDDB4u  /* GAME.BIN: pointer to the display environment record */
+#define MMR_PACKET_PTR      0x80068AFCu  /* word: next free packet of the pool */
+#define MMR_PACKET_COUNT    0x80068B00u  /* word: packets allocated */
+#define MMR_DRAW_CTX        0x8007924Cu  /* draw context: +4 buffer record, +8 pool limit, +0xC / +0xE width / height (s16) */
+#define MMR_GHOST_REC       0x800BF9B0u  /* GAME.BIN: pointer to the recording buffer A; +4 = 0x800BF9B4 holds the ghost buffer B */
+
+/* EXE 0x80024B78 AnimPlay(anim, index, force, fps): returns 1 when the animation (re)starts, else 0. anim +8 = animation set,
+ * set +0x208 bit 1 = the set has tracks (else only the "playing" flag u16 +0x38 bit 5 is cleared); an index at or past the
+ * count [set+0x20C], or whose entry (table [set], 4 bytes per animation) has a zero byte at +2, becomes the default [anim+0x44].
+ * The same animation without force only refreshes the speed bits (18-24 of +0x38); an animation whose flag byte +3 bit 0
+ * is set is not left unless forced. A start sets the speed and the playing flag, zeroes +0x4A / +0x4E / +0x4C, stamps +0x54 / +0x58
+ * with ClockNow(1), +0x40 = old +0x44, +0x3C = index, and loads the first frame data (+0x48, +0x50, +0x52 from the track tables). */
+uint32_t mmr_anim_play(const MmrGuest* g, uint32_t anim, uint32_t index, uint32_t force, uint32_t fps)
+{
+    uint32_t set = g->read_word(anim + 8u), tab, cur, w, now = 0u, old, frame, a0, v;
+    if ((g->read_word(set + 0x208u) & 2u) == 0u) {
+        g->write_half(anim + 0x38u, (uint16_t)(g->read_half(anim + 0x38u) & 0xFFDFu));
+        return 0u;
+    }
+    if (!(index < g->read_word(set + 0x20Cu)))
+        index = g->read_word(anim + 0x44u);
+    tab = g->read_word(set);
+    if (g->read_byte(tab + (index << 2) + 2u) == 0u)
+        index = g->read_word(anim + 0x44u);
+    cur = g->read_word(anim + 0x3Cu);
+    if (cur == index && (force & 0xFFu) == 0u) {
+        w = g->read_word(anim + 0x38u);
+        g->write_word(anim + 0x38u, (w & 0xFE03FFFFu) | ((fps & 0x7Fu) << 18));
+        return 0u;
+    }
+    if ((g->read_byte(tab + (cur << 2) + 3u) & 1u) != 0u && (force & 0xFFu) == 0u)
+        return 0u;
+    w = g->read_word(anim + 0x38u);
+    g->write_word(anim + 0x38u, (w & 0xFE03FFFFu) | ((fps & 0x7Fu) << 18));
+    v = g->read_half(anim + 0x38u);
+    g->write_half(anim + 0x4Au, 0u);
+    g->write_half(anim + 0x4Eu, 0u);
+    g->write_half(anim + 0x38u, (uint16_t)(v | 0x20u));
+    (void)mmr_clock_now(g, 1u, &now);
+    old = g->read_word(anim + 0x44u);
+    g->write_word(anim + 0x54u, now);
+    g->write_word(anim + 0x58u, now);
+    g->write_word(anim + 0x3Cu, index);
+    g->write_word(anim + 0x40u, old);
+    set = g->read_word(anim + 8u);
+    g->write_half(anim + 0x4Cu, 0u);
+    tab = g->read_word(set);
+    a0 = g->read_half(anim + 0x4Au);
+    v = g->read_half(tab + (index << 2));
+    set = g->read_word(anim + 8u);
+    g->write_half(anim + 0x48u, (uint16_t)v);
+    tab = g->read_word(set);
+    v = (uint32_t)(int32_t)(int8_t)g->read_byte(tab + (index << 2) + 2u);
+    frame = g->read_half(anim + 0x48u) + a0;
+    g->write_half(anim + 0x50u, (uint16_t)v);
+    set = g->read_word(anim + 8u);
+    v = (uint32_t)(int32_t)(int8_t)g->read_byte(g->read_word(set + 4u) + frame * 12u + 0xAu);
+    g->write_half(anim + 0x52u, (uint16_t)v);
+    return 1u;
+}
+
+/* EXE 0x8005313C StateMachineInit(ctx, slots, state, group): ctx word +0 bits 0-11 = slots; each of the 12-byte slot entries
+ * (pointer ctx+4) gets state in bits 0-6 and 7-13 (current and previous), group in bits 24-29, bit 31 set, bit 30 = "the state
+ * has no duration" (u16 0xFFFF in the 16-byte state records at [ctx+0xC], read at 16 * state), +4 = ClockNow(clock id = byte
+ * ctx+3 & 15), +8 = +4 plus the state's duration unless bit 30. v0 = the new ctx word when slots <= 0, else 0.
+ * Returns 0 (decline, nothing written) when the clock id is 4 or more (the original hits the `break` in ClockNow), and when the
+ * entries overlap byte ctx+3 (then the id could change during the loop; the game never lays them out so). */
+int mmr_state_machine_init(const MmrGuest* g, uint32_t ctx, uint32_t slots, uint32_t state, uint32_t group, uint32_t* v0)
+{
+    uint32_t w = g->read_word(ctx), ent = g->read_word(ctx + 4u), s4, s7, s6, i, now = 0u, a0, tab;
+    w = (w & 0xFFFFF000u) | (slots & 0xFFFu);
+    if ((int32_t)slots <= 0) {
+        g->write_word(ctx, w);
+        *v0 = w;
+        return 1;
+    }
+    if ((g->read_byte(ctx + 3u) & 0xFu) >= 4u)
+        return 0;
+    if ((uint64_t)(uint32_t)(ctx + 3u - ent) < 12ull * (uint64_t)slots)
+        return 0;
+    g->write_word(ctx, w);
+    s4 = state & 0x7Fu;
+    s7 = s4 << 7;
+    s6 = (group & 0x3Fu) << 24;
+    for (i = 0u; (int32_t)i < (int32_t)slots; ++i, ent += 12u) {
+        a0 = g->read_word(ent);
+        a0 = ((((a0 & 0xFF1FFFFFu & 0xFFFFFF80u) | s4) & 0xFFFFC07Fu) | s7) & 0xC0FFFFFFu;
+        g->write_word(ent, a0 | s6);
+        (void)mmr_clock_now(g, g->read_byte(ctx + 3u) & 0xFu, &now);
+        g->write_word(ent + 4u, now);
+        a0 = g->read_word(ent);
+        tab = g->read_word(ctx + 0xCu);
+        a0 = (a0 & 0xBFFFFFFFu) | ((g->read_half(tab + ((a0 >> 3) & 0x7F0u)) == 0xFFFFu ? 1u : 0u) << 30);
+        a0 |= 0x80000000u;
+        g->write_word(ent, a0);
+        if (((a0 >> 30) & 1u) == 0u) {
+            tab = g->read_word(ctx + 0xCu);
+            g->write_word(ent + 8u, g->read_word(ent + 4u) + g->read_half(tab + ((a0 >> 3) & 0x7F0u)));
+        }
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* EXE 0x8002E0A4 PlayerButtonsMapped(slot, edge): buttons of a player slot's pad (port = signed byte +0x4A of the 48-byte player
+ * record, slot taken as s16): s0 = PadButtonsAllPorts(port, edge & 0xFF) & 0xFFFF. Player record word +0x3C = 1 or 2 (a split
+ * pad, left or right half): each of the six masks (0x80065804 or 0x80065810) hit by s0 adds its result button (0x800657F8), and
+ * the stick bytes of the half (x at +0 / +2: >= 93 gives 0x20, < -92 gives 0x80; y at +1 / +3: >= 93 gives 0x40, < -92 gives
+ * 0x10) add d-pad bits that are NOT already in the decoded directions of the port (0x800765B8, applied whatever the edge flag).
+ * Any other value of +0x3C: s0, ORed with PadStickDirections(port, edge & 0xFF) when the port record type is 1. Nothing is
+ * written. The `+0x3C` word is the pad lock of the batch-8 rumble gates. */
+uint32_t mmr_player_buttons_mapped(const MmrGuest* g, uint32_t slot, uint32_t edge)
+{
+    uint32_t rec = MMR_PLAYER_RECORDS + sext16(slot) * 48u, e = edge & 0xFFu;
+    uint32_t port = (uint32_t)(int32_t)(int8_t)g->read_byte(rec + 0x4Au);
+    uint32_t s0 = mmr_pad_buttons_all_ports(g, port, e) & 0xFFFFu;
+    uint32_t split = g->read_word(rec + 0x3Cu), a3 = 0u, a2, i, mask, off, x, y;
+    if (split == 1u || split == 2u) {
+        mask = split == 1u ? MMR_SPLIT_MASKS_1 : MMR_SPLIT_MASKS_2;
+        for (i = 0u; i < 6u; ++i)
+            if ((s0 & g->read_half(mask + 2u * i)) != 0u)
+                a3 |= g->read_half(MMR_SPLIT_RESULTS + 2u * i);
+        off = split == 1u ? 0u : 2u;
+        x = (uint32_t)(int32_t)(int8_t)g->read_byte(MMR_PAD_STICKS + ((port & 0xFFFFu) << 2) + off);
+        a2 = (int32_t)x >= 93 ? 0x20u : ((int32_t)x < -92 ? 0x80u : 0u);
+        y = (uint32_t)(int32_t)(int8_t)g->read_byte(MMR_PAD_STICKS + ((port & 0xFFFFu) << 2) + off + 1u);
+        a2 |= (int32_t)y >= 93 ? 0x40u : ((int32_t)y < -92 ? 0x10u : 0u);
+        a3 |= (a2 & 0xFFFFu) & ~(uint32_t)g->read_half(MMR_PAD_STICK_DIRS + (port << 1));
+        return a3;
+    }
+    if (g->read_half(MMR_PAD_PORT_RECORDS + (port << 2) + 2u) == 1u)
+        s0 |= mmr_pad_stick_directions(g, port, e) & 0xFFFFu;
+    return s0;
+}
+
+/* EXE 0x80019E18 FixTan(angle): sin / cos from the 4096-per-turn table (cos index = angle + 1024), as the FixDiv of the two
+ * (tail jump into FixDiv, its result returned); 0x7FFFFFFF when the cosine is 0. Declines angle >= 0x7FFFFC00 up to 0x7FFFFFFF:
+ * the original's `addi` overflows there (an exception on hardware). */
+int mmr_fix_tan(const MmrGuest* g, uint32_t angle, uint32_t* out)
+{
+    uint32_t s, c;
+    if (angle >= 0x7FFFFC00u && angle <= 0x7FFFFFFFu)
+        return 0;
+    c = sext16(g->read_half(MMR_SIN_TABLE + (((angle + 1024u) & 0xFFFu) << 1)));
+    s = sext16(g->read_half(MMR_SIN_TABLE + ((angle & 0xFFFu) << 1)));
+    if (c == 0u) {
+        *out = 0x7FFFFFFFu;
+        return 1;
+    }
+    return mmr_fix_div(s, c, out);
+}
+
+/* EXE 0x80019D94 ArcSin(s): angle whose sine is s: the table 0x80015CBC (u16, index = |s| clamped to 4096); a negative s gives
+ * (-table value) & 0xFFF. Declines s = 0x80000000: the original's `sub t0,zero,t0` overflows (an exception on hardware). */
+int mmr_arc_sin(const MmrGuest* g, uint32_t s, uint32_t* out)
+{
+    uint32_t t = s, v;
+    if (s == 0x80000000u)
+        return 0;
+    if ((int32_t)s < 0)
+        t = 0u - s;
+    if ((int32_t)(t - 4096u) > 0)
+        t = 4096u;
+    v = g->read_half(MMR_ARCSIN_TABLE + (t << 1));
+    *out = (int32_t)s < 0 ? (0u - v) & 0xFFFu : v;
+    return 1;
+}
+
+/* EXE 0x80019D0C FixReciprocal(x): 0x01000000 / x (signed divide, truncated). Declines x = 0 (hardware divide by zero). */
+int mmr_fix_reciprocal(uint32_t x, uint32_t* out)
+{
+    if (x == 0u)
+        return 0;
+    *out = (uint32_t)((int32_t)0x01000000 / (int32_t)x);
+    return 1;
+}
+
+/* EXE 0x8002315C CameraPresetSetTargetPos(preset, blend, pos): record 0x800700B0 + 36 preset. For x, y, z in turn: when the record
+ * word differs from the s32 of `pos`, the blend time word (0x80070000 + 0 / 0x1C / 0x38) is stored, then the record word
+ * (pos re-read after that store). The z blend is 300 instead of `blend` when blend is 0, preset is 6 and the mode (state word +4 bits 6-8)
+ * is 2 or more (the symbol note says "blend not 0": the delay slots make it the other way round). v0 = the new z word when z
+ * changed, else 0x80070000. */
+uint32_t mmr_camera_preset_set_target_pos(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t pos)
+{
+    uint32_t rec = MMR_CAMERA_TARGETS + preset * 36u, zblend = blend, v;
+    if (((g->read_word(MMR_STATE_BASE + 4u) >> 6) & 7u) >= 2u && preset == 6u && blend == 0u)
+        zblend = 300u;
+    if (g->read_word(rec) != g->read_word(pos)) {
+        g->write_word(MMR_CAMERA_BLENDS, blend);
+        g->write_word(rec, g->read_word(pos));
+    }
+    if (g->read_word(rec + 4u) != g->read_word(pos + 4u)) {
+        g->write_word(MMR_CAMERA_BLENDS + 0x1Cu, blend);
+        g->write_word(rec + 4u, g->read_word(pos + 4u));
+    }
+    if (g->read_word(rec + 8u) != g->read_word(pos + 8u)) {
+        g->write_word(MMR_CAMERA_BLENDS + 0x38u, zblend);
+        v = g->read_word(pos + 8u);
+        g->write_word(rec + 8u, v);
+        return v;
+    }
+    return MMR_CAMERA_BLENDS;
+}
+
+/* EXE 0x8002333C CameraPresetGet(): the current preset word. */
+uint32_t mmr_camera_preset_get(const MmrGuest* g)
+{
+    return g->read_word(MMR_CAMERA_PRESET);
+}
+
+/* EXE 0x8002345C CameraPresetTargetGet(out): the three words of the current preset's target position copied to out (all read
+ * first); v0 = the record address. */
+uint32_t mmr_camera_preset_target_get(const MmrGuest* g, uint32_t out)
+{
+    uint32_t rec = MMR_CAMERA_TARGETS + g->read_word(MMR_CAMERA_PRESET) * 36u, a, b, c;
+    a = g->read_word(rec);
+    b = g->read_word(rec + 4u);
+    c = g->read_word(rec + 8u);
+    g->write_word(out, a);
+    g->write_word(out + 4u, b);
+    g->write_word(out + 8u, c);
+    return rec;
+}
+
+/* EXE 0x80023498 CameraPresetScreenOffsetGet(out): the four bytes at +32 of the current preset record (the screen centre x, y
+ * halfwords; unaligned lwl / lwr) copied to out (unaligned swl / swr; no return value: v0 is the record address, not the data;
+ * the symbol note says it returns the pair). */
+uint32_t mmr_camera_preset_screen_offset_get(const MmrGuest* g, uint32_t out)
+{
+    uint32_t rec = MMR_CAMERA_TARGETS + g->read_word(MMR_CAMERA_PRESET) * 36u, i, b[4];
+    for (i = 0u; i < 4u; ++i)
+        b[i] = g->read_byte(rec + 32u + i);
+    for (i = 0u; i < 4u; ++i)
+        g->write_byte(out + i, (uint8_t)b[i]);
+    return rec;
+}
+
+/* EXE 0x80043DCC VibrationPowerBudget(port): the shared motor power (u16 0x80078DC4, limit 60) for the port record
+ * 0x80078DE8 + 16 s16 port. Small motor (flag bit 0 of u16 +4; strength byte +0): off and strength != 0 and used + 10 < 61:
+ * used += 10, flag set; off otherwise: -1; on and strength 0: used -= 10, flag cleared. Large motor (bit 1; strength byte +1):
+ * off and used + 20 < 61 and strength >= 31: used += 20, flag set; off otherwise -1; on and strength < 30: used -= 20, flag
+ * cleared. Returns 0, or -1 when a motor that is asked for does not fit. */
+uint32_t mmr_vibration_power_budget(const MmrGuest* g, uint32_t port)
+{
+    uint32_t rec = MMR_PORT_RECORDS + (uint32_t)((int32_t)(port << 16) >> 12), used, v, fail = 0u;
+    if ((g->read_half(rec + 4u) & 1u) == 0u) {
+        used = g->read_half(MMR_POWER_USED) + 10u;
+        if ((int32_t)used < 61 && g->read_byte(rec) != 0u) {
+            v = g->read_half(rec + 4u);
+            g->write_half(MMR_POWER_USED, (uint16_t)used);
+            g->write_half(rec + 4u, (uint16_t)(v | 1u));
+        } else {
+            fail = 0xFFFFFFFFu;
+        }
+    } else if (g->read_byte(rec) == 0u) {
+        used = g->read_half(MMR_POWER_USED);
+        v = g->read_half(rec + 4u);
+        g->write_half(MMR_POWER_USED, (uint16_t)(used - 10u));
+        g->write_half(rec + 4u, (uint16_t)(v & 0xFFFEu));
+    }
+    if ((g->read_half(rec + 4u) & 2u) == 0u) {
+        used = g->read_half(MMR_POWER_USED) + 20u;
+        if ((int32_t)used < 61 && g->read_byte(rec + 1u) >= 31u) {
+            v = g->read_half(rec + 4u);
+            g->write_half(MMR_POWER_USED, (uint16_t)used);
+            g->write_half(rec + 4u, (uint16_t)(v | 2u));
+        } else {
+            fail = 0xFFFFFFFFu;
+        }
+    } else if (g->read_byte(rec + 1u) < 30u) {
+        used = g->read_half(MMR_POWER_USED);
+        v = g->read_half(rec + 4u);
+        g->write_half(MMR_POWER_USED, (uint16_t)(used - 20u));
+        g->write_half(rec + 4u, (uint16_t)(v & 0xFFFDu));
+    }
+    return fail;
+}
+
+/* EXE 0x80052974 TextGet(id): pointer to text `id` of the current language: table 0x800698D0, index = language byte * count
+ * (u16 0x800698D6) + id, 4 bytes each. A signed id at or above the count gives the constant 0x80064570 (a negative id is "in
+ * range" and reads before the language's block, as the original does). */
+uint32_t mmr_text_get(const MmrGuest* g, uint32_t id)
+{
+    uint32_t count = g->read_half(MMR_TEXT_COUNT), lang;
+    if (!((int32_t)id < (int32_t)count))
+        return MMR_TEXT_MISSING;
+    lang = g->read_byte(MMR_TEXT_LANGUAGE);
+    return g->read_word(g->read_word(MMR_TEXT_TABLE) + ((lang * count + id) << 2));
+}
+
+/* EXE 0x80062390 MenuItemSetup(screen, drawCb, confirmCb, id): the item count is bits 20-25 of [screen+8]; when it is above 0
+ * the last item (screen + 32 (count - 1)) gets the id byte +0x54, the draw callback +0x68 and the confirm callback +0x6C (the
+ * count is re-read before each store). Then the original spins in an empty `for` loop (count - 1 turns, no effect). v0 = count - 1
+ * when that is 0 or less (0, or -1 for an empty menu), else 0. */
+uint32_t mmr_menu_item_setup(const MmrGuest* g, uint32_t screen, uint32_t draw, uint32_t confirm, uint32_t id)
+{
+    uint32_t n = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    if ((int32_t)n > 0) {
+        g->write_byte(screen + ((n - 1u) << 5) + 0x54u, (uint8_t)id);
+        n = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+        g->write_word(screen + ((n - 1u) << 5) + 0x68u, draw);
+        n = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+        g->write_word(screen + ((n - 1u) << 5) + 0x6Cu, confirm);
+    }
+    n = ((g->read_word(screen + 8u) >> 20) & 0x3Fu) - 1u;
+    return (int32_t)n <= 0 ? n : 0u;
+}
+
+/* GAME.BIN 0x80093C2C RacerEmptyHookA and 0x80093C80 RacerEmptyHookB: `jr ra ; nop`, nothing is written, v0 stays as the caller
+ * had it (returns 0 = "untouched"). */
+int mmr_racer_empty_hook(const MmrGuest* g, uint32_t* v0)
+{
+    (void)g;
+    (void)v0;
+    return 0;
+}
+
+/* GAME.BIN 0x800B7660 GhostArm(racer, ghost): ghost != 0: buffer B (pointer 0x800BF9B4): kind (byte +7 & 15) 2 or 3: when the
+ * sample count u16 +2 is not 0, index u16 +0 = 0 and flag word +4 gets bit 16; kind other: both halves +0 / +2 cleared, flag
+ * bit 16 cleared. racer != 0: buffer A (pointer 0x800BF9B0): the character (byte racer+0x334 & 15) goes in flag bits 20-23, index
+ * +0 = 0, the locomotion (word racer+0x17C & 7, read after the first store) in bits 17-19, then bit 16 set, bits 24-27 = 3.
+ * Returns 1 with *v0 = the last value the MIPS leaves in v0 (the last flag word written, or 0 on the "count is 0" path), 0
+ * (v0 untouched) when both pointers are 0. */
+int mmr_ghost_arm(const MmrGuest* g, uint32_t racer, uint32_t ghost, uint32_t* v0)
+{
+    uint32_t buf, flags, kind, w;
+    int wrote = 0;
+    if (ghost != 0u) {
+        buf = g->read_word(MMR_GHOST_REC + 4u);
+        kind = g->read_byte(buf + 7u) & 0xFu;
+        if (kind - 2u < 2u) {
+            w = g->read_half(buf + 2u);
+            if (w == 0u) {
+                *v0 = 0u;
+            } else {
+                flags = g->read_word(buf + 4u);
+                g->write_half(buf, 0u);
+                *v0 = flags | 0x10000u;
+                g->write_word(buf + 4u, *v0);
+            }
+        } else {
+            flags = g->read_word(buf + 4u);
+            g->write_half(buf + 2u, 0u);
+            g->write_half(buf, 0u);
+            *v0 = flags & 0xFFFEFFFFu;
+            g->write_word(buf + 4u, *v0);
+        }
+        wrote = 1;
+    }
+    if (racer != 0u) {
+        buf = g->read_word(MMR_GHOST_REC);
+        w = (g->read_byte(racer + 0x334u) & 0xFu) << 20;
+        flags = g->read_word(buf + 4u);
+        flags = (flags & 0xFF0FFFFFu) | w;
+        g->write_word(buf + 4u, flags);
+        w = (g->read_word(racer + 0x17Cu) & 7u) << 17;
+        flags &= 0xFFF1FFFFu;
+        g->write_half(buf, 0u);
+        flags |= w;
+        g->write_word(buf + 4u, flags);
+        *v0 = ((flags | 0x10000u) & 0xF0FFFFFFu) | 0x03000000u;
+        g->write_word(buf + 4u, *v0);
+        wrote = 1;
+    }
+    return wrote;
+}
+
+/* Packet pool of MotionBlurDraw: takes `size` bytes at [0x80068AFC]; the pointer moves on and the count is raised whether or not
+ * the packet fits (limit = [draw context +8], unsigned); returns the packet, 0 when it does not fit. */
+static uint32_t blur_alloc(const MmrGuest* g, uint32_t size)
+{
+    uint32_t cur = g->read_word(MMR_PACKET_PTR), next = cur + size, limit = g->read_word(MMR_DRAW_CTX + 8u), n;
+    n = g->read_word(MMR_PACKET_COUNT);
+    g->write_word(MMR_PACKET_PTR, next);
+    g->write_word(MMR_PACKET_COUNT, n + 1u);
+    return limit < next ? 0u : cur;
+}
+
+/* Links packet `pkt` at the head of ordering table entry 0xA4 of the buffer record [draw context +4]: the packet's tag keeps its
+ * size byte and takes the old head address (24 bits), the head takes the packet address. */
+static void blur_link(const MmrGuest* g, uint32_t pkt)
+{
+    uint32_t buf = g->read_word(MMR_DRAW_CTX + 4u), tag = g->read_word(pkt), head = g->read_word(buf + 0xA4u);
+    g->write_word(pkt, (tag & 0xFF000000u) | (head & 0x00FFFFFFu));
+    buf = g->read_word(MMR_DRAW_CTX + 4u);
+    head = g->read_word(buf + 0xA4u);
+    g->write_word(buf + 0xA4u, (head & 0xFF000000u) | (pkt & 0x00FFFFFFu));
+}
+
+/* GAME.BIN 0x80099614 MotionBlurDraw(): the blur state word 0x800BDD58 (see MotionBlurSet). State 1: one 40-byte textured quad
+ * (code 0x2E, 9 words, colour = display offset + 32) covering [buffer +0x60 / +0x62] (u16 pair), texture window from the display
+ * environment [0x800BDDB4] (+0xC / +0xE / +0x16), linked into the ordering table; the state becomes 2 (word re-read + 1).
+ * State 2: a grid of 128 x 128 semi-transparent sprites (code 0x66, 28-byte packets with a texpage word 0xE1000200 | page bits
+ * from the buffer position +0x5C / +0x5E), x from 0 to the width u16... s16 +0xC, y to s16 +0xE of the draw context 0x8007924C,
+ * each linked into the ordering table. A packet that does not fit in the pool is skipped, the pool pointer moving on anyway.
+ * Other states: nothing. v0: 0x80080000 for other states, the new state word for state 1, 0 after the grid (or the s16 height
+ * when it is 0 or less). */
+uint32_t mmr_motion_blur_draw(const MmrGuest* g)
+{
+    uint32_t state = g->read_word(MMR_BLUR_STATE), env, buf, a1, a3, pkt, v, v1, x, y, w, h, tpage, ty;
+    if (state == 1u) {
+        env = g->read_word(MMR_BLUR_ENV);
+        a1 = g->read_byte(env + 0x18u) + 32u;
+        a3 = g->read_byte(env + 0x19u) + 32u;
+        pkt = blur_alloc(g, 40u);
+        if (pkt != 0u) {
+            g->write_byte(pkt + 3u, 9u);
+            g->write_byte(pkt + 7u, 0x2Eu);
+            g->write_byte(pkt + 4u, 0u);
+            g->write_byte(pkt + 5u, 0u);
+            g->write_byte(pkt + 6u, 0u);
+            g->write_half(pkt + 8u, 0u);
+            g->write_half(pkt + 0xAu, 0u);
+            buf = g->read_word(MMR_DRAW_CTX + 4u);
+            v = g->read_half(buf + 0x60u);
+            g->write_half(pkt + 0x12u, 0u);
+            g->write_half(pkt + 0x18u, 0u);
+            g->write_half(pkt + 0x10u, (uint16_t)v);
+            buf = g->read_word(MMR_DRAW_CTX + 4u);
+            v = g->read_half(buf + 0x62u);
+            g->write_half(pkt + 0x1Au, (uint16_t)v);
+            buf = g->read_word(MMR_DRAW_CTX + 4u);
+            v = g->read_half(buf + 0x60u);
+            g->write_half(pkt + 0x20u, (uint16_t)v);
+            buf = g->read_word(MMR_DRAW_CTX + 4u);
+            v = g->read_half(buf + 0x62u);
+            g->write_byte(pkt + 0xCu, (uint8_t)a1);
+            g->write_byte(pkt + 0x14u, (uint8_t)a1);
+            g->write_byte(pkt + 0x1Cu, (uint8_t)a1);
+            g->write_byte(pkt + 0x24u, (uint8_t)a1);
+            g->write_byte(pkt + 0xDu, (uint8_t)a3);
+            g->write_byte(pkt + 0x15u, (uint8_t)a3);
+            g->write_byte(pkt + 0x1Du, (uint8_t)a3);
+            g->write_byte(pkt + 0x25u, (uint8_t)a3);
+            env = g->read_word(MMR_BLUR_ENV);
+            g->write_half(pkt + 0x22u, (uint16_t)v);
+            v1 = g->read_half(env + 0xEu);
+            v = g->read_half(env + 0xCu);
+            g->write_half(pkt + 0xEu, (uint16_t)((v1 << 6) | ((v >> 4) & 0x3Fu)));
+            v = g->read_half(env + 0x16u);
+            g->write_half(pkt + 0x16u, (uint16_t)((v & 0xFF9Fu) | 0x20u));
+            blur_link(g, pkt);
+        }
+        v = g->read_word(MMR_BLUR_STATE) + 1u;
+        g->write_word(MMR_BLUR_STATE, v);
+        return v;
+    }
+    if (state != 2u)
+        return 0x80080000u;
+    h = sext16(g->read_half(MMR_DRAW_CTX + 0xEu));
+    if ((int32_t)h <= 0)
+        return h;
+    y = 0u;
+    do {
+        w = sext16(g->read_half(MMR_DRAW_CTX + 0xCu));
+        if ((int32_t)w > 0) {
+            x = 0u;
+            ty = y & 0xFFFFFF80u;
+            do {
+                buf = g->read_word(MMR_DRAW_CTX + 4u);
+                v1 = sext16(g->read_half(buf + 0x5Cu));
+                v = sext16(g->read_half(buf + 0x5Eu));
+                v1 += x;
+                a3 = v + y;
+                pkt = blur_alloc(g, 28u);
+                if (pkt != 0u) {
+                    g->write_byte(pkt + 3u, 6u);
+                    g->write_byte(pkt + 0xFu, 100u);
+                    g->write_half(pkt + 0x18u, 128u);
+                    g->write_half(pkt + 0x1Au, 128u);
+                    tpage = ((a3 & 0x100u) >> 4) | (((v1 & 0x3FFu) >> 6) | 0x100u) | ((a3 & 0x200u) << 2);
+                    v = g->read_byte(pkt + 0xFu);
+                    tpage |= 0xE1000200u;
+                    g->write_word(pkt + 4u, 0xE1000200u);
+                    g->write_word(pkt + 8u, 0u);
+                    g->write_byte(pkt + 0xCu, 128u);
+                    g->write_byte(pkt + 0xDu, 128u);
+                    g->write_byte(pkt + 0xEu, 128u);
+                    g->write_half(pkt + 0x10u, (uint16_t)x);
+                    g->write_half(pkt + 0x12u, (uint16_t)y);
+                    g->write_byte(pkt + 0x14u, 0u);
+                    g->write_byte(pkt + 0x15u, (uint8_t)ty);
+                    g->write_word(pkt + 4u, tpage);
+                    g->write_byte(pkt + 0xFu, (uint8_t)(v | 2u));
+                    blur_link(g, pkt);
+                }
+                w = sext16(g->read_half(MMR_DRAW_CTX + 0xCu));
+                x += 128u;
+            } while ((int32_t)x < (int32_t)w);
+        }
+        h = sext16(g->read_half(MMR_DRAW_CTX + 0xEu));
+        y += 128u;
+    } while ((int32_t)y < (int32_t)h);
+    return 0u;
+}

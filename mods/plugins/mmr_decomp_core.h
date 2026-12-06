@@ -350,4 +350,37 @@ int mmr_racer_rumble(const MmrGuest* g, uint32_t racer, uint32_t line, uint32_t*
 /* GAME.BIN 0x8009A9EC MotionBlurSet(on): the blur word 0x800BDD58 cleared (argument low byte 0) or set to 1 when it was 0. */
 uint32_t mmr_motion_blur_set(const MmrGuest* g, uint32_t on);
 
+/* ---- Batch 9: animation, state machine init, split pad buttons, fixed-point math, camera presets, vibration power budget, text
+ * lookup, menu item setup, empty racer hooks, motion blur packets, ghost arming. Same convention: the `int` ones return 0 to
+ * DECLINE (nothing written, the original runs) except mmr_racer_empty_hook / mmr_ghost_arm, whose `uint32_t* v0` form returns 1 with
+ * *v0 = what the original leaves in v0, or 0 when it leaves v0 as the caller had it (the override must not write it). ---- */
+
+/* EXE 0x80024B78 AnimPlay(anim, index, force, fps): 1 when the animation (re)starts, else 0. */
+uint32_t mmr_anim_play(const MmrGuest* g, uint32_t anim, uint32_t index, uint32_t force, uint32_t fps);
+/* EXE 0x8005313C StateMachineInit(ctx, slots, state, group): 1 with *v0; 0 (decline) for a clock id of 4 or more or entries overlapping the id byte. */
+int mmr_state_machine_init(const MmrGuest* g, uint32_t ctx, uint32_t slots, uint32_t state, uint32_t group, uint32_t* v0);
+/* EXE 0x8002E0A4 PlayerButtonsMapped(slot, edge): button word of a player's pad (split pads remapped per half). */
+uint32_t mmr_player_buttons_mapped(const MmrGuest* g, uint32_t slot, uint32_t edge);
+/* EXE 0x80019E18 FixTan(angle) / 0x80019D94 ArcSin(s) / 0x80019D0C FixReciprocal(x): 1 with *out; 0 (decline) on the addi / sub overflow (FixTan, ArcSin) and on x = 0. */
+int mmr_fix_tan(const MmrGuest* g, uint32_t angle, uint32_t* out);
+int mmr_arc_sin(const MmrGuest* g, uint32_t s, uint32_t* out);
+int mmr_fix_reciprocal(uint32_t x, uint32_t* out);
+/* EXE 0x8002315C CameraPresetSetTargetPos(preset, blend, pos) / 0x8002333C CameraPresetGet / 0x8002345C CameraPresetTargetGet(out) / 0x80023498 CameraPresetScreenOffsetGet(out). */
+uint32_t mmr_camera_preset_set_target_pos(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t pos);
+uint32_t mmr_camera_preset_get(const MmrGuest* g);
+uint32_t mmr_camera_preset_target_get(const MmrGuest* g, uint32_t out);
+uint32_t mmr_camera_preset_screen_offset_get(const MmrGuest* g, uint32_t out);
+/* EXE 0x80043DCC VibrationPowerBudget(port): 0, or -1 when a requested motor does not fit the budget of 60. */
+uint32_t mmr_vibration_power_budget(const MmrGuest* g, uint32_t port);
+/* EXE 0x80052974 TextGet(id): pointer to text `id` of the current language. */
+uint32_t mmr_text_get(const MmrGuest* g, uint32_t id);
+/* EXE 0x80062390 MenuItemSetup(screen, drawCb, confirmCb, id): sets the last item's id and callbacks. */
+uint32_t mmr_menu_item_setup(const MmrGuest* g, uint32_t screen, uint32_t draw, uint32_t confirm, uint32_t id);
+/* GAME.BIN 0x80093C2C RacerEmptyHookA / 0x80093C80 RacerEmptyHookB: `jr ra`, always "v0 untouched" (returns 0). */
+int mmr_racer_empty_hook(const MmrGuest* g, uint32_t* v0);
+/* GAME.BIN 0x80099614 MotionBlurDraw(): builds the blur quad (state 1) or the sprite grid (state 2) into the packet pool. */
+uint32_t mmr_motion_blur_draw(const MmrGuest* g);
+/* GAME.BIN 0x800B7660 GhostArm(racer, ghost): arms the ghost buffers at a lap start; 0 (v0 untouched) when both are null. */
+int mmr_ghost_arm(const MmrGuest* g, uint32_t racer, uint32_t ghost, uint32_t* v0);
+
 #endif

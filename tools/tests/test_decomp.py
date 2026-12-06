@@ -163,6 +163,15 @@ def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0):
         elif op == 0x23: w = (rt, ram.rd(a + simm, 4))
         elif op == 0x24: w = (rt, ram.rd(a + simm, 1))
         elif op == 0x25: w = (rt, ram.rd(a + simm, 2))
+        elif op in (0x22, 0x26):                                       # lwl / lwr (little endian: the rest of the aligned word)
+            ad = a + simm; k = ad & 3; wd = ram.rd(ad & ~3, 4)
+            if op == 0x22: w = (rt, (b & ((1 << (8 * (3 - k))) - 1)) | ((wd << (8 * (3 - k))) & 0xFFFFFFFF))
+            else: w = (rt, (wd >> (8 * k)) | (b & ~(0xFFFFFFFF >> (8 * k)) & 0xFFFFFFFF))
+        elif op in (0x2A, 0x2E):                                       # swl / swr
+            ad = a + simm; k = ad & 3; wd = ram.rd(ad & ~3, 4)
+            if op == 0x2A: wd = (wd & ((0xFFFFFFFF << (8 * (k + 1))) & 0xFFFFFFFF)) | (b >> (8 * (3 - k)))
+            else: wd = (wd & ((1 << (8 * k)) - 1)) | ((b << (8 * k)) & 0xFFFFFFFF)
+            ram.wr(ad & ~3, 4, wd)
         elif op == 0x28: ram.wr(a + simm, 1, b)
         elif op == 0x29: ram.wr(a + simm, 2, b)
         elif op == 0x2B: ram.wr(a + simm, 4, b)
@@ -282,6 +291,11 @@ BATCH8_U32 = ('mmr_instance_set_rotation', 'mmr_instance_set_up_vector', 'mmr_in
               'mmr_point_in_triangle_2d', 'mmr_pad_buttons_all_ports', 'mmr_sound_voice_set_param', 'mmr_vibration_set',
               'mmr_vibration_start', 'mmr_racer_rumble_raw', 'mmr_motion_blur_set')
 BATCH8_KEEP = ('mmr_node_hide', 'mmr_node_show', 'mmr_racer_show_all', 'mmr_racer_hide_all', 'mmr_racer_rumble')
+BATCH9_U32 = ('mmr_anim_play', 'mmr_player_buttons_mapped', 'mmr_camera_preset_set_target_pos', 'mmr_camera_preset_get',
+              'mmr_camera_preset_target_get', 'mmr_camera_preset_screen_offset_get', 'mmr_vibration_power_budget',
+              'mmr_text_get', 'mmr_menu_item_setup', 'mmr_motion_blur_draw')
+BATCH9_INT = ('mmr_state_machine_init', 'mmr_fix_tan', 'mmr_arc_sin', 'mmr_fix_reciprocal', 'mmr_racer_empty_hook',
+              'mmr_ghost_arm')
 
 
 def reachable(ram, entry):
@@ -332,13 +346,13 @@ class _OriginalVsC:
         cls.core = ctypes.CDLL(lib)
         u32 = ctypes.c_uint32
         for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint",
-                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT, *BATCH8_KEEP):
+                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT, *BATCH8_KEEP, *BATCH9_INT):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in BATCH6_VOID:
             getattr(cls.core, name).restype = None
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
                      "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
-                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32, *BATCH8_U32):
+                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32, *BATCH8_U32, *BATCH9_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -2305,6 +2319,393 @@ class DecompBatch8(_OriginalVsC, unittest.TestCase):
             seen.add(((arg & 0xFF) != 0, v))
         self.assertEqual(seen, {(True, 1), (False, 0x800C0000)})
         self.assert_all_executed("motion_blur_set", 0x8009A9EC)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch9(_OriginalVsC, unittest.TestCase):
+    """Batch 9: animation, state machine init, split pad buttons, fixed-point math, camera presets, vibration power budget, text
+    lookup, menu item setup, two empty racer hooks, the motion blur packets, ghost arming. Same comparison as batch 8 (v0 and every
+    byte of RAM against the original instructions, callees included) and the same coverage check. A function that declines is
+    checked on both sides: the C wrote nothing, and the original really reaches the thing the C refuses (a `break` in ClockNow, a
+    divide by zero; the `addi` / `sub` overflows of FixTan and ArcSin are exceptions on the real CPU, which the interpreter does not
+    model, so those are checked against the arithmetic). The functions that may leave v0 alone start from a v0 marker."""
+
+    c = DecompBatch5.c
+    pad_world = DecompBatch7.pad_world
+    check_int = DecompBatch7.check_int
+    breaks = DecompBatch7.breaks
+    check_keep = DecompBatch8.check_keep
+    fill = DecompBatch8.fill
+    KEEP = 0xCAFE0001
+    AREA = 0x80140000
+
+    def clock_world(self, ram):
+        rng = self.rng
+        ram.wr(0x80069574, 4, rng.choice([0, 0xF, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(4)]))
+        for k in range(4):
+            ram.wr(0x80069554 + 4 * k, 4, rng.getrandbits(32))
+            ram.wr(0x80069564 + 4 * k, 4, rng.getrandbits(32))
+        ram.wr(0x80069584, 4, rng.getrandbits(32))
+
+    # ---- AnimPlay ----
+
+    def anim_world(self, ram):
+        """An animator with an animation set (table pointer +0, tracks +4, flags +0x208, count +0x20C), a table of 4-byte entries
+        (u16 start, s8 b2, u8 flags) and 12-byte track records; sometimes the set, the table or the tracks overlap the animator."""
+        rng = self.rng
+        A = self.AREA
+        self.fill(ram, A, 0x3000)
+        self.clock_world(ram)
+        anim = A + 0x100 * rng.randrange(0, 4)
+        setp = A + 0x800 + 0x400 * rng.randrange(0, 3)
+        table, tracks = A + 0x1800 + 0x80 * rng.randrange(0, 4), A + 0x2000 + 0x100 * rng.randrange(0, 4)
+        over = rng.random() < 0.25
+        if over:
+            setp = rng.choice([anim + 0x38 - 0x208, anim + 0x3C - 0x20C, anim + 4 * rng.randrange(-0x90, 0x30)])
+            table = rng.choice([table, anim + 4 * rng.randrange(0, 0x30), anim + 0x38 - 4 * rng.randrange(0, 8)])
+            tracks = rng.choice([tracks, anim + 4 * rng.randrange(0, 0x30)])
+        ram.wr(setp, 4, table)
+        ram.wr(setp + 4, 4, tracks)
+        ram.wr(setp + 0x208, 4, rng.choice([2, 3, 2, 3, 3, 0, 1, 0xFFFFFFFD, 0xFFFFFFFF]))
+        ram.wr(setp + 0x20C, 4, rng.choice([0, 1, 3, 4, 8, 8, 16, 0xFFFFFFFF]))
+        ram.wr(anim + 8, 4, setp)
+        if not over or rng.random() < 0.5:
+            for e in range(16):
+                ram.wr(table + 4 * e, 2, rng.choice([0, 1, 2, 5, 0x7FFF, 0xFFFF, rng.getrandbits(16)]))
+                ram.wr(table + 4 * e + 2, 1, rng.choice([0, 0, 1, 0x80, 0xFF, 7, rng.getrandbits(8)]))
+                ram.wr(table + 4 * e + 3, 1, rng.choice([0, 1, 2, 3, 0x80, 0x81, 0xFF, rng.getrandbits(8)]))
+        for e in range(8):
+            ram.wr(tracks + 12 * e + 0xA, 1, rng.choice([0, 1, 0x7F, 0x80, 0xFF, rng.getrandbits(8)]))
+        ram.wr(anim + 0x44, 4, rng.choice([0, 1, 2, 3, 5, 0xFFFFFFFF, 20, 7]))
+        ram.wr(anim + 0x3C, 4, rng.choice([0, 1, 2, 3, 4, 5, 7, 0xFFFFFFFF]))
+        return anim
+
+    def test_anim_play(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(5000):
+            ram = self.base.copy()
+            anim = self.anim_world(ram)
+            cur = ram.rd(anim + 0x3C, 4)
+            index = rng.choice([cur, cur, rng.randrange(0, 9), rng.randrange(0, 9), 0xFFFFFFFF, 20, self.rnd32()])
+            force = rng.choice([0, 0, 0, 1, 0xFF, 0x100, 0x80000000, self.rnd32()])
+            fps = rng.choice([0, 1, 30, 0x7F, 0x80, 0xFF, self.rnd32()])
+            v = self.check(ram, 0x80024B78, (anim, index, force, fps),
+                           lambda g: self.c('mmr_anim_play')(ctypes.byref(g), anim, index, force, fps), tag="b9_anim_play")
+            seen.add((v, cur == index, force & 0xFF != 0))
+        self.assertTrue({(0, True, False), (1, True, True), (1, False, False), (1, False, True), (0, False, False)} <= seen)
+        self.assert_all_executed("b9_anim_play", 0x80024B78)
+
+    # ---- StateMachineInit ----
+
+    def test_state_machine_init(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3500):
+            ram = self.base.copy()
+            self.fill(ram, self.AREA, 0x3000)
+            self.clock_world(ram)
+            ctx, tab = self.AREA + 0x40 * rng.randrange(0, 4), self.AREA + 0x1000
+            ident = rng.choice([0, 1, 2, 3, 3, 1, 4, 7, 15])
+            ram.wr(ctx, 4, (rng.getrandbits(4) << 28) | (ident << 24) | rng.getrandbits(24))
+            ent = rng.choice([ctx + 0x100, ctx + 0x100, ctx + 0x100, ctx + 4, ctx, ctx - 8, ctx - 12, ctx + 2 * 12 - 3,
+                              ctx - 20, ctx + 4 * rng.randrange(-8, 8)])
+            ram.wr(ctx + 4, 4, ent)
+            ram.wr(ctx + 0xC, 4, tab)
+            for st in range(128):
+                ram.wr(tab + 16 * st, 2, rng.choice([0xFFFF, 0xFFFF, 0xFFFE, 0xFFF0, 0x7FFF, 0x8000, 0, 1, 100, 5000, rng.getrandbits(16)]))
+            slots = rng.choice([0, 0, 0xFFFFFFFF, 1, 2, 3, 5, 8, 12, 20, 0x80000000, 4, rng.getrandbits(32) | 0x80000000])
+            state, group = rng.choice([0, 1, 2, 63, 127, 128, 0xFFFFFFFF, rng.getrandbits(32)]), rng.choice([0, 1, 5, 63, 64, 0xFFFFFFFF, rng.getrandbits(32)])
+            args = (ctx, slots, state, group)
+            sl = slots - (1 << 32) if slots & 0x80000000 else slots
+            overlap = ((ctx + 3 - ent) & 0xFFFFFFFF) < 12 * (slots if sl > 0 else 0)
+            got = ctypes.c_uint32(0)
+            probe = ram.copy()
+            took = self.c('mmr_state_machine_init')(ctypes.byref(probe.guest()), *args, ctypes.byref(got))
+            expect_decline = sl > 0 and (ident >= 4 or overlap)
+            self.assertEqual(not took, expect_decline, "decline for %s" % [hex(a) for a in args])
+            if not took:
+                self.assertEqual(probe.m == ram.m, True, "declined but wrote")
+                if ident >= 4 and not overlap:
+                    self.breaks(ram, 0x8005313C, args)
+                seen.add("declined-overlap" if overlap else "declined-break")
+                continue
+
+            def call(g):
+                self.assertEqual(self.c('mmr_state_machine_init')(ctypes.byref(g), *args, ctypes.byref(got)), 1)
+                return got.value
+            self.check(ram, 0x8005313C, args, call, tag="b9_state_machine_init")
+            seen.add("nonpositive" if sl <= 0 else "loop")
+        self.assertEqual(seen, {"nonpositive", "loop", "declined-overlap", "declined-break"})
+        self.assert_all_executed("b9_state_machine_init", 0x8005313C)
+
+    # ---- PlayerButtonsMapped ----
+
+    def test_player_buttons_mapped(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            self.pad_world(ram)
+            for slot in (-1, 0, 1, 2, 3):
+                rec = 0x80065A0C + 48 * slot
+                ram.wr(rec + 0x4A, 1, rng.choice([0, 1, 2, 3, 4, 7, 9, 9, 0xFF, 0x80, 0x81, rng.getrandbits(8)]))
+                ram.wr(rec + 0x3C, 4, rng.choice([0, 1, 1, 2, 2, 3, 0x10001, 0xFFFFFFFF, rng.getrandbits(32)]))
+            masks = [rng.choice([1 << rng.randrange(16), 0xFFFF, 0, rng.getrandbits(16), 0x0F00, 0xF000, 0x10]) for _ in range(6)]
+            for k in range(6):
+                ram.wr(0x80065804 + 2 * k, 2, masks[k])
+                ram.wr(0x80065810 + 2 * k, 2, rng.choice(masks + [rng.getrandbits(16)]))
+                ram.wr(0x800657F8 + 2 * k, 2, rng.getrandbits(16))
+            slot = rng.choice([0, 1, 2, 3, 0, 1, 0x10001, 0xFFFF, 0x1FFFF, 0xFFFFFFFF])
+            edge = rng.choice([0, 1, 0xFF, 0x100, 0x1FF, rng.getrandbits(32)])
+            rec = 0x80065A0C + 48 * (((slot & 0xFFFF) ^ 0x8000) - 0x8000)
+            v = self.check(ram, 0x8002E0A4, (slot, edge), lambda g: self.c('mmr_player_buttons_mapped')(ctypes.byref(g), slot, edge),
+                           tag="b9_player_buttons_mapped")
+            seen.add((ram.rd(rec + 0x3C, 4) if ram.rd(rec + 0x3C, 4) in (1, 2) else "other", v != 0))
+        self.assertTrue({(1, True), (1, False), (2, True), (2, False), ("other", True), ("other", False)} <= seen)
+        self.assert_all_executed("b9_player_buttons_mapped", 0x8002E0A4)
+
+    # ---- FixTan, ArcSin, FixReciprocal ----
+
+    def test_fix_tan(self):
+        rng = self.rng
+        angles = [a | (rng.getrandbits(20) << 12 if rng.random() < 0.5 else 0) for a in range(4096)]
+        angles += [0x400, 0xC00, 0x1400, 0xFFFFFC00, 0xFFFFF400, 0x80000400, 0x7FFFF000, 0x7FFFFBFF, 0xFFFFFFFF, 0x80000000]
+        angles += [rng.getrandbits(32) for _ in range(3000)]
+        zero_cos = 0
+        for a in angles:
+            ram = self.base.copy()
+            v = self.check_int(ram, 0x80019E18, (a,), 'mmr_fix_tan', "b9_fix_tan")
+            self.assertIsNotNone(v, hex(a))
+            zero_cos += v == 0x7FFFFFFF
+        self.assertGreater(zero_cos, 2)
+        for a in (0x7FFFFC00, 0x7FFFFC01, 0x7FFFFFFF, 0x7FFFFE00):            # the original's addi overflows: declined
+            out = ctypes.c_uint32(0)
+            ram = self.base.copy()
+            self.assertEqual(self.c('mmr_fix_tan')(ctypes.byref(ram.guest()), a, ctypes.byref(out)), 0)
+            self.assertEqual(ram.m == self.base.m, True)
+        self.assert_all_executed("b9_fix_tan", 0x80019E18)
+
+    def test_arc_sin(self):
+        rng = self.rng
+        values = list(range(-4200, 4200)) + [0x7FFFFFFF, 0x7FFFF000, 0x80000001, 0xFFFFF000, 0x1000, 0x1001, 0xFFFFF000, 4096, -4096, -4097]
+        values += [rng.getrandbits(32) for _ in range(2000)]
+        for s in values:
+            ram = self.base.copy()
+            v = self.check_int(ram, 0x80019D94, (s & 0xFFFFFFFF,), 'mmr_arc_sin', "b9_arc_sin")
+            self.assertIsNotNone(v, hex(s))
+            if -4096 <= s <= 4096 and s < 0:
+                self.assertLess(v, 0x1000 + 1)
+        ram = self.base.copy()                                                  # the original's `sub t0,zero,t0` overflows: declined
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_arc_sin')(ctypes.byref(ram.guest()), 0x80000000, ctypes.byref(out)), 0)
+        self.assertEqual(ram.m == self.base.m, True)
+        self.assert_all_executed("b9_arc_sin", 0x80019D94)
+
+    def test_fix_reciprocal(self):
+        rng = self.rng
+        values = [1, 0xFFFFFFFF, 2, 0x7FFFFFFF, 0x80000000, 0x80000001, 0x1000, 0xFFFFF000, 0x1000000, 0x1000001, 0xFF000000, 3, 0xFFFFFFFD]
+        values += [rng.getrandbits(32) for _ in range(3000)] + [rng.getrandbits(14) for _ in range(500)] + [(-rng.getrandbits(14)) & 0xFFFFFFFF for _ in range(500)]
+        for x in values:
+            ram = self.base.copy()
+            out = ctypes.c_uint32(0)
+
+            def call(g):
+                self.assertEqual(self.c('mmr_fix_reciprocal')(x, ctypes.byref(out)), 1)
+                return out.value
+            self.check(ram, 0x80019D0C, (x,), call, tag="b9_fix_reciprocal")
+        ram = self.base.copy()                                                  # zero: declined, and the original divides by zero
+        self.assertEqual(self.c('mmr_fix_reciprocal')(0, ctypes.byref(ctypes.c_uint32(0))), 0)
+        self.breaks(ram, 0x80019D0C, (0,))
+        self.assert_all_executed("b9_fix_reciprocal", 0x80019D0C)
+
+    # ---- camera presets ----
+
+    def camera_world(self, ram):
+        rng = self.rng
+        self.fill(ram, 0x8006FF80, 0x600)                                       # preset word, blend words, preset records
+        ram.wr(0x8006FFAC, 4, rng.choice([0, 1, 5, 6, 9, 6, rng.randrange(0, 12), rng.getrandbits(8), rng.getrandbits(32)]))
+        ram.wr(0x80065A10, 4, (rng.getrandbits(26) << 6) | (rng.randrange(0, 8) << 6) | rng.getrandbits(6))
+        self.fill(ram, self.AREA, 0x200)
+
+    def test_camera_presets(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            self.camera_world(ram)
+            preset = rng.choice([0, 1, 2, 6, 6, 6, 9, rng.randrange(0, 12), rng.getrandbits(32)])
+            blend = rng.choice([0, 0, 1, 100, 300, 0xFFFFFFFF, rng.getrandbits(32)])
+            rec = (0x800700B0 + preset * 36) & 0xFFFFFFFF
+            pos = rng.choice([self.AREA + 4 * rng.randrange(0, 20), rec + 4 * rng.randrange(-3, 4), rec + 4 * rng.randrange(-3, 4),
+                              0x80070000 + 4 * rng.randrange(-3, 0x20), 0x8006FFAC - 4 * rng.randrange(0, 3)])
+            for k in range(3):
+                if rng.random() < 0.5:
+                    ram.wr(pos + 4 * k, 4, ram.rd(rec + 4 * k, 4))                    # this axis does not change
+            v = self.check(ram, 0x8002315C, (preset, blend, pos),
+                           lambda g: self.c('mmr_camera_preset_set_target_pos')(ctypes.byref(g), preset, blend, pos),
+                           tag="b9_camera_set_target_pos")
+            seen.add(v == 0x80070000)
+            mode = (ram.rd(0x80065A10, 4) >> 6) & 7
+            seen.add(("z300", preset == 6 and blend == 0 and mode >= 2))
+            self.check(ram, 0x8002333C, (), lambda g: self.c('mmr_camera_preset_get')(ctypes.byref(g)), tag="b9_camera_preset_get")
+            cur = ram.rd(0x8006FFAC, 4)
+            crec = (0x800700B0 + cur * 36) & 0xFFFFFFFF
+            out = rng.choice([self.AREA + 0x100 + 4 * rng.randrange(0, 20), crec + 4 * rng.randrange(-3, 4), crec - 4 * rng.randrange(0, 4),
+                              0x8006FFAC - 4 * rng.randrange(0, 3)])
+            v = self.check(ram, 0x8002345C, (out,), lambda g: self.c('mmr_camera_preset_target_get')(ctypes.byref(g), out),
+                           tag="b9_camera_target_get")
+            self.assertEqual(v, crec)
+            out = rng.choice([self.AREA + 0x100 + rng.randrange(0, 80), crec + 32 + rng.randrange(-5, 6), crec + rng.randrange(-5, 40),
+                              0x8006FFAC - rng.randrange(0, 12)])
+            v = self.check(ram, 0x80023498, (out,), lambda g: self.c('mmr_camera_preset_screen_offset_get')(ctypes.byref(g), out),
+                           tag="b9_camera_screen_offset_get")
+            self.assertEqual(v, crec)
+        self.assertEqual(seen, {True, False, ("z300", True), ("z300", False)})
+        for tag, entry in (("b9_camera_set_target_pos", 0x8002315C), ("b9_camera_preset_get", 0x8002333C),
+                           ("b9_camera_target_get", 0x8002345C), ("b9_camera_screen_offset_get", 0x80023498)):
+            self.assert_all_executed(tag, entry)
+
+    # ---- VibrationPowerBudget ----
+
+    def test_vibration_power_budget(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            for k in range(-1, 5):
+                rec = 0x80078DE8 + 16 * k
+                ram.wr(rec, 1, rng.choice([0, 0, 1, 29, 30, 31, 60, 255, rng.getrandbits(8)]))
+                ram.wr(rec + 1, 1, rng.choice([0, 1, 29, 30, 31, 32, 255, rng.getrandbits(8)]))
+                ram.wr(rec + 4, 2, rng.choice([0, 1, 2, 3, 0xFFFF, rng.getrandbits(16)]))
+            ram.wr(0x80078DC4, 2, rng.choice([0, 10, 20, 30, 39, 40, 41, 50, 51, 60, 61, 70, 0xFFFF, rng.getrandbits(16)]))
+            port = rng.choice([0, 1, 2, 3, 0xFFFF, 0x10001, 0x8000, 4, rng.getrandbits(32)])
+            v = self.check(ram, 0x80043DCC, (port,), lambda g: self.c('mmr_vibration_power_budget')(ctypes.byref(g), port),
+                           tag="b9_vibration_power_budget")
+            seen.add(v)
+        self.assertEqual(seen, {0, 0xFFFFFFFF})
+        self.assert_all_executed("b9_vibration_power_budget", 0x80043DCC)
+
+    # ---- TextGet ----
+
+    def test_text_get(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(5000):
+            ram = self.base.copy()
+            self.fill(ram, self.AREA, 0x1000)
+            count = rng.choice([0, 1, 5, 20, 100, 0xFFFF, rng.getrandbits(16)])
+            ram.wr(0x800698D6, 2, count)
+            ram.wr(0x800698D4, 1, rng.choice([0, 1, 2, 3, 4, 255, rng.getrandbits(8)]))
+            ram.wr(0x800698D0, 4, rng.choice([self.AREA, self.AREA + 0x100, rng.getrandbits(32)]))
+            tid = rng.choice([0, 1, 2, count - 1, count, count + 1, 0xFFFFFFFF, 0xFFFFFFFE, 0x80000000, 0x7FFFFFFF, rng.getrandbits(32),
+                              rng.randrange(0, 30)]) & 0xFFFFFFFF
+            v = self.check(ram, 0x80052974, (tid,), lambda g: self.c('mmr_text_get')(ctypes.byref(g), tid), tag="b9_text_get")
+            seen.add(v == 0x80064570)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b9_text_get", 0x80052974)
+
+    # ---- MenuItemSetup ----
+
+    def test_menu_item_setup(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(4000):
+            ram = self.base.copy()
+            self.fill(ram, self.AREA, 0x1000)
+            screen = self.AREA + 4 * rng.randrange(0, 0x40)
+            n = rng.choice([0, 1, 2, 3, 7, 63, rng.randrange(0, 64)])
+            ram.wr(screen + 8, 4, (rng.getrandbits(6) << 26) | (n << 20) | rng.getrandbits(20))
+            draw, confirm, ident = self.rnd32(), self.rnd32(), rng.choice([0, 1, 5, 0xFF, 0x100, self.rnd32()])
+            v = self.check(ram, 0x80062390, (screen, draw, confirm, ident),
+                           lambda g: self.c('mmr_menu_item_setup')(ctypes.byref(g), screen, draw, confirm, ident), tag="b9_menu_item_setup")
+            seen.add(v if v in (0, 0xFFFFFFFF) else "other")
+        self.assertEqual(seen, {0, 0xFFFFFFFF})
+        self.assert_all_executed("b9_menu_item_setup", 0x80062390)
+
+    # ---- the empty hooks ----
+
+    def test_racer_empty_hooks(self):
+        for entry in (0x80093C2C, 0x80093C80):
+            for _ in range(3):
+                ram = self.base.copy()
+                self.fill(ram, self.AREA, 0x100)
+                self.assertFalse(self.check_keep(ram, entry, (), 'mmr_racer_empty_hook', "b9_hook_%X" % entry))
+            self.assert_all_executed("b9_hook_%X" % entry, entry)
+
+    # ---- MotionBlurDraw ----
+
+    def blur_world(self, ram):
+        """The blur state word, the display environment record, the draw context (buffer record with its ordering table head,
+        pool limit, width, height) and the packet pool at 0x80068AFC; the pool sometimes ends early, the buffer sometimes sits inside it."""
+        rng = self.rng
+        A = self.AREA
+        self.fill(ram, A, 0x2000)
+        self.fill(ram, 0x80068AF0, 0x20)
+        ram.wr(0x800BDD58, 4, rng.choice([0, 1, 1, 1, 2, 2, 2, 3, 0xFFFFFFFF, 0x80000001, rng.getrandbits(32)]))
+        env, buf, pool = A + 0x100, A + 0x200, A + 0x800
+        ram.wr(0x800BDDB4, 4, env)
+        ctx = 0x8007924C
+        ram.wr(ctx + 4, 4, buf if rng.random() < 0.9 else pool + 0x10 * rng.randrange(0, 20))
+        ram.wr(0x80068AFC, 4, pool)
+        ram.wr(0x80068B00, 4, rng.getrandbits(32))
+        ram.wr(ctx + 8, 4, pool + rng.choice([0, 39, 40, 41, 28, 27, 100, 28 * 3, 28 * 5 + 1, 28 * 9, 0x1000, 0x1000]) if rng.random() < 0.7 else rng.getrandbits(32))
+        ram.wr(ctx + 0xC, 2, rng.choice([0, 0xFFFB, 100, 128, 129, 256, 320, 384, 640, 0x8000, rng.randrange(1, 700)]))
+        ram.wr(ctx + 0xE, 2, rng.choice([0, 0xFFFF, 100, 128, 129, 240, 256, 480, 0x8000, rng.randrange(1, 500)]))
+        for off in (0x5C, 0x5E, 0x60, 0x62):
+            ram.wr(buf + off, 2, rng.choice([0, 1, 100, 320, 0x3FF, 0x400, 0x7FFF, 0x8000, 0xFFFF, 0xFF00, rng.getrandbits(16)]))
+        ram.wr(buf + 0xA4, 4, rng.choice([0, rng.getrandbits(32), 0x80123456]))
+        for off, vals in ((0x18, [0, 1, 0xE0, 0xFF]), (0x19, [0, 2, 0xE0, 0xFF])):
+            ram.wr(env + off, 1, rng.choice(vals))
+
+    def test_motion_blur_draw(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(1500):
+            ram = self.base.copy()
+            self.blur_world(ram)
+            state = ram.rd(0x800BDD58, 4)
+            w, h = ram.rd(0x8007924C + 0xC, 2), ram.rd(0x8007924C + 0xE, 2)
+            v = self.check(ram, 0x80099614, (), lambda g: self.c('mmr_motion_blur_draw')(ctypes.byref(g)), tag="b9_motion_blur_draw")
+            seen.add((state if state in (1, 2) else "idle", v))
+            if state == 2 and 0 < (h ^ 0x8000) - 0x8000:
+                seen.add(("grid", (w ^ 0x8000) - 0x8000 > 0))
+        self.assertIn(("idle", 0x80080000), seen)
+        self.assertIn((1, 2), seen)
+        self.assertIn((2, 0), seen)
+        self.assertIn(("grid", True), seen)
+        self.assertIn(("grid", False), seen)
+        self.assert_all_executed("b9_motion_blur_draw", 0x80099614)
+
+    # ---- GhostArm ----
+
+    def test_ghost_arm(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(3000):
+            ram = self.base.copy()
+            self.fill(ram, self.AREA, 0x1000)
+            racer = rng.choice(RACERS)
+            self.fill(ram, racer, 0x400)
+            bufa, bufb = self.AREA + 0x100, self.AREA + 0x200
+            if rng.random() < 0.3:                                              # buffer A inside the racer record: the +0x17C read follows the store
+                bufa = racer + rng.choice([0x17C - 4, 0x17C - 8, 0x17C - 3, 0x334 - 4, 0x334 - 7, 0x100, 0x17C, 0x17C - 1, 0x17C - 2, 0x334, 0x334 - 1])
+            if rng.random() < 0.1:
+                bufb = bufa + rng.choice([-8, -4, 0, 2, 4, 6])
+            ram.wr(0x800BF9B0, 4, bufa)
+            ram.wr(0x800BF9B4, 4, bufb)
+            ram.wr(bufb + 7, 1, rng.choice([0, 1, 2, 3, 4, 0x12, 0x13, 0xF2, 0xFF, rng.getrandbits(8)]))
+            ram.wr(bufb + 2, 2, rng.choice([0, 0, 1, 0xFFFF, rng.getrandbits(16)]))
+            ram.wr(bufb + 4, 4, rng.choice([0, 0xFFFFFFFF, rng.getrandbits(32), 0x10000]))
+            r = rng.choice([racer, racer, 0])
+            ghost = rng.choice([0, 1, 0x80140000, rng.getrandbits(32)])
+            wrote = self.check_keep(ram, 0x800B7660, (r, ghost), 'mmr_ghost_arm', "b9_ghost_arm")
+            self.assertEqual(wrote, r != 0 or ghost != 0)
+            kind = ram.rd(bufb + 7, 1) & 15
+            seen.add((r != 0, ghost != 0, kind in (2, 3) if ghost else None))
+        self.assertTrue({(False, False, None), (True, False, None), (False, True, True), (False, True, False), (True, True, True), (True, True, False)} <= seen)
+        self.assert_all_executed("b9_ghost_arm", 0x800B7660)
 
 
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")

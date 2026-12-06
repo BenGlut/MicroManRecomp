@@ -28,9 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The table holds 128 overrides (126 used). The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 143. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
-that need more than 128 use its branch. Check what is armed: `{"cmd":"func_override"}` on the
+that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
+`register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
+newest 15 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -173,6 +175,18 @@ memory-only functions.
 | 0x8003917C | `RacerRumbleRaw(racer, motors, ms)`: busy / pad-lock / enable-bit gates, then `VibrationStart`; busy returns 0x80060000 (delay-slot `lui`) | C; `test_racer_rumble` |
 | 0x800B3B70 (GAME.BIN) | `RacerRumble(racer, line)`: the same gates (enable bit from the player record byte +0x4A), motors and duration from the table `0x800BF050`; null racer leaves v0 alone | C; same test |
 | 0x8009A9EC (GAME.BIN) | `MotionBlurSet(on)`: word `0x800BDD58` = 1 when it was 0, or 0; v0 = 1, or 0x800C0000 when clearing | C; `test_transition_result_and_point_in_triangle` |
+| 0x80024B78 | `AnimPlay(anim, index, force, fps)`: same animation without force only sets the speed bits; otherwise restarts it (speed, flag 0x20, track and frame fields zeroed, start time = `ClockNow(1)`, previous index kept); v0 = 1 on a (re)start | C; `test_anim_play` |
+| 0x8005313C | `StateMachineInit(ctx, slots, state, group)`: slot count, then every 12-byte entry set to `state` with `group`, start time and end time; **declines** a clock id >= 4 (the original hits a `break` in `ClockNow`) and entries overlapping byte ctx+3 | C; `test_state_machine_init` |
+| 0x8002E0A4 | `PlayerButtonsMapped(slot, edge)`: the player's pad word through `PadButtonsAllPorts`, split-pad remapping and stick-to-d-pad bits | C; `test_player_buttons_mapped` |
+| 0x80019E18 / 0x80019D94 / 0x80019D0C | `FixTan` (tail jump into `FixDiv`), `ArcSin` (table, clamped), `FixReciprocal` (0x01000000 / x); **decline** the inputs where the original overflows (`addi` / `sub` exception) or divides by zero | C; `test_fix_tan`, `test_arc_sin`, `test_fix_reciprocal` |
+| 0x8002315C | `CameraPresetSetTargetPos(preset, blend, pos)`: per changed axis, slot duration then record word; z takes 300 ms for preset 6 when the mode is 2 or more and **blend is 0**; v0 = new z or 0x80070000 | C; `test_camera_presets` |
+| 0x8002333C / 0x8002345C / 0x80023498 | `CameraPresetGet`, `CameraPresetTargetGet(out)`, `CameraPresetScreenOffsetGet(out)` (4 unaligned bytes copied, v0 = record address) | C; same test |
+| 0x80043DCC | `VibrationPowerBudget(port)`: the shared motor budget (small motor 10, large 20 above strength 30); -1 when it does not fit | C; `test_vibration_power_budget` |
+| 0x80052974 | `TextGet(id)`: text pointer of the current language, a fallback string when id >= count (signed) | C; `test_text_get` |
+| 0x80062390 | `MenuItemSetup(screen, drawCb, confirmCb, id)`: last item's id and callbacks, then an empty spin loop (kept in the credit) | C; `test_menu_item_setup` |
+| 0x80093C2C / 0x80093C80 (GAME.BIN) | `RacerEmptyHookA` / `B`: empty; v0 left as the caller had it | C; `test_racer_empty_hooks` |
+| 0x80099614 (GAME.BIN) | `MotionBlurDraw`: state 1 links one 40-byte quad and moves to 2; state 2 emits the grid of 128 x 128 sprite packets; state 0 nothing | C; `test_motion_blur_draw` |
+| 0x800B7660 (GAME.BIN) | `GhostArm(racer, ghost)`: arms the ghost buffers at a lap start; v0 untouched when both are 0 | C; `test_ghost_arm` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -270,3 +284,20 @@ race, growable-table build): 11 of the 20 took real calls (`PointInTriangle2D` 3
 `Hide` also ran, as C, inside `RacerShowAll` / `RacerHideAll`, but are not counted live until a caller reaches their own entry.
 The `mmr_decomp_stats` reply no longer fits the debug server's 1 KB `mod_cmd` buffer (it is cut after the batch-4 counters); use
 `{"cmd":"func_override"}` (`handled` per entry) for the full picture.
+
+Batch 9 (17 functions: racer animation start, the state machine init, camera preset accessors, math helpers, motion blur drawing,
+rumble power budget, menu text and items, ghost arming; 13 in the EXE, 4 in GAME.BIN): the plugin now registers 143 overrides, past
+the official table's 128, so this batch needs the growable table (PR 1084); on the official pin the plugin registers only the first 128 rows
+(checked: 128 armed, the demo race runs) and the rest run as original code. Three picked functions were dropped because they take stack arguments (`TweenStart16`, `ColorTweenStart`: curve, a, b
+at sp+16..24; `SpriteQuadBuild`: the ordering table at sp+16). Every callee is C (`ClockNow`, `FixDiv`, `PadButtonsAllPorts`,
+`PadStickDirections`). Declines: `StateMachineInit` with a clock id >= 4 (a `break` in `ClockNow`) or entries overlapping its clock
+byte; `FixTan` / `ArcSin` on the inputs where the original's `addi` / `sub` overflows (an exception on hardware; the interpreter does
+not model it, so these are checked against the arithmetic); `FixReciprocal` with x = 0. Three functions leave v0 as the caller had
+it on some path (`RacerEmptyHookA` / `B` always, `GhostArm` with both arguments 0). `run_mips` gained lwl / lwr / swl / swr for
+`CameraPresetScreenOffsetGet`. Overlay check: the four GAME.BIN addresses are function starts only in GAME.BIN (INTRO, SCRIPT,
+TOURNSEL and TRACKSEL hold data there, which the guards reject). Test class `DecompBatch9`; spot mutations caught: a bound in
+`AnimPlay`, the blend test of `CameraPresetSetTargetPos`, a shift and the pool limit of `MotionBlurDraw`, the stick threshold of
+`PlayerButtonsMapped`, the strength threshold of `VibrationPowerBudget`, a signed compare of `TextGet`, a hoisted store in
+`GhostArm`, the 0xFFFF duration test of `StateMachineInit` (caught once the tests drew durations near it). In game (demo race,
+growable-table build): 14 of the 17 took real calls (`TextGet` 135 000, `AnimPlay` 9 800, `FixReciprocal` 8 400 in the run), none
+missed a guard; `PlayerButtonsMapped` (menus and pause), `RacerEmptyHookB` (a hop marker) and `GhostArm` (Time Trial) were not reached.
