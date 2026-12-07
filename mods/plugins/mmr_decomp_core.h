@@ -18,6 +18,23 @@ typedef struct {
      * Called once per C function that handled a call (never on a decline) with the last value passed to Sqrt and its
      * leading-sign-bit count. May be NULL (functions that do not touch the GTE never call it). */
     void (*gte_set)(uint32_t lzcs, uint32_t lzcr);
+    /* Batch 11: the GTE instructions of MatrixApply (0x8001A7C0), in the order and form the original issues them, so that every
+     * register the runtime keeps (backing words, FLAG, the derived registers) ends up as the original leaves it. The plugin maps
+     * each one to the call the recompiled code makes: ctc2 -> a plain store, or gte_write_ctrl for an aliased register (12);
+     * mtc2 -> gte_write_data; mfc2 -> the backing word; cop2 -> gte_execute with the 25-bit command. Required (not NULL) for
+     * the functions of batch 11 that reach MatrixApply. */
+    void (*gte_ctc2)(uint32_t reg, uint32_t value);
+    void (*gte_mtc2)(uint32_t reg, uint32_t value);
+    uint32_t (*gte_mfc2)(uint32_t reg);
+    void (*gte_cop2)(uint32_t command);
+    /* Returns 0 while the PGXP engine is on: the original then also updates host-only precision shadows per instruction (and
+     * inside gte_execute) that C cannot reach, so every path that issues GTE commands declines (nothing written, no GTE
+     * instruction issued). NULL = always usable. */
+    int (*gte_ok)(void);
+    /* A function that may decline AFTER it issued GTE instructions calls gte_mark first and gte_undo on the decline: the plugin
+     * snapshots / restores the GTE backing words (data, control, completion time). NULL allowed. */
+    void (*gte_mark)(void);
+    void (*gte_undo)(void);
 } MmrGuest;
 
 /* Registered 64-byte pattern tables of the floor grid: {pointer, u16 count}. */
@@ -411,8 +428,8 @@ uint32_t mmr_model_camera_distance(const MmrGuest* g, uint32_t vec);
 /* EXE 0x80029258 FloorDirection(cell, sub, dir): direction angle of a floor cell; 0 (decline) where the original breaks. */
 int mmr_floor_direction(const MmrGuest* g, uint32_t cell, uint32_t sub, uint32_t dir, uint32_t* out);
 /* EXE 0x80032A10 ShapePushOut(shape, pos, div, out): 1 with *v0 = 0 / 1 (out written when 1); 0 (decline) for a FixMul first
- * argument of 6021, a zero divisor, a kind or jump-table target the original has no case for, a break, or the kind-2 matrix
- * transform (GTE command). 0x800332AC ShapePushAdd(shape, pos, acc, radius), 0x80033390 ZonePushApply(zone, racer). */
+ * argument of 6021, a zero divisor, a kind or jump-table target the original has no case for, a break, or (batch 11, the
+ * kind-2 matrix transform runs MatrixApply) PGXP on. 0x800332AC ShapePushAdd(shape, pos, acc, radius), 0x80033390 ZonePushApply(zone, racer). */
 int mmr_shape_push_out(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t div, uint32_t out, uint32_t* v0);
 int mmr_shape_push_add(const MmrGuest* g, uint32_t shape, uint32_t pos, uint32_t acc, uint32_t radius, uint32_t* v0);
 int mmr_zone_push_apply(const MmrGuest* g, uint32_t zone, uint32_t racer, uint32_t* v0);
@@ -424,5 +441,39 @@ int mmr_racer_heading_vector(const MmrGuest* g, uint32_t racer, uint32_t* v0);
 int mmr_racer_surface_grip(const MmrGuest* g, uint32_t racer, uint32_t* v0);
 /* GAME.BIN 0x8008E050 AiSteerToTarget(racer): wanted heading +0xEC and distance +0xF8 to the AI target; declines like Atan2 / FixMul 6021 / an unknown wobble target. */
 int mmr_ai_steer_to_target(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+
+/* ---- Batch 11: MatrixApply (GTE through the MmrGuest hooks) and what is built on it, rotation matrices, sound pan, camera blend,
+ * attack areas, tweens, sprite quad. Every int function returns 0 (declined: nothing written, the GTE words and the GTE
+ * completion time as they were) or 1 with *v0 = the original's v0; the others cannot decline. Stack arguments are explicit. */
+/* EXE 0x8001A7C0 MatrixApply(out, v, m): out[3] = M * v >> 12 through two MVMVA commands; declines while PGXP is on. */
+int mmr_matrix_apply(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t m, uint32_t* v0);
+/* GAME.BIN 0x8009234C RacerSidePoints(racer): the two side points +0x3D8 / +0x3E4 turned by the heading, plus the position / 32. */
+int mmr_racer_side_points(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* EXE 0x800366BC RacerStickHeadingBuild(racer): the pad stick turned into a world heading (+0x3B0) and strength (+0x3B2). */
+int mmr_racer_stick_heading_build(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* EXE 0x800491B8 MatrixInverse(out, m): inverse of a 3x3 s16 rotation and of its translation (words +20..+28). */
+int mmr_matrix_inverse(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t* v0);
+/* EXE 0x80048FAC RotMatrixYXZ(out, rx, ry, rz), 0x80026D94 NodeSetPose(key, mat), 0x80026D24 NodeSetPoseBytes(key, mat). */
+int mmr_rot_matrix_yxz(const MmrGuest* g, uint32_t out, uint32_t rx, uint32_t ry, uint32_t rz, uint32_t* v0);
+int mmr_node_set_pose(const MmrGuest* g, uint32_t key, uint32_t mat, uint32_t* v0);
+int mmr_node_set_pose_bytes(const MmrGuest* g, uint32_t key, uint32_t mat, uint32_t* v0);
+/* EXE 0x8004521C SoundDistancePan(volume, vec, left, right): the two channel gains (s16 at left / right) of a sound at vec. */
+int mmr_sound_distance_pan(const MmrGuest* g, uint32_t volume, uint32_t vec, uint32_t left, uint32_t right, uint32_t* v0);
+/* EXE 0x80021C30 CameraBlendSlotStep(slot, now): one 28-byte camera blend slot. */
+int mmr_camera_blend_slot_step(const MmrGuest* g, uint32_t slot, uint32_t now, uint32_t* v0);
+/* GAME.BIN 0x800B4C54 AttackAreaHasTargets(racer, radius, height, half angle, mode), 0x800B4B1C AttackVariantHasTargets(racer, level, variant). */
+int mmr_attack_area_has_targets(const MmrGuest* g, uint32_t racer, uint32_t radius, uint32_t height, uint32_t half,
+                                uint32_t mode, uint32_t* v0);
+int mmr_attack_variant_has_targets(const MmrGuest* g, uint32_t racer, uint32_t level, uint32_t variant, uint32_t* v0);
+/* EXE 0x8003A7C0 TweenStart16(tween, from, to, duration, curve, a, b), 0x8003AA98 ColorTweenStart(tween, from, to, duration,
+ * curve, a, b): the last three are the stack arguments (bytes). They return v0 = ClockNow(1) and cannot decline. */
+uint32_t mmr_tween_start16(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                           uint32_t a, uint32_t b);
+uint32_t mmr_color_tween_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                               uint32_t a, uint32_t b);
+/* EXE 0x80048D48 SpriteQuadBuild(desc, sub, points, colour, ot): textured quad into the ordering table; declines where the
+ * original's add / addi would trap. */
+int mmr_sprite_quad_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32_t points, uint32_t colour, uint32_t ot,
+                          uint32_t* v0);
 
 #endif

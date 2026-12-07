@@ -2996,6 +2996,13 @@ int mmr_floor_direction(const MmrGuest* g, uint32_t cell, uint32_t sub, uint32_t
 
 /* ---- the shape push (EXE 0x80032A10 and the two callers that feed it) ---- */
 
+/* batch 11 (MatrixApply, used by the kind-2 push with a matrix): defined with the rest of that batch below */
+static int gte_usable(const MmrGuest* g);
+static void gte_mark(const MmrGuest* g);
+static void gte_undo(const MmrGuest* g);
+static void matrix_words(const MmrGuest* g, uint32_t m, uint32_t w[5]);
+static void matrix_apply_calc(const MmrGuest* g, const uint32_t m[5], const uint32_t v[3], uint32_t r[3]);
+
 /* VecDiv on locals: out = in * (0x01000000 / d) >> 12; 0 (declined) for d == 0. out may be in. */
 static int vec_div3(const uint32_t in[3], uint32_t d, uint32_t out[3])
 {
@@ -3088,7 +3095,8 @@ static int push_strength(const MmrGuest* g, uint32_t shape, uint32_t a0, uint32_
  * the jump table 0x80063CAC (12 words, read here; every target other than the ones listed is declined, so is a kind of 12 or
  * more: the original breaks). *pushed is the original's v0 (0 / 1). Nothing outside `out` is produced, and the GTE state is
  * left in `gt` for the caller to flush; returns 0 (declined) for what the header says. Targets:
- *   0x80033034 no push (kinds 1, 3, 4)       0x80032A6C kind 2: the vector at +16 / div (matrix form: GTE, declined)
+ *   0x80033034 no push (kinds 1, 3, 4)       0x80032A6C kind 2: the vector at +16 / div (turned first by MatrixApply when flags
+ *                                            0x1800 are set and word +0x2C points at a matrix: GTE, batch 11; declined while PGXP is on)
  *   0x80032B24 kind 0 sphere                 0x80032B0C kind 9: the same above the centre only
  *   0x80032BB4 kind 5 inner / outer falloff  0x80032E7C kind 6 height-band ring (pulls)
  *   0x80032D08 kind 7 growing                0x80032F64 kind 8 vertical cylinder
@@ -3105,11 +3113,21 @@ static int shape_push_out_calc(const MmrGuest* g, Gte* gt, uint32_t shape, const
     case 0x80033034u:
         return 1;
     case 0x80032A6Cu:                                  /* kind 2 */
-        if ((g->read_word(shape) & 0x1800u) == 0x1800u && g->read_word(shape + 0x2Cu) != 0u)
-            return 0;                                  /* the matrix transform: GTE, the original runs */
         in[0] = g->read_word(shape + 16u);
         in[1] = g->read_word(shape + 20u);
         in[2] = g->read_word(shape + 24u);
+        if ((g->read_word(shape) & 0x1800u) == 0x1800u && g->read_word(shape + 0x2Cu) != 0u) {
+            /* batch 11: the vector is turned by the matrix at word +0x2C (MatrixApply, GTE) first: the first five of the
+             * eight words the original copies to the stack; a zero divisor is declined before the GTE is touched */
+            uint32_t mw[5], turned[3];
+            if (div == 0u || !gte_usable(g))
+                return 0;
+            matrix_words(g, g->read_word(shape + 0x2Cu), mw);
+            matrix_apply_calc(g, mw, in, turned);
+            in[0] = turned[0];
+            in[1] = turned[1];
+            in[2] = turned[2];
+        }
         if (!vec_div3(in, div, out))
             return 0;
         *pushed = 1u;
@@ -3378,6 +3396,7 @@ int mmr_racer_object_pushes(const MmrGuest* g, uint32_t racer, uint32_t* v0)
     gt.set = 0;
     for (k = 0u; k < 3u; ++k)
         saved[k] = g->read_word(racer + 0x108u + 4u * k);
+    gte_mark(g);                                       /* an object after a kind-2 matrix push may decline: the GTE goes back too */
     do {
         v = 22u;
         if (g->read_word(obj + 8u) == 22u) {
@@ -3386,6 +3405,7 @@ int mmr_racer_object_pushes(const MmrGuest* g, uint32_t racer, uint32_t* v0)
             if (!shape_push_add_calc(g, &gt, obj + 0x4Cu, pos, acc, g->read_word(racer + 0x138u), &unused)) {
                 for (k = 0u; k < 3u; ++k)
                     g->write_word(racer + 0x108u + 4u * k, saved[k]);
+                gte_undo(g);
                 return 0;
             }
             for (k = 0u; k < 3u; ++k)
@@ -3587,5 +3607,843 @@ int mmr_ai_steer_to_target(const MmrGuest* g, uint32_t racer, uint32_t* v0)
     v = angle_fold(g, racer + 0xECu, racer + 0x13Eu);
     gte_flush(g, &gt);
     *v0 = v;
+    return 1;
+}
+
+/* ---- Batch 11: MatrixApply and what is built on it, rotation matrices, sound pan, camera blend, attack areas, tweens ----------
+ * MatrixApply (EXE 0x8001A7C0) is the only code of the game that runs a GTE command on guest data other than the leading-zero
+ * count of Sqrt. The C does not re-implement the GTE: it issues the same instructions through MmrGuest.gte_ctc2 / gte_mtc2 /
+ * gte_mfc2 / gte_cop2, in the same order and form, and the plugin maps each of them to the call the recompiled code makes, so
+ * the runtime leaves every GTE word as the original leaves it (the C computes only what the original computes in registers:
+ * the sign / magnitude split of the vector and the final sum). The original also drives host-only PGXP shadows that C cannot
+ * reach: while the PGXP engine is on (MmrGuest.gte_ok == 0) every path that would issue a GTE instruction declines. A function
+ * that can decline after it issued GTE instructions brackets them with gte_mark / gte_undo. */
+
+#define MMR_MVMVA_HIGH 0x0043E012u       /* sf 0, mx 1 (light matrix), v 3 (IR), cv 3 (none), lm 0: M * high parts */
+#define MMR_MVMVA_LOW  0x004BA012u       /* sf 1, mx 1, v 3, cv 1 (BK = 0): M * low parts, shifted by 12 */
+
+static int gte_usable(const MmrGuest* g)
+{
+    return g->gte_ok == 0 || g->gte_ok() != 0;
+}
+
+static void gte_mark(const MmrGuest* g)
+{
+    if (g->gte_mark)
+        g->gte_mark();
+}
+
+static void gte_undo(const MmrGuest* g)
+{
+    if (g->gte_undo)
+        g->gte_undo();
+}
+
+static uint32_t sext8(uint32_t v)
+{
+    return (uint32_t)(int32_t)(int8_t)v;
+}
+
+/* v = hi * 32768 + lo, both with the sign of v (the magnitude is split, so lo is in 0..32767 or its negative): 0x8001A800 ... */
+static void split15(uint32_t v, uint32_t* hi, uint32_t* lo)
+{
+    uint32_t n;
+    if ((int32_t)v >= 0) {
+        *hi = (uint32_t)((int32_t)v >> 15);
+        *lo = v & 0x7FFFu;
+    } else {
+        n = 0u - v;                                    /* INT_MIN stays negative: its high part comes out as +65536 */
+        *hi = 0u - (uint32_t)((int32_t)n >> 15);
+        *lo = 0u - (n & 0x7FFFu);
+    }
+}
+
+/* The body of 0x8001A7C0 MatrixApply(out, v, m) on locals: m = the five words that ctc2 $8..$12 take (the 3x3 s16 matrix as
+ * 4 words + the sign-extended 9th half), v = the three input words, r = out[3] = M * v >> 12 per row (each row: the sum of the
+ * two commands, M * high * 8 + (M * low >> 12)). BK ($13..$15) is zeroed. */
+static void matrix_apply_calc(const MmrGuest* g, const uint32_t m[5], const uint32_t v[3], uint32_t r[3])
+{
+    uint32_t hi[3], lo[3], a[3], b[3], k;
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, m[k]);
+    for (k = 13u; k < 16u; ++k)
+        g->gte_ctc2(k, 0u);
+    for (k = 0u; k < 3u; ++k)
+        split15(v[k], &hi[k], &lo[k]);
+    for (k = 0u; k < 3u; ++k)
+        g->gte_mtc2(9u + k, hi[k]);
+    g->gte_cop2(MMR_MVMVA_HIGH);
+    for (k = 0u; k < 3u; ++k)
+        a[k] = g->gte_mfc2(25u + k);
+    for (k = 0u; k < 3u; ++k)
+        g->gte_mtc2(9u + k, lo[k]);
+    g->gte_cop2(MMR_MVMVA_LOW);
+    for (k = 0u; k < 3u; ++k)
+        b[k] = g->gte_mfc2(25u + k);
+    for (k = 0u; k < 3u; ++k)
+        r[k] = b[k] + (a[k] << 3);
+}
+
+/* The matrix words of a guest 3x3 s16 matrix (the five loads MatrixApply makes: 4 words and the half at +16). */
+static void matrix_words(const MmrGuest* g, uint32_t m, uint32_t w[5])
+{
+    w[0] = g->read_word(m);
+    w[1] = g->read_word(m + 4u);
+    w[2] = g->read_word(m + 8u);
+    w[3] = g->read_word(m + 12u);
+    w[4] = sext16(g->read_half(m + 16u));
+}
+
+/* The same five words of a matrix kept as nine halves (a stack matrix of the original, little endian pairs). */
+static void matrix_words_from_halves(const uint32_t h[9], uint32_t w[5])
+{
+    w[0] = (h[0] & 0xFFFFu) | ((h[1] & 0xFFFFu) << 16);
+    w[1] = (h[2] & 0xFFFFu) | ((h[3] & 0xFFFFu) << 16);
+    w[2] = (h[4] & 0xFFFFu) | ((h[5] & 0xFFFFu) << 16);
+    w[3] = (h[6] & 0xFFFFu) | ((h[7] & 0xFFFFu) << 16);
+    w[4] = sext16(h[8]);
+}
+
+static void vec_words(const MmrGuest* g, uint32_t v, uint32_t w[3])
+{
+    w[0] = g->read_word(v);
+    w[1] = g->read_word(v + 4u);
+    w[2] = g->read_word(v + 8u);
+}
+
+/* EXE 0x8001A7C0 MatrixApply(out, v, m): out[3] = M * v >> 12 for the 3x3 s16 matrix at m (nine halves) and the three words at v;
+ * v0 = out. Five matrix loads, three vector loads, then the GTE sequence, then three stores (out may be v). Declines while
+ * the PGXP engine is on. */
+int mmr_matrix_apply(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t m, uint32_t* v0)
+{
+    uint32_t w[5], x[3], r[3];
+    if (!gte_usable(g))
+        return 0;
+    matrix_words(g, m, w);
+    vec_words(g, v, x);
+    matrix_apply_calc(g, w, x, r);
+    g->write_word(out, r[0]);
+    g->write_word(out + 4u, r[1]);
+    g->write_word(out + 8u, r[2]);
+    *v0 = out;
+    return 1;
+}
+
+/* GAME.BIN 0x8009234C RacerSidePoints(racer): the points (-200, 0, 0) and (200, 0, 0) at +0x3D8 / +0x3E4 turned by the heading
+ * (s16 +0x13E; matrix (cos, sin, 0, -sin, cos, 0, 0, 0, 4096) from the sine table 0x80017CC0, built in a stack frame) through
+ * MatrixApply, then + the position words +0x184 / +0x188 / +0x18C divided by 32 (towards zero). v0 = the last sum (+0x3EC). */
+int mmr_racer_side_points(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t h, s, c, hv[9], w[5], x[3], r[3], p[3], k, t;
+    if (!gte_usable(g))
+        return 0;
+    g->write_word(racer + 0x3D8u, 0xFFFFFF38u);            /* -200 */
+    g->write_word(racer + 0x3DCu, 0u);
+    g->write_word(racer + 0x3E0u, 0u);
+    g->write_word(racer + 0x3E4u, 200u);
+    g->write_word(racer + 0x3E8u, 0u);
+    g->write_word(racer + 0x3ECu, 0u);
+    h = sext16(g->read_half(racer + 0x108u + 0x36u));
+    c = g->read_half(MMR_SIN_TABLE + 2u * ((h + 1024u) & 0xFFFu));
+    s = g->read_half(MMR_SIN_TABLE + 2u * (h & 0xFFFu));
+    hv[0] = c;
+    hv[1] = s;
+    hv[2] = 0u;
+    hv[3] = 0u - s;
+    hv[4] = c;
+    hv[5] = hv[6] = hv[7] = 0u;
+    hv[8] = 4096u;
+    matrix_words_from_halves(hv, w);
+    vec_words(g, racer + 0x3D8u, x);
+    matrix_apply_calc(g, w, x, r);
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x3D8u + 4u * k, r[k]);
+    vec_words(g, racer + 0x3E4u, x);
+    matrix_apply_calc(g, w, x, r);
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x3E4u + 4u * k, r[k]);
+    for (k = 0u; k < 3u; ++k) {
+        t = g->read_word(racer + 0x184u + 4u * k);
+        p[k] = (uint32_t)((int32_t)(((int32_t)t < 0) ? t + 31u : t) >> 5);
+    }
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x3D8u + 4u * k, g->read_word(racer + 0x3D8u + 4u * k) + p[k]);
+    for (k = 0u; k < 3u; ++k)
+        g->write_word(racer + 0x3E4u + 4u * k, g->read_word(racer + 0x3E4u + 4u * k) + p[k]);
+    *v0 = g->read_word(racer + 0x3ECu);
+    return 1;
+}
+
+/* EXE 0x800366BC RacerStickHeadingBuild(racer): the stick of the player slot u16 +0x336 (PadAction 5 and 6: x negated * 32, y
+ * negated sign-extended * 32) is turned by a matrix made of the camera record 0x800702C0 (rows: the s16 pairs at +0 and +6 each
+ * normalised by VecLength / VecDiv, and (0, 0, -4096)) through MatrixApply, then normalised again. Stores the heading
+ * Atan2(x, y) of it (the previous heading, u16 +0x13E, when the clamped stick length is not positive) at u16 +0x3B0 and the
+ * length (at most 4096) at u16 +0x3B2; with player word +0x3C == 2 and a positive 16-bit length the heading turns by 2048.
+ * v0 is the length shifted by 16 when that is not positive, else 2, else the turned heading. Declines (nothing written, the GTE
+ * state as it was): PGXP on, a zero length in one of the three VecDiv (the stick centred is the usual one), Atan2's break. */
+int mmr_racer_stick_heading_build(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t pad, v, stick[3], cam[3], row2[3], hv[9], w[5], len, s2, r[3], heading, rec;
+    if (!gte_usable(g))
+        return 0;
+    gt.set = 0;
+    pad = g->read_half(racer + 0x336u);
+    v = mmr_pad_action(g, pad, 5u, 0u);
+    stick[0] = (0u - sext8(v)) << 5;
+    v = mmr_pad_action(g, g->read_half(racer + 0x336u), 6u, 0u);
+    stick[1] = 0u - (sext8(v) << 5);
+    stick[2] = 0u;
+    s2 = vec3_len(g, &gt, stick);
+    cam[0] = sext16(g->read_half(MMR_CAMERA_REC));
+    cam[1] = sext16(g->read_half(MMR_CAMERA_REC + 2u));
+    cam[2] = 0u;
+    len = vec3_len(g, &gt, cam);
+    if (!vec_div3(cam, len, row2))
+        return 0;
+    hv[0] = row2[0];
+    hv[1] = row2[1];
+    hv[2] = row2[2];
+    cam[0] = sext16(g->read_half(MMR_CAMERA_REC + 6u));
+    cam[1] = sext16(g->read_half(MMR_CAMERA_REC + 8u));
+    cam[2] = 0u;
+    len = vec3_len(g, &gt, cam);
+    if (!vec_div3(cam, len, row2))
+        return 0;
+    hv[3] = row2[0];
+    hv[4] = row2[1];
+    hv[5] = row2[2];
+    hv[6] = 0u;
+    hv[7] = 0u;
+    hv[8] = 0xF000u;                                   /* -4096 */
+    matrix_words_from_halves(hv, w);
+    gte_mark(g);
+    matrix_apply_calc(g, w, stick, r);
+    if ((int32_t)s2 >= 4097)
+        s2 = 4096u;
+    len = vec3_len(g, &gt, r);
+    if (!vec_div3(r, len, stick)) {
+        gte_undo(g);
+        return 0;
+    }
+    if ((int32_t)s2 > 0) {
+        if (!mmr_atan2(g, stick[0], stick[1], &heading)) {
+            gte_undo(g);
+            return 0;
+        }
+    } else {
+        heading = g->read_half(racer + 0x13Eu);
+    }
+    g->write_half(racer + 0x3B0u, (uint16_t)heading);
+    g->write_half(racer + 0x3B2u, (uint16_t)s2);
+    *v0 = s2 << 16;
+    if ((int32_t)(s2 << 16) > 0) {
+        *v0 = 2u;
+        rec = g->read_word(MMR_PLAYER_RECORDS + 48u * g->read_half(racer + 0x336u) + 0x3Cu);
+        if (rec == 2u) {
+            heading = (g->read_half(racer + 0x3B0u) + 2048u) & 0xFFFu;
+            g->write_half(racer + 0x3B0u, (uint16_t)heading);
+            *v0 = heading;
+        }
+    }
+    gte_flush(g, &gt);
+    return 1;
+}
+
+/* FixMul on a first argument that may be 6021: *bad is set (the caller then declines before it writes anything). */
+static uint32_t fm_chk(uint32_t a, uint32_t b, int* bad)
+{
+    if (a == MMR_GRAVITY_ARG)
+        *bad = 1;
+    return fixmul(a, b);
+}
+
+/* EXE 0x800491B8 MatrixInverse(out, m): the 3x3 s16 matrix at m (nine halves) and the translation words at +20 / +24 / +28.
+ * out = the inverse of the rotation by cofactors (each product a FixMul, each cofactor a difference) times FixReciprocal of the
+ * determinant (halves stored at out +0..+16); out words +20 / +24 / +28 = -translation turned by the new matrix (MatrixApply).
+ * A zero determinant gives MatrixIdentity(out) (v0 = out). v0 otherwise = the last word stored. Declines (nothing written,
+ * GTE untouched): a FixMul first argument of 6021 on the way (the nine reciprocal products included), PGXP on (the
+ * translation goes through MatrixApply). */
+int mmr_matrix_inverse(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t* v0)
+{
+    uint32_t h[9], f[9], c48, c52, c56, c60, det, r, k, w[5], vt[3], t[3];
+    uint32_t fp, s4, s5, s6, s7, f1, f2, f3, f4, f5, f6, f7, f8, f9;
+    int bad = 0;
+    for (k = 0u; k < 9u; ++k)
+        h[k] = sext16(g->read_half(m + 2u * k));
+    f1 = fm_chk(h[4], h[8], &bad);
+    f2 = fm_chk(h[7], h[5], &bad);
+    fp = f1 - f2;                                      /* cofactor 0 */
+    f3 = fm_chk(h[6], h[5], &bad);
+    f4 = fm_chk(h[3], h[8], &bad);
+    c48 = f3 - f4;
+    f5 = fm_chk(h[3], h[7], &bad);
+    f6 = fm_chk(h[6], h[4], &bad);
+    c52 = f5 - f6;
+    f7 = fm_chk(h[7], h[2], &bad);
+    f8 = fm_chk(h[1], h[8], &bad);
+    s5 = f7 - f8;
+    f9 = fm_chk(h[0], h[8], &bad);
+    f1 = fm_chk(h[6], h[2], &bad);
+    c56 = f9 - f1;
+    f2 = fm_chk(h[6], h[1], &bad);
+    f3 = fm_chk(h[0], h[7], &bad);
+    c60 = f2 - f3;
+    f4 = fm_chk(h[1], h[5], &bad);
+    f5 = fm_chk(h[4], h[2], &bad);
+    s4 = f4 - f5;
+    f6 = fm_chk(h[3], h[2], &bad);
+    f7 = fm_chk(h[0], h[5], &bad);
+    s6 = f6 - f7;
+    f8 = fm_chk(h[0], h[4], &bad);
+    f9 = fm_chk(h[3], h[1], &bad);
+    s7 = f8 - f9;
+    f1 = fm_chk(fp, h[0], &bad);
+    f2 = fm_chk(s5, h[3], &bad);
+    f3 = fm_chk(s4, h[6], &bad);
+    det = f1 + f2 + f3;
+    if (det == 0u) {
+        if (bad)
+            return 0;
+        *v0 = mmr_matrix_identity(g, out);
+        return 1;
+    }
+    if (!mmr_fix_reciprocal(det, &r))
+        return 0;
+    f[0] = fm_chk(r, fp, &bad);
+    f[1] = fm_chk(r, s5, &bad);
+    f[2] = fm_chk(r, s4, &bad);
+    f[3] = fm_chk(r, c48, &bad);
+    f[4] = fm_chk(r, c56, &bad);
+    f[5] = fm_chk(r, s6, &bad);
+    f[6] = fm_chk(r, c52, &bad);
+    f[7] = fm_chk(r, c60, &bad);
+    f[8] = fm_chk(r, s7, &bad);
+    if (bad || !gte_usable(g))
+        return 0;
+    for (k = 0u; k < 9u; ++k)
+        g->write_half(out + 2u * k, (uint16_t)f[k]);
+    vt[0] = 0u - g->read_word(m + 20u);
+    vt[1] = 0u - g->read_word(m + 24u);
+    vt[2] = 0u - g->read_word(m + 28u);
+    matrix_words(g, out, w);
+    matrix_apply_calc(g, w, vt, t);
+    g->write_word(out + 20u, t[0]);
+    g->write_word(out + 24u, t[1]);
+    g->write_word(out + 28u, t[2]);
+    *v0 = t[2];
+    return 1;
+}
+
+/* The sine table 0x80017CC0 as the rotation code reads it: s16 entry of an angle (4096 per turn). */
+static uint32_t sin_entry(const MmrGuest* g, uint32_t angle)
+{
+    return sext16(g->read_half(MMR_SIN_TABLE + 2u * (angle & 0xFFFu)));
+}
+
+/* EXE 0x80048FAC RotMatrixYXZ(out, rx, ry, rz): the 3x3 s16 matrix at out (nine halves) of Rz(-rz) * Rx(-rx) * Ry(-ry), angles
+ * 4096 per turn (the low 16 bits, sign-extended, negated), from the sine table 0x80017CC0 and fourteen FixMuls; v0 = the last
+ * FixMul (the half at +16). Declines (nothing written) when a FixMul first argument would be 6021 (they are table values
+ * and their negations: never in the real table, checked anyway since the table is read at run time). */
+int mmr_rot_matrix_yxz(const MmrGuest* g, uint32_t out, uint32_t rx, uint32_t ry, uint32_t rz, uint32_t* v0)
+{
+    uint32_t nx = 0u - sext16(rx), ny = 0u - sext16(ry), nz = 0u - sext16(rz);
+    uint32_t sx = sin_entry(g, nx), cx = sin_entry(g, nx + 1024u);
+    uint32_t sy = sin_entry(g, ny), cy = sin_entry(g, ny + 1024u);
+    uint32_t sz = sin_entry(g, nz), cz = sin_entry(g, nz + 1024u);
+    uint32_t nsy = 0u - sy, nsx = 0u - sx, nsz = 0u - sz;
+    uint32_t m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, o[9];
+    int bad = 0;
+    m1 = fm_chk(nsy, nsx, &bad);                       /* fp */
+    m2 = fm_chk(cy, nsx, &bad);                        /* s7 */
+    m3 = fm_chk(cz, cy, &bad);
+    m4 = fm_chk(nsz, m1, &bad);
+    o[0] = m3 + m4;
+    m5 = fm_chk(nsz, cx, &bad);
+    o[1] = m5;
+    m6 = fm_chk(cz, sy, &bad);
+    m7 = fm_chk(nsz, m2, &bad);
+    o[2] = m6 + m7;
+    m8 = fm_chk(sz, cy, &bad);
+    m9 = fm_chk(cz, m1, &bad);
+    o[3] = m8 + m9;
+    m10 = fm_chk(cz, cx, &bad);
+    o[4] = m10;
+    m11 = fm_chk(sz, sy, &bad);
+    m12 = fm_chk(cz, m2, &bad);
+    o[5] = m11 + m12;
+    m13 = fm_chk(cx, nsy, &bad);
+    o[6] = m13;
+    m14 = fm_chk(cx, cy, &bad);
+    o[7] = sx;                                         /* the low half of the word stored at sp+16 */
+    o[8] = m14;
+    if (bad)
+        return 0;
+    for (m1 = 0u; m1 < 9u; ++m1)
+        g->write_half(out + 2u * m1, (uint16_t)o[m1]);
+    *v0 = m14;
+    return 1;
+}
+
+/* EXE 0x80026D94 NodeSetPose(key, mat): RotMatrixYXZ(mat, key[0] << 4, key[1] << 4, key[2] << 4) (bytes), then the three s16 at
+ * key +4 / +6 / +8 (read after the matrix stores: the key may overlap the matrix) go to the words mat +20 / +24 / +28. v0 = the
+ * s16 at +4. Declines when RotMatrixYXZ does. */
+int mmr_node_set_pose(const MmrGuest* g, uint32_t key, uint32_t mat, uint32_t* v0)
+{
+    uint32_t a = g->read_byte(key) << 4, b = g->read_byte(key + 1u) << 4, c = g->read_byte(key + 2u) << 4, unused, t[3];
+    if (!mmr_rot_matrix_yxz(g, mat, a, b, c, &unused))
+        return 0;
+    t[0] = sext16(g->read_half(key + 4u));
+    t[1] = sext16(g->read_half(key + 6u));
+    t[2] = sext16(g->read_half(key + 8u));
+    g->write_word(mat + 20u, t[0]);
+    g->write_word(mat + 24u, t[1]);
+    g->write_word(mat + 28u, t[2]);
+    *v0 = t[0];
+    return 1;
+}
+
+/* EXE 0x80026D24 NodeSetPoseBytes(key, mat): as NodeSetPose with the translation from three signed bytes at key +3 / +4 / +5,
+ * doubled; v0 = the first. */
+int mmr_node_set_pose_bytes(const MmrGuest* g, uint32_t key, uint32_t mat, uint32_t* v0)
+{
+    uint32_t a = g->read_byte(key) << 4, b = g->read_byte(key + 1u) << 4, c = g->read_byte(key + 2u) << 4, unused, t[3];
+    if (!mmr_rot_matrix_yxz(g, mat, a, b, c, &unused))
+        return 0;
+    t[0] = sext8(g->read_byte(key + 3u)) << 1;
+    t[1] = sext8(g->read_byte(key + 4u)) << 1;
+    t[2] = sext8(g->read_byte(key + 5u)) << 1;
+    g->write_word(mat + 20u, t[0]);
+    g->write_word(mat + 24u, t[1]);
+    g->write_word(mat + 28u, t[2]);
+    *v0 = t[0];
+    return 1;
+}
+
+#define MMR_SOUND_STEREO 0x80078EF2u     /* byte: 0 = mono sound option */
+
+/* EXE 0x8004521C SoundDistancePan(volume, vec, left, right): the distance of the sound source vec (three words) is the Sqrt
+ * of the sum of its FixMul squares. Beyond 8192 both gains (s16 at left / right) are 0 (v0 = 0). The volume (s16) is kept
+ * inside 2048, and between 2048 and 8192 reduced linearly (a0 - a0 * (d - 2048) / 6144, by the multiplier 0x2AAAAAAB). Without
+ * the stereo option (byte 0x80078EF2 == 0) both gains are that volume and v0 is Atan2(-x, z); else the angle (Atan2(-x, z)
+ * & 0xFFF, in four ranges 0..1024, 1025..3071, 3072..4095) picks two entries of the sine table and each gain is
+ * FixMul(volume << 12, entry) >> 12 (v0 = the right one). The last Sqrt leaves GTE LZCS / LZCR. Declines (nothing written):
+ * a component of vec equal to 6021 (the first FixMul argument), Atan2's break. */
+int mmr_sound_distance_pan(const MmrGuest* g, uint32_t volume, uint32_t vec, uint32_t left, uint32_t right, uint32_t* v0)
+{
+    Gte gt;
+    uint32_t x = g->read_word(vec), y = g->read_word(vec + 4u), z = g->read_word(vec + 8u);
+    uint32_t dist, s2, ang, a0, p, q, hi, s0, gl, gr, vl, vr, i;
+    if (!fixmul_ok(x) || !fixmul_ok(y) || !fixmul_ok(z))
+        return 0;
+    gt.set = 0;
+    dist = sqrt_calc(g, &gt, fixmul(x, x) + fixmul(y, y) + fixmul(z, z));
+    if ((int32_t)dist >= 8193) {
+        g->write_half(left, 0u);
+        g->write_half(right, 0u);
+        gte_flush(g, &gt);
+        *v0 = 0u;
+        return 1;
+    }
+    if ((int32_t)dist < 2049) {
+        s2 = sext16(volume);
+    } else {
+        a0 = sext16(volume);
+        p = a0 * (dist - 2048u);                        /* mult / mflo: the low 32 bits */
+        hi = (uint32_t)((uint64_t)((int64_t)(int32_t)p * 0x2AAAAAABLL) >> 32);
+        q = (uint32_t)((int32_t)hi >> 10) - (uint32_t)((int32_t)p >> 31);
+        s2 = a0 - q;
+    }
+    if (!mmr_atan2(g, 0u - x, z, &ang))
+        return 0;
+    if (g->read_byte(MMR_SOUND_STEREO) == 0u) {
+        g->write_half(left, (uint16_t)s2);
+        g->write_half(right, (uint16_t)s2);
+        gte_flush(g, &gt);
+        *v0 = ang;
+        return 1;
+    }
+    s0 = ang & 0xFFFu;
+    s2 <<= 12;
+    if ((int32_t)s0 < 1025) {
+        s0 = (s0 + 1024u) >> 1;
+        i = s0 + 1024u;
+        gl = sext16(g->read_half(MMR_SIN_TABLE + 2u * (i & 0xFFFu)));
+        vl = (uint32_t)((int32_t)fixmul(s2, gl) >> 12);
+        gr = sext16(g->read_half(MMR_SIN_TABLE + 2u * s0));
+    } else if ((int32_t)s0 >= 3072) {
+        i = sext16(s0 - 3072u);
+        s0 = (uint32_t)((int32_t)(i + ((s0 - 3072u) << 16 >> 31)) >> 1);
+        gl = sext16(g->read_half(MMR_SIN_TABLE + 2u * ((s0 + 1024u) & 0xFFFu)));
+        vl = (uint32_t)((int32_t)fixmul(s2, gl) >> 12);
+        gr = sext16(g->read_half(MMR_SIN_TABLE + 2u * (s0 & 0xFFFu)));
+    } else {
+        i = sext16(s0 - 1024u);
+        s0 = i + ((s0 - 1024u) << 16 >> 31);
+        gl = sext16(g->read_half(MMR_SIN_TABLE + (s0 & 0x1FFEu)));
+        s0 = (uint32_t)((int32_t)s0 >> 1);
+        vl = (uint32_t)((int32_t)fixmul(s2, gl) >> 12);
+        gr = sext16(g->read_half(MMR_SIN_TABLE + 2u * ((s0 + 1024u) & 0xFFFu)));
+    }
+    g->write_half(left, (uint16_t)vl);
+    vr = (uint32_t)((int32_t)fixmul(s2, gr) >> 12);
+    g->write_half(right, (uint16_t)vr);
+    gte_flush(g, &gt);
+    *v0 = vr;
+    return 1;
+}
+
+#define MMR_CAMERA_BLEND_OFF  0x8006FFB1u /* byte: nonzero = blends are cut (every slot snaps) */
+#define MMR_CAMERA_FRAME_MS   0x80070098u /* word: the frame time subtracted from the clock */
+
+/* EXE 0x80021C30 CameraBlendSlotStep(slot, now): one 28-byte blend slot of words {0 accel, 4 vel, 8 value, 12 target, 16, 20 mid
+ * time, 24 end time} (4 fraction bits). Snaps (value = target & ~15, the other words 0; v0 = that) when the blend flag byte is
+ * set, the end time is 0 or not after `now`; before the mid time it accelerates (value += FixMul(vel, dt), vel += FixMul(accel,
+ * dt), dt = (now - frame time) * 4); from the mid time it recomputes accel = FixDiv(-FixMul(vel, vel), (target - value) * 2) and
+ * the end time (now + FixDiv(-vel, accel) / 4) once, then brakes the same way, snapping when the end time has passed. v0 = the
+ * last FixMul (the new vel step) or the snapped value. Declines (nothing written): FixMul first arguments of 6021 (vel, accel),
+ * a zero FixDiv divisor. */
+int mmr_camera_blend_slot_step(const MmrGuest* g, uint32_t slot, uint32_t now, uint32_t* v0)
+{
+    uint32_t s0 = g->read_word(slot), s4 = g->read_word(slot + 4u), s8 = g->read_word(slot + 8u), s12 = g->read_word(slot + 12u);
+    uint32_t s20 = g->read_word(slot + 20u), s24 = g->read_word(slot + 24u);
+    uint32_t frame, dt, f1, f2, q, r, d, snapped;
+    int reset = 1;
+    if (g->read_byte(MMR_CAMERA_BLEND_OFF) == 0u && s24 != 0u && (int32_t)now < (int32_t)s24) {
+        frame = g->read_word(MMR_CAMERA_FRAME_MS);
+        dt = (now - frame) << 2;
+        if ((int32_t)now < (int32_t)s20) {
+            reset = 0;
+        } else {
+            if (!fixmul_ok(s4))
+                return 0;
+            f1 = fixmul(s4, s4);
+            d = (s12 - s8) << 1;
+            if (!mmr_fix_div(0u - f1, d, &q))
+                return 0;
+            s0 = q;
+            if (q != 0u) {
+                if (!mmr_fix_div(0u - s4, q, &r))
+                    return 0;
+                s24 = now + (uint32_t)((int32_t)r >> 2);
+            }
+            reset = !((int32_t)now < (int32_t)s24);
+        }
+        if (!reset) {
+            if (!fixmul_ok(s4))
+                return 0;
+            f1 = fixmul(s4, dt);
+            s8 += f1;
+            if (!fixmul_ok(s0))
+                return 0;
+            f2 = fixmul(s0, dt);
+            s4 += f2;
+            g->write_word(slot, s0);
+            g->write_word(slot + 4u, s4);
+            g->write_word(slot + 8u, s8);
+            g->write_word(slot + 24u, s24);
+            *v0 = f2;
+            return 1;
+        }
+    }
+    snapped = (uint32_t)((int32_t)s12 >> 4) << 4;
+    g->write_word(slot, 0u);
+    g->write_word(slot + 4u, 0u);
+    g->write_word(slot + 16u, 0u);
+    g->write_word(slot + 20u, 0u);
+    g->write_word(slot + 24u, 0u);
+    g->write_word(slot + 8u, snapped);
+    g->write_word(slot + 12u, snapped);
+    *v0 = snapped;
+    return 1;
+}
+
+#define MMR_ATTACK_RECORDS    0x800BF170u /* GAME.BIN: attack records, 176 bytes per character, 88 per variant, 20 per level */
+
+/* GAME.BIN 0x800B4C54 AttackAreaHasTargets(racer, radius, height, half angle, mode): clears bit 27 of the racer word +0x2A0, then
+ * looks at the other racers of the table 0x800682C8 (count: bits 9..12 of the word 0x80065A10, read again at every step) for
+ * one that is targetable (word +0x31C bit 20), whose z (+0x198) is within `height` of the racer's, whose distance entry
+ * (racer +0x338 + 4 j) is not above `radius` (unsigned) and, in the modes 2 and 3 (mode 1: no angle test; any other mode: no
+ * hit), whose bearing Atan2(dx, dy) (+2048 for mode 3) relative to the heading (+0x13E) is within +-half angle after being
+ * folded into -2048..2048. The first hit sets bit 27 of +0x2A0 and returns 1; 0 without a hit. Declines (the word +0x2A0 as it
+ * was): Atan2's break. */
+int mmr_attack_area_has_targets(const MmrGuest* g, uint32_t racer, uint32_t radius, uint32_t height, uint32_t half,
+                                uint32_t mode, uint32_t* v0)
+{
+    uint32_t old = g->read_word(racer + 0x2A0u), z = g->read_word(racer + 0x198u), lo, hi, h3, h5, i, other, e, dx, dy, ang;
+    lo = z - height;
+    hi = z + height;
+    g->write_word(racer + 0x2A0u, old & 0xF7FFFFFFu);
+    h3 = sext16(half);
+    h5 = 0u - h3;
+    for (i = 0u; i < ((g->read_word(0x80065A10u) >> 9) & 0xFu); ++i) {
+        other = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (other == racer)
+            continue;
+        if (((g->read_word(other + 0x31Cu) >> 20) & 1u) == 0u)
+            continue;
+        e = g->read_word(other + 0x198u);
+        if ((int32_t)e < (int32_t)lo || (int32_t)hi < (int32_t)e)
+            continue;
+        if (radius < g->read_word(racer + 0x338u + 4u * i))
+            continue;
+        if (mode != 1u) {
+            if (mode - 2u >= 2u)
+                continue;
+            dx = g->read_word(other + 0x190u) - g->read_word(racer + 0x190u);
+            dy = g->read_word(other + 0x194u) - g->read_word(racer + 0x194u);
+            if (!mmr_atan2(g, dx, dy, &ang)) {
+                g->write_word(racer + 0x2A0u, old);
+                return 0;
+            }
+            if (mode == 3u)
+                ang += 2048u;
+            e = ang - g->read_half(racer + 0x13Eu);
+            while ((int32_t)sext16(e) >= 2049)
+                e -= 4096u;
+            while ((int32_t)sext16(e) < -2048)
+                e += 4096u;
+            e = sext16(e);
+            if ((int32_t)h3 < (int32_t)e || (int32_t)e < (int32_t)h5)
+                continue;
+        }
+        g->write_word(racer + 0x2A0u, g->read_word(racer + 0x2A0u) | 0x08000000u);
+        *v0 = 1u;
+        return 1;
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* GAME.BIN 0x800B4B1C AttackVariantHasTargets(racer, level, variant): the attack record at 0x800BF170 + 176 * (byte +0x334) +
+ * 88 * (variant & 0xFF) + 20 * ((level - 1) & 0xFF): area mode 2 when its low nibble of word +16 is positive, else from the
+ * flag word +0: bits 3 and 4 -> 1, bit 4 -> 3, bit 3 -> 2 (neither: no area); AttackAreaHasTargets(racer, s16 +4, +6, +8,
+ * mode). v0 = the variant (low byte) when the area has a target, else -1. Declines when AttackAreaHasTargets does. */
+int mmr_attack_variant_has_targets(const MmrGuest* g, uint32_t racer, uint32_t level, uint32_t variant, uint32_t* v0)
+{
+    uint32_t s0 = variant & 0xFFu, lv = (level - 1u) & 0xFFu, ch = g->read_byte(racer + 0x334u), rec, flags, mode, hit;
+    rec = MMR_ATTACK_RECORDS + 176u * ch + 88u * s0 + 20u * lv;
+    if ((int32_t)(g->read_word(rec + 16u) & 0xFu) > 0) {
+        mode = 2u;
+    } else {
+        flags = g->read_word(rec);
+        if ((flags & 0x18u) == 0x18u) {
+            mode = 1u;
+        } else if ((flags & 0x10u) != 0u) {
+            mode = 3u;
+        } else if ((flags & 0x8u) != 0u) {
+            mode = 2u;
+        } else {
+            *v0 = 0xFFFFFFFFu;
+            return 1;
+        }
+    }
+    if (!mmr_attack_area_has_targets(g, racer, sext16(g->read_half(rec + 4u)), sext16(g->read_half(rec + 6u)),
+                                     sext16(g->read_half(rec + 8u)), mode, &hit))
+        return 0;
+    *v0 = (hit & 0xFFu) != 0u ? s0 : 0xFFFFFFFFu;
+    return 1;
+}
+
+/* EXE 0x8003A7C0 TweenStart16(tween, from, to, duration, curve, a, b): the three arguments after a3 are stack bytes (the low
+ * byte of the words at sp+16 / +20 / +24). u16 +0xC = to, u16 +0xA and +8 = from, the word +0xC read back (its upper half is
+ * whatever was there) with the curve nibble (bits 24..27) replaced by curve & 15; curve 1..2: bits 28..31 = a, byte +0xE = 0;
+ * curve 5: bits 28..31 and byte +0xE cleared / 0; any other curve (0, 3, 4, 6 and up): bits 28..31 = a, byte +0xE = b. Then
+ * word +4 = duration and word +0 = ClockNow(1), which is also v0. */
+uint32_t mmr_tween_start16(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                           uint32_t a, uint32_t b)
+{
+    uint32_t w, now;
+    curve &= 0xFFu;
+    a &= 0xFFu;
+    b &= 0xFFu;
+    g->write_half(t + 12u, (uint16_t)to);
+    w = g->read_word(t + 12u);
+    g->write_half(t + 10u, (uint16_t)from);
+    g->write_half(t + 8u, (uint16_t)from);
+    w = (w & 0xF0FFFFFFu) | ((curve & 0xFu) << 24);
+    g->write_word(t + 12u, w);
+    if (curve == 0u || (curve >= 3u && curve != 5u)) {
+        g->write_word(t + 12u, (g->read_word(t + 12u) & 0x0FFFFFFFu) | (a << 28));
+        g->write_byte(t + 14u, (uint8_t)b);
+    } else if (curve < 3u) {
+        g->write_word(t + 12u, (w & 0x0FFFFFFFu) | (a << 28));
+        g->write_byte(t + 14u, 0u);
+    } else {
+        g->write_word(t + 12u, w & 0x0FFFFFFFu);
+        g->write_byte(t + 14u, 0u);
+    }
+    g->write_word(t + 4u, duration);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(t, now);
+    return now;
+}
+
+/* EXE 0x8003AA98 ColorTweenStart(tween, from rgb, to rgb, duration, curve, a, b): three stack arguments (the low bytes of the
+ * words at sp+16 / +20 and the byte at sp+24). Three bytes from `to` go to +0x10..+0x12, then three from `from` to +0xC..+0xE and
+ * the same three again (read after those stores) to +8..+0xA; byte +0xF = curve; byte +0x13 = a and +0xB = b for curve 0, 3, 4
+ * and 6 and up; a and 0 for curves 1..2; 0 and 0 for curve 5; then word +4 = duration and word +0 = ClockNow(1), which is v0. */
+uint32_t mmr_color_tween_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                               uint32_t a, uint32_t b)
+{
+    uint32_t k, now;
+    uint8_t c[3];
+    curve &= 0xFFu;
+    for (k = 0u; k < 3u; ++k)
+        c[k] = g->read_byte(to + k);
+    for (k = 0u; k < 3u; ++k)
+        g->write_byte(t + 16u + k, c[k]);
+    for (k = 0u; k < 3u; ++k)
+        c[k] = g->read_byte(from + k);
+    for (k = 0u; k < 3u; ++k)
+        g->write_byte(t + 12u + k, c[k]);
+    for (k = 0u; k < 3u; ++k)
+        c[k] = g->read_byte(from + k);
+    for (k = 0u; k < 3u; ++k)
+        g->write_byte(t + 8u + k, c[k]);
+    g->write_byte(t + 15u, (uint8_t)curve);
+    if (curve == 0u || (curve >= 3u && curve != 5u)) {
+        g->write_byte(t + 19u, (uint8_t)a);
+        g->write_byte(t + 11u, (uint8_t)b);
+    } else if (curve < 3u) {
+        g->write_byte(t + 19u, (uint8_t)a);
+        g->write_byte(t + 11u, 0u);
+    } else {
+        g->write_byte(t + 19u, 0u);
+        g->write_byte(t + 11u, 0u);
+    }
+    g->write_word(t + 4u, duration);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(t, now);
+    return now;
+}
+
+#define MMR_PRIM_PTR     0x80068AFCu     /* word: where the next primitive goes */
+#define MMR_PRIM_COUNT   0x80068B00u     /* word: primitives built */
+#define MMR_OT_BASE_PTR  0x80079250u     /* word: the ordering table base (record 0x8007924C + 4) */
+
+/* True where the original's `add` / `addi` would raise an overflow exception (the recompiler would wrap). */
+static int add_overflows(uint32_t a, uint32_t b)
+{
+    int64_t s = (int64_t)(int32_t)a + (int64_t)(int32_t)b;
+    return s > 2147483647LL || s < -2147483648LL;
+}
+
+/* EXE 0x80048D48 SpriteQuadBuild(desc, sub, points, colour, ot): a textured quad (GPU code 0x2C opaque, 0x2E blended, 10 words)
+ * added to the ordering table slot `ot` (the stack word at sp+16) of [0x80079250]: the slot's head (+0xA4) becomes the packet
+ * (24 bits), the tag of the packet (0x09 << 24) carries the old head. The colour word's top byte is the mode (0: nothing is
+ * built, v0 = 0): 128 opaque, above 128 blended with the tpage's blend bits and (mode - 129) << 5, below 128 two packets (an
+ * extra one before: colour mode^2 / 128, clut + 0x40, tpage + 0x20; the main one with the colour scaled by mode / 128). The
+ * texture rectangle is the descriptor's bytes +24 (u0 v0 u1 v1), or inside it the `sub` rectangle (x y w h words). The primitive
+ * count and the write pointer (words 0x80068B00 / 0x80068AFC) advance. v0 = 0. Declines (nothing written): every `add` /
+ * `addi` of the original that would overflow (the table slot address, the counter, the pointer, the clut / tpage words). */
+int mmr_sprite_quad_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32_t points, uint32_t colour, uint32_t ot,
+                          uint32_t* v0)
+{
+    uint32_t t1 = g->read_word(colour), a3 = t1 >> 24, t5, code, t3, t7, t2, t4, t6, t8, t9, at, p[4];
+    uint32_t cnt, ptr, base, slot, head, tag, s0, s1, e1, e2, e3, bv, gv, rv, packet, tail, w;
+    int blended;
+    if (a3 == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    t1 = ((t1 << 8) >> 9) & 0x007F7F7Fu;
+    if (a3 == 128u) {
+        code = 0x2C000000u;
+        t5 = 0u;
+    } else if ((int32_t)a3 < 128) {
+        code = 0x2E000000u;
+        t5 = 0x20u;
+    } else {
+        code = 0x2E000000u;
+        t5 = (a3 - 129u) << 5;
+    }
+    t1 |= code;
+    t3 = g->read_word(desc + 20u);
+    t7 = g->read_word(desc + 24u);
+    at = (t3 >> 16) & 0xFF9Fu;
+    t5 = (t5 | at) << 16;
+    t3 <<= 16;
+    t2 = t7 & 0xFFu;
+    t4 = t7 & 0xFF00u;
+    if (sub == 0u) {
+        t6 = t7 >> 16;
+        t8 = t6 & 0xFF00u;
+        t6 &= 0xFFu;
+    } else {
+        uint32_t wv = g->read_word(sub), hv = g->read_word(sub + 4u);
+        t2 += wv & 0xFFu;
+        t4 += (wv >> 8) & 0xFF00u;
+        t6 = (t2 + (hv & 0xFFu) - 1u) & 0xFFu;
+        t8 = (t4 + ((hv >> 8) & 0xFF00u) - 1u) & 0xFF00u;
+    }
+    t3 |= t2;
+    t3 |= t4;
+    t5 |= t6;
+    t5 |= t4;
+    t7 = t2 | t8;
+    t9 = t6 | t8;
+    p[0] = g->read_word(points);
+    p[1] = g->read_word(points + 4u);
+    p[2] = g->read_word(points + 8u);
+    p[3] = g->read_word(points + 12u);
+    cnt = g->read_word(MMR_PRIM_COUNT);
+    ptr = g->read_word(MMR_PRIM_PTR);
+    base = g->read_word(MMR_OT_BASE_PTR);
+    at = ot << 2;
+    if (add_overflows(base, at))
+        return 0;
+    slot = base + at;
+    blended = (int32_t)(a3 - 128u) < 0;                /* mode below 128: two packets */
+    if (add_overflows(cnt, 1u) || (blended && add_overflows(cnt + 1u, 1u)))
+        return 0;
+    if (blended && (add_overflows(ptr, 40u) || add_overflows(ptr + 40u, 40u) || add_overflows(t5, 0x00200000u) ||
+                    add_overflows(0x00400000u, t3)))
+        return 0;
+    if (!blended && add_overflows(ptr, 40u))
+        return 0;
+    head = g->read_word(slot + 164u);
+    g->write_word(slot + 164u, (ptr << 8) >> 8);
+    tag = ((head << 8) >> 8) | 0x09000000u;
+    cnt += 1u;
+    packet = ptr;
+    if (blended) {
+        cnt += 1u;
+        packet = ptr + 40u;
+        s0 = (a3 * a3) >> 7;
+        bv = (t1 >> 16) & 0xFFu;
+        gv = (t1 >> 8) & 0xFFu;
+        rv = t1 & 0xFFu;
+        s1 = ((((s0 | 0x2E00u) << 8) | s0) << 8) | s0;
+        e1 = (bv * a3) >> 7;
+        e2 = (gv * a3) >> 7;
+        e3 = (rv * a3) >> 7;
+        g->write_word(packet - 32u, p[0]);
+        g->write_word(packet - 24u, p[1]);
+        g->write_word(packet - 16u, p[2]);
+        g->write_word(packet - 12u, t7);
+        g->write_word(packet - 8u, p[3]);
+        g->write_word(packet - 4u, t9);
+        g->write_word(packet - 20u, t5 + 0x00200000u);
+        g->write_word(packet - 28u, 0x00400000u + t3);
+        g->write_word(packet - 40u, ((packet << 8) >> 8) | 0x09000000u);
+        g->write_word(packet - 36u, s1);
+        t1 = ((((e1 | 0x2E00u) << 8) | e2) << 8) | e3;
+    }
+    tail = packet;
+    w = tail;
+    g->write_word(w, tag);
+    g->write_word(w + 4u, t1);
+    g->write_word(w + 8u, p[0]);
+    g->write_word(w + 12u, t3);
+    g->write_word(w + 16u, p[1]);
+    g->write_word(w + 20u, t5);
+    g->write_word(w + 24u, p[2]);
+    g->write_word(w + 28u, t7);
+    g->write_word(w + 32u, p[3]);
+    g->write_word(w + 36u, t9);
+    g->write_word(MMR_PRIM_COUNT, cnt);
+    g->write_word(MMR_PRIM_PTR, w + 40u);
+    *v0 = 0u;
     return 1;
 }

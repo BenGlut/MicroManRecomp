@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 159. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 173. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 31 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 45 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -194,12 +194,22 @@ memory-only functions.
 | 0x80038B38 / 0x800363EC | `RacerDistancesUpdate(racer)`, `RacerDistancesAll()`: distance to every other racer at +0x338 + 4 j, **stored for every racer** (the store is in the delay slot of the compare); v0 = the smallest / 0 | C; `test_racer_distances` |
 | 0x800233CC | `ModelCameraDistance(pos)`: length to the camera position 0x800702D4 (model LOD) | C; `test_model_camera_distance` |
 | 0x80029258 | `FloorDirection(cell, sub, ...)`: direction angle of a cell; **declines** the `break` (byte + 1 >= 16 without a block list) | C; `test_floor_direction` |
-| 0x80032A10 | `ShapePushOut(shape, pos, div, out)`: the 12 push shapes through the jump table read from 0x80063CAC at run time; **declines** FixMul 6021, divide by zero, kind >= 12, an unknown table target and the `MatrixApply` (GTE) sub-path of kind 2 | C; `test_shape_push_out`, `test_shape_push_out_unknown_target` |
+| 0x80032A10 | `ShapePushOut(shape, pos, div, out)`: the 12 push shapes through the jump table read from 0x80063CAC at run time; **declines** FixMul 6021, divide by zero, kind >= 12, and an unknown table target; the `MatrixApply` (GTE) sub-path of kind 2 runs in C since batch 11 | C; `test_shape_push_out`, `test_shape_push_out_unknown_target`, `test_shape_push_out_matrix` |
 | 0x800332AC / 0x80033390 | `ShapePushAdd(shape, pos, acc, radius)`, `ZonePushApply(zone, racer)`: same declines | C; `test_shape_push_add_and_zone` |
 | 0x8008DEF0 (GAME.BIN) | `RacerHeadingVector(racer)`: wanted velocity = heading in the floor plane x speed; **declines** a zero cross product | C; `test_racer_heading_vector` |
 | 0x800B89D0 (GAME.BIN) | `RacerObjectPushes(racer)`: moving objects of type 22 push the racer sphere; a later decline restores +0x108..+0x110 | C; `test_racer_object_pushes` |
 | 0x800932D4 (GAME.BIN) | `RacerSurfaceGrip(racer)`: grip limit, grip and speed scale from the material record; **declines** a FixMul first argument of 6021 | C; `test_racer_surface_grip` |
 | 0x8008E050 (GAME.BIN) | `AiSteerToTarget(racer)`: wanted heading and distance to the target, the confusion wobble (jump table 0x800851E8), the angle fold 0x80062CD0 in C | C; `test_ai_steer_to_target`, `test_ai_steer_unknown_wobble_target` |
+| 0x8001A7C0 | `MatrixApply(out, v, m)`: out = M * v >> 12 on the GTE (high / low split of each s32, two MVMVA, no translation); the C issues the same `ctc2` / `mtc2` / `mfc2` / `cop2` through `MmrGuest.gte_*`, so every GTE word ends as the original leaves it; **declines** while the PGXP engine is on | C; `test_matrix_apply`, `test_matrix_apply_formula`, `test_gte_model_formula`, `test_gte_model_runtime`, `test_pgxp_on_declines_every_gte_path` |
+| 0x8009234C (GAME.BIN) | `RacerSidePoints(racer)`: left / right points (-200 / +200, 0, 0) turned by the heading through `MatrixApply`, + position / 32 | C; `test_racer_side_points` |
+| 0x800366BC | `RacerStickHeadingBuild(racer)`: stick (both axes negated) turned by the normalised camera rows, heading and clamped length; **declines** a zero `VecDiv` length (a centred stick), the `Atan2` break, PGXP on; restores the GTE words with `gte_mark` / `gte_undo` | C; `test_racer_stick_heading_build` |
+| 0x800491B8 | `MatrixInverse(out, m)`: cofactors x `FixReciprocal(det)`, translation through `MatrixApply`; **declines** a FixMul first argument of 6021 (checked before any write) | C; `test_matrix_inverse` |
+| 0x80048FAC / 0x80026D94 / 0x80026D24 | `RotMatrixYXZ(out, rx, ry, rz)`, `NodeSetPose(key, mat)`, `NodeSetPoseBytes(key, mat)`: rotation from the sine table 0x80017CC0 and the animation key translation | C; `test_rot_matrix_and_node_pose` |
+| 0x8004521C | `SoundDistancePan(volume, vec, left, right)`: fall-off 2048-8192, mono or stereo gains; **declines** a vector component of 6021 and the `Atan2` break | C; `test_sound_distance_pan` |
+| 0x80021C30 | `CameraBlendSlotStep(slot, now)`: accelerate / brake / snap of one blend slot; **declines** FixMul 6021 and a zero `FixDiv` divisor | C; `test_camera_blend_slot_step` |
+| 0x800B4C54 / 0x800B4B1C (GAME.BIN) | `AttackAreaHasTargets(racer, radius, height, half angle; mode at sp+16)`, `AttackVariantHasTargets(racer, level, variant)`: is a targetable racer in the attack area; **declines** the `Atan2` break (bit 27 of +0x2A0 restored) | C; `test_attack_area_has_targets`, `test_attack_variant_has_targets` |
+| 0x8003A7C0 / 0x8003AA98 | `TweenStart16`, `ColorTweenStart`: curve, a, b are the low bytes of the stack words sp+16 / +20 / +24 | C; `test_tween_start16`, `test_color_tween_start` |
+| 0x80048D48 | `SpriteQuadBuild(desc, sub, points, colour; ot at sp+16)`: FT4 packet(s) into the ordering table (two when the colour mode byte is below 128); **declines** every add of the original that would overflow (a trap on hardware) | C; `test_sprite_quad_build` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -337,3 +347,38 @@ build): 13 of the 16 took real calls (`VecLength` 68 000, `Atan2` 63 600, `Model
 about 9 000), none missed a guard; the races run to the finish at the usual top speeds. `ShapePushOut`, `ShapePushAdd` and
 `ZonePushApply` were not reached (no push zone or pushing object on the demo circuit). With the gravity mod at 50 % on top, its 6021
 steps still run (4 249 in the run) and the races finish.
+
+Batch 11 (14 functions, the GTE matrix layer and what is built on it: `MatrixApply`, the racer side points and stick heading,
+`MatrixInverse`, `RotMatrixYXZ` and the two animation pose setters, the sound distance pan, a camera blend slot, the two attack-area
+tests in GAME.BIN, two tweens and the sprite quad; 11 in the EXE, 3 in GAME.BIN): the plugin registers 173 overrides (the official pin
+arms the first 128; the newest 45 rows run as original code there). `MatrixApply` is the one function that runs GTE commands on game
+data. The C does not re-implement the GTE: `MmrGuest` gains `gte_ctc2`, `gte_mtc2`, `gte_mfc2`, `gte_cop2`, which the plugin maps to
+the calls the recompiled code makes for those instructions (a plain store into `gte_ctrl`, `gte_write_ctrl` for control 12,
+`gte_write_data`, a read of the backing word, `gte_execute`), so every GTE word, `FLAG` and the derived registers end exactly as the
+original leaves them. The old `gte_set` hook of `Sqrt` now calls `gte_write_data(cpu, 30, ...)` too (before, it wrote words 30 / 31
+only and skipped the normalisation of the aliased words). PGXP keeps host-only precision shadows that only the generated code's hooks
+feed, so while the PGXP engine is on (`pgxp_enabled() || pgxp_active()`, off by default; the texture / geometry / precise NCLIP /
+native wide projection options switch it on) every path that would issue a GTE instruction declines before any write (`gte_ok`). A
+function that can decline after it issued GTE instructions (`RacerStickHeadingBuild`, `RacerObjectPushes` with a matrix object)
+brackets them with `gte_mark` / `gte_undo` (GTE words and command completion time). The kind-2 matrix push of `ShapePushOut` now runs
+in C, so `ShapePushAdd`, `ZonePushApply` and `RacerObjectPushes` no longer decline it. Stack arguments are allowed: the adapter reads
+the caller's words at sp + 16, + 20, + 24 and hands them to the C (the callee reads them before its own frame is set). Declines: PGXP
+on, FixMul first argument 6021, a zero `VecDiv` / `FixDiv` divisor, the `Atan2` break, and in `SpriteQuadBuild` every `add` / `addi`
+that would overflow (the interpreter's `trap=True` mode is the oracle). No call site reads HI / LO after any of the 14. Symbol notes
+corrected from the code: `MatrixApply` adds no translation; `RacerStickHeadingBuild` negates both stick axes and builds its rows from
+the camera record pairs; `SpriteQuadBuild` emits two packets when the colour mode byte is below 128; the tween curve nibble is bits
+24-27 of word +0xC. Tests: the interpreter models COP2 with its own `Gte` class written from `gte.cpp` and the GTE specification,
+checked against the real `gte.cpp` compiled with PGXP stubbed off (`test_gte_model_runtime`, 6 000 random states, needs a C++
+compiler, skips otherwise); every test of every batch compares all 64 GTE words. Test class `DecompBatch11` (19 tests, 4 000 to 13 000
+cases per function, no excluded instruction); 24 of 25 spot mutations caught (the survivor was an equivalent mutant, replaced).
+Overlay check: the three GAME.BIN addresses are function starts only in GAME.BIN; INTRO, SCRIPT, TOURNSEL and TRACKSEL hold data at
+0x8009234C, which the guard rejects. In game (demo race, growable-table build): 13 of the 14 took real calls (`MatrixApply` 692 700,
+`SpriteQuadBuild` 180 000, `NodeSetPoseBytes` 110 600, `CameraBlendSlotStep` 44 500 with 108 declined, `RotMatrixYXZ` 16 700, the
+per-racer `RacerSidePoints` and `MatrixInverse` about 6 000, the attack tests 165 and 53), none missed a guard; the races run at the
+usual top speeds and the attract loop moves on to the next demo as with the stock build. `RacerStickHeadingBuild` was not reached (it
+reads a human player's stick). With the gravity mod at 50 % on top, its 6021 steps still run (2 757 in the run), `MatrixApply` handled
+570 300 calls and the races run. That run also reached the push functions: `ShapePushOut` 8 calls and `ZonePushApply` 1, all handled
+in C; the batch-10 gravity run had already reached them (`ShapePushOut` 1 374, `ShapePushAdd` 384, `ZonePushApply` 92, all handled),
+which the batch-10 text above missed, so the three are `live`. On the official pin (`build-release`) the plugin arms 128 of 173 rows
+(stderr: "128 of 173 registered, the newest 45 run as original code"), none of batch 11, and the demo race runs as with the stock
+build.

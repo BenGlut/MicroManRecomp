@@ -61,6 +61,14 @@
  *   0x80038B38 RacerDistancesUpdate, 0x800363EC RacerDistancesAll, 0x800233CC ModelCameraDistance, 0x80029258 FloorDirection,
  *   0x80032A10 ShapePushOut, 0x800332AC ShapePushAdd, 0x80033390 ZonePushApply;
  *   GAME.BIN 0x8008DEF0 RacerHeadingVector, 0x800B89D0 RacerObjectPushes, 0x800932D4 RacerSurfaceGrip, 0x8008E050 AiSteerToTarget.
+ * Batch 11 (MatrixApply, the one function that runs GTE commands on game data, and what is built on it; rotation matrices, sound pan,
+ *   camera blend, attack areas, two tweens, the sprite quad; the C issues the GTE instructions through MmrGuest.gte_ctc2 / mtc2 /
+ *   mfc2 / cop2 so the runtime leaves every GTE word as the original does, and declines while the PGXP engine is on; stack
+ *   arguments are read from sp + 16 ...; the kind-2 matrix push of ShapePushOut now runs in C too):
+ *   EXE 0x8001A7C0 MatrixApply, 0x800366BC RacerStickHeadingBuild, 0x800491B8 MatrixInverse, 0x80048FAC RotMatrixYXZ,
+ *   0x80026D94 NodeSetPose, 0x80026D24 NodeSetPoseBytes, 0x8004521C SoundDistancePan, 0x80021C30 CameraBlendSlotStep,
+ *   0x8003A7C0 TweenStart16, 0x8003AA98 ColorTweenStart, 0x80048D48 SpriteQuadBuild;
+ *   GAME.BIN 0x8009234C RacerSidePoints, 0x800B4C54 AttackAreaHasTargets, 0x800B4B1C AttackVariantHasTargets.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -71,22 +79,94 @@
 
 #include "cpu_state.h"
 #include "mod_plugins.h"
+#include "pgxp.h"
 #include "mmr_decomp_core.h"
 
 /* Batch 10: the C of a function that calls Sqrt leaves LZCS / LZCR (GTE data registers 30 / 31) as the original's `mtc2 a0,$30`
- * does. The adapter of such a function records the CPU for the hook (single threaded: one call at a time). */
+ * does. The adapter of such a function records the CPU for the hook (single threaded: one call at a time). Batch 11: the same
+ * CPU is what the GTE hooks of MatrixApply act on. Each hook is the call the recompiled code makes for that instruction
+ * (generated/SLES_019.21_full_00.c, func_8001A7CC ...): `ctc2` of $8..$11 / $13..$15 is a plain store into gte_ctrl, of $12 the
+ * helper gte_write_ctrl (it sign-extends the aliased word); `mtc2` is gte_write_data (it first normalises every aliased backing
+ * word, then writes); `mfc2` of MAC1..3 reads the backing word; the command is gte_execute (import of all 64 words, the
+ * command, export of all 64 words; it also runs the PGXP MVMVA hook, which returns at once while the engine is off). `mtc2 $30`
+ * of the old Sqrt hook is now gte_write_data too: the same normalisation and the same clearing of the NCLIP zero-safe flag
+ * as the original (before, only words 30 / 31 were written). */
 static struct CPUState* g_b10_cpu;
 
 static void b10_gte_set(uint32_t lzcs, uint32_t lzcr)
 {
-    if (g_b10_cpu) {
-        g_b10_cpu->gte_data[30] = lzcs;
-        g_b10_cpu->gte_data[31] = lzcr;
-    }
+    (void)lzcr;                                       /* the runtime derives LZCR from LZCS itself */
+    if (g_b10_cpu)
+        gte_write_data(g_b10_cpu, 30, lzcs);
+}
+
+static void b11_gte_ctc2(uint32_t reg, uint32_t value)
+{
+    if (!g_b10_cpu)
+        return;
+    if (reg == 12u)
+        gte_write_ctrl(g_b10_cpu, 12, value);
+    else
+        g_b10_cpu->gte_ctrl[reg & 31u] = value;
+}
+
+static void b11_gte_mtc2(uint32_t reg, uint32_t value)
+{
+    if (g_b10_cpu)
+        gte_write_data(g_b10_cpu, (uint8_t)reg, value);
+}
+
+static uint32_t b11_gte_mfc2(uint32_t reg)
+{
+    return g_b10_cpu ? g_b10_cpu->gte_data[reg & 31u] : 0u;
+}
+
+static void b11_gte_cop2(uint32_t command)
+{
+    if (g_b10_cpu)
+        gte_execute(g_b10_cpu, command);
+}
+
+/* The PGXP engine keeps host-only precision shadows per instruction (the PGXP_* hooks of the generated code, in the pgxp build
+ * variant) and inside gte_execute (pgxp_gte_mvmva); C that issues the GTE instructions without those hooks would leave the
+ * shadows stale. Guest-visible state is never touched by PGXP, but its shadows steer the sub-pixel vertices (and NCLIP
+ * culling) of the enhancements, so while it is on (enabled, or source tracking, even inside a suppression bracket) every
+ * path that issues a GTE instruction declines and the original runs. Off by default; the texture / geometry / precise NCLIP /
+ * native wide projection options switch it on. */
+static int b11_gte_ok(void)
+{
+    return !(pgxp_enabled() || pgxp_active());
+}
+
+/* gte_mark / gte_undo: the GTE backing words and the command completion time, for a function that declines after it issued GTE
+ * instructions (single threaded, one mark at a time). */
+static struct {
+    uint32_t d[32], c[32];
+    uint64_t ts;
+} g_b11_gte_mark;
+
+static void b11_gte_mark(void)
+{
+    if (!g_b10_cpu)
+        return;
+    memcpy(g_b11_gte_mark.d, g_b10_cpu->gte_data, sizeof g_b11_gte_mark.d);
+    memcpy(g_b11_gte_mark.c, g_b10_cpu->gte_ctrl, sizeof g_b11_gte_mark.c);
+    g_b11_gte_mark.ts = g_b10_cpu->gte_ts_done;
+}
+
+static void b11_gte_undo(void)
+{
+    if (!g_b10_cpu)
+        return;
+    memcpy(g_b10_cpu->gte_data, g_b11_gte_mark.d, sizeof g_b11_gte_mark.d);
+    memcpy(g_b10_cpu->gte_ctrl, g_b11_gte_mark.c, sizeof g_b11_gte_mark.c);
+    g_b10_cpu->gte_ts_done = g_b11_gte_mark.ts;
 }
 
 static const MmrGuest k_guest = {psx_mod_read_word,  psx_mod_read_half,  psx_mod_read_byte,
-                                 psx_mod_write_word, psx_mod_write_half, psx_mod_write_byte, b10_gte_set};
+                                 psx_mod_write_word, psx_mod_write_half, psx_mod_write_byte, b10_gte_set,
+                                 b11_gte_ctc2, b11_gte_mtc2, b11_gte_mfc2, b11_gte_cop2, b11_gte_ok, b11_gte_mark,
+                                 b11_gte_undo};
 static uint64_t g_calls_trigger, g_calls_material;
 static uint64_t g_calls_fix_div, g_calls_vec_scale, g_calls_vec_div, g_calls_vec_dot,
     g_calls_vec_cross, g_calls_feature_on, g_calls_pad_action, g_calls_node_get,
@@ -853,6 +933,86 @@ static void register_batch10(void)
         g_calls_b10[i] = 0;
 }
 
+/* ---- batch 11: MatrixApply (GTE) and what is built on it, rotation matrices, sound pan, camera blend, attack areas, tweens,
+ * sprite quad. The C issues the GTE instructions through the hooks above; stack arguments (sp + 16, + 20, + 24 of the caller:
+ * the words it stored before the jal) are read here and handed to the C explicitly. ---- */
+
+enum {
+    B11_MATRIX_APPLY, B11_RACER_SIDE_POINTS, B11_RACER_STICK_HEADING_BUILD, B11_MATRIX_INVERSE, B11_ROT_MATRIX_YXZ,
+    B11_NODE_SET_POSE, B11_NODE_SET_POSE_BYTES, B11_SOUND_DISTANCE_PAN, B11_CAMERA_BLEND_SLOT_STEP,
+    B11_ATTACK_AREA_HAS_TARGETS, B11_ATTACK_VARIANT_HAS_TARGETS, B11_TWEEN_START16, B11_COLOR_TWEEN_START,
+    B11_SPRITE_QUAD_BUILD, B11_COUNT
+};
+static uint64_t g_calls_b11[B11_COUNT];
+static const char* const k_b11_names[B11_COUNT] = {
+    "matrix_apply", "racer_side_points", "racer_stick_heading_build", "matrix_inverse", "rot_matrix_yxz", "node_set_pose",
+    "node_set_pose_bytes", "sound_distance_pan", "camera_blend_slot_step", "attack_area_has_targets",
+    "attack_variant_has_targets", "tween_start16", "color_tween_start", "sprite_quad_build"};
+
+/* the functions that can decline (PGXP on, a break, a divide by zero, a FixMul first argument of 6021, an add that would trap):
+ * a declined call writes nothing (memory, GTE words and completion time) and lets the original run */
+#define B11_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b11[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that cannot decline */
+#define B11_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b11[id];                                         \
+        return 1;                                                  \
+    }
+#define B11_STACK(cpu, n) ((cpu)->gpr[29] + 16u + 4u * (n))   /* the caller's stack argument n (0 = the fifth argument) */
+
+B11_DECLINING_CALLBACK(b11_matrix_apply, B11_MATRIX_APPLY, mmr_matrix_apply(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B11_DECLINING_CALLBACK(b11_racer_side_points, B11_RACER_SIDE_POINTS, mmr_racer_side_points(&k_guest, cpu->gpr[4], &out))
+B11_DECLINING_CALLBACK(b11_racer_stick_heading_build, B11_RACER_STICK_HEADING_BUILD,
+                       mmr_racer_stick_heading_build(&k_guest, cpu->gpr[4], &out))
+B11_DECLINING_CALLBACK(b11_matrix_inverse, B11_MATRIX_INVERSE, mmr_matrix_inverse(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B11_DECLINING_CALLBACK(b11_rot_matrix_yxz, B11_ROT_MATRIX_YXZ,
+                       mmr_rot_matrix_yxz(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B11_DECLINING_CALLBACK(b11_node_set_pose, B11_NODE_SET_POSE, mmr_node_set_pose(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B11_DECLINING_CALLBACK(b11_node_set_pose_bytes, B11_NODE_SET_POSE_BYTES,
+                       mmr_node_set_pose_bytes(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B11_DECLINING_CALLBACK(b11_sound_distance_pan, B11_SOUND_DISTANCE_PAN,
+                       mmr_sound_distance_pan(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B11_DECLINING_CALLBACK(b11_camera_blend_slot_step, B11_CAMERA_BLEND_SLOT_STEP,
+                       mmr_camera_blend_slot_step(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B11_DECLINING_CALLBACK(b11_attack_area_has_targets, B11_ATTACK_AREA_HAS_TARGETS,
+                       mmr_attack_area_has_targets(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7],
+                                                   psx_mod_read_word(B11_STACK(cpu, 0u)), &out))
+B11_DECLINING_CALLBACK(b11_attack_variant_has_targets, B11_ATTACK_VARIANT_HAS_TARGETS,
+                       mmr_attack_variant_has_targets(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B11_CALLBACK(b11_tween_start16, B11_TWEEN_START16,
+             mmr_tween_start16(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7],
+                               psx_mod_read_byte(B11_STACK(cpu, 0u)), psx_mod_read_byte(B11_STACK(cpu, 1u)),
+                               psx_mod_read_byte(B11_STACK(cpu, 2u))))
+B11_CALLBACK(b11_color_tween_start, B11_COLOR_TWEEN_START,
+             mmr_color_tween_start(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7],
+                                   psx_mod_read_byte(B11_STACK(cpu, 0u)), psx_mod_read_byte(B11_STACK(cpu, 1u)),
+                                   psx_mod_read_byte(B11_STACK(cpu, 2u))))
+B11_DECLINING_CALLBACK(b11_sprite_quad_build, B11_SPRITE_QUAD_BUILD,
+                       mmr_sprite_quad_build(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7],
+                                             psx_mod_read_word(B11_STACK(cpu, 0u)), &out))
+
+static void register_batch11(void)
+{
+    int i;
+    for (i = 0; i < B11_COUNT; ++i)
+        g_calls_b11[i] = 0;
+}
+
 static void decomp_activate(void)
 {
     g_calls_trigger = g_calls_material = 0;
@@ -882,6 +1042,7 @@ static void decomp_activate(void)
     register_batch8();
     register_batch9();
     register_batch10();
+    register_batch11();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -948,6 +1109,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B10_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b10_names[i],
                                      (unsigned long long)g_calls_b10[i]);
+    }
+    {                                                 /* batch 11 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B11_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b11_names[i],
+                                     (unsigned long long)g_calls_b11[i]);
     }
     return 0;
 }
@@ -1127,6 +1295,21 @@ static int ov_b10_racer_heading_vector(struct CPUState* cpu) { return b10_racer_
 static int ov_b10_racer_surface_grip(struct CPUState* cpu) { return b10_racer_surface_grip(cpu, 0u); }
 static int ov_b10_ai_steer_to_target(struct CPUState* cpu) { return b10_ai_steer_to_target(cpu, 0u); }
 
+static int ov_b11_matrix_apply(struct CPUState* cpu) { return b11_matrix_apply(cpu, 0u); }
+static int ov_b11_racer_side_points(struct CPUState* cpu) { return b11_racer_side_points(cpu, 0u); }
+static int ov_b11_racer_stick_heading_build(struct CPUState* cpu) { return b11_racer_stick_heading_build(cpu, 0u); }
+static int ov_b11_matrix_inverse(struct CPUState* cpu) { return b11_matrix_inverse(cpu, 0u); }
+static int ov_b11_rot_matrix_yxz(struct CPUState* cpu) { return b11_rot_matrix_yxz(cpu, 0u); }
+static int ov_b11_node_set_pose(struct CPUState* cpu) { return b11_node_set_pose(cpu, 0u); }
+static int ov_b11_node_set_pose_bytes(struct CPUState* cpu) { return b11_node_set_pose_bytes(cpu, 0u); }
+static int ov_b11_sound_distance_pan(struct CPUState* cpu) { return b11_sound_distance_pan(cpu, 0u); }
+static int ov_b11_camera_blend_slot_step(struct CPUState* cpu) { return b11_camera_blend_slot_step(cpu, 0u); }
+static int ov_b11_attack_area_has_targets(struct CPUState* cpu) { return b11_attack_area_has_targets(cpu, 0u); }
+static int ov_b11_attack_variant_has_targets(struct CPUState* cpu) { return b11_attack_variant_has_targets(cpu, 0u); }
+static int ov_b11_tween_start16(struct CPUState* cpu) { return b11_tween_start16(cpu, 0u); }
+static int ov_b11_color_tween_start(struct CPUState* cpu) { return b11_color_tween_start(cpu, 0u); }
+static int ov_b11_sprite_quad_build(struct CPUState* cpu) { return b11_sprite_quad_build(cpu, 0u); }
+
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
 static const uint32_t g_guard_b4_trigger_fall_reason[4] = {0x2482FFCDu, 0x2C420002u, 0x10400003u, 0x00001821u};
@@ -1186,6 +1369,9 @@ static const uint32_t g_guard_b10_racer_heading_vector[4] = {0x27BDFFA8u, 0xAFB2
 static const uint32_t g_guard_b10_racer_object_pushes[4] = {0x27BDFFC0u, 0x3C028006u, 0xAFB10034u, 0x8C514F5Cu};
 static const uint32_t g_guard_b10_racer_surface_grip[4] = {0x27BDFFD8u, 0xAFB10014u, 0x00808821u, 0x24040001u};
 static const uint32_t g_guard_b10_ai_steer_to_target[4] = {0x27BDFFD8u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b11_racer_side_points[4] = {0x27BDFFB8u, 0xAFB00040u, 0x00808021u, 0x2402FF38u};
+static const uint32_t g_guard_b11_attack_area_has_targets[4] = {0x27BDFFB8u, 0xAFB00020u, 0x00808021u, 0xAFBE0040u};
+static const uint32_t g_guard_b11_attack_variant_has_targets[4] = {0x27BDFFE0u, 0x00804821u, 0x24A5FFFFu, 0xAFB00018u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -1364,7 +1550,23 @@ static const MmrOverride k_overrides[] = {
     {0x8008DEF0u, "b10_racer_heading_vector", ov_b10_racer_heading_vector, g_guard_b10_racer_heading_vector, 317},
     {0x800B89D0u, "b10_racer_object_pushes", ov_b10_racer_object_pushes, g_guard_b10_racer_object_pushes, 205},
     {0x800932D4u, "b10_racer_surface_grip", ov_b10_racer_surface_grip, g_guard_b10_racer_surface_grip, 108},
-    {0x8008E050u, "b10_ai_steer_to_target", ov_b10_ai_steer_to_target, g_guard_b10_ai_steer_to_target, 164}
+    {0x8008E050u, "b10_ai_steer_to_target", ov_b10_ai_steer_to_target, g_guard_b10_ai_steer_to_target, 164},
+    /* batch 11: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch11, rounded (a lower bound of the cycle cost) */
+    {0x8001A7C0u, "b11_matrix_apply", ov_b11_matrix_apply, NULL, 60},
+    {0x8009234Cu, "b11_racer_side_points", ov_b11_racer_side_points, g_guard_b11_racer_side_points, 223},
+    {0x800366BCu, "b11_racer_stick_heading_build", ov_b11_racer_stick_heading_build, NULL, 600},
+    {0x800491B8u, "b11_matrix_inverse", ov_b11_matrix_inverse, NULL, 411},
+    {0x80048FACu, "b11_rot_matrix_yxz", ov_b11_rot_matrix_yxz, NULL, 229},
+    {0x80026D94u, "b11_node_set_pose", ov_b11_node_set_pose, NULL, 254},
+    {0x80026D24u, "b11_node_set_pose_bytes", ov_b11_node_set_pose_bytes, NULL, 257},
+    {0x8004521Cu, "b11_sound_distance_pan", ov_b11_sound_distance_pan, NULL, 147},
+    {0x80021C30u, "b11_camera_blend_slot_step", ov_b11_camera_blend_slot_step, NULL, 43},
+    {0x800B4C54u, "b11_attack_area_has_targets", ov_b11_attack_area_has_targets, g_guard_b11_attack_area_has_targets, 120},
+    {0x800B4B1Cu, "b11_attack_variant_has_targets", ov_b11_attack_variant_has_targets, g_guard_b11_attack_variant_has_targets, 144},
+    {0x8003A7C0u, "b11_tween_start16", ov_b11_tween_start16, NULL, 65},
+    {0x8003AA98u, "b11_color_tween_start", ov_b11_color_tween_start, NULL, 68},
+    {0x80048D48u, "b11_sprite_quad_build", ov_b11_sprite_quad_build, NULL, 101}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

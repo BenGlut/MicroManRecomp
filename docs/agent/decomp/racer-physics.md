@@ -269,9 +269,10 @@ only while skidding (+0x320 bits 19-20 != 0, not +0x320 bit 27, state not 23) wi
   Section 1 above lists action 3 as "brake" and 4 as the trigger-3 zone back key; both are read here as stated.
 - **Stick-steer mode**: with the analog option bit (EXE 0x80065A0C +0x3A0, per player) and the analog scheme, a digital left /
   right press (`E_80039650`) gives normal steering (+0x3AC = 0); otherwise +0x3AC = 1 and `E_800366BC` (EXE 0x800366BC)
-  builds the target heading +0x3B0 from the stick (actions 5 and 6, x32, rotated by the camera matrix at 0x800702C0) and
+  builds the target heading +0x3B0 from the stick (actions 5 and 6, x32, both negated, turned by rows built from the camera
+  record 0x800702C0: s16 pairs +0/+2 and +6/+8 each normalised, and (0, 0, -4096); read from the C of batch 11) and
   stores the **stick magnitude (0-4096) in +0x3B2** (`racer-struct.md` calls it a "reversed flag": wrong; +2048 is added to
-  the target when the player record +0x3C == 2). `RacerTurn` turns the heading towards +0x3B0 by at most the turn rate
+  the target when the player record +0x3C == 2 and the 16-bit length is positive). `RacerTurn` turns the heading towards +0x3B0 by at most the turn rate
   (0x8008F638-0x8008F6D8; error stored in +0x3AE); `RacerHumanControl` then drives by the heading error: error < 512 ->
   accelerate and P+0x2C (+0x134, the second top speed factor) = the stick magnitude (speed follows the stick), 512-1649 ->
   coast, >= 1650 -> brake (0x80091448-0x800914A8). Stick centred and heading on target -> `RacerHeadingSnapToLine`.
