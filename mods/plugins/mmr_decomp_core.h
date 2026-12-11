@@ -516,4 +516,31 @@ int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, u
 int mmr_hud_fade_set(const MmrGuest* g, uint32_t mode, uint32_t* v0);
 uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer);
 
+/* ---- Batch 13: the 3D sprite macros, a sprite packet, the camera matrix, the floor search, the sway, clocks, small setters.
+ * `sp` is the caller's stack pointer where the original keeps state in the dead words below it. The int functions return 0 =
+ * declined (nothing written, GTE words and completion time as they were); 1 = done (*v0 = the original's v0 where there is a v0
+ * argument); 2 (mmr_sprite3d_end) = done, v0 left as it was. A clock function that returns 0 for "v0 not written" says so. */
+uint32_t mmr_race_view_racer_set(const MmrGuest* g, uint32_t racer);
+uint32_t mmr_camera_zone_set_current(const MmrGuest* g, uint32_t zone);
+int mmr_camera_zone_get(const MmrGuest* g, uint32_t i, uint32_t* v0);
+int mmr_clock_is_running(const MmrGuest* g, uint32_t clock, uint32_t* v0);
+int mmr_clock_stop(const MmrGuest* g, uint32_t clock, uint32_t* v0);          /* 1 = v0 written, 0 = v0 untouched; never declines */
+void mmr_tween_stop(const MmrGuest* g, uint32_t t);
+uint32_t mmr_node_set_position(const MmrGuest* g, uint32_t node, uint32_t x, uint32_t y, uint32_t z);
+uint32_t mmr_instance_size_get(const MmrGuest* g, uint32_t inst);
+uint32_t mmr_path_state_init(const MmrGuest* g, uint32_t a, uint32_t state, uint32_t b);
+uint32_t mmr_screen_cover_set(const MmrGuest* g, uint32_t colour);                 /* GAME.BIN 0x8009A9A4 */
+uint32_t mmr_osd_sprite_entry(const MmrGuest* g, uint32_t a, uint32_t b);      /* GAME.BIN 0x8009AFE4 */
+uint32_t mmr_sprite_rect_copy(const MmrGuest* g, uint32_t dst, uint32_t src);  /* GAME.BIN 0x800B932C */
+int mmr_camera_matrix_set(const MmrGuest* g, uint32_t sp, uint32_t m, uint32_t* v0);
+int mmr_floor_find(const MmrGuest* g, uint32_t sp, uint32_t point, uint32_t out, uint32_t block_out, uint32_t sub, uint32_t* v0);
+int mmr_sway_apply(const MmrGuest* g, uint32_t state, uint32_t out, uint32_t* v0);
+int mmr_sprite_packet_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32_t points, uint32_t colour, uint32_t ot,
+                            uint32_t* v0);
+int mmr_sprite3d_begin(const MmrGuest* g, uint32_t sp, uint32_t vec, uint32_t base, uint32_t tex, uint32_t idx);
+int mmr_sprite3d_point(const MmrGuest* g, uint32_t sp, uint32_t vec, uint32_t val, uint32_t* v0);
+int mmr_sprite3d_triangle(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b, uint32_t c);
+int mmr_sprite3d_triangle_add(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b, uint32_t c, uint32_t* v0);
+int mmr_sprite3d_end(const MmrGuest* g, uint32_t caller_sp, uint32_t type, uint32_t t9, uint32_t* v0);
+
 #endif

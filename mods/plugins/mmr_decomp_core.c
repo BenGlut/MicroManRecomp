@@ -4994,16 +4994,12 @@ int mmr_effect_follow_owner(const MmrGuest* g, uint32_t body, uint32_t owner, ui
  * the cell is outside the u16 columns +0xB4 / rows +0xB6, else the pointer [block+0xB8] + 8 * (row * columns + column). Declines
  * (the GTE words restored) while PGXP is on, and when a division by zero (the cell width or height 0, with x and y not negative)
  * would run into the original's break. */
-int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, uint32_t sub, uint32_t* v0)
+/* The body of FloorCellInBlock for a non-null block, GTE already checked and marked by the caller: 0 = the original's break
+ * (a zero cell width or height), with the GTE words and memory as the caller must restore them (only `sub` can have been
+ * written, never before the break), 1 = *v0 set. */
+static int floor_cell_core(const MmrGuest* g, uint32_t block, uint32_t point, uint32_t sub, uint32_t* v0)
 {
     uint32_t w[5], vx[3], r[3], x, y, cw, ch, cx, cy, t, sx, sy, cols, rows;
-    if (block == 0u) {
-        *v0 = 0u;
-        return 1;
-    }
-    if (!gte_usable(g))
-        return 0;
-    gte_mark(g);
     matrix_words(g, block + 0x3Cu, w);
     vec_words(g, point, vx);
     matrix_apply_calc(g, w, vx, r);
@@ -5014,16 +5010,12 @@ int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, u
         return 1;
     }
     cw = g->read_half(block + 0xB0u);
-    if (cw == 0u) {
-        gte_undo(g);
+    if (cw == 0u)
         return 0;
-    }
     cx = x / cw;
     ch = g->read_half(block + 0xB2u);
-    if (ch == 0u) {
-        gte_undo(g);
+    if (ch == 0u)
         return 0;
-    }
     cy = y / ch;
     if (sub != 0u) {
         t = cx * cw;
@@ -5046,6 +5038,22 @@ int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, u
         return 1;
     }
     *v0 = g->read_word(block + 0xB8u) + (((cy * cols) + cx) << 3);
+    return 1;
+}
+
+int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, uint32_t sub, uint32_t* v0)
+{
+    if (block == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    if (!gte_usable(g))
+        return 0;
+    gte_mark(g);
+    if (!floor_cell_core(g, block, point, sub, v0)) {
+        gte_undo(g);
+        return 0;
+    }
     return 1;
 }
 
@@ -5095,4 +5103,887 @@ uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer)
     v = flags | 0x00100000u | 0x00020000u;
     g->write_word(racer + 0x31Cu, v);
     return v;
+}
+
+/* ---- Batch 13: the 3D sprite macros (Begin / Point / Triangle / TriangleAdd / End), a sprite packet, the camera matrix, the floor
+ * search over blocks, the sway, clocks, and small setters / getters ---------------------------------------------------------------
+ * The five Sprite3D functions are leaf macros of the hand-written code: they keep their state in the dead stack words just below the
+ * caller's sp (sp - 16 .. sp - 1) and the projected points just below sp - 56, so each takes the caller's sp (`sp`). The original
+ * End saves ten registers at sp - 56 .. sp - 17; those are dead stores and are not reproduced. A function that can run into the
+ * original's overflow trap or break after it stored (or issued GTE work) undoes its stores from a log and restores the GTE words
+ * (gte_mark / gte_undo) before it declines, so a decline always leaves memory and the GTE exactly as they were.
+ * Registers the original clobbers besides v0 (t0..t9, a0..a3, at, v1) are not set: no call site reads one of them after the call
+ * (checked on every jal to these entries), except the Sprite3DEnd packet word stored from t9 on a path that never sets it, which
+ * is why End takes the caller's t9. */
+
+#define MMR_RTPS_SF1   0x0180001u        /* RTPS, sf 1, lm 0 */
+#define MMR_AVSZ3      0x0158002Du       /* AVSZ3 */
+#define MMR_SPRITE_BIAS 0x80064C54u      /* three u16: the depth shift mask table of Sprite3D (add, mask, base) */
+#define MMR_B13_LOG_MAX 3300u
+
+typedef struct {
+    uint32_t addr, old;
+    uint8_t size;
+} B13Store;
+static B13Store g_b13_log[MMR_B13_LOG_MAX];
+static uint32_t g_b13_log_n;
+
+static void b13_log_reset(void)
+{
+    g_b13_log_n = 0u;
+}
+
+static void b13_st(const MmrGuest* g, uint32_t addr, uint32_t size, uint32_t v)
+{
+    if (g_b13_log_n < MMR_B13_LOG_MAX) {
+        B13Store* e = &g_b13_log[g_b13_log_n++];
+        e->addr = addr;
+        e->size = (uint8_t)size;
+        e->old = size == 4u ? g->read_word(addr) : size == 2u ? g->read_half(addr) : g->read_byte(addr);
+    }
+    if (size == 4u)
+        g->write_word(addr, v);
+    else if (size == 2u)
+        g->write_half(addr, (uint16_t)v);
+    else
+        g->write_byte(addr, (uint8_t)v);
+}
+
+static void b13_undo(const MmrGuest* g)
+{
+    while (g_b13_log_n > 0u) {
+        const B13Store* e = &g_b13_log[--g_b13_log_n];
+        if (e->size == 4u)
+            g->write_word(e->addr, e->old);
+        else if (e->size == 2u)
+            g->write_half(e->addr, (uint16_t)e->old);
+        else
+            g->write_byte(e->addr, (uint8_t)e->old);
+    }
+}
+
+/* True where the original's `sub` would raise an overflow exception. */
+static int sub_overflows(uint32_t a, uint32_t b)
+{
+    int64_t s = (int64_t)(int32_t)a - (int64_t)(int32_t)b;
+    return s > 2147483647LL || s < -2147483648LL;
+}
+
+/* EXE 0x80038D44 RaceViewRacerSet(racer): word 0x800682EC = racer. v0 = 0x80070000. */
+uint32_t mmr_race_view_racer_set(const MmrGuest* g, uint32_t racer)
+{
+    g->write_word(0x800682ECu, racer);
+    return 0x80070000u;
+}
+
+/* EXE 0x80023668 CameraZoneSetCurrent(zone): word 0x800700A8 = zone. v0 = 0x80070000. */
+uint32_t mmr_camera_zone_set_current(const MmrGuest* g, uint32_t zone)
+{
+    g->write_word(0x800700A8u, zone);
+    return 0x80070000u;
+}
+
+/* EXE 0x80029428 CameraZoneGet(i): the table at [0x80065348] (8-byte records, count [0x8006534C], signed): the record i when
+ * 0 <= i < count, else the table itself. Declines a null table (break). */
+int mmr_camera_zone_get(const MmrGuest* g, uint32_t i, uint32_t* v0)
+{
+    uint32_t base = g->read_word(0x80065348u);
+    if (base == 0u)
+        return 0;
+    if ((int32_t)i >= 0 && (int32_t)i < (int32_t)g->read_word(0x8006534Cu))
+        base += i << 3;
+    *v0 = base;
+    return 1;
+}
+
+#define MMR_CLOCK_MASK 0x80069574u      /* word: bit n set = clock n is running */
+
+/* EXE 0x8004A630 ClockIsRunning(clock): bit `clock` of the running mask. Declines a clock id of 4 or more (break). */
+int mmr_clock_is_running(const MmrGuest* g, uint32_t clock, uint32_t* v0)
+{
+    if (clock >= 4u)
+        return 0;
+    *v0 = (g->read_word(MMR_CLOCK_MASK) & (1u << clock)) != 0u ? 1u : 0u;
+    return 1;
+}
+
+/* EXE 0x8004A424 ClockStop(clock): clocks 1..3 only (0 and 4 or more return at once, v0 untouched). A clock that is not running
+ * leaves v0 = 0. A running one: its accumulated time (word 0x80069554 + 4 clock) += now (word 0x80069584) - its start time (word
+ * 0x80069564 + 4 clock), and its bit leaves the running mask; v0 = ~(1 << clock). Returns 1 when v0 is written, 0 when it is not. */
+int mmr_clock_stop(const MmrGuest* g, uint32_t clock, uint32_t* v0)
+{
+    uint32_t acc, now, start, cur;
+    if (clock >= 4u || clock == 0u)
+        return 0;
+    if ((g->read_word(MMR_CLOCK_MASK) & (1u << clock)) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    now = g->read_word(0x80069584u);
+    start = g->read_word(0x80069564u + 4u * clock);
+    acc = g->read_word(0x80069554u + 4u * clock);
+    g->write_word(0x80069554u + 4u * clock, acc + (now - start));
+    cur = g->read_word(MMR_CLOCK_MASK);
+    *v0 = ~(1u << clock);
+    g->write_word(MMR_CLOCK_MASK, cur & *v0);
+    return 1;
+}
+
+/* EXE 0x8003A890 TweenStop(t): words +0 and +4 = 0. v0 untouched. */
+void mmr_tween_stop(const MmrGuest* g, uint32_t t)
+{
+    g->write_word(t, 0u);
+    g->write_word(t + 4u, 0u);
+}
+
+/* EXE 0x80026BDC NodeSetPosition(node, x, y, z): words +0x24 / +0x28 / +0x2C = x / y / z, bit 0 of the u16 +0x52 cleared (read
+ * before the stores). v0 = node. */
+uint32_t mmr_node_set_position(const MmrGuest* g, uint32_t node, uint32_t x, uint32_t y, uint32_t z)
+{
+    uint32_t flags = g->read_half(node + 0x52u);
+    g->write_word(node + 0x24u, x);
+    g->write_word(node + 0x28u, y);
+    g->write_word(node + 0x2Cu, z);
+    g->write_half(node + 0x52u, (uint16_t)(flags & 0xFFFEu));
+    return node;
+}
+
+/* EXE 0x800269F4 InstanceSizeGet(inst): 140 * (u16 [[inst+12] + 2 * word [inst+0x14] + 0x214] + 1) + 128. */
+uint32_t mmr_instance_size_get(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t idx = g->read_word(inst + 0x14u);
+    uint32_t base = g->read_word(inst + 0xCu);
+    uint32_t n = g->read_half(base + (idx << 1) + 0x214u) + 1u;
+    return n * 140u + 128u;
+}
+
+/* EXE 0x800283D8 PathStateInit(a, state, b): words state+8 = -1, +0xC = a, +0 = b, +4 = 1. v0 = 1. */
+uint32_t mmr_path_state_init(const MmrGuest* g, uint32_t a, uint32_t state, uint32_t b)
+{
+    g->write_word(state + 8u, 0xFFFFFFFFu);
+    g->write_word(state + 0xCu, a);
+    g->write_word(state, b);
+    g->write_word(state + 4u, 1u);
+    return 1u;
+}
+
+/* GAME.BIN 0x8009A9A4 ScreenCoverSet(colour): byte 0x800BDD80 = 1; with a null colour pointer byte 0x800BDD81 = 0, else 1 and the four
+ * bytes at `colour` (any alignment, read after those stores) go to the word 0x800BDD84. v0 = 0x800C0000. */
+uint32_t mmr_screen_cover_set(const MmrGuest* g, uint32_t colour)
+{
+    g->write_byte(0x800BDD80u, 1u);
+    if (colour == 0u) {
+        g->write_byte(0x800BDD81u, 0u);
+    } else {
+        uint32_t w;
+        g->write_byte(0x800BDD81u, 1u);
+        w = (uint32_t)g->read_byte(colour) | ((uint32_t)g->read_byte(colour + 1u) << 8) | ((uint32_t)g->read_byte(colour + 2u) << 16) |
+            ((uint32_t)g->read_byte(colour + 3u) << 24);
+        g->write_word(0x800BDD84u, w);
+    }
+    return 0x800C0000u;
+}
+
+/* GAME.BIN 0x8009AFE4 OsdSpriteEntry(a, b): the 28-byte entry (9 a + b + 81) of the table at [0x800BDE60]; 0 for no table. */
+uint32_t mmr_osd_sprite_entry(const MmrGuest* g, uint32_t a, uint32_t b)
+{
+    uint32_t table = g->read_word(0x800BDE60u), n;
+    if (table == 0u)
+        return 0u;
+    n = a * 9u + (b + 81u);
+    return table + n * 28u;
+}
+
+/* GAME.BIN 0x800B932C SpriteRectCopy(dst, src): dst+0x14 / +0x16 = u16 src+2 / src+0, dst+0x18 / +0x19 = bytes src+4 / src+5, dst+0x1A
+ * = src+4 + src+7 - 1, dst+0x1B = src+5 + src+6 - 1 (bytes), each field loaded after the stores before it. v0 = the last sum
+ * (before the byte cut). */
+uint32_t mmr_sprite_rect_copy(const MmrGuest* g, uint32_t dst, uint32_t src)
+{
+    uint32_t v;
+    g->write_half(dst + 20u, g->read_half(src + 2u));
+    g->write_half(dst + 22u, g->read_half(src));
+    g->write_byte(dst + 24u, g->read_byte(src + 4u));
+    g->write_byte(dst + 25u, g->read_byte(src + 5u));
+    v = g->read_byte(src + 4u);
+    v = v + g->read_byte(src + 7u) - 1u;
+    g->write_byte(dst + 26u, (uint8_t)v);
+    v = g->read_byte(src + 5u);
+    v = v + g->read_byte(src + 6u) - 1u;
+    g->write_byte(dst + 27u, (uint8_t)v);
+    return v;
+}
+
+#define MMR_CAMERA_DEFAULT_MATRIX 0x800702A0u
+#define MMR_CAMERA_SCALE_VEC      0x80064C5Cu
+
+/* EXE 0x80023628 CameraMatrixSet(m): the matrix m (default 0x800702A0 when 0) scaled by the vector at 0x80064C5C
+ * (MatrixScaleByVec into a local at sp - 40, as the original does) goes to the GTE (GteSetMatrix). v0 = MatrixScaleByVec's =
+ * sp - 20. Declines while PGXP is on. */
+int mmr_camera_matrix_set(const MmrGuest* g, uint32_t sp, uint32_t m, uint32_t* v0)
+{
+    uint32_t local = sp - 56u + 16u, r;
+    if (m == 0u)
+        m = MMR_CAMERA_DEFAULT_MATRIX;
+    if (!gte_usable(g))
+        return 0;
+    gte_mark(g);
+    if (!mmr_matrix_scale_by_vec(g, local, m, MMR_CAMERA_SCALE_VEC, &r) || !mmr_gte_set_matrix(g, local)) {
+        gte_undo(g);
+        return 0;
+    }
+    *v0 = r;
+    return 1;
+}
+
+#define MMR_FLOOR_BLOCKS 0x80065050u     /* word: the first block of the list (the link is the first word of a block) */
+#define MMR_FLOOR_FIND_MAX 400u          /* blocks the C walks (six logged stores each, inside the log's size) before it gives up */
+
+/* EXE 0x800278AC FloorFind(point, out, blockOut, sub): walks the list of floor blocks [0x80065050]. For every block with a non-zero
+ * s16 +0xC2 the point is turned by its matrix (+0x3C, MatrixApply into a local at sp - 48) and moved by the block origin (+0x50 /
+ * +0x54 / +0x58) plus the offset halves (+0xBC / +0xBE / +0xC0); the block is a candidate when z is not above 0, x and y are
+ * not negative, x < u16 +0xB0 * u16 +0xB4 and y < u16 +0xB2 * u16 +0xB6 (the products as signed 32 bits), and z is above the
+ * best z kept in `out`+8 (preset to 0xFD8F0000); the candidate's x, y, z go to `out` (a local at sp - 80 when null). The last
+ * candidate is stored at blockOut (when not null) and FloorCellInBlock(block, point, sub) is v0 (0 with no candidate).
+ * Declines (memory and GTE as they were) while PGXP is on and the list has a block, on the original's break in FloorCellInBlock,
+ * and on a list with more than 400 blocks (or one that never ends). */
+int mmr_floor_find(const MmrGuest* g, uint32_t sp, uint32_t point, uint32_t out, uint32_t block_out, uint32_t sub, uint32_t* v0)
+{
+    uint32_t frame = sp - 96u, s0, s1, s2 = 0u, tmp = sp - 96u + 48u, n = 0u, r;
+    if (out == 0u)
+        out = frame + 16u;
+    s1 = out;
+    if (s1 == 0u)
+        s1 = frame + 32u;
+    s0 = g->read_word(MMR_FLOOR_BLOCKS);
+    if (s0 != 0u && !gte_usable(g))
+        return 0;
+    b13_log_reset();
+    gte_mark(g);
+    b13_st(g, s1 + 8u, 4u, 0xFD8F0000u);
+    /* the temporaries the original keeps on the stack are written through the log too, so a decline leaves no trace */
+    b13_st(g, tmp, 4u, g->read_word(tmp));
+    b13_st(g, tmp + 4u, 4u, g->read_word(tmp + 4u));
+    b13_st(g, tmp + 8u, 4u, g->read_word(tmp + 8u));
+    while (s0 != 0u) {
+        if (++n > MMR_FLOOR_FIND_MAX)
+            goto fail;
+        if ((int16_t)g->read_half(s0 + 0xC2u) != 0) {
+            uint32_t a0, a1, a2, v, t0;
+            (void)mmr_matrix_apply(g, tmp, point, s0 + 60u, &r);
+            a0 = sext16(g->read_half(s0 + 0xBCu));
+            a2 = g->read_word(tmp) + (g->read_word(s0 + 0x50u) + a0);
+            b13_st(g, tmp, 4u, a2);
+            a0 = sext16(g->read_half(s0 + 0xBEu));
+            a1 = g->read_word(tmp + 4u) + (g->read_word(s0 + 0x54u) + a0);
+            b13_st(g, tmp + 4u, 4u, a1);
+            a0 = sext16(g->read_half(s0 + 0xC0u));
+            a0 = g->read_word(tmp + 8u) + (g->read_word(s0 + 0x58u) + a0);
+            b13_st(g, tmp + 8u, 4u, a0);
+            if (!(0 < (int32_t)a0) && (int32_t)a2 >= 0 && (int32_t)a1 >= 0) {
+                t0 = (uint32_t)g->read_half(s0 + 0xB0u) * (uint32_t)g->read_half(s0 + 0xB4u);
+                if ((int32_t)a2 < (int32_t)t0) {
+                    t0 = (uint32_t)g->read_half(s0 + 0xB2u) * (uint32_t)g->read_half(s0 + 0xB6u);
+                    if ((int32_t)a1 < (int32_t)t0) {
+                        v = g->read_word(s1 + 8u);
+                        if ((int32_t)v < (int32_t)a0) {
+                            uint32_t t1, t2, t3;
+                            s2 = s0;
+                            t1 = g->read_word(tmp);
+                            t2 = g->read_word(tmp + 4u);
+                            t3 = g->read_word(tmp + 8u);
+                            b13_st(g, s1, 4u, t1);
+                            b13_st(g, s1 + 4u, 4u, t2);
+                            b13_st(g, s1 + 8u, 4u, t3);
+                        }
+                    }
+                }
+            }
+        }
+        s0 = g->read_word(s0);
+    }
+    if (block_out != 0u)
+        b13_st(g, block_out, 4u, s2);
+    if (s2 != 0u) {
+        if (!floor_cell_core(g, s2, point, sub, &r))
+            goto fail;
+        *v0 = r;
+    } else {
+        *v0 = 0u;
+    }
+    return 1;
+fail:
+    b13_undo(g);
+    gte_undo(g);
+    return 0;
+}
+
+#define MMR_SWAY_STATE 0x80064F80u       /* the sway block: +0 started flag, +4 / +0x14 phases, +8 / +0x18 steps, +0xC / +0x1C rates */
+
+/* One division of SwayApply: the original `div` with its two breaks (zero divisor, INT_MIN / -1). */
+static int sway_div(uint32_t a, uint32_t b, uint32_t* q)
+{
+    if (b == 0u || ((int32_t)b == -1 && a == 0x80000000u))
+        return 0;
+    *q = (uint32_t)((int32_t)a / (int32_t)b);
+    return 1;
+}
+
+/* EXE 0x80023990 SwayApply(state, out): `state` holds two phase words (+0, +4) and an accumulator (+8). The first call (word
+ * 0x80064F80 is 0) sets it to 1 and adds the steps 0x80064F8C / 0x80064F9C to the phases 0x80064F84 / 0x80064F94. Then each
+ * phase word p of the state is divided by 0x80064F90 / 0x80064FA0, added to 0x80064F84 / 0x80064F94 and looked up in the sine
+ * table (4096 per turn): FixMul(sin(x), [0x80064F88]) FixMul-ed with FixMul(sin(y), [0x80064F98]), then with [0x80064FA4]; the result is
+ * added to the word state+8. With a non-null `out`: s16 out+2 = -cos(x) / 32 and s16 out+0 = cos(y) / 32 (both rounded towards
+ * zero), s16 out+4 = 0; v0 = the last one. Without `out` v0 = the accumulated result. Declines (every store undone) a zero
+ * divisor, INT_MIN / -1 and a first FixMul argument of 6021 (gravity mod). */
+int mmr_sway_apply(const MmrGuest* g, uint32_t state, uint32_t out, uint32_t* v0)
+{
+    uint32_t v1, d, q, a0, a1, s0, r2, r3, r4, x, y;
+    b13_log_reset();
+    if (g->read_word(MMR_SWAY_STATE) == 0u) {
+        uint32_t p0, step0, p1, step1;
+        b13_st(g, MMR_SWAY_STATE, 4u, 1u);
+        p0 = g->read_word(MMR_SWAY_STATE + 4u);
+        step0 = g->read_word(MMR_SWAY_STATE + 0xCu);
+        p1 = g->read_word(MMR_SWAY_STATE + 0x14u);
+        step1 = g->read_word(MMR_SWAY_STATE + 0x1Cu);
+        b13_st(g, MMR_SWAY_STATE + 4u, 4u, p0 + step0);
+        b13_st(g, MMR_SWAY_STATE + 0x14u, 4u, p1 + step1);
+    }
+    v1 = g->read_word(state);
+    d = g->read_word(MMR_SWAY_STATE + 0x10u);
+    if (!sway_div(v1, d, &q))
+        goto fail;
+    a1 = g->read_word(MMR_SWAY_STATE + 8u);
+    x = g->read_word(MMR_SWAY_STATE + 4u) + q;
+    a0 = sext16(g->read_half(MMR_SIN_TABLE + 2u * (x & 0xFFFu)));
+    if (!fixmul_ok(a0))
+        goto fail;
+    s0 = fixmul(a0, a1);
+    a0 = g->read_word(state + 4u);
+    d = g->read_word(MMR_SWAY_STATE + 0x20u);
+    if (!sway_div(a0, d, &q))
+        goto fail;
+    v1 = g->read_word(MMR_SWAY_STATE + 0x14u);
+    a1 = g->read_word(MMR_SWAY_STATE + 0x18u);
+    y = v1 + q;
+    a0 = sext16(g->read_half(MMR_SIN_TABLE + 2u * (y & 0xFFFu)));
+    if (!fixmul_ok(a0))
+        goto fail;
+    r2 = fixmul(a0, a1);
+    if (!fixmul_ok(s0))
+        goto fail;
+    r3 = fixmul(s0, r2);
+    a1 = g->read_word(MMR_SWAY_STATE + 0x24u);
+    if (!fixmul_ok(r3))
+        goto fail;
+    r4 = fixmul(r3, a1);
+    b13_st(g, state + 8u, 4u, g->read_word(state + 8u) + r4);
+    if (out == 0u) {
+        *v0 = r4;
+        return 1;
+    }
+    v1 = g->read_word(state);
+    d = g->read_word(MMR_SWAY_STATE + 0x10u);
+    if (!sway_div(v1, d, &q))
+        goto fail;
+    r2 = sext16(g->read_half(MMR_SIN_TABLE + 2u * ((g->read_word(MMR_SWAY_STATE + 4u) + q + 1024u) & 0xFFFu)));
+    r2 = 0u - r2;
+    if ((int32_t)r2 < 0)
+        r2 += 31u;
+    r2 = (uint32_t)((int32_t)r2 >> 5);
+    b13_st(g, out + 2u, 2u, r2);
+    v1 = g->read_word(state + 4u);
+    d = g->read_word(MMR_SWAY_STATE + 0x20u);
+    if (!sway_div(v1, d, &q))
+        goto fail;
+    r2 = sext16(g->read_half(MMR_SIN_TABLE + 2u * ((g->read_word(MMR_SWAY_STATE + 0x14u) + q + 1024u) & 0xFFFu)));
+    if ((int32_t)r2 < 0)
+        r2 += 31u;
+    r2 = (uint32_t)((int32_t)r2 >> 5);
+    b13_st(g, out, 2u, r2);
+    b13_st(g, out + 4u, 2u, 0u);
+    *v0 = r2;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x80048B58 SpritePacketBuild(desc, sub, points, colour, ot): a flat-coloured textured rectangle (GPU code 0x64 opaque, 0x66
+ * blended, 7 words) in the ordering table slot `ot` (the stack word at sp+16) of [0x80079250], like SpriteQuadBuild (batch 11):
+ * the colour word's top byte is the mode (0: nothing, v0 = 0; 128 opaque; above 128 blended with (mode - 129) << 5; below 128 two
+ * packets, the first with colour mode^2 / 128 and the tpage + 0x20, the second with the colour scaled by mode / 128). The size is
+ * the descriptor's bytes +24 .. +27 (width and height words (b - a + 1)), or the words at `sub` (x y offsets added to the
+ * origin, w h as the size). The primitive count and the write pointer (0x80068B00 / 0x80068AFC) advance. v0 = 0 on every path.
+ * Declines (nothing written) where an add / addi of the original would trap. */
+int mmr_sprite_packet_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32_t points, uint32_t colour, uint32_t ot,
+                            uint32_t* v0)
+{
+    uint32_t t7 = g->read_word(colour), a3 = t7 >> 24, t1, t3, at, t4, t5, t6, cnt, ptr, a0, a1, a2, t0, p, p2;
+    int blended;
+    if (a3 == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    t7 <<= 8;
+    t1 = 0xE1000000u;
+    t3 = 0x64000000u;
+    at = a3 - 128u;
+    if (at != 0u) {
+        t3 = 0x66000000u;
+        if ((int32_t)at < 0)
+            t1 |= 0x20u;
+        else
+            t1 |= (a3 - 129u) << 5;
+    }
+    t7 >>= 9;
+    t3 |= t7;
+    t3 &= 0xFF7F7F7Fu;
+    t5 = g->read_half(desc + 24u);
+    t7 = g->read_word(desc + 20u);
+    t4 = g->read_word(points);
+    if (sub == 0u) {
+        at = g->read_half(desc + 26u);
+        at -= t5;
+        t6 = (at & 0xFFu) + 1u;
+        at = ((at >> 8) + 1u) << 16;
+        t6 |= at;
+    } else {
+        t6 = g->read_word(sub + 4u);
+        a1 = g->read_word(sub);
+        at = a1 & 0xFFu;
+        a1 = (a1 >> 8) | at;
+        if (add_overflows(t5, a1))
+            return 0;
+        t5 += a1;
+    }
+    t5 |= t7 << 16;
+    at = (t7 >> 16) & 0xFF9Fu;
+    cnt = g->read_word(MMR_PRIM_COUNT);
+    ptr = g->read_word(MMR_PRIM_PTR);
+    t1 |= at;
+    a0 = g->read_word(MMR_OT_BASE_PTR);
+    a1 = (ptr << 8) >> 8;
+    a2 = ot << 2;
+    if (add_overflows(a0, a2))
+        return 0;
+    a0 += a2;
+    t0 = g->read_word(a0 + 164u);
+    t0 = ((t0 << 8) >> 8) | 0x06000000u;
+    blended = (int32_t)(a3 - 128u) < 0;
+    if (add_overflows(cnt, 1u))
+        return 0;
+    cnt += 1u;
+    p = ptr;
+    if (blended) {
+        uint32_t t2, s7, ca, cb, cc;
+        if (add_overflows(ptr, 28u))
+            return 0;
+        p2 = ptr + 28u;
+        if (add_overflows(cnt, 1u) || add_overflows(t1, 32u) || add_overflows(0x00400000u, t5))
+            return 0;
+        if (add_overflows(p2, 28u))
+            return 0;
+        cnt += 1u;
+        t2 = (a3 * a3) >> 7;
+        s7 = (((t2 | 0x6600u) << 8 | t2) << 8) | t2;
+        ca = (((t3 >> 16) & 0xFFu) * a3) >> 7;
+        cb = (((t3 >> 8) & 0xFFu) * a3) >> 7;
+        cc = ((t3 & 0xFFu) * a3) >> 7;
+        g->write_word(a0 + 164u, a1);
+        g->write_word(p + 8u, 0u);
+        g->write_word(p + 16u, t4);
+        g->write_word(p + 24u, t6);
+        g->write_word(p + 4u, t1 + 32u);
+        g->write_word(p + 20u, 0x00400000u + t5);
+        g->write_word(p, ((p2 << 8) >> 8) | 0x06000000u);
+        g->write_word(p + 12u, s7);
+        t3 = ((((ca | 0x6600u) << 8) | cb) << 8) | cc;
+        p = p2;
+    } else {
+        if (add_overflows(ptr, 28u))
+            return 0;
+        g->write_word(a0 + 164u, a1);
+    }
+    g->write_word(p, t0);
+    g->write_word(p + 4u, t1);
+    g->write_word(p + 8u, 0u);
+    g->write_word(p + 12u, t3);
+    g->write_word(p + 16u, t4);
+    g->write_word(p + 20u, t5);
+    g->write_word(p + 24u, t6);
+    g->write_word(MMR_PRIM_COUNT, cnt);
+    g->write_word(MMR_PRIM_PTR, p + 28u);
+    *v0 = 0u;
+    return 1;
+}
+
+/* EXE 0x8002121C Sprite3DBegin(vec, base, tex, idx): starts a batch of 3D sprite points in the dead stack words below the caller's
+ * sp. The vector (three words at `vec`: x y z) goes through RTPS; the depth word SZ3 (>> 5, + [0x80064C58], & [0x80064C56],
+ * + [0x80064C54]) must lie in 129..1919 (else the original's break: declined) and goes to the half at sp - 16 with `base` at sp -
+ * 12; with a non-null `tex` the word tex+20 + (idx << 6) goes to sp - 8 and the half tex+24 to sp - 4; then the half sp - 2 and the
+ * bytes sp - 14 / sp - 13 (point count and triangle count) are 0. Does not write v0. Declines (memory and GTE as they were) while
+ * PGXP is on, on the break, and on the `add` that overflows. */
+int mmr_sprite3d_begin(const MmrGuest* g, uint32_t sp, uint32_t vec, uint32_t base, uint32_t tex, uint32_t idx)
+{
+    uint32_t t0, t1, t2, t3, t4, t5, t6, at;
+    if (!gte_usable(g))
+        return 0;
+    t0 = g->read_word(vec);
+    t1 = g->read_word(vec + 4u);
+    t2 = g->read_word(vec + 8u);
+    b13_log_reset();
+    gte_mark(g);
+    g->gte_mtc2(0u, (t1 << 16) | (t0 & 0xFFFFu));
+    g->gte_mtc2(1u, t2);
+    g->gte_cop2(MMR_RTPS_SF1);
+    t4 = g->read_half(MMR_SPRITE_BIAS);
+    t5 = g->read_half(MMR_SPRITE_BIAS + 2u);
+    t6 = g->read_half(MMR_SPRITE_BIAS + 4u);
+    t3 = g->gte_mfc2(19u);
+    at = ((t3 >> 5) + t6) & t5;
+    t4 = at + t4;
+    if (t4 <= 128u || t4 >= 1920u)
+        goto fail;
+    b13_st(g, sp - 16u, 2u, t4);
+    b13_st(g, sp - 12u, 4u, base);
+    if (tex != 0u) {
+        t0 = g->read_word(tex + 20u);
+        t1 = g->read_half(tex + 24u);
+        at = idx << 6;
+        if (add_overflows(t0, at))
+            goto fail;
+        t0 += at;
+        b13_st(g, sp - 8u, 4u, t0);
+        b13_st(g, sp - 4u, 2u, t1);
+    }
+    g->write_half(sp - 2u, 0u);
+    g->write_byte(sp - 14u, 0u);
+    g->write_byte(sp - 13u, 0u);
+    return 1;
+fail:
+    b13_undo(g);
+    gte_undo(g);
+    return 0;
+}
+
+/* EXE 0x800212C8 Sprite3DPoint(vec, val): adds a projected point to the batch (n = the byte at sp - 14 + 1): the vector goes
+ * through RTPS; the 8-byte point record at sp - 56 - 8 n gets SXY2 and a word whose top byte is the depth (SZ2 >> 5 + val + the
+ * bias words of Sprite3DBegin, & mask, + base - the half at sp - 16) over the low 24 bits of the word at `val`. The half at sp - 2
+ * = 8 n, the byte sp - 14 = n; v0 = the record address. Declines a batch that already has triangles (the byte sp - 13 is not 0:
+ * the original breaks), PGXP on, and an add / sub that overflows (memory and GTE as they were). */
+int mmr_sprite3d_point(const MmrGuest* g, uint32_t sp, uint32_t vec, uint32_t val, uint32_t* v0)
+{
+    uint32_t t0, t1, t2, t3, t4, t5, t6, v, v1, at;
+    if (g->read_byte(sp - 13u) != 0u)
+        return 0;
+    if (!gte_usable(g))
+        return 0;
+    b13_log_reset();
+    gte_mark(g);
+    g->gte_mtc2(0u, g->read_word(vec));
+    g->gte_mtc2(1u, g->read_word(vec + 4u));
+    t3 = sext16(g->read_half(sp - 16u));
+    if (add_overflows(sp, 0xFFFFFFC8u))
+        goto fail;
+    v = sp - 56u;
+    g->gte_cop2(MMR_RTPS_SF1);
+    t0 = g->read_byte(sp - 14u);
+    t1 = g->read_word(val);
+    t0 += 1u;
+    at = t0 << 3;
+    b13_st(g, sp - 2u, 2u, at);
+    if (sub_overflows(v, at))
+        goto fail;
+    v -= at;
+    t2 = g->gte_mfc2(18u);
+    b13_st(g, v, 4u, g->gte_mfc2(14u));
+    v1 = g->read_word(sp - 12u);
+    t4 = g->read_half(MMR_SPRITE_BIAS);
+    t5 = g->read_half(MMR_SPRITE_BIAS + 2u);
+    t6 = g->read_half(MMR_SPRITE_BIAS + 4u);
+    at = t2 >> 5;
+    if (add_overflows(at, v1))
+        goto fail;
+    at += v1;
+    if (add_overflows(at, t6))
+        goto fail;
+    at += t6;
+    at &= t5;
+    t2 = at + t4;
+    t2 -= t3;
+    t2 <<= 24;
+    t1 = (t1 << 8) >> 8;
+    t1 |= t2;
+    b13_st(g, v + 4u, 4u, t1);
+    g->write_byte(sp - 14u, (uint8_t)t0);
+    *v0 = v;
+    return 1;
+fail:
+    b13_undo(g);
+    gte_undo(g);
+    return 0;
+}
+
+/* EXE 0x80021370 Sprite3DTriangle(a, b, c): adds a 4-byte triangle record (indices a | b << 8 | c << 16 of three points) to the batch:
+ * byte sp - 13 += 1, half sp - 2 += 4, the record at sp - 56 - (that half). Does not write v0. Declines an overflowing addi / sub. */
+int mmr_sprite3d_triangle(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b, uint32_t c)
+{
+    uint32_t t0, t1, t2;
+    if (add_overflows(sp, 0xFFFFFFC8u))
+        return 0;
+    t0 = sp - 56u;
+    t2 = g->read_byte(t0 + 43u);
+    t1 = g->read_half(t0 + 54u);
+    t2 += 1u;
+    b13_log_reset();
+    b13_st(g, t0 + 43u, 1u, t2);
+    t1 += 4u;
+    b13_st(g, t0 + 54u, 2u, t1);
+    if (sub_overflows(t0, t1)) {
+        b13_undo(g);
+        return 0;
+    }
+    t0 -= t1;
+    g->write_word(t0, a | (b << 8) | (c << 16));
+    return 1;
+}
+
+/* EXE 0x800213A8 Sprite3DTriangleAdd(a, b, c): the 8-byte record of an additive triangle (the three words packed into two: bit 31
+ * set, the low 7 bits of each field and the high bits spread over both words), appended as Sprite3DTriangle does with half
+ * sp - 2 += 8. v0 = the first word. Declines an overflowing addi / sub. */
+int mmr_sprite3d_triangle_add(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b, uint32_t c, uint32_t* v0)
+{
+    uint32_t t0, t1, t2, w0, w1;
+    if (add_overflows(sp, 0xFFFFFFC8u))
+        return 0;
+    t0 = sp - 56u;
+    t2 = g->read_byte(t0 + 43u);
+    t1 = g->read_half(t0 + 54u);
+    t2 += 1u;
+    b13_log_reset();
+    b13_st(g, t0 + 43u, 1u, t2);
+    t1 += 8u;
+    b13_st(g, t0 + 54u, 2u, t1);
+    if (sub_overflows(t0, t1)) {
+        b13_undo(g);
+        return 0;
+    }
+    t0 -= t1;
+    w0 = 0x80000000u | (a & 0x7Fu) | (((a >> 8) & 0x7Fu) << 8);
+    w1 = (b & 0x7Fu) | (((b >> 8) & 0x7Fu) << 8);
+    w1 |= (c & 0x7Fu) << 15;
+    w1 |= ((c >> 8) & 0x7Fu) << 23;
+    w0 |= ((a >> 16) & 0x3Fu) << 15;
+    w0 |= ((b >> 16) & 0x3Fu) << 21;
+    w0 |= ((c >> 16) & 0xFu) << 27;
+    w1 |= ((c >> 20) & 3u) << 30;
+    g->write_word(t0, w0);
+    g->write_word(t0 + 4u, w1);
+    *v0 = w0;
+    return 1;
+}
+
+/* EXE 0x80021464 Sprite3DEnd(type, t9): ends the batch and links its primitives into the ordering table. The batch's triangle
+ * count n is the byte at sp - 13, the record bytes the half at sp - 2; the room left is [0x8007924C + 8] - 40 n - [0x80068AFC]
+ * (nothing is built when it is not above 0, or when `type` is 0). `type` below 128 is the original's break (declined); 128 and
+ * above set the GPU code (0x30 for 128, 0x32 above, with the blend bits (type - 129) << 5 in the clut word). For each of the n
+ * records (n - 1 passes with the loop test at the end: a batch of zero still builds one) the three point records are fetched
+ * (indices from the record), their depths go to SZ1..SZ3 and AVSZ3 gives the ordering table slot; a record with bit 31 set is a
+ * 10-word additive packet (tag 0x09), else a 9-word one (tag 0x08, whose last word is the caller's t9 or the last one set, a word
+ * beyond the packet). The slot's head becomes the packet, the primitive count (0x80068B00) and write pointer (0x80068AFC) are
+ * stored. Then the byte sp - 14 * 8 goes to the half at sp - 2 and the byte sp - 13 is 0. v0 = the new primitive count when
+ * packets were built (return 1), else untouched (return 2). Declines (memory and GTE as they were) while PGXP is on and packets
+ * would be built, on the break, on any add / addi / sub of the original that would trap, and when a record to read lies on the
+ * ten words at sp - 56 where the original has just saved its registers (a batch with no triangles, or record bytes that reach
+ * them; also the table slot and the four fixed words it reads): the original then reads its callers' register values back, which
+ * the C does not have. */
+int mmr_sprite3d_end(const MmrGuest* g, uint32_t caller_sp, uint32_t type, uint32_t t9, uint32_t* v0)
+{
+    uint32_t sp = caller_sp - 56u, a2, at, s0, s1, a3, gp = MMR_PRIM_PTR, fp = MMR_PRIM_COUNT, v1, a1, vcount, s2, s3, s4, s5, n, t0;
+    int built = 0;
+    if (add_overflows(caller_sp, 0xFFFFFFC8u))
+        return 0;
+#define B13_ON_SAVES(x) ((uint32_t)(x) - (sp - 3u) < 43u)      /* a word read at x touches the ten words the original saves at sp */
+    if (B13_ON_SAVES(0x8007924Cu) || B13_ON_SAVES(0x80079254u) || B13_ON_SAVES(gp) || B13_ON_SAVES(fp))
+        return 0;
+    a2 = g->read_byte(sp + 43u);
+    at = g->read_half(sp + 54u);
+    a3 = 0x8007924Cu;
+    s0 = g->read_word(a3 + 8u);
+    v1 = g->read_word(gp);
+    s1 = a2 * 40u;
+    if (sub_overflows(s0, s1))
+        return 0;
+    s0 -= s1;
+    if (sub_overflows(s0, v1))
+        return 0;
+    s0 -= v1;
+    if (sub_overflows(sp, at))
+        return 0;
+    a1 = sp - at;
+    b13_log_reset();
+    if ((int32_t)s0 > 0 && type != 0u) {
+        if (!gte_usable(g))
+            return 0;
+        gte_mark(g);
+        s0 = 0x30000000u;
+        a3 = g->read_word(a3);
+        at = sext16(g->read_half(sp + 40u));
+        vcount = g->read_word(fp);
+        at <<= 2;
+        if (add_overflows(a3, at))
+            goto fail;
+        a3 += at;
+        s3 = g->read_word(sp + 48u);
+        at = g->read_half(sp + 52u);
+        s4 = (((s3 >> 16) & 0xFF9Fu) | 0x200u) << 16 | at;
+        s3 = (s3 << 16) | at;
+        s2 = 0xE1000000u;
+        if (type != 128u) {
+            s0 = 0x32000000u;
+            if ((int32_t)type < 128)
+                goto fail;
+            s2 |= (type - 129u) << 5;
+        }
+        s2 |= s4 >> 16;
+        s4 |= s2 << 16;
+        s5 = s0 | 0x34000000u;
+        n = a2;
+        for (;;) {
+            uint32_t a0, t1, t2, t3, t4, t5, t6, t7, t8, p, packet_s1, packet_s6, tag_hi, slot, head;
+            if (B13_ON_SAVES(a1))                               /* the word read touches the original's own register saves */
+                goto fail;
+            a0 = g->read_word(a1);
+            n -= 1u;
+            if ((a0 >> 31) != 0u) {
+                if (B13_ON_SAVES(a1 + 4u))
+                    goto fail;
+                t0 = g->read_word(a1 + 4u);
+                packet_s1 = 0x28u;
+                packet_s6 = 8u;
+                tag_hi = 0x09000000u;
+                if (add_overflows(a0 & 0x7FFFu, s3))
+                    goto fail;
+                t3 = (a0 & 0x7FFFu) + s3;
+                if (add_overflows(t0 & 0x7FFFu, s4))
+                    goto fail;
+                t6 = (t0 & 0x7FFFu) + s4;
+                if (add_overflows((t0 >> 15) & 0x7FFFu, s3))
+                    goto fail;
+                t9 = ((t0 >> 15) & 0x7FFFu) + s3;
+                p = (a0 >> 12) & 0x1F8u;
+                if (sub_overflows(sp, p))
+                    goto fail;
+                p = sp - p;
+                t1 = g->read_word(p - 4u);
+                t2 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t1 >> 24) + 256u;
+                t1 = (t1 << 8) >> 8;
+                g->gte_mtc2(17u, at);
+                p = (a0 >> 18) & 0x1F8u;
+                if (sub_overflows(sp, p))
+                    goto fail;
+                p = sp - p;
+                t4 = g->read_word(p - 4u);
+                t5 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t4 >> 24) + 256u;
+                g->gte_mtc2(18u, at);
+                t8 = (a0 >> 24) & 0x78u;
+                t8 |= (t0 >> 23) & 0x180u;
+                if (sub_overflows(sp, t8))
+                    goto fail;
+                p = sp - t8;
+                t7 = g->read_word(p - 4u);
+                t8 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t7 >> 24) + 256u;
+                t7 = (t7 << 8) >> 8;
+                g->gte_mtc2(19u, at);
+                t1 |= s5;
+            } else {
+                t2 = 0u;
+                packet_s1 = 0x24u;
+                packet_s6 = 4u;
+                tag_hi = 0x08000000u;
+                t1 = s2;
+                p = (a0 << 3) & 0x7F8u;
+                if (sub_overflows(sp, p))
+                    goto fail;
+                p = sp - p;
+                t3 = g->read_word(p - 4u);
+                t4 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t3 >> 24) + 256u;
+                t3 <<= 8;
+                g->gte_mtc2(17u, at);
+                p = (a0 >> 5) & 0x7F8u;
+                if (sub_overflows(sp, p))
+                    goto fail;
+                p = sp - p;
+                t5 = g->read_word(p - 4u);
+                t6 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t5 >> 24) + 256u;
+                g->gte_mtc2(18u, at);
+                p = (a0 >> 13) & 0x7F8u;
+                if (sub_overflows(sp, p))
+                    goto fail;
+                p = sp - p;
+                t7 = g->read_word(p - 4u);
+                t8 = g->read_word(p - 8u);
+                at = (uint32_t)((int32_t)t7 >> 24) + 256u;
+                g->gte_mtc2(19u, at);
+                t3 = (t3 >> 8) | s0;
+            }
+            g->gte_cop2(MMR_AVSZ3);
+            a0 = g->gte_mfc2(7u);
+            a0 = (a0 - 256u) << 3;
+            if (add_overflows(a0, a3))
+                goto fail;
+            slot = a0 + a3;
+            if (B13_ON_SAVES(slot))
+                goto fail;
+            head = g->read_word(slot);
+            head = ((head << 8) >> 8) | tag_hi;
+            at = (v1 << 8) >> 8;
+            b13_st(g, slot, 4u, at);
+            b13_st(g, v1, 4u, head);
+            b13_st(g, v1 + 4u, 4u, t1);
+            b13_st(g, v1 + 8u, 4u, t2);
+            b13_st(g, v1 + 12u, 4u, t3);
+            b13_st(g, v1 + 16u, 4u, t4);
+            b13_st(g, v1 + 20u, 4u, t5);
+            b13_st(g, v1 + 24u, 4u, t6);
+            b13_st(g, v1 + 28u, 4u, t7);
+            b13_st(g, v1 + 32u, 4u, t8);
+            b13_st(g, v1 + 36u, 4u, t9);
+            if (add_overflows(vcount, 1u))
+                goto fail;
+            vcount += 1u;
+            if (add_overflows(v1, packet_s1))
+                goto fail;
+            v1 += packet_s1;
+            if (add_overflows(a1, packet_s6))
+                goto fail;
+            if (!((int32_t)n > 0)) {
+                a1 += packet_s6;
+                break;
+            }
+            a1 += packet_s6;
+        }
+        g->write_word(fp, vcount);
+        g->write_word(gp, v1);
+        built = 1;
+    }
+    t0 = g->read_byte(sp + 42u);
+    g->write_byte(sp + 43u, 0u);
+    g->write_half(sp + 54u, (uint16_t)(t0 << 3));
+#undef B13_ON_SAVES
+    if (built) {
+        *v0 = vcount;
+        return 1;
+    }
+    return 2;
+fail:
+    b13_undo(g);
+    gte_undo(g);
+    return 0;
 }

@@ -77,6 +77,15 @@
  *   0x800250EC AnimSetTrack, 0x80024D38 AnimTrackNext, 0x800230F4 CameraPresetSetScreenOffset, 0x80039568 RacerSetShading,
  *   0x80038D50 RacerShowModel, 0x80038D80 RacerHideModel, 0x800280CC PathAdvance, 0x8002FF54 EffectFollowOwner,
  *   0x800276AC FloorCellInBlock; GAME.BIN 0x8009ADA4 HudFadeSet, 0x8009AF30 RacerTargetableUpdate.
+ * Batch 13 (the 3D sprite macros Begin / Point / Triangle / TriangleAdd / End, which keep their state in the dead stack words below the
+ *   caller's sp and so take the CPU's sp (End also its t9), the sprite packet, the camera matrix, the floor search, the sway, clocks
+ *   and small setters / getters; the GTE hooks gain lwc2 $0 / $1 (the mtc2 hooks), swc2 $14 (mfc2 of the backing word), mtc2 / mfc2 of
+ *   the SZ words and OTZ and the RTPS / AVSZ3 commands, all through the same helper classification):
+ *   EXE 0x80023628 CameraMatrixSet, 0x8002121C Sprite3DBegin, 0x800212C8 Sprite3DPoint, 0x80021370 Sprite3DTriangle,
+ *   0x800213A8 Sprite3DTriangleAdd, 0x80021464 Sprite3DEnd, 0x80048B58 SpritePacketBuild, 0x800278AC FloorFind,
+ *   0x80038D44 RaceViewRacerSet, 0x80023668 CameraZoneSetCurrent, 0x80029428 CameraZoneGet, 0x8004A630 ClockIsRunning,
+ *   0x8004A424 ClockStop, 0x8003A890 TweenStop, 0x80026BDC NodeSetPosition, 0x800269F4 InstanceSizeGet, 0x800283D8 PathStateInit,
+ *   0x80023990 SwayApply; GAME.BIN 0x800B932C SpriteRectCopy, 0x8009A9A4 ScreenCoverSet, 0x8009AFE4 OsdSpriteEntry.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -1158,6 +1167,132 @@ static int b12_effect_follow_owner(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+/* ---- batch 13: the 3D sprite macros, a sprite packet, the camera matrix, the floor search, the sway, clocks, small setters / getters.
+ * Same adapters as batch 12. The Sprite3D functions and CameraMatrixSet / FloorFind work on the caller's stack, so they pass the CPU's
+ * sp (the call arrives with the caller's sp: the override replaces the callee). ---- */
+
+enum {
+    B13_RACE_VIEW_RACER_SET, B13_CAMERA_ZONE_SET_CURRENT, B13_CAMERA_ZONE_GET, B13_CLOCK_IS_RUNNING, B13_CLOCK_STOP, B13_TWEEN_STOP,
+    B13_NODE_SET_POSITION, B13_INSTANCE_SIZE_GET, B13_PATH_STATE_INIT, B13_SCREEN_COVER_SET, B13_OSD_SPRITE_ENTRY,
+    B13_SPRITE_RECT_COPY, B13_CAMERA_MATRIX_SET, B13_FLOOR_FIND, B13_SWAY_APPLY, B13_SPRITE_PACKET_BUILD, B13_SPRITE3D_BEGIN,
+    B13_SPRITE3D_POINT, B13_SPRITE3D_TRIANGLE, B13_SPRITE3D_TRIANGLE_ADD, B13_SPRITE3D_END, B13_COUNT
+};
+static uint64_t g_calls_b13[B13_COUNT];
+static const char* const k_b13_names[B13_COUNT] = {
+    "race_view_racer_set", "camera_zone_set_current", "camera_zone_get", "clock_is_running", "clock_stop", "tween_stop",
+    "node_set_position", "instance_size_get", "path_state_init", "screen_cover_set", "osd_sprite_entry", "sprite_rect_copy",
+    "camera_matrix_set", "floor_find", "sway_apply", "sprite_packet_build", "sprite3d_begin", "sprite3d_point",
+    "sprite3d_triangle", "sprite3d_triangle_add", "sprite3d_end"};
+
+/* the functions that always write v0 and cannot decline */
+#define B13_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b13[id];                                         \
+        return 1;                                                  \
+    }
+/* the function that never writes v0 and cannot decline */
+#define B13_VOID_CALLBACK(fn, id, call)                            \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        call;                                                      \
+        ++g_calls_b13[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, a break, a trap): a declined call wrote nothing (memory, GTE words, completion time) */
+#define B13_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b13[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that never write v0 (it stays as the caller had it) and can decline */
+#define B13_NOV0_DECLINING_CALLBACK(fn, id, call)                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        ++g_calls_b13[id];                                         \
+        return 1;                                                  \
+    }
+/* the function that writes v0 only on some paths and never declines (the call returns nonzero when v0 is written) */
+#define B13_KEEP_CALLBACK(fn, id, call)                            \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (call)                                                  \
+            cpu->gpr[2] = out;                                     \
+        ++g_calls_b13[id];                                         \
+        return 1;                                                  \
+    }
+
+B13_CALLBACK(b13_race_view_racer_set, B13_RACE_VIEW_RACER_SET, mmr_race_view_racer_set(&k_guest, cpu->gpr[4]))
+B13_CALLBACK(b13_camera_zone_set_current, B13_CAMERA_ZONE_SET_CURRENT, mmr_camera_zone_set_current(&k_guest, cpu->gpr[4]))
+B13_DECLINING_CALLBACK(b13_camera_zone_get, B13_CAMERA_ZONE_GET, mmr_camera_zone_get(&k_guest, cpu->gpr[4], &out))
+B13_DECLINING_CALLBACK(b13_clock_is_running, B13_CLOCK_IS_RUNNING, mmr_clock_is_running(&k_guest, cpu->gpr[4], &out))
+B13_KEEP_CALLBACK(b13_clock_stop, B13_CLOCK_STOP, mmr_clock_stop(&k_guest, cpu->gpr[4], &out))
+B13_VOID_CALLBACK(b13_tween_stop, B13_TWEEN_STOP, mmr_tween_stop(&k_guest, cpu->gpr[4]))
+B13_CALLBACK(b13_node_set_position, B13_NODE_SET_POSITION,
+             mmr_node_set_position(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B13_CALLBACK(b13_instance_size_get, B13_INSTANCE_SIZE_GET, mmr_instance_size_get(&k_guest, cpu->gpr[4]))
+B13_CALLBACK(b13_path_state_init, B13_PATH_STATE_INIT, mmr_path_state_init(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B13_CALLBACK(b13_screen_cover_set, B13_SCREEN_COVER_SET, mmr_screen_cover_set(&k_guest, cpu->gpr[4]))
+B13_CALLBACK(b13_osd_sprite_entry, B13_OSD_SPRITE_ENTRY, mmr_osd_sprite_entry(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B13_CALLBACK(b13_sprite_rect_copy, B13_SPRITE_RECT_COPY, mmr_sprite_rect_copy(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B13_DECLINING_CALLBACK(b13_camera_matrix_set, B13_CAMERA_MATRIX_SET, mmr_camera_matrix_set(&k_guest, cpu->gpr[29], cpu->gpr[4], &out))
+B13_DECLINING_CALLBACK(b13_floor_find, B13_FLOOR_FIND,
+                       mmr_floor_find(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B13_DECLINING_CALLBACK(b13_sway_apply, B13_SWAY_APPLY, mmr_sway_apply(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B13_DECLINING_CALLBACK(b13_sprite_packet_build, B13_SPRITE_PACKET_BUILD,
+                       mmr_sprite_packet_build(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7],
+                                               psx_mod_read_word(B11_STACK(cpu, 0u)), &out))
+B13_NOV0_DECLINING_CALLBACK(b13_sprite3d_begin, B13_SPRITE3D_BEGIN,
+                            mmr_sprite3d_begin(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B13_DECLINING_CALLBACK(b13_sprite3d_point, B13_SPRITE3D_POINT, mmr_sprite3d_point(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+B13_NOV0_DECLINING_CALLBACK(b13_sprite3d_triangle, B13_SPRITE3D_TRIANGLE,
+                            mmr_sprite3d_triangle(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B13_DECLINING_CALLBACK(b13_sprite3d_triangle_add, B13_SPRITE3D_TRIANGLE_ADD,
+                       mmr_sprite3d_triangle_add(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+
+/* Sprite3DEnd: 0 declined, 1 v0 = the new primitive count, 2 nothing built (v0 untouched); the packet word it stores from t9 on a
+ * path that never sets it makes it need the caller's t9 */
+static int b13_sprite3d_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    int r;
+    (void)address;
+    g_b10_cpu = cpu;
+    r = mmr_sprite3d_end(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[25], &out);
+    if (r == 0)
+        return 0;
+    if (r == 1)
+        cpu->gpr[2] = out;
+    ++g_calls_b13[B13_SPRITE3D_END];
+    return 1;
+}
+
+static void register_batch13(void)
+{
+    int i;
+    for (i = 0; i < B13_COUNT; ++i)
+        g_calls_b13[i] = 0;
+}
+
 static void register_batch12(void)
 {
     int i;
@@ -1196,6 +1331,7 @@ static void decomp_activate(void)
     register_batch10();
     register_batch11();
     register_batch12();
+    register_batch13();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -1276,6 +1412,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B12_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b12_names[i],
                                      (unsigned long long)g_calls_b12[i]);
+    }
+    {                                                 /* batch 13 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B13_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b13_names[i],
+                                     (unsigned long long)g_calls_b13[i]);
     }
     return 0;
 }
@@ -1490,6 +1633,27 @@ static int ov_b12_effect_follow_owner(struct CPUState* cpu) { return b12_effect_
 static int ov_b12_floor_cell_in_block(struct CPUState* cpu) { return b12_floor_cell_in_block(cpu, 0u); }
 static int ov_b12_hud_fade_set(struct CPUState* cpu) { return b12_hud_fade_set(cpu, 0u); }
 static int ov_b12_racer_targetable_update(struct CPUState* cpu) { return b12_racer_targetable_update(cpu, 0u); }
+static int ov_b13_race_view_racer_set(struct CPUState* cpu) { return b13_race_view_racer_set(cpu, 0u); }
+static int ov_b13_camera_zone_set_current(struct CPUState* cpu) { return b13_camera_zone_set_current(cpu, 0u); }
+static int ov_b13_camera_zone_get(struct CPUState* cpu) { return b13_camera_zone_get(cpu, 0u); }
+static int ov_b13_clock_is_running(struct CPUState* cpu) { return b13_clock_is_running(cpu, 0u); }
+static int ov_b13_clock_stop(struct CPUState* cpu) { return b13_clock_stop(cpu, 0u); }
+static int ov_b13_tween_stop(struct CPUState* cpu) { return b13_tween_stop(cpu, 0u); }
+static int ov_b13_node_set_position(struct CPUState* cpu) { return b13_node_set_position(cpu, 0u); }
+static int ov_b13_instance_size_get(struct CPUState* cpu) { return b13_instance_size_get(cpu, 0u); }
+static int ov_b13_path_state_init(struct CPUState* cpu) { return b13_path_state_init(cpu, 0u); }
+static int ov_b13_screen_cover_set(struct CPUState* cpu) { return b13_screen_cover_set(cpu, 0u); }
+static int ov_b13_osd_sprite_entry(struct CPUState* cpu) { return b13_osd_sprite_entry(cpu, 0u); }
+static int ov_b13_sprite_rect_copy(struct CPUState* cpu) { return b13_sprite_rect_copy(cpu, 0u); }
+static int ov_b13_camera_matrix_set(struct CPUState* cpu) { return b13_camera_matrix_set(cpu, 0u); }
+static int ov_b13_floor_find(struct CPUState* cpu) { return b13_floor_find(cpu, 0u); }
+static int ov_b13_sway_apply(struct CPUState* cpu) { return b13_sway_apply(cpu, 0u); }
+static int ov_b13_sprite_packet_build(struct CPUState* cpu) { return b13_sprite_packet_build(cpu, 0u); }
+static int ov_b13_sprite3d_begin(struct CPUState* cpu) { return b13_sprite3d_begin(cpu, 0u); }
+static int ov_b13_sprite3d_point(struct CPUState* cpu) { return b13_sprite3d_point(cpu, 0u); }
+static int ov_b13_sprite3d_triangle(struct CPUState* cpu) { return b13_sprite3d_triangle(cpu, 0u); }
+static int ov_b13_sprite3d_triangle_add(struct CPUState* cpu) { return b13_sprite3d_triangle_add(cpu, 0u); }
+static int ov_b13_sprite3d_end(struct CPUState* cpu) { return b13_sprite3d_end(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -1555,6 +1719,9 @@ static const uint32_t g_guard_b11_attack_area_has_targets[4] = {0x27BDFFB8u, 0xA
 static const uint32_t g_guard_b11_attack_variant_has_targets[4] = {0x27BDFFE0u, 0x00804821u, 0x24A5FFFFu, 0xAFB00018u};
 static const uint32_t g_guard_b12_hud_fade_set[4] = {0x27BDFFD8u, 0x24030001u, 0x1083000Fu, 0xAFBF0020u};
 static const uint32_t g_guard_b12_racer_targetable_update[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b13_screen_cover_set[4] = {0x3C02800Cu, 0x24030001u, 0x14800004u, 0xA043DD80u};
+static const uint32_t g_guard_b13_osd_sprite_entry[4] = {0x3C02800Cu, 0x8C46DE60u, 0x00000000u, 0x10C00009u};
+static const uint32_t g_guard_b13_sprite_rect_copy[4] = {0x94A20002u, 0x00000000u, 0xA4820014u, 0x94A20000u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -1771,7 +1938,30 @@ static const MmrOverride k_overrides[] = {
     {0x8002FF54u, "b12_effect_follow_owner", ov_b12_effect_follow_owner, NULL, 48},
     {0x800276ACu, "b12_floor_cell_in_block", ov_b12_floor_cell_in_block, NULL, 109},
     {0x8009ADA4u, "b12_hud_fade_set", ov_b12_hud_fade_set, g_guard_b12_hud_fade_set, 58},
-    {0x8009AF30u, "b12_racer_targetable_update", ov_b12_racer_targetable_update, g_guard_b12_racer_targetable_update, 49}
+    {0x8009AF30u, "b12_racer_targetable_update", ov_b12_racer_targetable_update, g_guard_b12_racer_targetable_update, 49},
+    /* batch 13: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch13, rounded (a lower bound of the cycle cost) */
+    {0x80023628u, "b13_camera_matrix_set", ov_b13_camera_matrix_set, NULL, 162},
+    {0x8002121Cu, "b13_sprite3d_begin", ov_b13_sprite3d_begin, NULL, 38},
+    {0x800212C8u, "b13_sprite3d_point", ov_b13_sprite3d_point, NULL, 41},
+    {0x80021370u, "b13_sprite3d_triangle", ov_b13_sprite3d_triangle, NULL, 14},
+    {0x800213A8u, "b13_sprite3d_triangle_add", ov_b13_sprite3d_triangle_add, NULL, 47},
+    {0x80021464u, "b13_sprite3d_end", ov_b13_sprite3d_end, NULL, 346},
+    {0x80048B58u, "b13_sprite_packet_build", ov_b13_sprite_packet_build, NULL, 74},
+    {0x800B932Cu, "b13_sprite_rect_copy", ov_b13_sprite_rect_copy, g_guard_b13_sprite_rect_copy, 25},
+    {0x800278ACu, "b13_floor_find", ov_b13_floor_find, NULL, 283},
+    {0x80038D44u, "b13_race_view_racer_set", ov_b13_race_view_racer_set, NULL, 3},
+    {0x80023668u, "b13_camera_zone_set_current", ov_b13_camera_zone_set_current, NULL, 3},
+    {0x80029428u, "b13_camera_zone_get", ov_b13_camera_zone_get, NULL, 14},
+    {0x8004A630u, "b13_clock_is_running", ov_b13_clock_is_running, NULL, 13},
+    {0x8004A424u, "b13_clock_stop", ov_b13_clock_stop, NULL, 19},
+    {0x8003A890u, "b13_tween_stop", ov_b13_tween_stop, NULL, 3},
+    {0x80026BDCu, "b13_node_set_position", ov_b13_node_set_position, NULL, 8},
+    {0x800269F4u, "b13_instance_size_get", ov_b13_instance_size_get, NULL, 14},
+    {0x800283D8u, "b13_path_state_init", ov_b13_path_state_init, NULL, 7},
+    {0x80023990u, "b13_sway_apply", ov_b13_sway_apply, NULL, 136},
+    {0x8009A9A4u, "b13_screen_cover_set", ov_b13_screen_cover_set, g_guard_b13_screen_cover_set, 13},
+    {0x8009AFE4u, "b13_osd_sprite_entry", ov_b13_osd_sprite_entry, g_guard_b13_osd_sprite_entry, 12}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

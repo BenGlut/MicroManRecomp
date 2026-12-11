@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 193. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 214. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 65 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 86 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -220,6 +220,14 @@ memory-only functions.
 | 0x8002FF54 | `EffectFollowOwner(body, owner)`: anchor by flags bits 4-6; **declines** a part without a model node | C; `test_effect_follow_owner` |
 | 0x800276AC | `FloorCellInBlock`: cell and 8x8 sub-cell; **declines** a zero cell size (break, GTE restored) and PGXP on with a block | C; `test_floor_cell_in_block`, `test_floor_cell_in_block_by_hand` |
 | 0x8009ADA4 / 0x8009AF30 (GAME.BIN) | `HudFadeSet(mode)` (**declines** a mode above 3), `RacerTargetableUpdate(racer)` (returns 0x100000 when bit 20 is already set) | C; `test_hud_fade_set`, `test_racer_targetable_update` |
+| 0x80023628 | `CameraMatrixSet(m)`: GTE matrix = m (0 = the camera matrix 0x800702A0) scaled by the screen scale vector; **declines** with PGXP on | C; `test_camera_matrix_set` |
+| 0x8002121C / 0x800212C8 / 0x80021370 / 0x800213A8 / 0x80021464 | `Sprite3DBegin`, `Sprite3DPoint`, `Sprite3DTriangle`, `Sprite3DTriangleAdd`, `Sprite3DEnd`: projected vertices (RTPS) and G3 / GT3 packets (AVSZ3 depth) built from state kept below the caller's sp; **decline** with PGXP on, on their breaks, on an add that would overflow, and `Sprite3DEnd` on an empty batch (it reads its own saved registers) | C; `test_sprite3d_begin`, `test_sprite3d_point`, `test_sprite3d_triangles`, `test_sprite3d_end`, `test_sprite3d_sequences`, `test_gte_model_runtime_batch13`, `test_gte_model_divide_all`, `test_gte_model_rtps_formula` |
+| 0x80048B58 | `SpritePacketBuild`: SPRT packet with its E1 word; returns 0; **declines** an add that would overflow | C; `test_sprite_packet_build` |
+| 0x800278AC | `FloorFind`: highest floor block under a point, then its cell; **declines** with PGXP on, the `FloorCellInBlock` break (stores undone) and a list of more than 400 blocks | C; `test_floor_find`, `test_floor_find_cyclic_and_long`, `test_floor_find_break_decline` |
+| 0x80023990 | `SwayApply(pos, tilt)`: wave motion of circuit objects; **declines** a zero divisor, INT_MIN / -1 and a FixMul 6021 at any of its four calls (stores undone) | C; `test_sway_apply`, `test_sway_apply_gravity_args` |
+| 0x80029428 / 0x80023668 / 0x8004A630 / 0x8004A424 | `CameraZoneGet` (**declines** a null table), `CameraZoneSetCurrent`, `ClockIsRunning` (**declines** a clock of 4 or more), `ClockStop` | C; `test_camera_zone_and_clocks` |
+| 0x80038D44 / 0x8003A890 / 0x80026BDC / 0x800269F4 / 0x800283D8 | `RaceViewRacerSet`, `TweenStop`, `NodeSetPosition`, `InstanceSizeGet`, `PathStateInit` | C; `test_setters` |
+| 0x800B932C / 0x8009A9A4 / 0x8009AFE4 (GAME.BIN) | `SpriteRectCopy`, `ScreenCoverSet`, `OsdSpriteEntry` | C; `test_gamebin_small` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -424,3 +432,31 @@ function starts only in GAME.BIN; TRACKSEL holds data there, which the guards re
 batch 11 still runs (`MatrixApply` 225 200 handled) and the racers reach the usual top speeds (about 1 650). Not reached:
 `Vec16TweenStart`, `AnimSetFps`, `RacerSetShading`, `RacerHideModel`, `PathAdvance`. The official pin was not rebuilt for this batch:
 the row order is unchanged, so it arms the same first 128.
+
+Batch 13 (21 functions: the Sprite3D batch builder, the camera matrix, the sprite packet, `FloorFind`, the camera zones, the
+stopwatches and a few setters; 18 in the EXE, 3 in GAME.BIN): the plugin registers 214 overrides (the official pin arms the first 128;
+the newest 86 rows run as original code there). `NodeLightMaskGet` stays out: it calls the nearest-lights sort 0x800495F4, which is
+not in C. The Sprite3D functions and `FloorFind` use RTPS and AVSZ3; as before, the C issues the same GTE instructions through the
+hooks, and the test model gains RTPS (any sf / lm, UNR divide from the specification's closed-form table, divide overflow, SZ and SXY
+FIFO shifts, the IR3 flag quirk) and AVSZ3, checked against the real `gte.cpp` (`test_gte_model_runtime_batch13`, 24 000 random states
+that raise every flag bit of both commands; `test_gte_model_divide_all`, every SZ3 for seven values of H) and against closed forms
+(`test_gte_model_rtps_formula`). The fov-scale, widescreen-squash and render-pose branches of the runtime's RTPS are off in the
+offline model; in game the C issues the same `gte_execute`, so it follows them. The Sprite3D builder keeps its state below the
+caller's stack pointer (16 bytes below sp and the records below sp - 56), so the adapters hand the C the caller's sp, and the offline
+test compares that stack area. `Sprite3DEnd` with no triangle builds a packet from its own saved registers, and the C declines it (and
+any read of those ten saved words); the 9-word packet leaves one word from t9, which the C takes from the caller. Declines: PGXP on
+wherever GTE work is issued; the breaks of `CameraZoneGet` (null table), `ClockIsRunning` (clock 4 or more), `Sprite3DBegin` (SZ
+range), `Sprite3DPoint` (triangle count byte) and `Sprite3DEnd` (type below 128 and not 0); every add that would overflow in the
+sprite builders; `SwayApply` divide by zero, INT_MIN / -1 and a FixMul 6021 at any of its four calls; the `FloorCellInBlock` break
+inside `FloorFind` and a block list of more than 400 or without an end. Stores made before a late decline are undone, and the GTE
+words restored. No call site reads HI / LO after any of the 21, and a scan of the 272 call sites found no reader of the temporaries
+the originals leave. Test class `DecompBatch13` (19 tests); 30 spot mutations caught, after two gaps found by the first set were
+closed with new tests (the undo of the `FloorFind` break decline, the check of the fourth FixMul argument of `SwayApply`). Overlay
+check: the three GAME.BIN addresses are function starts only in GAME.BIN; TRACKSEL holds data at two of them, which the guards reject.
+In game (demo race, growable-table build, 2026-12-11): 214 armed, 15 of the 21 took real calls (`CameraMatrixSet` 89 100,
+`SpritePacketBuild` 25 300, `ClockIsRunning` 11 600, `Sprite3DTriangle` 7 350, `Sprite3DPoint` 6 900, the camera zones about 630 each,
+`Sprite3DEnd` 411, `Sprite3DBegin` 322, `Sprite3DTriangleAdd` 228, `ScreenCoverSet` 18, `FloorFind` 7, then `InstanceSizeGet`,
+`PathStateInit` and `RaceViewRacerSet`), all handled, none missed a guard, and the racers reach the usual top speeds. A second demo
+race with the 16:9 widescreen mod on (native wide projection) arms the same 214, handles every call of batches 11 to 13 (`MatrixApply`
+216 900, `CameraMatrixSet` 59 100) and draws normally. Not reached: `SpriteRectCopy`, `ClockStop`, `TweenStop`, `NodeSetPosition`,
+`SwayApply`, `OsdSpriteEntry`.
