@@ -109,15 +109,20 @@ class Gte:
         if reg in self.CTRL_S16:
             self.canonical()
             self.c[reg] = _h16(val) & 0xFFFFFFFF
-        elif reg in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15):
+        elif reg in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 24, 25):
             self.c[reg] = val
         else:
             raise AssertionError("ctc2 $%d not modelled" % reg)
 
     def mtc2(self, reg, val):
         val &= 0xFFFFFFFF
+        if reg == 0:                                              # VXY0: the recompiler emits a plain store, no normalisation
+            self.d[0] = val
+            return
         self.canonical()
-        if reg in (9, 10, 11):
+        if reg == 1:                                              # VZ0: the helper, a sign-extended half
+            self.d[1] = _h16(val) & 0xFFFFFFFF
+        elif reg in (9, 10, 11):
             self.d[reg] = _h16(val) & 0xFFFFFFFF
             self.d[28] = self.d[29] = self.irgb()
         elif reg == 30:
@@ -502,6 +507,12 @@ BATCH11_INT = ('mmr_matrix_apply', 'mmr_racer_side_points', 'mmr_racer_stick_hea
 BATCH11_U32 = ('mmr_tween_start16', 'mmr_color_tween_start')
 BATCH10_INT = ('mmr_atan2', 'mmr_floor_direction', 'mmr_shape_push_out', 'mmr_shape_push_add', 'mmr_zone_push_apply',
                'mmr_racer_object_pushes', 'mmr_racer_heading_vector', 'mmr_racer_surface_grip', 'mmr_ai_steer_to_target')
+BATCH12_INT = ('mmr_gte_set_matrix', 'mmr_gte_set_projection', 'mmr_matrix_mul', 'mmr_matrix_scale_by_vec',
+               'mmr_racer_set_shading', 'mmr_racer_show_model', 'mmr_racer_hide_model', 'mmr_effect_follow_owner',
+               'mmr_floor_cell_in_block', 'mmr_hud_fade_set')
+BATCH12_U32 = ('mmr_tween32_set', 'mmr_tween32_start', 'mmr_vec16_tween_start', 'mmr_instance_set_scale', 'mmr_anim_set_fps',
+               'mmr_anim_set_track', 'mmr_anim_track_next', 'mmr_camera_preset_set_screen_offset', 'mmr_path_advance',
+               'mmr_racer_targetable_update')
 
 
 def reachable(ram, entry):
@@ -552,13 +563,13 @@ class _OriginalVsC:
         cls.core = ctypes.CDLL(lib)
         u32 = ctypes.c_uint32
         for name in ("mmr_fix_div", "mmr_vec_div", "mmr_feature_on", "mmr_angle_midpoint",
-                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT, *BATCH8_KEEP, *BATCH9_INT, *BATCH10_INT, *BATCH11_INT):
+                     "mmr_racer_material_update", "mmr_racer_trigger_code", *BATCH6_INT, *BATCH7_INT, *BATCH8_KEEP, *BATCH9_INT, *BATCH10_INT, *BATCH11_INT, *BATCH12_INT):
             getattr(cls.core, name).restype = ctypes.c_int
         for name in BATCH6_VOID:
             getattr(cls.core, name).restype = None
         for name in ("mmr_vec_scale", "mmr_vec_dot", "mmr_pad_action", "mmr_node_get", "mmr_material_get",
                      "mmr_racer_set_move_mode", "mmr_poly_trigger", "mmr_poly_material",
-                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32, *BATCH8_U32, *BATCH9_U32, *BATCH10_U32, *BATCH11_U32):
+                     *BATCH3_U32, *BATCH4_U32, *BATCH5_U32, *BATCH6_U32, *BATCH7_U32, *BATCH8_U32, *BATCH9_U32, *BATCH10_U32, *BATCH11_U32, *BATCH12_U32):
             getattr(cls.core, name).restype = u32
         base, img = exe_image()
         cls.base = Ram()
@@ -3498,6 +3509,7 @@ void h_get(uint32_t* d, uint32_t* c) {
 void h_ctc2_direct(uint32_t reg, uint32_t v) { g_cpu.gte_ctrl[reg] = v; }
 void h_ctc2_helper(uint32_t reg, uint32_t v) { gte_write_ctrl(&g_cpu, (uint8_t)reg, v); }
 void h_mtc2(uint32_t reg, uint32_t v) { gte_write_data(&g_cpu, (uint8_t)reg, v); }
+void h_mtc2_direct(uint32_t reg, uint32_t v) { g_cpu.gte_data[reg] = v; }
 uint32_t h_mfc2_direct(uint32_t reg) { return g_cpu.gte_data[reg]; }
 uint32_t h_mfc2_helper(uint32_t reg) { return gte_read_data(&g_cpu, (uint8_t)reg); }
 void h_cop2(uint32_t cmd) { gte_execute(&g_cpu, cmd); }
@@ -3545,6 +3557,7 @@ def run_real_gte(lib, gte, ops):
         if k == 'ctc2d': lib.h_ctc2_direct(op[1], op[2])
         elif k == 'ctc2h': lib.h_ctc2_helper(op[1], op[2])
         elif k == 'mtc2': lib.h_mtc2(op[1], op[2])
+        elif k == 'mtc2d': lib.h_mtc2_direct(op[1], op[2])
         elif k == 'cop2': lib.h_cop2(op[1])
         elif k == 'mfc2d': out.append(lib.h_mfc2_direct(op[1]))
         elif k == 'mfc2h': out.append(lib.h_mfc2_helper(op[1]))
@@ -3558,7 +3571,7 @@ def model_run(gte, ops):
     for op in ops:
         k = op[0]
         if k in ('ctc2d', 'ctc2h'): gte.ctc2(op[1], op[2])
-        elif k == 'mtc2': gte.mtc2(op[1], op[2])
+        elif k in ('mtc2', 'mtc2d'): gte.mtc2(op[1], op[2])
         elif k == 'cop2': gte.cop2(op[2] if len(op) > 2 else op[1])
         elif k in ('mfc2d', 'mfc2h'): out.append(gte.mfc2(op[1]))
     return gte.d, gte.c, out
@@ -4334,6 +4347,930 @@ class DecompBatch11(_OriginalVsC, unittest.TestCase):
         """Mean instruction count of each original over the cases above (the `credit` of the table): printed, and sane."""
         for tag, counts in sorted(self.icounts.items()):
             if tag.startswith("b11_"):
+                mean = sum(counts) / len(counts)
+                self.assertGreater(mean, 3)
+                print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch12(_OriginalVsC, unittest.TestCase):
+    """Batch 12: the GTE matrix product and setters, tweens, animation tracks, model show / hide, a path walker, effect anchors,
+    a floor cell lookup, the HUD fade. The same comparison as batch 11 (v0, every byte of RAM and all 64 GTE words against the
+    original instructions, callees included) and the same coverage check. The functions that may leave v0 alone are started
+    from a v0 marker; a function that declines is checked on both sides (the C wrote nothing and left the GTE as it was; the
+    original really reaches what the C refuses, or the PGXP engine is on)."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    clock_world = DecompBatch9.clock_world
+    noise = DecompBatch11.noise
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    check11 = DecompBatch11.check11
+    check11_u32 = DecompBatch11.check11_u32
+    spy_on_fixmul = DecompBatch7.spy_on_fixmul
+    FIXMUL_SPY = DecompBatch7.FIXMUL_SPY
+    SPY_FLAG = DecompBatch7.SPY_FLAG
+    anim_world = DecompBatch9.anim_world
+    inst_world = DecompBatch8.inst_world
+    node_ptr = DecompBatch8.node_ptr
+    inst_ptr = DecompBatch8.inst_ptr
+    racer_world = DecompBatch8.racer_world
+    PROTECTED = DecompBatch8.PROTECTED
+    INST, NODES, TWEEN = DecompBatch8.INST, DecompBatch8.NODES, DecompBatch8.TWEEN
+    AREA = 0x80140000
+    ARGS = 0x801F0010
+    LIMIT = 120000
+    H16 = DecompBatch11.H16
+    KEEP = 0xCAFE0001
+
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.gtmp = tempfile.mkdtemp()
+        cls.real_gte = build_real_gte(cls.gtmp)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.gtmp, ignore_errors=True)
+        super().tearDownClass()
+
+    # ---- helpers ----
+
+    def check_nov0(self, ram, entry, args, name, tag):
+        """C function `name(g, *args)` -> 1 / 0 (declined) that never writes v0: the original run from the KEEP marker must end with
+        it. Returns True when the C took the call."""
+        probe = ram.copy()
+        took = self.c(name)(ctypes.byref(probe.guest()), *args)
+        if not took:
+            self.assertTrue(ram.pgxp, "declined without PGXP: %s" % [hex(a) for a in args])
+            self.assertEqual(probe.m == ram.m, True, "declined but wrote")
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), "declined but changed the GTE")
+            self.assertEqual(probe.hook_calls, 0)
+            return False
+        self.assertFalse(ram.pgxp, "took a GTE path while PGXP is on")
+        self.check(ram, entry, args, lambda g: (self.c(name)(ctypes.byref(g), *args), self.KEEP)[1], tag=tag, v0init=self.KEEP)
+        return True
+
+    def check_keep(self, ram, entry, args, name, tag):
+        """C function `name(g, *args, &v0)` -> 1 (v0 set) or 0 (the original leaves v0 alone). True when the C wrote v0."""
+        got = ctypes.c_uint32(0)
+        wrote = []
+
+        def call(g):
+            r = self.c(name)(ctypes.byref(g), *args, ctypes.byref(got))
+            wrote.append(r)
+            return got.value if r else self.KEEP
+        self.check(ram, entry, args, call, tag=tag, v0init=self.KEEP)
+        return bool(wrote[0])
+
+    def mat_world(self, ram, m, small=False):
+        """A guest matrix at m: nine halves (+18 padding) and the translation words +20..+28."""
+        rng = self.rng
+        if small:
+            vals = [rng.choice([0, 0, 4096, -4096, 2048, 1, -1, 0x7FFF, rng.randrange(-300, 300)]) for _ in range(9)]
+        else:
+            vals = [_h16(self.r16()) for _ in range(9)]
+        for i, v in enumerate(vals):
+            ram.wr(m + 2 * i, 2, v & 0xFFFF)
+        ram.wr(m + 18, 2, rng.getrandbits(16))
+        for i in range(3):
+            ram.wr(m + 20 + 4 * i, 4, rng.choice([0, 1, 4096, -4096, 0x7FFFFFFF, 0x80000000, rng.randrange(-5000, 5000), self.v32()]) & 0xFFFFFFFF)
+
+    def out_choice(self, a, b, fresh):
+        """The destination of a matrix product: usually fresh, else overlapping what the original reads (4 aligned)."""
+        rng = self.rng
+        return rng.choice([fresh, fresh, fresh, a, a + 4, a - 4, a + 8, a + 12, a + 16, a + 20, a - 20, a - 8, b, b + 4, b - 4, b + 20,
+                           a + 24, a - 12, b + 16, a + 4 * rng.randrange(-8, 10)])
+
+    # ---- GteSetMatrix, GteSetProjection ----
+
+    def test_gte_set_matrix_and_projection(self):
+        rng = self.rng
+        A = self.AREA
+        for k in range(4000):
+            ram = self.base.copy()
+            self.noise(ram)
+            self.fill(ram, A, 0x100)
+            m = A + 0x40 + 4 * rng.randrange(0, 6)
+            self.mat_world(ram, m, small=rng.random() < 0.3)
+            ram.pgxp = rng.random() < 0.05
+            self.assertEqual(self.check_nov0(ram, 0x8001A8E0, (m,), 'mmr_gte_set_matrix', "b12_gte_set_matrix"), not ram.pgxp)
+            x, y, h = self.v32(), self.v32(), self.v32()
+            self.assertEqual(self.check_nov0(ram, 0x8001AC00, (x, y, h), 'mmr_gte_set_projection', "b12_gte_set_projection"),
+                             not ram.pgxp)
+        self.assert_all_executed("b12_gte_set_matrix", 0x8001A8E0)
+        self.assert_all_executed("b12_gte_set_projection", 0x8001AC00)
+
+    def test_gte_set_projection_values(self):
+        """Independent of the interpreter: H is the sign-extended low half, OFX / OFY are x << 16 / y << 16 (plain stores), the
+        halves land in the text image."""
+        ram = self.base.copy()
+        g = ram.guest()
+        self.assertEqual(self.c('mmr_gte_set_projection')(ctypes.byref(g), 0x12345, 0xFFFF8001, 0x18000), 1)
+        self.assertEqual(ram.gx.c[26], 0xFFFF8000)
+        self.assertEqual(ram.gx.c[24], 0x23450000)
+        self.assertEqual(ram.gx.c[25], 0x80010000)
+        self.assertEqual((ram.rd(0x8001ABCC, 2), ram.rd(0x8001ABCE, 2)), (0x2345, 0x8001))
+
+    # ---- MatrixMul, MatrixScaleByVec ----
+
+    def test_matrix_mul(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(7000):
+            ram = self.base.copy()
+            self.noise(ram)
+            self.fill(ram, A, 0x400)
+            a = A + 0x100 + 4 * rng.randrange(0, 6)
+            b = A + 0x200 + 4 * rng.randrange(0, 6)
+            small = rng.random() < 0.4
+            self.mat_world(ram, a, small)
+            self.mat_world(ram, b, small and rng.random() < 0.7)
+            out = self.out_choice(a, b, A + 0x300 + 4 * rng.randrange(0, 4))
+            ram.pgxp = rng.random() < 0.04
+            got = self.check11(ram, 0x8001AA6C, (out, a, b), 'mmr_matrix_mul', "b12_matrix_mul", pgxp_ok=True)
+            seen.add(got is not None)
+            if got is not None:
+                self.assertEqual(got, out + 20)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b12_matrix_mul", 0x8001AA6C)
+
+    def test_matrix_mul_formula(self):
+        """MatrixMul against the closed form (independent of the GTE model): rotation = B x A with each entry (sum >> 12) cut to 16
+        bits, translation = (B x t + 4096 * tb) >> 12 split as MatrixApply does, for matrices whose sums stay in range."""
+        rng = self.rng
+        A = self.AREA
+        checked = 0
+        for k in range(3000):
+            ram = self.base.copy()
+            a, b, out = A + 0x100, A + 0x200, A + 0x300
+            ma = [rng.randrange(-4096, 4097) for _ in range(9)]
+            mb = [rng.randrange(-4096, 4097) for _ in range(9)]
+            ta = [rng.randrange(-3000, 3000) * 16 for _ in range(3)]
+            tb = [rng.randrange(-100000, 100000) for _ in range(3)]
+            for i in range(9):
+                ram.wr(a + 2 * i, 2, ma[i] & 0xFFFF)
+                ram.wr(b + 2 * i, 2, mb[i] & 0xFFFF)
+            for i in range(3):
+                ram.wr(a + 20 + 4 * i, 4, ta[i] & 0xFFFFFFFF)
+                ram.wr(b + 20 + 4 * i, 4, tb[i] & 0xFFFFFFFF)
+            g = ram.guest()
+            v0 = ctypes.c_uint32(0)
+            self.assertEqual(self.c('mmr_matrix_mul')(ctypes.byref(g), out, a, b, ctypes.byref(v0)), 1)
+            ok = True
+            for r in range(3):
+                for c in range(3):
+                    s = sum(mb[3 * r + i] * ma[3 * i + c] for i in range(3)) >> 12
+                    if not -0x8000 <= s < 0x8000:
+                        ok = False
+                    self.assertEqual(_h16(ram.rd(out + 2 * (3 * r + c), 2)), _h16(s), (ma, mb, r, c))
+                t = (sum(mb[3 * r + i] * ta[i] for i in range(3)) >> 12) + tb[r]
+                self.assertEqual(ram.rd(out + 20 + 4 * r, 4), t & 0xFFFFFFFF, (ma, mb, ta, tb, r))
+            checked += ok
+            self.assertEqual(v0.value, out + 20)
+        self.assertGreater(checked, 1000)
+
+    def test_matrix_scale_by_vec(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(5000):
+            ram = self.base.copy()
+            self.noise(ram)
+            self.fill(ram, A, 0x400)
+            m = A + 0x100 + 4 * rng.randrange(0, 6)
+            vec = rng.choice([A + 0x200 + 4 * rng.randrange(0, 6), m + 4 * rng.randrange(-3, 8)])
+            self.mat_world(ram, m, rng.random() < 0.4)
+            for i in range(3):
+                ram.wr(vec + 4 * i, 4, rng.choice([0, 4096, 2048, 0x10000, 0x18000, 0xFFFF8000, rng.getrandbits(32), self.v32()]))
+            out = self.out_choice(m, vec, A + 0x300 + 4 * rng.randrange(0, 4))
+            if rng.random() < 0.3:
+                out = rng.choice([vec, vec + 4, vec - 4, vec + 8, vec - 8, vec + 12])
+            ram.pgxp = rng.random() < 0.04
+            got = self.check11(ram, 0x8001A9A0, (out, m, vec), 'mmr_matrix_scale_by_vec', "b12_matrix_scale_by_vec", pgxp_ok=True)
+            seen.add(got is not None)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b12_matrix_scale_by_vec", 0x8001A9A0)
+
+    def test_gte_functions_decline_under_pgxp(self):
+        """With the PGXP engine on every function that issues a GTE instruction declines and touches nothing; a null block of
+        FloorCellInBlock needs none and still runs."""
+        rng = self.rng
+        A = self.AREA
+        for k in range(400):
+            ram = self.base.copy()
+            self.noise(ram)
+            self.fill(ram, A, 0x400)
+            ram.pgxp = True
+            for name, args in (('mmr_gte_set_matrix', (A + 0x40,)), ('mmr_gte_set_projection', (1, 2, 3))):
+                probe = ram.copy()
+                self.assertEqual(self.c(name)(ctypes.byref(probe.guest()), *args), 0)
+                self.assertEqual((probe.m == ram.m, probe.gx.d, probe.gx.c, probe.hook_calls), (True, ram.gx.d, ram.gx.c, 0))
+            out = ctypes.c_uint32(0)
+            for name, args in (('mmr_matrix_mul', (A + 0x300, A + 0x100, A + 0x200)),
+                               ('mmr_matrix_scale_by_vec', (A + 0x300, A + 0x100, A + 0x200)),
+                               ('mmr_floor_cell_in_block', (A + 0x100, A + 0x200, A + 0x240))):
+                probe = ram.copy()
+                self.assertEqual(self.c(name)(ctypes.byref(probe.guest()), *args, ctypes.byref(out)), 0)
+                self.assertEqual((probe.m == ram.m, probe.gx.d, probe.gx.c, probe.hook_calls), (True, ram.gx.d, ram.gx.c, 0))
+            probe = ram.copy()
+            self.assertEqual(self.c('mmr_floor_cell_in_block')(ctypes.byref(probe.guest()), 0, A + 0x200, A + 0x240, ctypes.byref(out)), 1)
+            self.assertEqual((out.value, probe.hook_calls), (0, 0))
+
+    # ---- tweens ----
+
+    def tween_words(self):
+        rng = self.rng
+        words = [rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 0x10, 0x15, 0xFF, 0x100, 0x102, 0x105, rng.getrandbits(32)]) for _ in range(3)]
+        if rng.random() < 0.5:
+            words[0] = rng.randrange(0, 8)
+        return words
+
+    def test_tween32_set(self):
+        rng = self.rng
+        A = self.AREA
+        for k in range(3000):
+            ram = self.base.copy()
+            self.fill(ram, A, 0x100)
+            t = A + 0x40 + 4 * rng.randrange(0, 4)
+            value = self.v32()
+            v = self.check(ram, 0x8003AB60, (t, value), lambda g: self.c('mmr_tween32_set')(ctypes.byref(g), t, value),
+                           tag="b12_tween32_set")
+            self.assertEqual(v & 0xFF, 0)
+        self.assert_all_executed("b12_tween32_set", 0x8003AB60)
+
+    def test_tween32_start(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(5000):
+            ram = self.base.copy()
+            self.clock_world(ram)
+            self.fill(ram, A, 0x100)
+            t = A + 0x40 + 4 * rng.randrange(0, 3)
+            a1, a2, a3 = self.v32(), self.v32(), rng.choice([0, 30, rng.getrandbits(32)])
+            words = self.tween_words()
+            args = (t, a1, a2, a3)
+            cargs = args + tuple(w & 0xFF for w in words)
+            self.check11_u32(ram, 0x8003AB98, args, 'mmr_tween32_start', "b12_tween32_start", cargs, words)
+            seen.add(words[0] & 0xFF if (words[0] & 0xFF) < 8 else "other")
+        self.assertEqual(seen >= {0, 1, 2, 3, 4, 5, 6, 7, "other"}, True, seen)
+        self.assert_all_executed("b12_tween32_start", 0x8003AB98)
+
+    def test_vec16_tween_start(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(6000):
+            ram = self.base.copy()
+            self.clock_world(ram)
+            self.fill(ram, A, 0x100)
+            t = A + 0x40 + 4 * rng.randrange(0, 3)
+            frm = rng.choice([A + 0x80 + 2 * rng.randrange(0, 8), A + 0x80 + 2 * rng.randrange(0, 8), t + 2 * rng.randrange(-4, 16)])
+            to = rng.choice([A + 0x90 + 2 * rng.randrange(0, 8), A + 0x90 + 2 * rng.randrange(0, 8), t + 2 * rng.randrange(-4, 16),
+                             frm + 2 * rng.randrange(-3, 4)])
+            a3 = rng.choice([0, 30, rng.getrandbits(32)])
+            words = self.tween_words()
+            args = (t, frm, to, a3)
+            cargs = args + tuple(w & 0xFF for w in words)
+            self.check11_u32(ram, 0x8003A92C, args, 'mmr_vec16_tween_start', "b12_vec16_tween_start", cargs, words)
+            seen.add(words[0] & 0xFF if (words[0] & 0xFF) < 8 else "other")
+        self.assertEqual(seen >= {0, 1, 2, 3, 4, 5, 6, 7, "other"}, True, seen)
+        self.assert_all_executed("b12_vec16_tween_start", 0x8003A92C)
+
+    # ---- instance scale, animation ----
+
+    def test_instance_set_scale(self):
+        rng = self.rng
+        for k in range(3000):
+            ram = self.base.copy()
+            self.inst_world(ram)
+            inst = self.inst_ptr()
+            if rng.random() < 0.3:                          # the node pointer lands so that its flag half is one of the scale words
+                ram.wr(inst + 4, 4, inst + 0x2C - 0x52 + rng.choice([0, 2, 4, 6, 8, 10, 1, 3]))
+            x, y, z = self.v32(), self.v32(), self.v32()
+            v = self.check(ram, 0x80026910, (inst, x, y, z), lambda g: self.c('mmr_instance_set_scale')(ctypes.byref(g), inst, x, y, z),
+                           tag="b12_instance_set_scale")
+            self.assertEqual(v, inst)
+        self.assert_all_executed("b12_instance_set_scale", 0x80026910)
+
+    def test_anim_set_fps(self):
+        rng = self.rng
+        A = self.AREA
+        for k in range(2000):
+            ram = self.base.copy()
+            self.fill(ram, A, 0x100)
+            inst = A + 0x40 + 4 * rng.randrange(0, 4)
+            fps = rng.choice([0, 1, 30, 0x7F, 0x80, 0xFF, 0x1234, self.v32()])
+            v = self.check(ram, 0x80025288, (inst, fps), lambda g: self.c('mmr_anim_set_fps')(ctypes.byref(g), inst, fps),
+                           tag="b12_anim_set_fps")
+            self.assertEqual((v >> 18) & 0x7F, fps & 0x7F)
+        self.assert_all_executed("b12_anim_set_fps", 0x80025288)
+
+    def track_world(self, ram):
+        """An animator (anim_world) whose track numbers, counts and next-animation words are small, so that every path is met."""
+        rng = self.rng
+        anim = self.anim_world(ram)
+        small = lambda: rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 0xFFFF, 0x8000, rng.getrandbits(16), rng.randrange(0, 4)])
+        ram.wr(anim + 0x48, 2, rng.choice([0, 0, 1, 2, 3, 4, small()]))
+        ram.wr(anim + 0x4A, 2, small())
+        ram.wr(anim + 0x4C, 2, small())
+        ram.wr(anim + 0x50, 2, rng.choice([0, 1, 2, 3, 4, 5, 6, 8, 0xFFFF, small()]))
+        ram.wr(anim + 0x40, 4, rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 15, 0xFFFFFFFF, rng.randrange(0, 16)]))
+        ram.wr(anim + 0x44, 4, rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 15, 0xFFFFFFFF, rng.randrange(0, 16)]))
+        return anim
+
+    def test_anim_set_track(self):
+        rng = self.rng
+        seen = set()
+        for k in range(6000):
+            ram = self.base.copy()
+            anim = self.track_world(ram)
+            count = ram.rd(anim + 0x50, 2)
+            track = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, count, max(count - 1, 0), count + 1, 0xFFFF, 0x10000, 0x10001, self.v32(),
+                                rng.randrange(0, 8)])
+            force = rng.choice([0, 0, 1, 0xFF, 0x100, 0x80000000, self.v32()])
+            v = self.check(ram, 0x800250EC, (anim, track, force),
+                           lambda g: self.c('mmr_anim_set_track')(ctypes.byref(g), anim, track, force), tag="b12_anim_set_track")
+            seen.add((v, (ram.rd(ram.rd(anim + 8, 4) + 0x208, 4) & 2) != 0, force & 0xFF != 0))
+        self.assertTrue({(0, False, False), (0, True, False), (1, True, False), (1, True, True)} <= seen, seen)
+        self.assert_all_executed("b12_anim_set_track", 0x800250EC)
+
+    def test_anim_track_next(self):
+        rng = self.rng
+        seen = set()
+        for k in range(8000):
+            ram = self.base.copy()
+            anim = self.track_world(ram)
+            before = ram.copy()
+            v = self.check(ram, 0x80024D38, (anim,), lambda g: self.c('mmr_anim_track_next')(ctypes.byref(g), anim), tag="b12_anim_track_next")
+            seen.add((v, (before.rd(anim + 0x4A, 2) + 1) & 0xFFFF < before.rd(anim + 0x50, 2)))
+        self.assertTrue({(0, False), (1, True), (1, False)} <= seen, seen)
+        self.assert_all_executed("b12_anim_track_next", 0x80024D38)
+
+    # ---- camera preset screen offset ----
+
+    def test_camera_preset_set_screen_offset(self):
+        rng = self.rng
+        seen = set()
+        for k in range(5000):
+            ram = self.base.copy()
+            self.fill(ram, 0x8006FF00, 0x300)
+            preset = rng.choice([0, 1, 2, 3, 4, 5, 0xFFFFFFFF, rng.randrange(0, 6)])
+            rec = (0x800700B0 + 36 * preset) & 0xFFFFFFFF
+            xy = rng.choice([0x80140000 + 4 * rng.randrange(0, 8), rec + 0x20, rec + 0x1E, rec + 0x1F & ~1, rec + 0x22, rec + 0x24,
+                             0x8006FFC8 - 2, 0x8006FFE4 - 2, 0x8006FFC8, 0x8006FFE4])
+            ram.wr(0x80140000, 4, self.v32())
+            if rng.random() < 0.5:                          # equal first / second halves
+                ram.wr(rec + 0x20, 2, ram.rd(xy, 2))
+            if rng.random() < 0.5:
+                ram.wr(rec + 0x22, 2, ram.rd(xy + 2, 2))
+            blend = rng.choice([0, 1, 30, self.v32()])
+            v = self.check(ram, 0x800230F4, (preset, blend, xy),
+                           lambda g: self.c('mmr_camera_preset_set_screen_offset')(ctypes.byref(g), preset, blend, xy),
+                           tag="b12_camera_preset_set_screen_offset")
+            seen.add((ram.rd(rec + 0x22, 2) == ram.rd(xy + 2, 2) and v < 0x8000, v >> 15 != 0 and v < 0xFFFF8000))
+        self.assert_all_executed("b12_camera_preset_set_screen_offset", 0x800230F4)
+
+    # ---- RacerSetShading, RacerShowModel, RacerHideModel ----
+
+    SH = 0x80150000
+
+    def shading_world(self, ram, length, step=0x80, cycle=None):
+        """A racer whose model chain [[[racer+0x2E4]+4]+8] heads a list of `length` nodes linked by +0xC."""
+        rng = self.rng
+        racer = self.RACER11[0]
+        self.fill(ram, racer, 0x400)
+        inst, mdl, head = self.SH + 0x100, self.SH + 0x200, self.SH + 0x1000
+        ram.wr(racer + 0x2E4, 4, inst)
+        ram.wr(inst + 4, 4, mdl)
+        ram.wr(mdl + 8, 4, head if length else 0)
+        nodes = [head + step * i for i in range(length)]
+        for i, n in enumerate(nodes):
+            ram.wr(n + 0xC, 4, nodes[i + 1] if i + 1 < length else (cycle if cycle is not None else 0))
+            ram.wr(n + 0x6D, 1, rng.getrandbits(8) | 1)        # a non-zero byte to overwrite (and to restore on a decline)
+        return racer, nodes
+
+    RACER11 = [0x80130000 + 0x400 * i for i in range(8)]
+
+    def test_racer_set_shading(self):
+        rng = self.rng
+        seen = set()
+        for k in range(2500):
+            ram = self.base.copy()
+            length = rng.choice([0, 1, 2, 3, 5, 8, 20])
+            racer, nodes = self.shading_world(ram, length)
+            if rng.random() < 0.4 and length >= 2:         # node 0's shade byte lands on node 1's link word: the store changes the walk
+                n0 = nodes[0]
+                ram.wr(nodes[0] + 0xC, 4, 0)
+                n1 = n0 + 0x6D - 0xC - rng.randrange(0, 4)
+                ram.wr(n0 + 0xC, 4, n1)
+                ram.wr(n1 + 0xC, 4, rng.choice([nodes[2] if length > 2 else 0, 0, n1 + 0x40]))
+                seen.add("overlap")
+            if rng.random() < 0.1:
+                ram.wr(racer + 0x2E4, 4, rng.choice([0, self.SH + 0x100 + 4]))
+            shade = rng.choice([0, 1, 0x7F, 0x80, 0xFF, 0x100, 0x1234, self.v32()])
+            probe = ram.copy()
+            took = self.c('mmr_racer_set_shading')(ctypes.byref(probe.guest()), racer, shade)
+            if not took:                                   # a shade byte that turned a link into a cycle: the original never returns
+                self.assertEqual(probe.m == ram.m, True, "declined but left a store behind")
+                with self.assertRaises(AssertionError):
+                    run_mips(ram.copy(), 0x80039568, (racer, shade), limit=60000)
+                seen.add("endless")
+                continue
+            self.check(ram, 0x80039568, (racer, shade), lambda g: (self.c('mmr_racer_set_shading')(ctypes.byref(g), racer, shade), 0)[1],
+                       tag="b12_racer_set_shading", v0init=self.KEEP)
+            seen.add(length)
+        self.assertTrue({0, 1, 2, 20, "overlap"} <= seen)
+        self.assert_all_executed("b12_racer_set_shading", 0x80039568)
+
+    def test_racer_set_shading_endless_list(self):
+        """A list that never ends: the original loops forever, the C declines with every store undone. 1024 nodes are done,
+        1025 are declined (undone as well)."""
+        rng = self.rng
+        for cyc_kind in ("self", "back", "late"):
+            ram = self.base.copy()
+            racer, nodes = self.shading_world(ram, 7, cycle=None)
+            last = nodes[-1]
+            ram.wr(last + 0xC, 4, {"self": last, "back": nodes[2], "late": nodes[0]}[cyc_kind])
+            probe = ram.copy()
+            self.assertEqual(self.c('mmr_racer_set_shading')(ctypes.byref(probe.guest()), racer, 0x55), 0)
+            self.assertEqual(probe.m == ram.m, True, "declined but left a store behind")
+            with self.assertRaises(AssertionError):
+                run_mips(ram.copy(), 0x80039568, (racer, 0x55), limit=40000)
+        for length, expect in ((1024, 1), (1025, 0), (1030, 0)):
+            ram = self.base.copy()
+            racer, nodes = self.shading_world(ram, length, step=0x80)
+            probe = ram.copy()
+            self.assertEqual(self.c('mmr_racer_set_shading')(ctypes.byref(probe.guest()), racer, 0x77), expect)
+            if expect:
+                self.check(ram, 0x80039568, (racer, 0x77), lambda g: (self.c('mmr_racer_set_shading')(ctypes.byref(g), racer, 0x77), 0)[1],
+                           tag="b12_racer_set_shading_long", v0init=self.KEEP)
+                self.assertEqual(sum(1 for n in nodes if probe.rd(n + 0x6D, 1) == 0x77), 1024)
+            else:
+                self.assertEqual(probe.m == ram.m, True, "declined but left a store behind")
+
+    def test_racer_show_hide_model(self):
+        rng = self.rng
+        seen = set()
+        for k in range(3500):
+            ram = self.base.copy()
+            racer = self.racer_world(ram)
+            if rng.random() < 0.1:
+                racer = 0
+            for name, entry in (('mmr_racer_show_model', 0x80038D50), ('mmr_racer_hide_model', 0x80038D80)):
+                wrote = self.check_keep(ram, entry, (racer,), name, "b12_" + name[4:])
+                self.assertEqual(wrote, racer != 0)
+                seen.add((name, wrote))
+        self.assertEqual(len(seen), 4)
+        self.assert_all_executed("b12_racer_show_model", 0x80038D50)
+        self.assert_all_executed("b12_racer_hide_model", 0x80038D80)
+
+    # ---- PathAdvance ----
+
+    def path_world(self, ram):
+        """A path walker state (+0 position, +4 direction, +8 previous position, +12 path data) and path data (s16 count, 36- and
+        68-byte keys with u16 tags at +0x24 / +0x44); sometimes the data overlaps the state. Returns (state, delta, mode, stride)."""
+        rng = self.rng
+        A = self.AREA + 0x1000
+        self.fill(ram, A, 0x1000)
+        state = A + 0x10 * rng.randrange(0, 8)
+        path = A + 0x400 + 4 * rng.randrange(0, 4)
+        count = rng.choice([0, 1, 2, 3, 4, 5, 8, 12, 16, 0xFFFF, 0xFFFE, 0xFFFD, rng.randrange(2, 10)])
+        ram.wr(path, 2, count)
+        for k in range(26):
+            ram.wr(path + 0x24 + 36 * k, 2, rng.choice([0, 0, 1, 2, 3, 0x7FFF, 0x8000, rng.getrandbits(16)]))
+            ram.wr(path + 0x44 + 68 * k, 2, rng.choice([0, 0, 4, 5, 6, 0x7FFF, 0x8000, rng.getrandbits(16)]))
+        overlap = rng.random() < 0.1
+        if overlap:
+            path = state + 4 * rng.randrange(-4, 3)
+            count = rng.choice([0, 1, 2, 3, 5, 0xFFFF])
+        cnt = count - 0x10000 if count & 0x8000 else count
+        span = max(cnt - 1, 1) * 4096
+        pos = rng.choice([0, span, span - 1, span + 1, -1, rng.randrange(-2 * 4096, span + 2 * 4096), rng.randrange(0, span),
+                          rng.randrange(0, span), 4095, 4096])
+        prev = rng.choice([pos, 0, rng.randrange(-2 * 4096, span + 2 * 4096), rng.randrange(0, span), pos - 4096, pos + 4096])
+        delta = rng.choice([0, 1, 4095, 4096, rng.randrange(-3 * 4096, 3 * 4096), rng.randrange(0, 4096), rng.randrange(0, 5 * 4096),
+                            -rng.randrange(0, 5 * 4096), span, span * 2, 3 * span])
+        direction = rng.choice([1, 1, 1, -1, -1, 0, 2, 0xFFFFFFFF, self.v32()])
+        ram.wr(state, 4, pos & 0xFFFFFFFF)
+        ram.wr(state + 4, 4, direction & 0xFFFFFFFF)
+        ram.wr(state + 8, 4, prev & 0xFFFFFFFF)
+        ram.wr(state + 12, 4, path)
+        if overlap:                                    # the count half lands on a state word (written last: it stays small)
+            ram.wr(path, 2, count)
+        mode = rng.choice([0, 0, 1, 1, 2, 3, 2, 3, 4, 5, 0xFFFFFFFF, 0x80000000, 7])
+        stride = rng.choice([0, 0, 1, 1, 2, 3, 0xFFFFFFFF, 5, self.v32()])
+        self.long_walk = rng.random() < 0.02             # a walk of thousands of keys: counted apart (not representative of a call)
+        if self.long_walk:
+            mode, delta = rng.choice([4, 0xFFFFFFFF, 6]), 4000 * 4096
+        return state, delta & 0xFFFFFFFF, mode, stride
+
+    def test_path_advance(self):
+        rng = self.rng
+        seen = set()
+        for k in range(9000):
+            ram = self.base.copy()
+            state, delta, mode, stride = self.path_world(ram)
+            args = (state, delta, mode, stride)
+            probe = ram.copy()
+            v = self.check(ram, 0x800280CC, args, lambda g: self.c('mmr_path_advance')(ctypes.byref(g), *args),
+                           tag="b12_path_advance_long" if self.long_walk else "b12_path_advance")
+            seen.add((mode if mode < 5 else "other", bool(v & 0x8000), stride if stride < 2 else "other"))
+        self.assertTrue({(m, e) for m in (0, 1, 2, 3) for e in (True, False)} <= {(a, b) for a, b, _ in seen}, seen)
+        self.assert_all_executed("b12_path_advance", 0x800280CC)
+
+    def test_path_advance_by_hand(self):
+        """Hand-computed cases (independent of the original): a forward step inside, a clamp, a wrap, a bounce with its direction
+        flip, the tags collected on the way and the 0x8000 end mark."""
+        A = self.AREA
+        ram = self.base.copy()
+        state, path = A + 0x10, A + 0x400
+        ram.wr(path, 2, 4)                                       # four keys: the last index is 3
+        for k in range(6):
+            ram.wr(path + 0x24 + 36 * k, 2, 0)
+        ram.wr(path + 0x24 + 36 * 2, 2, 0x11)                    # key 2 (index 1 + 1 = 2 crossed going from 1.5 to 2.5)
+        ram.wr(path + 0x24 + 36 * 3, 2, 0x22)
+        ram.wr(state, 4, 1 * 4096 + 2048)
+        ram.wr(state + 4, 4, 1)
+        ram.wr(state + 8, 4, 1 * 4096 + 2048)
+        ram.wr(state + 12, 4, path)
+        g = ram.guest()
+        v = self.c('mmr_path_advance')(ctypes.byref(g), state, 4096, 0, 0)
+        self.assertEqual((ram.rd(state, 4), ram.rd(state + 8, 4), v), (2 * 4096 + 2048, 2 * 4096 + 2048, 0x11))
+        # past the end (index 3 or more): clamp to count * 4096 - 4097, mark 0x8000
+        v = self.c('mmr_path_advance')(ctypes.byref(g), state, 4096, 0, 0)
+        self.assertEqual((ram.rd(state, 4), v), (4 * 4096 - 4097, 0x8000))       # index 2 again: no key crossed
+        ram.wr(state + 8, 4, 0)                                  # but from index 0 the keys 1 and 2 are crossed: the last tag is kept
+        ram.wr(state, 4, 1 * 4096)
+        v = self.c('mmr_path_advance')(ctypes.byref(g), state, 4096 * 5, 0, 0)
+        self.assertEqual((ram.rd(state, 4), v), (4 * 4096 - 4097, 0x8000 | 0x11))
+        # wrap: 3 * 4096 + 5 more than the end wraps back by 3 * 4096
+        ram.wr(state, 4, 2 * 4096)
+        ram.wr(state + 8, 4, 2 * 4096)
+        v = self.c('mmr_path_advance')(ctypes.byref(g), state, 2 * 4096 + 7, 1, 0)
+        self.assertEqual((ram.rd(state, 4), v & 0x8000), (4 * 4096 + 7 - 3 * 4096, 0x8000))
+        # bounce: 2 * t0 - position - 1 with t0 = 3 * 4096, the direction flips
+        ram.wr(state, 4, 2 * 4096)
+        ram.wr(state + 4, 4, 1)
+        self.c('mmr_path_advance')(ctypes.byref(g), state, 2 * 4096 + 100, 2, 3)
+        self.assertEqual((ram.rd(state, 4), ram.rd(state + 4, 4)), (2 * 3 * 4096 - (4 * 4096 + 100) - 1, 0xFFFFFFFF))
+        # backwards past 0: clamp to 0
+        ram.wr(state, 4, 1000)
+        ram.wr(state + 4, 4, 0xFFFFFFFF)
+        v = self.c('mmr_path_advance')(ctypes.byref(g), state, 2000, 0, 0)
+        self.assertEqual((ram.rd(state, 4), v & 0x8000), (0, 0x8000))
+
+    # ---- EffectFollowOwner ----
+
+    PART_MODEL, PART_LIST, PART_NODES, PART_ROOT = 0x80160000, 0x80161000, 0x80162000, 0x80163000
+
+    def effect_world(self, ram):
+        """An effect body and its owner racer: the anchor kind (+0xFA bits 4-6), the owner's positions, the model flag (+0x31C bit 2)
+        and a part list / node chain as in RacerPartNode's test. Returns (body, owner)."""
+        rng = self.rng
+        racer = self.RACER11[1]
+        self.fill(ram, racer, 0x400)
+        body = rng.choice([0x80170000, 0x80170000 + 4 * rng.randrange(0, 30), racer + 0x190 - 0x3C, racer + 0x184 - 0x3C + 4 * rng.randrange(0, 6)])
+        self.fill(ram, 0x80170000, 0x200)
+        ram.wr(body + 0xFA, 2, (rng.randrange(0, 8) << 4) | (rng.getrandbits(9) << 7) | rng.getrandbits(4) if rng.random() < 0.7
+               else rng.getrandbits(16))
+        for off in range(0x184, 0x1A8, 4):
+            ram.wr(racer + off, 4, rng.choice([0, 1, 31, 32, -1, -31, -32, -33, rng.randrange(-100000, 100000), self.v32()]) & 0xFFFFFFFF)
+        ram.wr(racer + 0x31C, 4, (ram.rd(racer + 0x31C, 4) & ~4) | (4 if rng.random() < 0.6 else 0))
+        model, plist, nodes, root = self.PART_MODEL, self.PART_LIST, self.PART_NODES, self.PART_ROOT
+        count = rng.choice([0, 1, 2, 3, 5, 7])
+        ram.wr(racer + 0x2E4, 4, model)
+        ram.wr(model + 0x38, 4, (count << 26) | rng.getrandbits(26))
+        ram.wr(model + 12, 4, plist)
+        ram.wr(model + 4, 4, root)
+        ram.wr(plist + 4, 4, plist + 0x40)
+        for i in range(count):
+            for b in range(8):
+                ram.wr(plist + 0x40 + 8 * i + b, 1, rng.getrandbits(8))
+            ram.wr(plist + 0x40 + 8 * i + 6, 1, rng.choice([1, 2, 1, 2, 3, 0, 4]))
+        ram.wr(root + 8, 4, nodes)
+        for i in range(10):
+            for off in range(0, 0x60, 4):
+                ram.wr(nodes + 0x80 * i + off, 4, rng.getrandbits(32))
+            ram.wr(nodes + 0x80 * i + 12, 4, nodes + 0x80 * (i + 1) if rng.random() > 0.05 else 0)
+        return body, racer
+
+    def test_effect_follow_owner(self):
+        rng = self.rng
+        seen = set()
+        for k in range(8000):
+            ram = self.base.copy()
+            body, owner = self.effect_world(ram)
+            if rng.random() < 0.08:
+                owner = 0
+            args = (body, owner)
+            probe = ram.copy()
+            out = ctypes.c_uint32(0)
+            r = self.c('mmr_effect_follow_owner')(ctypes.byref(probe.guest()), body, owner, ctypes.byref(out))
+            if r == 0:
+                self.assertEqual(probe.m == ram.m, True, "declined but wrote")
+                # the reason: a part kind with the model flag set whose part has no node: the original copies stack words
+                kind = ram.rd(body + 0xFA, 2) & 0x70
+                self.assertIn(kind, (0x40, 0x50))
+                self.assertTrue(ram.rd(owner + 0x31C, 4) & 4)
+                self.assertEqual(self.c('mmr_racer_part_node')(ctypes.byref(ram.guest()), owner, 1 if kind == 0x40 else 2), 0)
+                marks = (0x11111111, 0x22222222, 0x33333333)
+                orig = ram.copy()
+                for i, w in enumerate(marks):                       # the frame of the original: sp 0x801F0000 - 40, locals at +16
+                    orig.wr(0x801F0000 - 40 + 16 + 4 * i, 4, w)
+                run_mips(orig, 0x8002FF54, args, limit=self.LIMIT)
+                self.assertEqual([orig.rd(body + 0x3C + 4 * i, 4) for i in range(3)], list(marks))
+                seen.add("declined")
+                continue
+            self.check_tri(ram, 0x8002FF54, args, r, out.value)
+            seen.add((r, ram.rd(body + 0xFA, 2) & 0x70))
+        for kind in range(0, 0x80, 0x10):
+            self.assertIn((1, kind), seen)
+        self.assertTrue(any(isinstance(s, tuple) and s[0] == 2 for s in seen), seen)
+        self.assertIn("declined", seen)
+        self.assert_all_executed("b12_effect_follow_owner", 0x8002FF54)
+
+    def check_tri(self, ram, entry, args, r, value):
+        """EffectFollowOwner took the call (r = 1: v0 = value, r = 2: v0 untouched): compare with the original from the KEEP marker."""
+        def call(g):
+            o = ctypes.c_uint32(0)
+            rr = self.c('mmr_effect_follow_owner')(ctypes.byref(g), *args, ctypes.byref(o))
+            self.assertEqual(rr, r)
+            return o.value if rr == 1 else self.KEEP
+        return self.check(ram, entry, args, call, tag="b12_effect_follow_owner", v0init=self.KEEP)
+
+    # ---- FloorCellInBlock ----
+
+    def block_world(self, ram):
+        """A floor block (matrix +0x3C, origin words +0x50.., cell size +0xB0 / +0xB2, grid +0xB4 / +0xB6, base +0xB8, offset halves
+        +0xBC..) and a point. Returns (block, point, sub)."""
+        rng = self.rng
+        A = self.AREA
+        self.fill(ram, A, 0x400)
+        block = A + 0x100 + 4 * rng.randrange(0, 4)
+        point = rng.choice([A + 0x300 + 4 * rng.randrange(0, 4), block + 4 * rng.randrange(0, 0x30)])
+        cw = rng.choice([1, 2, 4, 16, 64, 256, 1000, 0xFFFF, 0, rng.getrandbits(16), 8, 8, 100])
+        ch = rng.choice([1, 2, 4, 16, 64, 256, 1000, 0xFFFF, 0, rng.getrandbits(16), 8, 8, 100])
+        if rng.random() < 0.9:
+            cw, ch = max(cw, 1), max(ch, 1)
+        cols, rows = rng.choice([0, 1, 2, 4, 8, 16, 100, rng.getrandbits(16), 3, 5, 7]), rng.choice([0, 1, 2, 4, 8, 16, 100, rng.getrandbits(16), 3, 5, 7])
+        ident = rng.random() < 0.65
+        for i in range(9):
+            ram.wr(block + 0x3C + 2 * i, 2, (4096 if i in (0, 4, 8) else 0) if ident else self.r16())
+        for off, v in ((0x50, 0), (0x54, 0), (0x58, 0)):
+            ram.wr(block + off, 4, rng.choice([0, 0, 5, -5, 100, -100, self.v32()]) & 0xFFFFFFFF)
+        for off in (0xBC, 0xBE, 0xC0):
+            ram.wr(block + off, 2, rng.choice([0, 0, 7, 0xFFF9, 0x8000, 0x7FFF, rng.getrandbits(16)]))
+        ram.wr(block + 0xB0, 2, cw)
+        ram.wr(block + 0xB2, 2, ch)
+        ram.wr(block + 0xB4, 2, cols)
+        ram.wr(block + 0xB6, 2, rows)
+        ram.wr(block + 0xB8, 4, rng.choice([0x80180000, 0x80180000 + 0x100 * rng.randrange(0, 8), self.v32()]))
+        px = rng.choice([rng.randrange(-cw, cw * (cols + 1) + 1) if ident else self.v32(), rng.randrange(0, max(cw * cols, 1)),
+                         self.v32(), 0, -1])
+        py = rng.choice([rng.randrange(-ch, ch * (rows + 1) + 1) if ident else self.v32(), rng.randrange(0, max(ch * rows, 1)),
+                         self.v32(), 0, -1])
+        for i, v in enumerate((px, py, self.v32())):
+            ram.wr(point + 4 * i, 4, v & 0xFFFFFFFF)
+        sub = rng.choice([0, 0, A + 0x3C0, A + 0x3C1, block + 0xB4, block + 0xB5, block + 0xB6, block + 0xB7, block + 0xB8, block + 0xB9,
+                          block + 0xB0, block + 0xB2, block + 0xBB, block + 0x3C])
+        return block, point, sub
+
+    def test_floor_cell_in_block(self):
+        rng = self.rng
+        seen = set()
+        for k in range(9000):
+            ram = self.base.copy()
+            self.noise(ram)
+            block, point, sub = self.block_world(ram)
+            if rng.random() < 0.06:
+                block = 0
+            else:
+                ram.pgxp = rng.random() < 0.03
+            got = self.check11(ram, 0x800276AC, (block, point, sub), 'mmr_floor_cell_in_block', "b12_floor_cell_in_block", pgxp_ok=True)
+            seen.add("declined" if got is None else ("null" if got == 0 else "cell"))
+            if got is not None and block and ram.rd(block + 0xB0, 2) != 0:
+                seen.add(("sub", sub != 0))
+        self.assertTrue({"declined", "null", "cell", ("sub", True), ("sub", False)} <= seen, seen)
+        # 0x80027834 / 0x80027838: the sub-cell byte "0 when an index is 8 or more": (8 * remainder / size) is below 8 always
+        # the `-1` overflow test of each of the four divisions (divisors are halves, zero extended: never -1): 0x80027754 / 58,
+        # 0x80027788 / 8C, 0x800277CC / D0, 0x80027810 / 14 (bne against INT_MIN and its delay slot)
+        self.assert_all_executed("b12_floor_cell_in_block", 0x800276AC,
+                                 impossible=(0x80027834, 0x80027838, 0x80027754, 0x80027758, 0x80027788, 0x8002778C, 0x800277CC,
+                                             0x800277D0, 0x80027810, 0x80027814))
+
+    def test_floor_cell_in_block_by_hand(self):
+        """A block with the identity matrix, cells of 100 x 50, 4 columns and 3 rows, base 0x80180000: the point (250, 120, 0)
+        is in cell (2, 2); its sub-cell is (8 * 50 / 100, 8 * 20 / 50) = (4, 3), byte 3 * 8 + 4 = 28; the cell pointer is
+        base + 8 * (2 * 4 + 2)."""
+        A = self.AREA
+        ram = self.base.copy()
+        block, point, sub = A + 0x100, A + 0x300, A + 0x3C0
+        for i in range(9):
+            ram.wr(block + 0x3C + 2 * i, 2, 4096 if i in (0, 4, 8) else 0)
+        for off in (0x50, 0x54, 0x58):
+            ram.wr(block + off, 4, 0)
+        for off in (0xBC, 0xBE, 0xC0):
+            ram.wr(block + off, 2, 0)
+        for off, v in ((0xB0, 100), (0xB2, 50), (0xB4, 4), (0xB6, 3)):
+            ram.wr(block + off, 2, v)
+        ram.wr(block + 0xB8, 4, 0x80180000)
+        for i, v in enumerate((250, 120, 0)):
+            ram.wr(point + 4 * i, 4, v)
+        out = ctypes.c_uint32(0)
+        self.assertEqual(self.c('mmr_floor_cell_in_block')(ctypes.byref(ram.guest()), block, point, sub, ctypes.byref(out)), 1)
+        self.assertEqual((out.value, ram.rd(sub, 1)), (0x80180000 + 8 * 10, 28))
+        ram.wr(point, 4, 450)                                       # column 4: outside
+        self.c('mmr_floor_cell_in_block')(ctypes.byref(ram.guest()), block, point, 0, ctypes.byref(out))
+        self.assertEqual(out.value, 0)
+        ram.wr(point, 4, 0xFFFFFFFF)                                # x < 0
+        self.c('mmr_floor_cell_in_block')(ctypes.byref(ram.guest()), block, point, 0, ctypes.byref(out))
+        self.assertEqual(out.value, 0)
+
+    # ---- HudFadeSet, RacerTargetableUpdate ----
+
+    def test_hud_fade_set(self):
+        rng = self.rng
+        seen = set()
+        for k in range(3000):
+            ram = self.base.copy()
+            self.clock_world(ram)
+            self.fill(ram, 0x800C1140, 0x40)
+            mode = rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0xFFFFFFFF, 0x80000000, 0x100, rng.getrandbits(32)])
+            got = self.check11(ram, 0x8009ADA4, (mode,), 'mmr_hud_fade_set', "b12_hud_fade_set")
+            seen.add(mode if got is not None else "declined")
+        self.assertEqual(seen, {0, 1, 2, 3, "declined"})
+        # 0x8009ADCC / D0: the jump to the `break` of a mode above 3 (the cases that reach it decline)
+        self.assert_all_executed("b12_hud_fade_set", 0x8009ADA4, impossible=(0x8009ADCC, 0x8009ADD0))
+
+    def test_racer_targetable_update(self):
+        rng = self.rng
+        seen = set()
+        for k in range(6000):
+            ram = self.base.copy()
+            self.clock_world(ram)
+            racer = self.RACER11[2]
+            self.fill(ram, racer, 0x400)
+            now = run_mips(ram.copy(), 0x8004A5A0, (1,))
+            lim = rng.choice([now, now + 1, now - 1, now + 1000, now - 1000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0, self.v32()]) & 0xFFFFFFFF
+            ram.wr(racer + 0x28C, 4, lim)
+            ram.wr(racer + 0x31C, 4, rng.choice([0, 0xFFFFFFFF, 0x100000, 0x20000, 0x120000, rng.getrandbits(32), rng.getrandbits(32)]))
+            ram.wr(racer + 0x2A0, 4, rng.choice([0, 0xFFFFFFFF, 0x100000, rng.getrandbits(32), rng.getrandbits(32)]))
+            v = self.check(ram, 0x8009AF30, (racer,), lambda g: self.c('mmr_racer_targetable_update')(ctypes.byref(g), racer),
+                           tag="b12_racer_targetable_update")
+            seen.add((s32(now) < s32(lim), v in (1, 0x100000)))
+        self.assertEqual(seen, {(True, True), (True, False), (False, True), (False, False)})
+        self.assert_all_executed("b12_racer_targetable_update", 0x8009AF30)
+
+    # ---- the GTE model: what batch 12 added (ctc2 $0..$7 / $24..$26, mtc2 $0 / $1, MVMVA on V0) ----
+
+    def test_gte_model_runtime_batch12(self):
+        """The model against the REAL gte.cpp for the instructions batch 12 issues: ctc2 of $0..$7 and $24..$26 (plain stores, and
+        the helper for $4 / $26), mtc2 of $0 (plain) and $1 (the helper), the MatrixMul sequence, and single MVMVA commands on V0
+        with the rotation / light / light colour matrices, with and without a translation."""
+        lib = self.real_gte
+        if lib is None:
+            self.skipTest("no C++ compiler, or gte.cpp did not build")
+        rng = self.rng
+        bad = []
+        for n in range(6000):
+            g = Gte()
+            self.noise_gte(g)
+            kind = n % 4
+            if kind == 0:                                   # the setters
+                ops = []
+                for reg in rng.sample((0, 1, 2, 3, 4, 5, 6, 7, 24, 25, 26), rng.randrange(1, 12)):
+                    ops.append(('ctc2h' if reg in (4, 26) else 'ctc2d', reg, self.v32()))
+            elif kind == 1:                                 # MatrixMul's sequence
+                ops = [('ctc2d', 8, self.v32()), ('ctc2d', 9, self.v32()), ('ctc2d', 10, self.v32()), ('ctc2d', 11, self.v32()),
+                       ('ctc2h', 12, self.v32()), ('ctc2d', 13, self.v32()), ('ctc2d', 14, self.v32()), ('ctc2d', 15, self.v32())]
+                for r in range(3):
+                    ops += [('mtc2d', 0, self.v32()), ('mtc2', 1, self.v32() & 0xFFFF), ('cop2', 0x04A6012)]
+                    if r:
+                        ops += [('mfc2d', 25), ('mfc2d', 26), ('mfc2d', 27)]
+                ops += [('mfc2d', 25), ('mfc2d', 26), ('mfc2d', 27)]
+            elif kind == 2:                                 # one command on V0 .. V2 / IR with any matrix / translation
+                cmd = 0x12 | (rng.getrandbits(1) << 19) | (rng.getrandbits(1) << 10) | (rng.choice([0, 1, 2]) << 17) \
+                    | (rng.choice([0, 0, 1, 2, 3]) << 15) | (rng.choice([0, 1, 3]) << 13)
+                ops = [('mtc2d', 0, self.v32()), ('mtc2', 1, self.v32()), ('cop2', cmd), ('mfc2d', 25), ('mfc2d', 26), ('mfc2d', 27)]
+            else:                                           # the tail: BK = a translation, the IR vector
+                ops = [('ctc2d', 13, self.v32()), ('ctc2d', 14, self.v32()), ('ctc2d', 15, self.v32()),
+                       ('mtc2', 9, self.v32()), ('mtc2', 10, self.v32()), ('mtc2', 11, self.v32()), ('cop2', 0x043E012),
+                       ('mfc2d', 25), ('mfc2d', 26), ('mfc2d', 27), ('mtc2', 9, self.v32() & 0x7FFF), ('mtc2', 10, self.v32() & 0x7FFF),
+                       ('mtc2', 11, self.v32() & 0x7FFF), ('cop2', 0x04BA012), ('mfc2d', 25), ('mfc2d', 26), ('mfc2d', 27)]
+            want = run_real_gte(lib, g, ops)
+            have = model_run(g.copy(), ops)
+            if (want[0], want[1], want[2]) != (have[0], have[1], have[2]):
+                bad.append(n)
+        self.assertEqual(bad[:5], [])
+
+    noise_gte = DecompBatch11.noise_gte
+
+    def test_gte_model_v0_formula(self):
+        """MVMVA 0x04A6012 (sf 1, light matrix, V0, no translation, lm 0) of the model against the closed form with the saturation
+        and overflow edges; mtc2 $0 / $1 give V0 = (x, y) and a sign-extended z."""
+        def run(matrix, v):
+            g = Gte()
+            h = [x & 0xFFFF for row in matrix for x in row]
+            for kk in range(4):
+                g.ctc2(8 + kk, h[2 * kk] | (h[2 * kk + 1] << 16))
+            g.ctc2(12, h[8])
+            g.mtc2(0, (v[0] & 0xFFFF) | ((v[1] & 0xFFFF) << 16))
+            g.mtc2(1, v[2] & 0xFFFF)
+            g.cop2(0x04A6012)
+            return [_w32(x) for x in g.d[25:28]], [_h16(x) for x in g.d[9:12]], g.c[31], g
+        # inside: 4096 * x >> 12 = x
+        mac, ir, flag, g = run([[4096, 0, 0], [0, 4096, 0], [0, 0, 4096]], (-32768, 0x7FFF, -32768))
+        self.assertEqual((mac, ir, flag), ([-32768, 0x7FFF, -32768], [-32768, 0x7FFF, -32768], 0))
+        self.assertEqual((_h16(g.d[0]), _h16(g.d[0] >> 16), _h16(g.d[1])), (-32768, 0x7FFF, -32768))
+        # above: 3 * 0x7FFF^2 >> 12 = 786 366 clamps to 0x7FFF (bit 24, summary bit 31); rows 2 and 3 are 0
+        mac, ir, flag, _ = run([[0x7FFF] * 3, [0] * 3, [0] * 3], (0x7FFF, 0x7FFF, 0x7FFF))
+        self.assertEqual((mac[0], ir[0], flag), ((3 * 0x7FFF * 0x7FFF) >> 12, 0x7FFF, 0x80000000 | (1 << 24)))
+        # below: -3 * 0x8000 * 0x7FFF >> 12 (floor) clamps to -0x8000 (the same bit 24 for a negative clamp, lm 0)
+        mac, ir, flag, _ = run([[-0x8000] * 3, [0] * 3, [0] * 3], (0x7FFF, 0x7FFF, 0x7FFF))
+        self.assertEqual((mac[0], ir[0], flag), ((-3 * 0x8000 * 0x7FFF) >> 12, -0x8000, 0x80000000 | (1 << 24)))
+        # exact edge: the largest sum that still fits IR (0x7FFF << 12 + 4095) and one more
+        mac, ir, flag, _ = run([[4096, 0, 0], [0, 0, 0], [0, 0, 0]], (0x7FFF, 0, 0))
+        self.assertEqual((mac[0], ir[0], flag), (0x7FFF, 0x7FFF, 0))
+        mac, ir, flag, _ = run([[4097, 0, 0], [0, 0, 0], [0, 0, 0]], (0x7FFF, 0, 0))
+        self.assertEqual((mac[0], ir[0], flag), ((4097 * 0x7FFF) >> 12, 0x7FFF, 0x80000000 | (1 << 24)))
+        mac, ir, flag, _ = run([[4096, 0, 0], [0, 0, 0], [0, 0, 0]], (-0x8000, 0, 0))
+        self.assertEqual((mac[0], ir[0], flag), (-0x8000, -0x8000, 0))
+        mac, ir, flag, _ = run([[4097, 0, 0], [0, 0, 0], [0, 0, 0]], (-0x8000, 0, 0))
+        self.assertEqual((mac[0], ir[0], flag), ((-4097 * 0x8000) >> 12, -0x8000, 0x80000000 | (1 << 24)))
+        # a 44-bit overflow with V0 and the translation TR (ctc2 $5..$7, tv 0): TR1 = 0x7FFFFFFF (* 4096 = 2^43 - 4096) plus
+        # 0x7FFF * 0x7FFF pushes the sum over 2^43 (bit 30), the wrapped sum is negative, MAC1 = its low 32 bits, IR1 clamps
+        g = Gte()
+        for kk, w in enumerate((0x7FFF, 0, 0, 0)):
+            g.ctc2(8 + kk, w)
+        g.ctc2(12, 0)
+        g.ctc2(5, 0x7FFFFFFF)
+        g.mtc2(0, 0x7FFF)
+        g.mtc2(1, 0)
+        g.cop2(0x12 | (1 << 17) | (0 << 15) | (0 << 13))                 # sf 0, light matrix, V0, TR
+        total = 0x7FFFFFFF * 4096 + 0x7FFF * 0x7FFF
+        wrapped = (total + (1 << 43)) % (1 << 44) - (1 << 43)
+        self.assertEqual((_w32(g.d[25]), _h16(g.d[9]), g.c[31]), (_w32(wrapped), -0x8000 if _w32(wrapped) < 0 else 0x7FFF,
+                                                                0x80000000 | (1 << 30) | (1 << 24)))
+        # the same under TR = -2^31 and V0 = -0x8000: below -2^43 (bit 27)
+        g = Gte()
+        g.ctc2(8, 0x7FFF)
+        g.ctc2(5, 0x80000000)
+        g.mtc2(0, 0x8000)
+        g.cop2(0x12 | (1 << 17))
+        total = -0x80000000 * 4096 - 0x7FFF * 0x8000
+        wrapped = (total + (1 << 43)) % (1 << 44) - (1 << 43)
+        self.assertEqual((_w32(g.d[25]), g.c[31] & 0x88000000), (_w32(wrapped), 0x88000000))
+        # rows are independent: the second row saturates, the first and third do not (bit 23 and 31 only)
+        mac, ir, flag, _ = run([[1, 0, 0], [0x7FFF, 0x7FFF, 0], [0, 0, 1]], (100, 0x7FFF, 7))
+        self.assertEqual((mac, ir, flag), ([0, (0x7FFF * 100 + 0x7FFF * 0x7FFF) >> 12, 0], [0, 0x7FFF, 0], 0x80000000 | (1 << 23)))
+
+    def test_gte_ctc2_mtc2_values(self):
+        """ctc2 / mtc2 as the recompiler emits them, written from its register classification: the helper words sign-extend a
+        half (and normalise the aliased words first), the others store as they are."""
+        g = Gte()
+        g.d[9] = 0x12348000                      # an aliased word that the helper normalises (IR1 keeps its low half, sign-extended)
+        g.ctc2(26, 0x18000)
+        self.assertEqual((g.c[26], g.d[9]), (0xFFFF8000, 0xFFFF8000))
+        g = Gte()
+        g.ctc2(24, 0x12345678)
+        g.ctc2(25, 0x9ABCDEF0)
+        g.ctc2(5, 0xFFFFFFFF)
+        self.assertEqual((g.c[24], g.c[25], g.c[5]), (0x12345678, 0x9ABCDEF0, 0xFFFFFFFF))
+        g = Gte()
+        g.d[9] = 0x12348000
+        g.mtc2(0, 0x89ABCDEF)                    # plain: the other aliased words are not normalised
+        self.assertEqual((g.d[0], g.d[9]), (0x89ABCDEF, 0x12348000))
+        g.mtc2(1, 0x00018000)                    # helper: VZ0 sign-extended, and the normalisation of IR1 happens
+        self.assertEqual((g.d[1], g.d[9]), (0xFFFF8000, 0xFFFF8000))
+
+    def test_gte_hook_classification(self):
+        """The plugin's masks (which registers go through the runtime's helper) equal the recompiler's own classification."""
+        import re
+        hdr = os.path.join(REPO, "psxrecomp", "recompiler", "include", "gte_register_classification.h")
+        if not os.path.exists(hdr):
+            self.skipTest("no recompiler header")
+        with open(hdr) as fh:
+            masks = dict(re.findall(r"helper_mask\((\w+)\)\s*==\s*0x([0-9A-Fa-f]+)u", fh.read()))
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for define, key in (("MMR_GTE_CTRL_HELPERS", "ctrl_write_needs_helper"), ("MMR_GTE_DATA_HELPERS", "data_write_needs_helper"),
+                            ("MMR_GTE_DATA_READ_HELPERS", "data_read_needs_helper")):
+            m = re.search(r"#define %s 0x([0-9A-Fa-f]+)u" % define, src)
+            self.assertIsNotNone(m, define)
+            self.assertEqual(int(m.group(1), 16), int(masks[key], 16), define)
+        # the model's own sets are the same registers
+        self.assertEqual(sum(1 << r for r in Gte.CTRL_S16 + (31,)), int(masks["ctrl_write_needs_helper"], 16))
+
+    def test_zz_credits(self):
+        """Mean instruction count of each original over the cases above (the `credit` of the table): printed, and sane."""
+        for tag, counts in sorted(self.icounts.items()):
+            if tag.startswith("b12_"):
                 mean = sum(counts) / len(counts)
                 self.assertGreater(mean, 3)
                 print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))

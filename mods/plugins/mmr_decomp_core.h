@@ -18,11 +18,12 @@ typedef struct {
      * Called once per C function that handled a call (never on a decline) with the last value passed to Sqrt and its
      * leading-sign-bit count. May be NULL (functions that do not touch the GTE never call it). */
     void (*gte_set)(uint32_t lzcs, uint32_t lzcr);
-    /* Batch 11: the GTE instructions of MatrixApply (0x8001A7C0), in the order and form the original issues them, so that every
-     * register the runtime keeps (backing words, FLAG, the derived registers) ends up as the original leaves it. The plugin maps
-     * each one to the call the recompiled code makes: ctc2 -> a plain store, or gte_write_ctrl for an aliased register (12);
-     * mtc2 -> gte_write_data; mfc2 -> the backing word; cop2 -> gte_execute with the 25-bit command. Required (not NULL) for
-     * the functions of batch 11 that reach MatrixApply. */
+    /* Batch 11 / 12: the GTE instructions of MatrixApply (0x8001A7C0), MatrixMul and the ctc2 setters, in the order and form the
+     * original issues them, so that every register the runtime keeps (backing words, FLAG, the derived registers) ends up as the
+     * original leaves it. The plugin maps each one to the call the recompiled code makes: ctc2 -> a plain store, or gte_write_ctrl
+     * for an aliased register (4, 12, 20, 26, 27, 29, 30, 31); mtc2 -> gte_write_data for an aliased one (1, 3, 5, 7..19, 23,
+     * 28..31), else a plain store (0, 2, 4, 6); mfc2 -> the backing word (the helper read for an aliased one); cop2 -> gte_execute
+     * with the 25-bit command. Required (not NULL) for the functions of batches 11 and 12 that issue GTE instructions. */
     void (*gte_ctc2)(uint32_t reg, uint32_t value);
     void (*gte_mtc2)(uint32_t reg, uint32_t value);
     uint32_t (*gte_mfc2)(uint32_t reg);
@@ -475,5 +476,44 @@ uint32_t mmr_color_tween_start(const MmrGuest* g, uint32_t t, uint32_t from, uin
  * original's add / addi would trap. */
 int mmr_sprite_quad_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32_t points, uint32_t colour, uint32_t ot,
                           uint32_t* v0);
+
+/* ---- Batch 12: the GTE matrix product and setters, tweens, animation tracks, model show / hide, a path walker, effect anchors,
+ * a floor cell lookup, the HUD fade. The int functions return 0 = declined (nothing written, GTE words and completion time as they
+ * were); 1 = done (*v0 = the original's v0 where there is a v0 argument); 2 (EffectFollowOwner) = done, v0 left as it was. The
+ * `uint32_t` ones cannot decline. Stack arguments are explicit. */
+/* EXE 0x8001A8E0 GteSetMatrix(m) / 0x8001AC00 GteSetProjection(x, y, h): ctc2 only, v0 untouched; decline while PGXP is on. */
+int mmr_gte_set_matrix(const MmrGuest* g, uint32_t m);
+int mmr_gte_set_projection(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t h);
+/* EXE 0x8001AA6C MatrixMul(out, a, b) / 0x8001A9A0 MatrixScaleByVec(out, m, vec): 3x3 product + translation through the GTE; v0 = out + 20. */
+int mmr_matrix_mul(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0);
+int mmr_matrix_scale_by_vec(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t vec, uint32_t* v0);
+/* EXE 0x8003AB60 Tween32Set(t, value) / 0x8003AB98 Tween32Start(t, from, to, duration; curve, a, b stack bytes) /
+ * 0x8003A92C Vec16TweenStart(t, from*, to*, duration; mode, curve, b stack bytes). */
+uint32_t mmr_tween32_set(const MmrGuest* g, uint32_t t, uint32_t value);
+uint32_t mmr_tween32_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                           uint32_t a, uint32_t b);
+uint32_t mmr_vec16_tween_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t mode,
+                               uint32_t curve, uint32_t b);
+/* EXE 0x80026910 InstanceSetScale(inst, x, y, z), 0x80025288 AnimSetFps(inst, fps), 0x800250EC AnimSetTrack(inst, track, force),
+ * 0x80024D38 AnimTrackNext(inst), 0x800230F4 CameraPresetSetScreenOffset(preset, blend, xy*). */
+uint32_t mmr_instance_set_scale(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z);
+uint32_t mmr_anim_set_fps(const MmrGuest* g, uint32_t inst, uint32_t fps);
+uint32_t mmr_anim_set_track(const MmrGuest* g, uint32_t inst, uint32_t track, uint32_t force);
+uint32_t mmr_anim_track_next(const MmrGuest* g, uint32_t inst);
+uint32_t mmr_camera_preset_set_screen_offset(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t xy);
+/* EXE 0x80039568 RacerSetShading(racer, shade) (v0 = 0; declines on a list of 1024 nodes without an end), 0x80038D50
+ * RacerShowModel / 0x80038D80 RacerHideModel(racer) (0 = null racer, v0 untouched; 1 = *v0 set). */
+int mmr_racer_set_shading(const MmrGuest* g, uint32_t racer, uint32_t shade);
+int mmr_racer_show_model(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+int mmr_racer_hide_model(const MmrGuest* g, uint32_t racer, uint32_t* v0);
+/* EXE 0x800280CC PathAdvance(state, delta, end mode, stride mode). */
+uint32_t mmr_path_advance(const MmrGuest* g, uint32_t state, uint32_t delta, uint32_t endmode, uint32_t stride);
+/* EXE 0x8002FF54 EffectFollowOwner(body, owner): 0 = declined (a part without a node), 1 = *v0 set, 2 = v0 untouched. */
+int mmr_effect_follow_owner(const MmrGuest* g, uint32_t body, uint32_t owner, uint32_t* v0);
+/* EXE 0x800276AC FloorCellInBlock(block, point, sub): the cell pointer or 0; declines on PGXP and on the original's break. */
+int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, uint32_t sub, uint32_t* v0);
+/* GAME.BIN 0x8009ADA4 HudFadeSet(mode) (declines a mode above 3) and 0x8009AF30 RacerTargetableUpdate(racer). */
+int mmr_hud_fade_set(const MmrGuest* g, uint32_t mode, uint32_t* v0);
+uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer);
 
 #endif

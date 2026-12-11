@@ -55,10 +55,10 @@ pc = 0x800276AC
 name = "FloorCellInBlock"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "floor-grid cell and 8x8 sub-cell for a point in one block"
+note = "floor-grid cell and 8x8 sub-cell for a point in one block; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on (null block excepted), declines on a zero cell width or height (break), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800278AC
@@ -1357,10 +1357,10 @@ pc = 0x8001A8E0
 name = "GteSetMatrix"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(matrix) GTE rotation and translation from a MATRIX"
+note = "(matrix) GTE rotation and translation from a MATRIX; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A924
@@ -2016,20 +2016,20 @@ pc = 0x80038D50
 name = "RacerShowModel"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) sets +0x31C bit 6 and the model instance flag 0x10 (shown)"
+note = "(racer) sets +0x31C bit 6 and the model instance flag 0x10 (shown); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038D80
 name = "RacerHideModel"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer) clears +0x31C bit 6 and the model instance flag 0x10"
+note = "(racer) clears +0x31C bit 6 and the model instance flag 0x10; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026EF8
@@ -2266,20 +2266,20 @@ pc = 0x8003AB60
 name = "Tween32Set"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, value) s32 tween held: +8 = +0xC = +0x10 = value, start +0 and duration +4 = 0, curve bits of +0x14 cleared"
+note = "(tween, value) s32 tween held: +8 = +0xC = +0x10 = value, start +0 and duration +4 = 0, curve bits of +0x14 cleared; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003AB98
 name = "Tween32Start"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, from, to, duration ms, curve...) s32 tween: from/current +8/+0xC, to +0x10, duration +4, curve in +0x14 bits 8-15, start time now"
+note = "(tween, from, to, duration ms; curve, a, b = low bytes of the stack words sp+16 / +20 / +24) s32 tween: from/current +8/+0xC, to +0x10, duration +4, start time now; word +0x14: curve nibble bits 8-11, a in bits 12-15 (every curve except 5, which clears them), byte +0x14 = b for curves 0, 3, 4 and 6 up (0 for 1-2 and 5); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80039260
@@ -2916,10 +2916,10 @@ pc = 0x80026910
 name = "InstanceSetScale"
 segment = "EXE"
 subsystem = "model"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "stores a scale vector at instance +0x2C..+0x34; ModelInstanceUpdate applies it with the scale-matrix routine 0x8001A9A0 (4096 = 1.0)"
+note = "stores a scale vector at instance +0x2C..+0x34; ModelInstanceUpdate applies it with the scale-matrix routine 0x8001A9A0 (4096 = 1.0); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800268A8
@@ -2936,10 +2936,10 @@ pc = 0x80039568
 name = "RacerSetShading"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default"
+note = "writes byte +0x6D (shading parameter) of every mesh node of the racer model; -1 = default; returns 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines on a node list of 1 024 or more without an end (the original never returns), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80084DB4
@@ -3846,10 +3846,10 @@ pc = 0x8009AF30
 name = "RacerTargetableUpdate"
 segment = "GAME.BIN"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "while clock is before +0x28C (set 3 s after a respawn by State20Exit) clears +0x31C bit 20; afterwards sets bits 20 and 17"
+note = "while the clock is before +0x28C (set 3 s after a respawn by State20Exit) clears +0x31C bit 20, and bit 17 too when +0x2A0 bit 20 is clear; afterwards, only when +0x31C bit 20 is clear, sets bits 20 and 17; returns 0x100000 when bit 20 was already set; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A1C64
@@ -5996,10 +5996,10 @@ pc = 0x8001AC00
 name = "GteSetProjection"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "ctc2 H(c2r26) = a2 then falls into GteSetScreenOffset: OFX = a0<<16, OFY = a1<<16; the only place H is set (boot H=512)"
+note = "ctc2 H(c2r26) = a2 then falls into GteSetScreenOffset: OFX = a0<<16, OFY = a1<<16; the only place H is set (boot H=512); also stores the two halves at 0x8001ABCC / 0x8001ABCE (into the EXE text image, as the original does); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023598
@@ -6016,10 +6016,10 @@ pc = 0x800230F4
 name = "CameraPresetSetScreenOffset"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(preset, blend_ms, s16[2]) writes record +32/+34 (screen centre) with the slot 0/1 durations"
+note = "(preset, blend_ms, s16[2]) writes record +32/+34 (screen centre) with the slot 0/1 durations; each half is written only when it differs from the record, and only then are 0x8006FFC8 / 0x8006FFE4 set to blend_ms; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023220
@@ -6066,10 +6066,10 @@ pc = 0x800280CC
 name = "PathAdvance"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(state, delta, end mode, stride mode): moves the 20.12 position by +-delta, end mode 0 clamp 1 wrap 2-3 bounce, ORs the u16 tags of crossed keys and 0x8000 at an end"
+note = "(state, delta, end mode, stride mode): moves the 20.12 position by +-delta, end mode 0 clamp (ends 0 and count*4096-4097) 1 wrap 2-3 bounce; keeps the LAST non-zero u16 tag of the keys crossed going up (none going down), then ORs 0x8000 at an end; stride mode 0 reads +0x24 of 36-byte keys, 1 reads +0x44 of 68-byte keys, anything else collects nothing; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001AC78
@@ -10946,10 +10946,10 @@ pc = 0x80024D38
 name = "AnimTrackNext"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(inst) skip to the next track now (or next animation after the last track), frame 0, start = now; refused (returns 0) for a track with flag 0x20; was AnimReset, not a reset (animation.md Batch 64)"
+note = "(inst) skip to the next track now (or next animation after the last track), frame 0, start = now; refused (returns 0) for a track with flag 0x20; was AnimReset, not a reset (animation.md Batch 64); also returns 0 when the animation set flags (+0x208) lack bit 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024E8C
@@ -10976,10 +10976,10 @@ pc = 0x800250EC
 name = "AnimSetTrack"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(inst, track, force) jump to a track of the current animation, frame 0, start = now; refused for track flag 0x20 without force; returns 1 or 0"
+note = "(inst, track, force) jump to a track of the current animation, frame 0, start = now; refused for track flag 0x20 without force; returns 1 or 0; also refused when (u16) track is not below the u16 count at +0x50 or when the animation set flags (+0x208) lack bit 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800251D8
@@ -11006,10 +11006,10 @@ pc = 0x80025288
 name = "AnimSetFps"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst, fps) writes bits 18-24 of the instance flags (frames per second of the animator)"
+note = "(inst, fps) writes bits 18-24 of the instance flags (frames per second of the animator); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800253D8
@@ -11846,10 +11846,10 @@ pc = 0x8001A9A0
 name = "MatrixScaleByVec"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out, m, vec*) builds diag(s32[3] at a2) as s16 matrix on the stack and jumps to MatrixMul(out, m, diag); 8001A9E8 (uniform scalar a2) and 8001AA24 (store diag(a1) in a0) are sibling entries the tool does not list"
+note = "(out, m, vec*) builds diag(s32[3] at a2) as s16 matrix on the stack and jumps to MatrixMul(out, m, diag); 8001A9E8 (uniform scalar a2) and 8001AA24 (store diag(a1) in a0) are sibling entries the tool does not list; returns out + 20 in v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on (the two sibling entries reach MatrixMul with a j and run the original), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001AE7C
@@ -13136,10 +13136,10 @@ pc = 0x8002FF54
 name = "EffectFollowOwner"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(effect body, owner racer) writes the effect position (body +0x3C..+0x44) from an anchor of the owner chosen by bits 4-6 of the flags +0xFA: 0x20 current position +0x19C, 0x30 previous position +0x190, 0x40 / 0x50 position of model part node 1 / 2 (RacerPartPositionGet) when racer +0x31C bit 2 is set, else the same as 0x20 / 0x30, anything else the x32 position +0x184 >> 5; what each anchor stands for is not established (?)"
+note = "(effect body, owner racer) writes the effect position (body +0x3C..+0x44) from an anchor of the owner chosen by bits 4-6 of the flags +0xFA: 0x20 current position +0x19C, 0x30 previous position +0x190, 0x40 / 0x50 position of model part node 1 / 2 (RacerPartPositionGet) when racer +0x31C bit 2 is set, else the same as 0x20 / 0x30, anything else the x32 position +0x184 / 32 rounded towards zero; what each anchor stands for is not established (?); a null owner is a no-op; a part without a model node copies three words of the caller's stack (the C declines then); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80036A48
@@ -14586,10 +14586,10 @@ pc = 0x8009ADA4
 name = "HudFadeSet"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(mode): drives the fade tween 0x800C1158: 0 = set 2048, 1 = set 0, 2 = tween 2048 -> 0 in 1000 ms, 3 = tween 0 -> 2048 in 1000 ms (0x8009ADD4-0x8009AE38); callers State4to6Enter 0x8009BDB4, PauseMenuBuild 0x8009CCF0, G_8009D644 0x8009D754, RaceEndTimer 0x8009ED5C"
+note = "(mode): drives the fade tween 0x800C1158: 0 = set 2048, 1 = set 0, 2 = tween 2048 -> 0 in 1000 ms, 3 = tween 0 -> 2048 in 1000 ms (0x8009ADD4-0x8009AE38); callers State4to6Enter 0x8009BDB4, PauseMenuBuild 0x8009CCF0, G_8009D644 0x8009D754, RaceEndTimer 0x8009ED5C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines on a mode above 3 (break), runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009AEBC
@@ -16646,10 +16646,10 @@ pc = 0x8001AA6C
 name = "MatrixMul"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out, a, b) out rotation = b x a (b loaded in the light matrix, columns of a), out translation = b rotation x a translation + b translation through the MatrixApply tail 0x8001A7F4; world x camera in NodeDraw; used by every module draw"
+note = "(out, a, b) out rotation = b x a (b loaded in the light matrix, columns of a), out translation = b rotation x a translation + b translation through the MatrixApply tail 0x8001A7F4; world x camera in NodeDraw; used by every module draw; returns out + 20 in v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-11 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001AFA4
@@ -16966,10 +16966,10 @@ pc = 0x8003A92C
 name = "Vec16TweenStart"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(tween, from*, to*, ms, mode, curve, count on the stack) from -> +8..+0xC and current +0xE..+0x12, to -> +0x14..+0x18, duration +4, start +0 = ClockNow(1); word +0x18 bits 24-27 = mode, bits 28-31 = curve, counter byte +0x1A = count for modes 0, 3, 4 else 0 (mode 5 forces curve 0); callers 0x8003E190, 0x8003F3B4, 0x8003F888 (particle hooks)"
+note = "(tween, from*, to*, ms, mode, curve, count on the stack) from -> +8..+0xC and current +0xE..+0x12, to -> +0x14..+0x18, duration +4, start +0 = ClockNow(1); word +0x18 bits 24-27 = mode, bits 28-31 = curve, counter byte +0x1A = count for modes 0, 3, 4 and 6 up, 0 for modes 1-2 and 5 (mode 5 forces curve 0); callers 0x8003E190, 0x8003F3B4, 0x8003F888 (particle hooks); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003B490

@@ -3658,16 +3658,12 @@ static void split15(uint32_t v, uint32_t* hi, uint32_t* lo)
     }
 }
 
-/* The body of 0x8001A7C0 MatrixApply(out, v, m) on locals: m = the five words that ctc2 $8..$12 take (the 3x3 s16 matrix as
- * 4 words + the sign-extended 9th half), v = the three input words, r = out[3] = M * v >> 12 per row (each row: the sum of the
- * two commands, M * high * 8 + (M * low >> 12)). BK ($13..$15) is zeroed. */
-static void matrix_apply_calc(const MmrGuest* g, const uint32_t m[5], const uint32_t v[3], uint32_t r[3])
+/* The body of 0x8001A7F4 (MatrixApply after its ctc2 head, also the tail MatrixMul jumps to) on locals: v = the three input
+ * words, r = out[3] = M * v + BK >> 12 per row (each row: the sum of the two commands, M * high * 8 + (M * low + BK >> 12)), for
+ * the matrix and BK the GTE already holds. */
+static void matrix_apply_vec(const MmrGuest* g, const uint32_t v[3], uint32_t r[3])
 {
     uint32_t hi[3], lo[3], a[3], b[3], k;
-    for (k = 0u; k < 5u; ++k)
-        g->gte_ctc2(8u + k, m[k]);
-    for (k = 13u; k < 16u; ++k)
-        g->gte_ctc2(k, 0u);
     for (k = 0u; k < 3u; ++k)
         split15(v[k], &hi[k], &lo[k]);
     for (k = 0u; k < 3u; ++k)
@@ -3682,6 +3678,17 @@ static void matrix_apply_calc(const MmrGuest* g, const uint32_t m[5], const uint
         b[k] = g->gte_mfc2(25u + k);
     for (k = 0u; k < 3u; ++k)
         r[k] = b[k] + (a[k] << 3);
+}
+
+/* The head of MatrixApply and the whole of it: the matrix words go to ctrl 8..12, BK (13..15) is zeroed, then matrix_apply_vec. */
+static void matrix_apply_calc(const MmrGuest* g, const uint32_t m[5], const uint32_t v[3], uint32_t r[3])
+{
+    uint32_t k;
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, m[k]);
+    for (k = 13u; k < 16u; ++k)
+        g->gte_ctc2(k, 0u);
+    matrix_apply_vec(g, v, r);
 }
 
 /* The matrix words of a guest 3x3 s16 matrix (the five loads MatrixApply makes: 4 words and the half at +16). */
@@ -4446,4 +4453,646 @@ int mmr_sprite_quad_build(const MmrGuest* g, uint32_t desc, uint32_t sub, uint32
     g->write_word(MMR_PRIM_PTR, w + 40u);
     *v0 = 0u;
     return 1;
+}
+
+/* ---- Batch 12: the GTE matrix product and setters, tweens, animation tracks, model show / hide, a path walker, effect anchors,
+ * a floor cell lookup, the HUD fade -------------------------------------------------------------------------------------------
+ * The GTE functions issue the same instructions as the original through MmrGuest.gte_* (see batch 11): `ctc2` of the aliased
+ * control words (4, 12, 20, 26, 27, 29, 30, 31) and `mtc2` of the aliased data words (1, 3, 5, 7..19, 23, 28..31) are what the
+ * runtime's helpers do, the others are plain stores. Every path that issues a GTE instruction declines while PGXP is on.
+ * Stack frames (saved ra / s registers, locals) are not reproduced; the stack arguments are explicit. */
+
+#define MMR_MVMVA_ROT 0x004A6012u        /* sf 1, mx 1 (light matrix), v 0 (V0), cv 3 (none), lm 0: M * V0 >> 12 */
+#define MMR_GTE_OFFSET_SAVE 0x8001ABCCu  /* the two halves GteSetProjection keeps (x, y), inside the EXE's text image */
+#define MMR_HUD_FADE_TWEEN  0x800C1158u
+
+/* EXE 0x8001A8E0 GteSetMatrix(m): ctrl 0..7 (rotation RT: four words and the half at +16 sign-extended, then TR) from the eight
+ * loads t0..t7 of the guest matrix (words +0..+12, half +16, words +20..+28). Does not write v0. Declines while PGXP is on. */
+int mmr_gte_set_matrix(const MmrGuest* g, uint32_t m)
+{
+    uint32_t w[8], k;
+    if (!gte_usable(g))
+        return 0;
+    for (k = 0u; k < 4u; ++k)
+        w[k] = g->read_word(m + 4u * k);
+    w[4] = sext16(g->read_half(m + 16u));
+    for (k = 5u; k < 8u; ++k)
+        w[k] = g->read_word(m + 4u * k);
+    for (k = 0u; k < 8u; ++k)
+        g->gte_ctc2(k, w[k]);
+    return 1;
+}
+
+/* EXE 0x8001AC00 GteSetProjection(x, y, h): ctrl 26 (H) = h (sign-extended by the helper), then it falls into the code of
+ * GteSetScreenOffset (0x8001AC04): the halves x, y are kept at 0x8001ABCC / 0x8001ABCE (a data store into the EXE's text image,
+ * as the original does), ctrl 24 / 25 (OFX / OFY) = x << 16, y << 16. Does not write v0. Declines while PGXP is on. */
+int mmr_gte_set_projection(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t h)
+{
+    if (!gte_usable(g))
+        return 0;
+    g->gte_ctc2(26u, h);
+    g->write_half(MMR_GTE_OFFSET_SAVE, (uint16_t)x);
+    g->write_half(MMR_GTE_OFFSET_SAVE + 2u, (uint16_t)y);
+    g->gte_ctc2(24u, x << 16);
+    g->gte_ctc2(25u, y << 16);
+    return 1;
+}
+
+/* The body of 0x8001AA6C MatrixMul(out, a, b) with the eight words of b given (rotation words 0..3, the sign-extended ninth
+ * half, translation words): b goes to the light matrix ($8..$12) and BK ($13..$15); each column of a (V0 = (a[0][j], a[1][j],
+ * a[2][j]) as the three mtc2 pairs) goes through MVMVA (rotation part, sf 1); the nine halves are stored; then the translation of
+ * a (words +20..+28, read after those stores) goes through the MatrixApply tail 0x8001A7F4 (BK = b's translation). v0 = out + 20. */
+static int matrix_mul_run(const MmrGuest* g, uint32_t out, uint32_t a, const uint32_t bw[8], uint32_t* v0)
+{
+    uint32_t w0, w1, w2, w3, h8, t1, t2, k;
+    uint32_t c0[3], c1[3], c2[3], x[3], r[3];
+    if (!gte_usable(g))
+        return 0;
+    for (k = 0u; k < 8u; ++k)
+        g->gte_ctc2(8u + k, bw[k]);
+    w0 = g->read_word(a);
+    w1 = g->read_word(a + 4u);
+    w2 = g->read_word(a + 8u);
+    w3 = g->read_word(a + 12u);
+    h8 = sext16(g->read_half(a + 16u));
+    t1 = ((w1 >> 16) << 16) | (w0 & 0xFFFFu);          /* V0 = (a0, a3, a6) */
+    t2 = w3 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = (w2 << 16) | (w0 >> 16);                      /* V0 = (a1, a4, a7) */
+    t2 = w3 >> 16;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c0[k] = g->gte_mfc2(25u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = ((w2 >> 16) << 16) | (w1 & 0xFFFFu);          /* V0 = (a2, a5, a8) */
+    t2 = h8 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c1[k] = g->gte_mfc2(25u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    g->write_half(out, (uint16_t)c0[0]);
+    g->write_half(out + 2u, (uint16_t)c1[0]);
+    g->write_half(out + 12u, (uint16_t)c0[2]);
+    g->write_half(out + 14u, (uint16_t)c1[2]);
+    for (k = 0u; k < 3u; ++k)
+        c2[k] = g->gte_mfc2(25u + k);
+    g->write_half(out + 8u, (uint16_t)c1[1]);
+    g->write_half(out + 10u, (uint16_t)c2[1]);
+    g->write_half(out + 4u, (uint16_t)c2[0]);
+    g->write_half(out + 6u, (uint16_t)c0[1]);
+    g->write_half(out + 16u, (uint16_t)c2[2]);
+    vec_words(g, a + 20u, x);
+    matrix_apply_vec(g, x, r);
+    g->write_word(out + 20u, r[0]);
+    g->write_word(out + 24u, r[1]);
+    g->write_word(out + 28u, r[2]);
+    *v0 = out + 20u;
+    return 1;
+}
+
+/* EXE 0x8001AA6C MatrixMul(out, a, b): out rotation = b x a, out translation = b rotation x a translation + b translation
+ * (three 32-bit words at +20..+28 through the MatrixApply tail). v0 = out + 20. Declines while PGXP is on. */
+int mmr_matrix_mul(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0)
+{
+    uint32_t bw[8], k;
+    if (!gte_usable(g))
+        return 0;
+    for (k = 0u; k < 4u; ++k)
+        bw[k] = g->read_word(b + 4u * k);
+    bw[4] = sext16(g->read_half(b + 16u));
+    for (k = 5u; k < 8u; ++k)
+        bw[k] = g->read_word(b + 4u * k);
+    return matrix_mul_run(g, out, a, bw, v0);
+}
+
+/* EXE 0x8001A9A0 MatrixScaleByVec(out, m, vec): MatrixMul(out, m, b) with b = the diagonal matrix of the three words at vec (low
+ * halves), no translation (the original builds b in the dead stack words just below sp). v0 = out + 20. Declines while PGXP is on. */
+int mmr_matrix_scale_by_vec(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t vec, uint32_t* v0)
+{
+    uint32_t bw[8], t1, t2, t3;
+    if (!gte_usable(g))
+        return 0;
+    t1 = g->read_word(vec);
+    t2 = g->read_word(vec + 4u);
+    t3 = g->read_word(vec + 8u);
+    bw[0] = t1 & 0xFFFFu;
+    bw[1] = 0u;
+    bw[2] = t2 & 0xFFFFu;
+    bw[3] = 0u;
+    bw[4] = sext16(t3);
+    bw[5] = bw[6] = bw[7] = 0u;
+    return matrix_mul_run(g, out, m, bw, v0);
+}
+
+/* EXE 0x8003AB60 Tween32Set(t, value): byte +0x14 = 0, the word +0x14 read back, words +0xC / +8 / +0x10 = value, +4 / +0 = 0,
+ * then word +0x14 = (word read) & 0xFFFF00FF (the curve byte cleared). Returns that word. */
+uint32_t mmr_tween32_set(const MmrGuest* g, uint32_t t, uint32_t value)
+{
+    uint32_t w;
+    g->write_byte(t + 0x14u, 0u);
+    w = g->read_word(t + 0x14u);
+    g->write_word(t + 0xCu, value);
+    g->write_word(t + 8u, value);
+    g->write_word(t + 0x10u, value);
+    g->write_word(t + 4u, 0u);
+    g->write_word(t, 0u);
+    w = (w & 0xFFFFF0FFu) & 0xFFFF0FFFu;
+    g->write_word(t + 0x14u, w);
+    return w;
+}
+
+/* EXE 0x8003AB98 Tween32Start(t, from, to, duration, curve, a, b): the last three are the low bytes of the stack words at sp+16 /
+ * +20 / +24. Words +8 / +0xC = from, +0x10 = to; word +0x14 = (word read first) with bits 8..11 = curve & 15; curve 1..2: bits
+ * 12..15 = a & 15 and byte +0x14 = 0; curve 5: bits 12..15 cleared and byte +0x14 = 0; any other curve (0, 3, 4, 6 and up): bits
+ * 12..15 = a & 15 (the word read again) and byte +0x14 = b. Then word +4 = duration and word +0 = ClockNow(1), which is v0. */
+uint32_t mmr_tween32_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t curve,
+                           uint32_t a, uint32_t b)
+{
+    uint32_t w0, w, now;
+    curve &= 0xFFu;
+    a &= 0xFFu;
+    b &= 0xFFu;
+    w0 = g->read_word(t + 0x14u);
+    g->write_word(t + 8u, from);
+    g->write_word(t + 0xCu, from);
+    g->write_word(t + 0x10u, to);
+    w = (w0 & 0xFFFFF0FFu) | ((curve & 0xFu) << 8);
+    g->write_word(t + 0x14u, w);
+    if (curve >= 1u && curve < 3u) {
+        g->write_word(t + 0x14u, (w & 0xFFFF0FFFu) | ((a & 0xFu) << 12));
+        g->write_byte(t + 0x14u, 0u);
+    } else if (curve == 5u) {
+        g->write_word(t + 0x14u, w & 0xFFFF0FFFu);
+        g->write_byte(t + 0x14u, 0u);
+    } else {
+        g->write_word(t + 0x14u, (g->read_word(t + 0x14u) & 0xFFFF0FFFu) | ((a & 0xFu) << 12));
+        g->write_byte(t + 0x14u, (uint8_t)b);
+    }
+    g->write_word(t + 4u, duration);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(t, now);
+    return now;
+}
+
+/* EXE 0x8003A92C Vec16TweenStart(t, from, to, duration, mode, curve, b): the last three are the low bytes of the stack words at
+ * sp+16 / +20 / +24. The three halves at from go to +0xE/+8, +0x10/+0xA, +0x12/+0xC (each load after the previous stores), the
+ * three at to to +0x14 / +0x16 / +0x18; the word +0x18 (read back) gets bits 24..27 = mode & 15; mode 1..2: bits 28..31 = curve and
+ * byte +0x1A = 0; mode 5: bits 28..31 cleared and byte +0x1A = 0; any other mode (0, 3, 4, 6 and up): bits 28..31 = curve (word
+ * read again) and byte +0x1A = b. Then word +4 = duration and word +0 = ClockNow(1), which is v0. */
+uint32_t mmr_vec16_tween_start(const MmrGuest* g, uint32_t t, uint32_t from, uint32_t to, uint32_t duration, uint32_t mode,
+                               uint32_t curve, uint32_t b)
+{
+    uint32_t v, w, now, k;
+    mode &= 0xFFu;
+    curve &= 0xFFu;
+    b &= 0xFFu;
+    for (k = 0u; k < 3u; ++k) {
+        v = g->read_half(from + 2u * k);
+        g->write_half(t + 0xEu + 2u * k, (uint16_t)v);
+        g->write_half(t + 8u + 2u * k, (uint16_t)v);
+    }
+    for (k = 0u; k < 3u; ++k)
+        g->write_half(t + 0x14u + 2u * k, g->read_half(to + 2u * k));
+    w = (g->read_word(t + 0x18u) & 0xF0FFFFFFu) | ((mode & 0xFu) << 24);
+    g->write_word(t + 0x18u, w);
+    if (mode >= 1u && mode < 3u) {
+        g->write_word(t + 0x18u, (w & 0x0FFFFFFFu) | (curve << 28));
+        g->write_byte(t + 0x1Au, 0u);
+    } else if (mode == 5u) {
+        g->write_word(t + 0x18u, w & 0x0FFFFFFFu);
+        g->write_byte(t + 0x1Au, 0u);
+    } else {
+        g->write_word(t + 0x18u, (g->read_word(t + 0x18u) & 0x0FFFFFFFu) | (curve << 28));
+        g->write_byte(t + 0x1Au, (uint8_t)b);
+    }
+    g->write_word(t + 4u, duration);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(t, now);
+    return now;
+}
+
+/* EXE 0x80026910 InstanceSetScale(inst, x, y, z): words +0x2C / +0x30 / +0x34 = x, y, z; then bit 0 of the u16 at [inst+4] +0x52
+ * is cleared (the pointer read before the stores, the half after). Returns inst. */
+uint32_t mmr_instance_set_scale(const MmrGuest* g, uint32_t inst, uint32_t x, uint32_t y, uint32_t z)
+{
+    uint32_t node = g->read_word(inst + 4u);
+    g->write_word(inst + 0x2Cu, x);
+    g->write_word(inst + 0x30u, y);
+    g->write_word(inst + 0x34u, z);
+    g->write_half(node + 0x52u, (uint16_t)(g->read_half(node + 0x52u) & 0xFFFEu));
+    return inst;
+}
+
+/* EXE 0x80025288 AnimSetFps(inst, fps): bits 18..24 of the word +0x38 = fps & 0x7F. Returns the new word. */
+uint32_t mmr_anim_set_fps(const MmrGuest* g, uint32_t inst, uint32_t fps)
+{
+    uint32_t w = (g->read_word(inst + 0x38u) & 0xFE03FFFFu) | ((fps & 0x7Fu) << 18);
+    g->write_word(inst + 0x38u, w);
+    return w;
+}
+
+/* The flags halfword (+8 of the 12-byte records at [model+4]) of track `index` of the animator. */
+static uint32_t anim_track_flags(const MmrGuest* g, uint32_t model, uint32_t index)
+{
+    return g->read_half(g->read_word(model + 4u) + index * 12u + 8u);
+}
+
+/* EXE 0x800250EC AnimSetTrack(inst, track, force): 0 when the animation set (word +8, flags word +0x208) lacks bit 1, when
+ * (u16) track is not below the u16 count at +0x50, or when the current track (u16 +0x48 + u16 +0x4A) has flag bit 5 and the low
+ * byte of force is 0. Else u16 +0x4A = track, u16 +0x4E = 0, s16 +0x52 = the signed byte +10 of the new track record, words
+ * +0x54 and +0x58 = ClockNow(1); returns 1. */
+uint32_t mmr_anim_set_track(const MmrGuest* g, uint32_t inst, uint32_t track, uint32_t force)
+{
+    uint32_t model = g->read_word(inst + 8u);
+    uint32_t cur, idx, b, now;
+    if ((g->read_word(model + 0x208u) & 2u) == 0u)
+        return 0u;
+    if (!((track & 0xFFFFu) < g->read_half(inst + 0x50u)))
+        return 0u;
+    cur = g->read_half(inst + 0x48u) + g->read_half(inst + 0x4Au);
+    if ((anim_track_flags(g, model, cur) & 0x20u) != 0u && (force & 0xFFu) == 0u)
+        return 0u;
+    g->write_half(inst + 0x4Au, (uint16_t)track);
+    idx = g->read_half(inst + 0x48u) + (track & 0xFFFFu);
+    model = g->read_word(inst + 8u);
+    b = g->read_byte(g->read_word(model + 4u) + idx * 12u + 10u);
+    g->write_half(inst + 0x4Eu, 0u);
+    g->write_half(inst + 0x52u, (uint16_t)sext8(b));
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(inst + 0x54u, now);
+    g->write_word(inst + 0x58u, now);
+    return 1u;
+}
+
+/* EXE 0x80024D38 AnimTrackNext(inst): 0 when the animation set lacks bit 1 of its flags word (+0x208) or the current track has flag
+ * bit 5. Else u16 +0x4A += 1; when that is not below the track count (u16 +0x50) the next animation starts: +0x40 <- +0x44,
+ * +0x3C <- old +0x40, u16 +0x4C <- 0 and +0x4A <- old +0x4C, u16 +0x48 = the first track of animation +0x3C (u16 at table[4 * +0x3C]),
+ * s16 +0x50 = signed byte +2 of that table entry. Then s16 +0x52 = the signed byte +10 of the current track record, u16 +0x4E = 0,
+ * words +0x54 and +0x58 = ClockNow(1); returns 1. */
+uint32_t mmr_anim_track_next(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t model, v0, v1, a0, a1, now;
+    model = g->read_word(inst + 8u);
+    if ((g->read_word(model + 0x208u) & 2u) == 0u)
+        return 0u;
+    v1 = g->read_half(inst + 0x48u);
+    a1 = g->read_half(inst + 0x4Au);
+    v1 += a1;
+    if ((anim_track_flags(g, model, v1) & 0x20u) != 0u)
+        return 0u;
+    v1 = g->read_half(inst + 0x50u);
+    v0 = a1 + 1u;
+    g->write_half(inst + 0x4Au, (uint16_t)v0);
+    if (!((v0 & 0xFFFFu) < v1)) {
+        v1 = g->read_word(inst + 0x44u);
+        v0 = g->read_word(inst + 0x40u);
+        a0 = g->read_half(inst + 0x4Cu);
+        g->write_word(inst + 0x40u, v1);
+        v1 = g->read_word(inst + 8u);
+        g->write_half(inst + 0x4Cu, 0u);
+        g->write_word(inst + 0x3Cu, v0);
+        g->write_half(inst + 0x4Au, (uint16_t)a0);
+        v1 = g->read_word(v1);
+        v0 = g->read_half((v0 << 2) + v1);
+        v1 = g->read_word(inst + 8u);
+        a0 &= 0xFFFFu;
+        g->write_half(inst + 0x48u, (uint16_t)v0);
+        v0 = g->read_word(inst + 0x3Cu);
+        v1 = g->read_word(v1);
+        v0 = sext8(g->read_byte((v0 << 2) + v1 + 2u));
+        v1 = g->read_half(inst + 0x48u) + a0;
+        g->write_half(inst + 0x50u, (uint16_t)v0);
+        a0 = g->read_word(inst + 8u);
+    } else {
+        v1 = g->read_half(inst + 0x48u) + g->read_half(inst + 0x4Au);
+        a0 = g->read_word(inst + 8u);
+    }
+    v0 = sext8(g->read_byte(g->read_word(a0 + 4u) + v1 * 12u + 10u));
+    g->write_half(inst + 0x52u, (uint16_t)v0);
+    g->write_half(inst + 0x4Eu, 0u);
+    (void)mmr_clock_now(g, 1u, &now);
+    g->write_word(inst + 0x54u, now);
+    g->write_word(inst + 0x58u, now);
+    return 1u;
+}
+
+/* EXE 0x800230F4 CameraPresetSetScreenOffset(preset, blend, xy): record = 0x800700B0 + 36 * preset; when s16 [record+0x20] differs
+ * from s16 xy[0], the word 0x8006FFC8 = blend and [record+0x20] = xy[0]; the same for [record+0x22] / xy[1] with the word
+ * 0x8006FFE4. v0 is the original's scratch: the signed xy[1] when equal, the unsigned one when it was stored. */
+uint32_t mmr_camera_preset_set_screen_offset(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t xy)
+{
+    uint32_t rec = 0x800700B0u + 36u * preset;
+    uint32_t v0;
+    if (sext16(g->read_half(rec + 0x20u)) != sext16(g->read_half(xy))) {
+        g->write_word(0x8006FFC8u, blend);
+        g->write_half(rec + 0x20u, g->read_half(xy));
+    }
+    v0 = sext16(g->read_half(xy + 2u));
+    if (sext16(g->read_half(rec + 0x22u)) != v0) {
+        g->write_word(0x8006FFE4u, blend);
+        v0 = g->read_half(xy + 2u);
+        g->write_half(rec + 0x22u, (uint16_t)v0);
+    }
+    return v0;
+}
+
+#define MMR_SHADING_CAP 1024u            /* nodes one call walks before it declines (the original never ends on a cyclic list) */
+
+/* EXE 0x80039568 RacerSetShading(racer, shade): byte +0x6D = shade on every node of the list [[[racer+0x2E4]+4]+8] linked by
+ * the word +0xC (read after each store). v0 = 0. Declines (the stores undone) when the list has MMR_SHADING_CAP nodes without an
+ * end: a cycle, on which the original never returns. */
+int mmr_racer_set_shading(const MmrGuest* g, uint32_t racer, uint32_t shade)
+{
+    uint32_t node, n = 0u, i;
+    uint32_t at[MMR_SHADING_CAP];
+    uint8_t old[MMR_SHADING_CAP];
+    node = g->read_word(g->read_word(g->read_word(racer + 0x2E4u) + 4u) + 8u);
+    while (node != 0u) {
+        if (n == MMR_SHADING_CAP) {
+            for (i = n; i > 0u; --i)
+                g->write_byte(at[i - 1u], old[i - 1u]);
+            return 0;
+        }
+        at[n] = node + 0x6Du;
+        old[n] = g->read_byte(at[n]);
+        ++n;
+        g->write_byte(node + 0x6Du, (uint8_t)shade);
+        node = g->read_word(node + 0xCu);
+    }
+    return 1;
+}
+
+/* EXE 0x80038D50 RacerShowModel(racer): a null racer returns with v0 untouched (returns 0 here). Else the word +0x31C gets bit 6,
+ * then the u16 +0x38 of the instance [racer+0x2E4] (read after that store) gets bit 4; v0 = that u16. Returns 1 with *v0 set. */
+int mmr_racer_show_model(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t w, model, h;
+    if (racer == 0u)
+        return 0;
+    w = g->read_word(racer + 0x31Cu);
+    model = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, w | 0x40u);
+    h = g->read_half(model + 0x38u) | 0x10u;
+    g->write_half(model + 0x38u, (uint16_t)h);
+    *v0 = h;
+    return 1;
+}
+
+/* EXE 0x80038D80 RacerHideModel(racer): as RacerShowModel with bit 6 of +0x31C and bit 4 of the u16 cleared. v0 = that u16. */
+int mmr_racer_hide_model(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t w, model, h;
+    if (racer == 0u)
+        return 0;
+    w = g->read_word(racer + 0x31Cu);
+    model = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, w & 0xFFFFFFBFu);
+    h = g->read_half(model + 0x38u) & 0xFFEFu;
+    g->write_half(model + 0x38u, (uint16_t)h);
+    *v0 = h;
+    return 1;
+}
+
+/* EXE 0x800280CC PathAdvance(state, delta, end mode, stride mode): state = {+0 position (20.12), +4 direction (1 = forward),
+ * +8 previous position, +12 path data (s16 key count at +0, keys of 36 bytes from +0x24 and 68 bytes from +0x44)}. The position
+ * moves by delta in the direction; past either end (index >= count - 1 or < 0): end mode 0 clamps (to 0, or to count * 4096 -
+ * 4097), 1 wraps by (count - 1) * 4096, 2 and 3 bounce (and flip the direction word), anything else leaves the position. Then
+ * +0 and +8 = the new position and the u16 tag of every key crossed going up (stride mode 0: +0x24 of 36-byte keys, 1: +0x44 of
+ * 68-byte keys, else none) is kept (the last non-zero one); v0 = tag | 0x8000 when an end was passed. */
+uint32_t mmr_path_advance(const MmrGuest* g, uint32_t state, uint32_t delta, uint32_t endmode, uint32_t stride)
+{
+    uint32_t a1 = delta, a2 = endmode, v0, v1, t0, t2, t1, t3 = 0u, t4 = 0u;
+    v0 = sext16(g->read_half(g->read_word(state + 12u)));
+    v1 = g->read_word(state + 4u);
+    t0 = (v0 - 1u) << 12;
+    if (v1 != 1u)
+        a1 = g->read_word(state) - a1;
+    else
+        a1 = g->read_word(state) + a1;
+    v0 = sext16(g->read_half(g->read_word(state + 12u)));
+    v1 = (uint32_t)((int32_t)a1 >> 12);
+    v0 -= 1u;
+    if ((int32_t)v1 < (int32_t)v0) {
+        if ((int32_t)v1 < 0)
+            t3 = 0xFFFFFFFFu;
+    } else {
+        t3 = 1u;
+    }
+    if (t3 != 0u) {
+        if (a2 == 1u) {                                   /* wrap */
+            v0 = sext16(g->read_half(g->read_word(state + 12u)));
+            v0 = (v0 - 1u) << 12;
+            if (t3 == a2)
+                a1 -= v0;
+            else
+                a1 += v0;
+        } else if ((int32_t)a2 < 2) {
+            if (a2 == 0u) {                               /* clamp */
+                a1 = 0u;
+                if (t3 == 1u) {
+                    v0 = sext16(g->read_half(g->read_word(state + 12u)));
+                    a1 = (v0 << 12) - 4097u;
+                }
+            }
+        } else if ((int32_t)a2 < 4) {                     /* bounce */
+            v0 = a1 - t0;
+            if (t3 == 1u) {
+                v0 += 1u;
+                a1 = t0 - v0;
+            } else {
+                a1 = 0u - a1;
+            }
+            g->write_word(state + 4u, 0u - g->read_word(state + 4u));
+        }
+    }
+    v0 = g->read_word(state + 8u);
+    t0 = (uint32_t)((int32_t)a1 >> 12);
+    v0 = (uint32_t)((int32_t)v0 >> 12);
+    g->write_word(state, a1);
+    if (v0 != t0) {
+        v1 = v0 + 1u;
+        t2 = t0;
+        if (!((int32_t)t2 < (int32_t)v1)) {
+            a2 = 0u;
+            t1 = 68u * v1;
+            t0 = 36u * v1;
+            for (;;) {
+                if (stride == 0u)
+                    a2 = g->read_half(g->read_word(state + 12u) + t0 + 0x24u);
+                else if (stride == 1u)
+                    a2 = g->read_half(g->read_word(state + 12u) + t1 + 0x44u);
+                if (a2 != 0u)
+                    t4 = a2;
+                t1 += 68u;
+                v1 += 1u;
+                t0 += 36u;
+                if ((int32_t)t2 < (int32_t)v1)
+                    break;
+            }
+        }
+    }
+    g->write_word(state + 8u, a1);
+    if (t3 != 0u)
+        t4 |= 0x8000u;
+    return t4 & 0xFFFFu;
+}
+
+/* EXE 0x8002FF54 EffectFollowOwner(effect body, owner racer): a null owner returns with v0 untouched (returns 2). Else the anchor
+ * is chosen by bits 4-6 of the u16 body+0xFA: 0x30 the previous position owner+0x190..+0x198, 0x20 the current one
+ * +0x19C..+0x1A4, 0x40 / 0x50 the position of model part 1 / 2 when bit 2 of owner+0x31C is set (else the same as 0x20 / 0x30),
+ * anything else (0, 0x10, 0x60, 0x70) the x32 position owner+0x184..+0x18C divided by 32 (towards zero). The three words go to
+ * body+0x3C..+0x44 (all three read before the first store); v0 = the third. Returns 1 with *v0 set. Declines (0) when the part has
+ * no node: the original then copies the three words its own stack frame happens to hold. */
+int mmr_effect_follow_owner(const MmrGuest* g, uint32_t body, uint32_t owner, uint32_t* v0)
+{
+    uint32_t kind, p[3], node, k, src = 0u;
+    if (owner == 0u)
+        return 2;
+    kind = g->read_half(body + 0xFAu) & 0x70u;
+    if (kind == 0x30u) {
+        src = 0x190u;
+    } else if (kind == 0x20u) {
+        src = 0x19Cu;
+    } else if (kind == 0x40u || kind == 0x50u) {
+        if (((g->read_word(owner + 0x31Cu) >> 2) & 1u) != 0u) {
+            node = mmr_racer_part_node(g, owner, kind == 0x40u ? 1u : 2u);
+            if (node == 0u)
+                return 0;
+            p[0] = g->read_word(node + 0x44u);
+            p[1] = g->read_word(node + 0x48u);
+            p[2] = g->read_word(node + 0x4Cu);
+        } else {
+            src = kind == 0x40u ? 0x19Cu : 0x190u;
+        }
+    }
+    if (src != 0u) {
+        for (k = 0u; k < 3u; ++k)
+            p[k] = g->read_word(owner + src + 4u * k);
+    } else if (kind != 0x40u && kind != 0x50u) {
+        for (k = 0u; k < 3u; ++k) {
+            uint32_t v = g->read_word(owner + 0x184u + 4u * k);
+            if ((int32_t)v < 0)
+                v += 31u;
+            p[k] = (uint32_t)((int32_t)v >> 5);
+        }
+    }
+    g->write_word(body + 0x3Cu, p[0]);
+    g->write_word(body + 0x40u, p[1]);
+    g->write_word(body + 0x44u, p[2]);
+    *v0 = p[2];
+    return 1;
+}
+
+/* EXE 0x800276AC FloorCellInBlock(block, point, sub): a null block returns 0. Else the point (s32 x 3) is turned by the matrix
+ * at block+0x3C (MatrixApply, GTE) and moved by the block origin (words +0x50 / +0x54 / +0x58) and the offset halves (+0xBC / +0xBE
+ * / +0xC0). A negative x or y returns 0. cell = (x / u16 +0xB0, y / u16 +0xB2); when sub is not 0, the byte at sub gets
+ * (8 * (y mod cell height) / cell height) * 8 + (8 * (x mod width) / width) (0 when either index is 8 or more: never). Then 0 when
+ * the cell is outside the u16 columns +0xB4 / rows +0xB6, else the pointer [block+0xB8] + 8 * (row * columns + column). Declines
+ * (the GTE words restored) while PGXP is on, and when a division by zero (the cell width or height 0, with x and y not negative)
+ * would run into the original's break. */
+int mmr_floor_cell_in_block(const MmrGuest* g, uint32_t block, uint32_t point, uint32_t sub, uint32_t* v0)
+{
+    uint32_t w[5], vx[3], r[3], x, y, cw, ch, cx, cy, t, sx, sy, cols, rows;
+    if (block == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    if (!gte_usable(g))
+        return 0;
+    gte_mark(g);
+    matrix_words(g, block + 0x3Cu, w);
+    vec_words(g, point, vx);
+    matrix_apply_calc(g, w, vx, r);
+    x = r[0] + (g->read_word(block + 0x50u) + sext16(g->read_half(block + 0xBCu)));
+    y = r[1] + (g->read_word(block + 0x54u) + sext16(g->read_half(block + 0xBEu)));
+    if ((int32_t)x < 0 || (int32_t)y < 0) {
+        *v0 = 0u;
+        return 1;
+    }
+    cw = g->read_half(block + 0xB0u);
+    if (cw == 0u) {
+        gte_undo(g);
+        return 0;
+    }
+    cx = x / cw;
+    ch = g->read_half(block + 0xB2u);
+    if (ch == 0u) {
+        gte_undo(g);
+        return 0;
+    }
+    cy = y / ch;
+    if (sub != 0u) {
+        t = cx * cw;
+        sx = (((x - t) << 3)) / cw;
+        t = cy * ch;
+        sy = (((y - t) << 3)) / ch;
+        if ((int32_t)sx < 8 && (int32_t)sy < 8)
+            g->write_byte(sub, (uint8_t)((sy << 3) + sx));
+        else
+            g->write_byte(sub, 0u);
+    }
+    cols = g->read_half(block + 0xB4u);
+    if ((int32_t)cx < 0 || !((int32_t)cx < (int32_t)cols) || (int32_t)cy < 0) {
+        *v0 = 0u;
+        return 1;
+    }
+    rows = g->read_half(block + 0xB6u);
+    if (!((int32_t)cy < (int32_t)rows)) {
+        *v0 = 0u;
+        return 1;
+    }
+    *v0 = g->read_word(block + 0xB8u) + (((cy * cols) + cx) << 3);
+    return 1;
+}
+
+/* GAME.BIN 0x8009ADA4 HudFadeSet(mode): the fade tween at 0x800C1158: 0 = TweenSet16(2048), 1 = TweenSet16(0), 2 = TweenStart16
+ * 2048 -> 0 in 1000 (curve 0, a 0, b 1), 3 = TweenStart16 0 -> 2048 in 1000. v0 = the callee's. Declines any other mode (break). */
+int mmr_hud_fade_set(const MmrGuest* g, uint32_t mode, uint32_t* v0)
+{
+    switch (mode) {
+    case 0u:
+        *v0 = mmr_tween_set16(g, MMR_HUD_FADE_TWEEN, 2048u);
+        return 1;
+    case 1u:
+        *v0 = mmr_tween_set16(g, MMR_HUD_FADE_TWEEN, 0u);
+        return 1;
+    case 2u:
+        *v0 = mmr_tween_start16(g, MMR_HUD_FADE_TWEEN, 2048u, 0u, 1000u, 0u, 0u, 1u);
+        return 1;
+    case 3u:
+        *v0 = mmr_tween_start16(g, MMR_HUD_FADE_TWEEN, 0u, 2048u, 1000u, 0u, 0u, 1u);
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* GAME.BIN 0x8009AF30 RacerTargetableUpdate(racer): now = ClockNow(1). Before the signed time word +0x28C: bit 20 of +0x31C is
+ * cleared (stored first) and, when bit 20 of +0x2A0 is clear, bit 17 too; v0 = 1 when bit 20 of +0x2A0 is set, else the new word.
+ * From then on: v0 = 0x100000 when bit 20 of +0x31C is already set, else bits 20 and 17 are set and v0 = the new word. */
+uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t now, limit, flags, v;
+    (void)mmr_clock_now(g, 1u, &now);
+    limit = g->read_word(racer + 0x28Cu);
+    if ((int32_t)now < (int32_t)limit) {
+        flags = g->read_word(racer + 0x31Cu) & 0xFFEFFFFFu;
+        v = (g->read_word(racer + 0x2A0u) >> 20) & 1u;
+        g->write_word(racer + 0x31Cu, flags);
+        if (v != 0u)
+            return v;
+        v = flags & 0xFFFDFFFFu;
+        g->write_word(racer + 0x31Cu, v);
+        return v;
+    }
+    flags = g->read_word(racer + 0x31Cu);
+    if (((flags >> 20) & 1u) != 0u)
+        return 0x00100000u;                         /* the delay slot of the branch, lui v0,0x0010, still runs */
+    v = flags | 0x00100000u | 0x00020000u;
+    g->write_word(racer + 0x31Cu, v);
+    return v;
 }

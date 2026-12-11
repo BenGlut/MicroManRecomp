@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 173. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 193. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 45 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 65 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -210,6 +210,16 @@ memory-only functions.
 | 0x800B4C54 / 0x800B4B1C (GAME.BIN) | `AttackAreaHasTargets(racer, radius, height, half angle; mode at sp+16)`, `AttackVariantHasTargets(racer, level, variant)`: is a targetable racer in the attack area; **declines** the `Atan2` break (bit 27 of +0x2A0 restored) | C; `test_attack_area_has_targets`, `test_attack_variant_has_targets` |
 | 0x8003A7C0 / 0x8003AA98 | `TweenStart16`, `ColorTweenStart`: curve, a, b are the low bytes of the stack words sp+16 / +20 / +24 | C; `test_tween_start16`, `test_color_tween_start` |
 | 0x80048D48 | `SpriteQuadBuild(desc, sub, points, colour; ot at sp+16)`: FT4 packet(s) into the ordering table (two when the colour mode byte is below 128); **declines** every add of the original that would overflow (a trap on hardware) | C; `test_sprite_quad_build` |
+| 0x8001AA6C / 0x8001A9A0 | `MatrixMul(out, a, b)`, `MatrixScaleByVec(out, m, vec)`: product through the light matrix and the `MatrixApply` tail; return out + 20; **decline** while the PGXP engine is on | C; `test_matrix_mul`, `test_matrix_mul_formula`, `test_matrix_scale_by_vec` |
+| 0x8001A8E0 / 0x8001AC00 | `GteSetMatrix(m)`, `GteSetProjection(x, y, h)`: GTE rotation / translation, H and screen offset (plus the two halves stored at 0x8001ABCC); leave v0; **decline** with PGXP on | C; `test_gte_set_matrix_and_projection`, `test_gte_set_projection_values`, `test_gte_functions_decline_under_pgxp` |
+| 0x8003AB60 / 0x8003AB98 / 0x8003A92C | `Tween32Set`, `Tween32Start`, `Vec16TweenStart`: stack bytes sp+16 / +20 / +24 | C; `test_tween32_set`, `test_tween32_start`, `test_vec16_tween_start` |
+| 0x80026910 / 0x80025288 / 0x800250EC / 0x80024D38 | `InstanceSetScale`, `AnimSetFps`, `AnimSetTrack`, `AnimTrackNext` | C; `test_instance_set_scale`, `test_anim_set_fps`, `test_anim_set_track`, `test_anim_track_next` |
+| 0x800230F4 | `CameraPresetSetScreenOffset(preset, ms, xy)`: writes a half only when it changes | C; `test_camera_preset_set_screen_offset` |
+| 0x80039568 / 0x80038D50 / 0x80038D80 | `RacerSetShading`, `RacerShowModel`, `RacerHideModel`; **declines** a node list of 1 024 or more (stores undone) | C; `test_racer_set_shading`, `test_racer_set_shading_endless_list`, `test_racer_show_hide_model` |
+| 0x800280CC | `PathAdvance(state, delta, end, stride)`: clamp / wrap / bounce, last tag crossed going up, 0x8000 at an end | C; `test_path_advance`, `test_path_advance_by_hand` |
+| 0x8002FF54 | `EffectFollowOwner(body, owner)`: anchor by flags bits 4-6; **declines** a part without a model node | C; `test_effect_follow_owner` |
+| 0x800276AC | `FloorCellInBlock`: cell and 8x8 sub-cell; **declines** a zero cell size (break, GTE restored) and PGXP on with a block | C; `test_floor_cell_in_block`, `test_floor_cell_in_block_by_hand` |
+| 0x8009ADA4 / 0x8009AF30 (GAME.BIN) | `HudFadeSet(mode)` (**declines** a mode above 3), `RacerTargetableUpdate(racer)` (returns 0x100000 when bit 20 is already set) | C; `test_hud_fade_set`, `test_racer_targetable_update` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -382,3 +392,35 @@ in C; the batch-10 gravity run had already reached them (`ShapePushOut` 1 374, `
 which the batch-10 text above missed, so the three are `live`. On the official pin (`build-release`) the plugin arms 128 of 173 rows
 (stderr: "128 of 173 registered, the newest 45 run as original code"), none of batch 11, and the demo race runs as with the stock
 build.
+
+Batch 12 (20 functions built on the GTE layer and helpers whose callees were all in C: `MatrixMul`, `MatrixScaleByVec`,
+`GteSetMatrix`, `GteSetProjection`, the s32 and vec16 tweens, the animation track and fps setters, `InstanceSetScale`, the camera
+preset screen offset, the racer shading / show / hide, `PathAdvance`, `EffectFollowOwner`, `FloorCellInBlock`, and in GAME.BIN
+`HudFadeSet` and `RacerTargetableUpdate`; 18 in the EXE, 2 in GAME.BIN): the plugin registers 193 overrides (the official pin arms the
+first 128; the newest 65 rows run as original code there). `FixMul` and `CameraPresetSelect` stay out: `mmr.tuning` and `mmr.camera`
+hook them. The `MatrixApply` C is split so that `MatrixMul` reuses its tail (the original jumps into 0x8001A7F4). The plugin's `ctc2`
+/ `mtc2` / `mfc2` hooks now go through the runtime helpers for exactly the registers the recompiler sends there (masks 0xEC101010,
+0xF08FFFAA, 0xB08F8FAA from `gte_register_classification.h`, a test checks they match) and store or load the word directly for the
+others; batch 11 only used registers where the two rules agree. `GteSetProjection` also stores two halves into the EXE text image at
+0x8001ABCC / 0x8001ABCE, as the original does, through the same write path. Declines: PGXP on for every path that issues GTE work
+(`FloorCellInBlock` with a null block needs none and still runs), a zero cell width or height in `FloorCellInBlock` (break; GTE words
+restored with `gte_mark` / `gte_undo`), a `HudFadeSet` mode above 3 (break), an `EffectFollowOwner` part with no model node (the
+original then copies three words of its own stack frame), and a `RacerSetShading` node list of 1 024 or more without an end (the
+original never returns; every store is undone). Two sibling entries of `MatrixScaleByVec` (0x8001A9E8, 0x8001AA24) reach `MatrixMul`
+with a `j`; they run the original code. No call site reads HI / LO after any of the 20. Symbol notes corrected from the code:
+`Tween32Start` keeps the curve in bits 8-11 and a in bits 12-15 of word +0x14, b in byte +0x14; `PathAdvance` keeps the last non-zero
+tag crossed going up, not an OR of all of them; `EffectFollowOwner` divides the x32 anchor by 32 towards zero; `RacerTargetableUpdate`
+also clears bit 17 before the time and returns 0x100000 when bit 20 is already set; `MatrixMul` and `MatrixScaleByVec` return out +
+20. Tests: the `Gte` model gains `ctc2` 24 / 25 / 26 and `mtc2` 0 / 1, checked against the real `gte.cpp`
+(`test_gte_model_runtime_batch12`, 6 000 random states) and against a closed form of MVMVA on V0 with its saturation and 44-bit
+overflow edges (`test_gte_model_v0_formula`). Test class `DecompBatch12` (29 tests, 2 000 to 9 000 cases per function, overlapping
+pointers wherever the original interleaves loads and stores; excluded instructions: the unreachable sub-cell index store and the
+INT_MIN / -1 checks of `FloorCellInBlock`, the break jump of `HudFadeSet`); 32 spot mutations caught (two equivalent mutants
+replaced). Not caught offline: how the hooks use the masks, which the demo race covers. Overlay check: the two GAME.BIN addresses are
+function starts only in GAME.BIN; TRACKSEL holds data there, which the guards reject. In game (demo race, growable-table build,
+2026-12-11): 193 armed, 15 of the 20 took real calls (`MatrixScaleByVec` 109 800, `GteSetMatrix` 77 700, `MatrixMul` 49 700,
+`FloorCellInBlock` 2 177, `RacerTargetableUpdate` 1 702, `InstanceSetScale` 543, `CameraPresetSetScreenOffset` 432, `GteSetProjection`
+413, then the tweens, animation tracks, `EffectFollowOwner`, `RacerShowModel` and `HudFadeSet`), all handled, none missed a guard;
+batch 11 still runs (`MatrixApply` 225 200 handled) and the racers reach the usual top speeds (about 1 650). Not reached:
+`Vec16TweenStart`, `AnimSetFps`, `RacerSetShading`, `RacerHideModel`, `PathAdvance`. The official pin was not rebuilt for this batch:
+the row order is unchanged, so it arms the same first 128.
