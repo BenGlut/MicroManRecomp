@@ -65,3 +65,22 @@ MMR_RELEASE_VERSION="$(cat VERSION)" psxrecomp/tools/package_setup_host.sh \
   --exclude-dev-mods \
   --disc-hint "your legally owned Micro Maniacs (Europe) disc, SLES-01921, CUE/BIN" \
   "${args[@]}"
+
+# The framework base tracks two MSYS2-built emitters (overlay_toolchain/psxrecomp-game.exe, psxrecomp-bios.exe) without
+# their libstdc++ / libgcc DLLs. Nothing in the kit uses them: rebuild stages the overlay toolchain from the static
+# emitters in psxrecomp/recompiler/build. Drop them from the zip (Python, because the Windows runner has no zip tool).
+PY="$(command -v python3 || command -v python)"
+for Z in dist/*.zip; do
+  "${PY}" - "${Z}" <<'PYEOF'
+import sys, os, re, zipfile, shutil
+z = sys.argv[1]; drop = re.compile(r'^psxrecomp/overlay_toolchain/psxrecomp-(game|bios)\.exe$')
+with zipfile.ZipFile(z) as src:
+    names = [i for i in src.infolist() if drop.match(i.filename)]
+    if not names: sys.exit(0)
+    with zipfile.ZipFile(z + '.tmp', 'w', zipfile.ZIP_DEFLATED) as dst:
+        for i in src.infolist():
+            if not drop.match(i.filename): dst.writestr(i, src.read(i.filename))
+os.replace(z + '.tmp', z)
+print('removed from %s: %s' % (z, ', '.join(i.filename for i in names)))
+PYEOF
+done
