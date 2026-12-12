@@ -225,10 +225,10 @@ pc = 0x8002A4B0
 name = "MarkerForDistance"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "last chunk 11 marker before a distance (u24 at +12)"
+note = "last chunk 11 marker before a distance (u24 at +12); its error call after 10 000 turns cannot be reached (253 turns at most); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A570
@@ -861,20 +861,20 @@ pc = 0x8004296C
 name = "ProgressGet"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(circuit, profile, player, mode) -> 2-bit flag for the player's character"
+note = "(circuit, profile, player, mode) -> 2-bit flag for the player's character; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80042B0C
 name = "ProgressAnyCharacter"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(circuit, profile, mode) -> flags of the 12 characters OR-ed"
+note = "(circuit, profile, mode) -> flags of the 12 characters OR-ed; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80042FBC
@@ -2636,10 +2636,10 @@ pc = 0x8002A864
 name = "ObjectTypeOfModule"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(module, from) first object type >= from whose entry in the table 0x800655A8 is this DOB module, 68 if none"
+note = "(module, from) first object type >= from whose entry in the table 0x800655A8 is this DOB module, 68 if none; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines after 4 000 bytes without a match, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AF864
@@ -4056,10 +4056,10 @@ pc = 0x80098E64
 name = "HudRacerPanel"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "racer panel: portrait 47+character, frame sprite by item bits 11-12 19 21-23, attack level sprite 16+level, charge pips (bits 0-3)"
+note = "racer panel: portrait 47+character, frame sprite by item bits 11-12 19 21-23, attack level sprite 16+level, charge pips (bits 0-3); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), late declines of its callees undone, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800992D0
@@ -4106,10 +4106,10 @@ pc = 0x8009AAA8
 name = "HudSpriteShadow"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "same drop-shadow pair for a sprite; returns y plus sprite height plus 1"
+note = "same drop-shadow pair for a sprite; returns y plus sprite height plus 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80086308
@@ -5986,10 +5986,10 @@ pc = 0x80028790
 name = "ProjectionSetup"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "RENAMED from GameStateWord (it runs to 0x80028C44 with args a0 = size pointer 0x80079258, a1 = H, 6 callers): GteSetProjection(w/2, h/2, H), stores H at 0x80076140, builds the cull frustum rays 0x80076164/0x80076184 divided by the scale vector"
+note = "RENAMED from GameStateWord (it runs to 0x80028C44 with args a0 = size pointer 0x80079258, a1 = H, 6 callers): GteSetProjection(w/2, h/2, H), stores H at 0x80076140, builds the cull frustum rays 0x80076164/0x80076184 divided by the scale vector; cull record: H at +0, the half 0x80065098 at +2, sin / cos / tan / FixMul of the two view angles at +4..+0x18, four corners at +0x24 and four far corners at +0x44 FixDiv'd by the scale vector 0x80064C5C; 56 is added to the angle for race modes below 2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a FixMul 6021, a zero FixDiv divisor, the div break and INT_MIN / -1 (stores and GTE undone), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001AC00
@@ -6146,10 +6146,10 @@ pc = 0x800252AC
 name = "MessageChannelsInit"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26)"
+note = "clears the 15 channel lists and fills the id to channel byte table 0x80074FEC from the cumulative counts at 0x80064FB0 (channel 12 = ids 21-26); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines more than 12 000 ids, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B8840
@@ -6796,20 +6796,20 @@ pc = 0x800525F8
 name = "ObjectStart"
 segment = "EXE"
 subsystem = "effects"
-level = "described"
+level = "live"
 emit = false
 status = "guessed"
-note = "sets the state field of +4 to 1 and the first-run bit 24"
+note = "sets the state field of +4 to 1 and the first-run bit 24; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80052598
 name = "ObjectEnd"
 segment = "EXE"
 subsystem = "effects"
-level = "described"
+level = "live"
 emit = false
 status = "guessed"
-note = "sets bit 25 of +4 (end requested)"
+note = "sets bit 25 of +4 (end requested); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80031F6C
@@ -7396,10 +7396,10 @@ pc = 0x80048864
 name = "BackgroundSet"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(clear, r, g, b): DRAWENV isbg and background colour of both buffers; boot calls it with 0 so the GPU never clears the frame by itself"
+note = "(clear, r, g, b): DRAWENV isbg and background colour of both buffers; boot calls it with 0 so the GPU never clears the frame by itself; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80048850
@@ -7456,10 +7456,10 @@ pc = 0x8001B2B4
 name = "SpriteDraw3D"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(object, colour*, bias, matrix*): projects world position +4..+12 with RTPS; low byte of +0x16 != 0 = camera-facing billboard (roll +0x12, size +0x18 through DQA), 0 = world-space quad; OT slot from the SetOtWindow globals; builds via SpriteQuadBuild"
+note = "(object, colour*, bias, matrix*): projects world position +4..+12 with RTPS; low byte of +0x16 != 0 = camera-facing billboard (roll +0x12, size +0x18 through DQA), 0 = world-space quad; OT slot from the SetOtWindow globals; builds via SpriteQuadBuild; arguments (desc, colour*, layer, matrix): desc +0 sprite desc, +4/+8/+12 position, +16/+18/+20 rotation, +22 flags (low byte billboard, high byte keep the current GTE matrix), +24 size; four paths: billboard by RTPS (with or without the camera matrix first) and quad by RTPT (current matrix or one built by RotMatrixYXZ); no room when [0x80079254] - 40 - [0x80068AFC] <= 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines every add that would overflow and the declines of its callees, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80027A5C
@@ -11926,10 +11926,10 @@ pc = 0x8002848C
 name = "PathYawGet"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(path state, ?, out s16[3]) PathEval at the current position, out = {0, 0, atan2(x, y) + 2048}; returns the u16 tag of the current key (record +36 of the key table at state+12); callers in GAME.BIN 0x80094234.."
+note = "(path state, ?, out s16[3]) PathEval at the current position, out = {0, 0, atan2(x, y) + 2048}; returns the u16 tag of the current key (record +36 of the key table at state+12); callers in GAME.BIN 0x80094234..; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80028508
@@ -12006,30 +12006,30 @@ pc = 0x8002E658
 name = "PadMultitapPresent"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(port 0 or 1) 1 when the raw buffer 0x80076498 + 34*port has status 0 and id 0x80 (multitap, 34-byte buffers = 2 + 4 x 8); used by PlayerJoin"
+note = "(port 0 or 1) 1 when the raw buffer 0x80076498 + 34*port has status 0 and id 0x80 (multitap, 34-byte buffers = 2 + 4 x 8); used by PlayerJoin; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E598
 name = "PadMapsReset"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(defaultMap) player list count 0x800764DC = 0, 9 port types cleared, 9 map pointers 0x80076518 = a0, 0x8007653C = 0xFFFF, mask 0x80076540 = 0; menus pass 0 or the INTRO map 0x80068358"
+note = "(defaultMap) player list count 0x800764DC = 0, 9 port types cleared, 9 map pointers 0x80076518 = a0, 0x8007653C = 0xFFFF, mask 0x80076540 = 0; menus pass 0 or the INTRO map 0x80068358; pad maps at 0x800764DC (count), 0x800764E8 (port records), 0x80076518 (words), 0x80076488 (bytes); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E5F8
 name = "PadMapAdd"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(map, port) appends a player: list byte 0x80076488[n] = port, map pointer 0x80076518[n] = map, port type +0 = 1, count 0x800764DC++; returns the new count"
+note = "(map, port) appends a player: list byte 0x80076488[n] = port, map pointer 0x80076518[n] = map, port type +0 = 1, count 0x800764DC++; returns the new count; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003AC74
@@ -14096,10 +14096,10 @@ pc = 0x8002E87C
 name = "PadMultitapFlagSet"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(pad, on) sets bit pad of the byte 0x800765CA when on is not 0 (never clears); PlayerJoin calls it with 1 when PadMultitapPresent says the joining pad sits on a multitap, so the byte is a per-pad multitap flag; renamed from PadSlotFlagSet"
+note = "(pad, on) sets bit pad of the byte 0x800765CA when on is not 0 (never clears); PlayerJoin calls it with 1 when PadMultitapPresent says the joining pad sits on a multitap, so the byte is a per-pad multitap flag; renamed from PadSlotFlagSet; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E8D4
@@ -15056,10 +15056,10 @@ pc = 0x80098878
 name = "HudScoreIcons"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "VS score tokens: one token per point needed to win (bits 25-29 of 0x80065A14, loop 0x80098980-0x80098A5C); tokens below the lower of the two score arguments are solid, tokens up to the higher one blink at 4 Hz (ClockNow(1) % 1000 < 250, 0x80098998-0x800989D8); what the two argument bytes are (current and previous score (?)) is not established"
+note = "VS score tokens: one token per point needed to win (bits 25-29 of 0x80065A14, loop 0x80098980-0x80098A5C); tokens below the lower of the two score arguments are solid, tokens up to the higher one blink at 4 Hz (ClockNow(1) % 1000 < 250, 0x80098998-0x800989D8); what the two argument bytes are (current and previous score (?)) is not established; stores a2 / a3 in the caller's home slots sp+8 / +12 and takes three stack arguments (rect, from, to); ClockNow(1) mod 500 blinks the icons every 250 ms; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), late declines of its callees undone, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80098A90
@@ -15326,10 +15326,10 @@ pc = 0x800A2D7C
 name = "EliminationCounterReset"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the VS elimination order counter byte 0x800BDF34 (sb zero, 0x800A2D84) that RacerKnockOutScore indexes its points table with; called by RacerPlaceOnTrack 0x800A3168"
+note = "clears the VS elimination order counter byte 0x800BDF34 (sb zero, 0x800A2D84) that RacerKnockOutScore indexes its points table with; called by RacerPlaceOnTrack 0x800A3168; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80094700
@@ -15516,10 +15516,10 @@ pc = 0x8002CC6C
 name = "UiColourGet"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(n) returns a pointer to a 4-byte colour word (RGB + draw-mode byte) from six cases through the jump table 0x80063674: 1 0x800657DC (grey E0E0E0, code 0x82), 2 0x800657E0 (0 / 0x40 / 0xA0, code 0x81), 3 0x800657D8 (white, code 0x82), 0 0x80068B2C (white, code 0x83), 4 / 5 0x80068B28 (white, code 0x82); callers CHARSEL prompt boxes 0x8008A22C / 0x8008A248. 0x8002CCA0, 0x8002CCAC, 0x8002CCB8, 0x8002CCC4 are its cases, not functions"
+note = "(n) returns a pointer to a 4-byte colour word (RGB + draw-mode byte) from six cases through the jump table 0x80063674: 1 0x800657DC (grey E0E0E0, code 0x82), 2 0x800657E0 (0 / 0x40 / 0xA0, code 0x81), 3 0x800657D8 (white, code 0x82), 0 0x80068B2C (white, code 0x83), 4 / 5 0x80068B28 (white, code 0x82); callers CHARSEL prompt boxes 0x8008A22C / 0x8008A248. 0x8002CCA0, 0x8002CCAC, 0x8002CCB8, 0x8002CCC4 are its cases, not functions; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unknown jump-table target, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002FC28
@@ -15556,10 +15556,10 @@ pc = 0x80033C54
 name = "AiHopJumpSpeed"
 segment = "EXE"
 subsystem = "ai"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, hint) returns -2560, the vertical speed stored in racer +0x35C when an AI hint of type 1 makes the racer hop (0x800339D8-0x800339EC, then RacerSetMoveMode(6)); the arguments are unused"
+note = "(racer, hint) returns -2560, the vertical speed stored in racer +0x35C when an AI hint of type 1 makes the racer hop (0x800339D8-0x800339EC, then RacerSetMoveMode(6)); the arguments are unused; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80033C5C
@@ -15626,10 +15626,10 @@ pc = 0x80033294
 name = "HitAreaEnd"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(body) sets flag bit 10 and clears bit 9 of the first body word, which makes HitAreaUpdate end the object; caller BlastWaveEffectEnd 0x800AD27C"
+note = "(body) sets flag bit 10 and clears bit 9 of the first body word, which makes HitAreaUpdate end the object; caller BlastWaveEffectEnd 0x800AD27C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003328C
@@ -16906,10 +16906,10 @@ pc = 0x80039510
 name = "CharEntryTableAt"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, i) address of the 28-byte image record i (the MngUnpack type -2 kind: texture page / CLUT words) in the table [character slot +564], slot = 0x80076664 + 616 x byte racer +0x334; 0 without table; caller BlastWaveEffectDraw 0x800A7B68 (3rd argument of Sprite3DBegin)"
+note = "(racer, i) address of the 28-byte image record i (the MngUnpack type -2 kind: texture page / CLUT words) in the table [character slot +564], slot = 0x80076664 + 616 x byte racer +0x334; 0 without table; caller BlastWaveEffectDraw 0x800A7B68 (3rd argument of Sprite3DBegin); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800398D4
@@ -16936,10 +16936,10 @@ pc = 0x80039A28
 name = "CharEntry28Ptr"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(out*, i) when the vehicle table pointer [0x8006828C] is set: *out = it + 28 x i (the second-model image records); caller Effect67Draw 0x800A9A88 (index 1)"
+note = "(out*, i) when the vehicle table pointer [0x8006828C] is set: *out = it + 28 x i (the second-model image records); caller Effect67Draw 0x800A9A88 (index 1); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80039A54
@@ -17366,10 +17366,10 @@ pc = 0x80024654
 name = "ModelKeyBlendAt"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(model, t) runs the key stream at model + [model +44] through ModelKeyBlend with t in 4.12 (0x80024658-0x80024664); callers ObjKind8Tick 0x800B8BFC (texture parameter ramp, circuit-objects.md), ObjKind7Tick 0x800B989C and DOB 18"
+note = "(model, t) runs the key stream at model + [model +44] through ModelKeyBlend with t in 4.12 (0x80024658-0x80024664); callers ObjKind8Tick 0x800B8BFC (texture parameter ramp, circuit-objects.md), ObjKind7Tick 0x800B989C and DOB 18; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80024678
@@ -17476,10 +17476,10 @@ pc = 0x8002E920
 name = "PadPortSlotByte"
 segment = "EXE"
 subsystem = "pad"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(i) returns byte [0x800657EC + byte [0x80076488 + i]]; callers State23Enter / State23Exit (0x800B0E3C, 0x800B0FE0); the table is zero for every reachable port, so the value has no effect (exe-sweep.md 73.6)"
+note = "(i) returns byte [0x800657EC + byte [0x80076488 + i]]; callers State23Enter / State23Exit (0x800B0E3C, 0x800B0FE0); the table is zero for every reachable port, so the value has no effect (exe-sweep.md 73.6); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E970
@@ -17636,20 +17636,20 @@ pc = 0x80048940
 name = "PrimTemplateCopy"
 segment = "EXE"
 subsystem = "gpu"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(src, dst, bytes, mode) copies bytes / 4 words; mode 1 adds 64 to the half +22, mode 2 adds 64 to +14 and sets bits 5-6 of +22 to 2, then the word +4 is patched with and 0x1EFFFD9F / or 0xE1000240 (0x800489C8); callers RectFill 0x80051634 and the primitive builders 0x8004B0D8-0x8004BDF0; field roles in each primitive undecided"
+note = "(src, dst, bytes, mode) copies bytes / 4 words; mode 1 adds 64 to the half +22, mode 2 adds 64 to +14 and sets bits 5-6 of +22 to 2, then the word +4 is patched with and 0x1EFFFD9F / or 0xE1000240 (0x800489C8); callers RectFill 0x80051634 and the primitive builders 0x8004B0D8-0x8004BDF0; field roles in each primitive undecided; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a template of more than 16 000 words, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800489E8
 name = "ColourScale7"
 segment = "EXE"
 subsystem = "gpu"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(rgb*, out*, k) rgb bytes := rgb x k >> 7 and the three bytes of out := k x k >> 7; callers RectFill 0x8005164C and the primitive builders 0x8004B0F0-0x8004BE20; which colours these are in each primitive undecided"
+note = "(rgb*, out*, k) rgb bytes := rgb x k >> 7 and the three bytes of out := k x k >> 7; callers RectFill 0x8005164C and the primitive builders 0x8004B0F0-0x8004BE20; which colours these are in each primitive undecided; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80048A54
@@ -17666,10 +17666,10 @@ pc = 0x80048AE8
 name = "ClutRectGet"
 segment = "EXE"
 subsystem = "gpu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(out RECT*, page, clut): x = (clut and 0x3F) << 4, y = clut >> 6, width 16 for colour mode 0 (page bits 7-8) or 256 for mode 1, height 1, returns 1; modes 2 and 3 break, and so does a null out (break 0, not a division trap); callers ObjKind14Tick 0x800BA4D8, the palette fade and blink objects (0x800BA75C, 0x800BB888, 0x800BB8A0, 0x800BC424, 0x800BC434) and the LASER module (DOB 11)"
+note = "(out RECT*, page, clut): x = (clut and 0x3F) << 4, y = clut >> 6, width 16 for colour mode 0 (page bits 7-8) or 256 for mode 1, height 1, returns 1; modes 2 and 3 break, and so does a null out (break 0, not a division trap); callers ObjKind14Tick 0x800BA4D8, the palette fade and blink objects (0x800BA75C, 0x800BB888, 0x800BB8A0, 0x800BC424, 0x800BC434) and the LASER module (DOB 11); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a null rect and colour modes 2 / 3, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80085E00

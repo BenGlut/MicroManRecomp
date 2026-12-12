@@ -1415,6 +1415,159 @@ B14_DECLINING_CALLBACK(b14_path_eval, B14_PATH_EVAL,
 B14_DECLINING_CALLBACK(b14_bsp_segment_cross, B14_BSP_SEGMENT_CROSS,
     mmr_bsp_segment_cross(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
 
+/* ---- batch 15: object flags, small setters and getters, the pad maps, the progress flags, a path yaw, the HUD panels on the 2D sprite
+ * and the 3D sprite. Same adapters as batch 14; the functions that work on the caller's stack or call a C function that does (the HUD
+ * panels, SpriteDraw3D, PathYawGet) take the CPU's sp, and HudScoreIcons its three stack arguments through B11_STACK. ---- */
+
+enum {
+    B15_OBJECT_END, B15_OBJECT_START, B15_CLUT_RECT_GET, B15_COLOUR_SCALE7, B15_PRIM_TEMPLATE_COPY, B15_UI_COLOUR_GET, B15_PAD_MAPS_RESET, B15_PAD_MAP_ADD, B15_PAD_MULTITAP_PRESENT, B15_PAD_MULTITAP_FLAG_SET, B15_PAD_PORT_SLOT_BYTE, B15_BACKGROUND_SET, B15_PROGRESS_GET, B15_PROGRESS_ANY_CHARACTER, B15_MARKER_FOR_DISTANCE, B15_OBJECT_TYPE_OF_MODULE, B15_CHAR_ENTRY28_PTR, B15_CHAR_ENTRY_TABLE_AT, B15_MESSAGE_CHANNELS_INIT, B15_HIT_AREA_END, B15_AI_HOP_JUMP_SPEED, B15_MODEL_KEY_BLEND_AT, B15_PATH_YAW_GET, B15_ELIMINATION_COUNTER_RESET, B15_HUD_SPRITE_SHADOW, B15_HUD_RACER_PANEL, B15_HUD_SCORE_ICONS, B15_SPRITE_DRAW3D, B15_PROJECTION_SETUP, B15_COUNT
+};
+static uint64_t g_calls_b15[B15_COUNT];
+static const char* const k_b15_names[B15_COUNT] = {
+    "object_end",
+    "object_start",
+    "clut_rect_get",
+    "colour_scale7",
+    "prim_template_copy",
+    "ui_colour_get",
+    "pad_maps_reset",
+    "pad_map_add",
+    "pad_multitap_present",
+    "pad_multitap_flag_set",
+    "pad_port_slot_byte",
+    "background_set",
+    "progress_get",
+    "progress_any_character",
+    "marker_for_distance",
+    "object_type_of_module",
+    "char_entry28_ptr",
+    "char_entry_table_at",
+    "message_channels_init",
+    "hit_area_end",
+    "ai_hop_jump_speed",
+    "model_key_blend_at",
+    "path_yaw_get",
+    "elimination_counter_reset",
+    "hud_sprite_shadow",
+    "hud_racer_panel",
+    "hud_score_icons",
+    "sprite_draw3d",
+    "projection_setup"};
+
+/* the functions that always write v0 and cannot decline */
+#define B15_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b15[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, a trap, a break, a loop that does not end): a declined call changed nothing
+ * (memory, GTE words, completion time) */
+#define B15_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b15[id];                                         \
+        return 1;                                                  \
+    }
+
+B15_CALLBACK(b15_object_end, B15_OBJECT_END,
+    mmr_object_end(&k_guest, cpu->gpr[4]))
+/* ObjectStart leaves v0 alone for a null object and cannot decline */
+static int b15_object_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (mmr_object_start(&k_guest, cpu->gpr[4], &out))
+        cpu->gpr[2] = out;
+    ++g_calls_b15[B15_OBJECT_START];
+    return 1;
+}
+B15_DECLINING_CALLBACK(b15_clut_rect_get, B15_CLUT_RECT_GET,
+    mmr_clut_rect_get(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B15_CALLBACK(b15_colour_scale7, B15_COLOUR_SCALE7,
+    mmr_colour_scale7(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B15_DECLINING_CALLBACK(b15_prim_template_copy, B15_PRIM_TEMPLATE_COPY,
+    mmr_prim_template_copy(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B15_DECLINING_CALLBACK(b15_ui_colour_get, B15_UI_COLOUR_GET,
+    mmr_ui_colour_get(&k_guest, cpu->gpr[4], &out))
+B15_CALLBACK(b15_pad_maps_reset, B15_PAD_MAPS_RESET,
+    mmr_pad_maps_reset(&k_guest, cpu->gpr[4]))
+B15_CALLBACK(b15_pad_map_add, B15_PAD_MAP_ADD,
+    mmr_pad_map_add(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B15_CALLBACK(b15_pad_multitap_present, B15_PAD_MULTITAP_PRESENT,
+    mmr_pad_multitap_present(&k_guest, cpu->gpr[4]))
+B15_CALLBACK(b15_pad_multitap_flag_set, B15_PAD_MULTITAP_FLAG_SET,
+    mmr_pad_multitap_flag_set(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B15_CALLBACK(b15_pad_port_slot_byte, B15_PAD_PORT_SLOT_BYTE,
+    mmr_pad_port_slot_byte(&k_guest, cpu->gpr[4]))
+B15_CALLBACK(b15_background_set, B15_BACKGROUND_SET,
+    mmr_background_set(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B15_CALLBACK(b15_progress_get, B15_PROGRESS_GET,
+    mmr_progress_get(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B15_CALLBACK(b15_progress_any_character, B15_PROGRESS_ANY_CHARACTER,
+    mmr_progress_any_character(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B15_CALLBACK(b15_marker_for_distance, B15_MARKER_FOR_DISTANCE,
+    mmr_marker_for_distance(&k_guest, cpu->gpr[4]))
+B15_DECLINING_CALLBACK(b15_object_type_of_module, B15_OBJECT_TYPE_OF_MODULE,
+    mmr_object_type_of_module(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B15_CALLBACK(b15_char_entry28_ptr, B15_CHAR_ENTRY28_PTR,
+    mmr_char_entry28_ptr(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B15_CALLBACK(b15_char_entry_table_at, B15_CHAR_ENTRY_TABLE_AT,
+    mmr_char_entry_table_at(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B15_DECLINING_CALLBACK(b15_message_channels_init, B15_MESSAGE_CHANNELS_INIT,
+    mmr_message_channels_init(&k_guest, &out))
+B15_CALLBACK(b15_hit_area_end, B15_HIT_AREA_END,
+    mmr_hit_area_end(&k_guest, cpu->gpr[4]))
+B15_CALLBACK(b15_ai_hop_jump_speed, B15_AI_HOP_JUMP_SPEED,
+    mmr_ai_hop_jump_speed())
+B15_DECLINING_CALLBACK(b15_model_key_blend_at, B15_MODEL_KEY_BLEND_AT,
+    mmr_model_key_blend_at(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B15_DECLINING_CALLBACK(b15_path_yaw_get, B15_PATH_YAW_GET,
+    mmr_path_yaw_get(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B15_CALLBACK(b15_elimination_counter_reset, B15_ELIMINATION_COUNTER_RESET,
+    mmr_elimination_counter_reset(&k_guest))
+B15_DECLINING_CALLBACK(b15_hud_sprite_shadow, B15_HUD_SPRITE_SHADOW,
+    mmr_hud_sprite_shadow(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B15_DECLINING_CALLBACK(b15_hud_racer_panel, B15_HUD_RACER_PANEL,
+    mmr_hud_racer_panel(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B15_DECLINING_CALLBACK(b15_hud_score_icons, B15_HUD_SCORE_ICONS,
+    mmr_hud_score_icons(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], psx_mod_read_word(B11_STACK(cpu, 0u)),
+                        psx_mod_read_word(B11_STACK(cpu, 1u)), psx_mod_read_word(B11_STACK(cpu, 2u)), &out))
+B15_DECLINING_CALLBACK(b15_projection_setup, B15_PROJECTION_SETUP,
+    mmr_projection_setup(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+/* SpriteDraw3D: 0 = declined, 1 = v0 set, 2 = v0 left as the caller had it (no room in the primitive area) */
+static int b15_sprite_draw3d(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    int r;
+    (void)address;
+    g_b10_cpu = cpu;
+    r = mmr_sprite_draw3d(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out);
+    if (r == 0)
+        return 0;
+    if (r == 1)
+        cpu->gpr[2] = out;
+    ++g_calls_b15[B15_SPRITE_DRAW3D];
+    return 1;
+}
+
+static void register_batch15(void)
+{
+    int i;
+    for (i = 0; i < B15_COUNT; ++i)
+        g_calls_b15[i] = 0;
+}
+
 static void register_batch14(void)
 {
     int i;
@@ -1469,6 +1622,7 @@ static void decomp_activate(void)
     register_batch12();
     register_batch13();
     register_batch14();
+    register_batch15();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -1563,6 +1717,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B14_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b14_names[i],
                                      (unsigned long long)g_calls_b14[i]);
+    }
+    {                                                 /* batch 15 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B15_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b15_names[i],
+                                     (unsigned long long)g_calls_b15[i]);
     }
     return 0;
 }
@@ -1822,6 +1983,35 @@ static int ov_b14_sprite_draw_2d(struct CPUState* cpu) { return b14_sprite_draw_
 static int ov_b14_model_key_blend(struct CPUState* cpu) { return b14_model_key_blend(cpu, 0u); }
 static int ov_b14_path_eval(struct CPUState* cpu) { return b14_path_eval(cpu, 0u); }
 static int ov_b14_bsp_segment_cross(struct CPUState* cpu) { return b14_bsp_segment_cross(cpu, 0u); }
+static int ov_b15_object_end(struct CPUState* cpu) { return b15_object_end(cpu, 0u); }
+static int ov_b15_object_start(struct CPUState* cpu) { return b15_object_start(cpu, 0u); }
+static int ov_b15_clut_rect_get(struct CPUState* cpu) { return b15_clut_rect_get(cpu, 0u); }
+static int ov_b15_colour_scale7(struct CPUState* cpu) { return b15_colour_scale7(cpu, 0u); }
+static int ov_b15_prim_template_copy(struct CPUState* cpu) { return b15_prim_template_copy(cpu, 0u); }
+static int ov_b15_ui_colour_get(struct CPUState* cpu) { return b15_ui_colour_get(cpu, 0u); }
+static int ov_b15_pad_maps_reset(struct CPUState* cpu) { return b15_pad_maps_reset(cpu, 0u); }
+static int ov_b15_pad_map_add(struct CPUState* cpu) { return b15_pad_map_add(cpu, 0u); }
+static int ov_b15_pad_multitap_present(struct CPUState* cpu) { return b15_pad_multitap_present(cpu, 0u); }
+static int ov_b15_pad_multitap_flag_set(struct CPUState* cpu) { return b15_pad_multitap_flag_set(cpu, 0u); }
+static int ov_b15_pad_port_slot_byte(struct CPUState* cpu) { return b15_pad_port_slot_byte(cpu, 0u); }
+static int ov_b15_background_set(struct CPUState* cpu) { return b15_background_set(cpu, 0u); }
+static int ov_b15_progress_get(struct CPUState* cpu) { return b15_progress_get(cpu, 0u); }
+static int ov_b15_progress_any_character(struct CPUState* cpu) { return b15_progress_any_character(cpu, 0u); }
+static int ov_b15_marker_for_distance(struct CPUState* cpu) { return b15_marker_for_distance(cpu, 0u); }
+static int ov_b15_object_type_of_module(struct CPUState* cpu) { return b15_object_type_of_module(cpu, 0u); }
+static int ov_b15_char_entry28_ptr(struct CPUState* cpu) { return b15_char_entry28_ptr(cpu, 0u); }
+static int ov_b15_char_entry_table_at(struct CPUState* cpu) { return b15_char_entry_table_at(cpu, 0u); }
+static int ov_b15_message_channels_init(struct CPUState* cpu) { return b15_message_channels_init(cpu, 0u); }
+static int ov_b15_hit_area_end(struct CPUState* cpu) { return b15_hit_area_end(cpu, 0u); }
+static int ov_b15_ai_hop_jump_speed(struct CPUState* cpu) { return b15_ai_hop_jump_speed(cpu, 0u); }
+static int ov_b15_model_key_blend_at(struct CPUState* cpu) { return b15_model_key_blend_at(cpu, 0u); }
+static int ov_b15_path_yaw_get(struct CPUState* cpu) { return b15_path_yaw_get(cpu, 0u); }
+static int ov_b15_elimination_counter_reset(struct CPUState* cpu) { return b15_elimination_counter_reset(cpu, 0u); }
+static int ov_b15_hud_sprite_shadow(struct CPUState* cpu) { return b15_hud_sprite_shadow(cpu, 0u); }
+static int ov_b15_hud_racer_panel(struct CPUState* cpu) { return b15_hud_racer_panel(cpu, 0u); }
+static int ov_b15_hud_score_icons(struct CPUState* cpu) { return b15_hud_score_icons(cpu, 0u); }
+static int ov_b15_sprite_draw3d(struct CPUState* cpu) { return b15_sprite_draw3d(cpu, 0u); }
+static int ov_b15_projection_setup(struct CPUState* cpu) { return b15_projection_setup(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -1892,6 +2082,10 @@ static const uint32_t g_guard_b13_osd_sprite_entry[4] = {0x3C02800Cu, 0x8C46DE60
 static const uint32_t g_guard_b13_sprite_rect_copy[4] = {0x94A20002u, 0x00000000u, 0xA4820014u, 0x94A20000u};
 static const uint32_t g_guard_b14_racer_charge_level_cap[4] = {0x00803021u, 0x8CC202A0u, 0x2403F8FFu, 0x00431824u};
 static const uint32_t g_guard_b14_ghost_init[4] = {0x3C028008u, 0x90439278u, 0x00000000u, 0x00031902u};
+static const uint32_t g_guard_b15_elimination_counter_reset[4] = {0x3C02800Cu, 0x03E00008u, 0xA040DF34u, 0x27BDFFE8u};
+static const uint32_t g_guard_b15_hud_sprite_shadow[4] = {0x27BDFFD8u, 0xAFB20020u, 0x00809021u, 0xAFB1001Cu};
+static const uint32_t g_guard_b15_hud_racer_panel[4] = {0x27BDFFA8u, 0xAFB3003Cu, 0x00809821u, 0xAFB60048u};
+static const uint32_t g_guard_b15_hud_score_icons[4] = {0x27BDFFC0u, 0xAFB20020u, 0x00809021u, 0x8FA40054u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -2157,7 +2351,38 @@ static const MmrOverride k_overrides[] = {
     {0x80051ED0u, "b14_sprite_draw_2d", ov_b14_sprite_draw_2d, NULL, 89},
     {0x800246D0u, "b14_model_key_blend", ov_b14_model_key_blend, NULL, 171},
     {0x8001AC78u, "b14_path_eval", ov_b14_path_eval, NULL, 166},
-    {0x8001AE7Cu, "b14_bsp_segment_cross", ov_b14_bsp_segment_cross, NULL, 65}
+    {0x8001AE7Cu, "b14_bsp_segment_cross", ov_b14_bsp_segment_cross, NULL, 65},
+    /* batch 15: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch15, rounded (a lower bound of the cycle cost) */
+    {0x80052598u, "b15_object_end", ov_b15_object_end, NULL, 7},
+    {0x800525F8u, "b15_object_start", ov_b15_object_start, NULL, 9},
+    {0x80048AE8u, "b15_clut_rect_get", ov_b15_clut_rect_get, NULL, 19},
+    {0x800489E8u, "b15_colour_scale7", ov_b15_colour_scale7, NULL, 27},
+    {0x80048940u, "b15_prim_template_copy", ov_b15_prim_template_copy, NULL, 115},
+    {0x8002CC6Cu, "b15_ui_colour_get", ov_b15_ui_colour_get, NULL, 10},
+    {0x8002E598u, "b15_pad_maps_reset", ov_b15_pad_maps_reset, NULL, 88},
+    {0x8002E5F8u, "b15_pad_map_add", ov_b15_pad_map_add, NULL, 24},
+    {0x8002E658u, "b15_pad_multitap_present", ov_b15_pad_multitap_present, NULL, 16},
+    {0x8002E87Cu, "b15_pad_multitap_flag_set", ov_b15_pad_multitap_flag_set, NULL, 12},
+    {0x8002E920u, "b15_pad_port_slot_byte", ov_b15_pad_port_slot_byte, NULL, 10},
+    {0x80048864u, "b15_background_set", ov_b15_background_set, NULL, 28},
+    {0x8004296Cu, "b15_progress_get", ov_b15_progress_get, NULL, 39},
+    {0x80042B0Cu, "b15_progress_any_character", ov_b15_progress_any_character, NULL, 307},
+    {0x8002A4B0u, "b15_marker_for_distance", ov_b15_marker_for_distance, NULL, 370},
+    {0x8002A864u, "b15_object_type_of_module", ov_b15_object_type_of_module, NULL, 60},
+    {0x80039A28u, "b15_char_entry28_ptr", ov_b15_char_entry28_ptr, NULL, 9},
+    {0x80039510u, "b15_char_entry_table_at", ov_b15_char_entry_table_at, NULL, 19},
+    {0x800252ACu, "b15_message_channels_init", ov_b15_message_channels_init, NULL, 303},
+    {0x80033294u, "b15_hit_area_end", ov_b15_hit_area_end, NULL, 6},
+    {0x80033C54u, "b15_ai_hop_jump_speed", ov_b15_ai_hop_jump_speed, NULL, 2},
+    {0x80024654u, "b15_model_key_blend_at", ov_b15_model_key_blend_at, NULL, 175},
+    {0x8002848Cu, "b15_path_yaw_get", ov_b15_path_yaw_get, NULL, 212},
+    {0x800A2D7Cu, "b15_elimination_counter_reset", ov_b15_elimination_counter_reset, g_guard_b15_elimination_counter_reset, 3},
+    {0x8009AAA8u, "b15_hud_sprite_shadow", ov_b15_hud_sprite_shadow, g_guard_b15_hud_sprite_shadow, 207},
+    {0x80098E64u, "b15_hud_racer_panel", ov_b15_hud_racer_panel, g_guard_b15_hud_racer_panel, 1051},
+    {0x80098878u, "b15_hud_score_icons", ov_b15_hud_score_icons, g_guard_b15_hud_score_icons, 1357},
+    {0x8001B2B4u, "b15_sprite_draw3d", ov_b15_sprite_draw3d, NULL, 144},
+    {0x80028790u, "b15_projection_setup", ov_b15_projection_setup, NULL, 1113}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

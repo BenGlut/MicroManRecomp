@@ -5319,19 +5319,28 @@ uint32_t mmr_sprite_rect_copy(const MmrGuest* g, uint32_t dst, uint32_t src)
 /* EXE 0x80023628 CameraMatrixSet(m): the matrix m (default 0x800702A0 when 0) scaled by the vector at 0x80064C5C
  * (MatrixScaleByVec into a local at sp - 40, as the original does) goes to the GTE (GteSetMatrix). v0 = MatrixScaleByVec's =
  * sp - 20. Declines while PGXP is on. */
-int mmr_camera_matrix_set(const MmrGuest* g, uint32_t sp, uint32_t m, uint32_t* v0)
+/* The body of CameraMatrixSet without its own gte_mark / gte_undo (batch 15: SpriteDraw3D calls it inside its own mark, and the
+ * plugin keeps a single mark). The caller checked gte_usable. */
+static int camera_matrix_set_run(const MmrGuest* g, uint32_t sp, uint32_t m, uint32_t* v0)
 {
     uint32_t local = sp - 56u + 16u, r;
     if (m == 0u)
         m = MMR_CAMERA_DEFAULT_MATRIX;
+    if (!mmr_matrix_scale_by_vec(g, local, m, MMR_CAMERA_SCALE_VEC, &r) || !mmr_gte_set_matrix(g, local))
+        return 0;
+    *v0 = r;
+    return 1;
+}
+
+int mmr_camera_matrix_set(const MmrGuest* g, uint32_t sp, uint32_t m, uint32_t* v0)
+{
     if (!gte_usable(g))
         return 0;
     gte_mark(g);
-    if (!mmr_matrix_scale_by_vec(g, local, m, MMR_CAMERA_SCALE_VEC, &r) || !mmr_gte_set_matrix(g, local)) {
+    if (!camera_matrix_set_run(g, sp, m, v0)) {
         gte_undo(g);
         return 0;
     }
-    *v0 = r;
     return 1;
 }
 
@@ -6771,4 +6780,939 @@ int mmr_bsp_segment_cross(const MmrGuest* g, uint32_t out, uint32_t p1, uint32_t
     g->write_word(out + 8u, g->gte_mfc2(27u));
     *v0 = t6;
     return 1;
+}
+
+/* ---- Batch 15: small setters / getters, pad and progress tables, the HUD panels on the 2D sprite, a path yaw ----------------------
+ * Same conventions as batches 13 and 14: every int function returns 0 = declined (nothing written, GTE words and completion time as
+ * they were) or 1 = done (*v0 = the original's v0); the uint32_t ones cannot decline. `sp` is the caller's stack pointer where the
+ * original keeps data in its own frame or calls a C function that does (the dead stores of the frame, the saved ra and s registers,
+ * are not reproduced, except the words a callee reads back). */
+
+#define MMR_B15_COPY_MAX 16000u          /* words PrimTemplateCopy may copy before the C gives up (declined before any store) */
+#define MMR_B15_TYPE_WALK_MAX 4000u      /* bytes ObjectTypeOfModule may look at before the C gives up (declined before any read) */
+#define MMR_B15_CHAN_MAX 12000           /* message ids MessageChannelsInit may map before the C gives up (declined before any store) */
+
+/* EXE 0x80052598 ObjectEnd(obj): a null object: v0 = 0; else bit 25 of the word +4 is set and v0 = 1. */
+uint32_t mmr_object_end(const MmrGuest* g, uint32_t obj)
+{
+    if (obj == 0u)
+        return 0u;
+    g->write_word(obj + 4u, g->read_word(obj + 4u) | 0x02000000u);
+    return 1u;
+}
+
+/* EXE 0x800525F8 ObjectStart(obj): a null object: nothing at all (v0 untouched, returns 0); else word +4 = (word & 0x07FFFFFF) |
+ * 0x09000000 and v0 = that word (returns 1). */
+int mmr_object_start(const MmrGuest* g, uint32_t obj, uint32_t* v0)
+{
+    uint32_t w;
+    if (obj == 0u)
+        return 0;
+    w = (g->read_word(obj + 4u) & 0x07FFFFFFu) | 0x08000000u | 0x01000000u;
+    g->write_word(obj + 4u, w);
+    *v0 = w;
+    return 1;
+}
+
+/* EXE 0x80048AE8 ClutRectGet(rect, clut, pos): the rectangle of a palette: halves +0 = (pos & 0x3F) << 4, +2 = (pos & 0xFFFF) >> 6,
+ * +4 = 16 (colour mode (clut >> 7) & 3 = 0) or 256 (mode 1), +6 = 1; v0 = 1. Declines a null rectangle and a mode of 2 or 3 (the
+ * original's breaks). */
+int mmr_clut_rect_get(const MmrGuest* g, uint32_t rect, uint32_t clut, uint32_t pos, uint32_t* v0)
+{
+    uint32_t mode = (clut >> 7) & 3u;
+    if (rect == 0u || mode >= 2u)
+        return 0;
+    g->write_half(rect, (uint16_t)((pos & 0x3Fu) << 4));
+    g->write_half(rect + 2u, (uint16_t)((pos & 0xFFFFu) >> 6));
+    g->write_half(rect + 4u, mode == 0u ? 16u : 256u);
+    g->write_half(rect + 6u, 1u);
+    *v0 = 1u;
+    return 1;
+}
+
+/* EXE 0x800489E8 ColourScale7(p, q, s): the three bytes at p (read first) become (byte * s) >> 7 (arithmetic, low 32 bits of the
+ * product, stored as bytes); the three bytes at q (stored after) all become (s * s) >> 7 (logical). v0 = that value. */
+uint32_t mmr_colour_scale7(const MmrGuest* g, uint32_t p, uint32_t q, uint32_t s)
+{
+    uint32_t r = mul_lo(g->read_byte(p), s), gr = mul_lo(g->read_byte(p + 1u), s), b = mul_lo(g->read_byte(p + 2u), s), sq = mul_lo(s, s) >> 7;
+    g->write_byte(p, (uint8_t)((int32_t)r >> 7));
+    g->write_byte(p + 1u, (uint8_t)((int32_t)gr >> 7));
+    g->write_byte(p + 2u, (uint8_t)((int32_t)b >> 7));
+    g->write_byte(q, (uint8_t)sq);
+    g->write_byte(q + 1u, (uint8_t)sq);
+    g->write_byte(q + 2u, (uint8_t)sq);
+    return sq;
+}
+
+/* EXE 0x80048940 PrimTemplateCopy(src, dst, bytes, mode): copies bytes / 4 words (forward, each load before its store), then: mode 1:
+ * half dst+22 += 0x40, mode 2: half dst+14 += 0x40 and half dst+22 = (half & 0xFF9F) | 0x40 (v0 = that); any other mode, and mode 1
+ * after its add: word dst+4 = (word & 0x1EFFFD9F) | 0xE1000240 (v0 = that). Declines (before any store) a copy of more than the limit. */
+int mmr_prim_template_copy(const MmrGuest* g, uint32_t src, uint32_t dst, uint32_t bytes, uint32_t mode, uint32_t* v0)
+{
+    uint32_t words = bytes >> 2, i, v;
+    if (words > MMR_B15_COPY_MAX)
+        return 0;
+    for (i = 0u; i < words; ++i)
+        g->write_word(dst + 4u * i, g->read_word(src + 4u * i));
+    if (mode == 1u) {
+        g->write_half(dst + 22u, (uint16_t)(g->read_half(dst + 22u) + 0x40u));
+    } else if (mode == 2u) {
+        g->write_half(dst + 14u, (uint16_t)(g->read_half(dst + 14u) + 0x40u));
+        v = (g->read_half(dst + 22u) & 0xFF9Fu) | 0x40u;
+        g->write_half(dst + 22u, (uint16_t)v);
+        *v0 = v;
+        return 1;
+    }
+    v = (g->read_word(dst + 4u) & 0x1EFFFD9Fu) | 0xE1000240u;
+    g->write_word(dst + 4u, v);
+    *v0 = v;
+    return 1;
+}
+
+#define MMR_UI_COLOUR_TABLE 0x80063674u  /* jump table of UiColourGet: six code addresses */
+
+/* EXE 0x8002CC6C UiColourGet(i): a pointer to a colour record: i >= 6: 0x80068B10; else the code address from the jump table picks
+ * one of 0x80068B2C, 0x800657DC, 0x800657E0, 0x800657D8, 0x80068B28 (the table's last two entries are the same) or the default
+ * 0x80068B10. Declines a table entry the original has no case for. */
+int mmr_ui_colour_get(const MmrGuest* g, uint32_t i, uint32_t* v0)
+{
+    uint32_t t;
+    if (i >= 6u) {
+        *v0 = 0x80068B10u;
+        return 1;
+    }
+    t = g->read_word(MMR_UI_COLOUR_TABLE + (i << 2));
+    switch (t) {
+    case 0x8002CC94u: *v0 = 0x80068B2Cu; return 1;
+    case 0x8002CCA0u: *v0 = 0x800657DCu; return 1;
+    case 0x8002CCACu: *v0 = 0x800657E0u; return 1;
+    case 0x8002CCB8u: *v0 = 0x800657D8u; return 1;
+    case 0x8002CCC4u: *v0 = 0x80068B28u; return 1;
+    case 0x8002CCD0u: *v0 = 0x80068B10u; return 1;
+    default: return 0;
+    }
+}
+
+#define MMR_PAD_MAP_COUNT   0x800764DCu  /* u16: entries in the pad maps */
+#define MMR_PAD_MAP_TYPES   0x800764E8u  /* 4 bytes per port: {u16 flag, u16 type} (9 records) */
+#define MMR_PAD_MAP_WORDS   0x80076518u  /* words, one per entry (9 + 1 slots cleared) */
+#define MMR_PAD_MAP_BYTES   0x80076488u  /* bytes, one per entry (= the player port table) */
+
+/* EXE 0x8002E598 PadMapsReset(value): the entry count (u16 0x800764DC) = 0; the first half of the nine 4-byte port records from
+ * 0x800764E8 = 0; the nine words from 0x80076518 = value; the half 0x8007653C = 0xFFFF and the word 0x80076540 (the connected mask) =
+ * 0. v0 = 0x80070000. */
+uint32_t mmr_pad_maps_reset(const MmrGuest* g, uint32_t value)
+{
+    uint32_t i;
+    g->write_half(MMR_PAD_MAP_COUNT, 0u);
+    for (i = 0u; i < 9u; ++i)
+        g->write_half(MMR_PAD_MAP_TYPES + 32u - 4u * i, 0u);
+    for (i = 0u; i < 9u; ++i)
+        g->write_word(MMR_PAD_MAP_WORDS + 32u - 4u * i, value);
+    g->write_half(0x8007653Cu, 0xFFFFu);
+    g->write_word(0x80076540u, 0u);
+    return 0x80070000u;
+}
+
+/* EXE 0x8002E5F8 PadMapAdd(value, port): the half 0x800764E8 + 4 (port & 0xFFFF) = 1; with n = the entry count (u16 0x800764DC): word
+ * 0x80076518 + 4 n = value and byte 0x80076488 + n = port; the count is read again, +1, stored. v0 = the new count (16 bits). */
+uint32_t mmr_pad_map_add(const MmrGuest* g, uint32_t value, uint32_t port)
+{
+    uint32_t n, c;
+    g->write_half(MMR_PAD_MAP_TYPES + ((port & 0xFFFFu) << 2), 1u);
+    n = g->read_half(MMR_PAD_MAP_COUNT);
+    g->write_word(MMR_PAD_MAP_WORDS + (n << 2), value);
+    g->write_byte(MMR_PAD_MAP_BYTES + n, (uint8_t)port);
+    c = g->read_half(MMR_PAD_MAP_COUNT) + 1u;
+    g->write_half(MMR_PAD_MAP_COUNT, (uint16_t)c);
+    return c & 0xFFFFu;
+}
+
+/* EXE 0x8002E658 PadMultitapPresent(second): 1 when the byte at 0x80076498 + k (k = 0, or 34 when `second` is not 0) is 0 and the byte
+ * after it is 0x80; else 0. */
+uint32_t mmr_pad_multitap_present(const MmrGuest* g, uint32_t second)
+{
+    uint32_t k = second != 0u ? 34u : 0u;
+    if (g->read_byte(0x80076498u + k) != 0u)
+        return 0u;
+    return g->read_byte(0x80076498u + k + 1u) == 0x80u ? 1u : 0u;
+}
+
+/* EXE 0x8002E87C PadMultitapFlagSet(port, on): bit (s16 port & 31) of the byte 0x800765CA is set (on & 0xFF not 0) or cleared; v0 = the
+ * bit mask (1 << n), or its complement when cleared. */
+uint32_t mmr_pad_multitap_flag_set(const MmrGuest* g, uint32_t port, uint32_t on)
+{
+    uint32_t bit = 1u << (sext16(port) & 31u), v = g->read_byte(0x800765CAu);
+    if ((on & 0xFFu) != 0u) {
+        g->write_byte(0x800765CAu, (uint8_t)(v | bit));
+        return bit;
+    }
+    g->write_byte(0x800765CAu, (uint8_t)(v & ~bit));
+    return ~bit;
+}
+
+/* EXE 0x8002E920 PadPortSlotByte(i): the byte 0x800657EC + (the byte 0x80076488 + i). */
+uint32_t mmr_pad_port_slot_byte(const MmrGuest* g, uint32_t i)
+{
+    return g->read_byte(0x800657ECu + g->read_byte(0x80076488u + i));
+}
+
+/* EXE 0x80048864 BackgroundSet(on, r, g, b): the two background records at 0x8007924C (+0x2100 / +0x4C are `on == 1`); the colour
+ * bytes r g b at +0x4C + 0x34 + 25.. and 0x8007B334 + 25..; bytes +0x30 = b, +0x31 = 128; the word +0x2C = (word & ~0x200) | ((on & 1)
+ * << 9), then bytes +0x2E = r, +0x2F = g. v0 = that word. */
+uint32_t mmr_background_set(const MmrGuest* g, uint32_t on, uint32_t r, uint32_t gr, uint32_t b)
+{
+    const uint32_t t = 0x8007924Cu;
+    uint32_t flag = (on & 0xFFu) == 1u ? 1u : 0u, w;
+    g->write_byte(t + 0x2100u, (uint8_t)flag);
+    g->write_byte(t + 0x4Cu, (uint8_t)flag);
+    g->write_byte(t + 52u + 25u, (uint8_t)r);
+    g->write_byte(t + 52u + 26u, (uint8_t)gr);
+    g->write_byte(t + 52u + 27u, (uint8_t)b);
+    g->write_byte(t + 8424u + 25u, (uint8_t)r);
+    g->write_byte(t + 8424u + 26u, (uint8_t)gr);
+    g->write_byte(t + 8424u + 27u, (uint8_t)b);
+    g->write_byte(t + 49u, 128u);
+    w = g->read_word(t + 44u);
+    g->write_byte(t + 48u, (uint8_t)b);
+    w = (w & 0xFFFFFDFFu) | ((on & 1u) << 9);
+    g->write_word(t + 44u, w);
+    g->write_byte(t + 46u, (uint8_t)r);
+    g->write_byte(t + 47u, (uint8_t)gr);
+    return w;
+}
+
+/* EXE 0x8004296C ProgressGet and 0x80042B0C ProgressAnyCharacter: the 2-bit progress flags kept per profile in the state block (0x80065A0C +
+ * 1080 profile + 144 mode + 12 character, words +0x3C4 / +0x3C8 / +0x3CC for the circuits 0..15 / 16..31 / 32+, two bits per circuit). */
+#define MMR_PROGRESS_BASE 0x80065A0Cu
+
+static uint32_t progress_flags(const MmrGuest* g, uint32_t addr, uint32_t circuit)
+{
+    if ((int32_t)circuit < 16)
+        return (g->read_word(addr + 0x3C4u) >> ((circuit << 1) & 31u)) & 3u;
+    if ((int32_t)circuit < 32)
+        return (g->read_word(addr + 0x3C8u) >> (((circuit - 16u) << 1) & 31u)) & 3u;
+    return (g->read_word(addr + 0x3CCu) >> (((circuit - 32u) << 1) & 31u)) & 3u;
+}
+
+/* EXE 0x8004296C ProgressGet(circuit, profile, player, mode) (all s16): the flags of the circuit for the character of the player
+ * (word +0x24 of the 48-byte player record at 0x80065A0C). */
+uint32_t mmr_progress_get(const MmrGuest* g, uint32_t circuit, uint32_t profile, uint32_t player, uint32_t mode)
+{
+    uint32_t chr = g->read_word(MMR_PROGRESS_BASE + sext16(player) * 48u + 0x24u);
+    return progress_flags(g, MMR_PROGRESS_BASE + chr * 12u + sext16(mode) * 144u + sext16(profile) * 1080u, sext16(circuit));
+}
+
+/* EXE 0x80042B0C ProgressAnyCharacter(circuit, profile, mode): the OR of the flags of the 12 characters. */
+uint32_t mmr_progress_any_character(const MmrGuest* g, uint32_t circuit, uint32_t profile, uint32_t mode)
+{
+    uint32_t i, acc = 0u;
+    for (i = 0u; i < 12u; ++i)
+        acc |= progress_flags(g, MMR_PROGRESS_BASE + i * 12u + sext16(mode) * 144u + sext16(profile) * 1080u, sext16(circuit));
+    return acc;
+}
+
+/* EXE 0x8002A4B0 MarkerForDistance(d): the marker table (pointer word 0x80065570, 20-byte records, count byte 0x80065574): null:
+ * 0; else the last record whose key (word +12, low 24 bits) is not above d, looking at records 1 .. count - 2 only (record 0 when
+ * none). The original's error call after 10000 turns cannot be reached (at most 253). */
+uint32_t mmr_marker_for_distance(const MmrGuest* g, uint32_t d)
+{
+    uint32_t table = g->read_word(0x80065570u), best, n, i;
+    if (table == 0u)
+        return 0u;
+    best = table;
+    n = (uint32_t)g->read_byte(0x80065574u) - 1u;
+    for (i = 1u; (int32_t)i < (int32_t)n; ++i) {
+        uint32_t rec = best + 20u;
+        if (d < (g->read_word(rec + 12u) & 0x00FFFFFFu))
+            return best;
+        best = rec;
+    }
+    return best;
+}
+
+/* EXE 0x8002A864 ObjectTypeOfModule(kind, from): the first i from `from` (signed, up to 67) whose signed byte at 0x800655A8 + i
+ * equals kind, else 68. Only reads memory; declines when the walk has gone on for the limit of 4000 turns without a match (the
+ * original would run through up to two billion bytes). */
+int mmr_object_type_of_module(const MmrGuest* g, uint32_t kind, uint32_t from, uint32_t* v0)
+{
+    uint32_t i, turns = 0u;
+    for (i = from; (int32_t)i < 68; ++i) {
+        if (sext8(g->read_byte(0x800655A8u + i)) == kind) {
+            *v0 = i;
+            return 1;
+        }
+        if (++turns >= MMR_B15_TYPE_WALK_MAX && (int32_t)(i + 1u) < 68)
+            return 0;
+    }
+    *v0 = 68u;
+    return 1;
+}
+
+/* EXE 0x80039A28 CharEntry28Ptr(out, i): the word 0x8006828C null: nothing is stored, v0 = i << 3; else out = table + 28 i = v0. */
+uint32_t mmr_char_entry28_ptr(const MmrGuest* g, uint32_t out, uint32_t i)
+{
+    uint32_t t = g->read_word(0x8006828Cu);
+    if (t == 0u)
+        return i << 3;
+    t += i * 28u;
+    g->write_word(out, t);
+    return t;
+}
+
+/* EXE 0x80039510 CharEntryTableAt(racer, i): the entry table pointer (word +0x234 of the model record 0x80076664 + 616 byte
+ * racer+0x334) + 28 i; 0 when the table is null. */
+uint32_t mmr_char_entry_table_at(const MmrGuest* g, uint32_t racer, uint32_t i)
+{
+    uint32_t t = g->read_word((uint32_t)g->read_byte(racer + 0x334u) * 616u + 0x80076664u + 0x234u);
+    return t == 0u ? 0u : t + i * 28u;
+}
+
+/* EXE 0x800252AC MessageChannelsInit(): the 15 channel records at 0x80064FB0 (count word at +8 of the record, list head +4): every
+ * list head = 0; the message id table (bytes at 0x80074FEC) gets the channel number for the ids from the highest count seen so far
+ * up to this channel's count. v0 = 0. Declines (before any store) a count above the limit (the original would write that many
+ * bytes). */
+int mmr_message_channels_init(const MmrGuest* g, uint32_t* v0)
+{
+    uint32_t c, id = 0u;
+    int32_t most = 0;
+    for (c = 0u; c < 15u; ++c)
+        if ((int32_t)g->read_word(0x80064FB8u + 8u * c) > most)
+            most = (int32_t)g->read_word(0x80064FB8u + 8u * c);
+    if (most > MMR_B15_CHAN_MAX)
+        return 0;
+    for (c = 0u; c < 15u; ++c) {
+        g->write_word(0x80064FB4u + 8u * c, 0u);
+        if ((int32_t)id < (int32_t)g->read_word(0x80064FB8u + 8u * c)) {
+            do {
+                g->write_byte(0x80074FECu + id, (uint8_t)c);
+                ++id;
+            } while ((int32_t)id < (int32_t)g->read_word(0x80064FB8u + 8u * c));
+        }
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* GAME.BIN 0x800A2D7C EliminationCounterReset(): byte 0x800BDF34 = 0; v0 = 0x800C0000. */
+uint32_t mmr_elimination_counter_reset(const MmrGuest* g)
+{
+    g->write_byte(0x800BDF34u, 0u);
+    return 0x800C0000u;
+}
+
+/* EXE 0x80033294 HitAreaEnd(area): word +0 = (word | 0x400) & ~0x200; v0 = that word. */
+uint32_t mmr_hit_area_end(const MmrGuest* g, uint32_t area)
+{
+    uint32_t w = (g->read_word(area) | 0x400u) & 0xFFFFFDFFu;
+    g->write_word(area, w);
+    return w;
+}
+
+/* EXE 0x80033C54 AiHopJumpSpeed(): v0 = -2560 (a constant). */
+uint32_t mmr_ai_hop_jump_speed(void)
+{
+    return 0xFFFFF600u;
+}
+
+/* EXE 0x80024654 ModelKeyBlendAt(model, t): ModelKeyBlend(model + word +44, t); declines like it. */
+int mmr_model_key_blend_at(const MmrGuest* g, uint32_t model, uint32_t t, uint32_t* v0)
+{
+    return mmr_model_key_blend(g, model + g->read_word(model + 44u), t, v0);
+}
+
+/* EXE 0x8002848C PathYawGet(state, out, ang): PathEval(state, out, frame words sp - 32), then (when ang is not null) halves ang +0 /
+ * +2 = 0 and ang +4 = Atan2(frame word 0, frame word 1) + 2048; v0 = the half +36 of the segment (word[state] >> 12 arithmetic) of
+ * the table [state + 12] + 36 * segment. Declines like PathEval and Atan2 (stores undone). */
+int mmr_path_yaw_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t ang, uint32_t* v0)
+{
+    uint32_t tmp = sp - 48u + 16u, r, a, seg;
+    if (!mmr_path_eval(g, state, out, tmp, &r))
+        return 0;
+    if (ang != 0u) {
+        b13_st(g, ang, 2u, 0u);
+        b13_st(g, ang + 2u, 2u, 0u);
+        if (!mmr_atan2(g, g->read_word(tmp), g->read_word(tmp + 4u), &a)) {
+            b13_undo(g);
+            return 0;
+        }
+        b13_st(g, ang + 4u, 2u, a + 2048u);
+    }
+    seg = (uint32_t)((int32_t)g->read_word(state) >> 12);
+    *v0 = g->read_half(g->read_word(state + 12u) + seg * 36u + 36u);
+    return 1;
+}
+
+/* The HUD functions call SpriteDraw2D (and SpritePacketBuild) several times; a call that declines after earlier ones built their packets
+ * must leave no trace. The nested C functions write through a copy of the guest whose writers log (and then store) every write, so
+ * b13_undo puts everything back. The log holds 3300 stores; the functions below make at most about 60 per call of their callees and are
+ * bounded (8 and 93 calls). */
+static const MmrGuest* g_b15_base;
+static MmrGuest g_b15_logged;
+
+static void b15_log_word(uint32_t a, uint32_t v)
+{
+    b13_st(g_b15_base, a, 4u, v);
+}
+
+static void b15_log_half(uint32_t a, uint16_t v)
+{
+    b13_st(g_b15_base, a, 2u, v);
+}
+
+static void b15_log_byte(uint32_t a, uint8_t v)
+{
+    b13_st(g_b15_base, a, 1u, v);
+}
+
+static const MmrGuest* b15_logging_guest(const MmrGuest* g)
+{
+    b13_log_reset();
+    g_b15_base = g;
+    g_b15_logged = *g;
+    g_b15_logged.write_word = b15_log_word;
+    g_b15_logged.write_half = b15_log_half;
+    g_b15_logged.write_byte = b15_log_byte;
+    return &g_b15_logged;
+}
+
+#define MMR_HUD_SHEETS  0x800BDE60u      /* word: the base of the HUD sprite descriptors (28 bytes each) */
+
+/* One SpriteDraw2D call of the HUD functions: the stack word `ot` (frame sp + 16) is 0. False = declined. */
+static int hud_sprite(const MmrGuest* lg, uint32_t sp, uint32_t desc, uint32_t x, uint32_t y, uint32_t colour)
+{
+    uint32_t v;
+    lg->write_word(sp + 16u, 0u);
+    return mmr_sprite_draw_2d(lg, sp, desc, x, y, colour, &v);
+}
+
+/* GAME.BIN 0x8009AAA8 HudSpriteShadow(x, y, desc): SpriteDraw2D(desc, x, y, colour 0x800BDD88) and again at (x + 1, y + 1) with the
+ * colour 0x800BDD8C; v0 = y + the s16 +10 of the descriptor + 1. `sp` is the caller's. Declines like SpriteDraw2D (stores undone). */
+int mmr_hud_sprite_shadow(const MmrGuest* g, uint32_t sp, uint32_t x, uint32_t y, uint32_t desc, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t hsp = sp - 40u;
+    if (!hud_sprite(lg, hsp, desc, x, y, 0x800BDD88u) || !hud_sprite(lg, hsp, desc, x + 1u, y + 1u, 0x800BDD8Cu)) {
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = y + sext16(g->read_half(desc + 10u)) + 1u;
+    return 1;
+}
+
+/* GAME.BIN 0x80098E64 HudRacerPanel(racer, x, y, flag): the panel of a racer: up to nine SpriteDraw2D calls (portrait, the item badge and
+ * plate or the character plate, the label, the charge dots) picked by the race mode word 0x80065A10, the racer's item word +0x2A0 and
+ * the flag byte; every word the original keeps in its frame is a local here, the sheet pointer word 0x800BDE60 is read where the
+ * original reads it. v0 = y. Declines like SpriteDraw2D (stores undone). */
+int mmr_hud_racer_panel(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t x, uint32_t y, uint32_t flag, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t hsp = sp - 88u, mode = g->read_word(0x80065A10u), t0 = 0u, w, s5 = 0u, flag8 = flag & 0xFFu, small, s1, s2, s7, a1, a2, t36, t40;
+    uint32_t desc28, desc32, fp, i, half;
+    if (((mode >> 6) & 7u) == 0u)
+        t0 = ((mode >> 9) & 0xFu) < 3u ? 0u : 1u;
+    w = g->read_word(racer + 0x2A0u);
+    if (((w >> 21) & 7u) != 0u)
+        s5 = ((w >> 19) & 1u) ^ 1u;
+    small = ((w >> 11) & 3u) == 0u ? 1u : 0u;
+    a2 = g->read_byte(racer + 0x334u);
+    if (flag8 != 0u) {
+        s1 = 22u;
+        s2 = 11u;
+        t36 = 0u;
+        t40 = 29u;
+        a1 = sext8(g->read_byte(0x800BDDC0u + a2)) + 6u;
+    } else {
+        s1 = 27u;
+        s2 = 0xFFFFFFE2u;
+        t36 = 0xFFFFFFDFu;
+        t40 = 0xFFFFFFBEu;
+        a1 = sext8(g->read_byte(0x800BDDCCu + a2)) - 68u;
+    }
+    if (s5 != 0u) {
+        desc28 = g->read_word(MMR_HUD_SHEETS) + s1 * 28u + (small != 0u ? 28u : 56u);
+        desc32 = 0x80068B04u;
+        fp = g->read_word(racer + 0x2A0u) & 0xFu;
+        s7 = flag8 != 0u ? 25u : 0xFFFFFFBCu;
+    } else {
+        desc32 = 0x800BDDB8u;
+        desc28 = g->read_word(MMR_HUD_SHEETS) + s1 * 28u;
+        fp = g->read_word(racer + 0x2A0u) & 0xFu;
+        s7 = flag8 != 0u ? 22u : 0xFFFFFFBCu;
+    }
+    if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + a2 * 28u + 1316u, x + a1, y + (t0 != 0u ? 3u : 15u), 0x80068B04u))
+        goto fail;
+    if (s5 != 0u && small != 0u) {
+        w = g->read_word(racer + 0x2A0u);
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + ((w >> 8) & 7u) * 28u + 448u, x + s2 + 2u, y + 9u, 0x800BDDBCu))
+            goto fail;
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + s1 * 28u + 84u, x + t36, y, 0x80068B04u))
+            goto fail;
+    } else {
+        half = g->read_byte(0x80065A0Cu + (uint32_t)g->read_half(racer + 0x336u) * 48u + 0x50u);
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + ((half + 5u) >> 1) * 28u + 336u, x + s2, y + 9u, 0x800BDDB8u))
+            goto fail;
+    }
+    if (s5 != 0u && small == 0u) {
+        w = g->read_word(racer + 0x2A0u);
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + ((w >> 8) & 7u) * 28u + 448u, x + s2 + 2u, y + 18u, 0x800BDDBCu))
+            goto fail;
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + s1 * 28u + 112u, x + t36 + (flag8 != 0u ? 3u : 0u), y + 17u, 0x80068B04u))
+            goto fail;
+    } else {
+        half = g->read_byte(0x80065A0Cu + (uint32_t)g->read_half(racer + 0x336u) * 48u + 0x50u);
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + ((half + 4u) >> 1) * 28u + 336u, x + s2, y + 18u, 0x800BDDB8u))
+            goto fail;
+    }
+    if (!hud_sprite(lg, hsp, desc28, x + s7, y + 17u, desc32))
+        goto fail;
+    for (i = 0u; (int32_t)i < (int32_t)fp; ++i)
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + 896u, x + t40 + 7u * i, y + 28u, 0x80068B04u))
+            goto fail;
+    *v0 = y;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* GAME.BIN 0x80098878 HudScoreIcons(pos, sprite, iconA, iconB; rect, from, to on the stack): a row of icons at the s16 pair `pos`
+ * (x, y): from the state word 0x80065A14 bits 25-29 icons are drawn, each one SpriteDraw2D of `sprite` at (x - 1, y - 2) and, when the
+ * icon descriptor is not null, a SpritePacketBuild of it with the rectangle `rect`; icons below min(from, to) use iconA, those from
+ * max(from, to) up iconB, those between blink between the two every 250 ms of ClockNow(1). x advances by the rectangle's half +4 + 2
+ * per icon. When the rectangle is the record 0x800BDD5C two backdrop sprites are drawn first. The two descriptors are also stored in
+ * the caller's argument home words (sp + 8 / + 12). v0 = 0 for no icons, else (icons drawn < min). `rect`, `from`, `to` are the stack arguments
+ * (the caller's sp + 16 / + 20 / + 24). Declines like its callees (stores undone). `csp` is the caller's sp. */
+int mmr_hud_score_icons(const MmrGuest* g, uint32_t csp, uint32_t pos, uint32_t sprite, uint32_t icon_a, uint32_t icon_b, uint32_t rect,
+                        uint32_t from, uint32_t to, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t hsp = csp - 64u;
+    uint32_t step, hi = from, lo = from, n, i, icon, clk, q, r, v;
+    if ((int32_t)from < (int32_t)to)
+        hi = to;
+    if ((int32_t)to < (int32_t)from)
+        lo = to;
+    lg->write_word(csp + 8u, icon_a);
+    lg->write_word(csp + 12u, icon_b);
+    step = sext16(g->read_half(rect + 4u)) + 2u;                     /* read after the two home stores, as the original does */
+    if (rect == 0x800BDD5Cu) {
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + 1288u, sext16(g->read_half(pos)) - 1u, sext16(g->read_half(pos + 2u)) + 4u, 0x800BDD7Cu))
+            goto fail;
+        if (!hud_sprite(lg, hsp, g->read_word(MMR_HUD_SHEETS) + 1288u, sext16(g->read_half(pos)) + 104u, sext16(g->read_half(pos + 2u)) + 4u, 0x800BDD7Cu))
+            goto fail;
+    }
+    v = g->read_half(pos) + 1u;
+    r = g->read_half(pos + 2u) + 2u;
+    lg->write_half(pos, (uint16_t)v);
+    lg->write_half(pos + 2u, (uint16_t)r);
+    n = (g->read_word(0x80065A14u) >> 25) & 0x1Fu;
+    if (n == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    i = 0u;
+    for (;;) {
+        if ((int32_t)i < (int32_t)lo) {
+            icon = g->read_word(csp + 8u);
+        } else if ((int32_t)i < (int32_t)hi) {
+            (void)mmr_clock_now(g, 1u, &clk);
+            q = (uint32_t)(((int64_t)(int32_t)clk * (int64_t)0x10624DD3) >> 32);
+            q = (uint32_t)((int32_t)q >> 5) - (uint32_t)((int32_t)clk >> 31);
+            r = clk - q * 500u;
+            icon = (int32_t)r < 250 ? g->read_word(csp + 8u) : g->read_word(csp + 12u);
+        } else {
+            icon = g->read_word(csp + 12u);
+        }
+        if (!hud_sprite(lg, hsp, sprite, sext16(g->read_half(pos)) - 1u, sext16(g->read_half(pos + 2u)) - 2u, 0x800BDD7Cu))
+            goto fail;
+        if (icon != 0u) {
+            lg->write_word(hsp + 16u, 0u);
+            if (!mmr_sprite_packet_build(lg, icon, rect, pos, 0x80068B04u, 0u, &v))
+                goto fail;
+        }
+        lg->write_half(pos, (uint16_t)(g->read_half(pos) + step));
+        ++i;
+        n = (g->read_word(0x80065A14u) >> 25) & 0x1Fu;
+        if (!((int32_t)i < (int32_t)n))
+            break;
+    }
+    *v0 = (int32_t)i < (int32_t)lo ? 1u : 0u;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+#define MMR_RTPT_SF1   0x0280030u        /* RTPT, sf 1, lm 0 */
+#define MMR_SPRITE_ROOM 0x80079254u      /* word: the ordering table size (+8 of the record 0x8007924C), compared with the write pointer */
+#define MMR_OT_BIAS     0x80064C54u      /* three u16: the ordering table slot rule of SpriteDraw3D (base, mask, add), as in Sprite3D */
+
+/* The tail of SpriteDraw3D (0x8001B5B8): the ordering table slot is ((depth >> 5) + a2s + u16 0x80064C58) & u16 0x80064C56 + u16
+ * 0x80064C54 (every add checked), the slot goes to the frame word sp_c + 16, the sprite descriptor is the word [desc] and
+ * SpriteQuadBuild(descriptor, 0, points = sp_c + 20, colour, slot) builds the quad. False = declined. */
+static int sprite_draw3d_tail(const MmrGuest* lg, uint32_t sp_b, uint32_t desc, uint32_t colour, uint32_t a2s, uint32_t depth, uint32_t* v0)
+{
+    uint32_t sp_c, at, t0 = lg->read_half(MMR_OT_BIAS), t1 = lg->read_half(MMR_OT_BIAS + 2u), t2 = lg->read_half(MMR_OT_BIAS + 4u), d;
+    if (add_overflows(sp_b, 0xFFFFFFECu))
+        return 0;
+    sp_c = sp_b - 20u;
+    at = (uint32_t)((int32_t)depth >> 5);
+    if (add_overflows(at, a2s))
+        return 0;
+    at += a2s;
+    if (add_overflows(at, t2))
+        return 0;
+    at += t2;
+    at &= t1;
+    if (add_overflows(at, t0))
+        return 0;
+    at += t0;
+    lg->write_word(sp_c + 16u, at);
+    d = lg->read_word(desc);
+    if (add_overflows(sp_c, 20u))
+        return 0;
+    return mmr_sprite_quad_build(lg, d, 0u, sp_c + 20u, colour, at, v0);
+}
+
+/* The billboard paths of SpriteDraw3D (0x8001B358): the point (the words desc+4 / +8 / +12 as x y z) goes through RTPS with DQB = 0 and
+ * DQA = word desc+24; a depth (MAC3) of 0 or less leaves (v0 = MAC0); else the square of half-size (MAC0 >> 16) turned by the half desc+18
+ * (the sine table 0x80017CC0, scaled by the two words 0x80064C5C / 0x80064C60) is stored as four (x, y) point pairs in the frame words
+ * sp_b + 0 .. 15, and the tail runs with the depth. Returns 0 declined, 1 = *v0 set. */
+static int sprite_draw3d_billboard(const MmrGuest* lg, uint32_t sp1, uint32_t desc, uint32_t colour, uint32_t a2s, uint32_t* v0)
+{
+    uint32_t t0 = lg->read_word(desc + 4u), t1 = lg->read_word(desc + 8u), t2 = lg->read_word(desc + 12u), t3 = lg->read_word(desc + 24u);
+    uint32_t t4, t5, t6, t7, t8, t9, a3, mac0, v1, sp_b, at, sine = MMR_SIN_TABLE, ix;
+    lg->gte_mtc2(0u, (t0 & 0xFFFFu) | (t1 << 16));
+    lg->gte_mtc2(1u, t2);
+    lg->gte_ctc2(28u, 0u);
+    lg->gte_ctc2(27u, t3);
+    lg->gte_cop2(MMR_RTPS_SF1);
+    t8 = lg->read_word(0x80064C5Cu);
+    t9 = lg->read_word(0x80064C60u);
+    a3 = lg->gte_mfc2(27u);
+    mac0 = lg->gte_mfc2(24u);
+    v1 = lg->gte_mfc2(14u);
+    if ((int32_t)a3 <= 0) {
+        *v0 = mac0;
+        return 1;
+    }
+    ix = (sext16(lg->read_half(desc + 18u)) << 1) & 0x1FFEu;
+    t6 = sext16(lg->read_half(sine + ix));
+    ix = (ix + 0x800u) & 0x1FFEu;
+    t7 = sext16(lg->read_half(sine + ix));
+    mac0 = (uint32_t)((int32_t)mac0 >> 16);
+    t6 = sra12(mul_lo(mac0, t6));
+    t7 = sra12(mul_lo(mac0, t7));
+    t5 = (uint32_t)((int32_t)v1 >> 16);
+    t4 = sext16(v1);
+    t0 = sra12(mul_lo(t6, t8));
+    if (add_overflows(sp1, 0xFFFFFFF0u))
+        return 0;
+    sp_b = sp1 - 16u;
+    t1 = sra12(mul_lo(t6, t9));
+    if (add_overflows(t4, t0))
+        return 0;
+    lg->write_half(sp_b + 4u, (uint16_t)(t4 + t0));
+    if (sub_overflows(t4, t0))
+        return 0;
+    lg->write_half(sp_b + 8u, (uint16_t)(t4 - t0));
+    t2 = sra12(mul_lo(t7, t8));
+    if (sub_overflows(t5, t1))
+        return 0;
+    lg->write_half(sp_b + 2u, (uint16_t)(t5 - t1));
+    if (add_overflows(t5, t1))
+        return 0;
+    lg->write_half(sp_b + 14u, (uint16_t)(t5 + t1));
+    t3 = sra12(mul_lo(t7, t9));
+    if (sub_overflows(t4, t2))
+        return 0;
+    lg->write_half(sp_b, (uint16_t)(t4 - t2));
+    if (add_overflows(t4, t2))
+        return 0;
+    lg->write_half(sp_b + 12u, (uint16_t)(t4 + t2));
+    if (sub_overflows(t5, t3))
+        return 0;
+    lg->write_half(sp_b + 6u, (uint16_t)(t5 - t3));
+    if (add_overflows(t5, t3))
+        return 0;
+    at = t5 + t3;
+    lg->write_half(sp_b + 10u, (uint16_t)at);
+    return sprite_draw3d_tail(lg, sp_b, desc, colour, a2s, a3, v0);
+}
+
+/* The two RTPT paths (0x8001B52C): the point (t0 t1 t2) and the half-size (word desc+24) give the three vertices (x - r, y, z - r), (x - r,
+ * y, z + r), (x + r, y, z - r) through RTPT, then (x + r, y, z + r) through RTPS; the four SXY words go to the frame words sp_b + 0 .. 12 and
+ * the depth is the sum of the SZ1 .. SZ3 of the RTPT and the SZ2 after the RTPS, divided by 4. Every add / sub is checked. */
+static int sprite_draw3d_rtpt(const MmrGuest* lg, uint32_t sp1, uint32_t desc, uint32_t colour, uint32_t a2s, uint32_t t0, uint32_t t1,
+                              uint32_t t2, uint32_t* v0)
+{
+    uint32_t t3 = lg->read_word(desc + 24u), t4, t5, t6, t7, at, a3, sp_b, s1, s2, s3;
+    t1 <<= 16;
+    if (sub_overflows(t0, t3))
+        return 0;
+    t4 = (t0 - t3) & 0xFFFFu;
+    if (add_overflows(t0, t3))
+        return 0;
+    t5 = (t0 + t3) & 0xFFFFu;
+    if (sub_overflows(t2, t3))
+        return 0;
+    t6 = t2 - t3;
+    if (add_overflows(t2, t3))
+        return 0;
+    t7 = t2 + t3;
+    at = t4 | t1;
+    lg->gte_mtc2(0u, at);
+    lg->gte_mtc2(1u, t6);
+    lg->gte_mtc2(2u, at);
+    lg->gte_mtc2(3u, t7);
+    at = t5 | t1;
+    lg->gte_mtc2(4u, at);
+    lg->gte_mtc2(5u, t6);
+    lg->gte_cop2(MMR_RTPT_SF1);
+    if (add_overflows(sp1, 0xFFFFFFF0u))
+        return 0;
+    sp_b = sp1 - 16u;
+    lg->gte_mtc2(0u, at);
+    lg->gte_mtc2(1u, t7);
+    lg->write_word(sp_b, lg->gte_mfc2(12u));
+    lg->write_word(sp_b + 4u, lg->gte_mfc2(13u));
+    lg->write_word(sp_b + 8u, lg->gte_mfc2(14u));
+    s1 = lg->gte_mfc2(17u);
+    s2 = lg->gte_mfc2(18u);
+    s3 = lg->gte_mfc2(19u);
+    lg->gte_cop2(MMR_RTPS_SF1);
+    if (add_overflows(s1, s2))
+        return 0;
+    a3 = s1 + s2;
+    if (add_overflows(a3, s3))
+        return 0;
+    a3 += s3;
+    at = lg->gte_mfc2(18u);
+    lg->write_word(sp_b + 12u, lg->gte_mfc2(14u));
+    if (add_overflows(a3, at))
+        return 0;
+    a3 += at;
+    a3 = (uint32_t)((int32_t)a3 >> 2);
+    return sprite_draw3d_tail(lg, sp_b, desc, colour, a2s, a3, v0);
+}
+
+/* EXE 0x8001B2B4 SpriteDraw3D(desc, colour, layer, matrix): a 3D sprite (billboard or flat quad) into the ordering table. `desc`: word +0 =
+ * the sprite descriptor, words +4 / +8 / +12 = the position, halves +16 / +18 / +20 = the rotation, half +22 = the flags (low byte: a
+ * billboard, one point projected with RTPS; with the high byte clear the camera matrix is set first, from `matrix` times the world matrix
+ * 0x800702A0, or from 0x800702A0 alone when `matrix` is 0), word +24 = the size. With no low byte flag the sprite is a quad of four
+ * points through RTPT / RTPS: the high byte set uses the current GTE matrix at the position, none builds the rotation matrix (RotMatrixYXZ,
+ * times `matrix` when not 0, times 0x800702A0) with the position as its translation, sets it as the camera matrix and projects around the
+ * origin. The ordering table slot is built from the average depth and 2 * `layer`. Nothing is built when the write pointer is within 40 bytes
+ * of the table size word 0x80079254 (v0 untouched: returns 2). The frame words below the caller's `sp` (the saved a0 / a1 / a2 / a3, the
+ * point pairs, the slot word) are written as the original writes them. v0 = SpriteQuadBuild's, or MAC0 when the depth is 0 or less
+ * (billboards). Declines (everything undone: memory, GTE words and completion time) while PGXP is on, on any add / sub / addi of the original
+ * that would trap, and where a callee declines (FixMul 6021 in RotMatrixYXZ, an overflow in SpriteQuadBuild). Returns 0 declined, 1 = *v0 set,
+ * 2 = v0 left alone. */
+int mmr_sprite_draw3d(const MmrGuest* g, uint32_t sp0, uint32_t desc, uint32_t colour, uint32_t layer, uint32_t matrix, uint32_t* v0)
+{
+    uint32_t t0, t1, t2, flags, a2s = layer << 1, sp1, sp2, a3 = matrix, tmp, r;
+    const MmrGuest* lg;
+    int ok;
+    if (add_overflows(sp0, 0xFFFFFFFCu))
+        return 0;
+    sp1 = sp0 - 4u;
+    t0 = g->read_word(MMR_SPRITE_ROOM);
+    t1 = g->read_word(MMR_PRIM_PTR);
+    if (add_overflows(t0, 0xFFFFFFD8u))
+        return 0;
+    t0 -= 40u;
+    if (sub_overflows(t0, t1))
+        return 0;
+    t0 -= t1;
+    if ((int32_t)t0 <= 0)
+        return 2;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    gte_mark(g);
+    flags = lg->read_half(desc + 22u);
+    lg->write_word(sp1 - 16u, desc);
+    if ((flags & 0xFFu) != 0u) {
+        lg->write_word(sp1 - 12u, colour);
+        if ((flags & 0xFF00u) == 0u) {
+            lg->write_word(sp1 - 8u, a2s);
+            if (a3 == 0u) {
+                if (add_overflows(sp1, 0xFFFFFFF0u))
+                    goto fail;
+                ok = camera_matrix_set_run(lg, sp1 - 16u, 0u, &r);
+            } else {
+                lg->write_word(sp1 - 4u, a3);
+                if (add_overflows(sp1, 0xFFFFFFD0u))
+                    goto fail;
+                sp2 = sp1 - 48u;
+                ok = mmr_matrix_mul(lg, sp2, a3, MMR_CAMERA_DEFAULT_MATRIX, &r) && camera_matrix_set_run(lg, sp2, sp2, &r);
+            }
+            if (!ok)
+                goto fail;
+            desc = lg->read_word(sp1 - 16u);
+            colour = lg->read_word(sp1 - 12u);
+            a2s = lg->read_word(sp1 - 8u);
+        }
+        ok = sprite_draw3d_billboard(lg, sp1, desc, colour, a2s, v0);
+    } else {
+        lg->write_word(sp1 - 12u, colour);
+        if ((flags & 0xFF00u) != 0u) {
+            t0 = lg->read_word(desc + 4u);
+            t1 = lg->read_word(desc + 8u);
+            t2 = lg->read_word(desc + 12u);
+        } else {
+            lg->write_word(sp1 - 8u, a2s);
+            lg->write_word(sp1 - 4u, a3);
+            if (add_overflows(sp1, 0xFFFFFFD0u))
+                goto fail;
+            sp2 = sp1 - 48u;
+            t0 = lg->read_word(desc + 4u);
+            t1 = lg->read_word(desc + 8u);
+            t2 = lg->read_word(desc + 12u);
+            lg->write_word(sp2 + 20u, t0);
+            lg->write_word(sp2 + 24u, t1);
+            lg->write_word(sp2 + 28u, t2);
+            if (!mmr_rot_matrix_yxz(lg, sp2, sext16(lg->read_half(desc + 16u)), sext16(lg->read_half(desc + 18u)), sext16(lg->read_half(desc + 20u)), &r))
+                goto fail;
+            tmp = lg->read_word(sp2 + 44u);
+            if (tmp != 0u && !mmr_matrix_mul(lg, sp2, sp2, tmp, &r))
+                goto fail;
+            if (!mmr_matrix_mul(lg, sp2, sp2, MMR_CAMERA_DEFAULT_MATRIX, &r) || !camera_matrix_set_run(lg, sp2, sp2, &r))
+                goto fail;
+            desc = lg->read_word(sp1 - 16u);
+            colour = lg->read_word(sp1 - 12u);
+            a2s = lg->read_word(sp1 - 8u);
+            t0 = t1 = t2 = 0u;
+        }
+        ok = sprite_draw3d_rtpt(lg, sp1, desc, colour, a2s, t0, t1, t2, v0);
+    }
+    if (!ok)
+        goto fail;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+#define MMR_PROJ_RECORD  0x80076140u     /* the cull frustum record ProjectionSetup builds (SphereVisible reads it) */
+#define MMR_PROJ_TABLE   0x800650A0u     /* 4 pairs of signed bytes: the corner signs of the frustum */
+#define MMR_PROJ_FOV     0x80065098u     /* word: the field of view constant (its low half goes to +2 of the record) */
+#define MMR_PROJ_SCALE   0x80064C5Cu     /* three words: the scale vector (also CameraMatrixSet's) */
+
+/* Half of the signed half at addr, rounded towards zero (the original's `(h + (h >> 31)) >> 1` of the sign-extended half). */
+static uint32_t half_over2(const MmrGuest* g, uint32_t addr)
+{
+    return (uint32_t)((int32_t)sext16(g->read_half(addr)) / 2);
+}
+
+/* |FixMul(a, b)| as ProjectionSetup computes it (the product twice, once to test its sign); false = the first argument is 6021 (decline). */
+static int abs_fixmul(uint32_t a, uint32_t b, uint32_t* out)
+{
+    uint32_t r;
+    if (!fixmul_ok(a))
+        return 0;
+    r = fixmul(a, b);
+    *out = (int32_t)r < 0 ? 0u - r : r;
+    return 1;
+}
+
+/* One entry of the angle table of the frustum record: sine (u16 half) and cosine halves of s3 + the Atan2 of the two scaled sizes,
+ * then the tangent and FixMul(fov, tangent). `rec` = the offset of the three words / two halves in the record. */
+static int proj_angle(const MmrGuest* lg, uint32_t s3, uint32_t x, uint32_t z, uint32_t rec_sin, uint32_t rec_tan, uint32_t rec_prod)
+{
+    uint32_t a, ang, tan, fov, prod;
+    if (!mmr_atan2(lg, x, z, &a))
+        return 0;
+    ang = s3 + a;
+    lg->write_half(rec_sin, lg->read_half(MMR_SIN_TABLE + ((ang & 0xFFFu) << 1)));
+    lg->write_half(rec_sin + 2u, lg->read_half(MMR_SIN_TABLE + (((sext16(ang) + 1024u) & 0xFFFu) << 1)));
+    if (!mmr_fix_tan(lg, sext16(ang), &tan))
+        return 0;
+    lg->write_word(rec_tan, tan);
+    fov = lg->read_word(MMR_PROJ_FOV);
+    if (!fixmul_ok(fov))
+        return 0;
+    prod = fixmul(fov, tan);
+    lg->write_word(rec_prod, prod);
+    return 1;
+}
+
+/* EXE 0x80028790 ProjectionSetup(size, h): GteSetProjection(w / 2, h / 2, H) for the s16 pair `size` (w, h) and the cull frustum record at
+ * 0x80076140: H (half +0), the half 0x80065098 (+2), sine / cosine / tangent / FixMul(fov, tangent) of the two view angles (+4 .. +0xC and
+ * +0x10 .. +0x18, from Atan2 of the scaled half sizes and H, plus 56 for the race modes below 2), the four corner points (+0x24 .. +0x44:
+ * (w / 2 + 2337) * sign, (h / 2 + 2048) * sign, H) and the four far corners (the same with fov * w / 2 / H), all eight divided by the scale
+ * vector with FixDiv. v0 = 0. Declines (stores and GTE undone) while PGXP is on, on a FixMul first argument of 6021, a zero or -1 divisor
+ * of the original's div (H = 0; H = -1 with INT_MIN), and a zero scale-vector word. */
+int mmr_projection_setup(const MmrGuest* g, uint32_t size, uint32_t h, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t s3 = ((g->read_word(0x80065A10u) >> 6) & 7u) < 2u ? 56u : 0u, w2, h2, s0, s1, s2, x, y, z, k, q, v, a3, dx, dy, rec;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    gte_mark(g);
+    if (!mmr_gte_set_projection(lg, half_over2(g, size), half_over2(g, size + 2u), h))
+        goto fail;
+    w2 = half_over2(lg, size);
+    s0 = lg->read_word(MMR_PROJ_SCALE);
+    if (!abs_fixmul(w2, s0, &x))
+        goto fail;
+    h2 = half_over2(lg, size + 2u);
+    s1 = lg->read_word(MMR_PROJ_SCALE + 4u);
+    if (!abs_fixmul(h2, s1, &y))
+        goto fail;
+    s2 = lg->read_word(MMR_PROJ_SCALE + 8u);
+    if (!abs_fixmul(h, s2, &z))
+        goto fail;
+    v = lg->read_half(MMR_PROJ_FOV);
+    lg->write_half(MMR_PROJ_RECORD, (uint16_t)h);
+    lg->write_half(MMR_PROJ_RECORD + 2u, (uint16_t)v);
+    if (!proj_angle(lg, s3, x, z, MMR_PROJ_RECORD + 4u, MMR_PROJ_RECORD + 8u, MMR_PROJ_RECORD + 12u))
+        goto fail;
+    if (!proj_angle(lg, s3, y, z, MMR_PROJ_RECORD + 16u, MMR_PROJ_RECORD + 20u, MMR_PROJ_RECORD + 24u))
+        goto fail;
+    for (k = 0u; k < 4u; ++k) {
+        rec = MMR_PROJ_RECORD + 0x24u + 8u * k;
+        w2 = half_over2(lg, size);
+        dx = sext8(lg->read_byte(MMR_PROJ_TABLE + 2u * k));
+        lg->write_half(rec, (uint16_t)mul_lo(w2 + 2337u, dx));
+        h2 = half_over2(lg, size + 2u);
+        dy = sext8(lg->read_byte(MMR_PROJ_TABLE + 2u * k + 1u));
+        lg->write_half(rec + 4u, (uint16_t)h);
+        lg->write_half(rec + 2u, (uint16_t)mul_lo(h2 + 2048u, dy));
+    }
+    for (k = 0u; k < 4u; ++k) {
+        rec = MMR_PROJ_RECORD + 0x44u + 8u * k;
+        a3 = lg->read_word(MMR_PROJ_FOV);
+        v = lg->read_half(MMR_PROJ_FOV);
+        if (!sdiv_checked(mul_lo(a3, half_over2(lg, size)), h, &q))
+            goto fail;
+        dx = sext8(lg->read_byte(MMR_PROJ_TABLE + 2u * k));
+        lg->write_half(rec, (uint16_t)mul_lo(q + 2337u, dx));
+        if (!sdiv_checked(mul_lo(a3, half_over2(lg, size + 2u)), h, &q))
+            goto fail;
+        dy = sext8(lg->read_byte(MMR_PROJ_TABLE + 2u * k + 1u));
+        lg->write_half(rec + 4u, (uint16_t)v);
+        lg->write_half(rec + 2u, (uint16_t)mul_lo(q + 2048u, dy));
+    }
+    for (k = 0u; k < 8u; ++k) {
+        rec = MMR_PROJ_RECORD + 0x24u + 8u * k;
+        if (!mmr_fix_div(sext16(lg->read_half(rec)), lg->read_word(MMR_PROJ_SCALE), &q))
+            goto fail;
+        lg->write_half(rec, (uint16_t)q);
+        if (!mmr_fix_div(sext16(lg->read_half(rec + 2u)), lg->read_word(MMR_PROJ_SCALE + 4u), &q))
+            goto fail;
+        lg->write_half(rec + 2u, (uint16_t)q);
+        if (!mmr_fix_div(sext16(lg->read_half(rec + 4u)), lg->read_word(MMR_PROJ_SCALE + 8u), &q))
+            goto fail;
+        lg->write_half(rec + 4u, (uint16_t)q);
+    }
+    *v0 = 0u;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(g);
+    return 0;
 }

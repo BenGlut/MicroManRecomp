@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 238. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 267. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 110 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 139 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -238,6 +238,15 @@ memory-only functions.
 | 0x800242D8 / 0x80025328 / 0x800253A4 | `ObjectFindByKind`, `MessagePost`, `MessageListen`; **decline** walks that do not end | C; `test_object_find_and_message_post`, `test_list_cycles` |
 | 0x80023430 / 0x8001A338 / 0x800209B4 / 0x8004A3D4 / 0x8003A89C / 0x80024238 / 0x80025D8C / 0x80026868 | `CameraZAxisGet`, `GteSetBackColor`, `IntSqrtLzcr` (same C as `Sqrt`), `ClockStart`, `Vec16TweenSet`, `ObjectBlockSizeGet`, `ModelPartsSize`, `InstanceMove` | C; `test_small_getters_and_setters`, `test_int_sqrt_lzcr` |
 | 0x800B3C60 / 0x800B7EB0 (GAME.BIN) | `RacerChargeLevelCap` (**declines** an unknown jump-table target), `GhostInit` | C; `test_racer_charge_level_cap`, `test_ghost_init` |
+| 0x8001B2B4 | `SpriteDraw3D(desc, colour, layer, matrix)`: billboard (RTPS) or quad (RTPT), four paths; **declines** with PGXP on, an add that would overflow and the declines of its callees | C; `test_sprite_draw3d`, `test_gte_model_runtime_batch15`, `test_gte_model_rtpt_formula` |
+| 0x80028790 | `ProjectionSetup`: H, view angles and the frustum cull record; **declines** with PGXP on, FixMul 6021, a zero FixDiv divisor, the div break (stores and GTE undone) | C; `test_projection_setup` |
+| 0x80098E64 / 0x80098878 / 0x8009AAA8 / 0x800A2D7C (GAME.BIN) | `HudRacerPanel`, `HudScoreIcons`, `HudSpriteShadow`, `EliminationCounterReset`; late declines of their callees undone | C; `test_hud_racer_panel`, `test_hud_score_icons`, `test_hud_sprite_shadow`, `test_elimination_counter_reset` |
+| 0x8002848C / 0x80024654 | `PathYawGet`, `ModelKeyBlendAt` | C; `test_path_yaw_get`, `test_model_key_blend_at` |
+| 0x8002E598 / 0x8002E5F8 / 0x8002E658 / 0x8002E87C / 0x8002E920 | `PadMapsReset`, `PadMapAdd`, `PadMultitapPresent`, `PadMultitapFlagSet`, `PadPortSlotByte` (memory tables only) | C; `test_pad_tables` |
+| 0x8004296C / 0x80042B0C | `ProgressGet`, `ProgressAnyCharacter` | C; `test_progress` |
+| 0x8002A4B0 / 0x8002A864 | `MarkerForDistance`, `ObjectTypeOfModule` (**declines** after 4 000 bytes) | C; `test_marker_and_module_type`, `test_object_type_of_module` |
+| 0x800252AC / 0x80048940 / 0x8002CC6C | `MessageChannelsInit`, `PrimTemplateCopy` (walk limits), `UiColourGet` (**declines** an unknown jump-table target) | C; `test_message_channels_init`, `test_prim_template_copy`, `test_ui_colour_get` |
+| 0x80052598 / 0x800525F8 / 0x80048AE8 / 0x800489E8 / 0x80048864 / 0x80039A28 / 0x80039510 / 0x80033294 / 0x80033C54 | `ObjectEnd`, `ObjectStart`, `ClutRectGet`, `ColourScale7`, `BackgroundSet`, `CharEntry28Ptr`, `CharEntryTableAt`, `HitAreaEnd`, `AiHopJumpSpeed` | C; `test_object_flags_and_setters`, `test_background_set` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -494,3 +503,25 @@ growable-table build, 2026-12-12): 238 armed, 15 of the 24 took real calls (`Int
 the racers reach the usual top speeds; a second race with the widescreen mod on handles every call of the batch too. Not reached:
 `NodePartBind`, `ObjectBlockSizeGet`, `GhostInit`, `MessagePost`, `InstanceMove`, `NodeSetRotation`, `NodeSetScale`, `ModelKeyBlend`,
 `PathEval`.
+
+Batch 15 (29 functions: `SpriteDraw3D` and `ProjectionSetup`, the racer HUD panel, score icons and sprite shadow, path yaw, key
+blending at a time, the pad maps and multitap flags, save progress queries, and a set of small object, colour and character helpers;
+25 in the EXE, 4 in GAME.BIN): the plugin registers 267 overrides (the official pin arms the first 128; the newest 139 rows run as
+original code there). `AiOffsetsBuild` stays out: it calls `BiosRand`, a BIOS call. `SpriteDraw3D` has four paths, a billboard by RTPS
+with or without the camera matrix and a quad by RTPT with the current matrix or one built by `RotMatrixYXZ`; the test model gains RTPT
+(three RTPS vertices, flags accumulated, MAC0 / IR0 from the last), checked against the real `gte.cpp`
+(`test_gte_model_runtime_batch15`, 30 000 states) and against closed forms (`test_gte_model_rtpt_formula`). The body of
+`CameraMatrixSet` moved into a helper without its own `gte_mark` / `gte_undo`, so that `SpriteDraw3D` can call it inside its own mark;
+`CameraMatrixSet` behaves as before. Late declines in the three HUD functions and `ProjectionSetup` are undone through a logging copy
+of every nested write. Declines: PGXP on (`SpriteDraw3D` except its early no-room return, `ProjectionSetup`); every add that would
+overflow in `SpriteDraw3D`; a decline of `RotMatrixYXZ`, `SpriteQuadBuild` or `SpritePacketBuild`; a FixMul 6021, a zero FixDiv
+divisor, a div break or INT_MIN / -1, an `Atan2` decline; a null rect or colour mode 2 / 3 in `ClutRectGet`; an unknown jump-table
+target in `UiColourGet`; walk limits in `PrimTemplateCopy` (16 000 words), `MessageChannelsInit` (12 000 ids) and `ObjectTypeOfModule`
+(4 000 bytes). Test class `DecompBatch15` (20 tests, 210 in the file); 56 of 59 spot mutations caught, two survivors equivalent, the
+third closing a real gap at the 4 000-byte edge of `ObjectTypeOfModule`. In game (demo race, growable-table build, 2026-12-12): 267
+armed, 14 of the 29 took real calls (`SpriteDraw3D` 14 800, `UiColourGet` 1 415, `ProjectionSetup` 418, `CharEntryTableAt` 359,
+`ObjectStart` / `ObjectEnd` about 300 each, then the module type, progress, background, marker, pad map reset, message channel, hit
+area and elimination counter), all handled, none missed a guard, and the racers reach the usual top speeds; a second race with the
+widescreen mod handles every call too. Not reached: the HUD panel, score icons and sprite shadow (the attract demo shows no race HUD),
+the pad map and multitap functions other than the reset, `PathYawGet`, `ModelKeyBlendAt`, `ClutRectGet`, `ColourScale7`,
+`PrimTemplateCopy`, `ProgressGet`, `CharEntry28Ptr`, `AiHopJumpSpeed`.

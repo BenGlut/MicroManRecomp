@@ -573,4 +573,43 @@ int mmr_racer_charge_level_cap(const MmrGuest* g, uint32_t racer, uint32_t alt, 
 /* EXE 0x8001AE7C BspSegmentCross(out, p1, a, b): the crossing point of two segments in the plane, interpolated through GPL; v0 = the fraction. */
 int mmr_bsp_segment_cross(const MmrGuest* g, uint32_t out, uint32_t p1, uint32_t a, uint32_t b, uint32_t* v0);
 
+/* ---- Batch 15: object flags, small setters / getters, the pad maps, the progress flags, the HUD panels on SpriteDraw2D, a path yaw.
+ * Same conventions as batches 13 and 14 (0 = declined, nothing written; 1 = done, *v0 set; the uint32_t ones cannot decline); `sp` is
+ * the caller's stack pointer where the original works in its own frame or calls a C function that does. ---- */
+uint32_t mmr_object_end(const MmrGuest* g, uint32_t obj);
+int mmr_object_start(const MmrGuest* g, uint32_t obj, uint32_t* v0);                /* 0 = v0 untouched (null object) */
+int mmr_clut_rect_get(const MmrGuest* g, uint32_t rect, uint32_t clut, uint32_t pos, uint32_t* v0);
+uint32_t mmr_colour_scale7(const MmrGuest* g, uint32_t p, uint32_t q, uint32_t s);
+int mmr_prim_template_copy(const MmrGuest* g, uint32_t src, uint32_t dst, uint32_t bytes, uint32_t mode, uint32_t* v0);
+int mmr_ui_colour_get(const MmrGuest* g, uint32_t i, uint32_t* v0);
+uint32_t mmr_pad_maps_reset(const MmrGuest* g, uint32_t value);
+uint32_t mmr_pad_map_add(const MmrGuest* g, uint32_t value, uint32_t port);
+uint32_t mmr_pad_multitap_present(const MmrGuest* g, uint32_t second);
+uint32_t mmr_pad_multitap_flag_set(const MmrGuest* g, uint32_t port, uint32_t on);
+uint32_t mmr_pad_port_slot_byte(const MmrGuest* g, uint32_t i);
+uint32_t mmr_background_set(const MmrGuest* g, uint32_t on, uint32_t r, uint32_t gr, uint32_t b);
+uint32_t mmr_progress_get(const MmrGuest* g, uint32_t circuit, uint32_t profile, uint32_t player, uint32_t mode);
+uint32_t mmr_progress_any_character(const MmrGuest* g, uint32_t circuit, uint32_t profile, uint32_t mode);
+uint32_t mmr_marker_for_distance(const MmrGuest* g, uint32_t d);
+int mmr_object_type_of_module(const MmrGuest* g, uint32_t kind, uint32_t from, uint32_t* v0);
+uint32_t mmr_char_entry28_ptr(const MmrGuest* g, uint32_t out, uint32_t i);
+uint32_t mmr_char_entry_table_at(const MmrGuest* g, uint32_t racer, uint32_t i);
+int mmr_message_channels_init(const MmrGuest* g, uint32_t* v0);
+uint32_t mmr_hit_area_end(const MmrGuest* g, uint32_t area);
+uint32_t mmr_ai_hop_jump_speed(void);
+int mmr_model_key_blend_at(const MmrGuest* g, uint32_t model, uint32_t t, uint32_t* v0);
+int mmr_path_yaw_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t ang, uint32_t* v0);
+/* GAME.BIN 0x800A2D7C EliminationCounterReset(), 0x8009AAA8 HudSpriteShadow(x, y, desc), 0x80098E64 HudRacerPanel(racer, x, y, flag),
+ * 0x80098878 HudScoreIcons(pos, sprite, iconA, iconB; rect, from, to on the stack). */
+uint32_t mmr_elimination_counter_reset(const MmrGuest* g);
+int mmr_hud_sprite_shadow(const MmrGuest* g, uint32_t sp, uint32_t x, uint32_t y, uint32_t desc, uint32_t* v0);
+int mmr_hud_racer_panel(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t x, uint32_t y, uint32_t flag, uint32_t* v0);
+int mmr_hud_score_icons(const MmrGuest* g, uint32_t csp, uint32_t pos, uint32_t sprite, uint32_t icon_a, uint32_t icon_b, uint32_t rect,
+                        uint32_t from, uint32_t to, uint32_t* v0);
+/* EXE 0x8001B2B4 SpriteDraw3D(desc, colour, layer, matrix): a billboard or a four-point quad (RTPS / RTPT) into the ordering table. `sp` is the
+ * caller's sp. 0 = declined; 1 = *v0 set; 2 = done, v0 left as it was (no room in the primitive area). */
+int mmr_sprite_draw3d(const MmrGuest* g, uint32_t sp, uint32_t desc, uint32_t colour, uint32_t layer, uint32_t matrix, uint32_t* v0);
+/* EXE 0x80028790 ProjectionSetup(size, h): GteSetProjection and the cull frustum record 0x80076140; declines like its callees (stores and GTE undone). */
+int mmr_projection_setup(const MmrGuest* g, uint32_t size, uint32_t h, uint32_t* v0);
+
 #endif
