@@ -13,11 +13,11 @@ multiplayer, built by static recompilation of your own disc.
   <img src="docs/screenshots.jpg" alt="Main menu, character select, track select and a Vs race, running natively on an Apple M1 Mac" width="900">
 </p>
 
-## About this fork
+## About this repository
 
-This is BenGlut's fork of [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp),
-the original port; all credit for the port itself goes to Taktloss. This fork
-adds, on top of upstream `master`:
+This repository continues [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp),
+the original port; all credit for the port itself goes to Taktloss. It
+adds, on top of the original `master`:
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ adds, on top of upstream `master`:
 
 The pieces that fit upstream are offered back as small pull requests.
 The 8-player change works around an intro freeze instead of fixing its cause
-in psxrecomp's CD path, so it stays in this fork for now.
+in psxrecomp's CD path, so it stays in this repository for now.
 
 | | |
 |---|---|
@@ -45,7 +45,7 @@ in psxrecomp's CD path, so it stays in this fork for now.
 
 ## Contents
 
-- [About this fork](#about-this-fork)
+- [About this repository](#about-this-repository)
 - [Features](#features)
 - [Playing](#playing)
 - [Retro Launcher](#retro-launcher)
