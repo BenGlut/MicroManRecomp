@@ -9,6 +9,10 @@
 A native PC port of **Micro Maniacs** (PlayStation, 2000) with online
 multiplayer, built by static recompilation of your own disc.
 
+<p align="center">
+  <img src="docs/gameplay.gif" alt="A demo race in 16:9 widescreen, recompiled natively" width="560">
+</p>
+
 | | |
 |---|---|
 | Game | Micro Maniacs, Codemasters, 2000 |
