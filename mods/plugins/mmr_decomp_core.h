@@ -740,4 +740,30 @@ uint32_t mmr_hit_area_update(const MmrGuest* g, uint32_t obj, uint32_t run);
  * alone for kinds 10 and 12) as the original leaves them, 0 = no such kind here. None can decline. ---- */
 int mmr_emitter_preset(const MmrGuest* g, uint32_t kind, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1);
 
+/* ---- Batch 20 20a: the remaining emitter kind presets. EXE 0x80032100 EmitterKind15Preset, 0x80032174 16, 0x8003237C 18, 0x800323CC 19, 0x80032468 20,
+ * 0x80032508 22, 0x80032628 24, 0x800327AC 26 (one function, rec = a0): 0 = no such kind here, else 1 | 2 (*a1 written) | 4 (*a2 written) with *v0 and *v1 as the
+ * original leaves them. EXE 0x80032244 EmitterKind8Preset: returns the path taken (1 or 2), *v0 *v1 *a1 as the original leaves them. None can decline. ---- */
+int mmr_emitter_preset_b(const MmrGuest* g, uint32_t kind, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1, uint32_t* a2);
+int mmr_emitter_kind8_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1);
+
+/* ---- Batch 20 20b: race and physics. EXE 0x80024F80 AnimInit(inst) (*v0 *v1 *a0 as the original leaves them; a1 = inst), 0x8002E990 AiLevelFromCircuit() (*v0 *v1 *a0 *a1),
+ * 0x80029504 RacingNodeAt(out, point) (`sp` is the caller's; 0 = declined where FloorFind is), 0x8001ADE0 BspNodeEdge(a, b, base, node) (0 = declined: an `add`
+ * of the original would overflow), GAME.BIN 0x80093688 RacerAiSpeedZone(racer) (0 = declined: a jump table target of the original; else 1 = v0 set, 3 = v0 and v1 set). ---- */
+void mmr_anim_init(const MmrGuest* g, uint32_t inst, uint32_t* v0, uint32_t* v1, uint32_t* a0);
+void mmr_ai_level_from_circuit(const MmrGuest* g, uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1);
+int mmr_racing_node_at(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t point, uint32_t* v0);
+int mmr_bsp_node_edge(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t base, uint32_t node);
+int mmr_racer_ai_speed_zone(const MmrGuest* g, uint32_t racer, uint32_t* v0, uint32_t* v1);
+
+/* ---- Batch 20 20c: power-up effect handlers (GAME.BIN, called through the effect tables). `sp` is the caller's sp. 0 = declined (nothing written), 1 = *v0 set,
+ * 2 = done with v0 left as the caller had it. 0x800B00A8 PowerUp0EffectStart(racer, effect), 0x800B020C PowerUp0EffectEnd(_, effect), 0x800AFB1C
+ * ShrinkEffectStart(racer, effect), 0x800ACE2C FlattenEffectUpdate(racer, effect) (declines on PGXP in state 17), 0x800AD294 BlastVictimTintStart(_, effect)
+ * (declines where RacerSetShading does), 0x800B01B8 EffectGrow300(effect). ---- */
+int mmr_powerup0_effect_start(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_powerup0_effect_end(const MmrGuest* g, uint32_t effect, uint32_t* v0);
+int mmr_shrink_effect_start(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_flatten_effect_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_blast_victim_tint_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_effect_grow300(const MmrGuest* g, uint32_t effect, uint32_t* v0);
+
 #endif

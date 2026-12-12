@@ -126,6 +126,13 @@
  * Batch 19 19c (the emitter kind presets, called by EmitterStart through the word table 0x800680B8[kind]; none can decline; they fill the emitter record with constants and also leave v0, v1 and, except kinds 10 and 12, a1 as the original does):
  *   EXE 0x80031F6C EmitterKind0Preset, 0x80031FC4 EmitterKind1Preset, 0x8003201C EmitterKind2Preset, 0x800320B0 EmitterKind3Preset, 0x80032068 EmitterKind4Preset,
  *   0x800321F0 EmitterKind7Preset, 0x800322E8 EmitterKind9Preset, 0x8003268C EmitterKind10Preset, 0x800326D0 EmitterKind11Preset, 0x8003276C EmitterKind12Preset.
+ * Batch 20 20a (the remaining emitter kind presets, same caller and registers as 19c; none can decline; a2 is also left by kinds 15, 16, 22 and 26):
+ *   EXE 0x80032244 EmitterKind8Preset, 0x80032100 EmitterKind15Preset, 0x80032174 EmitterKind16Preset, 0x8003237C EmitterKind18Preset, 0x800323CC EmitterKind19Preset,
+ *   0x80032468 EmitterKind20Preset, 0x80032508 EmitterKind22Preset, 0x80032628 EmitterKind24Preset, 0x800327AC EmitterKind26Preset.
+ * Batch 20 20b (race and physics; RacingNodeAt declines where FloorFind does, BspNodeEdge on an `add` overflow, RacerAiSpeedZone on a jump table target of the original; the other two cannot decline):
+ *   EXE 0x80029504 RacingNodeAt, 0x8002E990 AiLevelFromCircuit, 0x8001ADE0 BspNodeEdge, 0x80024F80 AnimInit; GAME.BIN 0x80093688 RacerAiSpeedZone.
+ * Batch 20 20c (the power-up effect handlers, reached through the effect tables; RacerSetShading's decline and PGXP on in control state 17 decline, the others cannot):
+ *   GAME.BIN 0x800B00A8 PowerUp0EffectStart, 0x800B020C PowerUp0EffectEnd, 0x800AFB1C ShrinkEffectStart, 0x800ACE2C FlattenEffectUpdate, 0x800AD294 BlastVictimTintStart, 0x800B01B8 EffectGrow300.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -2169,6 +2176,227 @@ static void register_batch19c(void)
         g_calls_b19c[i] = 0;
 }
 
+enum {
+    B20A_KIND8, B20A_KIND15, B20A_KIND16, B20A_KIND18, B20A_KIND19, B20A_KIND20, B20A_KIND22, B20A_KIND24, B20A_KIND26, B20A_COUNT
+};
+static uint64_t g_calls_b20a[B20A_COUNT];
+static const char* const k_b20a_names[B20A_COUNT] = {
+    "emitter_kind8_preset", "emitter_kind15_preset", "emitter_kind16_preset", "emitter_kind18_preset", "emitter_kind19_preset",
+    "emitter_kind20_preset", "emitter_kind22_preset", "emitter_kind24_preset", "emitter_kind26_preset"
+};
+
+/* the presets cannot decline; v0 / v1 and the a1 / a2 the original writes are set (they are reached through a function pointer) */
+#define B20A_CALLBACK(fn, id, kind)                                                      \
+    static int fn(struct CPUState* cpu, uint32_t address)                                \
+    {                                                                                    \
+        uint32_t v0 = 0u, v1 = 0u, a1 = cpu->gpr[5], a2 = cpu->gpr[6];                   \
+        int r;                                                                           \
+        (void)address;                                                                   \
+        g_b10_cpu = cpu;                                                                 \
+        r = mmr_emitter_preset_b(&k_guest, (kind), cpu->gpr[4], &v0, &v1, &a1, &a2);     \
+        if (!r)                                                                          \
+            return 0;                                                                    \
+        cpu->gpr[2] = v0;                                                                \
+        cpu->gpr[3] = v1;                                                                \
+        if (r & 2)                                                                       \
+            cpu->gpr[5] = a1;                                                            \
+        if (r & 4)                                                                       \
+            cpu->gpr[6] = a2;                                                            \
+        ++g_calls_b20a[id];                                                              \
+        return 1;                                                                        \
+    }
+
+static int b20a_emitter_kind8_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    mmr_emitter_kind8_preset(&k_guest, cpu->gpr[4], &v0, &v1, &a1);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    ++g_calls_b20a[B20A_KIND8];
+    return 1;
+}
+B20A_CALLBACK(b20a_emitter_kind15_preset, B20A_KIND15, 15u)
+B20A_CALLBACK(b20a_emitter_kind16_preset, B20A_KIND16, 16u)
+B20A_CALLBACK(b20a_emitter_kind18_preset, B20A_KIND18, 18u)
+B20A_CALLBACK(b20a_emitter_kind19_preset, B20A_KIND19, 19u)
+B20A_CALLBACK(b20a_emitter_kind20_preset, B20A_KIND20, 20u)
+B20A_CALLBACK(b20a_emitter_kind22_preset, B20A_KIND22, 22u)
+B20A_CALLBACK(b20a_emitter_kind24_preset, B20A_KIND24, 24u)
+B20A_CALLBACK(b20a_emitter_kind26_preset, B20A_KIND26, 26u)
+
+static void register_batch20a(void)
+{
+    int i;
+    for (i = 0; i < B20A_COUNT; ++i)
+        g_calls_b20a[i] = 0;
+}
+
+enum { B20B_RACER_AI_SPEED_ZONE, B20B_RACING_NODE_AT, B20B_AI_LEVEL_FROM_CIRCUIT, B20B_BSP_NODE_EDGE, B20B_ANIM_INIT, B20B_COUNT };
+static uint64_t g_calls_b20b[B20B_COUNT];
+static const char* const k_b20b_names[B20B_COUNT] = {
+    "racer_ai_speed_zone", "racing_node_at", "ai_level_from_circuit", "bsp_node_edge", "anim_init"
+};
+
+/* RacerAiSpeedZone: v0, and v1 where the original leaves it (bit 2 of the result); declines on a jump table target of the original (nothing written) */
+static int b20b_racer_ai_speed_zone(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    int r;
+    (void)address;
+    g_b10_cpu = cpu;
+    r = mmr_racer_ai_speed_zone(&k_guest, cpu->gpr[4], &v0, &v1);
+    if (!r)
+        return 0;
+    cpu->gpr[2] = v0;
+    if (r & 2)
+        cpu->gpr[3] = v1;
+    ++g_calls_b20b[B20B_RACER_AI_SPEED_ZONE];
+    return 1;
+}
+
+/* RacingNodeAt(out, point): v0 = the node (0 without a cell); declines where FloorFind does (nothing written, GTE words as they were) */
+static int b20b_racing_node_at(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_racing_node_at(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b20b[B20B_RACING_NODE_AT];
+    return 1;
+}
+
+/* AiLevelFromCircuit: v0, v1, a0 and a1 as the original leaves them */
+static int b20b_ai_level_from_circuit(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u, a1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    mmr_ai_level_from_circuit(&k_guest, &v0, &v1, &a0, &a1);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    ++g_calls_b20b[B20B_AI_LEVEL_FROM_CIRCUIT];
+    return 1;
+}
+
+/* BspNodeEdge(a, b, base, node): no register is read after the call; declines on an `add` overflow of the original (nothing written) */
+static int b20b_bsp_node_edge(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_bsp_node_edge(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+        return 0;
+    ++g_calls_b20b[B20B_BSP_NODE_EDGE];
+    return 1;
+}
+
+/* AnimInit(inst): v0, v1, and the a0 / a1 the original leaves (a0 as the C says, inst) */
+static int b20b_anim_init(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    mmr_anim_init(&k_guest, cpu->gpr[4], &v0, &v1, &a0);
+    cpu->gpr[5] = cpu->gpr[4];
+    cpu->gpr[4] = a0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b20b[B20B_ANIM_INIT];
+    return 1;
+}
+
+static void register_batch20b(void)
+{
+    int i;
+    for (i = 0; i < B20B_COUNT; ++i)
+        g_calls_b20b[i] = 0;
+}
+
+enum { B20C_POWERUP0_EFFECT_START, B20C_POWERUP0_EFFECT_END, B20C_SHRINK_EFFECT_START, B20C_FLATTEN_EFFECT_UPDATE, B20C_BLAST_VICTIM_TINT_START,
+       B20C_EFFECT_GROW300, B20C_COUNT };
+static uint64_t g_calls_b20c[B20C_COUNT];
+static const char* const k_b20c_names[B20C_COUNT] = {
+    "powerup0_effect_start", "powerup0_effect_end", "shrink_effect_start", "flatten_effect_update", "blast_victim_tint_start", "effect_grow300"
+};
+
+/* The effect handlers are called through the effect tables (jalr) and nothing reads a register after them: v0 is set as the original leaves it (2 = left alone). */
+static int b20c_finish(struct CPUState* cpu, int r, uint32_t v0, int which)
+{
+    if (!r)
+        return 0;
+    if (r == 1)
+        cpu->gpr[2] = v0;
+    ++g_calls_b20c[which];
+    return 1;
+}
+
+/* PowerUp0EffectStart(racer, effect) */
+static int b20c_powerup0_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_powerup0_effect_start(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0), v0, B20C_POWERUP0_EFFECT_START);
+}
+
+/* PowerUp0EffectEnd(_, effect) */
+static int b20c_powerup0_effect_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_powerup0_effect_end(&k_guest, cpu->gpr[5], &v0), v0, B20C_POWERUP0_EFFECT_END);
+}
+
+/* ShrinkEffectStart(racer, effect) */
+static int b20c_shrink_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_shrink_effect_start(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0), v0, B20C_SHRINK_EFFECT_START);
+}
+
+/* FlattenEffectUpdate(racer, effect): declines while PGXP is on and the control state is 17 */
+static int b20c_flatten_effect_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_flatten_effect_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B20C_FLATTEN_EFFECT_UPDATE);
+}
+
+/* BlastVictimTintStart(_, effect): declines where RacerSetShading does (a cyclic node list) */
+static int b20c_blast_victim_tint_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_blast_victim_tint_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B20C_BLAST_VICTIM_TINT_START);
+}
+
+/* EffectGrow300(effect): the effect record is in a0 (the timer slot) */
+static int b20c_effect_grow300(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b20c_finish(cpu, mmr_effect_grow300(&k_guest, cpu->gpr[4], &v0), v0, B20C_EFFECT_GROW300);
+}
+
+static void register_batch20c(void)
+{
+    int i;
+    for (i = 0; i < B20C_COUNT; ++i)
+        g_calls_b20c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -2260,6 +2488,9 @@ static void decomp_activate(void)
     register_batch19a();
     register_batch19b();
     register_batch19c();
+    register_batch20a();
+    register_batch20b();
+    register_batch20c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -2417,6 +2648,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B19C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b19c_names[i],
                                      (unsigned long long)g_calls_b19c[i]);
+    }
+    {                                                 /* batch 20 20a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B20A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b20a_names[i],
+                                     (unsigned long long)g_calls_b20a[i]);
+    }
+    {                                                 /* batch 20 20b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B20B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b20b_names[i],
+                                     (unsigned long long)g_calls_b20b[i]);
+    }
+    {                                                 /* batch 20 20c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B20C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b20c_names[i],
+                                     (unsigned long long)g_calls_b20c[i]);
     }
     return 0;
 }
@@ -2788,6 +3040,26 @@ static int ov_b19c_emitter_kind9_preset(struct CPUState* cpu) { return b19c_emit
 static int ov_b19c_emitter_kind10_preset(struct CPUState* cpu) { return b19c_emitter_kind10_preset(cpu, 0u); }
 static int ov_b19c_emitter_kind11_preset(struct CPUState* cpu) { return b19c_emitter_kind11_preset(cpu, 0u); }
 static int ov_b19c_emitter_kind12_preset(struct CPUState* cpu) { return b19c_emitter_kind12_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind8_preset(struct CPUState* cpu) { return b20a_emitter_kind8_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind15_preset(struct CPUState* cpu) { return b20a_emitter_kind15_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind16_preset(struct CPUState* cpu) { return b20a_emitter_kind16_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind18_preset(struct CPUState* cpu) { return b20a_emitter_kind18_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind19_preset(struct CPUState* cpu) { return b20a_emitter_kind19_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind20_preset(struct CPUState* cpu) { return b20a_emitter_kind20_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind22_preset(struct CPUState* cpu) { return b20a_emitter_kind22_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind24_preset(struct CPUState* cpu) { return b20a_emitter_kind24_preset(cpu, 0u); }
+static int ov_b20a_emitter_kind26_preset(struct CPUState* cpu) { return b20a_emitter_kind26_preset(cpu, 0u); }
+static int ov_b20b_racer_ai_speed_zone(struct CPUState* cpu) { return b20b_racer_ai_speed_zone(cpu, 0u); }
+static int ov_b20b_racing_node_at(struct CPUState* cpu) { return b20b_racing_node_at(cpu, 0u); }
+static int ov_b20b_ai_level_from_circuit(struct CPUState* cpu) { return b20b_ai_level_from_circuit(cpu, 0u); }
+static int ov_b20b_bsp_node_edge(struct CPUState* cpu) { return b20b_bsp_node_edge(cpu, 0u); }
+static int ov_b20b_anim_init(struct CPUState* cpu) { return b20b_anim_init(cpu, 0u); }
+static int ov_b20c_powerup0_effect_start(struct CPUState* cpu) { return b20c_powerup0_effect_start(cpu, 0u); }
+static int ov_b20c_powerup0_effect_end(struct CPUState* cpu) { return b20c_powerup0_effect_end(cpu, 0u); }
+static int ov_b20c_shrink_effect_start(struct CPUState* cpu) { return b20c_shrink_effect_start(cpu, 0u); }
+static int ov_b20c_flatten_effect_update(struct CPUState* cpu) { return b20c_flatten_effect_update(cpu, 0u); }
+static int ov_b20c_blast_victim_tint_start(struct CPUState* cpu) { return b20c_blast_victim_tint_start(cpu, 0u); }
+static int ov_b20c_effect_grow300(struct CPUState* cpu) { return b20c_effect_grow300(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -2884,6 +3156,13 @@ static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00
 typedef struct { uint32_t addr; const char* label; PSXModFunctionOverrideFn fn; const uint32_t* guard; int32_t credit; } MmrOverride;
 
 static const uint32_t g_guard_b19b_dust_effect_draw[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0xAFBF0020u, 0xAFB00018u};
+static const uint32_t g_guard_b20b_racer_ai_speed_zone[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b20c_powerup0_effect_start[4] = {0x27BDFFD0u, 0xAFB00020u, 0x00808021u, 0xAFB10024u};
+static const uint32_t g_guard_b20c_powerup0_effect_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00A08021u, 0xAFBF0014u};
+static const uint32_t g_guard_b20c_shrink_effect_start[4] = {0x00803021u, 0x10C00017u, 0x00A03821u, 0x3C03800Cu};
+static const uint32_t g_guard_b20c_flatten_effect_update[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00808021u, 0xAFB10034u};
+static const uint32_t g_guard_b20c_blast_victim_tint_start[4] = {0x27BDFFC0u, 0xAFB10034u, 0x00A08821u, 0xAFB00030u};
+static const uint32_t g_guard_b20c_effect_grow300[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00808021u, 0x260400D8u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -3260,7 +3539,30 @@ static const MmrOverride k_overrides[] = {
     {0x800322E8u, "b19c_emitter_kind9_preset", ov_b19c_emitter_kind9_preset, NULL, 19},
     {0x8003268Cu, "b19c_emitter_kind10_preset", ov_b19c_emitter_kind10_preset, NULL, 17},
     {0x800326D0u, "b19c_emitter_kind11_preset", ov_b19c_emitter_kind11_preset, NULL, 22},
-    {0x8003276Cu, "b19c_emitter_kind12_preset", ov_b19c_emitter_kind12_preset, NULL, 16}
+    {0x8003276Cu, "b19c_emitter_kind12_preset", ov_b19c_emitter_kind12_preset, NULL, 16},
+    /* batch 20 20a: credit = the original's straight-line length (kind 8: the mean of its two paths, rounded) */
+    {0x80032244u, "b20a_emitter_kind8_preset", ov_b20a_emitter_kind8_preset, NULL, 29},
+    {0x80032100u, "b20a_emitter_kind15_preset", ov_b20a_emitter_kind15_preset, NULL, 29},
+    {0x80032174u, "b20a_emitter_kind16_preset", ov_b20a_emitter_kind16_preset, NULL, 31},
+    {0x8003237Cu, "b20a_emitter_kind18_preset", ov_b20a_emitter_kind18_preset, NULL, 20},
+    {0x800323CCu, "b20a_emitter_kind19_preset", ov_b20a_emitter_kind19_preset, NULL, 25},
+    {0x80032468u, "b20a_emitter_kind20_preset", ov_b20a_emitter_kind20_preset, NULL, 21},
+    {0x80032508u, "b20a_emitter_kind22_preset", ov_b20a_emitter_kind22_preset, NULL, 30},
+    {0x80032628u, "b20a_emitter_kind24_preset", ov_b20a_emitter_kind24_preset, NULL, 25},
+    {0x800327ACu, "b20a_emitter_kind26_preset", ov_b20a_emitter_kind26_preset, NULL, 32},
+    /* batch 20 20b: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x80093688u, "b20b_racer_ai_speed_zone", ov_b20b_racer_ai_speed_zone, g_guard_b20b_racer_ai_speed_zone, 77},
+    {0x80029504u, "b20b_racing_node_at", ov_b20b_racing_node_at, NULL, 292},
+    {0x8002E990u, "b20b_ai_level_from_circuit", ov_b20b_ai_level_from_circuit, NULL, 86},
+    {0x8001ADE0u, "b20b_bsp_node_edge", ov_b20b_bsp_node_edge, NULL, 39},
+    {0x80024F80u, "b20b_anim_init", ov_b20b_anim_init, NULL, 43},
+    /* batch 20 20c: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800B00A8u, "b20c_powerup0_effect_start", ov_b20c_powerup0_effect_start, g_guard_b20c_powerup0_effect_start, 419},
+    {0x800B020Cu, "b20c_powerup0_effect_end", ov_b20c_powerup0_effect_end, g_guard_b20c_powerup0_effect_end, 331},
+    {0x800AFB1Cu, "b20c_shrink_effect_start", ov_b20c_shrink_effect_start, g_guard_b20c_shrink_effect_start, 27},
+    {0x800ACE2Cu, "b20c_flatten_effect_update", ov_b20c_flatten_effect_update, g_guard_b20c_flatten_effect_update, 110},
+    {0x800AD294u, "b20c_blast_victim_tint_start", ov_b20c_blast_victim_tint_start, g_guard_b20c_blast_victim_tint_start, 238},
+    {0x800B01B8u, "b20c_effect_grow300", ov_b20c_effect_grow300, g_guard_b20c_effect_grow300, 78}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

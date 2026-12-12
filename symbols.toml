@@ -25,10 +25,10 @@ pc = 0x8001ADE0
 name = "BspNodeEdge"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "edge A,B of a BSP node's polygon (selector table 0x8001ADA0)"
+note = "edge A,B of a BSP node's polygon (selector table 0x8001ADA0); outputs a and b (3 words each); vertices at base + 4 * (low half of the node word); selector = bits 16-17 and 22; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines any of its 3 add overflows before any store, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023668
@@ -175,10 +175,10 @@ pc = 0x80029504
 name = "RacingNodeAt"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "racing-line node under a point (floor byte 2)"
+note = "racing-line node under a point (floor byte 2); the word at out = bit 1 of the cell's byte 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where FloorFind does (a break, more than 400 blocks), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002963C
@@ -2186,10 +2186,10 @@ pc = 0x800AFB1C
 name = "ShrinkEffectStart"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318"
+note = "power-up type 1 (pickup 14-15, 10 s, effect 16) start: racer radius +0x160 = 155 (shrunk), effect +0x10C = 0, resets the shared effect sprite 0x800C1318; resets the shared sprite record 0x800C1318, racer +0x160 = 155, effect half +0x10C = 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFCD4
@@ -2666,10 +2666,10 @@ pc = 0x800B00A8
 name = "PowerUp0EffectStart"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 19 start: hides parts 5 6 16 17, second instance rotation set, tween 40 to 9216 in 300 ms, locomotion 9"
+note = "effect 19 start: hides parts 5 6 16 17, second instance rotation set, tween 40 to 9216 in 300 ms, locomotion 9; sets bit 1 of the u16 +0x50 of part nodes 5, 6, 16, 17, clears bit 0 of +0x38 of the second instance [racer+0x2E8], racer +0x17C = 9, effect +0x104 = racer; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AE09C
@@ -2686,20 +2686,20 @@ pc = 0x800B020C
 name = "PowerUp0EffectEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 19 end: shows parts 5 6 16 17, hides second instance, scale 40, locomotion 0"
+note = "effect 19 end: shows parts 5 6 16 17, hides second instance, scale 40, locomotion 0; also calls InstanceHide, sets bit 4 of that u16, rotates by (1024, 2048, 0), racer +0x17C = 0; ignores a0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B01B8
 name = "EffectGrow300"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "timer of effect 19: state 4, tween 9216 to 40 in 300 ms, 300 ms of life left"
+note = "timer of effect 19: state 4, tween 9216 to 40 in 300 ms, 300 ms of life left; timer slot of effect 19 (record in a0); also sets half +0x10C = 4, word +4 = 300, word +0xC = 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B0344
@@ -2776,10 +2776,10 @@ pc = 0x800AD294
 name = "BlastVictimTintStart"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 60 start: tint (31 11 1) to black over 800 ms, shading 32"
+note = "effect 60 start: tint (31 11 1) to black over 800 ms, shading 32; keeps the owner racer in effect +0x108, clears +0x104 at the end; AnimSetFps(instance, 0), colour tween at effect +72 (800 ms), RacerSetShading 32; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines where RacerSetShading does (1025 or more nodes, a cyclic list), stores undone, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AD348
@@ -2816,10 +2816,10 @@ pc = 0x800ACE2C
 name = "FlattenEffectUpdate"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 15 update: in control state 17 scales the racer root matrix by (4096 4096 0): flattens it"
+note = "effect 15 update: in control state 17 scales the racer root matrix by (4096 4096 0): flattens it; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on in control state 17, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A57C0
@@ -4716,10 +4716,10 @@ pc = 0x8002E990
 name = "AiLevelFromCircuit"
 segment = "EXE"
 subsystem = "ai"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "player record +0x50 of AI players from the circuit: 28-31 = 4, 20-27 = 3, 12-19 = 2, 4-11 = 1, else 0; the level caps the charge attack level (RacerChargeLevelCap)"
+note = "player record +0x50 of AI players from the circuit: 28-31 = 4, 20-27 = 3, 12-19 = 2, 4-11 = 1, else 0; the level caps the charge attack level (RacerChargeLevelCap); sets the level for the players from the first-AI index (word +4 bits 13-16) up to the count (bits 9-12), byte +0x50 of the 48-byte records at 0x80065A0C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B3C60
@@ -6886,10 +6886,10 @@ pc = 0x80032244
 name = "EmitterKind8Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 8 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vy=163, vz=-20, spreadX=122, spreadY=122, vx=0, spreadZ=20; emitter flags sets 0x8000000; count word clears 0xFFFFF0FF"
+note = "emitter kind 8 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vy=163, vz=-20, spreadX=122, spreadY=122, vx=0, spreadZ=20; emitter flags sets 0x8000000; count word clears 0xFFFFF0FF; [corrected 2026-12-12] the bits 0xF00 of the count word are only read: (w & 0xF00) == 0x200 picks one of two paths (vy 491, vz -61, spread x 122, spread y 204; or vy 163, vz -20, spread y 122, no spread x); the count word becomes ((w & ~0xF) | 3) & ~0xF0 | 0x10, low byte 0x13; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800322E8
@@ -6936,20 +6936,20 @@ pc = 0x80032100
 name = "EmitterKind15Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 15 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1500, interval=20, vz=-5529, spreadX=614, spreadY=614, spreadZ=1228, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD"
+note = "emitter kind 15 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1500, interval=20, vz=-5529, spreadX=614, spreadY=614, spreadZ=1228, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD; clears 0x280000 of the flag word; count low byte 0x02; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032174
 name = "EmitterKind16Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 16 preset (table 0x800680B8[kind], called by EmitterStart): particle life=240, interval=20, vz=-491, spreadX=409, spreadY=409, spreadZ=204, jitter=102, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD"
+note = "emitter kind 16 preset (table 0x800680B8[kind], called by EmitterStart): particle life=240, interval=20, vz=-491, spreadX=409, spreadY=409, spreadZ=204, jitter=102, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x2 clears 0xFD; clears 0x280000 of the flag word; count low byte 0x02; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032334
@@ -6966,30 +6966,30 @@ pc = 0x8003237C
 name = "EmitterKind18Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 18 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=81, spreadY=81, particle life=1000, vz=1638, spreadZ=1638, vx=0, vy=0; flags count word clears 0xFF"
+note = "emitter kind 18 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=81, spreadY=81, particle life=1000, vz=1638, spreadZ=1638, vx=0, vy=0; flags count word clears 0xFF; leaves the flag word alone; count low byte 0x01; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800323CC
 name = "EmitterKind19Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 19 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, vz=-2048, min move=40, spreadZ=409, spreadX=40, spreadY=40, vx=0, vy=0; emitter flags clears 0x100000"
+note = "emitter kind 19 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, vz=-2048, min move=40, spreadZ=409, spreadX=40, spreadY=40, vx=0, vy=0; emitter flags clears 0x100000; clears 0x100000 of the flag word; count low byte 0x02; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032468
 name = "EmitterKind20Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 20 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=30, vz=-1638, spreadX=1024, spreadY=1024, spreadZ=409, vx=0, vy=0; flags count word clears 0xFF"
+note = "emitter kind 20 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=30, vz=-1638, spreadX=1024, spreadY=1024, spreadZ=409, vx=0, vy=0; flags count word clears 0xFF; leaves the flag word alone; count low byte 0x01; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800324BC
@@ -7006,10 +7006,10 @@ pc = 0x80032508
 name = "EmitterKind22Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 22 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=100, vz=-204, spreadX=204, spreadY=204, spreadZ=204, jitter=1638, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 22 preset (table 0x800680B8[kind], called by EmitterStart): particle life=1000, interval=100, vz=-204, spreadX=204, spreadY=204, spreadZ=204, jitter=1638, vx=0, vy=0; emitter flags clears 0x280000; count word sets 0x1 clears 0xFE; clears 0x280000 of the flag word; count low byte 0x01; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032430
@@ -7026,10 +7026,10 @@ pc = 0x80032628
 name = "EmitterKind24Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 24 preset (table 0x800680B8[kind], called by EmitterStart): interval=300, vz=-409, min move=40, spreadX=327, spreadY=327, spreadZ=40, vx=0, vy=0; emitter flags clears 0x100000"
+note = "emitter kind 24 preset (table 0x800680B8[kind], called by EmitterStart): interval=300, vz=-409, min move=40, spreadX=327, spreadY=327, spreadZ=40, vx=0, vy=0; emitter flags clears 0x100000; clears 0x100000 of the flag word; count low byte 0x01; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032728
@@ -7046,10 +7046,10 @@ pc = 0x800327AC
 name = "EmitterKind26Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 26 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=20, spreadY=20, particle life=500, vz=-2457, spreadZ=204, vx=0, vy=0; emitter flags sets 0x8000000 clears 0x280000"
+note = "emitter kind 26 preset (table 0x800680B8[kind], called by EmitterStart): interval=20, spreadX=20, spreadY=20, particle life=500, vz=-2457, spreadZ=204, vx=0, vy=0; emitter flags sets 0x8000000 clears 0x280000; clears 0x280000, then sets 0x8000000 of the flag word; count low byte 0x06; table-driven C (mmr_emitter_preset_b); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800406E8
@@ -10496,10 +10496,10 @@ pc = 0x80093688
 name = "RacerAiSpeedZone"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "AI only (+0x31C bit 0): sets the next move mode from floor cell byte 5 (+0x382): 17 coast (8), 18 mode 3 (slow to 25 percent of base top speed), 19 mode 4 (50), 20 mode 5 (75), anything else mode 1; control states 21/22 force mode 1; +0x320 bit 10 handling is (?); jump table 0x80085368, called from RacerSurfaceUpdate 0x8009366C"
+note = "AI only (+0x31C bit 0): sets the next move mode from floor cell byte 5 (+0x382): 17 coast (8), 18 mode 3 (slow to 25 percent of base top speed), 19 mode 4 (50), 20 mode 5 (75), anything else mode 1; control states 21/22 force mode 1; +0x320 bit 10 handling is (?); jump table 0x80085368, called from RacerSurfaceUpdate 0x8009366C; state context 0x800BE434 and slot half +0x336 (current or pending 21/22 force mode 1), floor-cell half +0x382 through the jump table 0x80085368; +0x320 bit 10 is cleared when the half is outside 18..20 and forces mode 1 inside; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a jump-table target outside the 5 handlers, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800932D4
@@ -10966,10 +10966,10 @@ pc = 0x80024F80
 name = "AnimInit"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(inst) animation 0, track 0, frame 0, 25 fps, flag bit 1 set when the model has tracks; called by ModelInstanceCreate"
+note = "(inst) animation 0, track 0, frame 0, 25 fps, flag bit 1 set when the model has tracks; called by ModelInstanceCreate [corrected 2026-12-12: bit 1 of the flag half +0x38 is SET when the model has tracks (word +0x20C != 0) and track 0 is loaded: halves +0x48, +0x50, +0x52 from the first key; with no tracks bit 1 is cleared and those halves zeroed]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800250EC

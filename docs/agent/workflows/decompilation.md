@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 350. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 370. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 222 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 242 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -273,6 +273,9 @@ memory-only functions.
 | 0x8002DB1C / 0x8002D7F8 / 0x8002DA00 / 0x8003AC74 / 0x8002E75C | `PadsScan` (multitap id 0x80 included), `PadStickDecode`, `PadAnalogToActions`, `PadMapsForRace`, `PadPlayerOfPort`; never decline | C; `DecompBatch19a` |
 | 0x8003D4BC / 0x8003313C / 0x800A5BB4 (GAME.BIN) / 0x800382F4 | `ParticleClusterDraw`, `HitAreaUpdate`, `DustEffectDraw`, `RacerRingSpritesDraw`; **decline** where `SpriteDraw3D` and `RotMatrixYXZ` do, PGXP on | C; `DecompBatch19b` |
 | 0x80031F6C ... 0x8003276C | `EmitterKind0/1/2/3/4/7/9/10/11/12Preset`: one table-driven helper `mmr_emitter_preset`; never decline | C; `DecompBatch19c` |
+| 0x80032244 / 0x80032100 ... 0x800327AC | `EmitterKind8/15/16/18/19/20/22/24/26Preset`: a second table (`mmr_emitter_preset_b`), kind 8 on its own (two paths); never decline | C; `DecompBatch20a` |
+| 0x80093688 (GAME.BIN) / 0x80029504 / 0x8002E990 / 0x8001ADE0 / 0x80024F80 | `RacerAiSpeedZone` (**declines** an unknown jump-table target), `RacingNodeAt` (**declines** where `FloorFind` does), `AiLevelFromCircuit`, `BspNodeEdge` (**declines** an add overflow), `AnimInit` | C; `DecompBatch20b` |
+| 0x800B00A8 / 0x800B020C / 0x800AFB1C / 0x800ACE2C / 0x800AD294 / 0x800B01B8 (GAME.BIN) | `PowerUp0EffectStart`, `PowerUp0EffectEnd`, `ShrinkEffectStart`, `FlattenEffectUpdate` (PGXP on declines), `BlastVictimTintStart` (**declines** where `RacerSetShading` does), `EffectGrow300` | C; `DecompBatch20c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -638,3 +641,14 @@ not compiled, 6 survived (the race framing walks and the preset target blend wor
 Symbol note corrected: `PadAnalogToActions` clamps and negates the stick bytes when the record word +0x3C is not 0 (the note had it
 reversed). In game (demo race, growable-table build, 2026-12-12): 350 armed, 9 of the 19 took real calls (`RacerRingSpritesDraw` 3
 916, `ParticleClusterDraw` 2 510, `DustEffectDraw` 2 187, `HitAreaUpdate` 432, four emitter presets, `PadMapsForRace`), none declined.
+
+Batch 20 (20 functions in three small groups: 20a the nine remaining emitter presets, 20b the race and physics helpers, 20c six
+GAME.BIN power-up effect handlers): the plugin registers 370 overrides (the official pin arms the first 128; the newest 242 rows run
+as original code there). None dropped. The 20a kinds clear flag bits and store the word +0x54 and the half +0x50, so they use a second
+table rather than the 19c one; kind 8 branches on (count & 0xF00) == 0x200 and has its own C. The effect handlers are reached only
+through the effect tables by jalr and their callers read no register afterwards. Test classes `DecompBatch20a`, `DecompBatch20b`,
+`DecompBatch20c` (40 tests, 362 in the file); 85 spot mutations, 82 caught, 3 equivalent. Symbol notes corrected: `AnimInit` sets bit
+1 of +0x38 and loads track 0 when the model has tracks (the note had it the other way); `EmitterKind8Preset` only reads bits 0xF00 of
+the count word. Worker trap: a recompiler draft cut with `head` hid a whole path of `AnimInit`; the brief now says to read the whole
+draft. In game (demo race, growable-table build, 2026-12-12): 370 armed, 4 of the 20 took real calls (`BspNodeEdge` 51 706,
+`RacerAiSpeedZone` 3 068, `AnimInit` 9, `AiLevelFromCircuit` 2), none declined.
