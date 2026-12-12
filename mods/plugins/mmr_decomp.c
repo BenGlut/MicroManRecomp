@@ -86,6 +86,16 @@
  *   0x80038D44 RaceViewRacerSet, 0x80023668 CameraZoneSetCurrent, 0x80029428 CameraZoneGet, 0x8004A630 ClockIsRunning,
  *   0x8004A424 ClockStop, 0x8003A890 TweenStop, 0x80026BDC NodeSetPosition, 0x800269F4 InstanceSizeGet, 0x800283D8 PathStateInit,
  *   0x80023990 SwayApply; GAME.BIN 0x800B932C SpriteRectCopy, 0x8009A9A4 ScreenCoverSet, 0x8009AFE4 OsdSpriteEntry.
+ * Batch 14 (small getters and setters, the object and message lists, the sphere visibility test on MVMVA, node rotation / scale on the
+ *   matrix layer, the racer screen position on RTPS, the 2D sprite, a key blend, a path curve and BspSegmentCross on GPL; the GTE hooks
+ *   gain mtc2 of IR0 (the helper) and of MAC1..3 (a plain store), swc2 of MAC1..3 and the GPL command, again through the same helper
+ *   classification; the functions that work on the caller's stack, or call one that does, take the CPU's sp):
+ *   EXE 0x80023430 CameraZAxisGet, 0x8001A338 GteSetBackColor, 0x800209B4 IntSqrtLzcr, 0x8004A3D4 ClockStart, 0x8003A89C Vec16TweenSet,
+ *   0x80039404 NodePartBind, 0x800242D8 ObjectFindByKind, 0x80024238 ObjectBlockSizeGet, 0x80025D8C ModelPartsSize, 0x80025328
+ *   MessagePost, 0x800253A4 MessageListen, 0x80026868 InstanceMove, 0x80024140 ModelSlotDescBuild, 0x80020FAC SphereVisible, 0x80020FC4
+ *   SphereVisibleWorld, 0x80026BFC NodeSetRotation, 0x80026C7C NodeSetScale, 0x80038C64 RacerScreenPositionUpdate, 0x80051ED0
+ *   SpriteDraw2D, 0x800246D0 ModelKeyBlend, 0x8001AC78 PathEval, 0x8001AE7C BspSegmentCross; GAME.BIN 0x800B3C60 RacerChargeLevelCap,
+ *   0x800B7EB0 GhostInit.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -1286,6 +1296,132 @@ static int b13_sprite3d_end(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+/* ---- batch 14: small getters and setters, the object and message lists, the sphere visibility test, node setters, a key blend, a path
+ * curve, BspSegmentCross (GPL), two GAME.BIN helpers. Same adapters as batch 13; the functions that work on the caller's stack or call a
+ * C function that does pass the CPU's sp (the call arrives with the caller's sp: the override replaces the callee). ---- */
+
+enum {
+    B14_CAMERA_Z_AXIS_GET, B14_GTE_SET_BACK_COLOR, B14_INT_SQRT_LZCR, B14_CLOCK_START, B14_VEC16_TWEEN_SET, B14_NODE_PART_BIND, B14_OBJECT_FIND_BY_KIND, B14_OBJECT_BLOCK_SIZE_GET, B14_MODEL_PARTS_SIZE, B14_RACER_CHARGE_LEVEL_CAP, B14_GHOST_INIT, B14_MESSAGE_POST, B14_MESSAGE_LISTEN, B14_INSTANCE_MOVE, B14_MODEL_SLOT_DESC_BUILD, B14_SPHERE_VISIBLE, B14_SPHERE_VISIBLE_WORLD, B14_NODE_SET_ROTATION, B14_NODE_SET_SCALE, B14_RACER_SCREEN_POSITION_UPDATE, B14_SPRITE_DRAW_2D, B14_MODEL_KEY_BLEND, B14_PATH_EVAL, B14_BSP_SEGMENT_CROSS, B14_COUNT
+};
+static uint64_t g_calls_b14[B14_COUNT];
+static const char* const k_b14_names[B14_COUNT] = {
+    "camera_z_axis_get",
+    "gte_set_back_color",
+    "int_sqrt_lzcr",
+    "clock_start",
+    "vec16_tween_set",
+    "node_part_bind",
+    "object_find_by_kind",
+    "object_block_size_get",
+    "model_parts_size",
+    "racer_charge_level_cap",
+    "ghost_init",
+    "message_post",
+    "message_listen",
+    "instance_move",
+    "model_slot_desc_build",
+    "sphere_visible",
+    "sphere_visible_world",
+    "node_set_rotation",
+    "node_set_scale",
+    "racer_screen_position_update",
+    "sprite_draw_2d",
+    "model_key_blend",
+    "path_eval",
+    "bsp_segment_cross"};
+
+/* the functions that always write v0 and cannot decline */
+#define B14_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b14[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, a trap, a break, a loop that does not end): a declined call changed nothing
+ * (memory, GTE words, completion time) */
+#define B14_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b14[id];                                         \
+        return 1;                                                  \
+    }
+/* the function that never writes v0 (it stays as the caller had it) and can decline */
+#define B14_NOV0_DECLINING_CALLBACK(fn, id, call)                  \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        ++g_calls_b14[id];                                         \
+        return 1;                                                  \
+    }
+
+B14_CALLBACK(b14_camera_z_axis_get, B14_CAMERA_Z_AXIS_GET,
+    mmr_camera_z_axis_get(&k_guest, cpu->gpr[4]))
+B14_NOV0_DECLINING_CALLBACK(b14_gte_set_back_color, B14_GTE_SET_BACK_COLOR,
+    mmr_gte_set_back_color(&k_guest, cpu->gpr[4]))
+B14_CALLBACK(b14_int_sqrt_lzcr, B14_INT_SQRT_LZCR,
+    mmr_sqrt(&k_guest, cpu->gpr[4]))
+B14_CALLBACK(b14_clock_start, B14_CLOCK_START,
+    mmr_clock_start(&k_guest, cpu->gpr[4]))
+B14_CALLBACK(b14_vec16_tween_set, B14_VEC16_TWEEN_SET,
+    mmr_vec16_tween_set(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B14_DECLINING_CALLBACK(b14_node_part_bind, B14_NODE_PART_BIND,
+    mmr_node_part_bind(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_object_find_by_kind, B14_OBJECT_FIND_BY_KIND,
+    mmr_object_find_by_kind(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B14_CALLBACK(b14_object_block_size_get, B14_OBJECT_BLOCK_SIZE_GET,
+    mmr_object_block_size_get(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B14_CALLBACK(b14_model_parts_size, B14_MODEL_PARTS_SIZE,
+    mmr_model_parts_size(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B14_DECLINING_CALLBACK(b14_racer_charge_level_cap, B14_RACER_CHARGE_LEVEL_CAP,
+    mmr_racer_charge_level_cap(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B14_CALLBACK(b14_ghost_init, B14_GHOST_INIT,
+    mmr_ghost_init(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B14_DECLINING_CALLBACK(b14_message_post, B14_MESSAGE_POST,
+    mmr_message_post(&k_guest, cpu->gpr[4], &out))
+B14_CALLBACK(b14_message_listen, B14_MESSAGE_LISTEN,
+    mmr_message_listen(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B14_CALLBACK(b14_instance_move, B14_INSTANCE_MOVE,
+    mmr_instance_move(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B14_CALLBACK(b14_model_slot_desc_build, B14_MODEL_SLOT_DESC_BUILD,
+    mmr_model_slot_desc_build(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B14_DECLINING_CALLBACK(b14_sphere_visible, B14_SPHERE_VISIBLE,
+    mmr_sphere_visible(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_sphere_visible_world, B14_SPHERE_VISIBLE_WORLD,
+    mmr_sphere_visible_world(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_node_set_rotation, B14_NODE_SET_ROTATION,
+    mmr_node_set_rotation(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_node_set_scale, B14_NODE_SET_SCALE,
+    mmr_node_set_scale(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_racer_screen_position_update, B14_RACER_SCREEN_POSITION_UPDATE,
+    mmr_racer_screen_position_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+B14_DECLINING_CALLBACK(b14_sprite_draw_2d, B14_SPRITE_DRAW_2D,
+    mmr_sprite_draw_2d(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B14_DECLINING_CALLBACK(b14_model_key_blend, B14_MODEL_KEY_BLEND,
+    mmr_model_key_blend(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B14_DECLINING_CALLBACK(b14_path_eval, B14_PATH_EVAL,
+    mmr_path_eval(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B14_DECLINING_CALLBACK(b14_bsp_segment_cross, B14_BSP_SEGMENT_CROSS,
+    mmr_bsp_segment_cross(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+
+static void register_batch14(void)
+{
+    int i;
+    for (i = 0; i < B14_COUNT; ++i)
+        g_calls_b14[i] = 0;
+}
+
 static void register_batch13(void)
 {
     int i;
@@ -1332,6 +1468,7 @@ static void decomp_activate(void)
     register_batch11();
     register_batch12();
     register_batch13();
+    register_batch14();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -1419,6 +1556,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B13_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b13_names[i],
                                      (unsigned long long)g_calls_b13[i]);
+    }
+    {                                                 /* batch 14 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B14_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b14_names[i],
+                                     (unsigned long long)g_calls_b14[i]);
     }
     return 0;
 }
@@ -1654,6 +1798,30 @@ static int ov_b13_sprite3d_point(struct CPUState* cpu) { return b13_sprite3d_poi
 static int ov_b13_sprite3d_triangle(struct CPUState* cpu) { return b13_sprite3d_triangle(cpu, 0u); }
 static int ov_b13_sprite3d_triangle_add(struct CPUState* cpu) { return b13_sprite3d_triangle_add(cpu, 0u); }
 static int ov_b13_sprite3d_end(struct CPUState* cpu) { return b13_sprite3d_end(cpu, 0u); }
+static int ov_b14_camera_z_axis_get(struct CPUState* cpu) { return b14_camera_z_axis_get(cpu, 0u); }
+static int ov_b14_gte_set_back_color(struct CPUState* cpu) { return b14_gte_set_back_color(cpu, 0u); }
+static int ov_b14_int_sqrt_lzcr(struct CPUState* cpu) { return b14_int_sqrt_lzcr(cpu, 0u); }
+static int ov_b14_clock_start(struct CPUState* cpu) { return b14_clock_start(cpu, 0u); }
+static int ov_b14_vec16_tween_set(struct CPUState* cpu) { return b14_vec16_tween_set(cpu, 0u); }
+static int ov_b14_node_part_bind(struct CPUState* cpu) { return b14_node_part_bind(cpu, 0u); }
+static int ov_b14_object_find_by_kind(struct CPUState* cpu) { return b14_object_find_by_kind(cpu, 0u); }
+static int ov_b14_object_block_size_get(struct CPUState* cpu) { return b14_object_block_size_get(cpu, 0u); }
+static int ov_b14_model_parts_size(struct CPUState* cpu) { return b14_model_parts_size(cpu, 0u); }
+static int ov_b14_racer_charge_level_cap(struct CPUState* cpu) { return b14_racer_charge_level_cap(cpu, 0u); }
+static int ov_b14_ghost_init(struct CPUState* cpu) { return b14_ghost_init(cpu, 0u); }
+static int ov_b14_message_post(struct CPUState* cpu) { return b14_message_post(cpu, 0u); }
+static int ov_b14_message_listen(struct CPUState* cpu) { return b14_message_listen(cpu, 0u); }
+static int ov_b14_instance_move(struct CPUState* cpu) { return b14_instance_move(cpu, 0u); }
+static int ov_b14_model_slot_desc_build(struct CPUState* cpu) { return b14_model_slot_desc_build(cpu, 0u); }
+static int ov_b14_sphere_visible(struct CPUState* cpu) { return b14_sphere_visible(cpu, 0u); }
+static int ov_b14_sphere_visible_world(struct CPUState* cpu) { return b14_sphere_visible_world(cpu, 0u); }
+static int ov_b14_node_set_rotation(struct CPUState* cpu) { return b14_node_set_rotation(cpu, 0u); }
+static int ov_b14_node_set_scale(struct CPUState* cpu) { return b14_node_set_scale(cpu, 0u); }
+static int ov_b14_racer_screen_position_update(struct CPUState* cpu) { return b14_racer_screen_position_update(cpu, 0u); }
+static int ov_b14_sprite_draw_2d(struct CPUState* cpu) { return b14_sprite_draw_2d(cpu, 0u); }
+static int ov_b14_model_key_blend(struct CPUState* cpu) { return b14_model_key_blend(cpu, 0u); }
+static int ov_b14_path_eval(struct CPUState* cpu) { return b14_path_eval(cpu, 0u); }
+static int ov_b14_bsp_segment_cross(struct CPUState* cpu) { return b14_bsp_segment_cross(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -1722,6 +1890,8 @@ static const uint32_t g_guard_b12_racer_targetable_update[4] = {0x27BDFFE8u, 0xA
 static const uint32_t g_guard_b13_screen_cover_set[4] = {0x3C02800Cu, 0x24030001u, 0x14800004u, 0xA043DD80u};
 static const uint32_t g_guard_b13_osd_sprite_entry[4] = {0x3C02800Cu, 0x8C46DE60u, 0x00000000u, 0x10C00009u};
 static const uint32_t g_guard_b13_sprite_rect_copy[4] = {0x94A20002u, 0x00000000u, 0xA4820014u, 0x94A20000u};
+static const uint32_t g_guard_b14_racer_charge_level_cap[4] = {0x00803021u, 0x8CC202A0u, 0x2403F8FFu, 0x00431824u};
+static const uint32_t g_guard_b14_ghost_init[4] = {0x3C028008u, 0x90439278u, 0x00000000u, 0x00031902u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -1961,7 +2131,33 @@ static const MmrOverride k_overrides[] = {
     {0x800283D8u, "b13_path_state_init", ov_b13_path_state_init, NULL, 7},
     {0x80023990u, "b13_sway_apply", ov_b13_sway_apply, NULL, 136},
     {0x8009A9A4u, "b13_screen_cover_set", ov_b13_screen_cover_set, g_guard_b13_screen_cover_set, 13},
-    {0x8009AFE4u, "b13_osd_sprite_entry", ov_b13_osd_sprite_entry, g_guard_b13_osd_sprite_entry, 12}
+    {0x8009AFE4u, "b13_osd_sprite_entry", ov_b13_osd_sprite_entry, g_guard_b13_osd_sprite_entry, 12},
+    /* batch 14: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch14, rounded (a lower bound of the cycle cost) */
+    {0x80023430u, "b14_camera_z_axis_get", ov_b14_camera_z_axis_get, NULL, 11},
+    {0x8001A338u, "b14_gte_set_back_color", ov_b14_gte_set_back_color, NULL, 15},
+    {0x800209B4u, "b14_int_sqrt_lzcr", ov_b14_int_sqrt_lzcr, NULL, 23},
+    {0x8004A3D4u, "b14_clock_start", ov_b14_clock_start, NULL, 10},
+    {0x8003A89Cu, "b14_vec16_tween_set", ov_b14_vec16_tween_set, NULL, 36},
+    {0x80039404u, "b14_node_part_bind", ov_b14_node_part_bind, NULL, 291},
+    {0x800242D8u, "b14_object_find_by_kind", ov_b14_object_find_by_kind, NULL, 30},
+    {0x80024238u, "b14_object_block_size_get", ov_b14_object_block_size_get, NULL, 24},
+    {0x80025D8Cu, "b14_model_parts_size", ov_b14_model_parts_size, NULL, 21},
+    {0x800B3C60u, "b14_racer_charge_level_cap", ov_b14_racer_charge_level_cap, g_guard_b14_racer_charge_level_cap, 31},
+    {0x800B7EB0u, "b14_ghost_init", ov_b14_ghost_init, g_guard_b14_ghost_init, 47},
+    {0x80025328u, "b14_message_post", ov_b14_message_post, NULL, 42},
+    {0x800253A4u, "b14_message_listen", ov_b14_message_listen, NULL, 13},
+    {0x80026868u, "b14_instance_move", ov_b14_instance_move, NULL, 16},
+    {0x80024140u, "b14_model_slot_desc_build", ov_b14_model_slot_desc_build, NULL, 55},
+    {0x80020FACu, "b14_sphere_visible", ov_b14_sphere_visible, NULL, 23},
+    {0x80020FC4u, "b14_sphere_visible_world", ov_b14_sphere_visible_world, NULL, 135},
+    {0x80026BFCu, "b14_node_set_rotation", ov_b14_node_set_rotation, NULL, 261},
+    {0x80026C7Cu, "b14_node_set_scale", ov_b14_node_set_scale, NULL, 155},
+    {0x80038C64u, "b14_racer_screen_position_update", ov_b14_racer_screen_position_update, NULL, 206},
+    {0x80051ED0u, "b14_sprite_draw_2d", ov_b14_sprite_draw_2d, NULL, 89},
+    {0x800246D0u, "b14_model_key_blend", ov_b14_model_key_blend, NULL, 171},
+    {0x8001AC78u, "b14_path_eval", ov_b14_path_eval, NULL, 166},
+    {0x8001AE7Cu, "b14_bsp_segment_cross", ov_b14_bsp_segment_cross, NULL, 65}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

@@ -1297,10 +1297,10 @@ pc = 0x8001A338
 name = "GteSetBackColor"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54"
+note = "(rgb bytes) RBK/GBK/BBK = byte x 16, kept at 0x80019E54 (the three halves at 0x80019E54 lie in the EXE image); writes no v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A374
@@ -1447,10 +1447,10 @@ pc = 0x80026868
 name = "InstanceMove"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(instance, dx, dy, dz) adds to the s16 position +0x18..+0x1C, root node +0x52 bit 0 off"
+note = "(instance, dx, dy, dz) adds to the s16 position +0x18..+0x1C, root node +0x52 bit 0 off; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026984
@@ -3916,10 +3916,10 @@ pc = 0x8004A3D4
 name = "ClockStart"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "starts stopwatch n: sets running bit in 0x80069574 and records the start time from 0x80069584"
+note = "starts stopwatch n: sets running bit in 0x80069574 and records the start time from 0x80069584; a clock of 4 or more returns 1, a running clock returns mask | bit, else v0 = 0x80069564 + 4 * clock; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004A424
@@ -4146,10 +4146,10 @@ pc = 0x80051ED0
 name = "SpriteDraw2D"
 segment = "EXE"
 subsystem = "gpu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58"
+note = "(sprite*, x, y, colour*, ot): textured rectangle from a 28-byte sprite descriptor via 0x80048B58; returns 0 on every path (that of SpritePacketBuild); x / y go to the callee's frame as the points; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80053780
@@ -4446,10 +4446,10 @@ pc = 0x800B7EB0
 name = "GhostInit"
 segment = "GAME.BIN"
 subsystem = "ghost"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(A, B, size) from RacerPlaceOnTrack 0x800A3240: A = 0x800C1B60 record buffer, B = loaded .TT payload; capacity (size - 8) / 10 samples; ghost time = count * 20 ms * (byte 0x80079278 >> 4) into state+0x20 and 0x800BF9B8"
+note = "(A, B, size) from RacerPlaceOnTrack 0x800A3240: A = 0x800C1B60 record buffer, B = loaded .TT payload; capacity (size - 8) / 10 samples; ghost time = count * 20 ms * (byte 0x80079278 >> 4) into state+0x20 and 0x800BF9B8; word 0x80065A2C (state+0x20) = u16 (B+2) * 1000 * nibble / 100; A+4 loses bit 16 and its low half = size - 8; u16 A+2 = (size - 8) / 10; 0x800BF9B0 / B4 / B8 = A / B / that value; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B7F6C
@@ -4726,10 +4726,10 @@ pc = 0x800B3C60
 name = "RacerChargeLevelCap"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, variant) charge level +0x2A0 bits 8-10 = charges, capped by the player level +0x50: variant 0 caps {2,3,3,4,4}, variant 1 {2,2,3,3,4} for levels 0-4"
+note = "(racer, variant) charge level +0x2A0 bits 8-10 = charges, capped by the player level +0x50: variant 0 caps {2,3,3,4,4}, variant 1 {2,2,3,3,4} for levels 0-4; it first copies bits 0-2 into bits 8-10 of +0x2A0; caps from the jump tables 0x80085710 / 0x80085728 indexed by byte +0x50 of the record 0x80065A0C + 48 * u16 racer+0x336 (a level of 5 or more cuts nothing); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unknown jump-table target, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B7068
@@ -6076,10 +6076,10 @@ pc = 0x8001AC78
 name = "PathEval"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(state, out pos s32[3], out deriv s32[3]) cubic segment of a 36-byte key: P0 + V8*s + V24*s^2 + V16*s^3/16, s = fraction in 1/1024; the derivative output is not checked"
+note = "(state, out pos s32[3], out deriv s32[3]) cubic segment of a 36-byte key, t = (word & 0xFFF) >> 2, segment = word >> 12: pos = h0 + ((h16 * (t^3 >> 14) + h24 * (t^2 >> 4) + h8 * 64 t) >> 16), derivative = h8 + (h24 * 64 t >> 15) + (3 * h16 * (t^2 >> 4) >> 16); v0 = the last h16 * (t^2 >> 4); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines every add that would overflow (stores undone), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001AC6C
@@ -6126,20 +6126,20 @@ pc = 0x80025328
 name = "MessagePost"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(filter<<16 | id): for the listeners of the id's channel whose filter is 0xFFFF or equal, node+4 = message; returns whether any listener got it"
+note = "(filter<<16 | id): the channel is looked up in the signed byte table 0x80074FEC (id -> channel); for the listeners of that channel whose filter is 0xFFFF or equal, node+4 = message; returns whether any listener got it; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a list of 2 000 listeners or more (stores undone), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800253A4
 name = "MessageListen"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(channel, filter, node) pushes a listener node {next, message = -1, filter} on the channel list at 0x80064FB0 + 8*channel + 4"
+note = "(channel, filter, node) pushes a listener node {next, message = -1, filter} on the channel list at 0x80064FB0 + 8*channel + 4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800252AC
@@ -6756,10 +6756,10 @@ pc = 0x8003A89C
 name = "Vec16TweenSet"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, vec3 s16) from, current and to of a 3-axis s16 tween = the vector, duration 0"
+note = "(tween, vec3 s16) from, current and to of a 3-axis s16 tween = the vector, duration 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80033AB0
@@ -7546,10 +7546,10 @@ pc = 0x80020FAC
 name = "SphereVisible"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x y packed in a0 a1, z a2, radius a3): radius <= 0 returns 1; else MVMVA by the camera rotation and tests the sphere against the frustum planes at 0x80076140..; used for the node 0x18 cull flag; 0x80020FC4 is the same with CameraMatrixSet(0x80070260) first"
+note = "(x y packed in a0 a1, z a2, radius a3): radius <= 0 returns 1; else MVMVA by the camera rotation and tests the sphere against the frustum planes at 0x80076140..; used for the node 0x18 cull flag; 0x80020FC4 is the same with CameraMatrixSet(0x80070260) first; frustum record at 0x80076140: +0 z limits (hi16 max, lo16 min), +12 / +24 x / y half-widths, +4 / +16 slope halves, +8 / +20 multipliers; shares its tail 0x80021004 with SphereVisibleWorld; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines every add that would overflow, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009A9A4
@@ -11036,10 +11036,10 @@ pc = 0x80025D8C
 name = "ModelPartsSize"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(chunk, acc) bytes of part records for a model: (n0 + n1 + n2 + acc) * 16"
+note = "(chunk, acc) bytes of part records for a model: (n0 + n1 + n2 + acc) * 16; the three u16 are at chunk +12, +14, +16; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80025DB0
@@ -11136,20 +11136,20 @@ pc = 0x80026BFC
 name = "NodeSetRotation"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node, x, y, z) RotMatrixYXZ into the local matrix, remembers the angles at +0x54..+0x58, clears +0x52 bit 0, returns the node"
+note = "(node, x, y, z) RotMatrixYXZ into the local matrix, remembers the angles at +0x54..+0x58, clears +0x52 bit 0, returns the node; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul 6021 through RotMatrixYXZ, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026C7C
 name = "NodeSetScale"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node, x, y, z) scales the existing local matrix, remembers the factors at +0x5A..+0x5E, clears +0x52 bit 0, returns the node"
+note = "(node, x, y, z) scales the existing local matrix, remembers the factors at +0x5A..+0x5E, clears +0x52 bit 0, returns the node; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026DF8
@@ -11226,10 +11226,10 @@ pc = 0x80024140
 name = "ModelSlotDescBuild"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(desc, slot) fills an instance descriptor from a model slot (flags 8, parent [0x80065048], records, struct, bounding sphere) and returns the instance size"
+note = "(desc, slot) fills an instance descriptor from a model slot (flags 8, parent [0x80065048], records, struct, bounding sphere) and returns the instance size; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800271F0
@@ -11856,10 +11856,10 @@ pc = 0x8001AE7C
 name = "BspSegmentCross"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(p, b, c, d) intersects line p-b with segment c-d in the plane of the s32 words +0 and +4; p = point on c-d at t (third axis +8 interpolated by GTE GPL), returns t in 4.12 (0x800 if parallel)"
+note = "(p, b, c, d) intersects line p-b with segment c-d in the plane of the s32 words +0 and +4; p = point on c-d at t (third axis +8 interpolated by GTE GPL), returns t in 4.12 (0x800 if parallel); stores over the first argument (p is read as the first point); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines every sub that would overflow, a zero divisor and INT_MIN / -1, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002CE0C
@@ -12086,10 +12086,10 @@ pc = 0x800242D8
 name = "ObjectFindByKind"
 segment = "EXE"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(kind, id) walks the list from 0x80064F5C for an object with +8 == kind and +0xC == id, returns it or 0; callers ObjKind62Tick"
+note = "(kind, id) walks the list from 0x80064F5C for an object with +8 == kind and +0xC == id, returns it or 0; callers ObjKind62Tick; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002432C
@@ -13196,10 +13196,10 @@ pc = 0x80038C64
 name = "RacerScreenPositionUpdate"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, z* or 0) CameraMatrixSet(0), projects the racer model position +0x190 (z from the halfword at a1 when given) with GTE RTPS, stores the screen x / y at racer +0x328 / +0x32A and sets +0x31C bit 2 only when 0 < x < width (0x80079258) and 0 < y < height (0x8007925A), else clears it (so bit 2 is an on-screen flag here (?)); callers FrameModelsUpdate and 0x80027374"
+note = "(racer, z* or 0) CameraMatrixSet(0), projects the racer model position +0x190 (z from the halfword at a1 when given) with GTE RTPS, stores the screen x / y at racer +0x328 / +0x32A and sets +0x31C bit 2 only when 0 < x < width (0x80079258) and 0 < y < height (0x8007925A), else clears it (so bit 2 is an on-screen flag here (?)); callers FrameModelsUpdate and 0x80027374; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800390B0
@@ -14196,20 +14196,20 @@ pc = 0x80023430
 name = "CameraZAxisGet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out s32[3]) copies the third column (+4, +10, +16) of the camera-to-world matrix 0x800702C0 to out: the camera z axis in world space; caller RacerVsVolumes"
+note = "(out s32[3]) copies the third column (+4, +10, +16) of the camera-to-world matrix 0x800702C0 to out: the camera z axis in world space; caller RacerVsVolumes; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800209B4
 name = "IntSqrtLzcr"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x) integer square root: GTE LZCR (cop2 reg 31) gives the shift, the 8-bit mantissa indexes the halfword table 0x80068BB0 (the one FixSqrt uses), the result is shifted by half the exponent; returns 0 for 0; callers NodeLightsUpdate and the row normaliser 0x8002054C"
+note = "(x) integer square root: GTE LZCR (cop2 reg 31) gives the shift, the 8-bit mantissa indexes the halfword table 0x80068BB0 (the one FixSqrt uses), the result is shifted by half the exponent; returns 0 for 0; callers NodeLightsUpdate and the row normaliser 0x8002054C; instruction for instruction the same as Sqrt 0x80019D20 (same C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003AD3C
@@ -16696,10 +16696,10 @@ pc = 0x80024238
 name = "ObjectBlockSizeGet"
 segment = "EXE"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(desc, extra) = InstanceSizeGet(desc) + extra: size of a circuit object block that embeds a model instance; callers in the create functions of DOB 3 (type 34), DOB 15 (type 6), DOB 27 (type 40) and ObjCreateKind4 0x800BC4E4"
+note = "(desc, extra) = InstanceSizeGet(desc) + extra: size of a circuit object block that embeds a model instance; callers in the create functions of DOB 3 (type 34), DOB 15 (type 6), DOB 27 (type 40) and ObjCreateKind4 0x800BC4E4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80024260
@@ -16896,10 +16896,10 @@ pc = 0x80039404
 name = "NodePartBind"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node, racer, partId, set) finds the part with id partId (part record +4 -> +6) in detail set `set` of the racer model and binds node +112 to that part record, +102 = 0, +108 low 6 bits = palette of the player slot (0x80065A0C + 48 x slot, +52 & 0x3F), +111 = 255; callers TWISTER (SA 2, 0x800CAF2C), MAW MAW (SA 7, 0x800C9CA4), GAME.BIN 0x800A8564"
+note = "(node, racer, partId, set) finds the part with id partId in detail set `set` of the racer model (record 0x80076664 + 616 * byte racer+0x334, 16-byte entries from [record+4], the search starts after the u16 counts of the earlier sets, part byte at [entry+4]+6) and binds node +112 to that part record, +102 = 0, bits 16-21 of the word +108 = (u16 at 0x80065A0C + 48 * u16 racer+0x336 + 0x34) & 0x3F, +111 = 255; returns 1 on a bind, else 0; callers TWISTER (SA 2, 0x800CAF2C), MAW MAW (SA 7, 0x800C9CA4), GAME.BIN 0x800A8564; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines after 8 192 turns of either loop, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80039510
@@ -17316,10 +17316,10 @@ pc = 0x80020FC4
 name = "SphereVisibleWorld"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x y packed in a0 a1, z a2, radius a3) same test as SphereVisible 0x80020FAC after CameraMatrixSet(0x80070260), the world to view matrix of the world draw (camera.md); radius <= 0 returns 1, else 1 when the sphere meets the frustum, 0 when not (0x80021130-0x80021140); caller PickupsDrawBody 0x80099FE0 (pickup s16 position, radius 204)"
+note = "(x y packed in a0 a1, z a2, radius a3) same test as SphereVisible 0x80020FAC after CameraMatrixSet(0x80070260), the world to view matrix of the world draw (camera.md); radius <= 0 returns 1, else 1 when the sphere meets the frustum, 0 when not (0x80021130-0x80021140); caller PickupsDrawBody 0x80099FE0 (pickup s16 position, radius 204); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines every add that would overflow, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800213A8
@@ -17386,10 +17386,10 @@ pc = 0x800246D0
 name = "ModelKeyBlend"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(stream*, t) a stream is groups of {s16 from, to} x 3 giving from + (to - from) x t >> 12, then s16 offsets (relative to the first offset) ended by 0x7FFF, then the next group, ended by the word 0x80008000; each result triple is stored at every listed offset (0x800246E4-0x800247D8); what the triples are in the model data (vertex or texture coordinates (?)) was not checked"
+note = "(stream*, t) a stream is groups of {s16 from, to} x 3 giving from + (to - from) x t >> 12, then s16 offsets (relative to the first offset) ended by 0x7FFF, then the next group, ended by the word 0x80008000; each result triple is stored at every listed offset (0x800246E4-0x800247D8); what the triples are in the model data (vertex or texture coordinates (?)) was not checked; a second 0x7FFF after the offset list is optional; v0 = 0x80008000 always; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines 1 000 entries or 2 000 groups without an end (stores undone), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80028620

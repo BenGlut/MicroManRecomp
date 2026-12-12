@@ -543,4 +543,34 @@ int mmr_sprite3d_triangle(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b
 int mmr_sprite3d_triangle_add(const MmrGuest* g, uint32_t sp, uint32_t a, uint32_t b, uint32_t c, uint32_t* v0);
 int mmr_sprite3d_end(const MmrGuest* g, uint32_t caller_sp, uint32_t type, uint32_t t9, uint32_t* v0);
 
+/* ---- Batch 14: small getters / setters, object and message lists, the sphere visibility test, node setters, a key blend, a path
+ * curve, ghost / charge-level helpers. Same conventions as batch 13 (0 = declined, nothing written; 1 = done, *v0 set); `sp` is the
+ * caller's stack pointer where the original keeps data in its own frame. The uint32_t ones cannot decline. ---- */
+uint32_t mmr_camera_z_axis_get(const MmrGuest* g, uint32_t out);
+int mmr_gte_set_back_color(const MmrGuest* g, uint32_t rgb);                       /* v0 untouched */
+uint32_t mmr_clock_start(const MmrGuest* g, uint32_t clock);
+uint32_t mmr_vec16_tween_set(const MmrGuest* g, uint32_t t, uint32_t p);
+int mmr_object_find_by_kind(const MmrGuest* g, uint32_t kind, uint32_t id, uint32_t* v0);
+uint32_t mmr_object_block_size_get(const MmrGuest* g, uint32_t inst, uint32_t base);
+uint32_t mmr_model_parts_size(const MmrGuest* g, uint32_t p, uint32_t n);
+int mmr_message_post(const MmrGuest* g, uint32_t msg, uint32_t* v0);
+uint32_t mmr_message_listen(const MmrGuest* g, uint32_t channel, uint32_t id, uint32_t node);
+uint32_t mmr_instance_move(const MmrGuest* g, uint32_t inst, uint32_t dx, uint32_t dy, uint32_t dz);
+uint32_t mmr_model_slot_desc_build(const MmrGuest* g, uint32_t desc, uint32_t slot);
+int mmr_node_part_bind(const MmrGuest* g, uint32_t node, uint32_t racer, uint32_t part, uint32_t k, uint32_t* v0);
+/* EXE 0x80020FAC SphereVisible / 0x80020FC4 SphereVisibleWorld(x, y, z, radius): `sp` is the caller's sp (the originals' `addi sp, sp, -20`). */
+int mmr_sphere_visible(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t* v0);
+int mmr_sphere_visible_world(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t* v0);
+int mmr_node_set_rotation(const MmrGuest* g, uint32_t node, uint32_t rx, uint32_t ry, uint32_t rz, uint32_t* v0);
+int mmr_node_set_scale(const MmrGuest* g, uint32_t sp, uint32_t node, uint32_t x, uint32_t y, uint32_t z, uint32_t* v0);
+int mmr_racer_screen_position_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t zptr, uint32_t* v0);
+int mmr_sprite_draw_2d(const MmrGuest* g, uint32_t sp, uint32_t desc, uint32_t x, uint32_t y, uint32_t colour, uint32_t* v0);
+int mmr_model_key_blend(const MmrGuest* g, uint32_t p, uint32_t t, uint32_t* v0);
+int mmr_path_eval(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t* v0);
+/* GAME.BIN 0x800B7EB0 GhostInit(a, b, n) and 0x800B3C60 RacerChargeLevelCap(racer, alt). */
+uint32_t mmr_ghost_init(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t n);
+int mmr_racer_charge_level_cap(const MmrGuest* g, uint32_t racer, uint32_t alt, uint32_t* v0);
+/* EXE 0x8001AE7C BspSegmentCross(out, p1, a, b): the crossing point of two segments in the plane, interpolated through GPL; v0 = the fraction. */
+int mmr_bsp_segment_cross(const MmrGuest* g, uint32_t out, uint32_t p1, uint32_t a, uint32_t b, uint32_t* v0);
+
 #endif

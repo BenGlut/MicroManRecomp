@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 214. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 238. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 86 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 110 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -228,6 +228,16 @@ memory-only functions.
 | 0x80029428 / 0x80023668 / 0x8004A630 / 0x8004A424 | `CameraZoneGet` (**declines** a null table), `CameraZoneSetCurrent`, `ClockIsRunning` (**declines** a clock of 4 or more), `ClockStop` | C; `test_camera_zone_and_clocks` |
 | 0x80038D44 / 0x8003A890 / 0x80026BDC / 0x800269F4 / 0x800283D8 | `RaceViewRacerSet`, `TweenStop`, `NodeSetPosition`, `InstanceSizeGet`, `PathStateInit` | C; `test_setters` |
 | 0x800B932C / 0x8009A9A4 / 0x8009AFE4 (GAME.BIN) | `SpriteRectCopy`, `ScreenCoverSet`, `OsdSpriteEntry` | C; `test_gamebin_small` |
+| 0x80020FAC / 0x80020FC4 | `SphereVisible`, `SphereVisibleWorld`: sphere against the frustum record 0x80076140 after an MVMVA by the camera rotation; **decline** with PGXP on and on every add that would overflow | C; `test_sphere_visible` |
+| 0x80038C64 | `RacerScreenPositionUpdate(racer, z)`: RTPS of the model position, screen x / y and the on-screen bit 2 of +0x31C; **declines** with PGXP on | C; `test_racer_screen_position_update` |
+| 0x80051ED0 | `SpriteDraw2D`: textured rectangle through `SpritePacketBuild`; returns 0 | C; `test_sprite_draw_2d` |
+| 0x8001AE7C | `BspSegmentCross(p, b, c, d)`: crossing of a line and a segment, third axis by GPL; **declines** with PGXP on, on a sub that would overflow, a zero divisor and INT_MIN / -1 | C; `test_bsp_segment_cross`, `test_bsp_segment_cross_boundaries`, `test_gte_model_runtime_batch14`, `test_gte_model_gpl_formula` |
+| 0x80026BFC / 0x80026C7C | `NodeSetRotation` (**declines** a FixMul 6021), `NodeSetScale` (**declines** with PGXP on) | C; `test_node_set_rotation`, `test_node_set_scale` |
+| 0x800246D0 / 0x8001AC78 | `ModelKeyBlend` (**declines** a stream without an end), `PathEval` (position and derivative; **declines** an add that would overflow) | C; `test_model_key_blend`, `test_model_key_blend_no_end`, `test_path_eval` |
+| 0x80039404 / 0x80024140 | `NodePartBind` (**declines** after 8 192 turns), `ModelSlotDescBuild` | C; `test_node_part_bind`, `test_model_slot_desc_build` |
+| 0x800242D8 / 0x80025328 / 0x800253A4 | `ObjectFindByKind`, `MessagePost`, `MessageListen`; **decline** walks that do not end | C; `test_object_find_and_message_post`, `test_list_cycles` |
+| 0x80023430 / 0x8001A338 / 0x800209B4 / 0x8004A3D4 / 0x8003A89C / 0x80024238 / 0x80025D8C / 0x80026868 | `CameraZAxisGet`, `GteSetBackColor`, `IntSqrtLzcr` (same C as `Sqrt`), `ClockStart`, `Vec16TweenSet`, `ObjectBlockSizeGet`, `ModelPartsSize`, `InstanceMove` | C; `test_small_getters_and_setters`, `test_int_sqrt_lzcr` |
+| 0x800B3C60 / 0x800B7EB0 (GAME.BIN) | `RacerChargeLevelCap` (**declines** an unknown jump-table target), `GhostInit` | C; `test_racer_charge_level_cap`, `test_ghost_init` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -460,3 +470,27 @@ In game (demo race, growable-table build, 2026-12-11): 214 armed, 15 of the 21 t
 race with the 16:9 widescreen mod on (native wide projection) arms the same 214, handles every call of batches 11 to 13 (`MatrixApply`
 216 900, `CameraMatrixSet` 59 100) and draws normally. Not reached: `SpriteRectCopy`, `ClockStop`, `TweenStop`, `NodeSetPosition`,
 `SwayApply`, `OsdSpriteEntry`.
+
+Batch 14 (24 functions: the frustum tests, the racer screen position, the 2D sprite, the BSP segment crossing, the node rotation and
+scale, model key blending, path evaluation, the message channels and a set of small getters; 22 in the EXE, 2 in GAME.BIN): the plugin
+registers 238 overrides (the official pin arms the first 128; the newest 110 rows run as original code there). `SpriteDraw3D` was left
+for a later batch: it needs RTPT and four paths over the caller's dead stack. `BspSegmentCross` uses GPL; the test model gains GPL (sf
+and lm), `mtc2` of IR0 and MAC1-3 and `swc2` of MAC1-3, checked against the real `gte.cpp` (`test_gte_model_runtime_batch14`, 30 000
+random states raising each of its flag bits) and against closed forms (`test_gte_model_gpl_formula`); the runtime's GPL raises none of
+the 44-bit MAC overflow flags the specification lists, and the model follows the runtime. `IntSqrtLzcr` is instruction for instruction
+the same as `Sqrt` and uses the same C. Declines: PGXP on wherever GTE work is issued; every add or sub that would overflow in the
+frustum tests, `PathEval` and `BspSegmentCross` (checked before any GTE instruction), a zero divisor and INT_MIN / -1 in
+`BspSegmentCross`; a FixMul 6021 through `RotMatrixYXZ` in `NodeSetRotation`; an unknown jump-table target in `RacerChargeLevelCap`;
+walks that do not end (`ObjectFindByKind` 16 000 nodes, `MessagePost` 2 000, `ModelKeyBlend` 1 000 entries or 2 000 groups,
+`NodePartBind` 8 192 turns), stores undone. One call site reads LO after `IntSqrtLzcr` (0x80020430, after its own divu); neither the
+original nor the C touches HI / LO, so it is unaffected. Test class `DecompBatch14` (21 tests, 2 000 to 12 000 cases per function, no
+excluded instruction); 46 of 51 spot mutations caught, three survivors equivalent, the other two closing a real gap at the exact
++-0x80000 edge of the `BspSegmentCross` numerator (`test_bsp_segment_cross_boundaries`). Symbol notes corrected from the code:
+`NodePartBind` stores the palette in bits 16-21 of word +108 and finds the racer model at 0x80076664 + 616 * byte +0x334;
+`MessagePost` maps the id to a channel through 0x80074FEC; `PathEval` gives the derivative as its second output. In game (demo race,
+growable-table build, 2026-12-12): 238 armed, 15 of the 24 took real calls (`IntSqrtLzcr` 111 900, `SpriteDraw2D` 26 200,
+`SphereVisibleWorld` 16 600, `SphereVisible` 10 300, `RacerScreenPositionUpdate` 4 920, `GteSetBackColor` 3 060, `CameraZAxisGet` 2
+930, `BspSegmentCross` 1 277, then the tweens, the charge cap, the object and message lookups), all handled, none missed a guard, and
+the racers reach the usual top speeds; a second race with the widescreen mod on handles every call of the batch too. Not reached:
+`NodePartBind`, `ObjectBlockSizeGet`, `GhostInit`, `MessagePost`, `InstanceMove`, `NodeSetRotation`, `NodeSetScale`, `ModelKeyBlend`,
+`PathEval`.
