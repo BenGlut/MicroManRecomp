@@ -10,6 +10,7 @@ submodule goes back to the official repository.
 |---|---|---|
 | Register the audited region cache and debug transport tool tests with ctest | `master` does not configure without it (`check_test_registration.cmake`) | RetroPortingToolKit/psxrecomp#1068 |
 | cdrom: answer a command only after the controller's latency | the controller answered a command at the register write; Beetle keeps it busy ~22k cycles (Micro Machines V3 loaded its front end one sector late) | RetroPortingToolKit/psxrecomp#1070 |
+| package_setup_host: stage default title files, keep vendored generated/ headers | the self-compile kit failed: the packager refused references into `generated/` (written by the player's first start) and dropped vendored `generated/` headers | RetroPortingToolKit/psxrecomp#1086 |
 
 The old patch `0001-cdrom-start-a-queued-command-after-the-ack.patch` (intro-movie freeze with
 two multitaps) is not needed: `master` picks up a held command after the ack (issue #873).
