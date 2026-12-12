@@ -119,6 +119,13 @@
  * Batch 18 18c (the camera; none computes anything else under mmr.widescreen, which patches no guest code: CameraSetAspect declines only where ProjectionSetup does):
  *   EXE 0x800234D4 CameraSetAspect, 0x80023598 CameraScreenCentreSet, 0x80023220 CameraPresetMoveTarget;
  *   GAME.BIN 0x80096668 RaceFramingBounds, 0x80096858 RaceFramingScreenBounds.
+ * Batch 19 19a (the pad input path of every frame; none can decline; PadsScan, PadMapsForRace and PadPlayerOfPort carry the cost measured at 1 to 4 pads, not the uniform test mean):
+ *   EXE 0x8002DB1C PadsScan, 0x8002D7F8 PadStickDecode, 0x8002DA00 PadAnalogToActions, 0x8003AC74 PadMapsForRace, 0x8002E75C PadPlayerOfPort.
+ * Batch 19 19b (effect drawing; three of them call SpriteDraw3D and decline where it does: PGXP on, FixMul 6021 in RotMatrixYXZ, an overflow in SpriteQuadBuild; none touches a widescreen cull site):
+ *   EXE 0x8003D4BC ParticleClusterDraw, 0x8003313C HitAreaUpdate, 0x800382F4 RacerRingSpritesDraw; GAME.BIN 0x800A5BB4 DustEffectDraw.
+ * Batch 19 19c (the emitter kind presets, called by EmitterStart through the word table 0x800680B8[kind]; none can decline; they fill the emitter record with constants and also leave v0, v1 and, except kinds 10 and 12, a1 as the original does):
+ *   EXE 0x80031F6C EmitterKind0Preset, 0x80031FC4 EmitterKind1Preset, 0x8003201C EmitterKind2Preset, 0x800320B0 EmitterKind3Preset, 0x80032068 EmitterKind4Preset,
+ *   0x800321F0 EmitterKind7Preset, 0x800322E8 EmitterKind9Preset, 0x8003268C EmitterKind10Preset, 0x800326D0 EmitterKind11Preset, 0x8003276C EmitterKind12Preset.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -2026,6 +2033,142 @@ B18C_CALLBACK(b18c_race_framing_bounds, B18C_RACE_FRAMING_BOUNDS,
 B18C_CALLBACK(b18c_race_framing_screen_bounds, B18C_RACE_FRAMING_SCREEN_BOUNDS,
     mmr_race_framing_screen_bounds(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
 
+enum {
+    B19A_PADS_SCAN, B19A_PAD_STICK_DECODE, B19A_PAD_ANALOG_TO_ACTIONS, B19A_PAD_MAPS_FOR_RACE, B19A_PAD_PLAYER_OF_PORT, B19A_COUNT
+};
+static uint64_t g_calls_b19a[B19A_COUNT];
+static const char* const k_b19a_names[B19A_COUNT] = {
+    "pads_scan",
+    "pad_stick_decode",
+    "pad_analog_to_actions",
+    "pad_maps_for_race",
+    "pad_player_of_port"
+};
+
+/* the functions that always write v0 and cannot decline */
+#define B19A_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b19a[id];                                        \
+        return 1;                                                  \
+    }
+
+B19A_CALLBACK(b19a_pads_scan, B19A_PADS_SCAN,
+    mmr_pads_scan(&k_guest))
+B19A_CALLBACK(b19a_pad_stick_decode, B19A_PAD_STICK_DECODE,
+    mmr_pad_stick_decode(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B19A_CALLBACK(b19a_pad_analog_to_actions, B19A_PAD_ANALOG_TO_ACTIONS,
+    mmr_pad_analog_to_actions(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B19A_CALLBACK(b19a_pad_maps_for_race, B19A_PAD_MAPS_FOR_RACE,
+    mmr_pad_maps_for_race(&k_guest))
+B19A_CALLBACK(b19a_pad_player_of_port, B19A_PAD_PLAYER_OF_PORT,
+    mmr_pad_player_of_port(&k_guest, cpu->gpr[4]))
+
+static void register_batch19a(void)
+{
+    int i;
+    for (i = 0; i < B19A_COUNT; ++i)
+        g_calls_b19a[i] = 0;
+}
+
+enum {
+    B19B_PARTICLE_CLUSTER_DRAW, B19B_HIT_AREA_UPDATE, B19B_DUST_EFFECT_DRAW, B19B_RACER_RING_SPRITES_DRAW, B19B_COUNT
+};
+static uint64_t g_calls_b19b[B19B_COUNT];
+static const char* const k_b19b_names[B19B_COUNT] = {
+    "particle_cluster_draw",
+    "hit_area_update",
+    "dust_effect_draw",
+    "racer_ring_sprites_draw"
+};
+
+/* the function that always writes v0 and cannot decline */
+#define B19B_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b19b[id];                                        \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (SpriteDraw3D's declines, FixMul 6021 in RotMatrixYXZ, FeatureOn's unknown jump table target): a
+ * declined call changed nothing (memory, GTE words, completion time) */
+#define B19B_DECLINING_CALLBACK(fn, id, call)                      \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b19b[id];                                        \
+        return 1;                                                  \
+    }
+
+B19B_DECLINING_CALLBACK(b19b_particle_cluster_draw, B19B_PARTICLE_CLUSTER_DRAW,
+    mmr_particle_cluster_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &out))
+B19B_CALLBACK(b19b_hit_area_update, B19B_HIT_AREA_UPDATE,
+    mmr_hit_area_update(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B19B_DECLINING_CALLBACK(b19b_dust_effect_draw, B19B_DUST_EFFECT_DRAW,
+    mmr_dust_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+B19B_DECLINING_CALLBACK(b19b_racer_ring_sprites_draw, B19B_RACER_RING_SPRITES_DRAW,
+    mmr_racer_ring_sprites_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &out))
+
+static void register_batch19b(void)
+{
+    int i;
+    for (i = 0; i < B19B_COUNT; ++i)
+        g_calls_b19b[i] = 0;
+}
+
+enum {
+    B19C_KIND0, B19C_KIND1, B19C_KIND2, B19C_KIND3, B19C_KIND4, B19C_KIND7, B19C_KIND9, B19C_KIND10, B19C_KIND11, B19C_KIND12, B19C_COUNT
+};
+static uint64_t g_calls_b19c[B19C_COUNT];
+static const char* const k_b19c_names[B19C_COUNT] = {
+    "emitter_kind0_preset", "emitter_kind1_preset", "emitter_kind2_preset", "emitter_kind3_preset", "emitter_kind4_preset",
+    "emitter_kind7_preset", "emitter_kind9_preset", "emitter_kind10_preset", "emitter_kind11_preset", "emitter_kind12_preset"
+};
+
+/* the presets cannot decline; v0 / v1 and (all kinds but 10 and 12) a1 are the registers the original leaves */
+#define B19C_CALLBACK(fn, id, kind)                                                      \
+    static int fn(struct CPUState* cpu, uint32_t address)                                \
+    {                                                                                    \
+        uint32_t v0 = 0u, v1 = 0u, a1 = cpu->gpr[5];                                     \
+        (void)address;                                                                   \
+        g_b10_cpu = cpu;                                                                 \
+        if (!mmr_emitter_preset(&k_guest, (kind), cpu->gpr[4], &v0, &v1, &a1))           \
+            return 0;                                                                    \
+        cpu->gpr[2] = v0;                                                                \
+        cpu->gpr[3] = v1;                                                                \
+        cpu->gpr[5] = a1;                                                                \
+        ++g_calls_b19c[id];                                                              \
+        return 1;                                                                        \
+    }
+
+B19C_CALLBACK(b19c_emitter_kind0_preset, B19C_KIND0, 0u)
+B19C_CALLBACK(b19c_emitter_kind1_preset, B19C_KIND1, 1u)
+B19C_CALLBACK(b19c_emitter_kind2_preset, B19C_KIND2, 2u)
+B19C_CALLBACK(b19c_emitter_kind3_preset, B19C_KIND3, 3u)
+B19C_CALLBACK(b19c_emitter_kind4_preset, B19C_KIND4, 4u)
+B19C_CALLBACK(b19c_emitter_kind7_preset, B19C_KIND7, 7u)
+B19C_CALLBACK(b19c_emitter_kind9_preset, B19C_KIND9, 9u)
+B19C_CALLBACK(b19c_emitter_kind10_preset, B19C_KIND10, 10u)
+B19C_CALLBACK(b19c_emitter_kind11_preset, B19C_KIND11, 11u)
+B19C_CALLBACK(b19c_emitter_kind12_preset, B19C_KIND12, 12u)
+
+static void register_batch19c(void)
+{
+    int i;
+    for (i = 0; i < B19C_COUNT; ++i)
+        g_calls_b19c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -2114,6 +2257,9 @@ static void decomp_activate(void)
     register_batch18a();
     register_batch18b();
     register_batch18c();
+    register_batch19a();
+    register_batch19b();
+    register_batch19c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -2250,6 +2396,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B18C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b18c_names[i],
                                      (unsigned long long)g_calls_b18c[i]);
+    }
+    {                                                 /* batch 19 19a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B19A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b19a_names[i],
+                                     (unsigned long long)g_calls_b19a[i]);
+    }
+    {                                                 /* batch 19 19b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B19B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b19b_names[i],
+                                     (unsigned long long)g_calls_b19b[i]);
+    }
+    {                                                 /* batch 19 19c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B19C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b19c_names[i],
+                                     (unsigned long long)g_calls_b19c[i]);
     }
     return 0;
 }
@@ -2602,6 +2769,25 @@ static int ov_b18c_camera_screen_centre_set(struct CPUState* cpu) { return b18c_
 static int ov_b18c_camera_preset_move_target(struct CPUState* cpu) { return b18c_camera_preset_move_target(cpu, 0u); }
 static int ov_b18c_race_framing_bounds(struct CPUState* cpu) { return b18c_race_framing_bounds(cpu, 0u); }
 static int ov_b18c_race_framing_screen_bounds(struct CPUState* cpu) { return b18c_race_framing_screen_bounds(cpu, 0u); }
+static int ov_b19a_pads_scan(struct CPUState* cpu) { return b19a_pads_scan(cpu, 0u); }
+static int ov_b19a_pad_stick_decode(struct CPUState* cpu) { return b19a_pad_stick_decode(cpu, 0u); }
+static int ov_b19a_pad_analog_to_actions(struct CPUState* cpu) { return b19a_pad_analog_to_actions(cpu, 0u); }
+static int ov_b19a_pad_maps_for_race(struct CPUState* cpu) { return b19a_pad_maps_for_race(cpu, 0u); }
+static int ov_b19a_pad_player_of_port(struct CPUState* cpu) { return b19a_pad_player_of_port(cpu, 0u); }
+static int ov_b19b_particle_cluster_draw(struct CPUState* cpu) { return b19b_particle_cluster_draw(cpu, 0u); }
+static int ov_b19b_hit_area_update(struct CPUState* cpu) { return b19b_hit_area_update(cpu, 0u); }
+static int ov_b19b_dust_effect_draw(struct CPUState* cpu) { return b19b_dust_effect_draw(cpu, 0u); }
+static int ov_b19b_racer_ring_sprites_draw(struct CPUState* cpu) { return b19b_racer_ring_sprites_draw(cpu, 0u); }
+static int ov_b19c_emitter_kind0_preset(struct CPUState* cpu) { return b19c_emitter_kind0_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind1_preset(struct CPUState* cpu) { return b19c_emitter_kind1_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind2_preset(struct CPUState* cpu) { return b19c_emitter_kind2_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind3_preset(struct CPUState* cpu) { return b19c_emitter_kind3_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind4_preset(struct CPUState* cpu) { return b19c_emitter_kind4_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind7_preset(struct CPUState* cpu) { return b19c_emitter_kind7_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind9_preset(struct CPUState* cpu) { return b19c_emitter_kind9_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind10_preset(struct CPUState* cpu) { return b19c_emitter_kind10_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind11_preset(struct CPUState* cpu) { return b19c_emitter_kind11_preset(cpu, 0u); }
+static int ov_b19c_emitter_kind12_preset(struct CPUState* cpu) { return b19c_emitter_kind12_preset(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -2697,6 +2883,7 @@ static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00
 
 typedef struct { uint32_t addr; const char* label; PSXModFunctionOverrideFn fn; const uint32_t* guard; int32_t credit; } MmrOverride;
 
+static const uint32_t g_guard_b19b_dust_effect_draw[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0xAFBF0020u, 0xAFB00018u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -3054,7 +3241,26 @@ static const MmrOverride k_overrides[] = {
     {0x80023598u, "b18c_camera_screen_centre_set", ov_b18c_camera_screen_centre_set, NULL, 102},
     {0x80023220u, "b18c_camera_preset_move_target", ov_b18c_camera_preset_move_target, NULL, 65},
     {0x80096668u, "b18c_race_framing_bounds", ov_b18c_race_framing_bounds, g_guard_b18c_race_framing_bounds, 260},
-    {0x80096858u, "b18c_race_framing_screen_bounds", ov_b18c_race_framing_screen_bounds, g_guard_b18c_race_framing_screen_bounds, 228}
+    {0x80096858u, "b18c_race_framing_screen_bounds", ov_b18c_race_framing_screen_bounds, g_guard_b18c_race_framing_screen_bounds, 228},
+    {0x8002DB1Cu, "b19a_pads_scan", ov_b19a_pads_scan, NULL, 226},
+    {0x8002D7F8u, "b19a_pad_stick_decode", ov_b19a_pad_stick_decode, NULL, 109},
+    {0x8002DA00u, "b19a_pad_analog_to_actions", ov_b19a_pad_analog_to_actions, NULL, 54},
+    {0x8003AC74u, "b19a_pad_maps_for_race", ov_b19a_pad_maps_for_race, NULL, 155},
+    {0x8002E75Cu, "b19a_pad_player_of_port", ov_b19a_pad_player_of_port, NULL, 31},
+    {0x8003D4BCu, "b19b_particle_cluster_draw", ov_b19b_particle_cluster_draw, NULL, 781},
+    {0x8003313Cu, "b19b_hit_area_update", ov_b19b_hit_area_update, NULL, 31},
+    {0x800A5BB4u, "b19b_dust_effect_draw", ov_b19b_dust_effect_draw, g_guard_b19b_dust_effect_draw, 505},
+    {0x800382F4u, "b19b_racer_ring_sprites_draw", ov_b19b_racer_ring_sprites_draw, NULL, 1479},
+    {0x80031F6Cu, "b19c_emitter_kind0_preset", ov_b19c_emitter_kind0_preset, NULL, 22},
+    {0x80031FC4u, "b19c_emitter_kind1_preset", ov_b19c_emitter_kind1_preset, NULL, 22},
+    {0x8003201Cu, "b19c_emitter_kind2_preset", ov_b19c_emitter_kind2_preset, NULL, 19},
+    {0x800320B0u, "b19c_emitter_kind3_preset", ov_b19c_emitter_kind3_preset, NULL, 20},
+    {0x80032068u, "b19c_emitter_kind4_preset", ov_b19c_emitter_kind4_preset, NULL, 18},
+    {0x800321F0u, "b19c_emitter_kind7_preset", ov_b19c_emitter_kind7_preset, NULL, 21},
+    {0x800322E8u, "b19c_emitter_kind9_preset", ov_b19c_emitter_kind9_preset, NULL, 19},
+    {0x8003268Cu, "b19c_emitter_kind10_preset", ov_b19c_emitter_kind10_preset, NULL, 17},
+    {0x800326D0u, "b19c_emitter_kind11_preset", ov_b19c_emitter_kind11_preset, NULL, 22},
+    {0x8003276Cu, "b19c_emitter_kind12_preset", ov_b19c_emitter_kind12_preset, NULL, 16}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

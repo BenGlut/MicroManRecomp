@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 331. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 350. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 203 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 222 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -270,6 +270,9 @@ memory-only functions.
 | 0x800B7610 / 0x800B2444 / 0x800B2524 / 0x800A0E1C / 0x800A0E88 / 0x800A0EF4 (GAME.BIN) | `State10Exit`, `State12Exit`, `State14Exit`, `State50Exit`, `State51Exit`, `State52Exit`: racer state exits, never decline | C; `DecompBatch18b` |
 | 0x800234D4 / 0x80023598 / 0x80023220 | `CameraSetAspect` (**declines** a zero divisor and the `ProjectionSetup` declines), `CameraScreenCentreSet`, `CameraPresetMoveTarget` | C; `DecompBatch18c` |
 | 0x80096668 / 0x80096858 (GAME.BIN) | `RaceFramingBounds`, `RaceFramingScreenBounds` | C; `DecompBatch18c` |
+| 0x8002DB1C / 0x8002D7F8 / 0x8002DA00 / 0x8003AC74 / 0x8002E75C | `PadsScan` (multitap id 0x80 included), `PadStickDecode`, `PadAnalogToActions`, `PadMapsForRace`, `PadPlayerOfPort`; never decline | C; `DecompBatch19a` |
+| 0x8003D4BC / 0x8003313C / 0x800A5BB4 (GAME.BIN) / 0x800382F4 | `ParticleClusterDraw`, `HitAreaUpdate`, `DustEffectDraw`, `RacerRingSpritesDraw`; **decline** where `SpriteDraw3D` and `RotMatrixYXZ` do, PGXP on | C; `DecompBatch19b` |
+| 0x80031F6C ... 0x8003276C | `EmitterKind0/1/2/3/4/7/9/10/11/12Preset`: one table-driven helper `mmr_emitter_preset`; never decline | C; `DecompBatch19c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -623,3 +626,15 @@ compiled; 28 mutations of the camera group are still to run. Symbol notes correc
 `MatrixMul3` reads its last column through MAC1-3, `MatrixMul2` through IR1-3; `CameraScreenCentreSet` also writes 0x800700AC /
 0x800700AE and the blend slots. In game (growable-table build, 2026-12-12): 331 armed; in the demo and 16:9 races
 `CameraScreenCentreSet` took about 1 300 calls, `CameraSetAspect` 2 and `State14Exit` 2, none declined.
+
+Batch 19 (19 functions in three small groups: 19a the pad path, 19b the effect drawing, 19c ten emitter presets): the plugin registers
+350 overrides (the official pin arms the first 128; the newest 222 rows run as original code there). None dropped. The emitter presets
+share one shape, so one table holds the per-kind constants and one helper writes them; the adapters also set v1 and a1 because the
+presets are reached through a function pointer. `SpriteDraw3D` marks the GTE itself, so callers that call it several times mark once
+and hand it a logging copy with the mark and undo cleared; its early declines come before its own log, so callers undo on any 0
+return. No widescreen cull site falls inside these functions. Test classes `DecompBatch19a`, `DecompBatch19b`, `DecompBatch19c` (27
+tests, 321 in the file); 77 spot mutations, 75 caught, 2 equivalent. The 28 camera mutations left from batch 18 also ran: 19 caught, 1
+not compiled, 6 survived (the race framing walks and the preset target blend word), so the `DecompBatch18c` cases are being widened.
+Symbol note corrected: `PadAnalogToActions` clamps and negates the stick bytes when the record word +0x3C is not 0 (the note had it
+reversed). In game (demo race, growable-table build, 2026-12-12): 350 armed, 9 of the 19 took real calls (`RacerRingSpritesDraw` 3
+916, `ParticleClusterDraw` 2 510, `DustEffectDraw` 2 187, `HitAreaUpdate` 432, four emitter presets, `PadMapsForRace`), none declined.

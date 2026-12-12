@@ -6706,10 +6706,10 @@ pc = 0x8003D4BC
 name = "ParticleClusterDraw"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw hook of 20 particle types: the main sprite plus up to 6 more at random offsets around it (count = low nibble of particle +0xEC)"
+note = "draw hook of 20 particle types: the main sprite plus up to 6 more at random offsets around it (count = low nibble of particle +0xEC); the colour word is the bytes +0xBC, +0xBD, +0xBE and +0xD0 (blend mode); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does (an add or sub overflow), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003D0B4
@@ -6816,50 +6816,50 @@ pc = 0x80031F6C
 name = "EmitterKind0Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 0 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-163, spreadX=32, spreadY=32, spreadZ=32; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 0 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-163, spreadX=32, spreadY=32, spreadZ=32; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80031FC4
 name = "EmitterKind1Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 1 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=150, vz=-32, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 1 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=150, vz=-32, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003201C
 name = "EmitterKind2Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 2 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, min move=20, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000"
+note = "emitter kind 2 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, min move=20, spreadX=20, spreadY=20, spreadZ=20; emitter flags sets 0x200000; also sets the count word to 1; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800320B0
 name = "EmitterKind3Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 3 preset (table 0x800680B8[kind], called by EmitterStart): min move=61, interval=50, spreadX=143, spreadY=143, spreadZ=143; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 3 preset (table 0x800680B8[kind], called by EmitterStart): min move=61, interval=50, spreadX=143, spreadY=143, spreadZ=143; emitter flags sets 0x200000; count word sets 0x1 clears 0xFE; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80032068
 name = "EmitterKind4Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 4 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-122; emitter flags sets 0x100000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 4 preset (table 0x800680B8[kind], called by EmitterStart): min move=204, interval=20, vz=-122; emitter flags sets 0x100000; count word sets 0x1 clears 0xFE; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80032580
@@ -6876,10 +6876,10 @@ pc = 0x800321F0
 name = "EmitterKind7Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9"
+note = "emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032244
@@ -6896,40 +6896,40 @@ pc = 0x800322E8
 name = "EmitterKind9Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 9 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40; emitter flags sets 0x8000000; count word sets 0x3 clears 0xFC"
+note = "emitter kind 9 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40; emitter flags sets 0x8000000; count word sets 0x3 clears 0xFC; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003268C
 name = "EmitterKind10Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 10 preset (table 0x800680B8[kind], called by EmitterStart): interval=150, vz=-286, spreadX=81, spreadY=81, spreadZ=40; flags count word clears 0xFF"
+note = "emitter kind 10 preset (table 0x800680B8[kind], called by EmitterStart): interval=150, vz=-286, spreadX=81, spreadY=81, spreadZ=40; flags count word clears 0xFF; sets the low byte of +0x4C to 0x03 and leaves the flag word +0 alone; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800326D0
 name = "EmitterKind11Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 11 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vz=-614, spreadX=286, spreadY=286, spreadZ=40; emitter flags sets 0x8000000; count word clears 0xFF"
+note = "emitter kind 11 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, vz=-614, spreadX=286, spreadY=286, spreadZ=40; emitter flags sets 0x8000000; count word clears 0xFF; sets the low byte of +0x4C to 0x23; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003276C
 name = "EmitterKind12Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 12 preset (table 0x800680B8[kind], called by EmitterStart): vz=409, spreadZ=122, vx=0, vy=0, spreadX=0, spreadY=0; flags count word clears 0xFF"
+note = "emitter kind 12 preset (table 0x800680B8[kind], called by EmitterStart): vz=409, spreadZ=122, vx=0, vy=0, spreadX=0, spreadY=0; flags count word clears 0xFF; sets the low byte of +0x4C to 0x01 and leaves the flag word +0 alone; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032100
@@ -7096,10 +7096,10 @@ pc = 0x800A5BB4
 name = "DustEffectDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 2 draw: one SpriteDraw3D of OSD sheet sprite 7 (197 for racer byte +0x334 = 7, 198 for 4), size 20 or 40 with FeatureOn(10)"
+note = "effect 2 draw: one SpriteDraw3D of OSD sheet sprite 7 (197 for racer byte +0x334 = 7, 198 for 4), size 20 or 40 with FeatureOn(10); obj is the effect object (position +0x3C..+0x44, colour +0x50..+0x52 and +0x64, layer byte +0x100); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC0AC
@@ -11956,30 +11956,30 @@ pc = 0x8002DB1C
 name = "PadsScan"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "first-half copy of PadsUpdate used at boot (E_80047294): reads the 8 raw pad buffers, buttons into 0x80076548, connected-pad mask into 0x80076540 for ids 0x41 / 0x73"
+note = "first-half copy of PadsUpdate used at boot (E_80047294): reads the 8 raw pad buffers, buttons into 0x80076548, connected-pad mask into 0x80076540 for ids 0x41 / 0x73; also handles id 0x80 (multitap): rescans the same slot 2 bytes further; after slot 3 the raw offset jumps to 34; only caller the boot code at 0x8004729C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002D7F8
 name = "PadStickDecode"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(pad, raw bytes) first stores the stick direction bits of the stick values still in 0x80076588+4*pad into 0x800765B8[pad] (previous frame), then converts the 4 raw analog bytes (right X, Y, left X, Y) to signed bytes at +2, +3, +0, +1 of that entry: raw 81..175 gives 0 (dead zone) else raw - 128; caller PadsUpdate 0x8002DDE0"
+note = "(pad, raw bytes) first stores the stick direction bits of the stick values still in 0x80076588+4*pad into 0x800765B8[pad] (previous frame), then converts the 4 raw analog bytes (right X, Y, left X, Y) to signed bytes at +2, +3, +0, +1 of that entry: raw 81..175 gives 0 (dead zone) else raw - 128; caller PadsUpdate 0x8002DDE0; the direction half is computed from the OLD stick bytes, before the raw decode, and holds both sticks; v0 = b3 - 128; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002DA00
 name = "PadAnalogToActions"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(slot, map) copies the 4 stick bytes of the slot's port into the action table 0x800763C8 at the map's analog action numbers (+56 / +60 / +64 / +68); -128 is clamped to -127 for sticks when the racer control scheme (+60) is 0, and bytes 2 and 3 are negated"
+note = "(slot, map) copies the 4 stick bytes of the slot's port into the action table 0x800763C8 at the map's analog action numbers (+56 / +60 / +64 / +68); -128 is clamped to -127 for sticks when the racer control scheme (+60) is 0, and bytes 2 and 3 are negated [corrected 2026-12-12: the -128..-127 clamp and the negation of bytes 2 and 3 happen when the record word 0x80065A0C + 48 * slot + 0x3C is NOT 0; when it is 0 bytes 2 and 3 are copied unchanged; a map of 0 does nothing]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E6A8
@@ -11996,10 +11996,10 @@ pc = 0x8002E75C
 name = "PadPlayerOfPort"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(port) index of the port in the player list 0x80076488 (bytes), -1 when absent; searches as many entries as bits 9-12 of 0x80065A10; used by PadVibrationUpdate"
+note = "(port) index of the port in the player list 0x80076488 (bytes), -1 when absent; searches as many entries as bits 9-12 of 0x80065A10; used by PadVibrationUpdate; the first match wins, index 0 is always checked, a negative port never matches; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E658
@@ -12036,10 +12036,10 @@ pc = 0x8003AC74
 name = "PadMapsForRace"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "resets the pad maps then adds every human racer (count = bits 13-16 of 0x80065A10) with the map chosen by its control scheme (racer +0x3C: 1 = 0x800683F8, 2 = 0x80068448, else 0x800683A8) and its port (+0x4A)"
+note = "resets the pad maps then adds every human racer (count = bits 13-16 of 0x80065A10) with the map chosen by its control scheme (racer +0x3C: 1 = 0x800683F8, 2 = 0x80068448, else 0x800683A8) and its port (+0x4A); callers GAME.BIN 0x8009D668 and 0x800A3170, PRERACE.BIN 0x800C20C8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002CF94
@@ -15416,10 +15416,10 @@ pc = 0x800382F4
 name = "RacerRingSpritesDraw"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) character 5 only (racer byte +0x334 = 5 is the CHARACTER, PYRA: 0x80038354; drawing.md called it locomotion state 5), when on screen (+0x31C bit 2) and shown (+0x324 bit 0): finds the model part node (0x80038390-0x80038438), orients by the heading +0x13E (RotMatrixYXZ) and draws the 12 sparks of the pool 0x80078574 around it with SpriteDraw3D (sprite from the character table +0x234, 0x800384E0-0x80038574); caller RacerEffectsDraw 0x8003977C (call at 0x800397E8)"
+note = "(racer) character 5 only (racer byte +0x334 = 5 is the CHARACTER, PYRA: 0x80038354; drawing.md called it locomotion state 5), when on screen (+0x31C bit 2) and shown (+0x324 bit 0): finds the model part node (0x80038390-0x80038438), orients by the heading +0x13E (RotMatrixYXZ) and draws the 12 sparks of the pool 0x80078574 around it with SpriteDraw3D (sprite from the character table +0x234, 0x800384E0-0x80038574); caller RacerEffectsDraw 0x8003977C (call at 0x800397E8); the layer is the word +0x3B8, minus 4 when StateGet(0x80068A70, 0) == 4; the original's FixDiv result is overwritten at once (dead); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does and a FixMul 6021 inside RotMatrixYXZ, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80036BE8
@@ -15616,10 +15616,10 @@ pc = 0x8003313C
 name = "HitAreaUpdate"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(obj, run) descriptor slot +8 (word 0x800681A8): ends the object (ObjectEnd, clears bit 24 of +4) when body flag bit 10 is set, or when run is non-zero and bit 14 is set; does nothing when run is 0; otherwise copies the position from the anchor pointer at body +0x2C according to flag bits 11-12: 1 anchor +0..+8, 2 the same / 32, 3 anchor +20..+28 (0x80033154-0x80033280)"
+note = "(obj, run) descriptor slot +8 (word 0x800681A8): ends the object (ObjectEnd, clears bit 24 of +4) when body flag bit 10 is set, or when run is non-zero and bit 14 is set; does nothing when run is 0; otherwise copies the position from the anchor pointer at body +0x2C according to flag bits 11-12: 1 anchor +0..+8, 2 the same / 32, 3 anchor +20..+28 (0x80033154-0x80033280); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80033294

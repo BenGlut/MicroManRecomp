@@ -718,4 +718,26 @@ uint32_t mmr_camera_preset_move_target(const MmrGuest* g, uint32_t preset, uint3
 uint32_t mmr_race_framing_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag);
 uint32_t mmr_race_framing_screen_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag);
 
+/* ---- Batch 19 19a ---- */
+/* EXE 0x8002DB1C PadsScan(), 0x8002D7F8 PadStickDecode(pad, raw), 0x8002DA00 PadAnalogToActions(slot, map), 0x8003AC74 PadMapsForRace(),
+ * 0x8002E75C PadPlayerOfPort(port): none can decline; the result is the original's v0. */
+uint32_t mmr_pads_scan(const MmrGuest* g);
+uint32_t mmr_pad_stick_decode(const MmrGuest* g, uint32_t pad, uint32_t raw);
+uint32_t mmr_pad_analog_to_actions(const MmrGuest* g, uint32_t slot, uint32_t map);
+uint32_t mmr_pad_maps_for_race(const MmrGuest* g);
+uint32_t mmr_pad_player_of_port(const MmrGuest* g, uint32_t port);
+
+/* ---- Batch 19 19b: effect drawing. `sp` is the caller's sp; 0 = declined (stores undone, GTE words as they were), 1 = *v0 set. ---- */
+/* EXE 0x8003D4BC ParticleClusterDraw(p), 0x800382F4 RacerRingSpritesDraw(racer); GAME.BIN 0x800A5BB4 DustEffectDraw(racer, obj). */
+int mmr_particle_cluster_draw(const MmrGuest* g, uint32_t sp, uint32_t p, uint32_t* v0);
+int mmr_racer_ring_sprites_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v0);
+int mmr_dust_effect_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t obj, uint32_t* v0);
+/* EXE 0x8003313C HitAreaUpdate(obj, run): cannot decline; returns v0. */
+uint32_t mmr_hit_area_update(const MmrGuest* g, uint32_t obj, uint32_t run);
+
+/* ---- Batch 19 19c: the emitter kind presets. EXE 0x80031F6C EmitterKind0Preset, 0x80031FC4 1, 0x8003201C 2, 0x800320B0 3, 0x80032068 4,
+ * 0x800321F0 7, 0x800322E8 9, 0x8003268C 10, 0x800326D0 11, 0x8003276C 12 (rec = a0). One function for the ten: 1 = done with *v0, *v1 (and *a1, left
+ * alone for kinds 10 and 12) as the original leaves them, 0 = no such kind here. None can decline. ---- */
+int mmr_emitter_preset(const MmrGuest* g, uint32_t kind, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1);
+
 #endif

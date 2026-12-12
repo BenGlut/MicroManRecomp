@@ -11037,3 +11037,522 @@ uint32_t mmr_race_framing_screen_bounds(const MmrGuest* g, uint32_t pmin, uint32
     } while ((int32_t)i < (int32_t)((g->read_word(MMR_CAM_MODE_WORD) >> 9) & 0xFu));
     return used;
 }
+
+/* ---- Batch 19 19a: the pad input path that runs every frame: PadsScan, PadStickDecode, PadAnalogToActions, PadMapsForRace, PadPlayerOfPort ---------
+ * All EXE, none can decline: every path of the originals ends (PadsScan loops while the next two raw bytes read status 0, id 0x80 and every other
+ * path moves on by at least 8 bytes of the 8 slots, so memory that is not all 00 80 pairs ends it). The order of the loads and stores is the
+ * original's, because the raw buffers, the button words, the stick table and the action table all sit in the same 0x80076xxx block and a test may
+ * overlap them. The dead frame of PadMapsForRace (ra, s0..s2) is not reproduced; the registers the originals leave in a0..a3 / t0..t4 are scratch for
+ * their callers. PadMapsForRace calls PadMapsReset and PadMapAdd of batch 15, which are C that cannot decline. ---- */
+
+#define MMR_PAD_RAW        0x80076498u   /* 2 ports of 34 raw bytes: {status, id, 2 button bytes, 4 stick bytes, ...} */
+#define MMR_PAD_CONNECTED  0x80076540u   /* word: bit n set = pad slot n holds a digital (0x41) or analog (0x73) pad */
+#define MMR_PAD_ACTIONS    0x800763C8u   /* the action table: 21 bytes per player slot */
+#define MMR_PAD_RACE_WORD  0x80065A10u   /* state block word +4: bits 9-12 the player count, bits 13-16 the human racer count */
+
+/* EXE 0x8002DB1C PadsScan: for each of the 8 slots i (offset t0 into the raw buffers, 0 at first): status = byte [raw + t0], id = byte [raw + t0 + 1]
+ * when the status is 0, else 0. Id 0x41 or 0x73: not-held word [0x80076568 + 2 i] = ~held word [0x80076548 + 2 i], held word = ~(the u16 at
+ * raw + t0 + 2), bit i of the connected mask set. Id 0x80 (multitap): t0 += 2 and the same slot again. Any other id: both words and their two
+ * (identical) copies are cleared. Then t0 += 8, and after slot 3 t0 = 34 (the second port). The mask is stored in the word 0x80076540 at the end.
+ * v0 = 0x80070000. */
+uint32_t mmr_pads_scan(const MmrGuest* g)
+{
+    uint32_t t0 = 0u, mask = 0u, i = 0u, a0, id, v, bit;
+    do {
+        a0 = MMR_PAD_RAW + t0;
+        id = 0u;
+        if (g->read_byte(a0) == 0u)
+            id = g->read_byte(a0 + 1u);
+        if (id == 0x41u || id == 0x73u) {
+            v = g->read_half(MMR_PAD_HELD + 2u * i);
+            g->write_half(MMR_PAD_NOT_HELD + 2u * i, (uint16_t)~v);
+            bit = 1u << (i & 31u);
+            v = g->read_half(a0 + 2u);
+            mask |= bit;
+            g->write_half(MMR_PAD_HELD + 2u * i, (uint16_t)~v);
+        } else if (id == 0x80u) {
+            t0 += 2u;
+            continue;
+        } else {
+            g->write_half(MMR_PAD_NOT_HELD + 2u * i, 0u);
+            g->write_half(MMR_PAD_HELD + 2u * i, 0u);
+            g->write_half(MMR_PAD_NOT_HELD + 2u * (i & 0xFFFFu), 0u);
+            g->write_half(MMR_PAD_HELD + 2u * (i & 0xFFFFu), 0u);
+        }
+        t0 += 8u;
+        if (i == 3u)
+            t0 = 34u;
+        ++i;
+    } while (i < 8u);
+    g->write_word(MMR_PAD_CONNECTED, mask);
+    return 0x80070000u;
+}
+
+/* The stick direction bits of one axis pair: x >= 93 -> 0x20, x < -92 -> 0x80; y >= 93 -> 0x40, y < -92 -> 0x10 (signed bytes). */
+static uint32_t pad_dir_x(uint32_t v)
+{
+    return (int32_t)v >= 93 ? 0x20u : ((int32_t)v < -92 ? 0x80u : 0u);
+}
+static uint32_t pad_dir_y(uint32_t v)
+{
+    return (int32_t)v >= 93 ? 0x40u : ((int32_t)v < -92 ? 0x10u : 0u);
+}
+
+/* EXE 0x8002D7F8 PadStickDecode(pad, raw): with p = pad & 0xFFFF and the stick bytes s = 0x80076588 + 4 p (signed): the half 0x800765B8 + 2 p =
+ * dir_x(s[0]) | dir_y(s[1]) (stored), then |= dir_x(s[2]) | dir_y(s[3]) (read back, stored). Then the four raw bytes b0..b3 become s[2] = f(b0),
+ * s[3] = f(b1), s[0] = f(b2), s[1] = f(b3) with f(b) = 0 when b - 81 < 95 (unsigned: b in 81..175), else b - 128 (stored as a byte). Each raw byte is
+ * read just before its store. v0 = b3 - 128 (the delay slot of the last branch writes it on both paths). */
+uint32_t mmr_pad_stick_decode(const MmrGuest* g, uint32_t pad, uint32_t raw)
+{
+    uint32_t p = pad & 0xFFFFu, s = MMR_PAD_STICKS + (p << 2), d = MMR_PAD_STICK_DIRS + (p << 1);
+    static const uint8_t dest[4] = {2u, 3u, 0u, 1u};
+    uint32_t a2, b = 0u, k;
+    a2 = pad_dir_x(sext8(g->read_byte(s)));
+    a2 |= pad_dir_y(sext8(g->read_byte(s + 1u)));
+    g->write_half(d, (uint16_t)a2);
+    a2 = pad_dir_x(sext8(g->read_byte(s + 2u)));
+    a2 |= pad_dir_y(sext8(g->read_byte(s + 3u)));
+    g->write_half(d, (uint16_t)(g->read_half(d) | a2));
+    for (k = 0u; k < 4u; ++k) {
+        b = g->read_byte(raw + k);
+        g->write_byte(s + dest[k], (b - 81u) < 95u ? 0u : (uint8_t)(b - 128u));
+    }
+    return b - 128u;
+}
+
+/* EXE 0x8002DA00 PadAnalogToActions(slot, map): with p = slot & 0xFFFF, port = byte 0x80076488 + p, s = 0x80076588 + 4 port, base = 0x800763C8 +
+ * 21 p. A map of 0 does nothing (v0 = 0x80070000). Else byte [[map + 56] + base] = s[0], [[map + 60] + base] = s[1]; then, when the word
+ * +0x3C of the player record 0x80065A0C + 48 p is 0: [[map + 64] + base] = s[2], [[map + 68] + base] = s[3] (v0 = that last address); else s[2] and
+ * s[3] first become -127 when they are -128 (stored), and [[map + 64] + base] = -s[2], [[map + 68] + base] = -s[3] (v0 = -s[3], 32 bits). */
+uint32_t mmr_pad_analog_to_actions(const MmrGuest* g, uint32_t slot, uint32_t map)
+{
+    uint32_t p = slot & 0xFFFFu, s, base, a, v;
+    s = MMR_PAD_STICKS + ((uint32_t)g->read_byte(MMR_PAD_MAP_BYTES + p) << 2);
+    if (map == 0u)
+        return 0x80070000u;
+    base = MMR_PAD_ACTIONS + p * 21u;
+    a = g->read_word(map + 56u) + p * 21u + MMR_PAD_ACTIONS;
+    g->write_byte(a, g->read_byte(s));
+    a = g->read_word(map + 60u) + p * 21u + MMR_PAD_ACTIONS;
+    g->write_byte(a, g->read_byte(s + 1u));
+    if (g->read_word(MMR_PLAYER_RECORDS + p * 48u + 60u) == 0u) {
+        a = g->read_word(map + 64u) + base;
+        g->write_byte(a, g->read_byte(s + 2u));
+        a = g->read_word(map + 68u) + base;
+        g->write_byte(a, g->read_byte(s + 3u));
+        return a;
+    }
+    if (sext8(g->read_byte(s + 2u)) == 0xFFFFFF80u)
+        g->write_byte(s + 2u, 0x81u);
+    if (sext8(g->read_byte(s + 3u)) == 0xFFFFFF80u)
+        g->write_byte(s + 3u, 0x81u);
+    a = g->read_word(map + 64u) + base;
+    v = 0u - (uint32_t)g->read_byte(s + 2u);
+    g->write_byte(a, (uint8_t)v);
+    a = g->read_word(map + 68u) + base;
+    v = 0u - (uint32_t)g->read_byte(s + 3u);
+    g->write_byte(a, (uint8_t)v);
+    return v;
+}
+
+/* EXE 0x8003AC74 PadMapsForRace: PadMapsReset(0); then for each of the n = bits 13-16 of the word 0x80065A10 (read again after every
+ * PadMapAdd) human racers i (record 0x80065A0C + 48 i; at least one pass is skipped when n is 0): PadMapAdd(map, port) with map = 0x800683F8 when the
+ * record word +0x3C is 1, 0x80068448 when it is 2, else 0x800683A8, and port = (s8 byte +0x4A) & 0xFFFF. v0 = 0. */
+uint32_t mmr_pad_maps_for_race(const MmrGuest* g)
+{
+    uint32_t i = 0u, rec = MMR_PLAYER_RECORDS, ctl, map, port;
+    (void)mmr_pad_maps_reset(g, 0u);
+    if (((g->read_word(MMR_PAD_RACE_WORD) >> 13) & 0xFu) == 0u)
+        return 0u;
+    do {
+        ctl = g->read_word(rec + 60u);
+        map = ctl == 1u ? 0x800683F8u : (ctl == 2u ? 0x80068448u : 0x800683A8u);
+        port = sext8(g->read_byte(rec + 74u)) & 0xFFFFu;
+        (void)mmr_pad_map_add(g, map, port);
+        ++i;
+        rec += 48u;
+    } while ((int32_t)i < (int32_t)((g->read_word(MMR_PAD_RACE_WORD) >> 13) & 0xFu));
+    return 0u;
+}
+
+/* EXE 0x8002E75C PadPlayerOfPort(port): the first index i (0 up to the count n = bits 9-12 of the word 0x80065A10 minus 1; at least index 0 is
+ * looked at) with byte 0x80076488 + i == (s16) port, else -1. v0 = the index or 0xFFFFFFFF. */
+uint32_t mmr_pad_player_of_port(const MmrGuest* g, uint32_t port)
+{
+    uint32_t want = sext16(port), i = 0u, hit = 0xFFFFFFFFu;
+    int found = 0;
+    for (;;) {
+        if (g->read_byte(MMR_PAD_MAP_BYTES + sext16(i)) == want) {
+            hit = i;
+            found = 1;
+        }
+        ++i;
+        if ((int32_t)sext16(i) < (int32_t)((g->read_word(MMR_PAD_RACE_WORD) >> 9) & 0xFu)) {
+            if (found)
+                break;
+        } else {
+            break;
+        }
+    }
+    return sext16(hit);
+}
+
+/* ---- Batch 19 19b: effect drawing: ParticleClusterDraw, HitAreaUpdate, DustEffectDraw, RacerRingSpritesDraw -------------------------------
+ * Three of them call SpriteDraw3D (C, batch 15), which marks the GTE for its own decline; the plugin keeps one saved GTE state, so a function
+ * that calls it more than once (or after other work that can decline) marks once itself and hands SpriteDraw3D a copy of the logging guest
+ * without the two hooks. A decline of any callee (PGXP on, FixMul 6021 in RotMatrixYXZ, an overflow in SpriteQuadBuild) undoes every store of the
+ * function and the GTE words, so the original then runs from scratch. None of the four functions reads or writes a widescreen cull site
+ * ([widescreen.cull] sxy_read_sites of game.toml start at 0x8001B7DC, inside PolysTransform; SpriteDraw3D ends before it), so none declines for it.
+ * The register saves of the original frame (dead) are not reproduced; the words it keeps live (colour bytes, the descriptor copy, the rotation
+ * matrix, the vector) are written where the original writes them, because SpriteDraw3D reads them through pointers. ---- */
+
+static void b19b_nested_guest(const MmrGuest* lg, MmrGuest* out)
+{
+    *out = *lg;
+    out->gte_mark = 0;
+    out->gte_undo = 0;
+}
+
+/* EXE 0x8003D4BC ParticleClusterDraw(p): the main sprite of a particle, then up to six more (count = the low nibble of the word +0xEC) at the s16
+ * offsets +0x100 + 6 i of the particle added to its position, each one SpriteDraw3D(descriptor copy in the frame, colour bytes in the frame,
+ * layer = s8 +0xE6, no matrix). The descriptor copy is the seven words +0xC .. +0x24 of the particle; with bit 15 of the word +0xEC set, its word
+ * +0 is replaced for each extra sprite by the word +0x28 + 4 * (byte +0xF0 + i). `sp` is the caller's. v0 = 0. Declines like SpriteDraw3D
+ * (stores and GTE words undone). */
+int mmr_particle_cluster_draw(const MmrGuest* g, uint32_t sp, uint32_t p, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    MmrGuest ng;
+    uint32_t f = sp - 72u, t0, t1, t2, t3, w, s0, s2, v, r;
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    lg->write_byte(f + 48u, g->read_byte(p + 188u));
+    lg->write_byte(f + 49u, g->read_byte(p + 189u));
+    lg->write_byte(f + 50u, g->read_byte(p + 190u));
+    lg->write_byte(f + 51u, g->read_byte(p + 208u));
+    if (!mmr_sprite_draw3d(&ng, f, p + 12u, f + 48u, sext8(g->read_byte(p + 230u)), 0u, &r))
+        goto fail;
+    t0 = g->read_word(p + 12u);
+    t1 = g->read_word(p + 16u);
+    t2 = g->read_word(p + 20u);
+    t3 = g->read_word(p + 24u);
+    lg->write_word(f + 16u, t0);
+    lg->write_word(f + 20u, t1);
+    lg->write_word(f + 24u, t2);
+    lg->write_word(f + 28u, t3);
+    t0 = g->read_word(p + 28u);
+    t1 = g->read_word(p + 32u);
+    t2 = g->read_word(p + 36u);
+    lg->write_word(f + 32u, t0);
+    lg->write_word(f + 36u, t1);
+    lg->write_word(f + 40u, t2);
+    w = g->read_word(p + 236u);
+    if ((w & 0xFu) != 0u) {
+        s0 = p;
+        s2 = 0u;
+        do {
+            if (((w >> 15) & 1u) != 0u) {
+                v = g->read_byte(p + s2 + 240u);
+                lg->write_word(f + 16u, g->read_word(p + (v << 2) + 40u));
+            }
+            v = g->read_word(p + 16u) + sext16(g->read_half(s0 + 256u));
+            lg->write_word(f + 20u, v);
+            v = g->read_word(p + 20u) + sext16(g->read_half(s0 + 258u));
+            lg->write_word(f + 24u, v);
+            v = g->read_word(p + 24u) + sext16(g->read_half(s0 + 260u));
+            lg->write_word(f + 28u, v);
+            if (!mmr_sprite_draw3d(&ng, f, f + 16u, f + 48u, sext8(g->read_byte(p + 230u)), 0u, &r))
+                goto fail;
+            ++s2;
+            w = g->read_word(p + 236u);
+            s0 += 6u;
+        } while ((int32_t)s2 < (int32_t)(w & 0xFu));
+    }
+    *v0 = 0u;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x8003313C HitAreaUpdate(obj, run) (descriptor slot +8): the flag word w = obj +0x20. Bit 10 set, or `run` (low byte) non-zero and bit 14
+ * set: ObjectEnd(obj), then bit 24 of obj +4 cleared (v0 = that word). Otherwise nothing when run is 0 (v0 = w & 0x4000); with the anchor pointer
+ * a = word obj +0x4C zero nothing (v0 = w >> 11); else by bits 11-12 of w: 1 copies the words a +0 / +4 / +8 to obj +0x24 / +0x28 / +0x2C,
+ * 2 the same divided by 32 (rounded towards zero), 3 copies the words a +20 / +24 / +28, 0 does nothing (v0 = 1). v0 as the original leaves it
+ * (the last word loaded, or the last quotient). Each load and store keeps the original's place (the anchor may overlap the object). */
+uint32_t mmr_hit_area_update(const MmrGuest* g, uint32_t obj, uint32_t run)
+{
+    uint32_t w = g->read_word(obj + 32u), a2 = obj + 32u, a, mode, v = 0u, k;
+    if ((w & 0x400u) != 0u || ((run & 0xFFu) != 0u && (w & 0x4000u) != 0u)) {
+        mmr_object_end(g, obj);
+        v = g->read_word(obj + 4u) & 0xFEFFFFFFu;
+        g->write_word(obj + 4u, v);
+        return v;
+    }
+    if ((run & 0xFFu) == 0u)
+        return w & 0x4000u;
+    a = g->read_word(a2 + 44u);
+    if (a == 0u)
+        return w >> 11;
+    mode = (w >> 11) & 3u;
+    if (mode == 2u) {
+        for (k = 0u; k < 3u; ++k) {
+            v = g->read_word(a + 4u * k);
+            if ((int32_t)v < 0)
+                v += 31u;
+            v = (uint32_t)((int32_t)v >> 5);
+            g->write_word(a2 + 4u + 4u * k, v);
+        }
+        return v;
+    }
+    if (mode == 1u || mode == 3u) {
+        uint32_t base = mode == 1u ? 0u : 20u;
+        for (k = 0u; k < 3u; ++k) {
+            v = g->read_word(a + base + 4u * k);
+            g->write_word(a2 + 4u + 4u * k, v);
+        }
+        return v;
+    }
+    return 1u;
+}
+
+/* GAME.BIN 0x800A5BB4 DustEffectDraw(racer, obj): effect 2 draw: the descriptor at 0x800765D4 (word +0 = the sheet pointer word 0x800BDE60 + 28 * the
+ * sprite: 198 for the racer's character byte +0x334 = 4, 197 for 7, else 7; +4 / +8 / +12 = the words obj +0x3C / +0x40 / +0x44; the half +16 = 0xFC00
+ * when obj +0x10C has a bit of 0x30000 else 0x400; +18 = 0; +20 = half obj +0xA2 + 1024; bytes +22 / +23 = 0; the word +24 = 20 with FeatureOn(10), else 40),
+ * the colour bytes obj +0x50 / +0x51 / +0x52 / +0x64 in the frame, then SpriteDraw3D(descriptor, colour, s8 obj +0x100, no matrix). `sp` is the caller's.
+ * v0 = SpriteDraw3D's, or the byte obj +0x64 when it built nothing. Declines like FeatureOn (a jump table target it does not have) and SpriteDraw3D
+ * (stores undone). */
+int mmr_dust_effect_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t obj, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t f = sp - 40u, d = 0x800765D4u, ch = g->read_byte(racer + 820u), idx, fo, v, r;
+    idx = ch == 4u ? 198u : (ch == 7u ? 197u : 7u);
+    lg->write_word(d, g->read_word(0x800BDE60u) + idx * 28u);
+    if (!mmr_feature_on(g, 10u, &fo)) {
+        b13_undo(g);
+        return 0;
+    }
+    lg->write_word(d + 24u, (fo & 0xFFu) == 0u ? 40u : 20u);
+    lg->write_word(d + 4u, g->read_word(obj + 60u));
+    lg->write_word(d + 8u, g->read_word(obj + 64u));
+    lg->write_word(d + 12u, g->read_word(obj + 68u));
+    lg->write_half(d + 16u, (g->read_word(obj + 268u) & 0x30000u) != 0u ? 0xFC00u : 0x400u);
+    lg->write_half(d + 18u, 0u);
+    v = g->read_half(obj + 162u);
+    lg->write_byte(d + 22u, 0u);
+    lg->write_byte(d + 23u, 0u);
+    lg->write_half(d + 20u, (uint16_t)(v + 1024u));
+    lg->write_byte(f + 16u, g->read_byte(obj + 80u));
+    lg->write_byte(f + 17u, g->read_byte(obj + 81u));
+    lg->write_byte(f + 18u, g->read_byte(obj + 82u));
+    v = g->read_byte(obj + 100u);
+    lg->write_byte(f + 19u, (uint8_t)v);
+    r = (uint32_t)mmr_sprite_draw3d(lg, f, d, f + 16u, sext8(g->read_byte(obj + 256u)), 0u, &v);
+    if (r == 0u) {
+        b13_undo(g);                                /* SpriteDraw3D undid the GTE and what it logged; a decline before its log started leaves our stores */
+        return 0;
+    }
+    *v0 = v;
+    return 1;
+}
+
+/* EXE 0x800382F4 RacerRingSpritesDraw(racer): the character with byte +0x334 = 5 only, when bit 2 of +0x31C and bit 0 of +0x324 are set: finds the
+ * model part whose 8-byte record (the list at [[model +0xC] + 4], model = word +0x2E4, count = bits 26-31 of its word +0x38) has the byte +6 equal
+ * to 1, takes the part node at that position of the list [[model + 4] + 8] (links at +12), and with bit 1 of its half +0x50 clear builds
+ * the Y rotation of the half +0x13E (RotMatrixYXZ into the frame), copies the node translation (+0x44 / +0x48 / +0x4C), scales the node vector
+ * (halves +0x32 / +0x38 / +0x3E) by 28 / 4096 in place (VecScale) and draws the 12 sparks of the pool 0x80078574 (20 bytes each: the s16 offsets
+ * +0 / +2 / +4 added to the vector, the half +6, the colour bytes at +8, the word +12) as billboards with SpriteDraw3D(frame descriptor with the
+ * sprite word of the character table 0x80076664 + 616 * 5 + 0x234, the colour at the spark, layer word +0x3B8 + (-4 when state 4 of the slot at
+ * 0x80068A70), the rotation matrix). The original first calls FixDiv for a result it overwrites at once (no side effect: not reproduced). `sp` is the
+ * caller's. v0 = the value the original leaves (5, 0, 2, the last loaded word, 0). Declines like RotMatrixYXZ (FixMul 6021) and SpriteDraw3D
+ * (stores and GTE undone). */
+int mmr_racer_ring_sprites_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    MmrGuest ng;
+    uint32_t f = sp - 128u, s5 = 0u, w, m, n, a0, a1, v1, a2, s0, s4, i, s1, tab, r;
+    if (mmr_state_get(g, 0x80068A70u, 0u) == 4u)
+        s5 = 0xFFFFFFFCu;
+    if (g->read_byte(racer + 820u) != 5u) {
+        *v0 = 5u;
+        return 1;
+    }
+    if (((g->read_word(racer + 796u) >> 2) & 1u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    if ((g->read_word(racer + 804u) & 1u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    a2 = 0xFFFFFFFFu;
+    m = g->read_word(racer + 740u);
+    n = g->read_word(m + 56u) >> 26;
+    if (n != 0u) {
+        a0 = g->read_word(g->read_word(m + 12u) + 4u);
+        v1 = 0u;
+        do {
+            if (g->read_byte(a0 + 6u) == 1u) {
+                a2 = v1;
+                break;
+            }
+            ++v1;
+            a0 += 8u;
+        } while ((int32_t)v1 < (int32_t)n);
+    }
+    s0 = 0u;
+    if (a2 != 0xFFFFFFFFu) {
+        m = g->read_word(racer + 740u);
+        n = g->read_word(m + 56u) >> 26;
+        a0 = g->read_word(g->read_word(m + 4u) + 8u);
+        v1 = n - 1u;
+        s0 = a0;
+        if (v1 != a2) {
+            for (;;) {
+                a0 = g->read_word(a0 + 12u);
+                --v1;
+                if ((int32_t)v1 < 0) {
+                    s0 = 0u;
+                    break;
+                }
+                s0 = a0;
+                if (v1 == a2)
+                    break;
+            }
+        }
+    }
+    w = g->read_half(s0 + 80u) & 2u;
+    if (w != 0u) {
+        *v0 = w;
+        return 1;
+    }
+    gte_mark(g);
+    b19b_nested_guest(lg, &ng);
+    if (!mmr_rot_matrix_yxz(lg, f + 64u, 0u, 0u, sext16(g->read_half(racer + 318u)), &r))
+        goto fail;
+    lg->write_word(f + 84u, g->read_word(s0 + 68u));
+    lg->write_word(f + 88u, g->read_word(s0 + 72u));
+    a1 = g->read_word(s0 + 76u);
+    lg->write_word(f + 92u, a1);
+    if (s0 == 0u) {
+        *v0 = a1;
+        return 1;
+    }
+    lg->write_word(f + 48u, sext16(g->read_half(s0 + 50u)));
+    lg->write_word(f + 52u, sext16(g->read_half(s0 + 56u)));
+    lg->write_word(f + 56u, sext16(g->read_half(s0 + 62u)));
+    mmr_vec_scale(lg, f + 48u, f + 48u, 28u);
+    tab = 0x80076664u + g->read_byte(racer + 820u) * 616u;
+    s4 = g->read_word(tab + 564u);
+    for (i = 0u; i < 12u; ++i) {
+        s1 = 0x80078574u + 20u * i;
+        lg->write_word(f + 20u, g->read_word(f + 48u) + sext16(g->read_half(s1)));
+        lg->write_word(f + 24u, g->read_word(f + 52u) + sext16(g->read_half(s1 + 2u)));
+        v1 = sext16(g->read_half(s1 + 4u));
+        w = g->read_word(f + 56u);
+        lg->write_word(f + 16u, s4);
+        lg->write_half(f + 32u, 0u);
+        lg->write_word(f + 28u, w + v1);
+        v1 = g->read_half(s1 + 6u);
+        lg->write_half(f + 36u, 0u);
+        lg->write_byte(f + 38u, 1u);
+        lg->write_half(f + 34u, (uint16_t)v1);
+        w = g->read_word(s1 + 12u);
+        lg->write_byte(f + 39u, 0u);
+        lg->write_word(f + 40u, w);
+        if (!mmr_sprite_draw3d(&ng, f, f + 16u, s1 + 8u, g->read_word(racer + 952u) + s5, f + 64u, &r))
+            goto fail;
+    }
+    *v0 = 0u;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+/* ---- Batch 19 19c: the emitter kind presets: EmitterKind0, 1, 2, 3, 4, 7, 9, 10, 11 and 12 Preset ----------------------------------------------
+ * EmitterStart (descriptor slot 0 of the object type 0x80068190) calls the preset of the emitter kind through the word table 0x800680B8[kind]
+ * with a0 = the emitter record (object +0x20); each preset only fills fields of the record with constants, sets bits in the flag word +0 (not
+ * kinds 10 and 12) and rewrites the low byte of the word +0x4C (the upper half of that word is the half +0x4E, the minimum move). One table drives
+ * the ten. The presets call nothing and cannot decline. The caller reads no register after them, but they are reached through a function
+ * pointer, so the registers the original leaves (v0, v1 and, for the kinds that use it, a1) are returned too and the plugin writes them. ---- */
+
+enum { EP_MOVE = 1u, EP_VX = 2u, EP_VY = 4u, EP_VZ = 8u, EP_SX = 16u, EP_SY = 32u, EP_SZ = 64u, EP_INTERVAL = 128u };
+
+typedef struct {
+    uint32_t kind;
+    uint32_t has;                /* which of the fields below the preset stores */
+    int16_t move;                /* half +0x4E: minimum move */
+    int32_t interval;            /* word +0x24 */
+    int16_t vx, vy, vz;          /* halves +0x2C, +0x2E, +0x30 */
+    int16_t sx, sy, sz;          /* halves +0x32, +0x34, +0x36: spread */
+    uint32_t flags;              /* bits set in the word +0 (0: the word is not touched) */
+    uint32_t count_set;          /* the low byte of the word +0x4C becomes (byte & ~0xF | this) & ~0xF0 ... */
+    uint32_t count_extra;        /* ... then this is or-ed in (kind 11 only) */
+} MmrEmitterPreset;
+
+static const MmrEmitterPreset k_emitter_presets[] = {
+    {0u, EP_MOVE | EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 204, 20, 0, 0, -163, 32, 32, 32, 0x200000u, 0x1u, 0u},
+    {1u, EP_MOVE | EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 40, 150, 0, 0, -32, 20, 20, 20, 0x200000u, 0x1u, 0u},
+    {2u, EP_MOVE | EP_INTERVAL | EP_SX | EP_SY | EP_SZ, 20, 50, 0, 0, 0, 20, 20, 20, 0x200000u, 0x1u, 0u},
+    {3u, EP_MOVE | EP_INTERVAL | EP_SX | EP_SY | EP_SZ, 61, 50, 0, 0, 0, 143, 143, 143, 0x200000u, 0x1u, 0u},
+    {4u, EP_MOVE | EP_INTERVAL | EP_VZ, 204, 20, 0, 0, -122, 0, 0, 0, 0x100000u, 0x1u, 0u},
+    {7u, EP_INTERVAL | EP_SX | EP_SY | EP_SZ | EP_VZ, 0, 50, 0, 0, -143, 81, 81, 40, 0x8000000u, 0x6u, 0u},
+    {9u, EP_INTERVAL | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, 0, 81, 81, 40, 0x8000000u, 0x3u, 0u},
+    {10u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 150, 0, 0, -286, 81, 81, 40, 0u, 0x3u, 0u},
+    {11u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, -614, 286, 286, 40, 0x8000000u, 0x3u, 0x20u},
+    {12u, EP_VZ | EP_SZ | EP_VX | EP_VY | EP_SX | EP_SY, 0, 0, 0, 0, 409, 0, 0, 122, 0u, 0x1u, 0u}
+};
+
+/* EXE 0x80031F6C .. 0x8003276C EmitterKind<n>Preset(rec), n in 0 1 2 3 4 7 9 10 11 12: the stores of the table row, then the flag word |= flags
+ * (when the row has flags), the word +0x4C = ((w & ~0xF) | count_set) & ~0xF0 | count_extra. Returns 0 for a kind that has no row here (the
+ * plugin never asks), else 1 with v0 / v1 / a1 as the original leaves them: rows with flags (all but 10 and 12): v0 = 0xFFFFFF0F, v1 = the new
+ * count word, a1 = flags (kind 11: v0 = the count word, v1 = the new flag word, a1 = flags); kinds 10 and 12 (no flags): v0 = the count word,
+ * v1 = 0xFFFFFF0F, a1 untouched. */
+int mmr_emitter_preset(const MmrGuest* g, uint32_t kind, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1)
+{
+    const MmrEmitterPreset* p = 0;
+    uint32_t i, w, cnt, fl = 0u;
+    for (i = 0u; i < sizeof k_emitter_presets / sizeof k_emitter_presets[0]; ++i)
+        if (k_emitter_presets[i].kind == kind)
+            p = &k_emitter_presets[i];
+    if (!p)
+        return 0;
+    if (p->has & EP_MOVE)
+        g->write_half(rec + 78u, (uint16_t)p->move);
+    if (p->has & EP_INTERVAL)
+        g->write_word(rec + 36u, (uint32_t)p->interval);
+    if (p->has & EP_VX)
+        g->write_half(rec + 44u, (uint16_t)p->vx);
+    if (p->has & EP_VY)
+        g->write_half(rec + 46u, (uint16_t)p->vy);
+    if (p->has & EP_VZ)
+        g->write_half(rec + 48u, (uint16_t)p->vz);
+    if (p->has & EP_SX)
+        g->write_half(rec + 50u, (uint16_t)p->sx);
+    if (p->has & EP_SY)
+        g->write_half(rec + 52u, (uint16_t)p->sy);
+    if (p->has & EP_SZ)
+        g->write_half(rec + 54u, (uint16_t)p->sz);
+    w = g->read_word(rec + 76u);
+    cnt = (((w & 0xFFFFFFF0u) | p->count_set) & 0xFFFFFF0Fu) | p->count_extra;
+    if (p->flags != 0u) {
+        fl = g->read_word(rec) | p->flags;
+        g->write_word(rec, fl);
+    }
+    g->write_word(rec + 76u, cnt);
+    if (p->flags == 0u) {
+        *v0 = cnt;
+        *v1 = 0xFFFFFF0Fu;
+    } else if (p->count_extra != 0u) {
+        *v0 = cnt;
+        *v1 = fl;
+        *a1 = p->flags;
+    } else {
+        *v0 = 0xFFFFFF0Fu;
+        *v1 = cnt;
+        *a1 = p->flags;
+    }
+    return 1;
+}
