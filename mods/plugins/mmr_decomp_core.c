@@ -5119,7 +5119,7 @@ uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer)
 #define MMR_RTPS_SF1   0x0180001u        /* RTPS, sf 1, lm 0 */
 #define MMR_AVSZ3      0x0158002Du       /* AVSZ3 */
 #define MMR_SPRITE_BIAS 0x80064C54u      /* three u16: the depth shift mask table of Sprite3D (add, mask, base) */
-#define MMR_B13_LOG_MAX 3300u
+#define MMR_B13_LOG_MAX 33000u          /* batch 16: ModelLoadParts logs the stores of the primitive lists it prepares (a call checks its room first) */
 
 typedef struct {
     uint32_t addr, old;
@@ -5149,8 +5149,13 @@ static void b13_st(const MmrGuest* g, uint32_t addr, uint32_t size, uint32_t v)
         g->write_byte(addr, (uint8_t)v);
 }
 
+static void b15_log_word(uint32_t a, uint32_t v);
+static const MmrGuest* g_b15_base;
+
 static void b13_undo(const MmrGuest* g)
 {
+    if (g->write_word == b15_log_word)               /* a logging copy (batch 15 / 16): put the stores back through the real writers */
+        g = g_b15_base;
     while (g_b13_log_n > 0u) {
         const B13Store* e = &g_b13_log[--g_b13_log_n];
         if (e->size == 4u)
@@ -6571,17 +6576,22 @@ fail:
  * segment + 4, then +2 per axis): out[k] = h0 + ((h16 * (t^3 >> 14) + h24 * (t^2 >> 4) + h8 * (t << 6)) >> 16) and out2[k] = h8 +
  * ((h24 * (t << 6)) >> 15) + ((3 * (h16 * (t^2 >> 4))) >> 16) (the products' low 32 bits, h* signed halves). Every add / addi of the
  * original must not overflow, or the function declines (stores undone). v0 = the last h16 * (t^2 >> 4). */
-int mmr_path_eval(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t* v0)
+/* The body shared with PathEvalDual (batch 16): `stride` is the key size (36 for PathEval, 68 for PathEvalDual) and `off` the byte offset of
+ * the curve in the key (a3 of PathEvalDual, 0 for PathEval). Does not reset the store log: the caller does, so that a function calling it
+ * twice (PathEvalPair) can undo both calls. */
+static int path_eval_core(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t stride, uint32_t off, uint32_t* v0)
 {
     uint32_t w = g->read_word(p), t0 = (w & 0xFFFu) >> 2, seg = w >> 12, base = g->read_word(p + 12u), t8, t1, t2, k, a1 = out, a2 = out2, r = 0u;
-    b13_log_reset();
-    t8 = seg * 36u;
+    t8 = mul_lo(seg, stride);
     if (add_overflows(t8, base))
         return 0;
     t8 += base;
     if (add_overflows(t8, 4u))
         return 0;
     t8 += 4u;
+    if (add_overflows(t8, off))
+        return 0;
+    t8 += off;
     t1 = mul_lo(t0, t0);
     t2 = (uint32_t)((int32_t)mul_lo(t1, t0) >> 14);
     t0 <<= 6;
@@ -6623,6 +6633,12 @@ int mmr_path_eval(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, ui
 fail:
     b13_undo(g);
     return 0;
+}
+
+int mmr_path_eval(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t* v0)
+{
+    b13_log_reset();
+    return path_eval_core(g, p, out, out2, 36u, 0u, v0);
 }
 
 /* GAME.BIN 0x800B7EB0 GhostInit(a, b, n): sets up two ghost buffers. The word 0x80065A2C = (u16 b+2 * 1000 * (the high nibble of the
@@ -7167,6 +7183,8 @@ static void b15_log_byte(uint32_t a, uint8_t v)
 
 static const MmrGuest* b15_logging_guest(const MmrGuest* g)
 {
+    if (g->write_word == b15_log_word)               /* already a logging copy (a batch 16 function calling another one): keep its log */
+        return g;
     b13_log_reset();
     g_b15_base = g;
     g_b15_logged = *g;
@@ -7713,6 +7731,1118 @@ int mmr_projection_setup(const MmrGuest* g, uint32_t size, uint32_t h, uint32_t*
     return 1;
 fail:
     gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+/* ---- Batch 16: functions that call other functions of the earlier batches (the callee is C, the caller calls it directly): the instance
+ * and racer spin, the animation hold, the camera shake, the path pair / dual / tag search, the GTE light and colour matrix setters
+ * and the light matrix product, the instance matrix build, the rectangle fill and frame, the VS score panels, the model primitive
+ * preparation and the part loader, and the BSP plane offsets.
+ * Same conventions as batches 13 to 15: every int function returns 0 = declined (nothing written, GTE words and completion time as they
+ * were) or 1 = done (*v0 = the original's v0 where there is a v0 argument); the uint32_t ones cannot decline. `sp` is the caller's stack
+ * pointer where the original works in its own frame (the dead stores of the frame, saved registers, are not reproduced, except the words
+ * a callee reads back). ---- */
+
+#define MMR_B16_SEEK_MAX 3000u           /* turns PathSeekTag may take before the C gives up (the original runs 11 instructions a turn) */
+
+/* EXE 0x80026964 InstanceClearSpin(inst): spin angles +0x20 / +0x22 / +0x24 = 0, bit 8 of the half +0x38 cleared (read first). v0 = inst. */
+uint32_t mmr_instance_clear_spin(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t f = g->read_half(inst + 56u);
+    g->write_half(inst + 32u, 0u);
+    g->write_half(inst + 34u, 0u);
+    g->write_half(inst + 36u, 0u);
+    g->write_half(inst + 56u, (uint16_t)(f & 0xFEFFu));
+    return inst;
+}
+
+/* EXE 0x80039108 RacerSpinClear(racer): InstanceClearSpin(word [racer + 0x2E4]); v0 = racer. */
+uint32_t mmr_racer_spin_clear(const MmrGuest* g, uint32_t racer)
+{
+    (void)mmr_instance_clear_spin(g, g->read_word(racer + 0x2E4u));
+    return racer;
+}
+
+/* EXE 0x80026938 InstanceSetSpin(inst, rx, ry, rz): spin angles +0x20 / +0x22 / +0x24 = 0, rates +0x26 / +0x28 / +0x2A = rx / ry / rz (low
+ * halves), bit 8 of the half +0x38 set (read first). v0 = inst. */
+uint32_t mmr_instance_set_spin(const MmrGuest* g, uint32_t inst, uint32_t rx, uint32_t ry, uint32_t rz)
+{
+    uint32_t f = g->read_half(inst + 56u);
+    g->write_half(inst + 32u, 0u);
+    g->write_half(inst + 34u, 0u);
+    g->write_half(inst + 36u, 0u);
+    g->write_half(inst + 38u, (uint16_t)rx);
+    g->write_half(inst + 40u, (uint16_t)ry);
+    g->write_half(inst + 42u, (uint16_t)rz);
+    g->write_half(inst + 56u, (uint16_t)(f | 0x100u));
+    return inst;
+}
+
+/* EXE 0x80039138 RacerSpinSet(racer, x, y, z): InstanceSetSpin(word [racer + 0x2E4], x, y, z) (the arguments are sign-extended from 16 bits
+ * first, which the half stores do not see); v0 = racer. */
+uint32_t mmr_racer_spin_set(const MmrGuest* g, uint32_t racer, uint32_t x, uint32_t y, uint32_t z)
+{
+    (void)mmr_instance_set_spin(g, g->read_word(racer + 0x2E4u), x, y, z);
+    return racer;
+}
+
+/* EXE 0x8002521C AnimTrackIsHold(inst): 0 unless bit 1 of the word +0x208 of the animation record [inst + 8]; else the flag word (half +8) of the
+ * 12-byte track entry (u16 inst+0x48 + u16 inst+0x4A) of the table [record + 4]: 1 when its bit 4 is set. */
+uint32_t mmr_anim_track_is_hold(const MmrGuest* g, uint32_t inst)
+{
+    uint32_t rec = g->read_word(inst + 8u), idx;
+    if ((g->read_word(rec + 0x208u) & 2u) == 0u)
+        return 0u;
+    idx = g->read_half(inst + 0x48u) + g->read_half(inst + 0x4Au);
+    return (g->read_half(g->read_word(rec + 4u) + idx * 12u + 8u) & 0x10u) != 0u ? 1u : 0u;
+}
+
+/* EXE 0x800251D8 AnimReleaseHold(inst): when the current track holds its last frame, bit 25 of the word +0x38 is set; v0 = whether it held. */
+uint32_t mmr_anim_release_hold(const MmrGuest* g, uint32_t inst)
+{
+    if (mmr_anim_track_is_hold(g, inst) == 0u)
+        return 0u;
+    g->write_word(inst + 0x38u, g->read_word(inst + 0x38u) | 0x02000000u);
+    return 1u;
+}
+
+/* EXE 0x80023674 CameraShake(duration, ax, ay): bytes 0x8007009C / 0x8007009D = ax / ay, word 0x800700A4 = duration, word 0x800700A0 = 0.
+ * v0 = 0x8006FFAC (the base register the original leaves). */
+uint32_t mmr_camera_shake(const MmrGuest* g, uint32_t duration, uint32_t ax, uint32_t ay)
+{
+    g->write_byte(0x8007009Cu, (uint8_t)ax);
+    g->write_byte(0x8007009Du, (uint8_t)ay);
+    g->write_word(0x800700A4u, duration);
+    g->write_word(0x800700A0u, 0u);
+    return 0x8006FFACu;
+}
+
+/* GAME.BIN 0x800B3C20 RaceCameraShake(n): CameraShake with the entry n of the table 0x800BF0DC {u16 duration, s8 ax, s8 ay}. v0 = 0x8006FFAC. */
+uint32_t mmr_race_camera_shake(const MmrGuest* g, uint32_t n)
+{
+    uint32_t e = 0x800BF0DCu + (n << 2);
+    return mmr_camera_shake(g, g->read_half(e), g->read_byte(e + 2u), g->read_byte(e + 3u));
+}
+
+/* EXE 0x8001AC6C PathEvalDual(p, out, out2, a3): PathEval on 68-byte keys, the curve at the byte offset a3 of the key (0 position, 32 look-at).
+ * It sets t1 = 0x44 and jumps into the body of PathEval at 0x8001AC80, skipping the `a3 = 0` of the entry 0x8001AC78. Declines like PathEval
+ * (an add that would overflow; stores undone). */
+int mmr_path_eval_dual(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t a3, uint32_t* v0)
+{
+    b13_log_reset();
+    return path_eval_core(g, p, out, out2, 68u, a3, v0);
+}
+
+/* EXE 0x800285B4 PathEvalPair(state, outA, outB): PathEvalDual(state, outA, sp - 32, 0), PathEvalDual(state, outB, sp - 32, 32) (the second
+ * output of both goes into the frame, `sp` is the caller's), then v0 = the half +0x44 of the key ([state + 12] + (word [state] >> 12 arithmetic)
+ * * 68) (the word and the table pointer are read after the two calls). Declines like PathEval (both calls' stores undone). */
+int mmr_path_eval_pair(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out_a, uint32_t out_b, uint32_t* v0)
+{
+    uint32_t tmp = sp - 48u + 16u, r, seg;
+    b13_log_reset();
+    if (!path_eval_core(g, state, out_a, tmp, 68u, 0u, &r) || !path_eval_core(g, state, out_b, tmp, 68u, 32u, &r)) {
+        b13_undo(g);                                 /* a decline before any store of the second call leaves the first call's stores */
+        return 0;
+    }
+    seg = (uint32_t)((int32_t)g->read_word(state) >> 12);
+    *v0 = g->read_half(g->read_word(state + 12u) + seg * 68u + 68u);
+    return 1;
+}
+
+/* The scan of PathSeekTag: the key index i = word [state] >> 12 (arithmetic) up to the count (s16 at [state + 12]); the key at [state + 12] + 36 i
+ * has its u16 tag at +36 (+ the 4-byte header). A found tag stores position = i << 12, word +8 = -1, word +4 = 1 and gives v0 = 1; none: v0 = 0. The
+ * C looks at MMR_B16_SEEK_MAX keys at most and then declines (before any store). */
+static int path_seek_tag_run(const MmrGuest* g, uint32_t state, uint32_t tag, uint32_t* v0)
+{
+    uint32_t idx = (uint32_t)((int32_t)g->read_word(state) >> 12), a3, tbl, turns = 0u;
+    if (!((int32_t)idx < (int32_t)sext16(g->read_half(g->read_word(state + 12u))))) {
+        *v0 = 0u;
+        return 1;
+    }
+    a3 = idx * 36u;
+    for (;;) {
+        tbl = g->read_word(state + 12u);
+        if (g->read_half(tbl + a3 + 36u) == tag) {
+            g->write_word(state, idx << 12);
+            g->write_word(state + 8u, 0xFFFFFFFFu);
+            g->write_word(state + 4u, 1u);
+            *v0 = 1u;
+            return 1;
+        }
+        ++idx;
+        if (!((int32_t)idx < (int32_t)sext16(g->read_half(tbl)))) {
+            *v0 = 0u;
+            return 1;
+        }
+        if (++turns >= MMR_B16_SEEK_MAX)
+            return 0;
+        a3 += 36u;
+    }
+}
+
+/* EXE 0x80028414 PathSeekTag(state, tag): see path_seek_tag_run. Declines a search longer than the limit (nothing written). */
+int mmr_path_seek_tag(const MmrGuest* g, uint32_t state, uint32_t tag, uint32_t* v0)
+{
+    return path_seek_tag_run(g, state, tag, v0);
+}
+
+/* EXE 0x800283F4 PathSeekTagFromStart(state, tag): the position word [state] = 0 (stored first, kept when nothing is found), then PathSeekTag.
+ * Declines like it (the position put back). */
+int mmr_path_seek_tag_from_start(const MmrGuest* g, uint32_t state, uint32_t tag, uint32_t* v0)
+{
+    uint32_t old = g->read_word(state);
+    g->write_word(state, 0u);
+    if (!path_seek_tag_run(g, state, tag, v0)) {
+        g->write_word(state, old);
+        return 0;
+    }
+    return 1;
+}
+
+/* EXE 0x8001A3D0 GteSetLightMatrix(m): the five words +0 / +4 / +8 / +12 / +16 of m into the GTE control registers 8..12 (the light matrix
+ * L11..L33; the last one a whole word, the runtime sign-extends its half). Declines while PGXP is on. v0 is left alone. */
+int mmr_gte_set_light_matrix(const MmrGuest* g, uint32_t m)
+{
+    uint32_t w[5], k;
+    if (!gte_usable(g))
+        return 0;
+    for (k = 0u; k < 5u; ++k)
+        w[k] = g->read_word(m + 4u * k);
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, w[k]);
+    return 1;
+}
+
+/* EXE 0x8001A3FC GteSetColorMatrix(m): the same five words into the control registers 16..20 (the colour matrix LR1..LB3). */
+int mmr_gte_set_color_matrix(const MmrGuest* g, uint32_t m)
+{
+    uint32_t w[5], k;
+    if (!gte_usable(g))
+        return 0;
+    for (k = 0u; k < 5u; ++k)
+        w[k] = g->read_word(m + 4u * k);
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(16u + k, w[k]);
+    return 1;
+}
+
+/* EXE 0x8001A3A8 GteLightsDefault(): light matrix (control 8..12) = 0, back colour (13..15) = 0x1000 each. v0 is left alone. */
+int mmr_gte_lights_default(const MmrGuest* g)
+{
+    uint32_t k;
+    if (!gte_usable(g))
+        return 0;
+    for (k = 8u; k < 13u; ++k)
+        g->gte_ctc2(k, 0u);
+    for (k = 13u; k < 16u; ++k)
+        g->gte_ctc2(k, 0x1000u);
+    return 1;
+}
+
+/* EXE 0x8001A428 GteRestoreBackColor(): back colour (control 13..15) = the three signed halves GteSetBackColor keeps at 0x80019E54. */
+int mmr_gte_restore_back_color(const MmrGuest* g)
+{
+    uint32_t r, gr, b;
+    if (!gte_usable(g))
+        return 0;
+    r = sext16(g->read_half(MMR_BACK_COLOR_SAVE));
+    gr = sext16(g->read_half(MMR_BACK_COLOR_SAVE + 2u));
+    b = sext16(g->read_half(MMR_BACK_COLOR_SAVE + 4u));
+    g->gte_ctc2(13u, r);
+    g->gte_ctc2(14u, gr);
+    g->gte_ctc2(15u, b);
+    return 1;
+}
+
+/* EXE 0x800298E0 BackColorSetIndexed(i): GteSetBackColor(0x8006535E + 3 i), the 3-byte entry i of the circuit lighting table. v0 = 3 i. Declines
+ * while PGXP is on. */
+int mmr_back_color_set_indexed(const MmrGuest* g, uint32_t i, uint32_t* v0)
+{
+    uint32_t off = i + (i << 1);
+    if (!mmr_gte_set_back_color(g, 0x8006535Eu + off))
+        return 0;
+    *v0 = off;
+    return 1;
+}
+
+#define MMR_B16_MVMVA_LIGHT 0x4A6012u   /* MVMVA: sf 1, light matrix, V0, no translation, lm 0 */
+#define MMR_LIGHT_MATRIX    0x80068B9Cu /* the light matrix record LightRowsSet rotates into the node frame */
+#define MMR_COLOR_MATRIX    0x80068B7Cu /* the colour matrix record it loads when the output is null */
+
+/* The three MVMVA of LightMatrixMul / LightMatrixMulKeep, one per column of b (the s16 matrix, words +0 / +4 / +8 / +12, half +16): the vectors
+ * are (m11, m21, m31), (m12, m22, m32), (m13, m23, m33). r1 / r2 receive IR1..3 read after the first two commands; the third command's results
+ * stay in the GTE for the caller. Returns the sign-extended half +16 of b (what the original leaves in v0). */
+static uint32_t light_mul_columns(const MmrGuest* g, uint32_t b, uint32_t r1[3], uint32_t r2[3])
+{
+    uint32_t t9 = g->read_word(b), t8 = g->read_word(b + 4u), t7 = g->read_word(b + 8u), t6 = g->read_word(b + 12u);
+    uint32_t v0 = sext16(g->read_half(b + 16u)), t0, t1, t2;
+    t0 = t9 & 0xFFFFu;
+    t1 = ((t8 >> 16) << 16) | t0;
+    t2 = t6 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    g->gte_cop2(MMR_B16_MVMVA_LIGHT);
+    t0 = t9 >> 16;
+    t1 = (t7 << 16) | t0;
+    t2 = t6 >> 16;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    r1[0] = g->gte_mfc2(9u);
+    r1[1] = g->gte_mfc2(10u);
+    r1[2] = g->gte_mfc2(11u);
+    g->gte_cop2(MMR_B16_MVMVA_LIGHT);
+    t0 = t8 & 0xFFFFu;
+    t1 = ((t7 >> 16) << 16) | t0;
+    t2 = v0 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    r2[0] = g->gte_mfc2(9u);
+    r2[1] = g->gte_mfc2(10u);
+    r2[2] = g->gte_mfc2(11u);
+    g->gte_cop2(MMR_B16_MVMVA_LIGHT);
+    return v0;
+}
+
+/* The five words of a light-matrix source into the GTE light matrix (control 8..12): four words and the sign-extended half +16. */
+static void light_matrix_load(const MmrGuest* g, uint32_t a)
+{
+    uint32_t t0 = g->read_word(a), t1 = g->read_word(a + 4u), t2 = g->read_word(a + 8u), t3 = g->read_word(a + 12u), t4 = sext16(g->read_half(a + 16u));
+    g->gte_ctc2(8u, t0);
+    g->gte_ctc2(9u, t1);
+    g->gte_ctc2(10u, t2);
+    g->gte_ctc2(11u, t3);
+    g->gte_ctc2(12u, t4);
+}
+
+/* EXE 0x80020798 LightMatrixMul(out, a, b): a goes into the GTE light matrix, the three columns of b are multiplied by it (MVMVA), the 3x3 s16
+ * product is stored at out: halves +0 +2 from IR1 of the first two commands, +4 from MAC1 of the third, +6 IR2 first, +8 IR2 second, +10 MAC2
+ * third, +12 IR3 first, +14 IR3 second, +16 MAC3 third (the MACs read from the GTE words, cut to 16 bits). v0 = 0. Declines while PGXP is on. */
+int mmr_light_matrix_mul(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0)
+{
+    uint32_t r1[3], r2[3], m1, m2, m3;
+    if (!gte_usable(g))
+        return 0;
+    light_matrix_load(g, a);
+    (void)light_mul_columns(g, b, r1, r2);
+    g->write_half(out, (uint16_t)r1[0]);
+    g->write_half(out + 2u, (uint16_t)r2[0]);
+    g->write_half(out + 12u, (uint16_t)r1[2]);
+    g->write_half(out + 14u, (uint16_t)r2[2]);
+    m1 = g->gte_mfc2(25u);
+    m2 = g->gte_mfc2(26u);
+    m3 = g->gte_mfc2(27u);
+    g->write_half(out + 8u, (uint16_t)r2[1]);
+    g->write_half(out + 10u, (uint16_t)m2);
+    g->write_half(out + 4u, (uint16_t)m1);
+    g->write_half(out + 6u, (uint16_t)r1[1]);
+    g->write_half(out + 16u, (uint16_t)m3);
+    *v0 = 0u;
+    return 1;
+}
+
+/* EXE 0x80020888 LightMatrixMulKeep(a, b): the same product, but the result (all nine halves from the IR registers: the third command's IR1..3
+ * too) is loaded back into the GTE light matrix (control 8..12) instead of stored, and the back colour (control 13..15) is reloaded from the three
+ * halves at 0x80019E54. v0 = the sign-extended half +16 of b. Declines while PGXP is on. */
+int mmr_light_matrix_mul_keep(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* v0)
+{
+    uint32_t r1[3], r2[3], i1, i2, i3, w0, w1, w2, w3;
+    if (!gte_usable(g))
+        return 0;
+    light_matrix_load(g, a);
+    *v0 = light_mul_columns(g, b, r1, r2);
+    w0 = (r2[0] << 16) | (r1[0] & 0xFFFFu);
+    w3 = (r2[2] << 16) | (r1[2] & 0xFFFFu);
+    i1 = g->gte_mfc2(9u);
+    i2 = g->gte_mfc2(10u);
+    i3 = g->gte_mfc2(11u);
+    w2 = (i2 << 16) | (r2[1] & 0xFFFFu);
+    w1 = (i1 & 0xFFFFu) | (r1[1] << 16);
+    g->gte_ctc2(8u, w0);
+    g->gte_ctc2(9u, w1);
+    g->gte_ctc2(10u, w2);
+    g->gte_ctc2(11u, w3);
+    g->gte_ctc2(12u, i3);
+    g->gte_ctc2(13u, sext16(g->read_half(MMR_BACK_COLOR_SAVE)));
+    g->gte_ctc2(14u, sext16(g->read_half(MMR_BACK_COLOR_SAVE + 2u)));
+    g->gte_ctc2(15u, sext16(g->read_half(MMR_BACK_COLOR_SAVE + 4u)));
+    return 1;
+}
+
+#define MMR_B16_SQR 0x0A80428u          /* SQR: sf 1, lm 1 */
+
+/* EXE 0x8002054C LightRowsSet(out, m): m (a 3x3 s16 rotation, words +0..+12, half +16) is copied into the frame, each of its three rows (three
+ * halves) is squared through the GTE (SQR on IR1..3: MAC1 + MAC2 + MAC3, masked with -256) and when the sum is not 4096 divided by IntSqrtLzcr
+ * (sum): every component (c << 12) / length (signed, truncated), stored back as a half. The frame matrix is the right factor of LightMatrixMul
+ * (out, light matrix 0x80068B9C, frame) for a non-null out (v0 = 0), else of LightMatrixMulKeep (light matrix, frame), and the colour matrix
+ * (control 16..20) is loaded from 0x80068B7C (v0 = LightMatrixMulKeep's). `sp` is the caller's. Declines while PGXP is on and for a zero length
+ * (the original divides by zero); the GTE words are restored. */
+int mmr_light_rows_set(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t m, uint32_t* v0)
+{
+    uint32_t fr = sp - 40u, w[4], h[9], k, row, c, q, a0, v, x[3], mac[3], t[5];
+    if (!gte_usable(g))
+        return 0;
+    gte_mark(g);
+    for (k = 0u; k < 4u; ++k)
+        w[k] = g->read_word(m + 4u * k);
+    h[8] = g->read_half(m + 16u);
+    for (k = 0u; k < 4u; ++k) {
+        h[2u * k] = w[k] & 0xFFFFu;
+        h[2u * k + 1u] = w[k] >> 16;
+    }
+    for (row = 0u; row < 3u; ++row) {
+        for (c = 0u; c < 3u; ++c)
+            x[c] = sext16(h[3u * row + c]);
+        g->gte_mtc2(9u, x[0]);
+        g->gte_mtc2(10u, x[1]);
+        g->gte_mtc2(11u, x[2]);
+        g->gte_cop2(MMR_B16_SQR);
+        mac[0] = g->gte_mfc2(25u);
+        mac[1] = g->gte_mfc2(26u);
+        mac[2] = g->gte_mfc2(27u);
+        a0 = (mac[0] + mac[1] + mac[2]) & 0xFFFFFF00u;
+        if (a0 == 4096u)
+            continue;
+        v = mmr_sqrt(g, a0);
+        if (v == 0u) {
+            gte_undo(g);
+            return 0;
+        }
+        for (c = 0u; c < 3u; ++c) {
+            q = (uint32_t)((int32_t)(x[c] << 12) / (int32_t)v);
+            h[3u * row + c] = q & 0xFFFFu;
+        }
+    }
+    for (k = 0u; k < 4u; ++k)
+        g->write_word(fr + 4u * k, h[2u * k] | (h[2u * k + 1u] << 16));
+    g->write_half(fr + 16u, (uint16_t)h[8]);
+    if (out != 0u)
+        return mmr_light_matrix_mul(g, out, MMR_LIGHT_MATRIX, fr, v0);
+    (void)mmr_light_matrix_mul_keep(g, MMR_LIGHT_MATRIX, fr, v0);
+    for (k = 0u; k < 4u; ++k)
+        t[k] = g->read_word(MMR_COLOR_MATRIX + 4u * k);
+    t[4] = sext16(g->read_half(MMR_COLOR_MATRIX + 16u));
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(16u + k, t[k]);
+    return 1;
+}
+
+/* EXE 0x800240A0 InstanceAttachMatrix(inst, parent): the local matrix of the node [inst + 4] is rebuilt in place at node + 16 from the angles
+ * (s16 +0x10 / +0x12 / +0x14: RotMatrixYXZ), its translation words (node +36 / +40 / +44) are the s16 position +0x18 / +0x1A / +0x1C, bit 0 of the
+ * half node +0x52 is cleared, and the world matrix at inst + 92 is MatrixMul(node matrix, parent matrix) of the node of `parent` (matrix at node + 16
+ * both). The node pointer is read again before each store. v0 = inst + 92 + 20 (MatrixMul's). Declines like RotMatrixYXZ (FixMul 6021) and
+ * while PGXP is on; stores undone. */
+int mmr_instance_attach_matrix(const MmrGuest* g, uint32_t inst, uint32_t parent, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t node, r;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    node = g->read_word(inst + 4u);
+    if (!mmr_rot_matrix_yxz(lg, node + 16u, sext16(g->read_half(inst + 16u)), sext16(g->read_half(inst + 18u)), sext16(g->read_half(inst + 20u)), &r))
+        return 0;
+    lg->write_word(g->read_word(inst + 4u) + 36u, sext16(g->read_half(inst + 24u)));
+    lg->write_word(g->read_word(inst + 4u) + 40u, sext16(g->read_half(inst + 26u)));
+    lg->write_word(g->read_word(inst + 4u) + 44u, sext16(g->read_half(inst + 28u)));
+    node = g->read_word(inst + 4u);
+    lg->write_half(node + 82u, (uint16_t)(g->read_half(node + 82u) & 0xFFFEu));
+    if (!mmr_matrix_mul(lg, inst + 92u, g->read_word(inst + 4u) + 16u, g->read_word(parent + 4u) + 16u, v0)) {
+        b13_undo(g);
+        return 0;
+    }
+    return 1;
+}
+
+/* EXE 0x80026340 InstanceMatrixBuild(inst): the local matrix of the node n = [inst + 4] (matrix at n + 16): from the angles (RotMatrixYXZ of the s16
+ * +0x10 / +0x12 / +0x14) when bit 0 of the half +0x38 is clear; else from a heading and an up vector: the up vector is the s16 +0x12 / +0x14 / +0x16
+ * (frame +16), the heading (sin, cos, 0 of the angle +0x10, table 0x80017CC0, frame +48 / +52 / +56) is turned by the spin matrix (angles +0x20 /
+ * +0x22 / +0x24 through RotMatrixYXZ and MatrixApply, then the spin rates +0x26 / +0x28 / +0x2A are added to the angles) when bit 8 is set, the
+ * side vector is the cross product normalised with VecLength / VecDiv, the third one another cross product, and the nine halves of the matrix are
+ * those vectors. Then MatrixScaleByVec(matrix, matrix, inst + 44), the translation words (n + 36 / +40 / +44 = the s16 position +0x18 / +0x1A / +0x1C), and
+ * either InstanceAttachMatrix(inst, [inst + 0x7C]) when that pointer is not null, or the eight words n + 16 .. n + 44 copied to inst + 92 .. +120
+ * (the first four loaded and stored, then the next four). Bit 0 of the half n + 0x52 is cleared; v0 = that half. `sp` is the caller's (the frame
+ * holds the vectors the helpers read). Declines like its callees (RotMatrixYXZ 6021, a zero VecDiv divisor) and while PGXP is on; every store
+ * is undone and the GTE words restored. */
+int mmr_instance_matrix_build(const MmrGuest* g, uint32_t sp, uint32_t inst, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t hsp = sp - 128u, s5, s2, r, k, w[4], len, tbl, a, q;
+    uint32_t up = hsp + 16u, side = hsp + 32u, fwd = hsp + 48u, spin = hsp + 64u;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    gte_mark(g);
+    s5 = g->read_word(inst + 4u);
+    s2 = s5 + 16u;
+    if ((g->read_half(inst + 56u) & 1u) == 0u) {
+        if (!mmr_rot_matrix_yxz(lg, s2, sext16(g->read_half(inst + 16u)), sext16(g->read_half(inst + 18u)), sext16(g->read_half(inst + 20u)), &r))
+            goto fail;
+    } else {
+        lg->write_word(hsp + 32u, sext16(g->read_half(inst + 18u)));
+        lg->write_word(hsp + 36u, sext16(g->read_half(inst + 20u)));
+        lg->write_word(hsp + 40u, sext16(g->read_half(inst + 22u)));
+        for (k = 0u; k < 3u; ++k)
+            w[k] = g->read_word(hsp + 32u + 4u * k);
+        for (k = 0u; k < 3u; ++k)
+            lg->write_word(hsp + 16u + 4u * k, w[k]);
+        tbl = MMR_SIN_TABLE;
+        lg->write_word(hsp + 48u, sext16(g->read_half(tbl + 2u * (g->read_half(inst + 16u) & 0xFFFu))));
+        lg->write_word(hsp + 52u, sext16(g->read_half(tbl + 2u * (((sext16(g->read_half(inst + 16u)) + 1024u)) & 0xFFFu))));
+        lg->write_word(hsp + 56u, 0u);
+        for (k = 0u; k < 3u; ++k)
+            w[k] = g->read_word(hsp + 48u + 4u * k);
+        for (k = 0u; k < 3u; ++k)
+            lg->write_word(hsp + 32u + 4u * k, w[k]);
+        if ((g->read_half(inst + 56u) & 0x100u) != 0u) {
+            if (!mmr_rot_matrix_yxz(lg, spin, sext16(g->read_half(inst + 32u)), sext16(g->read_half(inst + 34u)), sext16(g->read_half(inst + 36u)), &r))
+                goto fail;
+            if (!mmr_matrix_apply(lg, side, side, spin, &r))
+                goto fail;
+            a = g->read_half(inst + 32u) + g->read_half(inst + 38u);
+            k = g->read_half(inst + 40u);
+            q = g->read_half(inst + 42u);
+            lg->write_half(inst + 32u, (uint16_t)a);
+            a = g->read_half(inst + 34u) + k;
+            k = g->read_half(inst + 36u) + q;
+            lg->write_half(inst + 34u, (uint16_t)a);
+            lg->write_half(inst + 36u, (uint16_t)k);
+        }
+        mmr_vec_cross(lg, fwd, up, side);
+        len = mmr_vec_length(lg, fwd);
+        if (!mmr_vec_div(lg, fwd, fwd, len, &r))
+            goto fail;
+        mmr_vec_cross(lg, side, fwd, up);
+        lg->write_half(s5 + 16u, g->read_half(fwd));
+        lg->write_half(s2 + 6u, g->read_half(fwd + 4u));
+        lg->write_half(s2 + 12u, g->read_half(fwd + 8u));
+        lg->write_half(s2 + 2u, g->read_half(up));
+        lg->write_half(s2 + 8u, g->read_half(up + 4u));
+        lg->write_half(s2 + 14u, g->read_half(up + 8u));
+        lg->write_half(s2 + 4u, g->read_half(side));
+        lg->write_half(s2 + 10u, g->read_half(side + 4u));
+        lg->write_half(s2 + 16u, g->read_half(side + 8u));
+    }
+    if (!mmr_matrix_scale_by_vec(lg, s2, s2, inst + 44u, &r))
+        goto fail;
+    lg->write_word(s2 + 20u, sext16(g->read_half(inst + 24u)));
+    lg->write_word(s2 + 24u, sext16(g->read_half(inst + 26u)));
+    lg->write_word(s2 + 28u, sext16(g->read_half(inst + 28u)));
+    a = g->read_word(inst + 0x7Cu);
+    if (a != 0u) {
+        if (!mmr_instance_attach_matrix(lg, inst, a, &r))
+            goto fail;
+    } else {
+        k = g->read_word(inst + 4u);
+        for (q = 0u; q < 4u; ++q)
+            w[q] = g->read_word(k + 16u + 4u * q);
+        for (q = 0u; q < 4u; ++q)
+            lg->write_word(inst + 92u + 4u * q, w[q]);
+        for (q = 0u; q < 4u; ++q)
+            w[q] = g->read_word(k + 32u + 4u * q);
+        for (q = 0u; q < 4u; ++q)
+            lg->write_word(inst + 108u + 4u * q, w[q]);
+    }
+    r = g->read_half(s5 + 82u) & 0xFFFEu;
+    lg->write_half(s5 + 82u, (uint16_t)r);
+    *v0 = r;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+#define MMR_PRIM_PTR     0x80068AFCu     /* word: the next free byte of the primitive area */
+#define MMR_PRIM_COUNT   0x80068B00u     /* word: the number of primitives allocated */
+#define MMR_PRIM_LIMIT   0x80079254u     /* word: the end of the primitive area */
+#define MMR_OT_RECORD    0x8007924Cu     /* the ordering table record: [+4] = the base of the slot array (slots +0xA4 + 4 n) */
+
+/* One link of RectFill: the primitive `p` is put at the head of the ordering table slot `slot`: p's word +0 keeps its top byte and takes the low 24
+ * bits of the slot's head; the slot keeps its top byte and takes the low 24 bits of p. */
+static void rect_fill_link(const MmrGuest* g, uint32_t p, uint32_t slot)
+{
+    uint32_t v1, v0, a1 = slot << 2, t;
+    t = g->read_word(MMR_OT_RECORD + 4u);
+    v1 = g->read_word(p);
+    v0 = g->read_word(a1 + t + 0xA4u);
+    g->write_word(p, (v1 & 0xFF000000u) | (v0 & 0x00FFFFFFu));
+    t = g->read_word(MMR_OT_RECORD + 4u);
+    a1 += t;
+    v1 = g->read_word(a1 + 0xA4u);
+    g->write_word(a1 + 0xA4u, (v1 & 0xFF000000u) | (p & 0x00FFFFFFu));
+}
+
+/* EXE 0x8005146C RectFill(rect, colour, ot): a TILE primitive (24 bytes, GPU code 0x60 + 0x62 when blended, size 5) of the colour (r, g, b = bytes +0 / +1 /
+ * +2 of `colour`, mode = byte +3; the rectangle is four halves x, y, w, h) in the ordering table slot `ot`. Mode 0: nothing at all. Else a primitive is
+ * taken from the area (0x80068AFC, limit 0x80079254; the pointer and the count 0x80068B00 advance even when it does not fit, then v0 = count and nothing
+ * else): word +4 = 0xE1000200, code byte 0x60 (+0xF); mode 128: opaque (code & 0xFD), else the code | 2 and word +4 = 0xE1000220 for modes 1..127 (a
+ * second primitive is then taken: a copy of the first through PrimTemplateCopy with word +4 = (word & 0x1EFFFD9F) | 0xE1000240, the colours of the two
+ * scaled with ColourScale7 by the mode), or 0xE1000200 | ((mode - 129) << 5 & 0x9FF) for modes 129..: both are linked into the ordering table. v0 = the
+ * last primitive's address & 0xFFFFFF (the count when no room for the first). Returns 0 (mode 0, v0 untouched) or 1 (v0 set); never declines. */
+int mmr_rect_fill(const MmrGuest* g, uint32_t rect, uint32_t colour, uint32_t ot, uint32_t* v0)
+{
+    uint32_t mode = g->read_byte(colour + 3u), r, gr, b, p1, p2 = 0u, ptr, cnt, a3, v, tmp;
+    if (mode == 0u)
+        return 0;
+    ptr = g->read_word(MMR_PRIM_PTR);
+    r = g->read_byte(colour);
+    gr = g->read_byte(colour + 1u);
+    b = g->read_byte(colour + 2u);
+    a3 = ptr + 24u;
+    p1 = g->read_word(MMR_PRIM_LIMIT) < a3 ? 0u : ptr;
+    cnt = g->read_word(MMR_PRIM_COUNT) + 1u;
+    g->write_word(MMR_PRIM_PTR, a3);
+    g->write_word(MMR_PRIM_COUNT, cnt);
+    if (p1 == 0u) {
+        *v0 = cnt;
+        return 1;
+    }
+    g->write_byte(p1 + 3u, 5u);
+    g->write_word(p1 + 4u, 0xE1000200u);
+    g->write_byte(p1 + 15u, 0x60u);
+    g->write_word(p1 + 8u, 0u);
+    g->write_byte(p1 + 12u, (uint8_t)r);
+    g->write_byte(p1 + 13u, (uint8_t)gr);
+    g->write_byte(p1 + 14u, (uint8_t)b);
+    if (mode == 128u) {
+        g->write_byte(p1 + 15u, (uint8_t)(g->read_byte(p1 + 15u) & 0xFDu));
+    } else {
+        g->write_byte(p1 + 15u, (uint8_t)(g->read_byte(p1 + 15u) | 2u));
+        if (mode < 128u)
+            g->write_word(p1 + 4u, 0xE1000220u);
+        else
+            g->write_word(p1 + 4u, ((((mode - 129u) << 5) & 0x9FFu)) | 0xE1000200u);
+    }
+    g->write_half(p1 + 16u, (uint16_t)g->read_half(rect));
+    g->write_half(p1 + 18u, (uint16_t)g->read_half(rect + 2u));
+    g->write_half(p1 + 20u, (uint16_t)g->read_half(rect + 4u));
+    g->write_half(p1 + 22u, (uint16_t)g->read_half(rect + 6u));
+    if (mode < 128u) {
+        ptr = g->read_word(MMR_PRIM_PTR);
+        a3 = ptr + 24u;
+        p2 = g->read_word(MMR_PRIM_LIMIT) < a3 ? 0u : ptr;
+        cnt = g->read_word(MMR_PRIM_COUNT) + 1u;
+        g->write_word(MMR_PRIM_PTR, a3);
+        g->write_word(MMR_PRIM_COUNT, cnt);
+        if (p2 != 0u) {
+            (void)mmr_prim_template_copy(g, p1, p2, 24u, 0u, &v);
+            (void)mmr_colour_scale7(g, p1 + 12u, p2 + 12u, mode);
+        }
+    }
+    tmp = p1;
+    rect_fill_link(g, p1, ot);
+    if (p2 != 0u) {
+        rect_fill_link(g, p2, ot);
+        tmp = p2;
+    }
+    *v0 = tmp & 0x00FFFFFFu;
+    return 1;
+}
+
+/* EXE 0x8002CCDC RectFrameDraw(rect, ot): the outline of the rectangle (x, y, w, h halves) as four one-pixel RectFill calls built in the frame
+ * (`sp` is the caller's: frame + 16 .. + 22): top (x + 1, y, w - 1, 1) and left (x, y + 1, 1, h - 1) in the colour record 0x800657E8, bottom (x + 1,
+ * y + h, w - 1, 1) and right (x + w, y + 1, 1, h - 1) in 0x800657E4. v0 = the last RectFill's, or (half +6 - 1) when that one leaves it alone. Never
+ * declines. */
+uint32_t mmr_rect_frame_draw(const MmrGuest* g, uint32_t sp, uint32_t rect, uint32_t ot)
+{
+    uint32_t f = sp - 48u + 16u, v0 = 0u, r;
+    g->write_half(f, (uint16_t)(g->read_half(rect) + 1u));
+    g->write_half(f + 2u, g->read_half(rect + 2u));
+    g->write_half(f + 6u, 1u);
+    v0 = g->read_half(rect + 4u) - 1u;
+    g->write_half(f + 4u, (uint16_t)v0);
+    if (mmr_rect_fill(g, f, 0x800657E8u, ot, &r))
+        v0 = r;
+    g->write_half(f, g->read_half(rect));
+    g->write_half(f + 4u, 1u);
+    g->write_half(f + 2u, (uint16_t)(g->read_half(rect + 2u) + 1u));
+    v0 = g->read_half(rect + 6u) - 1u;
+    g->write_half(f + 6u, (uint16_t)v0);
+    if (mmr_rect_fill(g, f, 0x800657E8u, ot, &r))
+        v0 = r;
+    g->write_half(f, (uint16_t)(g->read_half(rect) + 1u));
+    g->write_half(f + 2u, (uint16_t)(g->read_half(rect + 2u) + g->read_half(rect + 6u)));
+    g->write_half(f + 6u, 1u);
+    v0 = g->read_half(rect + 4u) - 1u;
+    g->write_half(f + 4u, (uint16_t)v0);
+    if (mmr_rect_fill(g, f, 0x800657E4u, ot, &r))
+        v0 = r;
+    g->write_half(f, (uint16_t)(g->read_half(rect) + g->read_half(rect + 4u)));
+    g->write_half(f + 4u, 1u);
+    g->write_half(f + 2u, (uint16_t)(g->read_half(rect + 2u) + 1u));
+    v0 = g->read_half(rect + 6u) - 1u;
+    g->write_half(f + 6u, (uint16_t)v0);
+    if (mmr_rect_fill(g, f, 0x800657E4u, ot, &r))
+        v0 = r;
+    return v0;
+}
+
+#define MMR_HUD_SCALE        0x800C1162u /* s16: the HUD scale (4096 = 1.0) */
+#define MMR_HUD_SCREEN_W     0x80079258u /* s16: the width word of the screen record 0x8007924C (+12), +14 is the height */
+#define MMR_HUD_PANEL_RECTS  0x800C1168u /* 8-byte panel rectangles {x, y, w, h}, one per slot */
+#define MMR_HUD_PANEL_WORDS  0x800C11A8u /* words, one per slot */
+
+/* GAME.BIN 0x80098A90 HudScorePanel(y, from, to): the shared VS score strip of the two-racer layout. The pos pair (x, y) goes into the frame (`sp` is the
+ * caller's): x = (width word - ((s16 0x800BDD60 + 2) * 8)) / 2 toward zero, y = the argument + (HUD scale * the height word >> 12) + 14; the panel
+ * slot 0 words 0x800C11A8 = 1, 0x800C11AC = 2 and the rectangle of slot 0 (0x800C1168: x = pos.x + max(from, to) - 1 times (s16 0x800BDD60 + 2) + 8, y = pos.y + 6, w / h =
+ * the halves +4 / +6 of the record 0x800BDD5C), then HudScoreIcons(pos, sheets + 924, sheets + 1064, sheets + 1092; rect 0x800BDD5C, from, to). v0 = its v0.
+ * The original copies the pos word with lwl / lwr / swl / swr: declines a frame where that is not a plain aligned word copy. Declines like
+ * HudScoreIcons (stores undone). */
+int mmr_hud_score_panel(const MmrGuest* g, uint32_t sp, uint32_t y0, uint32_t from, uint32_t to, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t hsp = sp - 56u, pos = hsp + 32u, scale, v, px, py, t0, a0, a2, a3, w, h, sheets;
+    if (((hsp + 40u) & 3u) != 0u)
+        return 0;
+    lg = b15_logging_guest(g);
+    scale = sext16(g->read_half(MMR_HUD_SCALE));
+    v = mul_lo(scale, sext16(g->read_half(MMR_HUD_SCREEN_W + 2u)));
+    px = sext16(g->read_half(MMR_HUD_SCREEN_W)) - (((sext16(g->read_half(0x800BDD60u)) + 2u)) << 3);
+    px = (uint32_t)((int32_t)(px + (px >> 31)) >> 1);
+    py = y0 + (uint32_t)((int32_t)v >> 12) + 14u;
+    lg->write_half(hsp + 40u, (uint16_t)px);
+    lg->write_half(hsp + 42u, (uint16_t)py);
+    {                                                /* lwl / lwr + swl / swr: the four bytes at hsp + 40 copied to hsp + 32 */
+        uint32_t b0 = g->read_byte(hsp + 40u), b1 = g->read_byte(hsp + 41u), b2 = g->read_byte(hsp + 42u), b3 = g->read_byte(hsp + 43u);
+        lg->write_byte(pos, (uint8_t)b0);
+        lg->write_byte(pos + 1u, (uint8_t)b1);
+        lg->write_byte(pos + 2u, (uint8_t)b2);
+        lg->write_byte(pos + 3u, (uint8_t)b3);
+    }
+    t0 = (int32_t)to < (int32_t)from ? from - 1u : to - 1u;
+    lg->write_word(MMR_HUD_PANEL_WORDS, 1u);
+    lg->write_word(MMR_HUD_PANEL_WORDS + 4u, 2u);
+    a0 = sext16(g->read_half(0x800BDD60u)) + 2u;
+    a3 = g->read_half(pos);
+    a2 = g->read_half(pos + 2u);
+    w = g->read_half(0x800BDD60u);
+    h = g->read_half(0x800BDD62u);
+    a2 += 6u;
+    lg->write_half(MMR_HUD_PANEL_RECTS + 10u, (uint16_t)a2);
+    lg->write_half(MMR_HUD_PANEL_RECTS + 2u, (uint16_t)a2);
+    lg->write_half(MMR_HUD_PANEL_RECTS + 12u, (uint16_t)w);
+    lg->write_half(MMR_HUD_PANEL_RECTS + 4u, (uint16_t)w);
+    lg->write_half(MMR_HUD_PANEL_RECTS + 14u, (uint16_t)h);
+    lg->write_half(MMR_HUD_PANEL_RECTS + 6u, (uint16_t)h);
+    a3 += mul_lo(t0, a0) + 8u;
+    lg->write_half(MMR_HUD_PANEL_RECTS + 8u, (uint16_t)a3);
+    lg->write_half(MMR_HUD_PANEL_RECTS, (uint16_t)a3);
+    sheets = g->read_word(MMR_HUD_SHEETS);
+    if (!mmr_hud_score_icons(lg, hsp, pos, sheets + 924u, sheets + 1064u, sheets + 1092u, 0x800BDD5Cu, from, to, v0)) {
+        b13_undo(g);
+        return 0;
+    }
+    return 1;
+}
+
+/* GAME.BIN 0x80098BC4 HudScoreRow(x, y, mirror, slot; t5, t1, t4 on the stack): the per-racer VS score row. pos = (x +- (HUD scale * the width word >> 12),
+ * y + 14) in the frame (`csp` is the caller's sp; minus when the low byte of `mirror` is not 0); the points-to-win value (word 0x80065A14 bits 25-29) picks
+ * the layout: 8 / 12 / 16 / 20 (rect record 0x800BDD5C / 64 / 6C / 74, sprite sheets + 924 / 952 / 980 / 1008, x adjusted by +34 / +35 / +35 / +34 or
+ * -76 / -92 / -82 / -91, then added -6 / -6 / -4 / -3, y + 6 / 6 / 5 / 5, 2 * t4 more); the panel slot is `slot`, or the word +44 of the state slot
+ * (0x80065A0C + 48 slot) when the state word +4 bits 6-8 are 1; its rectangle, 0x800C1168 + 8 * panel, is stored (x, y, w, h) and the word
+ * 0x800C11A8 + 4 * panel = the state slot's word +52; then HudScoreIcons(pos, sprite, sheets + 1036 + 28 t5, 0; rect, t1, t4). v0 = its v0. Declines
+ * another points-to-win value (the original breaks) before any store, and like HudScoreIcons (stores undone). */
+int mmr_hud_score_row(const MmrGuest* g, uint32_t csp, uint32_t x, uint32_t y, uint32_t mirror, uint32_t slot, uint32_t t5, uint32_t t1, uint32_t t4, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t hsp = csp - 48u, pos = hsp + 32u, dx, n, rect, sprite, adj_on, adj_off, adj_t0, adj_a1, px, panel, t7, st, sheets, iconA, a2, xs;
+    n = (g->read_word(0x80065A14u) >> 25) & 0x1Fu;
+    switch (n) {
+    case 8u:  rect = 0x800BDD5Cu; sprite = 924u;  adj_on = 34u; adj_off = 0xFFFFFFB4u; adj_t0 = 0xFFFFFFFAu; adj_a1 = 6u; break;
+    case 12u: rect = 0x800BDD64u; sprite = 952u;  adj_on = 35u; adj_off = 0xFFFFFFA4u; adj_t0 = 0xFFFFFFFAu; adj_a1 = 6u; break;
+    case 16u: rect = 0x800BDD6Cu; sprite = 980u;  adj_on = 35u; adj_off = 0xFFFFFFAEu; adj_t0 = 0xFFFFFFFCu; adj_a1 = 5u; break;
+    case 20u: rect = 0x800BDD74u; sprite = 1008u; adj_on = 34u; adj_off = 0xFFFFFFA5u; adj_t0 = 0xFFFFFFFDu; adj_a1 = 5u; break;
+    default: return 0;
+    }
+    lg = b15_logging_guest(g);
+    dx = (uint32_t)((int32_t)mul_lo(sext16(g->read_half(MMR_HUD_SCALE)), sext16(g->read_half(MMR_HUD_SCREEN_W))) >> 12);
+    px = (mirror & 0xFFu) == 0u ? x + dx : x - dx;
+    lg->write_half(pos, (uint16_t)px);
+    lg->write_half(pos + 2u, (uint16_t)(y + 14u));
+    xs = sext16(g->read_half(pos));
+    px = (mirror & 0xFFu) != 0u ? xs + adj_on : xs + adj_off;
+    lg->write_half(pos, (uint16_t)px);
+    st = 0x80065A0Cu;
+    panel = ((g->read_word(st + 4u) >> 6) & 7u) == 1u ? g->read_word(st + 48u * slot + 44u) : slot;
+    t7 = mul_lo(t4, sext16(g->read_half(rect + 4u)));
+    px = g->read_half(pos) + t7 + mul_lo(t4, 2u) + adj_t0;
+    lg->write_half(MMR_HUD_PANEL_RECTS + (panel << 3), (uint16_t)px);
+    lg->write_half(MMR_HUD_PANEL_RECTS + (panel << 3) + 2u, (uint16_t)(g->read_half(pos + 2u) + adj_a1));
+    lg->write_half(MMR_HUD_PANEL_RECTS + (panel << 3) + 4u, g->read_half(rect + 4u));
+    lg->write_half(MMR_HUD_PANEL_RECTS + (panel << 3) + 6u, g->read_half(rect + 6u));
+    lg->write_word(MMR_HUD_PANEL_WORDS + (panel << 2), g->read_word(st + 48u * slot + 52u));
+    a2 = t5 * 28u + 1036u;
+    sheets = g->read_word(MMR_HUD_SHEETS);
+    iconA = sheets + a2;
+    if (!mmr_hud_score_icons(lg, hsp, pos, sheets + sprite, iconA, 0u, rect, t1, t4, v0)) {
+        b13_undo(g);
+        return 0;
+    }
+    return 1;
+}
+
+/* GAME.BIN 0x8009AB24 HudPanelBackground(racer, x, y, mirror; t0, t2 on the stack): the VS panel of a racer. With exactly two racers (word 0x80065A10 bits 9-12)
+ * only the racer whose slot (half racer +0x336) is 0 draws, the shared HudScorePanel(y, t0, t2); with other counts every racer draws HudScoreRow(x - 68
+ * unless the low byte of `mirror` is not 0, y, mirror, slot; the state slot's word +52, t0, t2). v0 = y. Declines like its callees. */
+int mmr_hud_panel_background(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t x, uint32_t y, uint32_t mirror, uint32_t t0, uint32_t t2, uint32_t* v0)
+{
+    uint32_t slot = g->read_half(racer + 0x336u), r;
+    if (((g->read_word(0x80065A0Cu + 4u) >> 9) & 0xFu) == 2u) {
+        if (slot == 0u && !mmr_hud_score_panel(g, sp - 40u, y, t0, t2, &r))
+            return 0;
+        *v0 = y;
+        return 1;
+    }
+    if (!mmr_hud_score_row(g, sp - 40u, (mirror & 0xFFu) != 0u ? x : x - 68u, y, mirror & 0xFFu, slot, g->read_word(0x80065A0Cu + 48u * slot + 52u), t0, t2, &r))
+        return 0;
+    *v0 = y;
+    return 1;
+}
+
+#define MMR_B16_BSP_MAX 64u              /* hit records BspHitsPlaneOffsets handles (the list holds 33 at most); a count of 0 makes the original run 2^32 turns */
+#define MMR_BSP_POLY_TABLE 0x800C10E0u   /* word: the table the polygon index of a hit record points into (4 bytes per index unit) */
+
+/* (a * b) >> 12 of the 64-bit signed product, its low 32 bits: the original's `mult; mfhi; mflo; sll hi, 20; srl lo, 12; or`. */
+static uint32_t mul_shift12(uint32_t a, uint32_t b)
+{
+    int64_t p = (int64_t)(int32_t)a * (int64_t)(int32_t)b;
+    uint32_t hi = (uint32_t)((uint64_t)p >> 32), lo = (uint32_t)p;
+    return (hi << 20) | (lo >> 12);
+}
+
+/* The body of BspPlaneHeightAtPoint 0x8001B1B0, whose arguments are registers set up by BspHitsPlaneOffsets: the point at `pt` (words x, z), the plane
+ * base (t1, t2), the height offset t3, the two edge vectors (s0, s1), (s2, s3), the inverse determinant s4, and the two height deltas d32 / d36 the caller
+ * keeps in its frame. Two barycentric weights w1 = ((z - t2) * s0 - (x - t1) * s1) * s4 >> 12 and w2 = ((x - t1) * s3 - (z - t2) * s2) * s4 >> 12 (each
+ * cut to 32 bits, stored in the frame words +40 / +44 by the original), clamped to >= 0; the result = (w1 * d32 >> 12) + (w2 * d36 >> 12) + t3. out[0..4] =
+ * the result, w1, w2 (clamped) and the original's final t4 / t5 / v1 registers. 0 = one of the original's sub / add would overflow. */
+typedef struct {
+    uint32_t v0, w1, w2, t4, t5, v1;
+} BspHeight;
+
+static int bsp_plane_height(const MmrGuest* g, uint32_t pt, uint32_t t1, uint32_t t2, uint32_t t3, uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3,
+                            uint32_t s4, uint32_t d32, uint32_t d36, BspHeight* o)
+{
+    uint32_t t4 = g->read_word(pt), t5 = g->read_word(pt + 4u), v0, v1, w1, w2, lo;
+    if (sub_overflows(t4, t1))
+        return 0;
+    t4 -= t1;
+    if (sub_overflows(t5, t2))
+        return 0;
+    t5 -= t2;
+    v0 = mul_lo(t5, s0);
+    v1 = mul_lo(t4, s1);
+    if (sub_overflows(v0, v1))
+        return 0;
+    w1 = mul_shift12(s4, v0 - v1);
+    v0 = mul_lo(t4, s3);
+    v1 = mul_lo(t5, s2);
+    if (sub_overflows(v0, v1))
+        return 0;
+    w2 = mul_shift12(s4, v0 - v1);
+    if ((int32_t)w1 < 0)
+        w1 = 0u;
+    if ((int32_t)w2 < 0)
+        w2 = 0u;
+    t4 = mul_shift12(w1, d32);
+    lo = (uint32_t)((int64_t)(int32_t)w2 * (int64_t)(int32_t)d36);
+    t5 = mul_shift12(w2, d36);
+    if (add_overflows(t4, t5))
+        return 0;
+    t4 += t5;
+    if (add_overflows(t4, t3))
+        return 0;
+    o->v0 = t4 + t3;
+    o->w1 = w1;
+    o->w2 = w2;
+    o->t4 = t4;
+    o->t5 = t5;
+    o->v1 = lo >> 12;
+    return 1;
+}
+
+/* EXE 0x8001B1B0 BspPlaneHeightAtPoint, private ABI: v0 = the point pointer; t1, t2, t3, s0..s4 and the caller's frame base t8 (words +32 / +36 in) as
+ * above. Writes the frame words t8 + 40 / + 44 (w1, w2) as the original does and gives v0, v1, t4, t5. Declines where an add / sub would overflow. */
+int mmr_bsp_plane_height_at_point(const MmrGuest* g, uint32_t pt, uint32_t t1, uint32_t t2, uint32_t t3, uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3,
+                                  uint32_t s4, uint32_t t8, uint32_t* v0, uint32_t* v1, uint32_t* t4, uint32_t* t5)
+{
+    BspHeight o;
+    if (!bsp_plane_height(g, pt, t1, t2, t3, s0, s1, s2, s3, s4, g->read_word(t8 + 32u), g->read_word(t8 + 36u), &o))
+        return 0;
+    g->write_word(t8 + 40u, o.w1);
+    g->write_word(t8 + 44u, o.w2);
+    *v0 = o.v0;
+    *v1 = o.v1;
+    *t4 = o.t4;
+    *t5 = o.t5;
+    return 1;
+}
+
+/* EXE 0x8001AFA4 BspHitsPlaneOffsets(hits, count): the second pass over the BspWalk hit list (56-byte records): for a record whose u16 polygon index +52 is not
+ * 0xFFFF the plane (six words at [0x800C10E0] + 4 * index) gives the height above the plane of the two segment end points (+8 and +20) through
+ * BspPlaneHeightAtPoint: stored at +24 and +28; the start (+24) of a record whose predecessor had a plane is the predecessor's end (+28), and the
+ * start of a record with a plane after one without also becomes the predecessor's +28. A record without a plane gets +24 = the predecessor's +28 (or
+ * 0xFFFF for the first) and +28 = 0xFFFF. v0 = the frame base (the original's sp after its `addi sp, sp, -48`): `sp` is the caller's. Declines a count of
+ * 0 or above 64 and any add / sub of the original that would overflow, and a zero determinant (the original divides by zero); stores undone. */
+int mmr_bsp_hits_plane_offsets(const MmrGuest* g, uint32_t sp, uint32_t hits, uint32_t count, uint32_t* v0)
+{
+    uint32_t i, a2, a3, pidx, t0, w[6], t1, t2, t3, s0, s1, s2, s3, s4, d32, d36, h, v;
+    BspHeight o;
+    if (count == 0u || count > MMR_B16_BSP_MAX)
+        return 0;
+    b13_log_reset();
+    for (i = 0u; i < count; ++i) {
+        a2 = hits + 56u * i;
+        a3 = a2 - 56u;
+        pidx = g->read_half(a2 + 52u);
+        if (pidx == 0xFFFFu) {
+            if (i != 0u)
+                b13_st(g, a2 + 24u, 4u, g->read_word(a3 + 28u));
+            else
+                b13_st(g, a2 + 24u, 4u, 0xFFFFu);
+            b13_st(g, a2 + 28u, 4u, 0xFFFFu);
+            continue;
+        }
+        t0 = g->read_word(MMR_BSP_POLY_TABLE);
+        if (add_overflows(t0, pidx << 2))
+            goto fail;
+        t0 += pidx << 2;
+        for (v = 0u; v < 6u; ++v)
+            w[v] = g->read_word(t0 + 4u * v);
+        t1 = sext16(w[0]);
+        t2 = (uint32_t)((int32_t)w[0] >> 16);
+        t3 = 0u - sext16(w[1]);
+        s2 = sext16(w[2]) - t1;
+        s3 = (uint32_t)((int32_t)w[2] >> 16) - t2;
+        d32 = (0u - sext16(w[3])) - t3;
+        s0 = sext16(w[4]) - t1;
+        s1 = (uint32_t)((int32_t)w[4] >> 16) - t2;
+        d36 = (0u - sext16(w[5])) - t3;
+        s4 = mul_lo(s3, s0);
+        v = mul_lo(s2, s1);
+        if (sub_overflows(s4, v))
+            goto fail;
+        s4 -= v;
+        if (s4 == 0u)
+            goto fail;
+        s4 = mul_shift12((uint32_t)((int32_t)0x01000000 / (int32_t)s4), 0x1000u);
+        if (i == 0u || g->read_half(a3 + 52u) == 0xFFFFu) {
+            if (!bsp_plane_height(g, a2, t1, t2, t3, s0, s1, s2, s3, s4, d32, d36, &o))
+                goto fail;
+            h = g->read_word(a2 + 8u);
+            if (sub_overflows(h, o.v0))
+                goto fail;
+            h -= o.v0;
+            b13_st(g, a2 + 24u, 4u, h);
+            if (i != 0u)
+                b13_st(g, a3 + 28u, 4u, h);
+        } else {
+            b13_st(g, a2 + 24u, 4u, g->read_word(a3 + 28u));
+        }
+        if (!bsp_plane_height(g, a2 + 12u, t1, t2, t3, s0, s1, s2, s3, s4, d32, d36, &o))
+            goto fail;
+        h = g->read_word(a2 + 20u);
+        if (sub_overflows(h, o.v0))
+            goto fail;
+        b13_st(g, a2 + 28u, 4u, h - o.v0);
+    }
+    *v0 = sp - 48u;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+#define MMR_B16_PRIMS_BLOCKS  600u       /* primitive blocks ModelPrimsPrepare may walk before the C gives up (declined before any store) */
+#define MMR_B16_PRIMS_RECORDS 8000u      /* primitive records it may touch in one call */
+
+/* The 24 block types of a model primitive list (the jump table at 0x80063440; the types 8..15 and above 23 are the original's `break`): the record size,
+ * the offsets of the texture page half and the CLUT half (0 = the type has none), the colour bytes set to 128 and the GPU code byte. */
+typedef struct {
+    uint8_t stride, page, clut, ncol, code;
+    uint8_t cols[12];
+} PrimType;
+
+static const PrimType k_prim_types[24] = {
+    /*  0 */ {32, 0, 0, 0, 0, {0}},
+    /*  1 */ {40, 0, 0, 0, 0, {0}},
+    /*  2 */ {44, 42, 38, 3, 35, {32, 33, 34}},
+    /*  3 */ {52, 50, 46, 3, 43, {40, 41, 42}},
+    /*  4 */ {40, 0, 0, 0, 0, {0}},
+    /*  5 */ {52, 0, 0, 0, 0, {0}},
+    /*  6 */ {52, 50, 46, 9, 35, {32, 33, 34, 36, 37, 38, 40, 41, 42}},
+    /*  7 */ {64, 62, 58, 12, 43, {40, 41, 42, 44, 45, 46, 48, 49, 50, 52, 53, 54}},
+    /*  8 */ {0, 0, 0, 0, 0, {0}},
+    /*  9 */ {0, 0, 0, 0, 0, {0}},
+    /* 10 */ {0, 0, 0, 0, 0, {0}},
+    /* 11 */ {0, 0, 0, 0, 0, {0}},
+    /* 12 */ {0, 0, 0, 0, 0, {0}},
+    /* 13 */ {0, 0, 0, 0, 0, {0}},
+    /* 14 */ {0, 0, 0, 0, 0, {0}},
+    /* 15 */ {0, 0, 0, 0, 0, {0}},
+    /* 16 */ {32, 0, 0, 0, 0, {0}},
+    /* 17 */ {40, 0, 0, 0, 0, {0}},
+    /* 18 */ {44, 42, 38, 3, 35, {32, 33, 34}},
+    /* 19 */ {52, 50, 46, 3, 43, {40, 41, 42}},
+    /* 20 */ {56, 0, 0, 0, 0, {0}},
+    /* 21 */ {76, 0, 0, 0, 0, {0}},
+    /* 22 */ {68, 66, 62, 9, 51, {48, 49, 50, 52, 53, 54, 56, 57, 58}},
+    /* 23 */ {88, 86, 82, 12, 67, {64, 65, 66, 68, 69, 70, 72, 73, 74, 76, 77, 78}}
+};
+
+#define MMR_PRIMS_JUMP_TABLE 0x80063440u /* the original's jump table: the code address of each block type's case */
+static const uint32_t k_prim_targets[24] = {
+    0x800258C4u, 0x8002595Cu, 0x8002544Cu, 0x80025564u, 0x80025910u, 0x800259A8u, 0x800254CCu, 0x800255E4u,
+    0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu, 0x80025B2Cu,
+    0x800259F4u, 0x80025A8Cu, 0x80025688u, 0x800257A0u, 0x80025A40u, 0x80025AD8u, 0x80025708u, 0x80025820u
+};
+
+/* The read-only walk of a primitive list: block headers (u16 type, u16 count) up to a type or a count of 0xFFFF, each block followed by count records of
+ * its type's size. 0 = the original would break (a type of 8..15 or above 23) or the walk is longer than the limits. (The stores of the original land
+ * inside the records, never on a header, so the walk is the same before and after them.) */
+static int prims_scan_stores(const MmrGuest* g, uint32_t list, uint32_t* stores)
+{
+    uint32_t p = list, blocks = 0u, recs = 0u, type, count;
+    *stores = 0u;
+    for (;;) {
+        type = g->read_half(p);
+        if (type == 0xFFFFu)
+            return 1;
+        count = g->read_half(p + 2u);
+        if (count == 0xFFFFu)
+            return 1;
+        if (type >= 24u || (type >= 8u && type < 16u))
+            return 0;
+        if (g->read_word(MMR_PRIMS_JUMP_TABLE + 4u * type) != k_prim_targets[type])       /* a table entry the original has no case for: its code runs */
+            return 0;
+        if (++blocks > MMR_B16_PRIMS_BLOCKS)
+            return 0;
+        recs += count;
+        if (recs > MMR_B16_PRIMS_RECORDS)
+            return 0;
+        if (k_prim_types[type].page != 0u)
+            *stores += count * (3u + k_prim_types[type].ncol);       /* page, CLUT, the colour bytes and the code byte of each record */
+        p += 4u + count * k_prim_types[type].stride;
+    }
+}
+
+static int prims_scan(const MmrGuest* g, uint32_t list)
+{
+    uint32_t stores;
+    return prims_scan_stores(g, list, &stores);
+}
+
+/* EXE 0x800253D8 ModelPrimsPrepare(list, pageAdd, clutAdd, mode): walks the blocks of the primitive list and for every record of a type that has them adds
+ * pageAdd / clutAdd to the texture page and CLUT halves (cut to 16 bits), sets the colour bytes to 128 and the GPU code byte to (byte & 0xFF) | 0 (mode 0
+ * and others), (byte & 0xFE) (mode 2) or (byte & 0xFF) | 2 (mode 1); the half +22 is rewritten with itself. v0 = 0xFFFF. Declines (before any store) a
+ * list with a block type the original breaks on, or longer than 600 blocks / 8000 records. */
+int mmr_model_prims_prepare(const MmrGuest* g, uint32_t list, uint32_t page_add, uint32_t clut_add, uint32_t mode, uint32_t* v0)
+{
+    uint32_t p = list, type, count, n, rec, k, t3 = mode == 2u ? 254u : 255u, t4 = mode == 1u ? 2u : 0u, pg, cl;
+    const PrimType* d;
+    if (!prims_scan(g, list))
+        return 0;
+    for (;;) {
+        type = g->read_half(p);
+        if (type == 0xFFFFu)
+            break;
+        count = g->read_half(p + 2u);
+        if (count == 0xFFFFu)
+            break;
+        d = &k_prim_types[type];
+        rec = p + 4u;
+        for (n = 0u; n < count; ++n, rec += d->stride) {
+            if (d->page != 0u) {
+                pg = g->read_half(rec + d->page) + page_add;
+                cl = g->read_half(rec + d->clut) + clut_add;
+                g->write_half(rec + d->page, (uint16_t)pg);
+                g->write_half(rec + d->clut, (uint16_t)cl);
+                pg = g->read_byte(rec + d->code);
+                for (k = 0u; k < d->ncol; ++k)
+                    g->write_byte(rec + d->cols[k], 128u);
+                g->write_byte(rec + d->code, (uint8_t)((pg & t3) | t4));
+            }
+        }
+        p = rec;
+    }
+    *v0 = 0xFFFFu;
+    return 1;
+}
+
+/* EXE 0x80025B4C ModelLoadParts(chunk, dst, column, mode; extra on the stack): builds the 16-byte part records at dst for the three detail sets of a model
+ * chunk and prepares each part's primitive list with ModelPrimsPrepare(list, column & 0xF, (column << 2) & 0x3C, mode). The chunk: word +0 = the offset of
+ * the part table (8-byte entries, the word at +0 is a list offset), words +36 / +48 = offsets of two optional tables (0 = none), the u16 counts +12 / +14 /
+ * +16 of the three sets, +40 of the extra parts. A part record: +0 = chunk + the list offset, +4 = the table entry's address, +8 = the first optional
+ * table's pointer (advanced 16 a part when not null), +12 = 0, or for the first set with the second optional table a pointer into it (s1 + 4), whose
+ * entry (kind byte +6 equal to 1, 6 or 7) has its words +60 and +64 relocated (+ its address) when not 0, and the table advances by its first word. The extra
+ * parts (the stack word +16 not 0) have both pointers 0. The mode word is kept at the caller's argument home (csp + 12) and read back. v0 = the address after
+ * the last part record. Declines (every store undone) when a list is one the original breaks on or longer than the limits, or the logged stores would
+ * not fit the undo log. */
+int mmr_model_load_parts(const MmrGuest* g, uint32_t csp, uint32_t chunk, uint32_t dst, uint32_t column, uint32_t mode, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t t0 = chunk, page_add = column & 0xFu, clut_add = (column << 2) & 0x3Cu, s3 = dst, s4, s6, s1, s5, fp = chunk, s7, s2, a0, v, list, stores, r;
+    s4 = t0 + g->read_word(t0);
+    lg->write_word(csp + 12u, mode);
+    v = g->read_word(t0 + 36u);
+    s6 = v == 0u ? 0u : t0 + v;
+    v = g->read_word(t0 + 48u);
+    s1 = v == 0u ? 0u : t0 + v;
+    for (s5 = 0u; s5 < 3u; ++s5, fp += 2u) {
+        s7 = g->read_half(fp + 12u);
+        for (s2 = 0u; s2 < s7; ++s2, s4 += 8u, s3 += 16u) {
+            if (g_b13_log_n + 8u > MMR_B13_LOG_MAX)
+                goto fail;
+            lg->write_word(s3, t0 + g->read_word(s4));
+            lg->write_word(s3 + 4u, s4);
+            lg->write_word(s3 + 8u, s6);
+            if (s1 == 0u || s5 != 0u) {
+                lg->write_word(s3 + 12u, 0u);
+            } else {
+                a0 = s1 + 4u;
+                lg->write_word(s3 + 12u, a0);
+                v = g->read_byte(a0 + 6u);
+                if (v == 1u || (v >= 6u && v < 8u)) {
+                    v = g->read_word(a0 + 60u);
+                    if (v != 0u)
+                        lg->write_word(a0 + 60u, v + a0);
+                    a0 = g->read_word(s3 + 12u);
+                    v = g->read_word(a0 + 64u);
+                    if (v != 0u)
+                        lg->write_word(a0 + 64u, v + a0);
+                }
+            }
+            list = g->read_word(s3);
+            if (!prims_scan_stores(g, list, &stores) || g_b13_log_n + stores > MMR_B13_LOG_MAX)
+                goto fail;
+            if (!mmr_model_prims_prepare(lg, list, page_add, clut_add, g->read_word(csp + 12u), &r))
+                goto fail;
+            if (s6 != 0u)
+                s6 += 16u;
+            if (s1 != 0u && s5 == 0u)
+                s1 += g->read_word(s1);
+        }
+    }
+    if (g->read_word(csp + 16u) != 0u) {
+        s7 = g->read_half(t0 + 40u);
+        for (s2 = 0u; s2 < s7; ++s2, s3 += 16u) {
+            if (g_b13_log_n + 8u > MMR_B13_LOG_MAX)
+                goto fail;
+            lg->write_word(s3, t0 + g->read_word(s4));
+            lg->write_word(s3 + 4u, s4);
+            s4 += 8u;
+            lg->write_word(s3 + 8u, 0u);
+            lg->write_word(s3 + 12u, 0u);
+            list = g->read_word(s3);
+            if (!prims_scan_stores(g, list, &stores) || g_b13_log_n + stores > MMR_B13_LOG_MAX)
+                goto fail;
+            if (!mmr_model_prims_prepare(lg, list, page_add, clut_add, g->read_word(csp + 12u), &r))
+                goto fail;
+        }
+    }
+    *v0 = s3;
+    return 1;
+fail:
     b13_undo(g);
     return 0;
 }

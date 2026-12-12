@@ -612,4 +612,50 @@ int mmr_sprite_draw3d(const MmrGuest* g, uint32_t sp, uint32_t desc, uint32_t co
 /* EXE 0x80028790 ProjectionSetup(size, h): GteSetProjection and the cull frustum record 0x80076140; declines like its callees (stores and GTE undone). */
 int mmr_projection_setup(const MmrGuest* g, uint32_t size, uint32_t h, uint32_t* v0);
 
+/* ---- Batch 16: functions that call other functions of the earlier batches (the callee is C, the caller calls it directly). Same conventions as batches
+ * 13 to 15 (0 = declined, nothing written, GTE words and completion time as they were; 1 = done, *v0 set; the uint32_t ones cannot decline); `sp` is the
+ * caller's stack pointer where the original works in its own frame. ---- */
+uint32_t mmr_instance_clear_spin(const MmrGuest* g, uint32_t inst);
+uint32_t mmr_racer_spin_clear(const MmrGuest* g, uint32_t racer);
+uint32_t mmr_instance_set_spin(const MmrGuest* g, uint32_t inst, uint32_t rx, uint32_t ry, uint32_t rz);
+uint32_t mmr_racer_spin_set(const MmrGuest* g, uint32_t racer, uint32_t x, uint32_t y, uint32_t z);
+uint32_t mmr_anim_track_is_hold(const MmrGuest* g, uint32_t inst);
+uint32_t mmr_anim_release_hold(const MmrGuest* g, uint32_t inst);
+uint32_t mmr_camera_shake(const MmrGuest* g, uint32_t duration, uint32_t ax, uint32_t ay);
+uint32_t mmr_race_camera_shake(const MmrGuest* g, uint32_t n);                      /* GAME.BIN 0x800B3C20 */
+int mmr_path_eval_dual(const MmrGuest* g, uint32_t p, uint32_t out, uint32_t out2, uint32_t a3, uint32_t* v0);
+int mmr_path_eval_pair(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out_a, uint32_t out_b, uint32_t* v0);
+int mmr_path_seek_tag(const MmrGuest* g, uint32_t state, uint32_t tag, uint32_t* v0);
+int mmr_path_seek_tag_from_start(const MmrGuest* g, uint32_t state, uint32_t tag, uint32_t* v0);
+/* EXE 0x8001A3D0 / 0x8001A3FC / 0x8001A3A8 / 0x8001A428: ctc2 only, v0 untouched; 0x800298E0 BackColorSetIndexed(i) gives v0 = 3 i. */
+int mmr_gte_set_light_matrix(const MmrGuest* g, uint32_t m);
+int mmr_gte_set_color_matrix(const MmrGuest* g, uint32_t m);
+int mmr_gte_lights_default(const MmrGuest* g);
+int mmr_gte_restore_back_color(const MmrGuest* g);
+int mmr_back_color_set_indexed(const MmrGuest* g, uint32_t i, uint32_t* v0);
+/* EXE 0x80020798 LightMatrixMul(out, a, b), 0x80020888 LightMatrixMulKeep(a, b), 0x8002054C LightRowsSet(out, m): MVMVA with the light matrix, SQR. */
+int mmr_light_matrix_mul(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0);
+int mmr_light_matrix_mul_keep(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* v0);
+int mmr_light_rows_set(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t m, uint32_t* v0);
+/* EXE 0x800240A0 InstanceAttachMatrix(inst, parent), 0x80026340 InstanceMatrixBuild(inst). */
+int mmr_instance_attach_matrix(const MmrGuest* g, uint32_t inst, uint32_t parent, uint32_t* v0);
+int mmr_instance_matrix_build(const MmrGuest* g, uint32_t sp, uint32_t inst, uint32_t* v0);
+/* EXE 0x8005146C RectFill(rect, colour, ot) (0 = v0 untouched, 1 = *v0 set; never declines), 0x8002CCDC RectFrameDraw(rect, ot). */
+int mmr_rect_fill(const MmrGuest* g, uint32_t rect, uint32_t colour, uint32_t ot, uint32_t* v0);
+uint32_t mmr_rect_frame_draw(const MmrGuest* g, uint32_t sp, uint32_t rect, uint32_t ot);
+/* GAME.BIN 0x80098A90 HudScorePanel(y, from, to), 0x80098BC4 HudScoreRow(x, y, mirror, slot; t5, t1, t4 on the stack), 0x8009AB24 HudPanelBackground(racer, x, y,
+ * mirror; t0, t2 on the stack). `sp` / `csp` is the caller's. */
+int mmr_hud_score_panel(const MmrGuest* g, uint32_t sp, uint32_t y0, uint32_t from, uint32_t to, uint32_t* v0);
+int mmr_hud_score_row(const MmrGuest* g, uint32_t csp, uint32_t x, uint32_t y, uint32_t mirror, uint32_t slot, uint32_t t5, uint32_t t1, uint32_t t4, uint32_t* v0);
+int mmr_hud_panel_background(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t x, uint32_t y, uint32_t mirror, uint32_t t0, uint32_t t2, uint32_t* v0);
+/* EXE 0x8001B1B0 BspPlaneHeightAtPoint (private ABI: the registers it takes are arguments), 0x8001AFA4 BspHitsPlaneOffsets(hits, count). */
+int mmr_bsp_plane_height_at_point(const MmrGuest* g, uint32_t pt, uint32_t t1, uint32_t t2, uint32_t t3, uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3,
+                                  uint32_t s4, uint32_t t8, uint32_t* v0, uint32_t* v1, uint32_t* t4, uint32_t* t5);
+int mmr_bsp_hits_plane_offsets(const MmrGuest* g, uint32_t sp, uint32_t hits, uint32_t count, uint32_t* v0);
+/* EXE 0x800253D8 ModelPrimsPrepare(list, pageAdd, clutAdd, mode). */
+int mmr_model_prims_prepare(const MmrGuest* g, uint32_t list, uint32_t page_add, uint32_t clut_add, uint32_t mode, uint32_t* v0);
+
+/* EXE 0x80025B4C ModelLoadParts(chunk, dst, column, mode; extra on the stack): `csp` is the caller's sp (the mode word is kept at csp + 12, the extra flag read at csp + 16). */
+int mmr_model_load_parts(const MmrGuest* g, uint32_t csp, uint32_t chunk, uint32_t dst, uint32_t column, uint32_t mode, uint32_t* v0);
+
 #endif

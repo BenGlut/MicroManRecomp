@@ -96,6 +96,15 @@
  *   SphereVisibleWorld, 0x80026BFC NodeSetRotation, 0x80026C7C NodeSetScale, 0x80038C64 RacerScreenPositionUpdate, 0x80051ED0
  *   SpriteDraw2D, 0x800246D0 ModelKeyBlend, 0x8001AC78 PathEval, 0x8001AE7C BspSegmentCross; GAME.BIN 0x800B3C60 RacerChargeLevelCap,
  *   0x800B7EB0 GhostInit.
+ * Batch 16 (functions that call other functions of the earlier batches, the callee first and called directly from the caller's C; the GTE hooks
+ *   gain ctc2 of the colour matrix and SQR; the stores of a caller that can decline after a callee wrote are undone, the log now holds 33 000 stores):
+ *   EXE 0x80026964 InstanceClearSpin, 0x80039108 RacerSpinClear, 0x80026938 InstanceSetSpin, 0x80039138 RacerSpinSet, 0x8001B1B0
+ *   BspPlaneHeightAtPoint, 0x8001AFA4 BspHitsPlaneOffsets, 0x800253D8 ModelPrimsPrepare, 0x80025B4C ModelLoadParts, 0x80023674 CameraShake,
+ *   0x8005146C RectFill, 0x8002CCDC RectFrameDraw, 0x8002521C AnimTrackIsHold, 0x800251D8 AnimReleaseHold, 0x8001AC6C PathEvalDual,
+ *   0x800285B4 PathEvalPair, 0x80028414 PathSeekTag, 0x800283F4 PathSeekTagFromStart, 0x80020798 LightMatrixMul, 0x80020888 LightMatrixMulKeep,
+ *   0x8002054C LightRowsSet, 0x800240A0 InstanceAttachMatrix, 0x80026340 InstanceMatrixBuild, 0x8001A3D0 GteSetLightMatrix, 0x8001A3FC
+ *   GteSetColorMatrix, 0x8001A3A8 GteLightsDefault, 0x8001A428 GteRestoreBackColor, 0x800298E0 BackColorSetIndexed;
+ *   GAME.BIN 0x800B3C20 RaceCameraShake, 0x80098A90 HudScorePanel, 0x80098BC4 HudScoreRow, 0x8009AB24 HudPanelBackground.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -1568,6 +1577,179 @@ static void register_batch15(void)
         g_calls_b15[i] = 0;
 }
 
+/* ---- batch 16: functions that call other functions of the earlier batches (spin, animation hold, camera shake, path pair / dual / tag search, the GTE
+ * light and colour matrix, the light matrix product, the instance matrix, the rectangle fill and frame, the VS score panels, the BSP plane offsets, the
+ * model primitive lists and parts). Same adapters as batch 15; the functions that work on the caller's stack or call a C function that does take the CPU's
+ * sp, and the HUD rows / background their stack arguments through B11_STACK. The three GTE setters and GteLightsDefault leave v0 alone. ---- */
+
+enum {
+    B16_INSTANCE_CLEAR_SPIN, B16_RACER_SPIN_CLEAR, B16_INSTANCE_SET_SPIN, B16_RACER_SPIN_SET, B16_BSP_PLANE_HEIGHT_AT_POINT, B16_BSP_HITS_PLANE_OFFSETS, B16_MODEL_PRIMS_PREPARE, B16_MODEL_LOAD_PARTS, B16_CAMERA_SHAKE, B16_RACE_CAMERA_SHAKE, B16_RECT_FILL, B16_RECT_FRAME_DRAW, B16_HUD_SCORE_PANEL, B16_HUD_SCORE_ROW, B16_HUD_PANEL_BACKGROUND, B16_ANIM_TRACK_IS_HOLD, B16_ANIM_RELEASE_HOLD, B16_PATH_EVAL_DUAL, B16_PATH_EVAL_PAIR, B16_PATH_SEEK_TAG, B16_PATH_SEEK_TAG_FROM_START, B16_LIGHT_MATRIX_MUL, B16_LIGHT_MATRIX_MUL_KEEP, B16_LIGHT_ROWS_SET, B16_INSTANCE_ATTACH_MATRIX, B16_INSTANCE_MATRIX_BUILD, B16_GTE_SET_LIGHT_MATRIX, B16_GTE_SET_COLOR_MATRIX, B16_GTE_LIGHTS_DEFAULT, B16_GTE_RESTORE_BACK_COLOR, B16_BACK_COLOR_SET_INDEXED, B16_COUNT
+};
+static uint64_t g_calls_b16[B16_COUNT];
+static const char* const k_b16_names[B16_COUNT] = {
+    "instance_clear_spin",
+    "racer_spin_clear",
+    "instance_set_spin",
+    "racer_spin_set",
+    "bsp_plane_height_at_point",
+    "bsp_hits_plane_offsets",
+    "model_prims_prepare",
+    "model_load_parts",
+    "camera_shake",
+    "race_camera_shake",
+    "rect_fill",
+    "rect_frame_draw",
+    "hud_score_panel",
+    "hud_score_row",
+    "hud_panel_background",
+    "anim_track_is_hold",
+    "anim_release_hold",
+    "path_eval_dual",
+    "path_eval_pair",
+    "path_seek_tag",
+    "path_seek_tag_from_start",
+    "light_matrix_mul",
+    "light_matrix_mul_keep",
+    "light_rows_set",
+    "instance_attach_matrix",
+    "instance_matrix_build",
+    "gte_set_light_matrix",
+    "gte_set_color_matrix",
+    "gte_lights_default",
+    "gte_restore_back_color",
+    "back_color_set_indexed"
+};
+
+/* the functions that always write v0 and cannot decline */
+#define B16_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b16[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, a trap, a break, a walk limit, FixMul 6021): a declined call changed nothing (memory, GTE words,
+ * completion time) */
+#define B16_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b16[id];                                         \
+        return 1;                                                  \
+    }
+/* the GTE setters: v0 is not written; declined while PGXP is on */
+#define B16_NOV0_CALLBACK(fn, id, call)                            \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        ++g_calls_b16[id];                                         \
+        return 1;                                                  \
+    }
+B16_CALLBACK(b16_instance_clear_spin, B16_INSTANCE_CLEAR_SPIN,
+    mmr_instance_clear_spin(&k_guest, cpu->gpr[4]))
+B16_CALLBACK(b16_racer_spin_clear, B16_RACER_SPIN_CLEAR,
+    mmr_racer_spin_clear(&k_guest, cpu->gpr[4]))
+B16_CALLBACK(b16_instance_set_spin, B16_INSTANCE_SET_SPIN,
+    mmr_instance_set_spin(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B16_CALLBACK(b16_racer_spin_set, B16_RACER_SPIN_SET,
+    mmr_racer_spin_set(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+B16_DECLINING_CALLBACK(b16_bsp_hits_plane_offsets, B16_BSP_HITS_PLANE_OFFSETS,
+    mmr_bsp_hits_plane_offsets(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_model_prims_prepare, B16_MODEL_PRIMS_PREPARE,
+    mmr_model_prims_prepare(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B16_DECLINING_CALLBACK(b16_model_load_parts, B16_MODEL_LOAD_PARTS,
+    mmr_model_load_parts(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B16_CALLBACK(b16_camera_shake, B16_CAMERA_SHAKE,
+    mmr_camera_shake(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B16_CALLBACK(b16_race_camera_shake, B16_RACE_CAMERA_SHAKE,
+    mmr_race_camera_shake(&k_guest, cpu->gpr[4]))
+B16_CALLBACK(b16_rect_frame_draw, B16_RECT_FRAME_DRAW,
+    mmr_rect_frame_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5]))
+B16_DECLINING_CALLBACK(b16_hud_score_panel, B16_HUD_SCORE_PANEL,
+    mmr_hud_score_panel(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B16_DECLINING_CALLBACK(b16_hud_score_row, B16_HUD_SCORE_ROW,
+    mmr_hud_score_row(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], psx_mod_read_word(B11_STACK(cpu, 0u)),
+                        psx_mod_read_word(B11_STACK(cpu, 1u)), psx_mod_read_word(B11_STACK(cpu, 2u)), &out))
+B16_DECLINING_CALLBACK(b16_hud_panel_background, B16_HUD_PANEL_BACKGROUND,
+    mmr_hud_panel_background(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], psx_mod_read_word(B11_STACK(cpu, 0u)),
+                        psx_mod_read_word(B11_STACK(cpu, 1u)), &out))
+B16_CALLBACK(b16_anim_track_is_hold, B16_ANIM_TRACK_IS_HOLD,
+    mmr_anim_track_is_hold(&k_guest, cpu->gpr[4]))
+B16_CALLBACK(b16_anim_release_hold, B16_ANIM_RELEASE_HOLD,
+    mmr_anim_release_hold(&k_guest, cpu->gpr[4]))
+B16_DECLINING_CALLBACK(b16_path_eval_dual, B16_PATH_EVAL_DUAL,
+    mmr_path_eval_dual(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &out))
+B16_DECLINING_CALLBACK(b16_path_eval_pair, B16_PATH_EVAL_PAIR,
+    mmr_path_eval_pair(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B16_DECLINING_CALLBACK(b16_path_seek_tag, B16_PATH_SEEK_TAG,
+    mmr_path_seek_tag(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_path_seek_tag_from_start, B16_PATH_SEEK_TAG_FROM_START,
+    mmr_path_seek_tag_from_start(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_light_matrix_mul, B16_LIGHT_MATRIX_MUL,
+    mmr_light_matrix_mul(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B16_DECLINING_CALLBACK(b16_light_matrix_mul_keep, B16_LIGHT_MATRIX_MUL_KEEP,
+    mmr_light_matrix_mul_keep(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_light_rows_set, B16_LIGHT_ROWS_SET,
+    mmr_light_rows_set(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_instance_attach_matrix, B16_INSTANCE_ATTACH_MATRIX,
+    mmr_instance_attach_matrix(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B16_DECLINING_CALLBACK(b16_instance_matrix_build, B16_INSTANCE_MATRIX_BUILD,
+    mmr_instance_matrix_build(&k_guest, cpu->gpr[29], cpu->gpr[4], &out))
+B16_NOV0_CALLBACK(b16_gte_set_light_matrix, B16_GTE_SET_LIGHT_MATRIX,
+    mmr_gte_set_light_matrix(&k_guest, cpu->gpr[4]))
+B16_NOV0_CALLBACK(b16_gte_set_color_matrix, B16_GTE_SET_COLOR_MATRIX,
+    mmr_gte_set_color_matrix(&k_guest, cpu->gpr[4]))
+B16_NOV0_CALLBACK(b16_gte_lights_default, B16_GTE_LIGHTS_DEFAULT,
+    mmr_gte_lights_default(&k_guest))
+B16_NOV0_CALLBACK(b16_gte_restore_back_color, B16_GTE_RESTORE_BACK_COLOR,
+    mmr_gte_restore_back_color(&k_guest))
+B16_DECLINING_CALLBACK(b16_back_color_set_indexed, B16_BACK_COLOR_SET_INDEXED,
+    mmr_back_color_set_indexed(&k_guest, cpu->gpr[4], &out))
+/* BspPlaneHeightAtPoint has a private ABI: v0 = the point pointer, t1 t2 t3 = $9 $10 $11, s0..s4 = $16..$20, t8 = $24 (the caller's frame base). It leaves
+ * v0, v1, t4 ($12), t5 ($13); the frame words +40 / +44 are written by the C. */
+static int b16_bsp_plane_height_at_point(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, t4 = 0u, t5 = 0u;
+    (void)address;
+    if (!mmr_bsp_plane_height_at_point(&k_guest, cpu->gpr[2], cpu->gpr[9], cpu->gpr[10], cpu->gpr[11], cpu->gpr[16], cpu->gpr[17], cpu->gpr[18],
+                                       cpu->gpr[19], cpu->gpr[20], cpu->gpr[24], &v0, &v1, &t4, &t5))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[12] = t4;
+    cpu->gpr[13] = t5;
+    ++g_calls_b16[B16_BSP_PLANE_HEIGHT_AT_POINT];
+    return 1;
+}
+/* RectFill leaves v0 alone for a colour mode of 0 and cannot decline */
+static int b16_rect_fill(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (mmr_rect_fill(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+        cpu->gpr[2] = out;
+    ++g_calls_b16[B16_RECT_FILL];
+    return 1;
+}
+
+static void register_batch16(void)
+{
+    int i;
+    for (i = 0; i < B16_COUNT; ++i)
+        g_calls_b16[i] = 0;
+}
+
 static void register_batch14(void)
 {
     int i;
@@ -1623,6 +1805,7 @@ static void decomp_activate(void)
     register_batch13();
     register_batch14();
     register_batch15();
+    register_batch16();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -1724,6 +1907,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B15_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b15_names[i],
                                      (unsigned long long)g_calls_b15[i]);
+    }
+    {                                                 /* batch 16 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B16_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b16_names[i],
+                                     (unsigned long long)g_calls_b16[i]);
     }
     return 0;
 }
@@ -2012,6 +2202,37 @@ static int ov_b15_hud_racer_panel(struct CPUState* cpu) { return b15_hud_racer_p
 static int ov_b15_hud_score_icons(struct CPUState* cpu) { return b15_hud_score_icons(cpu, 0u); }
 static int ov_b15_sprite_draw3d(struct CPUState* cpu) { return b15_sprite_draw3d(cpu, 0u); }
 static int ov_b15_projection_setup(struct CPUState* cpu) { return b15_projection_setup(cpu, 0u); }
+static int ov_b16_instance_clear_spin(struct CPUState* cpu) { return b16_instance_clear_spin(cpu, 0u); }
+static int ov_b16_racer_spin_clear(struct CPUState* cpu) { return b16_racer_spin_clear(cpu, 0u); }
+static int ov_b16_instance_set_spin(struct CPUState* cpu) { return b16_instance_set_spin(cpu, 0u); }
+static int ov_b16_racer_spin_set(struct CPUState* cpu) { return b16_racer_spin_set(cpu, 0u); }
+static int ov_b16_bsp_plane_height_at_point(struct CPUState* cpu) { return b16_bsp_plane_height_at_point(cpu, 0u); }
+static int ov_b16_bsp_hits_plane_offsets(struct CPUState* cpu) { return b16_bsp_hits_plane_offsets(cpu, 0u); }
+static int ov_b16_model_prims_prepare(struct CPUState* cpu) { return b16_model_prims_prepare(cpu, 0u); }
+static int ov_b16_model_load_parts(struct CPUState* cpu) { return b16_model_load_parts(cpu, 0u); }
+static int ov_b16_camera_shake(struct CPUState* cpu) { return b16_camera_shake(cpu, 0u); }
+static int ov_b16_race_camera_shake(struct CPUState* cpu) { return b16_race_camera_shake(cpu, 0u); }
+static int ov_b16_rect_fill(struct CPUState* cpu) { return b16_rect_fill(cpu, 0u); }
+static int ov_b16_rect_frame_draw(struct CPUState* cpu) { return b16_rect_frame_draw(cpu, 0u); }
+static int ov_b16_hud_score_panel(struct CPUState* cpu) { return b16_hud_score_panel(cpu, 0u); }
+static int ov_b16_hud_score_row(struct CPUState* cpu) { return b16_hud_score_row(cpu, 0u); }
+static int ov_b16_hud_panel_background(struct CPUState* cpu) { return b16_hud_panel_background(cpu, 0u); }
+static int ov_b16_anim_track_is_hold(struct CPUState* cpu) { return b16_anim_track_is_hold(cpu, 0u); }
+static int ov_b16_anim_release_hold(struct CPUState* cpu) { return b16_anim_release_hold(cpu, 0u); }
+static int ov_b16_path_eval_dual(struct CPUState* cpu) { return b16_path_eval_dual(cpu, 0u); }
+static int ov_b16_path_eval_pair(struct CPUState* cpu) { return b16_path_eval_pair(cpu, 0u); }
+static int ov_b16_path_seek_tag(struct CPUState* cpu) { return b16_path_seek_tag(cpu, 0u); }
+static int ov_b16_path_seek_tag_from_start(struct CPUState* cpu) { return b16_path_seek_tag_from_start(cpu, 0u); }
+static int ov_b16_light_matrix_mul(struct CPUState* cpu) { return b16_light_matrix_mul(cpu, 0u); }
+static int ov_b16_light_matrix_mul_keep(struct CPUState* cpu) { return b16_light_matrix_mul_keep(cpu, 0u); }
+static int ov_b16_light_rows_set(struct CPUState* cpu) { return b16_light_rows_set(cpu, 0u); }
+static int ov_b16_instance_attach_matrix(struct CPUState* cpu) { return b16_instance_attach_matrix(cpu, 0u); }
+static int ov_b16_instance_matrix_build(struct CPUState* cpu) { return b16_instance_matrix_build(cpu, 0u); }
+static int ov_b16_gte_set_light_matrix(struct CPUState* cpu) { return b16_gte_set_light_matrix(cpu, 0u); }
+static int ov_b16_gte_set_color_matrix(struct CPUState* cpu) { return b16_gte_set_color_matrix(cpu, 0u); }
+static int ov_b16_gte_lights_default(struct CPUState* cpu) { return b16_gte_lights_default(cpu, 0u); }
+static int ov_b16_gte_restore_back_color(struct CPUState* cpu) { return b16_gte_restore_back_color(cpu, 0u); }
+static int ov_b16_back_color_set_indexed(struct CPUState* cpu) { return b16_back_color_set_indexed(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -2086,6 +2307,10 @@ static const uint32_t g_guard_b15_elimination_counter_reset[4] = {0x3C02800Cu, 0
 static const uint32_t g_guard_b15_hud_sprite_shadow[4] = {0x27BDFFD8u, 0xAFB20020u, 0x00809021u, 0xAFB1001Cu};
 static const uint32_t g_guard_b15_hud_racer_panel[4] = {0x27BDFFA8u, 0xAFB3003Cu, 0x00809821u, 0xAFB60048u};
 static const uint32_t g_guard_b15_hud_score_icons[4] = {0x27BDFFC0u, 0xAFB20020u, 0x00809021u, 0x8FA40054u};
+static const uint32_t g_guard_b16_race_camera_shake[4] = {0x27BDFFE8u, 0x00041880u, 0x3C02800Cu, 0x2442F0DCu};
+static const uint32_t g_guard_b16_hud_score_panel[4] = {0x27BDFFC8u, 0x00A04821u, 0x3C02800Cu, 0x3C058008u};
+static const uint32_t g_guard_b16_hud_score_row[4] = {0x00804021u, 0x3C02800Cu, 0x3C038008u, 0x84441162u};
+static const uint32_t g_guard_b16_hud_panel_background[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00C08021u, 0x3C028006u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -2382,7 +2607,38 @@ static const MmrOverride k_overrides[] = {
     {0x80098E64u, "b15_hud_racer_panel", ov_b15_hud_racer_panel, g_guard_b15_hud_racer_panel, 1051},
     {0x80098878u, "b15_hud_score_icons", ov_b15_hud_score_icons, g_guard_b15_hud_score_icons, 1357},
     {0x8001B2B4u, "b15_sprite_draw3d", ov_b15_sprite_draw3d, NULL, 144},
-    {0x80028790u, "b15_projection_setup", ov_b15_projection_setup, NULL, 1113}
+    {0x80028790u, "b15_projection_setup", ov_b15_projection_setup, NULL, 1113},
+    {0x80026964u, "b16_instance_clear_spin", ov_b16_instance_clear_spin, NULL, 8},
+    {0x80039108u, "b16_racer_spin_clear", ov_b16_racer_spin_clear, NULL, 20},
+    {0x80026938u, "b16_instance_set_spin", ov_b16_instance_set_spin, NULL, 11},
+    {0x80039138u, "b16_racer_spin_set", ov_b16_racer_spin_set, NULL, 28},
+    {0x8001B1B0u, "b16_bsp_plane_height_at_point", ov_b16_bsp_plane_height_at_point, NULL, 63},
+    {0x8001AFA4u, "b16_bsp_hits_plane_offsets", ov_b16_bsp_hits_plane_offsets, NULL, 372},
+    {0x800253D8u, "b16_model_prims_prepare", ov_b16_model_prims_prepare, NULL, 278},
+    {0x80025B4Cu, "b16_model_load_parts", ov_b16_model_load_parts, NULL, 674},
+    {0x80023674u, "b16_camera_shake", ov_b16_camera_shake, NULL, 7},
+    {0x800B3C20u, "b16_race_camera_shake", ov_b16_race_camera_shake, g_guard_b16_race_camera_shake, 22},
+    {0x8005146Cu, "b16_rect_fill", ov_b16_rect_fill, NULL, 68},
+    {0x8002CCDCu, "b16_rect_frame_draw", ov_b16_rect_frame_draw, NULL, 375},
+    {0x80098A90u, "b16_hud_score_panel", ov_b16_hud_score_panel, g_guard_b16_hud_score_panel, 2348},
+    {0x80098BC4u, "b16_hud_score_row", ov_b16_hud_score_row, g_guard_b16_hud_score_row, 2265},
+    {0x8009AB24u, "b16_hud_panel_background", ov_b16_hud_panel_background, g_guard_b16_hud_panel_background, 1183},
+    {0x8002521Cu, "b16_anim_track_is_hold", ov_b16_anim_track_is_hold, NULL, 18},
+    {0x800251D8u, "b16_anim_release_hold", ov_b16_anim_release_hold, NULL, 32},
+    {0x8001AC6Cu, "b16_path_eval_dual", ov_b16_path_eval_dual, NULL, 167},
+    {0x800285B4u, "b16_path_eval_pair", ov_b16_path_eval_pair, NULL, 361},
+    {0x80028414u, "b16_path_seek_tag", ov_b16_path_seek_tag, NULL, 295},
+    {0x800283F4u, "b16_path_seek_tag_from_start", ov_b16_path_seek_tag_from_start, NULL, 155},
+    {0x80020798u, "b16_light_matrix_mul", ov_b16_light_matrix_mul, NULL, 60},
+    {0x80020888u, "b16_light_matrix_mul_keep", ov_b16_light_matrix_mul_keep, NULL, 75},
+    {0x8002054Cu, "b16_light_rows_set", ov_b16_light_rows_set, NULL, 244},
+    {0x800240A0u, "b16_instance_attach_matrix", ov_b16_instance_attach_matrix, NULL, 382},
+    {0x80026340u, "b16_instance_matrix_build", ov_b16_instance_matrix_build, NULL, 789},
+    {0x8001A3D0u, "b16_gte_set_light_matrix", ov_b16_gte_set_light_matrix, NULL, 11},
+    {0x8001A3FCu, "b16_gte_set_color_matrix", ov_b16_gte_set_color_matrix, NULL, 11},
+    {0x8001A3A8u, "b16_gte_lights_default", ov_b16_gte_lights_default, NULL, 10},
+    {0x8001A428u, "b16_gte_restore_back_color", ov_b16_gte_restore_back_color, NULL, 9},
+    {0x800298E0u, "b16_back_color_set_indexed", ov_b16_back_color_set_indexed, NULL, 27}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

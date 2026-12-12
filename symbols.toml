@@ -1317,40 +1317,40 @@ pc = 0x8001A3A8
 name = "GteLightsDefault"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "light matrix 0, back colour 4096 x 3: flat full light (NodeDraw default)"
+note = "light matrix 0, back colour 4096 x 3: flat full light (NodeDraw default); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A3D0
 name = "GteSetLightMatrix"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(matrix) GTE L11..L33"
+note = "(matrix) GTE L11..L33; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A3FC
 name = "GteSetColorMatrix"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(matrix) GTE LR1..LB3"
+note = "(matrix) GTE LR1..LB3; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A428
 name = "GteRestoreBackColor"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "back colour from the copy at 0x80019E54"
+note = "back colour from the copy at 0x80019E54; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A8E0
@@ -2076,10 +2076,10 @@ pc = 0x800B3C20
 name = "RaceCameraShake"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(n) CameraShake with entry n of the table 0x800BF0DC {u16 duration, s8, s8}"
+note = "(n) CameraShake with entry n of the table 0x800BF0DC {u16 duration, s8, s8}; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFEBC
@@ -5956,10 +5956,10 @@ pc = 0x80023674
 name = "CameraShake"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(duration ms, ax, ay): signed-byte amplitudes 0x8007009C/9D, duration 0x800700A4; applied as a decaying (quadratic) pixel jitter of OFX/OFY in CameraPresetUpdate, never moves the 3-D camera"
+note = "(duration ms, ax, ay): signed-byte amplitudes 0x8007009C/9D, duration 0x800700A4; applied as a decaying (quadratic) pixel jitter of OFX/OFY in CameraPresetUpdate, never moves the 3-D camera; also clears the word 0x800700A0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80022C2C
@@ -6086,20 +6086,20 @@ pc = 0x8001AC6C
 name = "PathEvalDual"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "same as PathEval for 68-byte keys, a3 = byte offset of the curve in the key (0 position, 32 look-at)"
+note = "same as PathEval for 68-byte keys, a3 = byte offset of the curve in the key (0 position, 32 look-at); ori t1,0x44 then j 0x8001AC80: skips the PathEval preamble (stride 36, a3 = 0) into the shared body with 68-byte keys and the a3 byte offset; PathEval's own override is not involved; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800285B4
 name = "PathEvalPair"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(state, out A, out B) evaluates the position curve and the look-at curve of a 68-byte key, returns the key tag"
+note = "(state, out A, out B) evaluates the position curve and the look-at curve of a 68-byte key, returns the key tag; calls PathEvalDual with a3 = 0 and a3 = 32; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800283D8
@@ -7426,10 +7426,10 @@ pc = 0x8005146C
 name = "RectFill"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rect*, colour*, ot): TILE primitive (code 0x60, 0x62 semi-transparent) with an E1 0xE1000200 word; colour byte 3 = mode: 0 skip, 128 opaque, 129..132 ABR 0..3, 1..127 B+F"
+note = "(rect*, colour*, ot): TILE primitive (code 0x60, 0x62 semi-transparent) with an E1 0xE1000200 word; colour byte 3 = mode: 0 skip, 128 opaque, 129..132 ABR 0..3, 1..127 B+F; accepts modes 133 and up (the ABR bits are masked); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80048B58
@@ -10986,20 +10986,20 @@ pc = 0x800251D8
 name = "AnimReleaseHold"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst) when the current track holds its last frame (flag 0x10) sets instance flag bit 25 so AnimUpdate goes on; returns whether it was holding"
+note = "(inst) when the current track holds its last frame (flag 0x10) sets instance flag bit 25 so AnimUpdate goes on; returns whether it was holding; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002521C
 name = "AnimTrackIsHold"
 segment = "EXE"
 subsystem = "animation"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst) 1 when animated and the current track has flag 0x10 (hold the last frame)"
+note = "(inst) 1 when animated and the current track has flag 0x10 (hold the last frame); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80025288
@@ -11016,20 +11016,20 @@ pc = 0x800253D8
 name = "ModelPrimsPrepare"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(list, pageAdd, clutAdd, mode) adds a VRAM column offset to each primitive texture page and CLUT word, colours to 128, GPU code bit 0 cleared (mode 2) or bit 1 set (mode 1); not du/dv (models.md Batch 64)"
+note = "(list, pageAdd, clutAdd, mode) adds a VRAM column offset to each primitive texture page and CLUT word, colours to 128, GPU code bit 0 cleared (mode 2) or bit 1 set (mode 1); not du/dv (models.md Batch 64); 24-entry jump table at 0x80063440 (types 8-15 and above 23 break); the half at +22 is rewritten with itself; v0 = 0xFFFF; page add = column & 0xF, CLUT add = (column << 2) & 0x3C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a block type that breaks and an unknown jump-table entry, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80025B4C
 name = "ModelLoadParts"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(chunk, dst, vramColumn, mode, withExtra) builds 16-byte part records (primitive list, part table entry, aux pointers) for the three detail sets and runs ModelPrimsPrepare on each part"
+note = "(chunk, dst, vramColumn, mode, withExtra) builds 16-byte part records (primitive list, part table entry, aux pointers) for the three detail sets and runs ModelPrimsPrepare on each part; keeps the mode word at the caller's argument home (sp + 12) and reads the withExtra flag at sp + 16; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80025D8C
@@ -11066,10 +11066,10 @@ pc = 0x80026340
 name = "InstanceMatrixBuild"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(inst) builds the root local matrix from angles, or from heading plus up vector (flag bit 0), optional spin, scale and s16 position; saves it at +0x5C or composes with the parent"
+note = "(inst) builds the root local matrix from angles, or from heading plus up vector (flag bit 0), optional spin, scale and s16 position; saves it at +0x5C or composes with the parent; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a FixMul 6021 inside RotMatrixYXZ and a zero vector length, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002661C
@@ -11096,20 +11096,20 @@ pc = 0x80026938
 name = "InstanceSetSpin"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst, rx, ry, rz) zeroes spin angles +0x20..+0x24, stores rates +0x26..+0x2A, sets flag bit 8; tumble of the heading reference (?)"
+note = "(inst, rx, ry, rz) zeroes spin angles +0x20..+0x24, stores rates +0x26..+0x2A, sets flag bit 8; tumble of the heading reference (?); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026964
 name = "InstanceClearSpin"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst) zeroes the spin angles and clears flag bit 8"
+note = "(inst) zeroes the spin angles and clears flag bit 8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800269CC
@@ -11876,10 +11876,10 @@ pc = 0x8002CCDC
 name = "RectFrameDraw"
 segment = "EXE"
 subsystem = "text"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(rect s16 {x,y,w,h}, prim list) four 1-pixel RectFill edges (top and left in colour word 0x800657E8, bottom and right in 0x800657E4) = a rectangle outline; callers CHARSEL frame and FRONTEND vibration screen"
+note = "(rect s16 {x,y,w,h}, prim list) four 1-pixel RectFill edges (top and left in colour word 0x800657E8, bottom and right in 0x800657E4) = a rectangle outline; callers CHARSEL frame and FRONTEND vibration screen; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80028EF8
@@ -12286,10 +12286,10 @@ pc = 0x800298E0
 name = "BackColorSetIndexed"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(index) GteSetBackColor from the 3-byte entry index of the circuit lighting table 0x8006535E; caller NodeDraw 0x80026A7C"
+note = "(index) GteSetBackColor from the 3-byte entry index of the circuit lighting table 0x8006535E; caller NodeDraw 0x80026A7C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023FA0
@@ -13216,20 +13216,20 @@ pc = 0x80039108
 name = "RacerSpinClear"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer) InstanceClearSpin(racer model +0x2E4), returns the racer; callers State50..52Enter, FallEffect8Start, FallEffect9Start"
+note = "(racer) InstanceClearSpin(racer model +0x2E4), returns the racer; callers State50..52Enter, FallEffect8Start, FallEffect9Start; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80039138
 name = "RacerSpinSet"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, x, y, z) InstanceSetSpin(racer model, x, y, z) with the arguments sign-extended from 16 bits, returns the racer; caller State28Enter"
+note = "(racer, x, y, z) InstanceSetSpin(racer model, x, y, z) with the arguments sign-extended from 16 bits, returns the racer; caller State28Enter; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003976C
@@ -14566,10 +14566,10 @@ pc = 0x8009AB24
 name = "HudPanelBackground"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "VS panel per racer (callers HudVs 0x800B8104, HudVsTeams 0x800B836C): with exactly 2 racers only slot 0 draws the shared score panel (HudScorePanel 0x8009AB74); otherwise every racer draws HudScoreRow with its panel colour word (state +52 of the slot, x - 68 unless a2 is set; 0x8009AB84-0x8009ABB4)"
+note = "VS panel per racer (callers HudVs 0x800B8104, HudVsTeams 0x800B836C): with exactly 2 racers only slot 0 draws the shared score panel (HudScorePanel 0x8009AB74); otherwise every racer draws HudScoreRow with its panel colour word (state +52 of the slot, x - 68 unless the low byte of a3 is set; 0x8009AB84-0x8009ABB4); a2 is the y position and also v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009AD0C
@@ -15066,20 +15066,20 @@ pc = 0x80098A90
 name = "HudScorePanel"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "shared VS score strip of the two-racer layout: places the panel from the HUD scale and screen width, stores the 8-byte panel rect at 0x800C1168 and calls HudScoreIcons (0x80098BAC) with sprites +924 / +1064 / +1092; only caller HudPanelBackground 0x8009AB74"
+note = "shared VS score strip of the two-racer layout: places the panel from the HUD scale and screen width, stores the 8-byte panel rect at 0x800C1168 and calls HudScoreIcons (0x80098BAC) with sprites +924 / +1064 / +1092; only caller HudPanelBackground 0x8009AB74; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned frame, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80098BC4
 name = "HudScoreRow"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per-racer VS score row (entry; the body 0x80098BE0 is the same function): x offset by the HUD scale (mirrored when a2 is set), the layout and sprite set picked by the points-to-win value 8 / 12 / 16 / 20 (0x80098C28-0x80098D40), stores the panel rect slot and calls HudScoreIcons (0x80098E4C); caller HudPanelBackground 0x8009ABB4"
+note = "per-racer VS score row (entry; the body 0x80098BE0 is the same function): x offset by the HUD scale (mirrored when a2 is set), the layout and sprite set picked by the points-to-win value 8 / 12 / 16 / 20 (0x80098C28-0x80098D40), stores the panel rect slot and calls HudScoreIcons (0x80098E4C); caller HudPanelBackground 0x8009ABB4; 0x80098BE0 is its body half, not a separate function; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a points-to-win value other than 8, 12, 16 or 20 (break), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80099CDC
@@ -15876,10 +15876,10 @@ pc = 0x800240A0
 name = "InstanceAttachMatrix"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(inst, parent) rebuilds the local matrix of inst from the angles +0x10..+0x14 (RotMatrixYXZ), copies the position +0x18..+0x1C into the translation, clears bit 0 of +0x52 and stores MatrixMul(parent matrix, local) at inst +0x5C (0x800240B8-0x80024128); only caller InstanceMatrixBuild 0x800265DC when inst +0x7C is non-zero, no setter of that field found"
+note = "(inst, parent) rebuilds the local matrix of inst from the angles +0x10..+0x14 (RotMatrixYXZ), copies the position +0x18..+0x1C into the translation, clears bit 0 of +0x52 and stores MatrixMul(parent matrix, local) at inst +0x5C (0x800240B8-0x80024128); only caller InstanceMatrixBuild 0x800265DC when inst +0x7C is non-zero, no setter of that field found; calls MatrixMul(local node matrix, parent node matrix) in that order; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a FixMul 6021 inside RotMatrixYXZ, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80025080
@@ -16656,40 +16656,40 @@ pc = 0x8001AFA4
 name = "BspHitsPlaneOffsets"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(hits, count) second pass over the BspWalk hit list 0x800C0928 (56-byte records, count u16 0x800C1098 max 33): for the polygon index at +52 (0xFFFF none, table [0x800C10E0]) stores in +24 and +28 the z offset of the segment end points (+8, +20) from the polygon plane; consecutive hits reuse the previous end; four callers in RacerVsVolumes (0x80087DAC, 0x80088144, 0x8008A470, 0x8008A66C)"
+note = "(hits, count) second pass over the BspWalk hit list 0x800C0928 (56-byte records, count u16 0x800C1098 max 33): for the polygon index at +52 (0xFFFF none, table [0x800C10E0]) stores in +24 and +28 the z offset of the segment end points (+8, +20) from the polygon plane; consecutive hits reuse the previous end; four callers in RacerVsVolumes (0x80087DAC, 0x80088144, 0x8008A470, 0x8008A66C); v0 is the frame base (sp - 48); the plane is six words at [0x800C10E0] + 4 * index; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a zero divisor, an add or sub that would overflow and more than 64 hit records, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002054C
 name = "LightRowsSet"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out, m) normalises the three s16 rows of the node world rotation (node +0x30) to 4096 (GTE SQR, IntSqrtLzcr) and rotates the light matrix 0x80068B9C into the node frame: out = node +0x78 through LightMatrixMul, or out 0 = GTE light matrix kept (LightMatrixMulKeep) plus colour matrix from 0x80068B7C; only caller NodeLightsUpdate 0x800204FC"
+note = "(out, m) normalises the three s16 rows of the node world rotation (node +0x30) to 4096 (GTE SQR, IntSqrtLzcr) and rotates the light matrix 0x80068B9C into the node frame: out = node +0x78 through LightMatrixMul, or out 0 = GTE light matrix kept (LightMatrixMulKeep) plus colour matrix from 0x80068B7C; only caller NodeLightsUpdate 0x800204FC; a row whose masked square sum is exactly 4096 is left unchanged; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a zero-length row, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80020798
 name = "LightMatrixMul"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out, a, b) a loaded in the GTE light matrix, columns of b multiplied (MVMVA), 3x3 s16 product stored at out; path of LightRowsSet when out is not 0"
+note = "(out, a, b) a loaded in the GTE light matrix, columns of b multiplied (MVMVA), 3x3 s16 product stored at out; path of LightRowsSet when out is not 0; the first two columns come from IR1-3, the third from MAC1-3; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80020888
 name = "LightMatrixMulKeep"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(a, b) same product but the result stays in the GTE light matrix and the default back colour 0x80019E54 is reloaded (twin of MatrixMul2); path of LightRowsSet when out is 0"
+note = "(a, b) same product but the result stays in the GTE light matrix and the default back colour 0x80019E54 is reloaded (twin of MatrixMul2); path of LightRowsSet when out is 0; 0x80019E54 is the back-colour copy GteSetBackColor keeps, not a default; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80024238
@@ -16766,20 +16766,20 @@ pc = 0x800283F4
 name = "PathSeekTagFromStart"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(state, tag) position := 0 then PathSeekTag; caller SCAFFOLD platform reset (type 46, DOB 22, 0x800C9D70, tag 2) which parks the platform on the key tagged 2"
+note = "(state, tag) position := 0 then PathSeekTag; caller SCAFFOLD platform reset (type 46, DOB 22, 0x800C9D70, tag 2) which parks the platform on the key tagged 2; the position stays 0 when no tag is found; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80028414
 name = "PathSeekTag"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(state, tag) scans the 36-byte keys from the current index for u16 tag == tag; found: position = index << 12, last key -1, direction 1, returns 1; else 0"
+note = "(state, tag) scans the 36-byte keys from the current index for u16 tag == tag; found: position = index << 12, last key -1, direction 1, returns 1; else 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80029890
@@ -17286,10 +17286,10 @@ pc = 0x8001B1B0
 name = "BspPlaneHeightAtPoint"
 segment = "EXE"
 subsystem = "track"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "local subroutine of BspHitsPlaneOffsets with its own jr ra and a private ABI (jal at 0x8001B0EC and 0x8001B124 with v0 = point pointer, edge data left in s0-s4, t1-t3, t8): two barycentric weights clamped to >= 0 stored at t8 +40 / +44, returns the plane height; name guessed"
+note = "local subroutine of BspHitsPlaneOffsets with its own jr ra and a private ABI (jal at 0x8001B0EC and 0x8001B124 with v0 = point pointer, edge data left in s0-s4, t1-t3, t8): two barycentric weights clamped to >= 0 stored at t8 +40 / +44, returns the plane height; name guessed; private ABI: inputs in registers (v0 = point, t1-t3, s0-s4, t8 = the caller's frame base), returns v0, v1, t4, t5; only called by BspHitsPlaneOffsets, whose C does its work; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001CFB4

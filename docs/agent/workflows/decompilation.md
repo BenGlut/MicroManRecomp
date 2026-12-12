@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 267. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 298. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 139 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 170 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -247,6 +247,17 @@ memory-only functions.
 | 0x8002A4B0 / 0x8002A864 | `MarkerForDistance`, `ObjectTypeOfModule` (**declines** after 4 000 bytes) | C; `test_marker_and_module_type`, `test_object_type_of_module` |
 | 0x800252AC / 0x80048940 / 0x8002CC6C | `MessageChannelsInit`, `PrimTemplateCopy` (walk limits), `UiColourGet` (**declines** an unknown jump-table target) | C; `test_message_channels_init`, `test_prim_template_copy`, `test_ui_colour_get` |
 | 0x80052598 / 0x800525F8 / 0x80048AE8 / 0x800489E8 / 0x80048864 / 0x80039A28 / 0x80039510 / 0x80033294 / 0x80033C54 | `ObjectEnd`, `ObjectStart`, `ClutRectGet`, `ColourScale7`, `BackgroundSet`, `CharEntry28Ptr`, `CharEntryTableAt`, `HitAreaEnd`, `AiHopJumpSpeed` | C; `test_object_flags_and_setters`, `test_background_set` |
+| 0x80026964 / 0x80039108 / 0x80026938 / 0x80039138 | `InstanceClearSpin`, `RacerSpinClear`, `InstanceSetSpin`, `RacerSpinSet` | C; `test_spin` |
+| 0x8001AFA4 / 0x8001B1B0 | `BspHitsPlaneOffsets` (**declines** a zero divisor, an overflow, more than 64 hits), `BspPlaneHeightAtPoint` (private register ABI) | C; `test_bsp_hits_plane_offsets`, `test_bsp_plane_height_at_point` |
+| 0x800253D8 / 0x80025B4C | `ModelPrimsPrepare` (**declines** a block type that breaks, an unknown table entry), `ModelLoadParts` (stores logged, room checked) | C; `test_model_prims_prepare`, `test_model_prims_prepare_limits`, `test_model_prims_prepare_table_and_log`, `test_model_load_parts` |
+| 0x80023674 / 0x800B3C20 (GAME.BIN) | `CameraShake`, `RaceCameraShake` | C; `test_camera_shake` |
+| 0x8005146C / 0x8002CCDC | `RectFill`, `RectFrameDraw` | C; `test_rect_fill`, `test_rect_frame_draw` |
+| 0x80098A90 / 0x80098BC4 / 0x8009AB24 (GAME.BIN) | `HudScorePanel`, `HudScoreRow` (**declines** a points-to-win value the original breaks on), `HudPanelBackground` | C; `test_hud_score_panel`, `test_hud_score_row`, `test_hud_panel_background` |
+| 0x8002521C / 0x800251D8 | `AnimTrackIsHold`, `AnimReleaseHold` | C; `test_anim_hold` |
+| 0x8001AC6C / 0x800285B4 / 0x80028414 / 0x800283F4 | `PathEvalDual` (shares the `PathEval` body), `PathEvalPair`, `PathSeekTag`, `PathSeekTagFromStart` | C; `test_path_eval_dual`, `test_path_eval_pair`, `test_path_seek_tag` |
+| 0x80020798 / 0x80020888 / 0x8002054C | `LightMatrixMul`, `LightMatrixMulKeep`, `LightRowsSet` (**declines** a zero-length row); PGXP on declines | C; `test_light_matrix_mul`, `test_light_rows_set`, `test_gte_model_runtime_batch16`, `test_gte_model_sqr_formula` |
+| 0x800240A0 / 0x80026340 | `InstanceAttachMatrix`, `InstanceMatrixBuild` (**decline** FixMul 6021, a zero length) | C; `test_instance_attach_matrix`, `test_instance_matrix_build` |
+| 0x8001A3D0 / 0x8001A3FC / 0x8001A3A8 / 0x8001A428 / 0x800298E0 | `GteSetLightMatrix`, `GteSetColorMatrix`, `GteLightsDefault`, `GteRestoreBackColor`, `BackColorSetIndexed` | C; `test_gte_setters`, `test_gte_hook_classification_batch16` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -525,3 +536,28 @@ area and elimination counter), all handled, none missed a guard, and the racers 
 widescreen mod handles every call too. Not reached: the HUD panel, score icons and sprite shadow (the attract demo shows no race HUD),
 the pad map and multitap functions other than the reset, `PathYawGet`, `ModelKeyBlendAt`, `ClutRectGet`, `ColourScale7`,
 `PrimTemplateCopy`, `ProgressGet`, `CharEntry28Ptr`, `AiHopJumpSpeed`.
+
+Batch 16 (31 functions, callee first: the instance and racer spin, the animation hold, the camera shake, the path pair / dual / tag
+search, the GTE light and colour matrix setters, the light matrix product and `LightRowsSet`, the instance matrix build and attach,
+`RectFill` / `RectFrameDraw`, the VS score panels, the BSP plane offsets and the model primitive lists and parts; 27 in the EXE, 4 in
+GAME.BIN): the plugin registers 298 overrides (the official pin arms the first 128; the newest 170 rows run as original code there).
+None dropped. The GTE model gains SQR, ctc2 of the colour matrix 16..19 and mfc2 of IR1..3, checked against the real `gte.cpp`
+(`test_gte_model_runtime_batch16`, 30 000 states) and a closed form. `PathEvalDual` is `ori t1,0x44 ; j 0x8001AC80`: it enters the
+body of `PathEval` after its `t1 = 0x24 ; a3 = 0`, at a split piece that has no override, so the `PathEval` override is not reached by
+it and not affected; the C body is shared (stride and byte offset parameters). Nested callers keep one undo log (a logging copy passed
+down is kept; the log holds 33 000 stores); `ModelLoadParts` checks the room before each part and list. Declines: PGXP on, a FixMul
+6021 in `RotMatrixYXZ`, a zero length / zero determinant / zero divisor, every add / sub that would overflow in the BSP offsets,
+`PathEval`, a points-to-win value other than 8 / 12 / 16 / 20 in `HudScoreRow`, a primitive block type the original breaks on, walk
+limits (3 000 keys, 600 blocks, 8 000 records, 64 hits), an unaligned frame in `HudScorePanel`. `BspPlaneHeightAtPoint` has a private
+ABI (inputs in registers, v1 / t4 / t5 returned); its only caller is `BspHitsPlaneOffsets`, whose C does the work, so its own row runs
+only after that one declines. Test class `DecompBatch16` (26 tests, 236 in the file); 49 spot mutations, all caught in the end after
+two real gaps were closed (random ordering-table slots for `RectFill`, the undo-log capacity of `ModelLoadParts`). Symbol notes
+corrected from the code: the `HudPanelBackground` flag is a3, not a2; `InstanceAttachMatrix` multiplies local by parent;
+`LightMatrixMul` takes its third column from MAC1-3; 0x80019E54 is the back-colour copy, not a default. In game (demo race,
+growable-table build, 2026-12-12): 298 armed, 10 of the 31 took real calls (`LightRowsSet` and the three light / colour / back-colour
+setters about 54 500 each, `RectFill` 11 200, `BspHitsPlaneOffsets` 6 530, `InstanceMatrixBuild` 5 370, `BackColorSetIndexed` 4 500,
+`LightMatrixMul` 195, `ModelLoadParts` 7), all handled except 195 `LightRowsSet` calls with a zero-length row, which run the original;
+none missed a guard; the racers reach the usual top speeds and the attract loop returns to the main menu, which draws normally. A
+second race with the widescreen mod on handles every call too. Not reached: the spin setters, the camera shake, the animation hold,
+the path pair / dual / tag search, the VS score panels, `RectFrameDraw`, `ModelPrimsPrepare`, `InstanceAttachMatrix`,
+`LightMatrixMulKeep`, `GteLightsDefault`, `BspPlaneHeightAtPoint`.
