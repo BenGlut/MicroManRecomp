@@ -111,6 +111,14 @@
  *   EXE 0x8001B6A0 PolysTransform, 0x80028C48 CircuitFlush, 0x80033AD8 AiHintKill, 0x80024E8C ModelDataParse, 0x800341D0 CharacterModelBuild,
  *   0x8003AF54 BackdropSpriteSeek, 0x8003B0E8 BackdropKindTurnA, 0x8003B2AC BackdropKindTurnB, 0x80027FB4 BlockGroupsPark, 0x8002740C TrackLoadBlocks;
  *   GAME.BIN 0x8009AEBC HudPanelColour, 0x8009AE54 HudPanelRect, 0x800A0568 PointWinBannerStart, 0x800AB944 EffectObjectRelease.
+ * Batch 18 18a (the other matrix products and the GTE setters; MatrixMul2, MatrixMul3, VecDivXY, ArcCos, GteSetRotation and GteSetTranslation have no caller in the game):
+ *   EXE 0x8001A11C MatrixMul2, 0x8001A248 MatrixMul3, 0x8001A9E8 MatrixScaleUniform, 0x8001A0A8 FixSqrt, 0x80019E00 ArcCos, 0x8001A508 VecDivXY,
+ *   0x8001A924 GteSetRotation, 0x8001A950 GteSetTranslation.
+ * Batch 18 18b (racer state exit handlers of GAME.BIN, reached through the racer state table; none can decline):
+ *   GAME.BIN 0x800B7610 State10Exit, 0x800B2444 State12Exit, 0x800B2524 State14Exit, 0x800A0E1C State50Exit, 0x800A0E88 State51Exit, 0x800A0EF4 State52Exit.
+ * Batch 18 18c (the camera; none computes anything else under mmr.widescreen, which patches no guest code: CameraSetAspect declines only where ProjectionSetup does):
+ *   EXE 0x800234D4 CameraSetAspect, 0x80023598 CameraScreenCentreSet, 0x80023220 CameraPresetMoveTarget;
+ *   GAME.BIN 0x80096668 RaceFramingBounds, 0x80096858 RaceFramingScreenBounds.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -1867,6 +1875,178 @@ static int b17_effect_object_release(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+enum {
+    B18A_MATRIX_MUL2, B18A_MATRIX_MUL3, B18A_MATRIX_SCALE_UNIFORM, B18A_FIX_SQRT, B18A_ARC_COS, B18A_VEC_DIV_XY, B18A_GTE_SET_ROTATION, B18A_GTE_SET_TRANSLATION, B18A_COUNT
+};
+static uint64_t g_calls_b18a[B18A_COUNT];
+static const char* const k_b18a_names[B18A_COUNT] = {
+    "matrix_mul2",
+    "matrix_mul3",
+    "matrix_scale_uniform",
+    "fix_sqrt",
+    "arc_cos",
+    "vec_div_xy",
+    "gte_set_rotation",
+    "gte_set_translation"
+};
+
+/* the functions that always write v0 and cannot decline */
+#define B18A_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b18a[id];                                        \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, a trap, a divide by zero): a declined call changed nothing (memory, GTE words) */
+#define B18A_DECLINING_CALLBACK(fn, id, call)                      \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b18a[id];                                        \
+        return 1;                                                  \
+    }
+/* the functions that never write v0 (it stays as the caller had it) and can decline (PGXP on) */
+#define B18A_NOV0_DECLINING_CALLBACK(fn, id, call)                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        ++g_calls_b18a[id];                                        \
+        return 1;                                                  \
+    }
+
+B18A_DECLINING_CALLBACK(b18a_matrix_mul2, B18A_MATRIX_MUL2,
+    mmr_matrix_mul2(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B18A_DECLINING_CALLBACK(b18a_matrix_mul3, B18A_MATRIX_MUL3,
+    mmr_matrix_mul3(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B18A_DECLINING_CALLBACK(b18a_matrix_scale_uniform, B18A_MATRIX_SCALE_UNIFORM,
+    mmr_matrix_scale_uniform(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B18A_CALLBACK(b18a_fix_sqrt, B18A_FIX_SQRT,
+    mmr_fix_sqrt(&k_guest, cpu->gpr[4]))
+B18A_DECLINING_CALLBACK(b18a_arc_cos, B18A_ARC_COS,
+    mmr_arc_cos(&k_guest, cpu->gpr[4], &out))
+B18A_DECLINING_CALLBACK(b18a_vec_div_xy, B18A_VEC_DIV_XY,
+    mmr_vec_div_xy(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B18A_NOV0_DECLINING_CALLBACK(b18a_gte_set_rotation, B18A_GTE_SET_ROTATION,
+    mmr_gte_set_rotation(&k_guest, cpu->gpr[6]))
+B18A_NOV0_DECLINING_CALLBACK(b18a_gte_set_translation, B18A_GTE_SET_TRANSLATION,
+    mmr_gte_set_translation(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+
+enum {
+    B18B_STATE10_EXIT, B18B_STATE12_EXIT, B18B_STATE14_EXIT, B18B_STATE50_EXIT, B18B_STATE51_EXIT, B18B_STATE52_EXIT, B18B_COUNT
+};
+static uint64_t g_calls_b18b[B18B_COUNT];
+static const char* const k_b18b_names[B18B_COUNT] = {
+    "state10_exit",
+    "state12_exit",
+    "state14_exit",
+    "state50_exit",
+    "state51_exit",
+    "state52_exit"
+};
+
+/* the functions that always write v0 and cannot decline; the racer state table calls them with (ctx, slot) */
+#define B18B_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b18b[id];                                        \
+        return 1;                                                  \
+    }
+
+B18B_CALLBACK(b18b_state10_exit, B18B_STATE10_EXIT,
+    mmr_state10_exit(&k_guest, cpu->gpr[5]))
+B18B_CALLBACK(b18b_state12_exit, B18B_STATE12_EXIT,
+    mmr_state12_exit(&k_guest, cpu->gpr[5]))
+B18B_CALLBACK(b18b_state14_exit, B18B_STATE14_EXIT,
+    mmr_state14_exit(&k_guest, cpu->gpr[5]))
+B18B_CALLBACK(b18b_state50_exit, B18B_STATE50_EXIT,
+    mmr_state50_exit(&k_guest, cpu->gpr[5]))
+B18B_CALLBACK(b18b_state51_exit, B18B_STATE51_EXIT,
+    mmr_state51_exit(&k_guest, cpu->gpr[5]))
+B18B_CALLBACK(b18b_state52_exit, B18B_STATE52_EXIT,
+    mmr_state52_exit(&k_guest, cpu->gpr[5]))
+
+enum {
+    B18C_CAMERA_SET_ASPECT, B18C_CAMERA_SCREEN_CENTRE_SET, B18C_CAMERA_PRESET_MOVE_TARGET, B18C_RACE_FRAMING_BOUNDS, B18C_RACE_FRAMING_SCREEN_BOUNDS, B18C_COUNT
+};
+static uint64_t g_calls_b18c[B18C_COUNT];
+static const char* const k_b18c_names[B18C_COUNT] = {
+    "camera_set_aspect",
+    "camera_screen_centre_set",
+    "camera_preset_move_target",
+    "race_framing_bounds",
+    "race_framing_screen_bounds"
+};
+
+/* the functions that always write v0 and cannot decline */
+#define B18C_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b18c[id];                                        \
+        return 1;                                                  \
+    }
+/* CameraSetAspect writes v0 and can decline (PGXP on, a FixMul 6021, a zero divisor): a declined call changed nothing (memory, GTE words) */
+#define B18C_DECLINING_CALLBACK(fn, id, call)                      \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b18c[id];                                        \
+        return 1;                                                  \
+    }
+
+B18C_DECLINING_CALLBACK(b18c_camera_set_aspect, B18C_CAMERA_SET_ASPECT,
+    mmr_camera_set_aspect(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+B18C_CALLBACK(b18c_camera_screen_centre_set, B18C_CAMERA_SCREEN_CENTRE_SET,
+    mmr_camera_screen_centre_set(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B18C_CALLBACK(b18c_camera_preset_move_target, B18C_CAMERA_PRESET_MOVE_TARGET,
+    mmr_camera_preset_move_target(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B18C_CALLBACK(b18c_race_framing_bounds, B18C_RACE_FRAMING_BOUNDS,
+    mmr_race_framing_bounds(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+B18C_CALLBACK(b18c_race_framing_screen_bounds, B18C_RACE_FRAMING_SCREEN_BOUNDS,
+    mmr_race_framing_screen_bounds(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+
+static void register_batch18c(void)
+{
+    int i;
+    for (i = 0; i < B18C_COUNT; ++i)
+        g_calls_b18c[i] = 0;
+}
+
+static void register_batch18b(void)
+{
+    int i;
+    for (i = 0; i < B18B_COUNT; ++i)
+        g_calls_b18b[i] = 0;
+}
+
+static void register_batch18a(void)
+{
+    int i;
+    for (i = 0; i < B18A_COUNT; ++i)
+        g_calls_b18a[i] = 0;
+}
+
 static void register_batch17(void)
 {
     int i;
@@ -1931,6 +2111,9 @@ static void decomp_activate(void)
     register_batch15();
     register_batch16();
     register_batch17();
+    register_batch18a();
+    register_batch18b();
+    register_batch18c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -2046,6 +2229,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B17_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b17_names[i],
                                      (unsigned long long)g_calls_b17[i]);
+    }
+    {                                                 /* batch 18 18a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B18A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b18a_names[i],
+                                     (unsigned long long)g_calls_b18a[i]);
+    }
+    {                                                 /* batch 18 18b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B18B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b18b_names[i],
+                                     (unsigned long long)g_calls_b18b[i]);
+    }
+    {                                                 /* batch 18 18c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B18C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b18c_names[i],
+                                     (unsigned long long)g_calls_b18c[i]);
     }
     return 0;
 }
@@ -2379,6 +2583,25 @@ static int ov_b17_backdrop_kind_turn_a(struct CPUState* cpu) { return b17_backdr
 static int ov_b17_backdrop_kind_turn_b(struct CPUState* cpu) { return b17_backdrop_kind_turn_b(cpu, 0u); }
 static int ov_b17_block_groups_park(struct CPUState* cpu) { return b17_block_groups_park(cpu, 0u); }
 static int ov_b17_track_load_blocks(struct CPUState* cpu) { return b17_track_load_blocks(cpu, 0u); }
+static int ov_b18a_matrix_mul2(struct CPUState* cpu) { return b18a_matrix_mul2(cpu, 0u); }
+static int ov_b18a_matrix_mul3(struct CPUState* cpu) { return b18a_matrix_mul3(cpu, 0u); }
+static int ov_b18a_matrix_scale_uniform(struct CPUState* cpu) { return b18a_matrix_scale_uniform(cpu, 0u); }
+static int ov_b18a_fix_sqrt(struct CPUState* cpu) { return b18a_fix_sqrt(cpu, 0u); }
+static int ov_b18a_arc_cos(struct CPUState* cpu) { return b18a_arc_cos(cpu, 0u); }
+static int ov_b18a_vec_div_xy(struct CPUState* cpu) { return b18a_vec_div_xy(cpu, 0u); }
+static int ov_b18a_gte_set_rotation(struct CPUState* cpu) { return b18a_gte_set_rotation(cpu, 0u); }
+static int ov_b18a_gte_set_translation(struct CPUState* cpu) { return b18a_gte_set_translation(cpu, 0u); }
+static int ov_b18b_state10_exit(struct CPUState* cpu) { return b18b_state10_exit(cpu, 0u); }
+static int ov_b18b_state12_exit(struct CPUState* cpu) { return b18b_state12_exit(cpu, 0u); }
+static int ov_b18b_state14_exit(struct CPUState* cpu) { return b18b_state14_exit(cpu, 0u); }
+static int ov_b18b_state50_exit(struct CPUState* cpu) { return b18b_state50_exit(cpu, 0u); }
+static int ov_b18b_state51_exit(struct CPUState* cpu) { return b18b_state51_exit(cpu, 0u); }
+static int ov_b18b_state52_exit(struct CPUState* cpu) { return b18b_state52_exit(cpu, 0u); }
+static int ov_b18c_camera_set_aspect(struct CPUState* cpu) { return b18c_camera_set_aspect(cpu, 0u); }
+static int ov_b18c_camera_screen_centre_set(struct CPUState* cpu) { return b18c_camera_screen_centre_set(cpu, 0u); }
+static int ov_b18c_camera_preset_move_target(struct CPUState* cpu) { return b18c_camera_preset_move_target(cpu, 0u); }
+static int ov_b18c_race_framing_bounds(struct CPUState* cpu) { return b18c_race_framing_bounds(cpu, 0u); }
+static int ov_b18c_race_framing_screen_bounds(struct CPUState* cpu) { return b18c_race_framing_screen_bounds(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -2461,6 +2684,14 @@ static const uint32_t g_guard_b17_hud_panel_colour[4] = {0x3C028006u, 0x24455A0C
 static const uint32_t g_guard_b17_hud_panel_rect[4] = {0x3C028006u, 0x24455A0Cu, 0x8CA20004u, 0x24030001u};
 static const uint32_t g_guard_b17_point_win_banner_start[4] = {0x27BDFFE0u, 0x00801821u, 0x3C028007u, 0x244282C8u};
 static const uint32_t g_guard_b17_effect_object_release[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b18b_state10_exit[4] = {0x3C08FFEFu, 0x3508FFFFu, 0x3C07FFDFu, 0x34E7FFFFu};
+static const uint32_t g_guard_b18b_state12_exit[4] = {0x27BDFFE8u, 0x3C06FF7Fu, 0x34C6FFFFu, 0x3C03FEFFu};
+static const uint32_t g_guard_b18b_state14_exit[4] = {0x27BDFFE8u, 0x3C08FFEFu, 0x3508FFFFu, 0x3C06FFBFu};
+static const uint32_t g_guard_b18b_state50_exit[4] = {0x27BDFFE8u, 0x3C06FEFFu, 0x34C6FFFFu, 0x3C04FFF7u};
+static const uint32_t g_guard_b18b_state51_exit[4] = {0x27BDFFE8u, 0x3C06FEFFu, 0x34C6FFFFu, 0x3C04FFF7u};
+static const uint32_t g_guard_b18b_state52_exit[4] = {0x27BDFFE8u, 0x3C06FEFFu, 0x34C6FFFFu, 0x3C04FFF7u};
+static const uint32_t g_guard_b18c_race_framing_bounds[4] = {0x27BDFFB8u, 0xAFB40030u, 0x0080A021u, 0xAFB10024u};
+static const uint32_t g_guard_b18c_race_framing_screen_bounds[4] = {0x27BDFFC8u, 0xAFB50024u, 0x0080A821u, 0xAFB3001Cu};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -2804,7 +3035,26 @@ static const MmrOverride k_overrides[] = {
     {0x8003B0E8u, "b17_backdrop_kind_turn_a", ov_b17_backdrop_kind_turn_a, NULL, 151},
     {0x8003B2ACu, "b17_backdrop_kind_turn_b", ov_b17_backdrop_kind_turn_b, NULL, 151},
     {0x80027FB4u, "b17_block_groups_park", ov_b17_block_groups_park, NULL, 64},
-    {0x8002740Cu, "b17_track_load_blocks", ov_b17_track_load_blocks, NULL, 1977}
+    {0x8002740Cu, "b17_track_load_blocks", ov_b17_track_load_blocks, NULL, 1977},
+    {0x8001A11Cu, "b18a_matrix_mul2", ov_b18a_matrix_mul2, NULL, 75},
+    {0x8001A248u, "b18a_matrix_mul3", ov_b18a_matrix_mul3, NULL, 60},
+    {0x8001A9E8u, "b18a_matrix_scale_uniform", ov_b18a_matrix_scale_uniform, NULL, 128},
+    {0x8001A0A8u, "b18a_fix_sqrt", ov_b18a_fix_sqrt, NULL, 24},
+    {0x80019E00u, "b18a_arc_cos", ov_b18a_arc_cos, NULL, 21},
+    {0x8001A508u, "b18a_vec_div_xy", ov_b18a_vec_div_xy, NULL, 27},
+    {0x8001A924u, "b18a_gte_set_rotation", ov_b18a_gte_set_rotation, NULL, 11},
+    {0x8001A950u, "b18a_gte_set_translation", ov_b18a_gte_set_translation, NULL, 4},
+    {0x800B7610u, "b18b_state10_exit", ov_b18b_state10_exit, g_guard_b18b_state10_exit, 20},
+    {0x800B2444u, "b18b_state12_exit", ov_b18b_state12_exit, g_guard_b18b_state12_exit, 111},
+    {0x800B2524u, "b18b_state14_exit", ov_b18b_state14_exit, g_guard_b18b_state14_exit, 126},
+    {0x800A0E1Cu, "b18b_state50_exit", ov_b18b_state50_exit, g_guard_b18b_state50_exit, 103},
+    {0x800A0E88u, "b18b_state51_exit", ov_b18b_state51_exit, g_guard_b18b_state51_exit, 103},
+    {0x800A0EF4u, "b18b_state52_exit", ov_b18b_state52_exit, g_guard_b18b_state52_exit, 103},
+    {0x800234D4u, "b18c_camera_set_aspect", ov_b18c_camera_set_aspect, NULL, 1167},
+    {0x80023598u, "b18c_camera_screen_centre_set", ov_b18c_camera_screen_centre_set, NULL, 102},
+    {0x80023220u, "b18c_camera_preset_move_target", ov_b18c_camera_preset_move_target, NULL, 65},
+    {0x80096668u, "b18c_race_framing_bounds", ov_b18c_race_framing_bounds, g_guard_b18c_race_framing_bounds, 260},
+    {0x80096858u, "b18c_race_framing_screen_bounds", ov_b18c_race_framing_screen_bounds, g_guard_b18c_race_framing_screen_bounds, 228}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

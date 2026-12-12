@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 312. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 331. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 184 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 203 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -264,6 +264,12 @@ memory-only functions.
 | 0x80024E8C / 0x800341D0 | `ModelDataParse`, `CharacterModelBuild` (**declines** a `ModelLoadParts` decline, an unknown jump-table case) | C; `test_model_data_parse`, `test_character_model_build`, `test_character_model_build_log` |
 | 0x8003AF54 / 0x8003B0E8 / 0x8003B2AC | `BackdropSpriteSeek`, `BackdropKindTurnA`, `BackdropKindTurnB` (**decline** `Atan2(INT_MIN, 0)`) | C; `test_backdrop_sprite_seek`, `test_backdrop_kind_turn` |
 | 0x80027FB4 / 0x8002740C | `BlockGroupsPark` (**declines** more than 400 blocks), `TrackLoadBlocks` (**declines** more than 30 000 cells or entries, a full store log) | C; `test_block_groups_park`, `test_block_groups_park_limit`, `test_track_load_blocks`, `test_track_load_blocks_limits` |
+| 0x8001A11C / 0x8001A248 / 0x8001A9E8 | `MatrixMul2`, `MatrixMul3` (reached only from a dead wrapper), `MatrixScaleUniform`; PGXP on declines | C; `DecompBatch18a` |
+| 0x8001A0A8 / 0x80019E00 / 0x8001A508 | `FixSqrt` (the `Sqrt` C), `ArcCos` (**declines** 0x80000000), `VecDivXY` (**declines** a zero divisor); no callers for the last two | C; `DecompBatch18a` |
+| 0x8001A924 / 0x8001A950 | `GteSetRotation` (matrix in a2), `GteSetTranslation`; no callers; PGXP on declines | C; `DecompBatch18a` |
+| 0x800B7610 / 0x800B2444 / 0x800B2524 / 0x800A0E1C / 0x800A0E88 / 0x800A0EF4 (GAME.BIN) | `State10Exit`, `State12Exit`, `State14Exit`, `State50Exit`, `State51Exit`, `State52Exit`: racer state exits, never decline | C; `DecompBatch18b` |
+| 0x800234D4 / 0x80023598 / 0x80023220 | `CameraSetAspect` (**declines** a zero divisor and the `ProjectionSetup` declines), `CameraScreenCentreSet`, `CameraPresetMoveTarget` | C; `DecompBatch18c` |
+| 0x80096668 / 0x80096858 (GAME.BIN) | `RaceFramingBounds`, `RaceFramingScreenBounds` | C; `DecompBatch18c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -604,3 +610,16 @@ without bit 31 in runs. In game (demo race, growable-table build, 2026-12-12): 3
 (`BackdropSpriteSeek` 6 718, `BackdropKindTurnA` / `B` about 5 200 each, `CircuitFlush` 894, whose C does the `PolysTransform` work
 itself), none declined; in the 16:9 race `CircuitFlush` and `PolysTransform` declined all 757 calls, as designed, and the original
 drew the widened scene.
+
+Batch 18 (19 functions, done for the first time as three small groups, each by a fresh worker with a short brief and only its own test
+class: 18a the matrix and vector maths, 18b six GAME.BIN racer state exits, 18c the camera aspect, screen centre, preset target and
+the two race framing walks): the plugin registers 331 overrides (the official pin arms the first 128; the newest 203 rows run as
+original code there). None dropped. Selection lesson: the eight 18a functions turned out to be dead code (no caller of any kind, or
+only a dead wrapper), so candidates are now filtered on a jal caller or an address reference (`rank_refs.py`). `CameraSetAspect` needs
+no widescreen decline: mmr.widescreen only sets the host aspect, checked by `test_widescreen_changes_nothing`. Declines: PGXP on,
+`ArcCos` of 0x80000000, a zero divisor in `VecDivXY` and `CameraSetAspect`, the `ProjectionSetup` declines. Test classes
+`DecompBatch18a`, `DecompBatch18b`, `DecompBatch18c` (35 tests, 294 in the file); 73 spot mutations, 63 caught, 9 equivalent, 1 not
+compiled; 28 mutations of the camera group are still to run. Symbol notes corrected: `GteSetRotation` takes its matrix in a2;
+`MatrixMul3` reads its last column through MAC1-3, `MatrixMul2` through IR1-3; `CameraScreenCentreSet` also writes 0x800700AC /
+0x800700AE and the blend slots. In game (growable-table build, 2026-12-12): 331 armed; in the demo and 16:9 races
+`CameraScreenCentreSet` took about 1 300 calls, `CameraSetAspect` 2 and `State14Exit` 2, none declined.

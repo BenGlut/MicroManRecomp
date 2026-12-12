@@ -685,4 +685,37 @@ int mmr_track_load_blocks(const MmrGuest* g, uint32_t first, uint32_t count, uin
 int mmr_polys_transform(const MmrGuest* g, uint32_t* v0);
 int mmr_circuit_flush(const MmrGuest* g, uint32_t sp, uint32_t* v0);
 
+/* ---- Batch 18 18a ---- */
+/* EXE 0x8001A11C MatrixMul2(a, b), 0x8001A248 MatrixMul3(out, a, b), 0x8001A9E8 MatrixScaleUniform(out, m, s): 0 = declined (PGXP on). */
+int mmr_matrix_mul2(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* v0);
+int mmr_matrix_mul3(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0);
+int mmr_matrix_scale_uniform(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t s, uint32_t* v0);
+/* EXE 0x8001A0A8 FixSqrt(x), 0x80019E00 ArcCos(c) (0 = declined), 0x8001A508 VecDivXY(out, v, d) (0 = declined: d = 0). */
+uint32_t mmr_fix_sqrt(const MmrGuest* g, uint32_t x);
+int mmr_arc_cos(const MmrGuest* g, uint32_t c, uint32_t* out);
+int mmr_vec_div_xy(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t d, uint32_t* v0);
+/* EXE 0x8001A924 GteSetRotation(?, ?, m), 0x8001A950 GteSetTranslation(x, y, z): v0 untouched, 0 = declined (PGXP on). */
+int mmr_gte_set_rotation(const MmrGuest* g, uint32_t m);
+int mmr_gte_set_translation(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t z);
+
+/* ---- Batch 18 18b ---- */
+/* GAME.BIN racer state exits (ctx, slot): 0x800B7610 State10Exit, 0x800B2444 State12Exit, 0x800B2524 State14Exit, 0x800A0E1C / 0x800A0E88 /
+ * 0x800A0EF4 State50Exit / State51Exit / State52Exit. They cannot decline; the result is the original's v0. */
+uint32_t mmr_state10_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state12_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state14_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state50_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state51_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state52_exit(const MmrGuest* g, uint32_t slot);
+
+/* ---- Batch 18 18c ---- */
+/* EXE 0x800234D4 CameraSetAspect(wide, aussie): 0 = declined (a zero FixDiv divisor, or where ProjectionSetup declines); the others cannot decline. */
+int mmr_camera_set_aspect(const MmrGuest* g, uint32_t wide, uint32_t aussie, uint32_t* v0);
+/* EXE 0x80023598 CameraScreenCentreSet(x, y), 0x80023220 CameraPresetMoveTarget(preset, blend, delta): the result is the original's v0. */
+uint32_t mmr_camera_screen_centre_set(const MmrGuest* g, uint32_t x, uint32_t y);
+uint32_t mmr_camera_preset_move_target(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t delta);
+/* GAME.BIN 0x80096668 RaceFramingBounds(min, max, flag), 0x80096858 RaceFramingScreenBounds(min, max, flag): v0 = the number of racers used. */
+uint32_t mmr_race_framing_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag);
+uint32_t mmr_race_framing_screen_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag);
+
 #endif

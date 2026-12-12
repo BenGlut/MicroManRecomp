@@ -10561,3 +10561,479 @@ int mmr_circuit_flush(const MmrGuest* g, uint32_t sp, uint32_t* v0)
     *v0 = r;
     return 1;
 }
+
+/* ---- Batch 18 18a: the other matrix products, the uniform scale, FixSqrt, ArcCos, VecDivXY and the two GTE setters -----------------
+ * Same conventions as batches 11 to 17: the GTE instructions are issued through MmrGuest.gte_* in the original's order and form; every
+ * path that issues one declines while the PGXP engine is on (gte_ok == 0). The int functions return 0 = declined (nothing written, GTE
+ * words as they were) or 1 = done. The dead stack words below sp that the original builds its diagonal matrix in are not reproduced.
+ * MatrixMul2 / MatrixMul3 (only called from the dead wrapper code at 0x80019E5C), VecDivXY, ArcCos, GteSetRotation and GteSetTranslation
+ * have no caller in the game; the C is checked against the original instructions all the same. ---- */
+
+/* EXE 0x8001A11C MatrixMul2(a, b): the product of the s16 matrices a (the light matrix, ctrl 8..12) and b, left in the light matrix
+ * (ctrl 8..12 = the nine halves c0[0] c1[0] f[0] c0[1] c1[1] f[1] c0[2] c1[2] f[2], column j of b through MVMVA), the back colour
+ * (ctrl 13..15) reloaded from the three halves at 0x80019E54. The columns of b are read as the three mtc2 pairs of MatrixMul;
+ * the intermediate columns come back through IR1..3 (mfc2 9..11), as the original does. v0 = the sign-extended half at b + 16. */
+int mmr_matrix_mul2(const MmrGuest* g, uint32_t a, uint32_t b, uint32_t* v0)
+{
+    uint32_t aw[5], w0, w1, w2, w3, h8, t1, t2, k;
+    uint32_t c0[3], c1[3], f[3], m[5];
+    if (!gte_usable(g))
+        return 0;
+    matrix_words(g, a, aw);
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, aw[k]);
+    w0 = g->read_word(b);
+    w1 = g->read_word(b + 4u);
+    w2 = g->read_word(b + 8u);
+    w3 = g->read_word(b + 12u);
+    h8 = sext16(g->read_half(b + 16u));
+    t1 = ((w1 >> 16) << 16) | (w0 & 0xFFFFu);          /* V0 = (b0, b3, b6) */
+    t2 = w3 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = (w2 << 16) | (w0 >> 16);                      /* V0 = (b1, b4, b7) */
+    t2 = w3 >> 16;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c0[k] = g->gte_mfc2(9u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = ((w2 >> 16) << 16) | (w1 & 0xFFFFu);          /* V0 = (b2, b5, b8) */
+    t2 = h8 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c1[k] = g->gte_mfc2(9u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    for (k = 0u; k < 3u; ++k)
+        f[k] = g->gte_mfc2(9u + k);
+    m[0] = (c1[0] << 16) | (c0[0] & 0xFFFFu);
+    m[1] = (f[0] & 0xFFFFu) | (c0[1] << 16);
+    m[2] = (f[1] << 16) | (c1[1] & 0xFFFFu);
+    m[3] = (c1[2] << 16) | (c0[2] & 0xFFFFu);
+    m[4] = f[2];
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, m[k]);
+    for (k = 0u; k < 3u; ++k)
+        g->gte_ctc2(13u + k, sext16(g->read_half(0x80019E54u + 2u * k)));
+    *v0 = h8;
+    return 1;
+}
+
+/* EXE 0x8001A248 MatrixMul3(out, a, b): the same product, a in the light matrix (ctrl 8..12, the back colour is not touched), stored as
+ * nine halves at out +0..+16 (the last column through MAC1..3, mfc2 25..27); every load comes before the first store, so out may overlap
+ * a or b. v0 = 0. */
+int mmr_matrix_mul3(const MmrGuest* g, uint32_t out, uint32_t a, uint32_t b, uint32_t* v0)
+{
+    uint32_t aw[5], w0, w1, w2, w3, h8, t1, t2, k;
+    uint32_t c0[3], c1[3], f[3];
+    if (!gte_usable(g))
+        return 0;
+    matrix_words(g, a, aw);
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(8u + k, aw[k]);
+    w0 = g->read_word(b);
+    w1 = g->read_word(b + 4u);
+    w2 = g->read_word(b + 8u);
+    w3 = g->read_word(b + 12u);
+    h8 = sext16(g->read_half(b + 16u));
+    t1 = ((w1 >> 16) << 16) | (w0 & 0xFFFFu);
+    t2 = w3 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = (w2 << 16) | (w0 >> 16);
+    t2 = w3 >> 16;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c0[k] = g->gte_mfc2(9u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    t1 = ((w2 >> 16) << 16) | (w1 & 0xFFFFu);
+    t2 = h8 & 0xFFFFu;
+    g->gte_mtc2(0u, t1);
+    g->gte_mtc2(1u, t2);
+    for (k = 0u; k < 3u; ++k)
+        c1[k] = g->gte_mfc2(9u + k);
+    g->gte_cop2(MMR_MVMVA_ROT);
+    g->write_half(out, (uint16_t)c0[0]);
+    g->write_half(out + 2u, (uint16_t)c1[0]);
+    g->write_half(out + 12u, (uint16_t)c0[2]);
+    g->write_half(out + 14u, (uint16_t)c1[2]);
+    for (k = 0u; k < 3u; ++k)
+        f[k] = g->gte_mfc2(25u + k);
+    g->write_half(out + 8u, (uint16_t)c1[1]);
+    g->write_half(out + 10u, (uint16_t)f[1]);
+    g->write_half(out + 4u, (uint16_t)f[0]);
+    g->write_half(out + 6u, (uint16_t)c0[1]);
+    g->write_half(out + 16u, (uint16_t)f[2]);
+    *v0 = 0u;
+    return 1;
+}
+
+/* EXE 0x8001A9E8 MatrixScaleUniform(out, m, s): MatrixMul(out, m, b) with b = diag(s, s, s) (the low half of s, no translation; the
+ * original builds b in the dead stack words just below sp). v0 = out + 20. Declines while PGXP is on. */
+int mmr_matrix_scale_uniform(const MmrGuest* g, uint32_t out, uint32_t m, uint32_t s, uint32_t* v0)
+{
+    uint32_t bw[8];
+    if (!gte_usable(g))
+        return 0;
+    bw[0] = s & 0xFFFFu;
+    bw[1] = 0u;
+    bw[2] = s & 0xFFFFu;
+    bw[3] = 0u;
+    bw[4] = sext16(s);
+    bw[5] = bw[6] = bw[7] = 0u;
+    return matrix_mul_run(g, out, m, bw, v0);
+}
+
+/* EXE 0x8001A0A8 FixSqrt(x): instruction for instruction the same as Sqrt 0x80019D20 (LZCS / LZCR set, table 0x80068BB0), so the same C. */
+uint32_t mmr_fix_sqrt(const MmrGuest* g, uint32_t x)
+{
+    return mmr_sqrt(g, x);
+}
+
+/* EXE 0x80019E00 ArcCos(c): ArcSin(c) - 1024, masked to 0..4095 (the ArcSin call is a jal; ra is kept in t9). Declines c = 0x80000000
+ * like ArcSin. */
+int mmr_arc_cos(const MmrGuest* g, uint32_t c, uint32_t* out)
+{
+    uint32_t v;
+    if (!mmr_arc_sin(g, c, &v))
+        return 0;
+    *out = (v - 1024u) & 0xFFFu;
+    return 1;
+}
+
+/* EXE 0x8001A508 VecDivXY(out, v, d): out.xy = v.xy * (0x01000000 / d) >> 12, the body of VecScaleXY with the divided scale. v0 = the
+ * quotient. Declines d = 0 (the original divides by zero). */
+int mmr_vec_div_xy(const MmrGuest* g, uint32_t out, uint32_t v, uint32_t d, uint32_t* v0)
+{
+    uint32_t q;
+    if (d == 0u)
+        return 0;
+    q = (uint32_t)((int32_t)0x01000000 / (int32_t)d);
+    *v0 = mmr_vec_scale_xy(g, out, v, q);
+    return 1;
+}
+
+/* EXE 0x8001A924 GteSetRotation(?, ?, m): ctrl 0..4 (the rotation matrix RT) from the guest matrix at the third argument: four words
+ * and the half at +16 sign-extended. Does not write v0. Declines while PGXP is on. */
+int mmr_gte_set_rotation(const MmrGuest* g, uint32_t m)
+{
+    uint32_t w[5], k;
+    if (!gte_usable(g))
+        return 0;
+    matrix_words(g, m, w);
+    for (k = 0u; k < 5u; ++k)
+        g->gte_ctc2(k, w[k]);
+    return 1;
+}
+
+/* EXE 0x8001A950 GteSetTranslation(x, y, z): ctrl 5, 6, 7 (TRX, TRY, TRZ). Does not write v0. Declines while PGXP is on. */
+int mmr_gte_set_translation(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t z)
+{
+    if (!gte_usable(g))
+        return 0;
+    g->gte_ctc2(5u, x);
+    g->gte_ctc2(6u, y);
+    g->gte_ctc2(7u, z);
+    return 1;
+}
+
+/* ---- Batch 18 18b: the racer state exit handlers State10Exit, State12Exit, State14Exit, State50Exit, State51Exit, State52Exit ------------
+ * GAME.BIN, reached through the racer state table (entries at 0x800BE144, 0x800BE164, 0x800BE184, 0x800BE3C4, 0x800BE3D4, 0x800BE3E4).
+ * Each one takes (ctx, slot) like the batch 5 / 6 exits and works on the racer of the slot, [0x800682C8 + 4 * slot]: it clears bits of the
+ * racer's flag words (+0x31C, and +0x320 for State14Exit), most of them then restart the idle animation (AnimPlay on the animator
+ * [racer + 0x2E4]) and hand back to RacerSetMoveMode when bit 0 of the flags is set. None of them can decline:
+ * AnimPlay and RacerSetMoveMode are C that cannot, and the original has no trap or break on any path. The order of the loads and stores is
+ * the original's, because the animator may sit anywhere in guest memory (inside the racer record too), and the dead frame (ra, s0) of the
+ * original is not reproduced. The registers the original leaves in a0..a3 / v1 / t0..t2 are scratch for its caller (the state machine
+ * dispatcher at 0x80053740 reloads a0 and overwrites v0 right after its jalr). ---- */
+
+/* Restart of the animator [racer + 0x2E4] on its default animation: AnimPlay(anim, [anim + 0x44], 1, 25) (a1 is read after the stores
+ * of the caller, as the original does). Returns AnimPlay's v0. */
+static uint32_t racer_idle_anim_play(const MmrGuest* g, uint32_t anim)
+{
+    return mmr_anim_play(g, anim, g->read_word(anim + 0x44u), 1u, 25u);
+}
+
+/* then: bit 0 of the racer's flags word +0x31C (read again after AnimPlay) set: RacerSetMoveMode(racer, 1), v0 = 4096, else v0 = 0. */
+static uint32_t racer_restore_move_mode_if_flag(const MmrGuest* g, uint32_t racer)
+{
+    if ((g->read_word(racer + 0x31Cu) & 1u) == 0u)
+        return 0u;
+    return mmr_racer_set_move_mode(g, racer, 1u);
+}
+
+/* GAME.BIN 0x800B7610 State10Exit(ctx, slot): [racer + 0x31C] &= ~(bits 19, 20, 21, 22); v0 = the new word. */
+uint32_t mmr_state10_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFFEFFFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu & 0xFFF7FFFFu;
+    g->write_word(racer + 0x31Cu, w);
+    return w;
+}
+
+/* GAME.BIN 0x800A0E1C State50Exit, 0x800A0E88 State51Exit, 0x800A0EF4 State52Exit (identical code): [racer + 0x31C] &= ~(bits 19, 23, 24)
+ * (the animator [racer + 0x2E4] is read before the store), then AnimPlay(animator, [animator + 0x44], 1, 25); v0 = its result. */
+static uint32_t state_exit_clear_and_idle_anim(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t anim = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, w & 0xFEFFFFFFu & 0xFFF7FFFFu & 0xFF7FFFFFu);
+    return racer_idle_anim_play(g, anim);
+}
+uint32_t mmr_state50_exit(const MmrGuest* g, uint32_t slot) { return state_exit_clear_and_idle_anim(g, slot); }
+uint32_t mmr_state51_exit(const MmrGuest* g, uint32_t slot) { return state_exit_clear_and_idle_anim(g, slot); }
+uint32_t mmr_state52_exit(const MmrGuest* g, uint32_t slot) { return state_exit_clear_and_idle_anim(g, slot); }
+
+/* GAME.BIN 0x800B2444 State12Exit(ctx, slot): [racer + 0x31C] &= ~(bits 23, 24); AnimPlay on the animator [racer + 0x2E4] (read before the store);
+ * then RacerSetMoveMode(racer, 1) when bit 0 of the word is set. v0 = 4096 or 0. */
+uint32_t mmr_state12_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t anim = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, w & 0xFF7FFFFFu & 0xFEFFFFFFu);
+    (void)racer_idle_anim_play(g, anim);
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* GAME.BIN 0x800B2524 State14Exit(ctx, slot): [racer + 0x31C] &= ~(bits 19, 20, 22), stored; then [racer + 0x320] &= ~bit 17 and the word +0x31C
+ * (read back) &= ~(bits 23, 24), both stored; then the same AnimPlay and RacerSetMoveMode as State12Exit. v0 = 4096 or 0. */
+uint32_t mmr_state14_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t anim = g->read_word(racer + 0x2E4u);
+    uint32_t w2, w3;
+    g->write_word(racer + 0x31Cu, w & 0xFFEFFFFFu & 0xFFBFFFFFu & 0xFFF7FFFFu);
+    w2 = g->read_word(racer + 0x320u);
+    w3 = g->read_word(racer + 0x31Cu);
+    g->write_word(racer + 0x320u, w2 & 0xFFFDFFFFu);
+    g->write_word(racer + 0x31Cu, w3 & 0xFEFFFFFFu & 0xFF7FFFFFu);
+    (void)racer_idle_anim_play(g, anim);
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* ---- Batch 18 18c: the camera: CameraSetAspect, CameraScreenCentreSet, CameraPresetMoveTarget (EXE), RaceFramingBounds,
+ * RaceFramingScreenBounds (GAME.BIN) ----
+ * Same conventions as batches 13 to 18b: the int functions return 0 = declined (nothing written, GTE words as they were) or 1 = done (*v0 = the
+ * original's v0), the uint32_t ones cannot decline. The words the originals keep in their own frames (the saved registers, the new target of
+ * CameraPresetMoveTarget, the point of RaceFramingBounds) are locals here: no caller can pass a pointer into the callee's fresh frame.
+ * mmr.widescreen patches no guest code (the plugin only selects the host display aspect, and the fork's cull sites sit in PolysTransform only),
+ * so none of the five computes anything else under it; CameraSetAspect declines only where ProjectionSetup does (PGXP on, a FixMul 6021, a zero
+ * divisor). ---- */
+
+#define MMR_CAM_WIDE_FLAG    0x8006FFB0u     /* byte: the `wide` argument of CameraSetAspect */
+#define MMR_CAM_SIZE         0x80079258u     /* s16 pair (w, h): the draw area ProjectionSetup is given */
+#define MMR_CAM_PROJ_H       0x80076140u     /* s16: H, the first half of the cull record */
+#define MMR_CAM_PRESETS      0x800700B0u     /* 12 preset records of 36 bytes: +0 / +4 / +8 target, +32 / +34 screen centre */
+#define MMR_CAM_BLEND        0x80070000u     /* blend slots, 0x1C bytes each: slot 0 / 1 = screen centre x / y, 2 .. 4 = target x / y / z */
+#define MMR_CAM_MODE_WORD    0x80065A10u     /* the game mode word: bits 6-8 the mode */
+#define MMR_RACER_TABLE      0x800682C8u     /* racer pointers, one word per slot */
+#define MMR_RACE_STATE_CTX   0x800BE434u     /* the state table StateFlagsOfSlot reads */
+
+/* EXE 0x800234D4 CameraSetAspect(wide, aussie): byte 0x8006FFB0 = wide; the scale vector word V0 (0x80064C5C) = FixDiv(w * k, h * m) for the draw
+ * area (w, h) = s16 0x80079258 / 0x8007925A and (k, m) = (0x9000, 0x10000) when the low byte of wide is set, (12288, 16384) otherwise;
+ * V1 (0x80064C60) = |V1|; both are then negated unless the low byte of aussie is set; then ProjectionSetup(0x80079258, s16 [0x80076140]).
+ * v0 = ProjectionSetup's (0). Declines (stores undone) on a zero FixDiv divisor and wherever ProjectionSetup does. */
+int mmr_camera_set_aspect(const MmrGuest* g, uint32_t wide, uint32_t aussie, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t wide8 = wide & 0xFFu, k = wide8 != 0u ? 0x9000u : 12288u, m = wide8 != 0u ? 0x10000u : 16384u;
+    uint32_t num, den, q, v1, h, pv;
+    lg->write_byte(MMR_CAM_WIDE_FLAG, (uint8_t)wide);
+    num = k * sext16(lg->read_half(MMR_CAM_SIZE));
+    den = m * sext16(lg->read_half(MMR_CAM_SIZE + 2u));
+    if (!mmr_fix_div(num, den, &q)) {
+        b13_undo(g);
+        return 0;
+    }
+    v1 = lg->read_word(MMR_PROJ_SCALE + 4u);
+    lg->write_word(MMR_PROJ_SCALE, q);
+    if ((int32_t)v1 < 0)
+        v1 = 0u - v1;
+    lg->write_word(MMR_PROJ_SCALE + 4u, v1);
+    if ((aussie & 0xFFu) == 0u) {
+        lg->write_word(MMR_PROJ_SCALE, 0u - q);
+        lg->write_word(MMR_PROJ_SCALE + 4u, 0u - v1);
+    }
+    h = sext16(lg->read_half(MMR_CAM_PROJ_H));
+    if (!mmr_projection_setup(lg, MMR_CAM_SIZE, h, &pv)) {
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = pv;
+    return 1;
+}
+
+/* EXE 0x80023598 CameraScreenCentreSet(x, y): the halves x / y at 0x800700AC / 0x800700AE and at +32 / +34 of the 12 preset records; the blend
+ * slots 0 and 1 (0x80070000 + 0x1C k) become "at rest": slot 0 = (0, 0, 16 sx, 16 sx, 0, 0, 0, 0) and slot 1 words +4 .. +24 = (0, 16 sy, 16 sy,
+ * 0, 0, 0), with 16 s = the s16 of the argument << 4 (the word +0 of slot 1 is the last word of slot 0). v0 = 0x8006FFD4. */
+uint32_t mmr_camera_screen_centre_set(const MmrGuest* g, uint32_t x, uint32_t y)
+{
+    uint32_t k, sx = (uint32_t)((int32_t)(x << 16) >> 12), sy = (uint32_t)((int32_t)(y << 16) >> 12), b0 = MMR_CAM_BLEND - 72u, b1;
+    g->write_half(MMR_CAM_PRESETS - 4u, (uint16_t)x);
+    g->write_half(MMR_CAM_PRESETS - 2u, (uint16_t)y);
+    for (k = 0u; k < 12u; ++k) {
+        g->write_half(MMR_CAM_PRESETS + 32u + 36u * k, (uint16_t)x);
+        g->write_half(MMR_CAM_PRESETS + 34u + 36u * k, (uint16_t)y);
+    }
+    g->write_word(b0, 0u);
+    g->write_word(b0 + 4u, 0u);
+    g->write_word(b0 + 8u, sx);
+    g->write_word(b0 + 12u, sx);
+    g->write_word(b0 + 16u, 0u);
+    g->write_word(b0 + 20u, 0u);
+    g->write_word(b0 + 24u, 0u);
+    g->write_word(b0 + 28u, 0u);
+    b1 = b0 + 28u;
+    g->write_word(b1 + 4u, 0u);
+    g->write_word(b1 + 8u, sy);
+    g->write_word(b1 + 12u, sy);
+    g->write_word(b1 + 16u, 0u);
+    g->write_word(b1 + 20u, 0u);
+    g->write_word(b1 + 24u, 0u);
+    return b1;
+}
+
+/* EXE 0x80023220 CameraPresetMoveTarget(preset, blend, delta): the target of record `preset` (0x800700B0 + 36 preset: +0 / +4 / +8) += the three
+ * words at `delta` (all six loads first). A component that changed also rewrites its blend slot word (0x80070000 / +0x1C / +0x38 = the blend
+ * time, 300 for the z of preset 6 when the mode word 0x80065A10 bits 6-8 are 2 or more and the argument is 0) before the target word itself;
+ * each comparison re-reads the record word, so a record laid over the blend slots behaves as the original. v0 = the new z when it changed, else
+ * 0x80070000. */
+uint32_t mmr_camera_preset_move_target(const MmrGuest* g, uint32_t preset, uint32_t blend, uint32_t delta)
+{
+    uint32_t rec = MMR_CAM_PRESETS + 36u * preset, n0, n1, n2, zt = blend;
+    n0 = g->read_word(rec) + g->read_word(delta);
+    n1 = g->read_word(rec + 4u) + g->read_word(delta + 4u);
+    n2 = g->read_word(rec + 8u) + g->read_word(delta + 8u);
+    if (((g->read_word(MMR_CAM_MODE_WORD) >> 6) & 7u) >= 2u && preset == 6u && blend == 0u)
+        zt = 300u;
+    if (g->read_word(rec) != n0) {
+        g->write_word(MMR_CAM_BLEND, blend);
+        g->write_word(rec, n0);
+    }
+    if (g->read_word(rec + 4u) != n1) {
+        g->write_word(MMR_CAM_BLEND + 28u, blend);
+        g->write_word(rec + 4u, n1);
+    }
+    if (g->read_word(rec + 8u) != n2) {
+        g->write_word(MMR_CAM_BLEND + 56u, zt);
+        g->write_word(rec + 8u, n2);
+        return n2;
+    }
+    return MMR_CAM_BLEND;
+}
+
+/* Does the walk of RaceFramingBounds / RaceFramingScreenBounds use this racer? flag > 0: bit 1 of StateFlagsOfSlot(0x800BE434, slot); flag == 0:
+ * RacerIsRacing (low byte); flag < 0: never. */
+static int framing_uses(const MmrGuest* g, uint32_t flag, uint32_t slot, uint32_t racer)
+{
+    if ((int32_t)flag > 0 && (mmr_state_flags_of_slot(g, MMR_RACE_STATE_CTX, slot) & 2u) != 0u)
+        return 1;
+    if (flag != 0u)
+        return 0;
+    return (mmr_racer_is_racing(g, racer) & 0xFFu) != 0u;
+}
+
+/* GAME.BIN 0x80096668 RaceFramingBounds(min, max, flag): over the racers of the count in bits 9-12 of the mode word (re-read after each racer)
+ * that framing_uses selects, the box of their world positions (words +400 / +404 / +408, signed): the first one is stored to max and then copied
+ * from max to min; each later one lowers min or else raises max, per axis. v0 = how many racers were used. Cannot decline. */
+uint32_t mmr_race_framing_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag)
+{
+    uint32_t used = 0u, i = 0u, racer, x, y, z, a, b, c;
+    if (((g->read_word(MMR_CAM_MODE_WORD) >> 9) & 0xFu) == 0u)
+        return 0u;
+    do {
+        racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (framing_uses(g, flag, i, racer)) {
+            x = g->read_word(racer + 400u);
+            y = g->read_word(racer + 404u);
+            z = g->read_word(racer + 408u);
+            if (used == 0u) {
+                g->write_word(pmax, x);
+                g->write_word(pmax + 4u, y);
+                g->write_word(pmax + 8u, z);
+                a = g->read_word(pmax);
+                b = g->read_word(pmax + 4u);
+                c = g->read_word(pmax + 8u);
+                g->write_word(pmin, a);
+                g->write_word(pmin + 4u, b);
+                g->write_word(pmin + 8u, c);
+            } else {
+                if ((int32_t)x < (int32_t)g->read_word(pmin))
+                    g->write_word(pmin, x);
+                else if ((int32_t)g->read_word(pmax) < (int32_t)x)
+                    g->write_word(pmax, x);
+                if ((int32_t)y < (int32_t)g->read_word(pmin + 4u))
+                    g->write_word(pmin + 4u, y);
+                else if ((int32_t)g->read_word(pmax + 4u) < (int32_t)y)
+                    g->write_word(pmax + 4u, y);
+                if ((int32_t)z < (int32_t)g->read_word(pmin + 8u))
+                    g->write_word(pmin + 8u, z);
+                else if ((int32_t)g->read_word(pmax + 8u) < (int32_t)z)
+                    g->write_word(pmax + 8u, z);
+            }
+            ++used;
+        }
+        ++i;
+    } while ((int32_t)i < (int32_t)((g->read_word(MMR_CAM_MODE_WORD) >> 9) & 0xFu));
+    return used;
+}
+
+/* The unaligned word at `a` (the lwl / lwr pair of the original reads the four bytes a .. a + 3) and its store (swl / swr). */
+static uint32_t unaligned_read(const MmrGuest* g, uint32_t a)
+{
+    return (uint32_t)g->read_byte(a) | ((uint32_t)g->read_byte(a + 1u) << 8) | ((uint32_t)g->read_byte(a + 2u) << 16) |
+           ((uint32_t)g->read_byte(a + 3u) << 24);
+}
+
+static void unaligned_write(const MmrGuest* g, uint32_t a, uint32_t v)
+{
+    g->write_byte(a, (uint8_t)v);
+    g->write_byte(a + 1u, (uint8_t)(v >> 8));
+    g->write_byte(a + 2u, (uint8_t)(v >> 16));
+    g->write_byte(a + 3u, (uint8_t)(v >> 24));
+}
+
+/* GAME.BIN 0x80096858 RaceFramingScreenBounds(min, max, flag): the same walk over the projected screen positions (the s16 pair at +808 / +810 of
+ * the racer): the first racer's pair is copied as an unaligned word to max, then from max to min; each later one lowers min or else raises max
+ * per axis (signed halves, the new value stored as the racer's half). v0 = how many racers were used. Cannot decline. */
+uint32_t mmr_race_framing_screen_bounds(const MmrGuest* g, uint32_t pmin, uint32_t pmax, uint32_t flag)
+{
+    uint32_t used = 0u, i = 0u, racer, v, hx, hy;
+    int32_t px, py;
+    if (((g->read_word(MMR_CAM_MODE_WORD) >> 9) & 0xFu) == 0u)
+        return 0u;
+    do {
+        racer = g->read_word(MMR_RACER_TABLE + 4u * i);
+        if (framing_uses(g, flag, i, racer)) {
+            if (used == 0u) {
+                v = unaligned_read(g, racer + 808u);
+                unaligned_write(g, pmax, v);
+                v = unaligned_read(g, pmax);
+                unaligned_write(g, pmin, v);
+            } else {
+                px = (int32_t)sext16(g->read_half(pmin));
+                hx = g->read_half(racer + 808u);
+                if ((int32_t)sext16(hx) < px)
+                    g->write_half(pmin, (uint16_t)hx);
+                else if ((int32_t)sext16(g->read_half(pmax)) < (int32_t)sext16(hx))
+                    g->write_half(pmax, (uint16_t)hx);
+                py = (int32_t)sext16(g->read_half(pmin + 2u));
+                hy = g->read_half(racer + 810u);
+                if ((int32_t)sext16(hy) < py)
+                    g->write_half(pmin + 2u, (uint16_t)hy);
+                else if ((int32_t)sext16(g->read_half(pmax + 2u)) < (int32_t)sext16(hy))
+                    g->write_half(pmax + 2u, (uint16_t)hy);
+            }
+            ++used;
+        }
+        ++i;
+    } while ((int32_t)i < (int32_t)((g->read_word(MMR_CAM_MODE_WORD) >> 9) & 0xFu));
+    return used;
+}

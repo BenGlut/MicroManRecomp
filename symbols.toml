@@ -1287,10 +1287,10 @@ pc = 0x8001A950
 name = "GteSetTranslation"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(x, y, z) GTE TRX/TRY/TRZ"
+note = "(x, y, z) GTE TRX/TRY/TRZ; no caller of any kind; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A338
@@ -1367,10 +1367,10 @@ pc = 0x8001A924
 name = "GteSetRotation"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(?, ?, matrix) GTE rotation from a MATRIX"
+note = "(?, ?, matrix) GTE rotation from a MATRIX; the matrix is the third argument (a2), the first two are unused; no caller of any kind; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A960
@@ -1646,30 +1646,30 @@ pc = 0x800A0E1C
 name = "State50Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 50 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 50 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; State12/14/50-52 call AnimPlay(racer[+0x2E4], default anim, 1, 25); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A0E88
 name = "State51Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 51 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 51 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; State12/14/50-52 call AnimPlay(racer[+0x2E4], default anim, 1, 25); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A0EF4
 name = "State52Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 52 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 52 exit: plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; State12/14/50-52 call AnimPlay(racer[+0x2E4], default anim, 1, 25); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1260
@@ -1816,10 +1816,10 @@ pc = 0x800B2444
 name = "State12Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 12 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 12 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; State12/14/50-52 call AnimPlay(racer[+0x2E4], default anim, 1, 25); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B24C4
@@ -1836,10 +1836,10 @@ pc = 0x800B2524
 name = "State14Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 14 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears pickups collected"
+note = "control state 14 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears pickups collected; racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; State12/14/50-52 call AnimPlay(racer[+0x2E4], default anim, 1, 25); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B25E4
@@ -2466,10 +2466,10 @@ pc = 0x80019E00
 name = "ArcCos"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(c) ArcSin(c) - 1024, masked to 0-4095"
+note = "(c) ArcSin(c) - 1024, masked to 0-4095; no caller of any kind (no jal, j, pointer word or lui/addiu); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines c = 0x80000000 (the inner ArcSin sub traps), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80019E18
@@ -3666,10 +3666,10 @@ pc = 0x800B7610
 name = "State10Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 10 exit: clears +0x31C bits 19-22"
+note = "state 10 exit: clears +0x31C bits 19-22; racer state table entry, called by the jalr at 0x80052F60; clears flag bits of +0x31C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80086020
@@ -5976,10 +5976,10 @@ pc = 0x800234D4
 name = "CameraSetAspect"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(wide, aussie): V0 = (w/h)*2304 wide or *3072 normal, V1 = 4096, both negated unless aussie (FeatureOn(8)); stores wide at 0x8006FFB0 and calls ProjectionSetup; wide = option byte state+0x3AE (0x80065DBA)"
+note = "(wide, aussie): V0 = (w/h)*2304 wide or *3072 normal, V1 = 4096, both negated unless aussie (FeatureOn(8)); stores wide at 0x8006FFB0 and calls ProjectionSetup; wide = option byte state+0x3AE (0x80065DBA); returns ProjectionSetup's 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a zero FixDiv divisor and a FixMul 6021 inside ProjectionSetup (stores undone), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80028790
@@ -6006,10 +6006,10 @@ pc = 0x80023598
 name = "CameraScreenCentreSet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y) sets the screen centre of all 12 preset records and of blend slots 0 and 1 at once, no blend"
+note = "(x, y) sets the screen centre of all 12 preset records and of blend slots 0 and 1 at once, no blend; also writes the halves 0x800700AC / 0x800700AE and zeroes the blend slot words; returns 0x8006FFD4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800230F4
@@ -6026,10 +6026,10 @@ pc = 0x80023220
 name = "CameraPresetMoveTarget"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(preset, blend_ms, delta s32[3]) target += delta with the same 300 ms rule for preset 6 z"
+note = "(preset, blend_ms, delta s32[3]) target += delta with the same 300 ms rule for preset 6 z; writes the blend time into 0x80070000 / 0x8007001C / 0x80070038 first, rewrites each target word only when it changed; z = 300 for preset 6 when the mode bits 6-8 of 0x80065A10 are 2 or more and the blend is 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80022AF0
@@ -11686,20 +11686,20 @@ pc = 0x80096668
 name = "RaceFramingBounds"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(min out, max out, flag): axis-aligned bounding box of the world positions (racer +400 / +404 / +408) of the racers with state info bit 1 (flag > 0) or of the racers still racing (flag == 0); returns how many racers were used; feeds the zone camera case of RaceViewCamera (0x80096EE0)"
+note = "(min out, max out, flag): axis-aligned bounding box of the world positions (racer +400 / +404 / +408) of the racers with state info bit 1 (flag > 0) or of the racers still racing (flag == 0); returns how many racers were used; feeds the zone camera case of RaceViewCamera (0x80096EE0); flag < 0 selects no racer, > 0 uses StateFlagsOfSlot bit 1 of the slot, 0 uses RacerIsRacing; the first racer's pair is copied as an unaligned word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80096858
 name = "RaceFramingScreenBounds"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "same walk as RaceFramingBounds but over the projected screen positions (s16 +808 / +810): min and max out, count returned; called by RaceViewCamera at 0x80096F50"
+note = "same walk as RaceFramingBounds but over the projected screen positions (s16 +808 / +810): min and max out, count returned; called by RaceViewCamera at 0x80096F50; flag < 0 selects no racer, > 0 uses StateFlagsOfSlot bit 1 of the slot, 0 uses RacerIsRacing; the first racer's pair is copied as an unaligned word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80096558
@@ -11836,10 +11836,10 @@ pc = 0x8001A0A8
 name = "FixSqrt"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(x) 4.12 square root sqrt(x*4096): GTE LZCR + table 0x80068BB0 (checked numerically: 4096->4096, 65536->16384); divisor in the row normaliser at 0x80019ED8; renamed from FixInvSqrt (it is not an inverse)"
+note = "(x) 4.12 square root sqrt(x*4096): GTE LZCR + table 0x80068BB0 (checked numerically: 4096->4096, 65536->16384); divisor in the row normaliser at 0x80019ED8; renamed from FixInvSqrt (it is not an inverse); same instructions as Sqrt 0x80019D20 (shared C); only jal'd from the dead wrapper 0x80019E5C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A9A0
@@ -16626,20 +16626,20 @@ pc = 0x8001A11C
 name = "MatrixMul2"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(a, b) 3x3 s16 product a x b left in the GTE light matrix (cr8-12), back colour reloaded from 0x80019E54; only called from unreferenced code at 0x80019E5C (dead PsyQ-style wrapper)"
+note = "(a, b) 3x3 s16 product a x b left in the GTE light matrix (cr8-12), back colour reloaded from 0x80019E54; only called from unreferenced code at 0x80019E5C (dead PsyQ-style wrapper); returns v0 = the sign-extended half at b+16 (a leftover); only jal'd from the dead wrapper 0x80019E5C, so its row does not fire in game; reads the last column through IR1-3; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A248
 name = "MatrixMul3"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(out, a, b) 3x3 s16 product a x b (a in the light matrix, columns of b through MVMVA) stored row-major at out +0..+16; returns 0; only called from unreferenced code at 0x80019E5C (dead)"
+note = "(out, a, b) 3x3 s16 product a x b (a in the light matrix, columns of b through MVMVA) stored row-major at out +0..+16; returns 0; only called from unreferenced code at 0x80019E5C (dead); only jal'd from the dead wrapper 0x80019E5C; reads the last column through MAC1-3 (mfc2 25-27), so it is not interchangeable with MatrixMul2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001AA6C
@@ -17246,20 +17246,20 @@ pc = 0x8001A508
 name = "VecDivXY"
 segment = "EXE"
 subsystem = "math"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "unreferenced sibling entry of VecScaleXY 0x8001A4AC: a2 := 0x01000000 / a2 (div at 0x8001A50C) then jumps into its body 0x8001A4B4, so out.xy = v.xy / d (4.12); no jal, j, pointer word or module call reaches it"
+note = "unreferenced sibling entry of VecScaleXY 0x8001A4AC: a2 := 0x01000000 / a2 (div at 0x8001A50C) then jumps into its body 0x8001A4B4, so out.xy = v.xy / d (4.12); no jal, j, pointer word or module call reaches it; no caller of any kind; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a zero divisor, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A9E8
 name = "MatrixScaleUniform"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(out, m, s): builds diag(s, s, s) as an s16 matrix below sp (0x8001A9E8-0x8001AA1C) and tail-jumps to MatrixMul 0x8001AA6C; callers TrackselCircuitOutlineDraw 0x8008B3A4 (s = 3686 = 0.9, in place) and the VORTEX and MESME attack modules (SA 1, SA 3)"
+note = "(out, m, s): builds diag(s, s, s) as an s16 matrix below sp (0x8001A9E8-0x8001AA1C) and tail-jumps to MatrixMul 0x8001AA6C; callers TrackselCircuitOutlineDraw 0x8008B3A4 (s = 3686 = 0.9, in place) and the VORTEX and MESME attack modules (SA 1, SA 3); 0x8001AA24 is a sibling entry; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001ABA8
