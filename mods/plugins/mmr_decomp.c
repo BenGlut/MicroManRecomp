@@ -105,6 +105,12 @@
  *   0x8002054C LightRowsSet, 0x800240A0 InstanceAttachMatrix, 0x80026340 InstanceMatrixBuild, 0x8001A3D0 GteSetLightMatrix, 0x8001A3FC
  *   GteSetColorMatrix, 0x8001A3A8 GteLightsDefault, 0x8001A428 GteRestoreBackColor, 0x800298E0 BackColorSetIndexed;
  *   GAME.BIN 0x800B3C20 RaceCameraShake, 0x80098A90 HudScorePanel, 0x80098BC4 HudScoreRow, 0x8009AB24 HudPanelBackground.
+ * Batch 17 (the polygon transform of the track renderers and its caller, the point-win banner, the model and track loaders, the backdrop sprites; the
+ *   MmrGuest gains a `ws_cull` hook, psx_ws_x_margin() > 0: PolysTransform and CircuitFlush decline while the widescreen cull is engaged, because the
+ *   generated code reads the SXY words at the [widescreen.cull] sxy_read_sites of game.toml through psx_ws_sxy_read_x, which the C does not):
+ *   EXE 0x8001B6A0 PolysTransform, 0x80028C48 CircuitFlush, 0x80033AD8 AiHintKill, 0x80024E8C ModelDataParse, 0x800341D0 CharacterModelBuild,
+ *   0x8003AF54 BackdropSpriteSeek, 0x8003B0E8 BackdropKindTurnA, 0x8003B2AC BackdropKindTurnB, 0x80027FB4 BlockGroupsPark, 0x8002740C TrackLoadBlocks;
+ *   GAME.BIN 0x8009AEBC HudPanelColour, 0x8009AE54 HudPanelRect, 0x800A0568 PointWinBannerStart, 0x800AB944 EffectObjectRelease.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -216,10 +222,11 @@ static void b11_gte_undo(void)
     g_b10_cpu->gte_ts_done = g_b11_gte_mark.ts;
 }
 
+static int b17_ws_cull(void);
 static const MmrGuest k_guest = {psx_mod_read_word,  psx_mod_read_half,  psx_mod_read_byte,
                                  psx_mod_write_word, psx_mod_write_half, psx_mod_write_byte, b10_gte_set,
                                  b11_gte_ctc2, b11_gte_mtc2, b11_gte_mfc2, b11_gte_cop2, b11_gte_ok, b11_gte_mark,
-                                 b11_gte_undo};
+                                 b11_gte_undo, b17_ws_cull};
 static uint64_t g_calls_trigger, g_calls_material;
 static uint64_t g_calls_fix_div, g_calls_vec_scale, g_calls_vec_div, g_calls_vec_dot,
     g_calls_vec_cross, g_calls_feature_on, g_calls_pad_action, g_calls_node_get,
@@ -1750,6 +1757,123 @@ static void register_batch16(void)
         g_calls_b16[i] = 0;
 }
 
+
+/* ---- batch 17: the polygon transform of the track renderers (PolysTransform, CircuitFlush on top), the point-win banner and the HUD panel rectangle /
+ * colour it reads, the effect object release and the AI hint kill, the model data parse and the character model build, the backdrop sprite seek and its
+ * two turn functions, the floor block parking and the track block loader. Same adapters as batch 16. PolysTransform / CircuitFlush decline while the
+ * widescreen cull is engaged (the `ws_cull` hook of the guest: psx_ws_x_margin() > 0, the condition under which the runtime's psx_ws_sxy_read_x, called by
+ * the generated code at the `[widescreen.cull] sxy_read_sites` of game.toml, is not the identity) and while PGXP is on. ---- */
+
+/* The widescreen cull is engaged while the framework's per-side reveal is positive: the generated code then passes the SXY words read at the
+ * sxy_read sites through psx_ws_sxy_read_x (a screen X in the revealed band reads as the screen edge); at 4:3 it is the identity. */
+extern int psx_ws_x_margin(void);
+
+static int b17_ws_cull(void)
+{
+    return psx_ws_x_margin() > 0;
+}
+
+enum {
+    B17_POLYS_TRANSFORM, B17_CIRCUIT_FLUSH, B17_HUD_PANEL_COLOUR, B17_HUD_PANEL_RECT, B17_POINT_WIN_BANNER_START, B17_AI_HINT_KILL, B17_EFFECT_OBJECT_RELEASE, B17_MODEL_DATA_PARSE, B17_CHARACTER_MODEL_BUILD, B17_BACKDROP_SPRITE_SEEK, B17_BACKDROP_KIND_TURN_A, B17_BACKDROP_KIND_TURN_B, B17_BLOCK_GROUPS_PARK, B17_TRACK_LOAD_BLOCKS, B17_COUNT
+};
+static uint64_t g_calls_b17[B17_COUNT];
+static const char* const k_b17_names[B17_COUNT] = {
+    "polys_transform",
+    "circuit_flush",
+    "hud_panel_colour",
+    "hud_panel_rect",
+    "point_win_banner_start",
+    "ai_hint_kill",
+    "effect_object_release",
+    "model_data_parse",
+    "character_model_build",
+    "backdrop_sprite_seek",
+    "backdrop_kind_turn_a",
+    "backdrop_kind_turn_b",
+    "block_groups_park",
+    "track_load_blocks"
+};
+
+/* the functions that always write v0 and cannot decline */
+#define B17_CALLBACK(fn, id, call)                                 \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b17[id];                                         \
+        return 1;                                                  \
+    }
+/* the functions that write v0 and can decline (PGXP on, the widescreen cull, a trap, a break, a walk limit, an unknown jump table target): a declined call
+ * changed nothing (memory, GTE words, completion time) */
+#define B17_DECLINING_CALLBACK(fn, id, call)                       \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        uint32_t out = 0u;                                         \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        if (!(call))                                               \
+            return 0;                                              \
+        cpu->gpr[2] = out;                                         \
+        ++g_calls_b17[id];                                         \
+        return 1;                                                  \
+    }
+
+B17_DECLINING_CALLBACK(b17_circuit_flush, B17_CIRCUIT_FLUSH,
+    mmr_circuit_flush(&k_guest, cpu->gpr[29], &out))
+B17_CALLBACK(b17_hud_panel_colour, B17_HUD_PANEL_COLOUR,
+    mmr_hud_panel_colour(&k_guest, cpu->gpr[4]))
+B17_CALLBACK(b17_hud_panel_rect, B17_HUD_PANEL_RECT,
+    mmr_hud_panel_rect(&k_guest, cpu->gpr[4]))
+B17_DECLINING_CALLBACK(b17_point_win_banner_start, B17_POINT_WIN_BANNER_START,
+    mmr_point_win_banner_start(&k_guest, cpu->gpr[4], &out))
+B17_CALLBACK(b17_ai_hint_kill, B17_AI_HINT_KILL,
+    mmr_ai_hint_kill(&k_guest, cpu->gpr[4]))
+B17_CALLBACK(b17_model_data_parse, B17_MODEL_DATA_PARSE,
+    mmr_model_data_parse(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B17_DECLINING_CALLBACK(b17_character_model_build, B17_CHARACTER_MODEL_BUILD,
+    mmr_character_model_build(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &out))
+B17_CALLBACK(b17_backdrop_sprite_seek, B17_BACKDROP_SPRITE_SEEK,
+    mmr_backdrop_sprite_seek(&k_guest, cpu->gpr[4]))
+B17_DECLINING_CALLBACK(b17_backdrop_kind_turn_a, B17_BACKDROP_KIND_TURN_A,
+    mmr_backdrop_kind_turn_a(&k_guest, cpu->gpr[4], &out))
+B17_DECLINING_CALLBACK(b17_backdrop_kind_turn_b, B17_BACKDROP_KIND_TURN_B,
+    mmr_backdrop_kind_turn_b(&k_guest, cpu->gpr[4], &out))
+B17_DECLINING_CALLBACK(b17_block_groups_park, B17_BLOCK_GROUPS_PARK,
+    mmr_block_groups_park(&k_guest, &out))
+B17_DECLINING_CALLBACK(b17_track_load_blocks, B17_TRACK_LOAD_BLOCKS,
+    mmr_track_load_blocks(&k_guest, cpu->gpr[4], cpu->gpr[5], &out))
+/* PolysTransform starts from the caller's v0 and leaves the original's (the lists may be empty, which leaves it as it was) */
+static int b17_polys_transform(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_polys_transform(&k_guest, &out))
+        return 0;
+    cpu->gpr[2] = out;
+    ++g_calls_b17[B17_POLYS_TRANSFORM];
+    return 1;
+}
+/* EffectObjectRelease leaves v0 alone when it killed no hint and has no owner */
+static int b17_effect_object_release(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t out = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (mmr_effect_object_release(&k_guest, cpu->gpr[4], &out))
+        cpu->gpr[2] = out;
+    ++g_calls_b17[B17_EFFECT_OBJECT_RELEASE];
+    return 1;
+}
+
+static void register_batch17(void)
+{
+    int i;
+    for (i = 0; i < B17_COUNT; ++i)
+        g_calls_b17[i] = 0;
+}
+
 static void register_batch14(void)
 {
     int i;
@@ -1806,6 +1930,7 @@ static void decomp_activate(void)
     register_batch14();
     register_batch15();
     register_batch16();
+    register_batch17();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -1914,6 +2039,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B16_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b16_names[i],
                                      (unsigned long long)g_calls_b16[i]);
+    }
+    {                                                 /* batch 17 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B17_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b17_names[i],
+                                     (unsigned long long)g_calls_b17[i]);
     }
     return 0;
 }
@@ -2233,6 +2365,20 @@ static int ov_b16_gte_set_color_matrix(struct CPUState* cpu) { return b16_gte_se
 static int ov_b16_gte_lights_default(struct CPUState* cpu) { return b16_gte_lights_default(cpu, 0u); }
 static int ov_b16_gte_restore_back_color(struct CPUState* cpu) { return b16_gte_restore_back_color(cpu, 0u); }
 static int ov_b16_back_color_set_indexed(struct CPUState* cpu) { return b16_back_color_set_indexed(cpu, 0u); }
+static int ov_b17_polys_transform(struct CPUState* cpu) { return b17_polys_transform(cpu, 0u); }
+static int ov_b17_circuit_flush(struct CPUState* cpu) { return b17_circuit_flush(cpu, 0u); }
+static int ov_b17_hud_panel_colour(struct CPUState* cpu) { return b17_hud_panel_colour(cpu, 0u); }
+static int ov_b17_hud_panel_rect(struct CPUState* cpu) { return b17_hud_panel_rect(cpu, 0u); }
+static int ov_b17_point_win_banner_start(struct CPUState* cpu) { return b17_point_win_banner_start(cpu, 0u); }
+static int ov_b17_ai_hint_kill(struct CPUState* cpu) { return b17_ai_hint_kill(cpu, 0u); }
+static int ov_b17_effect_object_release(struct CPUState* cpu) { return b17_effect_object_release(cpu, 0u); }
+static int ov_b17_model_data_parse(struct CPUState* cpu) { return b17_model_data_parse(cpu, 0u); }
+static int ov_b17_character_model_build(struct CPUState* cpu) { return b17_character_model_build(cpu, 0u); }
+static int ov_b17_backdrop_sprite_seek(struct CPUState* cpu) { return b17_backdrop_sprite_seek(cpu, 0u); }
+static int ov_b17_backdrop_kind_turn_a(struct CPUState* cpu) { return b17_backdrop_kind_turn_a(cpu, 0u); }
+static int ov_b17_backdrop_kind_turn_b(struct CPUState* cpu) { return b17_backdrop_kind_turn_b(cpu, 0u); }
+static int ov_b17_block_groups_park(struct CPUState* cpu) { return b17_block_groups_park(cpu, 0u); }
+static int ov_b17_track_load_blocks(struct CPUState* cpu) { return b17_track_load_blocks(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -2311,6 +2457,10 @@ static const uint32_t g_guard_b16_race_camera_shake[4] = {0x27BDFFE8u, 0x0004188
 static const uint32_t g_guard_b16_hud_score_panel[4] = {0x27BDFFC8u, 0x00A04821u, 0x3C02800Cu, 0x3C058008u};
 static const uint32_t g_guard_b16_hud_score_row[4] = {0x00804021u, 0x3C02800Cu, 0x3C038008u, 0x84441162u};
 static const uint32_t g_guard_b16_hud_panel_background[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00C08021u, 0x3C028006u};
+static const uint32_t g_guard_b17_hud_panel_colour[4] = {0x3C028006u, 0x24455A0Cu, 0x8CA20004u, 0x24030001u};
+static const uint32_t g_guard_b17_hud_panel_rect[4] = {0x3C028006u, 0x24455A0Cu, 0x8CA20004u, 0x24030001u};
+static const uint32_t g_guard_b17_point_win_banner_start[4] = {0x27BDFFE0u, 0x00801821u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b17_effect_object_release[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
@@ -2638,7 +2788,23 @@ static const MmrOverride k_overrides[] = {
     {0x8001A3FCu, "b16_gte_set_color_matrix", ov_b16_gte_set_color_matrix, NULL, 11},
     {0x8001A3A8u, "b16_gte_lights_default", ov_b16_gte_lights_default, NULL, 10},
     {0x8001A428u, "b16_gte_restore_back_color", ov_b16_gte_restore_back_color, NULL, 9},
-    {0x800298E0u, "b16_back_color_set_indexed", ov_b16_back_color_set_indexed, NULL, 27}
+    {0x800298E0u, "b16_back_color_set_indexed", ov_b16_back_color_set_indexed, NULL, 27},
+    /* batch 17: credit = mean number of instructions the original executes (callees and delay slots included) over the test
+     * cases of tools/tests/test_decomp.py DecompBatch17, rounded (a lower bound of the cycle cost) */
+    {0x8001B6A0u, "b17_polys_transform", ov_b17_polys_transform, NULL, 271},
+    {0x80028C48u, "b17_circuit_flush", ov_b17_circuit_flush, NULL, 352},
+    {0x8009AEBCu, "b17_hud_panel_colour", ov_b17_hud_panel_colour, g_guard_b17_hud_panel_colour, 17},
+    {0x8009AE54u, "b17_hud_panel_rect", ov_b17_hud_panel_rect, g_guard_b17_hud_panel_rect, 16},
+    {0x800A0568u, "b17_point_win_banner_start", ov_b17_point_win_banner_start, g_guard_b17_point_win_banner_start, 163},
+    {0x80033AD8u, "b17_ai_hint_kill", ov_b17_ai_hint_kill, NULL, 6},
+    {0x800AB944u, "b17_effect_object_release", ov_b17_effect_object_release, g_guard_b17_effect_object_release, 25},
+    {0x80024E8Cu, "b17_model_data_parse", ov_b17_model_data_parse, NULL, 159},
+    {0x800341D0u, "b17_character_model_build", ov_b17_character_model_build, NULL, 1103},
+    {0x8003AF54u, "b17_backdrop_sprite_seek", ov_b17_backdrop_sprite_seek, NULL, 66},
+    {0x8003B0E8u, "b17_backdrop_kind_turn_a", ov_b17_backdrop_kind_turn_a, NULL, 151},
+    {0x8003B2ACu, "b17_backdrop_kind_turn_b", ov_b17_backdrop_kind_turn_b, NULL, 151},
+    {0x80027FB4u, "b17_block_groups_park", ov_b17_block_groups_park, NULL, 64},
+    {0x8002740Cu, "b17_track_load_blocks", ov_b17_track_load_blocks, NULL, 1977}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

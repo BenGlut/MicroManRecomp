@@ -41,7 +41,8 @@ class Guest(ctypes.Structure):
     _fields_ = [("read_word", READ_W), ("read_half", READ_H), ("read_byte", READ_B),
                 ("write_word", WRITE_W), ("write_half", WRITE_H), ("write_byte", WRITE_B), ("gte_set", GTE_SET),
                 ("gte_ctc2", GTE_REG_W), ("gte_mtc2", GTE_REG_W), ("gte_mfc2", GTE_REG_R), ("gte_cop2", GTE_CMD),
-                ("gte_ok", GTE_OK), ("gte_mark", GTE_VOID), ("gte_undo", GTE_VOID)]
+                ("gte_ok", GTE_OK), ("gte_mark", GTE_VOID), ("gte_undo", GTE_VOID),
+                ("ws_cull", GTE_OK)]
 
 
 def gte_lzcr(v):
@@ -172,6 +173,10 @@ class Gte:
             self.gpl(cmd)
         elif c == 0x28:
             self.sqr(cmd)
+        elif c == 0x06:
+            self.nclip()
+        elif c == 0x2E:
+            self.avsz4()
         else:
             raise AssertionError("GTE command %02X not modelled" % c)
 
@@ -381,6 +386,43 @@ class Gte:
             flag |= 0x80000000
         c[31] = flag
 
+    def nclip(self):
+        """NCLIP (batch 17): MAC0 = SX0 * (SY1 - SY2) + SX1 * (SY2 - SY0) + SX2 * (SY0 - SY1) over the three SXY words (signed halves), the flags 16 / 15
+        for a result outside 32 bits (MAC0 keeps the low 32 bits), FLAG rebuilt from nothing (so bit 31 only with those). Nothing else changes."""
+        self.canonical()
+        d = self.d
+        sx = [_h16(d[12 + k]) for k in range(3)]
+        sy = [_h16(d[12 + k] >> 16) for k in range(3)]
+        mac0 = sx[0] * (sy[1] - sy[2]) + sx[1] * (sy[2] - sy[0]) + sx[2] * (sy[0] - sy[1])
+        flag = 0
+        if mac0 > 0x7FFFFFFF:
+            flag |= 1 << 16
+        if mac0 < -0x80000000:
+            flag |= 1 << 15
+        d[24] = mac0 & 0xFFFFFFFF
+        if flag & 0x7F87E000:
+            flag |= 0x80000000
+        self.c[31] = flag
+
+    def avsz4(self):
+        """AVSZ4 (batch 17): MAC0 = ZSF4 * (SZ0 + SZ1 + SZ2 + SZ3) (flags 16 / 15 on a 32-bit overflow), OTZ = MAC0 >> 12 clamped to 0..0xFFFF (flag 18)."""
+        self.canonical()
+        d, c = self.d, self.c
+        flag = 0
+        mac0 = _h16(c[30]) * (d[16] + d[17] + d[18] + d[19])
+        if mac0 > 0x7FFFFFFF:
+            flag |= 1 << 16
+        if mac0 < -0x80000000:
+            flag |= 1 << 15
+        d[24] = mac0 & 0xFFFFFFFF
+        otz = _w32(mac0 >> 12)
+        if otz < 0 or otz > 0xFFFF:
+            flag |= 1 << 18
+        d[7] = min(max(otz, 0), 0xFFFF)
+        if flag & 0x7F87E000:
+            flag |= 0x80000000
+        c[31] = flag
+
     def matrix(self, base):
         c = self.c
         h = []
@@ -439,6 +481,7 @@ class Ram:
         self.gx = Gte()                    # the GTE: what the code under test touches is compared as a whole (all 64 words)
         self.gx.d[30], self.gx.d[31] = GTE_MARK
         self.pgxp = False                  # the PGXP engine is on (the plugin's gte_ok hook then says no)
+        self.ws = False                    # the widescreen cull is engaged (psx_ws_x_margin() > 0; the plugin's ws_cull hook says yes)
         self.saved = None                  # gte_mark / gte_undo
         self.hook_calls = 0                # GTE instructions the C issued through the hooks
 
@@ -452,6 +495,7 @@ class Ram:
         r.m[:] = self.m
         r.gx = self.gx.copy()
         r.pgxp = self.pgxp
+        r.ws = self.ws
         return r
 
     def load(self, addr, data):
@@ -489,7 +533,8 @@ class Ram:
                   WRITE_B(lambda a, v: self.wr(a, 1, v)), GTE_SET(gte_set),
                   GTE_REG_W(count(lambda r, v: self.gx.ctc2(r, v))), GTE_REG_W(count(lambda r, v: self.gx.mtc2(r, v))),
                   GTE_REG_R(lambda r: self.gx.mfc2(r)), GTE_CMD(count(lambda c: self.gx.cop2(c))),
-                  GTE_OK(lambda: 0 if self.pgxp else 1), GTE_VOID(gte_mark), GTE_VOID(gte_undo))
+                  GTE_OK(lambda: 0 if self.pgxp else 1), GTE_VOID(gte_mark), GTE_VOID(gte_undo),
+                  GTE_OK(lambda: 1 if self.ws else 0))
         g._keep = (gte_set, gte_mark, gte_undo)
         return g
 
@@ -502,7 +547,7 @@ def s32(x):
     return x - (1 << 32) if x & 0x80000000 else x
 
 
-def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=False, sp=0x801F0000, regs=None, regs_out=None):
+def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=False, sp=0x801F0000, regs=None, regs_out=None, mfc2_hook=None):
     """Run the ORIGINAL MIPS code found in `ram` from `pc` with a0..a3 = args until it
     returns to the sentinel; returns v0. A small R3000 interpreter (integer subset, branch
     delay slots, hi/lo, jal / jalr with the link in ra, so callees run their own original
@@ -609,7 +654,9 @@ def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=Fa
             else: wd = (wd & ((1 << (8 * k)) - 1)) | ((b << (8 * k)) & 0xFFFFFFFF)
             ram.wr(ad & ~3, 4, wd)
         elif op == 0x12:                                               # COP2: transfers and commands go to the GTE model
-            if rs == 0: w = (rt, ram.gx.mfc2(rd))
+            if rs == 0:
+                mv = ram.gx.mfc2(rd)
+                w = (rt, mfc2_hook(pc, rd, mv) if mfc2_hook else mv)
             elif rs == 4: ram.gx.mtc2(rd, b)
             elif rs == 6: ram.gx.ctc2(rd, b)
             elif rs & 0x10: ram.gx.cop2(x & 0x1FFFFFF)
@@ -3900,7 +3947,7 @@ class DecompBatch11(_OriginalVsC, unittest.TestCase):
         if not took:
             self.assertEqual(probe.m == ram.m, True, "declined but wrote %s" % [hex(a) for a in args])
             self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), "declined but changed the GTE")
-            self.assertTrue(hit6021 or gave_up is not None or (pgxp_ok and ram.pgxp),
+            self.assertTrue(hit6021 or gave_up is not None or (pgxp_ok and (ram.pgxp or ram.ws)),
                             "declined where the original runs through: %s" % [hex(a) for a in args])
             return None
         self.assertFalse(ram.pgxp, "took a GTE path while PGXP is on")
@@ -5588,7 +5635,7 @@ class DecompBatch13(_OriginalVsC, unittest.TestCase):
     # ---- the comparison ----
 
     def chk(self, ram, entry, args, name, tag, mode="out", cargs=None, sp=None, regs=None, ignore=(), stack=(), spy=False,
-            pgxp_ok=True, frame_ok=False):
+            pgxp_ok=True, frame_ok=False, out_init=0xDEAD):
         """Original (interpreter, sp / registers given) against the C function `name`.
         mode "out":  name(g, *cargs, &v0) -> 0 declined / 1 v0 set / 2 v0 left as the caller had it
         mode "nov0": name(g, *cargs) -> 0 declined / 1 done, v0 left alone
@@ -5603,7 +5650,7 @@ class DecompBatch13(_OriginalVsC, unittest.TestCase):
         for i, w in enumerate(stack):
             ram.wr(sp + 16 + 4 * i, 4, w)
         fn = self.c(name)
-        out = ctypes.c_uint32(0xDEAD)
+        out = ctypes.c_uint32(out_init)
 
         def invoke(g):
             a = list(cargs)
@@ -5651,7 +5698,7 @@ class DecompBatch13(_OriginalVsC, unittest.TestCase):
                 if frame_ok != 2:                              # 2: stores of the call may have covered the saves before they are read
                     self.assertTrue(differs, "declined, but the original does not read its saved registers: %s" % [hex(a) for a in args])
                 return None
-            self.assertTrue(hit6021 or gave_up is not None or (pgxp_ok and ram.pgxp),
+            self.assertTrue(hit6021 or gave_up is not None or (pgxp_ok and (ram.pgxp or ram.ws)),
                             "declined where the original runs through: %s" % [hex(a) for a in args])
             return None
         self.assertFalse(ram.pgxp and probe.hook_calls, "took a GTE path while PGXP is on")
@@ -8834,6 +8881,1040 @@ class DecompBatch16(_OriginalVsC, unittest.TestCase):
                 print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
         for tag, (declined, taken) in sorted(self.outcomes.items()):
             if tag.startswith("b16_"):
+                print("OUTCOME %s declined %d taken %d" % (tag, declined, taken))
+        if os.environ.get("MMR_CREDITS_OUT"):
+            with open(os.environ["MMR_CREDITS_OUT"], "w") as fh:
+                json.dump(credits, fh)
+
+
+BATCH17_INT = ('mmr_effect_object_release', 'mmr_point_win_banner_start', 'mmr_character_model_build', 'mmr_backdrop_kind_turn_a',
+               'mmr_backdrop_kind_turn_b', 'mmr_block_groups_park', 'mmr_track_load_blocks', 'mmr_polys_transform', 'mmr_circuit_flush')
+BATCH17_U32 = ('mmr_hud_panel_rect', 'mmr_hud_panel_colour', 'mmr_ai_hint_kill', 'mmr_model_data_parse', 'mmr_backdrop_sprite_seek')
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch17(_OriginalVsC, unittest.TestCase):
+    """Batch 17: the point-win banner (and the HUD panel rectangle / colour it reads), the effect object release (and the AI hint kill), the model data
+    parse and the character model build, the backdrop sprite seek and its two turn functions, the floor block parking and the track block loader, and
+    PolysTransform (the polygon transform of the track renderers: eight primitive types, RTPT / NCLIP / AVSZ3 / AVSZ4 / RTPS) with CircuitFlush on
+    top. The same comparison and coverage check as batches 13 to 16 (`chk`: v0, every byte of RAM and all 64 GTE words against the original
+    instructions, callees included, with the dead frame of the original left out), the same checks of the declines (the original traps, breaks or
+    never returns, the PGXP engine is on, or the widescreen cull is engaged: the generated code then reads the SXY words through the runtime's
+    sxy_read helper, which the C does not reproduce), and the GTE model, which gained NCLIP and AVSZ4 this batch (checked against the real gte.cpp)."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    noise_gte = DecompBatch11.noise_gte
+    spy_on_fixmul = DecompBatch7.spy_on_fixmul
+    FIXMUL_SPY = DecompBatch7.FIXMUL_SPY
+    SPY_FLAG = DecompBatch7.SPY_FLAG
+    chk = DecompBatch13.chk
+    unsafe = staticmethod(DecompBatch13.unsafe)
+    ptr = DecompBatch13.ptr
+    rnd = DecompBatch13.rnd
+    parts_world = DecompBatch16.parts_world
+    prim_list = DecompBatch16.prim_list
+    AREA = 0x80140000
+    LIMIT = 120000
+    KEEP = 0xCAFE0001
+    SP = 0x801F0000
+    H16 = DecompBatch11.H16
+    RAM_END = Ram.SIZE
+    outcomes = {}                                       # tag -> [calls the C declined, calls it took]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for name in BATCH17_INT:
+            getattr(cls.core, name).restype = ctypes.c_int
+        for name in BATCH17_U32:
+            getattr(cls.core, name).restype = ctypes.c_uint32
+        src = os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")
+        cls.small = {}
+        for key, defs in (("steps", ["-DMMR_B17_POLYS_STEPS=1200u", "-DMMR_B17_TRACK_STEPS=300u"]), ("log", ["-DMMR_B13_LOG_MAX=300u"]),
+                          ("blocks", ["-DMMR_B17_BLOCKS_MAX=20u"])):
+            lib = os.path.join(cls.tmp, "core_%s.so" % key)
+            subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2"] + defs + ["-o", lib, src])
+            so = ctypes.CDLL(lib)
+            for name in BATCH17_INT:
+                getattr(so, name).restype = ctypes.c_int
+            for name in BATCH17_U32:
+                getattr(so, name).restype = ctypes.c_uint32
+            cls.small[key] = so
+        cls.gtmp = tempfile.mkdtemp()
+        cls.real_gte = build_real_gte(cls.gtmp)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.gtmp, ignore_errors=True)
+        super().tearDownClass()
+
+    def world(self, n=0x400):
+        ram = self.base.copy()
+        self.noise(ram)
+        self.fill(ram, self.AREA, n)
+        return ram
+
+    def sp_choice(self):
+        return self.rng.choice([self.SP, self.SP, 0x801C0000 + 8 * self.rng.randrange(0, 40)])
+
+    def small(self):
+        rng = self.rng
+        return rng.choice([0, 1, 2, 3, 4, 5, 8, 100, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFC, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.getrandbits(8),
+                           rng.randrange(-40, 40) & 0xFFFFFFFF])
+
+    # ---- the HUD panel rectangle and colour, the AI hint kill, the effect object release ----
+
+    def test_hud_panel(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(5000):
+            ram = self.world(0x400)
+            sp = self.sp_choice()
+            racer = A + 0x100 + 4 * rng.randrange(0, 60)
+            mode = rng.choice([1, 1, 0, 2, 3, 7, 5])
+            ram.wr(0x80065A10, 4, (rng.getrandbits(32) & ~0x1C0) | (mode << 6))
+            idx = rng.choice([0, 1, 2, 3, 4, 5, 7, 11, 0xFFFF, rng.randrange(0, 60), rng.randrange(0, 60), rng.getrandbits(16)])
+            ram.wr(racer + 0x336, 2, idx)
+            for i in range(0, 14):
+                ram.wr(0x80065A0C + 48 * i + 0x2C, 4, rng.choice([0, 1, 2, 3, 7, rng.randrange(0, 40), rng.getrandbits(32)]))
+            if rng.random() < 0.3:
+                ram.wr(0x80065A0C + 48 * idx + 0x2C, 4, rng.choice([rng.randrange(0, 60), 0xFFFFFFFF, 0x40000000, rng.getrandbits(32)]))
+            self.fill(ram, 0x800C1168, 0x200)
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),))
+            r = self.chk(ram, 0x8009AE54, (racer,), "mmr_hud_panel_rect", "b17_hud_panel_rect", mode="u32", **kw)
+            self.chk(ram, 0x8009AEBC, (racer,), "mmr_hud_panel_colour", "b17_hud_panel_colour", mode="u32", **kw)
+            seen.add(mode == 1)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b17_hud_panel_rect", 0x8009AE54)
+        self.assert_all_executed("b17_hud_panel_colour", 0x8009AEBC)
+
+    def test_effect_object_release(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(6000):
+            ram = self.world(0x800)
+            sp = self.sp_choice()
+            effect = A + 0x100 + 4 * rng.randrange(0, 40)
+            hint = rng.choice([0, 0, A + 0x600 + 4 * rng.randrange(0, 40), effect + 0x10 - 0x32 + 2 * rng.randrange(-2, 3), effect + 4 * rng.randrange(-20, 8),
+                               effect + 0xC - 0x32 + 2 * rng.randrange(-2, 3)])
+            ram.wr(effect + 0x10, 4, hint)
+            owner = rng.choice([0, 0, A + 0x900 + 4 * rng.randrange(0, 40), effect + 0x10 - 0x2AC + 4 * rng.randrange(-2, 3), effect + 0xC - 0x2AC + 4 * rng.randrange(-2, 3),
+                                effect + 4 * rng.randrange(-8, 8) - 0x2AC])
+            ram.wr(effect + 0xC, 4, owner)
+            ram.wr(owner + 0x2AC, 4, rng.choice([effect, effect, 0, rng.getrandbits(32), effect + 4]))
+            ram.wr(hint + 0x32, 2, rng.choice([0, 1, 0xFFFF, rng.getrandbits(16)]))
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),))
+            r = self.chk(ram, 0x800AB944, (effect,), "mmr_effect_object_release", "b17_effect_object_release", mode="keep", **kw)
+            seen.add((hint != 0, owner != 0))
+            r = self.chk(ram, 0x80033AD8, (hint,), "mmr_ai_hint_kill", "b17_ai_hint_kill", mode="u32", **kw)
+        self.assertEqual(seen, {(False, False), (True, False), (False, True), (True, True)})
+        self.assert_all_executed("b17_effect_object_release", 0x800AB944)
+        self.assert_all_executed("b17_ai_hint_kill", 0x80033AD8)
+
+    # ---- the point-win banner ----
+
+    def test_point_win_banner_start(self):
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(5000):
+            ram = self.world(0x400)
+            sp = self.sp_choice()
+            player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, rng.randrange(0, 8)])
+            racer = A + 0x100 + 4 * rng.randrange(0, 60)
+            ram.wr(0x800682C8 + 4 * player, 4, racer)
+            mode = rng.choice([1, 1, 0, 2])
+            ram.wr(0x80065A10, 4, (rng.getrandbits(32) & ~0x1C0) | (mode << 6))
+            idx = rng.choice([0, 1, 2, 3, 4, 5, 7, 11, rng.randrange(0, 60), rng.randrange(0, 60), rng.getrandbits(16)])
+            ram.wr(racer + 0x336, 2, idx)
+            for i in range(0, 14):
+                ram.wr(0x80065A0C + 48 * i + 0x2C, 4, rng.choice([0, 1, 2, 3, 7, rng.randrange(0, 60), rng.randrange(0, 60), rng.getrandbits(32)]))
+            self.fill(ram, 0x800C1168, 0x200)
+            ram.wr(0x8007924C + 12, 2, rng.choice([0, 1, 0xFFFF, 0xFFFE, 320, 256, 640, 0x8000, 0x7FFF, rng.getrandbits(16), 5, 6]))
+            ram.wr(0x8007924C + 14, 2, rng.choice([0, 1, 0xFFFF, 0xFFFE, 240, 224, 480, 0x8000, 0x7FFF, rng.getrandbits(16), 5, 6]))
+            ram.wr(0x80064C5C, 4, rng.choice([0, 1, 0x1000, 0xFFFFF000, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(-300, 300) & 0xFFFFFFFF]))
+            ram.wr(0x80064C60, 4, rng.choice([0, 0, 1, 0x1000, 0xFFFFF000, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(-300, 300) & 0xFFFFFFFF]))
+            on = rng.random() < 0.5
+            ram.wr(0x80065A0C + 0x394, 4, (rng.getrandbits(32) & ~0x100) | (0x100 if on else 0))
+            ram.wr(0x80065A0C + 0x398, 4, (rng.getrandbits(32) & ~0x100) | (0x100 if on else 0))
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),))
+            r = self.chk(ram, 0x800A0568, (player,), "mmr_point_win_banner_start", "b17_point_win_banner_start", **kw)
+            seen.add((r is None, on))
+        self.assertTrue({(True, False), (False, False), (False, True)} <= seen, seen)
+        self.assert_all_executed("b17_point_win_banner_start", 0x800A0568)
+
+    # ---- the model data parse and the character model build ----
+
+    def test_model_data_parse(self):
+        self.LIMIT = 800000                                          # a count word the stores of the call itself rewrite: up to 65535 turns of 9 instructions
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        for k in range(3000):
+            ram = self.world(0x100)
+            sp = self.sp_choice()
+            data = A + 0x1000 + 4 * rng.randrange(0, 8)
+            self.fill(ram, data, 0x1800)
+            n = rng.choice([0, 0, 1, 2, 3, 5, 9, 127, 128, 129, 200, 0xFFFF, rng.randrange(0, 20), rng.randrange(0, 20)])
+            ram.wr(data + 22, 2, n)
+            for off in (12, 14, 16, 20):
+                ram.wr(data + off, 2, rng.choice([0, 1, 2, 0xFFFF, rng.getrandbits(16), rng.randrange(0, 40)]))
+            ram.wr(data + 4, 4, rng.choice([0x40, 0x80, 0x1000, rng.getrandbits(32), rng.randrange(0, 0x400) * 4]))
+            tbl = rng.choice([0x100, 0x100, 0x200, 0x10, 0x18, 0x20, 0x30, rng.randrange(0, 0x300) * 4])
+            ram.wr(data + 8, 4, tbl)
+            out = rng.choice([A + 0x3000, A + 0x3000 + 4 * rng.randrange(0, 40), A + 0x3000 + 4 * rng.randrange(0, 40), A + 0x3000, data + 4 * rng.randrange(-0x240 // 4, 0x30 // 4),
+                              data + 12 - 0x214 + 2 * rng.randrange(-4, 5), data + 22 - 8 - 4 * rng.randrange(0, 12), data + tbl - 0x214 + 4 * rng.randrange(-4, 6)])
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),))
+            overlap = out < data + 0x1800 and out + 0x230 > data                # the stores of the call can rewrite the words it reads: long walks, kept out of the credit
+            r = self.chk(ram, 0x80024E8C, (data, out), "mmr_model_data_parse", "b17x_model_data_parse" if overlap else "b17_model_data_parse", mode="u32", **kw)
+            seen.add((r == 0, n == 0))
+        self.assertTrue({(True, True), (True, False), (False, False)} <= seen, seen)
+        self.covered["b17_model_data_parse"] = self.covered.get("b17_model_data_parse", set()) | self.covered.get("b17x_model_data_parse", set())
+        self.assert_all_executed("b17_model_data_parse", 0x80024E8C)
+
+    def test_character_model_build(self):
+        self.LIMIT = 250000
+        rng = self.rng
+        A = self.AREA
+        seen = set()
+        bad_targets = (0x8001C054, 0x800A06DC, 0x8001C054)       # addresses of `break` in the EXE / overlay: the original cannot run through
+        for k in range(1500):
+            ram = self.world(0x100)
+            sp = self.sp_choice()
+            index = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, rng.randrange(0, 12), rng.randrange(0, 12), 11, 7])
+            s1 = 0x80076664 + 616 * index
+            chunk = A + 0x1000 + 4 * rng.randrange(0, 4)
+            dst = rng.choice([A + 0x3000, A + 0x3000, A + 0x3000 + 4 * rng.randrange(0, 8), chunk + 0x80 + 4 * rng.randrange(-4, 30), chunk + 0x400 + 4 * rng.randrange(0, 10)])
+            counts = [rng.choice([0, 0, 1, 2, 3, rng.randrange(0, 5)]) for _ in range(3)]
+            extra_n = rng.choice([0, 0, 1, 2, rng.randrange(0, 4)])
+            self.parts_world(ram, chunk, dst, counts, extra_n, rng.random() < 0.6, rng.random() < 0.6, rng.random() < 0.12, rng.random() < 0.3)
+            ram.wr(s1, 4, chunk)
+            ram.wr(chunk + 0x12, 2, rng.choice([0, 1, 2, 0xF, 0x10, 0xFFFF, rng.getrandbits(16)]))
+            ram.wr(chunk + 0x20, 4, rng.choice([0x1000, 0x1800, rng.randrange(0, 0x800) * 4]))
+            for off in (20, 22):
+                ram.wr(chunk + off, 2, rng.choice([0, 1, 2, 3, 5, 127, 128, rng.randrange(0, 6)]))
+            ram.wr(chunk + 4, 4, rng.choice([0x40, 0x100, rng.randrange(0, 0x100) * 4]))
+            ram.wr(chunk + 8, 4, rng.choice([0x40, 0x100, rng.randrange(0, 0x100) * 4]))
+            ram.wr(s1 + 0x23A, 2, rng.choice([0, 1, 5, 9, 10, 15, 0x10, 0xFFFF, rng.getrandbits(16), rng.randrange(0, 12)]))
+            ram.wr(s1 + 0x238, 4, rng.getrandbits(32))
+            if rng.random() < 0.12 and index < 12:
+                ram.wr(0x80063CF4 + 4 * index, 4, rng.choice(bad_targets + (0x8003430C, 0x80034324, 0x8003433C, 0x80034354, 0x8003436C, 0x80034384, 0x8003439C, 0x800343B4, 0x800343D4)))
+            column = rng.choice([0, 1, 5, 0xF, 0x10, 0x13, 0xFF, 0x3F, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(8)])
+            r = self.chk(ram, 0x800341D0, (index, column, dst), "mmr_character_model_build", "b17_character_model_build", cargs=(sp, index, column, dst), sp=sp,
+                         ignore=((sp - 0x300, sp),))
+            seen.add((r is None, index < 12))
+        self.assertTrue({(True, True), (False, True), (False, False)} <= seen, seen)
+        self.assert_all_executed("b17_character_model_build", 0x800341D0, impossible=())
+
+    # ---- the backdrop sprites ----
+
+    def backdrop_world(self, ram, hot):
+        rng = self.rng
+        self.fill(ram, 0x80078890, 0x400)
+        lim = rng.choice([0, 1, 5, 50, 100, rng.randrange(-60, 200)]) & 0xFFFFFFFF
+        step = rng.choice([0, 1, 3, 81, 100, rng.randrange(-20, 100)]) & 0xFFFFFFFF
+        ram.wr(0x800788F0, 4, lim)
+        ram.wr(0x800788F4, 4, step)
+        for i in range(-3, 10):
+            p = 0x80078900 + 60 * i
+            for off in (0, 4, 8, 12, 16, 20):
+                ram.wr(p + off, 4, rng.choice([0, 1, -1, 5, -5, 50, -50, 100, -100, 150, rng.randrange(-300, 300), rng.randrange(-300, 300), rng.getrandbits(32)]) & 0xFFFFFFFF)
+            if hot:
+                ram.wr(p + 0x2A, 2, rng.choice([0, 1, 2, 3, 4, 0xFFFF, 0xFFFE, 0xFFFD, 0xFFFC, 0xFFFB, 0x7FFF, 0x8000, rng.getrandbits(16), rng.randrange(-8, 8) & 0xFFFF]))
+                ram.wr(p + 0x28, 2, rng.choice([0, 1, 2, 3, 150, 0xFFFF, 0x8000, 0x8001, 0x7FFF, rng.getrandbits(16), rng.randrange(0, 5)]))
+                ram.wr(p + 0x24, 2, rng.choice([0, 1, 0xFFFE, 0xFFFF, rng.getrandbits(16)]))
+
+    def test_backdrop_sprite_seek(self):
+        rng = self.rng
+        seen = set()
+        for k in range(8000):
+            ram = self.world(0x40)
+            sp = self.sp_choice()
+            self.backdrop_world(ram, False)
+            idx = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -2, -3, rng.randrange(0, 9), rng.randrange(0, 9)]) & 0xFFFF
+            idx |= rng.choice([0, 0, 0, 0x10000, 0xABCD0000])
+            r = self.chk(ram, 0x8003AF54, (idx,), "mmr_backdrop_sprite_seek", "b17_backdrop_sprite_seek", mode="u32", sp=sp, ignore=((sp - 0x40, sp),))
+            seen.add(r)
+        self.assertGreater(len(seen), 4)
+        self.assert_all_executed("b17_backdrop_sprite_seek", 0x8003AF54)
+
+    def test_backdrop_kind_turn(self):
+        rng = self.rng
+        seen = set()
+        for k in range(5000):
+            ram = self.world(0x40)
+            sp = self.sp_choice()
+            self.backdrop_world(ram, True)
+            idx = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -2, -3, rng.randrange(0, 9), rng.randrange(0, 9)]) & 0xFFFF
+            idx |= rng.choice([0, 0, 0, 0x10000, 0xABCD0000])
+            if rng.random() < 0.04:                                   # Atan2(INT_MIN, 0): the divide breaks
+                p = 0x80078900 + 60 * (idx if idx < 0x8000 else idx - 0x10000)
+                ram.wr(p + 8, 4, 0x80000000)
+                ram.wr(p + 12, 4, 0)
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),))
+            r1 = self.chk(ram, 0x8003B0E8, (idx,), "mmr_backdrop_kind_turn_a", "b17_backdrop_kind_turn_a", **kw)
+            r2 = self.chk(ram, 0x8003B2AC, (idx,), "mmr_backdrop_kind_turn_b", "b17_backdrop_kind_turn_b", **kw)
+            seen.add((r1 is None, r2 is None))
+        self.assertTrue({(True, True), (False, False)} <= seen, seen)
+        self.assert_all_executed("b17_backdrop_kind_turn_a", 0x8003B0E8)
+        self.assert_all_executed("b17_backdrop_kind_turn_b", 0x8003B2AC)
+
+    # ---- the floor blocks ----
+
+    def blocks_world(self, ram, n, cyc=False, order=None):
+        """n floor blocks of 0x100 bytes from AREA + 0x4000 chained through their first word (the list head word 0x80065050), random words +0xC4."""
+        rng = self.rng
+        A = self.AREA + 0x4000
+        addrs = [A + 0x100 * i for i in (order if order is not None else range(n))]
+        for i, a in enumerate(addrs):
+            self.fill(ram, a, 0x100)
+            ram.wr(a, 4, addrs[i + 1] if i + 1 < n else 0)
+            ram.wr(a + 0xC4, 4, rng.choice([0, 0, 1, 1, 2, 5, 0xFFFFFFFF, rng.getrandbits(32)]))
+        if cyc and n:
+            ram.wr(addrs[-1], 4, addrs[rng.randrange(0, n)])
+        ram.wr(0x80065050, 4, addrs[0] if n else 0)
+        ram.wr(0x80065058, 4, rng.choice([0, rng.getrandbits(32), A - 0x100 * rng.randrange(0, 4)]))
+        return addrs
+
+    def test_block_groups_park(self):
+        rng = self.rng
+        seen = set()
+        for k in range(6000):
+            ram = self.world(0x40)
+            sp = self.sp_choice()
+            n = rng.choice([0, 1, 1, 2, 3, 4, 5, 6, rng.randrange(0, 8)])
+            order = list(range(n))
+            rng.shuffle(order)
+            addrs = self.blocks_world(ram, n, order=order)
+            if n and rng.random() < 0.15:                             # the park list head is a block of the list itself
+                ram.wr(0x80065058, 4, rng.choice(addrs))
+            r = self.chk(ram, 0x80027FB4, (), "mmr_block_groups_park", "b17_block_groups_park", cargs=(), sp=sp, ignore=((sp - 0x40, sp),))
+            seen.add((r is None, n > 0))
+        # a list that never ends: the original loops for ever, the C declines (stores put back)
+        for n in (1, 2, 3, 5):
+            ram = self.world(0x40)
+            self.blocks_world(ram, n, cyc=True)
+            for a in range(n):
+                ram.wr(self.AREA + 0x4000 + 0x100 * a + 0xC4, 4, 3)
+            self.assertIsNone(self.chk(ram, 0x80027FB4, (), "mmr_block_groups_park", "b17x_block_groups_park", cargs=(), ignore=((self.SP - 0x40, self.SP),)))
+        self.assertEqual({x[0] for x in seen}, {False})
+        self.assert_all_executed("b17_block_groups_park", 0x80027FB4)
+
+    def test_block_groups_park_limit(self):
+        """The edge of the walk limit: 400 blocks are handled, 401 are declined (the original is cut at the instruction count of the 400 block list
+        plus 5, so it cannot run through the 401st)."""
+        worlds = {}
+        for n in (400, 401):
+            ram = self.world(0x40)
+            for a in self.blocks_world(ram, n):
+                ram.wr(a + 0xC4, 4, 0)
+            worlds[n] = ram
+        cnt = []
+        run_mips(worlds[400].copy(), 0x80027FB4, (), counter=cnt, limit=400000, v0=self.KEEP)
+        old = self.LIMIT
+        self.LIMIT = cnt[0] + 5
+        try:
+            self.assertIsNotNone(self.chk(worlds[400], 0x80027FB4, (), "mmr_block_groups_park", "b17x_block_groups_park", cargs=(), ignore=((self.SP - 0x40, self.SP),)))
+            self.assertIsNone(self.chk(worlds[401], 0x80027FB4, (), "mmr_block_groups_park", "b17x_block_groups_park", cargs=(), ignore=((self.SP - 0x40, self.SP),)))
+        finally:
+            self.LIMIT = old
+
+    def track_world(self, ram, nblocks, hot=True):
+        """nblocks floor blocks from AREA + 0x4000 (0x800 apart), links as offsets, each with a cell table at +0x100, a grid tail, and a parts table."""
+        rng = self.rng
+        B = self.AREA + 0x4000
+        addrs = [B + 0x800 * i for i in range(nblocks + 1)]
+        self.fill(ram, B, 0x800 * (nblocks + 1))
+        for i, a in enumerate(addrs):
+            ram.wr(a, 4, 0x800)                                               # link = offset to the next block
+            rows = rng.choice([0, 1, 2, 3, 2, 1, 0xFFFFFFFF])
+            cols = rng.choice([0, 1, 2, 3, 4, 2, 3, 0xFFFFFFFF])
+            gcols = rng.choice([0, 1, 2, 3, 2])
+            gdepth = rng.choice([0, 1, 2, 3, 2])
+            ram.wr(a + 0x10, 4, rows)
+            ram.wr(a + 0x14, 4, cols)
+            ram.wr(a + 0xC, 4, gcols)
+            ram.wr(a + 8, 4, gdepth)
+            ram.wr(a + 0x18, 4, rng.choice([0x100, 0x100, 0x100, 0x120, 0x200, rng.randrange(0, 0x100) * 4]))
+            ram.wr(a + 0xB8, 4, rng.choice([0, 0x10, rng.getrandbits(32)]))
+            ram.wr(a + 0x9C, 2, rng.choice([0, 1, 0xFFFF, rng.getrandbits(16)]))
+            ram.wr(a + 0x9E, 2, rng.choice([0, 0, 1, 2, 3, 4, rng.randrange(0, 4)]))
+            ram.wr(a + 0xAC, 4, rng.choice([0, 0x400, 0x400, 0x400, 0x500, rng.randrange(0, 0x100) * 4]))
+            tbl = a + ram.rd(a + 0x18, 4)
+            ncell = ((ram.rd(a + 0x14, 4) * ram.rd(a + 0x10, 4)) & 0xFFFFFFFF)
+            for j in range(min(ncell, 24) if ncell < 0x80000000 else 0):
+                ram.wr(tbl + 4 * j, 4, rng.choice([0, 0, 0x40, 0x100, 0x80000000, 0xFFFFFFFF, rng.randrange(0, 64) * 4, rng.getrandbits(32)]))
+            for j in range(0, 40):                                             # the grid tail words: bit 31 restarts the run
+                ram.wr(tbl + 4 * j, 4, rng.choice([0, 0, 0, 0x80000000, 0x80000001, 0xFFFFFFFF, rng.randrange(0, 64) * 4, rng.getrandbits(32), 1]))
+            ptab = a + ram.rd(a + 0xAC, 4)
+            for j in range(4):
+                ram.wr(ptab + 4 * j, 4, rng.choice([0x40, 0x80, 0x100, 0x44, rng.randrange(0, 0x100) * 4]))
+                rec = ptab + ram.rd(ptab + 4 * j, 4)
+                ram.wr(rec + 6, 1, rng.choice([0, 1, 5, 6, 7, 8, 0xFF, 2, rng.getrandbits(8)]))
+                ram.wr(rec + 0x3C, 4, rng.choice([0, 0x10, rng.getrandbits(32)]))
+                ram.wr(rec + 0x40, 4, rng.choice([0, 0x20, rng.getrandbits(32)]))
+            ram.wr(a + 0xC4, 4, rng.choice([0, 1, 2, rng.getrandbits(32)]))
+        ram.wr(0x80065058, 4, rng.choice([0, rng.getrandbits(32)]))
+        return addrs
+
+    def test_character_model_build_log(self):
+        """CharacterModelBuild with the undo log built small (300 stores): ModelLoadParts logs 3 + 4 p stores for p parts with empty primitive lists (the
+        mode word at the frame, the slot's +4 and the extra flag come first); a jump table target that is not one of the cases (the original breaks there) is
+        read after the 13 stores that follow, so with p = 72 (291 logged) the C must decline before it stores more than the log holds: the headroom
+        check; with p = 73 and more ModelLoadParts itself runs out of room."""
+        self.LIMIT = 250000
+        rng = self.rng
+        A = self.AREA
+        self.core, saved = self.small["log"], self.core
+        try:
+            for p in list(range(60, 78)) * 2:
+                ram = self.world(0x100)
+                index = rng.choice([3, 7, 11])
+                s1 = 0x80076664 + 616 * index
+                chunk = A + 0x1000
+                dst = A + 0x6000
+                ram.m[(chunk & 0x1FFFFF):(chunk & 0x1FFFFF) + 0x600] = bytes(0x600)
+                ram.wr(chunk, 4, 0x80)
+                ram.wr(chunk + 12, 2, p)
+                ram.wr(chunk + 0x12, 2, rng.choice([0, 1, 5]))
+                ram.wr(chunk + 0x20, 4, 0x500)
+                for j in range(p):
+                    ram.wr(chunk + 0x80 + 8 * j, 4, 0x400 if j < 0x40 else 0x400)
+                ram.wr(chunk + 0x400, 4, 0xFFFF)                                 # an empty primitive list
+                self.fill(ram, s1 + 0x230, 0x80)                                  # stores that change nothing would not show a missing undo
+                ram.wr(s1, 4, chunk)
+                ram.wr(s1 + 0x23A, 2, rng.randrange(0, 12))
+                ram.wr(0x80063CF4 + 4 * index, 4, 0x8001C054)
+                self.assertIsNone(self.chk(ram, 0x800341D0, (index, 0, dst), "mmr_character_model_build", "b17x_character_model_build", cargs=(self.SP, index, 0, dst),
+                                           sp=self.SP, ignore=((self.SP - 0x300, self.SP),)))
+        finally:
+            self.core = saved
+            del self.core
+
+    def test_track_load_blocks(self):
+        self.LIMIT = 800000
+        rng = self.rng
+        seen = set()
+        skipped = 0
+        for k in range(2500):
+            ram = self.world(0x40)
+            sp = self.sp_choice()
+            nb = rng.choice([1, 1, 2, 3, 4])
+            addrs = self.track_world(ram, nb)
+            count = rng.choice([nb, nb, 1, 2, 0, 0xFFFFFFFF, 0x80000000, nb])
+            ram.wr(0x80065050, 4, rng.getrandbits(32))
+            cnt = []
+            try:
+                run_mips(ram.copy(), 0x8002740C, (addrs[0], count), counter=cnt, limit=150000, trap=True, sp=sp)
+            except AssertionError:
+                cnt = [10 ** 9]
+            if cnt[0] > 140000:                                        # a loop the C's 30000-step limit may cut: the limit cases are tested below
+                skipped += 1
+                continue
+            r = self.chk(ram, 0x8002740C, (addrs[0], count), "mmr_track_load_blocks", "b17_track_load_blocks", cargs=(addrs[0], count), sp=sp,
+                         ignore=((sp - 0x40, sp),))
+            seen.add((r is None, count == 0 or count >= 0x80000000))
+        self.assertLess(skipped, 400)
+        self.assertTrue({(False, False), (False, True)} <= seen, seen)
+        self.assert_all_executed("b17_track_load_blocks", 0x8002740C)
+
+    def test_track_load_blocks_limits(self):
+        """More than 30000 cells in one block: the original runs on (cut at the instruction limit), the C declines with every store put back; a block
+        list whose second pass would take more than 400 blocks (BlockGroupsPark declines): the stores of the loader are put back too."""
+        self.LIMIT = 300000
+        rng = self.rng
+        A = self.AREA
+        ram = self.world(0x40)
+        addrs = self.track_world(ram, 1)
+        a = addrs[0]
+        ram.wr(a + 0x10, 4, 200)
+        ram.wr(a + 0x14, 4, 200)                                       # 40000 cells
+        ram.wr(a + 0x18, 4, 0x100)
+        self.assertIsNone(self.chk(ram, 0x8002740C, (a, 1), "mmr_track_load_blocks", "b17x_track_load_blocks", cargs=(a, 1), ignore=((self.SP - 0x40, self.SP),)))
+        # 401 blocks on the park list: the loader handles the first block, then BlockGroupsPark walks the list of 401
+        self.LIMIT = 40000
+        ram = self.world(0x40)
+        addrs = self.blocks_world(ram, 401)
+        for x in addrs:
+            ram.wr(x + 0xC4, 4, 0)
+            for off in (8, 0xC, 0x10, 0x14, 0x9C, 0x9E, 0xAC, 0xB8):
+                ram.wr(x + off, 4, 0)
+        # the loader makes the link of the first block absolute (+ its address): store the links as offsets
+        for i, x in enumerate(addrs):
+            ram.wr(x, 4, 0x100 if i + 1 < len(addrs) else 0)
+        ram.wr(addrs[0] + 0x18, 4, 0x100)
+        cnt = []
+        run_mips(ram.copy(), 0x8002740C, (addrs[0], 401), counter=cnt, limit=2000000, v0=self.KEEP)
+        self.LIMIT = cnt[0] - 20
+        self.assertIsNone(self.chk(ram, 0x8002740C, (addrs[0], 401), "mmr_track_load_blocks", "b17x_track_load_blocks", cargs=(addrs[0], 401),
+                                   ignore=((self.SP - 0x40, self.SP),)))
+    # ---- PolysTransform / CircuitFlush ----
+
+    POLY_SIZE = {0: 32, 4: 40, 8: 44, 12: 52, 16: 40, 20: 52, 24: 52, 28: 64}       # the byte size of a record of each block type (the loops' strides)
+    OT_BASE = 0x80150000
+    OUT_BASE = 0x80158000
+
+    def polys_reach(self, ram):
+        """Addresses of the instructions of PolysTransform that can run: the walk of `reachable`, with `jr s1` leading to the eight table entries and
+        the `break` of the unknown types left out."""
+        seen, work = set(), [0x8001B6A0] + [ram.rd(0x8001B620 + 4 * k, 4) for k in range(8)]
+        while work:
+            a = work.pop()
+            while a not in seen:
+                x = ram.rd(a, 4)
+                op, fn = x >> 26, x & 63
+                if op == 0 and fn == 0x0D:
+                    break
+                seen.add(a)
+                imm = x & 0xFFFF
+                simm = imm - 0x10000 if imm & 0x8000 else imm
+                if op == 0 and fn == 8:
+                    seen.add(a + 4)
+                    if (x >> 21) & 31 == 31:
+                        break
+                    break
+                if op == 2:
+                    seen.add(a + 4)
+                    work.append(((a + 4) & 0xF0000000) | ((x & 0x3FFFFFF) << 2))
+                    break
+                if op in (1, 4, 5, 6, 7):
+                    seen.add(a + 4)
+                    work.append(a + 4 + 4 * simm)
+                    a += 8
+                    continue
+                a += 4
+        return seen
+
+    def gte_projection(self, ram, dense=False):
+        """A projection that puts most vertices on the screen: identity rotation (4096) with a few perturbed terms, a translation, the screen offsets, H,
+        the depth cue and the average-Z scale factors; every other GTE word stays noise."""
+        rng = self.rng
+        c = ram.gx.c
+        eps = lambda: rng.choice([0, 0, 0, rng.randrange(-200, 200)]) & 0xFFFF
+        c[0] = 0x1000 | (eps() << 16)
+        c[1] = eps() | (eps() << 16)
+        c[2] = 0x1000 | (eps() << 16)
+        c[3] = eps() | (eps() << 16)
+        c[4] = 0x1000
+        c[5] = rng.choice([0, rng.randrange(-500, 500) & 0xFFFFFFFF, rng.getrandbits(32)])
+        c[6] = rng.choice([0, rng.randrange(-500, 500) & 0xFFFFFFFF, rng.getrandbits(32)])
+        c[7] = rng.choice([rng.randrange(0, 3000), rng.randrange(-100, 600) & 0xFFFFFFFF, rng.randrange(0, 40000), rng.getrandbits(32)])
+        c[24] = rng.choice([160 << 16, 0, 160 << 16, rng.getrandbits(32), (rng.randrange(-700, 700) << 16) & 0xFFFFFFFF])
+        c[25] = rng.choice([120 << 16, 0, 120 << 16, rng.getrandbits(32), (rng.randrange(-700, 700) << 16) & 0xFFFFFFFF])
+        c[26] = rng.choice([200, 400, 1000, 500, rng.randrange(1, 3000), rng.getrandbits(16)])
+        c[27] = rng.choice([0, 0xFFFFFF00 & 0xFFFFFFFF, rng.getrandbits(32), -rng.randrange(0, 600) & 0xFFFFFFFF])
+        c[28] = rng.choice([0, 0x01400000, rng.getrandbits(32)])
+        c[29] = rng.choice([0x155, 0x155, 0x100, 0x200, 0x400, rng.getrandbits(16), 0xFFFF8000 & 0xFFFFFFFF, 0x7FFF])
+        c[30] = rng.choice([0x100, 0x100, 0x80, 0x200, rng.getrandbits(16), 0x8000, 0x7FFF])
+
+    def vertex_words(self, kind):
+        """Two words of a record: SXY-like (a pair of s16) and a Z word (low half a depth, the high half whatever)."""
+        rng = self.rng
+        wide = rng.random() < 0.2
+        span = 1400 if wide else 260
+        x = rng.choice([rng.randrange(-span, span), rng.randrange(-span, span), rng.randrange(-40, 40)]) & 0xFFFF
+        y = rng.choice([rng.randrange(-span, span), rng.randrange(-span, span), rng.randrange(-40, 40)]) & 0xFFFF
+        z = rng.choice([rng.randrange(150, 3000), rng.randrange(150, 3000), rng.randrange(0, 40), rng.randrange(0, 12000), 0x8000, 0xFFFF, rng.getrandbits(16)])
+        return x | (y << 16), z | (rng.getrandbits(16) << 16)
+
+    def polys_lists(self, ram, nlists, types=None, count_max=6, zero_count=0.08, bad_type=None, base=None):
+        """The primitive lists: the pointer table 0x800750D4 and `nlists` lists of blocks (type from `types`, a count, that many records of the
+        type's size whose words 0..7 are two vertices' worth of (xy, z) pairs and the rest random), each ended by the type 0xFFFF.
+        Returns the list of (type, count)."""
+        rng = self.rng
+        A = self.AREA + 0x2000 if base is None else base
+        types = types if types is not None else list(self.POLY_SIZE)
+        ram.wr(0x80075070, 4, nlists)
+        p = A
+        out = []
+        for li in range(nlists):
+            ram.wr(0x800750D4 + 4 * li, 4, p)
+            for b in range(rng.choice([0, 1, 1, 2, 3, 4])):
+                typ = rng.choice(types)
+                count = rng.randrange(1, count_max + 1)
+                if rng.random() < zero_count:
+                    count = 0
+                ram.wr(p, 4, (count << 16) | typ)
+                p += 4
+                size = self.POLY_SIZE.get(typ, 32)
+                for r in range(max(count, 1)):
+                    self.fill(ram, p, size)
+                    for v in range(4):
+                        xy, z = self.vertex_words(typ)
+                        ram.wr(p + 8 * v, 4, xy)
+                        ram.wr(p + 8 * v + 4, 4, z)
+                    for off in range(32, size, 4):                         # the words of the rest: flag words with bit 25 (the second-sided flag) either way
+                        if rng.random() < 0.35:
+                            ram.wr(p + off, 4, rng.choice([0, 0x02000000, 0xFF000000, 0x02FFFFFF, rng.getrandbits(32), 0x01000000]) | (0 if rng.random() < 0.5 else 0x02000000))
+                    if rng.random() < 0.5:                                  # the bias word +0x14: bits 16.. (the depth shift)
+                        ram.wr(p + 0x14, 4, (ram.rd(p + 0x14, 4) & 0xFFFF) | (rng.choice([0, 0x10000, 0x7F0000, 0x1F000000, rng.getrandbits(16) << 16]) & 0xFFFFFFFF))
+                    p += size
+                    out.append((typ, count))
+            ram.wr(p, 4, (rng.choice([0, 0, 1, 3, 0xFFFF]) << 16) | 0xFFFF)
+            p += 4
+            if rng.random() < 0.3:
+                p += 4 * rng.randrange(0, 4)
+        return out
+
+    def polys_world(self, ram, nlists=None, count0=None, types=None, **kw):
+        rng = self.rng
+        self.noise(ram)
+        self.gte_projection(ram)
+        for off in range(0, 0x2000, 4):
+            ram.wr(self.OT_BASE + off, 4, rng.choice([0, 0, rng.getrandbits(32), 0x00FFFFFF, 0xFF000000 | (self.OUT_BASE & 0xFFFFFF)]))
+        ram.wr(0x8007924C, 4, self.OT_BASE)
+        self.fill(ram, self.OUT_BASE, 0x400)
+        ram.wr(0x80068AFC, 4, self.OUT_BASE + 4 * rng.randrange(0, 4))
+        ram.wr(0x80068B00, 4, rng.choice([0, 0, 5, 100, 2900, 2990, 2995, 2999, 3000]) if count0 is None else count0)
+        self.fill(ram, self.AREA, 0x2000)
+        return self.polys_lists(ram, rng.choice([0, 1, 1, 2, 3]) if nlists is None else nlists, types=types, **kw)
+
+    def pchk(self, ram, tag="b17_polys_transform", sp=None):
+        """The comparison of PolysTransform against the original: the dead register frame left out, the caller's registers random for the original,
+        v0 entering as the marker."""
+        sp = self.sp_choice() if sp is None else sp
+        return self.chk(ram, 0x8001B6A0, (), "mmr_polys_transform", tag, cargs=(), sp=sp, ignore=((sp - 0x40, sp),), regs=self.polys_regs(), out_init=self.KEEP)
+
+    def polys_regs(self):
+        """Random caller registers for the original: nothing it reads before it writes may depend on them."""
+        rng = self.rng
+        return {r: rng.getrandbits(32) for r in (1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 30)}
+
+    def test_polys_transform(self):
+        """All eight record kinds, culled and visible, with the flags that change the packet; the other GTE words noise; the caller's registers random
+        for the original (it must not read any)."""
+        self.LIMIT = 300000
+        rng = self.rng
+        ctr = {}
+        for k in range(1800):
+            ram = self.base.copy()
+            sp = self.sp_choice()
+            kinds = self.polys_world(ram)
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),), regs=self.polys_regs(), out_init=self.KEEP)
+            r = self.chk(ram, 0x8001B6A0, (), "mmr_polys_transform", "b17_polys_transform", cargs=(), **kw)
+            ctr[r is None] = ctr.get(r is None, 0) + 1
+            for t, c in set(kinds):
+                ctr[t] = ctr.get(t, 0) + 1
+        for t in self.POLY_SIZE:
+            self.assertGreater(ctr.get(t, 0), 50, t)
+        self.assertEqual(ctr.get(True, 0), 0)                          # no decline on these inputs
+        reach = self.polys_reach(self.base)
+        missing = reach - self.covered.get("b17_polys_transform", set())
+        self.assertEqual(sorted("%08X" % a for a in missing), [])
+
+    def test_polys_transform_single_kinds(self):
+        """One record kind per list, long runs (the software-pipelined loops: the next record's words are loaded before the loop test and the next block
+        header is read through a0) and the walk limit of 3000 records."""
+        self.LIMIT = 600000
+        rng = self.rng
+        for k in range(1200):
+            ram = self.base.copy()
+            sp = self.sp_choice()
+            typ = rng.choice(list(self.POLY_SIZE))
+            self.polys_world(ram, nlists=1, types=[typ], count_max=rng.choice([2, 8, 40]))
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),), regs=self.polys_regs(), out_init=self.KEEP)
+            self.chk(ram, 0x8001B6A0, (), "mmr_polys_transform", "b17_polys_transform", cargs=(), **kw)
+        for count0 in (2999, 2990, 2985, 2970, 0):
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=2, count0=count0, count_max=12)
+            self.pchk(ram, "b17_polys_transform")
+
+    def test_polys_transform_overlap(self):
+        """Packets, ordering table slots and primitive lists that overlap: the output pointer inside the list being read, the ordering table inside the
+        list, the output pointer one record behind the read pointer; each store of the call is visible to the loads that follow."""
+        self.LIMIT = 300000
+        rng = self.rng
+        for k in range(1500):
+            ram = self.base.copy()
+            sp = self.sp_choice()
+            kinds = self.polys_world(ram, nlists=rng.choice([1, 2]), count_max=5)
+            lst = ram.rd(0x800750D4, 4)
+            mode = rng.choice(["out_in_list", "out_before_list", "ot_in_list", "ot_in_out", "list_in_ot", "gte_words"])
+            if mode == "out_in_list":
+                ram.wr(0x80068AFC, 4, lst + 4 * rng.randrange(0, 60))
+            elif mode == "out_before_list":
+                ram.wr(0x80068AFC, 4, lst - 4 * rng.randrange(1, 30))
+            elif mode == "ot_in_list":
+                ram.wr(0x8007924C, 4, lst + 4 * rng.randrange(-0x400, 0x20))
+            elif mode == "ot_in_out":
+                ram.wr(0x8007924C, 4, ram.rd(0x80068AFC, 4) + 4 * rng.randrange(-0x400, 0x40))
+            elif mode == "list_in_ot":
+                for li in range(ram.rd(0x80075070, 4)):
+                    ram.wr(0x800750D4 + 4 * li, 4, self.OT_BASE + 0x100 + 4 * rng.randrange(0, 0x400))
+            else:
+                ram.wr(0x80075070, 4, rng.choice([1, 2]))
+                ram.wr(0x800750D4, 4, 0x80068AFC - 4 * rng.randrange(0, 4))      # the list pointer table over the output pointer words
+            ptr = ram.rd(0x80068AFC, 4)
+            if self.unsafe(ptr, 0x8000) or self.unsafe(ram.rd(0x8007924C, 4), 0x2000):
+                continue
+            kw = dict(sp=sp, ignore=((sp - 0x40, sp),), regs=self.polys_regs(), out_init=self.KEEP)
+            try:
+                self.chk(ram, 0x8001B6A0, (), "mmr_polys_transform", "b17_polys_transform", cargs=(), **kw)
+            except AssertionError as e:
+                if "took a case the original cannot run" in str(e):         # the overlap made the original run on for ever or trap: not what this test is about
+                    continue
+                raise
+
+    def test_polys_transform_declines(self):
+        """The declines: PGXP on, the widescreen cull engaged (both only when a block is handled: an empty list issues no GTE work), an unknown
+        block type (the original breaks), an add that would overflow; each leaves memory and the GTE words as they were."""
+        self.LIMIT = 300000
+        rng = self.rng
+        # PGXP on / widescreen cull: declined with a block, taken without one
+        for flag in ("pgxp", "ws"):
+            for k in range(300):
+                ram = self.base.copy()
+                self.polys_world(ram, nlists=rng.choice([0, 1, 1, 2]), count_max=4)
+                setattr(ram, flag, True)
+                kw = dict(regs=self.polys_regs(), out_init=self.KEEP)
+                sp = self.sp_choice()
+                kw = dict(sp=sp, ignore=((sp - 0x40, sp),), regs=self.polys_regs(), out_init=self.KEEP)
+                r = self.chk(ram, 0x8001B6A0, (), "mmr_polys_transform", "b17_polys_transform", cargs=(), **kw)
+                handled = False
+                for li in range(ram.rd(0x80075070, 4)):
+                    hdr = ram.rd(ram.rd(0x800750D4 + 4 * li, 4), 4)
+                    if hdr & 0xFFFF == 0xFFFF:
+                        continue
+                    handled = ram.rd(0x80068B00, 4) + (hdr >> 16) < 3000       # the first block of the first non-empty list: handled unless the limit of 3000 ends the walk
+                    break
+                if handled:
+                    self.assertIsNone(r, flag)                              # a block is handled: the C declines
+                else:
+                    self.assertIsNotNone(r, flag)
+        # an unknown type, after good blocks and as the first block
+        for typ in (32, 36, 40, 44, 48, 52, 56, 60, 64, 68):
+            for first in (False, True):
+                ram = self.base.copy()
+                kinds = self.polys_world(ram, nlists=1, count_max=3, count0=0)
+                lst = ram.rd(0x800750D4, 4)
+                if first or not kinds:
+                    ram.wr(lst, 4, (2 << 16) | typ)
+                else:
+                    p = lst
+                    n = 0
+                    while ram.rd(p, 4) & 0xFFFF != 0xFFFF:
+                        c = ram.rd(p, 4) >> 16
+                        t = ram.rd(p, 4) & 0xFFFF
+                        p += 4 + max(c, 1) * self.POLY_SIZE[t]
+                    ram.wr(p, 4, (2 << 16) | typ)
+                self.assertIsNone(self.pchk(ram, "b17x_polys_transform"))
+        # an add that overflows: the count of records so far plus the block count; the list pointer; the ordering table pointer
+        for k in range(200):
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=4, count0=0x7FFFFFFF)
+            self.pchk(ram, "b17x_polys_transform")
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=4, count0=0)
+            ram.wr(0x8007924C, 4, rng.choice([0x7FFFF000, 0x7FFFFFF0, 0x7FFFE000]))
+            self.pchk(ram, "b17x_polys_transform")
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=4, count0=0)
+            ram.wr(0x80068AFC, 4, rng.choice([0x7FFFFFF0, 0x7FFFFFE0, 0x7FFFFFC0]))
+            ram.wr(0x80075070, 4, 1)
+            self.pchk(ram, "b17x_polys_transform")
+        for ptr in (0x7FFFFFFC, 0x7FFFFFFC):                            # the list pointer + 4 overflows (the add in the jump's delay slot)
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=3, count0=0)
+            ram.wr(0x800750D4, 4, ptr)
+            ram.wr(0x801FFFFC, 4, (2 << 16) | 0)
+            ram.wr(0x80075070, 4, 1)
+            self.pchk(ram, "b17x_polys_transform")
+
+    def test_polys_transform_odd_type(self):
+        """A block type that is not a multiple of 4: the original's `lw` of the jump table takes an address error (the interpreter does not model it),
+        so only the C side is checked: it declines and leaves memory and the GTE as they were."""
+        rng = self.rng
+        for typ in (1, 2, 3, 5, 6, 7, 9, 10, 13, 22, 27, 29, 30, 31, 0x7FFF, 0xFFFE, 0xFFFD):
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=3, count0=0)
+            lst = ram.rd(0x800750D4, 4)
+            ram.wr(lst, 4, (2 << 16) | typ)
+            probe = ram.copy()
+            out = ctypes.c_uint32(self.KEEP)
+            r = self.c("mmr_polys_transform")(ctypes.byref(probe.guest()), ctypes.byref(out))
+            self.assertEqual(r, 0, typ)
+            self.assertEqual(probe.m == ram.m, True, typ)
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), typ)
+
+    def edge_of_limit(self, key, build, entry_args=(), name="mmr_polys_transform", tag="b17x_polys_transform", lo=1, hi=2000, cargs=(), chk_kw=None):
+        """The largest size N for which the C (built with the small limit `key`) still takes the call is found by bisection; the original is then given an
+        instruction limit between its run for N and its run for N + 1, so the C declines exactly where the original is cut. Returns N."""
+        small = self.small[key]
+        self.core, saved = small, self.core
+        try:
+            def taken(n):
+                ram = build(n)
+                probe = ram.copy()
+                out = ctypes.c_uint32(self.KEEP)
+                r = getattr(small, name)(ctypes.byref(probe.guest()), *cargs, ctypes.byref(out))
+                return r != 0
+            self.assertTrue(taken(lo))
+            self.assertFalse(taken(hi))
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if taken(mid):
+                    lo = mid
+                else:
+                    hi = mid
+            cnt = []
+            run_mips(build(lo).copy(), 0x8001B6A0 if name == "mmr_polys_transform" else 0x80028C48, (), counter=cnt, limit=3000000, trap=True, v0=self.KEEP)
+            old = self.LIMIT
+            self.LIMIT = cnt[0] + 1
+            try:
+                kw = dict(chk_kw or {})
+                self.assertIsNotNone(self.chk(build(lo), 0x8001B6A0, (), name, tag, cargs=cargs, out_init=self.KEEP, **kw))
+                self.assertIsNone(self.chk(build(lo + 1), 0x8001B6A0, (), name, tag, cargs=cargs, out_init=self.KEEP, **kw))
+            finally:
+                self.LIMIT = old
+            return lo
+        finally:
+            self.core = saved
+            del self.core
+
+    def test_polys_transform_walk_limits(self):
+        """The walk limit (turns of the loops and block headers) and the undo log: the C is built with small limits (1200 turns, 300 stores); the size of a
+        list of culled records at which it gives up is found by bisection and the original is cut between that size and the next, so both sides agree
+        at the edge: below it the C does the call (memory, GTE and v0 as the original), above it the C leaves everything as it was."""
+        rng = self.rng
+        def culled(typ, n, zero):
+            def build(count):
+                ram = self.base.copy()
+                self.polys_world(ram, nlists=1, count0=0)
+                lst = self.AREA + 0x2000
+                ram.wr(0x800750D4, 4, lst)
+                ram.wr(0x80075070, 4, 1)
+                size = self.POLY_SIZE[typ]
+                ram.wr(lst, 4, (count << 16) | typ)
+                self.fill(ram, lst + 4, count * size)
+                if zero:
+                    ram.m[(lst + 4) & 0x1FFFFF:(lst + 4 + count * size) & 0x1FFFFF] = bytes(count * size)
+                ram.wr(lst + 4 + count * size, 4, 0xFFFF)
+                return ram
+            return build
+        # turns: records of kind 0 with zero vertices (no packet, no store)
+        n = self.edge_of_limit("steps", culled(0, 0, True), hi=2500, chk_kw=dict(sp=self.SP, ignore=((self.SP - 0x40, self.SP),)))
+        self.assertEqual(n, 1200 - 3)                                  # one turn per record, one for the list and one for each header read (the block's and its terminator's)
+        # the undo log: records of kind 4 whose vertices are all zero: the culled branch still stores one SXY word in its delay slot
+        n = self.edge_of_limit("log", culled(4, 0, True), hi=2500, chk_kw=dict(sp=self.SP, ignore=((self.SP - 0x40, self.SP),)))
+        self.assertGreater(n, 100)
+        # a record kind that passes: packets with many stores (the log runs out sooner)
+        def visible(count):
+            ram = culled(0, count, False)(count)
+            lst = self.AREA + 0x2000
+            for r in range(count):
+                p = lst + 4 + 32 * r
+                ram.wr(p, 4, 0x00000000)
+                ram.wr(p + 4, 4, 1000)
+                ram.wr(p + 8, 4, 0x00500050)
+                ram.wr(p + 12, 4, 1000)
+                ram.wr(p + 16, 4, 0x00500000)
+                ram.wr(p + 20, 4, 1000)
+            c = ram.gx.c
+            c[0], c[1], c[2], c[3], c[4] = 0x1000, 0, 0x1000, 0, 0x1000
+            c[5] = c[6] = c[7] = 0
+            c[24], c[25], c[26], c[27], c[28], c[29] = 160 << 16, 120 << 16, 500, 0, 0, 0x155
+            for k in range(0, 0x2000, 4):
+                ram.wr(self.OT_BASE + k, 4, 0)
+            ram.wr(0x80068AFC, 4, self.OUT_BASE)
+            return ram
+        n = self.edge_of_limit("log", visible, hi=2500, chk_kw=dict(sp=self.SP, ignore=((self.SP - 0x40, self.SP),)))
+        self.assertGreater(n, 20)
+
+    def test_polys_transform_widescreen_reads(self):
+        """Why the cull engagement has to decline: the generated code reads the SXY words at the sites of game.toml through the runtime's sxy_read
+        helper while the cull is engaged. The helper, written here from its specification (identity at margin 0; an X in [-m, 0) reads as 0, an X in
+        [w, w + m) as w - 1, the Y half untouched; w = clip_edge_width = 512), is applied to the original's mfc2 of SXY0..2 at the sites; with the
+        margin 0 nothing changes, with a margin the walk differs on some inputs (so a C that ignored the cull would not match the generated code),
+        and the sites are exactly the mfc2 of SXY0..2 of the function (every one of them listed in game.toml)."""
+        import re
+        with open(os.path.join(REPO, "game.toml")) as fh:
+            toml = fh.read()
+        body = toml[toml.index("sxy_read_sites"):]
+        sites = {int(x, 16) for x in re.findall(r'"(0x[0-9A-Fa-f]+)"', body[:body.index("]")])}
+        # every mfc2 $12..$14 (SXY0..2) of the function is a listed site, and no other listed site lies inside it
+        reach = self.polys_reach(self.base)
+        mfc = set()
+        for a in reach:
+            x = self.base.rd(a, 4)
+            if x >> 26 == 0x12 and (x >> 21) & 31 == 0 and 12 <= (x >> 11) & 31 <= 14:
+                mfc.add(a)
+        inside = {s for s in sites if 0x8001B6A0 <= s < 0x8001C330}
+        self.assertEqual(mfc, inside)
+        self.assertGreater(len(mfc), 25)
+
+        def helper(margin):
+            def hook(pc, rd, v):
+                if margin <= 0 or pc not in sites or not 12 <= rd <= 15:
+                    return v
+                x = _h16(v & 0xFFFF)
+                if -margin <= x < 0:
+                    x = 0
+                elif 512 <= x < 512 + margin:
+                    x = 511
+                else:
+                    return v
+                return (v & 0xFFFF0000) | (x & 0xFFFF)
+            return hook
+        rng = self.rng
+        differs = 0
+        for k in range(300):
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=6)
+            ram.gx.c[24] = rng.choice([160 << 16, 0, 400 << 16, (-100 & 0xFFFF) << 16])
+            a = ram.copy()
+            b = ram.copy()
+            c0 = ram.copy()
+            run_mips(a, 0x8001B6A0, (), limit=300000, trap=True, v0=self.KEEP)
+            run_mips(c0, 0x8001B6A0, (), limit=300000, trap=True, v0=self.KEEP, mfc2_hook=helper(0))
+            self.assertEqual((a.m, a.gx.d, a.gx.c), (c0.m, c0.gx.d, c0.gx.c))        # margin 0: the identity
+            run_mips(b, 0x8001B6A0, (), limit=300000, trap=True, v0=self.KEEP, mfc2_hook=helper(85))
+            if b.m != a.m:
+                differs += 1
+        self.assertGreater(differs, 3)
+        # a triangle that faces the screen with all three vertices in the revealed band right of the 4:3 edge (X 550 .. 570): the generated code with
+        # the cull engaged does not reject it (the helper reads 511 where the mask test sees bit 9), the original without the helper does
+        for k in range(60):
+            ram = self.base.copy()
+            self.polys_world(ram, nlists=1, count_max=1, count0=0, types=[0])
+            lst = ram.rd(0x800750D4, 4)
+            ram.wr(lst, 4, (1 << 16) | 0)
+            jx, jy = rng.randrange(-3, 4), rng.randrange(-3, 4)
+            for v, (x, y) in enumerate(((0, 0), (20, 20), (0, 20))):
+                ram.wr(lst + 4 + 8 * v, 4, ((x + jx) & 0xFFFF) | (((y + jy) & 0xFFFF) << 16))
+                ram.wr(lst + 4 + 8 * v + 4, 4, 1000)
+            ram.wr(lst + 4 + 0x14, 4, 1000)
+            ram.wr(lst + 4 + 32, 4, 0xFFFF)
+            c = ram.gx.c
+            c[0], c[1], c[2], c[3], c[4] = 0x1000, 0, 0x1000, 0, 0x1000
+            c[5] = c[6] = c[7] = 0
+            c[24], c[25], c[26], c[27], c[28], c[29] = 550 << 16, 120 << 16, 1000, 0, 0, 0x155
+            a, b = ram.copy(), ram.copy()
+            run_mips(a, 0x8001B6A0, (), limit=300000, trap=True, v0=self.KEEP)
+            run_mips(b, 0x8001B6A0, (), limit=300000, trap=True, v0=self.KEEP, mfc2_hook=helper(85))
+            self.assertNotEqual(a.m, b.m)
+
+    def test_circuit_flush(self):
+        """CameraMatrixSet(0) then PolysTransform: v0 is PolysTransform's, which starts from CameraMatrixSet's; the declines undo the camera matrix."""
+        self.LIMIT = 300000
+        rng = self.rng
+        seen = set()
+        for k in range(900):
+            ram = self.base.copy()
+            sp = self.sp_choice()
+            self.polys_world(ram, nlists=rng.choice([0, 1, 1, 2]), count_max=5)
+            if rng.random() < 0.5:                                      # the camera matrix and its scale vector
+                for off in range(0, 20, 4):
+                    ram.wr(0x800702A0 + off, 4, rng.choice([0x1000, 0, rng.getrandbits(32), 0x10000000]))
+                for off in range(0, 12, 4):
+                    ram.wr(0x80064C5C + off, 4, rng.choice([0x1000, 0x800, 0x2000, rng.getrandbits(16), 0x1000]))
+            if rng.random() < 0.15:
+                ram.pgxp = True
+            elif rng.random() < 0.1:
+                ram.ws = True
+            elif rng.random() < 0.2 and ram.rd(0x80075070, 4) > 0:             # a block of an unknown type after the good ones: a decline after PolysTransform has started
+                p = ram.rd(0x800750D4, 4)
+                while ram.rd(p, 4) & 0xFFFF != 0xFFFF:
+                    p += 4 + max(ram.rd(p, 4) >> 16, 1) * self.POLY_SIZE[ram.rd(p, 4) & 0xFFFF]
+                ram.wr(p, 4, (2 << 16) | rng.choice([32, 36, 60]))
+                ram.wr(0x80068B00, 4, 0)
+            kw = dict(sp=sp, ignore=((sp - 0x80, sp),), regs=self.polys_regs(), out_init=self.KEEP, spy=True)
+            r = self.chk(ram, 0x80028C48, (), "mmr_circuit_flush", "b17_circuit_flush", cargs=(sp,), **kw)
+            seen.add((r is None, ram.pgxp, ram.ws))
+        self.assertTrue({(False, False, False), (True, True, False), (True, False, True)} <= seen, seen)
+        self.assert_all_executed("b17_circuit_flush", 0x80028C48)
+
+    # ---- the GTE model ----
+
+    def test_gte_model_runtime_batch17(self):
+        """The model against the REAL gte.cpp for what batch 17 issues that earlier batches did not: NCLIP and AVSZ4 (and AVSZ3 / RTPS / RTPT again in
+        the order PolysTransform issues them), mfc2 of MAC0 / OTZ / SXY0..2 and swc2 of SXY0..2. All 64 words and the values read, on states with edge
+        values; the flag bits NCLIP and AVSZ4 can raise (15, 16, 18 and 31) are raised by some case."""
+        lib = self.real_gte
+        if lib is None:
+            self.skipTest("no C++ compiler, or gte.cpp did not build")
+        rng = self.rng
+        bad = []
+        flags = 0
+        for n in range(30000):
+            g = Gte()
+            self.noise_gte(g)
+            if n % 3 == 0:                                                # small values: no overflow
+                for k in range(3):
+                    g.d[12 + k] = (rng.randrange(-600, 600) & 0xFFFF) | ((rng.randrange(-600, 600) & 0xFFFF) << 16)
+                for k in range(4):
+                    g.d[16 + k] = rng.randrange(0, 0x4000)
+                g.c[29] = rng.randrange(0, 0x600)
+                g.c[30] = rng.randrange(0, 0x300)
+            ops = [('cop2', 0x1400006), ('mfc2d', 24), ('swc2', 12), ('swc2', 13), ('swc2', 14), ('mfc2d', 12), ('mfc2d', 13), ('mfc2d', 14)]
+            ops += [('cop2', rng.choice([0x158002D, 0x168002E, 0x168002E, 0x158002D])), ('mfc2h', 7), ('mfc2d', 24), ('cop2', 0x1400006), ('mfc2d', 24)]
+            ops += [('cop2', 0x168002E), ('mfc2h', 7), ('mfc2d', 24)]
+            want = run_real_gte(lib, g, ops)
+            have = model_run(g.copy(), ops)
+            if (want[0], want[1], want[2]) != (have[0], have[1], have[2]):
+                bad.append(n)
+            else:
+                flags |= want[1][31]
+        self.assertEqual(bad[:5], [])
+        for bit in (15, 16, 18, 31):
+            self.assertTrue(flags >> bit & 1, "no case raised flag bit %d" % bit)
+
+    def test_gte_model_nclip_avsz4_formula(self):
+        """NCLIP and AVSZ4 of the model against their closed forms: NCLIP is the signed area of the SXY triangle (twice, the sign of a winding), AVSZ4 is
+        ZSF4 * (SZ0 + SZ1 + SZ2 + SZ3) with OTZ its 12-bit shift clamped, FLAG bits 16 / 15 for the MAC0 overflow."""
+        g = Gte()
+        pts = [(0, 0), (100, 0), (0, 100)]
+        for k, (x, y) in enumerate(pts):
+            g.d[12 + k] = (x & 0xFFFF) | ((y & 0xFFFF) << 16)
+        g.cop2(0x1400006)
+        self.assertEqual(g.d[24], 10000)                                # (100, 0) (0, 100): + 100 * 100
+        g.d[13], g.d[14] = g.d[14], g.d[13]
+        g.cop2(0x1400006)
+        self.assertEqual(g.d[24], (-10000) & 0xFFFFFFFF)
+        g = Gte()
+        g.d[12] = g.d[13] = g.d[14] = 0
+        g.cop2(0x1400006)
+        self.assertEqual((g.d[24], g.c[31]), (0, 0))
+        g = Gte()
+        g.d[12] = 0x7FFF | (0x7FFF << 16)
+        g.d[13] = 0x8000 | (0x8000 << 16)
+        g.d[14] = 0x7FFF | (0x8000 << 16)
+        g.cop2(0x1400006)
+        sx, sy = (0x7FFF, -0x8000, 0x7FFF), (0x7FFF, -0x8000, -0x8000)
+        want = sx[0] * (sy[1] - sy[2]) + sx[1] * (sy[2] - sy[0]) + sx[2] * (sy[0] - sy[1])
+        self.assertEqual(g.d[24], want & 0xFFFFFFFF)
+        self.assertEqual(g.c[31], (1 << 16 | 1 << 31) if want > 0x7FFFFFFF else (1 << 15 | 1 << 31) if want < -0x80000000 else 0)
+        g = Gte()
+        g.c[30] = 0x155
+        g.d[16], g.d[17], g.d[18], g.d[19] = 1000, 2000, 3000, 4000
+        g.cop2(0x168002E)
+        self.assertEqual((g.d[24], g.d[7], g.c[31]), (0x155 * 10000, (0x155 * 10000) >> 12, 0))
+        g.c[30] = 0x7FFF
+        g.d[16], g.d[17], g.d[18], g.d[19] = 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF
+        g.cop2(0x168002E)
+        self.assertEqual(g.d[24], (0x7FFF * 0x3FFFC) & 0xFFFFFFFF)
+        self.assertEqual(g.c[31], 1 << 16 | 1 << 18 | 1 << 31)
+        self.assertEqual(g.d[7], 0xFFFF)
+
+    def test_zz_credits(self):
+        """Mean instruction count of each original over the cases above (the `credit` of the table; the walk-limit edge cases have their own tags
+        `b17x_` and are left out): printed, and sane."""
+        import json
+        credits = {}
+        for tag, counts in sorted(self.icounts.items()):
+            if tag.startswith("b17_"):
+                mean = sum(counts) / len(counts)
+                self.assertGreater(mean, 0)
+                credits[tag[4:]] = round(mean)
+                print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
+        for tag, (declined, taken) in sorted(self.outcomes.items()):
+            if tag.startswith("b17_"):
                 print("OUTCOME %s declined %d taken %d" % (tag, declined, taken))
         if os.environ.get("MMR_CREDITS_OUT"):
             with open(os.environ["MMR_CREDITS_OUT"], "w") as fh:

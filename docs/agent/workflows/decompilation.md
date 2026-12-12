@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 298. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 312. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 170 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 184 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -258,6 +258,12 @@ memory-only functions.
 | 0x80020798 / 0x80020888 / 0x8002054C | `LightMatrixMul`, `LightMatrixMulKeep`, `LightRowsSet` (**declines** a zero-length row); PGXP on declines | C; `test_light_matrix_mul`, `test_light_rows_set`, `test_gte_model_runtime_batch16`, `test_gte_model_sqr_formula` |
 | 0x800240A0 / 0x80026340 | `InstanceAttachMatrix`, `InstanceMatrixBuild` (**decline** FixMul 6021, a zero length) | C; `test_instance_attach_matrix`, `test_instance_matrix_build` |
 | 0x8001A3D0 / 0x8001A3FC / 0x8001A3A8 / 0x8001A428 / 0x800298E0 | `GteSetLightMatrix`, `GteSetColorMatrix`, `GteLightsDefault`, `GteRestoreBackColor`, `BackColorSetIndexed` | C; `test_gte_setters`, `test_gte_hook_classification_batch16` |
+| 0x8001B6A0 / 0x80028C48 | `PolysTransform` (mechanical lift of the 803 reachable instructions), `CircuitFlush`; **decline** while the widescreen cull is engaged, PGXP on, an add / sub overflow, a block type above 28, 400 000 turns, a full store log | C; `test_polys_transform`, `test_polys_transform_single_kinds`, `test_polys_transform_overlap`, `test_polys_transform_declines`, `test_polys_transform_odd_type`, `test_polys_transform_walk_limits`, `test_polys_transform_widescreen_reads`, `test_circuit_flush` |
+| 0x8009AE54 / 0x8009AEBC / 0x800A0568 (GAME.BIN) | `HudPanelRect`, `HudPanelColour`, `PointWinBannerStart` (**declines** a zero divisor) | C; `test_hud_panel`, `test_point_win_banner_start` |
+| 0x80033AD8 / 0x800AB944 (GAME.BIN) | `AiHintKill`, `EffectObjectRelease` | C; `test_effect_object_release` |
+| 0x80024E8C / 0x800341D0 | `ModelDataParse`, `CharacterModelBuild` (**declines** a `ModelLoadParts` decline, an unknown jump-table case) | C; `test_model_data_parse`, `test_character_model_build`, `test_character_model_build_log` |
+| 0x8003AF54 / 0x8003B0E8 / 0x8003B2AC | `BackdropSpriteSeek`, `BackdropKindTurnA`, `BackdropKindTurnB` (**decline** `Atan2(INT_MIN, 0)`) | C; `test_backdrop_sprite_seek`, `test_backdrop_kind_turn` |
+| 0x80027FB4 / 0x8002740C | `BlockGroupsPark` (**declines** more than 400 blocks), `TrackLoadBlocks` (**declines** more than 30 000 cells or entries, a full store log) | C; `test_block_groups_park`, `test_block_groups_park_limit`, `test_track_load_blocks`, `test_track_load_blocks_limits` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -561,3 +567,40 @@ none missed a guard; the racers reach the usual top speeds and the attract loop 
 second race with the widescreen mod on handles every call too. Not reached: the spin setters, the camera shake, the animation hold,
 the path pair / dual / tag search, the VS score panels, `RectFrameDraw`, `ModelPrimsPrepare`, `InstanceAttachMatrix`,
 `LightMatrixMulKeep`, `GteLightsDefault`, `BspPlaneHeightAtPoint`.
+
+
+Batch 17 (14 functions, callee first: `PolysTransform` and its caller `CircuitFlush`, the HUD panel rectangle / colour and the
+point-win banner that reads them, the AI hint kill and the effect object release, the model data parse and the character model build,
+the backdrop sprite seek with its two turn functions, the floor block parking and the track block loader; 10 in the EXE, 4 in
+GAME.BIN): the plugin registers 312 overrides (the official pin arms the first 128; the newest 184 rows run as original code there).
+None dropped. `PolysTransform` (803 instructions, eight record kinds behind the jump table 0x8001B620, software-pipelined loops, RTPT
+/ NCLIP / AVSZ3 / AVSZ4 / RTPS) is the instruction-for-instruction lift of the original (`lift.py`: named registers, the branch delay
+slots, the add / addi / sub traps as declines, the GTE instructions through the guest hooks), checked on 4 700 random lists plus the
+overlap, decline and limit cases and on every instruction of its reachable code. The test model gains NCLIP and AVSZ4, checked against
+the real `gte.cpp` (`test_gte_model_runtime_batch17`, 30 000 states) and against closed forms. Widescreen cull: every `mfc2` of
+SXY0..2 of `PolysTransform` (28 instructions, all of them listed in `[widescreen.cull] sxy_read_sites`) is emitted by the fork's
+recompiler as `psx_ws_sxy_read_x(value, 512)`, the identity unless `psx_ws_x_margin() > 0` (an X in [-m, 0) reads 0, in [512, 512 + m)
+reads 511); the official pin ignores the key and emits a plain `mfc2`. The C cannot reproduce it on both frameworks, so
+`PolysTransform` / `CircuitFlush` decline (the original runs) when the new `MmrGuest.ws_cull` hook (`psx_ws_x_margin() > 0`) says the
+cull is engaged, checked when the first block is handled; `test_polys_transform_widescreen_reads` applies the helper, written from its
+specification, to the original and shows that the walk differs with a margin and not without. Declines: PGXP on; the widescreen cull
+as above; an add / addi / sub that would overflow, a block type other than 0 .. 28 (the original breaks, or takes an address error for
+an odd one), more than 400 000 turns, more stores than the undo log holds (33 000) in `PolysTransform`; a zero divisor in
+`PointWinBannerStart`; a `ModelLoadParts` decline or a jump-table target that is not one of the eight cases (or the default) in
+`CharacterModelBuild`; an `Atan2` decline (`Atan2(INT_MIN, 0)`) in the two backdrop turns; a list of more than 400 blocks in
+`BlockGroupsPark`; more than 30 000 cells or entries in `TrackLoadBlocks`. Late declines undo their stores and the GTE words; the
+limits are `#ifndef` macros so that the tests build copies with small limits and check the edges against the original cut at the
+instruction count. No call site reads HI / LO after any of the 14 (17 call sites; `PointWinBannerStart` divides and `TrackLoadBlocks`
+multiplies); the liveness scan finds only `jr ra` returns of v1 and false positives (a3 into a callee that does not read it, a0 / a1
+into `BiosRand`). `TrackLoadBlocks` is also called by `jalr` from the chunk loader (0x8003C718, handler table 0x800650AC), which reads
+only v0. Test class `DecompBatch17` (23 tests, 259 in the file); 35 spot mutations, 33 caught, 2 equivalent (a redundant second clear
+of +0x9C in `TrackLoadBlocks`, and the alignment check of the jump table read, whose unaligned read can match no case anyway); four
+real gaps found by the first set were closed (a nested `gte_mark` in `CircuitFlush` found by a late decline test, the undo-log
+headroom of `CharacterModelBuild`, the exact turn count of the limit, a live v0 delay-slot value in `BackdropSpriteSeek`). Symbol
+notes corrected from the code: `CharacterModelBuild(character, column, dst)` takes the palette column (a1: the half +0x238 = (column
+<< 2) & 0x3C) and the part record destination (a2), not an index; the 8 jump-table cases set bits 20-28 of the word +0x238;
+`TrackLoadBlocks` is a chunk handler called through the table at 0x800650AC; the grid pass of `TrackLoadBlocks` numbers the words
+without bit 31 in runs. In game (demo race, growable-table build, 2026-12-12): 312 armed, 8 of the 14 took real calls
+(`BackdropSpriteSeek` 6 718, `BackdropKindTurnA` / `B` about 5 200 each, `CircuitFlush` 894, whose C does the `PolysTransform` work
+itself), none declined; in the 16:9 race `CircuitFlush` and `PolysTransform` declined all 757 calls, as designed, and the original
+drew the widened scene.

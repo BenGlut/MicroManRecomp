@@ -45,10 +45,10 @@ pc = 0x8002740C
 name = "TrackLoadBlocks"
 segment = "EXE"
 subsystem = "circuit"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "chunk 0 loader: offsets to pointers, grid skip counts, volume trees"
+note = "chunk 0 loader: offsets to pointers, grid skip counts, volume trees; also a chunk handler: the loader 0x8003C718 calls it by jalr through the table 0x800650AC; the grid pass numbers words in runs restarted by a word with bit 31; relocates parts of kinds 1, 6 and 7 (+0x3C, +0x40); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines more than 30 000 cells or entries, a BlockGroupsPark decline and a full store log, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800276AC
@@ -2066,10 +2066,10 @@ pc = 0x800AB944
 name = "EffectObjectRelease"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(effect) frees its part (+0x10, 0x80033AD8) and clears the owner's +0x2AC when it points here"
+note = "(effect) frees its part (+0x10, 0x80033AD8) and clears the owner's +0x2AC when it points here; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B3C20
@@ -7496,20 +7496,20 @@ pc = 0x80028C48
 name = "CircuitFlush"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "CameraMatrixSet(0) then PolysTransform: transforms and sorts every collected circuit polygon"
+note = "CameraMatrixSet(0) then PolysTransform: transforms and sorts every collected circuit polygon; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines while the widescreen cull is engaged (psx_ws_x_margin() > 0: the cull sites read SXY through psx_ws_sxy_read_x) (the CameraMatrixSet work is undone), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001B6A0
 name = "PolysTransform"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "walks the cell lists at 0x800750D4 (jump table 0x8001B620 by kind/4: F3 F4 FT3 FT4 G3 G4 GT3 GT4): RTPT/RTPS, NCLIP > 0, SXY reject mask 0xF3008600, AVSZ, OTZ < 32 dropped, slot = (OTZ>>5) - 2*((pad2&31)-16) + 256; no lighting"
+note = "walks the cell lists at 0x800750D4 (jump table 0x8001B620 by kind/4: F3 F4 FT3 FT4 G3 G4 GT3 GT4): RTPT/RTPS, NCLIP > 0, SXY reject mask 0xF3008600, AVSZ, OTZ < 32 dropped, slot = (OTZ>>5) - 2*((pad2&31)-16) + 256; no lighting; jump table entries by type/4: B768 B97C B878 BA9C BBC8 BCDC BE14 BF20, record sizes 32 40 44 52 40 52 52 64 (type 4 is the handler at 0x8001B97C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines while the widescreen cull is engaged (psx_ws_x_margin() > 0: the cull sites read SXY through psx_ws_sxy_read_x), an add/addi/sub that would overflow, a block type above 28, more than 400 000 turns and a full store log, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800245F4
@@ -10956,10 +10956,10 @@ pc = 0x80024E8C
 name = "ModelDataParse"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(chunk, struct) fills the 0x260-byte loaded-model struct: anim index and track pointers, 128 key pointers, anim and track counts, three part counts and cumulative set starts; returns 0 without tracks"
+note = "(chunk, struct) fills the 0x260-byte loaded-model struct: anim index and track pointers, 128 key pointers, anim and track counts, three part counts and cumulative set starts; returns 0 without tracks; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024F80
@@ -12666,10 +12666,10 @@ pc = 0x8009AE54
 name = "HudPanelRect"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "racer -> pointer to its panel rectangle slot 0x800C1168 + 8 * slot (+822); mode 1 (VS TEAMS) jumps to the team variant at 0x8009AE8C (label); read by the POINT WIN banner start 0x800A0568 (0x800A060C)"
+note = "racer -> pointer to its panel rectangle slot 0x800C1168 + 8 * slot (+822); mode 1 (VS TEAMS) jumps to the team variant at 0x8009AE8C (label); read by the POINT WIN banner start 0x800A0568 (0x800A060C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A3C30
@@ -12686,10 +12686,10 @@ pc = 0x800A0568
 name = "PointWinBannerStart"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "first-tick setup of the POINT WIN banner for the surviving racer (called by State50Update 0x800A0D64): stores the slot (0x800C1288), clears the phase counter 0x800C1248 and flags, screen centre / width (0x800C1278 / 0x800C1280 / 0x800C1250), panel rect via HudPanelRect, a scale from words 0x80064C5C / 0x80064C60 (negated; negated again with FeatureOn(8)), then 0x46000 / scale into 0x800C1218 and 0x14000 / scale into 0x800C1240 (0x800A0680-0x800A0748)"
+note = "first-tick setup of the POINT WIN banner for the surviving racer (called by State50Update 0x800A0D64): stores the slot (0x800C1288), clears the phase counter 0x800C1248 and flags, screen centre / width (0x800C1278 / 0x800C1280 / 0x800C1250), panel rect via HudPanelRect, a scale from words 0x80064C5C / 0x80064C60 (negated; negated again with FeatureOn(8)), then 0x46000 / scale into 0x800C1218 and 0x14000 / scale into 0x800C1240 (0x800A0680-0x800A0748); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a zero divisor, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009DE8C
@@ -13336,10 +13336,10 @@ pc = 0x8003AF54
 name = "BackdropSpriteSeek"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) pulls backdrop sprite i towards its home point (+0x10, +0x14): while x is beyond +0x10 the speed +8 is lowered by 0x800788F4 down to -0x800788F0 (and raised on the other side), same for y with +0xC / +0x14; callers E_8003B0E8, B2AC, B390"
+note = "(i) pulls backdrop sprite i towards its home point (+0x10, +0x14): while x is beyond +0x10 the speed +8 is lowered by 0x800788F4 down to -0x800788F0 (and raised on the other side), same for y with +0xC / +0x14; callers E_8003B0E8, B2AC, B390; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B72C
@@ -14186,10 +14186,10 @@ pc = 0x80033AD8
 name = "AiHintKill"
 segment = "EXE"
 subsystem = "ai"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(hint record) sets bit 0 of the flags +0x32 (dead) and returns 1; caller EffectObjectRelease (GAME.BIN 0x800AB964)"
+note = "(hint record) sets bit 0 of the flags +0x32 (dead) and returns 1; caller EffectObjectRelease (GAME.BIN 0x800AB964); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80023430
@@ -14596,10 +14596,10 @@ pc = 0x8009AEBC
 name = "HudPanelColour"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "returns the panel colour word of the racer: table 0x800C11A8 indexed by the racer slot (+0x336) unless the race mode (bits 6-8 of 0x80065A10) is 1, when it branches to the lookup at 0x8009AEF8 (not named, second half); caller PointWinBannerStart 0x800A0638"
+note = "returns the panel colour word of the racer: table 0x800C11A8 indexed by the racer slot (+0x336) unless the race mode (bits 6-8 of 0x80065A10) is 1, when it branches to the lookup at 0x8009AEF8 (not named, second half); caller PointWinBannerStart 0x800A0638; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009AFC4
@@ -15696,10 +15696,10 @@ pc = 0x800341D0
 name = "CharacterModelBuild"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(character, index) builds one character model: ModelLoadParts, ModelDataParse (record +8) and fills the character record palette word +0x238 (number of palettes, skip mask from a per-character constant set, 0x800342EC-0x800343E4); only caller CharacterModelsBuild 0x80034620"
+note = "(character, column, dst) builds one character model: ModelLoadParts, ModelDataParse (record +8) and fills the character record palette word +0x238 (number of palettes, skip mask from a per-character constant set, 0x800342EC-0x800343E4); only caller CharacterModelsBuild 0x80034620; a1 is the palette column (half +0x238 = (column << 2) & 0x3C), a2 the destination of the part records; bits 16-19 of +0x238 come from the chunk's u16 +0x12, bits 20-28 from the 8-case jump table 0x80063CF4 (index below 12); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a ModelLoadParts decline and a jump-table target outside the 8 cases, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038DB4
@@ -15756,20 +15756,20 @@ pc = 0x8003B0E8
 name = "BackdropKindTurnA"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) menu backdrop sprite kind: +0x2A counts 0-3, heading +0x20 = Atan2(velocity +8 / +0xC), position += velocity, timer +0x28 down; at 0: state +0x30 = 1, next state +0x34 = 2, timer 150, +0x24 += 2; then BackdropSpriteSeek (0x8003B118-0x8003B1B0); caller MenuBackdropDraw 0x8003BAE4"
+note = "(i) menu backdrop sprite kind: +0x2A counts 0-3, heading +0x20 = Atan2(velocity +8 / +0xC), position += velocity, timer +0x28 down; at 0: state +0x30 = 1, next state +0x34 = 2, timer 150, +0x24 += 2; then BackdropSpriteSeek (0x8003B118-0x8003B1B0); caller MenuBackdropDraw 0x8003BAE4; the timer test is signed 16-bit <= 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines Atan2(INT_MIN, 0) before any store, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B2AC
 name = "BackdropKindTurnB"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) same as BackdropKindTurnA with next state +0x34 = 3 (0x8003B358); caller MenuBackdropDraw 0x8003BAF8"
+note = "(i) same as BackdropKindTurnA with next state +0x34 = 3 (0x8003B358); caller MenuBackdropDraw 0x8003BAF8; the timer test is signed 16-bit <= 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines Atan2(INT_MIN, 0) before any store, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B1CC
@@ -16756,10 +16756,10 @@ pc = 0x80027FB4
 name = "BlockGroupsPark"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "() end of TrackLoadBlocks: blocks with +0xC4 == 1 get 0 (always active), then every block with +0xC4 != 0 is moved to the parked list [0x80065058] until an object calls BlockGroupActivate; +0xC4 is file data (group id), never written by code"
+note = "() end of TrackLoadBlocks: blocks with +0xC4 == 1 get 0 (always active), then every block with +0xC4 != 0 is moved to the parked list [0x80065058] until an object calls BlockGroupActivate; +0xC4 is file data (group id), never written by code; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800283F4

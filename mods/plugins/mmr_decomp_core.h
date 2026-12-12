@@ -36,6 +36,11 @@ typedef struct {
      * snapshots / restores the GTE backing words (data, control, completion time). NULL allowed. */
     void (*gte_mark)(void);
     void (*gte_undo)(void);
+    /* Batch 17: nonzero while the framework's widescreen cull is engaged (psx_ws_x_margin() > 0). The generated code then reads the
+     * screen X of the GTE SXY words through psx_ws_sxy_read_x at the `[widescreen.cull] sxy_read_sites` of game.toml (a revealed band
+     * reads as the screen edge), which C that issues the same GTE work does not reproduce: `PolysTransform` declines (the original
+     * runs) while this says yes. NULL = never engaged. */
+    int (*ws_cull)(void);
 } MmrGuest;
 
 /* Registered 64-byte pattern tables of the floor grid: {pointer, u16 count}. */
@@ -657,5 +662,27 @@ int mmr_model_prims_prepare(const MmrGuest* g, uint32_t list, uint32_t page_add,
 
 /* EXE 0x80025B4C ModelLoadParts(chunk, dst, column, mode; extra on the stack): `csp` is the caller's sp (the mode word is kept at csp + 12, the extra flag read at csp + 16). */
 int mmr_model_load_parts(const MmrGuest* g, uint32_t csp, uint32_t chunk, uint32_t dst, uint32_t column, uint32_t mode, uint32_t* v0);
+
+/* ---- Batch 17 ---- */
+/* GAME.BIN 0x8009AE54 HudPanelRect(racer), 0x8009AEBC HudPanelColour(racer); EXE 0x80033AD8 AiHintKill(hint). */
+uint32_t mmr_hud_panel_rect(const MmrGuest* g, uint32_t racer);
+uint32_t mmr_hud_panel_colour(const MmrGuest* g, uint32_t racer);
+uint32_t mmr_ai_hint_kill(const MmrGuest* g, uint32_t hint);
+/* GAME.BIN 0x800AB944 EffectObjectRelease(effect) (1 = v0 set, 0 = v0 left alone), 0x800A0568 PointWinBannerStart(player) (0 = declined). */
+int mmr_effect_object_release(const MmrGuest* g, uint32_t effect, uint32_t* v0);
+int mmr_point_win_banner_start(const MmrGuest* g, uint32_t player, uint32_t* v0);
+/* EXE 0x80024E8C ModelDataParse(data, out), 0x800341D0 CharacterModelBuild(index, column, dst; `csp` is the caller's sp). */
+uint32_t mmr_model_data_parse(const MmrGuest* g, uint32_t data, uint32_t out);
+int mmr_character_model_build(const MmrGuest* g, uint32_t csp, uint32_t index, uint32_t column, uint32_t dst, uint32_t* v0);
+/* EXE 0x8003AF54 BackdropSpriteSeek(index), 0x8003B0E8 BackdropKindTurnA(index), 0x8003B2AC BackdropKindTurnB(index). */
+uint32_t mmr_backdrop_sprite_seek(const MmrGuest* g, uint32_t index);
+int mmr_backdrop_kind_turn_a(const MmrGuest* g, uint32_t index, uint32_t* v0);
+int mmr_backdrop_kind_turn_b(const MmrGuest* g, uint32_t index, uint32_t* v0);
+/* EXE 0x80027FB4 BlockGroupsPark(), 0x8002740C TrackLoadBlocks(first, count). */
+int mmr_block_groups_park(const MmrGuest* g, uint32_t* v0);
+int mmr_track_load_blocks(const MmrGuest* g, uint32_t first, uint32_t count, uint32_t* v0);
+/* EXE 0x8001B6A0 PolysTransform() (*v0 in: the caller's v0, out: the original's), 0x80028C48 CircuitFlush(; `sp` is the caller's). */
+int mmr_polys_transform(const MmrGuest* g, uint32_t* v0);
+int mmr_circuit_flush(const MmrGuest* g, uint32_t sp, uint32_t* v0);
 
 #endif

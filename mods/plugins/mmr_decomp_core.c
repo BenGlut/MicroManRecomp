@@ -5119,7 +5119,9 @@ uint32_t mmr_racer_targetable_update(const MmrGuest* g, uint32_t racer)
 #define MMR_RTPS_SF1   0x0180001u        /* RTPS, sf 1, lm 0 */
 #define MMR_AVSZ3      0x0158002Du       /* AVSZ3 */
 #define MMR_SPRITE_BIAS 0x80064C54u      /* three u16: the depth shift mask table of Sprite3D (add, mask, base) */
-#define MMR_B13_LOG_MAX 33000u          /* batch 16: ModelLoadParts logs the stores of the primitive lists it prepares (a call checks its room first) */
+#ifndef MMR_B13_LOG_MAX
+#define MMR_B13_LOG_MAX 33000u          /* batch 16: ModelLoadParts logs the stores of the primitive lists it prepares; batch 17: PolysTransform logs its packet stores (a call checks its room first); the tests build copies with smaller values */
+#endif
 
 typedef struct {
     uint32_t addr, old;
@@ -8845,4 +8847,1717 @@ int mmr_model_load_parts(const MmrGuest* g, uint32_t csp, uint32_t chunk, uint32
 fail:
     b13_undo(g);
     return 0;
+}
+
+/* ---- Batch 17: the model and track loaders, the backdrop sprites, the point-win banner and the polygon transform ----------------------
+ * Same conventions as batches 13 to 16: every int function returns 0 = declined (nothing written, GTE words and completion time as
+ * they were) or 1 = done (*v0 = the original's v0 where there is a v0 argument); the uint32_t ones cannot decline. `sp` / `csp` is the
+ * caller's stack pointer where the original works in its own frame (the dead stores of the frame, saved registers, are not reproduced,
+ * except the words a callee reads back). ---- */
+
+#ifndef MMR_B17_BLOCKS_MAX
+#define MMR_B17_BLOCKS_MAX 400u          /* blocks BlockGroupsPark walks per pass before it gives up (a list that never ends) */
+#endif
+#ifndef MMR_B17_TRACK_STEPS
+#define MMR_B17_TRACK_STEPS 30000u       /* cells / entries TrackLoadBlocks visits before it gives up */
+#endif
+#define MMR_BACKDROPS 0x80078900u        /* the 60-byte backdrop sprite records */
+
+/* GAME.BIN 0x8009AE54 HudPanelRect(racer): the 8-byte rectangle record at 0x800C1168 of the panel index u16 racer+0x336, which in the mode 1 of the
+ * game word 0x80065A10 (state block +4 bits 6-8) is the word +0x2C of the 48-byte entry of that index in the state block. */
+static uint32_t hud_panel_index(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t idx = g->read_half(racer + 0x336u);
+    if (((g->read_word(MMR_STATE_BASE + 4u) >> 6) & 7u) == 1u)
+        idx = g->read_word(MMR_STATE_BASE + idx * 48u + 0x2Cu);
+    return idx;
+}
+
+uint32_t mmr_hud_panel_rect(const MmrGuest* g, uint32_t racer)
+{
+    return 0x800C1168u + (hud_panel_index(g, racer) << 3);
+}
+
+/* GAME.BIN 0x8009AEBC HudPanelColour(racer): the word at 0x800C11A8 + 4 * the same panel index. */
+uint32_t mmr_hud_panel_colour(const MmrGuest* g, uint32_t racer)
+{
+    return g->read_word(0x800C11A8u + (hud_panel_index(g, racer) << 2));
+}
+
+/* EXE 0x80033AD8 AiHintKill(hint): bit 0 of the half +0x32 set; v0 = 1. */
+uint32_t mmr_ai_hint_kill(const MmrGuest* g, uint32_t hint)
+{
+    g->write_half(hint + 50u, (uint16_t)(g->read_half(hint + 50u) | 1u));
+    return 1u;
+}
+
+/* GAME.BIN 0x800AB944 EffectObjectRelease(effect): the hint object at +0x10 (when not null) is killed (AiHintKill) and the pointer cleared; the
+ * owner [effect + 0xC] (when not null) loses its back pointer word +0x2AC when it points at the effect. v0: with an owner the word +0x2AC read, else
+ * 1 when a hint was killed, else left as the caller had it. Returns 1 when v0 is set, 0 when it is left alone. Cannot decline. */
+int mmr_effect_object_release(const MmrGuest* g, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hint = g->read_word(effect + 0x10u), owner, w;
+    int set = 0;
+    if (hint != 0u) {
+        *v0 = mmr_ai_hint_kill(g, hint);
+        set = 1;
+        g->write_word(effect + 0x10u, 0u);
+    }
+    owner = g->read_word(effect + 0xCu);
+    if (owner != 0u) {
+        w = g->read_word(owner + 0x2ACu);
+        *v0 = w;
+        set = 1;
+        if (w == effect)
+            g->write_word(owner + 0x2ACu, 0u);
+    }
+    return set;
+}
+
+/* GAME.BIN 0x800A0568 PointWinBannerStart(player): sets up the banner words at 0x800C1218 .. 0x800C12A0: the player, the screen half sizes (the s16 words
+ * +12 / +14 of 0x8007924C, halved towards zero), the panel rectangle (HudPanelRect of the player's racer) and its colour (HudPanelColour), the camera
+ * scale vector 0x80064C5C negated (and negated again when FeatureOn(8)), and the two reciprocals 0x46000 / y and 0x14000 / y of the second one. v0 =
+ * 0x800C0000. Declines (every store undone) a zero divisor, where the original breaks. */
+int mmr_point_win_banner_start(const MmrGuest* g, uint32_t player, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t s0 = MMR_RACER_TABLE + (player << 2), racer, wid, hgt, rect, v, fo, d;
+    lg->write_word(0x800C1288u, player);
+    lg->write_word(0x800C1248u, 0u);
+    lg->write_word(0x800C1260u, 0u);
+    lg->write_word(0x800C1238u, 0u);
+    racer = g->read_word(s0);
+    lg->write_word(0x800C1290u, 0u);
+    wid = g->read_half(0x8007924Cu + 12u);
+    hgt = g->read_half(0x8007924Cu + 14u);
+    lg->write_word(0x800C1268u, 0u);
+    wid = sext16(wid);
+    v = wid + (wid >> 31);
+    lg->write_word(0x800C1278u, (uint32_t)((int32_t)v >> 1));
+    hgt = sext16(hgt);
+    v = hgt + (hgt >> 31);
+    lg->write_word(0x800C1280u, (uint32_t)((int32_t)v >> 1));
+    lg->write_word(0x800C1250u, wid);
+    rect = mmr_hud_panel_rect(g, racer);
+    racer = g->read_word(s0);
+    lg->write_word(0x800C1268u, 0xFFFFF000u);
+    lg->write_word(0x800C1298u, sext16(g->read_half(rect)));
+    v = sext16(g->read_half(rect + 2u));
+    lg->write_word(0x800C12A0u, v);
+    lg->write_word(0x800C1258u, mmr_hud_panel_colour(g, racer));
+    lg->write_word(0x800C1270u, 0u);
+    v = sext16(g->read_half(rect + 4u));
+    v = v + (v >> 31);
+    lg->write_word(0x800C1230u, (uint32_t)((int32_t)v >> 1) - 1u);
+    lg->write_word(0x800C1220u, 0u - g->read_word(0x80064C5Cu));
+    lg->write_word(0x800C1228u, 0u - g->read_word(0x80064C60u));
+    if (!mmr_feature_on(g, 8u, &fo))
+        goto fail;
+    if ((fo & 0xFFu) != 0u) {
+        uint32_t a = g->read_word(0x800C1220u), b = g->read_word(0x800C1228u);
+        lg->write_word(0x800C1220u, 0u - a);
+        lg->write_word(0x800C1228u, 0u - b);
+    }
+    d = g->read_word(0x800C1228u);
+    if (d == 0u)
+        goto fail;
+    lg->write_word(0x800C1218u, (uint32_t)((int32_t)0x00046000 / (int32_t)d));
+    lg->write_word(0x800C1240u, (uint32_t)((int32_t)0x00014000 / (int32_t)d));
+    *v0 = 0x800C0000u;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x80024E8C ModelDataParse(data, out): the header of a model data file at `data` into the record `out`: the counts (u16 +12 / +14 / +16 / +20 /
+ * +22), the running totals (words out+0x21C / +0x220 / +0x224), the three table pointers (data + word +4 / +8) and, for up to 127 parts, the part
+ * pointers (data + the first word of each 12-byte entry of the table) at out+8 + 4 i. v0 = out, or 0 for no parts and for more than 127. Everything
+ * the original reads again (the count u16 +22 four times, the loop bound after every part) is read again here. Cannot decline. */
+uint32_t mmr_model_data_parse(const MmrGuest* g, uint32_t data, uint32_t out)
+{
+    uint32_t v0, v1, a0, a2, n;
+    v0 = g->read_half(data + 12u);
+    g->write_word(out + 0x21Cu, 0u);
+    g->write_half(out + 0x214u, (uint16_t)v0);
+    a0 = v0 & 0xFFFFu;
+    v0 = g->read_word(out + 0x21Cu);
+    v1 = g->read_half(data + 14u);
+    v0 += a0;
+    g->write_half(out + 0x216u, (uint16_t)v1);
+    a0 = g->read_half(out + 0x216u);
+    g->write_word(out + 0x220u, v0);
+    v1 = g->read_half(data + 16u);
+    v0 += a0;
+    g->write_half(out + 0x218u, (uint16_t)v1);
+    g->write_word(out + 0x224u, v0);
+    g->write_word(out + 0x20Cu, g->read_half(data + 20u));
+    g->write_word(out, data + g->read_word(data + 4u));
+    if (g->read_half(data + 22u) == 0u) {
+        g->write_word(out + 0x208u, 0u);
+        return 0u;
+    }
+    a2 = data + g->read_word(data + 8u);
+    g->write_word(out + 4u, a2);
+    v1 = g->read_half(data + 22u);
+    g->write_word(out + 0x208u, 2u);
+    g->write_word(out + 0x210u, v1);
+    if (!(g->read_half(data + 22u) < 128u))
+        return 0u;
+    if (g->read_half(data + 22u) == 0u)
+        return out;
+    a0 = out;
+    v1 = 0u;
+    do {
+        ++v1;
+        v0 = g->read_word(a2);
+        a2 += 12u;
+        g->write_word(a0 + 8u, data + v0);
+        n = g->read_half(data + 22u);
+        a0 += 4u;
+    } while (v1 < n);
+    return out;
+}
+
+/* EXE 0x800341D0 CharacterModelBuild(index, column, dst): the model slot index * 616 + 0x80076664: its chunk (word +0) is loaded with ModelLoadParts(chunk,
+ * dst, column, 0; the extra flag 1 on the stack), word +4 = dst; the half +0x238 = (column << 2) & 0x3C, the word +0x238 bits 16-19 = the chunk's u16
+ * +0x12 & 0xF, the word +0x23C = the optional table (chunk + word +0x20, when those bits are not 0, else 0); ten words from +0x240: the 288-byte
+ * entries of the table after its first 16 bytes while their number (u16 +0x23A & 0xF, read each time) is above the index, else 0; the word +0x238 bits
+ * 20-28 set by the jump table 0x80063CF4 of the index (below 12; the other indices clear the bits); then ModelDataParse(chunk, slot + 8). v0 = the
+ * result of ModelLoadParts. `csp` is the caller's sp (the frame holds the extra flag). Declines (every store undone) ModelLoadParts' declines and a
+ * jump table target that is not one of the eight cases (or the one the original keeps for the others). */
+int mmr_character_model_build(const MmrGuest* g, uint32_t csp, uint32_t index, uint32_t column, uint32_t dst, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t fsp = csp - 48u, s1 = 0x80076664u + index * 616u, s3, s4, v, a0, a1, bits, target, r;
+    s3 = g->read_word(s1);
+    lg->write_word(s1 + 4u, dst);
+    lg->write_word(fsp + 16u, 1u);
+    if (!mmr_model_load_parts(lg, fsp, s3, dst, column, 0u, &r))
+        goto fail;
+    s4 = r;
+    if (g_b13_log_n + 16u > MMR_B13_LOG_MAX)                  /* the 13 stores up to the jump table lookup (the last place this can decline) must fit the log */
+        goto fail;
+    lg->write_half(s1 + 0x238u, (uint16_t)((column << 2) & 0x3Cu));
+    v = (g->read_word(s1 + 0x238u) & 0xFFF0FFFFu) | ((g->read_half(s3 + 0x12u) & 0xFu) << 16);
+    lg->write_word(s1 + 0x238u, v);
+    if ((v & 0x000F0000u) != 0u) {
+        v = s3 + g->read_word(s3 + 0x20u);
+        a1 = v + 16u;
+        lg->write_word(s1 + 0x23Cu, v);
+    } else {
+        a1 = 0u;
+        lg->write_word(s1 + 0x23Cu, 0u);
+    }
+    for (a0 = 0u; a0 < 10u; ++a0) {
+        if (a0 < (g->read_half(s1 + 0x23Au) & 0xFu)) {
+            lg->write_word(s1 + 0x240u + 4u * a0, a1);
+            a1 += 0x120u;
+        } else {
+            lg->write_word(s1 + 0x240u + 4u * a0, 0u);
+        }
+    }
+    if (index < 12u) {
+        target = g->read_word(0x80063CF4u + 4u * index);
+        switch (target) {
+        case 0x8003430Cu: bits = 0x00400000u; break;
+        case 0x80034324u: bits = 0x00800000u; break;
+        case 0x8003433Cu: bits = 0x01800000u; break;
+        case 0x80034354u: bits = 0x01000000u; break;
+        case 0x8003436Cu: bits = 0x03000000u; break;
+        case 0x80034384u: bits = 0x0F000000u; break;
+        case 0x8003439Cu: bits = 0x10000000u; break;
+        case 0x800343B4u: bits = 0x1C000000u; break;
+        case 0x800343D4u: bits = 0u; break;              /* the default: the bits are only cleared */
+        default: goto fail;
+        }
+        lg->write_word(s1 + 0x238u, (g->read_word(s1 + 0x238u) & 0x000FFFFFu) | bits);
+    } else {
+        lg->write_word(s1 + 0x238u, g->read_word(s1 + 0x238u) & 0x000FFFFFu);
+    }
+    (void)mmr_model_data_parse(lg, s3, s1 + 8u);
+    *v0 = s4;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x8003AF54 BackdropSpriteSeek(index): the backdrop record of the s16 index (60 bytes at 0x80078900): of each of the two axes (words +0 / +8 and +4 /
+ * +12 against the limits +0x10 / +0x14) the position moves one step (word 0x800788F4) towards the limit when it is within the margin (word
+ * 0x800788F0). Every word is read where the original reads it. v0 as the original leaves it on each path. */
+uint32_t mmr_backdrop_sprite_seek(const MmrGuest* g, uint32_t index)
+{
+    uint32_t p = MMR_BACKDROPS + sext16(index) * 60u, v0, v1, c;
+    v1 = g->read_word(p);
+    c = (int32_t)g->read_word(p + 16u) < (int32_t)v1 ? 1u : 0u;
+    v0 = c;
+    if (c != 0u) {
+        v0 = 0u - g->read_word(0x800788F0u);
+        v1 = g->read_word(p + 8u);
+        c = (int32_t)v0 < (int32_t)v1 ? 1u : 0u;
+        v0 = 0x80080000u;                                 /* the delay slot of the branch: lui v0,0x8008 (the same at every branch below) */
+        if (c != 0u) {
+            v0 = v1 - g->read_word(0x800788F4u);
+            g->write_word(p + 8u, v0);
+            goto second;
+        }
+    }
+    v0 = g->read_word(p);
+    v1 = g->read_word(p + 16u);
+    c = (int32_t)v0 < (int32_t)v1 ? 1u : 0u;
+    v0 = 0x80080000u;
+    if (c != 0u) {
+        v1 = g->read_word(p + 8u);
+        c = (int32_t)v1 < (int32_t)g->read_word(0x800788F0u) ? 1u : 0u;
+        v0 = 0x80080000u;
+        if (c != 0u) {
+            v0 = v1 + g->read_word(0x800788F4u);
+            g->write_word(p + 8u, v0);
+        }
+    }
+second:
+    v1 = g->read_word(p + 4u);
+    c = (int32_t)g->read_word(p + 20u) < (int32_t)v1 ? 1u : 0u;
+    v0 = 0x80080000u;
+    if (c != 0u) {
+        v0 = 0u - g->read_word(0x800788F0u);
+        v1 = g->read_word(p + 12u);
+        c = (int32_t)v0 < (int32_t)v1 ? 1u : 0u;
+        v0 = 0x80080000u;
+        if (c != 0u) {
+            v0 = v1 - g->read_word(0x800788F4u);
+            g->write_word(p + 12u, v0);
+            return v0;
+        }
+    }
+    v0 = g->read_word(p + 4u);
+    v1 = g->read_word(p + 20u);
+    c = (int32_t)v0 < (int32_t)v1 ? 1u : 0u;
+    v0 = 0x80080000u;
+    if (c != 0u) {
+        v1 = g->read_word(p + 12u);
+        c = (int32_t)v1 < (int32_t)g->read_word(0x800788F0u) ? 1u : 0u;
+        v0 = 0x80080000u;
+        if (c != 0u) {
+            v0 = v1 + g->read_word(0x800788F4u);
+            g->write_word(p + 12u, v0);
+        }
+    }
+    return v0;
+}
+
+/* The common body of BackdropKindTurnA / B (they differ in the word +0x34: 2 / 3): the quarter-turn counter s16 +0x2A = (n + 1) mod 4 (the original's
+ * signed remainder: for a negative n + 1 the quotient is (n + 4) >> 2), the heading word +0x20 = Atan2(word +8, word +12) (an Atan2 decline is a decline
+ * here, before any store), the position words +0 / +4 move by +8 / +12, the s16 timer +0x28 counts down, and when it reaches 0 or below the words
+ * +0x30 = 1, +0x34 = `kind`, the half +0x24 grows by 2 and the timer is 150; then BackdropSpriteSeek(index). v0 = the seek's. */
+static int backdrop_kind_turn(const MmrGuest* g, uint32_t index, uint32_t kind, uint32_t* v0)
+{
+    uint32_t s1 = sext16(index), s0 = MMR_BACKDROPS + s1 * 60u, a0, v1, v, r, x, y;
+    a0 = sext16(g->read_half(s0 + 0x2Au));
+    v1 = a0 + 1u;
+    v = (int32_t)v1 >= 0 ? v1 : a0 + 4u;
+    v = (uint32_t)(((int32_t)v >> 2) * 4);
+    x = g->read_word(s0 + 8u);
+    y = g->read_word(s0 + 12u);
+    if (!mmr_atan2(g, x, y, &r))
+        return 0;
+    g->write_half(s0 + 0x2Au, (uint16_t)(v1 - v));
+    g->write_word(s0 + 0x20u, sext16(r));
+    v1 = g->read_word(s0);
+    a0 = g->read_word(s0 + 8u);
+    v = g->read_half(s0 + 0x28u);
+    g->write_word(s0, v1 + a0);
+    v1 = g->read_word(s0 + 4u);
+    a0 = g->read_word(s0 + 12u);
+    v -= 1u;
+    g->write_half(s0 + 0x28u, (uint16_t)v);
+    g->write_word(s0 + 4u, v1 + a0);
+    if (!((int32_t)(v << 16) > 0)) {
+        g->write_word(s0 + 0x30u, 1u);
+        g->write_word(s0 + 0x34u, kind);
+        v = g->read_half(s0 + 0x24u);
+        g->write_half(s0 + 0x28u, 150u);
+        g->write_half(s0 + 0x24u, (uint16_t)(v + 2u));
+    }
+    *v0 = mmr_backdrop_sprite_seek(g, s1);
+    return 1;
+}
+
+/* EXE 0x8003B0E8 BackdropKindTurnA(index), 0x8003B2AC BackdropKindTurnB(index). */
+int mmr_backdrop_kind_turn_a(const MmrGuest* g, uint32_t index, uint32_t* v0)
+{
+    return backdrop_kind_turn(g, index, 2u, v0);
+}
+
+int mmr_backdrop_kind_turn_b(const MmrGuest* g, uint32_t index, uint32_t* v0)
+{
+    return backdrop_kind_turn(g, index, 3u, v0);
+}
+
+/* EXE 0x80027FB4 BlockGroupsPark(): the floor blocks (list head word 0x80065050, link = first word): the first pass sets every word +0xC4 that is 1
+ * to 0; the second pass moves every block whose +0xC4 is not 0 off the list onto the second list (head word 0x80065058; the block's link becomes the old
+ * head). v0 = the last word the original read into v0 (0x80060000 for an empty list). Declines (stores undone) a list of more than 400 blocks (or one
+ * that never ends). */
+int mmr_block_groups_park(const MmrGuest* g, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t a0 = g->read_word(MMR_FLOOR_BLOCKS), a1 = 0u, v1, vv, n;
+    if (a0 == 0u) {
+        *v0 = 0x80060000u;
+        return 1;
+    }
+    vv = 0x80060000u;
+    n = 0u;
+    for (v1 = a0; v1 != 0u; v1 = g->read_word(v1)) {
+        if (++n > MMR_B17_BLOCKS_MAX)
+            goto fail;
+        vv = g->read_word(v1 + 0xC4u);
+        if (vv == 1u)
+            lg->write_word(v1 + 0xC4u, 0u);
+    }
+    n = 0u;
+    while (a0 != 0u) {
+        if (++n > MMR_B17_BLOCKS_MAX)
+            goto fail;
+        vv = g->read_word(a0 + 0xC4u);
+        v1 = g->read_word(a0);
+        if (vv != 0u) {
+            vv = g->read_word(0x80065058u);
+            lg->write_word(0x80065058u, a0);
+            lg->write_word(a0, vv);
+            if (a1 != 0u)
+                lg->write_word(a1, v1);
+            else
+                lg->write_word(MMR_FLOOR_BLOCKS, v1);
+        } else {
+            a1 = a0;
+        }
+        a0 = v1;
+    }
+    *v0 = vv;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x8002740C TrackLoadBlocks(first, count): `count` floor blocks from `first` (the link at +0 is an offset from the block): word 0x80065050 = first,
+ * word 0x80065098 = 0x5000; each block's link, cell table (+0x18) and +0xB8 become absolute (+ the block address), the cell table (u32 +0x10 *
+ * +0x14 words) has its non-zero entries relocated the same way (their number t0), and when there are any the grid of words (+0x10 rows of +0x0C columns of
+ * +8 each, from the end of the table backwards) gets running indices (a 4-byte offset 0, 4, ... counted per run, restarted by a word with bit 31) in the
+ * words that have none; a block with no cells (+0x10 and +0x14 both 0, or no entry) has its half +0x9C cleared; the u16 +0x9E parts at +0xAC
+ * (relocated to the block) have their pointer words made absolute and, for kinds 1, 6 and 7, the words +0x3C and +0x40 relocated. After the last
+ * block its link word is read (the original's s0) and the link of the last block that was handled (t2) is cleared; then BlockGroupsPark(). v0 = that link
+ * word. Declines (every store undone) BlockGroupsPark's declines and more than 30000 cells / entries, or more stores than the log holds. */
+int mmr_track_load_blocks(const MmrGuest* g, uint32_t first, uint32_t count, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t a0 = first, a1 = count, t2 = 0u, t0, t1, a2, a3, v0r, v1, t5, s0, steps = 0u, r;
+    lg->write_word(MMR_FLOOR_BLOCKS, a0);
+    lg->write_word(0x80065098u, 0x5000u);
+    if ((int32_t)a1 > 0) {
+        for (;;) {
+            if (++steps > MMR_B17_TRACK_STEPS || g_b13_log_n + 16u > MMR_B13_LOG_MAX)
+                goto fail;
+            t5 = g->read_word(a0 + 0x14u) * g->read_word(a0 + 0x10u);
+            a3 = 0u;
+            t0 = 0u;
+            v0r = g->read_word(a0) + a0;
+            lg->write_word(a0, v0r);
+            v1 = g->read_word(a0 + 0x18u) + a0;
+            v0r = g->read_word(a0 + 0xB8u);
+            lg->write_word(a0 + 0x18u, v1);
+            lg->write_word(a0 + 0xB8u, v0r + a0);
+            if ((int32_t)t5 > 0) {
+                do {
+                    if (++steps > MMR_B17_TRACK_STEPS || g_b13_log_n + 4u > MMR_B13_LOG_MAX)
+                        goto fail;
+                    a2 = g->read_word(a0 + 0x18u);
+                    v1 = (a3 << 2) + a2;
+                    v0r = g->read_word(v1);
+                    if (v0r != 0u) {
+                        lg->write_word(v1, v0r + a2);
+                        ++t0;
+                    }
+                    ++a3;
+                    t5 = g->read_word(a0 + 0x14u) * g->read_word(a0 + 0x10u);
+                } while ((int32_t)a3 < (int32_t)t5);
+            }
+            if ((int32_t)t0 > 0) {
+                t1 = 0u;
+                v1 = g->read_word(a0 + 0x10u);
+                t5 = v1 * g->read_word(a0 + 0xCu);
+                t5 = t5 * g->read_word(a0 + 8u);
+                t0 = g->read_word(a0 + 0x18u);
+                t0 += (t5 << 2) - 4u;
+                if ((int32_t)v1 > 0) {
+                    for (;;) {
+                        a3 = 0u;
+                        if ((int32_t)g->read_word(a0 + 0xCu) > 0) {
+                            do {
+                                if (++steps > MMR_B17_TRACK_STEPS)
+                                    goto fail;
+                                a2 = 0u;
+                                v1 = 0u;
+                                if ((int32_t)g->read_word(a0 + 8u) > 0) {
+                                    do {
+                                        if (++steps > MMR_B17_TRACK_STEPS || g_b13_log_n + 4u > MMR_B13_LOG_MAX)
+                                            goto fail;
+                                        if ((g->read_word(t0) & 0x80000000u) != 0u) {
+                                            a2 = 0u;
+                                        } else {
+                                            lg->write_word(t0, a2 << 2);
+                                            ++a2;
+                                        }
+                                        ++v1;
+                                        t0 -= 4u;
+                                    } while ((int32_t)v1 < (int32_t)g->read_word(a0 + 8u));
+                                }
+                                ++a3;
+                            } while ((int32_t)a3 < (int32_t)g->read_word(a0 + 0xCu));
+                        }
+                        ++t1;
+                        if (++steps > MMR_B17_TRACK_STEPS)
+                            goto fail;
+                        if (!((int32_t)t1 < (int32_t)g->read_word(a0 + 0x10u)))
+                            break;
+                    }
+                }
+            } else {
+                lg->write_half(a0 + 0x9Cu, 0u);
+            }
+            t2 = a0;
+            if (g->read_word(a0 + 0x14u) == 0u && g->read_word(a0 + 0x10u) == 0u)
+                lg->write_half(a0 + 0x9Cu, 0u);
+            if (g->read_half(t2 + 0x9Eu) != 0u) {
+                v0r = g->read_word(t2 + 0xACu);
+                if (v0r != 0u) {
+                    t1 = v0r + t2;
+                    t0 = g->read_half(t2 + 0x9Eu);
+                    a3 = t1;
+                    lg->write_word(t2 + 0xACu, t1);
+                    if ((int32_t)t0 > 0) {
+                        do {
+                            if (++steps > MMR_B17_TRACK_STEPS || g_b13_log_n + 8u > MMR_B13_LOG_MAX)
+                                goto fail;
+                            a2 = g->read_word(a3) + t1;
+                            lg->write_word(a3, a2);
+                            v1 = g->read_byte(a2 + 6u);
+                            if (v1 == 1u || v1 == 6u || v1 == 7u) {
+                                v0r = g->read_word(a2 + 0x3Cu);
+                                if (v0r != 0u)
+                                    lg->write_word(a2 + 0x3Cu, v0r + a2);
+                                v1 = g->read_word(a3);
+                                v0r = g->read_word(v1 + 0x40u);
+                                if (v0r != 0u)
+                                    lg->write_word(v1 + 0x40u, v0r + v1);
+                            }
+                            --t0;
+                            a3 += 4u;
+                        } while ((int32_t)t0 > 0);
+                    }
+                }
+            }
+            --a1;
+            if ((int32_t)a1 <= 0)
+                break;
+            a0 = g->read_word(a0);
+        }
+    }
+    s0 = g->read_word(a0);
+    if (t2 != 0u)
+        lg->write_word(t2, 0u);
+    if (!mmr_block_groups_park(lg, &r)) {
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = s0;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* ---- PolysTransform (EXE 0x8001B6A0) ---------------------------------------------------------------------------------------------------------
+ * The polygon transform of the track renderers. The caller has put primitive lists in the table at 0x800750D4 (word 0x80075070 of them): each list is a run
+ * of blocks {u16 count, u16 type} followed by `count` records, ended by the type 0xFFFF; the type is the byte offset (0, 4 ... 28) into the jump table at
+ * 0x8001B620 of the eight record kinds (flat / textured triangles and quads, with and without the second-sided word, 32 .. 64 bytes a record). A record's
+ * vertices go through RTPT (RTPS for the fourth point of a quad), NCLIP culls the back faces, AVSZ3 / AVSZ4 give the ordering table depth (the OTZ word,
+ * `((otz >> 3) - ((word +0x14 >> 13) & 0xF8 - 128) + 1024) & 0x1FFC` bytes into the table at [0x8007924C]), and the visible ones are written as a GPU
+ * packet at [0x80068AFC] (the output pointer, 20 to 52 bytes a packet; word 0x80068B00 counts them, at most 3000 including the ones to come) and linked
+ * into that ordering table slot. The words 0x80068B00 / 0x80068AFC are written back at the end. The loops of the original are software pipelined (the
+ * next record's first words are loaded into a0..a3 / v1 / gp before the loop test and the block header read through a0 after the last record), so the C
+ * is the instruction-for-instruction lift of the original (lift.py): named registers, the branch delay slots run before the jump, `add` / `addi` / `sub`
+ * overflow is a decline (the original traps), the GTE instructions go through the guest hooks in the original's order, and `jr s1` is a switch on the
+ * eight table entries. Registers other than v0 are not given back (the one caller, CircuitFlush, leaves nothing live; a0 .. a3 / t0 .. t9 / s0 .. s7
+ * are not read after the call, checked on every jal); v0 enters with the caller's value and leaves as the original leaves it.
+ * Declines (every store undone, the GTE words put back): PGXP on, or the widescreen cull engaged (the SXY reads of every record kind are
+ * `[widescreen.cull] sxy_read_sites` of game.toml: the generated code reads the X of those words through the runtime's psx_ws_sxy_read_x, a screen
+ * edge for a revealed band, which this C does not do), checked at the first block; an add / addi / sub that would overflow; a block type that is not
+ * 0 .. 28 (the original breaks, or takes an address error for an odd type); more than 400000 records and block headers; more stores than the undo log
+ * holds. An empty list issues no GTE work and is never declined. */
+#ifndef MMR_B17_POLYS_STEPS
+#define MMR_B17_POLYS_STEPS 400000u
+#endif
+#define PSW(a, v) do { if (started && g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word((a), (v)); } while (0)
+#define STEP() do { if (++steps > MMR_B17_POLYS_STEPS) goto fail; } while (0)
+
+static int add_ovf(uint32_t a, uint32_t b)
+{
+    int64_t s = (int64_t)(int32_t)a + (int64_t)(int32_t)b;
+    return s > 2147483647LL || s < -2147483648LL;
+}
+
+static int polys_transform_run(const MmrGuest* g, uint32_t* v0p, int nested)
+{
+    const MmrGuest* lg = g;
+    uint32_t at = 0u, v0 = *v0p, v1 = 0u, a0 = 0u, a1 = 0u, a2 = 0u, a3 = 0u, t0 = 0u, t1 = 0u, t2 = 0u, t3 = 0u, t4 = 0u, t5 = 0u, t6 = 0u, t7 = 0u, t8 = 0u, t9 = 0u;
+    uint32_t s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s4 = 0u, s5 = 0u, s6 = 0u, s7 = 0u, fp = 0u, gp = 0u, ra = 0u, tgt = 0u, steps = 0u;
+    int started = 0;
+    fp = 0xF3000000u;   /* 8001B6D0 */
+    fp = fp | 0x8600u;   /* 8001B6D4 */
+    t0 = 0x80070000u;   /* 8001B6D8 */
+    t0 = g->read_word(t0 - 29952u);   /* 8001B6DC */
+    t2 = 0x80080000u;   /* 8001B6E0 */
+    t2 = g->read_word(t2 - 28084u);   /* 8001B6E4 */
+    t1 = 0x80070000u;   /* 8001B6E8 */
+    t1 = g->read_word(t1 - 29956u);   /* 8001B6EC */
+    t4 = 0x00FF0000u;   /* 8001B6F0 */
+    at = 0u | 0xFFFFu;   /* 8001B6F4 */
+    t4 = t4 + at;   /* 8001B6F8 */
+    t6 = 0x80070000u;   /* 8001B6FC */
+    t6 = g->read_word(t6 + 20592u);   /* 8001B700 */
+    t7 = 0x80070000u;   /* 8001B704 */
+    t7 = t7 | 0x50D4u;   /* 8001B708 */
+    s7 = 0x00000000u;   /* 8001B70C */
+    at = 0u | 0xFFFFu;   /* 8001B710 */
+    s7 = s7 + at;   /* 8001B714 */
+    s6 = 0x00000000u;   /* 8001B718 */
+    s6 = s6 + 3000u;   /* 8001B71C */
+    /* 8001B720 */ if ((int32_t)t6 <= 0) {
+        s0 = g->read_word(t7 + 0u);
+        goto L_8001C064;
+    }
+L_8001B724:
+    STEP();
+    s0 = g->read_word(t7 + 0u);   /* 8001B724 */
+    if (add_ovf(t7, 4u)) goto fail;
+    t7 = t7 + 4u;   /* 8001B728 */
+    s1 = g->read_word(s0 + 0u);   /* 8001B72C */
+L_8001B730:
+    STEP();
+    s3 = 0x00000000u;   /* 8001B730 */
+    s2 = s1 >> 16;   /* 8001B734 */
+    s1 = s1 & s7;   /* 8001B738 */
+    /* 8001B73C */ if (s1 == s7) {
+        if (add_ovf(t0, s2)) goto fail;
+        s3 = t0 + s2;
+        goto L_8001C058;
+    }
+    if (add_ovf(t0, s2)) goto fail;
+    s3 = t0 + s2;   /* 8001B740 */
+    at = (int32_t)s3 < (int32_t)s6 ? 1u : 0u;   /* 8001B744 */
+    /* 8001B748 */ if (at == 0u) {
+        s3 = 0x80010000u;
+        goto L_8001C064;
+    }
+    s3 = 0x80010000u;   /* 8001B74C */
+    s3 = s3 | 0xB620u;   /* 8001B750 */
+    if (add_ovf(s1, s3)) goto fail;
+    s1 = s1 + s3;   /* 8001B754 */
+    if ((s1 & 3u) != 0u) goto fail;                /* lw of an unaligned table address: the original takes an address error */
+    s1 = g->read_word(s1 + 0u);   /* 8001B758 */
+    t5 = t5 & 0u;   /* 8001B75C */
+    /* 8001B760 */ tgt = s1;
+    if (add_ovf(s0, 4u)) goto fail;
+    s0 = s0 + 4u;
+    if (!started) {
+        if ((g->ws_cull && g->ws_cull()) || !gte_usable(g))
+            return 0;
+        started = 1;
+        lg = b15_logging_guest(g);
+        if (!nested)
+            gte_mark(g);
+    }
+    switch (tgt) {
+    case 0x8001B768u: goto L_8001B768;
+    case 0x8001B97Cu: goto L_8001B97C;
+    case 0x8001B878u: goto L_8001B878;
+    case 0x8001BA9Cu: goto L_8001BA9C;
+    case 0x8001BBC8u: goto L_8001BBC8;
+    case 0x8001BCDCu: goto L_8001BCDC;
+    case 0x8001BE14u: goto L_8001BE14;
+    case 0x8001BF20u: goto L_8001BF20;
+    default: goto fail;
+    }
+L_8001B768:
+    t5 = 0x04000000u;   /* 8001B768 */
+    a0 = g->read_word(s0 + 0u);   /* 8001B76C */
+    a1 = g->read_word(s0 + 4u);   /* 8001B770 */
+    a2 = g->read_word(s0 + 8u);   /* 8001B774 */
+    a3 = g->read_word(s0 + 12u);   /* 8001B778 */
+    v1 = g->read_word(s0 + 16u);   /* 8001B77C */
+    gp = g->read_word(s0 + 20u);   /* 8001B780 */
+L_8001B784:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001B784 */
+    g->gte_mtc2(1, a1);   /* 8001B788 */
+    g->gte_mtc2(2, a2);   /* 8001B78C */
+    g->gte_mtc2(3, a3);   /* 8001B790 */
+    g->gte_mtc2(4, v1);   /* 8001B794 */
+    g->gte_mtc2(5, gp);   /* 8001B798 */
+    s5 = a1 >> 16;   /* 8001B79C */
+    s4 = a3 >> 16;   /* 8001B7A0 */
+    a0 = g->read_word(s0 + 32u);   /* 8001B7A4 */
+    g->gte_cop2(0x0280030u);   /* 8001B7A8 */
+    a1 = g->read_word(s0 + 36u);   /* 8001B7AC */
+    a2 = g->read_word(s0 + 40u);   /* 8001B7B0 */
+    a3 = g->read_word(s0 + 44u);   /* 8001B7B4 */
+    g->gte_cop2(0x1400006u);   /* 8001B7B8 */
+    s4 = s4 << 16;   /* 8001B7BC */
+    s5 = s5 | s4;   /* 8001B7C0 */
+    v1 = g->read_word(s0 + 48u);   /* 8001B7C4 */
+    s3 = g->gte_mfc2(24);   /* 8001B7C8 */
+    gp = g->read_word(s0 + 52u);   /* 8001B7CC */
+    /* 8001B7D0 */ if ((int32_t)s3 <= 0) {
+        if (add_ovf(s2, 4294967295u)) goto fail;
+        s2 = s2 + 4294967295u;
+        goto L_8001B868;
+    }
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001B7D4 */
+    g->gte_cop2(0x158002Du);   /* 8001B7D8 */
+    v0 = g->gte_mfc2(12);   /* 8001B7DC */
+    s3 = g->gte_mfc2(13);   /* 8001B7E0 */
+    s4 = g->gte_mfc2(14);   /* 8001B7E4 */
+    v0 = v0 & s3;   /* 8001B7E8 */
+    v0 = v0 & s4;   /* 8001B7EC */
+    v0 = v0 & fp;   /* 8001B7F0 */
+    /* 8001B7F4 */ if (v0 != 0u) {
+        s4 = g->read_word(s0 + 20u);
+        goto L_8001B868;
+    }
+    s4 = g->read_word(s0 + 20u);   /* 8001B7F8 */
+    s3 = g->gte_mfc2(7);   /* 8001B7FC */
+    s4 = (uint32_t)((int32_t)s4 >> 13);   /* 8001B800 */
+    s4 = s4 & 0xF8u;   /* 8001B804 */
+    if (add_ovf(s4, 4294967168u)) goto fail;
+    s4 = s4 + 4294967168u;   /* 8001B808 */
+    t8 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001B80C */
+    /* 8001B810 */ if (t8 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001B868;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001B814 */
+    if (sub_overflows(s3, s4)) goto fail;
+    s3 = s3 - s4;   /* 8001B818 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001B81C */
+    s3 = s3 & 0x1FFCu;   /* 8001B820 */
+    if (add_ovf(t2, s3)) goto fail;
+    t8 = t2 + s3;   /* 8001B824 */
+    s4 = g->read_word(t8 + 0u);   /* 8001B828 */
+    s3 = s5 >> 24;   /* 8001B82C */
+    s3 = s3 & 0x2u;   /* 8001B830 */
+    /* 8001B834 */ if (s3 != 0u) {
+        /* nop */
+        goto L_8001C0A8;
+    }
+    /* nop */   /* 8001B838 */
+    PSW(t1 + 4u, s5);   /* 8001B83C */
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001B840 */
+    PSW(t1 + 12u, g->gte_mfc2(13));   /* 8001B844 */
+    PSW(t1 + 16u, g->gte_mfc2(14));   /* 8001B848 */
+    s3 = s4 & t4;   /* 8001B84C */
+    s3 = s3 | t5;   /* 8001B850 */
+    PSW(t1 + 0u, s3);   /* 8001B854 */
+    s3 = t1 & t4;   /* 8001B858 */
+    PSW(t8 + 0u, s3);   /* 8001B85C */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001B860 */
+    if (add_ovf(t1, 20u)) goto fail;
+    t1 = t1 + 20u;   /* 8001B864 */
+L_8001B868:
+    /* 8001B868 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 32u)) goto fail;
+        s0 = s0 + 32u;
+        goto L_8001B784;
+    }
+    if (add_ovf(s0, 32u)) goto fail;
+    s0 = s0 + 32u;   /* 8001B86C */
+    /* 8001B870 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001B878:
+    t5 = 0x07000000u;   /* 8001B878 */
+    a0 = g->read_word(s0 + 0u);   /* 8001B87C */
+    a1 = g->read_word(s0 + 4u);   /* 8001B880 */
+    a2 = g->read_word(s0 + 8u);   /* 8001B884 */
+    a3 = g->read_word(s0 + 12u);   /* 8001B888 */
+    gp = g->read_word(s0 + 16u);   /* 8001B88C */
+L_8001B890:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001B890 */
+    g->gte_mtc2(1, a1);   /* 8001B894 */
+    g->gte_mtc2(2, a2);   /* 8001B898 */
+    g->gte_mtc2(3, a3);   /* 8001B89C */
+    g->gte_mtc2(4, gp);   /* 8001B8A0 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001B8A4 */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001B8A8 */
+    t9 = a1 >> 16;   /* 8001B8AC */
+    g->gte_cop2(0x0280030u);   /* 8001B8B0 */
+    a0 = g->read_word(s0 + 44u);   /* 8001B8B4 */
+    a1 = g->read_word(s0 + 48u);   /* 8001B8B8 */
+    a2 = g->read_word(s0 + 52u);   /* 8001B8BC */
+    a3 = g->read_word(s0 + 56u);   /* 8001B8C0 */
+    g->gte_cop2(0x1400006u);   /* 8001B8C4 */
+    gp = g->read_word(s0 + 60u);   /* 8001B8C8 */
+    v0 = g->read_word(s0 + 20u);   /* 8001B8CC */
+    s3 = g->gte_mfc2(24);   /* 8001B8D0 */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001B8D4 */
+    /* 8001B8D8 */ if ((int32_t)s3 <= 0) {
+        g->gte_cop2(0x158002Du);
+        goto L_8001B96C;
+    }
+    g->gte_cop2(0x158002Du);   /* 8001B8DC */
+    s3 = g->gte_mfc2(12);   /* 8001B8E0 */
+    s4 = g->gte_mfc2(13);   /* 8001B8E4 */
+    s5 = g->gte_mfc2(14);   /* 8001B8E8 */
+    s3 = s3 & s4;   /* 8001B8EC */
+    s3 = s3 & s5;   /* 8001B8F0 */
+    s3 = s3 & fp;   /* 8001B8F4 */
+    /* 8001B8F8 */ if (s3 != 0u) {
+        s3 = g->gte_mfc2(7);
+        goto L_8001B96C;
+    }
+    s3 = g->gte_mfc2(7);   /* 8001B8FC */
+    v0 = v0 & 0xF8u;   /* 8001B900 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001B904 */
+    /* 8001B908 */ if (s5 != 0u) {
+        if (add_ovf(v0, 4294967168u)) goto fail;
+        v0 = v0 + 4294967168u;
+        goto L_8001B96C;
+    }
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001B90C */
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001B910 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001B914 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001B918 */
+    s3 = s3 & 0x1FFCu;   /* 8001B91C */
+    if (add_ovf(t2, s3)) goto fail;
+    v1 = t2 + s3;   /* 8001B920 */
+    s4 = g->read_word(s0 + 32u);   /* 8001B924 */
+    s5 = g->read_word(s0 + 36u);   /* 8001B928 */
+    t3 = g->read_word(s0 + 40u);   /* 8001B92C */
+    v0 = g->read_word(v1 + 0u);   /* 8001B930 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001B934 */
+    v0 = v0 & t4;   /* 8001B938 */
+    t8 = v0 | t5;   /* 8001B93C */
+    v0 = t1 & t4;   /* 8001B940 */
+    PSW(v1 + 0u, v0);   /* 8001B944 */
+    PSW(t1 + 0u, t8);   /* 8001B948 */
+    PSW(t1 + 4u, s4);   /* 8001B94C */
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001B950 */
+    PSW(t1 + 12u, s5);   /* 8001B954 */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001B958 */
+    PSW(t1 + 20u, t3);   /* 8001B95C */
+    PSW(t1 + 24u, g->gte_mfc2(14));   /* 8001B960 */
+    PSW(t1 + 28u, t9);   /* 8001B964 */
+    if (add_ovf(t1, 32u)) goto fail;
+    t1 = t1 + 32u;   /* 8001B968 */
+L_8001B96C:
+    /* 8001B96C */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 44u)) goto fail;
+        s0 = s0 + 44u;
+        goto L_8001B890;
+    }
+    if (add_ovf(s0, 44u)) goto fail;
+    s0 = s0 + 44u;   /* 8001B970 */
+    /* 8001B974 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001B97C:
+    t5 = 0x05000000u;   /* 8001B97C */
+    a0 = g->read_word(s0 + 0u);   /* 8001B980 */
+    a1 = g->read_word(s0 + 4u);   /* 8001B984 */
+    a2 = g->read_word(s0 + 8u);   /* 8001B988 */
+    a3 = g->read_word(s0 + 12u);   /* 8001B98C */
+    gp = g->read_word(s0 + 16u);   /* 8001B990 */
+L_8001B994:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001B994 */
+    g->gte_mtc2(1, a1);   /* 8001B998 */
+    g->gte_mtc2(2, a2);   /* 8001B99C */
+    g->gte_mtc2(3, a3);   /* 8001B9A0 */
+    g->gte_mtc2(4, gp);   /* 8001B9A4 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001B9A8 */
+    s4 = a1 >> 16;   /* 8001B9AC */
+    t8 = a3 >> 16;   /* 8001B9B0 */
+    g->gte_cop2(0x0280030u);   /* 8001B9B4 */
+    a0 = g->read_word(s0 + 40u);   /* 8001B9B8 */
+    a1 = g->read_word(s0 + 44u);   /* 8001B9BC */
+    a2 = g->read_word(s0 + 48u);   /* 8001B9C0 */
+    a3 = g->read_word(s0 + 52u);   /* 8001B9C4 */
+    s3 = t8 >> 8;   /* 8001B9C8 */
+    s3 = s3 & 0x2u;   /* 8001B9CC */
+    /* 8001B9D0 */ if (s3 != 0u) {
+        g->gte_cop2(0x1400006u);
+        goto L_8001C174;
+    }
+    g->gte_cop2(0x1400006u);   /* 8001B9D4 */
+    gp = g->read_word(s0 + 56u);   /* 8001B9D8 */
+    s3 = g->gte_mfc2(24);   /* 8001B9DC */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001B9E0 */
+    /* 8001B9E4 */ if ((int32_t)s3 <= 0) {
+        PSW(t1 + 8u, g->gte_mfc2(12));
+        goto L_8001BA8C;
+    }
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001B9E8 */
+    PSW(t1 + 12u, g->gte_mfc2(13));   /* 8001B9EC */
+    PSW(t1 + 16u, g->gte_mfc2(14));   /* 8001B9F0 */
+    v0 = g->gte_mfc2(12);   /* 8001B9F4 */
+    s3 = g->gte_mfc2(13);   /* 8001B9F8 */
+    s5 = g->gte_mfc2(14);   /* 8001B9FC */
+    v0 = v0 & s3;   /* 8001BA00 */
+    v0 = v0 & s5;   /* 8001BA04 */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001BA08 */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001BA0C */
+    t8 = t8 << 16;   /* 8001BA10 */
+    s4 = s4 | t8;   /* 8001BA14 */
+    g->gte_cop2(0x0180001u);   /* 8001BA18 */
+    PSW(t1 + 4u, s4);   /* 8001BA1C */
+    s3 = g->gte_mfc2(14);   /* 8001BA20 */
+    /* nop */   /* 8001BA24 */
+    v0 = v0 & s3;   /* 8001BA28 */
+    v0 = v0 & fp;   /* 8001BA2C */
+    /* 8001BA30 */ if (v0 != 0u) {
+        g->gte_cop2(0x168002Eu);
+        goto L_8001BA8C;
+    }
+    g->gte_cop2(0x168002Eu);   /* 8001BA34 */
+    v0 = g->read_word(s0 + 20u);   /* 8001BA38 */
+    s3 = g->gte_mfc2(7);   /* 8001BA3C */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001BA40 */
+    v0 = v0 & 0xF8u;   /* 8001BA44 */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001BA48 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BA4C */
+    /* 8001BA50 */ if (s5 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001BA8C;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BA54 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001BA58 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BA5C */
+    s3 = s3 & 0x1FFCu;   /* 8001BA60 */
+    if (add_ovf(t2, s3)) goto fail;
+    t8 = t2 + s3;   /* 8001BA64 */
+    s4 = g->read_word(t8 + 0u);   /* 8001BA68 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001BA6C */
+    s5 = s4 & t4;   /* 8001BA70 */
+    s5 = s5 | t5;   /* 8001BA74 */
+    PSW(t1 + 0u, s5);   /* 8001BA78 */
+    s5 = t1 & t4;   /* 8001BA7C */
+    PSW(t8 + 0u, s5);   /* 8001BA80 */
+    PSW(t1 + 20u, g->gte_mfc2(14));   /* 8001BA84 */
+    if (add_ovf(t1, 24u)) goto fail;
+    t1 = t1 + 24u;   /* 8001BA88 */
+L_8001BA8C:
+    /* 8001BA8C */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 40u)) goto fail;
+        s0 = s0 + 40u;
+        goto L_8001B994;
+    }
+    if (add_ovf(s0, 40u)) goto fail;
+    s0 = s0 + 40u;   /* 8001BA90 */
+    /* 8001BA94 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001BA9C:
+    t5 = 0x09000000u;   /* 8001BA9C */
+    a0 = g->read_word(s0 + 0u);   /* 8001BAA0 */
+    a1 = g->read_word(s0 + 4u);   /* 8001BAA4 */
+    a2 = g->read_word(s0 + 8u);   /* 8001BAA8 */
+    a3 = g->read_word(s0 + 12u);   /* 8001BAAC */
+    gp = g->read_word(s0 + 16u);   /* 8001BAB0 */
+L_8001BAB4:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001BAB4 */
+    g->gte_mtc2(1, a1);   /* 8001BAB8 */
+    g->gte_mtc2(2, a2);   /* 8001BABC */
+    g->gte_mtc2(3, a3);   /* 8001BAC0 */
+    g->gte_mtc2(4, gp);   /* 8001BAC4 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001BAC8 */
+    t9 = a1 >> 16;   /* 8001BACC */
+    v1 = a3 >> 16;   /* 8001BAD0 */
+    g->gte_cop2(0x0280030u);   /* 8001BAD4 */
+    a0 = g->read_word(s0 + 52u);   /* 8001BAD8 */
+    a1 = g->read_word(s0 + 56u);   /* 8001BADC */
+    a2 = g->read_word(s0 + 60u);   /* 8001BAE0 */
+    a3 = g->read_word(s0 + 64u);   /* 8001BAE4 */
+    g->gte_cop2(0x1400006u);   /* 8001BAE8 */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001BAEC */
+    s3 = g->gte_mfc2(24);   /* 8001BAF0 */
+    gp = g->read_word(s0 + 68u);   /* 8001BAF4 */
+    /* 8001BAF8 */ if ((int32_t)s3 <= 0) {
+        PSW(t1 + 8u, g->gte_mfc2(12));
+        goto L_8001BBB8;
+    }
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001BAFC */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001BB00 */
+    PSW(t1 + 24u, g->gte_mfc2(14));   /* 8001BB04 */
+    v0 = g->gte_mfc2(12);   /* 8001BB08 */
+    s4 = g->gte_mfc2(13);   /* 8001BB0C */
+    s5 = g->gte_mfc2(14);   /* 8001BB10 */
+    v0 = v0 & s4;   /* 8001BB14 */
+    v0 = v0 & s5;   /* 8001BB18 */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001BB1C */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001BB20 */
+    PSW(t1 + 36u, v1);   /* 8001BB24 */
+    /* nop */   /* 8001BB28 */
+    g->gte_cop2(0x0180001u);   /* 8001BB2C */
+    s5 = g->read_word(s0 + 44u);   /* 8001BB30 */
+    t8 = g->read_word(s0 + 48u);   /* 8001BB34 */
+    s3 = g->gte_mfc2(14);   /* 8001BB38 */
+    /* nop */   /* 8001BB3C */
+    v0 = v0 & s3;   /* 8001BB40 */
+    v0 = v0 & fp;   /* 8001BB44 */
+    /* 8001BB48 */ if (v0 != 0u) {
+        s4 = g->read_word(s0 + 40u);
+        goto L_8001BBB8;
+    }
+    s4 = g->read_word(s0 + 40u);   /* 8001BB4C */
+    g->gte_cop2(0x168002Eu);   /* 8001BB50 */
+    v0 = g->read_word(s0 + 20u);   /* 8001BB54 */
+    s3 = g->gte_mfc2(7);   /* 8001BB58 */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001BB5C */
+    v0 = v0 & 0xF8u;   /* 8001BB60 */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001BB64 */
+    v1 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BB68 */
+    /* 8001BB6C */ if (v1 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001BBB8;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BB70 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001BB74 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BB78 */
+    s3 = s3 & 0x1FFCu;   /* 8001BB7C */
+    if (add_ovf(t2, s3)) goto fail;
+    v1 = t2 + s3;   /* 8001BB80 */
+    v0 = g->read_word(v1 + 0u);   /* 8001BB84 */
+    PSW(t1 + 32u, g->gte_mfc2(14));   /* 8001BB88 */
+    PSW(t1 + 4u, s4);   /* 8001BB8C */
+    PSW(t1 + 12u, s5);   /* 8001BB90 */
+    PSW(t1 + 20u, t8);   /* 8001BB94 */
+    PSW(t1 + 28u, t9);   /* 8001BB98 */
+    s5 = v0 & t4;   /* 8001BB9C */
+    s5 = s5 | t5;   /* 8001BBA0 */
+    PSW(t1 + 0u, s5);   /* 8001BBA4 */
+    s5 = t1 & t4;   /* 8001BBA8 */
+    PSW(v1 + 0u, s5);   /* 8001BBAC */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001BBB0 */
+    if (add_ovf(t1, 40u)) goto fail;
+    t1 = t1 + 40u;   /* 8001BBB4 */
+L_8001BBB8:
+    /* 8001BBB8 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 52u)) goto fail;
+        s0 = s0 + 52u;
+        goto L_8001BAB4;
+    }
+    if (add_ovf(s0, 52u)) goto fail;
+    s0 = s0 + 52u;   /* 8001BBBC */
+    /* 8001BBC0 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001BBC8:
+    t5 = 0x06000000u;   /* 8001BBC8 */
+    a0 = g->read_word(s0 + 0u);   /* 8001BBCC */
+    a1 = g->read_word(s0 + 4u);   /* 8001BBD0 */
+    a2 = g->read_word(s0 + 8u);   /* 8001BBD4 */
+    a3 = g->read_word(s0 + 12u);   /* 8001BBD8 */
+    v1 = g->read_word(s0 + 16u);   /* 8001BBDC */
+L_8001BBE0:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001BBE0 */
+    g->gte_mtc2(1, a1);   /* 8001BBE4 */
+    g->gte_mtc2(2, a2);   /* 8001BBE8 */
+    g->gte_mtc2(3, a3);   /* 8001BBEC */
+    g->gte_mtc2(4, v1);   /* 8001BBF0 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001BBF4 */
+    a0 = g->read_word(s0 + 40u);   /* 8001BBF8 */
+    t9 = a1 >> 16;   /* 8001BBFC */
+    s4 = a3 >> 16;   /* 8001BC00 */
+    g->gte_cop2(0x0280030u);   /* 8001BC04 */
+    s4 = s4 << 16;   /* 8001BC08 */
+    a1 = g->read_word(s0 + 44u);   /* 8001BC0C */
+    a2 = g->read_word(s0 + 48u);   /* 8001BC10 */
+    a3 = g->read_word(s0 + 52u);   /* 8001BC14 */
+    g->gte_cop2(0x1400006u);   /* 8001BC18 */
+    s5 = g->read_word(s0 + 32u);   /* 8001BC1C */
+    v1 = g->read_word(s0 + 56u);   /* 8001BC20 */
+    s3 = g->gte_mfc2(24);   /* 8001BC24 */
+    t9 = t9 | s4;   /* 8001BC28 */
+    /* 8001BC2C */ if ((int32_t)s3 <= 0) {
+        if (add_ovf(s2, 4294967295u)) goto fail;
+        s2 = s2 + 4294967295u;
+        goto L_8001BCCC;
+    }
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001BC30 */
+    g->gte_cop2(0x158002Du);   /* 8001BC34 */
+    v0 = g->gte_mfc2(12);   /* 8001BC38 */
+    s3 = g->gte_mfc2(13);   /* 8001BC3C */
+    t8 = g->gte_mfc2(14);   /* 8001BC40 */
+    v0 = v0 & s3;   /* 8001BC44 */
+    v0 = v0 & t8;   /* 8001BC48 */
+    v0 = v0 & fp;   /* 8001BC4C */
+    /* 8001BC50 */ if (v0 != 0u) {
+        s3 = g->gte_mfc2(7);
+        goto L_8001BCCC;
+    }
+    s3 = g->gte_mfc2(7);   /* 8001BC54 */
+    s4 = g->read_word(s0 + 20u);   /* 8001BC58 */
+    t8 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BC5C */
+    /* 8001BC60 */ if (t8 != 0u) {
+        s4 = (uint32_t)((int32_t)s4 >> 13);
+        goto L_8001BCCC;
+    }
+    s4 = (uint32_t)((int32_t)s4 >> 13);   /* 8001BC64 */
+    s4 = s4 & 0xF8u;   /* 8001BC68 */
+    if (add_ovf(s4, 4294967168u)) goto fail;
+    s4 = s4 + 4294967168u;   /* 8001BC6C */
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BC70 */
+    if (sub_overflows(s3, s4)) goto fail;
+    s3 = s3 - s4;   /* 8001BC74 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BC78 */
+    s3 = s3 & 0x1FFCu;   /* 8001BC7C */
+    if (add_ovf(t2, s3)) goto fail;
+    t8 = t2 + s3;   /* 8001BC80 */
+    s4 = g->read_word(t8 + 0u);   /* 8001BC84 */
+    s3 = s5 >> 24;   /* 8001BC88 */
+    s3 = s3 & 0x2u;   /* 8001BC8C */
+    /* 8001BC90 */ if (s3 != 0u) {
+        s3 = s4 & t4;
+        goto L_8001C108;
+    }
+    s3 = s4 & t4;   /* 8001BC94 */
+    s4 = g->read_word(s0 + 36u);   /* 8001BC98 */
+    v0 = s3 | t5;   /* 8001BC9C */
+    PSW(t1 + 4u, s5);   /* 8001BCA0 */
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001BCA4 */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001BCA8 */
+    PSW(t1 + 24u, g->gte_mfc2(14));   /* 8001BCAC */
+    PSW(t1 + 0u, v0);   /* 8001BCB0 */
+    PSW(t1 + 20u, t9);   /* 8001BCB4 */
+    PSW(t1 + 12u, s4);   /* 8001BCB8 */
+    s3 = t1 & t4;   /* 8001BCBC */
+    PSW(t8 + 0u, s3);   /* 8001BCC0 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001BCC4 */
+    if (add_ovf(t1, 28u)) goto fail;
+    t1 = t1 + 28u;   /* 8001BCC8 */
+L_8001BCCC:
+    /* 8001BCCC */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 40u)) goto fail;
+        s0 = s0 + 40u;
+        goto L_8001BBE0;
+    }
+    if (add_ovf(s0, 40u)) goto fail;
+    s0 = s0 + 40u;   /* 8001BCD0 */
+    /* 8001BCD4 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001BCDC:
+    t5 = 0x08000000u;   /* 8001BCDC */
+    a0 = g->read_word(s0 + 0u);   /* 8001BCE0 */
+    a1 = g->read_word(s0 + 4u);   /* 8001BCE4 */
+    a2 = g->read_word(s0 + 8u);   /* 8001BCE8 */
+    a3 = g->read_word(s0 + 12u);   /* 8001BCEC */
+    gp = g->read_word(s0 + 16u);   /* 8001BCF0 */
+L_8001BCF4:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001BCF4 */
+    g->gte_mtc2(1, a1);   /* 8001BCF8 */
+    g->gte_mtc2(2, a2);   /* 8001BCFC */
+    g->gte_mtc2(3, a3);   /* 8001BD00 */
+    g->gte_mtc2(4, gp);   /* 8001BD04 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001BD08 */
+    t9 = a1 >> 16;   /* 8001BD0C */
+    s4 = a3 >> 16;   /* 8001BD10 */
+    g->gte_cop2(0x0280030u);   /* 8001BD14 */
+    a0 = g->read_word(s0 + 52u);   /* 8001BD18 */
+    a1 = g->read_word(s0 + 56u);   /* 8001BD1C */
+    a2 = g->read_word(s0 + 60u);   /* 8001BD20 */
+    a3 = g->read_word(s0 + 64u);   /* 8001BD24 */
+    g->gte_cop2(0x1400006u);   /* 8001BD28 */
+    gp = g->read_word(s0 + 68u);   /* 8001BD2C */
+    s4 = s4 << 16;   /* 8001BD30 */
+    t9 = t9 | s4;   /* 8001BD34 */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001BD38 */
+    t8 = g->gte_mfc2(12);   /* 8001BD3C */
+    s4 = g->gte_mfc2(13);   /* 8001BD40 */
+    s5 = g->gte_mfc2(14);   /* 8001BD44 */
+    s3 = g->gte_mfc2(24);   /* 8001BD48 */
+    t8 = t8 & s4;   /* 8001BD4C */
+    /* 8001BD50 */ if ((int32_t)s3 <= 0) {
+        s4 = g->read_word(s0 + 40u);
+        goto L_8001BE04;
+    }
+    s4 = g->read_word(s0 + 40u);   /* 8001BD54 */
+    t8 = t8 & s5;   /* 8001BD58 */
+    v0 = s4 >> 24;   /* 8001BD5C */
+    v0 = v0 & 0x2u;   /* 8001BD60 */
+    /* 8001BD64 */ if (v0 != 0u) {
+        PSW(t1 + 8u, g->gte_mfc2(12));
+        goto L_8001C260;
+    }
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001BD68 */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001BD6C */
+    PSW(t1 + 24u, g->gte_mfc2(14));   /* 8001BD70 */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001BD74 */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001BD78 */
+    /* nop */   /* 8001BD7C */
+    v0 = g->read_word(s0 + 20u);   /* 8001BD80 */
+    g->gte_cop2(0x0180001u);   /* 8001BD84 */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001BD88 */
+    v0 = v0 & 0xF8u;   /* 8001BD8C */
+    s3 = g->gte_mfc2(14);   /* 8001BD90 */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001BD94 */
+    t8 = t8 & s3;   /* 8001BD98 */
+    t8 = t8 & fp;   /* 8001BD9C */
+    /* 8001BDA0 */ if (t8 != 0u) {
+        g->gte_cop2(0x168002Eu);
+        goto L_8001BE04;
+    }
+    g->gte_cop2(0x168002Eu);   /* 8001BDA4 */
+    PSW(t1 + 32u, g->gte_mfc2(14));   /* 8001BDA8 */
+    s3 = g->gte_mfc2(7);   /* 8001BDAC */
+    PSW(t1 + 4u, s4);   /* 8001BDB0 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BDB4 */
+    /* 8001BDB8 */ if (s5 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001BE04;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BDBC */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001BDC0 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BDC4 */
+    s3 = s3 & 0x1FFCu;   /* 8001BDC8 */
+    if (add_ovf(t2, s3)) goto fail;
+    s3 = t2 + s3;   /* 8001BDCC */
+    t8 = g->read_word(s0 + 48u);   /* 8001BDD0 */
+    s4 = g->read_word(s0 + 44u);   /* 8001BDD4 */
+    v0 = g->read_word(s3 + 0u);   /* 8001BDD8 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001BDDC */
+    s5 = v0 & t4;   /* 8001BDE0 */
+    v0 = s5 | t5;   /* 8001BDE4 */
+    s5 = t1 & t4;   /* 8001BDE8 */
+    PSW(s3 + 0u, s5);   /* 8001BDEC */
+    PSW(t1 + 0u, v0);   /* 8001BDF0 */
+    PSW(t1 + 12u, s4);   /* 8001BDF4 */
+    PSW(t1 + 20u, t8);   /* 8001BDF8 */
+    PSW(t1 + 28u, t9);   /* 8001BDFC */
+    if (add_ovf(t1, 36u)) goto fail;
+    t1 = t1 + 36u;   /* 8001BE00 */
+L_8001BE04:
+    /* 8001BE04 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 52u)) goto fail;
+        s0 = s0 + 52u;
+        goto L_8001BCF4;
+    }
+    if (add_ovf(s0, 52u)) goto fail;
+    s0 = s0 + 52u;   /* 8001BE08 */
+    /* 8001BE0C */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001BE14:
+    t5 = 0x09000000u;   /* 8001BE14 */
+    a0 = g->read_word(s0 + 0u);   /* 8001BE18 */
+    a1 = g->read_word(s0 + 4u);   /* 8001BE1C */
+    a2 = g->read_word(s0 + 8u);   /* 8001BE20 */
+    a3 = g->read_word(s0 + 12u);   /* 8001BE24 */
+L_8001BE28:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001BE28 */
+    g->gte_mtc2(1, a1);   /* 8001BE2C */
+    g->gte_mtc2(2, a2);   /* 8001BE30 */
+    g->gte_mtc2(3, a3);   /* 8001BE34 */
+    g->gte_mtc2(4, g->read_word(s0 + 16u));   /* 8001BE38 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001BE3C */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001BE40 */
+    t9 = a1 >> 16;   /* 8001BE44 */
+    g->gte_cop2(0x0280030u);   /* 8001BE48 */
+    a0 = g->read_word(s0 + 52u);   /* 8001BE4C */
+    a1 = g->read_word(s0 + 56u);   /* 8001BE50 */
+    a2 = g->read_word(s0 + 60u);   /* 8001BE54 */
+    a3 = g->read_word(s0 + 64u);   /* 8001BE58 */
+    g->gte_cop2(0x1400006u);   /* 8001BE5C */
+    gp = g->read_word(s0 + 40u);   /* 8001BE60 */
+    v0 = g->read_word(s0 + 20u);   /* 8001BE64 */
+    s3 = g->gte_mfc2(24);   /* 8001BE68 */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001BE6C */
+    /* 8001BE70 */ if ((int32_t)s3 <= 0) {
+        g->gte_cop2(0x158002Du);
+        goto L_8001BF10;
+    }
+    g->gte_cop2(0x158002Du);   /* 8001BE74 */
+    s3 = g->gte_mfc2(12);   /* 8001BE78 */
+    s4 = g->gte_mfc2(13);   /* 8001BE7C */
+    s5 = g->gte_mfc2(14);   /* 8001BE80 */
+    s3 = s3 & s4;   /* 8001BE84 */
+    s3 = s3 & s5;   /* 8001BE88 */
+    s3 = s3 & fp;   /* 8001BE8C */
+    /* 8001BE90 */ if (s3 != 0u) {
+        s3 = g->gte_mfc2(7);
+        goto L_8001BF10;
+    }
+    s3 = g->gte_mfc2(7);   /* 8001BE94 */
+    v0 = v0 & 0xF8u;   /* 8001BE98 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BE9C */
+    /* 8001BEA0 */ if (s5 != 0u) {
+        if (add_ovf(v0, 4294967168u)) goto fail;
+        v0 = v0 + 4294967168u;
+        goto L_8001BF10;
+    }
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001BEA4 */
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BEA8 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001BEAC */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BEB0 */
+    s3 = s3 & 0x1FFCu;   /* 8001BEB4 */
+    if (add_ovf(t2, s3)) goto fail;
+    v1 = t2 + s3;   /* 8001BEB8 */
+    v0 = g->read_word(v1 + 0u);   /* 8001BEBC */
+    s4 = g->read_word(s0 + 32u);   /* 8001BEC0 */
+    s5 = g->read_word(s0 + 44u);   /* 8001BEC4 */
+    t3 = g->read_word(s0 + 48u);   /* 8001BEC8 */
+    s3 = g->read_word(s0 + 36u);   /* 8001BECC */
+    v0 = v0 & t4;   /* 8001BED0 */
+    t8 = v0 | t5;   /* 8001BED4 */
+    v0 = t1 & t4;   /* 8001BED8 */
+    PSW(v1 + 0u, v0);   /* 8001BEDC */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001BEE0 */
+    if (add_ovf(t1, 40u)) goto fail;
+    t1 = t1 + 40u;   /* 8001BEE4 */
+    PSW(t1 - 40u, t8);   /* 8001BEE8 */
+    PSW(t1 - 36u, s4);   /* 8001BEEC */
+    PSW(t1 - 32u, g->gte_mfc2(12));   /* 8001BEF0 */
+    PSW(t1 - 28u, s5);   /* 8001BEF4 */
+    PSW(t1 - 24u, s3);   /* 8001BEF8 */
+    PSW(t1 - 20u, g->gte_mfc2(13));   /* 8001BEFC */
+    PSW(t1 - 16u, t3);   /* 8001BF00 */
+    PSW(t1 - 12u, gp);   /* 8001BF04 */
+    PSW(t1 - 8u, g->gte_mfc2(14));   /* 8001BF08 */
+    PSW(t1 - 4u, t9);   /* 8001BF0C */
+L_8001BF10:
+    /* 8001BF10 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 52u)) goto fail;
+        s0 = s0 + 52u;
+        goto L_8001BE28;
+    }
+    if (add_ovf(s0, 52u)) goto fail;
+    s0 = s0 + 52u;   /* 8001BF14 */
+    /* 8001BF18 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001BF20:
+    t5 = 0x0C000000u;   /* 8001BF20 */
+    a0 = g->read_word(s0 + 0u);   /* 8001BF24 */
+    a1 = g->read_word(s0 + 4u);   /* 8001BF28 */
+    a2 = g->read_word(s0 + 8u);   /* 8001BF2C */
+    a3 = g->read_word(s0 + 12u);   /* 8001BF30 */
+L_8001BF34:
+    STEP();
+    g->gte_mtc2(0, a0);   /* 8001BF34 */
+    g->gte_mtc2(1, a1);   /* 8001BF38 */
+    g->gte_mtc2(2, a2);   /* 8001BF3C */
+    g->gte_mtc2(3, a3);   /* 8001BF40 */
+    g->gte_mtc2(4, g->read_word(s0 + 16u));   /* 8001BF44 */
+    g->gte_mtc2(5, g->read_word(s0 + 20u));   /* 8001BF48 */
+    t9 = a1 >> 16;   /* 8001BF4C */
+    s3 = a3 >> 16;   /* 8001BF50 */
+    g->gte_cop2(0x0280030u);   /* 8001BF54 */
+    a0 = g->read_word(s0 + 64u);   /* 8001BF58 */
+    a1 = g->read_word(s0 + 68u);   /* 8001BF5C */
+    a2 = g->read_word(s0 + 72u);   /* 8001BF60 */
+    a3 = g->read_word(s0 + 76u);   /* 8001BF64 */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001BF68 */
+    g->gte_cop2(0x1400006u);   /* 8001BF6C */
+    PSW(t1 + 48u, s3);   /* 8001BF70 */
+    s3 = g->gte_mfc2(24);   /* 8001BF74 */
+    v0 = g->gte_mfc2(12);   /* 8001BF78 */
+    /* 8001BF7C */ if ((int32_t)s3 <= 0) {
+        PSW(t1 + 8u, g->gte_mfc2(12));
+        goto L_8001C044;
+    }
+    PSW(t1 + 8u, g->gte_mfc2(12));   /* 8001BF80 */
+    PSW(t1 + 20u, g->gte_mfc2(13));   /* 8001BF84 */
+    PSW(t1 + 32u, g->gte_mfc2(14));   /* 8001BF88 */
+    s4 = g->gte_mfc2(13);   /* 8001BF8C */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001BF90 */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001BF94 */
+    s5 = g->gte_mfc2(14);   /* 8001BF98 */
+    v0 = v0 & s4;   /* 8001BF9C */
+    g->gte_cop2(0x0180001u);   /* 8001BFA0 */
+    v0 = v0 & s5;   /* 8001BFA4 */
+    s5 = g->read_word(s0 + 56u);   /* 8001BFA8 */
+    t8 = g->read_word(s0 + 60u);   /* 8001BFAC */
+    s3 = g->gte_mfc2(14);   /* 8001BFB0 */
+    s4 = g->read_word(s0 + 40u);   /* 8001BFB4 */
+    v0 = v0 & s3;   /* 8001BFB8 */
+    v0 = v0 & fp;   /* 8001BFBC */
+    /* 8001BFC0 */ if (v0 != 0u) {
+        g->gte_cop2(0x168002Eu);
+        goto L_8001C044;
+    }
+    g->gte_cop2(0x168002Eu);   /* 8001BFC4 */
+    v0 = g->read_word(s0 + 20u);   /* 8001BFC8 */
+    s3 = g->gte_mfc2(7);   /* 8001BFCC */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001BFD0 */
+    v0 = v0 & 0xF8u;   /* 8001BFD4 */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001BFD8 */
+    v1 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001BFDC */
+    /* 8001BFE0 */ if (v1 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001C044;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001BFE4 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001BFE8 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001BFEC */
+    s3 = s3 & 0x1FFCu;   /* 8001BFF0 */
+    if (add_ovf(t2, s3)) goto fail;
+    v1 = t2 + s3;   /* 8001BFF4 */
+    v0 = g->read_word(v1 + 0u);   /* 8001BFF8 */
+    gp = g->read_word(s0 + 48u);   /* 8001BFFC */
+    ra = g->read_word(s0 + 52u);   /* 8001C000 */
+    t3 = v0 & t4;   /* 8001C004 */
+    t3 = t3 | t5;   /* 8001C008 */
+    v0 = t1 & t4;   /* 8001C00C */
+    PSW(v1 + 0u, v0);   /* 8001C010 */
+    v1 = g->read_word(s0 + 44u);   /* 8001C014 */
+    PSW(t1 + 0u, t3);   /* 8001C018 */
+    PSW(t1 + 4u, s4);   /* 8001C01C */
+    PSW(t1 + 12u, s5);   /* 8001C020 */
+    PSW(t1 + 16u, v1);   /* 8001C024 */
+    PSW(t1 + 24u, t8);   /* 8001C028 */
+    PSW(t1 + 28u, gp);   /* 8001C02C */
+    PSW(t1 + 36u, t9);   /* 8001C030 */
+    PSW(t1 + 40u, ra);   /* 8001C034 */
+    PSW(t1 + 44u, g->gte_mfc2(14));   /* 8001C038 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001C03C */
+    if (add_ovf(t1, 52u)) goto fail;
+    t1 = t1 + 52u;   /* 8001C040 */
+L_8001C044:
+    /* 8001C044 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 64u)) goto fail;
+        s0 = s0 + 64u;
+        goto L_8001BF34;
+    }
+    if (add_ovf(s0, 64u)) goto fail;
+    s0 = s0 + 64u;   /* 8001C048 */
+    /* 8001C04C */
+    s1 = 0u | a0;
+    goto L_8001B730;
+
+L_8001C058:
+    if (add_ovf(t6, 4294967295u)) goto fail;
+    t6 = t6 + 4294967295u;   /* 8001C058 */
+    /* 8001C05C */ if ((int32_t)t6 > 0) {
+        /* nop */
+        goto L_8001B724;
+    }
+    /* nop */   /* 8001C060 */
+L_8001C064:
+    at = 0x80070000u;   /* 8001C064 */
+    PSW(at - 29952u, t0);   /* 8001C068 */
+    at = 0x80070000u;   /* 8001C06C */
+    PSW(at - 29956u, t1);   /* 8001C070 */
+    goto done;
+L_8001C0A8:
+    t5 = g->read_word(s0 + 20u);   /* 8001C0A8 */
+    s3 = 0xE1000000u;   /* 8001C0AC */
+    t5 = (uint32_t)((int32_t)t5 >> 16);   /* 8001C0B0 */
+    t5 = t5 & 0x60u;   /* 8001C0B4 */
+    t5 = t5 | 0x200u;   /* 8001C0B8 */
+    t5 = t5 | s3;   /* 8001C0BC */
+    PSW(t1 + 4u, t5);   /* 8001C0C0 */
+    t5 = 0x05000000u;   /* 8001C0C4 */
+    s3 = s4 & t4;   /* 8001C0C8 */
+    s3 = s3 | t5;   /* 8001C0CC */
+    PSW(t1 + 0u, s3);   /* 8001C0D0 */
+    s3 = t1 & t4;   /* 8001C0D4 */
+    PSW(t8 + 0u, s3);   /* 8001C0D8 */
+    PSW(t1 + 8u, s5);   /* 8001C0DC */
+    PSW(t1 + 12u, g->gte_mfc2(12));   /* 8001C0E0 */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001C0E4 */
+    PSW(t1 + 20u, g->gte_mfc2(14));   /* 8001C0E8 */
+    t5 = 0x04000000u;   /* 8001C0EC */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001C0F0 */
+    if (add_ovf(t1, 28u)) goto fail;
+    t1 = t1 + 28u;   /* 8001C0F4 */
+    /* 8001C0F8 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 32u)) goto fail;
+        s0 = s0 + 32u;
+        goto L_8001B784;
+    }
+    if (add_ovf(s0, 32u)) goto fail;
+    s0 = s0 + 32u;   /* 8001C0FC */
+    /* 8001C100 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001C108:
+    t5 = g->read_word(s0 + 20u);   /* 8001C108 */
+    s3 = 0xE1000000u;   /* 8001C10C */
+    t5 = (uint32_t)((int32_t)t5 >> 16);   /* 8001C110 */
+    t5 = t5 & 0x60u;   /* 8001C114 */
+    t5 = t5 | 0x200u;   /* 8001C118 */
+    t5 = t5 | s3;   /* 8001C11C */
+    PSW(t1 + 4u, t5);   /* 8001C120 */
+    t5 = 0x07000000u;   /* 8001C124 */
+    s3 = s4 & t4;   /* 8001C128 */
+    s3 = s3 | t5;   /* 8001C12C */
+    PSW(t1 + 0u, s3);   /* 8001C130 */
+    s3 = t1 & t4;   /* 8001C134 */
+    PSW(t8 + 0u, s3);   /* 8001C138 */
+    PSW(t1 + 8u, s5);   /* 8001C13C */
+    PSW(t1 + 12u, g->gte_mfc2(12));   /* 8001C140 */
+    PSW(t1 + 20u, g->gte_mfc2(13));   /* 8001C144 */
+    PSW(t1 + 28u, g->gte_mfc2(14));   /* 8001C148 */
+    s4 = g->read_word(s0 + 36u);   /* 8001C14C */
+    PSW(t1 + 24u, t9);   /* 8001C150 */
+    PSW(t1 + 16u, s4);   /* 8001C154 */
+    t5 = 0x06000000u;   /* 8001C158 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001C15C */
+    if (add_ovf(t1, 36u)) goto fail;
+    t1 = t1 + 36u;   /* 8001C160 */
+    /* 8001C164 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 40u)) goto fail;
+        s0 = s0 + 40u;
+        goto L_8001BBE0;
+    }
+    if (add_ovf(s0, 40u)) goto fail;
+    s0 = s0 + 40u;   /* 8001C168 */
+    /* 8001C16C */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001C174:
+    gp = g->read_word(s0 + 56u);   /* 8001C174 */
+    s3 = g->gte_mfc2(24);   /* 8001C178 */
+    if (add_ovf(s2, 4294967295u)) goto fail;
+    s2 = s2 + 4294967295u;   /* 8001C17C */
+    /* 8001C180 */ if ((int32_t)s3 <= 0) {
+        PSW(t1 + 12u, g->gte_mfc2(12));
+        goto L_8001C250;
+    }
+    PSW(t1 + 12u, g->gte_mfc2(12));   /* 8001C184 */
+    PSW(t1 + 16u, g->gte_mfc2(13));   /* 8001C188 */
+    PSW(t1 + 20u, g->gte_mfc2(14));   /* 8001C18C */
+    v0 = g->gte_mfc2(12);   /* 8001C190 */
+    s3 = g->gte_mfc2(13);   /* 8001C194 */
+    s5 = g->gte_mfc2(14);   /* 8001C198 */
+    v0 = v0 & s3;   /* 8001C19C */
+    v0 = v0 & s5;   /* 8001C1A0 */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001C1A4 */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001C1A8 */
+    t8 = t8 << 16;   /* 8001C1AC */
+    s4 = s4 | t8;   /* 8001C1B0 */
+    g->gte_cop2(0x0180001u);   /* 8001C1B4 */
+    PSW(t1 + 8u, s4);   /* 8001C1B8 */
+    s3 = g->gte_mfc2(14);   /* 8001C1BC */
+    /* nop */   /* 8001C1C0 */
+    v0 = v0 & s3;   /* 8001C1C4 */
+    v0 = v0 & fp;   /* 8001C1C8 */
+    /* 8001C1CC */ if (v0 != 0u) {
+        /* nop */
+        goto L_8001C250;
+    }
+    /* nop */   /* 8001C1D0 */
+    g->gte_cop2(0x168002Eu);   /* 8001C1D4 */
+    v0 = g->read_word(s0 + 20u);   /* 8001C1D8 */
+    s3 = g->gte_mfc2(7);   /* 8001C1DC */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001C1E0 */
+    v0 = v0 & 0xF8u;   /* 8001C1E4 */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001C1E8 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001C1EC */
+    /* 8001C1F0 */ if (s5 != 0u) {
+        s3 = (uint32_t)((int32_t)s3 >> 3);
+        goto L_8001C250;
+    }
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001C1F4 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001C1F8 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001C1FC */
+    s3 = s3 & 0x1FFCu;   /* 8001C200 */
+    if (add_ovf(t2, s3)) goto fail;
+    t8 = t2 + s3;   /* 8001C204 */
+    t5 = g->read_word(s0 + 20u);   /* 8001C208 */
+    s3 = 0xE1000000u;   /* 8001C20C */
+    t5 = (uint32_t)((int32_t)t5 >> 16);   /* 8001C210 */
+    t5 = t5 & 0x60u;   /* 8001C214 */
+    t5 = t5 | 0x200u;   /* 8001C218 */
+    t5 = t5 | s3;   /* 8001C21C */
+    PSW(t1 + 4u, t5);   /* 8001C220 */
+    t5 = 0x06000000u;   /* 8001C224 */
+    s4 = g->read_word(t8 + 0u);   /* 8001C228 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001C22C */
+    s5 = s4 & t4;   /* 8001C230 */
+    s5 = s5 | t5;   /* 8001C234 */
+    PSW(t1 + 0u, s5);   /* 8001C238 */
+    s5 = t1 & t4;   /* 8001C23C */
+    PSW(t8 + 0u, s5);   /* 8001C240 */
+    PSW(t1 + 24u, g->gte_mfc2(14));   /* 8001C244 */
+    if (add_ovf(t1, 32u)) goto fail;
+    t1 = t1 + 32u;   /* 8001C248 */
+    t5 = 0x05000000u;   /* 8001C24C */
+L_8001C250:
+    /* 8001C250 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 40u)) goto fail;
+        s0 = s0 + 40u;
+        goto L_8001B994;
+    }
+    if (add_ovf(s0, 40u)) goto fail;
+    s0 = s0 + 40u;   /* 8001C254 */
+    /* 8001C258 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+L_8001C260:
+    PSW(t1 + 12u, g->gte_mfc2(12));   /* 8001C260 */
+    PSW(t1 + 20u, g->gte_mfc2(13));   /* 8001C264 */
+    PSW(t1 + 28u, g->gte_mfc2(14));   /* 8001C268 */
+    g->gte_mtc2(0, g->read_word(s0 + 24u));   /* 8001C26C */
+    g->gte_mtc2(1, g->read_word(s0 + 28u));   /* 8001C270 */
+    v0 = g->read_word(s0 + 20u);   /* 8001C274 */
+    /* nop */   /* 8001C278 */
+    g->gte_cop2(0x0180001u);   /* 8001C27C */
+    s3 = g->gte_mfc2(14);   /* 8001C280 */
+    v0 = (uint32_t)((int32_t)v0 >> 13);   /* 8001C284 */
+    t8 = t8 & s3;   /* 8001C288 */
+    t8 = t8 & fp;   /* 8001C28C */
+    /* 8001C290 */ if (t8 != 0u) {
+        g->gte_cop2(0x168002Eu);
+        goto L_8001C320;
+    }
+    g->gte_cop2(0x168002Eu);   /* 8001C294 */
+    v0 = v0 & 0xF8u;   /* 8001C298 */
+    s3 = g->gte_mfc2(7);   /* 8001C29C */
+    if (add_ovf(v0, 4294967168u)) goto fail;
+    v0 = v0 + 4294967168u;   /* 8001C2A0 */
+    s5 = (int32_t)s3 < 32 ? 1u : 0u;   /* 8001C2A4 */
+    /* 8001C2A8 */ if (s5 != 0u) {
+        PSW(t1 + 36u, g->gte_mfc2(14));
+        goto L_8001C320;
+    }
+    PSW(t1 + 36u, g->gte_mfc2(14));   /* 8001C2AC */
+    PSW(t1 + 8u, s4);   /* 8001C2B0 */
+    s3 = (uint32_t)((int32_t)s3 >> 3);   /* 8001C2B4 */
+    if (sub_overflows(s3, v0)) goto fail;
+    s3 = s3 - v0;   /* 8001C2B8 */
+    if (add_ovf(s3, 1024u)) goto fail;
+    s3 = s3 + 1024u;   /* 8001C2BC */
+    s3 = s3 & 0x1FFCu;   /* 8001C2C0 */
+    if (add_ovf(t2, s3)) goto fail;
+    t8 = t2 + s3;   /* 8001C2C4 */
+    t5 = g->read_word(s0 + 20u);   /* 8001C2C8 */
+    s3 = 0xE1000000u;   /* 8001C2CC */
+    t5 = (uint32_t)((int32_t)t5 >> 16);   /* 8001C2D0 */
+    t5 = t5 & 0x60u;   /* 8001C2D4 */
+    t5 = t5 | 0x200u;   /* 8001C2D8 */
+    t5 = t5 | s3;   /* 8001C2DC */
+    PSW(t1 + 4u, t5);   /* 8001C2E0 */
+    t5 = 0x09000000u;   /* 8001C2E4 */
+    s4 = g->read_word(t8 + 0u);   /* 8001C2E8 */
+    if (add_ovf(t0, 1u)) goto fail;
+    t0 = t0 + 1u;   /* 8001C2EC */
+    s5 = s4 & t4;   /* 8001C2F0 */
+    s5 = s5 | t5;   /* 8001C2F4 */
+    PSW(t1 + 0u, s5);   /* 8001C2F8 */
+    s5 = t1 & t4;   /* 8001C2FC */
+    PSW(t8 + 0u, s5);   /* 8001C300 */
+    s4 = g->read_word(s0 + 44u);   /* 8001C304 */
+    s5 = g->read_word(s0 + 48u);   /* 8001C308 */
+    PSW(t1 + 16u, s4);   /* 8001C30C */
+    PSW(t1 + 24u, s5);   /* 8001C310 */
+    PSW(t1 + 32u, t9);   /* 8001C314 */
+    if (add_ovf(t1, 44u)) goto fail;
+    t1 = t1 + 44u;   /* 8001C318 */
+    t5 = 0x08000000u;   /* 8001C31C */
+L_8001C320:
+    /* 8001C320 */ if ((int32_t)s2 > 0) {
+        if (add_ovf(s0, 52u)) goto fail;
+        s0 = s0 + 52u;
+        goto L_8001BCF4;
+    }
+    if (add_ovf(s0, 52u)) goto fail;
+    s0 = s0 + 52u;   /* 8001C324 */
+    /* 8001C328 */
+    s1 = 0u | a0;
+    goto L_8001B730;
+
+done:
+    *v0p = v0;
+    (void)at; (void)v1; (void)a0; (void)a1; (void)a2; (void)a3; (void)t3; (void)t8; (void)t9; (void)s6; (void)gp; (void)ra; (void)fp;
+    return 1;
+fail:
+    if (started && !nested) {
+        gte_undo(g);
+        b13_undo(g);
+    }
+    return 0;
+}
+
+int mmr_polys_transform(const MmrGuest* g, uint32_t* v0)
+{
+    return polys_transform_run(g, v0, 0);
+}
+
+/* EXE 0x80028C48 CircuitFlush(): CameraMatrixSet(0) (its frame is the one below this function's: `sp` is the caller's), then PolysTransform; v0 is
+ * PolysTransform's (which starts from CameraMatrixSet's). Declines like PolysTransform, with the camera matrix's GTE work undone. */
+int mmr_circuit_flush(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t r;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    gte_mark(g);
+    if (!camera_matrix_set_run(lg, sp - 24u, 0u, &r) || !polys_transform_run(lg, &r, 1)) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = r;
+    return 1;
 }
