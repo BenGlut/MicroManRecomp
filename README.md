@@ -1,9 +1,9 @@
 # Micro Maniacs  Recompiled
 
 <!-- retcomm-readme-metrics -->
-[![GitHub downloads (all assets, all releases)](https://img.shields.io/github/downloads/Taktloss/MicroManRecomp/total)](https://github.com/Taktloss/MicroManRecomp/releases)
-[![GitHub downloads (latest release)](https://img.shields.io/github/downloads/Taktloss/MicroManRecomp/latest/total)](https://github.com/Taktloss/MicroManRecomp/releases/latest)
-[![GitHub release](https://img.shields.io/github/v/release/Taktloss/MicroManRecomp)](https://github.com/Taktloss/MicroManRecomp/releases/latest)
+[![GitHub downloads (all assets, all releases)](https://img.shields.io/github/downloads/BenGlut/MicroManRecomp/total)](https://github.com/BenGlut/MicroManRecomp/releases)
+[![GitHub downloads (latest release)](https://img.shields.io/github/downloads/BenGlut/MicroManRecomp/latest/total)](https://github.com/BenGlut/MicroManRecomp/releases/latest)
+[![GitHub release](https://img.shields.io/github/v/release/BenGlut/MicroManRecomp)](https://github.com/BenGlut/MicroManRecomp/releases/latest)
 <!-- /retcomm-readme-metrics -->
 
 A native PC port of **Micro Maniacs** (PlayStation, 2000) with online
@@ -30,6 +30,7 @@ multiplayer, built by static recompilation of your own disc.
 - [Building from source](#building-from-source)
 - [Releasing](#releasing)
 - [Repository layout](#repository-layout)
+- [Credits](#credits)
 - [Legal](#legal)
 
 ## Features
@@ -113,7 +114,7 @@ in `disc/`).
 ### First start
 
 1. Download the kit for your system from the
-   [latest release](https://github.com/Taktloss/MicroManRecomp/releases/latest).
+   [latest release](https://github.com/BenGlut/MicroManRecomp/releases/latest).
 2. Start it and point it at your disc.
 3. The kit generates the game C locally from your disc and builds the playable
    binary under `build-release/`. The first build takes a few minutes.
@@ -291,6 +292,16 @@ See `psxrecomp/docs/SYMBOLS.md`.
 - Optional box art under `launcher_assets/img/` may come from
   [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails)
   (`Named_Boxarts`); see `BOXART_SOURCE.txt` when present.
+
+## Credits
+
+Micro Maniacs Recompiled was started by [Taktloss](https://github.com/Taktloss), who built the
+original port, [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp): the
+recompilation setup, online multiplayer, the release kits and the first mods. This repository
+continues that work. Thank you, Taktloss, for the original port.
+
+The framework is [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) and the launcher
+interface [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui), both by RetroPortingToolKit.
 
 ## Legal
 
