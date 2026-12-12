@@ -10691,6 +10691,33 @@ class DecompBatch18c(_OriginalVsC, unittest.TestCase):
                      cargs=(preset, blend, delta), sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
         self.assertEqual(set(counts), {(False, False), (False, True), (True, False), (True, True)})
 
+    def test_camera_preset_move_target_record_over_blend(self):
+        """A record laid over the blend slots (preset values that wrap: 36 * preset + 0x800700B0 + 4 j = a blend word): the blend word is stored before
+        the target word of its component, so the target word wins, and the later comparisons re-read what was written."""
+        rng = self.rng
+        inv9 = pow(9, -1, 1 << 30)
+        hit = 0
+        for slot in range(3):
+            for j in range(3):
+                for rep in range(40):
+                    target = 0x80070000 + 28 * slot
+                    want = (target - 4 * j - 0x800700B0) & 0xFFFFFFFF
+                    preset = ((((want >> 2) * inv9) & ((1 << 30) - 1)) | (rng.randrange(0, 4) << 30)) & 0xFFFFFFFF
+                    self.assertEqual((0x800700B0 + 36 * preset + 4 * j) & 0xFFFFFFFF, target)
+                    ram = self.preset_world()
+                    blend = rng.choice([0, 1, 300, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32)])
+                    delta = self.AREA
+                    for i in range(3):
+                        ram.wr(delta + 4 * i, 4, rng.choice([0, 1, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32)]))
+                    for i in range(3):
+                        if rng.random() < 0.5:
+                            ram.wr((0x800700B0 + 36 * preset + 4 * i) & 0xFFFFFFFF, 4, rng.choice([0, 0xFFFFFFFF, rng.getrandbits(32)]))
+                    sp = self.sp()
+                    self.chk(ram, 0x80023220, (preset, blend, delta), 'mmr_camera_preset_move_target', "b18c_camera_preset_move_target_over", mode="u32",
+                             cargs=(preset, blend, delta), sp=sp, ignore=((sp - 0x100, sp),))
+                    hit += 1
+        self.assertEqual(hit, 360)
+
     # ---- RaceFramingBounds, RaceFramingScreenBounds ----
 
     def race_world(self, count=None):
