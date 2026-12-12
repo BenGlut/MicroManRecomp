@@ -13,6 +13,10 @@ multiplayer, built by static recompilation of your own disc.
   <img src="docs/screenshots.jpg" alt="Main menu, character select, track select and a Vs race, running natively on an Apple M1 Mac" width="900">
 </p>
 
+<p align="center">
+  <img src="docs/gameplay.gif" alt="A demo race in 16:9 widescreen, recompiled natively" width="560">
+</p>
+
 ## About this repository
 
 This repository continues [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp),
