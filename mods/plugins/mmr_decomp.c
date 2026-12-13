@@ -133,6 +133,12 @@
  *   EXE 0x80029504 RacingNodeAt, 0x8002E990 AiLevelFromCircuit, 0x8001ADE0 BspNodeEdge, 0x80024F80 AnimInit; GAME.BIN 0x80093688 RacerAiSpeedZone.
  * Batch 20 20c (the power-up effect handlers, reached through the effect tables; RacerSetShading's decline and PGXP on in control state 17 decline, the others cannot):
  *   GAME.BIN 0x800B00A8 PowerUp0EffectStart, 0x800B020C PowerUp0EffectEnd, 0x800AFB1C ShrinkEffectStart, 0x800ACE2C FlattenEffectUpdate, 0x800AD294 BlastVictimTintStart, 0x800B01B8 EffectGrow300.
+ * Batch 21 21a (circuit object handlers, called by jalr from ObjectsDraw / ObjectsCallDraw; ObjKind4Tick declines where SwayApply does, ObjKind62Tick where ObjectFindByKind does, the two draws where SphereVisible / SpriteDraw3D do (PGXP on, an add overflow of the original, FixMul 6021); none touches a widescreen cull site):
+ *   GAME.BIN 0x800BC58C ObjKind4Tick, 0x800BCA04 ObjKind54Tick, 0x800BBD08 ObjKind62Tick, 0x800BD4BC ObjKind65Tick, 0x800BC098 ObjKind61Draw, 0x800BD528 ObjKind66Draw.
+ * Batch 21 21b (effect handlers, reached through the effect tables; AttackIndicatorAStart declines on a zero byte +279 (the original breaks), the other five cannot):
+ *   GAME.BIN 0x800ABB94 AttackIndicatorAStart, 0x800ABC98 AttackIndicatorAUpdate, 0x800ABD74 AttackIndicatorBStart, 0x800ABE00 AttackIndicatorBUpdate, 0x800ACF04 StunAreaStart, 0x800AD47C SplashEffectStart.
+ * Batch 21 21c (effect handlers, reached through the effect tables; FallEffect10Draw declines where SpriteDraw3D does, FallEffect13Update where NodeSetScale (PGXP on) / NodeSetRotation (FixMul 6021) do, FallBurnEffectStart where RacerSetShading does, the other three cannot):
+ *   GAME.BIN 0x800AC4B4 FallEffect10Update, 0x800AC608 FallEffect10Draw, 0x800A8764 FallEffect13Update, 0x800AC940 FallBurnEffectStart, 0x800AC2B0 ReentryAuraEffectStart, 0x800AC36C ReentryAuraEffectUpdate.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -2397,6 +2403,242 @@ static void register_batch20c(void)
         g_calls_b20c[i] = 0;
 }
 
+enum { B21A_OBJ_KIND4_TICK, B21A_OBJ_KIND54_TICK, B21A_OBJ_KIND62_TICK, B21A_OBJ_KIND65_TICK, B21A_OBJ_KIND61_DRAW, B21A_OBJ_KIND66_DRAW, B21A_COUNT };
+static uint64_t g_calls_b21a[B21A_COUNT];
+static const char* const k_b21a_names[B21A_COUNT] = {
+    "obj_kind4_tick", "obj_kind54_tick", "obj_kind62_tick", "obj_kind65_tick", "obj_kind61_draw", "obj_kind66_draw"
+};
+
+/* The object handlers are called by jalr (ObjectsDraw, ObjectsCallDraw) with the object in a0, and nothing reads a register after them: v0 is set as the original leaves it. */
+static int b21a_obj_kind4_tick(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind4_tick(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21a[B21A_OBJ_KIND4_TICK];
+    return 1;
+}
+
+static int b21a_obj_kind54_tick(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_obj_kind54_tick(&k_guest, cpu->gpr[29], cpu->gpr[4]);
+    ++g_calls_b21a[B21A_OBJ_KIND54_TICK];
+    return 1;
+}
+
+static int b21a_obj_kind62_tick(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind62_tick(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21a[B21A_OBJ_KIND62_TICK];
+    return 1;
+}
+
+static int b21a_obj_kind65_tick(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_obj_kind65_tick(&k_guest, cpu->gpr[4]);
+    ++g_calls_b21a[B21A_OBJ_KIND65_TICK];
+    return 1;
+}
+
+/* the two draws also decline: a declined call changed nothing (memory, GTE words, completion time) */
+static int b21a_obj_kind61_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind61_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21a[B21A_OBJ_KIND61_DRAW];
+    return 1;
+}
+
+static int b21a_obj_kind66_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind66_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21a[B21A_OBJ_KIND66_DRAW];
+    return 1;
+}
+
+static void register_batch21a(void)
+{
+    int i;
+    for (i = 0; i < B21A_COUNT; ++i)
+        g_calls_b21a[i] = 0;
+}
+
+enum { B21B_ATTACK_INDICATOR_A_START, B21B_ATTACK_INDICATOR_A_UPDATE, B21B_ATTACK_INDICATOR_B_START, B21B_ATTACK_INDICATOR_B_UPDATE, B21B_STUN_AREA_START, B21B_SPLASH_EFFECT_START, B21B_COUNT };
+static uint64_t g_calls_b21b[B21B_COUNT];
+static const char* const k_b21b_names[B21B_COUNT] = {
+    "attack_indicator_a_start", "attack_indicator_a_update", "attack_indicator_b_start", "attack_indicator_b_update", "stun_area_start", "splash_effect_start"
+};
+
+/* The effect handlers are called through the effect tables (jalr) with the racer in a0 and the effect in a1, and nothing reads a register after them: only v0 is set
+ * (the original leaves the others as scratch). Only AttackIndicatorAStart can decline. */
+static int b21b_finish(struct CPUState* cpu, int r, uint32_t v0, int which)
+{
+    if (!r)
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21b[which];
+    return 1;
+}
+
+/* AttackIndicatorAStart(_, effect), declines on a zero byte +279 (the original breaks) */
+static int b21b_attack_indicator_a_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_attack_indicator_a_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21B_ATTACK_INDICATOR_A_START);
+}
+
+/* AttackIndicatorAUpdate(racer, effect) */
+static int b21b_attack_indicator_a_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_attack_indicator_a_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B21B_ATTACK_INDICATOR_A_UPDATE);
+}
+
+/* AttackIndicatorBStart(_, effect) */
+static int b21b_attack_indicator_b_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_attack_indicator_b_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21B_ATTACK_INDICATOR_B_START);
+}
+
+/* AttackIndicatorBUpdate(racer, effect) */
+static int b21b_attack_indicator_b_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_attack_indicator_b_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B21B_ATTACK_INDICATOR_B_UPDATE);
+}
+
+/* StunAreaStart(_, effect) */
+static int b21b_stun_area_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_stun_area_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21B_STUN_AREA_START);
+}
+
+/* SplashEffectStart(_, effect) */
+static int b21b_splash_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21b_finish(cpu, mmr_splash_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21B_SPLASH_EFFECT_START);
+}
+
+static void register_batch21b(void)
+{
+    int i;
+    for (i = 0; i < B21B_COUNT; ++i)
+        g_calls_b21b[i] = 0;
+}
+
+enum { B21C_FALL_EFFECT10_UPDATE, B21C_FALL_EFFECT10_DRAW, B21C_FALL_EFFECT13_UPDATE, B21C_FALL_BURN_EFFECT_START, B21C_REENTRY_AURA_EFFECT_START, B21C_REENTRY_AURA_EFFECT_UPDATE, B21C_COUNT };
+static uint64_t g_calls_b21c[B21C_COUNT];
+static const char* const k_b21c_names[B21C_COUNT] = {
+    "fall_effect10_update", "fall_effect10_draw", "fall_effect13_update", "fall_burn_effect_start", "reentry_aura_effect_start", "reentry_aura_effect_update"
+};
+
+/* Same calling convention as the 21b handlers (jalr from the effect loops, the owner racer in a0 and the effect record in a1, nothing but v0 read after them). */
+static int b21c_finish(struct CPUState* cpu, int r, uint32_t v0, int which)
+{
+    if (!r)
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b21c[which];
+    return 1;
+}
+
+/* FallEffect10Update(racer, effect) */
+static int b21c_fall_effect10_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_fall_effect10_update(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0), v0, B21C_FALL_EFFECT10_UPDATE);
+}
+
+/* FallEffect10Draw(_, effect), declines where SpriteDraw3D does */
+static int b21c_fall_effect10_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_fall_effect10_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21C_FALL_EFFECT10_DRAW);
+}
+
+/* FallEffect13Update(racer, effect), declines where NodeSetScale / NodeSetRotation do */
+static int b21c_fall_effect13_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_fall_effect13_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B21C_FALL_EFFECT13_UPDATE);
+}
+
+/* FallBurnEffectStart(racer, effect), declines where RacerSetShading does */
+static int b21c_fall_burn_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_fall_burn_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B21C_FALL_BURN_EFFECT_START);
+}
+
+/* ReentryAuraEffectStart(_, effect) */
+static int b21c_reentry_aura_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_reentry_aura_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0), v0, B21C_REENTRY_AURA_EFFECT_START);
+}
+
+/* ReentryAuraEffectUpdate(racer, effect) */
+static int b21c_reentry_aura_effect_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    return b21c_finish(cpu, mmr_reentry_aura_effect_update(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0), v0, B21C_REENTRY_AURA_EFFECT_UPDATE);
+}
+
+static void register_batch21c(void)
+{
+    int i;
+    for (i = 0; i < B21C_COUNT; ++i)
+        g_calls_b21c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -2491,6 +2733,9 @@ static void decomp_activate(void)
     register_batch20a();
     register_batch20b();
     register_batch20c();
+    register_batch21a();
+    register_batch21b();
+    register_batch21c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -2669,6 +2914,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B20C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b20c_names[i],
                                      (unsigned long long)g_calls_b20c[i]);
+    }
+    {                                                 /* batch 21 21a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B21A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b21a_names[i],
+                                     (unsigned long long)g_calls_b21a[i]);
+    }
+    {                                                 /* batch 21 21b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B21B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b21b_names[i],
+                                     (unsigned long long)g_calls_b21b[i]);
+    }
+    {                                                 /* batch 21 21c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B21C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b21c_names[i],
+                                     (unsigned long long)g_calls_b21c[i]);
     }
     return 0;
 }
@@ -3060,6 +3326,24 @@ static int ov_b20c_shrink_effect_start(struct CPUState* cpu) { return b20c_shrin
 static int ov_b20c_flatten_effect_update(struct CPUState* cpu) { return b20c_flatten_effect_update(cpu, 0u); }
 static int ov_b20c_blast_victim_tint_start(struct CPUState* cpu) { return b20c_blast_victim_tint_start(cpu, 0u); }
 static int ov_b20c_effect_grow300(struct CPUState* cpu) { return b20c_effect_grow300(cpu, 0u); }
+static int ov_b21a_obj_kind4_tick(struct CPUState* cpu) { return b21a_obj_kind4_tick(cpu, 0u); }
+static int ov_b21a_obj_kind54_tick(struct CPUState* cpu) { return b21a_obj_kind54_tick(cpu, 0u); }
+static int ov_b21a_obj_kind62_tick(struct CPUState* cpu) { return b21a_obj_kind62_tick(cpu, 0u); }
+static int ov_b21a_obj_kind65_tick(struct CPUState* cpu) { return b21a_obj_kind65_tick(cpu, 0u); }
+static int ov_b21a_obj_kind61_draw(struct CPUState* cpu) { return b21a_obj_kind61_draw(cpu, 0u); }
+static int ov_b21a_obj_kind66_draw(struct CPUState* cpu) { return b21a_obj_kind66_draw(cpu, 0u); }
+static int ov_b21b_attack_indicator_a_start(struct CPUState* cpu) { return b21b_attack_indicator_a_start(cpu, 0u); }
+static int ov_b21b_attack_indicator_a_update(struct CPUState* cpu) { return b21b_attack_indicator_a_update(cpu, 0u); }
+static int ov_b21b_attack_indicator_b_start(struct CPUState* cpu) { return b21b_attack_indicator_b_start(cpu, 0u); }
+static int ov_b21b_attack_indicator_b_update(struct CPUState* cpu) { return b21b_attack_indicator_b_update(cpu, 0u); }
+static int ov_b21b_stun_area_start(struct CPUState* cpu) { return b21b_stun_area_start(cpu, 0u); }
+static int ov_b21b_splash_effect_start(struct CPUState* cpu) { return b21b_splash_effect_start(cpu, 0u); }
+static int ov_b21c_fall_effect10_update(struct CPUState* cpu) { return b21c_fall_effect10_update(cpu, 0u); }
+static int ov_b21c_fall_effect10_draw(struct CPUState* cpu) { return b21c_fall_effect10_draw(cpu, 0u); }
+static int ov_b21c_fall_effect13_update(struct CPUState* cpu) { return b21c_fall_effect13_update(cpu, 0u); }
+static int ov_b21c_fall_burn_effect_start(struct CPUState* cpu) { return b21c_fall_burn_effect_start(cpu, 0u); }
+static int ov_b21c_reentry_aura_effect_start(struct CPUState* cpu) { return b21c_reentry_aura_effect_start(cpu, 0u); }
+static int ov_b21c_reentry_aura_effect_update(struct CPUState* cpu) { return b21c_reentry_aura_effect_update(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -3163,6 +3447,24 @@ static const uint32_t g_guard_b20c_shrink_effect_start[4] = {0x00803021u, 0x10C0
 static const uint32_t g_guard_b20c_flatten_effect_update[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00808021u, 0xAFB10034u};
 static const uint32_t g_guard_b20c_blast_victim_tint_start[4] = {0x27BDFFC0u, 0xAFB10034u, 0x00A08821u, 0xAFB00030u};
 static const uint32_t g_guard_b20c_effect_grow300[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00808021u, 0x260400D8u};
+static const uint32_t g_guard_b21a_obj_kind4_tick[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x26040028u};
+static const uint32_t g_guard_b21a_obj_kind54_tick[4] = {0x27BDFFD8u, 0xAFB00020u, 0xAFBF0024u, 0x8083005Cu};
+static const uint32_t g_guard_b21a_obj_kind62_tick[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b21a_obj_kind65_tick[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C00D067u};
+static const uint32_t g_guard_b21a_obj_kind61_draw[4] = {0x27BDFFC8u, 0xAFB00020u, 0xAFBF0030u, 0xAFB3002Cu};
+static const uint32_t g_guard_b21a_obj_kind66_draw[4] = {0x27BDFFE0u, 0xAFB00018u, 0x00808021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b21b_attack_indicator_a_start[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00A08021u, 0x260400B8u};
+static const uint32_t g_guard_b21b_attack_indicator_a_update[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00A08021u, 0xAFBF002Cu};
+static const uint32_t g_guard_b21b_attack_indicator_b_start[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00A08021u, 0x260400B8u};
+static const uint32_t g_guard_b21b_attack_indicator_b_update[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00A08021u, 0xAFBF002Cu};
+static const uint32_t g_guard_b21b_stun_area_start[4] = {0x27BDFFC0u, 0xAFB10034u, 0x00A08821u, 0x262400D8u};
+static const uint32_t g_guard_b21b_splash_effect_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0xAFBF0034u};
+static const uint32_t g_guard_b21c_fall_effect10_update[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFB00020u};
+static const uint32_t g_guard_b21c_fall_effect10_draw[4] = {0x27BDFFB8u, 0xAFB00038u, 0x00A08021u, 0xAFBF0044u};
+static const uint32_t g_guard_b21c_fall_effect13_update[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFB00020u};
+static const uint32_t g_guard_b21c_fall_burn_effect_start[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00808021u, 0xAFB20038u};
+static const uint32_t g_guard_b21c_reentry_aura_effect_start[4] = {0x27BDFFC8u, 0xAFB00028u, 0x00A08021u, 0x26040048u};
+static const uint32_t g_guard_b21c_reentry_aura_effect_update[4] = {0x27BDFFC8u, 0xAFB1002Cu, 0x00808821u, 0xAFB00028u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -3562,7 +3864,28 @@ static const MmrOverride k_overrides[] = {
     {0x800AFB1Cu, "b20c_shrink_effect_start", ov_b20c_shrink_effect_start, g_guard_b20c_shrink_effect_start, 27},
     {0x800ACE2Cu, "b20c_flatten_effect_update", ov_b20c_flatten_effect_update, g_guard_b20c_flatten_effect_update, 110},
     {0x800AD294u, "b20c_blast_victim_tint_start", ov_b20c_blast_victim_tint_start, g_guard_b20c_blast_victim_tint_start, 238},
-    {0x800B01B8u, "b20c_effect_grow300", ov_b20c_effect_grow300, g_guard_b20c_effect_grow300, 78}
+    {0x800B01B8u, "b20c_effect_grow300", ov_b20c_effect_grow300, g_guard_b20c_effect_grow300, 78},
+    /* batch 21 21a: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800BC58Cu, "b21a_obj_kind4_tick", ov_b21a_obj_kind4_tick, g_guard_b21a_obj_kind4_tick, 224},
+    {0x800BCA04u, "b21a_obj_kind54_tick", ov_b21a_obj_kind54_tick, g_guard_b21a_obj_kind54_tick, 73},
+    {0x800BBD08u, "b21a_obj_kind62_tick", ov_b21a_obj_kind62_tick, g_guard_b21a_obj_kind62_tick, 32},
+    {0x800BD4BCu, "b21a_obj_kind65_tick", ov_b21a_obj_kind65_tick, g_guard_b21a_obj_kind65_tick, 31},
+    {0x800BC098u, "b21a_obj_kind61_draw", ov_b21a_obj_kind61_draw, g_guard_b21a_obj_kind61_draw, 141},
+    {0x800BD528u, "b21a_obj_kind66_draw", ov_b21a_obj_kind66_draw, g_guard_b21a_obj_kind66_draw, 104},
+    /* batch 21 21b: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800ABB94u, "b21b_attack_indicator_a_start", ov_b21b_attack_indicator_a_start, g_guard_b21b_attack_indicator_a_start, 264},
+    {0x800ABC98u, "b21b_attack_indicator_a_update", ov_b21b_attack_indicator_a_update, g_guard_b21b_attack_indicator_a_update, 109},
+    {0x800ABD74u, "b21b_attack_indicator_b_start", ov_b21b_attack_indicator_b_start, g_guard_b21b_attack_indicator_b_start, 156},
+    {0x800ABE00u, "b21b_attack_indicator_b_update", ov_b21b_attack_indicator_b_update, g_guard_b21b_attack_indicator_b_update, 162},
+    {0x800ACF04u, "b21b_stun_area_start", ov_b21b_stun_area_start, g_guard_b21b_stun_area_start, 291},
+    {0x800AD47Cu, "b21b_splash_effect_start", ov_b21b_splash_effect_start, g_guard_b21b_splash_effect_start, 212},
+    /* batch 21 21c: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800AC4B4u, "b21c_fall_effect10_update", ov_b21c_fall_effect10_update, g_guard_b21c_fall_effect10_update, 113},
+    {0x800AC608u, "b21c_fall_effect10_draw", ov_b21c_fall_effect10_draw, g_guard_b21c_fall_effect10_draw, 361},
+    {0x800A8764u, "b21c_fall_effect13_update", ov_b21c_fall_effect13_update, g_guard_b21c_fall_effect13_update, 234},
+    {0x800AC940u, "b21c_fall_burn_effect_start", ov_b21c_fall_burn_effect_start, g_guard_b21c_fall_burn_effect_start, 392},
+    {0x800AC2B0u, "b21c_reentry_aura_effect_start", ov_b21c_reentry_aura_effect_start, g_guard_b21c_reentry_aura_effect_start, 236},
+    {0x800AC36Cu, "b21c_reentry_aura_effect_update", ov_b21c_reentry_aura_effect_update, g_guard_b21c_reentry_aura_effect_update, 80}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

@@ -7126,10 +7126,10 @@ pc = 0x800ACF04
 name = "StunAreaStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 5 start (stun area, spawned by race object type 1): size tweens and colour sets"
+note = "effect 5 start (stun area, spawned by race object type 1): size tweens and colour sets; size 286, tweens +232 (491 to 471 in 100 ms) and +200 (-163 to -204 in 200 ms), four colour tweens; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A6B94
@@ -7196,20 +7196,20 @@ pc = 0x800AC4B4
 name = "FallEffect10Update"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 10 update: ends when the control state leaves the fall states"
+note = "effect 10 update: ends when the control state leaves the fall states; in state 17 it blinks the racer (751 ms or more after +280: elapsed / 100 odd -> RacerHideAll, even -> RacerShowAll), runs the tween +200 (s16 +210 to 0, 250 ms) and lowers the root node z by s16 +210; ends when +220 is 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AC608
 name = "FallEffect10Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4]"
+note = "effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does (one GTE mark for both sprites), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A6DE8
@@ -7246,10 +7246,10 @@ pc = 0x800A8764
 name = "FallEffect13Update"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 13 update: moves two model nodes, ends when the control state leaves the fall states"
+note = "effect 13 update: moves two model nodes, ends when the control state leaves the fall states; moves one node (holder +268, plus 4): rotation (1024, 0, s16 +194), scale from +44/+48/+52 of [racer+740], position (+284, +288, +292 + s16 +210); ends when the control state is not 17; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where NodeSetScale or NodeSetRotation do, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800ACC20
@@ -7856,10 +7856,10 @@ pc = 0x800BCA04
 name = "ObjKind54Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 54 tick: moves the instance by half of the camera target delta in x and y (CameraPresetTargetGet): a backdrop that follows the camera (?)"
+note = "type 54 tick: moves the instance by half of the camera target delta in x and y (CameraPresetTargetGet): a backdrop that follows the camera (?); with byte +92 == 1 the camera target is read twice, so the follow delta is 0 on that tick; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD37C
@@ -7916,10 +7916,10 @@ pc = 0x800BD4BC
 name = "ObjKind65Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 65 tick: once, when 0x8003419C (byte 0x800681B4) is non-zero, BackgroundSet(0, 0, 0, 0)"
+note = "type 65 tick: once, when 0x8003419C (byte 0x800681B4) is non-zero, BackgroundSet(0, 0, 0, 0); acts while the transition byte 0x800681B4 is NON-zero; v0 is 0, the flag byte or 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80043EFC
@@ -14296,40 +14296,40 @@ pc = 0x800ABB94
 name = "AttackIndicatorAStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 3 start: rotation tween +184 0 -> 4096 in 1500 ms, size tween +216 = 122, third tween +152 over the life, colour tweens (32,32,32) / (160,0,0) / (96,96,96), sector step +252 = 4096 / effect byte +279 (set by 0x800B53F0 from the record bits 21-26)"
+note = "effect 3 start: rotation tween +184 0 -> 4096 in 1500 ms, size tween +216 = 122, third tween +152 over the life, colour tweens (32,32,32) / (160,0,0) / (96,96,96), sector step +252 = 4096 / effect byte +279 (set by 0x800B53F0 from the record bits 21-26); the +216 size tween is a TweenSet16 (122); the third tween +152 runs 4096 to 0 over the life, step 4096 / signed byte +279 to the half +252; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a zero signed byte +279 (the original breaks after div), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800ABC98
 name = "AttackIndicatorAUpdate"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 3 update: copies the racer layer byte +0x3B8 to +256; once the life is <= 500 ms (flag +278 still 0) it shrinks the size tween to 98 and fades both colours to black over the remaining life, +278 := 1 (0x800ABCBC-0x800ABD44)"
+note = "effect 3 update: copies the racer layer byte +0x3B8 to +256; once the life is <= 500 ms (flag +278 still 0) it shrinks the size tween to 98 and fades both colours to black over the remaining life, +278 := 1 (0x800ABCBC-0x800ABD44); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800ABD74
 name = "AttackIndicatorBStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 4 start: same as effect 3 start without the third tween and the sector step (rotation 0 -> 4096 in 1500 ms, size 122, two colour tweens)"
+note = "effect 4 start: same as effect 3 start without the third tween and the sector step (rotation 0 -> 4096 in 1500 ms, size 122, two colour tweens); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800ABE00
 name = "AttackIndicatorBUpdate"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 4 update: like effect 3 but the fade starts at 1000 ms left and the size tween goes to 73"
+note = "effect 4 update: like effect 3 but the fade starts at 1000 ms left and the size tween goes to 73; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A8F4C
@@ -14416,30 +14416,30 @@ pc = 0x800AC2B0
 name = "ReentryAuraEffectStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 7 start: colour tweens (64,64,64) and (96,96,96), size tween 81, scale tween 0 -> -307 in 300 ms, rotation tween 0 -> 4096 in 1500 ms"
+note = "effect 7 start: colour tweens (64,64,64) and (96,96,96), size tween 81, scale tween 0 -> -307 in 300 ms, rotation tween 0 -> 4096 in 1500 ms; size tween +216 held by TweenSet16 (81), scale tween +200 (curve 2), rotation tween +152 (curve 1); clears bytes +278, +279; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC36C
 name = "ReentryAuraEffectUpdate"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 7 update: ends the effect (+4 := 0) when control state is not in 7..11 (0x800AC3A0-0x800AC3B4); when the clock passes the untargetable time +0x28C it starts the 300 ms fade of both colours to black (0x800AC3F0-0x800AC464) and ends when the fade finished (0x800AC468); agrees with the batch 67 correction of particles.md"
+note = "effect 7 update: ends the effect (+4 := 0) when control state is not in 7..11 (0x800AC3A0-0x800AC3B4); when the clock passes the untargetable time +0x28C it starts the 300 ms fade of both colours to black (0x800AC3F0-0x800AC464) and ends when the fade finished (0x800AC468); agrees with the batch 67 correction of particles.md; copies the racer layer byte +952 to effect +256; byte +279 counts 4, 3, 2, 1 and restarts; ends when +76 is 0 while +278 is 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC940
 name = "FallBurnEffectStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 12 start: shading 32 (RacerSetShading), mesh flags, two colour tweens on the racer: white -> black in 250 ms and red (31,0,0) -> (1,0,0) in 850 ms (0x800AC9D4-0x800ACA38)"
+note = "effect 12 start: shading 32 (RacerSetShading), mesh flags, two colour tweens on the racer: white -> black in 250 ms and red (31,0,0) -> (1,0,0) in 850 ms (0x800AC9D4-0x800ACA38); the colour tweens are on the effect (+112 white to black 250 ms, +132 (31,0,0) to (1,0,0) 850 ms); half +250 = 80; sets bit 1 of +80 on [racer+780] and on RacerPartNode(racer, 1); clears bit 0 of racer +804; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines where RacerSetShading does, stores undone, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800ACA58
@@ -14496,10 +14496,10 @@ pc = 0x800AD47C
 name = "SplashEffectStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 65 start: size tween 0 -> +242, tween 12 -> +226, colour tween to black over the life, ring of 15 slices of 273 (+254 / +252); drawn by 0x800A80F0"
+note = "effect 65 start: size tween 0 -> +242, tween 12 -> +226, colour tween to black over the life, ring of 15 slices of 273 (+254 / +252); drawn by 0x800A80F0; tweens +232 (0 to s16 +242) and +216 (12 to s16 +226), fades the colour tween +72 to black; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AD518
@@ -14816,10 +14816,10 @@ pc = 0x800BBD08
 name = "ObjKind62Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 62 tick (runs until +36 is set): kind 1 finds the type 5 object and takes the instance word at +288 + 52 * part; kind 2 finds the type 52 object and takes its +80; marks +16 := 1 (0x800BBD20-0x800BBDA8)"
+note = "type 62 tick (runs until +36 is set): kind 1 finds the type 5 object and takes the instance word at +288 + 52 * part; kind 2 finds the type 52 object and takes its +80; marks +16 := 1 (0x800BBD20-0x800BBDA8); kinds other than 1 and 2 leave v0 = 2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an endless object list (ObjectFindByKind), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BBDC8
@@ -14856,10 +14856,10 @@ pc = 0x800BC098
 name = "ObjKind61Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 61 draw: when +80 == 1: RectFill of the whole screen (alpha 130) with grey 255 - 30 * +82 (darkness, 0x800BC0E0-0x800BC128), then a halo SpriteDraw3D at the record point whose size +84 shrinks by 2/3 per frame (FixDiv 6144) until below 21 (0x800BC130-0x800BC1C4); correction: not only a halo, DARKROOM darkens the screen; who writes +80 / +82 / +84 is not found"
+note = "type 61 draw: when +80 == 1: RectFill of the whole screen (alpha 130) with grey 255 - 30 * +82 (darkness, 0x800BC0E0-0x800BC128), then a halo SpriteDraw3D at the record point whose size +84 shrinks by 2/3 per frame (FixDiv 6144) until below 21 (0x800BC130-0x800BC1C4); correction: not only a halo, DARKROOM darkens the screen; who writes +80 / +82 / +84 is not found; the halo sprite word comes from the word at 0x800BDDB4; descriptor 0x800765D4 is shared with ObjKind66Draw and DustEffectDraw; rectangle (0, 0, u16 0x80079258, u16 0x8007925A); darkness 255 - 30 * s16 +82 (0 when negative); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC3B0
@@ -14946,10 +14946,10 @@ pc = 0x800BD528
 name = "ObjKind66Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 66 draw: SphereVisible at the record point (radius u16 +6), then SpriteDraw3D of the sheet entry 0x800BDE60 + 168 colour (180,180,140), mode 130, size +6 (0x800BD540-0x800BD5E4)"
+note = "type 66 draw: SphereVisible at the record point (radius u16 +6), then SpriteDraw3D of the sheet entry 0x800BDE60 + 168 colour (180,180,140), mode 130, size +6 (0x800BD540-0x800BD5E4); sprite word from 0x800BDDB4; billboard flag 1, colour (180, 180, 140, 130), radius = the record's s16 +6; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SphereVisible or SpriteDraw3D do, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD5FC
@@ -18046,10 +18046,10 @@ pc = 0x800BC58C
 name = "ObjKind4Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(obj) tick of type 4 (table word 0x800BFA70): angle +56 += 11 per tick, SwayApply on the position, InstanceSetPosition and InstanceSetRotation; type 4 is in no circuit"
+note = "(obj) tick of type 4 (table word 0x800BFA70): angle +56 += 11 per tick, SwayApply on the position, InstanceSetPosition and InstanceSetRotation; type 4 is in no circuit; the angle +56 += 11 has no lasting effect: SwayApply(obj+40, obj+52) writes 0 over +56; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines where SwayApply does (zero divisor, INT_MIN / -1, FixMul 6021), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80085214

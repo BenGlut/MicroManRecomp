@@ -149,6 +149,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 92 | Seventeenth C batch, in three small groups: 19 functions, the matrix and vector maths, six racer state exits, the camera aspect, centre and preset target and the race framing walks | `workflows/decompilation.md` |
 | 93 | Eighteenth C batch, in three small groups: 19 functions, the pad path, the effect drawing (particle clusters, hit areas, dust, racer rings) and ten emitter presets from one table | `workflows/decompilation.md` |
 | 94 | Nineteenth C batch, in three small groups: 20 functions, the remaining emitter presets, the race and physics helpers (`BspNodeEdge`, `RacerAiSpeedZone`) and six power-up effect handlers | `workflows/decompilation.md` |
+| 95 | Twentieth C batch, in three small groups: 18 GAME.BIN functions, circuit object ticks and draws, the attack indicators, stun area and splash, the fall effects and the re-entry aura | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

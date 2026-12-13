@@ -766,4 +766,37 @@ int mmr_flatten_effect_update(const MmrGuest* g, uint32_t sp, uint32_t racer, ui
 int mmr_blast_victim_tint_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
 int mmr_effect_grow300(const MmrGuest* g, uint32_t effect, uint32_t* v0);
 
+/* ---- Batch 21 21a: circuit object handlers (GAME.BIN, called by jalr from ObjectsDraw / ObjectsCallDraw with the object in a0). `sp` is the caller's sp.
+ * int: 0 = declined (every store undone, GTE words as they were), 1 = *v0 set; uint32_t: cannot decline, returns v0. 0x800BC58C ObjKind4Tick(obj) (declines
+ * where SwayApply does), 0x800BCA04 ObjKind54Tick(obj), 0x800BBD08 ObjKind62Tick(obj) (declines where ObjectFindByKind does), 0x800BD4BC ObjKind65Tick(obj),
+ * 0x800BC098 ObjKind61Draw(obj) and 0x800BD528 ObjKind66Draw(obj) (decline where SphereVisible / SpriteDraw3D do). ---- */
+int mmr_obj_kind4_tick(const MmrGuest* g, uint32_t obj, uint32_t* v0);
+uint32_t mmr_obj_kind54_tick(const MmrGuest* g, uint32_t sp, uint32_t obj);
+int mmr_obj_kind62_tick(const MmrGuest* g, uint32_t obj, uint32_t* v0);
+uint32_t mmr_obj_kind65_tick(const MmrGuest* g, uint32_t obj);
+int mmr_obj_kind61_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);
+int mmr_obj_kind66_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);
+
+/* ---- Batch 21 21b: effect handlers of GAME.BIN (called through the effect tables with the owner racer in a0 and the effect record in a1). `sp` is the caller's
+ * sp. 0 = declined (every store undone), 1 = *v0 set. 0x800ABB94 AttackIndicatorAStart(_, effect) (declines on a zero byte +279: the original breaks),
+ * 0x800ABC98 AttackIndicatorAUpdate(racer, effect), 0x800ABD74 AttackIndicatorBStart(_, effect), 0x800ABE00 AttackIndicatorBUpdate(racer, effect),
+ * 0x800ACF04 StunAreaStart(_, effect), 0x800AD47C SplashEffectStart(_, effect). Only the first can decline. ---- */
+int mmr_attack_indicator_a_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_attack_indicator_a_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_attack_indicator_b_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_attack_indicator_b_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_stun_area_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_splash_effect_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+
+/* ---- Batch 21 21c: effect handlers of GAME.BIN (called through the effect tables with the owner racer in a0 and the effect record in a1). `sp` is the caller's
+ * sp. 0 = declined (every store undone, GTE words as they were), 1 = *v0 set. 0x800AC4B4 FallEffect10Update(racer, effect), 0x800AC608 FallEffect10Draw(_, effect)
+ * (declines where SpriteDraw3D does), 0x800A8764 FallEffect13Update(racer, effect) (declines where NodeSetScale / NodeSetRotation do), 0x800AC940 FallBurnEffectStart(racer,
+ * effect) (declines where RacerSetShading does), 0x800AC2B0 ReentryAuraEffectStart(_, effect), 0x800AC36C ReentryAuraEffectUpdate(racer, effect). ---- */
+int mmr_fall_effect10_update(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_fall_effect10_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_fall_effect13_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_fall_burn_effect_start(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_reentry_aura_effect_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_reentry_aura_effect_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+
 #endif

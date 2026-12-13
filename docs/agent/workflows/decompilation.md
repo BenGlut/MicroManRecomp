@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 370. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 388. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 242 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 260 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -276,6 +276,9 @@ memory-only functions.
 | 0x80032244 / 0x80032100 ... 0x800327AC | `EmitterKind8/15/16/18/19/20/22/24/26Preset`: a second table (`mmr_emitter_preset_b`), kind 8 on its own (two paths); never decline | C; `DecompBatch20a` |
 | 0x80093688 (GAME.BIN) / 0x80029504 / 0x8002E990 / 0x8001ADE0 / 0x80024F80 | `RacerAiSpeedZone` (**declines** an unknown jump-table target), `RacingNodeAt` (**declines** where `FloorFind` does), `AiLevelFromCircuit`, `BspNodeEdge` (**declines** an add overflow), `AnimInit` | C; `DecompBatch20b` |
 | 0x800B00A8 / 0x800B020C / 0x800AFB1C / 0x800ACE2C / 0x800AD294 / 0x800B01B8 (GAME.BIN) | `PowerUp0EffectStart`, `PowerUp0EffectEnd`, `ShrinkEffectStart`, `FlattenEffectUpdate` (PGXP on declines), `BlastVictimTintStart` (**declines** where `RacerSetShading` does), `EffectGrow300` | C; `DecompBatch20c` |
+| 0x800BC58C / 0x800BCA04 / 0x800BBD08 / 0x800BD4BC / 0x800BC098 / 0x800BD528 (GAME.BIN) | `ObjKind4Tick` (**declines** where `SwayApply` does), `ObjKind54Tick`, `ObjKind62Tick` (**declines** an endless object list), `ObjKind65Tick`, `ObjKind61Draw`, `ObjKind66Draw` (**decline** where `SpriteDraw3D` / `SphereVisible` do) | C; `DecompBatch21a` |
+| 0x800ABB94 / 0x800ABC98 / 0x800ABD74 / 0x800ABE00 / 0x800ACF04 / 0x800AD47C (GAME.BIN) | `AttackIndicatorAStart` (**declines** a zero byte +279, where the original breaks), `AttackIndicatorAUpdate`, `AttackIndicatorBStart`, `AttackIndicatorBUpdate`, `StunAreaStart`, `SplashEffectStart` | C; `DecompBatch21b` |
+| 0x800AC4B4 / 0x800AC608 / 0x800A8764 / 0x800AC940 / 0x800AC2B0 / 0x800AC36C (GAME.BIN) | `FallEffect10Update`, `FallEffect10Draw` (**declines** where `SpriteDraw3D` does), `FallEffect13Update`, `FallBurnEffectStart` (**declines** where `RacerSetShading` does), `ReentryAuraEffectStart`, `ReentryAuraEffectUpdate` | C; `DecompBatch21c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -652,3 +655,14 @@ through the effect tables by jalr and their callers read no register afterwards.
 the count word. Worker trap: a recompiler draft cut with `head` hid a whole path of `AnimInit`; the brief now says to read the whole
 draft. In game (demo race, growable-table build, 2026-12-12): 370 armed, 4 of the 20 took real calls (`BspNodeEdge` 51 706,
 `RacerAiSpeedZone` 3 068, `AnimInit` 9, `AiLevelFromCircuit` 2), none declined.
+
+Batch 21 (18 GAME.BIN functions in three small groups: 21a six circuit object ticks and draws, 21b the attack indicators, the stun
+area and the splash, 21c the fall effects and the re-entry aura): the plugin registers 388 overrides (the official pin arms the first
+128; the newest 260 rows run as original code there). None dropped. All are reached through the object or effect tables, each row has
+a 4-word guard and the adapters set only v0. Test trap found by 21a: a shared sprite descriptor sits in the range the test helper
+`unsafe` rejects, so a first version silently skipped every overlap case; every test now asserts a minimum number of real cases. Test
+classes `DecompBatch21a`, `DecompBatch21b`, `DecompBatch21c` (54 tests, 416 in the file); 87 spot mutations, 76 caught, 11 equivalent.
+Symbol notes corrected: `FallEffect10Update` blinks the racer in state 17; `FallEffect13Update` moves one node; the halo sprite of
+`ObjKind61Draw` / `ObjKind66Draw` comes from the word at 0x800BDDB4. In game (demo race, growable-table build, 2026-12-13): 388 armed,
+4 of the 18 took real calls (`ReentryAuraEffectUpdate` 239, `AttackIndicatorAUpdate` 158, `ReentryAuraEffectStart` 4,
+`AttackIndicatorAStart` 3), none declined.

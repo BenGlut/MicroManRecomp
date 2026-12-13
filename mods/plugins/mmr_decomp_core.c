@@ -12059,3 +12059,596 @@ int mmr_effect_grow300(const MmrGuest* g, uint32_t effect, uint32_t* v0)
     *v0 = 300u;
     return 1;
 }
+
+/* ---- Batch 21 21a: circuit object handlers (GAME.BIN): ObjKind4Tick, ObjKind54Tick, ObjKind62Tick, ObjKind65Tick, ObjKind61Draw, ObjKind66Draw ------------
+ * The tick handlers sit at +0x14 of the object and the draw handlers at +0x18 (the per-type hook table 0x800BF9C8 fills them at creation); ObjectsDraw
+ * (0x80023690) and ObjectsCallDraw (0x80023E88) call them by jalr with the object in a0 and read no register after them but the callee-saved s0, so the
+ * v0 each one leaves is returned for completeness only. `sp` is the caller's sp where the original builds a vector or colour in its own frame; its own
+ * register saves are dead and not reproduced. An int function returns 0 = declined (every store undone, GTE words as they were), 1 = done with *v0 set. ---- */
+
+/* GAME.BIN 0x800BC58C ObjKind4Tick(obj): type 4 (in no circuit): the word +48 = 0 and the half +56 += 11 (both stored before SwayApply, whose out vector
+ * obj + 52 covers +56 and sets it back to 0), SwayApply(obj + 40, obj + 52), InstanceSetPosition(inst = [obj+36], the words +40 / +44 / +48 >> 12),
+ * InstanceSetRotation(inst re-read, the halves +52 / +54 / +56). v0 = InstanceSetRotation's. Declines where SwayApply does (a zero divisor, INT_MIN / -1, a
+ * first FixMul argument of 6021): its two own stores are put back. */
+int mmr_obj_kind4_tick(const MmrGuest* g, uint32_t obj, uint32_t* v0)
+{
+    uint32_t old48 = g->read_word(obj + 48u), old56 = g->read_half(obj + 56u), x, y, z, inst, r;
+    g->write_word(obj + 48u, 0u);
+    g->write_half(obj + 56u, (uint16_t)(old56 + 11u));
+    if (!mmr_sway_apply(g, obj + 40u, obj + 52u, &r)) {
+        g->write_half(obj + 56u, (uint16_t)old56);
+        g->write_word(obj + 48u, old48);
+        return 0;
+    }
+    x = g->read_word(obj + 40u);
+    inst = g->read_word(obj + 36u);
+    y = g->read_word(obj + 44u);
+    z = g->read_word(obj + 48u);
+    (void)mmr_instance_set_position(g, inst, (uint32_t)((int32_t)x >> 12), (uint32_t)((int32_t)y >> 12), (uint32_t)((int32_t)z >> 12));
+    inst = g->read_word(obj + 36u);
+    x = sext16(g->read_half(obj + 52u));
+    y = sext16(g->read_half(obj + 54u));
+    z = sext16(g->read_half(obj + 56u));
+    *v0 = mmr_instance_set_rotation(g, inst, x, y, z);
+    return 1;
+}
+
+/* GAME.BIN 0x800BCA04 ObjKind54Tick(obj): a backdrop that follows the camera. With the signed byte +92 = 1 it is cleared and the camera target is read into
+ * obj + 80 (words +80 / +84 / +88); then the target is read into the frame (sp - 40 + 16), the instance [obj+36] is moved by half (rounded towards zero) of
+ * the difference of the frame's x / y words and the words +80 / +84 (InstanceMove, dz 0) and the three words of the frame are stored at +80 / +84 / +88.
+ * v0 = the last word. Cannot decline. */
+uint32_t mmr_obj_kind54_tick(const MmrGuest* g, uint32_t sp, uint32_t obj)
+{
+    uint32_t f = sp - 40u, inst, a1, a2, v;
+    if (sext8(g->read_byte(obj + 92u)) == 1u) {
+        g->write_byte(obj + 92u, 0u);
+        (void)mmr_camera_preset_target_get(g, obj + 80u);
+    }
+    (void)mmr_camera_preset_target_get(g, f + 16u);
+    inst = g->read_word(obj + 36u);
+    a1 = g->read_word(f + 16u) - g->read_word(obj + 80u);
+    a2 = g->read_word(f + 20u) - g->read_word(obj + 84u);
+    a1 += a1 >> 31;
+    a2 += a2 >> 31;
+    (void)mmr_instance_move(g, inst, (uint32_t)((int32_t)a1 >> 1), (uint32_t)((int32_t)a2 >> 1), 0u);
+    v = g->read_word(f + 16u);
+    g->write_word(obj + 80u, v);
+    v = g->read_word(f + 20u);
+    g->write_word(obj + 84u, v);
+    v = g->read_word(f + 24u);
+    g->write_word(obj + 88u, v);
+    return v;
+}
+
+/* GAME.BIN 0x800BBD08 ObjKind62Tick(obj): runs until the word +36 is set (then v0 = that word). The record [obj+76] starts with the kind (s16): 1 finds the
+ * type 5 object (id 0) and takes its word at + 288 + 52 * the record's s16 +2; 2 finds the type 52 object (id 0) and takes its word +80; either one sets the
+ * byte +16 = 1 and the word +36 = that word (v0). Any other kind leaves v0 = 2. A missing object is the address 0 (the read still happens). Declines where
+ * ObjectFindByKind does (a list that never ends); nothing has been written by then. */
+int mmr_obj_kind62_tick(const MmrGuest* g, uint32_t obj, uint32_t* v0)
+{
+    uint32_t w = g->read_word(obj + 36u), kind, found;
+    if (w != 0u) {
+        *v0 = w;
+        return 1;
+    }
+    kind = sext16(g->read_half(g->read_word(obj + 76u)));
+    if (kind == 1u) {
+        if (!mmr_object_find_by_kind(g, 5u, 0u, &found))
+            return 0;
+        w = g->read_word(found + sext16(g->read_half(g->read_word(obj + 76u) + 2u)) * 52u + 288u);
+    } else if (kind == 2u) {
+        if (!mmr_object_find_by_kind(g, 52u, 0u, &found))
+            return 0;
+        w = g->read_word(found + 80u);
+    } else {
+        *v0 = 2u;
+        return 1;
+    }
+    g->write_byte(obj + 16u, 1u);
+    g->write_word(obj + 36u, w);
+    *v0 = w;
+    return 1;
+}
+
+/* GAME.BIN 0x800BD4BC ObjKind65Tick(obj): once, while no screen transition runs (TransitionActive 0) and the signed byte +80 is 0: BackgroundSet(0, 0, 0, 0)
+ * and the byte +80 = 1. v0 = 0 (a transition runs), the byte +80 (already done) or 1. Cannot decline. */
+uint32_t mmr_obj_kind65_tick(const MmrGuest* g, uint32_t obj)
+{
+    uint32_t t = mmr_transition_active(g) & 0xFFu, done;
+    if (t == 0u)
+        return 0u;
+    done = sext8(g->read_byte(obj + 80u));
+    if (done != 0u)
+        return done;
+    (void)mmr_background_set(g, 0u, 0u, 0u, 0u);
+    g->write_byte(obj + 80u, 1u);
+    return 1u;
+}
+
+/* GAME.BIN 0x800BC098 ObjKind61Draw(obj): the darkroom flash, only while the s16 +80 is 1 (else v0 = 1). A rectangle (0, 0, the u16 words at 0x80079258 and
+ * 0x8007925A) and a colour (c, c, c, mode 130) are built in the frame (sp - 56 + 16, + 24), c = 255 - 30 * the s16 +82 (0 when its low 16 bits are negative),
+ * and RectFill(rect, colour, 0) darkens the screen. Then the s16 +84 = FixDiv(+84, 6144) (two thirds); at 21 or more a halo is drawn: the shared sprite
+ * descriptor 0x800765D4 gets size = that value, flags 0, rotation +20 = 512, sprite word = the word 0x800BDDB4 and position = the s16 x / y / z of the record
+ * [obj+76] (read again for each), the colour becomes (255, 255, 255, 130) and SpriteDraw3D(desc, colour, 0, 0) runs. v0 = 1, or SpriteDraw3D's (the last s16
+ * of the record when it built nothing). Declines where SpriteDraw3D does (PGXP on, an overflow of the original, FixMul 6021 in a callee): every store
+ * undone, the rectangle and the +84 update included. */
+int mmr_obj_kind61_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t f = sp - 56u, d = 0x800765D4u, c, q, s, last, v, r, sheet;
+    if (sext16(g->read_half(obj + 80u)) != 1u) {
+        *v0 = 1u;
+        return 1;
+    }
+    lg = b15_logging_guest(g);
+    c = g->read_half(0x80079258u);
+    s = g->read_half(0x8007925Au);
+    lg->write_half(f + 16u, 0u);
+    lg->write_half(f + 18u, 0u);
+    lg->write_half(f + 20u, (uint16_t)c);
+    lg->write_half(f + 22u, (uint16_t)s);
+    c = 255u - 30u * sext16(g->read_half(obj + 82u));
+    if ((int32_t)(c << 16) < 0)
+        c = 0u;
+    lg->write_byte(f + 24u, (uint8_t)c);
+    lg->write_byte(f + 25u, (uint8_t)c);
+    lg->write_byte(f + 26u, (uint8_t)c);
+    lg->write_byte(f + 27u, 130u);
+    (void)mmr_rect_fill(lg, f + 16u, f + 24u, 0u, &r);
+    (void)mmr_fix_div(sext16(g->read_half(obj + 84u)), 6144u, &q);
+    lg->write_half(obj + 84u, (uint16_t)q);
+    s = sext16(q);
+    if ((int32_t)s < 21) {
+        *v0 = 1u;
+        return 1;
+    }
+    lg->write_word(d + 24u, s);
+    lg->write_byte(d + 22u, 0u);
+    lg->write_byte(d + 23u, 0u);
+    sheet = g->read_word(0x800BDDB4u);
+    lg->write_byte(f + 27u, 130u);
+    lg->write_byte(f + 24u, 255u);
+    lg->write_byte(f + 25u, 255u);
+    lg->write_byte(f + 26u, 255u);
+    lg->write_half(d + 20u, 512u);
+    lg->write_word(d, sheet);
+    lg->write_word(d + 4u, sext16(g->read_half(g->read_word(obj + 76u))));
+    lg->write_word(d + 8u, sext16(g->read_half(g->read_word(obj + 76u) + 2u)));
+    last = sext16(g->read_half(g->read_word(obj + 76u) + 4u));
+    lg->write_word(d + 12u, last);
+    r = (uint32_t)mmr_sprite_draw3d(lg, f, d, f + 24u, 0u, 0u, &v);
+    if (r == 0u) {
+        b13_undo(g);                                /* SpriteDraw3D undid the GTE and what it logged; a decline before its log started leaves our stores */
+        return 0;
+    }
+    *v0 = r == 2u ? last : v;
+    return 1;
+}
+
+/* GAME.BIN 0x800BD528 ObjKind66Draw(obj): SphereVisible(the four s16 of the record [obj+76]: x, y, z, radius) (sp - 32 is its caller's sp); not visible: v0 = 0.
+ * Visible: the shared sprite descriptor 0x800765D4 gets flags 1 (byte +22 = 1, +23 = 0), the sprite word = the word 0x800BDDB4, size = the s16 +6 of the record,
+ * position = its s16 +0 / +2 / +4 (the record pointer read again for each), the colour (180, 180, 140, mode 130) is built in the frame (sp - 32 + 16) and
+ * SpriteDraw3D(desc, colour, 0, 0) runs. v0 = SpriteDraw3D's (the last s16 of the record when it built nothing). SphereVisible and SpriteDraw3D share one GTE
+ * mark taken here; declines where either does (PGXP on, an add / sub / addi overflow of the original, a callee's decline): every store undone and the GTE
+ * words as they were. */
+int mmr_obj_kind66_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    MmrGuest ng;
+    uint32_t f = sp - 32u, d = 0x800765D4u, p = g->read_word(obj + 76u), vis, size, last, v, r;
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    if (!mmr_sphere_visible(&ng, f, sext16(g->read_half(p)), sext16(g->read_half(p + 2u)), sext16(g->read_half(p + 4u)), sext16(g->read_half(p + 6u)), &vis)) {
+        gte_undo(g);
+        return 0;
+    }
+    if ((vis & 0xFFu) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    v = g->read_word(0x800BDDB4u);
+    lg->write_byte(d + 22u, 1u);
+    lg->write_byte(d + 23u, 0u);
+    lg->write_word(d, v);
+    size = sext16(g->read_half(g->read_word(obj + 76u) + 6u));
+    lg->write_byte(f + 19u, 130u);
+    lg->write_byte(f + 16u, 180u);
+    lg->write_byte(f + 17u, 180u);
+    lg->write_byte(f + 18u, 140u);
+    lg->write_word(d + 24u, size);
+    lg->write_word(d + 4u, sext16(g->read_half(g->read_word(obj + 76u))));
+    lg->write_word(d + 8u, sext16(g->read_half(g->read_word(obj + 76u) + 2u)));
+    last = sext16(g->read_half(g->read_word(obj + 76u) + 4u));
+    lg->write_word(d + 12u, last);
+    r = (uint32_t)mmr_sprite_draw3d(&ng, f, d, f + 16u, 0u, 0u, &v);
+    if (r == 0u) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = r == 2u ? last : v;
+    return 1;
+}
+
+/* ---- Batch 21 21b: effect handlers of GAME.BIN reached through the effect tables: AttackIndicatorAStart, AttackIndicatorAUpdate, AttackIndicatorBStart,
+ * AttackIndicatorBUpdate, StunAreaStart, SplashEffectStart -----------------------------------------------------------------------------------------
+ * Called by jalr from EffectStart / the effect update loop with the owner racer in a0 and the effect record in a1; the callers read no register after them,
+ * so only the v0 each one leaves is returned. An int function returns 0 = declined (every store undone), 1 = done with *v0 set. `sp` is the caller's sp: the
+ * original builds the colour triples it hands to ColorTweenSet / ColorTweenStart in its own frame (the bytes at frame + 32). ---- */
+
+/* Writes the colour triple at frame + 32 (the original's three byte stores, in this order) and starts ColorTweenSet on `t`; returns its v0. */
+static uint32_t b21b_color_set(const MmrGuest* g, uint32_t hsp, uint32_t t, uint32_t r, uint32_t gr, uint32_t b)
+{
+    g->write_byte(hsp + 32u, (uint8_t)r);
+    g->write_byte(hsp + 33u, (uint8_t)gr);
+    g->write_byte(hsp + 34u, (uint8_t)b);
+    return mmr_color_tween_set(g, t, hsp + 32u);
+}
+
+/* GAME.BIN 0x800ABB94 AttackIndicatorAStart(_, effect): the rotation tween at effect + 184 from 0 to 4096 in 1500 ms (curve 1), the size tween +216 set to 122,
+ * the tween +152 from 4096 to 0 over the life (the word +4), byte +278 = 0, the colour tweens +72 = (32, 32, 32), +92 = (160, 0, 0), +112 = (96, 96, 96), then
+ * the sector step = 4096 / the signed byte +279 goes to the half +252 and is v0. Declines (every store undone) on a zero byte +279: the original breaks. */
+int mmr_attack_indicator_a_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t hsp = sp - 48u, step;
+    int32_t d;
+    (void)mmr_tween_start16(lg, effect + 184u, 0u, 4096u, 1500u, 1u, 0u, 0u);
+    (void)mmr_tween_set16(lg, effect + 216u, 122u);
+    (void)mmr_tween_start16(lg, effect + 152u, 4096u, 0u, lg->read_word(effect + 4u), 0u, 0u, 0u);
+    lg->write_byte(effect + 278u, 0u);
+    (void)b21b_color_set(lg, hsp, effect + 72u, 32u, 32u, 32u);
+    (void)b21b_color_set(lg, hsp, effect + 92u, 160u, 0u, 0u);
+    (void)b21b_color_set(lg, hsp, effect + 112u, 96u, 96u, 96u);
+    d = (int32_t)(int8_t)lg->read_byte(effect + 279u);
+    if (d == 0) {
+        b13_undo(g);
+        return 0;
+    }
+    step = (uint32_t)(4096 / d);
+    lg->write_half(effect + 252u, (uint16_t)step);
+    *v0 = step;
+    return 1;
+}
+
+/* The two indicator updates (0x800ABC98 A, 0x800ABE00 B): the racer byte +952 (the layer) is copied to the byte +256 of the effect; while the flag byte +278 is
+ * still 0 and the life (the word +4) is below `limit`, the size tween +216 restarts from its current half +226 to `to` over the life (curve 0) and the colour
+ * tweens +72 and +92 fade from their current colour (+80 / +100) to black over the life, and the flag byte +278 is incremented. v0: the layer byte when the
+ * flag was set, 0 when the life is not below the limit, else the flag + 1. Cannot decline. */
+static uint32_t b21b_indicator_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, int32_t limit, uint32_t to)
+{
+    uint32_t hsp = sp - 48u, v0 = g->read_byte(racer + 952u);
+    int32_t flag = (int32_t)(int8_t)g->read_byte(effect + 278u);
+    g->write_byte(effect + 256u, (uint8_t)v0);
+    if (flag != 0)
+        return v0;
+    if ((int32_t)g->read_word(effect + 4u) >= limit)
+        return 0u;
+    (void)mmr_tween_start16(g, effect + 216u, sext16(g->read_half(effect + 226u)), to, g->read_word(effect + 4u), 0u, 0u, 0u);
+    g->write_byte(hsp + 32u, 0u);
+    g->write_byte(hsp + 33u, 0u);
+    g->write_byte(hsp + 34u, 0u);
+    (void)mmr_color_tween_start(g, effect + 72u, effect + 80u, hsp + 32u, g->read_word(effect + 4u), 0u, 0u, 0u);
+    (void)mmr_color_tween_start(g, effect + 92u, effect + 100u, hsp + 32u, g->read_word(effect + 4u), 0u, 0u, 0u);
+    v0 = g->read_byte(effect + 278u) + 1u;
+    g->write_byte(effect + 278u, (uint8_t)v0);
+    return v0;
+}
+
+/* GAME.BIN 0x800ABC98 AttackIndicatorAUpdate(racer, effect): the fade starts at 500 ms left (life < 501) and the size tween goes to 98. */
+int mmr_attack_indicator_a_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    *v0 = b21b_indicator_update(g, sp, racer, effect, 501, 98u);
+    return 1;
+}
+
+/* GAME.BIN 0x800ABD74 AttackIndicatorBStart(_, effect): like A without the +152 tween and the sector step: the rotation tween +184 from 0 to 4096 in 1500 ms
+ * (curve 1), the size tween +216 set to 122, byte +278 = 0, the colour tweens +72 = (32, 32, 32) and +92 = (0, 160, 0). v0 = the second ColorTweenSet's. */
+int mmr_attack_indicator_b_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hsp = sp - 48u;
+    (void)mmr_tween_start16(g, effect + 184u, 0u, 4096u, 1500u, 1u, 0u, 0u);
+    (void)mmr_tween_set16(g, effect + 216u, 122u);
+    g->write_byte(effect + 278u, 0u);
+    (void)b21b_color_set(g, hsp, effect + 72u, 32u, 32u, 32u);
+    *v0 = b21b_color_set(g, hsp, effect + 92u, 0u, 160u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800ABE00 AttackIndicatorBUpdate(racer, effect): the fade starts at 1000 ms left (life < 1001) and the size tween goes to 73. */
+int mmr_attack_indicator_b_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    *v0 = b21b_indicator_update(g, sp, racer, effect, 1001, 73u);
+    return 1;
+}
+
+/* GAME.BIN 0x800ACF04 StunAreaStart(_, effect): the halves +254 = 8 and +252 = 512, the size tween +216 set to 286, the tweens +232 (491 -> 471 in 100 ms) and
+ * +200 (-163 -> -204 in 200 ms), both curve 2, the byte +257 = 1, the half +34 = 0, the colour tweens +72 = (240, 240, 240), +92 = (0, 160, 240),
+ * +112 = (0, 0, 240), +132 = (0, 0, 0) and the half +276 = 0. v0 = the last ColorTweenSet's. Cannot decline. */
+int mmr_stun_area_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hsp = sp - 64u;
+    g->write_half(effect + 254u, 8u);
+    g->write_half(effect + 252u, 512u);
+    (void)mmr_tween_set16(g, effect + 216u, 286u);
+    (void)mmr_tween_start16(g, effect + 232u, 491u, 471u, 100u, 2u, 0u, 0u);
+    (void)mmr_tween_start16(g, effect + 200u, (uint32_t)-163, (uint32_t)-204, 200u, 2u, 0u, 0u);
+    g->write_byte(effect + 257u, 1u);
+    g->write_half(effect + 34u, 0u);
+    (void)b21b_color_set(g, hsp, effect + 72u, 240u, 240u, 240u);
+    (void)b21b_color_set(g, hsp, effect + 92u, 0u, 160u, 240u);
+    (void)b21b_color_set(g, hsp, effect + 112u, 0u, 0u, 240u);
+    *v0 = b21b_color_set(g, hsp, effect + 132u, 0u, 0u, 0u);
+    g->write_half(effect + 276u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800AD47C SplashEffectStart(_, effect): the tween +232 from 0 to its own s16 +242 and the tween +216 from 12 to its own s16 +226, both over the life
+ * (the word +4, curve 0), the colour tween +72 from its current colour (+80) to black over the life, the halves +254 = 15 and +252 = 273. v0 = 273.
+ * Cannot decline. */
+int mmr_splash_effect_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hsp = sp - 56u;
+    (void)mmr_tween_start16(g, effect + 232u, 0u, sext16(g->read_half(effect + 242u)), g->read_word(effect + 4u), 0u, 0u, 0u);
+    (void)mmr_tween_start16(g, effect + 216u, 12u, sext16(g->read_half(effect + 226u)), g->read_word(effect + 4u), 0u, 0u, 0u);
+    g->write_byte(hsp + 32u, 0u);
+    g->write_byte(hsp + 33u, 0u);
+    g->write_byte(hsp + 34u, 0u);
+    (void)mmr_color_tween_start(g, effect + 72u, effect + 80u, hsp + 32u, g->read_word(effect + 4u), 0u, 0u, 0u);
+    g->write_half(effect + 254u, 15u);
+    g->write_half(effect + 252u, 273u);
+    *v0 = 273u;
+    return 1;
+}
+
+/* ---- Batch 21 21c: effect handlers of GAME.BIN reached through the effect tables: FallEffect10Update, FallEffect10Draw, FallEffect13Update, FallBurnEffectStart,
+ * ReentryAuraEffectStart, ReentryAuraEffectUpdate ---------------------------------------------------------------------------------------------------
+ * Called by jalr from EffectStart / the effect update and draw loops with the owner racer in a0 and the effect record in a1; the callers read no register after
+ * them, so only the v0 each one leaves is returned. An int function returns 0 = declined (every store undone, GTE words as they were), 1 = done with *v0 set.
+ * `sp` is the caller's sp where the original builds a descriptor or a colour triple in its own frame (the words the callees read through a pointer). ---- */
+
+/* GAME.BIN 0x800AC4B4 FallEffect10Update(racer, effect): a null racer does nothing but the end test. While the control state of the racer (StateGet, slot = u16 +822)
+ * is 17: with the free clock (ClockNow(1)) 751 ms or more after the word +280, the racer is hidden (RacerHideAll) when that elapsed time / 100 is odd, else shown
+ * (RacerShowAll); then the signed flag byte +278: 0 starts the s16 tween +200 from the s16 +210 to 0 in 250 ms (curve 0, a = 5) and increments the byte, unless
+ * the word +204 is set; 1 sets the byte to 2 unless +204 is set. Then the z word +44 of the root node [[racer+740]+4] drops by the s16 +210. Any other state: the
+ * word +12 = 0. Last, the word +4 = 0 when the word +220 is 0. v0 = the word +220. Cannot decline. */
+int mmr_fall_effect10_update(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    uint32_t now, d, hi, q, flag, old, node, w;
+    if (racer != 0u) {
+        if (mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 822u)) != 17u) {
+            g->write_word(effect + 12u, 0u);
+        } else {
+            (void)mmr_clock_now(g, 1u, &now);
+            d = now - g->read_word(effect + 280u);
+            if ((int32_t)d >= 751) {
+                hi = (uint32_t)(((int64_t)(int32_t)d * (int64_t)0x51EB851F) >> 32);
+                q = (uint32_t)((int32_t)hi >> 5) - (uint32_t)((int32_t)d >> 31);
+                if ((q & 1u) != 0u)
+                    (void)mmr_racer_hide_all(g, racer, &w);
+                else
+                    (void)mmr_racer_show_all(g, racer, &w);
+            }
+            flag = sext8(g->read_byte(effect + 278u));
+            old = g->read_byte(effect + 278u);
+            if (flag == 0u) {
+                if (g->read_word(effect + 204u) == 0u) {
+                    (void)mmr_tween_start16(g, effect + 200u, sext16(g->read_half(effect + 210u)), 0u, 250u, 0u, 5u, 0u);
+                    g->write_byte(effect + 278u, (uint8_t)(g->read_byte(effect + 278u) + 1u));
+                }
+            } else if (flag == 1u) {
+                if (g->read_word(effect + 204u) == 0u)
+                    g->write_byte(effect + 278u, (uint8_t)(old + 1u));
+            }
+            node = g->read_word(g->read_word(racer + 740u) + 4u);
+            w = sext16(g->read_half(effect + 210u));
+            g->write_word(node + 44u, g->read_word(node + 44u) - w);
+        }
+    }
+    *v0 = g->read_word(effect + 220u);
+    if (*v0 == 0u)
+        g->write_word(effect + 4u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800AC608 FallEffect10Draw(_, effect): two SpriteDraw3D sprites of the sheet word 0x800BDDB4 (descriptors at +84 and +56) at the position words
+ * +60 / +64 / +68 of the effect, billboards (byte +22 = 1) with the roll half +162 and +178 and the size s16 +226 and +242, in the colour bytes +80 / +81 / +82
+ * with mode 130, on the layer = the signed byte +256, no matrix. The descriptor (frame + 16) and the colour (frame + 48) are built in the frame
+ * (sp - 72). v0 = the second SpriteDraw3D's (the half +178 when it built nothing). One GTE mark taken here is shared by both; declines where either SpriteDraw3D
+ * does (PGXP on, an overflow of the original, FixMul 6021): every store undone and the GTE words as they were. */
+int mmr_fall_effect10_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    MmrGuest ng;
+    uint32_t f = sp - 72u, d = f + 16u, c = f + 48u, sheet, b, h, v, r;
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    lg->write_byte(c, (uint8_t)g->read_byte(effect + 80u));
+    lg->write_byte(c + 1u, (uint8_t)g->read_byte(effect + 81u));
+    b = g->read_byte(effect + 82u);
+    sheet = g->read_word(0x800BDDB4u);
+    lg->write_byte(c + 3u, 130u);
+    lg->write_word(d, sheet + 84u);
+    lg->write_byte(c + 2u, (uint8_t)b);
+    v = sext16(g->read_half(effect + 226u));
+    lg->write_byte(d + 22u, 1u);
+    lg->write_byte(d + 23u, 0u);
+    lg->write_half(d + 16u, 0u);
+    lg->write_word(d + 24u, v);
+    h = g->read_half(effect + 162u);
+    lg->write_half(d + 20u, 0u);
+    lg->write_half(d + 18u, (uint16_t)h);
+    lg->write_word(d + 4u, g->read_word(effect + 60u));
+    lg->write_word(d + 8u, g->read_word(effect + 64u));
+    lg->write_word(d + 12u, g->read_word(effect + 68u));
+    r = (uint32_t)mmr_sprite_draw3d(&ng, f, d, c, sext8(g->read_byte(effect + 256u)), 0u, &v);
+    if (r == 0u) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    sheet = g->read_word(0x800BDDB4u);
+    lg->write_word(d, sheet + 56u);
+    lg->write_word(d + 24u, sext16(g->read_half(effect + 242u)));
+    h = g->read_half(effect + 178u);
+    lg->write_half(d + 18u, (uint16_t)h);
+    r = (uint32_t)mmr_sprite_draw3d(&ng, f, d, c, sext8(g->read_byte(effect + 256u)), 0u, &v);
+    if (r == 0u) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = r == 2u ? h : v;
+    return 1;
+}
+
+/* GAME.BIN 0x800A8764 FallEffect13Update(racer, effect): control state (StateGet, slot = u16 +822) other than 17: the word +4 of the effect = 0, v0 = the state.
+ * In 17, with the signed flag byte +278 at 0 or 1 (any other value: v0 = 1, nothing more): when the word +268 holds a node holder, its node [+4] gets NodeSetRotation
+ * (1024, 0, the s16 +194), NodeSetScale(the words +44 / +48 / +52 of the instance [racer+740]) and NodeSetPosition(the words +284 / +288 and +292 + the s16 +210)
+ * (the holder is read again for each). Then, with the word +204 still 0: flag 0 starts the s16 tween +200 from the s16 +210 to 0 in 500 ms (curve 0, a = 4) and sets
+ * the flag to 1 (v0 = 1); flag 1 stops the tween +184 (TweenStop, v0 = 0). With +204 set: v0 = that word. `sp` is the caller's (NodeSetScale builds its vector in
+ * its own frame). Declines (nothing written) where NodeSetScale does (PGXP on) or NodeSetRotation does (FixMul 6021). */
+int mmr_fall_effect13_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    uint32_t state = mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 822u)), flag, n, inst, x, y, z, r, w;
+    if (state != 17u) {
+        g->write_word(effect + 4u, 0u);
+        *v0 = state;
+        return 1;
+    }
+    flag = sext8(g->read_byte(effect + 278u));
+    if (flag != 0u && flag != 1u) {
+        *v0 = 1u;
+        return 1;
+    }
+    n = g->read_word(effect + 268u);
+    if (n != 0u) {
+        if (!gte_usable(g))
+            return 0;
+        if (!mmr_node_set_rotation(g, n + 4u, 1024u, 0u, sext16(g->read_half(effect + 194u)), &r))
+            return 0;
+        inst = g->read_word(racer + 740u);
+        n = g->read_word(effect + 268u);
+        x = g->read_word(inst + 44u);
+        y = g->read_word(inst + 48u);
+        z = g->read_word(inst + 52u);
+        (void)mmr_node_set_scale(g, sp - 48u, n + 4u, x, y, z, &r);
+        x = g->read_word(effect + 284u);
+        y = g->read_word(effect + 288u);
+        n = g->read_word(effect + 268u);
+        w = sext16(g->read_half(effect + 210u));
+        z = g->read_word(effect + 292u) + w;
+        (void)mmr_node_set_position(g, n + 4u, x, y, z);
+    }
+    w = g->read_word(effect + 204u);
+    if (w != 0u) {
+        *v0 = w;
+        return 1;
+    }
+    if (flag == 0u) {
+        (void)mmr_tween_start16(g, effect + 200u, sext16(g->read_half(effect + 210u)), 0u, 500u, 0u, 4u, 0u);
+        g->write_byte(effect + 278u, 1u);
+        *v0 = 1u;
+    } else {
+        mmr_tween_stop(g, effect + 184u);
+        *v0 = 0u;
+    }
+    return 1;
+}
+
+/* GAME.BIN 0x800AC940 FallBurnEffectStart(racer, effect): effect 12 start: the half +250 = 80, the byte +278 = 0, RacerSetShading(racer, 32), the half +80 of the node
+ * [racer+780] gets bit 1, the word +804 of the racer loses bit 0, and when RacerPartNode(racer, 1) has a node whose pointer +8 is set, the half +80 there gets bit 1
+ * too. Then the colour tweens +112 from (31, 31, 31) to (0, 0, 0) in 250 ms and +132 from (31, 0, 0) to (1, 0, 0) in 850 ms (curve 0), the two colours built in
+ * the frame (sp - 64 + 32 and + 40). v0 = the second ColorTweenStart's. Declines (every store undone) where RacerSetShading does (a node list that never ends). */
+int mmr_fall_burn_effect_start(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    const MmrGuest* lg = b15_logging_guest(g);
+    uint32_t hsp = sp - 64u, node, part, m;
+    lg->write_half(effect + 250u, 80u);
+    lg->write_byte(effect + 278u, 0u);
+    if (!mmr_racer_set_shading(lg, racer, 32u)) {
+        b13_undo(g);
+        return 0;
+    }
+    node = g->read_word(racer + 780u);
+    g->write_half(node + 80u, (uint16_t)(g->read_half(node + 80u) | 0x2u));
+    g->write_word(racer + 804u, g->read_word(racer + 804u) & 0xFFFFFFFEu);
+    part = mmr_racer_part_node(g, racer, 1u);
+    if (part != 0u) {
+        m = g->read_word(part + 8u);
+        if (m != 0u)
+            g->write_half(m + 80u, (uint16_t)(g->read_half(m + 80u) | 0x2u));
+    }
+    g->write_byte(hsp + 32u, 31u);
+    g->write_byte(hsp + 33u, 31u);
+    g->write_byte(hsp + 34u, 31u);
+    g->write_byte(hsp + 40u, 0u);
+    g->write_byte(hsp + 41u, 0u);
+    g->write_byte(hsp + 42u, 0u);
+    (void)mmr_color_tween_start(g, effect + 112u, hsp + 32u, hsp + 40u, 250u, 0u, 0u, 0u);
+    g->write_byte(hsp + 32u, 31u);
+    g->write_byte(hsp + 33u, 0u);
+    g->write_byte(hsp + 34u, 0u);
+    g->write_byte(hsp + 40u, 1u);
+    g->write_byte(hsp + 41u, 0u);
+    g->write_byte(hsp + 42u, 0u);
+    *v0 = mmr_color_tween_start(g, effect + 132u, hsp + 32u, hsp + 40u, 850u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800AC2B0 ReentryAuraEffectStart(_, effect): effect 7 start: the bytes +278 and +279 = 0, the colour tweens +72 = (64, 64, 64) and +92 = (96, 96, 96)
+ * (ColorTweenSet), the size tween +216 set to 81, the s16 tween +200 from 0 to -307 in 300 ms (curve 2, a = 1) and +152 from 0 to 4096 in 1500 ms (curve 1).
+ * v0 = the last TweenStart16's. Cannot decline. */
+int mmr_reentry_aura_effect_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hsp = sp - 56u;
+    g->write_byte(effect + 278u, 0u);
+    g->write_byte(effect + 279u, 0u);
+    (void)b21b_color_set(g, hsp, effect + 72u, 64u, 64u, 64u);
+    (void)b21b_color_set(g, hsp, effect + 92u, 96u, 96u, 96u);
+    (void)mmr_tween_set16(g, effect + 216u, 81u);
+    (void)mmr_tween_start16(g, effect + 200u, 0u, (uint32_t)-307, 300u, 2u, 1u, 0u);
+    *v0 = mmr_tween_start16(g, effect + 152u, 0u, 4096u, 1500u, 1u, 0u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800AC36C ReentryAuraEffectUpdate(racer, effect): effect 7 update: the racer layer byte +952 is copied to the byte +256 of the effect; the word +4 = 0
+ * (the end) when the control state (StateGet, slot = u16 +822) is outside 7 .. 11 (signed). The signed byte +279 counts down to 1 (it becomes 4 from 0 or a
+ * negative value). Then the signed flag byte +278: 0 waits for the free clock (ClockNow(1)) to reach the signed word +652 of the racer (v0 = 1 before), then both
+ * colour tweens +72 and +92 fade from their current colour (+80 / +100) to black in 300 ms and the flag is incremented (v0 = the new flag); 1 ends the effect
+ * (+4 = 0) when the word +76 is 0 (v0 = that word); any other flag: v0 = 1. `sp` is the caller's. Cannot decline. */
+int mmr_reentry_aura_effect_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    uint32_t hsp = sp - 56u, state, d, flag, now, w;
+    g->write_byte(effect + 256u, (uint8_t)g->read_byte(racer + 952u));
+    state = mmr_state_get(g, MMR_RACE_STATE_CTX, g->read_half(racer + 822u));
+    if ((int32_t)state >= 12 || (int32_t)state < 7)
+        g->write_word(effect + 4u, 0u);
+    d = sext8(g->read_byte(effect + 279u));
+    w = g->read_byte(effect + 279u);
+    g->write_byte(effect + 279u, (int32_t)d > 0 ? (uint8_t)(w - 1u) : 4u);
+    flag = sext8(g->read_byte(effect + 278u));
+    if (flag == 0u) {
+        (void)mmr_clock_now(g, 1u, &now);
+        if ((int32_t)now < (int32_t)g->read_word(racer + 652u)) {
+            *v0 = 1u;
+            return 1;
+        }
+        g->write_byte(hsp + 32u, 0u);
+        g->write_byte(hsp + 33u, 0u);
+        g->write_byte(hsp + 34u, 0u);
+        (void)mmr_color_tween_start(g, effect + 72u, effect + 80u, hsp + 32u, 300u, 0u, 0u, 0u);
+        (void)mmr_color_tween_start(g, effect + 92u, effect + 100u, hsp + 32u, 300u, 0u, 0u, 0u);
+        w = g->read_byte(effect + 278u) + 1u;
+        g->write_byte(effect + 278u, (uint8_t)w);
+        *v0 = w;
+    } else if (flag == 1u) {
+        w = g->read_word(effect + 76u);
+        if (w == 0u)
+            g->write_word(effect + 4u, 0u);
+        *v0 = w;
+    } else {
+        *v0 = 1u;
+    }
+    return 1;
+}
