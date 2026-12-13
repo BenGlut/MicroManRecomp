@@ -1,4 +1,15 @@
-# Micro Maniacs  Recompiled
+<h1 align="center">Micro Maniacs Recompiled</h1>
+
+<p align="center">
+  <b>The 2000 PlayStation party racer, running as a native game on your computer.</b><br>
+  Online multiplayer, high resolution, 16:9 widescreen. Built from <i>your own</i> disc.
+</p>
+
+<p align="center">
+  <a href="https://github.com/BenGlut/MicroManRecomp/releases/latest"><img src="https://img.shields.io/github/v/release/BenGlut/MicroManRecomp?label=download&style=for-the-badge&color=2f6fd6" alt="Download the latest release"></a>
+</p>
+
+<div align="center">
 
 <!-- retcomm-readme-metrics -->
 [![GitHub downloads (all assets, all releases)](https://img.shields.io/github/downloads/BenGlut/MicroManRecomp/total)](https://github.com/BenGlut/MicroManRecomp/releases)
@@ -6,12 +17,15 @@
 [![GitHub release](https://img.shields.io/github/v/release/BenGlut/MicroManRecomp)](https://github.com/BenGlut/MicroManRecomp/releases/latest)
 <!-- /retcomm-readme-metrics -->
 
-A native PC port of **Micro Maniacs** (PlayStation, 2000) with online
-multiplayer, built by static recompilation of your own disc.
+</div>
 
 <p align="center">
   <img src="docs/gameplay.gif" alt="A demo race in 16:9 widescreen, recompiled natively" width="560">
 </p>
+
+> [!IMPORTANT]
+> **You need your own copy of the game.** This project contains no game code or data. On the
+> first start, the game is built on your computer from your disc image.
 
 | | |
 |---|---|
@@ -19,23 +33,126 @@ multiplayer, built by static recompilation of your own disc.
 | Disc | Europe (PAL), SLES-01921 |
 | Players | 1–5 (local multitap, online netplay) |
 | Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
-| macOS | release kit, or build from source ([notes](#macos)) |
 | Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) (official `master`; until its open pull requests are merged, pinned to [BenGlut/psxrecomp `micro-maniacs-official`](https://github.com/BenGlut/psxrecomp/tree/micro-maniacs-official), see `patches/psxrecomp/README.md`) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
-
-> You must own the original game. This repository contains no game code or
-> data: the game is generated from your own disc on first start. See [Legal](#legal).
 
 ## Contents
 
+- [Play in four steps](#play-in-four-steps)
+- [Once it is installed](#once-it-is-installed)
+- [Troubleshooting](#troubleshooting)
 - [Features](#features)
 - [Reforged branch: decompilation and mods](#reforged-branch-decompilation-and-mods)
-- [Playing](#playing)
 - [Retro Launcher](#retro-launcher)
-- [Building from source](#building-from-source)
-- [Releasing](#releasing)
-- [Repository layout](#repository-layout)
-- [Credits](#credits)
-- [Legal](#legal)
+- For developers: [building from source](#building-from-source), [releasing](#releasing),
+  [repository layout](#repository-layout)
+- [Credits](#credits) and [legal](#legal)
+
+<a id="playing"></a>
+
+## Play in four steps
+
+### 1. Download the game for your system
+
+| <img src="https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS"> | <img src="https://img.shields.io/badge/-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows"> | <img src="https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux"> |
+|:---:|:---:|:---:|
+| Apple Silicon (M1 or newer), macOS 13+ | Windows 10 (1803 or later) / 11, 64-bit | x64 (also for Wine / Proton) |
+| `…-macos-arm64.zip` | `…-windows-x64.zip` | `…-linux-x64.zip` |
+
+All three are on the **[latest release page](https://github.com/BenGlut/MicroManRecomp/releases/latest)**
+(about 55 MB). Unzip it into a folder of its own, for example `Micro Maniacs` in your home folder.
+
+### 2. Have your disc image ready
+
+You need the **European (PAL) disc, SLES-01921**, as a **CUE + BIN** image with its **2 tracks**.
+Keep the `.cue` and the `.bin` side by side, and use an unmodified image: other regions are
+not supported.
+
+### 3. Install the build tools (once)
+
+The game is compiled on your computer, so it needs a C compiler and a few tools. You do this
+only once.
+
+| System | What to do |
+|---|---|
+| **macOS** | Open **Terminal** and run the line below. It opens an Apple installer: click *Install*. That is all: the setup downloads CMake, Ninja and Python for you. |
+| **Windows** | Nothing: on the first start, the setup downloads a portable toolchain (CMake, Clang, Python) for you. |
+| **Linux** | Install `cmake`, `ninja`, `python3` and `g++` (or `clang`) from your package manager, for example `sudo dnf install cmake ninja-build python3 gcc-c++` or `sudo apt install cmake ninja-build python3 g++`. With only Python 3 installed, the setup offers to download the portable toolchain instead. |
+
+```bash
+xcode-select --install
+```
+
+### 4. Start the game and let it build itself
+
+1. In the folder you unzipped, open **`Micro_Maniacs__Recompiled`** (`Micro_Maniacs__Recompiled.exe`
+   on Windows). On macOS it opens in a Terminal window: keep that window open.
+2. The **first-run setup** opens:
+   - **PlayStation BIOS**: leave it as it is. The free OpenBIOS is included; no BIOS file needed.
+   - **Disc image**: click **Browse** and choose your `.cue` file.
+   - Click **Generate & rebuild…**. If the setup offers to download the toolchain, accept.
+3. Wait while the game is built: under **2 minutes** on a recent Apple Silicon Mac, a few
+   minutes elsewhere. The launcher then restarts by itself.
+4. Click **PLAY**. Have fun!
+
+> [!TIP]
+> **macOS says the app "cannot be opened" or "is damaged"?** The download is not signed by
+> Apple. Control-click `Micro_Maniacs__Recompiled` and choose **Open**, or run this once in
+> Terminal on the folder you unzipped (adjust the path), then open the game again:
+> ```bash
+> xattr -dr com.apple.quarantine ~/"Micro Maniacs"
+> ```
+
+## Once it is installed
+
+- **Start the game**: open `Micro_Maniacs__Recompiled` again; it goes straight to the launcher.
+- **Controllers**: player 1 starts on the keyboard. Pick your controller in the launcher's
+  **PLAYER 1** tab, and the other players in their own tabs.
+- **Widescreen 16:9 and the other mods**: launcher → **Mods**. They are all off by default.
+- **Resolution, filtering, Smooth motion**: launcher → **Settings**. Tick *Skip launcher on
+  boot* to go straight into the game next time.
+- **Online play**: launcher → **NETPLAY**.
+- **Your saves** live in the `saves` folder next to the game (`card1.mcd`, `card2.mcd`).
+- **A new version**: unzip it into a new folder, copy your `saves` folder over, and run the
+  setup again with your disc.
+
+## Troubleshooting
+
+<details>
+<summary><b>"Native build tools are missing"</b></summary>
+
+Step 3 is not done yet, or a tool is not found. On macOS run `xcode-select --install`, then
+check the tools again from the setup. On Linux check that `cmake`, `ninja`, `python3` and a
+C/C++ compiler work in a terminal, or let the setup download its portable toolchain.
+</details>
+
+<details>
+<summary><b>The setup does not accept my disc</b></summary>
+
+The game is checked against the European disc SLES-01921. Choose the `.cue` file (not the
+`.bin`), keep it next to its `.bin`, and use an unmodified image with both tracks. Other
+regions (US, Japan) are not supported.
+</details>
+
+<details>
+<summary><b>macOS asks whether Terminal may access Documents or Downloads</b></summary>
+
+The game reads your disc image from that folder: click **Allow**. You can also keep the disc
+image in the game's own folder.
+</details>
+
+<details>
+<summary><b>My controller does nothing</b></summary>
+
+Player 1 starts on the keyboard. In the launcher, open the **PLAYER 1** tab and choose your
+controller.
+</details>
+
+<details>
+<summary><b>Still stuck?</b></summary>
+
+[Open an issue](https://github.com/BenGlut/MicroManRecomp/issues) with your system, the step
+where it stops, and the last lines shown by the setup (on macOS, in the Terminal window).
+</details>
 
 ## Features
 
@@ -107,45 +224,6 @@ Changing that list needs a regenerate and a rebuild; old save states then stop w
 **Tests.** `python3 -m unittest discover -s tools/tests -p 'test_*.py'` (needs your disc
 in `disc/`).
 
-## Playing
-
-### What you need
-
-- Your own **Micro Maniacs PAL disc** (SLES-01921) as a CUE/BIN image with 2 tracks.
-- **Windows x64** (Windows 10 version 1803 or later), **Linux x64** or **macOS**
-  (Apple Silicon, macOS 13 or later). Under Wine/Proton, use the Linux kit.
-
-### First start
-
-1. Download the kit for your system from the
-   [latest release](https://github.com/BenGlut/MicroManRecomp/releases/latest).
-2. Start it and point it at your disc.
-3. The kit generates the game C locally from your disc and builds the playable
-   binary under `build-release/`. The first build takes a few minutes.
-
-Later starts go straight to the game.
-
-On macOS, install Apple's command line tools first (`xcode-select --install`);
-the setup page downloads cmake-clang-v1, which brings its own CMake, Ninja and
-Python, and builds with Apple's clang (under two minutes on an M4).
-`Micro_Maniacs__Recompiled` opens in a Terminal window; keep it open. The kit
-is not signed: if macOS refuses to open it, Control-click it and choose Open.
-A disc kept in Documents or Downloads makes macOS ask whether Terminal may read
-that folder. Player 1 starts on the keyboard: pick your controller in the
-launcher's PLAYER 1 tab.
-
-The release zip contains **no game code**: only the runtime setup host, the
-framework tools and OpenBIOS.
-
-### Build tools used by the kit
-
-- **Linux**: CMake, Ninja, Python 3 and gcc/g++ or clang/clang++ from `PATH` when
-  all are installed (Fedora/Nobara: `sudo dnf install cmake ninja-build python3 gcc-c++`).
-  Without them only Python 3 is needed: the setup page offers to download the
-  portable cmake-clang-v1 pack. Nothing is downloaded unless you confirm it there,
-  or run `python3 psxrecomp/psxrecomp_cli.py ensure-toolchain`.
-- **Windows**: downloads its build toolchain (cmake-clang-v1) on first start.
-
 <!-- retcomm-readme-launcher -->
 ## Retro Launcher
 
@@ -190,7 +268,7 @@ python3 psxrecomp/psxrecomp_cli.py rebuild \
 
 ### macOS
 
-Players can use the macOS self-compile kit ([First start](#first-start)). The
+Players can use the macOS self-compile kit ([Play in four steps](#play-in-four-steps)). The
 developer flow above also builds and runs natively on Apple Silicon. Tested on an
 Apple M1, macOS 26.2, Apple clang 17, Homebrew CMake 4.3 and Ninja 1.13:
 boot, menus, races, Vs, FMVs, sound, memory card save and load, and netplay
