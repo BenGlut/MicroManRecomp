@@ -832,4 +832,34 @@ uint32_t mmr_vsync_pad_scan(const MmrGuest* g);
 int mmr_set_ot_window(const MmrGuest* g, uint32_t start, uint32_t size);
 int mmr_circuit_cells_all(const MmrGuest* g, uint32_t block, uint32_t* v0);
 
+/* ---- Batch 23 23a: the racer state exit handlers of GAME.BIN, reached through the racer state table (ctx, slot); none can decline. 0x800B0F58 State23Exit,
+ * 0x800B2FC0 State39Exit (= State27Exit), 0x800B30C0 State41Exit, 0x800B3184 State43Exit and 0x800B3558 State46Exit, 0x800B3220 State44Exit (= State30Exit),
+ * 0x800B35F4 State47Exit and 0x800B347C State49Exit (= State35Exit). v0 is the return value. ---- */
+uint32_t mmr_state23_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state39_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+uint32_t mmr_state41_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state43_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state44_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state46_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state47_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state49_exit(const MmrGuest* g, uint32_t slot);
+
+/* ---- Batch 23 23b: racer and race state handlers of GAME.BIN (reached through tables). `sp` is the caller's. The int ones return 0 on a decline (nothing written, GTE as it was),
+ * else 1 with *v0 set; the uint32_t ones cannot decline. ---- */
+uint32_t mmr_state14_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot);          /* 0x800B139C */
+uint32_t mmr_state15_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot);          /* 0x800B21E8 */
+int mmr_state33_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t* v0); /* 0x800B1A14 */
+int mmr_state2_enter(const MmrGuest* g, uint32_t ctx, uint32_t* v0);                 /* 0x8009B3C4 */
+uint32_t mmr_state1_update(const MmrGuest* g, uint32_t sp, uint32_t ctx);            /* 0x8009C26C */
+int mmr_race_obj_type2_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0); /* 0x800BB0A4 */
+
+/* ---- Batch 23 23c: emitter presets and hook, particle type handlers (EXE). EmitterKind17Preset is the kind 17 row of mmr_emitter_preset. `sp` is the caller's.
+ * None can decline; the registers the originals leave (they are reached through function pointers) are returned through pointers. ---- */
+void mmr_emitter_kind21_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1);                      /* 0x800324BC */
+void mmr_emitter_kind25_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1, uint32_t* a2);       /* 0x80032728 */
+int mmr_emitter_kind6_hook(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1);            /* 0x800325B8 */
+uint32_t mmr_particle_type9_start(const MmrGuest* g, uint32_t sp, uint32_t p);                                                   /* 0x80040C28 */
+uint32_t mmr_particle_type21_start(const MmrGuest* g, uint32_t sp, uint32_t p);                                                  /* 0x800410A4 */
+uint32_t mmr_particle_type28_update(const MmrGuest* g, uint32_t sp, uint32_t p);                                                 /* 0x80040E18 */
+
 #endif

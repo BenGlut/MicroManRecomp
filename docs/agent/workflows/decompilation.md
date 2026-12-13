@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 409. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 430. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 281 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 302 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -281,6 +281,9 @@ memory-only functions.
 | 0x800AC4B4 / 0x800AC608 / 0x800A8764 / 0x800AC940 / 0x800AC2B0 / 0x800AC36C (GAME.BIN) | `FallEffect10Update`, `FallEffect10Draw` (**declines** where `SpriteDraw3D` does), `FallEffect13Update`, `FallBurnEffectStart` (**declines** where `RacerSetShading` does), `ReentryAuraEffectStart`, `ReentryAuraEffectUpdate` | C; `DecompBatch21c` |
 | 0x800B3390 ... 0x800B2F30 (GAME.BIN) | `State15/16/17/21/25/26/27/28Exit` and `State29/30/31/32/35/36/37/38Exit`: racer state exits (State30/31/32/37 share one body); never decline | C; `DecompBatch22a`, `DecompBatch22b` |
 | 0x8002D1D8 / 0x800241E4 / 0x80047294 / 0x8001FF80 / 0x80028044 | `PadButtonsToActions` (**declines** an unaligned map), `FrameDeltaTicks`, `VSyncPadScan`, `SetOtWindow` (**declines** the add / addi traps), `CircuitCellsAll` (**declines** an unaligned block or list) | C; `DecompBatch22c` |
+| 0x800B0F58 ... 0x800B35F4 (GAME.BIN) | `State23/39/41/43/44/46/47/49Exit`: the last racer state exits (State39 = State27, State44 = State30, State47/49 = State35, State43/46 share one body); never decline | C; `DecompBatch23a` |
+| 0x800B139C / 0x800B21E8 / 0x800B1A14 / 0x8009B3C4 / 0x8009C26C / 0x800BB0A4 | `State14Enter` = `State15Enter`, `State33Enter` and `State2Enter` (**decline** where `StateElapsed` does), `State1Update`, `RaceObjType2Draw` (**declines** under PGXP, where `CameraMatrixSet` or `SphereVisible` do, and on a local + 20 overflow) | C; `DecompBatch23b` |
+| 0x80032334 / 0x800324BC / 0x80032728 / 0x800325B8 / 0x80040C28 / 0x800410A4 / 0x80040E18 | `EmitterKind17/21/25Preset`, `EmitterKind6Hook`, `ParticleType9Start`, `ParticleType21Start`, `ParticleType28Update`; never decline | C; `DecompBatch23c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -678,3 +681,14 @@ tests, 456 in the file); 76 spot mutations, 62 caught, 13 equivalent, 1 not comp
 delta * 204 >> 12, not / 20. In game (demo race, growable-table build, 2026-12-13): 409 armed, 4 of the 21 took real calls
 (`PadButtonsToActions` 29 552, `SetOtWindow` 5 906, `FrameDeltaTicks` 835, `CircuitCellsAll` 581), none declined; `VecDiv` declined 18
 zero divisors by design in one run (the demo race differs from run to run: `ShapePushOut` took 0 to 2 867 calls across batches 16-22).
+
+Batch 23 (21 functions in three small groups: 23a the last eight GAME.BIN racer state exits, 23b four state enters, the state 1 update
+and the type 2 race object draw, 23c three emitter presets, an emitter hook and three particle types): the plugin registers 430
+overrides (the official pin arms the first 128; the newest 302 rows run as original code there). None dropped. Every racer state exit
+is now in C; several share a body (State39 with State27, State44 with State30, State47 and State49 with State35, State43 with State46,
+State14Enter with State15Enter). Finding: `mmr_matrix_scale_by_vec` does not decline when its local + 20 overflows; that needs sp near
+0x80000000, so only `RaceObjType2Draw` guards it. Symbol notes corrected: `EmitterKind25Preset` stores the count word before the half
++0x4E = 40, which replaces its upper half; `ParticleType28Update` restarts its tween every frame while the life is <= 200. Test
+classes `DecompBatch23a`, `DecompBatch23b`, `DecompBatch23c` (52 tests, 508 in the file); 78 spot mutations, 71 caught, 7 equivalent.
+In game (demo race and 16:9 race, 2026-12-13): 430 armed, 6 of the 21 took real calls (`State14Enter` 189, `State1Update` 60,
+`State2Enter` 4, `State49Exit` 3, `EmitterKind17Preset` 3, `EmitterKind21Preset` 1), none declined.

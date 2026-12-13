@@ -146,6 +146,11 @@
  * Batch 22 22c (EXE engine functions; PadButtonsToActions and CircuitCellsAll decline a word-unaligned pointer (the original takes an address error), SetOtWindow declines where an add of the original overflows, the other two cannot decline):
  *   EXE 0x8002D1D8 PadButtonsToActions, 0x800241E4 FrameDeltaTicks, 0x80047294 VSyncPadScan, 0x8001FF80 SetOtWindow, 0x80028044 CircuitCellsAll.
  *   VSyncPadScan is called by jalr from the polling loop at 0x8004D8B8 (it reads only v0), not from an interrupt.
+ * Batch 23 23a (racer state exit handlers of GAME.BIN, reached through the racer state table; none can decline):
+ *   GAME.BIN 0x800B0F58 State23Exit, 0x800B2FC0 State39Exit, 0x800B30C0 State41Exit, 0x800B3184 State43Exit, 0x800B3220 State44Exit, 0x800B3558 State46Exit, 0x800B35F4 State47Exit, 0x800B347C State49Exit.
+ * Batch 23 23c (EXE: emitter presets and hook reached by function pointer, particle handlers reached through the particle type tables; none can decline):
+ *   EXE 0x80032334 EmitterKind17Preset, 0x800324BC EmitterKind21Preset, 0x80032728 EmitterKind25Preset, 0x800325B8 EmitterKind6Hook, 0x80040C28 ParticleType9Start,
+ *   0x800410A4 ParticleType21Start, 0x80040E18 ParticleType28Update.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -2803,6 +2808,234 @@ static void register_batch22c(void)
         g_calls_b22c[i] = 0;
 }
 
+enum {
+    B23A_STATE23_EXIT, B23A_STATE39_EXIT, B23A_STATE41_EXIT, B23A_STATE43_EXIT, B23A_STATE44_EXIT, B23A_STATE46_EXIT, B23A_STATE47_EXIT, B23A_STATE49_EXIT, B23A_COUNT
+};
+static uint64_t g_calls_b23a[B23A_COUNT];
+static const char* const k_b23a_names[B23A_COUNT] = {
+    "state23_exit", "state39_exit", "state41_exit", "state43_exit", "state44_exit", "state46_exit", "state47_exit", "state49_exit"
+};
+
+/* the racer state exits that always write v0 and cannot decline; the racer state table calls them with (ctx, slot) */
+#define B23A_CALLBACK(fn, id, call)                                \
+    static int fn(struct CPUState* cpu, uint32_t address)          \
+    {                                                              \
+        (void)address;                                             \
+        g_b10_cpu = cpu;                                           \
+        cpu->gpr[2] = (call);                                      \
+        ++g_calls_b23a[id];                                        \
+        return 1;                                                  \
+    }
+
+B23A_CALLBACK(b23a_state23_exit, B23A_STATE23_EXIT,
+    mmr_state23_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state39_exit, B23A_STATE39_EXIT,
+    mmr_state39_exit(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+B23A_CALLBACK(b23a_state41_exit, B23A_STATE41_EXIT,
+    mmr_state41_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state43_exit, B23A_STATE43_EXIT,
+    mmr_state43_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state44_exit, B23A_STATE44_EXIT,
+    mmr_state44_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state46_exit, B23A_STATE46_EXIT,
+    mmr_state46_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state47_exit, B23A_STATE47_EXIT,
+    mmr_state47_exit(&k_guest, cpu->gpr[5]))
+B23A_CALLBACK(b23a_state49_exit, B23A_STATE49_EXIT,
+    mmr_state49_exit(&k_guest, cpu->gpr[5]))
+
+static void register_batch23a(void)
+{
+    int i;
+    for (i = 0; i < B23A_COUNT; ++i)
+        g_calls_b23a[i] = 0;
+}
+
+/* batch 23 23b: racer and race state handlers of GAME.BIN reached through the state tables. They set only v0 (the callers, StateMachineTick and the draw pass, read nothing else). */
+enum {
+    B23B_STATE14_ENTER, B23B_STATE15_ENTER, B23B_STATE33_ENTER, B23B_STATE2_ENTER, B23B_STATE1_UPDATE, B23B_RACE_OBJ_TYPE2_DRAW, B23B_COUNT
+};
+static uint64_t g_calls_b23b[B23B_COUNT];
+static const char* const k_b23b_names[B23B_COUNT] = {
+    "state14_enter", "state15_enter", "state33_enter", "state2_enter", "state1_update", "race_obj_type2_draw"
+};
+
+static int b23b_state14_enter(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_state14_enter(&k_guest, cpu->gpr[4], cpu->gpr[5]);
+    ++g_calls_b23b[B23B_STATE14_ENTER];
+    return 1;
+}
+
+static int b23b_state15_enter(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_state15_enter(&k_guest, cpu->gpr[4], cpu->gpr[5]);
+    ++g_calls_b23b[B23B_STATE15_ENTER];
+    return 1;
+}
+
+/* declines where StateElapsed does (a clock id of 4 or more); nothing written then */
+static int b23b_state33_enter(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_state33_enter(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b23b[B23B_STATE33_ENTER];
+    return 1;
+}
+
+/* declines where StateElapsed does; nothing written then */
+static int b23b_state2_enter(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_state2_enter(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b23b[B23B_STATE2_ENTER];
+    return 1;
+}
+
+static int b23b_state1_update(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_state1_update(&k_guest, cpu->gpr[29], cpu->gpr[4]);
+    ++g_calls_b23b[B23B_STATE1_UPDATE];
+    return 1;
+}
+
+/* declines where CameraMatrixSet / SphereVisible do (PGXP on, an overflow of the original) */
+static int b23b_race_obj_type2_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_race_obj_type2_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b23b[B23B_RACE_OBJ_TYPE2_DRAW];
+    return 1;
+}
+
+static void register_batch23b(void)
+{
+    int i;
+    for (i = 0; i < B23B_COUNT; ++i)
+        g_calls_b23b[i] = 0;
+}
+
+/* batch 23 23c: the emitter presets of kinds 17, 21 and 25 and the kind 6 hook are reached through function pointers (EmitterStart, jalr through 0x800680B8[kind];
+ * the hook table 0x80068124 by jalr at 0x80031EEC), so the registers the original leaves are written as the batches 19c / 20a do. The particle handlers are called
+ * by jalr from 0x8003D09C (start) and 0x8003CDFC (update), which read nothing after them: only v0. None can decline. */
+enum {
+    B23C_EMITTER_KIND17_PRESET, B23C_EMITTER_KIND21_PRESET, B23C_EMITTER_KIND25_PRESET, B23C_EMITTER_KIND6_HOOK,
+    B23C_PARTICLE_TYPE9_START, B23C_PARTICLE_TYPE21_START, B23C_PARTICLE_TYPE28_UPDATE, B23C_COUNT
+};
+static uint64_t g_calls_b23c[B23C_COUNT];
+static const char* const k_b23c_names[B23C_COUNT] = {
+    "emitter_kind17_preset", "emitter_kind21_preset", "emitter_kind25_preset", "emitter_kind6_hook",
+    "particle_type9_start", "particle_type21_start", "particle_type28_update"
+};
+
+/* kind 17 is a row of the 19c table: v0 = 0xFFFFFF0F, v1 = the new count word, a1 = the flag bits */
+static int b23c_emitter_kind17_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = cpu->gpr[5];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_emitter_preset(&k_guest, 17u, cpu->gpr[4], &v0, &v1, &a1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    ++g_calls_b23c[B23C_EMITTER_KIND17_PRESET];
+    return 1;
+}
+
+static int b23c_emitter_kind21_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    mmr_emitter_kind21_preset(&k_guest, cpu->gpr[4], &v0, &v1, &a1);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    ++g_calls_b23c[B23C_EMITTER_KIND21_PRESET];
+    return 1;
+}
+
+static int b23c_emitter_kind25_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = 0u, a2 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    mmr_emitter_kind25_preset(&k_guest, cpu->gpr[4], &v0, &v1, &a1, &a2);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    cpu->gpr[6] = a2;
+    ++g_calls_b23c[B23C_EMITTER_KIND25_PRESET];
+    return 1;
+}
+
+static int b23c_emitter_kind6_hook(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u, a1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    (void)mmr_emitter_kind6_hook(&k_guest, cpu->gpr[4], &v0, &v1, &a0, &a1);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    ++g_calls_b23c[B23C_EMITTER_KIND6_HOOK];
+    return 1;
+}
+
+static int b23c_particle_type9_start(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_particle_type9_start(&k_guest, cpu->gpr[29], cpu->gpr[4]);
+    ++g_calls_b23c[B23C_PARTICLE_TYPE9_START];
+    return 1;
+}
+
+static int b23c_particle_type21_start(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_particle_type21_start(&k_guest, cpu->gpr[29], cpu->gpr[4]);
+    ++g_calls_b23c[B23C_PARTICLE_TYPE21_START];
+    return 1;
+}
+
+static int b23c_particle_type28_update(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    cpu->gpr[2] = mmr_particle_type28_update(&k_guest, cpu->gpr[29], cpu->gpr[4]);
+    ++g_calls_b23c[B23C_PARTICLE_TYPE28_UPDATE];
+    return 1;
+}
+
+static void register_batch23c(void)
+{
+    int i;
+    for (i = 0; i < B23C_COUNT; ++i)
+        g_calls_b23c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -2903,6 +3136,9 @@ static void decomp_activate(void)
     register_batch22a();
     register_batch22b();
     register_batch22c();
+    register_batch23a();
+    register_batch23b();
+    register_batch23c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -3123,6 +3359,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B22C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b22c_names[i],
                                      (unsigned long long)g_calls_b22c[i]);
+    }
+    {                                                 /* batch 23 23a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B23A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b23a_names[i],
+                                     (unsigned long long)g_calls_b23a[i]);
+    }
+    {                                                 /* batch 23 23b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B23B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b23b_names[i],
+                                     (unsigned long long)g_calls_b23b[i]);
+    }
+    {                                                 /* batch 23 23c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B23C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b23c_names[i],
+                                     (unsigned long long)g_calls_b23c[i]);
     }
     return 0;
 }
@@ -3553,6 +3810,27 @@ static int ov_b22c_frame_delta_ticks(struct CPUState* cpu) { return b22c_frame_d
 static int ov_b22c_vsync_pad_scan(struct CPUState* cpu) { return b22c_vsync_pad_scan(cpu, 0u); }
 static int ov_b22c_set_ot_window(struct CPUState* cpu) { return b22c_set_ot_window(cpu, 0u); }
 static int ov_b22c_circuit_cells_all(struct CPUState* cpu) { return b22c_circuit_cells_all(cpu, 0u); }
+static int ov_b23a_state23_exit(struct CPUState* cpu) { return b23a_state23_exit(cpu, 0u); }
+static int ov_b23a_state39_exit(struct CPUState* cpu) { return b23a_state39_exit(cpu, 0u); }
+static int ov_b23a_state41_exit(struct CPUState* cpu) { return b23a_state41_exit(cpu, 0u); }
+static int ov_b23a_state43_exit(struct CPUState* cpu) { return b23a_state43_exit(cpu, 0u); }
+static int ov_b23a_state44_exit(struct CPUState* cpu) { return b23a_state44_exit(cpu, 0u); }
+static int ov_b23a_state46_exit(struct CPUState* cpu) { return b23a_state46_exit(cpu, 0u); }
+static int ov_b23a_state47_exit(struct CPUState* cpu) { return b23a_state47_exit(cpu, 0u); }
+static int ov_b23a_state49_exit(struct CPUState* cpu) { return b23a_state49_exit(cpu, 0u); }
+static int ov_b23b_state14_enter(struct CPUState* cpu) { return b23b_state14_enter(cpu, 0u); }
+static int ov_b23b_state15_enter(struct CPUState* cpu) { return b23b_state15_enter(cpu, 0u); }
+static int ov_b23b_state33_enter(struct CPUState* cpu) { return b23b_state33_enter(cpu, 0u); }
+static int ov_b23b_state2_enter(struct CPUState* cpu) { return b23b_state2_enter(cpu, 0u); }
+static int ov_b23b_state1_update(struct CPUState* cpu) { return b23b_state1_update(cpu, 0u); }
+static int ov_b23b_race_obj_type2_draw(struct CPUState* cpu) { return b23b_race_obj_type2_draw(cpu, 0u); }
+static int ov_b23c_emitter_kind17_preset(struct CPUState* cpu) { return b23c_emitter_kind17_preset(cpu, 0u); }
+static int ov_b23c_emitter_kind21_preset(struct CPUState* cpu) { return b23c_emitter_kind21_preset(cpu, 0u); }
+static int ov_b23c_emitter_kind25_preset(struct CPUState* cpu) { return b23c_emitter_kind25_preset(cpu, 0u); }
+static int ov_b23c_emitter_kind6_hook(struct CPUState* cpu) { return b23c_emitter_kind6_hook(cpu, 0u); }
+static int ov_b23c_particle_type9_start(struct CPUState* cpu) { return b23c_particle_type9_start(cpu, 0u); }
+static int ov_b23c_particle_type21_start(struct CPUState* cpu) { return b23c_particle_type21_start(cpu, 0u); }
+static int ov_b23c_particle_type28_update(struct CPUState* cpu) { return b23c_particle_type28_update(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -3690,6 +3968,20 @@ static const uint32_t g_guard_b22b_state35_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 
 static const uint32_t g_guard_b22b_state36_exit[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFB10014u};
 static const uint32_t g_guard_b22b_state37_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FFF7u};
 static const uint32_t g_guard_b22b_state38_exit[4] = {0x27BDFFE8u, 0x3C06FF7Fu, 0x34C6FFFFu, 0x3C03FEFFu};
+static const uint32_t g_guard_b23a_state23_exit[4] = {0x27BDFFE0u, 0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFBFu};
+static const uint32_t g_guard_b23a_state39_exit[4] = {0x27BDFFE8u, 0x3C08FEFFu, 0x3508FFFFu, 0x3C07FF7Fu};
+static const uint32_t g_guard_b23a_state41_exit[4] = {0x3C08FFF7u, 0x3508FFFFu, 0x3C07FFDFu, 0x34E7FFFFu};
+static const uint32_t g_guard_b23a_state43_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FFF7u};
+static const uint32_t g_guard_b23a_state44_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FFF7u};
+static const uint32_t g_guard_b23a_state46_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FFF7u};
+static const uint32_t g_guard_b23a_state47_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu, 0x34C6FFFFu};
+static const uint32_t g_guard_b23a_state49_exit[4] = {0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu, 0x34C6FFFFu};
+static const uint32_t g_guard_b23b_state14_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b23b_state15_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b23b_state33_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b23b_state2_enter[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFBF0020u};
+static const uint32_t g_guard_b23b_state1_update[4] = {0x27BDFFE0u, 0xAFBF0018u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b23b_race_obj_type2_draw[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF0018u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -4134,7 +4426,32 @@ static const MmrOverride k_overrides[] = {
     {0x800241E4u, "b22c_frame_delta_ticks", ov_b22c_frame_delta_ticks, NULL, 60},
     {0x80047294u, "b22c_vsync_pad_scan", ov_b22c_vsync_pad_scan, NULL, 346},
     {0x8001FF80u, "b22c_set_ot_window", ov_b22c_set_ot_window, NULL, 22},
-    {0x80028044u, "b22c_circuit_cells_all", ov_b22c_circuit_cells_all, NULL, 233}
+    {0x80028044u, "b22c_circuit_cells_all", ov_b22c_circuit_cells_all, NULL, 233},
+    /* batch 23 23a: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800B0F58u, "b23a_state23_exit", ov_b23a_state23_exit, g_guard_b23a_state23_exit, 186},
+    {0x800B2FC0u, "b23a_state39_exit", ov_b23a_state39_exit, g_guard_b23a_state39_exit, 121},
+    {0x800B30C0u, "b23a_state41_exit", ov_b23a_state41_exit, g_guard_b23a_state41_exit, 19},
+    {0x800B3184u, "b23a_state43_exit", ov_b23a_state43_exit, g_guard_b23a_state43_exit, 118},
+    {0x800B3220u, "b23a_state44_exit", ov_b23a_state44_exit, g_guard_b23a_state44_exit, 114},
+    {0x800B3558u, "b23a_state46_exit", ov_b23a_state46_exit, g_guard_b23a_state46_exit, 117},
+    {0x800B35F4u, "b23a_state47_exit", ov_b23a_state47_exit, g_guard_b23a_state47_exit, 17},
+    {0x800B347Cu, "b23a_state49_exit", ov_b23a_state49_exit, g_guard_b23a_state49_exit, 17},
+    /* batch 23 23b: credit = the mean instruction count of the original over the test cases (callees and delay slots included) */
+    {0x800B139Cu, "b23b_state14_enter", ov_b23b_state14_enter, g_guard_b23b_state14_enter, 34},
+    {0x800B21E8u, "b23b_state15_enter", ov_b23b_state15_enter, g_guard_b23b_state15_enter, 34},
+    {0x800B1A14u, "b23b_state33_enter", ov_b23b_state33_enter, g_guard_b23b_state33_enter, 94},
+    {0x8009B3C4u, "b23b_state2_enter", ov_b23b_state2_enter, g_guard_b23b_state2_enter, 191},
+    {0x8009C26Cu, "b23b_state1_update", ov_b23b_state1_update, g_guard_b23b_state1_update, 108},
+    {0x800BB0A4u, "b23b_race_obj_type2_draw", ov_b23b_race_obj_type2_draw, g_guard_b23b_race_obj_type2_draw, 223},
+    /* batch 23 23c: all EXE (no guard). Credits: the presets' straight-line length (every case runs it all); kind 6 two paths (24 / 28), mean rounded up;
+     * the particle handlers the mean of the test sample (callees and delay slots included) */
+    {0x80032334u, "b23c_emitter_kind17_preset", ov_b23c_emitter_kind17_preset, NULL, 18},
+    {0x800324BCu, "b23c_emitter_kind21_preset", ov_b23c_emitter_kind21_preset, NULL, 19},
+    {0x80032728u, "b23c_emitter_kind25_preset", ov_b23c_emitter_kind25_preset, NULL, 17},
+    {0x800325B8u, "b23c_emitter_kind6_hook", ov_b23c_emitter_kind6_hook, NULL, 26},
+    {0x80040C28u, "b23c_particle_type9_start", ov_b23c_particle_type9_start, NULL, 175},
+    {0x800410A4u, "b23c_particle_type21_start", ov_b23c_particle_type21_start, NULL, 133},
+    {0x80040E18u, "b23c_particle_type28_update", ov_b23c_particle_type28_update, NULL, 52}
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

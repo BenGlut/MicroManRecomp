@@ -11502,7 +11502,8 @@ static const MmrEmitterPreset k_emitter_presets[] = {
     {9u, EP_INTERVAL | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, 0, 81, 81, 40, 0x8000000u, 0x3u, 0u},
     {10u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 150, 0, 0, -286, 81, 81, 40, 0u, 0x3u, 0u},
     {11u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, -614, 286, 286, 40, 0x8000000u, 0x3u, 0x20u},
-    {12u, EP_VZ | EP_SZ | EP_VX | EP_VY | EP_SX | EP_SY, 0, 0, 0, 0, 409, 0, 0, 122, 0u, 0x1u, 0u}
+    {12u, EP_VZ | EP_SZ | EP_VX | EP_VY | EP_SX | EP_SY, 0, 0, 0, 0, 409, 0, 0, 122, 0u, 0x1u, 0u},
+    {17u, EP_MOVE | EP_INTERVAL | EP_VZ, 40, 10, 0, 0, -122, 0, 0, 0, 0x100000u, 0x3u, 0u}    /* batch 23 23c: EmitterKind17Preset, EXE 0x80032334 */
 };
 
 /* EXE 0x80031F6C .. 0x8003276C EmitterKind<n>Preset(rec), n in 0 1 2 3 4 7 9 10 11 12: the stores of the table row, then the flag word |= flags
@@ -13039,4 +13040,383 @@ int mmr_circuit_cells_all(const MmrGuest* g, uint32_t block, uint32_t* v0)
         if ((int32_t)left <= 0)
             return 1;
     }
+}
+
+/* ---- Batch 23 23a: the racer state exit handlers State23Exit, State39Exit, State41Exit, State43Exit, State44Exit, State46Exit, State47Exit,
+ * State49Exit ----
+ * GAME.BIN, reached through the racer state table like the 22a / 22b exits: (ctx, slot), the racer is [0x800682C8 + 4 * slot]. State39Exit is State27Exit
+ * word for word, State44Exit is State30Exit (another register allocation and schedule), State47Exit and State49Exit are State35Exit; they share those bodies. State43Exit and State46Exit are the same
+ * code and share one new body. State23Exit leaves the slide zone (+0x31C, +0x320, flag 2 of the object at +0x30C, then animation 12, or animations 5
+ * and track 2). None of the eight can decline: the callees (AnimPlay, AnimSetTrack, RacerSetMoveMode, StatePending, PadPortSlotByte) cannot and the
+ * originals hold no trap or break. The order of the loads and stores is the original's; the dead frame (ra, s0, s1) is not reproduced. ---- */
+
+/* GAME.BIN 0x800B0F58 State23Exit(ctx, slot): [racer + 0x31C] &= ~0x80C80000 (bits 31, 23, 22, 19); [racer + 0x320] &= ~0x40; flag 2 of the halfword +80 of the
+ * object [racer + 0x30C] cleared; PadPortSlotByte(the halfword [racer + 0x336]) (result unused); StatePending(0x800BE434, the halfword [racer + 0x336]) of
+ * 50, 51 or 52: AnimPlay(animator [racer + 0x2E4], 12, 0, 25), v0 = its v0; else AnimPlay(.., 5, 0, 25) then AnimSetTrack([racer + 0x2E4] read again, 2, 0),
+ * v0 = its v0. Nothing is stored between the three StatePending calls of the original, so they are one here. */
+uint32_t mmr_state23_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t obj, pending;
+    g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) & 0x7F37FFFFu);
+    g->write_word(racer + 0x320u, g->read_word(racer + 0x320u) & 0xFFFFFFBFu);
+    obj = g->read_word(racer + 0x30Cu);
+    g->write_half(obj + 80u, (uint16_t)(g->read_half(obj + 80u) & 0xFFFDu));
+    (void)mmr_pad_port_slot_byte(g, g->read_half(racer + 0x336u));
+    pending = mmr_state_pending(g, 0x800BE434u, g->read_half(racer + 0x336u));
+    if (pending == 50u || pending == 51u || pending == 52u)
+        return mmr_anim_play(g, g->read_word(racer + 0x2E4u), 12u, 0u, 25u);
+    (void)mmr_anim_play(g, g->read_word(racer + 0x2E4u), 5u, 0u, 25u);
+    return mmr_anim_set_track(g, g->read_word(racer + 0x2E4u), 2u, 0u);
+}
+
+/* GAME.BIN 0x800B2FC0 State39Exit(ctx, slot) = State27Exit word for word (0x800B2A80). */
+uint32_t mmr_state39_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    return mmr_state27_exit(g, ctx, slot);
+}
+
+/* GAME.BIN 0x800B30C0 State41Exit(ctx, slot): [racer + 0x124] = 4096 (stored after the +0x31C word is read); [racer + 0x31C] &= ~(bits 19, 21, 22), stored;
+ * leaf; v0 = the new +0x31C word. */
+uint32_t mmr_state41_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFFF7FFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu;
+    g->write_word(racer + 0x124u, 4096u);
+    g->write_word(racer + 0x31Cu, w);
+    return w;
+}
+
+/* The restart that ends State43Exit and State46Exit: [racer + 0x31C] &= ~(bits 24, 19, 23), stored; [racer + 0x324] &= ~bit 3, stored; AnimPlay on the animator
+ * [racer + 0x2E4] (read before the first store); RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 4096 or 0. */
+static uint32_t state23a_clear_324_and_restart(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t anim = g->read_word(racer + 0x2E4u);
+    g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) & 0xFEFFFFFFu & 0xFFF7FFFFu & 0xFF7FFFFFu);
+    g->write_word(racer + 0x324u, g->read_word(racer + 0x324u) & 0xFFFFFFF7u);
+    (void)racer_idle_anim_play(g, anim);
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* GAME.BIN 0x800B3184 State43Exit(ctx, slot) and 0x800B3558 State46Exit (identical code). */
+uint32_t mmr_state43_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state23a_clear_324_and_restart(g, racer_of_slot(g, slot));
+}
+
+uint32_t mmr_state46_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state23a_clear_324_and_restart(g, racer_of_slot(g, slot));
+}
+
+/* GAME.BIN 0x800B3220 State44Exit(ctx, slot) = State30Exit (0x800B2800), the same code in another schedule. */
+uint32_t mmr_state44_exit(const MmrGuest* g, uint32_t slot)
+{
+    return mmr_state30_exit(g, slot);
+}
+
+/* GAME.BIN 0x800B35F4 State47Exit(ctx, slot) and 0x800B347C State49Exit = State35Exit word for word (0x800B2CCC). */
+uint32_t mmr_state47_exit(const MmrGuest* g, uint32_t slot)
+{
+    return mmr_state35_exit(g, slot);
+}
+
+uint32_t mmr_state49_exit(const MmrGuest* g, uint32_t slot)
+{
+    return mmr_state35_exit(g, slot);
+}
+
+/* ---- Batch 23 23b: racer and race state handlers of GAME.BIN reached through tables: State14Enter, State15Enter, State33Enter, State2Enter, State1Update,
+ * RaceObjType2Draw ----
+ * The enter handlers run as (ctx, slot), the racer is [0x800682C8 + 4 * slot]; the race state handlers as (ctx). State14Enter and State15Enter are the same code and
+ * share one body. Callees (StateJustEntered, StateFirstOfState, StateElapsed, StateMachineRequest, PadButtonsGet, AnimTrackNext, RacerControlStateLow,
+ * ScreenCoverSet, CameraMatrixSet, SphereVisible) are all C already. Declines: State33Enter and State2Enter where StateElapsed does (a clock id of 4 or more:
+ * the original reaches the `break` of ClockNow); RaceObjType2Draw where CameraMatrixSet / SphereVisible do (PGXP on, an overflow of the original). The order of
+ * the loads and stores is the original's; the dead frame (ra, s0 .. s3) is not reproduced. ---- */
+
+/* The set-bits tail of State14Enter / State15Enter: [racer + 0x31C] |= bits 20, 22, 19 stored, then [racer + 0x320] |= bit 17 stored (loaded after the first
+ * store). v0 = the new +0x320 word, or 0 when StateJustEntered(ctx) is 0. */
+static uint32_t state23b_enter_set_bits(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot), w;
+    if ((mmr_state_just_entered(g, ctx) & 0xFFu) == 0u)
+        return 0u;
+    g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) | 0x00100000u | 0x00400000u | 0x00080000u);
+    w = g->read_word(racer + 0x320u) | 0x00020000u;
+    g->write_word(racer + 0x320u, w);
+    return w;
+}
+
+/* GAME.BIN 0x800B139C State14Enter(ctx, slot) and 0x800B21E8 State15Enter (identical code). */
+uint32_t mmr_state14_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    return state23b_enter_set_bits(g, ctx, slot);
+}
+
+uint32_t mmr_state15_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    return state23b_enter_set_bits(g, ctx, slot);
+}
+
+/* GAME.BIN 0x800B1A14 State33Enter(ctx, slot): when StateJustEntered(ctx): [racer + 0x31C] |= 0x01FA0000 and [racer + 0x320] |= bit 17 (both loaded before
+ * either store, +0x31C stored first). Then, with the animator A = [racer + 0x2E4] (the word at racer + 740): A+60 = 27 and the half A+74 = 1: StateElapsed(ctx) not
+ * below (signed) the hold word +0x378: AnimTrackNext(A, read again). Then the animation id [[racer + 740] + 60] (read again) outside 26..29: v0 =
+ * RacerControlStateLow(racer, 6); inside: v0 = 0. Declines (the two stores put back) where StateElapsed does. */
+int mmr_state33_enter(const MmrGuest* g, uint32_t ctx, uint32_t slot, uint32_t* v0)
+{
+    uint32_t racer = racer_of_slot(g, slot), anim, id;
+    uint32_t old1 = 0u, old2 = 0u;
+    int stored = 0;
+    if ((mmr_state_just_entered(g, ctx) & 0xFFu) != 0u) {
+        old1 = g->read_word(racer + 0x31Cu);
+        old2 = g->read_word(racer + 0x320u);
+        g->write_word(racer + 0x31Cu, old1 | 0x01000000u | 0x00100000u | 0x00200000u | 0x00400000u | 0x00800000u | 0x00020000u | 0x00080000u);
+        g->write_word(racer + 0x320u, old2 | 0x00020000u);
+        stored = 1;
+    }
+    anim = g->read_word(racer + 740u);
+    if (g->read_word(anim + 60u) == 27u && g->read_half(anim + 74u) == 1u) {
+        uint32_t elapsed;
+        if (!mmr_state_elapsed(g, ctx, &elapsed)) {
+            if (stored) {
+                g->write_word(racer + 0x320u, old2);
+                g->write_word(racer + 0x31Cu, old1);
+            }
+            return 0;
+        }
+        if (!((int32_t)elapsed < (int32_t)g->read_word(racer + 888u)))
+            (void)mmr_anim_track_next(g, g->read_word(racer + 740u));
+    }
+    id = g->read_word(g->read_word(racer + 740u) + 60u);
+    if (id >= 30u || id < 26u)
+        *v0 = mmr_racer_control_state_low(g, racer, 6u);
+    else
+        *v0 = 0u;
+    return 1;
+}
+
+/* GAME.BIN 0x8009B3C4 State2Enter(ctx): v0 = 0x80060000 (a delay-slot lui) unless StateFirstOfState(ctx). G = the race word block 0x80065A0C; time trial = (G[+4] >> 6) & 7 is 3, then the
+ * player slot is (G[+8] >> 12) & 15 and the pad port the signed byte G[+48 * slot + 74], else port 9 (all). A pressed button (PadButtonsGet(port, 0) & 0xFFF9) or
+ * G[+8] bit 22 (demo): StateMachineRequest(ctx, s, 5, 3) for s = 0 .. [ctx] & 0xFFF - 1 (count re-read each pass), skipping every slot but the player's in a time
+ * trial; v0 = 0. No button: time trial: v0 = 3 (nothing else); else StateElapsed(ctx) < 2000 (signed): v0 = 1; else the same loop with event 0, priority 3; v0 = 0.
+ * Declines (nothing written yet) where StateElapsed does. */
+static void state2_enter_loop(const MmrGuest* g, uint32_t ctx, uint32_t event)
+{
+    uint32_t s = 0u;
+    if ((g->read_word(ctx) & 0xFFFu) == 0u)
+        return;
+    do {
+        if (((g->read_word(0x80065A0Cu + 4u) >> 6) & 7u) != 3u || ((g->read_word(0x80065A0Cu + 8u) >> 12) & 0xFu) == s)
+            (void)mmr_state_machine_request(g, ctx, s, event, 3u);
+        ++s;
+    } while ((int32_t)s < (int32_t)(g->read_word(ctx) & 0xFFFu));
+}
+
+int mmr_state2_enter(const MmrGuest* g, uint32_t ctx, uint32_t* v0)
+{
+    const uint32_t G = 0x80065A0Cu;
+    uint32_t port, pressed, elapsed;
+    if ((mmr_state_first_of_state(g, ctx) & 0xFFu) == 0u) {
+        *v0 = 0x80060000u;                            /* the `lui v0, 0x8006` in the delay slot of the branch */
+        return 1;
+    }
+    if (((g->read_word(G + 4u) >> 6) & 7u) == 3u)
+        port = sext8(g->read_byte(G + 48u * ((g->read_word(G + 8u) >> 12) & 0xFu) + 74u));
+    else
+        port = 9u;
+    pressed = (mmr_pad_buttons_get(g, port, 0u) & 0xFFF9u) != 0u;
+    if (((g->read_word(G + 8u) >> 22) & 1u) != 0u || pressed) {
+        state2_enter_loop(g, ctx, 5u);
+        *v0 = 0u;
+        return 1;
+    }
+    if (((g->read_word(G + 4u) >> 6) & 7u) == 3u) {
+        *v0 = 3u;
+        return 1;
+    }
+    if (!mmr_state_elapsed(g, ctx, &elapsed))
+        return 0;
+    if ((int32_t)elapsed < 2000) {
+        *v0 = 1u;
+        return 1;
+    }
+    state2_enter_loop(g, ctx, 0u);
+    *v0 = 0u;
+    return 1;
+}
+
+/* GAME.BIN 0x8009C26C State1Update(ctx), `sp` the caller's: when StateFirstOfState(ctx): the colour (c, c, c, 131), c = the byte 0x800C11E0 (read first), is built in the
+ * frame (sp - 32 + 16, the bytes stored 131, c, c, c) and ScreenCoverSet(frame + 16) copies it; v0 = ScreenCoverSet's. Else v0 = 0. */
+uint32_t mmr_state1_update(const MmrGuest* g, uint32_t sp, uint32_t ctx)
+{
+    uint32_t f = sp - 32u + 16u, c;
+    if ((mmr_state_first_of_state(g, ctx) & 0xFFu) == 0u)
+        return 0u;
+    c = g->read_byte(0x800C11E0u);
+    g->write_byte(f + 3u, 131u);
+    g->write_byte(f, (uint8_t)c);
+    g->write_byte(f + 1u, (uint8_t)c);
+    g->write_byte(f + 2u, (uint8_t)c);
+    return mmr_screen_cover_set(g, f);
+}
+
+/* GAME.BIN 0x800BB0A4 RaceObjType2Draw(obj), `sp` the caller's: the emitter pointer E = [obj + 76] is read, CameraMatrixSet(0), SphereVisible(the words [obj + 80],
+ * +84, +88, radius 819), then the word [E] gets bit 16 set when visible, cleared otherwise; v0 = the stored word. CameraMatrixSet and SphereVisible run with the
+ * draw's frame (sp - 32) and share one GTE mark. Declines where either does (PGXP on, an overflow of the original); the words of the matrix local that
+ * CameraMatrixSet builds are put back. */
+int mmr_race_obj_type2_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    uint32_t f = sp - 32u, local = f - 56u + 16u, emitter = g->read_word(obj + 76u), saved[8], cm, vis, w, k;
+    MmrGuest ng;
+    if (!gte_usable(g) || add_overflows(local, 20u) || add_overflows(local + 20u, 20u))   /* the `addi a0, a0, 20` of MatrixScaleByVec on the local */
+        return 0;
+    for (k = 0u; k < 8u; ++k)
+        saved[k] = g->read_word(local + 4u * k);
+    gte_mark(g);
+    b19b_nested_guest(g, &ng);
+    if (!mmr_camera_matrix_set(&ng, f, 0u, &cm) ||
+        !mmr_sphere_visible(&ng, f, g->read_word(obj + 80u), g->read_word(obj + 84u), g->read_word(obj + 88u), 819u, &vis)) {
+        gte_undo(g);
+        for (k = 0u; k < 8u; ++k)
+            g->write_word(local + 4u * k, saved[k]);
+        return 0;
+    }
+    w = g->read_word(emitter);
+    w = (vis & 0xFFu) != 0u ? (w | 0x10000u) : (w & 0xFFFEFFFFu);
+    g->write_word(emitter, w);
+    *v0 = w;
+    return 1;
+}
+
+/* ---- Batch 23 23c: the last emitter presets and hooks, three particle type handlers (EXE) ---------------------------------------------------------
+ * EmitterKind17Preset (0x80032334) is one more row of the 19c table (k_emitter_presets, kind 17: min move 40, interval 10, vz -122, flags |= 0x100000, low
+ * byte of the count word 0x3; the registers it leaves are those of the other flag-setting kinds): mmr_emitter_preset(g, 17, rec, ...). Kinds 21 and 25 fit
+ * neither table (21 clears one flag bit and sets another in ONE store and leaves a2 alone; 25 stores the count word BEFORE the half +0x4E, which then
+ * replaces the upper half of that word, and leaves a different set of registers), so they have their own functions. EmitterKind6Hook (0x800325B8) is the
+ * post-emission hook of kind 6, called by jalr with a0 = the emitter record after each emission. The three particle handlers are reached through the
+ * particle type tables (start 0x80068608, update 0x8006868C): they build a frame on the stack (`sp` is the caller's, the frame is at sp - 56 or sp - 48), whose
+ * stores are reproduced (the arguments of the tween starts and the colour bytes); the saved s0 / ra words of the original are dead. None can decline. ---- */
+
+/* EXE 0x800324BC EmitterKind21Preset(rec): half +0x4E = 40 (stored first), word +0x24 = 10, the flag word +0 = (flags & 0xFFEFFFFF) | 0x200000, then the
+ * count word +0x4C (read after the half store, which is its upper half) = ((w & ~0xF) | 1) & ~0xF0. Registers left: v0 = 0xFFFFFF0F, v1 = the new count
+ * word, a1 = 0x200000; a2 untouched. Cannot decline. */
+void mmr_emitter_kind21_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1)
+{
+    uint32_t w, cnt, fl;
+    g->write_half(rec + 78u, 40u);
+    w = g->read_word(rec + 76u);
+    g->write_word(rec + 36u, 10u);
+    fl = (g->read_word(rec) & 0xFFEFFFFFu) | 0x00200000u;
+    g->write_word(rec, fl);
+    cnt = (((w & 0xFFFFFFF0u) | 1u) & 0xFFFFFF0Fu);
+    g->write_word(rec + 76u, cnt);
+    *v0 = 0xFFFFFF0Fu;
+    *v1 = cnt;
+    *a1 = 0x00200000u;
+}
+
+/* EXE 0x80032728 EmitterKind25Preset(rec): word +0x24 = 100, then the count word +0x4C = ((w & ~0xF) | 1) & ~0xF0 (read before any other store of the preset),
+ * then the half +0x4E = 40 (the upper half of that word, stored AFTER it), then the flag word +0 = flags & 0xFFEFFFFF (read before the count store). Registers
+ * left: v0 = 40, v1 = the new flag word, a1 = 0xFFFFFF0F, a2 = 0xFFEFFFFF. Cannot decline. */
+void mmr_emitter_kind25_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a1, uint32_t* a2)
+{
+    uint32_t w, cnt, fl;
+    g->write_word(rec + 36u, 100u);
+    w = g->read_word(rec + 76u);
+    fl = g->read_word(rec);
+    cnt = (((w & 0xFFFFFFF0u) | 1u) & 0xFFFFFF0Fu);
+    g->write_word(rec + 76u, cnt);
+    g->write_half(rec + 78u, 40u);
+    fl &= 0xFFEFFFFFu;
+    g->write_word(rec, fl);
+    *v0 = 40u;
+    *v1 = fl;
+    *a1 = 0xFFFFFF0Fu;
+    *a2 = 0xFFEFFFFFu;
+}
+
+/* EXE 0x800325B8 EmitterKind6Hook(rec): the post-emission hook of emitter kind 6. The count nibble 8-11 of the word +0x4C is decremented (mod 16) and the word
+ * stored; then the half +0x4C is read back and its nibble 0-3 decremented (mod 16) and the word stored again; when bits 8-11 of that word are 0 the flag word +0
+ * gets bit 27 set (the one-shot flag). Registers left (reached by jalr): v0 = the new flag word when bits 8-11 reached 0, else the new low nibble; v1 = 0x08000000
+ * (the delay slot of the branch sets it on both paths); a0 = 0xFFFFFFF0; a1 = rec. Returns the path: 1 = bits 8-11 non-zero, 2 = the flag was set. Cannot decline. */
+int mmr_emitter_kind6_hook(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1)
+{
+    uint32_t w = g->read_word(rec + 76u), x, low, fl;
+    x = (w & 0xFFFFF0FFu) | ((((w >> 8) & 0xFu) - 1u) & 0xFu) << 8;
+    g->write_word(rec + 76u, x);
+    low = ((g->read_half(rec + 76u) & 0xFu) - 1u) & 0xFu;
+    x = (x & 0xFFFFFFF0u) | low;
+    g->write_word(rec + 76u, x);
+    *v1 = 0x08000000u;
+    *a0 = 0xFFFFFFF0u;
+    *a1 = rec;
+    if ((x & 0x0F00u) != 0u) {
+        *v0 = low;
+        return 1;
+    }
+    fl = g->read_word(rec) | 0x08000000u;
+    g->write_word(rec, fl);
+    *v0 = fl;
+    return 2;
+}
+
+/* EXE 0x80040C28 ParticleType9Start(p), `sp` the caller's (frame at sp - 56): word +12 = word +40; TweenStart16(p + 116, 16, 49, 800, curve 0) with the stack
+ * words +16 / +20 / +24 of the frame stored 0; the colour bytes (32, 32, 32) at frame +32 and (16, 16, 16) at +40; ColorTweenStart(p + 180, frame + 32, frame + 40,
+ * 800, 0) with the same three stack words stored 0 again; Tween32Set(p + 200, 130). v0 = Tween32Set's. Cannot decline (ClockNow(1) is valid). */
+uint32_t mmr_particle_type9_start(const MmrGuest* g, uint32_t sp, uint32_t p)
+{
+    uint32_t f = sp - 56u, k;
+    g->write_word(p + 12u, g->read_word(p + 40u));
+    g->write_word(f + 16u, 0u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    (void)mmr_tween_start16(g, p + 116u, 16u, 49u, 800u, 0u, 0u, 0u);
+    for (k = 0u; k < 3u; ++k)
+        g->write_byte(f + 32u + k, 32u);
+    for (k = 0u; k < 3u; ++k)
+        g->write_byte(f + 40u + k, 16u);
+    g->write_word(f + 16u, 0u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    (void)mmr_color_tween_start(g, p + 180u, f + 32u, f + 40u, 800u, 0u, 0u, 0u);
+    return mmr_tween32_set(g, p + 200u, 130u);
+}
+
+/* EXE 0x800410A4 ParticleType21Start(p), `sp` the caller's (frame at sp - 48): the flag word +8 |= 0x22000 and word +12 = word +40 (both read before the stores);
+ * TweenStart16(p + 116, 16, 49, 800, curve 0) with the stack words of the frame stored 0; the colour bytes (0, 16, 32) at frame +32; ColorTweenSet(p + 180, frame
+ * + 32); Tween32Set(p + 200, 130). v0 = Tween32Set's. Cannot decline. */
+uint32_t mmr_particle_type21_start(const MmrGuest* g, uint32_t sp, uint32_t p)
+{
+    uint32_t f = sp - 48u, flags = g->read_word(p + 8u), w40 = g->read_word(p + 40u);
+    g->write_word(p + 8u, flags | 0x00022000u);
+    g->write_word(p + 12u, w40);
+    g->write_word(f + 16u, 0u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    (void)mmr_tween_start16(g, p + 116u, 16u, 49u, 800u, 0u, 0u, 0u);
+    g->write_byte(f + 33u, 16u);
+    g->write_byte(f + 32u, 0u);
+    g->write_byte(f + 34u, 32u);
+    (void)mmr_color_tween_set(g, p + 180u, f + 32u);
+    return mmr_tween32_set(g, p + 200u, 130u);
+}
+
+/* EXE 0x80040E18 ParticleType28Update(p), `sp` the caller's (frame at sp - 48): when the signed word +4 (the life, ms) is below 201 the colour bytes (0, 0, 0) at frame
+ * +32 and the stack words of the frame are stored 0 and ColorTweenStart(p + 180, p + 188, frame + 32, 500, 0) restarts the tween; then in every case the half
+ * +102 += 122. v0 = the new half before truncation (the u16 read plus 122). Cannot decline. */
+uint32_t mmr_particle_type28_update(const MmrGuest* g, uint32_t sp, uint32_t p)
+{
+    uint32_t f = sp - 48u, v;
+    if ((int32_t)g->read_word(p + 4u) < 201) {
+        g->write_byte(f + 32u, 0u);
+        g->write_byte(f + 33u, 0u);
+        g->write_byte(f + 34u, 0u);
+        g->write_word(f + 16u, 0u);
+        g->write_word(f + 20u, 0u);
+        g->write_word(f + 24u, 0u);
+        (void)mmr_color_tween_start(g, p + 180u, p + 188u, f + 32u, 500u, 0u, 0u, 0u);
+    }
+    v = (uint32_t)g->read_half(p + 102u) + 122u;
+    g->write_half(p + 102u, (uint16_t)v);
+    return v;
 }

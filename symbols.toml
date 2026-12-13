@@ -1706,10 +1706,10 @@ pc = 0x800B139C
 name = "State14Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 14 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected"
+note = "control state 14 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected; identical code (shared C): only when StateJustEntered, sets bits 19, 20, 22 of +0x31C and bit 17 of +0x320; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B1410
@@ -1776,10 +1776,10 @@ pc = 0x800B21E8
 name = "State15Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 15 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected"
+note = "control state 15 enter: sets bit 19 (no reader found), sets can be targeted by attacks, sets push zones apply, sets pickups collected; identical code (shared C): only when StateJustEntered, sets bits 19, 20, 22 of +0x31C and bit 17 of +0x320; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B225C
@@ -1936,10 +1936,10 @@ pc = 0x800B347C
 name = "State49Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 49 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
+note = "control state 49 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply; same instructions as State35Exit (shared C); v0 = the new flag word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B34C0
@@ -3366,10 +3366,10 @@ pc = 0x800B2FC0
 name = "State39Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 39 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 40's end (batch 33)."
+note = "control state 39 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 40's end (batch 33).; same instructions as State27Exit (shared C); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B306C
@@ -3386,10 +3386,10 @@ pc = 0x800B30C0
 name = "State41Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 41 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 42's end (batch 33)."
+note = "control state 41 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 42's end (batch 33).; v0 = the new flag word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B310C
@@ -3406,20 +3406,20 @@ pc = 0x800B3184
 name = "State43Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 47's end (batch 33)."
+note = "control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 47's end (batch 33).; one shared C body; v0 = 4096 or 0 from the final bit-0 test; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B3220
 name = "State44Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 44 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 52's end (batch 33)."
+note = "control state 44 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 52's end (batch 33).; same code as State30Exit in another register allocation (shared C); v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B32AC
@@ -3436,20 +3436,20 @@ pc = 0x800B3558
 name = "State46Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 46 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 29's end (batch 33)."
+note = "control state 46 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 29's end (batch 33).; one shared C body; v0 = 4096 or 0 from the final bit-0 test; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B35F4
 name = "State47Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 47 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 57's end (batch 33)."
+note = "control state 47 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply Left by event 6 sent by effect 57's end (batch 33).; same instructions as State35Exit (shared C); v0 = the new flag word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80023E88
@@ -3536,10 +3536,10 @@ pc = 0x8009B3C4
 name = "State2Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 2 tick: any pad button (or demo) sends event 5 (countdown) to all (TT: the TT player only); outside TT after 2000 ms sends event 0 (fly-by); TT waits for the button"
+note = "state 2 tick: any pad button (or demo) sends event 5 (countdown) to all (TT: the TT player only); outside TT after 2000 ms sends event 0 (fly-by); TT waits for the button; returns v0 = 0x80060000 when StateFirstOfState is 0 (a lui in the delay slot); waits on any pad button except bits 1-2; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines where StateElapsed does, before any store, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009C2B8
@@ -6956,10 +6956,10 @@ pc = 0x80032334
 name = "EmitterKind17Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 17 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10, vz=-122; emitter flags sets 0x100000; count word sets 0x3 clears 0xFC"
+note = "emitter kind 17 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10, vz=-122; emitter flags sets 0x100000; count word sets 0x3 clears 0xFC; one more row of the 19c table (mmr_emitter_preset); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003237C
@@ -6996,10 +6996,10 @@ pc = 0x800324BC
 name = "EmitterKind21Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 21 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10; emitter flags sets 0x200000 clears 0x100000; count word sets 0x1 clears 0xFE"
+note = "emitter kind 21 preset (table 0x800680B8[kind], called by EmitterStart): min move=40, interval=10; emitter flags sets 0x200000 clears 0x100000; count word sets 0x1 clears 0xFE; one store clears 0x100000 and sets 0x200000 of the flag word; a2 left alone; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80032508
@@ -7036,10 +7036,10 @@ pc = 0x80032728
 name = "EmitterKind25Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 25 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, min move=40; emitter flags clears 0x100000; count word clears 0xFF"
+note = "emitter kind 25 preset (table 0x800680B8[kind], called by EmitterStart): interval=100, min move=40; emitter flags clears 0x100000; count word clears 0xFF; [corrected 2026-12-13] the count word is stored before the half +0x4E = 40, which replaces its upper half; the low byte becomes 0x01; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800327AC
@@ -11446,10 +11446,10 @@ pc = 0x800BB0A4
 name = "RaceObjType2Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per frame: CameraMatrixSet then SphereVisible(position, 819); sets or clears bit 0x10000 of the emitter flags so it only runs while on screen"
+note = "per frame: CameraMatrixSet then SphereVisible(position, 819); sets or clears bit 0x10000 of the emitter flags so it only runs while on screen; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where CameraMatrixSet or SphereVisible do, and a local + 20 overflow, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB11C
@@ -12426,10 +12426,10 @@ pc = 0x800B0F58
 name = "State23Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 23 exit: clears 0x80C80000 on +0x31C, +0x320 bit 6, flag 2 of +80 of the object at +0x30C, E_8002E920(slot, saved byte); animation 12 when the pending state is 50 / 51 / 52 (finish shots), else animation 5 and track 2 (0x800B0F94-0x800B1074)"
+note = "control state 23 exit: clears 0x80C80000 on +0x31C, +0x320 bit 6, flag 2 of +80 of the object at +0x30C, E_8002E920(slot, saved byte); animation 12 when the pending state is 50 / 51 / 52 (finish shots), else animation 5 and track 2 (0x800B0F94-0x800B1074); racer state table entry; v0 = AnimPlay's (path 12) or AnimSetTrack's (path 5 + track 2); its call to 0x8002E920 uses only the slot; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B14F8
@@ -12496,10 +12496,10 @@ pc = 0x800B1A14
 name = "State33Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 33 enter (event 37, no sender found): first tick +0x31C |= 0x1FA0000 and +0x320 |= 0x20000; while animation 27 is on its last frame and StateElapsed >= hold +0x378 it calls AnimTrackNext; event 6 once the animation id is outside 26-29 (0x800B1A50-0x800B1B10)"
+note = "control state 33 enter (event 37, no sender found): first tick +0x31C |= 0x1FA0000 and +0x320 |= 0x20000; while animation 27 is on its last frame and StateElapsed >= hold +0x378 it calls AnimTrackNext; event 6 once the animation id is outside 26-29 (0x800B1A50-0x800B1B10); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines where StateElapsed does (clock id >= 4), its two flag stores undone, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2B2C
@@ -12796,10 +12796,10 @@ pc = 0x8009C26C
 name = "State1Update"
 segment = "GAME.BIN"
 subsystem = "race-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 1 update: first racer, first tick: ScreenCoverSet with the colour byte 0x800C11E0 repeated and alpha 131 (0x8009C280-0x8009C2A4)"
+note = "state 1 update: first racer, first tick: ScreenCoverSet with the colour byte 0x800C11E0 repeated and alpha 131 (0x8009C280-0x8009C2A4); the colour bytes go into the live frame (sp - 16), then ScreenCoverSet reads them; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009C264
@@ -13716,10 +13716,10 @@ pc = 0x800410A4
 name = "ParticleType21Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 21 (table 0x80068608, called through 0x8003D068): size 16 -> 49 in 800 ms, colour held at (0, 16, 32); its update hook attaches the splash effect 65 (particles.md)"
+note = "start hook of particle type 21 (table 0x80068608, called through 0x8003D068): size 16 -> 49 in 800 ms, colour held at (0, 16, 32); its update hook attaches the splash effect 65 (particles.md); also sets word +12 = word +40 and calls Tween32Set(p + 200, 130); ORs 0x22000 into the flag word +8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003E28C
@@ -13806,10 +13806,10 @@ pc = 0x80040C28
 name = "ParticleType9Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 9 (table 0x80068608, called through 0x8003D068): size 16 -> 49 in 800 ms, colour (32,32,32) tween of 800 ms to 16"
+note = "start hook of particle type 9 (table 0x80068608, called through 0x8003D068): size 16 -> 49 in 800 ms, colour (32,32,32) tween of 800 ms to 16; also sets word +12 = word +40 and calls Tween32Set(p + 200, 130); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040704
@@ -13926,10 +13926,10 @@ pc = 0x80040E18
 name = "ParticleType28Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 28 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): a 500 ms colour tween to black when the life is down to 200 ms, vertical speed +122 per frame"
+note = "update hook of particle type 28 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): a 500 ms colour tween to black when the life is down to 200 ms, vertical speed +122 per frame; [corrected 2026-12-13] the tween restarts every frame while the life is <= 200 (signed < 201); v0 keeps the carry of the half +102 add; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040E84
@@ -16836,10 +16836,10 @@ pc = 0x800325B8
 name = "EmitterKind6Hook"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(emitter) post-emission hook of kind 6 (table 0x80068124 called by jalr at 0x80031EEC after each emission): decrements the count nibbles of +76 (bits 8-11 and bits 0-3, mod 16) and sets one-shot flag bit 27 of the emitter when bits 8-11 reach 0; no preset uses kind 6"
+note = "(emitter) post-emission hook of kind 6 (table 0x80068124 called by jalr at 0x80031EEC after each emission): decrements the count nibbles of +76 (bits 8-11 and bits 0-3, mod 16) and sets one-shot flag bit 27 of the emitter when bits 8-11 reach 0; no preset uses kind 6; v1 = 0x08000000 on both paths, a0 = 0xFFFFFFF0, a1 = rec; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032A10
