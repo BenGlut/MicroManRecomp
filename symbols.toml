@@ -405,10 +405,10 @@ pc = 0x8009250C
 name = "RacerProbeSegments"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "rebuilds the 4 collision probe segments at racer +0x00 (stride 0x2C) from position and heading (write trace)"
+note = "rebuilds the 4 collision probe segments at racer +0x00 (stride 0x2C) from position and heading (write trace); [corrected 2026-12-13] 4 segments of 3 points (12 bytes each) at +0x00, +0x2C, +0x58, +0x7C; each point is (0, 0, factor * sin(angle) >> 12) for the pairs (u16 +0x54, word +0x50), (u16 +0x28, word +0x24), (u16 +0xC8, word +0xC4), rotated by the heading s16 +0x13E through MatrixApply, then offset by the position +0x19C..+0x1A4; called by RacerUpdate 0x80098384 when (+0x31C & 0x140) == 0x40; calls the C MatrixApply; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, an unaligned racer or sp, and the racer record or the sine table over its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009234C
@@ -1157,10 +1157,10 @@ pc = 0x800B6668
 name = "HudTargetMarkers"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A)"
+note = "from RaceDraw: draws a marker for each racer targeted this frame (screen position +0x328/+0x32A); no argument: N = bits 9-12 of 0x80065A10 racers of the table 0x800682C8; a racer with mark (bits 28-29 of +0x2A0) 1 or 2 and bit 2 of +0x31C set gets 4 corner brackets of 2 quads each; mark 2 sizes pulse with k = (ClockNow(1) mod 400) / 200; skipped by RaceDraw in time trial; calls the C ClockNow and SpriteQuadBuild; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, accesses outside RAM and the scratchpad, faulting pointers, more than 16 turns, a changed saved ra and its callees' declines, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029244
@@ -17306,10 +17306,10 @@ pc = 0x8001E0E0
 name = "SheetDrawSimple"
 segment = "EXE"
 subsystem = "drawing"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "kept described: same job for a sheet with one cell per axis (+0x68 = +0x78 = 1, drawing.md), called by SheetsDraw 0x800245B0; reads the corner vector +0x2C.., the steps +0x5C / +0x6C, cell data from +0x80 and two flag bits of +0x38; not decoded (665 words)"
+note = "kept described: same job for a sheet with one cell per axis (+0x68 = +0x78 = 1, drawing.md), called by SheetsDraw 0x800245B0; reads the corner vector +0x2C.., the steps +0x5C / +0x6C, cell data from +0x80 and two flag bits of +0x38; not decoded (665 words); [decoded 2026-12-13] [a0+104] rows by [a0+120] columns (each loop runs at least once), corner +44..+52, steps +92..+100 and +108..+116, flags +56 (bit 0x1 or 0x20 picks one of three cell loops), 12-byte cell records from +128; each visible cell writes a 52-byte GPU packet at [0x80068AFC] (count 0x80068B00, cap 6000) linked into the ordering table [0x8007924C]; three jr t9 switches on the texture word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on or while the widescreen cull is engaged (its 12 mfc2 are cull sites), and on unaligned or unmapped accesses, its saved registers, overflows, an unknown switch word, runaway loops and an undo log overflow, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80020FC4

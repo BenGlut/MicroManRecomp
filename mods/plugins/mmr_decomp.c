@@ -202,6 +202,14 @@
  * Batch 28 28c (EXE: CellPolysCollect, one jal site in CircuitBlockDraw (0x80020EF4) that reads nothing of it: v0 / v1 and the saved registers come back as they were; the original's 268 byte frame is real memory;
  *   it declines an unaligned sp, an unaligned or non-RAM load / store, one touching the dead register saves, an overflowing add / addi / sub, more than 400000 turns; no GTE, so PGXP and the widescreen cull
  *   do not decline it): EXE 0x8001C330 CellPolysCollect.
+ * Batch 29 29a (GAME.BIN: RacerProbeSegments, the one jal site in RacerUpdate (0x80098384, a0 = the racer) whose caller reads nothing of the call: the adapter gives back v0 / v1 as the original leaves them; its
+ *   12 MatrixApply calls run as C; it declines PGXP, an unaligned sp / racer, a racer or the sine table touching the 88 byte frame): GAME.BIN 0x8009250C RacerProbeSegments.
+ * Batch 29 29b (GAME.BIN: HudTargetMarkers, the one jal site in RaceDraw (0x800A41DC); nothing of the call is read afterwards: the adapter gives back v0 = 0 and s0 .. s7 / fp / ra as the original reloads them from its
+ *   frame; its ClockNow call and 15 SpriteQuadBuild calls run as C; no GTE, so PGXP and the widescreen cull do not decline it; it declines an unaligned sp, an unaligned or non-RAM access of the original,
+ *   a descriptor, primitive pointer or ordering table slot the original would fault on, more than 16 loop turns): GAME.BIN 0x800B6668 HudTargetMarkers.
+ * Batch 29 29c (EXE: SheetDrawSimple, the one jal site in SheetsDraw (0x800245B0, a0 = the sheet record); the caller reads only v0 of the call (the adapter sets it), the original's 300 byte frame, in the scratchpad
+ *   during the circuit draw, is real memory; it issues GTE instructions, so it declines while PGXP is on and while the widescreen cull is engaged (twelve sxy_read_sites lie in it); it declines an unaligned sp, an unaligned
+ *   or non-RAM / non-scratchpad load / store, one touching the dead register saves, an overflowing add / addi / sub, an unknown table entry, more than 400000 loop turns): EXE 0x8001E0E0 SheetDrawSimple.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4429,6 +4437,93 @@ static void register_batch28c(void)
         g_calls_b28c[i] = 0;
 }
 
+/* batch 29 29a: GAME.BIN RacerProbeSegments, the one jal site in RacerUpdate (0x80098384, a0 = the racer, a0 set in its delay slot). The caller reads nothing of the call (the next jal sets a0 in its delay slot; a1 = s1
+ * is the caller's, and HI / LO are not read); the adapter gives back v0 / v1 as the original leaves them (the last sum of the points, the z offset) and nothing else. Declines (the original runs): PGXP on, an unaligned
+ * sp or racer, a racer or the sine table touching the frame at sp - 88 (see mmr_racer_probe_segments). */
+enum { B29A_RACER_PROBE_SEGMENTS, B29A_COUNT };
+static uint64_t g_calls_b29a[B29A_COUNT];
+static const char* const k_b29a_names[B29A_COUNT] = {"racer_probe_segments"};
+
+static int b29a_racer_probe_segments(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_racer_probe_segments(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b29a[B29A_RACER_PROBE_SEGMENTS];
+    return 1;
+}
+
+static void register_batch29a(void)
+{
+    int i;
+    for (i = 0; i < B29A_COUNT; ++i)
+        g_calls_b29a[i] = 0;
+}
+
+/* batch 29 29b: GAME.BIN HudTargetMarkers, the one jal site in RaceDraw (0x800A41DC, a nop in the delay slot; no argument). The caller reads nothing of the call: the next jal (RaceViewDraw 0x80099A00) loads what it needs itself, and the
+ * callee-saved registers (s0 .. s7, fp, ra, gp) come back as the original reloads them from its frame and from SpriteQuadBuild's saves (the C writes the ten saves for real and reloads them, so a clobbered frame gives the original's values); v0 is 0 as the original leaves it.
+ * Declines (the original runs): see mmr_hud_target_markers (an unaligned sp, an access the original would fault on, more than 16 loop turns, a callee that declines). No GTE: PGXP and ws_cull do not matter. */
+enum { B29B_HUD_TARGET_MARKERS, B29B_COUNT };
+static uint64_t g_calls_b29b[B29B_COUNT];
+static const char* const k_b29b_names[B29B_COUNT] = {"hud_target_markers"};
+
+static int b29b_hud_target_markers(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t regs[11], i;
+    (void)address;
+    for (i = 0u; i < 8u; ++i)
+        regs[i] = cpu->gpr[16u + i];
+    regs[8] = cpu->gpr[30];
+    regs[9] = cpu->gpr[31];
+    regs[10] = cpu->gpr[28];
+    if (!mmr_hud_target_markers(&k_guest, cpu->gpr[29], regs))
+        return 0;
+    for (i = 0u; i < 8u; ++i)
+        cpu->gpr[16u + i] = regs[i];
+    cpu->gpr[30] = regs[8];
+    cpu->gpr[31] = regs[9];
+    cpu->gpr[28] = regs[10];
+    cpu->gpr[2] = 0u;
+    ++g_calls_b29b[B29B_HUD_TARGET_MARKERS];
+    return 1;
+}
+
+static void register_batch29b(void)
+{
+    int i;
+    for (i = 0; i < B29B_COUNT; ++i)
+        g_calls_b29b[i] = 0;
+}
+
+/* batch 29 29c: EXE SheetDrawSimple, the one jal site in SheetsDraw (0x800245B0, a0 = the sheet record, set in the delay slot). The caller reads only v0 of the call (SheetsDraw returns it); v1, a1 .. a3, t0 .. t9 and HI / LO are
+ * read by no one and the saved registers come back from the original's frame as they were, so the adapter sets v0 (the packet count word 0x80068B00 as the original leaves it) and nothing else. Declines (the original runs):
+ * PGXP on or the widescreen cull engaged (the twelve sxy_read_sites inside it; checked at the first GTE instruction), an unaligned sp, an access the original would fault on, one touching the dead register saves, an overflowing
+ * add / addi / sub, a table entry that is none of the eight, more than 400000 loop turns, more stores than the undo log holds (see mmr_sheet_draw_simple). */
+enum { B29C_SHEET_DRAW_SIMPLE, B29C_COUNT };
+static uint64_t g_calls_b29c[B29C_COUNT];
+static const char* const k_b29c_names[B29C_COUNT] = {"sheet_draw_simple"};
+
+static int b29c_sheet_draw_simple(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_sheet_draw_simple(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b29c[B29C_SHEET_DRAW_SIMPLE];
+    return 1;
+}
+
+static void register_batch29c(void)
+{
+    int i;
+    for (i = 0; i < B29C_COUNT; ++i)
+        g_calls_b29c[i] = 0;
+}
+
 static void register_batch28b(void)
 {
     int i;
@@ -4568,6 +4663,9 @@ static void decomp_activate(void)
     register_batch28a();
     register_batch28b();
     register_batch28c();
+    register_batch29a();
+    register_batch29b();
+    register_batch29c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -4914,6 +5012,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B28C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b28c_names[i],
                                      (unsigned long long)g_calls_b28c[i]);
+    }
+    {                                                 /* batch 29 29a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B29A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b29a_names[i],
+                                     (unsigned long long)g_calls_b29a[i]);
+    }
+    {                                                 /* batch 29 29b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B29B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b29b_names[i],
+                                     (unsigned long long)g_calls_b29b[i]);
+    }
+    {                                                 /* batch 29 29c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B29C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b29c_names[i],
+                                     (unsigned long long)g_calls_b29c[i]);
     }
     return 0;
 }
@@ -5465,6 +5584,9 @@ static int ov_b28b_pad_port_label_by_port(struct CPUState* cpu) { return b28b_pa
 static int ov_b28b_code_jumps_relocate(struct CPUState* cpu) { return b28b_code_jumps_relocate(cpu, 0u); }
 static int ov_b28b_hud_nop(struct CPUState* cpu) { return b28b_hud_nop(cpu, 0u); }
 static int ov_b28c_cell_polys_collect(struct CPUState* cpu) { return b28c_cell_polys_collect(cpu, 0u); }
+static int ov_b29a_racer_probe_segments(struct CPUState* cpu) { return b29a_racer_probe_segments(cpu, 0u); }
+static int ov_b29b_hud_target_markers(struct CPUState* cpu) { return b29b_hud_target_markers(cpu, 0u); }
+static int ov_b29c_sheet_draw_simple(struct CPUState* cpu) { return b29c_sheet_draw_simple(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -5637,6 +5759,8 @@ static const uint32_t g_guard_b27b_disc_flash_effect6_start[4] = {0x27BDFFC8u, 0
 static const uint32_t g_guard_b27b_effect64_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0x260400C8u};
 static const uint32_t g_guard_b27c_race_obj_type1_slot0[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C840060u, 0x00000000u};
 static const uint32_t g_guard_b28b_hud_nop[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFC8u};
+static const uint32_t g_guard_b29a_racer_probe_segments[4] = {0x27BDFFA8u, 0xAFB00040u, 0x00808021u, 0xAFB20048u};
+static const uint32_t g_guard_b29b_hud_target_markers[4] = {0x27BDFF70u, 0x24040001u, 0xAFBF008Cu, 0xAFBE0088u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6226,7 +6350,13 @@ static const MmrOverride k_overrides[] = {
     {0x8002114Cu, "b28b_code_jumps_relocate", ov_b28b_code_jumps_relocate, NULL, 4},
     {0x8009B034u, "b28b_hud_nop", ov_b28b_hud_nop, g_guard_b28b_hud_nop, 2},
     /* batch 28 28c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch28c.test_zz_credits. */
-    {0x8001C330u, "b28c_cell_polys_collect", ov_b28c_cell_polys_collect, NULL, 130}
+    {0x8001C330u, "b28c_cell_polys_collect", ov_b28c_cell_polys_collect, NULL, 130},
+    /* batch 29 29a: one GAME.BIN (4-word guard). Credit: the instruction count of the original on its one path (the 12 MatrixApply calls included), measured by DecompBatch29a.test_zz_credits. */
+    {0x8009250Cu, "b29a_racer_probe_segments", ov_b29a_racer_probe_segments, g_guard_b29a_racer_probe_segments, 1123},
+    /* batch 29 29b: one GAME.BIN (4-word guard). Credit: the instruction count of the original on the shortest path it handles (ClockNow included, no racer drawn), measured by DecompBatch29b.test_zz_credits. */
+    {0x800B6668u, "b29b_hud_target_markers", ov_b29b_hud_target_markers, g_guard_b29b_hud_target_markers, 100},
+    /* batch 29 29c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch29c.test_zz_credits. */
+    {0x8001E0E0u, "b29c_sheet_draw_simple", ov_b29c_sheet_draw_simple, NULL, 75}
 
 };
 

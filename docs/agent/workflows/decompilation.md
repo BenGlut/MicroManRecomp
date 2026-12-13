@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 530. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 533. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 402 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 405 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -299,6 +299,9 @@ memory-only functions.
 | 0x80041E58 / 0x800434F0 / 0x8002C634 | `PlayerLevelSingle`, `ProfileFeatureEarned`, `CheatCodeDetector`; C callees called directly; **decline** an unaligned sp, an odd code address and data under their callees' frames | C; `DecompBatch28a` |
 | 0x800260E8 / 0x800447AC / 0x8002F860 / 0x8002114C / 0x8009B034 | `ModelInstanceCopy` (**declines** a short destination list, where the original hangs), `VibrationInit`, `PadPortLabelByPort`, `CodeJumpsRelocate` (**declines** the add / addi traps), `HudNop` (GAME.BIN) | C; `DecompBatch28b` |
 | 0x8001C330 | `CellPolysCollect`: the cells under a footprint, as polygon list pointers; a mechanical lift through the logging guest, stack in RAM or in the scratchpad; **declines** unaligned or unmapped accesses, its saved registers, add / sub overflows and runaway loops | C; `DecompBatch28c` |
+| 0x8009250C (GAME.BIN) | `RacerProbeSegments`: 12 ground probe points in 4 segments, rotated by the heading through the C `MatrixApply`; **declines** under PGXP, unaligned data and the record or sine table over its frame | C; `DecompBatch29a` |
+| 0x800B6668 (GAME.BIN) | `HudTargetMarkers`: corner brackets around targeted racers, mechanical lift calling the C `ClockNow` and `SpriteQuadBuild`; **declines** unaligned sp, unmapped accesses, faulting pointers, a changed saved ra and its callees' declines | C; `DecompBatch29b` |
+| 0x8001E0E0 | `SheetDrawSimple`: one GPU packet per visible sheet cell, mechanical lift with three texture switches; **declines** under PGXP, while the widescreen cull is engaged (its 12 mfc2 are cull sites), unmapped accesses, overflows and an unknown switch word | C; `DecompBatch29c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -760,3 +763,12 @@ declines equal its calls has a check that is too strict. Test classes `DecompBat
 712 in the file); 111 spot mutations, 100 caught, 11 equivalent. In game (demo race and 16:9 race, 2026-12-13): 530 armed, 5 of the 9
 took real calls (`CellPolysCollect` 10 952, `CheatCodeDetector` 5 542, `HudNop` 895, `CodeJumpsRelocate` 5, `VibrationInit` 3), none
 declined.
+
+Batch 29 (three large functions, one per group: 29a `RacerProbeSegments`, 475 instructions; 29b `HudTargetMarkers`, 591; 29c
+`SheetDrawSimple`, 665): the plugin registers 533 overrides (the official pin arms the first 128; the newest 405 rows run as original
+code there). None dropped. The two drawing lifts accept a stack in the scratchpad from the start (the batch 28 trap). Symbol notes
+decoded or corrected: the probe segment layout, the target marker sizes and conditions, and the whole sheet cell packet loop. Test
+classes `DecompBatch29a`, `DecompBatch29b`, `DecompBatch29c` (48 tests, 760 in the file); 129 spot mutations, 107 caught, 17
+equivalent, 1 not compiled, and 4 survivors in `HudTargetMarkers` not proven equivalent (its undo-log margin checks, probably
+redundant behind its earlier checks). In game (demo race and 16:9 race, 2026-12-13): 533 armed, `RacerProbeSegments` 3 041 calls and
+`HudTargetMarkers` 894, none declined; `SheetDrawSimple` was not reached in either race.

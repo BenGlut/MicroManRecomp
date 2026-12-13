@@ -1013,4 +1013,20 @@ int mmr_hud_nop(const MmrGuest* g);                                             
  * register saves, an add / addi / sub overflow, more than 400000 turns, more stores than the undo log holds), 1 = done. No GTE: neither PGXP nor the widescreen cull declines it. ---- */
 int mmr_cell_polys_collect(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t9);                  /* 0x8001C330 */
 
+/* ---- Batch 29 29a: GAME.BIN RacerProbeSegments (`sp` = the caller's stack pointer; the original's 88 byte frame at sp - 88 holds the rotation matrix, real memory here; the dead saves of s0 .. s3 / ra are not written; the
+ * twelve MatrixApply calls run as C). *v0 = the last sum (word +0x9C), *v1 = word +0x1A4. 0 = declined (nothing written, the GTE words as they were: PGXP on, an unaligned sp or racer, a racer record or the sine table
+ * touching the frame), 1 = done. ---- */
+int mmr_racer_probe_segments(const MmrGuest* g, uint32_t racer, uint32_t sp, uint32_t* v0, uint32_t* v1);                                      /* GAME.BIN 0x8009250C */
+
+/* ---- Batch 29 29b: GAME.BIN HudTargetMarkers (`sp` = the caller's stack pointer; the original's 144 byte frame at sp - 144 is real memory here, the ten register saves included, and the four stores / loads of SpriteQuadBuild at sp - 148 .. sp - 164; `regs` = s0 .. s7, fp, ra, gp on entry and as the original
+ * reloads them from its frame on return; v0 is 0, nothing else is read by the caller). The 15 SpriteQuadBuild calls and ClockNow run as C. 0 = declined (every store undone: an unaligned sp, an unaligned or non-RAM / non-scratchpad load or store,
+ * an unaligned or non-RAM descriptor, primitive pointer or ordering table slot, more than 16 loop turns, a callee that declines, more stores than the undo log holds), 1 = done. No GTE: neither PGXP nor the widescreen cull declines it. ---- */
+int mmr_hud_target_markers(const MmrGuest* g, uint32_t sp, uint32_t regs[11]);                                                                  /* GAME.BIN 0x800B6668 */
+
+/* ---- Batch 29 29c: EXE SheetDrawSimple (`sp` = the caller's stack pointer: the original's 300 byte frame is real memory here, the eight register saves are dead and not written; a0 = the sheet record). *v0 = the packet count word
+ * 0x80068B00 as the original leaves it in v0; nothing else is read by the caller. 0 = declined (every store undone and the GTE words put back: PGXP on or the widescreen cull engaged (checked at the first GTE instruction), an unaligned sp,
+ * an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load / store address, a load or store touching the 32 bytes of register saves, an add / addi / sub overflow, a texture word whose table entry is not one of the eight,
+ * more than 400000 loop turns, more stores than the undo log holds), 1 = done. ---- */
+int mmr_sheet_draw_simple(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0);                                                            /* 0x8001E0E0 */
+
 #endif
