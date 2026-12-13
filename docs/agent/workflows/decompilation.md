@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 533. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 536. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 405 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 408 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -302,6 +302,9 @@ memory-only functions.
 | 0x8009250C (GAME.BIN) | `RacerProbeSegments`: 12 ground probe points in 4 segments, rotated by the heading through the C `MatrixApply`; **declines** under PGXP, unaligned data and the record or sine table over its frame | C; `DecompBatch29a` |
 | 0x800B6668 (GAME.BIN) | `HudTargetMarkers`: corner brackets around targeted racers, mechanical lift calling the C `ClockNow` and `SpriteQuadBuild`; **declines** unaligned sp, unmapped accesses, faulting pointers, a changed saved ra and its callees' declines | C; `DecompBatch29b` |
 | 0x8001E0E0 | `SheetDrawSimple`: one GPU packet per visible sheet cell, mechanical lift with three texture switches; **declines** under PGXP, while the widescreen cull is engaged (its 12 mfc2 are cull sites), unmapped accesses, overflows and an unknown switch word | C; `DecompBatch29c` |
+| 0x80085728 (TOURNSEL.BIN) | `TournselConfirmIconsDraw`: the first row outside GAME.BIN, its guard unique over the nine overlay images; calls the C `SpriteDraw2D`; **declines** unaligned or unmapped data and data under its callees' frames | C; `DecompBatch30a` |
+| 0x8001CFB4 | `SheetDrawCells`: scan-converts a corner polygon over a sheet and draws the cells as `SheetDrawSimple`; mechanical lift, scratchpad stack; **declines** under PGXP, while the widescreen cull is engaged, unmapped accesses, overflows and an unknown switch word | C; `DecompBatch30b` |
+| 0x8001EBC4 | `MeshDraw`: the model polygon list, 16 drawn kinds (8 lit through NCCS / NCCT); mechanical lift; **declines** under PGXP, while the widescreen cull is engaged, unmapped accesses, overflows and a `break` kind | C; `DecompBatch30c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -772,3 +775,15 @@ classes `DecompBatch29a`, `DecompBatch29b`, `DecompBatch29c` (48 tests, 760 in t
 equivalent, 1 not compiled, and 4 survivors in `HudTargetMarkers` not proven equivalent (its undo-log margin checks, probably
 redundant behind its earlier checks). In game (demo race and 16:9 race, 2026-12-13): 533 armed, `RacerProbeSegments` 3 041 calls and
 `HudTargetMarkers` 894, none declined; `SheetDrawSimple` was not reached in either race.
+
+Batch 30 (3 functions in three groups: 30a `TournselConfirmIconsDraw`, 30b `SheetDrawCells`, 1 099 instructions, 30c `MeshDraw`, 1
+263): the plugin registers 536 overrides (the official pin arms the first 128; the newest 408 rows run as original code there). 30a
+opens the other overlays: a row outside GAME.BIN carries a guard checked against all nine overlay images (`OverrideTable.test_table`
+skips the rows listed in `B30_OVERLAY_ROWS`, whose own class checks them). Dropped in 30a: `ResultsDraw`, `ResultsUpdate` and
+`TrackselTitleBannerDraw` (menu, overlay and text callees have no C), `StrOpen` and `StrVlcAll` (CD and MDEC). Trap:
+`draft_from_generated.sh` picks the EXE function at an overlay address; use `mips.py --overlay`. Three reachable `SheetDrawCells`
+mutations survived the first worker; a second worker caught them with fixed-seed worlds and a direct test of the R3000 `div` helper.
+`MeshDraw` kind 5 reads its bias at 88(s0) where the others read 88(sp), a slip of the original kept as is. Test classes
+`DecompBatch30a`, `DecompBatch30b`, `DecompBatch30c` (67 tests, 827 in the file); 257 spot mutations, 215 caught, 42 equivalent. In
+game (2026-12-13): the demo race ran `MeshDraw` 50 549 times and `SheetDrawCells` 2 094 times with no decline, and a mid-race
+screenshot renders normally; in 16:9 both decline while the cull is engaged, by design.

@@ -960,10 +960,10 @@ pc = 0x8001EBC4
 name = "MeshDraw"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(list, flags, bias, shade): {u16 kind, u16 count} records until FFFF FFFF, 16 kinds (F/FT/G/GT, 3/4, lit) via table 0x8001EB44"
+note = "(list, flags, bias, shade): {u16 kind, u16 count} records until FFFF FFFF, 16 kinds (F/FT/G/GT, 3/4, lit) via table 0x8001EB44; [decoded 2026-12-13] (list, flags, depth bias, shade), no result: a1 & 0xF << 22 goes into the packet code, the bias subtracts a2*8 from the OT slot, a shade >= 0 is or'ed in as a3 << 16; 32-entry kind table 0x8001EB44: kinds 0..7 and 16..23 (lit through NCCS / NCCT) are drawn, 8..15 and 24..31 run break; polygon sizes 32..88 bytes; stops at 3000 packets + records; skips OTZ < 32, NCLIP <= 0 and the reject mask 0xF3008600; kind 5 reads its bias at 88(s0) where the others read 88(sp), a slip of the original kept as is; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on or while the widescreen cull is engaged, and on unaligned or unmapped accesses, its saved registers, overflows, a break kind, runaway loops and an undo log overflow, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004A71C
@@ -16436,10 +16436,10 @@ pc = 0x80085728
 name = "TournselConfirmIconsDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "pad-class glyphs of the CONFIRM button (same scan of +0x3C as TrackselConfirmIconsDraw, 94 percent identical after relocation); caller TournselButtonDraw id 0. Renamed from TournselButtonFrameDraw"
+note = "pad-class glyphs of the CONFIRM button (same scan of +0x3C as TrackselConfirmIconsDraw, 94 percent identical after relocation); caller TournselButtonDraw id 0. Renamed from TournselButtonFrameDraw; TOURNSEL.BIN code (GAME.BIN holds data at the same address, RacerChargeLevelCap's jump table); (x, y, colour*): counts players from bits 13-16 of 0x80065A10, word +0x3C (0/1/2) of each record picks the icons [0x800884DC] + 0x1FD4 / 0x200C / 0x2028, x steps 34 or 16; single caller TOURNSEL 0x80085AF8; calls the C SpriteDraw2D; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or unmapped data, data under its callees' frames and where SpriteDraw2D does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800858CC
@@ -17296,10 +17296,10 @@ pc = 0x8001CFB4
 name = "SheetDrawCells"
 segment = "EXE"
 subsystem = "drawing"
-level = "described"
+level = "live"
 emit = false
 status = "confirmed"
-note = "kept described: draws the visible cells of a ground sheet (chunk 10) as GT4-sized packets (RTPT, NCLIP, AVSZ4, reject mask 0xF3008600, tag length 12), called by SheetDrawView 0x8001CF74; the per-cell data and the flag modes of sheet +0x38 are not decoded (1099 words)"
+note = "kept described: draws the visible cells of a ground sheet (chunk 10) as GT4-sized packets (RTPT, NCLIP, AVSZ4, reject mask 0xF3008600, tag length 12), called by SheetDrawView 0x8001CF74; the per-cell data and the flag modes of sheet +0x38 are not decoded (1099 words); [decoded 2026-12-13] scan-converts the polygon of a3 corner pairs (16.14, 8 bytes, 3 to 12) at 0x80075074 over the sheet: first word >> 14 = row (limit [a0+104]), second >> 14 = column (limit [a0+120]); cell = a0 + 128 + 12*row + 12*H*column; draws cells as SheetDrawSimple (flags 0x1 / 0x20 at +0x38 pick one of three loops, each with an 8-entry texture switch); v0 = packet count 0x80068B00 (the caller's v0 on the early exit), v1 = corner-list steps; single caller SheetDrawView 0x8001CF74; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on or while the widescreen cull is engaged, and on unaligned or unmapped accesses, its saved registers, overflows, an unknown switch word, runaway loops and an undo log overflow, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001E0E0

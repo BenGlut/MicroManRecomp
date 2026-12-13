@@ -1029,4 +1029,21 @@ int mmr_hud_target_markers(const MmrGuest* g, uint32_t sp, uint32_t regs[11]);  
  * more than 400000 loop turns, more stores than the undo log holds), 1 = done. ---- */
 int mmr_sheet_draw_simple(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0);                                                            /* 0x8001E0E0 */
 
+/* ---- Batch 30 30a: TOURNSEL.BIN TournselConfirmIconsDraw (`sp` = the caller's stack pointer: the original's 48 byte frame is real memory, its register saves are dead and not written; x, y = the two s16 halves of a0 / a1, `colour` = the colour pointer a2).
+ * *v0 = 0 (the original leaves 0 on every path); nothing else is read by the caller. Up to three SpriteDraw2D calls run as C. 0 = declined (every store undone: an unaligned sp, an access the original would fault on, one touching
+ * the frame or the callee frames at sp - 104 .. sp - 1, a callee that declines), 1 = done. No GTE: neither PGXP nor the widescreen cull declines it. ---- */
+int mmr_tournsel_confirm_icons_draw(const MmrGuest* g, uint32_t sp, uint32_t x, uint32_t y, uint32_t colour, uint32_t* v0);        /* TOURNSEL.BIN 0x80085728 */
+
+/* ---- Batch 30 30b: EXE SheetDrawCells (`sp` = the caller's stack pointer: the original's 300 byte frame is real memory, the eight register saves are dead and not written; a0 = the sheet record, a3 = the corner count, t9 = the caller's t9, which the
+ * original can read before it writes it; *v0p = the caller's v0 on entry (an early exit leaves it) and v0 as the original leaves it on return; *v1p = v1 on return; nothing else is read by the caller). 0 = declined (every store undone and the GTE
+ * words put back: PGXP on or the widescreen cull engaged (checked at the first GTE instruction), an unaligned sp, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load / store address, a load or store touching the 32 bytes of
+ * register saves, an add / addi / sub overflow, a texture word whose table entry is not one of the eight, more than 400000 loop turns, more stores than the undo log holds), 1 = done. ---- */
+int mmr_sheet_draw_cells(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a3, uint32_t t9, uint32_t* v0p, uint32_t* v1p);          /* 0x8001CFB4 */
+
+/* ---- Batch 30 30c: EXE MeshDraw (`sp` = the caller's stack pointer: the original's 112 byte frame is real memory, the thirteen register saves are dead and not written; a0 = the first record of the model's list, a1 = the flag word & 0x3F, a2 / a3 = the depth bias and
+ * shade bytes, t9 = the caller's t9, which kind 7 can read before it writes it; the caller reads nothing of the call, so there is no output register). 0 = declined (every store undone and the GTE words put back: PGXP on or the widescreen cull engaged (checked at
+ * the first GTE instruction), an unaligned sp, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load / store address, a load or store touching the 52 bytes of register saves, an add / addi / sub overflow, a record kind that is none of
+ * the sixteen drawn kinds or a `break` (kinds 8 .. 15, 24 .. 31), more than 400000 loop turns, more stores than the undo log holds), 1 = done. ---- */
+int mmr_mesh_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t9);          /* 0x8001EBC4 */
+
 #endif

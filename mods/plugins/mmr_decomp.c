@@ -210,6 +210,18 @@
  * Batch 29 29c (EXE: SheetDrawSimple, the one jal site in SheetsDraw (0x800245B0, a0 = the sheet record); the caller reads only v0 of the call (the adapter sets it), the original's 300 byte frame, in the scratchpad
  *   during the circuit draw, is real memory; it issues GTE instructions, so it declines while PGXP is on and while the widescreen cull is engaged (twelve sxy_read_sites lie in it); it declines an unaligned sp, an unaligned
  *   or non-RAM / non-scratchpad load / store, one touching the dead register saves, an overflowing add / addi / sub, an unknown table entry, more than 400000 loop turns): EXE 0x8001E0E0 SheetDrawSimple.
+ * Batch 30 30a (TOURNSEL.BIN: TournselConfirmIconsDraw, the one jal site in the tournament select draw (0x80085AF8: a0 = x, a1 = y, a2 = the colour pointer set in the delay slot); the caller reads nothing of the call:
+ *   the adapter sets v0 = 0 as the original leaves it; the original's 48 byte frame is real memory; its up to three SpriteDraw2D calls run as C; no GTE, so PGXP and the widescreen cull do not decline it; it declines an
+ *   unaligned sp, an access the original would fault on, one touching the frames at sp - 104 .. sp - 1, a SpriteDraw2D that declines): TOURNSEL.BIN 0x80085728 TournselConfirmIconsDraw. The overlay shares its address
+ *   range with six other overlays, so the row carries a 4-word guard that matches only TOURNSEL (DecompBatch30a.test_zz_rows checks it against the words at that address in every overlay image).
+ * Batch 30 30b (EXE: SheetDrawCells, the one jal site in SheetDrawView (0x8001CF74: a0 = the sheet record, a3 = the corner count, a1 = a2 = 0); the caller reads only v0 and v1 of the call (the adapter sets both; v0 is passed in as an
+ *   early exit leaves it, and t9 too, which the original can read before it writes it), the original's 300 byte frame, in the scratchpad during the circuit draw, is real memory; it issues GTE instructions, so it declines while PGXP is on and while the widescreen
+ *   cull is engaged (twelve sxy_read_sites lie in it); it declines an unaligned sp, an unaligned or non-RAM / non-scratchpad load / store, one touching the dead register saves, an overflowing add / addi / sub, an unknown table entry,
+ *   more than 400000 loop turns): EXE 0x8001CFB4 SheetDrawCells.
+ * Batch 30 30c (EXE: MeshDraw, the one jal site in NodeDraw's mesh node (0x80026BBC: a0 = the first record of the model's list, a1 = the flag word & 0x3F set in the delay slot, a2 / a3 = the signed bias and shade bytes); the original saves and gives
+ *   back v0, v1, s0 .. s7, gp, fp and ra and the caller reads nothing else of the call, so the adapter sets no register (t9, which kind 7 can read before it writes it, goes in); the original's 112 byte frame is real memory; it issues GTE
+ *   instructions, so it declines while PGXP is on and while the widescreen cull is engaged (three sxy_read_sites lie in it); it declines an unaligned sp, an unaligned or non-RAM / non-scratchpad load / store, one touching the dead register
+ *   saves, an overflowing add / addi / sub, a record kind that is none of the sixteen drawn kinds or a `break` (kinds 8 .. 15, 24 .. 31), more than 400000 loop turns): EXE 0x8001EBC4 MeshDraw.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4524,6 +4536,84 @@ static void register_batch29c(void)
         g_calls_b29c[i] = 0;
 }
 
+/* batch 30 30a: TOURNSEL.BIN TournselConfirmIconsDraw, the one jal site in the tournament select draw (0x80085AF8; a0 = x and a1 = y as sign-extended halves, a2 = the colour pointer, set in the delay slot `addu a2,s4,zero`). The caller
+ * reads nothing of the call: the next instruction is a jal whose delay slot sets a0, v0 / v1 / a1 .. a3 / t0 .. t9 and HI / LO are dead, and s0 .. s4 / ra come back from the original's frame as they were; the adapter sets v0 = 0
+ * (the original leaves 0 on every path). Declines (the original runs): an unaligned sp, an access the original would fault on, one touching the frames at sp - 104 .. sp - 1, a SpriteDraw2D that declines (see
+ * mmr_tournsel_confirm_icons_draw). The 4-word guard keeps the row off every other overlay that is resident at 0x80085728 (GAME.BIN holds a data table there). */
+enum { B30A_TOURNSEL_CONFIRM_ICONS_DRAW, B30A_COUNT };
+static uint64_t g_calls_b30a[B30A_COUNT];
+static const char* const k_b30a_names[B30A_COUNT] = {"tournsel_confirm_icons_draw"};
+
+static int b30a_tournsel_confirm_icons_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_tournsel_confirm_icons_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b30a[B30A_TOURNSEL_CONFIRM_ICONS_DRAW];
+    return 1;
+}
+
+static void register_batch30a(void)
+{
+    int i;
+    for (i = 0; i < B30A_COUNT; ++i)
+        g_calls_b30a[i] = 0;
+}
+
+/* batch 30 30b: EXE SheetDrawCells, the one jal site in SheetDrawView (0x8001CF74: a0 = the sheet record, a1 = 0, a3 = the corner count (3 .. 12), a2 = 0 set in the delay slot). The caller reads only v0 and v1 (SheetDrawView returns them
+ * to SheetsDraw); a1 .. a3, t0 .. t9 and HI / LO are read by no one and the saved registers come back from the original's frame as they were, so the adapter sets v0 and v1 and nothing else. v0 goes in as well: an early exit (no polygon row)
+ * leaves the caller's v0, and the original can read t9 before it writes it (every corner on the lowest second word with a first word >= 0x7FFF0000). Declines (the original runs): PGXP on or the widescreen cull engaged (the twelve
+ * sxy_read_sites inside it; checked at the first GTE instruction), an unaligned sp, an access the original would fault on, one touching the dead register saves, an overflowing add / addi / sub, a table entry that is none of the eight, more
+ * than 400000 loop turns, more stores than the undo log holds (see mmr_sheet_draw_cells). */
+enum { B30B_SHEET_DRAW_CELLS, B30B_COUNT };
+static uint64_t g_calls_b30b[B30B_COUNT];
+static const char* const k_b30b_names[B30B_COUNT] = {"sheet_draw_cells"};
+
+static int b30b_sheet_draw_cells(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2], v1 = 0u;
+    (void)address;
+    if (!mmr_sheet_draw_cells(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[7], cpu->gpr[25], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b30b[B30B_SHEET_DRAW_CELLS];
+    return 1;
+}
+
+static void register_batch30b(void)
+{
+    int i;
+    for (i = 0; i < B30B_COUNT; ++i)
+        g_calls_b30b[i] = 0;
+}
+
+/* batch 30 30c: EXE MeshDraw, the one jal site in NodeDraw's mesh node (0x80026BBC: a0 = the first record of the model's list, a1 = the flag word & 0x3F, set in the delay slot, a2 / a3 = the signed bias and shade bytes). The original saves v0, v1, s0 .. s7,
+ * gp, fp and ra in its frame and gives them back; the code after the call writes v0 first and returns, so no register of the call is read (livecheck30c.py: only v1, which MeshDraw restores) and the adapter sets none; HI / LO are not used.
+ * t9 goes in: kind 7 reads it before it writes it. Declines (the original runs): PGXP on or the widescreen cull engaged (the three sxy_read_sites inside it; checked at the first GTE instruction), an unaligned sp, an access the original would fault on,
+ * one touching the dead register saves, an overflowing add / addi / sub, a kind that is none of the sixteen drawn ones or a `break`, more than 400000 loop turns, more stores than the undo log holds (see mmr_mesh_draw). */
+enum { B30C_MESH_DRAW, B30C_COUNT };
+static uint64_t g_calls_b30c[B30C_COUNT];
+static const char* const k_b30c_names[B30C_COUNT] = {"mesh_draw"};
+
+static int b30c_mesh_draw(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_mesh_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[25]))
+        return 0;
+    ++g_calls_b30c[B30C_MESH_DRAW];
+    return 1;
+}
+
+static void register_batch30c(void)
+{
+    int i;
+    for (i = 0; i < B30C_COUNT; ++i)
+        g_calls_b30c[i] = 0;
+}
+
 static void register_batch28b(void)
 {
     int i;
@@ -4666,6 +4756,9 @@ static void decomp_activate(void)
     register_batch29a();
     register_batch29b();
     register_batch29c();
+    register_batch30a();
+    register_batch30b();
+    register_batch30c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5033,6 +5126,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B29C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b29c_names[i],
                                      (unsigned long long)g_calls_b29c[i]);
+    }
+    {                                                 /* batch 30 30a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B30A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b30a_names[i],
+                                     (unsigned long long)g_calls_b30a[i]);
+    }
+    {                                                 /* batch 30 30b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B30B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b30b_names[i],
+                                     (unsigned long long)g_calls_b30b[i]);
+    }
+    {                                                 /* batch 30 30c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B30C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b30c_names[i],
+                                     (unsigned long long)g_calls_b30c[i]);
     }
     return 0;
 }
@@ -5587,6 +5701,9 @@ static int ov_b28c_cell_polys_collect(struct CPUState* cpu) { return b28c_cell_p
 static int ov_b29a_racer_probe_segments(struct CPUState* cpu) { return b29a_racer_probe_segments(cpu, 0u); }
 static int ov_b29b_hud_target_markers(struct CPUState* cpu) { return b29b_hud_target_markers(cpu, 0u); }
 static int ov_b29c_sheet_draw_simple(struct CPUState* cpu) { return b29c_sheet_draw_simple(cpu, 0u); }
+static int ov_b30a_tournsel_confirm_icons_draw(struct CPUState* cpu) { return b30a_tournsel_confirm_icons_draw(cpu, 0u); }
+static int ov_b30b_sheet_draw_cells(struct CPUState* cpu) { return b30b_sheet_draw_cells(cpu, 0u); }
+static int ov_b30c_mesh_draw(struct CPUState* cpu) { return b30c_mesh_draw(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -5761,6 +5878,8 @@ static const uint32_t g_guard_b27c_race_obj_type1_slot0[4] = {0x27BDFFE8u, 0xAFB
 static const uint32_t g_guard_b28b_hud_nop[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFC8u};
 static const uint32_t g_guard_b29a_racer_probe_segments[4] = {0x27BDFFA8u, 0xAFB00040u, 0x00808021u, 0xAFB20048u};
 static const uint32_t g_guard_b29b_hud_target_markers[4] = {0x27BDFF70u, 0x24040001u, 0xAFBF008Cu, 0xAFBE0088u};
+/* TOURNSEL.BIN (slot 0, 0x80084B40): the words at 0x80085728 differ in every other overlay image of that slot (GAME.BIN, FRONTEND, CHARSEL, TRACKSEL, INTRO, MEMOIRS); PRERACE / RESULTS sit in slot 1 (0x800C1B60) and do not reach it */
+static const uint32_t g_guard_b30a_tournsel_confirm_icons_draw[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6356,7 +6475,13 @@ static const MmrOverride k_overrides[] = {
     /* batch 29 29b: one GAME.BIN (4-word guard). Credit: the instruction count of the original on the shortest path it handles (ClockNow included, no racer drawn), measured by DecompBatch29b.test_zz_credits. */
     {0x800B6668u, "b29b_hud_target_markers", ov_b29b_hud_target_markers, g_guard_b29b_hud_target_markers, 100},
     /* batch 29 29c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch29c.test_zz_credits. */
-    {0x8001E0E0u, "b29c_sheet_draw_simple", ov_b29c_sheet_draw_simple, NULL, 75}
+    {0x8001E0E0u, "b29c_sheet_draw_simple", ov_b29c_sheet_draw_simple, NULL, 75},
+    /* batch 30 30a: one TOURNSEL.BIN overlay function (4-word guard that matches only TOURNSEL). Credit: the instruction count of the original on the shortest path it handles (no player flag: no draw), measured by DecompBatch30a.test_zz_credits. */
+    {0x80085728u, "b30a_tournsel_confirm_icons_draw", ov_b30a_tournsel_confirm_icons_draw, g_guard_b30a_tournsel_confirm_icons_draw, 39},
+    /* batch 30 30b: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch30b.test_zz_credits. */
+    {0x8001CFB4u, "b30b_sheet_draw_cells", ov_b30b_sheet_draw_cells, NULL, 117},
+    /* batch 30 30c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch30c.test_zz_credits. */
+    {0x8001EBC4u, "b30c_mesh_draw", ov_b30c_mesh_draw, NULL, 73}
 
 };
 
