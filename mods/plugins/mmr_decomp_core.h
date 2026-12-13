@@ -924,4 +924,41 @@ int mmr_gte_set_screen_offset(const MmrGuest* g, uint32_t x, uint32_t y, uint32_
 int mmr_rect8_to_vram(const MmrGuest* g, uint32_t out, uint32_t page, uint32_t u, uint32_t v, uint32_t sp,
                       uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1, uint32_t* t0, uint32_t* t1, uint32_t* t2);                     /* 0x80048A54 */
 
+/* ---- Batch 26 26a: six GAME.BIN item effect callbacks (reached by jalr through the effect model set tables; no jal, no j). Each returns every register the original writes (v0, v1 for two of
+ * them) through its pointers and leaves the others alone (a null racer writes nothing, FloatEffectStart then sets v0 = 8); they DECLINE (return 0, nothing written) where the original takes an
+ * address error: a racer that is not 4-aligned, a pointer whose +84 / +56 access is unaligned. ---- */
+int mmr_racer_set_confused(const MmrGuest* g, uint32_t racer, uint32_t* v0);                                                                  /* 0x800AFD98, 0x800AFDB8 */
+int mmr_size_effect_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0);                                                    /* 0x800AFD60 */
+int mmr_confused_effect_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0, uint32_t* v1);                                  /* 0x800AFF10 */
+int mmr_float_effect_start(const MmrGuest* g, uint32_t racer, uint32_t* v0, uint32_t* v1);                                                    /* 0x800AFFBC */
+int mmr_racer_effect_unlink2(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0);                                               /* 0x800ABEC0 */
+
+/* ---- Batch 26 26a, second part: five effect callbacks that call other core functions (v0 only; sp = the caller's stack pointer for the stores and the frame bytes of the original). They DECLINE
+ * (return 0, nothing written) on an unaligned effect / racer / sp / object, where the original takes an address error. ---- */
+int mmr_effect_fade_out250(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                                    /* 0x800AFEBC */
+int mmr_effect_fade_out500(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                                    /* 0x800AFFE4 */
+int mmr_effect_grow327(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                                        /* 0x800B040C */
+int mmr_blast_wave_effect_end(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                                 /* 0x800AD270 */
+int mmr_state34_fx_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t sp, uint32_t* v0);                                        /* 0x800ABB0C */
+
+/* ---- Batch 26 26b: GAME.BIN object, HUD and state callbacks (v0 only; `sp` = the caller's stack pointer). 0 = declined (every store undone, GTE words as they were: an unaligned sp / object, a
+ * decline of SpriteDraw3D / SpriteDraw2D), 1 = done, *v0 set (mmr_obj_kind65_draw writes nothing). ---- */
+int mmr_hud_clock_icon(const MmrGuest* g, uint32_t sp, uint32_t y, uint32_t* v0);                                                             /* 0x8009AD0C */
+int mmr_obj_kind17_reset(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                         /* 0x800BA7CC */
+int mmr_obj_kind53_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                          /* 0x800BC930 */
+int mmr_obj_kind64_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                          /* 0x800BD3F4 */
+int mmr_obj_kind65_draw(const MmrGuest* g);                                                                                                   /* 0x800BD51C */
+int mmr_state0_update(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                          /* 0x800A4550 */
+
+/* ---- Batch 26 26c: EXE loading and race-setup helpers. Each fills the registers the original writes through its pointers (RaceCharacterMaskBuild: r = v0 v1 a0 a1 a2 a3 t0 t1 t2, on entry
+ * the caller's values, the C overwrites those the original writes). 0 = declined (nothing written: an unaligned sp, a CircuitFileName row above 40, a CdModeSet table entry the C does not model). ---- */
+int mmr_cd_mode_set(const MmrGuest* g, uint32_t n, uint32_t* v0, uint32_t* v1);                                                               /* 0x8002C3BC */
+void mmr_file_load_state_init(const MmrGuest* g, uint32_t dest, uint32_t* v0, uint32_t* v1);                                                  /* 0x8002FF0C */
+int mmr_circuit_file_name(const MmrGuest* g, uint32_t index, uint32_t variant, uint32_t* v0);                                                 /* 0x8002FDD0 */
+void mmr_cd_task_field12_set(const MmrGuest* g, uint32_t v, uint32_t* v0);                                                                    /* 0x8002C13C */
+void mmr_descriptor_flag_clear(const MmrGuest* g, uint32_t desc);                                                                             /* 0x8002E970 */
+uint32_t mmr_sector_hook_stub(void);                                                                                                          /* 0x8002E978 */
+void mmr_race_character_mask_build(const MmrGuest* g, uint32_t r[9]);                                                                         /* 0x8002F0A8 */
+int mmr_record_times_from_profiles(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                             /* 0x8002EBD0 */
+
 #endif

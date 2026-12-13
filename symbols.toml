@@ -722,10 +722,10 @@ pc = 0x8002FDD0
 name = "CircuitFileName"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12"
+note = "(index, variant) file name from the circuit table 0x8006581C (41 x {display, file, flags}); out of range -> 12; with the variant set and mode below 4 the row goes through the remap table 0x80067FB8, as in CircuitCurrent; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a remapped row above 40, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002FE54
@@ -1577,50 +1577,50 @@ pc = 0x800AFD98
 name = "RacerSetConfused"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "power-up type 4 (pickup 20-21, 5 s, effect 17) start: racer +0x320 bit 0, left and right swapped (human) or wobbly steering (AI)"
+note = "power-up type 4 (pickup 20-21, 5 s, effect 17) start: racer +0x320 bit 0, left and right swapped (human) or wobbly steering (AI); effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFDB8
 name = "RacerSetConfused2"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 17 per frame (set +8): keeps +0x320 bit 0 set"
+note = "effect 17 per frame (set +8): keeps +0x320 bit 0 set; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFF10
 name = "ConfusedEffectEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0"
+note = "(racer, effect) when the racer's effect +0x2AC is this one: unlink it and clear +0x320 bit 0; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFFBC
 name = "FloatEffectStart"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 18 per frame (set +8): locomotion state 8 (floating at a surface) and model flag 0x10"
+note = "effect 18 per frame (set +8): locomotion state 8 (floating at a surface) and model flag 0x10; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; [naming] sits in the per-frame slot of its table (0x800BE5E0): an update, not a start; stores 8 at racer+0x17C and ORs 0x10 into the half +0x38 of node [racer+0x2E8]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer or an odd node+56, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFD60
 name = "SizeEffectEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 16 end (set +4) for power-up type 1 (shrink): unlink, locomotion 0, radius +0x160 back to race setting 21"
+note = "effect 16 end (set +4) for power-up type 1 (shrink): unlink, locomotion 0, radius +0x160 back to race setting 21; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; stores [[0x80065440]+84] at racer+0x160, clears +0x17C, and +0x2AC when it holds the effect; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer or p+84, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800ABD58
@@ -1637,10 +1637,10 @@ pc = 0x800ABEC0
 name = "RacerEffectUnlink2"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, effect) same as RacerEffectUnlink, another effect type"
+note = "(racer, effect) same as RacerEffectUnlink, another effect type; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, not reached in the demo race yet"
 [[func]]
 pc = 0x800A0E1C
 name = "State50Exit"
@@ -2086,20 +2086,20 @@ pc = 0x800AFEBC
 name = "EffectFadeOut250"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 17 timer (set +0x10): colour fade to black in 250 ms, lifetime 250"
+note = "effect 17 timer (set +0x10): colour fade to black in 250 ms, lifetime 250; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; calls the C ColorTweenStart; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned effect or sp, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFFE4
 name = "EffectFadeOut500"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 18 timer (set +0x10): colour fade to black in 500 ms, lifetime 500"
+note = "effect 18 timer (set +0x10): colour fade to black in 500 ms, lifetime 500; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; calls the C ColorTweenStart; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned effect or sp, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009449C
@@ -2736,10 +2736,10 @@ pc = 0x800B040C
 name = "EffectGrow327"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "timer of effect 20: state 4, tween 409 to 0 in 327 ms, 327 ms of life left"
+note = "timer of effect 20: state 4, tween 409 to 0 in 327 ms, 327 ms of life left; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; calls the C TweenStart16; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned effect or sp, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A75D0
@@ -2846,10 +2846,10 @@ pc = 0x800ABB0C
 name = "State34FxEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 61 end: releases both particles and sends event 6 if the racer is still in state 34"
+note = "effect 61 end: releases both particles and sends event 6 if the racer is still in state 34; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; calls the C ObjectExpire, StateGet and RacerControlStateLow; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data (the entry address after its two stores, which are undone), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800ABB8C
@@ -7836,10 +7836,10 @@ pc = 0x800BC930
 name = "ObjKind53Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 53 draw: SpriteDraw3D of the sprite with the current grey level"
+note = "type 53 draw: SpriteDraw3D of the sprite with the current grey level; calls the C SpriteDraw3D; entered by jalr from ObjectsCallDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp or object and where SpriteDraw3D does (PGXP included), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC988
@@ -7896,10 +7896,10 @@ pc = 0x800BD3F4
 name = "ObjKind64Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 64 draw: SpriteDraw3D of the 2 sprites"
+note = "type 64 draw: SpriteDraw3D of the 2 sprites; calls the C SpriteDraw3D; entered by jalr from ObjectsCallDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp or object and where SpriteDraw3D does (PGXP included), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD460
@@ -11669,7 +11669,7 @@ subsystem = "attack"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(?, ?, racer): if the charge level in use (item word +0x2A0 bits 8-10) is 4 or more, sets it to 3; table entries 0x80085714 / 18 / 30 / 34 of the attack callback table at 0x80085700"
+note = "(?, ?, racer): if the charge level in use (item word +0x2A0 bits 8-10) is 4 or more, sets it to 3; table entries 0x80085714 / 18 / 30 / 34 of the attack callback table at 0x80085700; [2026-12-13] not a function entry: a jump-table case inside RacerChargeLevelCap 0x800B3C60 (reached by jr v0 at 0x800B3CC8 and 0x800B3D6C), whose C already covers it"
 
 [[func]]
 pc = 0x800B7100
@@ -12606,10 +12606,10 @@ pc = 0x800A4550
 name = "State0Update"
 segment = "GAME.BIN"
 subsystem = "race-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 0 update: ScreenCoverSet with the constant colour at 0x80068B0C (0x800A455C)"
+note = "state 0 update: ScreenCoverSet with the constant colour at 0x80068B0C (0x800A455C); [naming] the draw handler of state 0 (record +8, called by StateMachineDrawAll), not an update; calls the C ScreenCoverSet; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A468C
@@ -13026,10 +13026,10 @@ pc = 0x800BD51C
 name = "ObjKind65Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 65 draw: empty; table word 0x800C03FC"
+note = "type 65 draw: empty; table word 0x800C03FC; jr ra only; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD840
@@ -13466,10 +13466,10 @@ pc = 0x8002C3BC
 name = "CdModeSet"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(n) switch (0..5) on the jump table 0x8006363C: even n stores 104 (0x68: XA-ADPCM filter, whole sector, report, normal speed) and odd n stores 232 (0xE8, the same at double speed) in the CD mode byte 0x8006568C that CdCommandStart sends as Setmode; the case 0x8002C3F4 is a jump-table target, not a function; CdBoot calls it with 1"
+note = "(n) switch (0..5) on the jump table 0x8006363C: even n stores 104 (0x68: XA-ADPCM filter, whole sector, report, normal speed) and odd n stores 232 (0xE8, the same at double speed) in the CD mode byte 0x8006568C that CdCommandStart sends as Setmode; the case 0x8002C3F4 is a jump-table target, not a function; CdBoot calls it with 1; with n >= 6, v0 = 0x80060000 (the lui in the beq delay slot); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a jump table entry other than its three cases, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002ACC8
@@ -14476,10 +14476,10 @@ pc = 0x800AD270
 name = "BlastWaveEffectEnd"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 62 end: releases the hit-area object kept at +260 (E_80033294 only clears its first word, which marks it free; start allocates it through E_80033058)"
+note = "effect 62 end: releases the hit-area object kept at +260 (E_80033294 only clears its first word, which marks it free; start allocates it through E_80033058); effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; calls the C HitAreaEnd; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned effect, sp or area, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AD458
@@ -14576,10 +14576,10 @@ pc = 0x8009AD0C
 name = "HudClockIcon"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "two SpriteDraw2D of the sheet 0x800BDE60 +5320 (clock icon and its 1 pixel shadow) at x = 488 * HUD scale, y = a0 (+1); caller HudTimeTrial 0x800B74DC"
+note = "two SpriteDraw2D of the sheet 0x800BDE60 +5320 (clock icon and its 1 pixel shadow) at x = 488 * HUD scale, y = a0 (+1); caller HudTimeTrial 0x800B74DC; calls the C SpriteDraw2D twice; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp and where SpriteDraw2D does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009ADA4
@@ -15016,10 +15016,10 @@ pc = 0x800BA7CC
 name = "ObjKind17Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 17 reset: next time +80 := ClockNow + period s16 +8"
+note = "type 17 reset: next time +80 := ClockNow + period s16 +8; calls the C ClockNow(1); entered by jalr from ObjectsCallReset; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp or object and an odd rec+8, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80095440
@@ -15726,10 +15726,10 @@ pc = 0x8002F0A8
 name = "RaceCharacterMaskBuild"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(RaceSetup) builds the character mask state +0x1A4 (bit per character; player record +0x24 = character, charsel.md) and its count in state +8 bits 8-11: mode 3 (time trial) = mask 1 and count 1 (character 0 (?)); other modes zero the mask then set the bit of every racer record +0x24 and count each new bit (0x8002F0B8-0x8002F174); CharacterModelsBuild reads both (0x80034438, 0x80034494); corrects charsel.md which did not find +0x1A4 as a character store; caller RaceSetup 0x8002F64C"
+note = "(RaceSetup) builds the character mask state +0x1A4 (bit per character; player record +0x24 = character, charsel.md) and its count in state +8 bits 8-11: mode 3 (time trial) = mask 1 and count 1 (character 0 (?)); other modes zero the mask then set the bit of every racer record +0x24 and count each new bit (0x8002F0B8-0x8002F174); CharacterModelsBuild reads both (0x80034438, 0x80034494); corrects charsel.md which did not find +0x1A4 as a character store; caller RaceSetup 0x8002F64C; record 8 aliases the mask word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003C530
@@ -17466,10 +17466,10 @@ pc = 0x8002C13C
 name = "CdTaskField12Set"
 segment = "EXE"
 subsystem = "loading"
-level = "described"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(v) stores a0 in 0x8006566C (CD task field +12); called once by CdBoot 0x8002BE9C with -1; no read of the word exists (exe-sweep.md 73.6), so no role"
+note = "(v) stores a0 in 0x8006566C (CD task field +12); called once by CdBoot 0x8002BE9C with -1; no read of the word exists (exe-sweep.md 73.6), so no role; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E920
@@ -17486,40 +17486,40 @@ pc = 0x8002E970
 name = "DescriptorFlagClear"
 segment = "EXE"
 subsystem = "loading"
-level = "described"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(desc) clears byte +12 of a file descriptor; caller CircuitLoad 0x80028E1C; the reader MungSectorHandler3 0x8002B834 tests the byte and calls SectorHookStub; what the flag meant is unknown"
+note = "(desc) clears byte +12 of a file descriptor; caller CircuitLoad 0x80028E1C; the reader MungSectorHandler3 0x8002B834 tests the byte and calls SectorHookStub; what the flag meant is unknown; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E978
 name = "SectorHookStub"
 segment = "EXE"
 subsystem = "loading"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "returns 1, nothing else; called by MungSectorHandler3 0x8002B848 when descriptor byte +12 is set; stub of a removed feature"
+note = "returns 1, nothing else; called by MungSectorHandler3 0x8002B848 when descriptor byte +12 is set; stub of a removed feature; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002EBD0
 name = "RecordTimesFromProfiles"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() for each human (state +4 bits 13-16 of 0x80065A0C) takes the profile byte +0x4A of the 48-byte player record and the profile best time for the circuit of state +4 bits 0-5 (state + 8 x (135 x profile + circuit) + 0x694); when it is neither 0 nor 0x7FFFFFFF and lower than the record word at state +0x1A8 + 8 x CircuitCurrent it replaces that word; caller RaceSetup 0x8002F720, which then copies the record to state +0x1C (the time to beat read by RacerFinish and the TT panel)"
+note = "() for each human (state +4 bits 13-16 of 0x80065A0C) takes the profile byte +0x4A of the 48-byte player record and the profile best time for the circuit of state +4 bits 0-5 (state + 8 x (135 x profile + circuit) + 0x694); when it is neither 0 nor 0x7FFFFFFF and lower than the record word at state +0x1A8 + 8 x CircuitCurrent it replaces that word; caller RaceSetup 0x8002F720, which then copies the record to state +0x1C (the time to beat read by RacerFinish and the TT panel); calls the C CircuitCurrent; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002FF0C
 name = "FileLoadStateInit"
 segment = "EXE"
 subsystem = "loading"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(dest) writes 0 / dest / 1 / 1 / 0 into 0x800765F8, 0x800765FC, bytes 0x80068084 / 0x80068085, 0x80076600, 0x80076602, 0x800765F4, 0x800765F0; caller CdFileSectorHandler 0x8002B624; no code reads those words (exe-sweep.md 73.6)"
+note = "(dest) writes 0 / dest / 1 / 1 / 0 into 0x800765F8, 0x800765FC, bytes 0x80068084 / 0x80068085, 0x80076600, 0x80076602, 0x800765F4, 0x800765F0; caller CdFileSectorHandler 0x8002B624; no code reads those words (exe-sweep.md 73.6); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800334C8

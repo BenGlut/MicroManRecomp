@@ -171,6 +171,15 @@
  *   EXE 0x800612C0 MenuAddBack, 0x80061410 MenuAddLink, 0x80060F10 MenuAddButton, 0x800610EC MenuAddToggle, 0x80060B40 MenuAddChoice.
  * Batch 25 25c (EXE: four small helpers, called by jal only; each leaves every register the original writes; Rect8ToVram declines out = 0 / odd, GteSetScreenOffset declines while PGXP is on):
  *   EXE 0x8002E8D4 PadMultitapFlagGet, 0x8002E948 PadPortInUse, 0x8001AC04 GteSetScreenOffset, 0x80048A54 Rect8ToVram.
+ * Batch 26 26a (GAME.BIN: six item effect callbacks, reached by jalr through the effect model set tables, never by jal; each sets exactly the registers the original writes (v0, v1);
+ *   they decline a racer / node pointer that would make the original take an address error):
+ *   GAME.BIN 0x800AFD98 RacerSetConfused, 0x800AFDB8 RacerSetConfused2, 0x800AFD60 SizeEffectEnd, 0x800AFF10 ConfusedEffectEnd, 0x800AFFBC FloatEffectStart, 0x800ABEC0 RacerEffectUnlink2.
+ * Batch 26 26b (GAME.BIN: object, HUD and state callbacks; only v0 is set, the callers read nothing else; they decline an unaligned sp / object and where SpriteDraw3D / SpriteDraw2D do):
+ *   GAME.BIN 0x8009AD0C HudClockIcon, 0x800BA7CC ObjKind17Reset, 0x800BC930 ObjKind53Draw, 0x800BD3F4 ObjKind64Draw, 0x800BD51C ObjKind65Draw, 0x800A4550 State0Update.
+ * Batch 26 26c (EXE: eight loading and race-setup helpers, each called by jal once; each sets the registers the original writes (CircuitFileName and RecordTimesFromProfiles only v0); they decline
+ *   an unaligned sp (RecordTimesFromProfiles), a CircuitFileName row above 40 and a CdModeSet jump table entry the C does not model):
+ *   EXE 0x8002C3BC CdModeSet, 0x8002FF0C FileLoadStateInit, 0x8002FDD0 CircuitFileName, 0x8002C13C CdTaskField12Set, 0x8002E970 DescriptorFlagClear, 0x8002E978 SectorHookStub,
+ *   0x8002F0A8 RaceCharacterMaskBuild, 0x8002EBD0 RecordTimesFromProfiles.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -3617,6 +3626,354 @@ static void register_batch25c(void)
         g_calls_b25c[i] = 0;
 }
 
+/* batch 26 26a: the six item effect callbacks are never called by jal or j (no lui / addiu pair builds their addresses): they sit in the callback tables of the effect model sets and are entered by
+ * jalr from EffectStart (0x80031200), the per-frame update of 0x800308B8 (0x80030C78) and EffectCallSlot4 (0x80031278), a0 = the owner racer (possibly 0), a1 = the effect. After the jalr the
+ * dispatchers read no v register (the end dispatcher returns it to its own caller untouched, which is why the adapters set exactly v0 / v1 as the original leaves them and nothing else; the registers
+ * start as the caller's, so a null racer, where the original writes nothing, leaves them alone). Each one DECLINES (return 0, nothing written, the original runs) where the original takes an
+ * address error: a racer that is not 4-aligned, a pointer whose +84 access is unaligned (SizeEffectEnd), an odd +56 halfword address (FloatEffectStart). */
+enum {
+    B26A_RACER_SET_CONFUSED, B26A_RACER_SET_CONFUSED2, B26A_SIZE_EFFECT_END, B26A_CONFUSED_EFFECT_END, B26A_FLOAT_EFFECT_START, B26A_RACER_EFFECT_UNLINK2,
+    B26A_EFFECT_FADE_OUT250, B26A_EFFECT_FADE_OUT500, B26A_EFFECT_GROW327, B26A_BLAST_WAVE_EFFECT_END, B26A_STATE34_FX_END, B26A_COUNT
+};
+static uint64_t g_calls_b26a[B26A_COUNT];
+static const char* const k_b26a_names[B26A_COUNT] = {
+    "racer_set_confused", "racer_set_confused2", "size_effect_end", "confused_effect_end", "float_effect_start", "racer_effect_unlink2",
+    "effect_fade_out250", "effect_fade_out500", "effect_grow327", "blast_wave_effect_end", "state34_fx_end"
+};
+
+static int b26a_racer_set_confused(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_racer_set_confused(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_RACER_SET_CONFUSED];
+    return 1;
+}
+
+static int b26a_racer_set_confused2(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_racer_set_confused(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_RACER_SET_CONFUSED2];
+    return 1;
+}
+
+static int b26a_size_effect_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_size_effect_end(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_SIZE_EFFECT_END];
+    return 1;
+}
+
+static int b26a_confused_effect_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2], v1 = cpu->gpr[3];
+    (void)address;
+    if (!mmr_confused_effect_end(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b26a[B26A_CONFUSED_EFFECT_END];
+    return 1;
+}
+
+static int b26a_float_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2], v1 = cpu->gpr[3];
+    (void)address;
+    if (!mmr_float_effect_start(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b26a[B26A_FLOAT_EFFECT_START];
+    return 1;
+}
+
+static int b26a_racer_effect_unlink2(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_racer_effect_unlink2(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_RACER_EFFECT_UNLINK2];
+    return 1;
+}
+
+/* batch 26 26a, second part: five callbacks that call core functions (ColorTweenStart, TweenStart16, HitAreaEnd, ObjectExpire, StateGet, RacerControlStateLow run as C). The two fade-outs and Grow327 are timer
+ * callbacks (EffectCallSlot16 0x8003112C, called by jal from GAME.BIN 0x800B49A8, which rewrites v0 itself and reads only v0 afterwards); BlastWaveEffectEnd and State34FxEnd are end callbacks (EffectCallSlot4,
+ * whose object-system caller at 0x800528C4 reloads v0, a0 and a1 before its next call). So only v0 is set, as the original's last instruction leaves it; the registers the callees leave are dead. The adapters pass sp (the
+ * original stores into its frame; the fade-outs write the three zero bytes of the colour below sp). Declines: an unaligned effect / racer / sp / object, where the original takes an address error. */
+
+static int b26a_effect_fade_out250(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_effect_fade_out250(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_EFFECT_FADE_OUT250];
+    return 1;
+}
+
+static int b26a_effect_fade_out500(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_effect_fade_out500(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_EFFECT_FADE_OUT500];
+    return 1;
+}
+
+static int b26a_effect_grow327(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_effect_grow327(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_EFFECT_GROW327];
+    return 1;
+}
+
+static int b26a_blast_wave_effect_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_blast_wave_effect_end(&k_guest, cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_BLAST_WAVE_EFFECT_END];
+    return 1;
+}
+
+static int b26a_state34_fx_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    if (!mmr_state34_fx_end(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26a[B26A_STATE34_FX_END];
+    return 1;
+}
+
+static void register_batch26a(void)
+{
+    int i;
+    for (i = 0; i < B26A_COUNT; ++i)
+        g_calls_b26a[i] = 0;
+}
+
+/* batch 26 26b: HudClockIcon is called by jal from HudTimeTrial (0x800B74DC; the next jal sets a0 again and nothing reads v0); the others are entered by jalr: ObjKind53Draw / ObjKind64Draw /
+ * ObjKind65Draw from ObjectsCallDraw (0x80023E88, which reloads v0 and s0 after the call; its caller RaceDraw sets a0 and calls on), ObjKind17Reset from ObjectsCallReset (0x80024368; RacerPlaceOnTrack
+ * reads no v register after it), State0Update from StateMachineTick (0x80052D04, which reloads a0 and v0 after the call). So only v0 is set (the original's last write); a0..a3, v1 and the t
+ * registers the callees leave are dead. ObjKind65Draw is `jr ra ; nop`: it sets nothing. Declines: an unaligned sp / object, and where SpriteDraw3D / SpriteDraw2D do (PGXP on, an overflow of the
+ * original, FixMul 6021): the original then runs. */
+enum {
+    B26B_HUD_CLOCK_ICON, B26B_OBJ_KIND17_RESET, B26B_OBJ_KIND53_DRAW, B26B_OBJ_KIND64_DRAW, B26B_OBJ_KIND65_DRAW, B26B_STATE0_UPDATE, B26B_COUNT
+};
+static uint64_t g_calls_b26b[B26B_COUNT];
+static const char* const k_b26b_names[B26B_COUNT] = {
+    "hud_clock_icon", "obj_kind17_reset", "obj_kind53_draw", "obj_kind64_draw", "obj_kind65_draw", "state0_update"
+};
+
+static int b26b_hud_clock_icon(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_hud_clock_icon(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26b[B26B_HUD_CLOCK_ICON];
+    return 1;
+}
+
+static int b26b_obj_kind17_reset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind17_reset(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26b[B26B_OBJ_KIND17_RESET];
+    return 1;
+}
+
+static int b26b_obj_kind53_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind53_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26b[B26B_OBJ_KIND53_DRAW];
+    return 1;
+}
+
+static int b26b_obj_kind64_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind64_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26b[B26B_OBJ_KIND64_DRAW];
+    return 1;
+}
+
+static int b26b_obj_kind65_draw(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    (void)cpu;
+    if (!mmr_obj_kind65_draw(&k_guest))
+        return 0;
+    ++g_calls_b26b[B26B_OBJ_KIND65_DRAW];
+    return 1;
+}
+
+static int b26b_state0_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_state0_update(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26b[B26B_STATE0_UPDATE];
+    return 1;
+}
+
+static void register_batch26b(void)
+{
+    int i;
+    for (i = 0; i < B26B_COUNT; ++i)
+        g_calls_b26b[i] = 0;
+}
+
+/* batch 26 26c: eight EXE helpers, each entered by jal once (CdBoot 0x8002BE94 / 0x8002BE9C, CircuitLoad 0x80028DC8 / 0x80028E1C, CdFileSectorHandler 0x8002B624, MungSectorHandler3 0x8002B848, RaceSetup
+ * 0x8002F64C / 0x8002F720; no j, no jalr, no address word). The liveness scan found only v0 read after CircuitFileName (the a1..a3 it lists are not written by the function that follows) and a0..a3
+ * passed on after the others: the adapters set every register the original writes (RaceCharacterMaskBuild: v0 v1 a0..a3 t0..t2 as far as the original writes them, the others keep the caller's
+ * value), and only v0 for CircuitFileName and RecordTimesFromProfiles (its callee CircuitCurrent reads no argument register and the code after the call rewrites a0). Declines: an unaligned sp
+ * (RecordTimesFromProfiles), a CircuitFileName row above 40 after the remap, a CdModeSet table entry other than the three the EXE holds; the original then runs. */
+enum {
+    B26C_CD_MODE_SET, B26C_FILE_LOAD_STATE_INIT, B26C_CIRCUIT_FILE_NAME, B26C_CD_TASK_FIELD12_SET, B26C_DESCRIPTOR_FLAG_CLEAR, B26C_SECTOR_HOOK_STUB,
+    B26C_RACE_CHARACTER_MASK_BUILD, B26C_RECORD_TIMES_FROM_PROFILES, B26C_COUNT
+};
+static uint64_t g_calls_b26c[B26C_COUNT];
+static const char* const k_b26c_names[B26C_COUNT] = {
+    "cd_mode_set", "file_load_state_init", "circuit_file_name", "cd_task_field12_set", "descriptor_flag_clear", "sector_hook_stub",
+    "race_character_mask_build", "record_times_from_profiles"
+};
+
+static int b26c_cd_mode_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2], v1 = cpu->gpr[3];
+    (void)address;
+    if (!mmr_cd_mode_set(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b26c[B26C_CD_MODE_SET];
+    return 1;
+}
+
+static int b26c_file_load_state_init(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    mmr_file_load_state_init(&k_guest, cpu->gpr[4], &v0, &v1);
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b26c[B26C_FILE_LOAD_STATE_INIT];
+    return 1;
+}
+
+static int b26c_circuit_file_name(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_circuit_file_name(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26c[B26C_CIRCUIT_FILE_NAME];
+    return 1;
+}
+
+static int b26c_cd_task_field12_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    mmr_cd_task_field12_set(&k_guest, cpu->gpr[4], &v0);
+    cpu->gpr[2] = v0;
+    ++g_calls_b26c[B26C_CD_TASK_FIELD12_SET];
+    return 1;
+}
+
+static int b26c_descriptor_flag_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    mmr_descriptor_flag_clear(&k_guest, cpu->gpr[4]);
+    ++g_calls_b26c[B26C_DESCRIPTOR_FLAG_CLEAR];
+    return 1;
+}
+
+static int b26c_sector_hook_stub(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_sector_hook_stub();
+    ++g_calls_b26c[B26C_SECTOR_HOOK_STUB];
+    return 1;
+}
+
+static int b26c_race_character_mask_build(struct CPUState* cpu, uint32_t address)
+{
+    static const int k_regs[9] = {2, 3, 4, 5, 6, 7, 8, 9, 10};     /* v0 v1 a0 a1 a2 a3 t0 t1 t2 */
+    uint32_t r[9];
+    int i;
+    (void)address;
+    for (i = 0; i < 9; ++i)
+        r[i] = cpu->gpr[k_regs[i]];
+    mmr_race_character_mask_build(&k_guest, r);
+    for (i = 0; i < 9; ++i)
+        cpu->gpr[k_regs[i]] = r[i];
+    ++g_calls_b26c[B26C_RACE_CHARACTER_MASK_BUILD];
+    return 1;
+}
+
+static int b26c_record_times_from_profiles(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_record_times_from_profiles(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b26c[B26C_RECORD_TIMES_FROM_PROFILES];
+    return 1;
+}
+
+static void register_batch26c(void)
+{
+    int i;
+    for (i = 0; i < B26C_COUNT; ++i)
+        g_calls_b26c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -3726,6 +4083,9 @@ static void decomp_activate(void)
     register_batch25a();
     register_batch25b();
     register_batch25c();
+    register_batch26a();
+    register_batch26b();
+    register_batch26c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -4009,6 +4369,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B25C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b25c_names[i],
                                      (unsigned long long)g_calls_b25c[i]);
+    }
+    {                                                 /* batch 26 26a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B26A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b26a_names[i],
+                                     (unsigned long long)g_calls_b26a[i]);
+    }
+    {                                                 /* batch 26 26b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B26B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b26b_names[i],
+                                     (unsigned long long)g_calls_b26b[i]);
+    }
+    {                                                 /* batch 26 26c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B26C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b26c_names[i],
+                                     (unsigned long long)g_calls_b26c[i]);
     }
     return 0;
 }
@@ -4502,6 +4883,31 @@ static int ov_b25c_pad_multitap_flag_get(struct CPUState* cpu) { return b25c_pad
 static int ov_b25c_pad_port_in_use(struct CPUState* cpu) { return b25c_pad_port_in_use(cpu, 0u); }
 static int ov_b25c_gte_set_screen_offset(struct CPUState* cpu) { return b25c_gte_set_screen_offset(cpu, 0u); }
 static int ov_b25c_rect8_to_vram(struct CPUState* cpu) { return b25c_rect8_to_vram(cpu, 0u); }
+static int ov_b26a_racer_set_confused(struct CPUState* cpu) { return b26a_racer_set_confused(cpu, 0u); }
+static int ov_b26a_racer_set_confused2(struct CPUState* cpu) { return b26a_racer_set_confused2(cpu, 0u); }
+static int ov_b26a_size_effect_end(struct CPUState* cpu) { return b26a_size_effect_end(cpu, 0u); }
+static int ov_b26a_confused_effect_end(struct CPUState* cpu) { return b26a_confused_effect_end(cpu, 0u); }
+static int ov_b26a_float_effect_start(struct CPUState* cpu) { return b26a_float_effect_start(cpu, 0u); }
+static int ov_b26a_racer_effect_unlink2(struct CPUState* cpu) { return b26a_racer_effect_unlink2(cpu, 0u); }
+static int ov_b26a_effect_fade_out250(struct CPUState* cpu) { return b26a_effect_fade_out250(cpu, 0u); }
+static int ov_b26a_effect_fade_out500(struct CPUState* cpu) { return b26a_effect_fade_out500(cpu, 0u); }
+static int ov_b26a_effect_grow327(struct CPUState* cpu) { return b26a_effect_grow327(cpu, 0u); }
+static int ov_b26a_blast_wave_effect_end(struct CPUState* cpu) { return b26a_blast_wave_effect_end(cpu, 0u); }
+static int ov_b26a_state34_fx_end(struct CPUState* cpu) { return b26a_state34_fx_end(cpu, 0u); }
+static int ov_b26b_hud_clock_icon(struct CPUState* cpu) { return b26b_hud_clock_icon(cpu, 0u); }
+static int ov_b26b_obj_kind17_reset(struct CPUState* cpu) { return b26b_obj_kind17_reset(cpu, 0u); }
+static int ov_b26b_obj_kind53_draw(struct CPUState* cpu) { return b26b_obj_kind53_draw(cpu, 0u); }
+static int ov_b26b_obj_kind64_draw(struct CPUState* cpu) { return b26b_obj_kind64_draw(cpu, 0u); }
+static int ov_b26b_obj_kind65_draw(struct CPUState* cpu) { return b26b_obj_kind65_draw(cpu, 0u); }
+static int ov_b26b_state0_update(struct CPUState* cpu) { return b26b_state0_update(cpu, 0u); }
+static int ov_b26c_cd_mode_set(struct CPUState* cpu) { return b26c_cd_mode_set(cpu, 0u); }
+static int ov_b26c_file_load_state_init(struct CPUState* cpu) { return b26c_file_load_state_init(cpu, 0u); }
+static int ov_b26c_circuit_file_name(struct CPUState* cpu) { return b26c_circuit_file_name(cpu, 0u); }
+static int ov_b26c_cd_task_field12_set(struct CPUState* cpu) { return b26c_cd_task_field12_set(cpu, 0u); }
+static int ov_b26c_descriptor_flag_clear(struct CPUState* cpu) { return b26c_descriptor_flag_clear(cpu, 0u); }
+static int ov_b26c_sector_hook_stub(struct CPUState* cpu) { return b26c_sector_hook_stub(cpu, 0u); }
+static int ov_b26c_race_character_mask_build(struct CPUState* cpu) { return b26c_race_character_mask_build(cpu, 0u); }
+static int ov_b26c_record_times_from_profiles(struct CPUState* cpu) { return b26c_record_times_from_profiles(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -4653,6 +5059,23 @@ static const uint32_t g_guard_b23b_state33_enter[4] = {0x27BDFFE0u, 0xAFB10014u,
 static const uint32_t g_guard_b23b_state2_enter[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFBF0020u};
 static const uint32_t g_guard_b23b_state1_update[4] = {0x27BDFFE0u, 0xAFBF0018u, 0x0C014D5Cu, 0x00000000u};
 static const uint32_t g_guard_b23b_race_obj_type2_draw[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF0018u};
+static const uint32_t g_guard_b26a_racer_set_confused[4] = {0x10800005u, 0x00000000u, 0x8C820320u, 0x00000000u};
+static const uint32_t g_guard_b26a_racer_set_confused2[4] = {0x10800005u, 0x00000000u, 0x8C820320u, 0x00000000u};
+static const uint32_t g_guard_b26a_size_effect_end[4] = {0x1080000Bu, 0x00000000u, 0x8C8202ACu, 0x00000000u};
+static const uint32_t g_guard_b26a_confused_effect_end[4] = {0x1080000Au, 0x00000000u, 0x8C8202ACu, 0x00000000u};
+static const uint32_t g_guard_b26a_float_effect_start[4] = {0x10800007u, 0x24020008u, 0x8C8302E8u, 0xAC82017Cu};
+static const uint32_t g_guard_b26a_racer_effect_unlink2[4] = {0x8C8202ACu, 0x00000000u, 0x14450002u, 0x00000000u};
+static const uint32_t g_guard_b26a_effect_fade_out250[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00808021u, 0x26040048u};
+static const uint32_t g_guard_b26a_effect_fade_out500[4] = {0x27BDFFD0u, 0xAFB00028u, 0x00808021u, 0x26040048u};
+static const uint32_t g_guard_b26a_effect_grow327[4] = {0x27BDFFD8u, 0x24020004u, 0xAFBF0020u, 0xA482010Cu};
+static const uint32_t g_guard_b26a_blast_wave_effect_end[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8CA40104u, 0x0C00CCA5u};
+static const uint32_t g_guard_b26a_state34_fx_end[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b26b_hud_clock_icon[4] = {0x27BDFFD8u, 0xAFB20020u, 0x00809021u, 0x3C02800Cu};
+static const uint32_t g_guard_b26b_obj_kind17_reset[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b26b_obj_kind53_draw[4] = {0x27BDFFE0u, 0xAFBF0018u, 0x8C820088u, 0x00000000u};
+static const uint32_t g_guard_b26b_obj_kind64_draw[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB20018u};
+static const uint32_t g_guard_b26b_obj_kind65_draw[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFE0u};
+static const uint32_t g_guard_b26b_state0_update[4] = {0x27BDFFE8u, 0x3C048007u, 0xAFBF0010u, 0x0C026A69u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -5173,7 +5596,37 @@ static const MmrOverride k_overrides[] = {
     {0x8002E8D4u, "b25c_pad_multitap_flag_get", ov_b25c_pad_multitap_flag_get, NULL, 8},
     {0x8002E948u, "b25c_pad_port_in_use", ov_b25c_pad_port_in_use, NULL, 10},
     {0x8001AC04u, "b25c_gte_set_screen_offset", ov_b25c_gte_set_screen_offset, NULL, 10},
-    {0x80048A54u, "b25c_rect8_to_vram", ov_b25c_rect8_to_vram, NULL, 34}
+    {0x80048A54u, "b25c_rect8_to_vram", ov_b25c_rect8_to_vram, NULL, 34},
+    /* batch 26 26a: GAME.BIN (4-word guards). Credits: the instruction count of each original up to its jr ra, delay slot included, on the shortest path that does not decline (the null racer for the five
+     * that test it, 4; RacerEffectUnlink2 has no null test: lw, nop, bne, nop, jr, nop = 6) */
+    {0x800AFD98u, "b26a_racer_set_confused", ov_b26a_racer_set_confused, g_guard_b26a_racer_set_confused, 4},
+    {0x800AFDB8u, "b26a_racer_set_confused2", ov_b26a_racer_set_confused2, g_guard_b26a_racer_set_confused2, 4},
+    {0x800AFD60u, "b26a_size_effect_end", ov_b26a_size_effect_end, g_guard_b26a_size_effect_end, 4},
+    {0x800AFF10u, "b26a_confused_effect_end", ov_b26a_confused_effect_end, g_guard_b26a_confused_effect_end, 4},
+    {0x800AFFBCu, "b26a_float_effect_start", ov_b26a_float_effect_start, g_guard_b26a_float_effect_start, 4},
+    {0x800ABEC0u, "b26a_racer_effect_unlink2", ov_b26a_racer_effect_unlink2, g_guard_b26a_racer_effect_unlink2, 6},
+    /* batch 26 26a, second part (the five that call core functions): credits = the shortest handled path of the original, callees and delay slots included */
+    {0x800AFEBCu, "b26a_effect_fade_out250", ov_b26a_effect_fade_out250, g_guard_b26a_effect_fade_out250, 80},
+    {0x800AFFE4u, "b26a_effect_fade_out500", ov_b26a_effect_fade_out500, g_guard_b26a_effect_fade_out500, 80},
+    {0x800B040Cu, "b26a_effect_grow327", ov_b26a_effect_grow327, g_guard_b26a_effect_grow327, 76},
+    {0x800AD270u, "b26a_blast_wave_effect_end", ov_b26a_blast_wave_effect_end, g_guard_b26a_blast_wave_effect_end, 15},
+    {0x800ABB0Cu, "b26a_state34_fx_end", ov_b26a_state34_fx_end, g_guard_b26a_state34_fx_end, 36},
+    /* batch 26 26b: GAME.BIN (4-word guards). Credits: the instruction count of the original on the shortest path it handles, callees included (ObjKind65Draw: jr ra, nop = 2) */
+    {0x8009AD0Cu, "b26b_hud_clock_icon", ov_b26b_hud_clock_icon, g_guard_b26b_hud_clock_icon, 78},
+    {0x800BA7CCu, "b26b_obj_kind17_reset", ov_b26b_obj_kind17_reset, g_guard_b26b_obj_kind17_reset, 37},
+    {0x800BC930u, "b26b_obj_kind53_draw", ov_b26b_obj_kind53_draw, g_guard_b26b_obj_kind53_draw, 10},
+    {0x800BD3F4u, "b26b_obj_kind64_draw", ov_b26b_obj_kind64_draw, g_guard_b26b_obj_kind64_draw, 69},
+    {0x800BD51Cu, "b26b_obj_kind65_draw", ov_b26b_obj_kind65_draw, g_guard_b26b_obj_kind65_draw, 2},
+    {0x800A4550u, "b26b_state0_update", ov_b26b_state0_update, g_guard_b26b_state0_update, 24},
+    /* batch 26 26c: all EXE (no guard). Credits: the instruction count of the original on the shortest path it handles (callee included) */
+    {0x8002C3BCu, "b26c_cd_mode_set", ov_b26c_cd_mode_set, NULL, 5},
+    {0x8002FF0Cu, "b26c_file_load_state_init", ov_b26c_file_load_state_init, NULL, 18},
+    {0x8002FDD0u, "b26c_circuit_file_name", ov_b26c_circuit_file_name, NULL, 13},
+    {0x8002C13Cu, "b26c_cd_task_field12_set", ov_b26c_cd_task_field12_set, NULL, 3},
+    {0x8002E970u, "b26c_descriptor_flag_clear", ov_b26c_descriptor_flag_clear, NULL, 2},
+    {0x8002E978u, "b26c_sector_hook_stub", ov_b26c_sector_hook_stub, NULL, 2},
+    {0x8002F0A8u, "b26c_race_character_mask_build", ov_b26c_race_character_mask_build, NULL, 22},
+    {0x8002EBD0u, "b26c_record_times_from_profiles", ov_b26c_record_times_from_profiles, NULL, 21}
 
 };
 

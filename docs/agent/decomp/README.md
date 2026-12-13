@@ -154,6 +154,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 97 | Twenty-second C batch, in three small groups: 21 functions, the last eight racer state exits, four state enters, the state 1 update, the type 2 race object draw, three emitter presets, an emitter hook and three particle types | `workflows/decompilation.md` |
 | 98 | Twenty-third C batch, in three small groups: 26 circuit load and unload functions (chunk handlers for camera zones, floor patterns, materials, markers, the racing line, pickups, race tuning, blob and path tables, vehicles and object modules) | `workflows/decompilation.md` |
 | 99 | Twenty-fourth C batch, in three small groups: 16 functions, the menu screen setters and item builders, two pad helpers, the GTE screen offset and the 8-bit rect to VRAM | `workflows/decompilation.md` |
+| 100 | Twenty-fifth C batch, in three small groups: 25 functions, item effect callbacks (five calling C callees), the HUD clock icon, object callbacks, the state 0 draw and eight loading and race-setup helpers | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

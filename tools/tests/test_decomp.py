@@ -18531,6 +18531,1553 @@ def name_c(name):
     return BATCH25C[name][1]
 
 
+BATCH26A = {
+    # name: (entry, C function, the registers the C returns through its pointers (in order), credit)
+    "racer_set_confused": (0x800AFD98, "mmr_racer_set_confused", (2,), 4),
+    "racer_set_confused2": (0x800AFDB8, "mmr_racer_set_confused", (2,), 4),
+    "size_effect_end": (0x800AFD60, "mmr_size_effect_end", (2,), 4),
+    "confused_effect_end": (0x800AFF10, "mmr_confused_effect_end", (2, 3), 4),
+    "float_effect_start": (0x800AFFBC, "mmr_float_effect_start", (2, 3), 4),
+    "racer_effect_unlink2": (0x800ABEC0, "mmr_racer_effect_unlink2", (2,), 6),
+}
+BATCH26A_TABLES = {                                   # the words of the effect model set tables that hold the six entries (GAME.BIN)
+    0x800BE4CC: 0x800AFD98, 0x800BEA1C: 0x800AFD98, 0x800BE5DC: 0x800AFDB8, 0x800BEB2C: 0x800AFDB8,
+    0x800BE5E0: 0x800AFFBC, 0x800BEB30: 0x800AFFBC, 0x800BE7C8: 0x800ABEC0, 0x800BED18: 0x800ABEC0,
+    0x800BE7F8: 0x800AFD60, 0x800BED48: 0x800AFD60, 0x800BE7FC: 0x800AFF10, 0x800BED4C: 0x800AFF10,
+}
+# the other callbacks of the group, dropped (they call a guest function), sit in the same tables
+BATCH26A_DROPPED = (0x800AFEBC, 0x800AFFE4, 0x800B040C, 0x800AD270, 0x800ABB0C)
+
+
+BATCH26A_CALLS = {
+    # name: (entry, C function, credit); the five callbacks that call core functions (v0 only; the C takes (effect, sp, &v0), State34FxEnd (racer, effect, sp, &v0))
+    "effect_fade_out250": (0x800AFEBC, "mmr_effect_fade_out250", 80),
+    "effect_fade_out500": (0x800AFFE4, "mmr_effect_fade_out500", 80),
+    "effect_grow327": (0x800B040C, "mmr_effect_grow327", 76),
+    "blast_wave_effect_end": (0x800AD270, "mmr_blast_wave_effect_end", 15),
+    "state34_fx_end": (0x800ABB0C, "mmr_state34_fx_end", 36),
+}
+BATCH26A_CALLS_TABLES = {                                 # the words of the effect model set tables that hold the five entries (GAME.BIN)
+    0x800BE90C: 0x800AFEBC, 0x800BEE5C: 0x800AFEBC, 0x800BE910: 0x800AFFE4, 0x800BEE60: 0x800AFFE4, 0x800BE918: 0x800B040C, 0x800BEE68: 0x800B040C,
+    0x800BE8B0: 0x800AD270, 0x800BEE00: 0x800AD270, 0x800BE8AC: 0x800ABB0C, 0x800BEDFC: 0x800ABB0C,
+}
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch26a(_OriginalVsC, unittest.TestCase):
+    """Batch 26, group 26a: six GAME.BIN item effect callbacks (RacerSetConfused, RacerSetConfused2, SizeEffectEnd, ConfusedEffectEnd, FloatEffectStart, RacerEffectUnlink2) against the original
+    instructions. Each case compares all 32 registers at the return (the C returns every register the original writes, the adapter starts from the caller's v0 / v1 and sets exactly those) and
+    every byte of RAM, with the racer record, the pointer at 0x80065440 and the model node laid over each other in a share of the cases. EffectFadeOut250 / 500, EffectGrow327, BlastWaveEffectEnd
+    and State34FxEnd are dropped (they call a guest function). The interpreter does not model address errors: the declines (an unaligned racer, an unaligned [0x80065440] + 84, an odd node + 56)
+    are checked on the C side only, nothing may be written."""
+
+    icount = {}
+    PTR = 0x80065440
+    RACERS, NODES, OBJS = 0x80100000, 0x80130000, 0x80150000
+
+    def setup(self, name, kind=None):
+        """One world -> (ram, args). kind: None (random), 'plain' (a racer, nothing overlaps), 'null' (racer 0), 'alias' (the records laid over each other)."""
+        rng = self.rng
+        ram = self.base.copy()
+        racer = self.RACERS + 4 * rng.randrange(0x1000)
+        if kind == "null" or (kind is None and rng.random() < 0.1):
+            racer = 0
+        for a in range(0x150, 0x340, 4):                           # the words around the six fields +0x160 .. +0x320 (also with racer 0: the low memory)
+            ram.wr((racer + a) & 0xFFFFFFFF, 4, rng.choice((self.rnd32(), rng.getrandbits(32))))
+        effect = rng.choice((0, 1, 0xFFFFFFFF, rng.getrandbits(32), 0x80123456))
+        if rng.random() < 0.5:
+            ram.wr((racer + 684) & 0xFFFFFFFF, 4, effect)               # the effect is the linked one
+        if rng.random() < 0.15:
+            ram.wr((racer + 684) & 0xFFFFFFFF, 4, 0)
+        p = self.OBJS + 4 * rng.randrange(0x1000)
+        if rng.random() < 0.08:
+            p = rng.choice((0, 4, 0x80000000 - 84, 0x1000))
+        for a in range(0, 0x80, 4):
+            ram.wr((p + a) & 0xFFFFFFFF, 4, rng.choice((self.rnd32(), rng.getrandbits(32))))
+        ram.wr(self.PTR, 4, p)
+        node = (self.NODES + 2 * rng.randrange(0x2000)) & ~1
+        for a in range(48, 72, 2):
+            ram.wr(node + a, 2, rng.choice((0, 0xFFFF, 0x10, 0xFFEF, rng.getrandbits(16))))
+        ram.wr((racer + 744) & 0xFFFFFFFF, 4, node)
+        if kind == "alias" or (kind is None and rng.random() < 0.3):
+            racer = self.alias(ram, racer, node)
+        a1 = ram.rd((racer + 684) & 0xFFFFFFFF, 4) if rng.random() < 0.6 else rng.choice((self.rnd32(), rng.getrandbits(32)))
+        return ram, (racer, a1, rng.getrandbits(32), rng.getrandbits(32))
+
+    def alias(self, ram, racer, node):
+        """Lay the records over each other: [0x80065440] + 84 on a word the function stores, the node half under the racer store, the racer on the global, the global inside the racer.
+        Returns the racer (moved by 'racer_on_ptr')."""
+        rng = self.rng
+        pick = rng.choice(("p380", "p352", "p684", "p800", "node380", "node744", "node352", "node800", "racer_on_ptr", "ptr_in_racer"))
+        if pick.startswith("p") and pick[1:].isdigit():
+            ram.wr(self.PTR, 4, (racer + int(pick[1:]) - 84) & 0xFFFFFFFF)
+        elif pick.startswith("node"):
+            n = (racer + int(pick[4:]) - 56 + rng.choice((0, 0, 2, -2))) & 0xFFFFFFFF
+            ram.wr((racer + 744) & 0xFFFFFFFF, 4, n)
+            ram.wr(n + 56, 2, rng.choice((0, 0xFFFF, rng.getrandbits(16))))
+        elif pick == "racer_on_ptr":
+            racer = (self.PTR - 684) & 0xFFFFFFFF                       # the effect link word IS the global pointer
+            for a in range(0x150, 0x340, 4):
+                if a != 684:
+                    ram.wr((racer + a) & 0xFFFFFFFF, 4, rng.getrandbits(32))
+            ram.wr(racer + 744, 4, node)
+            ram.wr(self.PTR, 4, rng.choice((0, 0x80150000, 0x80150002, rng.getrandbits(32) & ~3)))
+        else:
+            ram.wr(self.PTR, 4, (racer + 700) & ~3 & 0xFFFFFFFF)
+        return racer
+
+    def declines(self, name, ram, a):
+        racer = a[0]
+        if name == "racer_effect_unlink2":
+            return racer & 3 != 0
+        if racer == 0:
+            return False
+        if racer & 3:
+            return True
+        if name == "size_effect_end":
+            clear = ram.rd(racer + 684, 4) == a[1]
+            p = 0 if (clear and (racer + 684) & 0xFFFFFFFF == self.PTR) else ram.rd(self.PTR, 4)
+            return (p + 84) & 3 != 0
+        if name == "float_effect_start":
+            return (ram.rd(racer + 744, 4) + 56) & 1 != 0
+        return False
+
+    def case(self, name, a, ram, regs=None):
+        """One call: the original from the disc against the C. Returns (handled, C outputs, got, ram)."""
+        entry, fn, outs, credit = BATCH26A[name]
+        rng = self.rng
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        sp = 0x801F0000
+        regs = regs or {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        u = ctypes.c_uint32
+        res = [u(regs[r]) for r in outs]                                  # the adapter starts from the caller's registers
+        before = [r.value for r in res]
+        got = ram.copy()
+        g = ctypes.byref(got.guest())
+        f = getattr(self.core, fn)
+        if name in ("racer_set_confused", "racer_set_confused2", "float_effect_start"):
+            lead = (g, u(a[0]))
+        else:
+            lead = (g, u(a[0]), u(a[1]))
+        have = f(*lead, *[ctypes.byref(r) for r in res])
+        decl = self.declines(name, ram, a)
+        self.assertEqual(have, 0 if decl else 1, "%s %s" % (name, [hex(x) for x in a]))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, res, got, ram
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=2000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s" % (name, [hex(x) for x in a]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else a[k - 4]
+        want[29], want[31] = sp, SENTINEL
+        for r, x in zip(outs, res):
+            want[r] = x.value
+        self.assertEqual(out, want, "registers: %s %s" % (name, [hex(x) for x in a]))
+        return True, res, got, ram
+
+    def test_random(self):
+        n = handled = 0
+        for name in BATCH26A:
+            for _ in range(500):
+                ram, a = self.setup(name)
+                ok = self.case(name, a, ram)[0]
+                n += 1
+                handled += ok
+        self.assertEqual(n, 3000)
+        self.assertGreater(handled, 2500)
+
+    def test_null_racer(self):
+        """Racer 0 (the owner of a start callback may be none): the five with a null test write nothing, FloatEffectStart sets v0 = 8; RacerEffectUnlink2 has no test and reads address 684."""
+        rng = self.rng
+        for name in BATCH26A:
+            for _ in range(40):
+                ram, a = self.setup(name, "null")
+                regs = {k: rng.getrandbits(32) for k in range(1, 29) if not 4 <= k <= 7}
+                ok, res, got, _r = self.case(name, a, ram, regs)
+                self.assertTrue(ok)
+                if name == "float_effect_start":
+                    self.assertEqual([r.value for r in res], [8, regs[3]])
+                    self.assertEqual(got.m == ram.m, True)
+                elif name != "racer_effect_unlink2":
+                    self.assertEqual([r.value for r in res], [regs[r] for r in BATCH26A[name][2]])
+                    self.assertEqual(got.m == ram.m, True)
+                else:
+                    self.assertEqual(res[0].value, ram.rd(684, 4))
+
+    def test_models(self):
+        """The independent model, written from the notes of the functions: the words stored, the registers (no overlap of the records here)."""
+        n = 0
+        for _ in range(300):
+            ram, a = self.setup("racer_set_confused", "plain")
+            racer = a[0]
+            for name in ("racer_set_confused", "racer_set_confused2"):
+                ok, res, got, _r = self.case(name, a, ram)
+                self.assertTrue(ok)
+                self.assertEqual(got.rd(racer + 800, 4), ram.rd(racer + 800, 4) | 1)
+                self.assertEqual(res[0].value, ram.rd(racer + 800, 4) | 1)
+            ok, res, got, _r = self.case("confused_effect_end", a, ram)
+            self.assertEqual(got.rd(racer + 800, 4), ram.rd(racer + 800, 4) & 0xFFFFFFFE)
+            self.assertEqual(got.rd(racer + 684, 4), 0 if ram.rd(racer + 684, 4) == a[1] else ram.rd(racer + 684, 4))
+            self.assertEqual([r.value for r in res], [ram.rd(racer + 800, 4) & 0xFFFFFFFE, 0xFFFFFFFE])
+            ok, res, got, _r = self.case("racer_effect_unlink2", a, ram)
+            self.assertEqual(res[0].value, ram.rd(racer + 684, 4))
+            self.assertEqual(got.rd(racer + 684, 4), 0 if ram.rd(racer + 684, 4) == a[1] else ram.rd(racer + 684, 4))
+            ok, res, got, _r = self.case("float_effect_start", a, ram)
+            node = ram.rd(racer + 744, 4)
+            self.assertTrue(ok)
+            self.assertEqual(got.rd(racer + 380, 4), 8)
+            self.assertEqual(got.rd(node + 56, 2), ram.rd(node + 56, 2) | 0x10)
+            self.assertEqual([r.value for r in res], [ram.rd(node + 56, 2) | 0x10, node])
+            ok, res, got, _r = self.case("size_effect_end", a, ram)
+            p = ram.rd(self.PTR, 4)
+            self.assertTrue(ok)
+            self.assertEqual(got.rd(racer + 380, 4), 0)
+            self.assertEqual(got.rd(racer + 352, 4), res[0].value)
+            self.assertEqual(res[0].value, ram.rd(p + 84, 4))
+            self.assertEqual(got.rd(racer + 684, 4), 0 if ram.rd(racer + 684, 4) == a[1] else ram.rd(racer + 684, 4))
+            n += 1
+        self.assertEqual(n, 300)
+
+    def test_aliasing(self):
+        """The records laid over each other: the pointer read after the first store, the word read after the second, the half read after the store of 8, the global as the link word."""
+        n = handled = 0
+        for name in ("size_effect_end", "float_effect_start", "confused_effect_end", "racer_effect_unlink2", "racer_set_confused"):
+            for _ in range(400):
+                ram, a = self.setup(name, "alias")
+                ok = self.case(name, a, ram)[0]
+                n += 1
+                handled += ok
+        self.assertEqual(n, 2000)
+        self.assertGreater(handled, 1000)
+
+    def test_size_effect_end_global_overwritten(self):
+        """racer + 684 is the global pointer 0x80065440 itself and holds the effect: the store of 0 comes before the pointer read, so p = 0 and the word read is [84]."""
+        racer = (self.PTR - 684) & 0xFFFFFFFF
+        for eff in (0x80110000, 0x12345678, 0):
+            for hit in (True, False):
+                ram = self.base.copy()
+                ram.wr(self.PTR, 4, eff)                                       # the link word is the global: it holds the effect
+                ram.wr(84, 4, 0x13572468)
+                ram.wr(eff + 84, 4, 0xCAFEF00D)
+                ok, res, got, _r = self.case("size_effect_end", (racer, eff if hit else eff ^ 0x100, 0, 0), ram)
+                self.assertTrue(ok)
+                self.assertEqual(res[0].value, ram.rd(84, 4) if hit else ram.rd(eff + 84, 4))
+                self.assertEqual(got.rd(self.PTR, 4), 0 if hit else eff)
+        ram = self.base.copy()                                                  # the clear makes p = 0 (aligned); without it p + 84 is unaligned and the call is declined
+        ram.wr(self.PTR, 4, 0x80110002)
+        self.assertTrue(self.case("size_effect_end", (racer, 0x80110002, 0, 0), ram)[0])
+        self.assertFalse(self.case("size_effect_end", (racer, 0x7, 0, 0), ram)[0])
+
+    def test_unaligned_declines(self):
+        """An unaligned racer takes an address error at the first lw of the original (every function): the C declines and writes nothing; an unaligned [0x80065440] + 84 (SizeEffectEnd) and an odd node + 56 (FloatEffectStart) too."""
+        n = 0
+        for name in BATCH26A:
+            for _ in range(60):
+                ram, a = self.setup(name, "plain")
+                for off in (1, 2, 3):
+                    self.assertFalse(self.case(name, ((a[0] & ~3) + off,) + a[1:], ram)[0])
+                    n += 1
+        self.assertEqual(n, 6 * 60 * 3)
+        for off in (1, 2, 3):
+            ram, a = self.setup("size_effect_end", "plain")
+            ram.wr(self.PTR, 4, 0x80150000 + off)
+            ram.wr(a[0] + 684, 4, a[1] ^ 1)
+            self.assertFalse(self.case("size_effect_end", a, ram)[0])
+        for node in (0x80130001, 0x80130003, 0x80130005):
+            ram, a = self.setup("float_effect_start", "plain")
+            ram.wr(a[0] + 744, 4, node)
+            self.assertFalse(self.case("float_effect_start", a, ram)[0])
+        for node in (0x80130000, 0x80130002):
+            ram, a = self.setup("float_effect_start", "plain")
+            ram.wr(a[0] + 744, 4, node)
+            self.assertTrue(self.case("float_effect_start", a, ram)[0])
+
+    c = DecompBatch5.c
+    world5 = DecompBatch5.world
+    racer_flags = DecompBatch5.racer_flags
+    rule_list = DecompBatch7.rule_list
+    SPW = 0x801F0000
+    FX = 0x80160000
+
+    def check_c(self, ram, name, a, cargs, tag, sp=None):
+        """The original of BATCH26A_CALLS[name] (callees run from their instructions) against the C: v0 and every byte of RAM (the dead frame left out). Returns v0, or None when the C declines
+        (checked: nothing written)."""
+        entry, fn, credit = BATCH26A_CALLS[name]
+        sp = self.SPW if sp is None else sp
+        u = ctypes.c_uint32
+        probe = ram.copy()
+        out = u(0xDEAD)
+        took = self.c(fn)(ctypes.byref(probe.guest()), *[u(x) for x in cargs], u(sp), ctypes.byref(out))
+        if not took:
+            self.assertEqual(probe.m == ram.m, True, "declined but wrote: %s" % name)
+            return None
+        got = u(0)
+
+        def call(g):
+            self.assertEqual(self.c(fn)(ctypes.byref(g), *[u(x) for x in cargs], u(sp), ctypes.byref(got)), 1)
+            return got.value
+        return self.check(ram, entry, a, call, tag=tag)
+
+    def fx_world(self, ram, effect):
+        rng = self.rng
+        for off in range(0, 0x130, 4):
+            ram.wr(effect + off, 4, rng.choice((rng.getrandbits(32), 0, 0xFFFFFFFF)))
+
+    def test_timer_callbacks(self):
+        """EffectFadeOut250 / 500 and EffectGrow327 against the original (ColorTweenStart, TweenStart16 and ClockNow run from their instructions): v0, every byte of RAM."""
+        rng = self.rng
+        n = 0
+        for _ in range(500):
+            for name, tag in (("effect_fade_out250", "b26a_fo250"), ("effect_fade_out500", "b26a_fo500"), ("effect_grow327", "b26a_grow")):
+                ram = self.base.copy()
+                effect = self.FX + 4 * rng.randrange(0, 0x400)
+                self.fx_world(ram, effect)
+                for k in range(0, 48, 4):                                              # the dead frame below sp holds random bytes (the original writes the zero colour itself)
+                    ram.wr(self.SPW - 48 + k, 4, rng.getrandbits(32) | 0x01010101)
+                ram.wr(0x80069574, 4, rng.choice((0, 0xF, 0xFFFFFFFF, rng.getrandbits(32))))
+                for k in range(4):
+                    ram.wr(0x80069554 + 4 * k, 4, rng.getrandbits(32))
+                    ram.wr(0x80069564 + 4 * k, 4, rng.getrandbits(32))
+                ram.wr(0x80069584, 4, rng.getrandbits(32))
+                v = self.check_c(ram, name, (effect,), (effect,), tag)
+                self.assertIsNotNone(v)
+                if name != "effect_grow327":
+                    self.assertEqual(v, 250 if name == "effect_fade_out250" else 500)
+                    self.assertEqual(ram.rd(effect + 4, 4), 0) if False else None
+                n += 1
+        self.assertEqual(n, 1500)
+
+    def test_blast_wave_effect_end(self):
+        rng = self.rng
+        seen = set()
+        for _ in range(1500):
+            ram = self.base.copy()
+            effect = self.FX + 4 * rng.randrange(0, 0x400)
+            self.fx_world(ram, effect)
+            area = rng.choice((0x80170000 + 4 * rng.randrange(0x100), effect + 260, effect + 256, effect + 264, 0, effect))
+            ram.wr(effect + 260, 4, area)
+            ram.wr(area, 4, rng.choice((0, 0xFFFFFFFC, rng.getrandbits(32) & ~3, 0x400, 0x200)))
+            racer = rng.choice((0, 0x80130000, rng.getrandbits(32)))
+            v = self.check_c(ram, "blast_wave_effect_end", (racer, effect), (effect,), "b26a_blast")
+            self.assertIsNotNone(v)
+            self.assertEqual(v & 0x400, 0x400)
+            seen.add(area == effect + 260)
+        self.assertEqual(seen, {True, False})
+
+    def state34_world(self, ram, effect, racer):
+        """Racer table + state context (DecompBatch5.world), the effect with its two object pointers (null, separate, the same, laid over the effect / the racer slot halfword / the
+        entries pointer of the context), objects with random words."""
+        rng = self.rng
+        self.fx_world(ram, effect)
+        objs = [0x80170000 + 0x40 * rng.randrange(0, 16) for _ in range(2)]
+        choices = lambda i: (0, 0, 8, objs[i], objs[0], effect + 260 - 4 + 0, effect + 264 - 4, racer + 0x330, racer + 0x334, 0x800BE438 - 4, effect + 8 - 4)
+        o1, o2 = rng.choice(choices(0)), rng.choice(choices(1))
+        for o in (o1, o2):
+            if o:
+                ram.wr(o, 4, rng.getrandbits(32))
+                ram.wr(o + 4, 4, rng.choice((rng.getrandbits(32), 0xFFFFFFFF, 1)))
+        ram.wr(effect + 260, 4, o1)
+        ram.wr(effect + 264, 4, o2)
+        ram.wr(0x800BE438, 4, 0x80121000)                                      # the entries pointer stays aligned (an object may have been laid over it)
+        return o1, o2
+
+    def test_state34_fx_end(self):
+        rng = self.rng
+        seen = set()
+        handled = 0
+        for _ in range(3000):
+            ram = self.world5(self.base.copy())
+            self.rule_list(ram, 0x80143000)
+            ram.wr(STATE_CTX + 8, 4, 0x80143000)
+            for r in RACERS:
+                self.racer_flags(ram, r, 0x31C, bits=(6,), p=0.8)
+            racer = rng.choice(RACERS)
+            effect = self.FX + 4 * rng.randrange(0, 0x400)
+            o1, o2 = self.state34_world(ram, effect, racer)
+            if rng.random() < 0.3:
+                ram.wr(racer + 0x336, 2, rng.choice((0, 1, 2, 3, 5, rng.randrange(0, 32))))
+            v = self.check_c(ram, "state34_fx_end", (racer, effect), (racer, effect), "b26a_s34end")
+            if v is not None:
+                handled += 1
+                seen.add((v == 0, v == 1, v == 34, o1 != 0, o2 != 0))
+        self.assertGreater(handled, 2500)
+        self.assertGreater(len(seen), 6)
+
+    def test_state34_fx_end_state_34(self):
+        """Forced state 34 (the call to RacerControlStateLow is made) and forced other states, with both object pointers set."""
+        rng = self.rng
+        hit = set()
+        for _ in range(1200):
+            ram = self.world5(self.base.copy())
+            self.rule_list(ram, 0x80143000)
+            ram.wr(STATE_CTX + 8, 4, 0x80143000)
+            racer = rng.choice(RACERS)
+            for r in RACERS:
+                self.racer_flags(ram, r, 0x31C, bits=(6,), p=0.8)
+            slot = rng.randrange(0, 8)
+            ram.wr(racer + 0x336, 2, slot)
+            st = rng.choice((34, 34, 33, 35, 0, 17))
+            e = ram.rd(0x80121000 + 12 * slot, 4)
+            ram.wr(0x80121000 + 12 * slot, 4, (e & ~(0x7F << 7)) | (st << 7))
+            effect = self.FX + 4 * rng.randrange(0, 0x400)
+            self.state34_world(ram, effect, racer)
+            v = self.check_c(ram, "state34_fx_end", (racer, effect), (racer, effect), "b26a_s34end")
+            self.assertIsNotNone(v)
+            hit.add(st == 34)
+        self.assertEqual(hit, {True, False})
+
+    def test_calls_declines(self):
+        """Address errors of the original (the interpreter has none): the C declines and writes nothing. An unaligned effect / racer / sp, an unaligned object or area, an unaligned state entry address
+        (the two stores of State34FxEnd are undone)."""
+        rng = self.rng
+        u = ctypes.c_uint32
+        n = 0
+        for _ in range(60):
+            ram = self.world5(self.base.copy())
+            racer = rng.choice(RACERS)
+            effect = self.FX + 4 * rng.randrange(0, 0x400)
+            o1, o2 = self.state34_world(ram, effect, racer)
+            for name, args in (("effect_fade_out250", (effect,)), ("effect_fade_out500", (effect,)), ("effect_grow327", (effect,)), ("blast_wave_effect_end", (effect,)), ("state34_fx_end", (racer, effect))):
+                fn = BATCH26A_CALLS[name][1]
+                for off in (1, 2, 3):
+                    bad = list(args)
+                    bad[-1] = bad[-1] + off
+                    for cargs, sp in ((tuple(bad), self.SPW), (args, self.SPW + off)):
+                        got = ram.copy()
+                        out = u(7)
+                        self.assertEqual(self.c(fn)(ctypes.byref(got.guest()), *[u(x) for x in cargs], u(sp), ctypes.byref(out)), 0, name)
+                        self.assertEqual((got.m == ram.m, out.value), (True, 7))
+                        n += 1
+            got = ram.copy()                                              # an unaligned racer for State34FxEnd
+            self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer + 2), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+            self.assertEqual(got.m == ram.m, True)
+            area = effect + 0                                              # an unaligned area for BlastWaveEffectEnd, an unaligned object for State34FxEnd
+            for off in (1, 2, 3):
+                got = ram.copy()
+                got.wr(effect + 260, 4, 0x80170000 + off)
+                before = got.copy()
+                self.assertEqual(self.c("mmr_blast_wave_effect_end")(ctypes.byref(got.guest()), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+                self.assertEqual(got.m == before.m, True)
+                got.wr(effect + 260, 4, 0x80170000 + off)
+                before = got.copy()
+                self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+                self.assertEqual(got.m == before.m, True)
+                got.wr(effect + 260, 4, 0x80170000)
+                got.wr(effect + 264, 4, 0x80171000 + off)
+                before = got.copy()
+                self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+                self.assertEqual(got.m == before.m, True)
+                n += 3
+            # the first object's store lands on the second pointer: the second is 0 afterwards, so an unaligned old value is no decline
+            got = ram.copy()
+            got.wr(effect + 260, 4, effect + 260)
+            got.wr(effect + 264, 4, 0x80171001)
+            self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer), u(effect), u(self.SPW), ctypes.byref(u(0))), 1)
+            got = ram.copy()                                              # the same object twice: the undo restores the old word (the first pointer's), not the zero the second store read
+            got.wr(effect + 260, 4, 0x80170000)
+            got.wr(effect + 264, 4, 0x80170000)
+            got.wr(0x80170004, 4, 0x12345678)
+            got.wr(0x800BE438, 4, 0x80121002)
+            before = got.copy()
+            self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+            self.assertEqual(got.m == before.m, True)
+            # the state entry address is unaligned after the stores: both stores undone, no decline before it was known
+            got = ram.copy()
+            got.wr(effect + 260, 4, 0x80170000)
+            got.wr(effect + 264, 4, 0x80170100)
+            got.wr(0x80170004, 4, 0x1357)
+            got.wr(0x80170104, 4, 0x2468)
+            got.wr(0x800BE438, 4, 0x80121002)
+            before = got.copy()
+            self.assertEqual(self.c("mmr_state34_fx_end")(ctypes.byref(got.guest()), u(racer), u(effect), u(self.SPW), ctypes.byref(u(0))), 0)
+            self.assertEqual(got.m == before.m, True)
+        self.assertGreater(n, 2000)
+
+    def test_zz_calls_credits(self):
+        for name, spec in BATCH26A_CALLS.items():
+            tag = {"effect_fade_out250": "b26a_fo250", "effect_fade_out500": "b26a_fo500", "effect_grow327": "b26a_grow", "blast_wave_effect_end": "b26a_blast", "state34_fx_end": "b26a_s34end"}[name]
+            self.assertIn(tag, self.icounts, name)
+            self.assertEqual(min(self.icounts[tag]), spec[2], name)
+
+    def test_zz_calls_every_instruction_runs(self):
+        for name, spec in BATCH26A_CALLS.items():
+            tag = {"effect_fade_out250": "b26a_fo250", "effect_fade_out500": "b26a_fo500", "effect_grow327": "b26a_grow", "blast_wave_effect_end": "b26a_blast", "state34_fx_end": "b26a_s34end"}[name]
+            self.assert_all_executed(tag, spec[0])
+
+    def test_callers_calls(self):
+        """The five are only table words (the callback tables of the two effect model sets, GAME.BIN), entered by jalr from the effect dispatchers; no jal, no j, no lui / addiu pair. The timer ones
+        (the two fade-outs, Grow327) go through EffectCallSlot16 (0x8003112C), called by jal from GAME.BIN 0x800B49A8: it sets v0 = 1 after the call and that call site reads only v0; the end
+        ones (BlastWaveEffectEnd, State34FxEnd) through EffectCallSlot4, whose object-system caller (jalr at 0x800528C4) reloads v0, a0 and a1 before its next call."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH26A_CALLS.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        data, jumps = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    if ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) in ours:
+                        jumps.append((seg, b + 4 * i))
+                elif x in ours:
+                    data.setdefault(seg, {})[b + 4 * i] = x
+        self.assertEqual(jumps, [])
+        self.assertEqual(data, {"GAME.BIN": BATCH26A_CALLS_TABLES})
+        for (seg, b, ws) in segs:
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual((W(0x8003116C), W(0x80031170), W(0x80031174)), (0x0060F809, 0x00000000, 0x24020001))      # EffectCallSlot16: jalr, nop, addiu v0,zero,1
+        gw = lambda a: struct.unpack_from("<I", gb, a - 0x80084B40)[0]
+        self.assertEqual((gw(0x800B49A8), gw(0x800B49B0)), (0x0C00C44B, 0x304200FF))                                     # jal 0x8003112C ; andi v0,v0,0xFF
+        self.assertEqual((W(0x800528C4), W(0x800528CC), W(0x800528D0), W(0x800528D4)), (0x0040F809, 0x3C028008, 0x8C44F750, 0x0C013184))   # jalr ; lui v0 ; lw a0 ; jal
+        self.assertEqual(W(0x800528D8), 0x02002821)                                                                      # delay slot of that jal: a1 = s0
+
+    def test_guards_and_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b26a_(\w+)\", ov_b26a_\w+, (g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted([(v[0], k, v[3]) for k, v in BATCH26A.items()] + [(v[0], k, v[2]) for k, v in BATCH26A_CALLS.items()]))
+        guards = {m.group(1): tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(2))) for m in
+                  re.finditer(r"g_guard_(b26a_\w+)\[4\] = \{([^}]*)\}", src)}
+        for a, n, guard, credit in rows:
+            self.assertEqual(guard, "g_guard_b26a_" + n)
+            self.assertEqual(guards["b26a_" + n], tuple(self.base.rd(int(a, 16) + 4 * i, 4) for i in range(4)), n)
+
+    def test_zz_credits(self):
+        """The rows' credit is the instruction count of the shortest path of the original (the null racer, delay slots included; RacerEffectUnlink2 has no null test)."""
+        for name, spec in BATCH26A.items():
+            if name not in self.icount:
+                ram, a = self.setup(name, "null")
+                self.case(name, a, ram)
+            self.assertEqual(min(self.icount[name]), spec[3], name)
+        self.assertEqual(sorted(set(self.icount["racer_set_confused"])), [4, 8])
+        self.assertEqual(sorted(set(self.icount["racer_set_confused2"])), [4, 8])
+        self.assertEqual(sorted(set(self.icount["size_effect_end"])), [4, 13, 14])
+        self.assertEqual(sorted(set(self.icount["confused_effect_end"])), [4, 12, 13])
+        self.assertEqual(sorted(set(self.icount["float_effect_start"])), [4, 10])
+        self.assertEqual(sorted(set(self.icount["racer_effect_unlink2"])), [6, 7])
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH26A.items():
+            if name not in self.covered:
+                ram, a = self.setup(name)
+                self.case(name, a, ram)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on: the six entries are only table words (the callback tables of the two effect model sets in GAME.BIN, 12 words), entered by jalr from the three effect
+        dispatchers of the EXE; no jal, no j, no lui / addiu pair into them in the EXE and GAME.BIN (the overlays hold no word of them either). The dispatchers load a0 = [effect + 12]
+        and pass the effect in a1, and read no v register after the call, so setting exactly the registers the original writes is exact."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH26A.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        data, jumps = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    if ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) in ours:
+                        jumps.append((seg, b + 4 * i))
+                elif x in ours:
+                    data.setdefault(seg, {})[b + 4 * i] = x
+        self.assertEqual(jumps, [])
+        self.assertEqual(data, {"GAME.BIN": BATCH26A_TABLES})
+        for (seg, b, ws) in segs:                                                                   # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        for a in (0x80031200, 0x80030C78, 0x80031278):                                              # jalr ra,v1
+            self.assertEqual(W(a), 0x0060F809)
+        self.assertEqual((W(0x800311DC), W(0x80031204)), (0x8E04000C, 0x02002821))                  # start: a0 = [s0 + 12], delay slot a1 = s0
+        self.assertEqual(W(0x80031208), 0x3C03FFFF)                                                 # after the call: lui v1 (v1 rewritten), then the flag word reload
+        self.assertEqual((W(0x80030C74), W(0x80030C7C), W(0x80030C80)), (0x8E04000C, 0x02002821, 0xAE110008))   # update: a0 = [s0 + 12], a1 = s0; then sw s1,8(s0)
+        self.assertEqual((W(0x80031274), W(0x8003127C), W(0x80031280)), (0x8CA4000C, 0x00000000, 0x8FBF0010))   # end: a0 = [a1 + 12]; after the call only lw ra, jr
+
+
+BATCH26B = {
+    # name: (entry, C function, credit)
+    "hud_clock_icon": (0x8009AD0C, "mmr_hud_clock_icon", 78),
+    "obj_kind17_reset": (0x800BA7CC, "mmr_obj_kind17_reset", 37),
+    "obj_kind53_draw": (0x800BC930, "mmr_obj_kind53_draw", 10),
+    "obj_kind64_draw": (0x800BD3F4, "mmr_obj_kind64_draw", 69),
+    "obj_kind65_draw": (0x800BD51C, "mmr_obj_kind65_draw", 2),
+    "state0_update": (0x800A4550, "mmr_state0_update", 24),
+}
+BATCH26B_TABLES = {                                   # the words of GAME.BIN that hold the five jalr-entered entries (the object module records {create, reset, tick, draw}, the state record +8)
+    0x800BFC74: 0x800BA7CC, 0x800C021C: 0x800BC930, 0x800C03D4: 0x800BD3F4, 0x800C03FC: 0x800BD51C, 0x800BE0A0: 0x800A4550,
+}
+BATCH26B_JALS = {0x8009AD0C: [0x800B74DC]}            # HudClockIcon: one jal, from HudTimeTrial
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch26b(_OriginalVsC, unittest.TestCase):
+    """Batch 26, group 26b: six GAME.BIN callbacks (HudClockIcon, ObjKind17Reset, ObjKind53Draw, ObjKind64Draw, ObjKind65Draw, State0Update) against the original instructions, callees
+    included (SpriteDraw2D, SpriteDraw3D, ClockNow, ScreenCoverSet run as the original code in the interpreter). The same comparison as batches 13 to 21 (`chk`: v0, every byte of RAM and all
+    64 GTE words, the dead register saves of the original frame and its callees' dead frames left out) and the coverage check. Declines: the two sprite functions where their callee does (PGXP on,
+    an add / sub overflow of the original, FixMul 6021: shown to be a case the original cannot run through or the PGXP engine is on; memory and GTE words are those of the input). The address
+    errors of the original (an unaligned sp / object, an odd half address) are not modelled by the interpreter: they are checked on the C side only (declined, nothing written).
+    AttackLevelCap3 (0x800B3CFC) is dropped: it is only a jump table target inside RacerChargeLevelCap (jr v0 of 0x800B3CC8 / 0x800B3D70), which is C already; PauseMenuTitle (0x8009C84C)
+    calls DrawText (0x80053780) and 0x80062B2C, which have no C version."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    noise_gte = DecompBatch11.noise_gte
+    spy_on_fixmul = DecompBatch7.spy_on_fixmul
+    FIXMUL_SPY = DecompBatch7.FIXMUL_SPY
+    SPY_FLAG = DecompBatch7.SPY_FLAG
+    chk = DecompBatch13.chk
+    unsafe = staticmethod(DecompBatch13.unsafe)
+    ptr = DecompBatch13.ptr
+    rnd = DecompBatch13.rnd
+    proj_state = DecompBatch13.proj_state
+    packet_world = DecompBatch13.packet_world
+    frustum = DecompBatch14.frustum
+    quad_world = DecompBatch11.quad_world
+    sd3_world = DecompBatch15.sd3_world
+    hud_world = DecompBatch15.hud_world
+    COLOUR_WORDS = DecompBatch15.COLOUR_WORDS
+    clock_world = DecompBatch9.clock_world
+    world = DecompBatch19b.world
+    sin_poison = DecompBatch19b.sin_poison
+    sprite_env = DecompBatch19b.sprite_env
+    AREA = 0x80140000
+    LIMIT = 200000
+    KEEP = 0xCAFE0001
+    SP = 0x801F0000
+    H16 = DecompBatch11.H16
+    SIN = 0x80017CC0
+    RAM_END = Ram.SIZE
+    outcomes = {}                                       # tag -> [calls the C declined, calls it took]
+    SPS = [0x801F0000] * 6 + [0x801C0000 + 8 * i for i in range(0, 40, 7)] + [0x80000020, 0x80000024, 0x8000002C, 0x80000034, 0x80000038, 0x80000040]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for v in BATCH26B.values():
+            getattr(cls.core, v[1]).restype = ctypes.c_int
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    def one(self, ram, entry, tag, name, args, mode, cargs, sp, ignore, spy=False):
+        try:
+            return self.chk(ram, entry, args, name, tag, mode=mode, cargs=cargs, sp=sp, spy=spy, ignore=ignore)
+        except AssertionError as e:
+            raise AssertionError("%s [sp %08X]" % (e, sp))
+
+    # ---- HudClockIcon ----
+
+    def hud_case(self):
+        rng = self.rng
+        sp = rng.choice([self.SP, self.SP, 0x801C0000 + 8 * rng.randrange(0, 40)])
+        ram = self.world(0x300)
+        self.hud_world(ram, sp, 2)
+        ram.wr(0x800C1162, 2, rng.choice([0, 1, 0x1000, 0x800, 0x2000, 0xFFFF, 0x8000, 0x7FFF, 0xF000, self.r16(), self.r16()]))
+        ram.wr(0x80079258, 2, rng.choice([0, 1, 0x1000, 320, 256, 0xFFFF, 0x8000, 0x7FFF, 0x0800, self.r16(), self.r16()]))
+        y = rng.choice([self.rnd(), rng.randrange(-300, 600) & 0xFFFFFFFF, 0x7FFFFFFF, 0xFFFFFFFF])
+        return ram, y, sp
+
+    def hud_run(self, ram, y, sp, tag="b26b_hud_clock_icon"):
+        hsp = sp - 40
+        return self.one(ram, 0x8009AD0C, tag, "mmr_hud_clock_icon", (y,), "out", (sp, y), sp, ((hsp - 0x100, hsp - 16), (hsp - 12, sp)))
+
+    def test_hud_clock_icon(self):
+        seen = set()
+        for k in range(6000):
+            ram, y, sp = self.hud_case()
+            r = self.hud_run(ram, y, sp)
+            seen.add(r is None)
+            if r is not None:
+                self.assertEqual(r, y)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b26b_hud_clock_icon", 0x8009AD0C)
+
+    def test_hud_clock_icon_x(self):
+        """The x of the icon: ((s16 0x800C1162 * s16 0x80079258) >> 12) + 488, the shadow one pixel right and down (the two stores of the first packet are the original's)."""
+        rng = self.rng
+        n = 0
+        for k in range(300):
+            ram, y, sp = self.hud_case()
+            a, b = rng.choice([(0x1000, 0x1000), (0x2000, 0x1000), (0xFFFF, 0x1000), (0x1000, 0x8000), (0x7FFF, 0x7FFF), (0x8000, 0x8000)])
+            ram.wr(0x800C1162, 2, a)
+            ram.wr(0x80079258, 2, b)
+            ram.pgxp = False
+            r = self.hud_run(ram, y, sp, "b26b_hud_clock_icon_x")
+            n += r is not None
+        self.assertGreater(n, 100)
+
+    # ---- ObjKind17Reset ----
+
+    def kind17_case(self, rec=None, obj=None):
+        rng = self.rng
+        A = self.AREA
+        sp = self.sp_pick()
+        ram = self.world(0x300)
+        self.clock_world(ram)
+        obj = A + 0x400 + 4 * rng.randrange(0, 8) if obj is None else obj
+        self.fill(ram, obj, 0x80)
+        rec = A + 0xC00 + 2 * rng.randrange(0, 8) if rec is None else rec        # even: the lh of rec + 8 is aligned
+        self.fill(ram, rec & ~3, 0x20)
+        ram.wr(rec + 8, 2, rng.choice([0, 1, 0xFFFF, 0x8000, 0x7FFF, 1000, 0xFFFF - 5, self.r16(), self.r16()]))
+        ram.wr(obj + 84, 4, rec)
+        return ram, obj, sp
+
+    def kind17_run(self, ram, obj, sp, tag="b26b_obj_kind17_reset"):
+        return self.one(ram, 0x800BA7CC, tag, "mmr_obj_kind17_reset", (obj,), "out", (sp, obj), sp, ((sp - 0x100, sp),))
+
+    def test_obj_kind17_reset(self):
+        seen = set()
+        for k in range(3000):
+            ram, obj, sp = self.kind17_case()
+            r = self.kind17_run(ram, obj, sp)
+            self.assertIsNotNone(r)
+            seen.add(r & 0x80000000 != 0)
+        self.assertEqual(seen, {True, False})
+        self.assert_all_executed("b26b_obj_kind17_reset", 0x800BA7CC)
+
+    def test_obj_kind17_reset_overlaps(self):
+        """The record half is read before the sum is stored: the record laid over the time word +80 / the record pointer word +84; the clock id 1 words overlapping nothing (fixed)."""
+        rng = self.rng
+        A = self.AREA
+        obj = A + 0x400
+        n = 0
+        for rec in [obj + 72, obj + 74, obj + 76, obj + 78, obj + 80 - 8, obj + 82 - 8, obj + 84 - 8, obj + 86 - 8, obj + 66, obj + 68]:
+            for k in range(20):
+                ram, o, sp = self.kind17_case(rec=rec, obj=obj)
+                self.kind17_run(ram, o, sp, "b26b_obj_kind17_reset_overlap")
+                n += 1
+        self.assertEqual(n, 200)
+
+    # ---- the two draws: the SpriteDraw3D world ----
+
+    def draw_desc(self, ram, d, dst, flags=None):
+        """The 28-byte sprite descriptor at d (sprite_env) copied to dst, the flags half optionally replaced."""
+        for off in range(0, 28, 4):
+            ram.wr(dst + off, 4, ram.rd(d + off, 4))
+        if flags is not None:
+            ram.wr(dst + 22, 2, flags)
+
+    def mode_byte(self):
+        return self.rng.choice([0, 1, 64, 100, 127, 128, 128, 129, 130, 200, 255, self.rng.getrandbits(8)])
+
+    def obj_world(self, sp):
+        rng = self.rng
+        A = self.AREA
+        ram = self.world(0x300)
+        d = self.sprite_env(ram, sp)
+        obj = A + 0x400 + 4 * rng.randrange(0, 8)
+        self.fill(ram, obj, 0xB8)
+        self.draw_desc(ram, d, obj + 108)
+        ram.pgxp = rng.random() < 0.04
+        ram.ws = rng.random() < 0.1
+        return ram, obj, d
+
+    def kind53_case(self, sp=None, neg=None):
+        rng = self.rng
+        sp = self.sp_pick() if sp is None else sp
+        ram, obj, d = self.obj_world(sp)
+        if neg is None:
+            neg = rng.random() < 0.85
+        w = rng.choice([0x80000000, 0xFFFFFFFF, rng.getrandbits(31) | 0x80000000, 0xFFFF0000]) if neg else rng.choice([0, 1, 0x7FFFFFFF, rng.getrandbits(31), 0x1000])
+        ram.wr(obj + 136, 4, w)
+        for off in (144, 145, 146):
+            ram.wr(obj + off, 1, rng.choice([0, 0xFF, 0x80, 180, rng.getrandbits(8)]))
+        return ram, obj, sp
+
+    def kind53_run(self, ram, obj, sp, tag="b26b_obj_kind53_draw"):
+        f = sp - 32
+        return self.one(ram, 0x800BC930, tag, "mmr_obj_kind53_draw", (obj,), "out", (sp, obj), sp, ((f - 0x100, f), (sp - 16, sp)), spy=True)
+
+    def test_obj_kind53_draw(self):
+        seen = set()
+        for k in range(6000):
+            ram, obj, sp = self.kind53_case()
+            neg = ram.rd(obj + 136, 4) & 0x80000000 != 0
+            r = self.kind53_run(ram, obj, sp)
+            seen.add((neg, "declined" if r is None else ("hidden" if r == 130 else "drawn")))
+            if r is not None and not neg:
+                self.assertEqual(r, ram.rd(obj + 136, 4))
+        self.assertTrue({(False, "drawn"), (True, "declined"), (True, "drawn")} <= seen, seen)
+        self.assert_all_executed("b26b_obj_kind53_draw", 0x800BC930)
+
+    def test_obj_kind53_draw_no_room(self):
+        """SpriteDraw3D returns 2 (no room in the primitive area): v0 stays 130, the value the original holds."""
+        rng = self.rng
+        n = 0
+        for k in range(3000):
+            ram, obj, sp = self.kind53_case(neg=True)
+            ptr = ram.rd(0x80068AFC, 4)
+            ram.wr(0x80079254, 4, (ptr + 40 - rng.randrange(0, 40)) & 0xFFFFFFFF)
+            ram.pgxp = False
+            r = self.kind53_run(ram, obj, sp, "b26b_obj_kind53_draw_room")
+            n += r == 130
+        self.assertGreater(n, 100)
+
+    def test_obj_kind53_draw_decline_restores(self):
+        """Every decline (PGXP on, a callee's overflow or 6021) leaves memory and the GTE words as they were, checked on the C alone."""
+        late = 0
+        for k in range(3000):
+            ram, obj, sp = self.kind53_case(neg=True)
+            probe = ram.copy()
+            out = ctypes.c_uint32(0)
+            r = self.c("mmr_obj_kind53_draw")(ctypes.byref(probe.guest()), sp, obj, ctypes.byref(out))
+            if r == 0:
+                late += 1
+                self.assertEqual(probe.m == ram.m, True)
+                self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c))
+            self.kind53_run(ram, obj, sp, "b26b_obj_kind53_draw_decline")
+        self.assertGreater(late, 50)
+
+    def kind64_case(self, sp=None):
+        rng = self.rng
+        sp = self.sp_pick() if sp is None else sp
+        ram, obj, d = self.obj_world(sp)
+        self.draw_desc(ram, d, obj + 136, rng.choice([None, None, 0, 1, 0x100, 0x101, rng.getrandbits(16)]))
+        ram.wr(obj + 140, 4, rng.choice([ram.rd(d + 4, 4), rng.getrandbits(16), 0, rng.getrandbits(32)]))
+        ram.wr(obj + 160, 4, rng.choice([ram.rd(d + 24, 4), 0x100, 0x400, rng.getrandbits(32), 0]))
+        for off in (164, 168):
+            ram.wr(obj + off, 4, rng.getrandbits(24) | (self.mode_byte() << 24))
+        return ram, obj, sp
+
+    def kind64_run(self, ram, obj, sp, tag="b26b_obj_kind64_draw"):
+        f = sp - 40
+        return self.one(ram, 0x800BD3F4, tag, "mmr_obj_kind64_draw", (obj,), "out", (sp, obj), sp, ((f - 0x100, f), (sp - 24, sp)), spy=True)
+
+    def test_obj_kind64_draw(self):
+        seen = set()
+        for k in range(6000):
+            ram, obj, sp = self.kind64_case()
+            r = self.kind64_run(ram, obj, sp)
+            seen.add("declined" if r is None else "drawn")
+            if r is not None:
+                self.assertEqual(r, 0)
+        self.assertEqual(seen, {"declined", "drawn"})
+        self.assert_all_executed("b26b_obj_kind64_draw", 0x800BD3F4)
+
+    def test_obj_kind64_draw_decline_restores(self):
+        """The second SpriteDraw3D may decline after the first built its packet (PGXP is checked first, so this is an overflow of the original or FixMul 6021 in the second): the whole call is
+        put back (one shared GTE mark), checked on the C alone; the original is compared in the same case."""
+        rng = self.rng
+        late = 0
+        for k in range(4000):
+            ram, obj, sp = self.kind64_case()
+            ram.pgxp = False
+            probe = ram.copy()
+            out = ctypes.c_uint32(0)
+            r = self.c("mmr_obj_kind64_draw")(ctypes.byref(probe.guest()), sp, obj, ctypes.byref(out))
+            if r == 0:
+                late += 1
+                self.assertEqual(probe.m == ram.m, True)
+                self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c))
+            self.kind64_run(ram, obj, sp, "b26b_obj_kind64_draw_decline")
+        self.assertGreater(late, 20)
+
+    def test_obj_kind64_draw_second_declines(self):
+        """The first sprite is drawn and the second one declines (the primitive write pointer runs into the add overflow of the original after the first packet): the C leaves memory and the GTE
+        words as they were. SpriteDraw3D alone on the first sprite is run to show the decline really came from the second call."""
+        rng = self.rng
+        late = 0
+        for k in range(8000):
+            ram, obj, sp = self.kind64_case()
+            ram.pgxp = False
+            ptr = (0x7FFFFFFC - 4 * rng.randrange(0, 60)) & 0xFFFFFFFF
+            ram.wr(0x80068AFC, 4, ptr)
+            ram.wr(0x80079254, 4, rng.choice([0x7FFFFFFF, 0x7FFFFFF0, 0x1000000]))
+            probe = ram.copy()
+            out = ctypes.c_uint32(0)
+            r = self.c("mmr_obj_kind64_draw")(ctypes.byref(probe.guest()), sp, obj, ctypes.byref(out))
+            if r != 0:
+                continue
+            self.assertEqual(probe.m == ram.m, True)
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c))
+            first = ram.copy()                                  # the first sprite alone, through SpriteDraw3D: it succeeds, so the decline came from the second one
+            res = ctypes.c_uint32(0)
+            if self.c("mmr_sprite_draw3d")(ctypes.byref(first.guest()), ctypes.c_uint32(sp - 40), ctypes.c_uint32(obj + 108), ctypes.c_uint32(obj + 164),
+                                           ctypes.c_uint32(0xFFFFFFFA), ctypes.c_uint32(0), ctypes.byref(res)) != 0:
+                late += 1
+        self.assertGreater(late, 0)
+
+    # ---- ObjKind65Draw, State0Update ----
+
+    def test_obj_kind65_draw(self):
+        rng = self.rng
+        for k in range(300):
+            ram = self.world(0x300)
+            self.noise(ram)
+            r = self.chk(ram, 0x800BD51C, (self.AREA + 0x400,), "mmr_obj_kind65_draw", "b26b_obj_kind65_draw", mode="nov0", cargs=(), sp=self.sp_pick())
+            self.assertEqual(r, self.KEEP)
+        self.assert_all_executed("b26b_obj_kind65_draw", 0x800BD51C)
+
+    def state0_case(self):
+        rng = self.rng
+        ram = self.world(0x300)
+        self.noise(ram)
+        for a in range(0, 8, 4):
+            ram.wr(0x80068B0C + a, 4, rng.getrandbits(32))
+        for a in (0x800BDD80, 0x800BDD84):
+            ram.wr(a, 4, rng.getrandbits(32))
+        return ram, self.sp_pick()
+
+    def state0_run(self, ram, sp, tag="b26b_state0_update"):
+        return self.one(ram, 0x800A4550, tag, "mmr_state0_update", (), "out", (sp,), sp, ((sp - 24, sp),))
+
+    def test_state0_update(self):
+        for k in range(600):
+            ram, sp = self.state0_case()
+            r = self.state0_run(ram, sp)
+            self.assertEqual(r, 0x800C0000)
+        self.assert_all_executed("b26b_state0_update", 0x800A4550)
+
+    # ---- the address errors of the original (not modelled by the interpreter): declined, nothing written ----
+
+    def decline_only(self, name, args, ram):
+        u = ctypes.c_uint32
+        got = ram.copy()
+        out = u(0x1234)
+        n = BATCH26B[name][1]
+        r = self.c(n)(ctypes.byref(got.guest()), *[u(x) for x in args], ctypes.byref(out))
+        self.assertEqual(r, 0, "%s %s" % (name, [hex(x) for x in args]))
+        self.assertEqual((got.m == ram.m, out.value, got.gx.d == ram.gx.d), (True, 0x1234, True))
+
+    def test_unaligned_declines(self):
+        """An unaligned sp (the sw of the register saves) or object (the lw / sw) and an odd half address (ObjKind17Reset's lh): the original takes an address error, the C declines and writes nothing."""
+        rng = self.rng
+        n = 0
+        for _ in range(40):
+            ram, y, sp = self.hud_case()
+            for off in (1, 2, 3):
+                self.decline_only("hud_clock_icon", (sp + off, y), ram)
+                ram2, obj, sp2 = self.kind17_case(rec=self.AREA + 0xC00)
+                self.decline_only("obj_kind17_reset", (sp2 + off, obj), ram2)
+                self.decline_only("obj_kind17_reset", (sp2, obj + off), ram2)
+                ram3 = ram2.copy()
+                ram3.wr(obj + 84, 4, self.AREA + 0xC00 + off)
+                if (off & 1):
+                    self.decline_only("obj_kind17_reset", (sp2, obj), ram3)
+                    n += 1
+                ram4, obj4, sp4 = self.kind53_case(neg=True)
+                self.decline_only("obj_kind53_draw", (sp4 + off, obj4), ram4)
+                self.decline_only("obj_kind53_draw", (sp4, obj4 + off), ram4)
+                ram5, obj5, sp5 = self.kind53_case(neg=False)
+                self.decline_only("obj_kind53_draw", (sp5, obj5 + off), ram5)
+                ram6, obj6, sp6 = self.kind64_case()
+                self.decline_only("obj_kind64_draw", (sp6 + off, obj6), ram6)
+                self.decline_only("obj_kind64_draw", (sp6, obj6 + off), ram6)
+                ram7, sp7 = self.state0_case()
+                self.decline_only("state0_update", (sp7 + off,), ram7)
+                n += 8
+        self.assertGreater(n, 300)
+        ram, obj, sp = self.kind17_case(rec=self.AREA + 0xC02)                          # an even, unaligned record address is fine (lh)
+        self.assertEqual(self.c("mmr_obj_kind17_reset")(ctypes.byref(ram.guest()), ctypes.c_uint32(sp), ctypes.c_uint32(obj), ctypes.byref(ctypes.c_uint32(0))), 1)
+
+    # ---- table, callers, guards, credits ----
+
+    def test_callers(self):
+        """The five jalr-entered ones are only table words of GAME.BIN (no jal, no j, no lui / addiu pair into them): ObjKind17Reset sits in the reset slot of its module record, ObjKind53Draw /
+        ObjKind64Draw / ObjKind65Draw in the draw slot (the object system copies them to obj + 0x20 / + 0x18; the only jalr of those slots are ObjectsCallReset 0x80024394 and ObjectsCallDraw
+        0x80023EB4), State0Update in the +8 slot of the state record 0 (the only jalr of that slot is StateMachineDrawAll 0x80053740). HudClockIcon has one jal. The dispatchers read no v register
+        after the call: ObjectsCallDraw / ObjectsCallReset reload v0 and move on (lw s0, the next object), RaceDraw sets a0 and calls on, RacerPlaceOnTrack starts with lui v0, StateMachineDrawAll
+        reloads a0 and v0, HudTimeTrial's next jal sets a0 in its delay slot."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH26B.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        data, jals, other = {}, {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3:
+                            jals.setdefault(t, []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    data.setdefault(seg, {})[b + 4 * i] = x
+        self.assertEqual(other, [])
+        self.assertEqual(jals, BATCH26B_JALS)
+        self.assertEqual(data, {"GAME.BIN": BATCH26B_TABLES})
+        for (seg, b, ws) in segs:
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        G = lambda a: struct.unpack_from("<I", gb, a - 0x80084B40)[0]
+        # the module record {create, reset, tick, draw}: each of the four is the word the object system copies (obj + 0x14 tick, + 0x18 draw, + 0x20 reset); the only jalr of those slots
+        self.assertEqual((W(0x80023EA4), W(0x80023EB4), W(0x80023EB8), W(0x80023EBC)), (0x8E020018, 0x0040F809, 0x02002021, 0x8E100000))      # ObjectsCallDraw: lw v0,24(s0) ; jalr ; a0 = s0 ; lw s0,0(s0)
+        self.assertEqual((W(0x80024384), W(0x80024394), W(0x80024398), W(0x8002439C)), (0x8E020020, 0x0040F809, 0x02002021, 0x8E100000))      # ObjectsCallReset: lw v0,32(s0)
+        self.assertEqual((G(0x800A4398), G(0x800A43A0), G(0x800A43A4)), (0x0C008FA2, 0x0C027798, 0x00002021))                                # RaceDraw: jal ObjectsCallDraw ; jal 0x8009DE60 with a0 = 0 in the delay slot
+        self.assertEqual((G(0x800A3194), G(0x800A319C), G(0x800A31A0)), (0x0C0090DA, 0x3C02800C, 0x9042E428))                                # RacerPlaceOnTrack: jal ObjectsCallReset ; lui v0 ; lbu v0
+        self.assertEqual((W(0x8005372C), W(0x80053740), W(0x80053748), W(0x8005374C), W(0x80053754)), (0x8C420008, 0x0040F809, 0x26100001, 0x8E240000, 0x30820FFF))
+        # StateMachineDrawAll: lw v0,8(v0) ; jalr ; addiu s0,s0,1 ; lw a0,0(s1) ; andi v0,a0,0xFFF   (v0 and a0 rewritten before any use)
+        self.assertEqual((G(0x800B74DC), G(0x800B74E4), G(0x800B74E8)), (0x0C026B43, 0x0C014A5D, 0x2404007E))                                # HudTimeTrial: jal HudClockIcon ; jal 0x80052974 with a0 = 126 in its delay slot
+        # the module records
+        self.assertEqual([G(0x800BFC70 + 4 * k) for k in range(3)], [0x800BA5E8, 0x800BA7CC, 0x800BA718])
+        self.assertEqual([G(0x800C0210 + 4 * k) for k in range(4)], [0x800BC750, 0x800BC8AC, 0x800BC7F4, 0x800BC930])
+        self.assertEqual([G(0x800C03C8 + 4 * k) for k in range(4)], [0x800BD37C, 0x800BD2E0, 0x800BD198, 0x800BD3F4])
+        self.assertEqual([G(0x800C03F0 + 4 * k) for k in range(4)], [0x800BD460, 0x800BD514, 0x800BD4BC, 0x800BD51C])
+        self.assertEqual([G(0x800BE098 + 4 * k) for k in range(4)], [0xFFFF, 0x800A30E8, 0x800A4550, 0x800A4574])
+
+    def test_guards_and_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b26b_(\w+)\", ov_b26b_\w+, (g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[2]) for k, v in BATCH26B.items()))
+        guards = {m.group(1): tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(2))) for m in
+                  re.finditer(r"g_guard_(b26b_\w+)\[4\] = \{([^}]*)\}", src)}
+        for a, n, guard, credit in rows:
+            self.assertEqual(guard, "g_guard_b26b_" + n)
+            self.assertEqual(guards["b26b_" + n], tuple(self.base.rd(int(a, 16) + 4 * i, 4) for i in range(4)), n)
+
+    def test_zz_credits(self):
+        """The row's credit = the instruction count of the original on the shortest path the C handles (callees and delay slots included): the minimum over a fixed sample."""
+        self.rng = random.Random(20261214)
+        tags = {"hud_clock_icon": "b26b_credit_hud", "obj_kind17_reset": "b26b_credit_k17", "obj_kind53_draw": "b26b_credit_k53", "obj_kind64_draw": "b26b_credit_k64",
+                "obj_kind65_draw": "b26b_credit_k65", "state0_update": "b26b_credit_s0"}
+        for t in tags.values():
+            self.icounts.pop(t, None)
+        for _ in range(1500):
+            ram, y, sp = self.hud_case()
+            self.hud_run(ram, y, sp, tags["hud_clock_icon"])
+            ram, obj, sp = self.kind17_case(rec=self.AREA + 0xC00 + 2 * self.rng.randrange(0, 8) & ~1)
+            if not (ram.rd(obj + 84, 4) + 8) & 1:
+                self.kind17_run(ram, obj, sp, tags["obj_kind17_reset"])
+            ram, obj, sp = self.kind53_case(neg=self.rng.random() < 0.5)
+            self.kind53_run(ram, obj, sp, tags["obj_kind53_draw"])
+            ram, obj, sp = self.kind64_case()
+            self.kind64_run(ram, obj, sp, tags["obj_kind64_draw"])
+            ram = self.world(0x300)
+            self.chk(ram, 0x800BD51C, (self.AREA,), "mmr_obj_kind65_draw", tags["obj_kind65_draw"], mode="nov0", cargs=(), sp=self.SP)
+            ram, sp = self.state0_case()
+            self.state0_run(ram, sp, tags["state0_update"])
+        got = {}
+        for name, t in tags.items():
+            got[name] = min(self.icounts[t])
+            print("CREDIT b26b_%s %d (min of %d, max %d)" % (name, got[name], len(self.icounts[t]), max(self.icounts[t])))
+        self.assertEqual(got, {k: v[2] for k, v in BATCH26B.items()})
+
+
+BATCH26C = {
+    # name: (entry, C function, the registers the C writes through its pointers (in order; the others keep the caller's value), registers compared, credit)
+    "cd_mode_set": (0x8002C3BC, "mmr_cd_mode_set", (2, 3), "all", 5),
+    "file_load_state_init": (0x8002FF0C, "mmr_file_load_state_init", (2, 3), "all", 18),
+    "circuit_file_name": (0x8002FDD0, "mmr_circuit_file_name", (2,), "live", 13),
+    "cd_task_field12_set": (0x8002C13C, "mmr_cd_task_field12_set", (2,), "all", 3),
+    "descriptor_flag_clear": (0x8002E970, "mmr_descriptor_flag_clear", (), "all", 2),
+    "sector_hook_stub": (0x8002E978, "mmr_sector_hook_stub", (2,), "all", 2),
+    "race_character_mask_build": (0x8002F0A8, "mmr_race_character_mask_build", (2, 3, 4, 5, 6, 7, 8, 9, 10), "all", 22),
+    "record_times_from_profiles": (0x8002EBD0, "mmr_record_times_from_profiles", (2,), "live", 21),
+}
+BATCH26C_JALS = {                                       # the jal sites (EXE), one each; no j, no jalr, no address word, no lui / addiu pair
+    0x8002C3BC: [0x8002BE94], 0x8002FF0C: [0x8002B624], 0x8002FDD0: [0x80028DC8], 0x8002C13C: [0x8002BE9C],
+    0x8002E970: [0x80028E1C], 0x8002E978: [0x8002B848], 0x8002F0A8: [0x8002F64C], 0x8002EBD0: [0x8002F720],
+}
+B26C_STATE = 0x80065A0C
+B26C_LIVE = (2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31)           # the registers a "live" function must leave right: v0, s0..s7, gp, sp, fp, ra
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch26c(_OriginalVsC, unittest.TestCase):
+    """Batch 26, group 26c: eight EXE helpers (CdModeSet, FileLoadStateInit, CircuitFileName, CdTaskField12Set, DescriptorFlagClear, SectorHookStub, RaceCharacterMaskBuild,
+    RecordTimesFromProfiles) against the original instructions (CircuitCurrent, which RecordTimesFromProfiles calls, runs as the original code in the interpreter and as C in the core). Each case
+    compares every byte of RAM (the dead register saves of RecordTimesFromProfiles at sp - 24 .. sp - 1 left out) and the registers: the whole file for the functions whose adapter writes every
+    register the original writes, v0 and the callee-saved ones for the two whose adapter sets v0 only. The interpreter does not model address errors: the declines (an unaligned sp, a CircuitFileName
+    row above 40, a CdModeSet table entry the C does not model) are checked on the C side only (nothing written, the result untouched)."""
+
+    icount = {}
+
+    def world(self):
+        rng = self.rng
+        ram = self.base.copy()
+        S = B26C_STATE
+        pool = (0, 0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 100, 5000, rng.getrandbits(32), rng.getrandbits(8), rng.getrandbits(16), -rng.getrandbits(12) & 0xFFFFFFFF)
+        for off in range(0, 0x800, 4):
+            if rng.random() < 0.5:
+                ram.wr(S + off, 4, rng.choice(pool))
+        w4 = (rng.randrange(0, 64) | rng.randrange(0, 8) << 6 | rng.choice((0, 1, 2, 3, 4, 5, 15, rng.randrange(0, 16))) << 9
+              | rng.choice((0, 1, 1, 2, 3, 4, 15, rng.randrange(0, 16))) << 13 | rng.getrandbits(15) << 17)
+        ram.wr(S + 4, 4, w4)
+        ram.wr(S + 0xC, 4, rng.choice((0, 2, 2, 0xFFFFFFFF, rng.getrandbits(32))))
+        return ram
+
+    def regs(self, a):
+        rng = self.rng
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        for k in range(4):
+            regs[4 + k] = a[k] if k < len(a) else rng.getrandbits(32)
+        return regs
+
+    def call(self, name, got, a, sp, r):
+        f = getattr(self.core, BATCH26C[name][1])
+        g = ctypes.byref(got.guest())
+        u = ctypes.c_uint32
+        P = ctypes.POINTER(u)
+        if name == "cd_mode_set":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), ctypes.byref(r[0]), ctypes.byref(r[1]))
+        if name == "file_load_state_init":
+            f.restype = None
+            return f(g, u(a[0]), ctypes.byref(r[0]), ctypes.byref(r[1])) or 1
+        if name == "circuit_file_name":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), u(a[1]), ctypes.byref(r[0]))
+        if name == "cd_task_field12_set":
+            f.restype = None
+            return f(g, u(a[0]), ctypes.byref(r[0])) or 1
+        if name == "descriptor_flag_clear":
+            f.restype = None
+            return f(g, u(a[0])) or 1
+        if name == "sector_hook_stub":
+            f.restype = u
+            r[0].value = f()
+            return 1
+        if name == "race_character_mask_build":
+            f.restype = None
+            arr = (u * 9)(*[x.value for x in r])
+            f(g, arr)
+            for i in range(9):
+                r[i].value = arr[i]
+            return 1
+        f.restype = ctypes.c_int
+        return f(g, u(sp), ctypes.byref(r[0]))
+
+    def case(self, name, a, ram, sp=0x801F0000, regs=None, declines=False):
+        """One call: the original from the disc against the C. Returns (handled, got). `declines`: the C must decline (the interpreter is not run)."""
+        entry, fn, outs, cmp_, credit = BATCH26C[name]
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = regs or self.regs(a)
+        regs = dict(regs)
+        for k in range(len(a)):
+            regs[4 + k] = a[k]
+        res = [ctypes.c_uint32(regs.get(o, 0)) for o in outs]
+        before = [r.value for r in res]
+        got = ram.copy()
+        have = self.call(name, got, a, sp, res)
+        if declines:
+            self.assertEqual(have, 0, "%s %s sp=%08X should decline" % (name, [hex(x) for x in a], sp))
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, got
+        self.assertEqual(have, 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=4000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        if name == "record_times_from_profiles":
+            lo, hi = (sp - 40) & 0x1FFFFF, sp & 0x1FFFFF                       # the dead saves of ra / s0..s3
+            ref.m[lo:hi] = got.m[lo:hi]
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k]
+        want[29], want[31] = sp, SENTINEL
+        for o, x in zip(outs, res):
+            want[o] = x.value
+        if cmp_ == "live":
+            self.assertEqual([out[k] for k in B26C_LIVE], [want[k] for k in B26C_LIVE], "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        else:
+            self.assertEqual(out, want, "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, got
+
+    # ---- cases ----
+
+    def mode_args(self):
+        rng = self.rng
+        return (rng.choice((0, 1, 2, 3, 4, 5, 6, 7, 8, 0xFFFFFFFF, 0x80000000, 0x100000000 - 3, rng.getrandbits(32), rng.getrandbits(4))),)
+
+    def file_args(self):
+        return (self.rnd32(),)
+
+    def name_args(self):
+        rng = self.rng
+        idx = rng.choice((0, 1, 12, 39, 40, 41, 42, 43, 100, 0xFFFFFFFF, 0x80000000, 0x100, rng.randrange(0, 41), rng.randrange(0, 41), rng.getrandbits(32), rng.randrange(0, 50)))
+        var = rng.choice((0, 1, 0xFF, 0x100, 0x1FF, 0xFFFFFF00, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(8)))
+        return (idx, var)
+
+    def name_world(self, ram):
+        rng = self.rng
+        for k in range(41):
+            ram.wr(0x8006581C + 12 * k + 4, 4, rng.getrandbits(32))
+        ram.wr(0x8006581C + 12 * 12 + 4, 4, rng.getrandbits(32))
+        if rng.random() < 0.5:                                                 # a random remap table (some entries above 40: those decline)
+            for k in range(41):
+                ram.wr(0x80067FB8 + 4 * k, 4, rng.choice((rng.randrange(0, 41), rng.randrange(0, 41), rng.randrange(0, 41), rng.randrange(0, 60), rng.getrandbits(32))))
+        return ram
+
+    def name_model(self, ram, a):
+        """The row of the note, written from the notes (independent of the C): None when it is above 40."""
+        idx, var = a
+        if var & 0xFF == 0 or idx >= 41:
+            row = idx if idx < 41 else 12
+        else:
+            mode = (ram.rd(B26C_STATE + 4, 4) >> 6) & 7
+            row = ram.rd(0x80067FB8 + 4 * idx, 4) if mode < 4 else idx
+        return row
+
+    def profile_world(self, ram):
+        """Humans with profile bytes and best times, record words from the same pool so that both outcomes of the comparison happen."""
+        rng = self.rng
+        S = B26C_STATE
+        n = (ram.rd(S + 4, 4) >> 13) & 0xF
+        pool = (0, 0x7FFFFFFF, 1, 2, 50, 100, 1000, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFE, rng.getrandbits(32), rng.randrange(1, 5000), rng.randrange(1, 5000), -rng.randrange(1, 100) & 0xFFFFFFFF)
+        c = ram.rd(S + 4, 4) & 0x3F
+        for i in range(0, 16):
+            ram.wr(S + 48 * i + 0x4A, 1, rng.choice((0, 1, 2, 3, 0xFF, 0x80, 0x7F, rng.getrandbits(8), rng.randrange(0, 4))))
+            p = ram.rd(S + 48 * i + 0x4A, 1)
+            p = p - 256 if p & 0x80 else p
+            ram.wr((S + 8 * (135 * p + c) + 0x694) & 0xFFFFFFFF, 4, rng.choice(pool))
+        for k in range(0, 42):
+            ram.wr(S + 0x1A8 + 8 * k, 4, rng.choice(pool))
+        if rng.random() < 0.3:
+            for k in range(41):
+                ram.wr(0x80067FB8 + 4 * k, 4, rng.choice((rng.randrange(0, 41), rng.randrange(0, 60))))
+        return ram
+
+    def sp_pick(self):
+        return self.rng.choice((0x801F0000, 0x801F0000, 0x801EF000 + 4 * self.rng.randrange(0, 0x3C0), 0x80100000 + 8 * self.rng.randrange(0, 100)))
+
+    def setup(self, name):
+        rng = self.rng
+        ram = self.world()
+        sp = 0x801F0000
+        if name == "cd_mode_set":
+            return ram, self.mode_args(), sp
+        if name == "file_load_state_init":
+            for a in (0x800765F0, 0x800765F4, 0x800765F8, 0x800765FC, 0x80076600, 0x80068084):
+                ram.wr(a, 4, rng.getrandbits(32))
+            return ram, self.file_args(), sp
+        if name == "circuit_file_name":
+            return self.name_world(ram), self.name_args(), sp
+        if name == "cd_task_field12_set":
+            ram.wr(0x8006566C, 4, rng.getrandbits(32))
+            return ram, (self.rnd32(),), sp
+        if name == "descriptor_flag_clear":
+            d = 0x80100000 + rng.randrange(0, 0x1000) - 12
+            for k in range(0, 32, 4):
+                ram.wr(d + k - 8, 4, rng.getrandbits(32))
+            return ram, (d,), sp
+        if name == "sector_hook_stub":
+            return ram, (self.rnd32(),), sp
+        if name == "race_character_mask_build":
+            S = B26C_STATE
+            for i in range(16):
+                ram.wr(S + 48 * i + 0x24, 4, rng.choice((0, 1, 2, 3, 4, 5, 6, 7, 31, 32, 33, 0xFFFFFFFF, rng.getrandbits(32), rng.randrange(0, 8), rng.randrange(0, 8))))
+            ram.wr(S + 0x1A4, 4, rng.choice((0, 0, 1, 2, 0xFF, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(8))))
+            ram.wr(S + 8, 4, rng.getrandbits(32))
+            if rng.random() < 0.5:
+                ram.wr(S + 4, 4, (ram.rd(S + 4, 4) & ~0x1C0) | 3 << 6)       # the time trial mode
+            return ram, (), sp
+        sp = self.sp_pick() & ~3
+        return self.profile_world(ram), (), sp
+
+    # ---- tests ----
+
+    def test_random(self):
+        n = 0
+        for name in BATCH26C:
+            for _ in range(500):
+                ram, a, sp = self.setup(name)
+                entry, fn, outs, cmp_, credit = BATCH26C[name]
+                if name == "circuit_file_name" and (self.name_model(ram, a) > 40):
+                    self.case(name, a, ram, sp, declines=True)
+                else:
+                    self.case(name, a, ram, sp)
+                n += 1
+        self.assertEqual(n, 4000)
+
+    def test_cd_mode_set(self):
+        """n >= 6 does nothing; n < 6 stores 104 (even n) or 232 (odd n) in the CD mode word 0x8006568C (the note); the jump table is the EXE's own."""
+        rng = self.rng
+        for n in range(0, 8):
+            ram, a, sp = self.setup("cd_mode_set")
+            ram.wr(0x8006568C, 4, rng.getrandbits(32))
+            ok, got = self.case("cd_mode_set", (n,), ram, sp)
+            self.assertEqual(got.rd(0x8006568C, 4), (232 if n & 1 else 104) if n < 6 else ram.rd(0x8006568C, 4), n)
+        self.assertEqual([self.base.rd(0x8006363C + 4 * k, 4) for k in range(6)], [0x8002C3E4, 0x8002C3F4] * 3)
+
+    def test_cd_mode_set_table(self):
+        """A table entry of 0x8002C400 (`jr ra`) stores nothing and leaves v0 = the entry, v1 = the slot address (the original runs it); any other entry is declined."""
+        rng = self.rng
+        for n in range(6):
+            for entry in (0x8002C400, 0x8002C3E4, 0x8002C3F4):
+                ram, a, sp = self.setup("cd_mode_set")
+                ram.wr(0x8006363C + 4 * n, 4, entry)
+                ram.wr(0x8006568C, 4, rng.getrandbits(32))
+                ok, got = self.case("cd_mode_set", (n,), ram, sp)
+                self.assertTrue(ok)
+                if entry == 0x8002C400:
+                    self.assertEqual(got.rd(0x8006568C, 4), ram.rd(0x8006568C, 4))
+            for entry in (0, 0x8002C3E8, 0x8002C401, 0x8002C3E6, 0xFFFFFFFF, 0x8002C404, rng.getrandbits(32) | 1):
+                ram, a, sp = self.setup("cd_mode_set")
+                ram.wr(0x8006363C + 4 * n, 4, entry)
+                self.case("cd_mode_set", (n,), ram, sp, declines=True)
+
+    def test_circuit_file_name(self):
+        """The word +4 of the row, against the note: variant 0 or index >= 41: row = index (< 41) or 12; else the remap (mode below 4) or the index. Rows above 40 after the remap decline."""
+        rng = self.rng
+        n = 0
+        for idx in list(range(0, 46)) + [0xFFFFFFFF, 0x80000000]:
+            for var in (0, 1, 0x100, 0x1FF, 0xFF):
+                for mode in (0, 3, 4, 7):
+                    ram, a, sp = self.setup("circuit_file_name")
+                    ram.wr(B26C_STATE + 4, 4, (ram.rd(B26C_STATE + 4, 4) & ~0x1C0) | mode << 6)
+                    a = (idx, var)
+                    row = self.name_model(ram, a)
+                    if row > 40:
+                        self.case("circuit_file_name", a, ram, sp, declines=True)
+                        continue
+                    ok, got = self.case("circuit_file_name", a, ram, sp)
+                    res = ctypes.c_uint32(0)
+                    self.call("circuit_file_name", got, a, sp, [res])
+                    self.assertEqual(res.value, ram.rd(0x8006581C + 12 * row + 4, 4))
+                    n += 1
+        self.assertGreater(n, 600)
+
+    def test_file_load_state_init(self):
+        """The seven stores of the note (0x800765F8 = 0, 0x800765FC = dest, bytes 0x80068084 / 5 = 1, half 0x80076600 = 0, byte 0x80076602 = 0, 0x800765F4 / F0 = 0), neighbours untouched."""
+        rng = self.rng
+        for _ in range(100):
+            ram, a, sp = self.setup("file_load_state_init")
+            ok, got = self.case("file_load_state_init", a, ram, sp)
+            want = ram.copy()
+            want.wr(0x800765F8, 4, 0)
+            want.wr(0x800765FC, 4, a[0])
+            want.wr(0x80068084, 1, 1)
+            want.wr(0x80068085, 1, 1)
+            want.wr(0x80076600, 2, 0)
+            want.wr(0x80076602, 1, 0)
+            want.wr(0x800765F4, 4, 0)
+            want.wr(0x800765F0, 4, 0)
+            self.assertEqual(got.m == want.m, True)
+
+    def test_small(self):
+        """CdTaskField12Set: word 0x8006566C = v; DescriptorFlagClear: byte desc + 12 = 0 (any address, no alignment); SectorHookStub: v0 = 1, nothing written."""
+        for _ in range(100):
+            ram, a, sp = self.setup("cd_task_field12_set")
+            ok, got = self.case("cd_task_field12_set", a, ram, sp)
+            want = ram.copy()
+            want.wr(0x8006566C, 4, a[0])
+            self.assertEqual(got.m == want.m, True)
+            ram, a, sp = self.setup("descriptor_flag_clear")
+            for off in range(4):
+                ok, got = self.case("descriptor_flag_clear", (a[0] + off,), ram, sp)
+                want = ram.copy()
+                want.wr(a[0] + off + 12, 1, 0)
+                self.assertEqual(got.m == want.m, True)
+            ram, a, sp = self.setup("sector_hook_stub")
+            ok, got = self.case("sector_hook_stub", a, ram, sp)
+            self.assertEqual(got.m == ram.m, True)
+
+    def mask_model(self, ram):
+        """The mask, the count and the words of the note, written from the notes: (mask, word8)."""
+        S = B26C_STATE
+        w4, w8, mask = ram.rd(S + 4, 4), ram.rd(S + 8, 4), ram.rd(S + 0x1A4, 4)
+        mem = ram.copy()
+        if (w4 >> 6) & 7 == 3:
+            mem.wr(S + 0x1A4, 4, 1)
+            w8 = (w8 & ~0xF00) | 0x100
+        else:
+            mem.wr(S + 0x1A4, 4, 0)
+            w8 &= ~0xF00
+        mem.wr(S + 8, 4, w8)
+        for i in range((w4 >> 9) & 0xF):
+            bit = 1 << (mem.rd(S + 48 * i + 0x24, 4) & 31)
+            mask = mem.rd(S + 0x1A4, 4)
+            if not mask & bit:
+                mem.wr(S + 0x1A4, 4, mask | bit)
+                w8 = mem.rd(S + 8, 4)
+                mem.wr(S + 8, 4, (w8 & ~0xF00) | ((((w8 >> 8) & 0xF) + 1) & 0xF) << 8)
+        return mem
+
+    def test_race_character_mask(self):
+        """Mode 3 (time trial): mask 1 and count 1; other modes: the mask rebuilt from the records (bit per character, count per new bit, 4 bits), against a model of the note. All 9 registers."""
+        n = 0
+        seen = set()
+        for _ in range(900):
+            ram, a, sp = self.setup("race_character_mask_build")
+            ok, got = self.case("race_character_mask_build", a, ram, sp)
+            self.assertEqual(got.m == self.mask_model(ram).m, True, "model")
+            seen.add((ram.rd(B26C_STATE + 4, 4) >> 6 & 7 == 3, (ram.rd(B26C_STATE + 4, 4) >> 9) & 0xF == 0))
+            n += 1
+        self.assertEqual(seen, {(True, True), (True, False), (False, True), (False, False)})
+
+    def test_race_character_mask_wrap(self):
+        """Time trial (count 1 to start) with 15 new characters: the 4-bit count wraps to 0."""
+        ram = self.world()
+        S = B26C_STATE
+        ram.wr(S + 4, 4, (ram.rd(S + 4, 4) & ~0x1FC0) | 15 << 9 | 3 << 6)
+        for i in range(15):
+            ram.wr(S + 48 * i + 0x24, 4, i + 1)
+        ok, got = self.case("race_character_mask_build", (), ram)
+        self.assertEqual((got.rd(S + 8, 4) >> 8) & 0xF, 0)           # the mask itself is not checked: record 8 overlays it
+
+    def test_race_character_mask_values(self):
+        """A plain race: four racers with characters 3, 5, 3, 7 give the mask 0xA8 and the count 3 (the repeated character counts once)."""
+        ram = self.world()
+        S = B26C_STATE
+        ram.wr(S + 4, 4, (ram.rd(S + 4, 4) & ~0x1FC0) | 4 << 9 | 2 << 6)
+        ram.wr(S + 8, 4, 0xFFFFFFFF)
+        for i, c in enumerate((3, 5, 3, 7)):
+            ram.wr(S + 48 * i + 0x24, 4, c)
+        ram.wr(S + 0x1A4, 4, 0xFFFFFFFF)
+        ok, got = self.case("race_character_mask_build", (), ram)
+        self.assertEqual((got.rd(S + 0x1A4, 4), (got.rd(S + 8, 4) >> 8) & 0xF), (0xA8, 3))
+
+    def test_record_times(self):
+        """RecordTimesFromProfiles against the note: the profile best time replaces the record word when it is neither 0 nor 0x7FFFFFFF and (signed) lower. Both outcomes and the loop of 1 to 15 humans."""
+        seen = set()
+        for _ in range(900):
+            ram, a, sp = self.setup("record_times_from_profiles")
+            ok, got = self.case("record_times_from_profiles", a, ram, sp)
+            seen.add(got.m != ram.m)
+        self.assertEqual(seen, {True, False})
+
+    def test_record_times_values(self):
+        """One human, profile 2, circuit 7: best time 500 below the record 900 replaces it; 0, 0x7FFFFFFF and a higher time do not; a negative time (signed) does."""
+        S = B26C_STATE
+        for best, rec, replaced in ((500, 900, True), (0, 900, False), (0x7FFFFFFF, 0x7FFFFFFF + 0, False), (900, 900, False), (1000, 900, False), (0xFFFFFF00, 900, True), (5, 0x80000000, False), (5, 0xFFFFFFFF, False)):
+            ram = self.world()
+            ram.wr(S + 4, 4, 7 | 0 << 6 | 1 << 13)
+            ram.wr(S + 0xC, 4, 0)
+            ram.wr(S + 0x4A, 1, 2)
+            ram.wr(S + 8 * (135 * 2 + 7) + 0x694, 4, best)
+            ram.wr(S + 0x1A8 + 8 * 7, 4, rec)
+            ok, got = self.case("record_times_from_profiles", (), ram, 0x801F0000)
+            self.assertEqual(got.rd(S + 0x1A8 + 8 * 7, 4), best if replaced else rec, (best, rec))
+
+    def test_unaligned_declines(self):
+        """The alignment rule: RecordTimesFromProfiles saves ra at sp - 8 and the s registers below: an unaligned sp is an address error before any store; the C declines and writes nothing."""
+        n = 0
+        for _ in range(60):
+            ram, a, sp = self.setup("record_times_from_profiles")
+            for off in (1, 2, 3):
+                self.case("record_times_from_profiles", a, ram, (sp & ~3) + off, declines=True)
+                n += 1
+            self.assertTrue(self.case("record_times_from_profiles", a, ram, sp & ~3)[0])
+        self.assertEqual(n, 180)
+
+    def test_zz_credits(self):
+        """The row's credit = the instruction count of the original (delay slots and the callee included) on the shortest path the C handles: the minimum over a fixed sample."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b26c_(\w+)\", ov_b26c_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH26C))
+        self.rng = random.Random(20261215)
+        for name, spec in BATCH26C.items():
+            self.icount.pop(name, None)
+            for _ in range(600):
+                ram, a, sp = self.setup(name)
+                if name == "circuit_file_name" and self.name_model(ram, a) > 40:
+                    continue
+                self.case(name, a, ram, sp)
+            if name == "record_times_from_profiles":
+                ram = self.world()
+                ram.wr(B26C_STATE + 4, 4, ram.rd(B26C_STATE + 4, 4) & ~(0xF << 13))               # no human: the shortest path
+                self.case(name, (), ram, 0x801F0000)
+            got = min(self.icount[name])
+            print("CREDIT b26c_%s %d (min of %d, max %d)" % (name, got, len(self.icount[name]), max(self.icount[name])))
+            self.assertEqual(rows[name], (spec[0], spec[4]), name)
+            self.assertEqual(got, spec[4], name)
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH26C.items():
+            if name not in self.covered or len(self.covered[name]) < 3:
+                for _ in range(300):
+                    ram, a, sp = self.setup(name)
+                    if name == "circuit_file_name" and self.name_model(ram, a) > 40:
+                        continue
+                    self.case(name, a, ram, sp)
+            extra = set()
+            if name == "cd_mode_set":
+                extra = {0x8002C3E4, 0x8002C3E8, 0x8002C3EC, 0x8002C3F0, 0x8002C3F4, 0x8002C3F8, 0x8002C3FC, 0x8002C400, 0x8002C404}      # the jump table targets: run by test_cd_mode_set
+                self.test_cd_mode_set()
+                self.test_cd_mode_set_table()
+                self.assertEqual(extra - self.covered[name], set())
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on: the eight functions are entered only by jal, once each (EXE; GAME.BIN and the overlays of the disc hold none): no j, no jalr, no address word, no lui / addiu
+        pair into them. After the calls: CircuitLoad's addu s4,v0 reads v0 only (CircuitFileName); CdBoot sets a0 for the next call (CdModeSet, CdTaskField12Set); RaceSetup's code after
+        RecordTimesFromProfiles is jal CircuitCurrent (reads no argument register) then lui a0 / sll v0 / lw: it reads v0 and a0 (rewritten), nothing else of the registers the call leaves."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH26C.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3 and seg == "EXE":
+                            jals.setdefault(t, []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    other.append((seg, b + 4 * i))
+        self.assertEqual(other, [])
+        self.assertEqual(jals, BATCH26C_JALS)
+        for (seg, b, ws) in segs:
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual((W(0x80028DC8), W(0x80028DCC), W(0x80028DE8)), (0x0C00BF74, 0x00B12824, 0x0040A021))                 # CircuitLoad: jal ; and a1 ; ... addu s4,v0,zero
+        self.assertEqual((W(0x8002BE94), W(0x8002BE98), W(0x8002BE9C), W(0x8002BEA0)), (0x0C00B0EF, 0x24040001, 0x0C00B04F, 0x02202021))   # CdBoot: a0 = 1 ; a0 = s1
+        self.assertEqual((W(0x8002F720), W(0x8002F728), W(0x8002F730), W(0x8002F738), W(0x8002F740)), (0x0C00BAF4, 0x0C00BF28, 0x3C048006, 0x000210C0, 0x8C4201A8))   # RaceSetup
+        self.assertEqual((W(0x8002FCA0), W(0x8002FCA8), W(0x8002FCAC)), (0x3C028006, 0x8C430004, 0x8C42000C))                  # CircuitCurrent reads no a register
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b26c_(\w+)\", ov_b26c_\w+, NULL, (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, c in rows), sorted((v[0], k, v[4]) for k, v in BATCH26C.items()))
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every

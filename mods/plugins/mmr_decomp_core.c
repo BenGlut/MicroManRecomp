@@ -14142,3 +14142,486 @@ int mmr_rect8_to_vram(const MmrGuest* g, uint32_t out, uint32_t page, uint32_t u
     *t2 = h;
     return 1;
 }
+
+/* ---- Batch 26 26a: six GAME.BIN item effect callbacks (RacerSetConfused 0x800AFD98, RacerSetConfused2 0x800AFDB8, SizeEffectEnd 0x800AFD60, ConfusedEffectEnd 0x800AFF10, FloatEffectStart 0x800AFFBC,
+ * RacerEffectUnlink2 0x800ABEC0). None is called by jal or j and none is built by a lui / addiu pair: each address sits only in the callback tables of the effect model sets (words at 0x800BE4CC /
+ * 0x800BE5DC / 0x800BE5E0 / 0x800BE7C8 / 0x800BE7F8 / 0x800BE7FC and the second set 0x800BEA1C .. 0x800BED4C), and is entered by jalr from the effect dispatchers of the EXE: EffectStart (0x80031200,
+ * table +0), the per-frame update of 0x800308B8 (0x80030C78, table +8) and EffectCallSlot4 (0x80031278, table +4), always with a0 = [effect + 12] (the owner racer, possibly 0) and a1 = the effect.
+ * After the jalr the dispatchers read no v register (EffectStart overwrites v1 and reloads v0; the update stores s1 and returns; the end dispatcher returns at once, so its caller sees v0 / v1 as the
+ * callee left them), hence each adapter sets EXACTLY the registers the original writes (v0, and v1 for two of them) and nothing else.
+ * Where the original takes an address error (an unaligned lw / sw / lhu) the C DECLINES (returns 0, nothing written). The others of the group are dropped: they call a guest function
+ * (EffectFadeOut250 / 500 and EffectGrow327 jump to the tween setters, BlastWaveEffectEnd to the pool release, State34FxEnd to two releases and the event sender). ---- */
+
+/* GAME.BIN 0x800AFD98 RacerSetConfused(racer) and 0x800AFDB8 RacerSetConfused2(racer, effect) (the same code): racer 0: nothing (v0 untouched); else word [racer + 800] |= 1, v0 = the new
+ * word. DECLINES a racer that is not 4-aligned (the lw takes the address error before the store). */
+int mmr_racer_set_confused(const MmrGuest* g, uint32_t racer, uint32_t* v0)
+{
+    uint32_t w;
+    if (racer == 0u)
+        return 1;
+    if ((racer & 3u) != 0u)
+        return 0;
+    w = g->read_word(racer + 800u) | 1u;
+    g->write_word(racer + 800u, w);
+    *v0 = w;
+    return 1;
+}
+
+/* GAME.BIN 0x800AFD60 SizeEffectEnd(racer, effect): racer 0: nothing. Else [racer + 684] = 0 when it holds the effect; [racer + 380] = 0; word [racer + 352] = [[0x80065440] + 84]
+ * (the pointer is read after the first store, the word after the second); v0 = that word. DECLINES a racer that is not 4-aligned and a pointer p with p + 84 unaligned (checked before any
+ * store, with the pointer as it will be after the first store). */
+int mmr_size_effect_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    uint32_t held, p, w;
+    int clear;
+    if (racer == 0u)
+        return 1;
+    if ((racer & 3u) != 0u)
+        return 0;
+    held = g->read_word(racer + 684u);
+    clear = (held == effect);
+    p = (clear && racer + 684u == 0x80065440u) ? 0u : g->read_word(0x80065440u);
+    if (((p + 84u) & 3u) != 0u)
+        return 0;
+    if (clear)
+        g->write_word(racer + 684u, 0);
+    g->write_word(racer + 380u, 0);
+    w = g->read_word(p + 84u);
+    g->write_word(racer + 352u, w);
+    *v0 = w;
+    return 1;
+}
+
+/* GAME.BIN 0x800AFF10 ConfusedEffectEnd(racer, effect): racer 0: nothing. Else [racer + 684] = 0 when it holds the effect; word [racer + 800] &= ~1; v0 = the new word, v1 = 0xFFFFFFFE.
+ * DECLINES a racer that is not 4-aligned. */
+int mmr_confused_effect_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t w;
+    if (racer == 0u)
+        return 1;
+    if ((racer & 3u) != 0u)
+        return 0;
+    if (g->read_word(racer + 684u) == effect)
+        g->write_word(racer + 684u, 0);
+    w = g->read_word(racer + 800u) & 0xFFFFFFFEu;
+    g->write_word(racer + 800u, w);
+    *v0 = w;
+    *v1 = 0xFFFFFFFEu;
+    return 1;
+}
+
+/* GAME.BIN 0x800AFFBC FloatEffectStart(racer): racer 0: v0 = 8 (the delay slot), nothing else. Else v1 = [racer + 744] (the model node); [racer + 380] = 8 (locomotion 8); half [v1 + 56] |= 0x10
+ * (read after the store); v0 = the new half, v1 = the node. DECLINES a racer that is not 4-aligned and an odd v1 + 56 (the lhu takes the address error after the first store, so the check is made
+ * on the node as read before it). */
+int mmr_float_effect_start(const MmrGuest* g, uint32_t racer, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t node;
+    uint16_t h;
+    if (racer == 0u) {
+        *v0 = 8u;
+        return 1;
+    }
+    if ((racer & 3u) != 0u)
+        return 0;
+    node = g->read_word(racer + 744u);
+    if (((node + 56u) & 1u) != 0u)
+        return 0;
+    g->write_word(racer + 380u, 8u);
+    h = (uint16_t)(g->read_half(node + 56u) | 0x10u);
+    g->write_half(node + 56u, h);
+    *v0 = h;
+    *v1 = node;
+    return 1;
+}
+
+/* GAME.BIN 0x800ABEC0 RacerEffectUnlink2(racer, effect): same code as RacerEffectUnlink (0x800ABD58): [racer + 684] = 0 when it holds the effect; v0 = the old word. No null test (racer 0 reads
+ * address 684). DECLINES a racer that is not 4-aligned. */
+int mmr_racer_effect_unlink2(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t* v0)
+{
+    uint32_t held;
+    if ((racer & 3u) != 0u)
+        return 0;
+    held = g->read_word(racer + 684u);
+    if (held == effect)
+        g->write_word(racer + 684u, 0);
+    *v0 = held;
+    return 1;
+}
+
+/* ---- Batch 26 26a, second part: five item effect callbacks that call other core functions (the callees run as C, as in batch 5): EffectFadeOut250 0x800AFEBC and EffectFadeOut500 0x800AFFE4
+ * (timer callbacks, ColorTweenStart), EffectGrow327 0x800B040C (TweenStart16), BlastWaveEffectEnd 0x800AD270 (HitAreaEnd), State34FxEnd 0x800ABB0C (ObjectExpire, StateGet, RacerControlStateLow).
+ * Same callers as the six above (callback tables of the effect model sets, jalr from the effect dispatchers; the timer ones through EffectCallSlot16, which rewrites v0 itself). Only v0 is returned: the
+ * registers the callees leave (a0..a3, v1, t) are dead after the dispatchers' jalr (the update / end callers reload a0 / a1 before their next call, EffectCallSlot16 returns v0 = 1).
+ * The original's stack frame is not reproduced, except the three zero bytes ColorTweenStart reads as its `to` colour (written below sp as the original does).
+ * Where the original takes an address error the C DECLINES (returns 0, nothing written; State34FxEnd undoes its two stores when only the entry address of the state slot turns out unaligned): an
+ * effect / racer / sp that is not 4-aligned (the lw / sw / sb-then-sw of the original), an unaligned object. ---- */
+
+/* The two fade-outs: ColorTweenStart(effect + 72, effect + 80, frame + 32 (three zero bytes), duration, curve 0, a 0, b 0), then word [effect + 4] = duration; v0 = duration. */
+static int effect_fade_out(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t duration, uint32_t* v0)
+{
+    uint32_t frame = sp - 48u;
+    if (((effect | sp) & 3u) != 0u)
+        return 0;
+    g->write_byte(frame + 32u, 0);
+    g->write_byte(frame + 33u, 0);
+    g->write_byte(frame + 34u, 0);
+    (void)mmr_color_tween_start(g, effect + 72u, effect + 80u, frame + 32u, duration, 0u, 0u, 0u);
+    g->write_word(effect + 4u, duration);
+    *v0 = duration;
+    return 1;
+}
+
+/* GAME.BIN 0x800AFEBC EffectFadeOut250(effect): fade to black in 250 ms, lifetime 250. */
+int mmr_effect_fade_out250(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    return effect_fade_out(g, effect, sp, 250u, v0);
+}
+
+/* GAME.BIN 0x800AFFE4 EffectFadeOut500(effect): the same with 500 ms. */
+int mmr_effect_fade_out500(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    return effect_fade_out(g, effect, sp, 500u, v0);
+}
+
+/* GAME.BIN 0x800B040C EffectGrow327(effect): half [effect + 268] = 4, word +4 = 327, word +12 = 0, TweenStart16(effect + 216, 409, 0, 327, 0, 0, 0); v0 = its result (ClockNow(1)).
+ * DECLINES an effect or sp that is not 4-aligned (the sw to +4 / the stack stores trap, and the sh before them would already have been done). */
+int mmr_effect_grow327(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    if (((effect | sp) & 3u) != 0u)
+        return 0;
+    g->write_half(effect + 268u, 4u);
+    g->write_word(effect + 4u, 327u);
+    g->write_word(effect + 12u, 0);
+    *v0 = mmr_tween_start16(g, effect + 216u, 409u, 0u, 327u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800AD270 BlastWaveEffectEnd(racer, effect): HitAreaEnd([effect + 260]); v0 = its result. No null test (area 0 would be read at address 0). DECLINES an unaligned effect, sp or area. */
+int mmr_blast_wave_effect_end(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    uint32_t area;
+    if (((effect | sp) & 3u) != 0u)
+        return 0;
+    area = g->read_word(effect + 260u);
+    if ((area & 3u) != 0u)
+        return 0;
+    *v0 = mmr_hit_area_end(g, area);
+    return 1;
+}
+
+/* GAME.BIN 0x800ABB0C State34FxEnd(racer, effect): ObjectExpire([effect + 260]) and ObjectExpire([effect + 264]) for the non-null pointers (the second read after the first store), then
+ * v = StateGet(0x800BE434, half [racer + 822]); v == 34: v = RacerControlStateLow(racer, 6); v0 = v. DECLINES an unaligned effect, sp, racer (stricter than the lhu: the control state code
+ * reads words of the racer), a non-null object that is not 4-aligned (checked before any store, the second pointer as it is after the first store), and a state entry address that is
+ * unaligned (found after the two stores: they are undone). */
+int mmr_state34_fx_end(const MmrGuest* g, uint32_t racer, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    uint32_t o1, o2, old1 = 0u, old2 = 0u, slot, v;
+    if (((racer | effect | sp) & 3u) != 0u)
+        return 0;
+    o1 = g->read_word(effect + 260u);
+    o2 = g->read_word(effect + 264u);
+    if (o1 != 0u && o1 + 4u == effect + 264u)
+        o2 = 0u;
+    if (((o1 | o2) & 3u) != 0u)
+        return 0;
+    if (o1 != 0u) {
+        old1 = g->read_word(o1 + 4u);
+        mmr_object_expire(g, o1);
+    }
+    o2 = g->read_word(effect + 264u);
+    if (o2 != 0u) {
+        old2 = g->read_word(o2 + 4u);
+        mmr_object_expire(g, o2);
+    }
+    slot = g->read_half(racer + 822u);
+    if (((g->read_word(0x800BE438u) + slot * 12u) & 3u) != 0u) {
+        if (o2 != 0u)
+            g->write_word(o2 + 4u, old2);
+        if (o1 != 0u)
+            g->write_word(o1 + 4u, old1);
+        return 0;
+    }
+    v = mmr_state_get(g, 0x800BE434u, slot);
+    if (v == 34u)
+        v = mmr_racer_control_state_low(g, racer, 6u);
+    *v0 = v;
+    return 1;
+}
+
+/* ---- Batch 26 26b: GAME.BIN object, HUD and state callbacks: HudClockIcon 0x8009AD0C, ObjKind17Reset 0x800BA7CC, ObjKind53Draw 0x800BC930, ObjKind64Draw 0x800BD3F4,
+ * ObjKind65Draw 0x800BD51C, State0Update 0x800A4550. Where they are entered: HudClockIcon by jal from HudTimeTrial (0x800B74DC; the caller passes a0 again to the next jal and reads no result),
+ * the two draws and ObjKind65Draw by jalr from ObjectsCallDraw (0x80023E88, slot +0x18 of the object module; the table words are 0x800C021C / 0x800C03D4 / 0x800C03FC; after the jalr it
+ * reloads v0 / s0 and its caller RaceDraw sets a0 and calls on), ObjKind17Reset by jalr from ObjectsCallReset (0x80024368, slot +0x20, word 0x800BFC74; RacerPlaceOnTrack reads no
+ * v register after it), State0Update by jalr from StateMachineTick (0x80052D04, word 0x800BE0A0; it reloads a0 and v0 after the call). So only v0 is returned and the registers the callees leave
+ * are dead. The original's own register saves are not reproduced (dead frame); the words it keeps live (the colour bytes the draws build for SpriteDraw3D, the zero `ot` word of SpriteDraw2D)
+ * are written where it writes them. Each DECLINES (returns 0, every store undone, GTE words as they were) where the original takes an address error (an unaligned sp for the register save,
+ * an unaligned object for a lw / sw, an odd half address) and where its callee does (PGXP on, an add / sub overflow, FixMul 6021 in SpriteDraw3D; SpriteDraw2D's declines). ---- */
+
+/* GAME.BIN 0x8009AD0C HudClockIcon(y): the clock icon of the time trial HUD: x = ((s16 0x800C1162 * s16 0x80079258) >> 12) (the HUD scale) + 488; SpriteDraw2D of the sheet sprite
+ * [0x800BDE60] + 5320 at (x, y) with the colour 0x800BDD88, then again at (x + 1, y + 1) with 0x800BDD8C (the one pixel shadow). v0 = y. `sp` is the caller's. Declines like SpriteDraw2D (the stores
+ * are put back) and an unaligned sp. */
+int mmr_hud_clock_icon(const MmrGuest* g, uint32_t sp, uint32_t y, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t hsp = sp - 40u, desc, x;
+    if ((sp & 3u) != 0u)
+        return 0;
+    lg = b15_logging_guest(g);
+    x = sra12(mul_lo(sext16(g->read_half(0x800C1162u)), sext16(g->read_half(0x80079258u))));
+    desc = g->read_word(MMR_HUD_SHEETS) + 5320u;
+    if (!hud_sprite(lg, hsp, desc, x + 488u, y, 0x800BDD88u) || !hud_sprite(lg, hsp, desc, x + 489u, y + 1u, 0x800BDD8Cu)) {
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = y;
+    return 1;
+}
+
+/* GAME.BIN 0x800BA7CC ObjKind17Reset(obj): next time word +80 = ClockNow(1) + the s16 +8 of the record [obj + 84]; v0 = that sum. DECLINES an unaligned sp or obj (the register save, the lw of the
+ * record pointer, the sw of the time) and an odd record + 8 (the lh); ClockNow(1) cannot decline. */
+int mmr_obj_kind17_reset(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    uint32_t rec, now, sum;
+    if (((sp | obj) & 3u) != 0u)
+        return 0;
+    rec = g->read_word(obj + 84u);
+    if (((rec + 8u) & 1u) != 0u || !mmr_clock_now(g, 1u, &now))
+        return 0;
+    sum = now + sext16(g->read_half(rec + 8u));
+    g->write_word(obj + 80u, sum);
+    *v0 = sum;
+    return 1;
+}
+
+/* GAME.BIN 0x800BC930 ObjKind53Draw(obj): word [obj + 136] >= 0: nothing is drawn, v0 = that word. Else SpriteDraw3D(obj + 108, colour, layer -4, no matrix) with the colour (bytes [obj + 144] /
+ * +145 / +146, mode 130) built in the frame (sp - 32 + 16); v0 = SpriteDraw3D's (130, the value the original holds, when it built nothing). One GTE mark taken here (the batch 21a pattern).
+ * DECLINES an unaligned sp or obj (the register save, the lw) and where SpriteDraw3D does: every store undone and the GTE words as they were. */
+int mmr_obj_kind53_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t f = sp - 32u, w, b, v = 0u, r;
+    if (((sp | obj) & 3u) != 0u)
+        return 0;
+    w = g->read_word(obj + 136u);
+    if ((int32_t)w >= 0) {
+        *v0 = w;
+        return 1;
+    }
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    lg->write_byte(f + 16u, (uint8_t)g->read_byte(obj + 144u));
+    lg->write_byte(f + 17u, (uint8_t)g->read_byte(obj + 145u));
+    b = g->read_byte(obj + 146u);                       /* read before the store of the mode byte, as the original does */
+    lg->write_byte(f + 19u, 130u);
+    lg->write_byte(f + 18u, (uint8_t)b);
+    r = (uint32_t)mmr_sprite_draw3d(&ng, f, obj + 108u, f + 16u, 0xFFFFFFFCu, 0u, &v);
+    if (r == 0u) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = r == 2u ? 130u : v;
+    return 1;
+}
+
+/* GAME.BIN 0x800BD3F4 ObjKind64Draw(obj): two SpriteDraw3D calls, the sprites at obj + 108 and obj + 136 with the colours at obj + 164 and obj + 168 (read in place), layer -6, no matrix.
+ * v0 = 0 (the loop's last slti). One GTE mark shared by both; DECLINES an unaligned sp or obj and where either SpriteDraw3D does (every store undone, the GTE words as they were). */
+int mmr_obj_kind64_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t i, v = 0u;
+    if (((sp | obj) & 3u) != 0u)
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    for (i = 0u; i < 2u; ++i) {
+        if (mmr_sprite_draw3d(&ng, sp - 40u, obj + 108u + 28u * i, obj + 164u + 4u * i, 0xFFFFFFFAu, 0u, &v) == 0) {
+            gte_undo(g);
+            b13_undo(g);
+            return 0;
+        }
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* GAME.BIN 0x800BD51C ObjKind65Draw(obj): `jr ra ; nop`: nothing is read or written, every register stays as the caller had it. Returns 1 (done). */
+int mmr_obj_kind65_draw(const MmrGuest* g)
+{
+    (void)g;
+    return 1;
+}
+
+/* GAME.BIN 0x800A4550 State0Update(): ScreenCoverSet(0x80068B0C), the constant colour; v0 = its result (0x800C0000). DECLINES an unaligned sp (the register save at sp - 8). */
+int mmr_state0_update(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    if ((sp & 3u) != 0u)
+        return 0;
+    *v0 = mmr_screen_cover_set(g, 0x80068B0Cu);
+    return 1;
+}
+
+/* ---- Batch 26 26c: EXE loading and race-setup helpers: CdModeSet 0x8002C3BC, FileLoadStateInit 0x8002FF0C, CircuitFileName 0x8002FDD0, CdTaskField12Set 0x8002C13C, DescriptorFlagClear 0x8002E970,
+ * SectorHookStub 0x8002E978, RaceCharacterMaskBuild 0x8002F0A8, RecordTimesFromProfiles 0x8002EBD0. Each is called only by jal, once (0x8002BE94, 0x8002B624, 0x80028DC8, 0x8002BE9C, 0x80028E1C,
+ * 0x8002B848, 0x8002F64C, 0x8002F720); no j, no jalr, no address word, no lui / addiu pair. The liveness scan (w26/26c/live26c.txt) reads only v0 after CircuitFileName; the a1..a3 it lists are not
+ * written by the function that follows them. Where a register is cheap to give exactly, the C returns every register the original writes (the others keep the caller's value); RecordTimesFromProfiles
+ * returns v0 only (its callee CircuitCurrent reads no argument register and the code after the call rewrites a0). RecordTimesFromProfiles saves ra / s0..s3 at sp - 24 .. sp - 4: it DECLINES an
+ * unaligned sp (address error of the first sw). CircuitFileName DECLINES an index outside the 41 rows after the remap; CdModeSet DECLINES a jump table entry that is none of the three the EXE holds. ---- */
+
+/* EXE 0x8002C3BC CdModeSet(n): the CD mode byte word 0x8006568C for Setmode. n >= 6: nothing happens (v0 = 0x80060000, the lui of the delay slot, v1 untouched). Else the jump table 0x8006363C[n]:
+ * 0x8002C3E4 stores 104 (v0 = 104, v1 = 0x80060000), 0x8002C3F4 stores 232 (v0 = 232, v1 = 0x80060000), 0x8002C400 stores nothing (v0 = the entry, v1 = the table address of the entry). Any other
+ * entry is a jump the C does not model: declined (the table is in the EXE data, so this never happens on the disc). */
+int mmr_cd_mode_set(const MmrGuest* g, uint32_t n, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t slot, t;
+    if (n >= 6u) {
+        *v0 = 0x80060000u;
+        return 1;
+    }
+    slot = 0x8006363Cu + 4u * n;
+    t = g->read_word(slot);
+    if (t == 0x8002C3E4u || t == 0x8002C3F4u) {
+        *v0 = t == 0x8002C3E4u ? 104u : 232u;
+        g->write_word(0x8006568Cu, *v0);
+        *v1 = 0x80060000u;
+        return 1;
+    }
+    if (t != 0x8002C400u)
+        return 0;
+    *v0 = t;
+    *v1 = slot;
+    return 1;
+}
+
+/* EXE 0x8002FF0C FileLoadStateInit(dest): the file load state words: 0x800765F8 = 0, 0x800765FC = dest, bytes 0x80068084 / 0x80068085 = 1, half 0x80076600 = 0, byte 0x80076602 = 0,
+ * words 0x800765F4 / 0x800765F0 = 0. v0 = 0x80070000, v1 = 1 (the last lui and the constant). Never declines (fixed aligned addresses). */
+void mmr_file_load_state_init(const MmrGuest* g, uint32_t dest, uint32_t* v0, uint32_t* v1)
+{
+    g->write_word(0x800765F8u, 0u);
+    g->write_word(0x800765FCu, dest);
+    g->write_byte(0x80068084u, 1u);
+    g->write_byte(0x80068085u, 1u);
+    g->write_half(0x80076600u, 0u);
+    g->write_byte(0x80076602u, 0u);
+    g->write_word(0x800765F4u, 0u);
+    g->write_word(0x800765F0u, 0u);
+    *v0 = 0x80070000u;
+    *v1 = 1u;
+}
+
+/* EXE 0x8002FDD0 CircuitFileName(index, variant): word +4 of the 12-byte row `index` of the circuit table 0x8006581C (41 rows). variant (a1 & 0xFF) zero: index >= 41 (unsigned) gives row 12.
+ * variant non zero: index >= 41 gives row 12; else with the mode (bits 6-8 of the state word 0x80065A10) below 4 the row is the word 0x80067FB8[index] (the same remap as CircuitCurrent),
+ * otherwise `index`. DECLINES a remapped row above 40 (the original would read whatever follows the table; the real remap holds 0..40). *v0 = the word. */
+int mmr_circuit_file_name(const MmrGuest* g, uint32_t index, uint32_t variant, uint32_t* v0)
+{
+    uint32_t row = index;
+    if ((variant & 0xFFu) == 0u) {
+        if (row >= 41u)
+            row = 12u;
+    } else if (row >= 41u) {
+        row = 12u;
+    } else if (((g->read_word(MMR_STATE_BASE + 4u) >> 6) & 7u) < 4u) {
+        row = g->read_word(MMR_FEATURE_CAP_TABLE + 4u * row);
+    }
+    if (row > 40u)
+        return 0;
+    *v0 = g->read_word(0x8006581Cu + 12u * row + 4u);
+    return 1;
+}
+
+/* EXE 0x8002C13C CdTaskField12Set(v): the CD task field +12, word 0x8006566C = v. v0 = 0x80060000 (the lui). */
+void mmr_cd_task_field12_set(const MmrGuest* g, uint32_t v, uint32_t* v0)
+{
+    g->write_word(0x8006566Cu, v);
+    *v0 = 0x80060000u;
+}
+
+/* EXE 0x8002E970 DescriptorFlagClear(desc): byte +12 of the file descriptor = 0. No register written. */
+void mmr_descriptor_flag_clear(const MmrGuest* g, uint32_t desc)
+{
+    g->write_byte(desc + 12u, 0u);
+}
+
+/* EXE 0x8002E978 SectorHookStub(): `jr ra ; addiu v0,zero,1`: v0 = 1, nothing read or written. */
+uint32_t mmr_sector_hook_stub(void)
+{
+    return 1u;
+}
+
+/* EXE 0x8002F0A8 RaceCharacterMaskBuild(): state block S = 0x80065A0C. Mode (word +4 bits 6-8) 3: word +0x1A4 (the character mask) = 1 and word +8 gets bits 8-11 = 1; other modes: the mask = 0
+ * and bits 8-11 of word +8 cleared. Then for each of the (word +4 bits 9-12) racer records (48 bytes from S, the character is the word +0x24): the bit 1 << (character & 31); when it is not in the
+ * mask yet it is added and the count (bits 8-11 of word +8) goes up by one (4 bits, wraps). The records are read in place, as the original does (record 8 covers the mask word itself).
+ * `r` holds the nine registers v0 v1 a0 a1 a2 a3 t0 t1 t2 on entry (the caller's values); the C overwrites those the original writes: always v0, v1, a0 (= S), a1; with at least one record
+ * also a2 (= S), a3 (= S + 48 * count), t0 (= count), t1 (0xFFFFF0FF), t2 (1). Never declines. */
+void mmr_race_character_mask_build(const MmrGuest* g, uint32_t r[9])
+{
+    const uint32_t S = MMR_STATE_BASE;
+    uint32_t w8, count, i, rec, bit, mask, v0 = 0u, v1 = S, a0 = S, a1 = 0u;
+    w8 = g->read_word(S + 8u);
+    if (((g->read_word(S + 4u) >> 6) & 7u) == 3u) {
+        g->write_word(S + 0x1A4u, 1u);
+        w8 = (w8 & 0xFFFFF0FFu) | 0x100u;
+    } else {
+        g->write_word(S + 0x1A4u, 0u);
+        w8 &= 0xFFFFF0FFu;
+    }
+    g->write_word(S + 8u, w8);
+    count = (g->read_word(S + 4u) >> 9) & 0xFu;
+    r[0] = 0u;
+    r[1] = S;
+    r[2] = S;
+    r[3] = 0u;
+    if (count == 0u)
+        return;
+    for (i = 0u, rec = S; i < count; ++i, rec += 48u) {
+        bit = 1u << (g->read_word(rec + 0x24u) & 31u);
+        mask = g->read_word(S + 0x1A4u);
+        v0 = mask & bit;
+        v1 = mask | bit;
+        a0 = bit;
+        if (v0 == 0u) {
+            v0 = g->read_word(S + 8u);
+            g->write_word(S + 0x1A4u, v1);
+            v1 = (v0 & 0xFFFFF0FFu) | ((((v0 >> 8) & 0xFu) + 1u) & 0xFu) << 8;
+            g->write_word(S + 8u, v1);
+        }
+        a1 = i + 1u;
+    }
+    r[0] = 0u;                                  /* the loop ends on slt a1 < count, false */
+    r[1] = v1;
+    r[2] = a0;
+    r[3] = a1;
+    r[4] = S;
+    r[5] = rec;
+    r[6] = count;
+    r[7] = 0xFFFFF0FFu;
+    r[8] = 1u;
+}
+
+/* EXE 0x8002EBD0 RecordTimesFromProfiles(): for each human (S = 0x80065A0C, word +4 bits 13-16, counter s16, the count re-read every pass) the profile byte (signed) +0x4A of the 48-byte
+ * record i; its best time is the word S + 8 * (135 * profile + circuit) + 0x694 (circuit = word +4 bits 0-5, raw); when that time is neither 0 nor 0x7FFFFFFF and (signed) below the record word
+ * S + 0x1A8 + 8 * CircuitCurrent() it replaces that word. CircuitCurrent runs as C (mmr_circuit_current). v0 = 0 (the loop's last slt, or the count test). DECLINES an unaligned sp (the saves of
+ * ra / s0..s3 at sp - 8 .. sp - 24). */
+int mmr_record_times_from_profiles(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    const uint32_t S = MMR_STATE_BASE;
+    uint32_t i = 0u, best, rec;
+    if ((sp & 3u) != 0u)
+        return 0;
+    if (((g->read_word(S + 4u) >> 13) & 0xFu) != 0u) {
+        do {
+            uint32_t p = sext8(g->read_byte(S + 48u * sext16(i) + 0x4Au)), c = g->read_word(S + 4u) & 0x3Fu;
+            best = g->read_word(S + 8u * (135u * p + c) + 0x694u);
+            rec = g->read_word(S + 8u * mmr_circuit_current(g) + 0x1A8u);
+            if ((int32_t)best < (int32_t)rec && best != 0u && best != 0x7FFFFFFFu)
+                g->write_word(S + 8u * mmr_circuit_current(g) + 0x1A8u, best);
+            ++i;
+        } while ((int32_t)sext16(i) < (int32_t)((g->read_word(S + 4u) >> 13) & 0xFu));
+    }
+    *v0 = 0u;
+    return 1;
+}

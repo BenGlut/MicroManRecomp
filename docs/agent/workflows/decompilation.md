@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 472. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 497. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 344 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 369 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -290,6 +290,9 @@ memory-only functions.
 | 0x8006248C ... 0x80062AE4 (7 functions) | `MenuSetStyle`, `MenuSetParent`, `MenuSetVertical`, `MenuSetWrap`, `MenuSetScreenCallbacks`, `MenuSetInputMasks`, `MenuSetItemLink`: menu screen setters (**decline** an unaligned screen or stack word) | C; `DecompBatch25a` |
 | 0x800612C0 / 0x80061410 / 0x80060F10 / 0x800610EC / 0x80060B40 | `MenuAddBack`, `MenuAddLink`, `MenuAddButton`, `MenuAddToggle`, `MenuAddChoice`: menu item builders; no caller reads a register after them (**decline** an unaligned screen or stack word) | C; `DecompBatch25b` |
 | 0x8002E8D4 / 0x8002E948 / 0x8001AC04 / 0x80048A54 | `PadMultitapFlagGet`, `PadPortInUse`, `GteSetScreenOffset` (**declines** under PGXP), `Rect8ToVram` (**declines** out = 0, where the original runs `break`, and an odd out) | C; `DecompBatch25c` |
+| 0x800ABB0C ... 0x800B040C (GAME.BIN, 11 functions) | `RacerSetConfused`, `RacerSetConfused2`, `SizeEffectEnd`, `ConfusedEffectEnd`, `FloatEffectStart`, `RacerEffectUnlink2`, `EffectFadeOut250/500`, `EffectGrow327`, `BlastWaveEffectEnd`, `State34FxEnd`: item effect callbacks, the last five calling C callees (**decline** unaligned data and where their callees do) | C; `DecompBatch26a` |
+| 0x8009AD0C / 0x800BA7CC / 0x800BC930 / 0x800BD3F4 / 0x800BD51C / 0x800A4550 (GAME.BIN) | `HudClockIcon`, `ObjKind17Reset`, `ObjKind53Draw`, `ObjKind64Draw`, `ObjKind65Draw`, `State0Update` (the state 0 draw handler) (**decline** unaligned data and where `SpriteDraw2D`, `SpriteDraw3D` decline, PGXP included) | C; `DecompBatch26b` |
+| 0x8002C3BC / 0x8002FF0C / 0x8002FDD0 / 0x8002C13C / 0x8002E970 / 0x8002E978 / 0x8002F0A8 / 0x8002EBD0 | `CdModeSet` (**declines** an unknown jump-table case), `FileLoadStateInit`, `CircuitFileName` (**declines** a remapped row above 40), `CdTaskField12Set`, `DescriptorFlagClear`, `SectorHookStub`, `RaceCharacterMaskBuild`, `RecordTimesFromProfiles` (**declines** an unaligned sp) | C; `DecompBatch26c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -718,3 +721,13 @@ every site decides which registers each adapter writes (none for the item builde
 `DecompBatch25c` (24 tests, 565 in the file); 144 spot mutations, 139 caught, 5 equivalent. In game (demo race and 16:9 race,
 2026-12-13): 472 armed, 12 of the 16 took real calls (the main menu is now built by the C: `MenuAddButton` 78, `MenuAddToggle` 58,
 `MenuSetScreenCallbacks` 46; `GteSetScreenOffset` 2 597), none declined.
+
+Batch 26 (25 functions in three small groups: 26a eleven GAME.BIN item effect callbacks, 26b the HUD clock icon, four object callbacks
+and the state 0 draw, 26c eight EXE loading and race-setup helpers): the plugin registers 497 overrides (the official pin arms the
+first 128; the newest 369 rows run as original code there). Five 26a functions were first dropped because they call game functions,
+then done: each callee already had a C version (`ColorTweenStart`, `TweenStart16`, `HitAreaEnd`, `ObjectExpire`, `StateGet`,
+`RacerControlStateLow`), and the C calls it directly as in batch 5; the worker brief now says so. Left out: `PauseMenuTitle` (its text
+callees have no C) and `AttackLevelCap3`, which is not a function but a jump-table case of `RacerChargeLevelCap`. `State0Update` is
+the state 0 draw handler, not an update. Test classes `DecompBatch26a`, `DecompBatch26b`, `DecompBatch26c` (50 tests, 615 in the
+file); 179 spot mutations, 171 caught, 8 equivalent. In game (demo race and 16:9 race, 2026-12-13): 497 armed, 7 of the 25 took real
+calls (the loading helpers and the state 0 draw), none declined; no item effect fired in the demo race.
