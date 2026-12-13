@@ -881,10 +881,10 @@ pc = 0x80042FBC
 name = "PlayerCircuitOpen"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(player, circuit 33-36): circuits 8(c-33)..+3 won in the player's profile, current mode"
+note = "(player, circuit 33-36): circuits 8(c-33)..+3 won in the player's profile, current mode; both arguments s16; 1 if FeatureOn(1), else 1 only when the four circuits 8*(circuit-33)+0..3 have bit 0 in ProgressAnyCharacter; calls those in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, its frame over the cells it reads and where FeatureOn does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800434F0
@@ -1477,30 +1477,30 @@ pc = 0x80027190
 name = "NodeSetShadeCallback"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node) tree-walk callback: +0x6D = [0x8006503C], returns 1"
+note = "(node) tree-walk callback: +0x6D = [0x8006503C], returns 1; NodeTreeWalk callback, reads only v0 & 0xFF; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800271A8
 name = "NodeSetBiasCallback"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(node) tree-walk callback: +0x6C = [0x80065038], returns 1"
+note = "(node) tree-walk callback: +0x6C = [0x80065038], returns 1; NodeTreeWalk callback, reads only v0 & 0xFF; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800271C0
 name = "NodeSetMeshFlagsCallback"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(node) tree-walk callback: mesh flags (+0x6E bits 0-5) = [0x8006503A], returns 1"
+note = "(node) tree-walk callback: mesh flags (+0x6E bits 0-5) = [0x8006503A], returns 1; NodeTreeWalk callback, reads only v0 & 0xFF; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned node, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002710C
@@ -2156,10 +2156,10 @@ pc = 0x80044824
 name = "Record16Clear"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32}"
+note = "(r) zeroes a 16-byte record {u8, u8, u16, u16, u32, u32}; bytes +6 and +7 are padding, untouched; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned record, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80094768
@@ -6866,10 +6866,10 @@ pc = 0x80032580
 name = "EmitterKind6Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 6 preset (table 0x800680B8[kind], called by EmitterStart): interval=10; flags count word clears 0xFFF"
+note = "emitter kind 6 preset (table 0x800680B8[kind], called by EmitterStart): interval=10; flags count word clears 0xFFF; interval 10, count word = (w & 0xFFFFF000) | 0x204 (stored twice, so not a table row); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned record, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800321F0
@@ -7016,10 +7016,10 @@ pc = 0x80032430
 name = "EmitterKind23Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "emitter kind 23 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=81; flags count word clears 0xFF"
+note = "emitter kind 23 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=81; flags count word clears 0xFF; one more row of the 19c table (mmr_emitter_preset); count word = (w & 0xFFFFFF00) | 6, no flag word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned record, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80032628
@@ -7056,10 +7056,10 @@ pc = 0x800406E8
 name = "ParticleFadeEndUpdate"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "update hook of types 0 and 11: life := 0 when the colour fade (+0xB4 tween) has finished"
+note = "update hook of types 0 and 11: life := 0 when the colour fade (+0xB4 tween) has finished; [corrected 2026-12-13] tests the word +0xB8 (the colour tween duration), not the +0xB4 tween; zeroes the life +4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned particle, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004112C
@@ -7516,10 +7516,10 @@ pc = 0x800245F4
 name = "SheetsSet"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "chunk 10 handler (table 0x800650AC index 10): sets list head 0x80064FA8 and links the records by their length words"
+note = "chunk 10 handler (table 0x800650AC index 10): sets list head 0x80064FA8 and links the records by their length words; each record's link becomes absolute, the last link is zeroed and v0 is its old absolute value; a count <= 0 touches only the first record; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a count above 4096 and an unaligned record, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800243BC
@@ -12296,10 +12296,10 @@ pc = 0x80023FA0
 name = "ObjectRecordsSet"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "handler of chunk 1 (circuit objects): 0x80064F64 = records pointer, 0x80064F68 = count, stamps ClockNow in 0x80064DD4, calls MessageChannelsInit; returns the chunk end (+8 of the chunk header); the records are walked by the object create hook (items-triggers.md 417)"
+note = "handler of chunk 1 (circuit objects): 0x80064F64 = records pointer, 0x80064F68 = count, stamps ClockNow in 0x80064DD4, calls MessageChannelsInit; returns the chunk end (+8 of the chunk header); the records are walked by the object create hook (items-triggers.md 417); v0 = chunk + word[chunk+8]; calls the C ClockNow and MessageChannelsInit; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data, a chunk word inside its own frame and where MessageChannelsInit does, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800290A8
@@ -13116,20 +13116,20 @@ pc = 0x80031290
 name = "EffectObjectEnd"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(effect object) ObjectEnd(obj) then clears bit 24 of the object flags +4; only caller EffectStart (life 0 at start)"
+note = "(effect object) ObjectEnd(obj) then clears bit 24 of the object flags +4; only caller EffectStart (life 0 at start); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp or object, a null object and obj+4 inside its frame, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80031330
 name = "EffectWalkMatch"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(object) walk callback of EffectsEnd and RacerEffectFind: for objects of type 3 whose id (byte +0xF8) equals 0x8007660C (255 = any) and whose owner (+0x2C) equals 0x80076608 (0 = any): mode word 0x80076614 = 0 stores the object in 0x80076604 (find), 1 ends it"
+note = "(object) walk callback of EffectsEnd and RacerEffectFind: for objects of type 3 whose id (byte +0xF8) equals 0x8007660C (255 = any) and whose owner (+0x2C) equals 0x80076608 (0 = any): mode word 0x80076614 = 0 stores the object in 0x80076604 (find), 1 ends it; [corrected 2026-12-13] mode 0 stores the record (object+32), not the object; owner at object+0x2C, id byte at object+0x118; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp or node and a node range touching its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002FF54
@@ -13326,10 +13326,10 @@ pc = 0x8003AE70
 name = "BackdropSpriteWrap"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) menu backdrop sprite i (60-byte record at 0x80078900 + 60 i, x +0, y +4 in 16.16): when x < -0x10000 it is moved to width << 12 + 0x10000 and when beyond that to -0x10000 (same for y with the height), width / height = 0x80079258 / 0x8007925A; caller MenuBackdropDraw"
+note = "(i) menu backdrop sprite i (60-byte record at 0x80078900 + 60 i, x +0, y +4 in 16.16): when x < -0x10000 it is moved to width << 12 + 0x10000 and when beyond that to -0x10000 (same for y with the height), width / height = 0x80079258 / 0x8007925A; caller MenuBackdropDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003AF54
@@ -13346,10 +13346,10 @@ pc = 0x8003B72C
 name = "BackdropSpriteDrift"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) adds the second velocity (+0x18, +0x1C) to the position and reduces its magnitude by 819 per call towards 0; caller MenuBackdropDraw"
+note = "(i) adds the second velocity (+0x18, +0x1C) to the position and reduces its magnitude by 819 per call towards 0; caller MenuBackdropDraw; a velocity under 819 in magnitude overshoots 0, no clamp; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B650
@@ -13876,10 +13876,10 @@ pc = 0x80040B50
 name = "ParticleType25Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 25 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): adds 368 to the vertical speed (velocity current +0x66) every frame"
+note = "update hook of particle type 25 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): adds 368 to the vertical speed (velocity current +0x66) every frame; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an odd particle, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040B64
@@ -13896,10 +13896,10 @@ pc = 0x80040CBC
 name = "ParticleType9Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 9 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): lowers the vertical speed (+0x66) by 163 every frame"
+note = "update hook of particle type 9 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): lowers the vertical speed (+0x66) by 163 every frame; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an odd particle, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040CD0
@@ -13966,10 +13966,10 @@ pc = 0x80040F90
 name = "ParticleType20Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 20 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): angle y (+0x9E) turns by 5 per frame, in the sign of its value, wrapped to 12 bits"
+note = "update hook of particle type 20 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): angle y (+0x9E) turns by 5 per frame, in the sign of its value, wrapped to 12 bits; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an odd particle, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040FB0
@@ -14466,10 +14466,10 @@ pc = 0x800AD17C
 name = "DiscFlashEffect6Start"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 6 start: size tween 40 -> +226 over the life, colour tween to black over the life, ring of 12 slices of 341 (+254 / +252) for EffectDiscDraw; no attach site known"
+note = "effect 6 start: size tween 40 -> +226 over the life, colour tween to black over the life, ring of 12 slices of 341 (+254 / +252) for EffectDiscDraw; no attach site known; calls the C TweenStart16, ColorTweenStart and ColorTweenSet; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data and an effect record touching its frame, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AD270
@@ -14506,10 +14506,10 @@ pc = 0x800AD518
 name = "Effect64Start"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 64 start: swing tween +200 40 -> -2457 in 400 ms, tween +216 57 -> 81, +232 40 -> 327, +152 61 -> 655 (all 400 ms), colours (16,32,53) and a black -> (47,0,0) fade over 1000 ms"
+note = "effect 64 start: swing tween +200 40 -> -2457 in 400 ms, tween +216 57 -> 81, +232 40 -> 327, +152 61 -> 655 (all 400 ms), colours (16,32,53) and a black -> (47,0,0) fade over 1000 ms; calls the C TweenStart16, ColorTweenStart and ColorTweenSet; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data and an effect record touching its frame, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AD628
@@ -15316,10 +15316,10 @@ pc = 0x800BAE48
 name = "RaceObjType1Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "create of waypoint id 1 (stun area), hook table word 0x800C0478: MessagePost((obj + 96) << 16 | 19); RaceObjType1Draw acts on message 19 / 20"
+note = "create of waypoint id 1 (stun area), hook table word 0x800C0478: MessagePost((obj + 96) << 16 | 19); RaceObjType1Draw acts on message 19 / 20; [corrected 2026-12-13] a table word at 0x800C0478 in a 10-word hook block, not the create slot (ObjectsCreateFromRecords calls +0x14); returns MessagePost's v0, called in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data, its frame over [obj+96] and where MessagePost does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A2D7C
@@ -15476,10 +15476,10 @@ pc = 0x80024630
 name = "SheetsReset"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() zeroes the ground-sheet list head 0x80064FA8, 0x80064FAC and the visible-sheet list 0x80074FE4 with its count 0x80074FE8; caller CircuitUnload 0x80028F30"
+note = "() zeroes the ground-sheet list head 0x80064FA8, 0x80064FAC and the visible-sheet list 0x80074FE4 with its count 0x80074FE8; caller CircuitUnload 0x80028F30; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002986C
@@ -15776,10 +15776,10 @@ pc = 0x8003B1CC
 name = "BackdropKindDamp"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(i) position += velocity, timer +0x28 down (at 0 reload 500 and state +0x30 := next +0x34), velocity components +8 / +0xC move 81 per frame toward 0 (0x8003B1E4-0x8003B294); caller MenuBackdropDraw 0x8003BB20"
+note = "(i) position += velocity, timer +0x28 down (at 0 reload 500 and state +0x30 := next +0x34), velocity components +8 / +0xC move 81 per frame toward 0 (0x8003B1E4-0x8003B294); caller MenuBackdropDraw 0x8003BB20; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B390
@@ -16976,10 +16976,10 @@ pc = 0x8003B490
 name = "BackdropKindBounce"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(i) menu backdrop sprite kind: counter +42 cycles 0-3, heading +32 = Atan2(velocity), position += velocity, velocity +8 / +12 pulled toward the home point +16 / +20 by 819 per call with a cap of +-10240; caller MenuBackdropDraw 0x8003BB34"
+note = "(i) menu backdrop sprite kind: counter +42 cycles 0-3, heading +32 = Atan2(velocity), position += velocity, velocity +8 / +12 pulled toward the home point +16 / +20 by 819 per call with a cap of +-10240; caller MenuBackdropDraw 0x8003BB34; pull cap -10239 / 10240; the home point is compared with the new position; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, a record touching its frame and where Atan2 does, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003C8FC
@@ -17626,10 +17626,10 @@ pc = 0x80047A18
 name = "OverlaySwitchAllowed"
 segment = "EXE"
 subsystem = "state"
-level = "described"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(state) 0 when no request is pending (byte 0x80068A5A is 0); else 1 when bit (shift word of the overlay row 0x800689B8) of the group byte +3 of the state row 0x800688F8 is set, else 0 when the group byte of the current state (0x80053388 result) shares a bit with it, else 1; caller State56Update 0x800A4644 with state 3; the meaning of the group bits is unproven"
+note = "(state) 0 when no request is pending (byte 0x80068A5A is 0); else 1 when bit (shift word of the overlay row 0x800689B8) of the group byte +3 of the state row 0x800688F8 is set, else 0 when the group byte of the current state (0x80053388 result) shares a bit with it, else 1; caller State56Update 0x800A4644 with state 3; the meaning of the group bits is unproven; read only; 0 when byte 0x80068A5A is 0; calls the C StatePending; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp and its frame over a cell it reads, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80048940

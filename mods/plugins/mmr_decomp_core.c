@@ -11503,7 +11503,8 @@ static const MmrEmitterPreset k_emitter_presets[] = {
     {10u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 150, 0, 0, -286, 81, 81, 40, 0u, 0x3u, 0u},
     {11u, EP_INTERVAL | EP_VZ | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, -614, 286, 286, 40, 0x8000000u, 0x3u, 0x20u},
     {12u, EP_VZ | EP_SZ | EP_VX | EP_VY | EP_SX | EP_SY, 0, 0, 0, 0, 409, 0, 0, 122, 0u, 0x1u, 0u},
-    {17u, EP_MOVE | EP_INTERVAL | EP_VZ, 40, 10, 0, 0, -122, 0, 0, 0, 0x100000u, 0x3u, 0u}    /* batch 23 23c: EmitterKind17Preset, EXE 0x80032334 */
+    {17u, EP_MOVE | EP_INTERVAL | EP_VZ, 40, 10, 0, 0, -122, 0, 0, 0, 0x100000u, 0x3u, 0u},   /* batch 23 23c: EmitterKind17Preset, EXE 0x80032334 */
+    {23u, EP_INTERVAL | EP_SX | EP_SY | EP_SZ, 0, 50, 0, 0, 0, 81, 81, 81, 0u, 0x6u, 0u}       /* batch 27 27b: EmitterKind23Preset, EXE 0x80032430 (no flag word: v0 = the count word, v1 = 0xFFFFFF0F) */
 };
 
 /* EXE 0x80031F6C .. 0x8003276C EmitterKind<n>Preset(rec), n in 0 1 2 3 4 7 9 10 11 12: the stores of the table row, then the flag word |= flags
@@ -14624,4 +14625,577 @@ int mmr_record_times_from_profiles(const MmrGuest* g, uint32_t sp, uint32_t* v0)
     }
     *v0 = 0u;
     return 1;
+}
+
+/* ---- Batch 27 27a: EXE node callbacks, sheet list helpers, object records chunk and two effect helpers: NodeSetShadeCallback 0x80027190, NodeSetBiasCallback 0x800271A8,
+ * NodeSetMeshFlagsCallback 0x800271C0, SheetsReset 0x80024630, SheetsSet 0x800245F4, ObjectRecordsSet 0x80023FA0, EffectObjectEnd 0x80031290, EffectWalkMatch 0x80031330. Where they are entered: the
+ * three node callbacks are passed (lui / addiu) to NodeTreeWalk 0x8004A71C by ModelSetShade / ModelSetDepthBias / ModelSetMeshFlags (0x80027118, 0x80027144, 0x80027170; the walker calls them by jalr with
+ * a0 = the node and reads only v0 & 0xFF afterwards); EffectWalkMatch is passed to ObjectWalk 0x8004C6A8 (via 0x80052470) by RacerEffectFind and EffectsEnd (0x80030E0C, 0x80030E7C; the walker ignores
+ * the result and reloads every caller-saved register it reads); SheetsReset by jal from CircuitUnload (0x80028F30, a0..a3 pass on untouched); EffectObjectEnd by jal from EffectStart (0x800311A8, v0 / v1
+ * live); SheetsSet and ObjectRecordsSet by jalr from the chunk loader 0x8003C718 through the table 0x800650AC (words 0x800650D4, 0x800650B0), which reads only v0. So the C returns only the registers
+ * that are read. The frame saves of the original (ra / s0..s2 below sp) are dead and not reproduced. Alignment rule: where the original would raise an address error (an unaligned sp for a function
+ * with a frame, an unaligned node / record pointer) the C DECLINES before any store. ---- */
+
+#define MMR_B27_SHEETS_MAX 4096          /* records SheetsSet may link before the C gives up (declined before any store) */
+
+/* 1 when the byte ranges [a, a + alen) and [b, b + blen) share a byte. The originals with a frame of their own save s0 / ra below sp; a word the function then reads or writes inside that frame is
+ * the saved register, not the data: the C declines (a real stack never overlaps these objects). */
+static int b27_overlap(uint32_t a, uint32_t alen, uint32_t b, uint32_t blen)
+{
+    return (b - a) < alen || (a - b) < blen;
+}
+
+/* EXE 0x80027190 NodeSetShadeCallback(node): byte +0x6D of the node = the byte at 0x8006503C; v0 = 1. Never declines (a byte store). */
+uint32_t mmr_node_set_shade_callback(const MmrGuest* g, uint32_t node)
+{
+    g->write_byte(node + 0x6Du, g->read_byte(0x8006503Cu));
+    return 1u;
+}
+
+/* EXE 0x800271A8 NodeSetBiasCallback(node): byte +0x6C of the node = the byte at 0x80065038; v0 = 1. Never declines. */
+uint32_t mmr_node_set_bias_callback(const MmrGuest* g, uint32_t node)
+{
+    g->write_byte(node + 0x6Cu, g->read_byte(0x80065038u));
+    return 1u;
+}
+
+/* EXE 0x800271C0 NodeSetMeshFlagsCallback(node): bits 16-21 of the word +0x6C = the low 6 bits of the half at 0x8006503A; v0 = 1. DECLINES an unaligned node (the lw / sw at +0x6C). */
+int mmr_node_set_mesh_flags_callback(const MmrGuest* g, uint32_t node, uint32_t* v0)
+{
+    uint32_t w;
+    if ((node & 3u) != 0u)
+        return 0;
+    w = (g->read_word(node + 0x6Cu) & 0xFFC0FFFFu) | (((uint32_t)g->read_half(0x8006503Au) & 0x3Fu) << 16);
+    g->write_word(node + 0x6Cu, w);
+    *v0 = 1u;
+    return 1;
+}
+
+/* EXE 0x80024630 SheetsReset(): the ground-sheet list head 0x80064FA8, its neighbour 0x80064FAC, the visible-sheet list 0x80074FE4 and its count 0x80074FE8 = 0. v0 = 0x80070000 (the last lui). */
+uint32_t mmr_sheets_reset(const MmrGuest* g)
+{
+    g->write_word(0x80064FA8u, 0u);
+    g->write_word(0x80064FACu, 0u);
+    g->write_word(0x80074FE4u, 0u);
+    g->write_word(0x80074FE8u, 0u);
+    return 0x80070000u;
+}
+
+static uint32_t b27_overlay_read(const MmrGuest* g, const uint32_t* wa, const uint32_t* wv, uint32_t n, uint32_t addr)
+{
+    while (n-- > 0u)
+        if (wa[n] == addr)
+            return wv[n];
+    return g->read_word(addr);
+}
+
+/* EXE 0x800245F4 SheetsSet(list, count): chunk 10 handler. 0x80064FA8 = list; then (count as a signed number, only above 0 does anything) the record at p (p = list first) has its link word
+ * [p] turned from a length into the absolute address [p] + p, and the next record is that address, `count` times; the last record's link is then replaced by 0 and v0 = its old (already absolute)
+ * value; with count <= 0 the record is `list` itself (link = 0, v0 = its old word). The stores are planned first (each read sees the plan: records may overlap each other or 0x80064FA8) and applied
+ * in the original's order. DECLINES (before any store) a count above MMR_B27_SHEETS_MAX and any record address that is not word aligned (the original takes an address error at its lw). */
+int mmr_sheets_set(const MmrGuest* g, uint32_t list, uint32_t count, uint32_t* v0)
+{
+    static uint32_t wa[MMR_B27_SHEETS_MAX + 2], wv[MMR_B27_SHEETS_MAX + 2];
+    uint32_t n = 1u, p = list, nxt, i;
+    int32_t k = (int32_t)count;
+    if (k > (int32_t)MMR_B27_SHEETS_MAX)
+        return 0;
+    wa[0] = 0x80064FA8u;
+    wv[0] = list;
+    while (k > 0) {
+        if ((p & 3u) != 0u)
+            return 0;
+        nxt = b27_overlay_read(g, wa, wv, n, p) + p;
+        wa[n] = p;
+        wv[n] = nxt;
+        ++n;
+        if (--k <= 0)
+            break;
+        p = nxt;
+    }
+    if ((p & 3u) != 0u)
+        return 0;
+    *v0 = b27_overlay_read(g, wa, wv, n, p);
+    wa[n] = p;
+    wv[n] = 0u;
+    ++n;
+    for (i = 0u; i < n; ++i)
+        g->write_word(wa[i], wv[i]);
+    return 1;
+}
+
+/* EXE 0x80023FA0 ObjectRecordsSet(records, count, chunk): chunk 1 handler. 0x80064F64 = records, 0x80064F68 = count, 0x80064DD4 = ClockNow(1) (mmr_clock_now), then MessageChannelsInit
+ * (mmr_message_channels_init), then a delay loop of `count` passes with no effect; v0 = chunk + word [chunk + 8]. The clock and the channel table are read / written at addresses that none of the
+ * three stores touch, so the callees run first and the three stores follow: a decline of MessageChannelsInit (a channel count above its limit) or of ClockNow leaves memory as it was.
+ * DECLINES also an unaligned sp (the first sw of the frame), an unaligned chunk (the final lw) and a chunk word +8 inside the frame (sp - 32 .. sp - 1: it would read a saved register). */
+int mmr_object_records_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t chunk, uint32_t sp, uint32_t* v0)
+{
+    uint32_t now, ignored;
+    if ((sp & 3u) != 0u || (chunk & 3u) != 0u || b27_overlap(chunk + 8u, 4u, sp - 32u, 32u))
+        return 0;
+    if (!mmr_clock_now(g, 1u, &now))
+        return 0;
+    if (!mmr_message_channels_init(g, &ignored))
+        return 0;
+    g->write_word(0x80064F64u, records);
+    g->write_word(0x80064F68u, count);
+    g->write_word(0x80064DD4u, now);
+    *v0 = chunk + g->read_word(chunk + 8u);
+    return 1;
+}
+
+/* EXE 0x80031290 EffectObjectEnd(obj): ObjectEnd(obj) (sets bit 25 of the word +4), then bit 24 of the word +4 is cleared; v0 = that word, v1 = 0xFEFFFFFF. DECLINES an unaligned sp, an unaligned
+ * object, a null object (the original would write the word at address 4) and a word +4 inside the frame (sp - 24 .. sp - 1: the saved s0 / ra). */
+int mmr_effect_object_end(const MmrGuest* g, uint32_t obj, uint32_t sp, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t w;
+    if ((sp & 3u) != 0u || (obj & 3u) != 0u || obj == 0u || b27_overlap(obj + 4u, 4u, sp - 24u, 24u))
+        return 0;
+    (void)mmr_object_end(g, obj);
+    w = g->read_word(obj + 4u) & 0xFEFFFFFFu;
+    g->write_word(obj + 4u, w);
+    *v0 = w;
+    *v1 = 0xFEFFFFFFu;
+    return 1;
+}
+
+/* EXE 0x80031330 EffectWalkMatch(node): for a node whose type word +0x1C is 3, whose id byte +0x118 equals the word 0x8007660C (255 = any) and whose owner word +0x2C equals the word 0x80076608
+ * (0 = any): the mode word 0x80076614 = 0 stores the record address node + 32 in 0x80076604 (find), 1 calls ObjectEnd(node) (mmr_object_end); any other mode does nothing. Returns nothing (the walker
+ * ignores v0). DECLINES an unaligned sp (the sw of ra, first), an unaligned node (the lw at +0x1C) and a node whose first 0x11C bytes touch the frame (sp - 24 .. sp - 1: the saved ra). */
+int mmr_effect_walk_match(const MmrGuest* g, uint32_t node, uint32_t sp)
+{
+    uint32_t id, owner, mode;
+    if ((sp & 3u) != 0u || (node & 3u) != 0u || b27_overlap(node, 0x11Cu, sp - 24u, 24u))
+        return 0;
+    if (g->read_word(node + 0x1Cu) != 3u)
+        return 1;
+    id = g->read_word(0x8007660Cu);
+    if (id != 255u && g->read_byte(node + 0x118u) != id)
+        return 1;
+    owner = g->read_word(0x80076608u);
+    if (owner != 0u && g->read_word(node + 0x2Cu) != owner)
+        return 1;
+    mode = g->read_word(0x80076614u);
+    if (mode == 0u)
+        g->write_word(0x80076604u, node + 32u);
+    else if (mode == 1u)
+        (void)mmr_object_end(g, node);
+    return 1;
+}
+
+/* ---- Batch 27 27b: EXE particle updates, two emitter presets, and two GAME.BIN effect starts: ParticleType25Update 0x80040B50, ParticleType9Update 0x80040CBC, ParticleFadeEndUpdate 0x800406E8,
+ * ParticleType20Update 0x80040F90, EmitterKind23Preset 0x80032430, EmitterKind6Preset 0x80032580, DiscFlashEffect6Start 0x800AD17C, Effect64Start 0x800AD518. Where they are entered: the particle updates are
+ * words of the particle update table 0x8006868C (types 0 and 11 share ParticleFadeEndUpdate, entries 0x8006868C and 0x800686B8; type 9 at 0x800686B0, type 20 at 0x800686DC, type 25 at 0x800686F0), called
+ * by jalr from ParticleUpdate 0x8003CDD8 with a0 = the particle; the caller reads only s0 / s1 afterwards, so the registers they write (v0, v1) are dead. The two presets are words of the emitter preset
+ * table 0x800680B8 (kind 6 at 0x800680D0, kind 23 at 0x80068114), called by jalr from EmitterStart 0x80031F1C with a0 = the emitter record; the caller reads nothing afterwards. The two effect starts are
+ * words of the two effect model set tables of GAME.BIN (0x800BE4A0 / 0x800BE9F0 for DiscFlashEffect6Start, 0x800BE588 / 0x800BEAD8 for Effect64Start), entered by jalr from EffectStart 0x80031200 with
+ * a0 = the owner, a1 = the effect: EffectStart overwrites v1 and reloads v0 afterwards. No jal, no j. The C returns the registers the original writes (v0 / v1) and not more.
+ * EmitterKind23Preset is one more row of the 19c table (k_emitter_presets), reached through a wrapper that declines first. The effect starts have a frame of 56 bytes below `sp` (the caller's): its stack
+ * argument words and colour bytes are reproduced, the dead saves of s0 / ra and the frames of the callees (TweenStart16, ColorTweenStart, ColorTweenSet, called as C, as in batch 5) are not.
+ * Alignment rule: where the original would raise an address error (an odd particle for a half, a particle or record that is not word aligned, an unaligned sp or effect) the C DECLINES before any store. ---- */
+
+/* ParticleType25Update / ParticleType9Update: the half +102 (the vertical speed) += add (368 / -163), the sum stored truncated to 16 bits; v0 = the sum before truncation (lhu + add). DECLINES an odd particle. */
+static int b27b_speed_add(const MmrGuest* g, uint32_t p, uint32_t add, uint32_t* v0)
+{
+    uint32_t v;
+    if ((p & 1u) != 0u)
+        return 0;
+    v = (uint32_t)g->read_half(p + 102u) + add;
+    g->write_half(p + 102u, (uint16_t)v);
+    *v0 = v;
+    return 1;
+}
+
+/* EXE 0x80040B50 ParticleType25Update(p): +368 on the vertical speed every frame. */
+int mmr_particle_type25_update(const MmrGuest* g, uint32_t p, uint32_t* v0)
+{
+    return b27b_speed_add(g, p, 368u, v0);
+}
+
+/* EXE 0x80040CBC ParticleType9Update(p): -163 on the vertical speed every frame. */
+int mmr_particle_type9_update(const MmrGuest* g, uint32_t p, uint32_t* v0)
+{
+    return b27b_speed_add(g, p, (uint32_t)-163, v0);
+}
+
+/* EXE 0x800406E8 ParticleFadeEndUpdate(p): the life word +4 = 0 when the word +184 (the end of the colour fade) is 0; v0 = the word +184. DECLINES an unaligned particle (the lw). */
+int mmr_particle_fade_end_update(const MmrGuest* g, uint32_t p, uint32_t* v0)
+{
+    uint32_t w;
+    if ((p & 3u) != 0u)
+        return 0;
+    w = g->read_word(p + 184u);
+    if (w == 0u)
+        g->write_word(p + 4u, 0u);
+    *v0 = w;
+    return 1;
+}
+
+/* EXE 0x80040F90 ParticleType20Update(p): the angle half +158 turns by 5 in the sign of its value (signed read: >= 0 adds 5, else subtracts 5), wrapped to 12 bits. v0 = the new half, v1 = the unsigned old half.
+ * DECLINES an odd particle. */
+int mmr_particle_type20_update(const MmrGuest* g, uint32_t p, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t u, v;
+    if ((p & 1u) != 0u)
+        return 0;
+    u = g->read_half(p + 158u);
+    v = (((int32_t)sext16(u) >= 0 ? u + 5u : u - 5u)) & 0x0FFFu;
+    g->write_half(p + 158u, (uint16_t)v);
+    *v0 = v;
+    *v1 = u;
+    return 1;
+}
+
+/* EXE 0x80032430 EmitterKind23Preset(rec): interval +0x24 = 50, spreads +0x32 / +0x34 / +0x36 = 81, count word +0x4C = ((w & ~0xF) | 6) & ~0xF0: the row 23 of the 19c table. v0 = the new count word,
+ * v1 = 0xFFFFFF0F. DECLINES an unaligned record (the first sw of the original). */
+int mmr_emitter_kind23_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t a1 = 0u;
+    if ((rec & 3u) != 0u)
+        return 0;
+    return mmr_emitter_preset(g, 23u, rec, v0, v1, &a1);
+}
+
+/* EXE 0x80032580 EmitterKind6Preset(rec): interval +0x24 = 10; the count word +0x4C is stored twice by the original ((w & 0xFFFFF0FF) | 0x200, then ((that & ~0xF) | 4) & ~0xF0), the second overwriting the
+ * first, so one store of the second value is made: bits 8-11 = 2, bits 4-7 = 0, bits 0-3 = 4, the others kept. v0 = the new count word, v1 = 0xFFFFFF0F. DECLINES an unaligned record. */
+int mmr_emitter_kind6_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t w;
+    if ((rec & 3u) != 0u)
+        return 0;
+    g->write_word(rec + 36u, 10u);
+    w = (g->read_word(rec + 76u) & 0xFFFFF0FFu) | 0x200u;
+    w = ((w & 0xFFFFFFF0u) | 4u) & 0xFFFFFF0Fu;
+    g->write_word(rec + 76u, w);
+    *v0 = w;
+    *v1 = 0xFFFFFF0Fu;
+    return 1;
+}
+
+/* GAME.BIN 0x800AD17C DiscFlashEffect6Start(owner, effect), `sp` the caller's (frame at sp - 56): TweenStart16(effect + 232, 40, s16 [effect + 226], word [effect + 4], curve 0, 0, 0), then the colour bytes
+ * (0, 0, 0) at frame + 32 and ColorTweenStart(effect + 72, effect + 80, frame + 32, word [effect + 4] read again, 0, 0, 0) (the three stack words of the frame are 0), then half +254 = 12 and half +252 = 341;
+ * v0 = 341. DECLINES an unaligned effect or sp, and an effect record (its first 0x100 bytes) that touches the frame (sp - 56 .. sp - 1: the saved s0 / ra would be read). */
+int mmr_disc_flash_effect6_start(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    uint32_t f = sp - 56u, to, dur;
+    if (((effect | sp) & 3u) != 0u || b27_overlap(effect, 0x100u, f, 56u))
+        return 0;
+    to = sext16(g->read_half(effect + 226u));
+    dur = g->read_word(effect + 4u);
+    g->write_word(f + 16u, 0u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    (void)mmr_tween_start16(g, effect + 232u, 40u, to, dur, 0u, 0u, 0u);
+    g->write_byte(f + 32u, 0u);
+    g->write_byte(f + 33u, 0u);
+    g->write_byte(f + 34u, 0u);
+    dur = g->read_word(effect + 4u);
+    (void)mmr_color_tween_start(g, effect + 72u, effect + 80u, f + 32u, dur, 0u, 0u, 0u);
+    g->write_half(effect + 254u, 12u);
+    g->write_half(effect + 252u, 341u);
+    *v0 = 341u;
+    return 1;
+}
+
+/* GAME.BIN 0x800AD518 Effect64Start(owner, effect), `sp` the caller's (frame at sp - 56): four TweenStart16 (all 400 ms, curve 0, stack words 0): effect + 200 from 40 to -2457, + 216 from 57 to 81, + 232 from 40
+ * to 327, + 152 from 61 to 655; the colour bytes (16, 32, 53) at frame + 32 and ColorTweenSet(effect + 72) and ColorTweenSet(effect + 92) from them; then the bytes (0, 0, 0) at frame + 32 and (47, 0, 0) at
+ * frame + 40, the stack words (1, 0, 0) and ColorTweenStart(effect + 132, frame + 32, frame + 40, 1000, curve 1, 0, 0). v0 = its result (ClockNow(1)). DECLINES an unaligned effect or sp and an effect record
+ * that touches the frame, as DiscFlashEffect6Start. */
+int mmr_effect64_start(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0)
+{
+    uint32_t f = sp - 56u;
+    if (((effect | sp) & 3u) != 0u || b27_overlap(effect, 0x100u, f, 56u))
+        return 0;
+    g->write_word(f + 16u, 0u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    (void)mmr_tween_start16(g, effect + 200u, 40u, (uint32_t)-2457, 400u, 0u, 0u, 0u);
+    (void)mmr_tween_start16(g, effect + 216u, 57u, 81u, 400u, 0u, 0u, 0u);
+    (void)mmr_tween_start16(g, effect + 232u, 40u, 327u, 400u, 0u, 0u, 0u);
+    (void)mmr_tween_start16(g, effect + 152u, 61u, 655u, 400u, 0u, 0u, 0u);
+    g->write_byte(f + 32u, 16u);
+    g->write_byte(f + 33u, 32u);
+    g->write_byte(f + 34u, 53u);
+    (void)mmr_color_tween_set(g, effect + 72u, f + 32u);
+    (void)mmr_color_tween_set(g, effect + 92u, f + 32u);
+    g->write_byte(f + 40u, 47u);
+    g->write_byte(f + 32u, 0u);
+    g->write_byte(f + 33u, 0u);
+    g->write_byte(f + 34u, 0u);
+    g->write_byte(f + 41u, 0u);
+    g->write_byte(f + 42u, 0u);
+    g->write_word(f + 16u, 1u);
+    g->write_word(f + 20u, 0u);
+    g->write_word(f + 24u, 0u);
+    *v0 = mmr_color_tween_start(g, effect + 132u, f + 32u, f + 40u, 1000u, 1u, 0u, 0u);
+    return 1;
+}
+
+/* ---- Batch 27 27c: four EXE menu backdrop sprite movers, three EXE helpers and one GAME.BIN object hook: BackdropSpriteDrift 0x8003B72C, BackdropSpriteWrap 0x8003AE70, BackdropKindDamp 0x8003B1CC,
+ * BackdropKindBounce 0x8003B490, PlayerCircuitOpen 0x80042FBC, OverlaySwitchAllowed 0x80047A18, Record16Clear 0x80044824, RaceObjType1Slot0 0x800BAE48. Where they are entered: the four backdrop functions
+ * by jal from MenuBackdropDraw (0x8003BDAC, 0x8003BDA0, 0x8003BB20, 0x8003BB34) with a0 = the s16 sprite index from `lh a0,-30832(s1)`, nothing they leave is read (every path goes on with fresh loads);
+ * PlayerCircuitOpen by jal from four sites of the profile code (0x8004231C, 0x8004235C, 0x8004239C, 0x800423DC), which read v0 & 0xFF only; OverlaySwitchAllowed by jal from State56Update (0x800A4644,
+ * a0 = 3), which reads v0 & 0xFF only; Record16Clear by jal from the loop at 0x800447D8 (no result); RaceObjType1Slot0 only as a word of a ten-word hook block of GAME.BIN (0x800C0478), no jal, no
+ * j, no lui / addiu pair into it. The C returns the registers the original leaves in v0 / v1 (the backdrop functions: both, the others: v0) and not more. The four backdrop records (60 bytes at
+ * 0x80078900 + 60 i) are word aligned for every s16 index, so they never raise an address error. Alignment rule: where the original would raise an address error (an unaligned sp for a function with
+ * a frame, an unaligned record or object) the C DECLINES before any store; a frame (the dead saves of s0 / s1 / ra) that overlaps a cell the function reads declines too. ---- */
+
+#define MMR_BACKDROPS27 0x80078900u
+
+/* The 60-byte backdrop record of the s16 index (the low half of the argument). */
+static uint32_t b27c_rec(uint32_t index)
+{
+    return MMR_BACKDROPS27 + sext16(index) * 60u;
+}
+
+/* EXE 0x8003B72C BackdropSpriteDrift(index): position += the second velocity ((+0, +4) += (+24, +28), both words stored first), then each velocity word of +24 / +28 loses 819 of its magnitude towards 0 (> 0:
+ * -819, < 0: +819, 0 untouched; no clamp, so a magnitude below 819 passes through 0). v0 = the new +28 (the +28 that was read, +819 when it was not above 0), v1 = the record. */
+int mmr_backdrop_sprite_drift(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t rec = b27c_rec(index), x, y, vx, vy, v;
+    x = g->read_word(rec);
+    vx = g->read_word(rec + 24u);
+    y = g->read_word(rec + 4u);
+    vy = g->read_word(rec + 28u);
+    g->write_word(rec, x + vx);
+    g->write_word(rec + 4u, y + vy);
+    if ((int32_t)vx > 0) {
+        g->write_word(rec + 24u, vx - 819u);
+    } else if ((int32_t)vx < 0) {
+        g->write_word(rec + 24u, vx + 819u);
+    }
+    v = g->read_word(rec + 28u);
+    if ((int32_t)v > 0) {
+        v -= 819u;
+        g->write_word(rec + 28u, v);
+    } else {
+        v += 819u;
+        if ((int32_t)(v - 819u) < 0)
+            g->write_word(rec + 28u, v);
+    }
+    *v0 = v;
+    *v1 = rec;
+    return 1;
+}
+
+/* EXE 0x8003AE70 BackdropSpriteWrap(index): x (word +0) below -0x10000 becomes (s16 [0x80079258] << 12) + 0x10000, above that limit it becomes -0x10000; the same for y (word +4) with the half at 0x8007925A.
+ * Every cell is read where the original reads it (the limit half after the word of its axis, the y word after the x store). v0 = the new y when it was below -0x10000, else 1 when it was stored, else 0;
+ * v1 = 0x10000. */
+int mmr_backdrop_sprite_wrap(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t rec = b27c_rec(index), x, y, lim, v;
+    x = g->read_word(rec);
+    if ((int32_t)x < -0x10000) {
+        g->write_word(rec, (sext16(g->read_half(0x80079258u)) << 12) + 0x10000u);
+    } else {
+        lim = (sext16(g->read_half(0x80079258u)) << 12) + 0x10000u;
+        if ((int32_t)lim < (int32_t)x)
+            g->write_word(rec, 0xFFFF0000u);
+    }
+    y = g->read_word(rec + 4u);
+    if ((int32_t)y < -0x10000) {
+        v = (sext16(g->read_half(0x8007925Au)) << 12) + 0x10000u;
+        g->write_word(rec + 4u, v);
+    } else {
+        lim = (sext16(g->read_half(0x8007925Au)) << 12) + 0x10000u;
+        v = (int32_t)lim < (int32_t)y ? 1u : 0u;
+        if (v != 0u)
+            g->write_word(rec + 4u, 0xFFFF0000u);
+    }
+    *v0 = v;
+    *v1 = 0x10000u;
+    return 1;
+}
+
+/* EXE 0x8003B1CC BackdropKindDamp(index): position += velocity ((+0, +4) += (+8, +12)), the timer half +40 counts down (stored before the y word) and when it is not above 0 after that it is 500 again and
+ * the word +48 takes the word +52; then each velocity word +8 / +12 loses 81 of its magnitude towards 0 (> 0: -81, < 0: +81, 0 untouched). v0 = the new +12 (+81 when it was not above 0), v1 = the record. */
+int mmr_backdrop_kind_damp(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t rec = b27c_rec(index), x, y, vx, vy, t, v;
+    x = g->read_word(rec);
+    vx = g->read_word(rec + 8u);
+    vy = g->read_word(rec + 12u);
+    g->write_word(rec, x + vx);
+    y = g->read_word(rec + 4u);
+    t = g->read_half(rec + 40u) - 1u;
+    g->write_half(rec + 40u, (uint16_t)t);
+    g->write_word(rec + 4u, y + vy);
+    if (!((int32_t)(t << 16) > 0)) {
+        v = g->read_word(rec + 52u);
+        g->write_half(rec + 40u, 500u);
+        g->write_word(rec + 48u, v);
+    }
+    v = g->read_word(rec + 8u);
+    if ((int32_t)v > 0)
+        g->write_word(rec + 8u, v - 81u);
+    else if ((int32_t)v < 0)
+        g->write_word(rec + 8u, v + 81u);
+    v = g->read_word(rec + 12u);
+    if ((int32_t)v > 0) {
+        v -= 81u;
+        g->write_word(rec + 12u, v);
+    } else {
+        v += 81u;
+        if ((int32_t)(v - 81u) < 0)
+            g->write_word(rec + 12u, v);
+    }
+    *v0 = v;
+    *v1 = rec;
+    return 1;
+}
+
+/* EXE 0x8003B490 BackdropKindBounce(index), `sp` the caller's (frame at sp - 32): the quarter-turn counter s16 +42 = (n + 1) mod 4 (as BackdropKindTurnA), the heading word +32 = Atan2(+8, +12), position
+ * += velocity, then each velocity word is pulled towards the home point (+16, +20) by 819 per call, kept within +-10240: x above the home x: +8 -= 819 unless +8 < -10239, x below it: +8 += 819 unless +8 >= 10240
+ * (at most one of the two); the same for y with +12 / +20. The sums are stored before the home point is read. v0 / v1 as the original leaves them on each path (the last slt / slti and loads). DECLINES an
+ * unaligned sp, a record touching the frame, and an Atan2 decline (INT_MIN), all before any store. */
+int mmr_backdrop_kind_bounce(const MmrGuest* g, uint32_t index, uint32_t sp, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t rec = b27c_rec(index), n, c, a, r, x, vx, y, vy, lim, xn, o0, o1;
+    if ((sp & 3u) != 0u || b27_overlap(rec, 60u, sp - 32u, 32u))
+        return 0;
+    n = sext16(g->read_half(rec + 42u));
+    c = n + 1u;
+    a = (int32_t)c >= 0 ? c : n + 4u;
+    a = (uint32_t)(((int32_t)a >> 2) * 4);
+    if (!mmr_atan2(g, g->read_word(rec + 8u), g->read_word(rec + 12u), &r))
+        return 0;
+    g->write_half(rec + 42u, (uint16_t)(c - a));
+    g->write_word(rec + 32u, sext16(r));
+    x = g->read_word(rec);
+    vx = g->read_word(rec + 8u);
+    g->write_word(rec, x + vx);
+    y = g->read_word(rec + 4u);
+    vy = g->read_word(rec + 12u);
+    g->write_word(rec + 4u, y + vy);
+    lim = g->read_word(rec + 16u);
+    xn = g->read_word(rec);
+    o0 = (int32_t)lim < (int32_t)xn ? 1u : 0u;
+    o1 = y + vy;
+    if (o0 != 0u) {
+        o1 = g->read_word(rec + 8u);
+        o0 = (int32_t)o1 < -10239 ? 1u : 0u;
+        if (o0 == 0u) {
+            o0 = o1 - 819u;
+            g->write_word(rec + 8u, o0);
+            goto yaxis;
+        }
+    }
+    o0 = g->read_word(rec);
+    o1 = g->read_word(rec + 16u);
+    o0 = (int32_t)o0 < (int32_t)o1 ? 1u : 0u;
+    if (o0 != 0u) {
+        o1 = g->read_word(rec + 8u);
+        o0 = o1 + 819u;                                    /* the delay slot, run on both paths */
+        if ((int32_t)o1 < 10240)
+            g->write_word(rec + 8u, o0);
+    }
+yaxis:
+    o1 = g->read_word(rec + 4u);
+    o0 = g->read_word(rec + 20u);
+    o0 = (int32_t)o0 < (int32_t)o1 ? 1u : 0u;
+    if (o0 != 0u) {
+        o1 = g->read_word(rec + 12u);
+        o0 = o1 - 819u;                                    /* the delay slot, run on both paths */
+        if ((int32_t)o1 >= -10239) {
+            g->write_word(rec + 12u, o0);
+            *v0 = o0;
+            *v1 = o1;
+            return 1;
+        }
+    }
+    o0 = g->read_word(rec + 4u);
+    o1 = g->read_word(rec + 20u);
+    o0 = (int32_t)o0 < (int32_t)o1 ? 1u : 0u;
+    if (o0 != 0u) {
+        o1 = g->read_word(rec + 12u);
+        o0 = o1 + 819u;
+        if ((int32_t)o1 < 10240)
+            g->write_word(rec + 12u, o0);
+    }
+    *v0 = o0;
+    *v1 = o1;
+    return 1;
+}
+
+/* EXE 0x80042FBC PlayerCircuitOpen(player, circuit), `sp` the caller's (frame at sp - 40): 1 when FeatureOn(1) (the byte of its result), else 1 when the four circuits 8 (circuit - 33) .. + 3 are all
+ * won (bit 0 of ProgressAnyCharacter) in the profile of the player (byte +74 of the 48-byte record at 0x80065A0C + 48 (s16) player) for the current mode ((word 0x80065A10 >> 6) & 7), else 0. The circuit
+ * and the player are the low halves of the arguments; the circuit numbers passed on are the s16 of 8 (circuit - 33) + k. DECLINES an unaligned sp, a frame touching the two cells it reads, and a FeatureOn
+ * decline. */
+int mmr_player_circuit_open(const MmrGuest* g, uint32_t player, uint32_t circuit, uint32_t sp, uint32_t* v0)
+{
+    uint32_t s0 = sext16(circuit) - 33u, s1 = s0 << 3, rec = MMR_STATE_BASE + 48u * sext16(player), fo, k, a2, a1;
+    if ((sp & 3u) != 0u || b27_overlap(MMR_STATE_BASE + 4u, 4u, sp - 40u, 40u) || b27_overlap(rec + 74u, 1u, sp - 40u, 40u))
+        return 0;
+    if (!mmr_feature_on(g, 1u, &fo))
+        return 0;
+    if ((fo & 0xFFu) != 0u) {
+        *v0 = 1u;
+        return 1;
+    }
+    for (k = 0u; k < 4u; ++k) {
+        a2 = (g->read_word(MMR_STATE_BASE + 4u) >> 6) & 7u;
+        a1 = sext8(g->read_byte(rec + 74u));
+        if ((mmr_progress_any_character(g, sext16(s1 + k), a1, a2) & 1u) == 0u) {
+            *v0 = 0u;
+            return 1;
+        }
+    }
+    *v0 = 1u;
+    return 1;
+}
+
+/* EXE 0x80047A18 OverlaySwitchAllowed(state), `sp` the caller's (frame at sp - 24): 0 when the byte 0x80068A5A is 0; else 1 when bit (the shift word of the row [0x80068A5C] of the table 0x800689B8, low 5 bits)
+ * of the group byte +3 of the row `state` of the table 0x800688F8 (16-byte rows) is set, else 0 when the group byte of the pending state (StatePending(0x80068A70, 0): 0 .. 127 or 255) shares a bit with it,
+ * else 1. Reads only. DECLINES an unaligned sp and a frame touching a cell it reads. */
+int mmr_overlay_switch_allowed(const MmrGuest* g, uint32_t state, uint32_t sp, uint32_t* v0)
+{
+    uint32_t pend, grp, sh, a0, p, c;
+    if ((sp & 3u) != 0u)
+        return 0;
+    pend = mmr_state_pending(g, 0x80068A70u, 0u);
+    if (b27_overlap(0x80068A5Au, 1u, sp - 24u, 24u))
+        return 0;
+    if (g->read_byte(0x80068A5Au) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    a0 = (state << 4) + 0x800688F8u;
+    p = (g->read_word(0x80068A5Cu) << 4) + 0x800689B8u;
+    c = (pend << 4) + 0x800688F8u + 3u;
+    if (b27_overlap(0x80068A5Cu, 4u, sp - 24u, 24u) || b27_overlap(a0 + 3u, 1u, sp - 24u, 24u) || b27_overlap(p, 4u, sp - 24u, 24u))
+        return 0;
+    grp = g->read_byte(a0 + 3u);
+    sh = g->read_word(p);
+    if (((grp >> (sh & 31u)) & 1u) != 0u) {
+        *v0 = 1u;
+        return 1;
+    }
+    if (b27_overlap(c, 1u, sp - 24u, 24u))
+        return 0;
+    *v0 = (g->read_byte(c) & grp) != 0u ? 0u : 1u;
+    return 1;
+}
+
+/* EXE 0x80044824 Record16Clear(rec): the 16-byte record {u8, u8, u16, u16, u32, u32} is zeroed (bytes +0 / +1, halves +4 / +2, words +8 / +12; the bytes +6 / +7 are padding and keep their value). DECLINES an unaligned record (the sh at +4 or the sw at +8 would
+ * raise an address error after the two byte stores). No register is written. */
+int mmr_record16_clear(const MmrGuest* g, uint32_t rec)
+{
+    if ((rec & 3u) != 0u)
+        return 0;
+    g->write_byte(rec, 0u);
+    g->write_byte(rec + 1u, 0u);
+    g->write_half(rec + 4u, 0u);
+    g->write_half(rec + 2u, 0u);
+    g->write_word(rec + 8u, 0u);
+    g->write_word(rec + 12u, 0u);
+    return 1;
+}
+
+/* GAME.BIN 0x800BAE48 RaceObjType1Slot0(obj), `sp` the caller's (frame at sp - 24): MessagePost(word [obj + 96] << 16 | 19), v0 = its result (the original returns what MessagePost left). DECLINES an unaligned
+ * obj or sp, the word touching the frame, and a MessagePost decline (its stores undone). */
+int mmr_race_obj_type1_slot0(const MmrGuest* g, uint32_t obj, uint32_t sp, uint32_t* v0)
+{
+    if (((obj | sp) & 3u) != 0u || b27_overlap(obj + 96u, 4u, sp - 24u, 24u))
+        return 0;
+    return mmr_message_post(g, (g->read_word(obj + 96u) << 16) | 0x13u, v0);
 }

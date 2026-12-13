@@ -180,6 +180,18 @@
  *   an unaligned sp (RecordTimesFromProfiles), a CircuitFileName row above 40 and a CdModeSet jump table entry the C does not model):
  *   EXE 0x8002C3BC CdModeSet, 0x8002FF0C FileLoadStateInit, 0x8002FDD0 CircuitFileName, 0x8002C13C CdTaskField12Set, 0x8002E970 DescriptorFlagClear, 0x8002E978 SectorHookStub,
  *   0x8002F0A8 RaceCharacterMaskBuild, 0x8002EBD0 RecordTimesFromProfiles.
+ * Batch 27 27a (EXE: three node tree-walk callbacks, two sheet list helpers, the chunk 1 handler ObjectRecordsSet and two effect helpers; the callers read v0 only (EffectObjectEnd: v0 and v1; EffectWalkMatch,
+ *   SheetsReset: nothing / v0); they decline an unaligned sp / node / record, a null effect object, a SheetsSet count above its limit, and where ClockNow / MessageChannelsInit decline):
+ *   EXE 0x80027190 NodeSetShadeCallback, 0x800271A8 NodeSetBiasCallback, 0x800271C0 NodeSetMeshFlagsCallback, 0x80024630 SheetsReset, 0x800245F4 SheetsSet, 0x80023FA0 ObjectRecordsSet,
+ *   0x80031290 EffectObjectEnd, 0x80031330 EffectWalkMatch.
+ * Batch 27 27b (EXE: four particle update hooks of the table 0x8006868C and two emitter presets of the table 0x800680B8, GAME.BIN: two effect starts; the callers read none of the registers they write;
+ *   they decline an odd particle (half access), an unaligned particle / record / effect / sp, and an effect record that touches the frame of the starts):
+ *   EXE 0x80040B50 ParticleType25Update, 0x80040CBC ParticleType9Update, 0x800406E8 ParticleFadeEndUpdate, 0x80040F90 ParticleType20Update, 0x80032430 EmitterKind23Preset, 0x80032580 EmitterKind6Preset;
+ *   GAME.BIN 0x800AD17C DiscFlashEffect6Start, 0x800AD518 Effect64Start.
+ * Batch 27 27c (EXE: four menu backdrop sprite movers called by jal from MenuBackdropDraw, PlayerCircuitOpen, OverlaySwitchAllowed, Record16Clear; GAME.BIN: the object hook RaceObjType1Slot0; the callers read
+ *   v0 only (the backdrop movers: nothing); they decline an unaligned sp (functions with a frame), an unaligned record / object, a frame touching a cell they read, a FeatureOn / MessagePost / Atan2 decline):
+ *   EXE 0x8003B72C BackdropSpriteDrift, 0x8003AE70 BackdropSpriteWrap, 0x8003B1CC BackdropKindDamp, 0x8003B490 BackdropKindBounce, 0x80042FBC PlayerCircuitOpen, 0x80047A18 OverlaySwitchAllowed,
+ *   0x80044824 Record16Clear; GAME.BIN 0x800BAE48 RaceObjType1Slot0.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -3974,6 +3986,327 @@ static void register_batch26c(void)
         g_calls_b26c[i] = 0;
 }
 
+/* batch 27 27a: eight EXE functions. The three node callbacks are passed to NodeTreeWalk (0x8004A71C), which calls them by jalr with a0 = the node and reads v0 & 0xFF only; EffectWalkMatch is passed to
+ * ObjectWalk (0x8004C6A8), which ignores the result and re-reads every caller-saved register it uses; SheetsReset is entered by jal from CircuitUnload (0x80028F30; a0..a3 pass on untouched); EffectObjectEnd
+ * by jal from EffectStart (0x800311A8; v0 and v1 live); SheetsSet / ObjectRecordsSet by jalr from the chunk loader 0x8003C718 (table 0x800650AC), which reads only v0. The adapters set exactly the registers
+ * that are read. Declines (the original runs): an unaligned sp (the functions with a frame), an unaligned node / record / chunk, a null effect object, a SheetsSet count above its limit or an unaligned link,
+ * and a decline of ClockNow / MessageChannelsInit inside ObjectRecordsSet. */
+enum {
+    B27A_NODE_SET_SHADE, B27A_NODE_SET_BIAS, B27A_NODE_SET_MESH_FLAGS, B27A_SHEETS_RESET, B27A_SHEETS_SET, B27A_OBJECT_RECORDS_SET, B27A_EFFECT_OBJECT_END, B27A_EFFECT_WALK_MATCH, B27A_COUNT
+};
+static uint64_t g_calls_b27a[B27A_COUNT];
+static const char* const k_b27a_names[B27A_COUNT] = {
+    "node_set_shade", "node_set_bias", "node_set_mesh_flags", "sheets_reset", "sheets_set", "object_records_set", "effect_object_end", "effect_walk_match"
+};
+
+static int b27a_node_set_shade(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_node_set_shade_callback(&k_guest, cpu->gpr[4]);
+    ++g_calls_b27a[B27A_NODE_SET_SHADE];
+    return 1;
+}
+
+static int b27a_node_set_bias(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_node_set_bias_callback(&k_guest, cpu->gpr[4]);
+    ++g_calls_b27a[B27A_NODE_SET_BIAS];
+    return 1;
+}
+
+static int b27a_node_set_mesh_flags(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_node_set_mesh_flags_callback(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27a[B27A_NODE_SET_MESH_FLAGS];
+    return 1;
+}
+
+static int b27a_sheets_reset(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_sheets_reset(&k_guest);
+    ++g_calls_b27a[B27A_SHEETS_RESET];
+    return 1;
+}
+
+static int b27a_sheets_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_sheets_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27a[B27A_SHEETS_SET];
+    return 1;
+}
+
+static int b27a_object_records_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_object_records_set(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27a[B27A_OBJECT_RECORDS_SET];
+    return 1;
+}
+
+static int b27a_effect_object_end(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_effect_object_end(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27a[B27A_EFFECT_OBJECT_END];
+    return 1;
+}
+
+static int b27a_effect_walk_match(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_effect_walk_match(&k_guest, cpu->gpr[4], cpu->gpr[29]))
+        return 0;
+    ++g_calls_b27a[B27A_EFFECT_WALK_MATCH];
+    return 1;
+}
+
+static void register_batch27a(void)
+{
+    int i;
+    for (i = 0; i < B27A_COUNT; ++i)
+        g_calls_b27a[i] = 0;
+}
+
+/* batch 27 27b: six EXE functions and two GAME.BIN effect starts. The particle update hooks are called by jalr from ParticleUpdate (0x8003CDD8) with a0 = the particle and only s0 / s1 are read afterwards; the
+ * emitter presets by jalr from EmitterStart (0x80031F1C) with a0 = the emitter record, nothing is read afterwards; the effect starts by jalr from EffectStart (0x80031200) with a1 = the effect, which then
+ * overwrites v1 and reloads v0. The adapters set exactly the registers the originals write (v0, and v1 for ParticleType20Update and the presets). Declines (the original runs): an odd particle (the half
+ * accesses), an unaligned particle / record / effect / sp, an effect record touching the frame of the two starts. */
+enum {
+    B27B_PARTICLE_TYPE25_UPDATE, B27B_PARTICLE_TYPE9_UPDATE, B27B_PARTICLE_FADE_END_UPDATE, B27B_PARTICLE_TYPE20_UPDATE, B27B_EMITTER_KIND23_PRESET, B27B_EMITTER_KIND6_PRESET,
+    B27B_DISC_FLASH_EFFECT6_START, B27B_EFFECT64_START, B27B_COUNT
+};
+static uint64_t g_calls_b27b[B27B_COUNT];
+static const char* const k_b27b_names[B27B_COUNT] = {
+    "particle_type25_update", "particle_type9_update", "particle_fade_end_update", "particle_type20_update", "emitter_kind23_preset", "emitter_kind6_preset",
+    "disc_flash_effect6_start", "effect64_start"
+};
+
+static int b27b_particle_type25_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_particle_type25_update(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27b[B27B_PARTICLE_TYPE25_UPDATE];
+    return 1;
+}
+
+static int b27b_particle_type9_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_particle_type9_update(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27b[B27B_PARTICLE_TYPE9_UPDATE];
+    return 1;
+}
+
+static int b27b_particle_fade_end_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_particle_fade_end_update(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27b[B27B_PARTICLE_FADE_END_UPDATE];
+    return 1;
+}
+
+static int b27b_particle_type20_update(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_particle_type20_update(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27b[B27B_PARTICLE_TYPE20_UPDATE];
+    return 1;
+}
+
+static int b27b_emitter_kind23_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_emitter_kind23_preset(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27b[B27B_EMITTER_KIND23_PRESET];
+    return 1;
+}
+
+static int b27b_emitter_kind6_preset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_emitter_kind6_preset(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27b[B27B_EMITTER_KIND6_PRESET];
+    return 1;
+}
+
+static int b27b_disc_flash_effect6_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_disc_flash_effect6_start(&k_guest, cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27b[B27B_DISC_FLASH_EFFECT6_START];
+    return 1;
+}
+
+static int b27b_effect64_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_effect64_start(&k_guest, cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27b[B27B_EFFECT64_START];
+    return 1;
+}
+
+static void register_batch27b(void)
+{
+    int i;
+    for (i = 0; i < B27B_COUNT; ++i)
+        g_calls_b27b[i] = 0;
+}
+
+/* batch 27 27c: seven EXE functions and one GAME.BIN object hook. The four backdrop movers are entered by jal from MenuBackdropDraw (0x8003BDAC, 0x8003BDA0, 0x8003BB20, 0x8003BB34) with a0 = the s16 sprite index; the
+ * code after each call loads everything afresh, so the adapters write v0 / v1 as the originals leave them and nothing else. PlayerCircuitOpen (four jal sites, 0x8004231C ..) and OverlaySwitchAllowed (jal from
+ * State56Update, 0x800A4644) are read as v0 & 0xFF; Record16Clear (jal from the loop at 0x800447D8) has no result; RaceObjType1Slot0 is a word of a ten-word hook block of GAME.BIN (0x800C0478) and returns
+ * what MessagePost left in v0. Declines (the original runs): an unaligned sp (the functions with a frame), an unaligned record / object, a frame touching a cell the function reads, and a decline of
+ * FeatureOn / Atan2 / MessagePost. */
+enum {
+    B27C_BACKDROP_SPRITE_DRIFT, B27C_BACKDROP_SPRITE_WRAP, B27C_BACKDROP_KIND_DAMP, B27C_BACKDROP_KIND_BOUNCE, B27C_PLAYER_CIRCUIT_OPEN, B27C_OVERLAY_SWITCH_ALLOWED, B27C_RECORD16_CLEAR,
+    B27C_RACE_OBJ_TYPE1_SLOT0, B27C_COUNT
+};
+static uint64_t g_calls_b27c[B27C_COUNT];
+static const char* const k_b27c_names[B27C_COUNT] = {
+    "backdrop_sprite_drift", "backdrop_sprite_wrap", "backdrop_kind_damp", "backdrop_kind_bounce", "player_circuit_open", "overlay_switch_allowed", "record16_clear", "race_obj_type1_slot0"
+};
+
+static int b27c_backdrop_sprite_drift(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_backdrop_sprite_drift(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27c[B27C_BACKDROP_SPRITE_DRIFT];
+    return 1;
+}
+
+static int b27c_backdrop_sprite_wrap(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_backdrop_sprite_wrap(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27c[B27C_BACKDROP_SPRITE_WRAP];
+    return 1;
+}
+
+static int b27c_backdrop_kind_damp(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_backdrop_kind_damp(&k_guest, cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27c[B27C_BACKDROP_KIND_DAMP];
+    return 1;
+}
+
+static int b27c_backdrop_kind_bounce(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_backdrop_kind_bounce(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b27c[B27C_BACKDROP_KIND_BOUNCE];
+    return 1;
+}
+
+static int b27c_player_circuit_open(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_player_circuit_open(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27c[B27C_PLAYER_CIRCUIT_OPEN];
+    return 1;
+}
+
+static int b27c_overlay_switch_allowed(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_overlay_switch_allowed(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27c[B27C_OVERLAY_SWITCH_ALLOWED];
+    return 1;
+}
+
+static int b27c_record16_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_record16_clear(&k_guest, cpu->gpr[4]))
+        return 0;
+    ++g_calls_b27c[B27C_RECORD16_CLEAR];
+    return 1;
+}
+
+static int b27c_race_obj_type1_slot0(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_race_obj_type1_slot0(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b27c[B27C_RACE_OBJ_TYPE1_SLOT0];
+    return 1;
+}
+
+static void register_batch27c(void)
+{
+    int i;
+    for (i = 0; i < B27C_COUNT; ++i)
+        g_calls_b27c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -4086,6 +4419,9 @@ static void decomp_activate(void)
     register_batch26a();
     register_batch26b();
     register_batch26c();
+    register_batch27a();
+    register_batch27b();
+    register_batch27c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -4390,6 +4726,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B26C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b26c_names[i],
                                      (unsigned long long)g_calls_b26c[i]);
+    }
+    {                                                 /* batch 27 27a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B27A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b27a_names[i],
+                                     (unsigned long long)g_calls_b27a[i]);
+    }
+    {                                                 /* batch 27 27b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B27B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b27b_names[i],
+                                     (unsigned long long)g_calls_b27b[i]);
+    }
+    {                                                 /* batch 27 27c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B27C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b27c_names[i],
+                                     (unsigned long long)g_calls_b27c[i]);
     }
     return 0;
 }
@@ -4908,6 +5265,30 @@ static int ov_b26c_descriptor_flag_clear(struct CPUState* cpu) { return b26c_des
 static int ov_b26c_sector_hook_stub(struct CPUState* cpu) { return b26c_sector_hook_stub(cpu, 0u); }
 static int ov_b26c_race_character_mask_build(struct CPUState* cpu) { return b26c_race_character_mask_build(cpu, 0u); }
 static int ov_b26c_record_times_from_profiles(struct CPUState* cpu) { return b26c_record_times_from_profiles(cpu, 0u); }
+static int ov_b27a_node_set_shade(struct CPUState* cpu) { return b27a_node_set_shade(cpu, 0u); }
+static int ov_b27a_node_set_bias(struct CPUState* cpu) { return b27a_node_set_bias(cpu, 0u); }
+static int ov_b27a_node_set_mesh_flags(struct CPUState* cpu) { return b27a_node_set_mesh_flags(cpu, 0u); }
+static int ov_b27a_sheets_reset(struct CPUState* cpu) { return b27a_sheets_reset(cpu, 0u); }
+static int ov_b27a_sheets_set(struct CPUState* cpu) { return b27a_sheets_set(cpu, 0u); }
+static int ov_b27a_object_records_set(struct CPUState* cpu) { return b27a_object_records_set(cpu, 0u); }
+static int ov_b27a_effect_object_end(struct CPUState* cpu) { return b27a_effect_object_end(cpu, 0u); }
+static int ov_b27a_effect_walk_match(struct CPUState* cpu) { return b27a_effect_walk_match(cpu, 0u); }
+static int ov_b27b_particle_type25_update(struct CPUState* cpu) { return b27b_particle_type25_update(cpu, 0u); }
+static int ov_b27b_particle_type9_update(struct CPUState* cpu) { return b27b_particle_type9_update(cpu, 0u); }
+static int ov_b27b_particle_fade_end_update(struct CPUState* cpu) { return b27b_particle_fade_end_update(cpu, 0u); }
+static int ov_b27b_particle_type20_update(struct CPUState* cpu) { return b27b_particle_type20_update(cpu, 0u); }
+static int ov_b27b_emitter_kind23_preset(struct CPUState* cpu) { return b27b_emitter_kind23_preset(cpu, 0u); }
+static int ov_b27b_emitter_kind6_preset(struct CPUState* cpu) { return b27b_emitter_kind6_preset(cpu, 0u); }
+static int ov_b27b_disc_flash_effect6_start(struct CPUState* cpu) { return b27b_disc_flash_effect6_start(cpu, 0u); }
+static int ov_b27b_effect64_start(struct CPUState* cpu) { return b27b_effect64_start(cpu, 0u); }
+static int ov_b27c_backdrop_sprite_drift(struct CPUState* cpu) { return b27c_backdrop_sprite_drift(cpu, 0u); }
+static int ov_b27c_backdrop_sprite_wrap(struct CPUState* cpu) { return b27c_backdrop_sprite_wrap(cpu, 0u); }
+static int ov_b27c_backdrop_kind_damp(struct CPUState* cpu) { return b27c_backdrop_kind_damp(cpu, 0u); }
+static int ov_b27c_backdrop_kind_bounce(struct CPUState* cpu) { return b27c_backdrop_kind_bounce(cpu, 0u); }
+static int ov_b27c_player_circuit_open(struct CPUState* cpu) { return b27c_player_circuit_open(cpu, 0u); }
+static int ov_b27c_overlay_switch_allowed(struct CPUState* cpu) { return b27c_overlay_switch_allowed(cpu, 0u); }
+static int ov_b27c_record16_clear(struct CPUState* cpu) { return b27c_record16_clear(cpu, 0u); }
+static int ov_b27c_race_obj_type1_slot0(struct CPUState* cpu) { return b27c_race_obj_type1_slot0(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -5076,6 +5457,9 @@ static const uint32_t g_guard_b26b_obj_kind53_draw[4] = {0x27BDFFE0u, 0xAFBF0018
 static const uint32_t g_guard_b26b_obj_kind64_draw[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB20018u};
 static const uint32_t g_guard_b26b_obj_kind65_draw[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFE0u};
 static const uint32_t g_guard_b26b_state0_update[4] = {0x27BDFFE8u, 0x3C048007u, 0xAFBF0010u, 0x0C026A69u};
+static const uint32_t g_guard_b27b_disc_flash_effect6_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0xAFBF0034u};
+static const uint32_t g_guard_b27b_effect64_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0x260400C8u};
+static const uint32_t g_guard_b27c_race_obj_type1_slot0[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C840060u, 0x00000000u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -5626,7 +6010,34 @@ static const MmrOverride k_overrides[] = {
     {0x8002E970u, "b26c_descriptor_flag_clear", ov_b26c_descriptor_flag_clear, NULL, 2},
     {0x8002E978u, "b26c_sector_hook_stub", ov_b26c_sector_hook_stub, NULL, 2},
     {0x8002F0A8u, "b26c_race_character_mask_build", ov_b26c_race_character_mask_build, NULL, 22},
-    {0x8002EBD0u, "b26c_record_times_from_profiles", ov_b26c_record_times_from_profiles, NULL, 21}
+    {0x8002EBD0u, "b26c_record_times_from_profiles", ov_b26c_record_times_from_profiles, NULL, 21},
+    /* batch 27 27a: all EXE (no guard). Credits: the instruction count of the original on the shortest path it handles (callees included) */
+    {0x80027190u, "b27a_node_set_shade", ov_b27a_node_set_shade, NULL, 6},
+    {0x800271A8u, "b27a_node_set_bias", ov_b27a_node_set_bias, NULL, 6},
+    {0x800271C0u, "b27a_node_set_mesh_flags", ov_b27a_node_set_mesh_flags, NULL, 12},
+    {0x80024630u, "b27a_sheets_reset", ov_b27a_sheets_reset, NULL, 9},
+    {0x800245F4u, "b27a_sheets_set", ov_b27a_sheets_set, NULL, 8},
+    {0x80023FA0u, "b27a_object_records_set", ov_b27a_object_records_set, NULL, 237},
+    {0x80031290u, "b27a_effect_object_end", ov_b27a_effect_object_end, NULL, 23},
+    {0x80031330u, "b27a_effect_walk_match", ov_b27a_effect_walk_match, NULL, 10},
+    /* batch 27 27b: six EXE (no guard) and two GAME.BIN (4-word guard). Credits: the instruction count of the original on the shortest path it handles (callees included) */
+    {0x80040B50u, "b27b_particle_type25_update", ov_b27b_particle_type25_update, NULL, 5},
+    {0x80040CBCu, "b27b_particle_type9_update", ov_b27b_particle_type9_update, NULL, 5},
+    {0x800406E8u, "b27b_particle_fade_end_update", ov_b27b_particle_fade_end_update, NULL, 6},
+    {0x80040F90u, "b27b_particle_type20_update", ov_b27b_particle_type20_update, NULL, 7},
+    {0x80032430u, "b27b_emitter_kind23_preset", ov_b27b_emitter_kind23_preset, NULL, 14},
+    {0x80032580u, "b27b_emitter_kind6_preset", ov_b27b_emitter_kind6_preset, NULL, 14},
+    {0x800AD17Cu, "b27b_disc_flash_effect6_start", ov_b27b_disc_flash_effect6_start, g_guard_b27b_disc_flash_effect6_start, 147},
+    {0x800AD518u, "b27b_effect64_start", ov_b27b_effect64_start, g_guard_b27b_effect64_start, 407},
+    /* batch 27 27c: seven EXE (no guard) and one GAME.BIN (4-word guard). Credits: the instruction count of the original on the shortest path it handles (callees included) */
+    {0x8003B72Cu, "b27c_backdrop_sprite_drift", ov_b27c_backdrop_sprite_drift, NULL, 35},
+    {0x8003AE70u, "b27c_backdrop_sprite_wrap", ov_b27c_backdrop_sprite_wrap, NULL, 39},
+    {0x8003B1CCu, "b27c_backdrop_kind_damp", ov_b27c_backdrop_kind_damp, NULL, 42},
+    {0x8003B490u, "b27c_backdrop_kind_bounce", ov_b27c_backdrop_kind_bounce, NULL, 82},
+    {0x80042FBCu, "b27c_player_circuit_open", ov_b27c_player_circuit_open, NULL, 39},
+    {0x80047A18u, "b27c_overlay_switch_allowed", ov_b27c_overlay_switch_allowed, NULL, 31},
+    {0x80044824u, "b27c_record16_clear", ov_b27c_record16_clear, NULL, 7},
+    {0x800BAE48u, "b27c_race_obj_type1_slot0", ov_b27c_race_obj_type1_slot0, g_guard_b27c_race_obj_type1_slot0, 28}
 
 };
 

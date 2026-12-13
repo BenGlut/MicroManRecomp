@@ -20078,6 +20078,1549 @@ class DecompBatch26c(_OriginalVsC, unittest.TestCase):
         self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, c in rows), sorted((v[0], k, v[4]) for k, v in BATCH26C.items()))
 
 
+BATCH27A = {
+    # name: (entry, C function, the registers the C writes through its return value / pointers (in order; the others keep the caller's value), registers compared, credit)
+    "node_set_shade": (0x80027190, "mmr_node_set_shade_callback", (2,), (2,), 6),
+    "node_set_bias": (0x800271A8, "mmr_node_set_bias_callback", (2,), (2,), 6),
+    "node_set_mesh_flags": (0x800271C0, "mmr_node_set_mesh_flags_callback", (2,), (2,), 12),
+    "sheets_reset": (0x80024630, "mmr_sheets_reset", (2,), (2,), 9),
+    "sheets_set": (0x800245F4, "mmr_sheets_set", (2,), (2,), 8),
+    "object_records_set": (0x80023FA0, "mmr_object_records_set", (2,), (2,), 237),
+    "effect_object_end": (0x80031290, "mmr_effect_object_end", (2, 3), (2, 3), 23),
+    "effect_walk_match": (0x80031330, "mmr_effect_walk_match", (), (), 10),
+}
+B27A_SAVED = (16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31)            # s0..s7, gp, sp, fp, ra: every function must leave them right
+B27A_SHEETS_MAX = 4096
+B27A_CHAN_MAX = 12000
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch27a(_OriginalVsC, unittest.TestCase):
+    """Batch 27, group 27a: eight EXE functions (NodeSetShadeCallback, NodeSetBiasCallback, NodeSetMeshFlagsCallback, SheetsReset, SheetsSet, ObjectRecordsSet, EffectObjectEnd, EffectWalkMatch)
+    against the original instructions (the callees ClockNow, MessageChannelsInit and ObjectEnd run as the original code in the interpreter and as C in the core). Each case compares every byte of RAM (the
+    dead frame saves below sp left out) and the registers the callers read: v0 (v0 and v1 for EffectObjectEnd, none for EffectWalkMatch) and the callee-saved ones. The interpreter does not model
+    address errors: the declines (an unaligned sp / node / record / chunk, a null effect object, a SheetsSet count above its limit or an unaligned link, a MessageChannelsInit decline) are checked on
+    the C side only (nothing written, the result untouched), against a model written here from the notes."""
+
+    icount = {}
+
+    LIST = 0x80100000
+
+    def keys(self, ram):
+        rng = self.rng
+        ram.wr(0x80065038, 4, rng.getrandbits(32))
+        ram.wr(0x8006503C, 4, rng.getrandbits(32))
+        ram.wr(0x8006503A, 2, rng.choice((0, 0x3F, 0xFFFF, 0x40, 0x7F, rng.getrandbits(16), rng.getrandbits(16))))
+
+    def fill(self, ram, base, n, pool=None):
+        rng = self.rng
+        for k in range(0, n, 4):
+            ram.wr(base + k, 4, rng.choice(pool) if pool else rng.getrandbits(32))
+
+    def regs(self, a):
+        rng = self.rng
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        for k in range(4):
+            regs[4 + k] = a[k] if k < len(a) else rng.getrandbits(32)
+        return regs
+
+    def call(self, name, got, a, sp, r):
+        f = getattr(self.core, BATCH27A[name][1])
+        g = ctypes.byref(got.guest())
+        u = ctypes.c_uint32
+        if name in ("node_set_shade", "node_set_bias"):
+            f.restype = u
+            r[0].value = f(g, u(a[0]))
+            return 1
+        if name == "node_set_mesh_flags":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), ctypes.byref(r[0]))
+        if name == "sheets_reset":
+            f.restype = u
+            r[0].value = f(g)
+            return 1
+        if name == "sheets_set":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), u(a[1]), ctypes.byref(r[0]))
+        if name == "object_records_set":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), u(a[1]), u(a[2]), u(sp), ctypes.byref(r[0]))
+        if name == "effect_object_end":
+            f.restype = ctypes.c_int
+            return f(g, u(a[0]), u(sp), ctypes.byref(r[0]), ctypes.byref(r[1]))
+        f.restype = ctypes.c_int
+        return f(g, u(a[0]), u(sp))
+
+    def case(self, name, a, ram, sp=0x801F0000, declines=False, limit=6000):
+        """One call: the original from the disc against the C. `declines`: the C must decline (the interpreter is not run)."""
+        entry, fn, outs, cmpr, credit = BATCH27A[name]
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = self.regs(a)
+        res = [ctypes.c_uint32(regs.get(o, 0)) for o in outs]
+        before = [r.value for r in res]
+        got = ram.copy()
+        have = self.call(name, got, a, sp, res)
+        if declines:
+            self.assertEqual(have, 0, "%s %s sp=%08X should decline" % (name, [hex(x) for x in a], sp))
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, got
+        self.assertEqual(have, 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=limit, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        lo, hi = (sp - 64) & 0x1FFFFF, sp & 0x1FFFFF                          # the dead frame saves of the original (and its callees)
+        if name in ("object_records_set", "effect_object_end", "effect_walk_match"):
+            ref.m[lo:hi] = got.m[lo:hi]
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k]
+        want[29], want[31] = sp, SENTINEL
+        for o, x in zip(outs, res):
+            want[o] = x.value
+        keep = tuple(cmpr) + B27A_SAVED
+        self.assertEqual([out[k] for k in keep], [want[k] for k in keep], "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, got
+
+    # ---- models (from the notes, independent of the C) ----
+
+    def sheets_model(self, ram, lst, count):
+        """None = declines; else (v0, [(addr, value) writes in order])."""
+        k = count - (1 << 32) if count & 0x80000000 else count
+        if k > B27A_SHEETS_MAX:
+            return None
+        mem = {0x80064FA8: lst}
+        rd = lambda p: mem[p] if p in mem else ram.rd(p, 4)
+        p = lst
+        while k > 0:
+            if p & 3:
+                return None
+            nxt = (rd(p) + p) & 0xFFFFFFFF
+            mem[p] = nxt
+            k -= 1
+            if k <= 0:
+                break
+            p = nxt
+        if p & 3:
+            return None
+        v0 = rd(p)
+        mem[p] = 0
+        return v0, mem
+
+    def chan_max(self, ram):
+        m = 0
+        for c in range(15):
+            w = ram.rd(0x80064FB8 + 8 * c, 4)
+            m = max(m, w - (1 << 32) if w & 0x80000000 else w)
+        return m
+
+    # ---- worlds ----
+
+    def setup(self, name):
+        rng = self.rng
+        ram = self.base.copy()
+        sp = 0x801F0000
+        self.keys(ram)
+        node = self.LIST + 4 * rng.randrange(0, 256)
+        self.fill(ram, self.LIST - 16, 0x500)
+        if name in ("node_set_shade", "node_set_bias"):
+            return ram, (self.LIST + rng.randrange(0, 0x400),), sp
+        if name == "node_set_mesh_flags":
+            ram.wr(node + 0x6C, 4, rng.choice((0, 0xFFFFFFFF, 0xFFC00000, 0x003F0000, rng.getrandbits(32))))
+            return ram, (node,), sp
+        if name == "sheets_reset":
+            for a in (0x80064FA8, 0x80064FAC, 0x80074FE4, 0x80074FE8):
+                ram.wr(a, 4, rng.choice((0, rng.getrandbits(32))))
+            return ram, (), sp
+        if name == "sheets_set":
+            count = rng.choice((0, 1, 1, 2, 3, 4, 5, 8, 12, 0xFFFFFFFF, 0x80000000, 0xFFFFFFFE, rng.randrange(0, 20), rng.randrange(0, 20)))
+            lst = self.LIST + 0x100 + 4 * rng.randrange(0, 64)
+            if rng.random() < 0.05:
+                lst += rng.choice((1, 2, 3))
+            lens = (0, 4, 8, 12, 16, 24, 32, 64, 0xFFFFFFF8, 0xFFFFFFF0, 0xFFFFFFFC, 0x20, 0x100, 2, 6, rng.choice((4, 8, 12)), 4 * rng.randrange(0, 40), -4 * rng.randrange(1, 20) & 0xFFFFFFFF)
+            for k in range(0, 0x500, 4):
+                if rng.random() < 0.6:
+                    ram.wr(self.LIST + k, 4, rng.choice(lens[:-3] + lens[-3:]) if rng.random() < 0.97 else rng.getrandbits(32))
+            if rng.random() < 0.08:
+                lst = 0x80064FA8
+            return ram, (lst, count), sp
+        if name == "object_records_set":
+            for c in range(15):
+                ram.wr(0x80064FB8 + 8 * c, 4, rng.choice((0, 0, 1, 3, 5, 10, 20, 0xFFFFFFFF, rng.randrange(0, 30), rng.randrange(0, 30))))
+            for k in range(0, 0x10, 4):
+                ram.wr(0x80069554 + k, 4, rng.getrandbits(32))
+                ram.wr(0x80069564 + k, 4, rng.getrandbits(32))
+            ram.wr(0x80069574, 4, rng.choice((0, 2, 0xF, 0xFF, rng.getrandbits(32))))
+            ram.wr(0x80069584, 4, rng.getrandbits(32))
+            for a in (0x80064F64, 0x80064F68, 0x80064DD4):
+                ram.wr(a, 4, rng.getrandbits(32))
+            chunk = rng.choice((self.LIST + 4 * rng.randrange(0, 256), self.LIST + 4 * rng.randrange(0, 256), 0x80064F64 - 8, 0x80064F68 - 8, 0x80064DD4 - 8,
+                                0x80074FEC - 8 + 4 * rng.randrange(0, 12), 0x80064FB4 - 8 + 4 * rng.randrange(0, 8)))
+            count = rng.choice((0, 1, 2, 5, 17, 0xFFFFFFFF, 0xFFFFFFFD, 0x80000000, rng.randrange(0, 60), rng.randrange(0, 60)))
+            records = self.rnd32()
+            sp = rng.choice((0x801F0000, 0x801F0000, 0x801EF000 + 4 * rng.randrange(0, 0x3C0), 0x80100000 + 8 * rng.randrange(1, 100)))
+            return ram, (records, count, chunk), sp
+        if name == "effect_object_end":
+            ram.wr(node + 4, 4, rng.choice((0, 0xFFFFFFFF, 0x01000000, 0x02000000, 0x03000000, rng.getrandbits(32))))
+            return ram, (node,), sp
+        # effect_walk_match
+        ram.wr(node + 0x1C, 4, rng.choice((3, 3, 3, 3, 0, 1, 2, 4, 0x103, rng.getrandbits(32))))
+        idb = rng.getrandbits(8)
+        ram.wr(node + 0x118, 1, idb)
+        owner = rng.choice((0, rng.getrandbits(32), 1))
+        ram.wr(node + 0x2C, 4, owner)
+        ram.wr(0x8007660C, 4, rng.choice((255, 255, idb, idb, idb, idb ^ 1, 0x100 + idb, 0, rng.getrandbits(32))))
+        ram.wr(0x80076608, 4, rng.choice((0, owner, owner, owner ^ 4, rng.getrandbits(32))))
+        ram.wr(0x80076614, 4, rng.choice((0, 0, 1, 1, 2, 3, 0xFFFFFFFF, rng.getrandbits(32))))
+        ram.wr(0x80076604, 4, rng.getrandbits(32))
+        ram.wr(node + 4, 4, rng.getrandbits(32))
+        sp = rng.choice((0x801F0000, 0x801EF000 + 4 * rng.randrange(0, 0x3C0)))
+        return ram, (node,), sp
+
+    def run_world(self, name, ram, a, sp, limit=6000):
+        """The case with the declines decided by the models of this test."""
+        if name == "sheets_set":
+            m = self.sheets_model(ram, a[0], a[1])
+            if m is None:
+                return self.case(name, a, ram, sp, declines=True)
+            ok, got = self.case(name, a, ram, sp, limit=limit)
+            return ok, got
+        ov = lambda x, xl, y, yl: (y - x) & 0xFFFFFFFF < xl or (x - y) & 0xFFFFFFFF < yl
+        if name == "object_records_set" and (self.chan_max(ram) > B27A_CHAN_MAX or ov(a[2] + 8, 4, sp - 32, 32)):
+            return self.case(name, a, ram, sp, declines=True)
+        if name == "effect_object_end" and ov(a[0] + 4, 4, sp - 24, 24):
+            return self.case(name, a, ram, sp, declines=True)
+        if name == "effect_walk_match" and ov(a[0], 0x11C, sp - 24, 24):
+            return self.case(name, a, ram, sp, declines=True)
+        if name == "node_set_mesh_flags" and a[0] & 3:
+            return self.case(name, a, ram, sp, declines=True)
+        return self.case(name, a, ram, sp, limit=limit)
+
+    # ---- tests ----
+
+    def test_random(self):
+        n = 0
+        for name in BATCH27A:
+            for _ in range(500):
+                ram, a, sp = self.setup(name)
+                self.run_world(name, ram, a, sp, limit=60000)
+                n += 1
+        self.assertEqual(n, 4000)
+
+    def test_node_callbacks(self):
+        """The notes: byte +0x6D = byte 0x8006503C, byte +0x6C = byte 0x80065038, bits 16-21 of the word +0x6C = the low 6 bits of the half 0x8006503A, every other bit of the node untouched, v0 = 1."""
+        rng = self.rng
+        for _ in range(60):
+            ram, a, sp = self.setup("node_set_shade")
+            ok, got = self.case("node_set_shade", a, ram, sp)
+            self.assertEqual(got.rd(a[0] + 0x6D, 1), ram.rd(0x8006503C, 1))
+            ram, a, sp = self.setup("node_set_bias")
+            ok, got = self.case("node_set_bias", a, ram, sp)
+            self.assertEqual(got.rd(a[0] + 0x6C, 1), ram.rd(0x80065038, 1))
+            ram, a, sp = self.setup("node_set_mesh_flags")
+            ok, got = self.case("node_set_mesh_flags", a, ram, sp)
+            self.assertEqual(got.rd(a[0] + 0x6C, 4), (ram.rd(a[0] + 0x6C, 4) & 0xFFC0FFFF) | (ram.rd(0x8006503A, 2) & 0x3F) << 16)
+
+    def test_sheets_set_chain(self):
+        """A chain of three records of lengths 16, 8, 20 starting at L: links become absolute, the last one 0, v0 = the old (absolute) value of the last link; list head = L."""
+        L = self.LIST + 0x40
+        ram = self.base.copy()
+        for k, (off, ln) in enumerate(((0, 16), (16, 8), (24, 20))):
+            ram.wr(L + off, 4, ln)
+        ok, got = self.case("sheets_set", (L, 3), ram)
+        self.assertEqual([got.rd(L + o, 4) for o in (0, 16, 24)], [L + 16, L + 24, 0])
+        self.assertEqual(got.rd(0x80064FA8, 4), L)
+        for count in (0, 0xFFFFFFFF, 0x80000000):
+            ok, got = self.case("sheets_set", (L, count), ram)
+            self.assertEqual((got.rd(L, 4), got.rd(0x80064FA8, 4)), (0, L))
+
+    def test_sheets_set_aliasing(self):
+        """Records that overlap, a zero length (the record is its own successor) and the list head itself as a record: every read sees the writes before it, as in the original."""
+        rng = self.rng
+        n = 0
+        for _ in range(300):
+            ram = self.base.copy()
+            L = self.LIST + 0x40
+            for k in range(0, 0x80, 4):
+                ram.wr(L + k, 4, rng.choice((0, 0, 4, 8, 0xFFFFFFFC, 0xFFFFFFF8, 12, rng.choice((0, 4)))))
+            count = rng.randrange(1, 12)
+            lst = rng.choice((L, L + 4 * rng.randrange(0, 20), L + 4 * rng.randrange(0, 20)))
+            m = self.sheets_model(ram, lst, count)
+            if m is None:
+                self.case("sheets_set", (lst, count), ram, declines=True)
+            else:
+                self.case("sheets_set", (lst, count), ram)
+                n += 1
+        self.assertGreater(n, 100)
+        ram = self.base.copy()
+        ram.wr(0x80064FA8, 4, 0)
+        self.case("sheets_set", (0x80064FA8, 3), ram)
+
+    def test_sheets_set_declines(self):
+        """The alignment rule and the limit: an unaligned list or link (the lw faults), a count above the limit: nothing written."""
+        rng = self.rng
+        L = self.LIST + 0x40
+        ram = self.base.copy()
+        for k in range(0, 0x80, 4):
+            ram.wr(L + k, 4, 8)
+        for off in (1, 2, 3):
+            self.case("sheets_set", (L + off, 0), ram, declines=True)
+            self.case("sheets_set", (L + off, 2), ram, declines=True)
+        ram.wr(L, 4, 6)                                           # the second record is at L + 6: unaligned
+        self.case("sheets_set", (L, 2), ram, declines=True)
+        self.case("sheets_set", (L, 1), ram)                       # one record only: the link is written, never followed
+        for k in range(B27A_SHEETS_MAX + 40):                    # a valid chain longer than the limit: only the limit declines it
+            ram.wr(L + 4 * k, 4, 4)
+        self.case("sheets_set", (L, 0x80000000 - 1), ram, declines=True)
+        self.case("sheets_set", (L, B27A_SHEETS_MAX + 1), ram, declines=True)
+        ram = self.base.copy()
+        for k in range(B27A_SHEETS_MAX + 2):
+            ram.wr(L + 4 * k, 4, 4)
+        self.case("sheets_set", (L, B27A_SHEETS_MAX), ram, limit=200000)       # the limit itself: 4096 records of length 4
+
+    def test_object_records_set(self):
+        """The note: 0x80064F64 = records, 0x80064F68 = count, 0x80064DD4 = the clock 1 (base + free - start while its bit of the mask is set), MessageChannelsInit ran, v0 = chunk + [chunk + 8]."""
+        rng = self.rng
+        for run in (0, 1):
+            ram, a, sp = self.setup("object_records_set")
+            ram.wr(0x80069574, 4, 2 if run else 0)
+            ram.wr(0x80069558, 4, 1000)
+            ram.wr(0x80069568, 4, 300)
+            ram.wr(0x80069584, 4, 450)
+            a = (0x1234, 7, self.LIST + 0x20)
+            ram.wr(self.LIST + 0x28, 4, 0x60)
+            for c in range(15):
+                ram.wr(0x80064FB8 + 8 * c, 4, 2 * (c + 1))
+            ok, got = self.case("object_records_set", a, ram, 0x801F0000)
+            self.assertEqual((got.rd(0x80064F64, 4), got.rd(0x80064F68, 4), got.rd(0x80064DD4, 4)), (0x1234, 7, 1000 + (150 if run else 0)))
+            self.assertEqual(got.rd(0x80074FEC, 1), 0)
+            self.assertEqual(got.rd(0x80074FEC + 29, 1), 14)
+
+    def test_object_records_set_declines(self):
+        """An unaligned sp (the frame's first sw) or chunk (the last lw), a channel count above MessageChannelsInit's limit: nothing written."""
+        for _ in range(60):
+            ram, a, sp = self.setup("object_records_set")
+            ram.wr(0x80064FB8 + 8 * self.rng.randrange(0, 15), 4, 2)
+            sp &= ~3
+            for off in (1, 2, 3):
+                self.case("object_records_set", a, ram, sp + off, declines=True)
+                self.case("object_records_set", (a[0], a[1], a[2] + off), ram, sp, declines=True)
+            ram.wr(0x80064FB8 + 8 * self.rng.randrange(0, 15), 4, B27A_CHAN_MAX + 1)
+            self.case("object_records_set", a, ram, sp, declines=True)
+            ram.wr(0x80064FB8, 4, 0xFFFFFFFF)                      # a negative count (signed) is fine
+            for c in range(1, 15):
+                ram.wr(0x80064FB8 + 8 * c, 4, 3)
+            self.case("object_records_set", a, ram, sp)
+
+    def test_effect_object_end(self):
+        """The note: ObjectEnd(obj) (bit 25 of +4 set), then bit 24 cleared; a null object, an unaligned object or sp declines."""
+        n = 0
+        for _ in range(100):
+            ram, a, sp = self.setup("effect_object_end")
+            ok, got = self.case("effect_object_end", a, ram, sp)
+            self.assertEqual(got.rd(a[0] + 4, 4), (ram.rd(a[0] + 4, 4) | 0x02000000) & 0xFEFFFFFF)
+            for off in (1, 2, 3):
+                self.case("effect_object_end", (a[0] + off,), ram, sp, declines=True)
+                self.case("effect_object_end", a, ram, sp + off, declines=True)
+            self.case("effect_object_end", (0,), ram, sp, declines=True)
+            n += 1
+        self.assertEqual(n, 100)
+
+    def test_unaligned_declines(self):
+        """The alignment rule for the node callback with a word access, and the frame rule of the two effect helpers (a word the original reads inside its own frame is a saved register)."""
+        for _ in range(40):
+            ram, a, sp = self.setup("node_set_mesh_flags")
+            for off in (1, 2, 3):
+                self.case("node_set_mesh_flags", (a[0] + off,), ram, sp, declines=True)
+        ram = self.base.copy()
+        self.fill(ram, self.LIST, 0x600)
+        sp = self.LIST + 0x400
+        for obj, dec in ((sp - 12, True), (sp - 8, True), (sp - 28, True), (sp - 32, False), (sp - 4, False), (sp, False)):
+            if dec:
+                self.case("effect_object_end", (obj,), ram, sp, declines=True)
+            else:
+                self.case("effect_object_end", (obj,), ram, sp)
+        for node, dec in ((sp - 24 - 0x11C, False), (sp - 24 - 0x11C + 4, True), (sp - 4, True), (sp - 24, True), (sp, False)):
+            if dec:
+                self.case("effect_walk_match", (node,), ram, sp, declines=True)
+            else:
+                self.case("effect_walk_match", (node,), ram, sp)
+        for c in range(15):
+            ram.wr(0x80064FB8 + 8 * c, 4, 0)
+        for chunk, dec in ((sp - 12, True), (sp - 40, True), (sp - 44, False), (sp - 8, False), (sp - 36, True), (sp + 12, False)):
+            if dec:
+                self.case("object_records_set", (1, 0, chunk), ram, sp, declines=True)
+            else:
+                self.case("object_records_set", (1, 0, chunk), ram, sp)
+
+    def test_effect_walk_match(self):
+        """All the exits of the walk: type != 3, id mismatch (255 = any), owner mismatch (0 = any), mode 0 (find: the record address node + 32), mode 1 (ObjectEnd), other modes; declines on an unaligned sp / node."""
+        seen = set()
+        for _ in range(400):
+            ram, a, sp = self.setup("effect_walk_match")
+            ok, got = self.case("effect_walk_match", a, ram, sp)
+            node = a[0]
+            find = got.rd(0x80076604, 4) != ram.rd(0x80076604, 4)
+            ended = got.rd(node + 4, 4) != ram.rd(node + 4, 4)
+            seen.add((find, ended))
+            if find:
+                self.assertEqual(got.rd(0x80076604, 4), node + 32)
+            for off in (1, 2, 3):
+                self.case("effect_walk_match", (node + off,), ram, sp, declines=True)
+                self.case("effect_walk_match", a, ram, (sp & ~3) + off, declines=True)
+        self.assertEqual(seen, {(False, False), (True, False), (False, True)})
+
+    def test_zz_credits(self):
+        """The row's credit = the instruction count of the original (delay slots and the callees included) on the shortest path the C handles: the minimum over a fixed sample."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b27a_(\w+)\", ov_b27a_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH27A))
+        self.rng = random.Random(20261215)
+        for name, spec in BATCH27A.items():
+            self.icount.pop(name, None)
+            for _ in range(600):
+                ram, a, sp = self.setup(name)
+                self.run_world(name, ram, a, sp, limit=60000)
+            if name == "sheets_set":
+                ram = self.base.copy()
+                self.case(name, (self.LIST, 0), ram)
+            if name == "object_records_set":                                  # the shortest path: no channel, count 0
+                ram = self.base.copy()
+                for c in range(15):
+                    ram.wr(0x80064FB8 + 8 * c, 4, 0)
+                self.case(name, (1, 0, self.LIST), ram)
+            got = min(self.icount[name])
+            print("CREDIT b27a_%s %d (min of %d, max %d)" % (name, got, len(self.icount[name]), max(self.icount[name])))
+            self.assertEqual(rows[name], (spec[0], spec[4]), name)
+            self.assertEqual(got, spec[4], name)
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH27A.items():
+            for _ in range(300):
+                ram, a, sp = self.setup(name)
+                self.run_world(name, ram, a, sp, limit=60000)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on. EXE: SheetsReset and EffectObjectEnd are entered by jal once each (0x80028F30 CircuitUnload, 0x800311A8 EffectStart), ObjectRecordsSet and SheetsSet by the words
+        0x800650B0 / 0x800650D4 of the chunk table (loader 0x8003C718, jalr, reads only v0), the three node callbacks and EffectWalkMatch by lui / addiu pairs (0x80027118, 0x80027144, 0x80027170,
+        0x80030E0C, 0x80030E7C) that pass them to NodeTreeWalk 0x8004A71C / ObjectWalk 0x8004C6A8 (via 0x80052470). No j, no other jal, no other word; GAME.BIN and the overlays hold none. The walkers: NodeTreeWalk
+        reads v0 & 0xFF after the jalr and reloads s0 / a0 (ra, s0, s1 saved); ObjectWalk ignores v0 and re-reads v1 / v0 / a0 after each call."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH27A.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other, pairs = {}, [], {}
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3 and seg == "EXE":
+                            jals.setdefault(t, []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    other.append((seg, b + 4 * i))
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = (((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)) & 0xFFFFFFFF
+                            if v in ours:
+                                pairs.setdefault(v, []).append((seg, b + 4 * i))
+        self.assertEqual(jals, {0x80024630: [0x80028F30], 0x80031290: [0x800311A8]})
+        self.assertEqual(sorted(other), [("EXE", 0x800650B0), ("EXE", 0x800650D4)])
+        self.assertEqual(pairs, {0x80027190: [("EXE", 0x80027118)], 0x800271A8: [("EXE", 0x80027144)], 0x800271C0: [("EXE", 0x80027170)],
+                                 0x80031330: [("EXE", 0x80030E0C), ("EXE", 0x80030E7C)]})
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual((W(0x800650B0), W(0x800650D4)), (0x80023FA0, 0x800245F4))
+        self.assertEqual((W(0x8004A740), W(0x8004A748), W(0x8004A74C)), (0x0220F809, 0x304200FF, 0x1040000A))           # NodeTreeWalk: jalr s1 ; andi v0,v0,0xFF ; beq v0,zero
+        self.assertEqual((W(0x8004C6FC), W(0x8004C704)), (0x0280F809, 0x26310001))                            # ObjectWalk: jalr s4 (a0 = s0) ; the next pass reloads v1 / v0
+        self.assertEqual((W(0x800311A8), W(0x800311B0)), (0x0C00C4A4, 0x0800C488))                            # EffectStart: jal EffectObjectEnd and the code after it
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b27a_(\w+)\", ov_b27a_\w+, NULL, (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, c in rows), sorted((v[0], k, v[4]) for k, v in BATCH27A.items()))
+
+
+BATCH27B = {
+    # name: (entry, C function, the registers the C writes through its pointers (in order; the others keep the caller's value), credit)
+    "particle_type25_update": (0x80040B50, "mmr_particle_type25_update", (2,), 5),
+    "particle_type9_update": (0x80040CBC, "mmr_particle_type9_update", (2,), 5),
+    "particle_fade_end_update": (0x800406E8, "mmr_particle_fade_end_update", (2,), 6),
+    "particle_type20_update": (0x80040F90, "mmr_particle_type20_update", (2, 3), 7),
+    "emitter_kind23_preset": (0x80032430, "mmr_emitter_kind23_preset", (2, 3), 14),
+    "emitter_kind6_preset": (0x80032580, "mmr_emitter_kind6_preset", (2, 3), 14),
+    "disc_flash_effect6_start": (0x800AD17C, "mmr_disc_flash_effect6_start", (2,), 147),
+    "effect64_start": (0x800AD518, "mmr_effect64_start", (2,), 407),
+}
+BATCH27B_ODD = ("particle_type25_update", "particle_type9_update", "particle_type20_update")      # a half access: an odd particle declines
+BATCH27B_WORD = ("particle_fade_end_update", "emitter_kind23_preset", "emitter_kind6_preset")      # a word access: an unaligned particle / record declines
+BATCH27B_START = ("disc_flash_effect6_start", "effect64_start")                                    # a frame of 56 bytes below sp, two arguments (owner, effect)
+B27B_FRAME = 56
+B27B_HALVES = (0, 1, 4, 5, 6, 0xFE8F, 0xFE90, 0xFE91, 0xFF5C, 0xFF5D, 0xFF5E, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0xFFFE, 0xFFB, 0xFFC, 0xFFD, 0xFFE, 0xFFF, 0x1000, 0x1004, 0x1005,
+               0x8004, 0x8005, 0x8FFB, 0x8FFC, 0x7FFB, 0x7FFA, 0x8FFF, 0xF000, 0xF005)
+B27B_TABLES = {                                           # the words that hold the eight entries: the EXE tables (particle update 0x8006868C, emitter preset 0x800680B8) and the GAME.BIN effect model sets
+    "EXE": {0x800680D0: 0x80032580, 0x80068114: 0x80032430, 0x8006868C: 0x800406E8, 0x800686B0: 0x80040CBC, 0x800686B8: 0x800406E8, 0x800686DC: 0x80040F90, 0x800686F0: 0x80040B50},
+    "GAME.BIN": {0x800BE4A0: 0x800AD17C, 0x800BE588: 0x800AD518, 0x800BE9F0: 0x800AD17C, 0x800BEAD8: 0x800AD518},
+}
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch27b(_OriginalVsC, unittest.TestCase):
+    """Batch 27, group 27b: four EXE particle update hooks (ParticleType25Update, ParticleType9Update, ParticleFadeEndUpdate, ParticleType20Update), two EXE emitter presets (EmitterKind23Preset, a row of the
+    19c table behind a decline wrapper, and EmitterKind6Preset) and two GAME.BIN effect starts (DiscFlashEffect6Start, Effect64Start) against the original instructions (TweenStart16, ColorTweenStart,
+    ColorTweenSet and ClockNow run as the original code in the interpreter and as C in the core). Each case compares every byte of RAM (for the two starts: their own frame is compared, the dead s0 / ra saves
+    and the frames of the callees below it are left out), the GTE words and the registers: for the particle hooks and presets all 31, for the starts the registers they write (v0) and the callee-saved ones.
+    The interpreter does not model address errors: the declines (an odd particle, an unaligned particle / record / effect / sp, an effect record touching the frame) are checked on the C side only (nothing
+    written, the results untouched), against a model written here from the notes."""
+
+    icount = {}
+    c = DecompBatch5.c
+    clock_world = DecompBatch9.clock_world
+    AREA = 0x80140000
+    FX = 0x80160000
+    WORDS = (0, 1, 0x80000000, 0xFFFFFFFF, 0x7FFFFFFF, 0xF, 0xF0, 0xF00, 0xFF, 0xFFF, 0xFFFFF0FF, 0xFFFFFF0F, 0xFFFFFFF0, 0x200, 0x204, 0x206, 0x0F0F0F0F, 0xF0F0F0F0, 0x12345678, 0xFFFFF000, 0xFFFFFF00)
+    SPS = [0x801F0000] * 4 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 7)] + [0x80100200, 0x801E0008]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for name, spec in BATCH27B.items():
+            getattr(cls.core, spec[1]).restype = ctypes.c_int
+
+    def noise(self, ram, lo, n, pool=None):
+        rng = self.rng
+        for k in range(0, n, 4):
+            ram.wr(lo + k, 4, rng.choice(pool) if pool and rng.random() < 0.6 else rng.getrandbits(32))
+
+    def regs(self, a):
+        rng = self.rng
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        for k in range(4):
+            regs[4 + k] = a[k] if k < len(a) else rng.getrandbits(32)
+        return regs
+
+    def setup(self, name, p=None, sp=None):
+        """One world -> (ram, args, sp)."""
+        rng = self.rng
+        ram = self.base.copy()
+        sp = rng.choice(self.SPS) if sp is None else sp
+        if name in BATCH27B_START:
+            effect = self.FX + 4 * rng.randrange(0, 0x400) if p is None else p
+            self.noise(ram, effect - 0x20, 0x160, (0, 0xFFFFFFFF, 0x7FFFFFFF))
+            ram.wr(effect + 226, 2, rng.choice((0, 1, 0x7FFF, 0x8000, 0xFFFF, 0xF667, rng.getrandbits(16))))
+            ram.wr(effect + 4, 4, rng.choice((0, 1, 400, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(12))))
+            self.noise(ram, sp - 0x140, 0x140)                        # the frame and the callees' frames start from noise
+            if rng.random() < 0.8:
+                self.clock_world(ram)
+            return ram, (rng.getrandbits(32), effect), sp
+        p = self.AREA + 4 * rng.randrange(0x40, 0x3000) if p is None else p
+        self.noise(ram, p - 0x20, 0x180, self.WORDS)
+        if name in ("particle_type25_update", "particle_type9_update"):
+            ram.wr(p + 102, 2, rng.choice(B27B_HALVES + (rng.getrandbits(16),)))
+        elif name == "particle_type20_update":
+            ram.wr(p + 158, 2, rng.choice(B27B_HALVES + (rng.getrandbits(16),)))
+        elif name == "particle_fade_end_update":
+            ram.wr(p + 184, 4, rng.choice((0, 0, 1, 0x80000000, 0xFFFFFFFF, rng.getrandbits(32))))
+        else:
+            ram.wr(p + 76, 4, rng.choice(self.WORDS + (rng.getrandbits(32),)))
+        return ram, (p,), sp
+
+    def call(self, name, got, a, sp, r):
+        f = getattr(self.core, BATCH27B[name][1])
+        g = ctypes.byref(got.guest())
+        u = ctypes.c_uint32
+        if name in BATCH27B_START:
+            return f(g, u(a[1]), u(sp), ctypes.byref(r[0]))
+        if len(r) == 2:
+            return f(g, u(a[0]), ctypes.byref(r[0]), ctypes.byref(r[1]))
+        return f(g, u(a[0]), ctypes.byref(r[0]))
+
+    def declines(self, name, a, sp):
+        """The alignment rule, from the notes (the interpreter has no address errors)."""
+        if name in BATCH27B_ODD:
+            return a[0] & 1 != 0
+        if name in BATCH27B_WORD:
+            return a[0] & 3 != 0
+        effect, f = a[1], (sp - B27B_FRAME) & 0xFFFFFFFF
+        return (effect | sp) & 3 != 0 or ((f - effect) & 0xFFFFFFFF) < 0x100 or ((effect - f) & 0xFFFFFFFF) < B27B_FRAME
+
+    def case(self, name, a, ram, sp=0x801F0000, declines=None, regs=None):
+        """One call: the original from the disc against the C. The C must decline exactly where the model says (a declined call is not run in the interpreter)."""
+        entry, fn, outs, credit = BATCH27B[name]
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = self.regs(a) if regs is None else regs
+        res = [ctypes.c_uint32(regs.get(o, 0)) for o in outs]
+        before = [r.value for r in res]
+        got = ram.copy()
+        have = self.call(name, got, a, sp, res)
+        decl = self.declines(name, a, sp) if declines is None else declines
+        self.assertEqual(have, 0 if decl else 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, got
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=3000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        if name in BATCH27B_START:
+            f = sp - B27B_FRAME
+            for lo, hi in ((f - 0x100, f), (f + 48, f + 56)):                  # the callees' frames and the dead saves of s0 / ra
+                ref.m[lo & 0x1FFFFF:hi & 0x1FFFFF] = got.m[lo & 0x1FFFFF:hi & 0x1FFFFF]
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s %s sp=%08X at %s" % (name, [hex(x) for x in a], sp, ["%08X: want %08X have %08X" % (
+                0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k]
+        want[29], want[31] = sp, SENTINEL
+        for o, x in zip(outs, res):
+            want[o] = x.value
+        keep = range(1, 32) if name not in BATCH27B_START else tuple(outs) + B27A_SAVED
+        self.assertEqual([out[k] for k in keep], [want[k] for k in keep], "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, got
+
+    # ---- tests ----
+
+    def test_random(self):
+        n = 0
+        for name in BATCH27B:
+            for _ in range(300):
+                ram, a, sp = self.setup(name)
+                self.assertTrue(self.case(name, a, ram, sp)[0])
+                n += 1
+        self.assertEqual(n, 8 * 300)
+
+    def test_speed_halves(self):
+        """The three half hooks over the edge halves (the wrap of the 16 bit store, the sign of the angle, the carry out of the half in v0), checked against the notes' formulas as well as the original."""
+        n = 0
+        for name in BATCH27B_ODD:
+            off = 158 if name == "particle_type20_update" else 102
+            for h in B27B_HALVES + tuple(self.rng.getrandbits(16) for _ in range(40)):
+                ram, a, sp = self.setup(name, p=self.AREA + 2 * self.rng.randrange(0x40, 0x3000) & ~1)
+                ram.wr(a[0] + off, 2, h)
+                ok, got = self.case(name, a, ram, sp)
+                self.assertTrue(ok)
+                if name == "particle_type25_update":
+                    self.assertEqual(got.rd(a[0] + off, 2), (h + 368) & 0xFFFF)
+                elif name == "particle_type9_update":
+                    self.assertEqual(got.rd(a[0] + off, 2), (h - 163) & 0xFFFF)
+                else:
+                    self.assertEqual(got.rd(a[0] + off, 2), ((h + 5) if h < 0x8000 else (h - 5)) & 0xFFF)
+                n += 1
+        self.assertGreater(n, 150)
+
+    def test_every_half_value(self):
+        """Every one of the 65536 values of the half against a model of the notes, on the C side (one guest, the particle at a fixed address): the half stored, v0 (the sum before truncation), v1 of kind 20."""
+        ram = self.base.copy()
+        p = self.AREA + 0x1000
+        got = ram.copy()
+        g = got.guest()
+        u = ctypes.c_uint32
+        v0, v1 = u(0), u(0)
+        for name, off in (("mmr_particle_type25_update", 102), ("mmr_particle_type9_update", 102), ("mmr_particle_type20_update", 158)):
+            f = getattr(self.core, name)
+            for h in range(0x10000):
+                got.wr(p + off, 2, h)
+                if name.endswith("20_update"):
+                    self.assertEqual(f(ctypes.byref(g), u(p), ctypes.byref(v0), ctypes.byref(v1)), 1)
+                    want = (((h + 5) if h < 0x8000 else (h - 5)) & 0xFFF)
+                    self.assertEqual((got.rd(p + off, 2), v0.value, v1.value), (want, want, h))
+                else:
+                    add = 368 if name.endswith("25_update") else -163
+                    self.assertEqual(f(ctypes.byref(g), u(p), ctypes.byref(v0)), 1)
+                    self.assertEqual((got.rd(p + off, 2), v0.value), ((h + add) & 0xFFFF, (h + add) & 0xFFFFFFFF))
+
+    def test_fade_end(self):
+        """The life word +4 is zeroed exactly when the word +184 is zero; v0 = the word +184; both paths against the original."""
+        paths = {True: 0, False: 0}
+        for w in (0, 1, 0xFF, 0x80000000, 0xFFFFFFFF, 0x10000, 0x100) + tuple(self.rng.getrandbits(32) for _ in range(20)):
+            for life in (0, 5, 0xFFFFFFFF, self.rng.getrandbits(32)):
+                ram, a, sp = self.setup("particle_fade_end_update")
+                ram.wr(a[0] + 184, 4, w)
+                ram.wr(a[0] + 4, 4, life)
+                ok, got = self.case("particle_fade_end_update", a, ram, sp)
+                self.assertEqual(got.rd(a[0] + 4, 4), 0 if w == 0 else life)
+                paths[w == 0] += 1
+        self.assertGreaterEqual(paths[True], 4)
+        self.assertGreater(paths[False], 60)
+
+    def test_presets_count_words(self):
+        """Every edge count word +0x4C (and the upper half, the half +0x4E, which the originals read back with the word) against the notes: kind 23 keeps bits 8+ and sets the low byte to 6; kind 6 keeps bits 12+,
+        sets bits 8-11 to 2 and the low byte to 4; interval, spreads and the flag word (untouched) are checked by the memory compare."""
+        n = 0
+        for name, want_cnt, interval in (("emitter_kind23_preset", lambda w: (w & 0xFFFFFF00) | 6, 50), ("emitter_kind6_preset", lambda w: (w & 0xFFFFF000) | 0x204, 10)):
+            for w in self.WORDS + tuple(self.rng.getrandbits(32) for _ in range(40)):
+                ram, a, sp = self.setup(name)
+                ram.wr(a[0] + 76, 4, w)
+                ok, got = self.case(name, a, ram, sp)
+                self.assertEqual(got.rd(a[0] + 76, 4), want_cnt(w))
+                self.assertEqual(got.rd(a[0] + 36, 4), interval)
+                if name == "emitter_kind23_preset":
+                    self.assertEqual([got.rd(a[0] + o, 2) for o in (50, 52, 54)], [81, 81, 81])
+                n += 1
+        self.assertGreater(n, 80)
+
+    def test_presets_registers(self):
+        """The registers the originals leave: v0 = the new count word, v1 = 0xFFFFFF0F; a1 / a2 are the caller's (case compares all 31 registers)."""
+        for name in ("emitter_kind23_preset", "emitter_kind6_preset"):
+            for _ in range(30):
+                ram, a, sp = self.setup(name)
+                regs = self.regs(a)
+                regs[5], regs[6] = 0xA1A1A1A1, 0xA2A2A2A2
+                ok, got = self.case(name, a, ram, sp, regs=regs)
+                self.assertTrue(ok)
+
+    def test_mirrors_and_edges(self):
+        """The particle / record / effect in the KSEG1 and KUSEG mirrors and near both ends of RAM (aligned)."""
+        rng = self.rng
+        n = 0
+        for name in BATCH27B:
+            for base in (0xA0140000, 0x00140000, 0x80100100, 0xA01E0000, 0x80000200, 0x801EF000 - 0x400, 0xA0160000):
+                for _ in range(5):
+                    p = base + 4 * rng.randrange(0, 0x40)
+                    if name in BATCH27B_START and p >= 0x801E0000:
+                        continue
+                    ram, a, sp = self.setup(name, p=p, sp=0x801F0000 if name in BATCH27B_START else None)
+                    self.assertTrue(self.case(name, a, ram, sp)[0])
+                    n += 1
+        self.assertGreater(n, 40)
+
+    def test_start_frame_and_tweens(self):
+        """What the two starts leave in memory (the frame the callees read their arguments from, the tween records), checked against the constants of the disassembly as well as the original; the bytes of
+        the frame they do not write keep their noise."""
+        rng = self.rng
+        n = 0
+        for _ in range(40):
+            for name in BATCH27B_START:
+                ram, a, sp = self.setup(name, sp=0x801F0000)
+                effect, f = a[1], 0x801F0000 - B27B_FRAME
+                for off in range(0, 48):
+                    ram.wr(f + off, 1, 0xA5)
+                ok, got = self.case(name, a, ram, sp)
+                self.assertTrue(ok)
+                if name == "effect64_start":
+                    self.assertEqual([got.rd(f + o, 4) for o in (16, 20, 24)], [1, 0, 0])
+                    self.assertEqual([got.rd(f + o, 1) for o in (32, 33, 34, 40, 41, 42)], [0, 0, 0, 47, 0, 0])
+                    self.assertEqual([got.rd(f + o, 1) for o in (35, 36, 37, 38, 39, 43, 44, 45, 46, 47)], [0xA5] * 10)
+                    self.assertEqual([got.rd(effect + o, 4) for o in (204, 220, 236, 156, 76, 96, 136)], [400, 400, 400, 400, 0, 0, 1000])
+                    self.assertEqual([got.rd(effect + o, 2) for o in (208, 212, 224, 228, 240, 244, 160, 164)], [40, 0xF667, 57, 81, 40, 327, 61, 655])
+                    self.assertEqual([got.rd(effect + o, 1) for o in (72 + 8, 72 + 9, 72 + 10, 92 + 8, 92 + 9, 92 + 10)], [16, 32, 53, 16, 32, 53])
+                else:
+                    self.assertEqual([got.rd(f + o, 4) for o in (16, 20, 24)], [0, 0, 0])
+                    self.assertEqual([got.rd(f + o, 1) for o in (32, 33, 34)], [0, 0, 0])
+                    self.assertEqual([got.rd(f + o, 1) for o in (35, 36, 37, 38, 39, 40, 47)], [0xA5] * 7)
+                    self.assertEqual([got.rd(effect + 254, 2), got.rd(effect + 252, 2)], [12, 341])
+                    self.assertEqual([got.rd(effect + o, 4) for o in (236, 76)], [ram.rd(effect + 4, 4)] * 2)
+                    self.assertEqual(got.rd(effect + 240, 2), 40)
+                n += 1
+        self.assertEqual(n, 80)
+
+    def test_start_effect_words_overlap(self):
+        """The words the starts read (the half +226, the word +4) lie in the effect record, which the tween records overlap in places: the originals read them before / between the tween stores; both orders are
+        in the run above, here the half +226 and the word +4 are placed so that the tween records of the start land on them."""
+        rng = self.rng
+        for _ in range(60):
+            ram, a, sp = self.setup("disc_flash_effect6_start")
+            effect = a[1]
+            for _x in range(3):
+                ram.wr(effect + 4, 4, rng.getrandbits(32))
+            self.case("disc_flash_effect6_start", a, ram, sp)
+        for k in range(0, 0x100, 4):                                  # the effect itself laid over its own tween record: effect + 232 is the start of another effect record
+            ram, a, sp = self.setup("effect64_start")
+            self.case("effect64_start", (a[0], a[1] - k), ram, sp)
+
+    def test_clock_stopwatch(self):
+        """ClockNow(1) inside the tween starts: stopwatch 1 running (mask bit 1 set) or stopped, the start time and the free counter random: the start words of the tweens must be the same."""
+        n = 0
+        for name in BATCH27B_START:
+            for mask in (0, 2, 0xF, 0xD, 0xFFFFFFFF):
+                for _ in range(8):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(0x80069574, 4, mask)
+                    self.assertTrue(self.case(name, a, ram, sp)[0])
+                    n += 1
+        self.assertEqual(n, 80)
+
+    def test_unaligned_declines(self):
+        """The alignment rule: an odd particle for the three half hooks, an unaligned particle / record for the three word functions, an unaligned effect or sp for the two starts, and an effect record
+        touching the frame (0x100 bytes from the effect against sp - 56 .. sp - 1: the boundaries both sides). The declined call writes nothing and leaves the registers."""
+        rng = self.rng
+        n = 0
+        for name in BATCH27B_ODD + BATCH27B_WORD:
+            for _ in range(30):
+                ram, a, sp = self.setup(name)
+                bad = (1, 3) if name in BATCH27B_ODD else (1, 2, 3)
+                for off in bad:
+                    self.case(name, (a[0] + off,), ram, sp, declines=True)
+                    n += 1
+                if name in BATCH27B_ODD:                            # a 2-aligned particle is fine for a half hook
+                    self.assertTrue(self.case(name, (a[0] + 2,), ram, sp, declines=False)[0])
+                    n += 1
+        for name in BATCH27B_START:
+            for _ in range(30):
+                ram, a, sp = self.setup(name, sp=0x801F0000)
+                for off in (1, 2, 3):
+                    self.case(name, (a[0], a[1] + off), ram, sp, declines=True)
+                    self.case(name, a, ram, sp + off, declines=True)
+                    n += 2
+            f = 0x801F0000 - B27B_FRAME
+            ram = self.base.copy()
+            self.noise(ram, f - 0x400, 0x500)
+            self.clock_world(ram)
+            for effect, dec in ((f - 0x100, False), (f - 0xFC, True), (f - 0x4, True), (f, True), (f + 52, True), (f + 56, False), (f + 60, False), (f - 0x104, False)):
+                self.assertEqual(self.declines(name, (0, effect), 0x801F0000), dec, hex(effect))
+                self.case(name, (0, effect), ram, 0x801F0000, declines=dec) if dec else self.assertEqual(self.call(name, ram.copy(), (0, effect), 0x801F0000, [ctypes.c_uint32(0)]), 1)
+                n += 1
+        self.assertGreater(n, 600)
+
+    def test_zz_credits(self):
+        """The rows' credit = the instruction count of the original (delay slots and the callees included) on the shortest path the C handles."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b27b_(\w+)\", ov_b27b_\w+, (?:NULL|g_guard_\w+), (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH27B))
+        self.rng = random.Random(20261216)
+        for name, spec in BATCH27B.items():
+            self.icount.pop(name, None)
+            for _ in range(200):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            if name == "particle_fade_end_update":
+                for w in (0, 1):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(a[0] + 184, 4, w)
+                    self.case(name, a, ram, sp)
+            if name == "particle_type20_update":
+                for h in (0, 0x8000):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(a[0] + 158, 2, h)
+                    self.case(name, a, ram, sp)
+            if name in BATCH27B_START:                                        # both paths of ClockNow(1) inside the tween starts: the stopwatch stopped / running
+                for mask in (0, 2, 0xFFFFFFFF):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(0x80069574, 4, mask)
+                    self.case(name, a, ram, sp)
+            got = min(self.icount[name])
+            print("CREDIT b27b_%s %d (min of %d, max %d)" % (name, got, len(self.icount[name]), max(self.icount[name])))
+            self.assertEqual(rows[name], (spec[0], spec[3]), name)
+            self.assertEqual(got, spec[3], name)
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH27B.items():
+            for _ in range(100):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            if name == "particle_fade_end_update":
+                for w in (0, 1):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(a[0] + 184, 4, w)
+                    self.case(name, a, ram, sp)
+            if name == "particle_type20_update":
+                for h in (0, 0x8000):
+                    ram, a, sp = self.setup(name)
+                    ram.wr(a[0] + 158, 2, h)
+                    self.case(name, a, ram, sp)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on. The eight are only table words: the EXE tables (particle update 0x8006868C, read by ParticleUpdate 0x8003CDD8, which jalr's with a0 = the particle and reads only s0 / s1 /
+        ra afterwards; emitter preset 0x800680B8, read by EmitterStart 0x80031F1C, which jalr's with a0 = the record and reads only ra afterwards) and the two GAME.BIN effect model set tables (jalr from
+        EffectStart 0x80031200 with a0 = [effect + 12], a1 = the effect, which rewrites v1 and reloads v0). No jal, no j, no lui / addiu pair into any of the eight."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH27B.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        data, jumps = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    if ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) in ours:
+                        jumps.append((seg, b + 4 * i))
+                elif x in ours:
+                    data.setdefault(seg, {})[b + 4 * i] = x
+        self.assertEqual(jumps, [])
+        self.assertEqual(data, B27B_TABLES)
+        tables = {0x8006868C: [], 0x800680B8: []}
+        for (seg, b, ws) in segs:
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 40, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = (((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)) & 0xFFFFFFFF
+                            self.assertNotIn(v, ours, "address built at %08X" % (b + 4 * i))
+                            if v in tables:
+                                tables[v].append((seg, b + 4 * i))
+        self.assertEqual(tables, {0x8006868C: [("EXE", 0x8003CDA4)], 0x800680B8: [("EXE", 0x80031EA4), ("EXE", 0x80031F20)]})      # ParticleUpdate; the post-emission hook walker (table 0x80068124, same lui) and EmitterStart
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual((W(0x8003CDD8), W(0x8003CDDC), W(0x8003CDE8), W(0x8003CDEC)), (0x8E020008, 0x2463868C, 0x00431021, 0x8C420000))   # lw v0,8(s0) ; addiu v1,v1,0x868C ; addu ; lw v0,0(v0) (the table entry)
+        self.assertEqual((W(0x8003CDFC), W(0x8003CE00), W(0x8003CE04), W(0x8003CE08)), (0x0040F809, 0x02002021, 0xAE110000, 0x8FBF0020))   # jalr v0 ; a0 = s0 ; sw s1,0(s0) ; lw ra
+        self.assertEqual((W(0x80031F28), W(0x80031F2C), W(0x80031F4C), W(0x80031F50), W(0x80031F54)), (0x8C820020, 0x246380B8, 0x0040F809, 0x00000000, 0x8FBF0010))   # EmitterStart: lw v0,32(a0) ; table ; jalr ; nop ; lw ra
+        self.assertEqual(W(0x80031F48), 0x24840020)                                                                      # delay slot of the bne: a0 += 32 (the record)
+        for a in (0x80031200,):                                                                                           # EffectStart: jalr ra,v1 ; a1 = s0 ; lui v1
+            self.assertEqual(W(a), 0x0060F809)
+        self.assertEqual((W(0x800311DC), W(0x80031204), W(0x80031208)), (0x8E04000C, 0x02002821, 0x3C03FFFF))
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b27b_(\w+)\", ov_b27b_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[3]) for k, v in BATCH27B.items()))
+        guards = {m.group(1): tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(2))) for m in
+                  re.finditer(r"g_guard_(b27b_\w+)\[4\] = \{([^}]*)\}", src)}
+        self.assertEqual(sorted(guards), sorted("b27b_" + k for k in BATCH27B_START))
+        for a, n, guard, credit in rows:
+            if n in BATCH27B_START:
+                self.assertEqual(guard, "g_guard_b27b_" + n)
+                self.assertEqual(guards["b27b_" + n], tuple(self.base.rd(int(a, 16) + 4 * i, 4) for i in range(4)), n)
+            else:
+                self.assertEqual(guard, "NULL", n)
+
+
+BATCH27C = {
+    # name: (entry, C function, the registers the C writes through its pointers (in order; the others are not compared), credit)
+    "backdrop_sprite_drift": (0x8003B72C, "mmr_backdrop_sprite_drift", (2, 3), 35),
+    "backdrop_sprite_wrap": (0x8003AE70, "mmr_backdrop_sprite_wrap", (2, 3), 39),
+    "backdrop_kind_damp": (0x8003B1CC, "mmr_backdrop_kind_damp", (2, 3), 42),
+    "backdrop_kind_bounce": (0x8003B490, "mmr_backdrop_kind_bounce", (2, 3), 82),
+    "player_circuit_open": (0x80042FBC, "mmr_player_circuit_open", (2,), 39),
+    "overlay_switch_allowed": (0x80047A18, "mmr_overlay_switch_allowed", (2,), 31),
+    "record16_clear": (0x80044824, "mmr_record16_clear", (), 7),
+    "race_obj_type1_slot0": (0x800BAE48, "mmr_race_obj_type1_slot0", (2,), 28),
+}
+BATCH27C_FRAME = {"backdrop_kind_bounce": 32, "player_circuit_open": 40, "overlay_switch_allowed": 24, "race_obj_type1_slot0": 24}   # bytes below sp the original saves s0 / s1 / ra into
+BATCH27C_BACKDROP = ("backdrop_sprite_drift", "backdrop_sprite_wrap", "backdrop_kind_damp", "backdrop_kind_bounce")
+B27C_VEL = (0, 0, 1, -1, 818, 819, 820, -818, -819, -820, 80, 81, 82, -80, -81, -82, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 10239, 10240, 10241, -10239, -10240, -10241, 5, -5, 1000, -1000)
+B27C_POS = (0, 0, 1, -1, 0x10000, -0x10000, -0x10001, -0xFFFF, 0x150000, 0x150001, 0x14FFFF, 0x7FFFFFFF, 0x80000000, 0x12345, -0x12345, 0xFFFFFFFE, 0x7FFFFFFE, 0x20000, -0x20000)
+B27C_HALF = (0, 1, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0xFFFE, 320, 240, 0x0FFF, 0x1000, 0xF000, 2, 500, 499, 501, 3)
+B27C_LIMITS = (0, 0x10000, 0xFFFF0000)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch27c(_OriginalVsC, unittest.TestCase):
+    """Batch 27, group 27c: four EXE menu backdrop sprite movers (BackdropSpriteDrift, BackdropSpriteWrap, BackdropKindDamp, BackdropKindBounce), three EXE functions (PlayerCircuitOpen, OverlaySwitchAllowed,
+    Record16Clear) and one GAME.BIN object hook (RaceObjType1Slot0) against the original instructions (FeatureOn, ProgressAnyCharacter, StatePending, Atan2 and MessagePost run as the original code in the
+    interpreter and as C in the core). Each case compares every byte of RAM (for the functions with a frame the dead saves of s0 / s1 / ra and the frames of the callees, the 512 bytes below sp, are left out),
+    the GTE words and the registers the C writes (v0 / v1) and the callee-saved ones (s0..s7, gp, sp, fp, ra). The interpreter does not model address errors: the declines (an unaligned sp / record / object, a
+    frame touching a cell the function reads, a callee decline) are checked on the C side only (nothing written, the results untouched), against a model written here from the notes."""
+
+    icount = {}
+    AREA = 0x80140000
+    NODES = 0x80150000
+    BD = 0x80078900
+    ST = 0x80065A0C
+    SPS = [0x801F0000] * 5 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x80100200, 0x801E0008]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.rng = random.Random(20261227)
+        for name, spec in BATCH27C.items():
+            getattr(cls.core, spec[1]).restype = ctypes.c_int
+        for name in ("mmr_atan2", "mmr_feature_on", "mmr_message_post"):
+            getattr(cls.core, name).restype = ctypes.c_int
+        cls.core.mmr_state_pending.restype = ctypes.c_uint32
+
+    # ---- worlds ----
+
+    def pick(self, pool):
+        rng = self.rng
+        return (rng.choice(pool) if rng.random() < 0.75 else rng.choice((rng.getrandbits(32), rng.randrange(-30000, 30000), rng.getrandbits(20)))) & 0xFFFFFFFF
+
+    def noise(self, ram, lo, n, pool=None):
+        rng = self.rng
+        for k in range(0, n, 4):
+            ram.wr(lo + k, 4, (rng.choice(pool) & 0xFFFFFFFF) if pool and rng.random() < 0.6 else rng.getrandbits(32))
+
+    def regs(self, a):
+        rng = self.rng
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        for k in range(4):
+            regs[4 + k] = a[k] if k < len(a) else rng.getrandbits(32)
+        return regs
+
+    def index(self):
+        rng = self.rng
+        idx = rng.choice([0, 1, 2, 3, 5, 7, 20, 38, 39, 40, 41, -1, -2, -5, rng.randrange(0, 45), rng.randrange(0, 45), rng.randrange(-8, 45), rng.getrandbits(16)]) & 0xFFFF
+        while not (abs(self.rec_of(idx) - self.BD) < 0x3000 or 0x100000 <= (self.rec_of(idx) & 0x1FFFFF) < 0x1E0000):      # a far index wraps inside RAM: keep it off the code and the stack
+            idx = rng.getrandbits(16)
+        return idx | rng.choice([0, 0, 0, 0x10000, 0xABCD0000, 0xFFFF0000])
+
+    def rec_of(self, a0):
+        i = a0 & 0xFFFF
+        return (self.BD + 60 * (i - 0x10000 if i & 0x8000 else i)) & 0xFFFFFFFF
+
+    def backdrop_world(self, name, ram, a0):
+        rng = self.rng
+        rec = self.rec_of(a0)
+        self.noise(ram, rec - 0x20, 0x80, B27C_VEL)
+        if name == "backdrop_sprite_drift":
+            ram.wr(rec + 24, 4, self.pick(B27C_VEL))
+            ram.wr(rec + 28, 4, self.pick(B27C_VEL))
+        elif name == "backdrop_sprite_wrap":
+            ram.wr(0x80079258, 2, rng.choice(B27C_HALF + (rng.getrandbits(16),)))
+            ram.wr(0x8007925A, 2, rng.choice(B27C_HALF + (rng.getrandbits(16),)))
+            for off, ha in ((0, 0x80079258), (4, 0x8007925A)):
+                lim = ((((ram.rd(ha, 2) ^ 0x8000) - 0x8000) << 12) + 0x10000) & 0xFFFFFFFF
+                ram.wr(rec + off, 4, rng.choice((lim, lim + 1, lim - 1, lim + 2, 0xFFFF0000, 0xFFFEFFFF, 0xFFFF0001, 0xFFFEFFFE, self.pick(B27C_POS), self.pick(B27C_POS))) & 0xFFFFFFFF)
+        elif name == "backdrop_kind_damp":
+            ram.wr(rec + 8, 4, self.pick(B27C_VEL))
+            ram.wr(rec + 12, 4, self.pick(B27C_VEL))
+            ram.wr(rec + 40, 2, rng.choice(B27C_HALF + (rng.getrandbits(16),)))
+        else:
+            ram.wr(rec + 42, 2, rng.choice((0, 1, 2, 3, 4, 0xFFFF, 0xFFFE, 0xFFFD, 0xFFFC, 0x7FFF, 0x8000, 0x8001, rng.getrandbits(16))))
+            vx, vy = self.pick(B27C_VEL), self.pick(B27C_VEL)
+            ram.wr(rec + 8, 4, vx)
+            ram.wr(rec + 12, 4, vy)
+            for off, v, home in ((0, vx, 16), (4, vy, 20)):
+                pos = self.pick(B27C_POS)
+                ram.wr(rec + off, 4, pos)
+                ram.wr(rec + home, 4, rng.choice((pos + v, pos + v + 1, pos + v - 1, pos + v + 2, pos + v - 2, pos, self.pick(B27C_POS))) & 0xFFFFFFFF)
+
+    def setup(self, name, sp=None):
+        """One world -> (ram, args, sp)."""
+        rng = self.rng
+        ram = self.base.copy()
+        sp = rng.choice(self.SPS) if sp is None else sp
+        self.noise(ram, sp - 0x240, 0x240)                                  # the frame and the callees' frames start from noise
+        if name in BATCH27C_BACKDROP:
+            a0 = self.index()
+            self.backdrop_world(name, ram, a0)
+            return ram, (a0,), sp
+        if name == "record16_clear":
+            p = self.AREA + 4 * rng.randrange(0x40, 0x3000)
+            self.noise(ram, p - 0x20, 0x60, (0, 0xFFFFFFFF, 0x80000000))
+            return ram, (p,), sp
+        if name == "player_circuit_open":
+            player = rng.choice((0, 1, 2, 3, 0, 1, 7, 13, 0xFFFF, 0x10001, rng.getrandbits(16)))
+            circuit = rng.choice((33, 34, 35, 36, 33, 34, 35, 36, 33, 36, 32, 37, 0, 1, 0xFFFF, 0xFFDF, 0x7FFF, 0x8000, rng.getrandbits(16)))
+            circuit |= rng.choice((0, 0, 0xABCD0000, 0xFFFF0000))
+            p16 = (player & 0xFFFF) - 0x10000 if player & 0x8000 else player & 0xFFFF
+            rec = (self.ST + 48 * p16) & 0xFFFFFFFF
+            self.noise(ram, self.ST, 0x80, (0, 0xFFFFFFFF))
+            ram.wr(self.ST + 4, 4, (rng.getrandbits(32) & ~0x1C0) | (rng.randrange(0, 8) << 6) if rng.random() < 0.8 else rng.getrandbits(32))
+            for off in (0x394, 0x398):                                        # FeatureOn(1): bit 1 of both words
+                ram.wr(self.ST + off, 4, rng.choice((0, 0xFFFFFFFF, 2, 0xFFFFFFFD, 0xFFFFFFFE, rng.getrandbits(32))) if rng.random() < 0.8 else 0xFFFFFFFF)
+            prof = rng.choice((0, 1, 2, 3, 0, 1, 0xFF, 0x80, 0x7F, rng.getrandbits(8)))
+            ram.wr(rec + 74, 1, prof)
+            mode = (ram.rd(self.ST + 4, 4) >> 6) & 7
+            ps = prof - 256 if prof & 0x80 else prof
+            for i in range(12):
+                for off in (0x3C4, 0x3C8, 0x3CC):
+                    ram.wr((self.ST + 12 * i + 144 * mode + 1080 * ps + off) & 0xFFFFFFFF, 4,
+                           rng.choice((0x55555555, 0xFFFFFFFF, 0, 0xAAAAAAAA, 0x55555555, 0x55555555, rng.getrandbits(32))) if rng.random() < 0.9 else 0x55555555)
+            return ram, (player, circuit), sp
+        if name == "overlay_switch_allowed":
+            self.noise(ram, 0x800688F8, 0x230, (0, 0xFFFFFFFF, 0x01010101, 0x80808080, 0x0F0F0F0F))
+            ram.wr(0x80068A5A, 1, rng.choice((0, 1, 1, 1, 0xFF, rng.getrandbits(8))))
+            ram.wr(0x80068A5C, 4, rng.choice((0, 1, 2, 3, 4, rng.randrange(0, 8), rng.getrandbits(32))) if rng.random() < 0.8 else 0)
+            state = rng.choice((0, 1, 2, 3, 3, 3, 4, 5, 8, 12, 17, 0x1000, 0xFFFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(0, 20)))
+            p = ((ram.rd(0x80068A5C, 4) << 4) + 0x800689B8) & 0xFFFFFFFF
+            ram.wr(p, 4, rng.choice((0, 1, 2, 3, 7, 8, 31, 32, 33, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(3))))
+            return ram, (state,), sp
+        obj = self.AREA + 4 * rng.randrange(0x40, 0x3000)                          # race_obj_type1_slot0: the word +96, the message channel byte, the listener list
+        self.noise(ram, obj + 0x40, 0x40, (0, 0xFFFFFFFF, 0x1234, 0x10000))
+        w = rng.choice((0, 1, 2, 0x1234, 0xFFFF, 0x10000, 0xFFFFFFFF, 0xABCD0013, rng.getrandbits(32), rng.getrandbits(16)))
+        ram.wr(obj + 96, 4, w)
+        ch = rng.choice((0, 1, 2, 3, 0xFF, 0x80, 0x7F, rng.getrandbits(8)))
+        ram.wr(0x80074FEC + 0x13, 1, ch)
+        n = rng.choice((0, 1, 2, 3, 5))
+        nodes = [self.NODES + 0x10 * i for i in range(n)]
+        for i, nd in enumerate(nodes):
+            ram.wr(nd, 4, nodes[i + 1] if i + 1 < n else 0)
+            ram.wr(nd + 4, 4, rng.getrandbits(32))
+            ram.wr(nd + 8, 2, rng.choice((0xFFFF, w & 0xFFFF, w & 0xFFFF, 0, 1, rng.getrandbits(16))))
+        sc = ch if ch < 0x80 else ch - 0x100
+        ram.wr((0x80064FB0 + 8 * sc + 4) & 0xFFFFFFFF, 4, nodes[0] if n else 0)
+        return ram, (obj,), sp
+
+    # ---- the C side ----
+
+    def call(self, name, got, a, sp, r):
+        f = getattr(self.core, BATCH27C[name][1])
+        g = ctypes.byref(got.guest())
+        u = ctypes.c_uint32
+        R = [ctypes.byref(x) for x in r]
+        if name in ("backdrop_sprite_drift", "backdrop_sprite_wrap", "backdrop_kind_damp"):
+            return f(g, u(a[0]), *R)
+        if name == "backdrop_kind_bounce":
+            return f(g, u(a[0]), u(sp), *R)
+        if name == "player_circuit_open":
+            return f(g, u(a[0]), u(a[1]), u(sp), *R)
+        if name in ("overlay_switch_allowed", "race_obj_type1_slot0"):
+            return f(g, u(a[0]), u(sp), *R)
+        return f(g, u(a[0]))
+
+    def ov(self, a, alen, b, blen):
+        return ((b - a) & 0xFFFFFFFF) < alen or ((a - b) & 0xFFFFFFFF) < blen
+
+    def declines(self, name, a, sp, ram):
+        """The alignment rule, the frame rule and the callee declines, from the notes (the interpreter has no address errors)."""
+        g = ctypes.byref(ram.copy().guest())
+        u, o = ctypes.c_uint32, ctypes.c_uint32(0)
+        F = BATCH27C_FRAME.get(name, 0)
+        if name == "record16_clear":
+            return a[0] & 3 != 0
+        if name in ("backdrop_sprite_drift", "backdrop_sprite_wrap", "backdrop_kind_damp"):
+            return False
+        if sp & 3:
+            return True
+        if name == "backdrop_kind_bounce":
+            rec = self.rec_of(a[0])
+            if self.ov(rec, 60, sp - 32, 32):
+                return True
+            return self.core.mmr_atan2(g, u(ram.rd(rec + 8, 4)), u(ram.rd(rec + 12, 4)), ctypes.byref(o)) == 0
+        if name == "player_circuit_open":
+            p = (a[0] & 0xFFFF) - 0x10000 if a[0] & 0x8000 else a[0] & 0xFFFF
+            rec = (self.ST + 48 * p) & 0xFFFFFFFF
+            if self.ov(self.ST + 4, 4, sp - 40, 40) or self.ov(rec + 74, 1, sp - 40, 40):
+                return True
+            return self.core.mmr_feature_on(g, u(1), ctypes.byref(o)) == 0
+        if name == "overlay_switch_allowed":
+            fr = lambda x, n: self.ov(x & 0xFFFFFFFF, n, sp - 24, 24)
+            if fr(0x80068A5A, 1):
+                return True
+            if ram.rd(0x80068A5A, 1) == 0:
+                return False
+            a0 = ((a[0] << 4) + 0x800688F8) & 0xFFFFFFFF
+            p = ((ram.rd(0x80068A5C, 4) << 4) + 0x800689B8) & 0xFFFFFFFF
+            if fr(0x80068A5C, 4) or fr(a0 + 3, 1) or fr(p, 4):
+                return True
+            grp, sh = ram.rd(a0 + 3, 1), ram.rd(p, 4)
+            if (grp >> (sh & 31)) & 1:
+                return False
+            pend = self.core.mmr_state_pending(g, u(0x80068A70), u(0))
+            return fr((pend << 4) + 0x800688F8 + 3, 1)
+        obj = a[0]                                                       # race_obj_type1_slot0
+        if obj & 3 or self.ov(obj + 96, 4, sp - 24, 24):
+            return True
+        return self.core.mmr_message_post(g, u(((ram.rd(obj + 96, 4) << 16) | 0x13) & 0xFFFFFFFF), ctypes.byref(o)) == 0
+
+    def case(self, name, a, ram, sp=0x801F0000, declines=None, regs=None):
+        """One call: the original from the disc against the C. The C must decline exactly where the model says (a declined call is not run in the interpreter)."""
+        entry, fn, outs, credit = BATCH27C[name]
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = self.regs(a) if regs is None else regs
+        res = [ctypes.c_uint32(regs.get(o, 0)) for o in outs]
+        before = [r.value for r in res]
+        got = ram.copy()
+        have = self.call(name, got, a, sp, res)
+        decl = self.declines(name, a, sp, ram) if declines is None else declines
+        self.assertEqual(have, 0 if decl else 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, got
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=6000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        if name in BATCH27C_FRAME:
+            lo, hi = (sp - 0x200) & 0x1FFFFF, sp & 0x1FFFFF
+            ref.m[lo:hi] = got.m[lo:hi]
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s %s sp=%08X at %s" % (name, [hex(x) for x in a], sp, ["%08X: want %08X have %08X" % (
+                0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k]
+        want[29], want[31] = sp, SENTINEL
+        for o, x in zip(outs, res):
+            want[o] = x.value
+        keep = tuple(outs) + B27A_SAVED
+        self.assertEqual([out[k] for k in keep], [want[k] for k in keep], "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, got
+
+    # ---- tests ----
+
+    def test_random(self):
+        n = 0
+        for name in BATCH27C:
+            done = 0
+            for _ in range(500):
+                ram, a, sp = self.setup(name)
+                done += self.case(name, a, ram, sp)[0]
+                n += 1
+            self.assertGreater(done, 400, name)
+        self.assertEqual(n, 8 * 500)
+
+    def test_drift_damp_formulas(self):
+        """The two velocity decays against the notes: +-819 / +-81 towards 0 with no clamp, 0 untouched; the position moved by the velocity first (the sum of the OLD velocity)."""
+        s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
+        dec = lambda v, k: (v - k) & 0xFFFFFFFF if s32(v) > 0 else ((v + k) & 0xFFFFFFFF if s32(v) < 0 else v)
+        for name, vo, k, po in (("backdrop_sprite_drift", 24, 819, 24), ("backdrop_kind_damp", 8, 81, 8)):
+            for _ in range(300):
+                ram, a, sp = self.setup(name)
+                rec = self.rec_of(a[0])
+                x, y, vx, vy = ram.rd(rec, 4), ram.rd(rec + 4, 4), ram.rd(rec + vo, 4), ram.rd(rec + vo + 4, 4)
+                ok, got = self.case(name, a, ram, sp)
+                self.assertTrue(ok)
+                self.assertEqual([got.rd(rec, 4), got.rd(rec + 4, 4)], [(x + vx) & 0xFFFFFFFF, (y + vy) & 0xFFFFFFFF])
+                self.assertEqual([got.rd(rec + vo, 4), got.rd(rec + vo + 4, 4)], [dec(vx, k), dec(vy, k)])
+
+    def test_damp_timer(self):
+        """The timer half +40 counts down; when it is not above 0 after that (0 and 0xFFFF wrap to 0xFFFF, 1 gives 0, 0x8000 and above are negative as the s16 of the sum shifted) it becomes 500 and +48 takes +52."""
+        n = 0
+        for h in B27C_HALF + tuple(self.rng.getrandbits(16) for _ in range(30)):
+            ram, a, sp = self.setup("backdrop_kind_damp")
+            rec = self.rec_of(a[0])
+            ram.wr(rec + 40, 2, h)
+            ram.wr(rec + 52, 4, 0xC0FFEE00 | (h & 0xFF))
+            ok, got = self.case("backdrop_kind_damp", a, ram, sp)
+            t = (h - 1) & 0xFFFFFFFF
+            reload = not (0 < (t & 0xFFFF) < 0x8000 and t < 0x10000 or (t & 0xFFFF) != 0 and (t & 0x8000) == 0 and False)
+            tv = ((t << 16) & 0xFFFFFFFF)
+            reload = not (0 < (tv - (1 << 32) if tv & 0x80000000 else tv))
+            self.assertEqual(got.rd(rec + 40, 2), 500 if reload else (h - 1) & 0xFFFF)
+            self.assertEqual(got.rd(rec + 48, 4), (0xC0FFEE00 | (h & 0xFF)) if reload else ram.rd(rec + 48, 4))
+            n += 1
+        self.assertGreater(n, 40)
+
+    def test_wrap_formula(self):
+        """BackdropSpriteWrap against the notes: below -0x10000 it jumps to (s16 size << 12) + 0x10000, above that limit it goes back to -0x10000; the size halves are signed."""
+        s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
+        s16 = lambda v: v - 0x10000 if v & 0x8000 else v
+        seen = set()
+        for _ in range(600):
+            ram, a, sp = self.setup("backdrop_sprite_wrap")
+            rec = self.rec_of(a[0])
+            x, y = ram.rd(rec, 4), ram.rd(rec + 4, 4)
+            lw, lh = ((s16(ram.rd(0x80079258, 2)) << 12) + 0x10000) & 0xFFFFFFFF, ((s16(ram.rd(0x8007925A, 2)) << 12) + 0x10000) & 0xFFFFFFFF
+            ok, got = self.case("backdrop_sprite_wrap", a, ram, sp)
+            self.assertTrue(ok)
+            fx = lw if s32(x) < -0x10000 else (0xFFFF0000 if s32(lw) < s32(x) else x)
+            seen.add((s32(x) < -0x10000, s32(lw) < s32(x)))
+            if not self.ov(rec, 8, 0x80079258, 4):
+                self.assertEqual(got.rd(rec, 4), fx)
+        self.assertGreaterEqual(len(seen), 3)
+
+    def test_bounce_pull(self):
+        """BackdropKindBounce against the notes: the sums first, then each velocity word is pulled towards the home point by 819 (cap -10239 / 10240), the home compared with the NEW position."""
+        s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
+        paths = set()
+        for _ in range(800):
+            ram, a, sp = self.setup("backdrop_kind_bounce")
+            rec = self.rec_of(a[0])
+            pos = [ram.rd(rec, 4), ram.rd(rec + 4, 4)]
+            vel = [ram.rd(rec + 8, 4), ram.rd(rec + 12, 4)]
+            home = [ram.rd(rec + 16, 4), ram.rd(rec + 20, 4)]
+            ok, got = self.case("backdrop_kind_bounce", a, ram, sp)
+            if not ok:
+                continue
+            for ax in (0, 1):
+                npos = (pos[ax] + vel[ax]) & 0xFFFFFFFF
+                self.assertEqual(got.rd(rec + 4 * ax, 4), npos)
+                v = vel[ax]
+                if s32(home[ax]) < s32(npos) and s32(v) >= -10239:
+                    v = (v - 819) & 0xFFFFFFFF
+                elif s32(npos) < s32(home[ax]) and s32(v) < 10240 and not (s32(home[ax]) < s32(npos)):
+                    v = (v + 819) & 0xFFFFFFFF
+                self.assertEqual(got.rd(rec + 8 + 4 * ax, 4), v)
+                paths.add((ax, v == vel[ax], s32(home[ax]) < s32(npos)))
+        self.assertEqual(len(paths), 8)
+
+    def test_bounce_counter_and_heading(self):
+        """The counter half +42 = (n + 1) mod 4 with the original's signed remainder, the heading word +32 = sign extended Atan2(+8, +12)."""
+        for n in (0, 1, 2, 3, 4, 0xFFFF, 0xFFFE, 0xFFFD, 0xFFFC, 0x7FFF, 0x8000, 0x8001, 0xFFFB):
+            ram, a, sp = self.setup("backdrop_kind_bounce")
+            rec = self.rec_of(a[0])
+            ram.wr(rec + 42, 2, n)
+            ok, got = self.case("backdrop_kind_bounce", a, ram, sp)
+            if not ok:
+                continue
+            s = n - 0x10000 if n & 0x8000 else n
+            self.assertEqual(got.rd(rec + 42, 2), (s + 1 - (((s + 1) if s + 1 >= 0 else s + 4) >> 2 << 2)) & 0xFFFF)
+        o = ctypes.c_uint32(0)
+        for _ in range(60):
+            ram, a, sp = self.setup("backdrop_kind_bounce", sp=0x801F0000)
+            rec = self.rec_of(a[0])
+            if self.core.mmr_atan2(ctypes.byref(ram.copy().guest()), ctypes.c_uint32(ram.rd(rec + 8, 4)), ctypes.c_uint32(ram.rd(rec + 12, 4)), ctypes.byref(o)):
+                ok, got = self.case("backdrop_kind_bounce", a, ram, sp)
+                self.assertEqual(got.rd(rec + 32, 4), (o.value & 0xFFFF) - (0x10000 if o.value & 0x8000 else 0) & 0xFFFFFFFF)
+
+    def test_circuit_open_paths(self):
+        """FeatureOn(1) true gives 1 at once; else the four circuits 8 (circuit - 33) + k must all have bit 0 of the progress: every outcome (and the number of calls made) is reached, against the original."""
+        seen = {}
+        for _ in range(800):
+            ram, a, sp = self.setup("player_circuit_open")
+            ok, got = self.case("player_circuit_open", a, ram, sp)
+            if ok:
+                res = ctypes.c_uint32(7)
+                self.call("player_circuit_open", got, a, sp, [res])
+                seen[res.value] = seen.get(res.value, 0) + 1
+        self.assertEqual(sorted(seen), [0, 1])
+        self.assertGreater(min(seen.values()), 8)
+
+    def test_circuit_open_last_circuit(self):
+        """The first three circuits won and the fourth not (and each other single gap): all four calls matter, against the original and the notes (1 only when every one has bit 0)."""
+        got_v = set()
+        for k in range(4):
+            for _ in range(15):
+                ram, a, sp = self.setup("player_circuit_open", sp=0x801F0000)
+                ram.wr(self.ST + 0x394, 4, 0)
+                ram.wr(a[0] and self.ST + 0x394, 4, 0)
+                a = (a[0], 33 + (_ % 4))
+                p = (a[0] & 0xFFFF) - 0x10000 if a[0] & 0x8000 else a[0] & 0xFFFF
+                rec = (self.ST + 48 * p) & 0xFFFFFFFF
+                prof = ram.rd(rec + 74, 1)
+                ps = prof - 256 if prof & 0x80 else prof
+                mode = (ram.rd(self.ST + 4, 4) >> 6) & 7
+                circ = 8 * (a[1] - 33)
+                for i in range(12):
+                    for off in (0x3C4, 0x3C8, 0x3CC):
+                        ram.wr((self.ST + 12 * i + 144 * mode + 1080 * ps + off) & 0xFFFFFFFF, 4, 0x55555555 & ~(3 << (2 * ((circ + k) % 16))))
+                ok, got = self.case("player_circuit_open", a, ram, sp)
+                res = ctypes.c_uint32(7)
+                if ok:
+                    self.call("player_circuit_open", got, a, sp, [res])
+                    got_v.add(res.value)
+        self.assertIn(0, got_v)
+
+    def test_switch_row_cell_frame(self):
+        """A frame that covers only the group byte of the state row (state 3: 0x8006892B) declines."""
+        ram, a, sp = self.setup("overlay_switch_allowed", sp=0x80068930)
+        ram.wr(0x80068A5A, 1, 1)
+        ram.wr(0x80068A5C, 4, 0)
+        a = (3,)
+        self.assertTrue(self.declines("overlay_switch_allowed", a, 0x80068930, ram))
+        self.case("overlay_switch_allowed", a, ram, 0x80068930, declines=True)
+
+    def test_switch_paths(self):
+        """OverlaySwitchAllowed: every outcome of the four branches (no request, the shift bit set, the pending group sharing a bit, none), against the original."""
+        seen = {}
+        for _ in range(1500):
+            ram, a, sp = self.setup("overlay_switch_allowed")
+            ok, got = self.case("overlay_switch_allowed", a, ram, sp)
+            if ok:
+                res = ctypes.c_uint32(7)
+                self.call("overlay_switch_allowed", got, a, sp, [res])
+                key = (ram.rd(0x80068A5A, 1) == 0, res.value)
+                seen[key] = seen.get(key, 0) + 1
+        self.assertEqual(sorted(seen), [(False, 0), (False, 1), (True, 0)])
+        self.assertGreater(min(seen.values()), 20)
+
+    def test_record_clear(self):
+        """Bytes 0-5 and 8-15 are zeroed, the padding bytes 6 and 7 and the bytes around the record stay."""
+        for _ in range(60):
+            ram, a, sp = self.setup("record16_clear")
+            p = a[0]
+            for off in range(-4, 20):
+                ram.wr(p + off, 1, 0xA5)
+            ok, got = self.case("record16_clear", a, ram, sp)
+            self.assertTrue(ok)
+            self.assertEqual([got.rd(p + off, 1) for off in range(-4, 20)], [0xA5] * 4 + [0] * 6 + [0xA5] * 2 + [0] * 8 + [0xA5] * 4)
+
+    def test_message_post_slot0(self):
+        """RaceObjType1Slot0 posts the message ([obj + 96] << 16) | 19: the listeners with the id (the high half of the message = the low half of the word) or 0xFFFF get it at +4; v0 = MessagePost's."""
+        res = set()
+        for _ in range(400):
+            ram, a, sp = self.setup("race_obj_type1_slot0")
+            ok, got = self.case("race_obj_type1_slot0", a, ram, sp)
+            self.assertTrue(ok)
+            r = ctypes.c_uint32(9)
+            self.call("race_obj_type1_slot0", got.copy(), a, sp, [r])
+            res.add(r.value)
+        self.assertEqual(res, {0, 1})
+
+    def test_mirrors_and_edges(self):
+        """The record / object in the KSEG1 mirror (the guest memory ignores the top bits) and the indexes at the two ends of the s16 range (addresses wrap inside RAM in both the interpreter and the C)."""
+        rng = self.rng
+        for name in BATCH27C_BACKDROP:
+            for idx in (0x7FFF, 0x8000, 0xFFFF, 0x8001, 0x7FFE, 0x1234, 0xE000):
+                ram, a, sp = self.setup(name)
+                self.assertTrue(self.case(name, (idx | rng.choice((0, 0x50000)),), ram, sp)[0])
+        for name in ("record16_clear", "race_obj_type1_slot0"):
+            for base in (0xA0140000, 0x00140000, 0xA01E0000, 0x80000200):
+                p = base + 4 * rng.randrange(0, 0x40)
+                ram, a, sp = self.setup(name, sp=0x801F0000)
+                self.assertTrue(self.case(name, (p,), ram, sp)[0])
+
+    def test_unaligned_and_frame_declines(self):
+        """The alignment rule: an unaligned record for Record16Clear, an unaligned object / sp for the others with a frame; and a frame touching a cell the function reads. Nothing is written, the results stay."""
+        rng = self.rng
+        n = 0
+        for _ in range(40):
+            ram, a, sp = self.setup("record16_clear")
+            for off in (1, 2, 3):
+                self.case("record16_clear", (a[0] + off,), ram, sp, declines=True)
+                n += 1
+            ram, a, sp = self.setup("race_obj_type1_slot0", sp=0x801F0000)
+            for off in (1, 2, 3):
+                self.case("race_obj_type1_slot0", (a[0] + off,), ram, sp, declines=True)
+                self.case("race_obj_type1_slot0", a, ram, sp + off, declines=True)
+                n += 2
+            for name in ("backdrop_kind_bounce", "player_circuit_open", "overlay_switch_allowed"):
+                ram, a, sp = self.setup(name, sp=0x801F0000)
+                for off in (1, 2, 3):
+                    self.case(name, a, ram, sp + off, declines=True)
+                    n += 1
+        # the frame touching the object word (96 .. 99 against sp - 24 .. sp - 1): both edges, and the cells OverlaySwitchAllowed / PlayerCircuitOpen read
+        ram, a, sp = self.setup("race_obj_type1_slot0", sp=0x801F0000)
+        obj = a[0]
+        for s, dec in ((obj + 120, True), (obj + 124, False), (obj + 100, True), (obj + 96, False), (obj + 104, True), (obj + 92, False)):
+            self.assertEqual(self.declines("race_obj_type1_slot0", a, s, ram), dec, hex(s))
+            self.case("race_obj_type1_slot0", a, ram, s, declines=dec) if dec else None
+            n += 1
+        for s in range(0x80068A5A, 0x80068A5A + 40, 4):
+            ram, a, sp = self.setup("overlay_switch_allowed", sp=s)
+            ram.wr(0x80068A5A, 1, 1)
+            d = self.declines("overlay_switch_allowed", a, s, ram)
+            self.assertEqual(d, self.ov(0x80068A5A, 1, s - 24, 24) or d)
+            if self.ov(0x80068A5A, 1, s - 24, 24):
+                self.assertTrue(d)
+                self.case("overlay_switch_allowed", a, ram, s, declines=True)
+            n += 1
+        for s in range(self.ST + 4 - 8, self.ST + 4 + 48, 4):
+            ram, a, sp = self.setup("player_circuit_open", sp=s)
+            if self.ov(self.ST + 4, 4, s - 40, 40):
+                self.assertTrue(self.declines("player_circuit_open", a, s, ram))
+                self.case("player_circuit_open", a, ram, s, declines=True)
+            n += 1
+        self.assertGreater(n, 300)
+
+    def test_atan2_decline(self):
+        """Atan2(INT_MIN, 0) breaks in the original: BackdropKindBounce declines before any store (the counter, the heading and the position stay)."""
+        n = 0
+        for x, y in ((0x80000000, 0), (0x80000000, 0x80000000), (0, 0x80000000), (0x7FFFFFFF, 0), (0, 0)):
+            ram, a, sp = self.setup("backdrop_kind_bounce", sp=0x801F0000)
+            rec = self.rec_of(a[0])
+            ram.wr(rec + 8, 4, x)
+            ram.wr(rec + 12, 4, y)
+            ok, got = self.case("backdrop_kind_bounce", a, ram, sp)
+            n += 1
+            if x == 0x80000000 and y == 0:
+                self.assertFalse(ok)
+        self.assertEqual(n, 5)
+
+    def test_zz_credits(self):
+        """The rows' credit = the instruction count of the original (delay slots and the callees included) on the shortest path the C handles."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b27c_(\w+)\", ov_b27c_\w+, (?:NULL|g_guard_\w+), (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH27C))
+        self.rng = random.Random(20261228)
+        bad = []
+        for name, spec in BATCH27C.items():
+            self.icount.pop(name, None)
+            for _ in range(1500 if name in ("backdrop_sprite_wrap", "backdrop_kind_bounce", "player_circuit_open", "overlay_switch_allowed", "race_obj_type1_slot0") else 300):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            if name == "backdrop_sprite_drift":
+                for vx, vy in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)):
+                    ram, a, sp = self.setup(name)
+                    rec = self.rec_of(a[0])
+                    ram.wr(rec + 24, 4, vx & 0xFFFFFFFF)
+                    ram.wr(rec + 28, 4, vy & 0xFFFFFFFF)
+                    self.case(name, a, ram, sp)
+            if name == "backdrop_kind_damp":
+                for vx, vy in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)):
+                    ram, a, sp = self.setup(name)
+                    rec = self.rec_of(a[0])
+                    ram.wr(rec + 8, 4, vx & 0xFFFFFFFF)
+                    ram.wr(rec + 12, 4, vy & 0xFFFFFFFF)
+                    ram.wr(rec + 40, 2, 5)
+                    self.case(name, a, ram, sp)
+            got = min(self.icount[name])
+            print("CREDIT b27c_%s %d (min of %d, max %d)" % (name, got, len(self.icount[name]), max(self.icount[name])))
+            self.assertEqual(rows[name], (spec[0], spec[3]), name)
+            bad.append((name, got, spec[3])) if got != spec[3] else None
+        self.assertEqual(bad, [])
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH27C.items():
+            for _ in range(600):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on: the jal sites of the seven EXE functions (every one reads nothing, or only v0 & 0xFF, afterwards) and the single table word of RaceObjType1Slot0 (no jal, no j, no lui / addiu
+        pair into any of the eight)."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH27C.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        data, jals, other, pairs = {}, {}, [], {}
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3:
+                            jals.setdefault(t, []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    data.setdefault(seg, {})[b + 4 * i] = x
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 40, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = (((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)) & 0xFFFFFFFF
+                            if v in ours:
+                                pairs.setdefault(v, []).append((seg, b + 4 * i))
+        self.assertEqual(other, [])
+        self.assertEqual(pairs, {})
+        self.assertEqual(data, {"GAME.BIN": {0x800C0478: 0x800BAE48}})
+        self.assertEqual(jals, {0x8003B72C: [0x8003BDAC], 0x8003AE70: [0x8003BDA0], 0x8003B1CC: [0x8003BB20], 0x8003B490: [0x8003BB34],
+                                0x80042FBC: [0x8004231C, 0x8004235C, 0x8004239C, 0x800423DC], 0x80047A18: [0x800A4644], 0x80044824: [0x800447D8]})
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0] if a < 0x80084B40 else struct.unpack_from("<I", gb, a - 0x80084B40)[0]
+        for call in (0x8003BB20, 0x8003BB34, 0x8003BDAC):                                         # MenuBackdropDraw: the s16 index = lh a0,-30832(s1) in the instruction before the jal
+            self.assertEqual(W(call - 4), 0x86248790)
+        self.assertEqual(W(0x8003BDA8), 0x86248790)                                                # after the Wrap call (delay slot sw v1,4(a1) before it) the next call loads its own a0
+        self.assertEqual((W(0x8003BB28), W(0x8003BB3C), W(0x8003BBF8), W(0x8003BDB4)), (0x0800EEFE, 0x0800EEFE, 0x86228790, 0x86228790))   # j 0x8003BBF8 ; lh v0,-30832(s1) ... fresh loads
+        for site in (0x8004231C, 0x8004235C, 0x8004239C, 0x800423DC):                              # jal PlayerCircuitOpen ; (delay: a1 = circuit) ; andi v0,v0,0xFF
+            self.assertEqual(W(site + 8), 0x304200FF)
+        self.assertEqual(W(0x800A464C), 0x304200FF)                                                # OverlaySwitchAllowed: andi v0,v0,0xFF
+        self.assertEqual((W(0x800447DC), W(0x800447E0)), (0x02202021, 0x26310010))                 # Record16Clear: a0 = s1 ; s1 += 16 (no result read)
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b27c_(\w+)\", ov_b27c_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[3]) for k, v in BATCH27C.items()))
+        guards = {m.group(1): tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(2))) for m in
+                  re.finditer(r"g_guard_(b27c_\w+)\[4\] = \{([^}]*)\}", src)}
+        self.assertEqual(sorted(guards), ["b27c_race_obj_type1_slot0"])
+        for a, n, guard, credit in rows:
+            if n == "race_obj_type1_slot0":
+                self.assertEqual(guard, "g_guard_b27c_" + n)
+                self.assertEqual(guards["b27c_" + n], tuple(self.base.rd(int(a, 16) + 4 * i, 4) for i in range(4)), n)
+            else:
+                self.assertEqual(guard, "NULL", n)
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every

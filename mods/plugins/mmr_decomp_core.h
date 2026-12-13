@@ -961,4 +961,37 @@ uint32_t mmr_sector_hook_stub(void);                                            
 void mmr_race_character_mask_build(const MmrGuest* g, uint32_t r[9]);                                                                         /* 0x8002F0A8 */
 int mmr_record_times_from_profiles(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                             /* 0x8002EBD0 */
 
+/* ---- Batch 27 27a: EXE node callbacks, sheet list helpers, object records chunk, two effect helpers (v0 / v1 only where the callers read them; `sp` = the caller's stack pointer). 0 = declined (nothing
+ * written: an unaligned sp / node / record, a null effect object, a SheetsSet count above its limit or an unaligned link, a decline of ClockNow / MessageChannelsInit), 1 = done. ---- */
+uint32_t mmr_node_set_shade_callback(const MmrGuest* g, uint32_t node);                                                                       /* 0x80027190 */
+uint32_t mmr_node_set_bias_callback(const MmrGuest* g, uint32_t node);                                                                        /* 0x800271A8 */
+int mmr_node_set_mesh_flags_callback(const MmrGuest* g, uint32_t node, uint32_t* v0);                                                         /* 0x800271C0 */
+uint32_t mmr_sheets_reset(const MmrGuest* g);                                                                                                 /* 0x80024630 */
+int mmr_sheets_set(const MmrGuest* g, uint32_t list, uint32_t count, uint32_t* v0);                                                           /* 0x800245F4 */
+int mmr_object_records_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t chunk, uint32_t sp, uint32_t* v0);                  /* 0x80023FA0 */
+int mmr_effect_object_end(const MmrGuest* g, uint32_t obj, uint32_t sp, uint32_t* v0, uint32_t* v1);                                          /* 0x80031290 */
+int mmr_effect_walk_match(const MmrGuest* g, uint32_t node, uint32_t sp);                                                                     /* 0x80031330 */
+
+/* ---- Batch 27 27b: EXE particle updates and two emitter presets, two GAME.BIN effect starts (`sp` = the caller's stack pointer; v0 / v1 only, the callers read nothing). 0 = declined (nothing written: an odd
+ * particle, an unaligned particle / record / effect / sp, an effect record touching the frame), 1 = done. ---- */
+int mmr_particle_type25_update(const MmrGuest* g, uint32_t p, uint32_t* v0);                                                                  /* 0x80040B50 */
+int mmr_particle_type9_update(const MmrGuest* g, uint32_t p, uint32_t* v0);                                                                   /* 0x80040CBC */
+int mmr_particle_fade_end_update(const MmrGuest* g, uint32_t p, uint32_t* v0);                                                                /* 0x800406E8 */
+int mmr_particle_type20_update(const MmrGuest* g, uint32_t p, uint32_t* v0, uint32_t* v1);                                                    /* 0x80040F90 */
+int mmr_emitter_kind23_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1);                                                   /* 0x80032430 */
+int mmr_emitter_kind6_preset(const MmrGuest* g, uint32_t rec, uint32_t* v0, uint32_t* v1);                                                    /* 0x80032580 */
+int mmr_disc_flash_effect6_start(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                              /* GAME.BIN 0x800AD17C */
+int mmr_effect64_start(const MmrGuest* g, uint32_t effect, uint32_t sp, uint32_t* v0);                                                        /* GAME.BIN 0x800AD518 */
+
+/* ---- Batch 27 27c: four EXE menu backdrop sprite movers, PlayerCircuitOpen, OverlaySwitchAllowed, Record16Clear and one GAME.BIN object hook (`sp` = the caller's stack pointer where the original has a frame). 0 = declined
+ * (nothing written: an unaligned sp / record / object, a frame touching a cell the function reads, a callee decline), 1 = done. The backdrop functions return v0 and v1 as the original leaves them. ---- */
+int mmr_backdrop_sprite_drift(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1);                                                 /* 0x8003B72C */
+int mmr_backdrop_sprite_wrap(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1);                                                  /* 0x8003AE70 */
+int mmr_backdrop_kind_damp(const MmrGuest* g, uint32_t index, uint32_t* v0, uint32_t* v1);                                                    /* 0x8003B1CC */
+int mmr_backdrop_kind_bounce(const MmrGuest* g, uint32_t index, uint32_t sp, uint32_t* v0, uint32_t* v1);                                     /* 0x8003B490 */
+int mmr_player_circuit_open(const MmrGuest* g, uint32_t player, uint32_t circuit, uint32_t sp, uint32_t* v0);                                 /* 0x80042FBC */
+int mmr_overlay_switch_allowed(const MmrGuest* g, uint32_t state, uint32_t sp, uint32_t* v0);                                                 /* 0x80047A18 */
+int mmr_record16_clear(const MmrGuest* g, uint32_t rec);                                                                                      /* 0x80044824 */
+int mmr_race_obj_type1_slot0(const MmrGuest* g, uint32_t obj, uint32_t sp, uint32_t* v0);                                                     /* GAME.BIN 0x800BAE48 */
+
 #endif

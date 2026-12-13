@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 497. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 521. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 369 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 393 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -293,6 +293,9 @@ memory-only functions.
 | 0x800ABB0C ... 0x800B040C (GAME.BIN, 11 functions) | `RacerSetConfused`, `RacerSetConfused2`, `SizeEffectEnd`, `ConfusedEffectEnd`, `FloatEffectStart`, `RacerEffectUnlink2`, `EffectFadeOut250/500`, `EffectGrow327`, `BlastWaveEffectEnd`, `State34FxEnd`: item effect callbacks, the last five calling C callees (**decline** unaligned data and where their callees do) | C; `DecompBatch26a` |
 | 0x8009AD0C / 0x800BA7CC / 0x800BC930 / 0x800BD3F4 / 0x800BD51C / 0x800A4550 (GAME.BIN) | `HudClockIcon`, `ObjKind17Reset`, `ObjKind53Draw`, `ObjKind64Draw`, `ObjKind65Draw`, `State0Update` (the state 0 draw handler) (**decline** unaligned data and where `SpriteDraw2D`, `SpriteDraw3D` decline, PGXP included) | C; `DecompBatch26b` |
 | 0x8002C3BC / 0x8002FF0C / 0x8002FDD0 / 0x8002C13C / 0x8002E970 / 0x8002E978 / 0x8002F0A8 / 0x8002EBD0 | `CdModeSet` (**declines** an unknown jump-table case), `FileLoadStateInit`, `CircuitFileName` (**declines** a remapped row above 40), `CdTaskField12Set`, `DescriptorFlagClear`, `SectorHookStub`, `RaceCharacterMaskBuild`, `RecordTimesFromProfiles` (**declines** an unaligned sp) | C; `DecompBatch26c` |
+| 0x80027190 / 0x800271A8 / 0x800271C0 / 0x80024630 / 0x800245F4 / 0x80023FA0 / 0x80031290 / 0x80031330 | `NodeSetShadeCallback`, `NodeSetBiasCallback`, `NodeSetMeshFlagsCallback`, `SheetsReset`, `SheetsSet` (**declines** a count above 4096), `ObjectRecordsSet` (calls the C `ClockNow` and `MessageChannelsInit`), `EffectObjectEnd`, `EffectWalkMatch`; all **decline** unaligned data and data over their own frame | C; `DecompBatch27a` |
+| 0x80040B50 / 0x80040CBC / 0x800406E8 / 0x80040F90 / 0x80032430 / 0x80032580 / 0x800AD17C / 0x800AD518 | `ParticleType25/9/20Update`, `ParticleFadeEndUpdate`, `EmitterKind23Preset` (a 19c table row), `EmitterKind6Preset`, `DiscFlashEffect6Start` and `Effect64Start` (GAME.BIN, call the C tween functions); all **decline** unaligned data | C; `DecompBatch27b` |
+| 0x8003B72C / 0x8003AE70 / 0x8003B1CC / 0x8003B490 / 0x80042FBC / 0x80047A18 / 0x80044824 / 0x800BAE48 | `BackdropSpriteDrift`, `BackdropSpriteWrap`, `BackdropKindDamp`, `BackdropKindBounce`, `PlayerCircuitOpen`, `OverlaySwitchAllowed`, `Record16Clear`, `RaceObjType1Slot0` (GAME.BIN); C callees called directly; **decline** unaligned data, data over their frame and where their callees do | C; `DecompBatch27c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -731,3 +734,14 @@ callees have no C) and `AttackLevelCap3`, which is not a function but a jump-tab
 the state 0 draw handler, not an update. Test classes `DecompBatch26a`, `DecompBatch26b`, `DecompBatch26c` (50 tests, 615 in the
 file); 179 spot mutations, 171 caught, 8 equivalent. In game (demo race and 16:9 race, 2026-12-13): 497 armed, 7 of the 25 took real
 calls (the loading helpers and the state 0 draw), none declined; no item effect fired in the demo race.
+
+Batch 27 (24 functions in three small groups: 27a node callbacks, the sheet tables, `ObjectRecordsSet` and two effect helpers, 27b
+four particle updates, two emitter presets and two GAME.BIN effect starts, 27c the four menu backdrop movers, three helpers and a race
+object hook): the plugin registers 521 overrides (the official pin arms the first 128; the newest 393 rows run as original code
+there). None dropped: every callee was already in C and is called directly, `ObjectRecordsSet` included (dropped in batch 24 by
+mistake). New decline kind: a record that overlaps the function's own stack frame, where the original would read its saved registers.
+Symbol notes corrected: `EffectWalkMatch` stores the record, `ParticleFadeEndUpdate` tests the colour tween duration,
+`RaceObjType1Slot0` is a hook word, not the create slot. Test classes `DecompBatch27a`, `DecompBatch27b`, `DecompBatch27c` (48 tests,
+663 in the file); 199 spot mutations, 193 caught, 6 equivalent. In game (demo race and 16:9 race, 2026-12-13): 521 armed, 11 of the 24
+took real calls (`BackdropSpriteDrift` and `BackdropSpriteWrap` 75 540, `NodeSetBiasCallback` 52 255, `BackdropKindDamp` 3 450,
+`ParticleFadeEndUpdate` 997), none declined; `VecDiv` declined 7 zero divisors by design in the 16:9 run.
