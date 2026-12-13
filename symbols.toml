@@ -781,10 +781,10 @@ pc = 0x8001FF80
 name = "SetOtWindow"
 segment = "EXE"
 subsystem = "draw"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58"
+note = "(start, size) ordering-table window: base [0x8007924C] + 4*start, globals 0x80064C48..58; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines the add / addi overflow traps (size 0x80000000), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80020A28
@@ -1846,10 +1846,10 @@ pc = 0x800B25E4
 name = "State21Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 21 exit: stops the racer (RacerStopMotion), clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears no world collision"
+note = "control state 21 exit: stops the racer (RacerStopMotion), clears reaction animation (no idle animation, not knockable), clears no heading or progress update, clears +0x320 bit 6 (no reader found), clears no world collision; racer state table entry (jalr at 0x80052F60); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B264C
@@ -1866,50 +1866,50 @@ pc = 0x800B26E4
 name = "State25Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 25 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 25 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); racer state table entry (jalr at 0x80052F60); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B288C
 name = "State32Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 32 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 32 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); identical code (one C body): clears +0x31C bits 19/23/24, idle animation + move mode; v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2CCC
 name = "State35Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 35 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply"
+note = "control state 35 exit: clears bit 19 (no reader found), clears wall-hit reaction on, clears push zones apply; leaf: clears +0x31C bits 19/21/22; v0 = the new word; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2D10
 name = "State31Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 31 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 31 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); identical code (one C body): clears +0x31C bits 19/23/24, idle animation + move mode; v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2EA4
 name = "State37Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 37 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting)"
+note = "control state 37 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting); identical code (one C body): clears +0x31C bits 19/23/24, idle animation + move mode; v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B3320
@@ -1926,10 +1926,10 @@ pc = 0x800B3390
 name = "State15Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 15 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears pickups collected"
+note = "control state 15 exit: clears bit 19 (no reader found), clears can be targeted by attacks, clears push zones apply, clears pickups collected; racer state table entry (jalr at 0x80052F60); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B347C
@@ -3306,30 +3306,30 @@ pc = 0x800B2768
 name = "State26Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 26 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 34 / 35 updates and ends (batch 33)."
+note = "control state 26 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 34 / 35 updates and ends (batch 33).; racer state table entry (jalr at 0x80052F60); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2800
 name = "State30Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 30 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 35's end (batch 33)."
+note = "control state 30 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 35's end (batch 33).; identical code (one C body): clears +0x31C bits 19/23/24, idle animation + move mode; v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2918
 name = "State29Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 29 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 38's end (batch 33)."
+note = "control state 29 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting) Left by event 6 sent by effect 38's end (batch 33).; clears +0x31C bits 23/24, idle animation + move mode; v0 = 4096 or 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2998
@@ -3346,20 +3346,20 @@ pc = 0x800B2A80
 name = "State27Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 27 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 33's end (batch 33)."
+note = "control state 27 exit: restores the move mode, plays animation (a2=1,a3=25), clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 33's end (batch 33).; racer state table entry; stops with v0 = 17 when StatePending(ctx, slot) == 17; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2F30
 name = "State38Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 38 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 31's update (batch 33)."
+note = "control state 38 exit: plays animation (a2=1,a3=25), restores the move mode, clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 31's update (batch 33).; clears +0x31C bits 23/24 and +0x324 bit 3, idle animation + move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2FC0
@@ -3706,10 +3706,10 @@ pc = 0x800B2BD8
 name = "State16Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 16 exit: clears bits 8, 24, 23; idle animation unless the next state is 17"
+note = "state 16 exit: clears bits 8, 24, 23; idle animation unless the next state is 17; racer state table entry; stops with v0 = 17 when StatePending(ctx, slot) == 17; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1088
@@ -7476,10 +7476,10 @@ pc = 0x80028044
 name = "CircuitCellsAll"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(block): pushes every non-empty coarse-cell list pointer of the block into the visible list 0x800750D4 (count 0x80075070, at most 1024)"
+note = "(block): pushes every non-empty coarse-cell list pointer of the block into the visible list 0x800750D4 (count 0x80075070, at most 1024); the words at [block+24] are a negative list pointer (pushed) or a non-negative skip length in bytes; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned block or list pointer, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001C330
@@ -7946,10 +7946,10 @@ pc = 0x8002D1D8
 name = "PadButtonsToActions"
 segment = "EXE"
 subsystem = "input"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(player, scheme, buttons) writes 127 or 0 into the current action table 0x800763C8 + player*21 + scheme word for each digital button bit; PadAction reads it, previous frame copy at 0x80076308 saved by 0x8002DC14"
+note = "(player, scheme, buttons) writes 127 or 0 into the current action table 0x800763C8 + player*21 + scheme word for each digital button bit; PadAction reads it, previous frame copy at 0x80076308 saved by 0x8002DC14; a1 points at the 20-word control map (0 does nothing); the direction bits 0x80, 0x20, 0x4000, 0x8000 act as analog push / dead zone when byte 0x800657EC[player] is non-zero; record byte 0 ends as 127; v0 = record address; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a map that is not word-aligned, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009CC74
@@ -12456,10 +12456,10 @@ pc = 0x800B29EC
 name = "State28Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 28 exit: clears 0x1880000, E_80039108 (InstanceClearSpin wrapper), plays the idle animation (+68 of the anim object), RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2A24-0x800B2A6C)"
+note = "control state 28 exit: clears 0x1880000, E_80039108 (InstanceClearSpin wrapper), plays the idle animation (+68 of the anim object), RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2A24-0x800B2A6C); racer state table entry; v0 = 4096 or 0 from the final bit-0 test, not AnimPlay's; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B181C
@@ -12546,20 +12546,20 @@ pc = 0x800B2D9C
 name = "State36Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 36 exit: clears 0x1880000 and bit 3, +0x324 &= ~0xA; unless the pending state is 37 or 17 it plays the idle animation and calls RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2DE4-0x800B2E84)"
+note = "control state 36 exit: clears 0x1880000 and bit 3, +0x324 &= ~0xA; unless the pending state is 37 or 17 it plays the idle animation and calls RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2DE4-0x800B2E84); clears +0x31C bits 19/24 and +0x324 bits 1/3, stops at StatePending 37 or 17, else idle animation + move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B33E8
 name = "State17Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 17 exit (race-states.md): clears +0x31C bit 8 and bits 23 / 24, fall reason 12 plays the idle animation, clears +0x3B4 and +0x320 bit 23 (0x800B3420-0x800B3464)"
+note = "control state 17 exit (race-states.md): clears +0x31C bit 8 and bits 23 / 24, fall reason 12 plays the idle animation, clears +0x3B4 and +0x320 bit 23 (0x800B3420-0x800B3464); racer state table entry (jalr at 0x80052F60); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A2850
@@ -15456,10 +15456,10 @@ pc = 0x800241E4
 name = "FrameDeltaTicks"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() returns (ClockNow(1) - previous) / 20 as an integer (FixDiv by 20.0 then >> 12) and stores the new clock in 0x80064DD4 (0x800241F4-0x80024230); only caller ObjectsDraw 0x80023704 (result stored in 0x80064F70)"
+note = "() returns (ClockNow(1) - previous) / 20 as an integer (FixDiv by 20.0 then >> 12) and stores the new clock in 0x80064DD4 (0x800241F4-0x80024230); only caller ObjectsDraw 0x80023704 (result stored in 0x80064F70) [corrected 2026-12-13: the result is delta * 204 >> 12, not / 20: FixDiv gives 0x1000000 / 0x14000 = 204; 100 ticks give 4]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80023EDC
@@ -15826,10 +15826,10 @@ pc = 0x80047294
 name = "VSyncPadScan"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "() VSync callback of EngineBoot: PadsScan, then PadButtonsGet(0, 0) and PadButtonsGet(0, 0xFFFF) whose combined result is returned and unused (0x8004729C-0x800472C8)"
+note = "() VSync callback of EngineBoot: PadsScan, then PadButtonsGet(0, 0) and PadButtonsGet(0, 0xFFFF) whose combined result is returned and unused (0x8004729C-0x800472C8); not an interrupt callback: 0x8004D9B8 stores its pointer and a mask, the polling loop 0x8004D8B8 calls it by jalr and reads only v0 & mask; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800211B4

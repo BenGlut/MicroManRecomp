@@ -14496,6 +14496,912 @@ def sext_half(v):
     return v - 0x10000 if v & 0x8000 else v
 
 
+BATCH22A_FUNCS = ((0x800B3390, 'mmr_state15_exit', "b22a_state15_exit", False),
+                  (0x800B2BD8, 'mmr_state16_exit', "b22a_state16_exit", True),
+                  (0x800B33E8, 'mmr_state17_exit', "b22a_state17_exit", False),
+                  (0x800B25E4, 'mmr_state21_exit', "b22a_state21_exit", False),
+                  (0x800B26E4, 'mmr_state25_exit', "b22a_state25_exit", False),
+                  (0x800B2768, 'mmr_state26_exit', "b22a_state26_exit", False),
+                  (0x800B2A80, 'mmr_state27_exit', "b22a_state27_exit", True),
+                  (0x800B29EC, 'mmr_state28_exit', "b22a_state28_exit", False))
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch22a(_OriginalVsC, unittest.TestCase):
+    """Batch 22, group 22a: the racer state exit handlers State15Exit, State16Exit, State17Exit, State21Exit, State25Exit, State26Exit, State27Exit and
+    State28Exit of GAME.BIN (reached through the racer state table). The same comparison as batch 18b (`chk`: v0, every byte of RAM and all 64 GTE
+    words against the original instructions, callees (AnimPlay, ClockNow, RacerSetMoveMode, RacerStopMotion, RacerSpinClear, StatePending) included,
+    the dead frame of the original left out) with the coverage check. None of the eight can decline. The racer record is also laid over the animator
+    and over the racer table, and the state entry StatePending reads is laid over the flag word the exit has just stored, because the C must keep
+    the original's order of loads and stores. Every test counts the real cases it compared and asserts a minimum."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    chk = DecompBatch13.chk
+    anim_world = DecompBatch9.anim_world
+    clock_world = DecompBatch9.clock_world
+    flag_word = DecompBatch18b.flag_word
+    AREA = 0x80140000
+    RACER = 0x80150000
+    LIMIT = 20000
+    KEEP = 0xCAFE0001
+    RAM_END = Ram.SIZE
+    CTX = 0x80160000
+    ENTRIES = 0x80160100
+    TABLE = 0x800682C8
+    SP = 0x801F0000
+    outcomes = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for entry, name, tag, ctx in BATCH22A_FUNCS:
+            getattr(cls.core, name).restype = ctypes.c_uint32
+
+    def rnd(self):
+        return DecompBatch13.rnd(self)
+
+    def world(self, layout=None):
+        """The 18b world (a racer in a table slot, an animator, layouts sep / flag_in_anim / a1_alias / inside / table / null) with the words of the
+        22a exits added: +0x320, +0x324 (random flag words), +0x3B4 (12 half the time), and the state machine context of StatePending (entries
+        random, a state of 17 in a third of the slots). Returns (ram, slot, racer, anim, ctx)."""
+        rng = self.rng
+        ram, slot, racer, anim = DecompBatch18b.world(self, layout)
+        if racer >= 0x80000000 and not (self.TABLE - 0x400 < racer < self.TABLE + 0x100):
+            ram.wr(racer + 0x324, 4, self.flag_word())
+            ram.wr(racer + 0x3B4, 4, rng.choice([12, 12, 12, 0, 1, 11, 13, rng.getrandbits(32)]))
+        ctx = self.CTX
+        ram.wr(ctx + 4, 4, self.ENTRIES)
+        for s in range(16):
+            prio = rng.choice([0, 1, 3, 7, rng.randrange(0, 8)])
+            state = rng.choice([17, 17, 0, 1, 16, 18, 127, rng.randrange(0, 128)])
+            ram.wr(self.ENTRIES + 12 * s, 4, (prio << 21) | (state << 14) | (rng.getrandbits(14)) | (rng.getrandbits(8) << 24 & 0xFF000000))
+        r = rng.random()
+        if r < 0.12 and racer >= 0x80000000:            # the state entry of the slot is the flag word +0x31C the exit has just stored
+            ram.wr(ctx + 4, 4, racer + 0x31C - 12 * slot)
+        elif r < 0.2:
+            ctx = rng.choice([0, self.AREA + 4 * rng.randrange(0, 40), (rng.getrandbits(21) & 0x1FFFFC) | 0x80000000])
+        return ram, slot, racer, anim, ctx
+
+    def run_exit(self, entry, name, tag, uses_ctx, n, layout=None):
+        rng = self.rng
+        seen = set()
+        cases = 0
+        for k in range(n):
+            ram, slot, racer, anim, ctx = self.world(layout)
+            sp = rng.choice([self.SP, self.SP, 0x801C0000 + 8 * rng.randrange(0, 40)])
+            cargs = (ctx, slot) if uses_ctx else (slot,)
+            v = self.chk(ram, entry, (ctx, slot), name, tag, mode="u32", cargs=cargs, sp=sp, ignore=((sp - 0x100, sp),))
+            self.assertIsNotNone(v, "%s cannot decline" % tag)
+            seen.add(v)
+            cases += 1
+        self.assertGreaterEqual(cases, n)
+        self.assert_all_executed(tag, entry)
+        return seen, cases
+
+    def test_state15_exit(self):
+        seen, n = self.run_exit(0x800B3390, 'mmr_state15_exit', "b22a_state15_exit", False, 3000)
+        self.assertGreater(len(seen), 200)
+
+    def test_state16_exit(self):
+        seen, n = self.run_exit(0x800B2BD8, 'mmr_state16_exit', "b22a_state16_exit", True, 4000)
+        self.assertTrue({0, 4096, 17} <= seen, seen)
+
+    def test_state17_exit(self):
+        seen, n = self.run_exit(0x800B33E8, 'mmr_state17_exit', "b22a_state17_exit", False, 4000)
+        self.assertGreater(len(seen), 200)
+
+    def test_state21_exit(self):
+        seen, n = self.run_exit(0x800B25E4, 'mmr_state21_exit', "b22a_state21_exit", False, 3000)
+        self.assertGreater(len(seen), 200)
+
+    def test_state25_exit(self):
+        seen, n = self.run_exit(0x800B26E4, 'mmr_state25_exit', "b22a_state25_exit", False, 4000)
+        self.assertGreaterEqual(len(seen), 2)
+
+    def test_state26_exit(self):
+        seen, n = self.run_exit(0x800B2768, 'mmr_state26_exit', "b22a_state26_exit", False, 4000)
+        self.assertGreaterEqual(len(seen), 2)
+
+    def test_state27_exit(self):
+        seen, n = self.run_exit(0x800B2A80, 'mmr_state27_exit', "b22a_state27_exit", True, 4000)
+        self.assertIn(17, seen)
+        self.assertGreaterEqual(len(seen), 2)
+
+    def test_state28_exit(self):
+        seen, n = self.run_exit(0x800B29EC, 'mmr_state28_exit', "b22a_state28_exit", False, 4000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_no_decline_every_layout(self):
+        """The eight C functions return the original's v0 on every layout, including the racer slot holding null and a racer record laid over the racer
+        table itself (300 cases per layout and function)."""
+        total = 0
+        for layout in ('sep', 'flag_in_anim', 'a1_alias', 'inside', 'table', 'null'):
+            for entry, name, tag, ctx_arg in BATCH22A_FUNCS:
+                for k in range(300):
+                    ram, slot, racer, anim, ctx = self.world(layout)
+                    cargs = (ctx, slot) if ctx_arg else (slot,)
+                    v = self.chk(ram, entry, (ctx, slot), name, tag + "_layout", mode="u32", cargs=cargs, sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
+                    self.assertIsNotNone(v)
+                    total += 1
+        self.assertEqual(total, 6 * 8 * 300)
+
+    def test_slot_of_the_table(self):
+        """The racer is table[slot] with the slot scaled by 4: a second racer in the next slot is left alone (200 cases per function)."""
+        total = 0
+        for entry, name, tag, ctx_arg in BATCH22A_FUNCS:
+            for k in range(200):
+                ram, slot, racer, anim, ctx = self.world('sep')
+                other = (slot + 1) & 15
+                ram.wr(self.TABLE + 4 * other, 4, self.RACER + 0x200)
+                ram.wr(self.RACER + 0x200 + 0x2E4, 4, anim)
+                ram.wr(self.RACER + 0x200 + 0x31C, 4, 0xFFFFFFFF)
+                ram.wr(self.RACER + 0x200 + 0x320, 4, 0xFFFFFFFF)
+                ram.wr(self.RACER + 0x200 + 0x324, 4, 0xFFFFFFFF)
+                cargs = (ctx, slot) if ctx_arg else (slot,)
+                self.chk(ram, entry, (ctx, slot), name, tag + "_slot", mode="u32", cargs=cargs, sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
+                total += 1
+        self.assertEqual(total, 8 * 200)
+
+    def test_pending_stops_at_17(self):
+        """State16Exit and State27Exit stop at StatePending = 17 (v0 = 17): no animation restart, no move mode; 300 cases of each with the entry forced
+        to 17 (priority 1, state 17) and 300 with a priority of 0 (pending 255, the animation restarts)."""
+        total = 0
+        for entry, name, tag, ctx_arg in (BATCH22A_FUNCS[1], BATCH22A_FUNCS[6]):
+            for forced, want in ((17, 17), (0, 255)):
+                for k in range(300):
+                    ram, slot, racer, anim, ctx = self.world('sep')
+                    ctx = self.CTX
+                    ram.wr(ctx + 4, 4, self.ENTRIES)
+                    ram.wr(self.ENTRIES + 12 * slot, 4, ((1 << 21) | (17 << 14)) if forced else 0)
+                    v = self.chk(ram, entry, (ctx, slot), name, tag + "_pending", mode="u32", cargs=(ctx, slot), sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
+                    if forced:
+                        self.assertEqual(v, 17)
+                    total += 1
+        self.assertEqual(total, 1200)
+
+    def test_guards_equal_disc(self):
+        """The first four words of each original on the disc are the guard words of the table rows (the OverrideTable test does the same for every row)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        gb = game_bin()
+        n = 0
+        for entry, name, tag, ctx_arg in BATCH22A_FUNCS:
+            m = re.search(r"g_guard_%s\[4\] = \{([^}]*)\}" % tag, src)
+            self.assertIsNotNone(m, tag)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            i = (entry - 0x80084B40) // 4
+            self.assertEqual(words, struct.unpack_from("<4I", gb, 4 * i), tag)
+            n += 1
+        self.assertEqual(n, 8)
+
+    def test_zz_credits(self):
+        """Mean instruction count of each original over the cases above (the `credit` of the table): printed, and sane."""
+        import json
+        credits = {}
+        for tag, counts in sorted(self.icounts.items()):
+            if tag.startswith("b22a_") and not tag.endswith(("_layout", "_slot", "_pending")):
+                mean = sum(counts) / len(counts)
+                self.assertGreater(mean, 0)
+                self.assertGreaterEqual(len(counts), 3000)
+                credits[tag[5:]] = round(mean)
+                print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
+        self.assertEqual(len(credits), 8)
+        for tag, (declined, taken) in sorted(self.outcomes.items()):
+            if tag.startswith("b22a_"):
+                self.assertEqual(declined, 0, tag)
+                print("OUTCOME %s declined %d taken %d" % (tag, declined, taken))
+        if os.environ.get("MMR_CREDITS_OUT"):
+            with open(os.environ["MMR_CREDITS_OUT"], "w") as fh:
+                json.dump(credits, fh)
+
+
+BATCH22B_FUNCS = ((0x800B2918, 'mmr_state29_exit', "b22b_state29_exit", False),
+                  (0x800B2800, 'mmr_state30_exit', "b22b_state30_exit", False),
+                  (0x800B2D10, 'mmr_state31_exit', "b22b_state31_exit", False),
+                  (0x800B288C, 'mmr_state32_exit', "b22b_state32_exit", False),
+                  (0x800B2CCC, 'mmr_state35_exit', "b22b_state35_exit", False),
+                  (0x800B2D9C, 'mmr_state36_exit', "b22b_state36_exit", True),
+                  (0x800B2EA4, 'mmr_state37_exit', "b22b_state37_exit", False),
+                  (0x800B2F30, 'mmr_state38_exit', "b22b_state38_exit", False))
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch22b(_OriginalVsC, unittest.TestCase):
+    """Batch 22, group 22b: the racer state exit handlers State29Exit, State30Exit, State31Exit, State32Exit, State35Exit, State36Exit, State37Exit and
+    State38Exit of GAME.BIN (reached through the racer state table). The same comparison and the same world as group 22a (`chk`: v0, every byte of RAM and
+    all 64 GTE words against the original instructions, callees (AnimPlay, RacerSetMoveMode, StatePending) included, the dead frame left out). None of the
+    eight can decline. State30Exit, State31Exit, State32Exit and State37Exit share one C body. State36Exit calls StatePending three times and the state
+    entry is laid over the flag word it has just stored, so the second and third answers can differ from the first. Every test counts the real cases it
+    compared and asserts a minimum."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    chk = DecompBatch13.chk
+    anim_world = DecompBatch9.anim_world
+    clock_world = DecompBatch9.clock_world
+    flag_word = DecompBatch18b.flag_word
+    AREA = DecompBatch22a.AREA
+    RACER = DecompBatch22a.RACER
+    LIMIT = DecompBatch22a.LIMIT
+    KEEP = DecompBatch22a.KEEP
+    RAM_END = Ram.SIZE
+    CTX = DecompBatch22a.CTX
+    ENTRIES = DecompBatch22a.ENTRIES
+    TABLE = DecompBatch22a.TABLE
+    SP = DecompBatch22a.SP
+    outcomes = {}
+    rnd = DecompBatch22a.rnd
+    world = DecompBatch22a.world
+    run_exit = DecompBatch22a.run_exit
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for entry, name, tag, ctx in BATCH22B_FUNCS:
+            getattr(cls.core, name).restype = ctypes.c_uint32
+
+    def test_state29_exit(self):
+        seen, n = self.run_exit(0x800B2918, 'mmr_state29_exit', "b22b_state29_exit", False, 4000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_state30_exit(self):
+        seen, n = self.run_exit(0x800B2800, 'mmr_state30_exit', "b22b_state30_exit", False, 4000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_state31_exit(self):
+        seen, n = self.run_exit(0x800B2D10, 'mmr_state31_exit', "b22b_state31_exit", False, 3000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_state32_exit(self):
+        seen, n = self.run_exit(0x800B288C, 'mmr_state32_exit', "b22b_state32_exit", False, 3000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_state35_exit(self):
+        seen, n = self.run_exit(0x800B2CCC, 'mmr_state35_exit', "b22b_state35_exit", False, 3000)
+        self.assertGreater(len(seen), 200)
+
+    def test_state36_exit(self):
+        seen, n = self.run_exit(0x800B2D9C, 'mmr_state36_exit', "b22b_state36_exit", True, 6000)
+        self.assertTrue({0, 4096, 17, 37} <= seen, seen)
+
+    def test_state37_exit(self):
+        seen, n = self.run_exit(0x800B2EA4, 'mmr_state37_exit', "b22b_state37_exit", False, 3000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_state38_exit(self):
+        seen, n = self.run_exit(0x800B2F30, 'mmr_state38_exit', "b22b_state38_exit", False, 4000)
+        self.assertEqual(seen, {0, 4096})
+
+    def test_no_decline_every_layout(self):
+        """The eight C functions return the original's v0 on every layout, including the racer slot holding null and a racer record laid over the racer
+        table itself (300 cases per layout and function)."""
+        total = 0
+        for layout in ('sep', 'flag_in_anim', 'a1_alias', 'inside', 'table', 'null'):
+            for entry, name, tag, ctx_arg in BATCH22B_FUNCS:
+                for k in range(300):
+                    ram, slot, racer, anim, ctx = self.world(layout)
+                    cargs = (ctx, slot) if ctx_arg else (slot,)
+                    v = self.chk(ram, entry, (ctx, slot), name, tag + "_layout", mode="u32", cargs=cargs, sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
+                    self.assertIsNotNone(v)
+                    total += 1
+        self.assertEqual(total, 6 * 8 * 300)
+
+    def test_slot_of_the_table(self):
+        """The racer is table[slot] with the slot scaled by 4: a second racer in the next slot is left alone (200 cases per function)."""
+        total = 0
+        for entry, name, tag, ctx_arg in BATCH22B_FUNCS:
+            for k in range(200):
+                ram, slot, racer, anim, ctx = self.world('sep')
+                other = (slot + 1) & 15
+                ram.wr(self.TABLE + 4 * other, 4, self.RACER + 0x200)
+                ram.wr(self.RACER + 0x200 + 0x2E4, 4, anim)
+                for off in (0x31C, 0x320, 0x324):
+                    ram.wr(self.RACER + 0x200 + off, 4, 0xFFFFFFFF)
+                cargs = (ctx, slot) if ctx_arg else (slot,)
+                self.chk(ram, entry, (ctx, slot), name, tag + "_slot", mode="u32", cargs=cargs, sp=self.SP, ignore=((self.SP - 0x100, self.SP),))
+                total += 1
+        self.assertEqual(total, 8 * 200)
+
+    def test_state36_paths(self):
+        """State36Exit takes each of its four exits: the first answer 17 or not (the bit 23 store), then 37, then 17, then the animation restart. Entries are
+        forced per slot (priority 1 and state 17 / 37, or priority 0 for 255), 300 cases each; the exits seen are 37, 17, 0 and 4096 and the flag word +0x31C
+        keeps bit 23 only when the first answer is 17."""
+        total = 0
+        seen = set()
+        for state in (17, 37, 5, 0):
+            for k in range(300):
+                ram, slot, racer, anim, ctx = self.world('sep')
+                ctx = self.CTX
+                ram.wr(ctx + 4, 4, self.ENTRIES)
+                ram.wr(self.ENTRIES + 12 * slot, 4, ((1 << 21) | (state << 14)) if state else 0)
+                v = self.chk(ram, 0x800B2D9C, (ctx, slot), 'mmr_state36_exit', "b22b_state36_exit_paths", mode="u32", cargs=(ctx, slot), sp=self.SP,
+                             ignore=((self.SP - 0x100, self.SP),))
+                if state in (17, 37):
+                    self.assertEqual(v, state)
+                seen.add(v)
+                total += 1
+        self.assertEqual(total, 1200)
+        self.assertTrue({17, 37, 0, 4096} <= seen, seen)
+
+    def test_guards_equal_disc(self):
+        """The first four words of each original on the disc are the guard words of the table rows (the OverrideTable test does the same for every row)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        gb = game_bin()
+        n = 0
+        for entry, name, tag, ctx_arg in BATCH22B_FUNCS:
+            m = re.search(r"g_guard_%s\[4\] = \{([^}]*)\}" % tag, src)
+            self.assertIsNotNone(m, tag)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            i = (entry - 0x80084B40) // 4
+            self.assertEqual(words, struct.unpack_from("<4I", gb, 4 * i), tag)
+            n += 1
+        self.assertEqual(n, 8)
+
+    def test_zz_credits(self):
+        """Mean instruction count of each original over the cases above (the `credit` of the table): printed, and sane."""
+        import json
+        credits = {}
+        for tag, counts in sorted(self.icounts.items()):
+            if tag.startswith("b22b_") and not tag.endswith(("_layout", "_slot", "_paths")):
+                mean = sum(counts) / len(counts)
+                self.assertGreater(mean, 0)
+                self.assertGreaterEqual(len(counts), 3000)
+                credits[tag[5:]] = round(mean)
+                print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
+        self.assertEqual(len(credits), 8)
+        for tag, (declined, taken) in sorted(self.outcomes.items()):
+            if tag.startswith("b22b_"):
+                self.assertEqual(declined, 0, tag)
+                print("OUTCOME %s declined %d taken %d" % (tag, declined, taken))
+        if os.environ.get("MMR_CREDITS_OUT"):
+            with open(os.environ["MMR_CREDITS_OUT"], "w") as fh:
+                json.dump(credits, fh)
+
+
+BATCH22C_FUNCS = ((0x8002D1D8, 'mmr_pad_buttons_to_actions', "b22c_pad_buttons_to_actions"),
+                  (0x800241E4, 'mmr_frame_delta_ticks', "b22c_frame_delta_ticks"),
+                  (0x80047294, 'mmr_vsync_pad_scan', "b22c_vsync_pad_scan"),
+                  (0x8001FF80, 'mmr_set_ot_window', "b22c_set_ot_window"),
+                  (0x80028044, 'mmr_circuit_cells_all', "b22c_circuit_cells_all"))
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch22c(_OriginalVsC, unittest.TestCase):
+    """Batch 22, group 22c: five EXE engine functions: PadButtonsToActions (the pad buttons to the action bytes of a player), FrameDeltaTicks, VSyncPadScan
+    (PadsScan and two PadButtonsGet, called by jalr from the polling loop at 0x8004D8B8, which reads only its v0), SetOtWindow and CircuitCellsAll. The
+    same comparison as batches 13 to 22b (`chk`: v0 and every byte of RAM against the original instructions, callees included, the dead frame left out)
+    with the coverage check. PadButtonsToActions and CircuitCellsAll decline a word-unaligned pointer on which the original takes an address error: the
+    interpreter does not model that, so the declines are checked on the C side only (nothing written). The control map is also laid over the action
+    records it writes, and the cell lists over the table and the count they fill, because the C must keep the original's order of loads and stores. Every
+    test counts the real cases it compared and asserts a minimum."""
+
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    chk = DecompBatch13.chk
+    clock_world = DecompBatch9.clock_world
+    pad_world = DecompBatch7.pad_world
+    scan_world = DecompBatch19a.scan_world
+    fresh = DecompBatch19a.fresh
+    put = DecompBatch19a.put
+    rnd_bytes = DecompBatch19a.rnd_bytes
+    raw_byte = DecompBatch19a.raw_byte
+    AREA = 0x80140000
+    RAW = DecompBatch19a.RAW
+    MASK = DecompBatch19a.MASK
+    HELD = DecompBatch19a.HELD
+    LIMIT = 40000
+    KEEP = 0xCAFE0001
+    RAM_END = Ram.SIZE
+    SP = 0x801F0000
+    ACTIONS = 0x800763C8
+    ANALOG = 0x800657EC
+    PREV = 0x80064DD4
+    OT = 0x80064C48
+    OT_BASE = 0x8007924C
+    COUNT = 0x80075070
+    LISTS = 0x800750D4
+    MAP = 0x80150000
+    BLOCK = 0x80158000
+    LIST = 0x80159000
+    DEAD = ((SP - 0x200, SP),)
+    TH = (-128, -127, -126, -104, -103, -102, -101, -50, -43, -42, -41, -24, -1, 0, 1, 24, 41, 42, 43, 44, 50, 101, 102, 103, 104, 126, 127)
+    outcomes = {}
+    vals = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_pad_buttons_to_actions.restype = ctypes.c_int
+        cls.core.mmr_circuit_cells_all.restype = ctypes.c_int
+        cls.core.mmr_frame_delta_ticks.restype = ctypes.c_uint32
+        cls.core.mmr_vsync_pad_scan.restype = ctypes.c_uint32
+        cls.core.mmr_set_ot_window.restype = ctypes.c_int
+
+    # ---- PadButtonsToActions ----
+    DIRS = ((0, 0x80, True), (4, 0x20, False), (28, 0x4000, True), (16, 0x8000, False))
+
+    def model_dir(self, a, held, negative):
+        """The analog push / dead zone of one direction, written from the description (a = the signed byte there)."""
+        if negative:
+            if held:
+                return -128 if a < -103 else a - 24
+            return a if a >= 0 else (a + 42 if a < -42 else 0)
+        if held:
+            return a + 24 if a < 103 else 127
+        return a if a <= 0 else (0 if a < 43 else a - 42)
+
+    def actions_world(self, kind):
+        """A player (low 16 bits count), a control map of 20 words and the player's action bytes. kind: plain (offsets 0..20), wild (random words kept off
+        the code of the function), overlap (the map laid over the records it writes), thresh (the four direction cells hold the edge values)."""
+        rng = self.rng
+        ram = self.base.copy()
+        p = rng.choice([0, 1, 2, 3, 3, 1, 4, 7, 0xFFFF, 0x10001, 0x20003, rng.getrandbits(16), rng.getrandbits(32)])
+        rec = self.ACTIONS + 21 * (p & 0xFFFF)
+        self.fill(ram, rec - 128, 21 + 256)
+        ram.wr(self.ANALOG + (p & 0xFFFF), 1, rng.choice([0, 0, 1, 2, 0xFF, rng.getrandbits(8)]))
+        if kind == 'overlap':
+            m = ((rec - 4 * rng.randrange(0, 26)) & ~3) + 4 * rng.randrange(-2, 3)
+            for i in range(0, 120, 4):
+                ram.wr(m - 8 + i, 4, rng.choice([rng.randrange(0, 24)] * 3 + [rng.randrange(0, 80)]))
+        else:
+            m = self.MAP + 4 * rng.randrange(0, 8)
+            if kind == 'wild':
+                while True:
+                    words = [rng.getrandbits(32) for _ in range(20)]
+                    if all(not (0x2D000 <= ((w + rec) & 0x1FFFFF) < 0x2D900) for w in words):
+                        break
+            elif rng.random() < 0.6:
+                words = rng.sample(range(21), 20)
+            else:
+                words = [rng.choice([0, 1, 20, rng.randrange(0, 24), rng.randrange(0, 64)]) for _ in range(20)]
+            for i, w in enumerate(words):
+                ram.wr(m + 4 * i, 4, w)
+            if kind == 'thresh':
+                for off, bit, neg in self.DIRS:
+                    ram.wr(rec + words[off // 4], 1, rng.choice(self.TH) & 0xFF)
+        buttons = rng.choice([0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(16), 1 << rng.randrange(0, 16), 0x80, 0x20, 0x4000, 0x8000,
+                              rng.getrandbits(16) | 0xF0A0, rng.getrandbits(32), 0xB0])
+        return ram, p, m, buttons
+
+    def run_actions(self, kind, n, tag):
+        rng = self.rng
+        done = 0
+        for k in range(n):
+            ram, p, m, buttons = self.actions_world(kind)
+            if rng.random() < 0.04 and kind != 'overlap':
+                m = 0
+            v = self.chk(ram, 0x8002D1D8, (p, m, buttons), 'mmr_pad_buttons_to_actions', tag, mode="out", sp=self.SP)
+            self.assertIsNotNone(v)
+            self.vals.setdefault(tag + "_v0", set()).add(v == self.KEEP)
+            done += 1
+        return done
+
+    def test_pad_buttons_to_actions(self):
+        total = self.run_actions('plain', 3000, "b22c_pad_buttons_to_actions")
+        total += self.run_actions('thresh', 3000, "b22c_pad_buttons_to_actions")
+        total += self.run_actions('wild', 500, "b22c_pad_buttons_to_actions")
+        total += self.run_actions('overlap', 2500, "b22c_pad_buttons_to_actions")
+        self.assertEqual(total, 9000)
+        self.assertEqual(self.vals["b22c_pad_buttons_to_actions_v0"], {True, False})     # map 0 leaves v0, the others set it
+        self.assert_all_executed("b22c_pad_buttons_to_actions", 0x8002D1D8)
+
+    def test_pad_buttons_to_actions_analog_model(self):
+        """All 256 byte values in each of the four direction cells, with every combination of the four buttons held, the analog byte on: the cells end as
+        the description says (written here, not copied from the C) and the original agrees (4096 cases)."""
+        total = 0
+        seen = set()
+        for a in range(256):
+            for combo in range(16):
+                ram = self.base.copy()
+                p = self.rng.choice([0, 1, 2, 3])
+                rec = self.ACTIONS + 21 * p
+                self.fill(ram, rec, 21)
+                for i in range(20):
+                    ram.wr(self.MAP + 4 * i, 4, i + 1)              # cell i = rec + 1 + i: every direction has its own byte (rec + 0 is the tail's)
+                ram.wr(self.ANALOG + p, 1, 1)
+                held = sum(d[1] for j, d in enumerate(self.DIRS) if combo >> j & 1)
+                s8 = a - 256 if a >= 128 else a
+                for off, bit, neg in self.DIRS:
+                    ram.wr(rec + 1 + off // 4, 1, a)
+                v = self.chk(ram, 0x8002D1D8, (p, self.MAP, held), 'mmr_pad_buttons_to_actions', "b22c_pad_buttons_to_actions_model", mode="out", sp=self.SP)
+                g = ram.copy()
+                out = ctypes.c_uint32(0)
+                self.assertEqual(self.c('mmr_pad_buttons_to_actions')(ctypes.byref(g.guest()), p, self.MAP, held, ctypes.byref(out)), 1)
+                for j, (off, bit, neg) in enumerate(self.DIRS):
+                    want = self.model_dir(s8, bool(combo >> j & 1), neg) & 0xFF
+                    self.assertEqual(g.rd(rec + 1 + off // 4, 1), want, "dir %d byte %d combo %d" % (j, s8, combo))
+                    seen.add((j, bool(combo >> j & 1), s8 < -103, s8 < -42, s8 < 0, s8 < 43, s8 < 103))
+                total += 1
+        self.assertEqual(total, 4096)
+        self.assertGreater(len(seen), 40)
+
+    def test_pad_buttons_to_actions_fixed_cells(self):
+        """The digital part, by hand: the twelve buttons and the cell each one drives (map word k = 20 - k so every cell is distinct), the analog byte off:
+        a single held button sets exactly its own cell to 127 and the record byte 0 is 127 at the end."""
+        order = ((0x1, 32), (0x8, 36), (0x1000, 24), (0x2000, 20), (0x800, 48), (0x200, 52), (0x400, 40), (0x100, 44), (0x10, 8), (0x40, 12), (0x2, 72),
+                 (0x4, 76), (0x80, 0), (0x20, 4), (0x4000, 28), (0x8000, 16))
+        total = 0
+        for bit, off in order:
+            ram = self.base.copy()
+            rec = self.ACTIONS + 21 * 2
+            self.fill(ram, rec, 21)
+            for i in range(20):
+                ram.wr(self.MAP + 4 * i, 4, 20 - i)
+            ram.wr(self.ANALOG + 2, 1, 0)
+            self.chk(ram, 0x8002D1D8, (2, self.MAP, bit), 'mmr_pad_buttons_to_actions', "b22c_pad_buttons_to_actions_fixed", mode="out", sp=self.SP)
+            g = ram.copy()
+            out = ctypes.c_uint32(0)
+            self.assertEqual(self.c('mmr_pad_buttons_to_actions')(ctypes.byref(g.guest()), 2, self.MAP, bit, ctypes.byref(out)), 1)
+            self.assertEqual(out.value, rec)
+            for b2, o2 in order:
+                self.assertEqual(g.rd(rec + 20 - o2 // 4, 1), 127 if b2 == bit else 0, "bit %X cell of %X" % (bit, b2))
+            self.assertEqual(g.rd(rec, 1), 127)
+            total += 1
+        self.assertEqual(total, 16)
+
+    def test_pad_buttons_to_actions_declines(self):
+        """A map that is not word aligned: the first lw of the original takes an address error, the C declines before any store (512 cases, also with
+        the buttons set and the analog byte on). Map 0 is not a decline: nothing is written and v0 is left alone (code 2)."""
+        rng = self.rng
+        total = 0
+        for k in range(512):
+            ram, p, m, buttons = self.actions_world('plain')
+            m = (m & ~3) + rng.choice([1, 2, 3])
+            g = ram.copy()
+            out = ctypes.c_uint32(0xBEEF)
+            self.assertEqual(self.c('mmr_pad_buttons_to_actions')(ctypes.byref(g.guest()), p, m, buttons, ctypes.byref(out)), 0)
+            self.assertEqual(g.m == ram.m, True)
+            self.assertEqual(out.value, 0xBEEF)
+            total += 1
+        for k in range(100):
+            ram, p, m, buttons = self.actions_world('plain')
+            g = ram.copy()
+            out = ctypes.c_uint32(0xBEEF)
+            self.assertEqual(self.c('mmr_pad_buttons_to_actions')(ctypes.byref(g.guest()), p, 0, buttons, ctypes.byref(out)), 2)
+            self.assertEqual(g.m == ram.m, True)
+            self.assertEqual(out.value, 0xBEEF)
+            total += 1
+        self.assertEqual(total, 612)
+
+    # ---- FrameDeltaTicks ----
+    def frame_world(self):
+        rng = self.rng
+        ram = self.fresh()
+        self.clock_world(ram)
+        if rng.random() < 0.7:
+            ram.wr(0x80069574, 4, rng.choice([2, 0xF, 0xFFFFFFFF, 3, 6]))      # the clock 1 run bit set
+        base1 = ram.rd(0x80069558, 4)
+        now = base1
+        if ram.rd(0x80069574, 4) & 2:
+            now = (base1 + ram.rd(0x80069584, 4) - ram.rd(0x80069568, 4)) & 0xFFFFFFFF
+        prev = rng.choice([(now - rng.randrange(0, 3000)) & 0xFFFFFFFF, (now - 1) & 0xFFFFFFFF, now, (now + rng.randrange(1, 100)) & 0xFFFFFFFF,
+                           (now - rng.randrange(0, 300)) & 0xFFFFFFFF, rng.getrandbits(32), (now - rng.randrange(0, 0x7FFFF)) & 0xFFFFFFFF])
+        ram.wr(self.PREV, 4, prev)
+        return ram, now, prev
+
+    def test_frame_delta_ticks(self):
+        total = 0
+        seen = set()
+        neg = zero = 0
+        for k in range(4000):
+            ram, now, prev = self.frame_world()
+            v = self.chk(ram, 0x800241E4, (), 'mmr_frame_delta_ticks', "b22c_frame_delta_ticks", mode="u32", cargs=(), sp=self.SP, ignore=self.DEAD)
+            seen.add(v)
+            neg += s32(v) < 0
+            zero += v == 0
+            total += 1
+        self.assertEqual(total, 4000)
+        self.assertGreater(len(seen), 300)
+        self.assertGreater(neg, 100)
+        self.assertGreater(zero, 100)
+        self.assert_all_executed("b22c_frame_delta_ticks", 0x800241E4)
+
+    def test_frame_delta_ticks_formula(self):
+        """For a delta of 0 .. 5000 ticks the answer is delta * 204 >> 12 (0x1000000 / 0x14000 = 204, so a little under delta / 20), and the stored clock is the
+        new reading; the original agrees (5001 cases, the clock stopped, so the reading is the base)."""
+        total = 0
+        for delta in range(0, 5001):
+            ram = self.fresh()
+            self.clock_world(ram)
+            ram.wr(0x80069574, 4, 0)
+            now = 100000 + delta
+            ram.wr(0x80069558, 4, now)
+            ram.wr(self.PREV, 4, 100000)
+            self.chk(ram, 0x800241E4, (), 'mmr_frame_delta_ticks', "b22c_frame_delta_ticks_formula", mode="u32", cargs=(), sp=self.SP, ignore=self.DEAD)
+            g = ram.copy()
+            self.assertEqual(self.c('mmr_frame_delta_ticks')(ctypes.byref(g.guest())), delta * 204 >> 12)
+            self.assertEqual(g.rd(self.PREV, 4), now)
+            total += 1
+        self.assertEqual(total, 5001)
+
+    # ---- VSyncPadScan ----
+    def vsync_world(self, mode):
+        ram = self.scan_world(mode)
+        self.pad_world(ram)
+        return ram
+
+    def game_world(self, n):
+        """n pads plugged (id 0x41 / 0x73, status 0) in the first slots, the others absent: what the game has."""
+        rng = self.rng
+        ram = self.fresh()
+        self.fill(ram, self.MASK, 0x48)
+        self.pad_world(ram)
+        raw = bytearray(0x100)
+        for o in [0, 8, 16, 24, 34, 42, 50, 58][:n]:
+            raw[o], raw[o + 1] = 0, rng.choice([0x41, 0x73])
+            raw[o + 2], raw[o + 3] = rng.getrandbits(8), rng.getrandbits(8)
+            for b in range(4):
+                raw[o + 4 + b] = self.raw_byte()
+        self.put(ram, self.RAW, raw)
+        return ram
+
+    def run_vsync(self, mode, n):
+        for k in range(n):
+            ram = self.vsync_world(mode)
+            v = self.chk(ram, 0x80047294, (), 'mmr_vsync_pad_scan', "b22c_vsync_pad_scan", mode="u32", cargs=(), sp=self.SP, ignore=self.DEAD)
+            self.vals.setdefault("b22c_vsync_v0", set()).add(v)
+
+    def test_vsync_pad_scan(self):
+        self.run_vsync('normal', 2000)
+        self.run_vsync('multitap', 700)
+        self.run_vsync('run', 120)
+        for n in (1, 2, 3, 4):
+            for k in range(150):
+                ram = self.game_world(n)
+                v = self.chk(ram, 0x80047294, (), 'mmr_vsync_pad_scan', "b22c_vsync_pad_scan_game", mode="u32", cargs=(), sp=self.SP, ignore=self.DEAD)
+                self.vals.setdefault("b22c_vsync_v0", set()).add(v)
+        seen = self.vals["b22c_vsync_v0"]
+        self.assertGreater(len(seen), 1000)
+        self.assertGreater(len([v for v in seen if v >> 16]), 300)                  # edge half non-zero
+        self.assertGreater(len([v for v in seen if v & 0xFFFF]), 300)               # held half non-zero
+        self.assert_all_executed("b22c_vsync_pad_scan", 0x80047294)
+
+    def test_vsync_pad_scan_is_the_three_calls(self):
+        """v0 = PadButtonsGet(0, 0xFFFF) << 16 | PadButtonsGet(0, 0), the two read after PadsScan, from the C of the three (600 worlds)."""
+        total = 0
+        for k in range(600):
+            ram = self.vsync_world('normal')
+            g = ram.copy()
+            self.c('mmr_pads_scan').restype = ctypes.c_uint32
+            self.c('mmr_pad_buttons_get').restype = ctypes.c_uint32
+            self.c('mmr_pads_scan')(ctypes.byref(g.guest()))
+            held = self.c('mmr_pad_buttons_get')(ctypes.byref(g.guest()), 0, 0)
+            edge = self.c('mmr_pad_buttons_get')(ctypes.byref(g.guest()), 0, 0xFFFF)
+            h = ram.copy()
+            self.assertEqual(self.c('mmr_vsync_pad_scan')(ctypes.byref(h.guest())), ((edge << 16) | (held & 0xFFFF)) & 0xFFFFFFFF)
+            self.assertEqual(h.m == g.m, True)
+            total += 1
+        self.assertEqual(total, 600)
+
+    # ---- SetOtWindow ----
+    def test_set_ot_window(self):
+        """4000 (start, size) pairs: v0 untouched and every written byte as the original leaves it; the C writes the six words as the description says
+        (halves cut to 16 bits, size >> 3 arithmetic). It declines exactly where the original takes an overflow exception: the base plus 4 start leaving
+        the signed 32-bit range, or size = 0x80000000 (size - 1); the declines are compared by the harness with the original's trap."""
+        rng = self.rng
+        total = declined = 0
+        seen = set()
+        for k in range(4000):
+            ram = self.base.copy()
+            self.fill(ram, self.OT, 0x20)
+            ram.wr(self.OT_BASE, 4, rng.choice([0x80100000, rng.getrandbits(32), 0, 0xFFFFFFFC, 0x80000000, 0x7FFFFFFC, 0x800C0000 + 4 * rng.randrange(0, 1000)]))
+            start = rng.choice([0, 1, 2, 7, 8, 255, 256, 1023, 1024, 0xFFFF, 0x10000, 0x10001, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, rng.getrandbits(32),
+                                rng.getrandbits(12), rng.getrandbits(20), 0x1FFFFFFF, 0x20000000, 0xE0000000])
+            size = rng.choice([0, 1, 7, 8, 9, 15, 16, 0x100, 0x400, 0x800, 0x1000, 0x10000, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, 0xFFFFFFF8,
+                               rng.getrandbits(32), rng.getrandbits(12), rng.getrandbits(20), -rng.getrandbits(8) & 0xFFFFFFFF])
+            base = ram.rd(self.OT_BASE, 4)
+            step = (start << 2) & 0xFFFFFFFF
+            overflow = not (-(1 << 31) <= s32(base) + s32(step) < (1 << 31)) or size == 0x80000000
+            v = self.chk(ram, 0x8001FF80, (start, size), 'mmr_set_ot_window', "b22c_set_ot_window", mode="nov0", cargs=(start, size), sp=self.SP)
+            g = ram.copy()
+            r = self.c('mmr_set_ot_window')(ctypes.byref(g.guest()), start, size)
+            self.assertEqual(r, 0 if overflow else 1, "%X %X base %X" % (start, size, base))
+            if overflow:
+                self.assertIsNone(v)
+                self.assertEqual(g.m == ram.m, True)
+                declined += 1
+                continue
+            self.assertEqual(g.rd(self.OT, 4), (base + step) & 0xFFFFFFFF)
+            self.assertEqual(g.rd(self.OT + 0xC, 2), start & 0xFFFF)
+            self.assertEqual(g.rd(self.OT + 0xE, 2), (size - 1) & 0xFFFF)
+            eighth = (s32(size) >> 3) & 0xFFFFFFFF
+            self.assertEqual(g.rd(self.OT + 0x10, 2), eighth & 0xFFFF)
+            self.assertEqual(g.rd(self.OT + 4, 4), (eighth << 2) & 0xFFFFFFFF)
+            self.assertEqual(g.rd(self.OT + 8, 4), ((size - 1) << 2) & 0xFFFFFFFF)
+            seen.add((start & 0xFFFF, size))
+            total += 1
+        self.assertGreater(total, 3000)
+        self.assertGreater(declined, 150)
+        self.assertGreater(len(seen), 800)
+        self.assert_all_executed("b22c_set_ot_window", 0x8001FF80)
+
+    # ---- CircuitCellsAll ----
+    def cells_world(self, kind):
+        """A block (h at +16, w at +20, list pointer at +24) and its cell list. kind: plain (small w x h, mixed entries), edge (the count near 1024 or
+        negative: the count word itself is at table index -25), huge (w x h large, only pointers after the list), alias_table / alias_count / alias_block
+        (the list read from the table, the count word or the block that the walk writes or reads)."""
+        rng = self.rng
+        ram = self.base.copy()
+        blk = self.BLOCK + 4 * rng.randrange(0, 16)
+        lst = self.LIST + 4 * rng.randrange(0, 8)
+        neg = lambda: 0x80000000 | (rng.getrandbits(21) & ~3) | 0x80000000
+        nw = rng.choice([0, 1, 2, 3, 4, 6, 9, 16, 25, 40, 64])
+        def entry():
+            return rng.choice([neg(), neg(), neg(), 0, 4, 8, 12, 4 * rng.randrange(0, 12), rng.randrange(0, 40), 1, 3, 5, rng.getrandbits(31), 0x7FFFFFFF])
+        words = [entry() for _ in range(nw)]
+        w = rng.choice([1, 2, 3, 4, 8, nw, max(1, nw // 2), 0, 0xFFFF, 0x10001])
+        h = rng.choice([1, 2, 3, 4, 8, max(1, nw // max(w, 1)) if w else 1, 0, 0xFFFFFFFF, 5])
+        if kind != 'huge' and (w * h) * 4 > 4 * 400:
+            w, h = rng.choice([1, 2, 5]), rng.choice([1, 2, 5, 8])
+        if rng.random() < 0.05:                                                      # (w * h) << 2 wraps round to one cell, or to nothing
+            w, h = rng.choice([(0x40000001, 1), (0x80000001, 1), (0xFFFFFFFF, 0xFFFFFFFF), (0x10000, 0x10000), (0x40000000, 3)])
+        count = rng.choice([0, 0, 0, 1, 7, 100, 1000, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 0xFFFFFFFF, 0xFFFFFFE7, 0xFFFFFFE6, 0xFFFFFFE8, 0xFFFFF830,
+                            rng.getrandbits(10), 0x80000000, 0x7FFFFFFF, 0xFFFFFFE0])
+        if kind == 'edge':
+            count = rng.choice([1018, 1019, 1020, 1021, 1022, 1023, 0xFFFFFFE0 + rng.randrange(0, 12), 0xFFFFFFFF - rng.randrange(0, 40)])
+        ram.wr(self.COUNT, 4, count)
+        base_data = bytearray()
+        for wd in words:
+            base_data += struct.pack("<I", wd)
+        if kind == 'alias_table':
+            lst = self.LISTS + 4 * rng.randrange(-6, 30)
+            self.fill(ram, self.LISTS, 128)
+        elif kind == 'alias_count':
+            lst = self.COUNT - 4 * rng.randrange(0, 10)
+        elif kind == 'alias_block':
+            lst = blk + 4 * rng.randrange(0, 8)
+        if kind in ('alias_table', 'alias_count', 'alias_block'):
+            for i, wd in enumerate(words[:24]):
+                if kind != 'alias_block' or lst + 4 * i not in (blk + 16, blk + 20, blk + 24):
+                    ram.wr(lst + 4 * i, 4, wd)
+            if kind == 'alias_count':
+                ram.wr(self.COUNT, 4, count)
+        else:
+            self.put(ram, lst, base_data)
+        if kind == 'huge':                                                           # a long walk that only the count can stop: pointers all the way
+            self.put(ram, lst, b"".join(struct.pack("<I", neg()) for _ in range(1100)))
+            ram.wr(self.COUNT, 4, rng.choice([0, 1, 100, 1000, 1023]))
+            w, h = rng.choice([(1, 40000), (5, 5000), (100, 100), (1, 0x1FFFFFFF), (0x1000, 0x1FFFF)])
+        ram.wr(blk + 16, 4, h)
+        ram.wr(blk + 20, 4, w)
+        ram.wr(blk + 24, 4, lst)
+        return ram, blk
+
+    def run_cells(self, kind, n, tag):
+        done = 0
+        for k in range(n):
+            ram, blk = self.cells_world(kind)
+            v = self.chk(ram, 0x80028044, (blk,), 'mmr_circuit_cells_all', tag, mode="out", sp=self.SP)
+            self.assertIsNotNone(v)
+            self.vals.setdefault("b22c_cells_v0", set()).add(v)
+            done += 1
+        return done
+
+    def test_circuit_cells_all(self):
+        total = self.run_cells('plain', 3000, "b22c_circuit_cells_all")
+        total += self.run_cells('edge', 1500, "b22c_circuit_cells_all")
+        total += self.run_cells('alias_table', 900, "b22c_circuit_cells_all")
+        total += self.run_cells('alias_count', 700, "b22c_circuit_cells_all")
+        total += self.run_cells('alias_block', 500, "b22c_circuit_cells_all")
+        total += self.run_cells('huge', 120, "b22c_circuit_cells_all")
+        self.assertEqual(total, 6720)
+        seen = self.vals["b22c_cells_v0"]
+        self.assertIn(0, seen)                                                       # the count stopped a walk
+        self.assertGreater(len(seen), 60)
+        self.assert_all_executed("b22c_circuit_cells_all", 0x80028044)
+
+    def test_circuit_cells_all_pushes(self):
+        """By hand: a block of 2 x 3 cells over the list [P, skip 8 bytes (two words ignored), P2, P3] pushes exactly the three pointers, in order, at the
+        table from the current count, v0 = count + 1 of the last push; the original agrees (and so for count 5, 1022)."""
+        total = 0
+        for count in (0, 5, 1020, 1021, 1022, 0xFFFFFFFF):
+            ram = self.base.copy()
+            ptr = [0x80123456, 0x80654320, 0x8000F00C]
+            lst = [ptr[0], 8, 0x11111111, 0x22222222, ptr[1], ptr[2]]
+            ram.wr(self.COUNT, 4, count)
+            self.put(ram, self.LIST, b"".join(struct.pack("<I", x) for x in lst))
+            ram.wr(self.BLOCK + 16, 4, 2)
+            ram.wr(self.BLOCK + 20, 4, 4)
+            ram.wr(self.BLOCK + 24, 4, self.LIST)
+            self.chk(ram, 0x80028044, (self.BLOCK,), 'mmr_circuit_cells_all', "b22c_circuit_cells_all_hand", mode="out", sp=self.SP)
+            g = ram.copy()
+            out = ctypes.c_uint32(0)
+            self.assertEqual(self.c('mmr_circuit_cells_all')(ctypes.byref(g.guest()), self.BLOCK, ctypes.byref(out)), 1)
+            c = count
+            pushed = 0
+            for q in ptr:
+                if s32(c) >= 1024:
+                    break
+                self.assertEqual(g.rd(self.LISTS + ((4 * c) & 0xFFFFFFFF), 4), q)
+                c = (c + 1) & 0xFFFFFFFF
+                pushed += 1
+            self.assertEqual(g.rd(self.COUNT, 4), c)
+            total += 1
+        self.assertEqual(total, 6)
+
+    def test_circuit_cells_all_declines(self):
+        """A block that is not word aligned, or a list pointer that is not word aligned while the walk reads it: the lw of the original takes an address
+        error, the C declines with nothing written (400 + 400 cases). A list pointer that is unaligned but never read (the count at 1024 or more, or
+        no cells) is not a decline: the original returns, the C agrees."""
+        rng = self.rng
+        total = 0
+        for k in range(400):
+            ram, blk = self.cells_world('plain')
+            g = ram.copy()
+            out = ctypes.c_uint32(0xBEEF)
+            self.assertEqual(self.c('mmr_circuit_cells_all')(ctypes.byref(g.guest()), (blk & ~3) + rng.choice([1, 2, 3]), ctypes.byref(out)), 0)
+            self.assertEqual(g.m == ram.m, True)
+            self.assertEqual(out.value, 0xBEEF)
+            total += 1
+        reads = 0
+        for k in range(1500):
+            ram, blk = self.cells_world('plain')
+            lst = ram.rd(blk + 24, 4) + rng.choice([1, 2, 3])
+            ram.wr(blk + 24, 4, lst)
+            count, left = s32(ram.rd(self.COUNT, 4)), s32((ram.rd(blk + 16, 4) * ram.rd(blk + 20, 4) * 4) & 0xFFFFFFFF)
+            g = ram.copy()
+            out = ctypes.c_uint32(0xBEEF)
+            r = self.c('mmr_circuit_cells_all')(ctypes.byref(g.guest()), blk, ctypes.byref(out))
+            if count < 1024 and left > 0:
+                self.assertEqual(r, 0)
+                self.assertEqual(g.m == ram.m, True)
+                reads += 1
+            else:
+                self.assertEqual(r, 1)
+                self.chk(ram, 0x80028044, (blk,), 'mmr_circuit_cells_all', "b22c_circuit_cells_all_unread", mode="out", sp=self.SP)
+            total += 1
+        self.assertGreater(reads, 400)
+        self.assertGreater(total - 400 - reads, 100)
+
+    def test_guards_and_rows(self):
+        """The five rows of the table are the EXE addresses, with no guard and a credit above 0 (the OverrideTable test checks the rest)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        n = 0
+        for entry, name, tag in BATCH22C_FUNCS:
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, NULL, (\d+)\}" % (entry, tag, tag), src)
+            self.assertIsNotNone(m, tag)
+            self.assertGreater(int(m.group(1)), 0)
+            n += 1
+        self.assertEqual(n, 5)
+
+    def test_zz_credits(self):
+        """Mean instruction count of each original over the cases above (the `credit` of the table): printed, and sane. VSyncPadScan is taken at the game's
+        range (1 to 4 pads plugged), PadButtonsToActions over the cases with a map."""
+        import json
+        credits = {}
+        for tag, counts in sorted(self.icounts.items()):
+            if tag.startswith("b22c_") and tag in ("b22c_pad_buttons_to_actions", "b22c_frame_delta_ticks", "b22c_vsync_pad_scan_game", "b22c_set_ot_window",
+                                                   "b22c_circuit_cells_all"):
+                mean = sum(counts) / len(counts)
+                self.assertGreater(mean, 0)
+                self.assertGreaterEqual(len(counts), 500)
+                credits[tag[5:].replace("_game", "")] = round(mean)
+                print("CREDIT %s %d (%d cases)" % (tag, round(mean), len(counts)))
+        self.assertEqual(len(credits), 5)
+        for tag, (declined, taken) in sorted(self.outcomes.items()):
+            if tag.startswith("b22c_"):
+                if tag == "b22c_set_ot_window":                          # the overflow declines of the test above (the original traps there)
+                    self.assertGreater(declined, 150)
+                else:
+                    self.assertEqual(declined, 0, tag)
+                print("OUTCOME %s declined %d taken %d" % (tag, declined, taken))
+        if os.environ.get("MMR_CREDITS_OUT"):
+            with open(os.environ["MMR_CREDITS_OUT"], "w") as fh:
+                json.dump(credits, fh)
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every

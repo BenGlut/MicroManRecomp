@@ -12652,3 +12652,391 @@ int mmr_reentry_aura_effect_update(const MmrGuest* g, uint32_t sp, uint32_t race
     }
     return 1;
 }
+
+/* ---- Batch 22 22a: the racer state exit handlers State15Exit, State16Exit, State17Exit, State21Exit, State25Exit, State26Exit, State27Exit,
+ * State28Exit ----
+ * GAME.BIN, reached through the racer state table like the batch 18b exits: (ctx, slot), the racer is [0x800682C8 + 4 * slot]. Each clears bits of the
+ * racer's flag words +0x31C / +0x320 / +0x324, most then restart the idle animation (AnimPlay on the animator [racer + 0x2E4]) and hand back to
+ * RacerSetMoveMode when bit 0 of +0x31C is set. State16Exit and State27Exit first ask StatePending(ctx, slot) and stop at 17 (v0 = 17). None of the eight can
+ * decline: the callees (AnimPlay, RacerSetMoveMode, RacerStopMotion, RacerSpinClear, StatePending) cannot and the originals hold no trap or break. The
+ * order of the loads and stores is the original's; the dead frame (ra, s0) is not reproduced. ---- */
+
+/* [racer + 0x31C] &= ~(bits 24, 23, 19), stored (State25Exit .. State28Exit). */
+static void state22_clear_flags_24_23_19(const MmrGuest* g, uint32_t racer)
+{
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    g->write_word(racer + 0x31Cu, w & 0xFEFFFFFFu & 0xFF7FFFFFu & 0xFFF7FFFFu);
+}
+
+/* GAME.BIN 0x800B3390 State15Exit(ctx, slot): [racer + 0x31C] &= ~(bits 19, 20, 22); [racer + 0x320] &= ~bit 17; v0 = the new +0x31C word. */
+uint32_t mmr_state15_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFFEFFFFFu & 0xFFBFFFFFu & 0xFFF7FFFFu;
+    uint32_t w2 = g->read_word(racer + 0x320u);
+    g->write_word(racer + 0x31Cu, w);
+    g->write_word(racer + 0x320u, w2 & 0xFFFDFFFFu);
+    return w;
+}
+
+/* GAME.BIN 0x800B2BD8 State16Exit(ctx, slot): [racer + 0x31C] &= ~(bits 8, 24, 23); StatePending(ctx, slot) = 17: v0 = 17, nothing more; else AnimPlay on the
+ * animator [racer + 0x2E4], then RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 17, 4096 or 0. */
+uint32_t mmr_state16_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t pending;
+    g->write_word(racer + 0x31Cu, w & 0xFFFFFEFFu & 0xFEFFFFFFu & 0xFF7FFFFFu);
+    pending = mmr_state_pending(g, ctx, slot);
+    if (pending == 17u)
+        return 17u;
+    (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* GAME.BIN 0x800B33E8 State17Exit(ctx, slot): [racer + 0x31C] &= ~(bits 8, 24, 23) (the word +0x3B4 is read before this store); when that word is 12: AnimPlay on
+ * the animator [racer + 0x2E4]; then +0x3B4 = 0 and [racer + 0x320] &= ~bit 23. v0 = the new +0x320 word. */
+uint32_t mmr_state17_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t mode = g->read_word(racer + 0x3B4u);
+    uint32_t w2;
+    g->write_word(racer + 0x31Cu, w & 0xFFFFFEFFu & 0xFEFFFFFFu & 0xFF7FFFFFu);
+    if (mode == 12u)
+        (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    g->write_word(racer + 0x3B4u, 0u);
+    w2 = g->read_word(racer + 0x320u) & 0xFF7FFFFFu;
+    g->write_word(racer + 0x320u, w2);
+    return w2;
+}
+
+/* GAME.BIN 0x800B25E4 State21Exit(ctx, slot): [racer + 0x31C] &= ~(bits 23, 31); [racer + 0x320] &= ~(bits 6, 8); RacerStopMotion(racer); v0 = its v0. */
+uint32_t mmr_state21_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    uint32_t w2;
+    g->write_word(racer + 0x31Cu, w & 0xFF7FFFFFu & 0x7FFFFFFFu);
+    w2 = g->read_word(racer + 0x320u);
+    g->write_word(racer + 0x320u, w2 & 0xFFFFFFBFu & 0xFFFFFEFFu);
+    return mmr_racer_stop_motion(g, racer);
+}
+
+/* GAME.BIN 0x800B26E4 State25Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23, 19); RacerSetMoveMode(racer, 1) when bit 0 of the word read before the store is
+ * set; then AnimPlay on the animator [racer + 0x2E4]. v0 = AnimPlay's. */
+uint32_t mmr_state25_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu);
+    g->write_word(racer + 0x31Cu, w & 0xFEFFFFFFu & 0xFF7FFFFFu & 0xFFF7FFFFu);
+    if ((w & 1u) != 0u)
+        (void)mmr_racer_set_move_mode(g, racer, 1u);
+    return racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+}
+
+/* GAME.BIN 0x800B2768 State26Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23, 19); [racer + 0x324] &= ~bit 3 (the words +0x324 and +0x31C are read before the
+ * second store); RacerSetMoveMode(racer, 1) when bit 0 of +0x31C is set; then AnimPlay on the animator [racer + 0x2E4]. v0 = AnimPlay's. */
+uint32_t mmr_state26_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w4, w3;
+    state22_clear_flags_24_23_19(g, racer);
+    w4 = g->read_word(racer + 0x324u);
+    w3 = g->read_word(racer + 0x31Cu);
+    g->write_word(racer + 0x324u, w4 & 0xFFFFFFF7u);
+    if ((w3 & 1u) != 0u)
+        (void)mmr_racer_set_move_mode(g, racer, 1u);
+    return racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+}
+
+/* GAME.BIN 0x800B2A80 State27Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23, 19); [racer + 0x324] &= ~bit 3; StatePending(ctx, slot) = 17: v0 = 17, nothing
+ * more; else RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set, then AnimPlay on the animator [racer + 0x2E4]. v0 = 17 or AnimPlay's. */
+uint32_t mmr_state27_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    state22_clear_flags_24_23_19(g, racer);
+    g->write_word(racer + 0x324u, g->read_word(racer + 0x324u) & 0xFFFFFFF7u);
+    if (mmr_state_pending(g, ctx, slot) == 17u)
+        return 17u;
+    if ((g->read_word(racer + 0x31Cu) & 1u) != 0u)
+        (void)mmr_racer_set_move_mode(g, racer, 1u);
+    return racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+}
+
+/* GAME.BIN 0x800B29EC State28Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23, 19); RacerSpinClear(racer); AnimPlay on the animator [racer + 0x2E4]; then
+ * RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 4096 or 0. */
+uint32_t mmr_state28_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    state22_clear_flags_24_23_19(g, racer);
+    (void)mmr_racer_spin_clear(g, racer);
+    (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* ---- Batch 22 22b: the racer state exit handlers State29Exit, State30Exit, State31Exit, State32Exit, State35Exit, State36Exit, State37Exit,
+ * State38Exit ----
+ * GAME.BIN, reached through the racer state table like the 22a exits: (ctx, slot), the racer is [0x800682C8 + 4 * slot]. Each clears bits of the racer's
+ * flag words +0x31C / +0x324; all but State35Exit then restart the idle animation (AnimPlay on the animator [racer + 0x2E4]) and hand back to
+ * RacerSetMoveMode when bit 0 of +0x31C is set (v0 = 4096 or 0, the last test result, not AnimPlay's). State30Exit, State31Exit, State32Exit and
+ * State37Exit are the same code word for word and share one body. State36Exit asks StatePending(ctx, slot) three times. None of the eight can decline:
+ * the callees (AnimPlay, RacerSetMoveMode, StatePending) cannot and the originals hold no trap or break. The order of the loads and stores is the
+ * original's; the dead frame (ra, s0..s3) is not reproduced. ---- */
+
+/* The idle animation restart that ends State29Exit, State30Exit .. State32Exit, State37Exit and State38Exit: [racer + 0x31C] &= ~(bits 24, 23) (and bit 19
+ * when `also19`), stored; AnimPlay on the animator [racer + 0x2E4]; RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 4096 or 0. */
+static uint32_t state22b_clear_and_restart(const MmrGuest* g, uint32_t racer, int also19)
+{
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFEFFFFFFu & 0xFF7FFFFFu;
+    if (also19)
+        w &= 0xFFF7FFFFu;
+    g->write_word(racer + 0x31Cu, w);
+    (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* GAME.BIN 0x800B2918 State29Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23); AnimPlay on the animator [racer + 0x2E4]; RacerSetMoveMode(racer, 1) when
+ * bit 0 of +0x31C (read again) is set. v0 = 4096 or 0. */
+uint32_t mmr_state29_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state22b_clear_and_restart(g, racer_of_slot(g, slot), 0);
+}
+
+/* GAME.BIN 0x800B2800 State30Exit(ctx, slot), 0x800B2D10 State31Exit, 0x800B288C State32Exit, 0x800B2EA4 State37Exit (identical code):
+ * [racer + 0x31C] &= ~(bits 24, 23, 19); AnimPlay on the animator [racer + 0x2E4]; RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set.
+ * v0 = 4096 or 0. */
+uint32_t mmr_state30_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state22b_clear_and_restart(g, racer_of_slot(g, slot), 1);
+}
+
+uint32_t mmr_state31_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state22b_clear_and_restart(g, racer_of_slot(g, slot), 1);
+}
+
+uint32_t mmr_state32_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state22b_clear_and_restart(g, racer_of_slot(g, slot), 1);
+}
+
+uint32_t mmr_state37_exit(const MmrGuest* g, uint32_t slot)
+{
+    return state22b_clear_and_restart(g, racer_of_slot(g, slot), 1);
+}
+
+/* GAME.BIN 0x800B2CCC State35Exit(ctx, slot): [racer + 0x31C] &= ~(bits 19, 21, 22); leaf; v0 = the new +0x31C word. */
+uint32_t mmr_state35_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFFF7FFFFu & 0xFFDFFFFFu & 0xFFBFFFFFu;
+    g->write_word(racer + 0x31Cu, w);
+    return w;
+}
+
+/* GAME.BIN 0x800B2D9C State36Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 19); [racer + 0x324] &= ~(bits 1, 3); then StatePending(ctx, slot): when it is not
+ * 17, [racer + 0x31C] (read again) &= ~bit 23; StatePending again: 37 -> v0 = 37, nothing more; StatePending a third time: 17 -> v0 = 17, nothing more;
+ * else AnimPlay on the animator [racer + 0x2E4] and RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 37, 17, 4096 or 0. */
+uint32_t mmr_state36_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    uint32_t w = g->read_word(racer + 0x31Cu) & 0xFEFFFFFFu & 0xFFF7FFFFu;
+    uint32_t w4;
+    g->write_word(racer + 0x31Cu, w);
+    w4 = g->read_word(racer + 0x324u) & 0xFFFFFFFDu & 0xFFFFFFF7u;
+    g->write_word(racer + 0x324u, w4);
+    if (mmr_state_pending(g, ctx, slot) != 17u)
+        g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) & 0xFF7FFFFFu);
+    if (mmr_state_pending(g, ctx, slot) == 37u)
+        return 37u;
+    if (mmr_state_pending(g, ctx, slot) == 17u)
+        return 17u;
+    (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* GAME.BIN 0x800B2F30 State38Exit(ctx, slot): [racer + 0x31C] &= ~(bits 24, 23); [racer + 0x324] &= ~bit 3 (read after the first store); AnimPlay on the
+ * animator [racer + 0x2E4]; RacerSetMoveMode(racer, 1) when bit 0 of +0x31C (read again) is set. v0 = 4096 or 0. */
+uint32_t mmr_state38_exit(const MmrGuest* g, uint32_t slot)
+{
+    uint32_t racer = racer_of_slot(g, slot);
+    g->write_word(racer + 0x31Cu, g->read_word(racer + 0x31Cu) & 0xFF7FFFFFu & 0xFEFFFFFFu);
+    g->write_word(racer + 0x324u, g->read_word(racer + 0x324u) & 0xFFFFFFF7u);
+    (void)racer_idle_anim_play(g, g->read_word(racer + 0x2E4u));
+    return racer_restore_move_mode_if_flag(g, racer);
+}
+
+/* ---- Batch 22 22c: engine functions: PadButtonsToActions, FrameDeltaTicks, VSyncPadScan, SetOtWindow, CircuitCellsAll ----
+ * All EXE. PadButtonsToActions (called by PadsUpdate with the player, the control map and the button word), FrameDeltaTicks (ObjectsDraw), SetOtWindow
+ * (the race screen set-up and PRERACE.BIN) and CircuitCellsAll (the circuit draw loop) are plain calls. VSyncPadScan is not an interrupt callback: its
+ * address is stored by 0x8004D9B8 in 0x80069674 and 0x8004D8B8 calls it with `jalr` from an ordinary polling loop that reads only its v0 (s0 = v0, then
+ * s0 & [0x80069678]), so the override is consulted like any other call. The order of the loads and stores is the original's. The dead frames (ra, s0,
+ * s1) and the caller-saved scratch registers are not reproduced (no caller reads them; livecheck22c.py). ---- */
+#define MMR_B22C_ACTIONS     0x800763C8u   /* 21 bytes of actions per player */
+#define MMR_B22C_ANALOG_FLAG 0x800657ECu   /* byte per player: analog sticks drive the action bytes */
+#define MMR_B22C_FRAME_PREV  0x80064DD4u   /* ClockNow(1) of the previous call of FrameDeltaTicks */
+#define MMR_B22C_OT_BASE     0x8007924Cu   /* ordering table base pointer */
+#define MMR_B22C_OT_WORDS    0x80064C48u   /* window: first entry, byte length, last entry offset (words), then the halves */
+#define MMR_B22C_CELL_COUNT  0x80075070u   /* visible cell lists: count */
+#define MMR_B22C_CELL_LISTS  0x800750D4u   /* visible cell lists: pointers */
+
+/* One digital button of PadButtonsToActions: the action byte at [map + off] + the player's record is 127 when the bit is held, else 0. */
+static void b22c_action_digital(const MmrGuest* g, uint32_t rec, uint32_t map, uint32_t off, uint32_t buttons, uint32_t bit)
+{
+    uint32_t cell = g->read_word(map + off) + rec;
+    g->write_byte(cell, (buttons & bit) != 0u ? 127u : 0u);
+}
+
+/* One analog-driven direction: the byte there (signed) is pushed 24 further in the direction while the button is held (clamped to -128 / 127), and
+ * with the button released the dead zone of 42 is taken off it (anything inside it, and on the other side of zero, is kept as it is, inside it is 0). */
+static void b22c_action_analog(const MmrGuest* g, uint32_t rec, uint32_t map, uint32_t off, uint32_t buttons, uint32_t bit, int negative)
+{
+    uint32_t cell = g->read_word(map + off) + rec;
+    int32_t a = (int8_t)g->read_byte(cell);
+    int32_t v;
+    if (negative) {
+        if ((buttons & bit) != 0u)
+            v = a < -103 ? -128 : a - 24;
+        else if (a >= 0)
+            v = a;
+        else
+            v = a < -42 ? a + 42 : 0;
+    } else {
+        if ((buttons & bit) != 0u)
+            v = a < 103 ? a + 24 : 127;
+        else if (a <= 0)
+            v = a;
+        else
+            v = a < 43 ? 0 : a - 42;
+    }
+    g->write_byte(cell, (uint8_t)v);
+}
+
+/* EXE 0x8002D1D8 PadButtonsToActions(player, map, buttons): rec = 0x800763C8 + 21 * (player & 0xFFFF). Map 0: nothing at all (v0 left). Else the 12
+ * digital buttons 0x1 -> map+32, 0x8 -> +36, 0x1000 -> +24, 0x2000 -> +20, 0x800 -> +48, 0x200 -> +52, 0x400 -> +40, 0x100 -> +44, 0x10 -> +8,
+ * 0x40 -> +12, 0x2 -> +72, 0x4 -> +76, each a store of 127 / 0 at [map + off] + rec; then the four direction buttons 0x80 -> +0, 0x20 -> +4,
+ * 0x4000 -> +28, 0x8000 -> +16 either the same way (byte 0x800657EC[player] zero) or as the analog push above; at last rec[0] = 127. v0 = rec.
+ * Returns 0 when the map is not word aligned (the first `lw` of the original takes an address error: declined), 2 for map 0 (v0 left as the caller had it),
+ * else 1 with *v0 = rec. */
+int mmr_pad_buttons_to_actions(const MmrGuest* g, uint32_t player, uint32_t map, uint32_t buttons, uint32_t* v0)
+{
+    uint32_t p = player & 0xFFFFu, rec = MMR_B22C_ACTIONS + 21u * p;
+    int analog;
+    if (map == 0u)
+        return 2;
+    if ((map & 3u) != 0u)
+        return 0;
+    b22c_action_digital(g, rec, map, 32u, buttons, 0x1u);
+    b22c_action_digital(g, rec, map, 36u, buttons, 0x8u);
+    b22c_action_digital(g, rec, map, 24u, buttons, 0x1000u);
+    b22c_action_digital(g, rec, map, 20u, buttons, 0x2000u);
+    b22c_action_digital(g, rec, map, 48u, buttons, 0x800u);
+    b22c_action_digital(g, rec, map, 52u, buttons, 0x200u);
+    b22c_action_digital(g, rec, map, 40u, buttons, 0x400u);
+    b22c_action_digital(g, rec, map, 44u, buttons, 0x100u);
+    b22c_action_digital(g, rec, map, 8u, buttons, 0x10u);
+    b22c_action_digital(g, rec, map, 12u, buttons, 0x40u);
+    b22c_action_digital(g, rec, map, 72u, buttons, 0x2u);
+    b22c_action_digital(g, rec, map, 76u, buttons, 0x4u);
+    analog = g->read_byte(MMR_B22C_ANALOG_FLAG + p) != 0u;
+    if (analog) {
+        b22c_action_analog(g, rec, map, 0u, buttons, 0x80u, 1);
+        b22c_action_analog(g, rec, map, 4u, buttons, 0x20u, 0);
+        b22c_action_analog(g, rec, map, 28u, buttons, 0x4000u, 1);
+        b22c_action_analog(g, rec, map, 16u, buttons, 0x8000u, 0);
+    } else {
+        b22c_action_digital(g, rec, map, 0u, buttons, 0x80u);
+        b22c_action_digital(g, rec, map, 4u, buttons, 0x20u);
+        b22c_action_digital(g, rec, map, 28u, buttons, 0x4000u);
+        b22c_action_digital(g, rec, map, 16u, buttons, 0x8000u);
+    }
+    g->write_byte(rec, 127u);
+    *v0 = rec;
+    return 1;
+}
+
+/* EXE 0x800241E4 FrameDeltaTicks(): now = ClockNow(1); prev = [0x80064DD4]; v0 = FixDiv((now - prev) << 12, 0x14000) >> 12 (arithmetic) and [0x80064DD4]
+ * = now (stored after the divide). Cannot decline (clock 1, divisor 0x14000). */
+uint32_t mmr_frame_delta_ticks(const MmrGuest* g)
+{
+    uint32_t now = 0u, prev, q = 0u;
+    (void)mmr_clock_now(g, 1u, &now);
+    prev = g->read_word(MMR_B22C_FRAME_PREV);
+    (void)mmr_fix_div((now - prev) << 12, 0x14000u, &q);
+    g->write_word(MMR_B22C_FRAME_PREV, now);
+    return (uint32_t)((int32_t)q >> 12);
+}
+
+/* EXE 0x80047294 VSyncPadScan(): PadsScan, then held = PadButtonsGet(0, 0) and edge = PadButtonsGet(0, 0xFFFF); v0 = edge << 16 | held (low 16 bits). */
+uint32_t mmr_vsync_pad_scan(const MmrGuest* g)
+{
+    uint32_t held, edge;
+    (void)mmr_pads_scan(g);
+    held = mmr_pad_buttons_get(g, 0u, 0u);
+    edge = mmr_pad_buttons_get(g, 0u, 0xFFFFu);
+    return (edge << 16) | (held & 0xFFFFu);
+}
+
+/* EXE 0x8001FF80 SetOtWindow(start, size): ordering table window: halves 0x80064C54 = start, 0x80064C58 = size >> 3 (arithmetic), 0x80064C56 = size - 1; words
+ * 0x80064C48 = [0x8007924C] + 4 start, 0x80064C4C = (size >> 3) * 4, 0x80064C50 = (size - 1) * 4, in that order. v0 untouched. The original adds with `add` / `addi`
+ * (the base plus 4 start, and size - 1): when either overflows as a signed 32-bit number it takes an arithmetic overflow exception (the second one after two
+ * stores). Declines (returns 0, nothing written) on those inputs; 1 = done. */
+int mmr_set_ot_window(const MmrGuest* g, uint32_t start, uint32_t size)
+{
+    uint32_t base = g->read_word(MMR_B22C_OT_BASE), step = start << 2, first = base + step;
+    uint32_t eighth = (uint32_t)((int32_t)size >> 3), last = size - 1u;
+    if ((((base ^ first) & (step ^ first)) & 0x80000000u) != 0u)
+        return 0;                                    /* add t0,t0,t9 overflows */
+    if (size == 0x80000000u)
+        return 0;                                    /* addi t2,a1,-1 overflows */
+    g->write_half(MMR_B22C_OT_WORDS + 0xCu, (uint16_t)start);
+    g->write_half(MMR_B22C_OT_WORDS + 0x10u, (uint16_t)eighth);
+    g->write_half(MMR_B22C_OT_WORDS + 0xEu, (uint16_t)last);
+    g->write_word(MMR_B22C_OT_WORDS, first);
+    g->write_word(MMR_B22C_OT_WORDS + 4u, eighth << 2);
+    g->write_word(MMR_B22C_OT_WORDS + 8u, last << 2);
+    return 1;
+}
+
+/* EXE 0x80028044 CircuitCellsAll(block): left = ([block+20] * [block+16]) * 4 bytes of coarse cell list at p = [block+24]. While left > 0 and the count
+ * [0x80075070] is below 1024 (signed): the word at p; p += 4; left -= 4; a negative word (a list pointer) is stored at 0x800750D4 + 4 count and the count
+ * becomes count + 1; a non-negative word is a run of that many bytes to skip: p += word & ~3, left -= word. v0 as the original leaves it: [block+16] when
+ * nothing runs, 0 when the count stops the walk, else count + 1 (a push) or word & ~3 (a skip) of the last step. Declines (0) a block or a list pointer that is
+ * not word aligned (the `lw` of the original takes an address error; no store has happened by then). */
+int mmr_circuit_cells_all(const MmrGuest* g, uint32_t block, uint32_t* v0)
+{
+    uint32_t w, h, p, left, count, word;
+    if ((block & 3u) != 0u)
+        return 0;
+    w = g->read_word(block + 20u);
+    h = g->read_word(block + 16u);
+    p = g->read_word(block + 24u);
+    left = (w * h) << 2;
+    *v0 = h;
+    if ((int32_t)left <= 0)
+        return 1;
+    for (;;) {
+        count = g->read_word(MMR_B22C_CELL_COUNT);
+        if ((int32_t)count >= 1024) {
+            *v0 = 0u;
+            return 1;
+        }
+        if ((p & 3u) != 0u)
+            return 0;
+        word = g->read_word(p);
+        p += 4u;
+        left -= 4u;
+        if ((int32_t)word < 0) {
+            g->write_word(MMR_B22C_CELL_LISTS + (count << 2), word);
+            *v0 = count + 1u;
+            g->write_word(MMR_B22C_CELL_COUNT, count + 1u);
+        } else {
+            p += word & ~3u;
+            left -= word;
+            *v0 = word & ~3u;
+        }
+        if ((int32_t)left <= 0)
+            return 1;
+    }
+}

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 388. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 409. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 260 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 281 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -279,6 +279,8 @@ memory-only functions.
 | 0x800BC58C / 0x800BCA04 / 0x800BBD08 / 0x800BD4BC / 0x800BC098 / 0x800BD528 (GAME.BIN) | `ObjKind4Tick` (**declines** where `SwayApply` does), `ObjKind54Tick`, `ObjKind62Tick` (**declines** an endless object list), `ObjKind65Tick`, `ObjKind61Draw`, `ObjKind66Draw` (**decline** where `SpriteDraw3D` / `SphereVisible` do) | C; `DecompBatch21a` |
 | 0x800ABB94 / 0x800ABC98 / 0x800ABD74 / 0x800ABE00 / 0x800ACF04 / 0x800AD47C (GAME.BIN) | `AttackIndicatorAStart` (**declines** a zero byte +279, where the original breaks), `AttackIndicatorAUpdate`, `AttackIndicatorBStart`, `AttackIndicatorBUpdate`, `StunAreaStart`, `SplashEffectStart` | C; `DecompBatch21b` |
 | 0x800AC4B4 / 0x800AC608 / 0x800A8764 / 0x800AC940 / 0x800AC2B0 / 0x800AC36C (GAME.BIN) | `FallEffect10Update`, `FallEffect10Draw` (**declines** where `SpriteDraw3D` does), `FallEffect13Update`, `FallBurnEffectStart` (**declines** where `RacerSetShading` does), `ReentryAuraEffectStart`, `ReentryAuraEffectUpdate` | C; `DecompBatch21c` |
+| 0x800B3390 ... 0x800B2F30 (GAME.BIN) | `State15/16/17/21/25/26/27/28Exit` and `State29/30/31/32/35/36/37/38Exit`: racer state exits (State30/31/32/37 share one body); never decline | C; `DecompBatch22a`, `DecompBatch22b` |
+| 0x8002D1D8 / 0x800241E4 / 0x80047294 / 0x8001FF80 / 0x80028044 | `PadButtonsToActions` (**declines** an unaligned map), `FrameDeltaTicks`, `VSyncPadScan`, `SetOtWindow` (**declines** the add / addi traps), `CircuitCellsAll` (**declines** an unaligned block or list) | C; `DecompBatch22c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -666,3 +668,13 @@ Symbol notes corrected: `FallEffect10Update` blinks the racer in state 17; `Fall
 `ObjKind61Draw` / `ObjKind66Draw` comes from the word at 0x800BDDB4. In game (demo race, growable-table build, 2026-12-13): 388 armed,
 4 of the 18 took real calls (`ReentryAuraEffectUpdate` 239, `AttackIndicatorAUpdate` 158, `ReentryAuraEffectStart` 4,
 `AttackIndicatorAStart` 3), none declined.
+
+Batch 22 (21 functions in three small groups: 22a and 22b sixteen GAME.BIN racer state exits, 22c the button-to-action map, the frame
+delta, the VSync pad scan, the ordering-table window and the circuit cell walk): the plugin registers 409 overrides (the official pin
+arms the first 128; the newest 281 rows run as original code there). None dropped. Trap: several exits return 4096 or 0 from a final
+bit test, not the v0 of their last callee. `VSyncPadScan` is not an interrupt callback: 0x8004D9B8 stores its pointer and a mask and
+the polling loop 0x8004D8B8 calls it by jalr and reads only v0. Test classes `DecompBatch22a`, `DecompBatch22b`, `DecompBatch22c` (40
+tests, 456 in the file); 76 spot mutations, 62 caught, 13 equivalent, 1 not compiled. Symbol note corrected: `FrameDeltaTicks` is
+delta * 204 >> 12, not / 20. In game (demo race, growable-table build, 2026-12-13): 409 armed, 4 of the 21 took real calls
+(`PadButtonsToActions` 29 552, `SetOtWindow` 5 906, `FrameDeltaTicks` 835, `CircuitCellsAll` 581), none declined; `VecDiv` declined 18
+zero divisors by design in one run (the demo race differs from run to run: `ShapePushOut` took 0 to 2 867 calls across batches 16-22).

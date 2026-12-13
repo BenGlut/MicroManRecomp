@@ -799,4 +799,37 @@ int mmr_fall_burn_effect_start(const MmrGuest* g, uint32_t sp, uint32_t racer, u
 int mmr_reentry_aura_effect_start(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
 int mmr_reentry_aura_effect_update(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
 
+/* ---- Batch 22 22a: the racer state exit handlers of GAME.BIN (reached through the racer state table, called with (ctx, slot); the racer is table[slot]). None
+ * can decline. 0x800B3390 State15Exit, 0x800B2BD8 State16Exit (ctx: StatePending), 0x800B33E8 State17Exit, 0x800B25E4 State21Exit, 0x800B26E4 State25Exit,
+ * 0x800B2768 State26Exit, 0x800B2A80 State27Exit (ctx: StatePending), 0x800B29EC State28Exit. ---- */
+uint32_t mmr_state15_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state16_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+uint32_t mmr_state17_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state21_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state25_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state26_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state27_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+uint32_t mmr_state28_exit(const MmrGuest* g, uint32_t slot);
+
+/* ---- Batch 22 22b: the racer state exit handlers of GAME.BIN (reached through the racer state table, called with (ctx, slot); the racer is table[slot]). None
+ * can decline. 0x800B2918 State29Exit, 0x800B2800 State30Exit, 0x800B2D10 State31Exit, 0x800B288C State32Exit, 0x800B2CCC State35Exit,
+ * 0x800B2D9C State36Exit (ctx: StatePending), 0x800B2EA4 State37Exit, 0x800B2F30 State38Exit. ---- */
+uint32_t mmr_state29_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state30_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state31_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state32_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state35_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state36_exit(const MmrGuest* g, uint32_t ctx, uint32_t slot);
+uint32_t mmr_state37_exit(const MmrGuest* g, uint32_t slot);
+uint32_t mmr_state38_exit(const MmrGuest* g, uint32_t slot);
+
+/* ---- Batch 22 22c: EXE engine functions. 0x8002D1D8 PadButtonsToActions(player, map, buttons): 0 = declined (map not word aligned, nothing written), 1 = *v0 set,
+ * 2 = nothing to do (map 0), v0 left. 0x800241E4 FrameDeltaTicks() and 0x80047294 VSyncPadScan() return v0 and cannot decline. 0x8001FF80 SetOtWindow(start, size)
+ * leaves v0 alone: 0 = declined (an `add` / `addi` of the original overflows, nothing written), 1 = done. 0x80028044 CircuitCellsAll(block): 0 = declined (block or list pointer not word aligned, nothing written), 1 = *v0 set. ---- */
+int mmr_pad_buttons_to_actions(const MmrGuest* g, uint32_t player, uint32_t map, uint32_t buttons, uint32_t* v0);
+uint32_t mmr_frame_delta_ticks(const MmrGuest* g);
+uint32_t mmr_vsync_pad_scan(const MmrGuest* g);
+int mmr_set_ot_window(const MmrGuest* g, uint32_t start, uint32_t size);
+int mmr_circuit_cells_all(const MmrGuest* g, uint32_t block, uint32_t* v0);
+
 #endif
