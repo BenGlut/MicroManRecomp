@@ -22468,3 +22468,1538 @@ fail:
 #undef B30C_SW
 #undef B30C_STEP
 #undef B30C_GTE_START
+
+/* ---- Batch 31 31a: EXE SheetDrawView 0x8001CBB0 (257 instructions, circuit drawing). Where it is entered: by jal from SheetsDraw (0x800245C0, the one call site: a0 = the sheet record, set in the delay slot, for every sheet of the list at
+ * 0x80074FE4 that SheetDrawSimple does not take); the stack is the game's own (a 44 byte frame, and 544 bytes of locals below it). Nothing is read after the call but v0 and v1 (SheetsDraw returns them; HI / LO and the other caller-saved
+ * registers are read by no one: livecheck31a.py, hilo31a.py; the original gives back a0, s0 .. s3, gp, fp, ra and sp as it found them). What it does: MatrixMul(sp - 32, view matrix 0x80070280, sheet + 60) and GteSetMatrix(sp - 32) put the sheet-to-view
+ * matrix in the GTE; the eight corners of the box at 0x80076164 (8 byte records: two halves and a word) go through it (MVMVA) into the 8 byte records at sp - 64 (two halves and the depth word); H = 1, OFX = OFY = 0, TRZ = the s16 +8 of the sheet; for each of the
+ * twelve edges (the pairs of corner indices, halfwords at 0x80065080, index = high byte / low byte) the two end points are projected (RTPS with TRX / TRY = the corner + half of TRZ) into a 24 byte record at sp - 352 (three screen points as halves, the difference of the
+ * last two Y halves, and two 16.14 slopes, each a division or 0); each record whose second Y half is not above 0 and last not below 0 gives a point (two words, clamped by +-8192 and the mask 0xFFFFC000) at sp - 544; the points not already in the list go to
+ * the list at 0x80075074 (at most 12, t8 counting from 1). OFX / OFY / H, saved at entry, are put back. With three corners or more it calls CameraMatrixSet(0x800702A0) and SheetDrawCells (mmr_sheet_draw_cells) with sp - 16, a0 = the sheet, a1 = a2 = 0, a3 = the
+ * corner count, t9 = the word MatrixMul loaded from the matrix 0x800702A0 (its first word) and v0 = CameraMatrixSet's result: v0 and v1 go back to the caller from SheetDrawCells; with fewer, the v0 / v1 the edge loops left. The original is the lift of its 257
+ * instructions (gen31a.py: named registers, one statement per instruction, the branch delay slots run before the jump, `add` / `addi` / `sub` overflow is a decline, `mult` / `mflo` and `div` / `mflo` through a LO word with the R3000 zero divisor, the GTE instructions
+ * through the guest hooks in the original's order, the four callees as C: MatrixMul, GteSetMatrix, the body of CameraMatrixSet (no mark of its own) and SheetDrawCells, all through a copy of the logging guest without the two GTE mark hooks, so that one mark / undo
+ * (the function's own) covers everything). Its locals (the three arrays below sp) are loaded and stored as the original does, so SheetDrawCells, whose 300 byte frame overlaps them, sees the same words. The register saves (44 bytes at sp, the 16 bytes at sp - 16 of the
+ * second frame and the callees' frames) are dead and are not written: the saves and restores are moves between locals (the saved a0 and the three saved GTE control words come in as arguments: the adapter does the three `cfc2`), and a load or store that touches the 44 bytes
+ * of saves DECLINES (the table driven loads of the edge loop can reach them), as does everything the original would fault on or trap on: an unaligned sp, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load or store address (a halfword needs 2 byte
+ * alignment, a word 4), an `add` / `addi` / `sub` that overflows (in MatrixMul too: `addi a0,a0,20`; in CameraMatrixSet's MatrixScaleByVec), and more stores than the undo log holds. Every loop is bounded (8, 12 and at most 12 turns, the dedup loop by the list length):
+ * no turn counter. The function issues GTE instructions from its first call, so the C declines (before the first one) while the PGXP engine is on. The widescreen cull has no site in this function (the twelve `sxy_read_sites` are in SheetDrawCells, which declines for
+ * them itself, after the stores of this function, which are then undone with it). A declined call has undone every store and put the GTE words back (gte_mark / gte_undo). ---- */
+#define B31A_OK4(a) (b28c_ram(a) && (a) - fb >= 44u)
+#define B31A_OK2(a) (((a) & 1u) == 0u && b28c_ram((a) & ~3u) && ((a) & ~3u) - fb >= 44u)
+#define B31A_LW(dst, ea) do { uint32_t a_ = (ea); if (!B31A_OK4(a_)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B31A_LH(dst, ea) do { uint32_t a_ = (ea); if (!B31A_OK2(a_)) goto fail; (dst) = sext16(lg->read_half(a_)); } while (0)
+#define B31A_LHU(dst, ea) do { uint32_t a_ = (ea); if (!B31A_OK2(a_)) goto fail; (dst) = (uint32_t)lg->read_half(a_); } while (0)
+#define B31A_SW(ea, v) do { uint32_t a_ = (ea); if (!B31A_OK4(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+#define B31A_SH(ea, v) do { uint32_t a_ = (ea); if (!B31A_OK2(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_half(a_, (uint16_t)(v)); } while (0)
+/* div: LO = quotient (INT_MIN / -1 = INT_MIN), the zero divisor as the R3000 does it; HI is read by no one */
+#define B31A_DIV(rs, rt) do { int32_t n_ = (int32_t)(rs), d_ = (int32_t)(rt); \
+        lo = d_ == 0 ? (n_ < 0 ? 1u : 0xFFFFFFFFu) : (d_ == -1 ? (uint32_t)0 - (uint32_t)n_ : (uint32_t)(n_ / d_)); } while (0)
+/* CameraMatrixSet(0x800702A0) with the caller's sp (the original's `jal 0x80023628`): its MatrixScaleByVec builds the matrix at sp - 40 (`addi a0,a0,20` twice) and its MatrixMul leaves t9 = the word it loads from the matrix. */
+#define B31A_CAMERA() do { uint32_t l_ = sp - 40u; \
+        if (add_overflows(l_, 20u) || add_overflows(l_ + 20u, 20u)) goto fail; \
+        t9 = lg->read_word(0x800702A0u); \
+        if (!camera_matrix_set_run(&ng, sp, 0x800702A0u, &v0)) goto fail; } while (0)
+
+/* The address checks MatrixMul(out, 0x80070280, b) needs before it runs: `addi a0,a0,20` does not overflow, the 32 bytes of the result and the 32 bytes of b are aligned words of RAM / scratchpad. */
+static int b31a_matrix_ok(uint32_t out, uint32_t b)
+{
+    return !add_overflows(out, 20u) && b28c_ram(out) && b28c_ram(out + 28u) && b28c_ram(b) && b28c_ram(b + 28u);
+}
+
+int mmr_sheet_draw_view(const MmrGuest* g, uint32_t sp0, uint32_t a0_in, uint32_t ofx, uint32_t ofy, uint32_t h, uint32_t* v0p, uint32_t* v1p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t sp = sp0, fb, lo = 0u, w_ = 0u, f2_a0 = 0u, f2_fp = 0u, f2_gp = 0u, f2_t8 = 0u;
+    uint32_t at = 0u, v0 = 0u, v1 = 0u, a0 = a0_in, a1 = 0u, a2 = 0u, a3 = 0u;
+    uint32_t t0 = 0u, t1 = 0u, t2 = 0u, t3 = 0u, t4 = 0u, t5 = 0u, t6 = 0u, t7 = 0u, t8 = 0u, t9 = 0u;
+    uint32_t s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, fp = 0u, gp = 0u, ra = 0u;
+    int started = 0;
+    if ((sp0 & 3u) != 0u || add_overflows(sp0, (uint32_t)-44))
+        return 0;
+    fb = sp0 - 44u;                                    /* the frame of the original: 44 bytes of saves */
+    if (!b28c_ram(fb) || !b28c_ram(fb + 40u) || !gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    started = 1;
+    if (add_overflows(sp, (uint32_t)-44)) goto fail;
+    sp = sp - 44u;   /* 8001CBB0 */
+    ra = ofx;   /* 8001CBD4 */
+    fp = ofy;   /* 8001CBD8 */
+    gp = h;   /* 8001CBDC */
+    a1 = 0x80070000u;   /* 8001CBEC */
+    a1 = a1 | 0x280u;   /* 8001CBF0 */
+    if (add_overflows(a0, 60u)) goto fail;
+    a2 = a0 + 60u;   /* 8001CBF4 */
+    /* 8001CBF8 */
+    if (add_overflows(sp, (uint32_t)-32)) goto fail;
+    a0 = sp - 32u;
+    if (!b31a_matrix_ok(a0, a2) || !mmr_matrix_mul(&ng, a0, a1, a2, &v0)) goto fail;   /* MatrixMul(sp - 32, 0x80070280, sheet + 60) */
+    /* 8001CC00 */
+    if (add_overflows(sp, (uint32_t)-32)) goto fail;
+    a0 = sp - 32u;
+    if (!mmr_gte_set_matrix(&ng, a0)) goto fail;   /* GteSetMatrix(sp - 32) */
+    t0 = 0x80070000u;   /* 8001CC08 */
+    t0 = t0 | 0x6164u;   /* 8001CC0C */
+    if (add_overflows(sp, (uint32_t)-64)) goto fail;
+    t1 = sp - 64u;   /* 8001CC10 */
+    B31A_LW(w_, t0 + 0u);
+    lg->gte_mtc2(0, w_);   /* 8001CC14 */
+    B31A_LW(w_, t0 + 4u);
+    lg->gte_mtc2(1, w_);   /* 8001CC18 */
+    if (add_overflows(t0, 8u)) goto fail;
+    t0 = t0 + 8u;   /* 8001CC1C */
+    t2 = 0x8u;   /* 8001CC20 */
+L_8001CC24:
+    lg->gte_cop2(0x0480012u);   /* 8001CC24 */
+    B31A_LW(w_, t0 + 0u);
+    lg->gte_mtc2(0, w_);   /* 8001CC28 */
+    B31A_LW(w_, t0 + 4u);
+    lg->gte_mtc2(1, w_);   /* 8001CC2C */
+    t3 = lg->gte_mfc2(9);   /* 8001CC30 */
+    t4 = lg->gte_mfc2(10);   /* 8001CC34 */
+    B31A_SH(t1 + 0u, t3);   /* 8001CC38 */
+    B31A_SH(t1 + 2u, t4);   /* 8001CC3C */
+    B31A_SW(t1 + 4u, lg->gte_mfc2(11));   /* 8001CC40 */
+    if (add_overflows(t1, 8u)) goto fail;
+    t1 = t1 + 8u;   /* 8001CC44 */
+    if (add_overflows(t2, (uint32_t)-1)) goto fail;
+    t2 = t2 - 1u;   /* 8001CC48 */
+    /* 8001CC4C */ if ((int32_t)t2 > 0) {
+        if (add_overflows(t0, 8u)) goto fail;
+        t0 = t0 + 8u;
+        goto L_8001CC24;
+    }
+    if (add_overflows(t0, 8u)) goto fail;
+    t0 = t0 + 8u;   /* 8001CC50 */
+    a0 = a0_in;   /* 8001CC54 */
+    fp = 8192u;   /* 8001CC58 */
+    gp = 4294950912u;   /* 8001CC5C */
+    B31A_LH(t7, a0 + 8u);   /* 8001CC60 */
+    if (add_overflows(sp, (uint32_t)-352)) goto fail;
+    t6 = sp - 352u;   /* 8001CC64 */
+    t9 = 0u;   /* 8001CC68 */
+    at = 0x1u;   /* 8001CC6C */
+    lg->gte_ctc2(26, at);   /* 8001CC70 */
+    lg->gte_ctc2(7, t7);   /* 8001CC74 */
+    lg->gte_ctc2(24, 0u);   /* 8001CC78 */
+    lg->gte_ctc2(25, 0u);   /* 8001CC7C */
+    lg->gte_mtc2(0, 0u);   /* 8001CC80 */
+    lg->gte_mtc2(1, 0u);   /* 8001CC84 */
+    t8 = (uint32_t)((int32_t)t7 >> 1);   /* 8001CC88 */
+L_8001CC8C:
+    v0 = 0x80060000u;   /* 8001CC8C */
+    v0 = v0 | 0x5080u;   /* 8001CC90 */
+    v1 = t9 << 1;   /* 8001CC94 */
+    if (add_overflows(v0, v1)) goto fail;
+    v0 = v0 + v1;   /* 8001CC98 */
+    B31A_LHU(v0, v0 + 0u);   /* 8001CC9C */
+    if (add_overflows(sp, (uint32_t)-64)) goto fail;
+    at = sp - 64u;   /* 8001CCA0 */
+    v1 = v0 >> 8;   /* 8001CCA4 */
+    v1 = v1 << 3;   /* 8001CCA8 */
+    if (add_overflows(v1, at)) goto fail;
+    v1 = v1 + at;   /* 8001CCAC */
+    v0 = v0 & 0xFFu;   /* 8001CCB0 */
+    v0 = v0 << 3;   /* 8001CCB4 */
+    if (add_overflows(v0, at)) goto fail;
+    v0 = v0 + at;   /* 8001CCB8 */
+    B31A_LW(t0, v0 + 0u);   /* 8001CCBC */
+    B31A_LH(t2, v0 + 4u);   /* 8001CCC0 */
+    B31A_LW(t3, v1 + 0u);   /* 8001CCC4 */
+    B31A_LH(t5, v1 + 4u);   /* 8001CCC8 */
+    t1 = (uint32_t)((int32_t)t0 >> 16);   /* 8001CCCC */
+    t0 = t0 << 16;   /* 8001CCD0 */
+    t0 = (uint32_t)((int32_t)t0 >> 16);   /* 8001CCD4 */
+    t4 = (uint32_t)((int32_t)t3 >> 16);   /* 8001CCD8 */
+    t3 = t3 << 16;   /* 8001CCDC */
+    t3 = (uint32_t)((int32_t)t3 >> 16);   /* 8001CCE0 */
+    if (sub_overflows(t2, t5)) goto fail;
+    at = t2 - t5;   /* 8001CCE4 */
+    /* 8001CCE8 */ if ((int32_t)at < 0) {
+        at = t0;
+        goto L_8001CD10;
+    }
+    at = t0;   /* 8001CCEC */
+    t0 = t3;   /* 8001CCF0 */
+    t3 = at;   /* 8001CCF4 */
+    at = t1;   /* 8001CCF8 */
+    t1 = t4;   /* 8001CCFC */
+    t4 = at;   /* 8001CD00 */
+    at = t2;   /* 8001CD04 */
+    t2 = t5;   /* 8001CD08 */
+    t5 = at;   /* 8001CD0C */
+L_8001CD10:
+    if (add_overflows(t0, t8)) goto fail;
+    t0 = t0 + t8;   /* 8001CD10 */
+    if (add_overflows(t1, t8)) goto fail;
+    t1 = t1 + t8;   /* 8001CD14 */
+    lg->gte_ctc2(5, t0);   /* 8001CD18 */
+    lg->gte_ctc2(6, t1);   /* 8001CD1C */
+    /* nop */   /* 8001CD20 */
+    /* nop */   /* 8001CD24 */
+    lg->gte_cop2(0x0180001u);   /* 8001CD28 */
+    if (add_overflows(t2, t8)) goto fail;
+    t2 = t2 + t8;   /* 8001CD2C */
+    if (add_overflows(t3, t8)) goto fail;
+    t3 = t3 + t8;   /* 8001CD30 */
+    lg->gte_ctc2(5, t2);   /* 8001CD34 */
+    lg->gte_ctc2(6, t3);   /* 8001CD38 */
+    t0 = lg->gte_mfc2(14);   /* 8001CD3C */
+    /* nop */   /* 8001CD40 */
+    lg->gte_cop2(0x0180001u);   /* 8001CD44 */
+    t1 = (uint32_t)((int32_t)t0 >> 16);   /* 8001CD48 */
+    t0 = t0 << 16;   /* 8001CD4C */
+    t0 = (uint32_t)((int32_t)t0 >> 16);   /* 8001CD50 */
+    B31A_SH(t6 + 0u, t0);   /* 8001CD54 */
+    B31A_SH(t6 + 2u, t1);   /* 8001CD58 */
+    if (add_overflows(t4, t8)) goto fail;
+    t4 = t4 + t8;   /* 8001CD5C */
+    if (add_overflows(t5, t8)) goto fail;
+    t5 = t5 + t8;   /* 8001CD60 */
+    lg->gte_ctc2(5, t4);   /* 8001CD64 */
+    lg->gte_ctc2(6, t5);   /* 8001CD68 */
+    t2 = lg->gte_mfc2(14);   /* 8001CD6C */
+    /* nop */   /* 8001CD70 */
+    lg->gte_cop2(0x0180001u);   /* 8001CD74 */
+    t3 = (uint32_t)((int32_t)t2 >> 16);   /* 8001CD78 */
+    t2 = t2 << 16;   /* 8001CD7C */
+    t2 = (uint32_t)((int32_t)t2 >> 16);   /* 8001CD80 */
+    B31A_SH(t6 + 4u, t2);   /* 8001CD84 */
+    B31A_SH(t6 + 6u, t3);   /* 8001CD88 */
+    t4 = lg->gte_mfc2(14);   /* 8001CD8C */
+    /* nop */   /* 8001CD90 */
+    t5 = (uint32_t)((int32_t)t4 >> 16);   /* 8001CD94 */
+    t4 = t4 << 16;   /* 8001CD98 */
+    t4 = (uint32_t)((int32_t)t4 >> 16);   /* 8001CD9C */
+    B31A_SH(t6 + 8u, t4);   /* 8001CDA0 */
+    B31A_SH(t6 + 10u, t5);   /* 8001CDA4 */
+    if (sub_overflows(t5, t2)) goto fail;
+    at = t5 - t2;   /* 8001CDA8 */
+    /* 8001CDAC */ if (at == 0u) {
+        B31A_SW(t6 + 20u, at);
+        goto L_8001CDE0;
+    }
+    B31A_SW(t6 + 20u, at);   /* 8001CDB0 */
+    if (sub_overflows(t3, t0)) goto fail;
+    v0 = t3 - t0;   /* 8001CDB4 */
+    v0 = v0 << 14;   /* 8001CDB8 */
+    B31A_DIV(v0, at);   /* 8001CDBC */
+    if (sub_overflows(t4, t1)) goto fail;
+    v0 = t4 - t1;   /* 8001CDC0 */
+    v0 = v0 << 14;   /* 8001CDC4 */
+    v1 = lo;   /* 8001CDC8 */
+    B31A_SW(t6 + 12u, v1);   /* 8001CDCC */
+    /* nop */   /* 8001CDD0 */
+    B31A_DIV(v0, at);   /* 8001CDD4 */
+    /* 8001CDD8 */
+    v1 = lo;
+    goto L_8001CDE8;
+L_8001CDE0:
+    B31A_SW(t6 + 12u, 0u);   /* 8001CDE0 */
+    v1 = 0u;   /* 8001CDE4 */
+L_8001CDE8:
+    B31A_SW(t6 + 16u, v1);   /* 8001CDE8 */
+    if (add_overflows(t9, (uint32_t)-11)) goto fail;
+    at = t9 - 11u;   /* 8001CDEC */
+    if (add_overflows(t6, 24u)) goto fail;
+    t6 = t6 + 24u;   /* 8001CDF0 */
+    /* 8001CDF4 */ if ((int32_t)at < 0) {
+        if (add_overflows(t9, 1u)) goto fail;
+        t9 = t9 + 1u;
+        goto L_8001CC8C;
+    }
+    if (add_overflows(t9, 1u)) goto fail;
+    t9 = t9 + 1u;   /* 8001CDF8 */
+    if (add_overflows(sp, (uint32_t)-352)) goto fail;
+    t6 = sp - 352u;   /* 8001CDFC */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    t7 = sp - 544u;   /* 8001CE00 */
+    t8 = 0u;   /* 8001CE04 */
+    t9 = 0u;   /* 8001CE08 */
+L_8001CE0C:
+    B31A_LH(t2, t6 + 4u);   /* 8001CE0C */
+    B31A_LH(t5, t6 + 10u);   /* 8001CE10 */
+    /* 8001CE14 */ if ((int32_t)t2 > 0) {
+        /* nop */
+        goto L_8001CE90;
+    }
+    /* nop */   /* 8001CE18 */
+    /* 8001CE1C */ if ((int32_t)t5 < 0) {
+        /* nop */
+        goto L_8001CE90;
+    }
+    /* nop */   /* 8001CE20 */
+    B31A_LH(t0, t6 + 0u);   /* 8001CE24 */
+    B31A_LH(t1, t6 + 2u);   /* 8001CE28 */
+    B31A_LH(t3, t6 + 6u);   /* 8001CE2C */
+    B31A_LH(t4, t6 + 8u);   /* 8001CE30 */
+    B31A_LW(a1, t6 + 12u);   /* 8001CE34 */
+    B31A_LW(a2, t6 + 16u);   /* 8001CE38 */
+    B31A_LW(a3, t6 + 20u);   /* 8001CE3C */
+    if (sub_overflows(0u, t2)) goto fail;
+    at = 0u - t2;   /* 8001CE40 */
+    lo = (uint32_t)((int64_t)(int32_t)a1 * (int64_t)(int32_t)at);   /* 8001CE44 */
+    ra = lo;   /* 8001CE48 */
+    s0 = t0 << 14;   /* 8001CE4C */
+    if (add_overflows(ra, s0)) goto fail;
+    s0 = ra + s0;   /* 8001CE50 */
+    lo = (uint32_t)((int64_t)(int32_t)a2 * (int64_t)(int32_t)at);   /* 8001CE54 */
+    s1 = t1 << 14;   /* 8001CE58 */
+    ra = lo;   /* 8001CE5C */
+    if (add_overflows(ra, s1)) goto fail;
+    s1 = ra + s1;   /* 8001CE60 */
+    /* 8001CE64 */ if ((int32_t)s0 > 0) {
+        if (add_overflows(s0, fp)) goto fail;
+        at = s0 + fp;
+        goto L_8001CE70;
+    }
+    if (add_overflows(s0, fp)) goto fail;
+    at = s0 + fp;   /* 8001CE68 */
+    if (sub_overflows(s0, fp)) goto fail;
+    at = s0 - fp;   /* 8001CE6C */
+L_8001CE70:
+    s0 = at & gp;   /* 8001CE70 */
+    /* 8001CE74 */ if ((int32_t)s1 > 0) {
+        if (add_overflows(s1, fp)) goto fail;
+        at = s1 + fp;
+        goto L_8001CE80;
+    }
+    if (add_overflows(s1, fp)) goto fail;
+    at = s1 + fp;   /* 8001CE78 */
+    if (sub_overflows(s1, fp)) goto fail;
+    at = s1 - fp;   /* 8001CE7C */
+L_8001CE80:
+    s1 = at & gp;   /* 8001CE80 */
+    B31A_SW(t7 + 0u, s0);   /* 8001CE84 */
+    B31A_SW(t7 + 4u, s1);   /* 8001CE88 */
+    if (add_overflows(t7, 8u)) goto fail;
+    t7 = t7 + 8u;   /* 8001CE8C */
+L_8001CE90:
+    if (add_overflows(t9, (uint32_t)-11)) goto fail;
+    at = t9 - 11u;   /* 8001CE90 */
+    if (add_overflows(t6, 24u)) goto fail;
+    t6 = t6 + 24u;   /* 8001CE94 */
+    /* 8001CE98 */ if ((int32_t)at < 0) {
+        if (add_overflows(t9, 1u)) goto fail;
+        t9 = t9 + 1u;
+        goto L_8001CE0C;
+    }
+    if (add_overflows(t9, 1u)) goto fail;
+    t9 = t9 + 1u;   /* 8001CE9C */
+    t6 = 0x80070000u;   /* 8001CEA0 */
+    t6 = t6 | 0x5074u;   /* 8001CEA4 */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    t9 = sp - 544u;   /* 8001CEA8 */
+    t8 = 0x1u;   /* 8001CEAC */
+    B31A_LW(s0, t9 + 0u);   /* 8001CEB0 */
+    B31A_LW(s1, t9 + 4u);   /* 8001CEB4 */
+    B31A_SW(t6 + 0u, s0);   /* 8001CEB8 */
+    B31A_SW(t6 + 4u, s1);   /* 8001CEBC */
+    if (add_overflows(t9, 8u)) goto fail;
+    t9 = t9 + 8u;   /* 8001CEC0 */
+    if (sub_overflows(t9, t7)) goto fail;
+    at = t9 - t7;   /* 8001CEC4 */
+    /* 8001CEC8 */ if ((int32_t)at >= 0) {
+        if (add_overflows(t6, 8u)) goto fail;
+        t6 = t6 + 8u;
+        goto L_8001CF24;
+    }
+    if (add_overflows(t6, 8u)) goto fail;
+    t6 = t6 + 8u;   /* 8001CECC */
+L_8001CED0:
+    B31A_LW(s0, t9 + 0u);   /* 8001CED0 */
+    B31A_LW(s1, t9 + 4u);   /* 8001CED4 */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    at = sp - 544u;   /* 8001CED8 */
+L_8001CEDC:
+    B31A_LW(s2, at + 0u);   /* 8001CEDC */
+    B31A_LW(s3, at + 4u);   /* 8001CEE0 */
+    if (sub_overflows(s2, s0)) goto fail;
+    s2 = s2 - s0;   /* 8001CEE4 */
+    if (sub_overflows(s3, s1)) goto fail;
+    s3 = s3 - s1;   /* 8001CEE8 */
+    s2 = s2 | s3;   /* 8001CEEC */
+    /* 8001CEF0 */ if (s2 == 0u) {
+        if (add_overflows(at, 8u)) goto fail;
+        at = at + 8u;
+        goto L_8001CF18;
+    }
+    if (add_overflows(at, 8u)) goto fail;
+    at = at + 8u;   /* 8001CEF4 */
+    /* 8001CEF8 */ if (t9 != at) {
+        /* nop */
+        goto L_8001CEDC;
+    }
+    /* nop */   /* 8001CEFC */
+    B31A_SW(t6 + 0u, s0);   /* 8001CF00 */
+    B31A_SW(t6 + 4u, s1);   /* 8001CF04 */
+    if (add_overflows(t8, 1u)) goto fail;
+    t8 = t8 + 1u;   /* 8001CF08 */
+    if (add_overflows(t8, (uint32_t)-12)) goto fail;
+    s2 = t8 - 12u;   /* 8001CF0C */
+    /* 8001CF10 */ if ((int32_t)s2 >= 0) {
+        if (add_overflows(t6, 8u)) goto fail;
+        t6 = t6 + 8u;
+        goto L_8001CF24;
+    }
+    if (add_overflows(t6, 8u)) goto fail;
+    t6 = t6 + 8u;   /* 8001CF14 */
+L_8001CF18:
+    if (add_overflows(t9, 8u)) goto fail;
+    t9 = t9 + 8u;   /* 8001CF18 */
+    /* 8001CF1C */ if (t9 != t7) {
+        /* nop */
+        goto L_8001CED0;
+    }
+    /* nop */   /* 8001CF20 */
+L_8001CF24:
+    ra = ofx;   /* 8001CF24 */
+    fp = ofy;   /* 8001CF28 */
+    gp = h;   /* 8001CF2C */
+    lg->gte_ctc2(24, ra);   /* 8001CF30 */
+    lg->gte_ctc2(25, fp);   /* 8001CF34 */
+    lg->gte_ctc2(26, gp);   /* 8001CF38 */
+    if (add_overflows(t8, (uint32_t)-3)) goto fail;
+    at = t8 - 3u;   /* 8001CF3C */
+    /* 8001CF40 */ if ((int32_t)at < 0) {
+        /* nop */
+        goto L_8001CF8C;
+    }
+    /* nop */   /* 8001CF44 */
+    if (add_overflows(sp, (uint32_t)-16)) goto fail;
+    sp = sp - 16u;   /* 8001CF48 */
+    f2_a0 = a0;   /* 8001CF4C */
+    f2_fp = fp;   /* 8001CF50 */
+    f2_gp = gp;   /* 8001CF54 */
+    f2_t8 = t8;   /* 8001CF58 */
+    a0 = 0x80070000u;   /* 8001CF5C */
+    /* 8001CF60 */
+    a0 = a0 | 0x2A0u;
+    B31A_CAMERA();   /* CameraMatrixSet(0x800702A0): v0 = its result, t9 = the word MatrixMul loads from the matrix */
+    a0 = f2_a0;   /* 8001CF68 */
+    a3 = f2_t8;   /* 8001CF6C */
+    a1 = 0u;   /* 8001CF70 */
+    /* 8001CF74 */
+    a2 = 0u;
+    if (!mmr_sheet_draw_cells(&ng, sp, a0, a3, t9, &v0, &v1)) goto fail;   /* SheetDrawCells(sheet, 0, 0, corners) */
+    a0 = f2_a0;   /* 8001CF7C */
+    fp = f2_fp;   /* 8001CF80 */
+    gp = f2_gp;   /* 8001CF84 */
+    if (add_overflows(sp, 16u)) goto fail;
+    sp = sp + 16u;   /* 8001CF88 */
+L_8001CF8C:
+    /* 8001CFAC */ goto done;
+done:
+    *v0p = v0;
+    *v1p = v1;
+    (void)at; (void)lo; (void)s0; (void)s1; (void)s2; (void)s3; (void)ra; (void)a1; (void)a2; (void)w_;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(g);
+    return 0;
+}
+
+#undef B31A_OK4
+#undef B31A_OK2
+#undef B31A_LW
+#undef B31A_LH
+#undef B31A_LHU
+#undef B31A_SW
+#undef B31A_SH
+#undef B31A_DIV
+#undef B31A_CAMERA
+
+/* EXE 0x800439A0 ProfileApplyFeatures(slot) (`sp` the caller's, frame at sp - 24; the callers: 0x80042200 in the profile code and 0x8008C7D8 in FRONTEND.BIN, which write v0 / v1 and read none of a0 .. a3, t0 .. t9 of the call): for the features 8, 9, 10, 11 in this
+ * order, ProfileFeatureEarned(feature, (s16) slot) & 0xFF non-zero sets bit 8 + (feature - 8) of the word +916 of the player record 0x80065A0C (0x80065DA0, load, or, store, in order). v0 / v1 as the original leaves them: with the last feature earned v1 = 0x80065A0C
+ * and v0 = the word stored; otherwise v1 = 0x80060000 and v0 = 0. DECLINES (nothing written) an unaligned sp, a stack that is not RAM / scratchpad (the words the original's frame and its callee's frame store to: sp - 48 .. sp - 1), a feature test that declines (ProfileFeatureEarned's rules), the
+ * word +916 touching the stack window (512 bytes below the frame plus the frame) or a progress cell some feature test could read, and a progress cell some feature test could read touching the two saves (s0 and ra at sp - 8 / sp - 4). The saves are dead and not written. ---- */
+#define MMR_PROFILE_FEATURE_WORD (MMR_PLAYER_LEVEL_CELLS + 916u)
+
+/* 1 when a progress cell any of the four ProfileFeatureEarned tests could read (modes 0, 3, 2; the eight circuits group + 4 k; the twelve characters; profile s1) is inside [lo, lo + len). */
+static int b31a_feature_cells_hit(uint32_t s1, uint32_t lo, uint32_t len)
+{
+    static const uint32_t modes[3] = {0u, 3u, 2u};
+    uint32_t f, m, k;
+    for (f = 0u; f < 4u; ++f)
+        for (m = 0u; m < 3u; ++m)
+            for (k = 0u; k < 8u; ++k)
+                if (b28a_any_hits(sext16(f + 4u * k), s1, modes[m], lo, len))
+                    return 1;
+    return 0;
+}
+
+int mmr_profile_apply_features(const MmrGuest* g, uint32_t slot, uint32_t sp, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t s0 = sext16(slot), earned[4], f, w = 0u;
+    if ((sp & 3u) != 0u || !b28c_ram(sp - 48u) || !b28c_ram(sp - 4u))
+        return 0;
+    if (b27_overlap(MMR_PROFILE_FEATURE_WORD, 4u, sp - 24u - B28A_WINDOW, B28A_WINDOW + 24u)
+        || b31a_feature_cells_hit(s0, MMR_PROFILE_FEATURE_WORD, 4u) || b31a_feature_cells_hit(s0, sp - 8u, 8u))
+        return 0;
+    for (f = 0u; f < 4u; ++f)
+        if (!mmr_profile_feature_earned(g, 8u + f, s0, sp - 24u, &earned[f]))
+            return 0;
+    for (f = 0u; f < 4u; ++f) {
+        if ((earned[f] & 0xFFu) == 0u)
+            continue;
+        w = g->read_word(MMR_PROFILE_FEATURE_WORD) | (0x100u << f);
+        g->write_word(MMR_PROFILE_FEATURE_WORD, w);
+    }
+    *v0 = (earned[3] & 0xFFu) != 0u ? w : 0u;
+    *v1 = (earned[3] & 0xFFu) != 0u ? MMR_PLAYER_LEVEL_CELLS : 0x80060000u;
+    return 1;
+}
+
+/* ---- Batch 31 31b: EXE CircuitBlockDraw 0x80020A28 (353 instructions, circuit drawing) and GAME.BIN ObjectModulesHook 0x80085B38 (117 instructions, race load). ----
+ * CircuitBlockDraw(block): the one jal site is 0x80027D14 in the circuit draw loop (a0 = the block record, set in the delay slot; the other blocks go to 0x80028044). The caller reads v0 / v1 of the call (they are its own
+ * return registers, and it reads no other caller-saved register: livecheck31b.py; HI / LO by no one: hilo31b.py), so the adapter sets both exactly; the original gives back a0, s0 .. s3, s6, gp, fp, ra and sp as it found them.
+ * What it does: MatrixMul(sp - 32, view matrix 0x80070280, block + 60) and GteSetMatrix(sp - 32); the eight corners of the box at 0x80076164 go through MVMVA into the 8 byte records at sp - 544; the twelve edges (the
+ * pairs of corner indices, halfwords at 0x80065080) become the 24 byte records at sp - 288 (rounded, clamped x / y of both ends in the cell grid, the Y difference and two 16.14 slopes by `div`, 0 for a flat edge); the
+ * records give the points of the footprint at sp - 480 (clamped by +-8192, mask 0xFFFFC000) and then the distinct ones to the list at 0x80075074 (at most 12). With a block of one row and one column ([block + 8] and
+ * [block + 12] both 1) the cell list [block + 24] is walked from the first to the last row and every polygon list pointer (a negative entry) is appended to the visible list 0x800750D4 (counter 0x80075070); otherwise,
+ * for each row from 0 to the last (cut to [block + 16] rows), the footprint of that row is made and CellPolysCollect (mmr_cell_polys_collect, batch 28c) is called with the call frame the original builds (sp lowered by
+ * 308, five words saved in it and reloaded). The original is the lift of its 353 instructions (gen31b.py: named registers, one statement per instruction, the delay slots run before the jump, `add` / `addi` / `sub`
+ * overflow is a decline, `div` / `mflo` through a LO word with the R3000 zero divisor, the GTE instructions through the guest hooks in the original's order, MatrixMul / GteSetMatrix / CellPolysCollect as C). Its locals (the
+ * three arrays below sp) and the call frame are real memory, so CellPolysCollect, whose 268 byte frame lies under them, sees the same words. Only the register saves of the 36 byte entry frame (and the callee's) are not
+ * written: a load or store that touches them DECLINES (the table driven loads of the edge loop can reach them), as does everything the original would fault on or trap on: an unaligned sp, an unaligned or non-RAM /
+ * non-scratchpad (0x1F800000 .. 0x1F8003FF) load or store address (a halfword needs 2 byte alignment, a word 4), an `add` / `addi` / `sub` that overflows, more stores than the undo log holds, more than MMR_B31B_STEPS
+ * row turns, and every decline of the callees. The GTE is used from the first call (MatrixMul), so the C declines up front while the PGXP engine is on. The widescreen cull has no site in this function
+ * (`sxy_read_sites` start at 0x8001B7DC, inside PolysTransform: this function's MVMVA results are read with mfc2 of IR1 / IR2 / IR3, not SXY). A declined call has undone every store and put the GTE words back.
+ * The stack is the game's: with sp = 0x1F8001xx (the circuit draw's scratchpad stack) the locals reach sp - 580 and the callee's frame sp - 612: a scratchpad stack needs sp >= 0x1F800264 (+ 36) or the call declines
+ * (the original then reads below the scratchpad). ---- */
+#ifndef MMR_B31B_STEPS
+#define MMR_B31B_STEPS 4096u        /* row turns (the loops of 0x80020D24 and 0x80020F70) before the C gives up */
+#endif
+#ifndef MMR_B31B_WORDS
+#define MMR_B31B_WORDS 1048576u     /* words of code ObjectModulesHook may have relocated in one call */
+#endif
+
+/* True where the physical address `a` (the kuseg / kseg0 / kseg1 images are the same memory) lies in [lo, lo + len). */
+static int b31b_in(uint32_t a, uint32_t lo, uint32_t len)
+{
+    return ((a & 0x1FFFFFFFu) - (lo & 0x1FFFFFFFu)) < len;
+}
+
+#define B31B_OK4(a) (b28c_ram(a) && !b31b_in((a), fb, 36u))
+#define B31B_OK2(a) (((a) & 1u) == 0u && b28c_ram((a) & ~3u) && !b31b_in((a) & ~3u, fb, 36u))
+#define B31B_LW(dst, ea) do { uint32_t a_ = (ea); if (!B31B_OK4(a_)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B31B_LH(dst, ea) do { uint32_t a_ = (ea); if (!B31B_OK2(a_)) goto fail; (dst) = sext16(lg->read_half(a_)); } while (0)
+#define B31B_LHU(dst, ea) do { uint32_t a_ = (ea); if (!B31B_OK2(a_)) goto fail; (dst) = (uint32_t)lg->read_half(a_); } while (0)
+#define B31B_SW(ea, v) do { uint32_t a_ = (ea); if (!B31B_OK4(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+#define B31B_SH(ea, v) do { uint32_t a_ = (ea); if (!B31B_OK2(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_half(a_, (uint16_t)(v)); } while (0)
+#define B31B_STEP() do { if (++steps > MMR_B31B_STEPS) goto fail; } while (0)
+/* div: LO = quotient (INT_MIN / -1 = INT_MIN), the zero divisor as the R3000 does it; HI is read by no one */
+#define B31B_DIV(rs, rt) do { int32_t n_ = (int32_t)(rs), d_ = (int32_t)(rt); \
+        lo = d_ == 0 ? (n_ < 0 ? 1u : 0xFFFFFFFFu) : (d_ == -1 ? (uint32_t)0 - (uint32_t)n_ : (uint32_t)(n_ / d_)); } while (0)
+
+/* The address checks MatrixMul(out, 0x80070280, b) needs before it runs: `addi a0,a0,20` does not overflow, the 32 bytes of the result and the 32 bytes of b are aligned words of RAM / scratchpad. */
+static int b31b_matrix_ok(uint32_t out, uint32_t b)
+{
+    return !add_overflows(out, 20u) && b28c_ram(out) && b28c_ram(out + 28u) && b28c_ram(b) && b28c_ram(b + 28u);
+}
+
+int mmr_circuit_block_draw(const MmrGuest* g, uint32_t sp0, uint32_t a0_in, uint32_t* v0p, uint32_t* v1p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t sp = sp0, fb, lo = 0u, w_ = 0u, steps = 0u;
+    uint32_t at = 0u, v0 = 0u, v1 = 0u, a0 = a0_in, a1 = 0u, a2 = 0u, a3 = 0u;
+    uint32_t t0 = 0u, t1 = 0u, t2 = 0u, t3 = 0u, t4 = 0u, t5 = 0u, t6 = 0u, t7 = 0u, t8 = 0u, t9 = 0u;
+    uint32_t s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s6 = 0u, fp = 0u, gp = 0u, ra = 0u;
+    int started = 0;
+    if ((sp0 & 3u) != 0u || add_overflows(sp0, (uint32_t)-36))
+        return 0;
+    fb = sp0 - 36u;                                    /* the entry frame of the original: nine register saves */
+    if (!b28c_ram(fb) || !b28c_ram(fb + 32u) || !gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    started = 1;
+    if (add_overflows(sp, (uint32_t)-36)) goto fail;
+    sp = sp - 36u;   /* 80020A28 */
+    a1 = 0x80070000u;   /* 80020A50 */
+    a1 = a1 | 0x280u;   /* 80020A54 */
+    if (add_overflows(a0, 60u)) goto fail;
+    a2 = a0 + 60u;   /* 80020A58 */
+    /* 80020A5C */
+    if (add_overflows(sp, (uint32_t)-32)) goto fail;
+    a0 = sp - 32u;
+    if (!b31b_matrix_ok(a0, a2) || !mmr_matrix_mul(&ng, a0, a1, a2, &v0)) goto fail;   /* MatrixMul(sp - 32, 0x80070280, block + 60) */
+    /* 80020A64 */
+    if (add_overflows(sp, (uint32_t)-32)) goto fail;
+    a0 = sp - 32u;
+    if (!mmr_gte_set_matrix(&ng, a0)) goto fail;   /* GteSetMatrix(sp - 32) */
+    t0 = 0x80070000u;   /* 80020A6C */
+    t0 = t0 | 0x6164u;   /* 80020A70 */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    t1 = sp - 544u;   /* 80020A74 */
+    B31B_LW(w_, t0 + 0u);
+    lg->gte_mtc2(0, w_);   /* 80020A78 */
+    B31B_LW(w_, t0 + 4u);
+    lg->gte_mtc2(1, w_);   /* 80020A7C */
+    if (add_overflows(t0, 8u)) goto fail;
+    t0 = t0 + 8u;   /* 80020A80 */
+    t2 = 0x8u;   /* 80020A84 */
+L_80020A88:
+    lg->gte_cop2(0x0480012u);   /* 80020A88 */
+    B31B_LW(w_, t0 + 0u);
+    lg->gte_mtc2(0, w_);   /* 80020A8C */
+    B31B_LW(w_, t0 + 4u);
+    lg->gte_mtc2(1, w_);   /* 80020A90 */
+    t3 = lg->gte_mfc2(9);   /* 80020A94 */
+    t4 = lg->gte_mfc2(10);   /* 80020A98 */
+    B31B_SH(t1 + 0u, t3);   /* 80020A9C */
+    B31B_SH(t1 + 2u, t4);   /* 80020AA0 */
+    B31B_SW(t1 + 4u, lg->gte_mfc2(11));   /* 80020AA4 */
+    if (add_overflows(t1, 8u)) goto fail;
+    t1 = t1 + 8u;   /* 80020AA8 */
+    if (add_overflows(t2, (uint32_t)-1)) goto fail;
+    t2 = t2 - 1u;   /* 80020AAC */
+    /* 80020AB0 */ if ((int32_t)t2 > 0) {
+        if (add_overflows(t0, 8u)) goto fail;
+        t0 = t0 + 8u;
+        goto L_80020A88;
+    }
+    if (add_overflows(t0, 8u)) goto fail;
+    t0 = t0 + 8u;   /* 80020AB4 */
+    a0 = a0_in;   /* 80020AB8 */
+    fp = 8192u;   /* 80020ABC */
+    gp = 4294950912u;   /* 80020AC0 */
+    B31B_LH(t8, a0 + 156u);   /* 80020AC4 */
+    if (add_overflows(sp, (uint32_t)-288)) goto fail;
+    t6 = sp - 288u;   /* 80020AC8 */
+    t9 = 0u;   /* 80020ACC */
+    t7 = 0x00010000u;   /* 80020AD0 */
+    B31B_DIV(t7, t8);   /* 80020AD4 */
+    t8 = (uint32_t)((int32_t)t8 >> 1);   /* 80020AD8 */
+    t7 = lo;   /* 80020ADC */
+L_80020AE0:
+    v0 = 0x80060000u;   /* 80020AE0 */
+    v0 = v0 | 0x5080u;   /* 80020AE4 */
+    v1 = t9 << 1;   /* 80020AE8 */
+    if (add_overflows(v0, v1)) goto fail;
+    v0 = v0 + v1;   /* 80020AEC */
+    B31B_LHU(v0, v0 + 0u);   /* 80020AF0 */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    at = sp - 544u;   /* 80020AF4 */
+    v1 = v0 >> 8;   /* 80020AF8 */
+    v1 = v1 << 3;   /* 80020AFC */
+    if (add_overflows(v1, at)) goto fail;
+    v1 = v1 + at;   /* 80020B00 */
+    v0 = v0 & 0xFFu;   /* 80020B04 */
+    v0 = v0 << 3;   /* 80020B08 */
+    if (add_overflows(v0, at)) goto fail;
+    v0 = v0 + at;   /* 80020B0C */
+    B31B_LW(t0, v0 + 0u);   /* 80020B10 */
+    B31B_LH(t2, v0 + 4u);   /* 80020B14 */
+    B31B_LW(t3, v1 + 0u);   /* 80020B18 */
+    B31B_LH(t5, v1 + 4u);   /* 80020B1C */
+    t1 = (uint32_t)((int32_t)t0 >> 16);   /* 80020B20 */
+    t0 = t0 << 16;   /* 80020B24 */
+    t0 = (uint32_t)((int32_t)t0 >> 16);   /* 80020B28 */
+    t4 = (uint32_t)((int32_t)t3 >> 16);   /* 80020B2C */
+    t3 = t3 << 16;   /* 80020B30 */
+    t3 = (uint32_t)((int32_t)t3 >> 16);   /* 80020B34 */
+    if (sub_overflows(t2, t5)) goto fail;
+    at = t2 - t5;   /* 80020B38 */
+    /* 80020B3C */ if ((int32_t)at < 0) {
+        at = t0;
+        goto L_80020B64;
+    }
+    at = t0;   /* 80020B40 */
+    t0 = t3;   /* 80020B44 */
+    t3 = at;   /* 80020B48 */
+    at = t1;   /* 80020B4C */
+    t1 = t4;   /* 80020B50 */
+    t4 = at;   /* 80020B54 */
+    at = t2;   /* 80020B58 */
+    t2 = t5;   /* 80020B5C */
+    t5 = at;   /* 80020B60 */
+L_80020B64:
+    if (add_overflows(t0, t8)) goto fail;
+    at = t0 + t8;   /* 80020B64 */
+    /* 80020B68 */ if ((int32_t)t0 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020B80;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020B6C */
+    if (sub_overflows(0u, t0)) goto fail;
+    at = 0u - t0;   /* 80020B70 */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020B74 */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020B78 */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020B7C */
+L_80020B80:
+    t0 = at;   /* 80020B80 */
+    B31B_SH(t6 + 0u, t0);   /* 80020B84 */
+    if (add_overflows(t1, t8)) goto fail;
+    at = t1 + t8;   /* 80020B88 */
+    /* 80020B8C */ if ((int32_t)t1 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020BA4;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020B90 */
+    if (sub_overflows(0u, t1)) goto fail;
+    at = 0u - t1;   /* 80020B94 */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020B98 */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020B9C */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020BA0 */
+L_80020BA4:
+    t1 = at;   /* 80020BA4 */
+    B31B_SH(t6 + 2u, t1);   /* 80020BA8 */
+    if (add_overflows(t2, t8)) goto fail;
+    at = t2 + t8;   /* 80020BAC */
+    /* 80020BB0 */ if ((int32_t)t2 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020BC8;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020BB4 */
+    if (sub_overflows(0u, t2)) goto fail;
+    at = 0u - t2;   /* 80020BB8 */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020BBC */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020BC0 */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020BC4 */
+L_80020BC8:
+    t2 = at;   /* 80020BC8 */
+    B31B_SH(t6 + 4u, t2);   /* 80020BCC */
+    if (add_overflows(t3, t8)) goto fail;
+    at = t3 + t8;   /* 80020BD0 */
+    /* 80020BD4 */ if ((int32_t)t3 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020BEC;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020BD8 */
+    if (sub_overflows(0u, t3)) goto fail;
+    at = 0u - t3;   /* 80020BDC */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020BE0 */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020BE4 */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020BE8 */
+L_80020BEC:
+    t3 = at;   /* 80020BEC */
+    B31B_SH(t6 + 6u, t3);   /* 80020BF0 */
+    if (add_overflows(t4, t8)) goto fail;
+    at = t4 + t8;   /* 80020BF4 */
+    /* 80020BF8 */ if ((int32_t)t4 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020C10;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020BFC */
+    if (sub_overflows(0u, t4)) goto fail;
+    at = 0u - t4;   /* 80020C00 */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020C04 */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020C08 */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020C0C */
+L_80020C10:
+    t4 = at;   /* 80020C10 */
+    B31B_SH(t6 + 8u, t4);   /* 80020C14 */
+    if (add_overflows(t5, t8)) goto fail;
+    at = t5 + t8;   /* 80020C18 */
+    /* 80020C1C */ if ((int32_t)t5 >= 0) {
+        at = (uint32_t)((int32_t)at >> 11);
+        goto L_80020C34;
+    }
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020C20 */
+    if (sub_overflows(0u, t5)) goto fail;
+    at = 0u - t5;   /* 80020C24 */
+    if (add_overflows(at, t8)) goto fail;
+    at = at + t8;   /* 80020C28 */
+    at = (uint32_t)((int32_t)at >> 11);   /* 80020C2C */
+    if (sub_overflows(0u, at)) goto fail;
+    at = 0u - at;   /* 80020C30 */
+L_80020C34:
+    t5 = at;   /* 80020C34 */
+    B31B_SH(t6 + 10u, t5);   /* 80020C38 */
+    if (sub_overflows(t5, t2)) goto fail;
+    at = t5 - t2;   /* 80020C3C */
+    /* 80020C40 */ if (at == 0u) {
+        B31B_SW(t6 + 20u, at);
+        goto L_80020C74;
+    }
+    B31B_SW(t6 + 20u, at);   /* 80020C44 */
+    if (sub_overflows(t3, t0)) goto fail;
+    v0 = t3 - t0;   /* 80020C48 */
+    v0 = v0 << 14;   /* 80020C4C */
+    B31B_DIV(v0, at);   /* 80020C50 */
+    if (sub_overflows(t4, t1)) goto fail;
+    v0 = t4 - t1;   /* 80020C54 */
+    v0 = v0 << 14;   /* 80020C58 */
+    v1 = lo;   /* 80020C5C */
+    B31B_SW(t6 + 12u, v1);   /* 80020C60 */
+    /* nop */   /* 80020C64 */
+    B31B_DIV(v0, at);   /* 80020C68 */
+    /* 80020C6C */
+    v1 = lo;
+    goto L_80020C80;
+L_80020C74:
+    B31B_SW(t6 + 12u, 0u);   /* 80020C74 */
+    v1 = 0u;   /* 80020C78 */
+    B31B_SW(t6 + 20u, 0u);   /* 80020C7C */
+L_80020C80:
+    B31B_SW(t6 + 16u, v1);   /* 80020C80 */
+    if (add_overflows(t9, (uint32_t)-11)) goto fail;
+    at = t9 - 11u;   /* 80020C84 */
+    if (add_overflows(t6, 24u)) goto fail;
+    t6 = t6 + 24u;   /* 80020C88 */
+    /* 80020C8C */ if ((int32_t)at < 0) {
+        if (add_overflows(t9, 1u)) goto fail;
+        t9 = t9 + 1u;
+        goto L_80020AE0;
+    }
+    if (add_overflows(t9, 1u)) goto fail;
+    t9 = t9 + 1u;   /* 80020C90 */
+    if (add_overflows(sp, (uint32_t)-544)) goto fail;
+    t6 = sp - 544u;   /* 80020C94 */
+    v0 = 0xFFFFu;   /* 80020C98 */
+    if (sub_overflows(0u, v0)) goto fail;
+    v1 = 0u - v0;   /* 80020C9C */
+    t9 = 0u;   /* 80020CA0 */
+L_80020CA4:
+    B31B_LH(t0, t6 + 4u);   /* 80020CA4 */
+    /* nop */   /* 80020CA8 */
+    if (sub_overflows(t0, v1)) goto fail;
+    t1 = t0 - v1;   /* 80020CAC */
+    /* 80020CB0 */ if ((int32_t)t1 <= 0) {
+        if (sub_overflows(t0, v0)) goto fail;
+        t1 = t0 - v0;
+        goto L_80020CBC;
+    }
+    if (sub_overflows(t0, v0)) goto fail;
+    t1 = t0 - v0;   /* 80020CB4 */
+    v1 = t0;   /* 80020CB8 */
+L_80020CBC:
+    /* 80020CBC */ if ((int32_t)t1 >= 0) {
+        if (add_overflows(t9, (uint32_t)-11)) goto fail;
+        at = t9 - 11u;
+        goto L_80020CC8;
+    }
+    if (add_overflows(t9, (uint32_t)-11)) goto fail;
+    at = t9 - 11u;   /* 80020CC0 */
+    v0 = t0;   /* 80020CC4 */
+L_80020CC8:
+    if (add_overflows(t6, 8u)) goto fail;
+    t6 = t6 + 8u;   /* 80020CC8 */
+    /* 80020CCC */ if ((int32_t)at < 0) {
+        if (add_overflows(t9, 1u)) goto fail;
+        t9 = t9 + 1u;
+        goto L_80020CA4;
+    }
+    if (add_overflows(t9, 1u)) goto fail;
+    t9 = t9 + 1u;   /* 80020CD0 */
+    B31B_LW(t9, a0 + 16u);   /* 80020CD4 */
+    /* 80020CD8 */ if ((int32_t)v0 < 0) {
+        v0 = 0u;
+        goto L_80020CF0;
+    }
+    v0 = 0u;   /* 80020CDC */
+    v0 = (uint32_t)((int32_t)v0 >> 11);   /* 80020CE0 */
+    if (sub_overflows(v0, t9)) goto fail;
+    at = v0 - t9;   /* 80020CE4 */
+    /* 80020CE8 */ if ((int32_t)at >= 0) {
+        /* nop */
+        goto L_80020F20;
+    }
+    /* nop */   /* 80020CEC */
+L_80020CF0:
+    if (add_overflows(v0, t9)) goto fail;
+    t0 = v0 + t9;   /* 80020CF0 */
+    if (add_overflows(t0, (uint32_t)-1)) goto fail;
+    t0 = t0 - 1u;   /* 80020CF4 */
+    /* 80020CF8 */ if ((int32_t)v1 > 0) {
+        v1 = t0;
+        goto L_80020D0C;
+    }
+    v1 = t0;   /* 80020CFC */
+    v1 = (uint32_t)((int32_t)v1 >> 11);   /* 80020D00 */
+    /* 80020D04 */ if ((int32_t)v1 < 0) {
+        /* nop */
+        goto L_80020F20;
+    }
+    /* nop */   /* 80020D08 */
+L_80020D0C:
+    B31B_LW(t0, a0 + 8u);   /* 80020D0C */
+    B31B_LW(t1, a0 + 12u);   /* 80020D10 */
+    t2 = 0x1u;   /* 80020D14 */
+    /* 80020D18 */ if (t0 != t2) {
+        /* nop */
+        goto L_80020D24;
+    }
+    /* nop */   /* 80020D1C */
+    /* 80020D20 */ if (t1 == t2) {
+        if (add_overflows(sp, (uint32_t)-288)) goto fail;
+        t6 = sp - 288u;
+        goto L_80020F4C;
+    }
+L_80020D24:
+    B31B_STEP();
+    if (add_overflows(sp, (uint32_t)-288)) goto fail;
+    t6 = sp - 288u;   /* 80020D24 */
+    if (add_overflows(sp, (uint32_t)-480)) goto fail;
+    t7 = sp - 480u;   /* 80020D28 */
+    t8 = 0u;   /* 80020D2C */
+    t9 = 0u;   /* 80020D30 */
+L_80020D34:
+    B31B_LH(t0, t6 + 0u);   /* 80020D34 */
+    B31B_LH(t1, t6 + 2u);   /* 80020D38 */
+    B31B_LH(t2, t6 + 4u);   /* 80020D3C */
+    B31B_LH(t3, t6 + 6u);   /* 80020D40 */
+    B31B_LH(t4, t6 + 8u);   /* 80020D44 */
+    B31B_LH(t5, t6 + 10u);   /* 80020D48 */
+    B31B_LW(a1, t6 + 12u);   /* 80020D4C */
+    B31B_LW(a2, t6 + 16u);   /* 80020D50 */
+    B31B_LW(a3, t6 + 20u);   /* 80020D54 */
+    if (sub_overflows(v0, t2)) goto fail;
+    at = v0 - t2;   /* 80020D58 */
+    /* 80020D5C */ if ((int32_t)at < 0) {
+        if (sub_overflows(v0, t5)) goto fail;
+        at = v0 - t5;
+        goto L_80020E20;
+    }
+    if (sub_overflows(v0, t5)) goto fail;
+    at = v0 - t5;   /* 80020D60 */
+    /* 80020D64 */ if ((int32_t)at > 0) {
+        /* nop */
+        goto L_80020E20;
+    }
+    /* nop */   /* 80020D68 */
+    s0 = t0 << 14;   /* 80020D6C */
+    /* 80020D70 */ if (t2 == v0) {
+        s1 = t1 << 14;
+        goto L_80020D98;
+    }
+    s1 = t1 << 14;   /* 80020D74 */
+    if (sub_overflows(v0, t2)) goto fail;
+    at = v0 - t2;   /* 80020D78 */
+    lo = (uint32_t)((int64_t)(int32_t)a1 * (int64_t)(int32_t)at);   /* 80020D7C */
+    ra = lo;   /* 80020D80 */
+    /* nop */   /* 80020D84 */
+    if (add_overflows(ra, s0)) goto fail;
+    s0 = ra + s0;   /* 80020D88 */
+    lo = (uint32_t)((int64_t)(int32_t)a2 * (int64_t)(int32_t)at);   /* 80020D8C */
+    ra = lo;   /* 80020D90 */
+    if (add_overflows(ra, s1)) goto fail;
+    s1 = ra + s1;   /* 80020D94 */
+L_80020D98:
+    s2 = t3 << 14;   /* 80020D98 */
+    /* 80020D9C */ if (t5 == v0) {
+        s3 = t4 << 14;
+        goto L_80020DC8;
+    }
+    s3 = t4 << 14;   /* 80020DA0 */
+    if (add_overflows(v0, 1u)) goto fail;
+    at = v0 + 1u;   /* 80020DA4 */
+    if (sub_overflows(at, t5)) goto fail;
+    at = at - t5;   /* 80020DA8 */
+    lo = (uint32_t)((int64_t)(int32_t)a1 * (int64_t)(int32_t)at);   /* 80020DAC */
+    ra = lo;   /* 80020DB0 */
+    /* nop */   /* 80020DB4 */
+    if (add_overflows(ra, s2)) goto fail;
+    s2 = ra + s2;   /* 80020DB8 */
+    lo = (uint32_t)((int64_t)(int32_t)a2 * (int64_t)(int32_t)at);   /* 80020DBC */
+    ra = lo;   /* 80020DC0 */
+    if (add_overflows(ra, s3)) goto fail;
+    s3 = ra + s3;   /* 80020DC4 */
+L_80020DC8:
+    /* 80020DC8 */ if ((int32_t)s0 > 0) {
+        if (add_overflows(s0, fp)) goto fail;
+        at = s0 + fp;
+        goto L_80020DD4;
+    }
+    if (add_overflows(s0, fp)) goto fail;
+    at = s0 + fp;   /* 80020DCC */
+    if (sub_overflows(s0, fp)) goto fail;
+    at = s0 - fp;   /* 80020DD0 */
+L_80020DD4:
+    s0 = at & gp;   /* 80020DD4 */
+    /* 80020DD8 */ if ((int32_t)s1 > 0) {
+        if (add_overflows(s1, fp)) goto fail;
+        at = s1 + fp;
+        goto L_80020DE4;
+    }
+    if (add_overflows(s1, fp)) goto fail;
+    at = s1 + fp;   /* 80020DDC */
+    if (sub_overflows(s1, fp)) goto fail;
+    at = s1 - fp;   /* 80020DE0 */
+L_80020DE4:
+    s1 = at & gp;   /* 80020DE4 */
+    B31B_SW(t7 + 0u, s0);   /* 80020DE8 */
+    B31B_SW(t7 + 4u, s1);   /* 80020DEC */
+    if (add_overflows(t7, 8u)) goto fail;
+    t7 = t7 + 8u;   /* 80020DF0 */
+    /* 80020DF4 */ if ((int32_t)s2 > 0) {
+        if (add_overflows(s2, fp)) goto fail;
+        at = s2 + fp;
+        goto L_80020E00;
+    }
+    if (add_overflows(s2, fp)) goto fail;
+    at = s2 + fp;   /* 80020DF8 */
+    if (sub_overflows(s2, fp)) goto fail;
+    at = s2 - fp;   /* 80020DFC */
+L_80020E00:
+    s2 = at & gp;   /* 80020E00 */
+    /* 80020E04 */ if ((int32_t)s3 > 0) {
+        if (add_overflows(s3, fp)) goto fail;
+        at = s3 + fp;
+        goto L_80020E10;
+    }
+    if (add_overflows(s3, fp)) goto fail;
+    at = s3 + fp;   /* 80020E08 */
+    if (sub_overflows(s3, fp)) goto fail;
+    at = s3 - fp;   /* 80020E0C */
+L_80020E10:
+    s3 = at & gp;   /* 80020E10 */
+    B31B_SW(t7 + 0u, s2);   /* 80020E14 */
+    B31B_SW(t7 + 4u, s3);   /* 80020E18 */
+    if (add_overflows(t7, 8u)) goto fail;
+    t7 = t7 + 8u;   /* 80020E1C */
+L_80020E20:
+    if (add_overflows(t9, (uint32_t)-11)) goto fail;
+    at = t9 - 11u;   /* 80020E20 */
+    if (add_overflows(t6, 24u)) goto fail;
+    t6 = t6 + 24u;   /* 80020E24 */
+    /* 80020E28 */ if ((int32_t)at < 0) {
+        if (add_overflows(t9, 1u)) goto fail;
+        t9 = t9 + 1u;
+        goto L_80020D34;
+    }
+    if (add_overflows(t9, 1u)) goto fail;
+    t9 = t9 + 1u;   /* 80020E2C */
+    t6 = 0x80070000u;   /* 80020E30 */
+    t6 = t6 | 0x5074u;   /* 80020E34 */
+    if (add_overflows(sp, (uint32_t)-480)) goto fail;
+    t9 = sp - 480u;   /* 80020E38 */
+    t8 = 0x1u;   /* 80020E3C */
+    B31B_LW(s0, t9 + 0u);   /* 80020E40 */
+    B31B_LW(s1, t9 + 4u);   /* 80020E44 */
+    B31B_SW(t6 + 0u, s0);   /* 80020E48 */
+    B31B_SW(t6 + 4u, s1);   /* 80020E4C */
+    if (add_overflows(t9, 8u)) goto fail;
+    t9 = t9 + 8u;   /* 80020E50 */
+    if (sub_overflows(t9, t7)) goto fail;
+    at = t9 - t7;   /* 80020E54 */
+    /* 80020E58 */ if ((int32_t)at >= 0) {
+        if (add_overflows(t6, 8u)) goto fail;
+        t6 = t6 + 8u;
+        goto L_80020EB4;
+    }
+    if (add_overflows(t6, 8u)) goto fail;
+    t6 = t6 + 8u;   /* 80020E5C */
+L_80020E60:
+    B31B_LW(s0, t9 + 0u);   /* 80020E60 */
+    B31B_LW(s1, t9 + 4u);   /* 80020E64 */
+    if (add_overflows(sp, (uint32_t)-480)) goto fail;
+    at = sp - 480u;   /* 80020E68 */
+L_80020E6C:
+    B31B_LW(s2, at + 0u);   /* 80020E6C */
+    B31B_LW(s3, at + 4u);   /* 80020E70 */
+    if (sub_overflows(s2, s0)) goto fail;
+    s2 = s2 - s0;   /* 80020E74 */
+    if (sub_overflows(s3, s1)) goto fail;
+    s3 = s3 - s1;   /* 80020E78 */
+    s2 = s2 | s3;   /* 80020E7C */
+    /* 80020E80 */ if (s2 == 0u) {
+        if (add_overflows(at, 8u)) goto fail;
+        at = at + 8u;
+        goto L_80020EA8;
+    }
+    if (add_overflows(at, 8u)) goto fail;
+    at = at + 8u;   /* 80020E84 */
+    /* 80020E88 */ if (t9 != at) {
+        /* nop */
+        goto L_80020E6C;
+    }
+    /* nop */   /* 80020E8C */
+    B31B_SW(t6 + 0u, s0);   /* 80020E90 */
+    B31B_SW(t6 + 4u, s1);   /* 80020E94 */
+    if (add_overflows(t8, 1u)) goto fail;
+    t8 = t8 + 1u;   /* 80020E98 */
+    if (add_overflows(t8, (uint32_t)-12)) goto fail;
+    s2 = t8 - 12u;   /* 80020E9C */
+    /* 80020EA0 */ if ((int32_t)s2 >= 0) {
+        if (add_overflows(t6, 8u)) goto fail;
+        t6 = t6 + 8u;
+        goto L_80020EB4;
+    }
+    if (add_overflows(t6, 8u)) goto fail;
+    t6 = t6 + 8u;   /* 80020EA4 */
+L_80020EA8:
+    if (add_overflows(t9, 8u)) goto fail;
+    t9 = t9 + 8u;   /* 80020EA8 */
+    /* 80020EAC */ if (t9 != t7) {
+        /* nop */
+        goto L_80020E60;
+    }
+    /* nop */   /* 80020EB0 */
+L_80020EB4:
+    if (add_overflows(t8, (uint32_t)-3)) goto fail;
+    at = t8 - 3u;   /* 80020EB4 */
+    /* 80020EB8 */ if ((int32_t)at < 0) {
+        a1 = v0;
+        goto L_80020F14;
+    }
+    a1 = v0;   /* 80020EBC */
+    a2 = 0x80070000u;   /* 80020EC0 */
+    a2 = a2 | 0x5070u;   /* 80020EC4 */
+    B31B_LW(a2, a2 + 0u);   /* 80020EC8 */
+    at = 0x80070000u;   /* 80020ECC */
+    at = at | 0x50D4u;   /* 80020ED0 */
+    a2 = a2 << 2;   /* 80020ED4 */
+    if (add_overflows(a2, at)) goto fail;
+    a2 = a2 + at;   /* 80020ED8 */
+    if (add_overflows(sp, (uint32_t)-308)) goto fail;
+    sp = sp - 308u;   /* 80020EDC */
+    B31B_SW(sp + 0u, a0);   /* 80020EE0 */
+    B31B_SW(sp + 4u, v0);   /* 80020EE4 */
+    B31B_SW(sp + 8u, v1);   /* 80020EE8 */
+    B31B_SW(sp + 12u, fp);   /* 80020EEC */
+    B31B_SW(sp + 16u, gp);   /* 80020EF0 */
+    /* 80020EF4 */
+    a3 = t8;
+    if (!mmr_cell_polys_collect(lg, sp, a0, a1, a2, a3, t9)) goto fail;   /* CellPolysCollect(block, v0, 0x800750D4 + 4 * [0x80075070], count) with sp lowered by 308 */
+    B31B_LW(a0, sp + 0u);   /* 80020EFC */
+    B31B_LW(v0, sp + 4u);   /* 80020F00 */
+    B31B_LW(v1, sp + 8u);   /* 80020F04 */
+    B31B_LW(fp, sp + 12u);   /* 80020F08 */
+    B31B_LW(gp, sp + 16u);   /* 80020F0C */
+    if (add_overflows(sp, 308u)) goto fail;
+    sp = sp + 308u;   /* 80020F10 */
+L_80020F14:
+    if (sub_overflows(v0, v1)) goto fail;
+    at = v0 - v1;   /* 80020F14 */
+    /* 80020F18 */ if ((int32_t)at < 0) {
+        if (add_overflows(v0, 1u)) goto fail;
+        v0 = v0 + 1u;
+        goto L_80020D24;
+    }
+    if (add_overflows(v0, 1u)) goto fail;
+    v0 = v0 + 1u;   /* 80020F1C */
+L_80020F20:
+    /* 80020F44 */ goto done;
+L_80020F4C:
+    s6 = 0x80070000u;   /* 80020F4C */
+    B31B_LW(s6, s6 + 20592u);   /* 80020F50 */
+    a2 = 0x80070000u;   /* 80020F54 */
+    a2 = a2 | 0x50D4u;   /* 80020F58 */
+    t0 = s6 << 2;   /* 80020F5C */
+    if (add_overflows(a2, t0)) goto fail;
+    a2 = a2 + t0;   /* 80020F60 */
+    B31B_LW(a1, a0 + 24u);   /* 80020F64 */
+    t0 = v0 << 2;   /* 80020F68 */
+    if (add_overflows(a1, t0)) goto fail;
+    a1 = a1 + t0;   /* 80020F6C */
+L_80020F70:
+    B31B_STEP();
+    if (sub_overflows(v1, v0)) goto fail;
+    t0 = v1 - v0;   /* 80020F70 */
+    /* 80020F74 */ if ((int32_t)t0 < 0) {
+        B31B_LW(t0, a1 + 0u);
+        goto L_80020F9C;
+    }
+    B31B_LW(t0, a1 + 0u);   /* 80020F78 */
+    if (add_overflows(a1, 4u)) goto fail;
+    a1 = a1 + 4u;   /* 80020F7C */
+    /* 80020F80 */ if ((int32_t)t0 >= 0) {
+        /* nop */
+        goto L_80020F94;
+    }
+    /* nop */   /* 80020F84 */
+    B31B_SW(a2 + 0u, t0);   /* 80020F88 */
+    if (add_overflows(a2, 4u)) goto fail;
+    a2 = a2 + 4u;   /* 80020F8C */
+    if (add_overflows(s6, 1u)) goto fail;
+    s6 = s6 + 1u;   /* 80020F90 */
+L_80020F94:
+    /* 80020F94 */
+    if (add_overflows(v0, 1u)) goto fail;
+    v0 = v0 + 1u;
+    goto L_80020F70;
+L_80020F9C:
+    at = 0x80070000u;   /* 80020F9C */
+    B31B_SW(at + 20592u, s6);   /* 80020FA0 */
+    /* 80020FA4 */
+    /* nop */
+    goto L_80020F20;
+done:
+    *v0p = v0;
+    *v1p = v1;
+    (void)at; (void)s0; (void)s1; (void)s2; (void)s3; (void)s6; (void)ra; (void)w_;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+#undef B31B_OK4
+#undef B31B_OK2
+#undef B31B_LW
+#undef B31B_LH
+#undef B31B_LHU
+#undef B31B_SW
+#undef B31B_SH
+#undef B31B_STEP
+#undef B31B_DIV
+
+/* GAME.BIN 0x80085B38 ObjectModulesHook() (a0 .. a3 are not read; the caller, the race start 0x800A2FCC, reads no register of the call: livecheck31b.py, so the adapter sets none; the original gives back ra, fp, s0 .. s7
+ * and sp, which are not touched here): the hook table 0x800BF9C8 (68 rows of 40 bytes) rows 1 .. 67 copy their five words +0 .. +16 to +20 .. +36 (row 0 is not copied); then for each of the 32 module slots
+ * s1 (s3 walks the module records from [0x80065654 + 8], 16 bytes a record, one step per slot that had a type) and each type s0 = ObjectTypeOfModule(slot, s0 + 1) (mmr_object_type_of_module, 68 = none) the row
+ * s0 +20 .. +36 gets zero when bit s1 of the mask [0x80065658] is clear, otherwise each of the five words +0 .. +16 minus the load delta ([0x8006331C + 8] - ([record + 8] + 12), a zero word stays zero), and
+ * CodeJumpsRelocate(size, old base, words, delta) (mmr_code_jumps_relocate) is called with size = [[record + 8] + 8] - 12, old base = [0x8006331C + 8], words = [record + 8] + 12, delta = old base - words.
+ * The register saves of the original (ten words at sp - 56 + 16 .. + 52) are dead and are not written: a load or store that touches them DECLINES, and so does a relocated window that overlaps them (the callee
+ * stores through a guest that refuses what the undo log cannot hold: the call then declines and everything is undone) or a total of more than MMR_B31B_WORDS words of code to relocate in one call. The
+ * instructions are `addiu` / `addu` / `subu` only: no overflow trap. An unaligned or non-RAM / non-scratchpad load or store address declines. The GAME.BIN row has a four word guard. ---- */
+#define B31H_OK4(a) (b28c_ram(a) && !b31b_in((a), fb + 16u, 40u))
+#define B31H_LW(dst, ea) do { uint32_t a_ = (ea); if (!B31H_OK4(a_)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B31H_SW(ea, v) do { uint32_t a_ = (ea); if (!B31H_OK4(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+
+static int g_b31b_log_over;
+
+/* A store of the logging guest that refuses (and notes it) when the undo log is full: the callee cannot be allowed to store what a decline could not take back. */
+static void b31b_log_word(uint32_t a, uint32_t v)
+{
+    if (g_b13_log_n >= MMR_B13_LOG_MAX) {
+        g_b31b_log_over = 1;
+        return;
+    }
+    b15_log_word(a, v);
+}
+
+/* CodeJumpsRelocate(size, old, words, delta) as the original calls it: the window [words, words + 4 * count) must not touch the register saves, the total of the call must fit MMR_B31B_WORDS, the stores must fit the log. */
+static int b31b_relocate(const MmrGuest* lg, uint32_t fb, uint32_t* budget, uint32_t size, uint32_t old_base, uint32_t words, uint32_t delta, uint32_t* v0)
+{
+    MmrGuest cg;
+    uint32_t cnt;
+    int ok;
+    if (size == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    cnt = (int32_t)size < 0 ? 1u : (size + 3u) / 4u;
+    if (*budget > MMR_B31B_WORDS || cnt > MMR_B31B_WORDS - *budget)
+        return 0;
+    if ((uint64_t)(words & 0x1FFFFFFFu) < (uint64_t)((fb + 16u) & 0x1FFFFFFFu) + 40u && (uint64_t)((fb + 16u) & 0x1FFFFFFFu) < (uint64_t)(words & 0x1FFFFFFFu) + 4ull * cnt)
+        return 0;
+    cg = *lg;
+    cg.write_word = b31b_log_word;
+    g_b31b_log_over = 0;
+    ok = mmr_code_jumps_relocate(&cg, size, old_base, words, delta, v0);
+    if (!ok || g_b31b_log_over)
+        return 0;
+    *budget += cnt;
+    return 1;
+}
+
+int mmr_object_modules_hook(const MmrGuest* g, uint32_t sp0)
+{
+    const MmrGuest* lg;
+    uint32_t sp = sp0, fb, budget = 0u;
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u, a1 = 0u, a2 = 0u, a3 = 0u, t0 = 0u, t1 = 0u, t2 = 0u, t3 = 0u;
+    uint32_t s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s4 = 0u, s5 = 0u, s6 = 0u, s7 = 0u, fp = 0u;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    fb = sp0 - 56u;                                    /* the frame of the original: ten register saves at +16 .. +52 */
+    if (!b28c_ram(fb + 16u) || !b28c_ram(fb + 52u))
+        return 0;
+    lg = b15_logging_guest(g);
+    sp = sp - 56u;   /* 80085B38 */
+    s1 = 1u;   /* 80085B40 */
+    v0 = 0x800C0000u;   /* 80085B44 */
+    v0 = v0 - 1592u;   /* 80085B48 */
+    a3 = v0 + 40u;   /* 80085B4C */
+L_80085B74:
+    B31H_LW(v0, a3 + 0u);   /* 80085B74 */
+    B31H_LW(v1, a3 + 4u);   /* 80085B78 */
+    B31H_LW(a0, a3 + 8u);   /* 80085B7C */
+    B31H_LW(a1, a3 + 12u);   /* 80085B80 */
+    B31H_LW(a2, a3 + 16u);   /* 80085B84 */
+    s1 = s1 + 1u;   /* 80085B88 */
+    B31H_SW(a3 + 20u, v0);   /* 80085B8C */
+    B31H_SW(a3 + 24u, v1);   /* 80085B90 */
+    B31H_SW(a3 + 28u, a0);   /* 80085B94 */
+    B31H_SW(a3 + 32u, a1);   /* 80085B98 */
+    B31H_SW(a3 + 36u, a2);   /* 80085B9C */
+    v0 = (int32_t)s1 < 68 ? 1u : 0u;   /* 80085BA0 */
+    /* 80085BA4 */ if (v0 != 0u) {
+        a3 = a3 + 40u;
+        goto L_80085B74;
+    }
+    a3 = a3 + 40u;   /* 80085BA8 */
+    v0 = 0x80060000u;   /* 80085BAC */
+    s7 = v0 + 22100u;   /* 80085BB0 */
+    B31H_LW(s3, s7 + 8u);   /* 80085BB4 */
+    s1 = 0u;   /* 80085BB8 */
+    s6 = 68u;   /* 80085BBC */
+    v0 = 0x800C0000u;   /* 80085BC0 */
+    fp = v0 - 1592u;   /* 80085BC4 */
+    s0 = 0u;   /* 80085BC8 */
+L_80085BCC:
+    s2 = s0;   /* 80085BCC */
+    t3 = 1u;   /* 80085BD0 */
+    s5 = t3 << (s1 & 31u);   /* 80085BD4 */
+    v0 = 0x80060000u;   /* 80085BD8 */
+    s4 = v0 + 13084u;   /* 80085BDC */
+    a0 = s1;   /* 80085BE0 */
+L_80085BE4:
+    /* 80085BE4 */
+    a1 = s0 + 1u;
+    if (!mmr_object_type_of_module(lg, a0, a1, &v0)) goto fail;   /* ObjectTypeOfModule(slot, previous type + 1): the first type >= a1 whose module is a0, 68 if none */
+    s0 = v0;   /* 80085BEC */
+    /* 80085BF0 */ if (s0 == s6) {
+        v0 = s0 << 2;
+        goto L_80085CBC;
+    }
+    v0 = s0 << 2;   /* 80085BF4 */
+    v0 = v0 + s0;   /* 80085BF8 */
+    v0 = v0 << 3;   /* 80085BFC */
+    B31H_LW(v1, s7 + 4u);   /* 80085C00 */
+    /* nop */   /* 80085C04 */
+    v1 = v1 & s5;   /* 80085C08 */
+    /* 80085C0C */ if (v1 != 0u) {
+        t0 = v0 + fp;
+        goto L_80085C2C;
+    }
+    t0 = v0 + fp;   /* 80085C10 */
+    B31H_SW(t0 + 20u, 0u);   /* 80085C14 */
+    B31H_SW(t0 + 24u, 0u);   /* 80085C18 */
+    B31H_SW(t0 + 28u, 0u);   /* 80085C1C */
+    B31H_SW(t0 + 32u, 0u);   /* 80085C20 */
+    /* 80085C24 */
+    B31H_SW(t0 + 36u, 0u);
+    goto L_80085CB4;
+L_80085C2C:
+    t2 = 0u;   /* 80085C2C */
+    B31H_LW(v0, s3 + 8u);   /* 80085C30 */
+    B31H_LW(a1, t0 + 0u);   /* 80085C34 */
+    a2 = v0 + 12u;   /* 80085C38 */
+    B31H_LW(v1, v0 + 8u);   /* 80085C3C */
+    B31H_LW(v0, s4 + 8u);   /* 80085C40 */
+    a0 = v1 - 12u;   /* 80085C44 */
+    /* 80085C48 */ if (a1 == 0u) {
+        a3 = v0 - a2;
+        goto L_80085C54;
+    }
+    a3 = v0 - a2;   /* 80085C4C */
+    t2 = a1 - a3;   /* 80085C50 */
+L_80085C54:
+    B31H_LW(a1, t0 + 4u);   /* 80085C54 */
+    t1 = 0u;   /* 80085C58 */
+    /* 80085C5C */ if (a1 == 0u) {
+        B31H_SW(t0 + 20u, t2);
+        goto L_80085C68;
+    }
+    B31H_SW(t0 + 20u, t2);   /* 80085C60 */
+    t1 = a1 - a3;   /* 80085C64 */
+L_80085C68:
+    B31H_LW(a1, t0 + 8u);   /* 80085C68 */
+    t2 = 0u;   /* 80085C6C */
+    /* 80085C70 */ if (a1 == 0u) {
+        B31H_SW(t0 + 24u, t1);
+        goto L_80085C7C;
+    }
+    B31H_SW(t0 + 24u, t1);   /* 80085C74 */
+    t2 = a1 - a3;   /* 80085C78 */
+L_80085C7C:
+    B31H_LW(a1, t0 + 12u);   /* 80085C7C */
+    t1 = 0u;   /* 80085C80 */
+    /* 80085C84 */ if (a1 == 0u) {
+        B31H_SW(t0 + 28u, t2);
+        goto L_80085C90;
+    }
+    B31H_SW(t0 + 28u, t2);   /* 80085C88 */
+    t1 = a1 - a3;   /* 80085C8C */
+L_80085C90:
+    B31H_LW(a1, t0 + 16u);   /* 80085C90 */
+    t2 = 0u;   /* 80085C94 */
+    /* 80085C98 */ if (a1 == 0u) {
+        B31H_SW(t0 + 32u, t1);
+        goto L_80085CA4;
+    }
+    B31H_SW(t0 + 32u, t1);   /* 80085C9C */
+    t2 = a1 - a3;   /* 80085CA0 */
+L_80085CA4:
+    B31H_SW(t0 + 36u, t2);   /* 80085CA4 */
+    B31H_LW(a1, s4 + 8u);   /* 80085CA8 */
+    /* 80085CAC */
+    s2 = 1u;
+    if (!b31b_relocate(lg, fb, &budget, a0, a1, a2, a3, &v0)) goto fail;   /* CodeJumpsRelocate(code size, old base, words, delta) */
+L_80085CB4:
+    /* 80085CB4 */ if (s0 != s6) {
+        a0 = s1;
+        goto L_80085BE4;
+    }
+    a0 = s1;   /* 80085CB8 */
+L_80085CBC:
+    v0 = s2 & 0xFFu;   /* 80085CBC */
+    /* 80085CC0 */ if (v0 == 0u) {
+        /* nop */
+        goto L_80085CCC;
+    }
+    /* nop */   /* 80085CC4 */
+    s3 = s3 + 16u;   /* 80085CC8 */
+L_80085CCC:
+    s1 = s1 + 1u;   /* 80085CCC */
+    v0 = (int32_t)s1 < 32 ? 1u : 0u;   /* 80085CD0 */
+    /* 80085CD4 */ if (v0 != 0u) {
+        s0 = 0u;
+        goto L_80085BCC;
+    }
+    s0 = 0u;   /* 80085CD8 */
+    /* 80085D04 */ goto done;
+done:
+    (void)v1; (void)a0; (void)a1; (void)a2; (void)a3; (void)t1; (void)t2; (void)t3; (void)s2; (void)s4; (void)sp;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+
+#undef B31H_OK4
+#undef B31H_LW
+#undef B31H_SW
+
+/* ---- Batch 31 31c: EXE NodeDraw 0x80026A2C (108 instructions, node drawing). Where it is entered: only by jalr from NodeTreeWalk (0x8004A71C: the callback a1 is called with a0 = the node; the code after the call reads v0 & 0xFF and nothing else; the
+ * address is built by a lui / addiu pair at 0x80026D10 and passed as the callback), so the C sets v0 only and the original gives back s0, s1, ra and sp as it found them. What it does: the node's flags word (+80) must have bit 6 set and bit 1
+ * clear (`(flags & 0x42) == 0x40`), otherwise it returns 0 at once; then v0 = 1 and, by the flag halfword +80 (a node is one kind): bit 3 = a light node (BackColorSetIndexed of the group (+108 >> 22) & 3, then the 18 bytes +120 .. +137, the light matrix
+ * of the node, copied to the scratchpad 0x1F800000 .. 0x1F800011 for the subtree), bit 4 = a sprite node (when the object pointer +112 is not null: the world position +68 / +72 / +76 and the three halves +84 / +86 / +88 are copied into the object, which is
+ * then drawn by SpriteDraw3D (object, object + 28, s8 +108, no matrix)), bit 0 = a mesh node (MatrixMul(sp + 16, node + 48, 0x800702A0), CameraMatrixSet(sp + 16), the lights: byte +111 = 255 the default (GteLightsDefault), any other value GteSetLightMatrix(node + 120),
+ * GteSetColorMatrix(0x1F800000), GteRestoreBackColor; then MeshDraw([[node + 112]], u16 +110 & 0x3F, s8 +108, s8 +109)); the flag tests are in that order (3, then 4, then 0). The original is written out instruction by instruction in the order of its loads and stores
+ * (the copy into the sprite object reads and writes in turn, and the light copy loads the first twelve bytes before it stores them, so a node that overlaps its own object or the scratchpad behaves as the original; the object pointer is read again for the
+ * colour). t9 for MeshDraw is the word `lw t9,0(a1)` of MatrixMul's body loads when CameraMatrixSet's MatrixScaleByVec jumps into it with a1 = sp + 16 (the first word of the product matrix; no later callee writes t9; the caller's t9 is dead). The 64 byte frame is real memory below sp only for the 32 byte matrix at sp + 16; the three register saves at sp + 48 .. sp + 59 are
+ * dead and not written: a load or store of the C that touches them DECLINES, as does everything the original would fault on: an unaligned sp or node, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) word access (the lw of +80 and the loads of the object
+ * pointers), a matrix (node + 48, sp + 16) or light words (node + 120 .. +136) outside RAM, a stack too low for a callee's frame (8 bytes below sp for the light node, 88 for CameraMatrixSet, 144 for the sprite node: where the callee C does not check it itself), more stores than the undo log holds, and every decline of the callees (PGXP, an overflow, a kind of MeshDraw that is a `break`, ...). The GTE is used only through the callees:
+ * a node that is not drawn, a sprite node with no object and a mesh node without bit 0 reach none, so PGXP never declines them; the widescreen cull (a site only inside MeshDraw, which declines at its first GTE instruction) is MeshDraw's decline. A declined call has
+ * undone every store and put the GTE words back. The frames of the callees (CameraMatrixSet, SpriteDraw3D) lie below sp, and the descriptor words and the colour SpriteDraw3D reads beyond the 24 bytes this C writes, are not checked here (as for every C that calls them). ---- */
+#define B31C_OK4(a) (b28c_ram(a) && !b31b_in((a), fb, 12u))
+#define B31C_OKB(a) (b28c_ram((a) & ~3u) && !b31b_in((a) & ~3u, fb, 12u))
+#define B31C_LW(dst, ea) do { uint32_t a_ = (ea); if (!B31C_OK4(a_)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B31C_LHU(dst, ea) do { uint32_t a_ = (ea); if (!B31C_OKB(a_)) goto fail; (dst) = (uint32_t)lg->read_half(a_); } while (0)
+#define B31C_LB(dst, ea) do { uint32_t a_ = (ea); if (!B31C_OKB(a_)) goto fail; (dst) = sext8(lg->read_byte(a_)); } while (0)
+#define B31C_SW(ea, v) do { uint32_t a_ = (ea); if (!B31C_OK4(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+#define B31C_SH(ea, v) do { uint32_t a_ = (ea); if (!B31C_OKB(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_half(a_, (uint16_t)(v)); } while (0)
+#define B31C_GTE() do { if (!started) { gte_mark(g); started = 1; } } while (0)
+
+static int b31c_matrix_ok(uint32_t m)
+{
+    return b28c_ram(m) && b28c_ram(m + 28u);
+}
+
+int mmr_node_draw(const MmrGuest* g, uint32_t sp0, uint32_t a0, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t sp, fb, s0 = a0, s1, v0 = 0u, v1 = 0u, t0, t1, t2, d, c, t9, r = 0u;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 64u;                                    /* addiu sp,sp,-64: no overflow trap */
+    fb = sp + 48u;                                     /* the three register saves: sw s0,48(sp) ; sw s1,52(sp) ; sw ra,56(sp) */
+    if (!b28c_ram(fb) || !b28c_ram(fb + 8u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    B31C_LW(v0, s0 + 80u);   /* 80026A40 */
+    s1 = ((v0 & 0x42u) == 0x40u) ? 1u : 0u;   /* 80026A48 .. 80026A58 */
+    if (s1 == 0u)
+        goto done;
+    B31C_LHU(v1, s0 + 80u);   /* 80026A5C */
+    if ((v1 & 8u) != 0u) {                             /* 80026A64: a light node */
+        B31C_LW(t0, s0 + 108u);   /* 80026A70 */
+        if (!b28c_ram(sp - 8u)) goto fail;             /* BackColorSetIndexed saves ra at 16(sp) of its 24 byte frame */
+        B31C_GTE();
+        if (!mmr_back_color_set_indexed(&ng, (t0 >> 22) & 3u, &r)) goto fail;   /* 80026A78 BackColorSetIndexed((+108 >> 22) & 3) */
+        B31C_LW(t0, s0 + 120u);   /* 80026A88 (lwl / lwr: the aligned word) */
+        B31C_LW(t1, s0 + 124u);   /* 80026A90 */
+        B31C_LW(t2, s0 + 128u);   /* 80026A98 */
+        B31C_SW(0x1F800000u, t0);   /* 80026AA0 */
+        B31C_SW(0x1F800004u, t1);   /* 80026AA8 */
+        B31C_SW(0x1F800008u, t2);   /* 80026AB0 */
+        B31C_LW(t0, s0 + 132u);   /* 80026AB8 */
+        B31C_LHU(t1, s0 + 136u);   /* 80026AC0 (lh) */
+        B31C_SW(0x1F80000Cu, t0);   /* 80026AC4 */
+        B31C_SH(0x1F800010u, t1);   /* 80026ACC */
+        goto done;
+    }
+    if ((v1 & 0x10u) != 0u) {                          /* 80026AD8: a sprite node */
+        B31C_LW(d, s0 + 112u);   /* 80026AE0 */
+        if (d == 0u)
+            goto done;
+        B31C_LW(t0, s0 + 68u);   /* 80026AF0 */
+        B31C_SW(d + 4u, t0);   /* 80026AF8 */
+        B31C_LW(t0, s0 + 72u);   /* 80026AFC */
+        B31C_SW(d + 8u, t0);   /* 80026B04 */
+        B31C_LW(t0, s0 + 76u);   /* 80026B08 */
+        B31C_SW(d + 12u, t0);   /* 80026B10 */
+        B31C_LHU(t0, s0 + 84u);   /* 80026B14 */
+        B31C_SH(d + 16u, t0);   /* 80026B1C */
+        B31C_LHU(t0, s0 + 86u);   /* 80026B20 */
+        B31C_SH(d + 18u, t0);   /* 80026B28 */
+        B31C_LHU(t0, s0 + 88u);   /* 80026B2C */
+        B31C_SH(d + 20u, t0);   /* 80026B34 */
+        B31C_LW(c, s0 + 112u);   /* 80026B38 */
+        B31C_LB(t1, s0 + 108u);   /* 80026B3C */
+        c += 28u;   /* 80026B44 */
+        if (!b28c_ram(sp - 140u)) goto fail;           /* the frames of SpriteDraw3D and its callees reach 140 bytes below sp */
+        B31C_GTE();
+        if (!mmr_sprite_draw3d(&ng, sp, d, c, t1, 0u, &r)) goto fail;   /* 80026B4C SpriteDraw3D(object, object + 28, s8 +108, 0): v0 is not read (80026B48 sets v0 = s1) */
+        goto done;
+    }
+    if ((v1 & 1u) == 0u)                               /* 80026B50 */
+        goto done;
+    t2 = s0 + 48u;
+    d = sp + 16u;
+    if (!b31c_matrix_ok(t2) || !b31c_matrix_ok(d) || !b31c_matrix_ok(0x800702A0u))
+        goto fail;
+    B31C_GTE();
+    if (!b28c_ram(sp - 88u)) goto fail;                /* the frames of CameraMatrixSet and of the MatrixScaleByVec it calls reach 88 bytes below sp */
+    if (!mmr_matrix_mul(&ng, d, t2, 0x800702A0u, &r)) goto fail;   /* 80026B64 MatrixMul(sp + 16, node + 48, 0x800702A0) */
+    t9 = lg->read_word(d);   /* the `lw t9,0(a1)` MatrixMul's body runs again for CameraMatrixSet (MatrixScaleByVec jumps into it with a1 = sp + 16): the first word of the product */
+    if (!mmr_camera_matrix_set(&ng, sp, d, &r)) goto fail;   /* 80026B6C CameraMatrixSet(sp + 16) */
+    B31C_LB(t0, s0 + 111u);   /* 80026B70 (lbu) */
+    t0 &= 0xFFu;
+    if (t0 != 255u) {                                  /* 80026B78 */
+        if (!b28c_ram(s0 + 120u) || !b28c_ram(s0 + 136u) || !mmr_gte_set_light_matrix(&ng, s0 + 120u)) goto fail;   /* 80026B94 GteSetLightMatrix(node + 120) */
+        if (!mmr_gte_set_color_matrix(&ng, 0x1F800000u)) goto fail;   /* 80026B9C GteSetColorMatrix(0x1F800000) */
+        if (!mmr_gte_restore_back_color(&ng)) goto fail;   /* 80026BA0 GteRestoreBackColor() */
+    } else if (!mmr_gte_lights_default(&ng)) {
+        goto fail;   /* 80026B80 GteLightsDefault() */
+    }
+    B31C_LB(t1, s0 + 108u);   /* 80026BA8 */
+    B31C_LB(t2, s0 + 109u);   /* 80026BAC */
+    B31C_LW(d, s0 + 112u);   /* 80026BB0 */
+    B31C_LHU(t0, s0 + 110u);   /* 80026BB4 */
+    B31C_LW(c, d + 0u);   /* 80026BB8 */
+    if (!mmr_mesh_draw(&ng, sp, c, t0 & 0x3Fu, t1, t2, t9)) goto fail;   /* 80026BBC MeshDraw([[node + 112]], u16 +110 & 0x3F, s8 +108, s8 +109) */
+done:
+    *v0p = s1;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+#undef B31C_OK4
+#undef B31C_OKB
+#undef B31C_LW
+#undef B31C_LHU
+#undef B31C_LB
+#undef B31C_SW
+#undef B31C_SH
+#undef B31C_GTE

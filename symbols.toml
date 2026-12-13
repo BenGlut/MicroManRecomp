@@ -791,10 +791,10 @@ pc = 0x80020A28
 name = "CircuitBlockDraw"
 segment = "EXE"
 subsystem = "draw"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect"
+note = "(chunk 0 block, flag) cells of one block -> CellPolysCollect; [decoded 2026-12-13] MatrixMul(sp-32, 0x80070280, block+60) and GteSetMatrix; the 8 corners at 0x80076164 go through MVMVA into records at sp-544, the 12 edges (0x80065080) into 24-byte records at sp-288; per row, the footprint points (up to 12, 0x80075074) go to CellPolysCollect(block, row, 0x800750D4 + 4*[0x80075070], n); a block with [+8] == [+12] == 1 walks its cell list [+24] instead; single caller 0x80027D14; calls MatrixMul, GteSetMatrix and CellPolysCollect in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, and on unmapped accesses, its saved registers, overflows, a scratchpad stack too low for its frame, more than 4096 rows and its callees' declines, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80026CD8
@@ -901,10 +901,10 @@ pc = 0x800439A0
 name = "ProfileApplyFeatures"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(profile): sets state +0x394 bits 8-11 from ProfileFeatureEarned"
+note = "(profile): sets state +0x394 bits 8-11 from ProfileFeatureEarned; sets bit 8+(feature-8) of the word 0x80065DA0 (+0x394) for each earned feature; callers 0x80042200 and FRONTEND.BIN 0x8008C7D8; calls the C ProfileFeatureEarned; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, a stack outside RAM and cells it reads inside its stack window, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8004219C
@@ -950,10 +950,10 @@ pc = 0x80026A2C
 name = "NodeDraw"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw"
+note = "(node) tree-walk callback: light node selects lights, sprite node draws via 0x8001B2B4, mesh node sets matrices and calls MeshDraw; [corrected 2026-12-13] drawn when (+80 & 0x42) == 0x40; bit 3 is a light node (BackColorSetIndexed, +120..+137 copied to the scratchpad), bit 4 a sprite node (copied into the object at +112, then SpriteDraw3D), bit 0 a mesh node (MeshDraw); single caller NodeTreeWalk (jal 0x80026D0C), which reads v0 & 0xFF; calls those in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or unmapped accesses, its saved registers, a stack too low for its callees and their declines (PGXP and the widescreen cull inside MeshDraw), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001EBC4
@@ -4699,7 +4699,7 @@ subsystem = "ai"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122)"
+note = "builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122); [2026-12-13] the entry only hoists into the body at 0x800361FC (about 100 instructions), which calls BiosRand once per AI past the first: not in C (a rand call cannot be undone)"
 
 [[func]]
 pc = 0x800395A4
@@ -7536,10 +7536,10 @@ pc = 0x8001CBB0
 name = "SheetDrawView"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(sheet): with H = 1 and OFX = OFY = 0 intersects the view with the sheet plane, then calls 0x8001CFB4 for the visible cells; restores H and offsets"
+note = "(sheet): with H = 1 and OFX = OFY = 0 intersects the view with the sheet plane, then calls 0x8001CFB4 for the visible cells; restores H and offsets; [decoded 2026-12-13] MatrixMul(sp-32, 0x80070280, sheet+60) and GteSetMatrix; the 8 box corners at 0x80076164 go through MVMVA into sp-64; with H = 1, OFX = OFY = 0 and TRZ = s16 sheet+8 the 12 edges (u16 pairs at 0x80065080) are projected by RTPS into 24-byte records at sp-352; edges crossing the plane give clamped points at sp-544; up to 12 distinct points go to 0x80075074; OFX / OFY / H restored; with 3 or more points calls CameraMatrixSet(0x800702A0) then SheetDrawCells(sheet, 0, 0, count); single caller SheetsDraw 0x800245C0; calls those in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, and on unmapped accesses, its saved registers, overflows and SheetDrawCells' declines (the widescreen cull included), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80020FAC
@@ -12856,10 +12856,10 @@ pc = 0x80085B38
 name = "ObjectModulesHook"
 segment = "GAME.BIN"
 subsystem = "race-load"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "relocates the circuit object modules: copies the 5 callback words of the 68 rows of the hook table 0x800BF9C8 (stride 40) from +0..+16 to +20..+36 (0x80085B74-0x80085BA8); for each loaded module slot and each type found with ObjectTypeOfModule it rebases the five words by (link base - load address) or zeroes them when the module is not in the mask 0x80065658, then CodeJumpsRelocate (E_8002114C) over the module code (0x80085BE4-0x80085CAC)"
+note = "relocates the circuit object modules: copies the 5 callback words of the 68 rows of the hook table 0x800BF9C8 (stride 40) from +0..+16 to +20..+36 (0x80085B74-0x80085BA8); for each loaded module slot and each type found with ObjectTypeOfModule it rebases the five words by (link base - load address) or zeroes them when the module is not in the mask 0x80065658, then CodeJumpsRelocate (E_8002114C) over the module code (0x80085BE4-0x80085CAC); the first copy covers type rows 1..67 only; each type row relocates its module once; caller 0x800A2FCC; calls the C ObjectTypeOfModule and CodeJumpsRelocate; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or unmapped accesses, its saved registers, more than 1048576 relocated words and its callees' declines, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC1F8

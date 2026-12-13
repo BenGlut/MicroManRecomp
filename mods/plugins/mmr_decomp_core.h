@@ -1046,4 +1046,19 @@ int mmr_sheet_draw_cells(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a
  * the sixteen drawn kinds or a `break` (kinds 8 .. 15, 24 .. 31), more than 400000 loop turns, more stores than the undo log holds), 1 = done. ---- */
 int mmr_mesh_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t9);          /* 0x8001EBC4 */
 
+/* ---- Batch 31 31a: EXE SheetDrawView and ProfileApplyFeatures. SheetDrawView (`sp` = the caller's stack pointer: the original's 44 byte frame and the 16 byte second frame are dead and not written, its locals below sp are real memory; a0 = the sheet record;
+ * ofx / ofy / h = the three GTE control words OFX, OFY and H as the original's `cfc2` reads them (the adapter reads them: ctrl 24 and 25 raw, ctrl 26 through the helper that sign-extends it); *v0 / *v1 = v0 and v1 as the original returns them (SheetsDraw reads
+ * them; nothing else of the call is read). 0 = declined (every store undone and the GTE words put back: PGXP on, an unaligned sp, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load / store address, a load or store touching the 44 bytes
+ * of saves, an add / addi / sub overflow, a decline of SheetDrawCells (the widescreen cull included), more stores than the undo log holds), 1 = done. ProfileApplyFeatures (`sp` = the caller's; slot = a0): sets bits 8 .. 11 of the word 0x80065DA0 for
+ * the features ProfileFeatureEarned reports; *v0 / *v1 as the original leaves them; 0 = declined (nothing written: an unaligned or non-RAM stack, a feature test that declines, a cell the tests read or the word +916 inside the stack window). ---- */
+int mmr_sheet_draw_view(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t ofx, uint32_t ofy, uint32_t h, uint32_t* v0, uint32_t* v1);          /* 0x8001CBB0 */
+int mmr_profile_apply_features(const MmrGuest* g, uint32_t slot, uint32_t sp, uint32_t* v0, uint32_t* v1);                                       /* 0x800439A0 */
+
+int mmr_circuit_block_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0, uint32_t* v1);                                              /* 0x80020A28 */
+int mmr_object_modules_hook(const MmrGuest* g, uint32_t sp);                                                                                      /* 0x80085B38 (GAME.BIN) */
+
+/* ---- Batch 31 31c: EXE NodeDraw (`sp` = the caller's stack pointer: the original's 64 byte frame holds a 32 byte matrix at sp - 48 (real memory) and three dead register saves, not written; a0 = the node; *v0 = 0 or 1, the only register NodeTreeWalk reads). 0 = declined (every store undone
+ * and the GTE words put back: PGXP on, an unaligned sp or node, an unaligned or non-RAM / non-scratchpad load / store address, a load or store touching the three saves, more stores than the undo log holds, a callee that declines: the widescreen cull inside MeshDraw included), 1 = done. ---- */
+int mmr_node_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0);                                                                    /* 0x80026A2C */
+
 #endif

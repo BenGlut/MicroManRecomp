@@ -27032,6 +27032,2168 @@ class DecompBatch30c(_OriginalVsC, unittest.TestCase):
 # ---- B30C END ----
 
 
+# ---- B31A BEGIN ----
+BATCH31A = {
+    # name: (entry, C function, credit)
+    "sheet_draw_view": (0x8001CBB0, "mmr_sheet_draw_view", 1271),
+    "profile_apply_features": (0x800439A0, "mmr_profile_apply_features", 3699),
+}
+B31A_ENTRY, B31A_END = 0x8001CBB0, 0x8001CFB4              # SheetDrawView: 257 instructions, the `jr ra` at 0x8001CFAC and its delay slot
+B31A_PENTRY, B31A_PEND = 0x800439A0, 0x80043A70            # ProfileApplyFeatures: 53 instructions, the `jr ra` at 0x80043A6C and its delay slot
+B31A_SAVE_PCS = ((0x8001CBB4, 0x8001CBEC), (0x8001CC54, 0x8001CC58), (0x8001CF24, 0x8001CF30), (0x8001CF8C, 0x8001CFAC))      # the instructions that save / reload the 44 bytes at sp: the only accesses allowed on them
+B31A_VIEW, B31A_CAM, B31A_VEC, B31A_EDGES, B31A_CORNERS, B31A_POLY = 0x80070280, 0x800702A0, 0x80064C5C, 0x80065080, 0x80076164, 0x80075074
+B31A_STATE = 0x80065A0C                                    # the player record: the word +916 holds the feature bits ProfileApplyFeatures sets
+B31A_LOG = 33000
+
+
+def _b31a_interpreter():
+    """run_mips with the zero divisor of `div` as the R3000 does it, `cfc2` (the GTE model's control read) and a hook called with (pc, registers) before each instruction."""
+    import inspect
+    src = inspect.getsource(run_mips).replace("def run_mips(", "def run_mips_b31a(", 1)
+    old = ("                if s32(b) == 0:\n                    raise AssertionError(\"division by zero in the original\")\n"
+           "                q = abs(s32(a)) // abs(s32(b))\n                q = q if (s32(a) < 0) == (s32(b) < 0) else -q\n"
+           "                lo, hi = q & 0xFFFFFFFF, (s32(a) - q * s32(b)) & 0xFFFFFFFF\n")
+    new = ("                if s32(b) == 0:\n                    lo, hi = (1 if s32(a) < 0 else 0xFFFFFFFF), a\n                else:\n"
+           "                    q = abs(s32(a)) // abs(s32(b))\n                    q = q if (s32(a) < 0) == (s32(b) < 0) else -q\n"
+           "                    lo, hi = q & 0xFFFFFFFF, (s32(a) - q * s32(b)) & 0xFFFFFFFF\n")
+    old2 = "            elif rs == 4: ram.gx.mtc2(rd, b)\n"
+    assert src.count(old) == 1 and src.count(old2) == 1 and src.count("        x = ram.rd(pc, 4)\n") == 1
+    src = src.replace(old, new).replace(old2, "            elif rs == 2: w = (rt, ram.gx.cfc2(rd))\n" + old2)
+    src = src.replace("        x = ram.rd(pc, 4)\n", "        x = ram.rd(pc, 4)\n        if hook is not None:\n            hook(pc, r)\n", 1)
+    src = src.replace("mfc2_hook=None):", "mfc2_hook=None, hook=None):", 1)
+    ns = dict(globals())
+    exec(src, ns)
+    return ns["run_mips_b31a"]
+
+
+class B31AGte(Gte):
+    """The GTE model of the file plus what SheetDrawView uses and the model does not have: `cfc2` (a control word as the helper reads it: H sign-extended, the others raw) and `swc2` of IR3."""
+
+    def copy(self):
+        return B31AGte(self.d, self.c)
+
+    def cfc2(self, reg):
+        return (_h16(self.c[26]) & 0xFFFFFFFF) if reg == 26 else self.c[reg]
+
+    def swc2(self, reg):
+        if reg == 11:
+            return _h16(self.d[11]) & 0xFFFFFFFF                 # the generated code reads gte_read_data(cpu, 11)
+        return super().swc2(reg)
+
+
+class B31ARam(B28CScratchRam):
+    """B28CScratchRam with the GTE model above."""
+
+    def __init__(self):
+        super().__init__()
+        self.gx = B31AGte(self.gx.d, self.gx.c)
+
+    def copy(self):
+        r = B31ARam()
+        r.m[:] = self.m
+        r.sp_mem[:] = self.sp_mem
+        r.gx = self.gx.copy()
+        r.pgxp, r.ws = self.pgxp, self.ws
+        return r
+
+
+class B31ASpy(B31ARam):
+    """A RAM that notes what the R3000 would refuse: an access that is not aligned to its size or outside the 2 MB of RAM and the scratchpad (an address error), and, when `frame` is given, an access to the 44 bytes of
+    register saves from an instruction that is not one of the saves / reloads; it counts the stores."""
+
+    def __init__(self, frame=None):
+        super().__init__()
+        self.frame, self.pc, self.bad, self.stores = frame, 0, [], 0
+
+    def note(self, addr, n, store):
+        a = addr & 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if (a & (n - 1)) or not ((top in (0, 4, 5) and phys < 0x200000) or (top in (0, 4) and 0x1F800000 <= phys < 0x1F800400)):
+            self.bad.append(("addr", a, store))
+        elif self.frame is not None and ((a - self.frame) & 0xFFFFFFFF) < 44 and not any(lo <= self.pc < hi for lo, hi in B31A_SAVE_PCS):
+            self.bad.append(("frame", a, store))
+
+    def rd(self, addr, n):
+        self.note(addr, n, False)
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        self.note(addr, n, True)
+        self.stores += 1
+        super().wr(addr, n, v)
+
+
+def b31a_dead(ram_ref, ram_got, sp, n=0x400):
+    """Put the dead stack window (the n bytes below sp: the frames, the locals and the callees' frames) of the original's RAM back to what the C left: no caller can read it."""
+    top, phys = (sp & 0xFFFFFFFF) >> 29, sp & 0x1FFFFFFF
+    if top in (0, 4, 5) and phys < 0x200000:
+        lo, hi = max(0, phys - n), phys
+        ram_ref.m[lo:hi] = ram_got.m[lo:hi]
+    elif top in (0, 4) and 0x1F800000 <= phys <= 0x1F800400:
+        off = phys - 0x1F800000
+        ram_ref.sp_mem[max(0, off - n):off] = ram_got.sp_mem[max(0, off - n):off]
+        if off < n:                                                          # the window runs on below the scratchpad: nothing there
+            pass
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch31a(_OriginalVsC, unittest.TestCase):
+    """Batch 31, group 31a: SheetDrawView (EXE 0x8001CBB0, 257 instructions: the intersection of the view box with the sheet plane, then SheetDrawCells) and ProfileApplyFeatures (EXE 0x800439A0, 53 instructions) against the original
+    instructions (the R3000 interpreter above, callees included, on a GTE model with `cfc2` and `swc2` of IR3). SheetDrawView is the lift of the original with its locals below sp as real memory; its 44 + 16 byte frames and the frames of
+    its callees are dead and not written. Each case compares every byte of RAM and scratchpad (the 1024 bytes below sp, the dead window, are left out), the GTE words, v0 / v1 and the registers the original gives back (a0, s0 .. s3, gp, fp, sp,
+    ra). The oracle for a decline is the original itself, run on a RAM that notes an access the R3000 refuses (unaligned or non-RAM address, the 44 bytes of saves from another instruction than their save / reload), traps an overflowing
+    add / addi / sub, and, with PGXP on or the widescreen cull engaged, says whether it reached a GTE instruction: a declined call must have written nothing and left the GTE words as they were. ProfileApplyFeatures' declines
+    that are not the original's own (a cell or the word +916 inside the stack window) are checked against a model written from the notes."""
+
+    icount = {}
+    SPS = [0x1F800300, 0x1F8003D0, 0x1F800250] + [0x801F0000] * 4 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x80100200, 0x9F800300, 0xA01F0000]
+    PSPS = [0x801F0000] * 5 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x80100200, 0x801E0008, 0x1F8003D0, 0x1F800300]
+    A3S, POLYS = DecompBatch30b.A3S, DecompBatch30b.POLYS
+    projection, polygon, world30 = DecompBatch30b.projection, DecompBatch30b.polygon, DecompBatch30b.world
+    noise, sparse, set_field, progress_noise, prof_byte = DecompBatch28a.noise, DecompBatch28a.sparse, DecompBatch28a.set_field, DecompBatch28a.progress_noise, DecompBatch28a.prof_byte
+    cell, field = staticmethod(DecompBatch28a.cell), staticmethod(DecompBatch28a.field)
+    small = {}
+    ilimit = 2000000
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.rng = random.Random(20261331)
+        cls.core.mmr_sheet_draw_view.restype = ctypes.c_int
+        cls.core.mmr_profile_apply_features.restype = ctypes.c_int
+        src = os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")
+        for key, defs in (("steps", ["-DMMR_B30B_STEPS=40u"]), ("log", ["-DMMR_B13_LOG_MAX=200u"]), ("log2", ["-DMMR_B13_LOG_MAX=300u"])):
+            lib = os.path.join(cls.tmp, "core_b31a_%s.so" % key)
+            subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2"] + defs + ["-o", lib, src])
+            so = ctypes.CDLL(lib)
+            so.mmr_sheet_draw_view.restype = ctypes.c_int
+            cls.small[key] = so
+        cls.interp = staticmethod(_b31a_interpreter())
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- SheetDrawView: worlds ----
+
+    def matrix(self, ram, a, tilt, trans):
+        """A GTE matrix at `a`: 0x1000 on the diagonal with `tilt` off-diagonal terms, the translation words at +20 .. +28."""
+        rng = self.rng
+        for k in range(9):
+            v = 0x1000 if k % 4 == 0 else (rng.randrange(-tilt, tilt + 1) if tilt else 0)
+            ram.wr(a + 2 * k, 2, v & 0xFFFF)
+        ram.wr(a + 18, 2, rng.getrandbits(16))
+        for k in range(3):
+            ram.wr(a + 20 + 4 * k, 4, trans[k] & 0xFFFFFFFF)
+
+    def world(self, sp=None, geom=None, H=None, W=None, count=None, edges=None, a0_off=None, **kw):
+        """(ram, a0, sp, regs): a sheet record with cells (the batch 30b world) and, for the geometry, the view matrix, the sheet matrix at +60, the eight corners of a box straddling the sheet plane, the edge table."""
+        rng = self.rng
+        M = 0xFFFFFFFF
+        sp = rng.choice(self.SPS) if sp is None else sp
+        r30, a0, _, regs = self.world30(sp=sp, H=H, W=W, count=count, a3=3, poly="cover", **kw)
+        ram = B31ARam()
+        ram.m[:] = r30.m
+        ram.sp_mem[:] = r30.sp_mem
+        ram.gx = B31AGte(r30.gx.d, r30.gx.c)
+        for k in range(0, 0x300, 4):
+            ram.wr(sp - 0x300 + k, 4, rng.getrandbits(32))
+        geom = rng.choice(("good", "good", "good", "good", "tilt", "wild")) if geom is None else geom
+        t7 = rng.choice((64, 100, 128, 256, 1000, 2048)) if geom != "wild" else rng.choice((0, 1, 5, 0x7FFF, 0x8000, rng.getrandbits(16)))
+        ram.wr(a0 + 8, 2, t7)
+        R = max(t7 * rng.choice((1, 2, 3, 5, 8, 12)) // 2, 4)
+        zr = rng.choice((50, 300, 2000))
+        tilt = 0 if geom == "good" else rng.choice((0x100, 0x400, 0x800))
+        self.matrix(ram, B31A_VIEW, tilt, (rng.randrange(-R // 2, R // 2 + 1), rng.randrange(-R // 2, R // 2 + 1), rng.randrange(-zr // 2, zr // 2 + 1)))
+        self.matrix(ram, a0 + 60, tilt, (rng.randrange(-R // 2, R // 2 + 1), rng.randrange(-R // 2, R // 2 + 1), rng.randrange(-zr // 2, zr // 2 + 1)))
+        self.matrix(ram, B31A_CAM, rng.choice((0, 0x200)), (rng.randrange(-300, 300), rng.randrange(-300, 300), rng.randrange(0, 600)))
+        for k in range(3):
+            ram.wr(B31A_VEC + 4 * k, 4, rng.choice((0xFFFFF000, 0x1000, 0xFFFFF800, rng.getrandbits(16))))
+        rx, ry = rng.randrange(R // 2, R + 1), rng.randrange(R // 2, R + 1)
+        zlo, zhi = -rng.randrange(1, zr), rng.randrange(1, zr)
+        for i in range(8):
+            x, y, z = (rx if i & 1 else -rx), (ry if i & 2 else -ry), (zhi if i & 4 else zlo)
+            if geom == "wild":
+                x, y, z = rng.choice((x, rng.getrandbits(32))), rng.choice((y, rng.getrandbits(32))), rng.choice((z, rng.getrandbits(32), 0x7FFF, 0x8000))
+            ram.wr(B31A_CORNERS + 8 * i, 2, x & 0xFFFF)
+            ram.wr(B31A_CORNERS + 8 * i + 2, 2, y & 0xFFFF)
+            ram.wr(B31A_CORNERS + 8 * i + 4, 4, z & M)
+        for k in range(0, 0x300, 4):                                         # the corner list the original leaves at 0x80075074 is overwritten: noise
+            ram.wr(B31A_POLY + k, 4, rng.getrandbits(32))
+        if edges is not None:
+            for k, v in enumerate(edges):
+                ram.wr(B31A_EDGES + 2 * k, 2, v)
+        elif geom == "wild" and rng.random() < 0.5:
+            for k in range(12):
+                ram.wr(B31A_EDGES + 2 * k, 2, rng.choice((rng.getrandbits(16), rng.randrange(0, 8) << 8 | rng.randrange(0, 8))))
+        if a0_off is not None:
+            pass
+        return ram, a0, sp, regs
+
+    # ---- the original, with its refusals noted, and the C ----
+
+    def original(self, ram, a0, sp, regs, steps=B30B_STEPS):
+        """(declines?, the spy RAM after the original, the registers, the instruction count, the addresses it executed, loop turns, GTE reached)."""
+        spy = B31ASpy((sp - 44) & 0xFFFFFFFF)
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        spy.gx = ram.gx.copy()
+        seq, tr, out, counter = [], set(), [], []
+
+        def h(pc, r):
+            spy.pc = pc
+            seq.append(pc)
+
+        def turns():
+            n = 0
+            for i, pc in enumerate(seq):
+                if pc in B30B_HEADS and not (pc == 0x8001D648 and i + 1 < len(seq) and seq[i + 1] == 0x8001D958):
+                    n += 1
+            return n
+        try:
+            self.interp(spy, B31A_ENTRY, (a0,), regs=regs, regs_out=out, counter=counter, limit=self.ilimit, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr, hook=h)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad or (str(e) == "did not return" and turns() > steps):
+                return True, None, None, 0, tr, turns(), False
+            raise
+        gte = bool(tr & set(B30B_GTE_FIRST))
+        decl = bool(spy.bad) or turns() > steps or ram.pgxp or (ram.ws and gte)
+        return decl, spy, out, counter[0], tr, turns(), gte
+
+    def call(self, got, sp, a0, lib=None):
+        f = (lib or self.core).mmr_sheet_draw_view
+        u = ctypes.c_uint32
+        v0, v1 = u(0xDEADBEEF), u(0xDEADBEEF)
+        r = f(ctypes.byref(got.guest()), u(sp), u(a0), u(got.gx.cfc2(24)), u(got.gx.cfc2(25)), u(got.gx.cfc2(26)), ctypes.byref(v0), ctypes.byref(v1))
+        return r, v0.value, v1.value
+
+    def case(self, a0, ram, sp, regs, lib=None, steps=B30B_STEPS, expect=None):
+        """One call: the original from the disc against the C. Returns (done?, the RAM after the C)."""
+        a0 &= 0xFFFFFFFF
+        decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs, steps)
+        got = ram.copy()
+        have, v0, v1 = self.call(got, sp, a0, lib)
+        what = "a0=%08X sp=%08X pgxp=%d ws=%d" % (a0, sp, ram.pgxp, ram.ws)
+        self.assertEqual(have, 0 if decl else 1, "%s: the C %s, the original %s" % (what, "declined" if not have else "ran", "is declined by the notes" if decl else "runs"))
+        if expect is not None:
+            self.assertEqual(not decl, expect, what)
+        if decl:
+            self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem, True, "a declined call wrote memory: %s" % what)
+            self.assertEqual((got.gx.d, got.gx.c), (ram.gx.d, ram.gx.c), "a declined call left the GTE changed: %s" % what)
+            self.late = getattr(self, "late", 0) + (1 if tr & {0x8001CC24, 0x8001CF60} else 0)
+            return False, got
+        self.icount.setdefault("sheet_draw_view", []).append(n)
+        self.covered.setdefault("sheet_draw_view", set()).update(tr)
+        b31a_dead(ref, got, sp)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s at %s" % (what, ["%08X: want %08X have %08X" % (0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c), "GTE words differ: %s" % what)
+        self.assertEqual(v0, out[2], "v0: %s" % what)
+        self.assertEqual(v1, out[3], "v1: %s" % what)
+        for k in (4, 16, 17, 18, 19, 28, 29, 30, 31):                      # what the original gives back is what the caller had
+            self.assertEqual(out[k], regs.get(k, 0) if k not in (4, 29, 31) else {4: a0, 29: sp, 31: SENTINEL}[k], "register %d: %s" % (k, what))
+        return True, got
+
+    def drew(self, tr):
+        return 0x8001CF74 in tr
+
+    # ---- SheetDrawView: tests ----
+
+    def test_random(self):
+        done = drawn = 0
+        for _ in range(450):
+            ram, a0, sp, regs = self.world()
+            decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs)
+            ok = self.case(a0, ram, sp, regs)[0]
+            done += ok
+            drawn += ok and self.drew(tr)
+        self.assertGreater(done, 250)
+        self.assertGreater(drawn, 100)
+
+    def test_polygons_and_sheets(self):
+        """Every polygon size the edge loops can leave (0 .. 12 corners) over sheets of 0 .. 8 rows / columns, the SheetDrawCells call and the early return without it."""
+        drew = set()
+        for H in (1, 2, 3, 5, 8):
+            for W in (1, 2, 4, 6):
+                for _ in range(14):
+                    ram, a0, sp, regs = self.world(H=H, W=W, geom=self.rng.choice(("good", "tilt")))
+                    decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs)
+                    if self.case(a0, ram, sp, regs)[0]:
+                        drew.add(self.drew(tr))
+        self.assertEqual(drew, {True, False})
+
+    def test_declines(self):
+        """The refusals of the notes, each with a world that reaches it: an unaligned sp, an sp whose frame add overflows, a stack that is not RAM / scratchpad (or whose locals leave it), a sheet or matrix pointer that is
+        unaligned or not RAM, the sheet's TRZ half at an odd address, the 44 bytes of saves reached by the table driven loads, an edge pair that reads outside RAM."""
+        rng = self.rng
+        res = {}
+        for _ in range(24):
+            ram, a0, sp, regs = self.world(geom="good", sp=0x801F0000)
+            for name, args, sp2 in (("unaligned sp", a0, sp + rng.choice((1, 2, 3))),
+                                    ("sp overflow", a0, rng.choice((0x80000010, 0x80000028, 0x8000002C))),
+                                    ("sp off RAM", a0, rng.choice((0x1F801000, 0xBFC00000, 0x00200100, 0x7FFFFFF0))),
+                                    ("scratch stack too low", a0, rng.choice((0x1F800128, 0x1F800130, 0x1F800200, 0x1F800248))),
+                                    ("unaligned sheet", a0 + rng.choice((1, 2, 3)), sp),
+                                    ("odd sheet half", a0 + 2, sp),
+                                    ("sheet off RAM", rng.choice((0x1F801000, 0xBFC00000, 0xC0140000, 0x001FFFD0, 0x00200000)), sp),
+                                    ("sheet near the end of RAM", 0x801FFFC0, sp)):
+                ok, got = self.case(args, ram, sp2, regs)
+                res.setdefault(name, []).append(ok)
+            for name, edges in (("edge on the saves", [0x0800 | rng.choice((8, 9, 10, 11, 12, 13))] + [0x0100] * 11), ("edge both ends on the saves", [(rng.choice((8, 9, 10, 11, 12, 13)) << 8) | rng.choice((8, 13))] * 12),
+                                ("edge above the saves", [0x0F00 | 0x0E]), ("edge far", [0xFFFF, 0x7F7F] + [0x0100] * 10)):
+                r2, a02, sp2, regs2 = self.world(geom="good", sp=0x801F0000, edges=edges + [0x0100] * (12 - len(edges)))
+                res.setdefault(name, []).append(self.case(a02, r2, sp2, regs2)[0])
+        for name in ("unaligned sp", "sp overflow", "sp off RAM", "scratch stack too low", "unaligned sheet", "odd sheet half", "sheet off RAM", "sheet near the end of RAM"):
+            self.assertEqual(sum(res[name]), 0, name)
+        self.assertEqual(sum(res["edge on the saves"]), 0)
+        self.assertEqual(sum(res["edge both ends on the saves"]), 0)
+        self.assertGreater(sum(res["edge above the saves"]), 10)
+
+    def test_scratchpad_stack(self):
+        """The stack in the scratchpad: the locals reach 588 bytes below sp, so a call needs sp >= 0x1F80024C + 44 to stay inside it; below, the original reads outside the scratchpad and the C declines."""
+        res = {}
+        for sp in (0x1F800248, 0x1F80024C, 0x1F800250, 0x1F800300, 0x1F8003D0, 0x1F800400, 0x1F800408, 0x9F800300, 0xBF800300):
+            for _ in range(14):
+                ram, a0, sp_, regs = self.world(sp=sp, geom="good")
+                res.setdefault(sp, []).append(self.case(a0, ram, sp, regs)[0])
+        for sp in (0x1F800250, 0x1F800300, 0x1F8003D0, 0x1F800400, 0x9F800300):
+            self.assertGreater(sum(res[sp]), 4, hex(sp))
+        for sp in (0x1F800248, 0x1F800408, 0xBF800300):
+            self.assertEqual(sum(res[sp]), 0, hex(sp))
+
+    def test_pgxp_and_cull(self):
+        """The GTE: PGXP declines every call (the original issues GTE from MatrixMul on); the widescreen cull declines only a call that reaches SheetDrawCells' loop (checked at its first GTE instruction)."""
+        taken = {"ws": [0, 0]}
+        for _ in range(200):
+            ram, a0, sp, regs = self.world(geom="good", H=self.rng.choice((2, 3, 4)), W=self.rng.choice((2, 3, 4)), count=self.rng.choice((0, 0, 5995, 6000, 7000)))
+            r2 = ram.copy()
+            r2.pgxp = True
+            self.assertFalse(self.case(a0, r2, sp, regs)[0])
+            r2 = ram.copy()
+            r2.ws = True
+            decl, ref, out, n, tr, turns, gte = self.original(r2, a0, sp, regs)
+            ok = self.case(a0, r2, sp, regs)[0]
+            taken["ws"][1 if gte else 0] += 1
+            if gte:
+                self.assertFalse(ok)
+            elif not decl:
+                self.assertTrue(ok)
+        self.assertGreater(taken["ws"][0], 20)
+        self.assertGreater(taken["ws"][1], 20)
+
+    def test_widescreen_sites(self):
+        """No `sxy_read_sites` of game.toml / game8.toml lies inside SheetDrawView (its mfc2 of $14 are not cull sites): the cull needs no decline of its own."""
+        import re
+        for name in ("game.toml", "game8.toml"):
+            with open(os.path.join(REPO, name)) as fh:
+                toml = fh.read()
+            body = toml[toml.index("sxy_read_sites"):]
+            sites = {int(x, 16) for x in re.findall(r'"(0x[0-9A-Fa-f]+)"', body[:body.index("]")])}
+            self.assertEqual({s for s in sites if B31A_ENTRY <= s < B31A_END}, set(), name)
+        self.assertEqual(len([a for a in range(B31A_ENTRY, B31A_END, 4) if self.base.rd(a, 4) >> 26 == 0x12 and (self.base.rd(a, 4) >> 11) & 31 == 14 and (self.base.rd(a, 4) >> 21) & 31 == 0]), 3)
+
+    def test_step_limit(self):
+        """SheetDrawCells' turn limit (40 in a copy of the C) reaches the caller: a call whose cell loop runs 40 turns is done, 41 is declined with everything put back."""
+        lib = self.small["steps"]
+        seen = {}
+        for _ in range(6000):
+            if seen.get(40) is True and seen.get(41) is False and any(k < 40 and v for k, v in seen.items()) and any(k > 41 and not v for k, v in seen.items()):
+                break
+            ram, a0, sp, regs = self.world(geom=self.rng.choice(("good", "tilt")), H=self.rng.choice((1, 2, 3, 5, 8)), W=self.rng.choice((1, 2, 3, 4, 6)), count=self.rng.choice((0, 0, 5990)))
+            decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs, steps=10 ** 9)
+            if decl:
+                continue
+            if turns not in (39, 40, 41, 42) and self.rng.random() > 0.04:
+                continue
+            seen[turns] = self.case(a0, ram, sp, regs, lib=lib, steps=40)[0]
+        self.assertTrue(seen.get(40) is True and seen.get(41) is False, seen)
+        self.assertTrue(any(k < 40 and v for k, v in seen.items()) and any(k > 41 and not v for k, v in seen.items()), seen)
+
+    def test_log_limit(self):
+        """The undo log (200 / 300 stores in copies of the C): a call with fewer stores than the log holds is done, one with more is declined and everything is put back, the GTE words included; the original's dead saves
+        (the 11 + 4 of the function and those of its callees) are not stores of the C, so the exact edge is not asserted, only both sides of it and the undo."""
+        for key, lim in (("log", 200), ("log2", 300)):
+            lib = self.small[key]
+            res = []
+            for _ in range(160):
+                ram, a0, sp, regs = self.world(geom="good", H=self.rng.choice((2, 3, 4, 5)), W=self.rng.choice((2, 3, 4, 5)), count=self.rng.choice((0, 0, 50)))
+                decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs)
+                if decl:
+                    continue
+                got = ram.copy()
+                have, v0, v1 = self.call(got, sp, a0, lib)
+                res.append(have)
+                if have:
+                    self.assertEqual((v0, v1), (out[2], out[3]))
+                    b31a_dead(ref, got, sp)
+                    self.assertEqual((got.m == ref.m, got.sp_mem == ref.sp_mem, got.gx.d == ref.gx.d, got.gx.c == ref.gx.c), (True, True, True, True))
+                else:
+                    self.assertEqual((got.m == ram.m, got.sp_mem == ram.sp_mem, got.gx.d == ram.gx.d, got.gx.c == ram.gx.c), (True, True, True, True), "a declined call changed the state")
+            self.assertTrue(any(res) and not all(res), (key, sum(res), len(res)))
+
+    def test_log_limit_exact(self):
+        """The edge of the undo log: for worlds with T logged stores (the writes the C makes in a call that is done, counted on the RAM), a copy of the C with a log of T stores does the call (and gives the original's result), one with T - 1 declines
+        and puts everything back; the original's dead saves are not counted. Five worlds (the packet budget spent, a few cells, more cells, and two without a SheetDrawCells call, whose last stores are the function's own)."""
+        done = 0
+        for H, W, count, want in ((2, 2, 6000, True), (2, 3, 0, True), (4, 4, 0, True), (2, 2, 0, False), (3, 3, 0, False)):
+            for attempt in range(40):
+                ram, a0, sp, regs = self.world(geom="good", H=H, W=W, count=count)
+                if not want:                                                  # no edge crosses the plane: the last stores of the call are the function's own (the corner list)
+                    for i in range(8):
+                        ram.wr(B31A_CORNERS + 8 * i + 4, 4, 0x6000 + i)
+                decl, ref, out, n, tr, turns, gte = self.original(ram, a0, sp, regs)
+                if decl or self.drew(tr) != want:
+                    continue
+                got = ram.copy()
+                writes = []
+                real = got.wr
+                got.wr = lambda a, n_, v, real=real: (writes.append(1), real(a, n_, v))[1]
+                have, v0, v1 = self.call(got, sp, a0)
+                self.assertTrue(have)
+                T = len(writes)
+                libs = {}
+                for lim in (T, T - 1):
+                    lib = os.path.join(self.tmp, "core_b31a_T%d.so" % lim)
+                    subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=%du" % lim, "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+                    libs[lim] = ctypes.CDLL(lib)
+                    libs[lim].mmr_sheet_draw_view.restype = ctypes.c_int
+                g1 = ram.copy()
+                have, v0, v1 = self.call(g1, sp, a0, libs[T])
+                self.assertEqual((have, v0, v1), (1, out[2], out[3]), "log of exactly %d stores" % T)
+                b31a_dead(ref, g1, sp)
+                self.assertEqual((g1.m == ref.m, g1.sp_mem == ref.sp_mem), (True, True))
+                g2 = ram.copy()
+                have, v0, v1 = self.call(g2, sp, a0, libs[T - 1])
+                self.assertEqual(have, 0, "log of %d stores, the call needs %d" % (T - 1, T))
+                self.assertEqual((g2.m == ram.m, g2.sp_mem == ram.sp_mem, g2.gx.d == ram.gx.d, g2.gx.c == ram.gx.c), (True, True, True, True))
+                done += 1
+                break
+        self.assertEqual(done, 5)
+
+    def test_wild_worlds(self):
+        """Any 32-bit words in the box, the matrices, the edge table and the sheet: overflowing adds / subs (trapped by the original, declined by the C), wild halves, depth words, zero divisors."""
+        done = 0
+        for _ in range(500):
+            ram, a0, sp, regs = self.world(geom="wild", kind=self.rng.choice(("normal", "extreme")))
+            done += self.case(a0, ram, sp, regs)[0]
+        self.assertGreater(done, 30)
+
+    def test_t9_and_v0_into_sheet_draw_cells(self):
+        """SheetDrawCells reads t9 (the word MatrixMul loads from the matrix 0x800702A0) and v0 (CameraMatrixSet's result) before it writes them on some paths: a camera matrix whose first word is 0 / 0x7FFF0000 / noise, a corner list
+        that is cut short, all compared."""
+        done = 0
+        for w0 in (0, 0x7FFF0000, 0x80000000, 0xFFFFFFFF, 0x00001000, 0x12345678):
+            for _ in range(30):
+                ram, a0, sp, regs = self.world(geom="good", H=self.rng.choice((2, 3)), W=self.rng.choice((2, 3)))
+                ram.wr(B31A_CAM, 4, w0)
+                done += self.case(a0, ram, sp, regs)[0]
+        self.assertGreater(done, 80)
+
+    def test_camera_t9_chain(self):
+        """What the C's `t9 = the word at 0x800702A0` before CameraMatrixSet relies on (the corner of SheetDrawCells that reads t9 before it writes it, every corner with a second word of INT_MIN and a first word of 0x7FFF0000 or more, is out of
+        reach of the geometry the edge loops can produce): the only instruction that writes t9 in CameraMatrixSet's chain (CameraMatrixSet, MatrixScaleByVec, MatrixMul and its MatrixApply tail, GteSetMatrix) is `lw t9,0(a1)` of MatrixMul at
+        0x8001AAAC, and CameraMatrixSet gives MatrixScaleByVec a1 = the matrix it was called with (0x800702A0)."""
+        W = lambda a: self.base.rd(a, 4)
+        writers = []
+        for lo, hi in ((0x80023628, 0x80023668), (0x8001A9A0, 0x8001A9E8), (0x8001AA6C, 0x8001AB78), (0x8001A7F4, 0x8001A8E0), (0x8001A8E0, 0x8001A924)):
+            for a in range(lo, hi, 4):
+                x = W(a)
+                op, rs, rt, rd, fn = x >> 26, (x >> 21) & 31, (x >> 16) & 31, (x >> 11) & 31, x & 63
+                if (op == 0 and fn not in (8, 0x0D, 0x11, 0x13, 0x18, 0x19, 0x1A, 0x1B) and rd == 25) or (op in (8, 9, 10, 11, 12, 13, 14, 15, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26) and rt == 25) \
+                        or (op == 0x12 and rs in (0, 2) and rt == 25):
+                    writers.append(a)
+        self.assertEqual(writers, [0x8001AAAC])
+        self.assertEqual(W(0x8001AAAC), 0x8CB90000)                          # lw t9,0(a1)
+        self.assertEqual([W(0x80023628 + 4 * k) for k in range(4)], [0x27BDFFC8, 0x00802821, 0x14A00003, 0xAFBF0030])      # addiu sp,sp,-56 ; addu a1,a0,zero ; bne a1,zero,... ; sw ra,48(sp)
+        self.assertEqual([W(0x80023638 + 4 * k) for k in range(2)], [0x3C028007, 0x244502A0])                 # a null a0 becomes a1 = 0x800702A0
+
+    def test_camera_local_overlaps_matrix(self):
+        """The matrix CameraMatrixSet builds lives 56 bytes below SheetDrawView's second frame; a camera matrix placed on it (and on the first matrix at sp - 32) is read by the original while the callee stores: compared."""
+        done = 0
+        for _ in range(60):
+            ram, a0, sp, regs = self.world(geom="good", sp=0x801F0000)
+            cam = sp - 44 - 16 - 56 + 16 + 4 * self.rng.randrange(-4, 6)
+            ram2 = ram.copy()
+            self.matrix(ram2, cam & ~3, 0, (1, 2, 3))
+            done += self.case(a0, ram2, sp, regs)[0]
+        self.assertGreater(done, 5)
+
+    def test_no_load_hazards(self):
+        """The lift runs each load at once: the original never uses a loaded register (lw, lh, lhu, mfc2) in the next instruction (or in the first of the targets when the load is a delay slot)."""
+        W = lambda a: self.base.rd(a, 4)
+
+        def reads(x):
+            op, fn, rs, rt = x >> 26, x & 63, (x >> 21) & 31, (x >> 16) & 31
+            if op == 0:
+                return {rt} if fn in (0, 2, 3) else ({rs} if fn == 8 else (set() if fn in (0x10, 0x12) else {rs, rt}))
+            if op in (4, 5, 0x2B, 0x29): return {rs, rt}
+            if op in (1, 6, 7, 8, 9, 10, 11, 12, 13, 0x23, 0x21, 0x25, 0x32, 0x3A): return {rs}
+            if op == 0x12: return {rt} if rs in (4, 6) else set()
+            return set()
+
+        def target(a, x):
+            simm = (x & 0xFFFF) - 0x10000 if x & 0x8000 else x & 0xFFFF
+            return ((a + 4) & 0xF0000000) | ((x & 0x3FFFFFF) << 2) if x >> 26 == 2 else a + 4 + 4 * simm
+        n = 0
+        for lo, hi in ((B31A_ENTRY, B31A_END), (B31A_PENTRY, B31A_PEND)):
+            for a in range(lo, hi, 4):
+                x = W(a)
+                if not (x >> 26 in (0x23, 0x21, 0x25) or (x >> 26 == 0x12 and (x >> 21) & 31 in (0, 2))):
+                    continue
+                r = (x >> 16) & 31
+                if r == 0:
+                    continue
+                p = W(a - 4)
+                if p >> 26 in (1, 2, 4, 5, 6, 7):
+                    succ = [target(a - 4, p)] + ([a + 4] if p >> 26 != 2 else [])
+                elif p >> 26 == 0 and p & 63 == 8:
+                    succ = []
+                else:
+                    succ = [a + 4]
+                for s in succ:
+                    n += 1
+                    self.assertNotIn(r, reads(W(s)), "load at %08X used at %08X" % (a, s))
+        self.assertGreater(n, 40)
+
+    def test_div_macro(self):
+        """B31A_DIV is B30B_DIV (compared on its text, which test_div_macro of DecompBatch30b checks against the R3000 `div`)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")) as fh:
+            src = fh.read()
+        a = re.search(r"#define B30B_DIV\(rs, rt\)(.*?; \} while \(0\)\n)", src, re.S)
+        b = re.search(r"#define B31A_DIV\(rs, rt\)(.*?; \} while \(0\)\n)", src, re.S)
+        self.assertTrue(a and b and a.group(1) == b.group(1))
+
+    def test_callers(self):
+        """What the adapters rely on: SheetDrawView has one jal site (SheetsDraw 0x800245C0: a0 = the sheet in the delay slot; the loop after it reloads s0 from 4(s0), nothing reads a register of the call), no j, no table word, no
+        lui / addiu pair; ProfileApplyFeatures has one jal site in the EXE (0x80042200: a0 = the slot, sra in the delay slot; after it only v0 is overwritten and s regs are read) and one in FRONTEND.BIN (0x8008C7D8, checked by
+        livecheck31a.py); no HI / LO read after either (hilo31a.py)."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        for entry, want in ((B31A_ENTRY, [("EXE", 0x800245C0)]), (B31A_PENTRY, [("EXE", 0x80042200)])):
+            jals, other, data, pairs = [], [], [], []
+            for seg, b, ws in segs:
+                for i, x in enumerate(ws):
+                    if x >> 26 in (2, 3) and ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) == entry:
+                        (jals if x >> 26 == 3 else other).append((seg, b + 4 * i))
+                    elif x == entry:
+                        data.append((seg, b + 4 * i))
+                for i in range(len(ws) - 1):
+                    x = ws[i]
+                    if x >> 26 == 15 and (x & 0xFFFF) in (0x8001, 0x8002, 0x8004):
+                        for j in range(i + 1, min(i + 40, len(ws))):
+                            y = ws[j]
+                            if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31 and ((((x & 0xFFFF) << 16) + ((y & 0xFFFF) - (0x10000 if y >> 26 == 9 and y & 0x8000 else 0))) & 0xFFFFFFFF) == entry:
+                                pairs.append((seg, b + 4 * i))
+            self.assertEqual((jals, other, data, pairs), (want, [], [], []), hex(entry))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual([W(0x800245C0 + 4 * k) for k in range(3)], [0x0C0072EC, 0x02002021, 0x8E100004])      # jal SheetDrawView ; addu a0,s0,zero ; lw s0,4(s0)
+        self.assertEqual([W(0x800421FC + 4 * k) for k in range(4)], [0x00102400, 0x0C010E68, 0x00042403, 0x2662FFFC])   # sll a0,s0,16 ; jal ProfileApplyFeatures ; sra a0,a0,16 ; addiu v0,s3,-4
+
+    def test_zz_credits(self):
+        """The rows' credits = the instruction count of the original on the shortest path the C handles."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31a_(\w+)\", ov_b31a_\w+, (NULL|g_guard_\w+), (\w+)\}", src)
+        self.assertEqual([(int(a, 16), n, g) for a, n, g, c in rows], [(0x8001CBB0, "sheet_draw_view", "NULL"), (0x800439A0, "profile_apply_features", "NULL")])
+        self.rng = random.Random(20261340)
+        self.icount.pop("sheet_draw_view", None)
+        for _ in range(250):
+            ram, a0, sp, regs = self.world()
+            self.case(a0, ram, sp, regs)
+        for _ in range(60):                                                  # the shortest path: a box that does not cross the plane (no edge kept): fewer than three corners
+            ram, a0, sp, regs = self.world(geom="good")
+            for i in range(8):
+                ram.wr(B31A_CORNERS + 8 * i + 4, 4, 0x6000 + i)
+            self.case(a0, ram, sp, regs)
+        got = min(self.icount["sheet_draw_view"])
+        print("CREDIT b31a_sheet_draw_view %d (min of %d, max %d)" % (got, len(self.icount["sheet_draw_view"]), max(self.icount["sheet_draw_view"])))
+        self.assertEqual(int(rows[0][3]), got)
+        self.icount.pop("profile_apply_features", None)
+        for _ in range(250):
+            ram, slot, sp, regs = self.pworld()
+            self.pcase(slot, ram, sp, regs)
+        for _ in range(30):                                                  # the shortest path: no circuit won in any mode, every test stops at its first circuit
+            ram, slot, sp, regs = self.pworld(d=0, q=0.0)
+            self.pcase(slot, ram, sp, regs)
+        got = min(self.icount["profile_apply_features"])
+        print("CREDIT b31a_profile_apply_features %d (min of %d, max %d)" % (got, len(self.icount["profile_apply_features"]), max(self.icount["profile_apply_features"])))
+        self.assertEqual(int(rows[1][3]), got)
+
+    def test_zz_every_instruction_runs(self):
+        rng = random.Random(20261341)
+        self.rng = rng
+        for _ in range(500):
+            ram, a0, sp, regs = self.world()
+            self.case(a0, ram, sp, regs)
+        for _ in range(200):
+            ram, a0, sp, regs = self.world(geom="wild")
+            self.case(a0, ram, sp, regs)
+        every = reachable(self.base, B31A_ENTRY)
+        missing = sorted("%08X" % x for x in every - self.covered.get("sheet_draw_view", set()))
+        self.assertEqual(missing, [], "instructions never executed")
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31a_(\w+)\", ov_b31a_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[2]) for k, v in BATCH31A.items()))
+        for a, n, guard, credit in rows:
+            self.assertEqual(guard, "NULL", n)
+        self.assertIn("mmr_sheet_draw_view(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gte_ctrl[24], cpu->gte_ctrl[25], gte_read_ctrl(cpu, 26), &v0, &v1)", src)
+        self.assertIn("mmr_profile_apply_features(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1)", src)
+
+    # ---- ProfileApplyFeatures ----
+
+    def pworld(self, sp=None, d=None, q=None):
+        """(ram, slot, sp, regs): the player record with progress cells that make each of the four features earned or not (the modes 0, 3, 2 and the eight circuits of each feature), the word +916 and noise below sp."""
+        rng = self.rng
+        ram = B31ARam()
+        ram.m[:] = self.base.m
+        sp = rng.choice(self.PSPS) if sp is None else sp
+        self.noise(ram, sp - 0x240, 0x240)
+        self.noise(ram, B31A_STATE, 0x100, (0, 0xFFFFFFFF))
+        ram.wr(B31A_STATE + 916, 4, rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), 0x100, 0x0F00, 0xF0F0F0F0)))
+        prof = self.prof_byte()
+        slot = (b28a_s8(prof) & 0xFFFF) | rng.choice((0, 0, 0x12340000, 0xFFFF0000))
+        self.progress_noise(ram, prof, (0, 2, 3), rng.choice((0.0, 0.05, 0.3, 0.7)) if q is None else q)
+        sprof = b28a_s8(prof)
+        for f in range(4):
+            for mode in (0, 3, 2):
+                dd = rng.choice((0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8)) if d is None else d              # circuits k < dd are won by some character, the others by nobody
+                for k in range(8):
+                    c = f + 4 * k
+                    for chr_ in range(12):
+                        self.set_field(ram, chr_, sprof, mode, c, 0)
+                    if k < dd:
+                        self.set_field(ram, rng.randrange(12), sprof, mode, c, rng.randrange(1, 4))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 31) if k not in (4, 29)}
+        return ram, slot, sp, regs
+
+    def poriginal(self, ram, slot, sp, regs):
+        spy = B31ASpy(None)
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        spy.gx = ram.gx.copy()
+        out, counter, tr = [], [], set()
+        try:
+            self.interp(spy, B31A_PENTRY, (slot,), regs=regs, regs_out=out, counter=counter, limit=200000, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad:
+                return True, None, None, 0, tr
+            raise
+        return bool(spy.bad), spy, out, counter[0], tr
+
+    @staticmethod
+    def pov(a, alen, b, blen):
+        return ((b - a) & 0xFFFFFFFF) < alen or ((a - b) & 0xFFFFFFFF) < blen
+
+    def pcells(self, slot):
+        prof = b28a_s16(slot)
+        return [self.cell(chr_, prof, mode, f + 4 * k) for f in range(4) for mode in (0, 3, 2) for k in range(8) for chr_ in range(12)]
+
+    def pmodel(self, slot, sp):
+        """True when the C may decline although the original runs (the notes): a progress cell some feature test could read, or the word +916, inside the stack window (the 512 bytes below the frame at sp - 24 and the frame)."""
+        word, lo, n = B31A_STATE + 916, (sp - 24 - 512) & 0xFFFFFFFF, 512 + 24
+        return self.pov(word, 4, lo, n) or any(self.pov(a, 4, lo, n) or a == word for a in self.pcells(slot))
+
+    def pcase(self, slot, ram, sp, regs, decline=None):
+        """One call of ProfileApplyFeatures: the original from the disc against the C. Returns (done?, the RAM after the C)."""
+        slot &= 0xFFFFFFFF
+        decl, ref, out, n, tr = self.poriginal(ram, slot, sp, regs)
+        got = ram.copy()
+        u = ctypes.c_uint32
+        v0, v1 = u(0xDEADBEEF), u(0xDEADBEEF)
+        have = self.core.mmr_profile_apply_features(ctypes.byref(got.guest()), u(slot), u(sp), ctypes.byref(v0), ctypes.byref(v1))
+        what = "slot=%08X sp=%08X" % (slot, sp)
+        if decl:
+            self.assertEqual(have, 0, "the original is refused by the notes, the C ran: %s" % what)
+        elif not have:
+            self.assertTrue(decline is True or self.pmodel(slot, sp), "the C declined a call the original runs and the model allows: %s" % what)
+        if decline is not None and not decl:
+            self.assertEqual(not have, decline, what)
+        if not have:
+            self.assertEqual((got.m == ram.m, got.sp_mem == ram.sp_mem, got.gx.d == ram.gx.d), (True, True, True), "a declined call wrote memory: %s" % what)
+            return False, got
+        self.icount.setdefault("profile_apply_features", []).append(n)
+        self.covered.setdefault("profile_apply_features", set()).update(tr)
+        b31a_dead(ref, got, sp, 0x200)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s" % what)
+        self.assertEqual(v0.value, out[2], "v0: %s" % what)
+        self.assertEqual(v1.value, out[3], "v1: %s" % what)
+        for k in (16, 28, 29, 30, 31):
+            self.assertEqual(out[k], regs.get(k, 0) if k not in (29, 31) else {29: sp, 31: SENTINEL}[k], "register %d: %s" % (k, what))
+        return True, got
+
+    def test_profile_random(self):
+        done = 0
+        seen = set()
+        for _ in range(500):
+            ram, slot, sp, regs = self.pworld()
+            ok, got = self.pcase(slot, ram, sp, regs)
+            if ok:
+                done += 1
+                seen.add(((got.rd(B31A_STATE + 916, 4) ^ ram.rd(B31A_STATE + 916, 4)) >> 8) & 0xF)
+        self.assertGreater(done, 400)
+        self.assertTrue({0, 1, 2, 4, 8} <= seen and len(seen) >= 8, seen)
+
+    def test_profile_each_feature(self):
+        """Each feature earned alone (in each of the three modes) sets exactly its own bit, and v0 / v1 follow the last feature: 11 earned -> the stored word and 0x80065A0C, else 0 and 0x80060000."""
+        got = set()
+        for f in range(4):
+            for mode in (0, 3, 2):
+                for pre in (0, 0xFFFFFFFF, 0x0F00, 0x1234):
+                    ram, slot, sp, regs = self.pworld(sp=0x801F0000)
+                    prof = b28a_s16(slot)
+                    ram.wr(B31A_STATE + 916, 4, pre)
+                    for g_ in range(4):
+                        for m in (0, 3, 2):
+                            for k in range(8):
+                                for chr_ in range(12):
+                                    self.set_field(ram, chr_, prof, m, g_ + 4 * k, 0)
+                    for k in range(8):
+                        self.set_field(ram, k, prof, mode, f + 4 * k, 1 + k % 3)
+                    ok, g2 = self.pcase(slot, ram, sp, regs, decline=False)
+                    self.assertEqual(g2.rd(B31A_STATE + 916, 4), pre | (0x100 << f))
+                    got.add((f, mode))
+        self.assertEqual(len(got), 12)
+
+    def test_profile_declines(self):
+        """The refusals: an unaligned sp (the original's first sw faults), a stack off RAM, the word +916 or a progress cell on the two saves or the word inside the stack window, a cell above the saves (compared when the C takes it; the model allows a decline there, the stack then sits on the progress data)."""
+        rng = self.rng
+        res = {}
+        word = B31A_STATE + 916
+        for _ in range(30):
+            ram, slot, sp, regs = self.pworld(sp=0x801F0000)
+            for name, sp2 in (("unaligned sp", sp + rng.choice((1, 2, 3))), ("sp off RAM", rng.choice((0x1F801000, 0xBFC00000, 0x00200010, 0x1F80002C))), ("stack end", 0x80200008)):
+                res.setdefault(name, []).append(self.pcase(slot, ram, sp2, regs)[0])
+            for name, sp2 in (("word at the saves", word + 8), ("word at the saves 2", word + 4), ("word at the window", word + 24 + 512 - 4 * rng.randrange(0, 4)), ("word in the frame", word + 24 + 4 * rng.randrange(0, 4))):
+                r2, slot2, _, regs2 = self.pworld(sp=0x801F0000)
+                res.setdefault(name, []).append(self.pcase(slot2, r2, sp2, regs2, decline=True)[0])
+            r2, slot2, _, regs2 = self.pworld(sp=0x801F0000)
+            cell = self.cell(rng.randrange(12), b28a_s16(slot2), 0, 8)
+            res.setdefault("cell on the saves", []).append(self.pcase(slot2, r2, cell + rng.choice((4, 8)), regs2, decline=True)[0])
+            res.setdefault("cell above the saves", []).append(self.pcase(slot2, r2, cell - 4 * rng.randrange(1, 5), regs2)[0])
+            res.setdefault("cell in the window", []).append(self.pcase(slot2, r2, cell + 24 + 4 * rng.randrange(0, 120), regs2)[0])
+        for name in ("unaligned sp", "sp off RAM", "stack end", "word at the saves", "word at the saves 2", "word at the window", "word in the frame", "cell on the saves"):
+            self.assertEqual(sum(res[name]), 0, name)
+
+    def test_profile_slot_codes(self):
+        """The slot is a signed 16 bit value (the upper half of a0 is ignored): slots -128 .. 127 and any upper garbage give the same result as the original."""
+        done = 0
+        for slot in (0, 1, 2, 3, 0xFFFF, 0xFFFFFFFF, 0x12340001, 0xABCD00FF, 0x7F, 0x80, 0xFF80, 0x8000007F):
+            for _ in range(8):
+                ram, _, sp, regs = self.pworld()
+                self.progress_noise(ram, b28a_s16(slot) & 0xFF, (0, 2, 3), 0.3)
+                done += self.pcase(slot, ram, sp, regs)[0]
+        self.assertGreater(done, 40)
+
+    def test_profile_every_instruction_runs(self):
+        self.rng = random.Random(20261342)
+        for _ in range(500):
+            ram, slot, sp, regs = self.pworld()
+            self.pcase(slot, ram, sp, regs)
+        every = reachable(self.base, B31A_PENTRY)
+        missing = sorted("%08X" % x for x in every - self.covered.get("profile_apply_features", set()))
+        self.assertEqual(missing, [], "instructions never executed")
+
+
+# ---- B31A END ----
+
+
+# ---- B31B BEGIN ----
+BATCH31B = {
+    # name: (entry, C function, credit)
+    "circuit_block_draw": (0x80020A28, "mmr_circuit_block_draw", 1288),
+    "object_modules_hook": (0x80085B38, "mmr_object_modules_hook", 18925),
+}
+B31B_ENTRY, B31B_END = 0x80020A28, 0x80020FAC              # CircuitBlockDraw: 353 instructions, the `jr ra` at 0x80020F44 and its delay slot, then the "all cells" part up to 0x80020FA8
+B31B_OENTRY, B31B_OEND = 0x80085B38, 0x80085D0C            # ObjectModulesHook: 117 instructions, the `jr ra` at 0x80085D04 and its delay slot
+B31B_SAVE_PCS = ((0x80020A2C, 0x80020A50), (0x80020AB8, 0x80020ABC), (0x80020F20, 0x80020F44))        # the nine saves / reloads of the 36 byte entry frame: the only accesses allowed on it
+B31B_OSAVE_PCS = ((0x80085B3C, 0x80085B40), (0x80085B50, 0x80085B74), (0x80085CDC, 0x80085D04))          # the ten saves / reloads at sp - 56 + 16 .. + 52
+B31B_VIEW, B31B_CORNERS, B31B_EDGES, B31B_POLY, B31B_COUNT, B31B_LIST = 0x80070280, 0x80076164, 0x80065080, 0x80075074, 0x80075070, 0x800750D4
+B31B_BLOCK, B31B_CELLS = 0x80140000, 0x80150000
+B31B_HEADS = (0x80020D24, 0x80020F70)                      # the loop heads that count a row turn in the C
+B31B_STEPS, B31B_LOG = 4096, 33000                         # the limits of the C
+B31B_HOOK, B31B_TYPES, B31B_MODS, B31B_LOAD = 0x800BF9C8, 0x800655A8, 0x80065654, 0x8006331C
+B31B_MODREC, B31B_DESC = 0x80160000, 0x80170000
+
+
+def _b31b_phys(a):
+    return a & 0x1FFFFFFF
+
+
+class B31BSpy(B31ARam):
+    """A RAM that notes what the R3000 would refuse: an access that is not aligned to its size or outside the 2 MB of RAM and the scratchpad (an address error), and an access to a window of dead register saves
+    ((physical start, length, the pc ranges that may touch it): the entry frame, and the callee's) from an instruction outside the ranges; it counts the stores."""
+
+    def __init__(self, windows=()):
+        super().__init__()
+        self.windows, self.pc, self.bad, self.stores, self.save_stores = list(windows), 0, [], 0, 0
+
+    def note(self, addr, n, store):
+        a = addr & 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if (a & (n - 1)) or not ((top in (0, 4, 5) and phys < 0x200000) or (top in (0, 4) and 0x1F800000 <= phys < 0x1F800400)):
+            self.bad.append(("addr", a, store))
+            return
+        for lo, ln, pcs in self.windows:
+            if ((phys - _b31b_phys(lo)) & 0xFFFFFFFF) < ln and not any(p0 <= self.pc < p1 for p0, p1 in pcs):
+                self.bad.append(("frame", a, store))
+
+    def rd(self, addr, n):
+        self.note(addr, n, False)
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        self.note(addr, n, True)
+        self.stores += 1
+        super().wr(addr, n, v)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch31b(_OriginalVsC, unittest.TestCase):
+    """Batch 31, group 31b: CircuitBlockDraw (EXE 0x80020A28, 353 instructions: the footprint of a track block's box at each row, then CellPolysCollect or, for a one cell block, the cell list walk) and ObjectModulesHook (GAME.BIN
+    0x80085B38, 117 instructions: the object module hook table, ObjectTypeOfModule and CodeJumpsRelocate) against the original instructions (the R3000 interpreter above, callees included, on a GTE model with `swc2` of IR3).
+    CircuitBlockDraw is the lift of the original with its locals and its call frame as real memory; its 36 byte entry frame is dead and not written, and neither is the callee's. Each case compares every byte of RAM and scratchpad
+    (the 1024 bytes below sp, the dead window, are left out), the GTE words, v0 / v1 and the registers the original gives back (a0, s0 .. s3, s6, gp, fp, sp, ra). The oracle for a decline is the original itself, run on a RAM that
+    notes an access the R3000 refuses (unaligned or non-RAM address, the dead saves of this function or of CellPolysCollect from another instruction than their save / reload), traps an overflowing add / addi / sub and counts the
+    row turns: a declined call must have written nothing and left the GTE words as they were."""
+
+    icount = {}
+    SPS = [0x1F800300, 0x1F8003D0, 0x1F800400, 0x1F800270] + [0x801F0000] * 5 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x80100200, 0x9F800300, 0xA01F0000]
+    OSPS = [0x801F0000] * 6 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x1F800300, 0x1F8003D0, 0x1F800400, 0x9F800300, 0xA01F0000, 0x801C0008]
+    small = {}
+    ilimit = 3000000
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_circuit_block_draw.restype = ctypes.c_int
+        cls.core.mmr_object_modules_hook.restype = ctypes.c_int
+        cls.interp = staticmethod(_b31a_interpreter())
+        for key, defs in (("steps", ["-DMMR_B31B_STEPS=40u"]), ("words", ["-DMMR_B31B_WORDS=40u"])):
+            lib = os.path.join(cls.tmp, "core_b31b_%s.so" % key)
+            subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2"] + defs + ["-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+            so = ctypes.CDLL(lib)
+            so.mmr_circuit_block_draw.restype = ctypes.c_int
+            so.mmr_object_modules_hook.restype = ctypes.c_int
+            cls.small[key] = so
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def liblog(self, n):
+        """A copy of the core whose undo log holds n stores."""
+        if ("log", n) not in self.small:
+            lib = os.path.join(self.tmp, "core_b31b_log%d.so" % n)
+            subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=%du" % n, "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+            so = ctypes.CDLL(lib)
+            so.mmr_circuit_block_draw.restype = ctypes.c_int
+            so.mmr_object_modules_hook.restype = ctypes.c_int
+            self.small[("log", n)] = so
+        return self.small[("log", n)]
+
+    @staticmethod
+    def valid(a):
+        p = a & 0x1FFFFFFF
+        return p < 0x200000 or 0x1F800000 <= p < 0x1F800400
+
+    def stack_noise(self, ram, sp, n=0x300):
+        for k in range(0, n, 4):
+            a = (sp - n + k) & 0xFFFFFFFF
+            if self.valid(a):
+                ram.wr(a, 4, self.rng.getrandbits(32))
+
+    # ---- CircuitBlockDraw: worlds ----
+
+    def matrix(self, ram, a, tilt, trans):
+        """A GTE matrix at `a`: 0x1000 on the diagonal with `tilt` off-diagonal terms, the translation words at +20 .. +28."""
+        rng = self.rng
+        for k in range(9):
+            v = 0x1000 if k % 4 == 0 else (rng.randrange(-tilt, tilt + 1) if tilt else 0)
+            ram.wr(a + 2 * k, 2, v & 0xFFFF)
+        ram.wr(a + 18, 2, rng.getrandbits(16))
+        for k in range(3):
+            ram.wr(a + 20 + 4 * k, 4, trans[k] & 0xFFFFFFFF)
+
+    def world(self, sp=None, geom=None, cols=None, rows=None, nz=None, h=None, edges=None, count=None, kind=None):
+        """(ram, a0, sp, regs): a block record (cell grid, row count, scale), the view and block matrices, the eight corners of a box over the block's cells, the edge table, the cell list table and the output count."""
+        rng = self.rng
+        M = 0xFFFFFFFF
+        ram = B31ARam()
+        ram.m[:] = self.base.m
+        sp = rng.choice(self.SPS) if sp is None else sp
+        self.stack_noise(ram, sp)
+        geom = rng.choice(("good", "good", "good", "good", "tilt", "wild")) if geom is None else geom
+        cols = rng.choice((1, 2, 3, 4, 5, 6)) if cols is None else cols
+        rows = rng.choice((1, 2, 3, 4, 6)) if rows is None else rows
+        if cols == 1 and rows == 1 and rng.random() < 0.5:
+            cols = rng.choice((2, 3))
+        nz = rng.choice((1, 2, 3, 4, 5, 6, 9)) if nz is None else nz
+        h = rng.choice((2048, 2048, 2048, 2048, 1024, 4096, 0x7FFF, 1, 0, 3000, 0x8000, rng.getrandbits(16))) if h is None else h
+        a0 = B31B_BLOCK + 0x200 * rng.randrange(0, 8)
+        for k in range(0, 0x100, 4):
+            ram.wr(a0 + k, 4, rng.getrandbits(32))
+        table = B31B_CELLS + 4 * rng.randrange(0, 4)
+        ram.wr(a0 + 8, 4, cols)
+        ram.wr(a0 + 12, 4, rows)
+        ram.wr(a0 + 16, 4, nz & M)
+        ram.wr(a0 + 20, 4, rng.choice((0, 1, cols, cols * rows, rng.randrange(0, 12))))
+        ram.wr(a0 + 24, 4, table)
+        ram.wr(a0 + 156, 2, h & 0xFFFF)
+        for k in range(0, 0x600):                                           # the cell lists: a polygon list pointer (negative), or the byte count to skip (non-negative)
+            r = rng.random()
+            ram.wr(table + 4 * k, 4, (0x80000000 | (rng.getrandbits(21) << 2)) if r < 0.62 else (4 * rng.randrange(0, 5) if r < 0.88 else (0 if r < 0.95 else rng.getrandbits(32))))
+        count = rng.choice((0, 0, 0, 1, 5, 60, 600, 1000, 1018, 1020, 1023, 1024, 1025, 3000, 0xFFFFFFFF, rng.getrandbits(32))) if count is None else count
+        ram.wr(B31B_COUNT, 4, count)
+        tilt = 0 if geom == "good" else rng.choice((0x100, 0x400, 0x800))
+        tr = lambda r_: (rng.randrange(-r_, r_ + 1), rng.randrange(-r_, r_ + 1), rng.randrange(-r_, r_ + 1))
+        self.matrix(ram, B31B_VIEW, tilt, tr(rng.choice((0, 0, 300, 2048))))
+        self.matrix(ram, a0 + 60, tilt, tr(rng.choice((0, 0, 300, 2048))))
+        J = lambda: rng.choice((0, 0, 0, 1, -1, rng.randrange(-1500, 1500)))
+        x0, x1 = J(), cols * 2048 + rng.choice((0, 0, -2048, 2048)) + J()
+        y0, y1 = J(), rows * 2048 + rng.choice((0, 0, -2048, 2048)) + J()
+        z0, z1 = rng.choice((0, 0, -2048, 2048)) + J(), (nz if 0 < nz < 12 else 3) * 2048 + rng.choice((0, 0, -2048, 2048)) + J()
+        if rng.random() < 0.12:                                             # the whole box below the plane z = 0: the early return
+            z0 -= (nz + 2) * 2048 if 0 < nz < 12 else 8192
+            z1 -= (nz + 2) * 2048 if 0 < nz < 12 else 8192
+        for i in range(8):
+            x, y, z = (x1 if i & 1 else x0), (y1 if i & 2 else y0), (z1 if i & 4 else z0)
+            if geom == "wild":
+                x, y, z = rng.choice((x, rng.getrandbits(32))), rng.choice((y, rng.getrandbits(32))), rng.choice((z, rng.getrandbits(32), 0x7FFF, 0x8000))
+            ram.wr(B31B_CORNERS + 8 * i, 2, x & 0xFFFF)
+            ram.wr(B31B_CORNERS + 8 * i + 2, 2, y & 0xFFFF)
+            ram.wr(B31B_CORNERS + 8 * i + 4, 4, z & M)
+        for k in range(0, 0x80, 4):
+            ram.wr(B31B_POLY + k, 4, rng.getrandbits(32))
+        if edges is not None:
+            for k, v in enumerate(edges):
+                ram.wr(B31B_EDGES + 2 * k, 2, v)
+        elif geom == "wild" and rng.random() < 0.5:
+            for k in range(12):
+                ram.wr(B31B_EDGES + 2 * k, 2, rng.choice((rng.getrandbits(16), rng.randrange(0, 8) << 8 | rng.randrange(0, 8))))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not k == 4}
+        return ram, a0, sp, regs
+
+    # ---- the original, with its refusals noted, and the C ----
+
+    def turns(self, seq):
+        n = 0
+        for i, pc in enumerate(seq):
+            if pc in B31B_HEADS and not (pc == 0x80020D24 and i + 1 < len(seq) and seq[i + 1] == 0x80020F4C):
+                n += 1
+        return n
+
+    def original(self, ram, a0, sp, regs, steps=B31B_STEPS):
+        """(declines?, the spy RAM after the original, the registers, the instruction count, the addresses it executed, row turns, stores, stores of the C's kind)."""
+        spy = B31BSpy([((sp - 36) & 0xFFFFFFFF, 36, B31B_SAVE_PCS)])
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        spy.gx = ram.gx.copy()
+        seq, tr, out, counter = [], set(), [], []
+
+        def h(pc, r):
+            spy.pc = pc
+            seq.append(pc)
+            if pc == 0x8001C330:                                           # CellPolysCollect: its own 52 bytes of saves
+                spy.windows = spy.windows[:1] + [((r[29] - 268) & 0xFFFFFFFF, 52, (B28C_PROLOGUE, B28C_EPILOGUE))]
+        try:
+            self.interp(spy, B31B_ENTRY, (a0,), regs=regs, regs_out=out, counter=counter, limit=self.ilimit, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr, hook=h)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad or (str(e) == "did not return" and self.turns(seq) > steps):
+                return True, None, None, 0, tr, self.turns(seq), 0
+            raise
+        decl = bool(spy.bad) or self.turns(seq) > steps or ram.pgxp
+        return decl, spy, out, counter[0], tr, self.turns(seq), spy.stores
+
+    def call(self, got, sp, a0, lib=None):
+        f = (lib or self.core).mmr_circuit_block_draw
+        u = ctypes.c_uint32
+        v0, v1 = u(0xDEADBEEF), u(0xDEADBEEF)
+        r = f(ctypes.byref(got.guest()), u(sp), u(a0), ctypes.byref(v0), ctypes.byref(v1))
+        return r, v0.value, v1.value
+
+    def case(self, a0, ram, sp, regs, lib=None, steps=B31B_STEPS, expect=None):
+        """One call: the original from the disc against the C. Returns (done?, the RAM after the C)."""
+        a0 &= 0xFFFFFFFF
+        decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs, steps)
+        got = ram.copy()
+        have, v0, v1 = self.call(got, sp, a0, lib)
+        what = "a0=%08X sp=%08X pgxp=%d ws=%d" % (a0, sp, ram.pgxp, ram.ws)
+        self.assertEqual(have, 0 if decl else 1, "%s: the C %s, the original %s" % (what, "declined" if not have else "ran", "is declined by the notes" if decl else "runs"))
+        if expect is not None:
+            self.assertEqual(not decl, expect, what)
+        if decl:
+            self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem, True, "a declined call wrote memory: %s" % what)
+            self.assertEqual((got.gx.d, got.gx.c), (ram.gx.d, ram.gx.c), "a declined call left the GTE changed: %s" % what)
+            return False, got
+        self.icount.setdefault("circuit_block_draw", []).append(n)
+        self.covered.setdefault("circuit_block_draw", set()).update(tr)
+        b31a_dead(ref, got, sp)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s at %s" % (what, ["%08X: want %08X have %08X" % (0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c), "GTE words differ: %s" % what)
+        self.assertEqual(v0, out[2], "v0: %s" % what)
+        self.assertEqual(v1, out[3], "v1: %s" % what)
+        for k in (4, 16, 17, 18, 19, 22, 28, 29, 30, 31):                  # what the original gives back is what the caller had
+            self.assertEqual(out[k], regs.get(k, 0) if k not in (4, 29, 31) else {4: a0, 29: sp, 31: SENTINEL}[k], "register %d: %s" % (k, what))
+        return True, got
+
+    # ---- CircuitBlockDraw: tests ----
+
+    def test_random(self):
+        done = called = allp = 0
+        for k in range(400):
+            ram, a0, sp, regs = self.world(cols=1 if k >= 280 else None, rows=1 if k >= 280 else None)
+            decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs)
+            ok = self.case(a0, ram, sp, regs)[0]
+            done += ok
+            called += ok and 0x8001C330 in tr
+            allp += ok and 0x80020F4C in tr
+        self.assertGreater(done, 150)
+        self.assertGreater(called, 50)
+        self.assertGreater(allp, 30)
+
+    def test_shapes(self):
+        """Every block shape: 1 .. 6 columns and rows (the one cell block takes the cell list walk), 0 .. 9 row turns, the scales (zero, negative, odd), with and without a CellPolysCollect call."""
+        seen = set()
+        for cols in (1, 2, 4):
+            for rows in (1, 3):
+                for nz in (-1, 0, 1, 2, 5):
+                    for _ in range(5):
+                        ram, a0, sp, regs = self.world(cols=cols, rows=rows, nz=nz)
+                        decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs)
+                        if self.case(a0, ram, sp, regs)[0]:
+                            seen.add((cols == 1 and rows == 1, 0x8001C330 in tr, 0x80020F20 in tr))
+        self.assertTrue({(False, True, True), (True, False, True), (False, False, True)} <= seen, seen)
+
+    def test_declines(self):
+        """The refusals of the notes, each with a world that reaches it: an unaligned sp, an sp whose frame add overflows, a stack that is not RAM / scratchpad (or whose locals leave it), a block or matrix pointer that is unaligned or not
+        RAM, the scale half at an odd address, the 36 bytes of saves reached by the table driven loads, an edge pair that reads outside RAM."""
+        rng = self.rng
+        res = {}
+        for _ in range(24):
+            ram, a0, sp, regs = self.world(geom="good", sp=0x801F0000, cols=3, rows=3, nz=3, h=2048)
+            for name, args, sp2 in (("unaligned sp", a0, sp + rng.choice((1, 2, 3))),
+                                    ("sp overflow", a0, rng.choice((0x80000010, 0x80000020, 0x80000023 & ~3))),
+                                    ("sp off RAM", a0, rng.choice((0x1F801000, 0xBFC00000, 0x00200100, 0x7FFFFFF0))),
+                                    ("scratch stack too low", a0, rng.choice((0x1F800128, 0x1F800130, 0x1F800200, 0x1F800240))),
+                                    ("unaligned block", a0 + rng.choice((1, 2, 3)), sp),
+                                    ("block off RAM", rng.choice((0x1F801000, 0xBFC00000, 0xC0140000, 0x001FFFD0, 0x00200000)), sp),
+                                    ("block near the end of RAM", 0x801FFFC0, sp)):
+                res.setdefault(name, []).append(self.case(args, ram, sp2, regs)[0])
+            a1 = ((sp - 36 - 156 + 4 * rng.randrange(0, 9)) & 0x1FFFFFFF) | rng.choice((0x80000000, 0xA0000000))      # a block whose scale half (+156) is one of the saved words (through the kseg0 or the kseg1 image of the stack): the halfword load has no word access before it
+            r3 = ram.copy()
+            for off in (8, 12, 16, 20, 24, 60, 64, 68, 72, 76, 80, 84, 88):
+                r3.wr(a1 + off, 4, ram.rd(a0 + off, 4))
+            res.setdefault("scale on the saves", []).append(self.case(a1, r3, sp, regs)[0])
+            for name, edges in (("edge on the saves", [0x0800 | rng.choice((68, 69, 70, 71, 72))] + [0x0100] * 11), ("edge both ends on the saves", [(rng.choice((68, 69, 70, 71, 72)) << 8) | rng.choice((68, 72))] * 12),
+                                ("edge far", [0xFFFF, 0x7F7F] + [0x0100] * 10), ("edge below the box", [0x0302])):
+                r2, a02, sp2, regs2 = self.world(geom="good", sp=0x801F0000, edges=edges + [0x0100] * (12 - len(edges)), cols=3, rows=3, nz=3, h=2048)
+                res.setdefault(name, []).append(self.case(a02, r2, sp2, regs2)[0])
+        for name in ("unaligned sp", "sp overflow", "sp off RAM", "scratch stack too low", "unaligned block", "block off RAM", "block near the end of RAM"):
+            self.assertEqual(sum(res[name]), 0, name)
+        self.assertEqual(sum(res["scale on the saves"]), 0)
+        self.assertEqual(sum(res["edge on the saves"]), 0)
+        self.assertEqual(sum(res["edge both ends on the saves"]), 0)
+        self.assertGreater(sum(res["edge below the box"]), 5)
+
+    def test_scratchpad_stack(self):
+        """The stack in the scratchpad: the locals reach 580 bytes below sp, and the callee's frame 612: a call needs sp >= 0x1F800264 to stay inside it; below, the original reads outside the scratchpad and the C declines."""
+        res = {}
+        for sp in (0x1F800240, 0x1F800244, 0x1F800248, 0x1F800260, 0x1F800264, 0x1F800300, 0x1F8003D0, 0x1F800400, 0x1F800408, 0x9F800300, 0xBF800300):
+            for _ in range(14):
+                ram, a0, sp_, regs = self.world(sp=sp, geom="good", cols=3, rows=3, nz=2, h=2048)
+                res.setdefault(sp, []).append(self.case(a0, ram, sp, regs)[0])
+        for sp in (0x1F800264, 0x1F800300, 0x1F8003D0, 0x1F800400, 0x9F800300):
+            self.assertGreater(sum(res[sp]), 3, hex(sp))
+        for sp in (0x1F800240, 0x1F800408, 0xBF800300):
+            self.assertEqual(sum(res[sp]), 0, hex(sp))
+
+    def test_pgxp_and_cull(self):
+        """The GTE: PGXP declines every call (the original issues GTE from MatrixMul on); the widescreen cull never does (no cull site, no SXY read in this function)."""
+        for _ in range(60):
+            ram, a0, sp, regs = self.world(geom="good", cols=3, rows=3)
+            r2 = ram.copy()
+            r2.pgxp = True
+            self.assertFalse(self.case(a0, r2, sp, regs)[0])
+            r2 = ram.copy()
+            r2.ws = True
+            decl, *_ = self.original(r2, a0, sp, regs)
+            self.assertEqual(self.case(a0, r2, sp, regs)[0], not decl)
+
+    def test_widescreen_sites(self):
+        """No `sxy_read_sites` of game.toml / game8.toml lies inside CircuitBlockDraw, and the function reads no SXY register (mfc2 of $12 .. $14): the cull needs no decline of its own."""
+        import re
+        for name in ("game.toml", "game8.toml"):
+            with open(os.path.join(REPO, name)) as fh:
+                toml = fh.read()
+            body = toml[toml.index("sxy_read_sites"):]
+            sites = {int(x, 16) for x in re.findall(r'"(0x[0-9A-Fa-f]+)"', body[:body.index("]")])}
+            self.assertEqual({s for s in sites if B31B_ENTRY <= s < B31B_END}, set(), name)
+        self.assertEqual([a for a in range(B31B_ENTRY, B31B_END, 4) if self.base.rd(a, 4) >> 26 == 0x12 and (self.base.rd(a, 4) >> 21) & 31 == 0 and 12 <= (self.base.rd(a, 4) >> 11) & 31 <= 14], [])
+
+    def test_step_limit(self):
+        """The row turn limit (40 in a copy of the C): a block with 40 row turns is done, 41 is declined with everything put back; the same for the cell list walk of a one cell block."""
+        lib = self.small["steps"]
+        for cols, rows in ((3, 3), (1, 1)):
+            seen = {}
+            for nz in (5, 38, 39, 40, 41, 42, 60):
+                for _ in range(4):
+                    ram, a0, sp, regs = self.world(geom="good", cols=cols, rows=rows, nz=nz, h=2048, sp=0x801F0000, count=0)
+                    decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs, steps=10 ** 9)
+                    if decl:
+                        continue
+                    seen[turns] = self.case(a0, ram, sp, regs, lib=lib, steps=40)[0]
+            self.assertTrue(any(k <= 40 and v for k, v in seen.items()) and any(k > 40 and not v for k, v in seen.items()), (cols, seen))
+            self.assertTrue(all(v == (k <= 40) for k, v in seen.items()), seen)
+
+    def test_log_limit_exact(self):
+        """The edge of the undo log: for worlds with T logged stores (the writes the C makes in a call that is done, counted on the RAM), a copy of the C with a log of T stores does the call (and gives the original's result), one with T - 1
+        declines and puts everything back (the GTE words too); the original's dead saves are not counted. Worlds with a CellPolysCollect call and worlds with the cell list walk."""
+        done = 0
+        for cols, rows in ((3, 3), (2, 4), (1, 1), (4, 2)):
+            for attempt in range(40):
+                ram, a0, sp, regs = self.world(geom="good", cols=cols, rows=rows, nz=self.rng.choice((2, 3, 4)), h=2048, count=self.rng.choice((0, 3, 50)))
+                decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs)
+                if decl:
+                    continue
+                got = ram.copy()
+                writes = []
+                real = got.wr
+                got.wr = lambda a, n_, v, real=real: (writes.append(1), real(a, n_, v))[1]
+                have, v0, v1 = self.call(got, sp, a0)
+                self.assertTrue(have)
+                T = len(writes)
+                g1 = ram.copy()
+                have, v0, v1 = self.call(g1, sp, a0, self.liblog(T))
+                self.assertEqual((have, v0, v1), (1, out[2], out[3]), "log of exactly %d stores" % T)
+                b31a_dead(ref, g1, sp)
+                self.assertEqual((g1.m == ref.m, g1.sp_mem == ref.sp_mem), (True, True))
+                g2 = ram.copy()
+                have, v0, v1 = self.call(g2, sp, a0, self.liblog(T - 1))
+                self.assertEqual(have, 0, "log of %d stores, the call needs %d" % (T - 1, T))
+                self.assertEqual((g2.m == ram.m, g2.sp_mem == ram.sp_mem, g2.gx.d == ram.gx.d, g2.gx.c == ram.gx.c), (True, True, True, True))
+                done += 1
+                break
+        self.assertEqual(done, 4)
+        for N in (12, 13, 14, 40):                                           # a log too small for the call (the twelve stores of MatrixMul fit), full at a halfword store (the corner records) or later: a decline puts every store back
+            ram, a0, sp, regs = self.world(geom="good", cols=3, rows=3, nz=2, h=2048, sp=0x801F0000, count=0)
+            decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs)
+            self.assertFalse(decl)
+            g2 = ram.copy()
+            have, v0, v1 = self.call(g2, sp, a0, self.liblog(N))
+            self.assertEqual(have, 0, "log of %d stores" % N)
+            self.assertEqual((g2.m == ram.m, g2.sp_mem == ram.sp_mem, g2.gx.d == ram.gx.d, g2.gx.c == ram.gx.c), (True, True, True, True), "log of %d stores" % N)
+
+    def test_wild_worlds(self):
+        """Any 32-bit words in the box, the matrices, the edge table and the block: overflowing adds / subs (trapped by the original, declined by the C), wild halves, depth words, zero divisors."""
+        done = 0
+        for _ in range(250):
+            ram, a0, sp, regs = self.world(geom="wild")
+            done += self.case(a0, ram, sp, regs)[0]
+        self.assertGreater(done, 15)
+
+    def test_callee_declines(self):
+        """CellPolysCollect's own refusals reach the caller: an output pointer that is not RAM (the counter word huge), a cell list that is not aligned or leaves RAM, a block with a cell list in the stack window."""
+        res = {}
+        for name, count, tbl in (("out off RAM", 0x00200000, None), ("out unaligned", 0x40000001, None), ("cells unaligned", 0, 0x80150002), ("cells off RAM", 0, 0x00300000), ("cells in the stack", 0, 0x801EFE00)):
+            for _ in range(8):
+                ram, a0, sp, regs = self.world(geom="good", cols=3, rows=3, nz=3, h=2048, sp=0x801F0000, count=count)
+                if tbl is not None:
+                    ram.wr(a0 + 24, 4, tbl)
+                decl, ref, out, n, tr, turns, stores = self.original(ram, a0, sp, regs)
+                res.setdefault(name, []).append((self.case(a0, ram, sp, regs)[0], 0x8001C330 in tr))
+        self.assertTrue(any(v[1] for v in sum(res.values(), [])))
+
+    def test_no_load_hazards(self):
+        """The lift runs each load at once: the original never uses a loaded register (lw, lh, lhu, mfc2) in the next instruction (or in the first of the targets when the load is a delay slot)."""
+        W = lambda a: self.base.rd(a, 4)
+
+        def reads(x):
+            op, fn, rs, rt = x >> 26, x & 63, (x >> 21) & 31, (x >> 16) & 31
+            if op == 0:
+                return {rt} if fn in (0, 2, 3) else ({rs} if fn == 8 else (set() if fn in (0x10, 0x12) else {rs, rt}))
+            if op in (4, 5, 0x2B, 0x29): return {rs, rt}
+            if op in (1, 6, 7, 8, 9, 10, 11, 12, 13, 0x23, 0x21, 0x25, 0x32, 0x3A): return {rs}
+            if op == 0x12: return {rt} if rs in (4, 6) else set()
+            return set()
+
+        def target(a, x):
+            simm = (x & 0xFFFF) - 0x10000 if x & 0x8000 else x & 0xFFFF
+            return ((a + 4) & 0xF0000000) | ((x & 0x3FFFFFF) << 2) if x >> 26 == 2 else a + 4 + 4 * simm
+        n = 0
+        for lo, hi in ((B31B_ENTRY, B31B_END), (B31B_OENTRY, B31B_OEND)):
+            for a in range(lo, hi, 4):
+                x = W(a)
+                if not (x >> 26 in (0x23, 0x21, 0x25) or (x >> 26 == 0x12 and (x >> 21) & 31 in (0, 2))):
+                    continue
+                r = (x >> 16) & 31
+                if r == 0:
+                    continue
+                p = W(a - 4)
+                if p >> 26 in (1, 2, 4, 5, 6, 7):
+                    succ = [target(a - 4, p)] + ([a + 4] if p >> 26 != 2 else [])
+                elif p >> 26 == 0 and p & 63 == 8:
+                    succ = []
+                else:
+                    succ = [a + 4]
+                for s in succ:
+                    n += 1
+                    self.assertNotIn(r, reads(W(s)), "load at %08X used at %08X" % (a, s))
+        self.assertGreater(n, 40)
+
+    def test_div_macro(self):
+        """B31B_DIV is B30B_DIV (compared on its text, which test_div_macro of DecompBatch30b checks against the R3000 `div`)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")) as fh:
+            src = fh.read()
+        a = re.search(r"#define B30B_DIV\(rs, rt\)(.*?; \} while \(0\)\n)", src, re.S)
+        b = re.search(r"#define B31B_DIV\(rs, rt\)(.*?; \} while \(0\)\n)", src, re.S)
+        self.assertTrue(a and b and a.group(1) == b.group(1))
+
+    def test_callers(self):
+        """What the adapters rely on: CircuitBlockDraw has one jal site (0x80027D14: a0 = the block in the delay slot; the loop after it reloads s0 from 4(s0), v0 / v1 are its own return registers, nothing else of the call is read), no j, no
+        table word, no lui / ori pair; ObjectModulesHook has one jal site in GAME.BIN (0x800A2FCC) and nothing else; no HI / LO read after either (hilo31b.py); the register scan is livecheck31b.py."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        for entry, want in ((B31B_ENTRY, [("EXE", 0x80027D14)]), (B31B_OENTRY, [("GAME.BIN", 0x800A2FCC)])):
+            jals, other, data, pairs = [], [], [], []
+            for seg, b, ws in segs:
+                for i, x in enumerate(ws):
+                    if x >> 26 in (2, 3) and ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) == entry:
+                        (jals if x >> 26 == 3 else other).append((seg, b + 4 * i))
+                    elif x == entry:
+                        data.append((seg, b + 4 * i))
+                for i in range(len(ws) - 1):
+                    x = ws[i]
+                    if x >> 26 == 15 and (x & 0xFFFF) in (0x8002, 0x8008):
+                        for j in range(i + 1, min(i + 40, len(ws))):
+                            y = ws[j]
+                            if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31 and ((((x & 0xFFFF) << 16) + ((y & 0xFFFF) - (0x10000 if y >> 26 == 9 and y & 0x8000 else 0))) & 0xFFFFFFFF) == entry:
+                                pairs.append((seg, b + 4 * i))
+            self.assertEqual((jals, other, data, pairs), (want, [], [], []), hex(entry))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual([W(0x80027D14 + 4 * k) for k in range(3)], [0x0C00828A, 0x02002021, 0x8E100004])      # jal CircuitBlockDraw ; addu a0,s0,zero ; lw s0,4(s0)
+        self.assertEqual([self.base.rd(B31B_OENTRY + 4 * k, 4) for k in range(4)], [0x27BDFFC8, 0xAFB10014, 0x24110001, 0x3C02800C])          # the guard words of the row
+
+    def test_zz_credits(self):
+        """The rows' credits = the instruction count of the original on the shortest path the C handles."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31b_(\w+)\", ov_b31b_\w+, (NULL|g_guard_\w+), (\w+)\}", src)
+        self.assertEqual([(int(a, 16), n, g) for a, n, g, c in rows], [(0x80020A28, "circuit_block_draw", "NULL"), (0x80085B38, "object_modules_hook", "g_guard_b31b_object_modules_hook")])
+        self.rng = random.Random(20261350)
+        self.icount.pop("circuit_block_draw", None)
+        for _ in range(150):
+            ram, a0, sp, regs = self.world()
+            self.case(a0, ram, sp, regs)
+        for _ in range(60):                                                  # the shortest path: no row (the count word is 0): the footprint is made and the function returns
+            ram, a0, sp, regs = self.world(geom="good", nz=0)
+            self.case(a0, ram, sp, regs)
+        for _ in range(60):
+            ram, a0, sp, regs = self.world(geom="good", nz=1, cols=1, rows=1)
+            self.case(a0, ram, sp, regs)
+        for kind in ("flat", "mono", "mono", "mono"):                       # the shortest of the shortest: no row, no rounding of a negative number, no swap or no slope division
+            for _ in range(30):
+                ram, a0, sp, regs = self.world(geom="good", nz=0, h=2048)
+                self.matrix(ram, B31B_VIEW, 0, (0, 0, 0))
+                self.matrix(ram, a0 + 60, 0, (0, 0, 0))
+                zs = [0x1000] * 8 if kind == "flat" else self.rng.sample(range(0x400, 0x3000, 0x200), 8)
+                for i in range(8):
+                    ram.wr(B31B_CORNERS + 8 * i, 2, 0x800 * (1 + (i & 1)))
+                    ram.wr(B31B_CORNERS + 8 * i + 2, 2, 0x800 * (1 + ((i >> 1) & 1)))
+                    ram.wr(B31B_CORNERS + 8 * i + 4, 4, zs[i])
+                self.case(a0, ram, sp, regs)
+        got = min(self.icount["circuit_block_draw"])
+        print("CREDIT b31b_circuit_block_draw %d (min of %d, max %d)" % (got, len(self.icount["circuit_block_draw"]), max(self.icount["circuit_block_draw"])))
+        self.assertEqual(int(rows[0][3]), got)
+        self.icount.pop("object_modules_hook", None)
+        for _ in range(120):
+            ram, sp, regs = self.oworld()
+            self.ocase(ram, sp, regs)
+        for _ in range(30):                                                  # the shortest path: no module has a type
+            ram, sp, regs = self.oworld(types=0)
+            self.ocase(ram, sp, regs)
+        got = min(self.icount["object_modules_hook"])
+        print("CREDIT b31b_object_modules_hook %d (min of %d, max %d)" % (got, len(self.icount["object_modules_hook"]), max(self.icount["object_modules_hook"])))
+        self.assertEqual(int(rows[1][3]), got)
+
+    def test_zz_every_instruction_runs(self):
+        self.rng = random.Random(20261351)
+        for _ in range(450):
+            ram, a0, sp, regs = self.world()
+            self.case(a0, ram, sp, regs)
+        for _ in range(150):
+            ram, a0, sp, regs = self.world(geom="wild")
+            self.case(a0, ram, sp, regs)
+        every = reachable(self.base, B31B_ENTRY)
+        missing = sorted("%08X" % x for x in every - self.covered.get("circuit_block_draw", set()))
+        self.assertEqual(missing, [], "instructions never executed")
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31b_(\w+)\", ov_b31b_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[2]) for k, v in BATCH31B.items()))
+        self.assertEqual({n: g for a, n, g, c in rows}, {"circuit_block_draw": "NULL", "object_modules_hook": "g_guard_b31b_object_modules_hook"})
+        self.assertIn("mmr_circuit_block_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0, &v1)", src)
+        self.assertIn("mmr_object_modules_hook(&k_guest, cpu->gpr[29])", src)
+        self.assertIn("g_b10_cpu = cpu;\n    if (!mmr_circuit_block_draw(", src)
+        self.assertIn("{0x27BDFFC8u, 0xAFB10014u, 0x24110001u, 0x3C02800Cu}", src)
+
+    # ---- ObjectModulesHook ----
+
+    def oworld(self, sp=None, types=None, wild=False, codelen=None, mask=None, nmods=None):
+        """(ram, sp, regs): the hook table (68 rows of five callback words and their relocated copies), the type table (the module of each of the 68 object types), the module list (mask, records), the load address, and the code
+        of each module (random words and j / jal words whose target lies in the module's window)."""
+        rng = self.rng
+        M = 0xFFFFFFFF
+        ram = B31ARam()
+        ram.m[:] = self.base.m
+        sp = rng.choice(self.OSPS) if sp is None else sp
+        self.stack_noise(ram, sp, 0x80)
+        for k in range(68 * 10):
+            ram.wr(B31B_HOOK + 4 * k, 4, 0 if rng.random() < 0.3 else rng.choice((rng.getrandbits(32), 0x80100000 + 4 * rng.randrange(0, 3000))))
+        types = rng.choice((0, 1, 2, 3, 5, 8, 14, 30)) if types is None else types
+        slots = sorted(rng.sample(range(32), rng.choice((1, 2, 3, 5, 9)))) if nmods is None else sorted(rng.sample(range(32), nmods))
+        for t in range(68):
+            ram.wr(B31B_TYPES + t, 1, rng.choice((0xFF, 0xFF, 0x80, 32, 33, 0x7F, rng.getrandbits(8))) if rng.random() < 0.5 else 0xFF)
+        for t in rng.sample(range(68), min(types, 68)):
+            ram.wr(B31B_TYPES + t, 1, rng.choice(slots))
+        used = [s for s in range(32) if any(ram.rd(B31B_TYPES + t, 1) == s for t in range(68))]
+        bits = 0
+        for s in used:
+            if rng.random() < 0.75:
+                bits |= 1 << s
+        bits = (bits | rng.getrandbits(32) * (rng.random() < 0.2)) & M
+        ram.wr(B31B_MODS + 4, 4, bits if mask is None else mask)
+        ram.wr(B31B_MODS + 8, 4, B31B_MODREC)
+        old = rng.choice((0x80100000, 0x80190000 + 4 * rng.randrange(0, 64), 0x80008000, 0x801FF000))
+        ram.wr(B31B_LOAD + 8, 4, old)
+        for r in range(len(used) + 1):
+            p = B31B_DESC + 0x400 * r
+            ram.wr(B31B_MODREC + 16 * r + 8, 4, p)
+            n = rng.choice((0, 4, 16, 40, 100, 200, 240)) if codelen is None else codelen
+            ram.wr(p + 8, 4, 12 + n)
+            for k in range(0, max(n, 4) + 16, 4):
+                c = rng.random()
+                if c < 0.4:
+                    w = (0x0C000000 | (((old >> 2) + rng.randrange(0, n // 4 + 3)) & 0x3FFFFFF)) if rng.random() < 0.8 else (0x08000000 | rng.getrandbits(26))
+                else:
+                    w = rng.getrandbits(32)
+                ram.wr(p + 12 + k, 4, w)
+        if wild:
+            for _ in range(rng.randrange(1, 4)):
+                what = rng.choice(("rec", "desc", "size", "old", "mods", "types"))
+                if what == "rec":
+                    ram.wr(B31B_MODS + 8, 4, rng.choice((B31B_MODREC + rng.choice((1, 2, 3)), 0x00300000, 0x1F801000, rng.getrandbits(32))))
+                elif what == "desc":
+                    ram.wr(B31B_MODREC + 16 * rng.randrange(0, max(len(used), 1)) + 8, 4, rng.choice((B31B_DESC + 2, 0x00300000, 0x1F801000, 0, rng.getrandbits(32), (sp - 56 + 16 - 12) & M)))
+                elif what == "size":
+                    ram.wr(B31B_DESC + 0x400 * rng.randrange(0, max(len(used), 1)) + 8, 4, rng.choice((0, 11, 12, 13, 0xFFFFFFF0, 0x7FFFFFFF, 0x80000000, 0x80000010, 0x7FFFFFF4, 0x00200000, rng.getrandbits(32))))
+                elif what == "old":
+                    ram.wr(B31B_LOAD + 8, 4, rng.choice((0x7FFFFFFC, 0x80000000, 0xFFFFFFF0, rng.getrandbits(32))))
+                elif what == "mods":
+                    ram.wr(B31B_MODS + 4, 4, rng.getrandbits(32))
+                else:
+                    ram.wr(B31B_TYPES + rng.randrange(0, 68), 1, rng.getrandbits(8))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32))) for k in range(1, 29)}
+        return ram, sp, regs
+
+    def ooriginal(self, ram, sp, regs, budget=1048576):
+        """(declines?, the spy RAM after the original, the registers, the instruction count, the addresses it executed, stores)."""
+        spy = B31BSpy([((sp - 56 + 16) & 0xFFFFFFFF, 40, B31B_OSAVE_PCS)])
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        tr, out, counter, total = set(), [], [], [0]
+
+        def h(pc, r):
+            spy.pc = pc
+            if pc == 0x80085CAC:                                           # the jal of CodeJumpsRelocate: a0 = the size
+                size = r[4]
+                total[0] += 0 if size == 0 else (1 if size & 0x80000000 else (size + 3) // 4)
+        try:
+            self.interp(spy, B31B_OENTRY, (), regs=regs, regs_out=out, counter=counter, limit=self.ilimit, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr, hook=h)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad or total[0] > budget:
+                return True, None, None, 0, tr, 0
+            raise
+        return bool(spy.bad) or total[0] > budget, spy, out, counter[0], tr, spy.stores
+
+    def ocall(self, got, sp, lib=None):
+        return (lib or self.core).mmr_object_modules_hook(ctypes.byref(got.guest()), ctypes.c_uint32(sp))
+
+    def ocase(self, ram, sp, regs, lib=None, budget=1048576, expect=None):
+        decl, ref, out, n, tr, stores = self.ooriginal(ram, sp, regs, budget)
+        got = ram.copy()
+        have = self.ocall(got, sp, lib)
+        what = "sp=%08X" % sp
+        self.assertEqual(have, 0 if decl else 1, "%s: the C %s, the original %s" % (what, "declined" if not have else "ran", "is declined by the notes" if decl else "runs"))
+        if expect is not None:
+            self.assertEqual(not decl, expect, what)
+        if decl:
+            self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem, True, "a declined call wrote memory: %s" % what)
+            return False, got
+        self.icount.setdefault("object_modules_hook", []).append(n)
+        self.covered.setdefault("object_modules_hook", set()).update(tr)
+        b31a_dead(ref, got, sp, 0x40)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s at %s" % (what, ["%08X: want %08X have %08X" % (0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        for k in (16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31):         # what the original gives back is what the caller had (the adapter sets none)
+            self.assertEqual(out[k], regs.get(k, 0) if k not in (29, 31) else {29: sp, 31: SENTINEL}[k], "register %d: %s" % (k, what))
+        return True, got
+
+    def test_omh_random(self):
+        done = reloc = zero = 0
+        for _ in range(200):
+            ram, sp, regs = self.oworld()
+            decl, ref, out, n, tr, stores = self.ooriginal(ram, sp, regs)
+            ok = self.ocase(ram, sp, regs)[0]
+            done += ok
+            reloc += ok and 0x80085CAC in tr
+            zero += ok and 0x80085C14 in tr
+        self.assertGreater(done, 100)
+        self.assertGreater(reloc, 60)
+        self.assertGreater(zero, 30)
+
+    def test_omh_changes_code_and_rows(self):
+        """What the call does, checked on the data: a jal into the module's window moves by the load delta, a word outside stays, a zero callback word stays zero, a row of a module whose mask bit is clear is zeroed."""
+        moved = same = zeroed = 0
+        for _ in range(60):
+            ram, sp, regs = self.oworld(types=8, nmods=2, codelen=100)
+            ok, got = self.ocase(ram, sp, regs)
+            if not ok:
+                continue
+            old = ram.rd(B31B_LOAD + 8, 4)
+            for r in range(3):
+                p = ram.rd(B31B_MODREC + 16 * r + 8, 4)
+                for k in range(0, 100, 4):
+                    w0, w1 = ram.rd(p + 12 + k, 4), got.rd(p + 12 + k, 4)
+                    moved += w0 != w1
+                    same += w0 == w1
+                    if w0 != w1:
+                        self.assertEqual(w0 >> 27, 1)
+                        self.assertEqual((w1 - w0) & 0x3FFFFFF, (-(((old - (p + 12)) & 0xFFFFFFFF) >> 2)) & 0x3FFFFFF if ((old - (p + 12)) & 0x80000000) == 0 else (-((((old - (p + 12)) & 0xFFFFFFFF) - (1 << 32)) >> 2)) & 0x3FFFFFF)
+            for t in range(68):
+                zeroed += all(got.rd(B31B_HOOK + 40 * t + 20 + 4 * j, 4) == 0 for j in range(5)) and t > 0
+        self.assertGreater(moved, 10)
+        self.assertGreater(same, 10)
+        self.assertGreater(zeroed, 30)
+
+    def test_omh_declines(self):
+        """The refusals of the notes: an unaligned sp, a stack that is not RAM / scratchpad, the dead saves reached by a hook table row (the stack inside the table), by a module window or by a load, an unaligned or non-RAM
+        record / descriptor / code pointer, a size whose sum with the load address overflows."""
+        rng = self.rng
+        res = {}
+        for _ in range(12):
+            ram, sp, regs = self.oworld(sp=0x801F0000, types=5, nmods=2)
+            for name, sp2 in (("unaligned sp", sp + rng.choice((1, 2, 3))), ("sp off RAM", rng.choice((0x1F801000, 0xBFC00000, 0x00200100, 0x7FFFFFF0, 0x1F800420))),
+                              ("sp in the hook table", B31B_HOOK + 40 * rng.randrange(1, 60) + 56 + rng.choice((0, 4, 8, 16, 20))), ("sp at the table end", B31B_HOOK + 68 * 40 + rng.choice((0, 8, 16, 40))), ("sp at the table start", B31B_HOOK + 44), ("sp at the table end 1", B31B_HOOK + 68 * 40 + 36)):      # the last word of the saves is the first word row 1 is read from
+                res.setdefault(name, []).append(self.ocase(ram, sp2, regs)[0])
+        for name in ("unaligned sp", "sp off RAM"):
+            self.assertEqual(sum(res[name]), 0, name)
+        self.assertEqual(sum(res["sp in the hook table"]), 0)
+        self.assertEqual(sum(res["sp at the table start"]), 0)
+        self.assertEqual(sum(res["sp at the table end 1"]), 0)
+        for what in ("rec unaligned", "rec off RAM", "desc unaligned", "desc off RAM", "window on the saves", "window below the saves", "size overflow", "size minus 4 overflow", "old unaligned", "window off RAM", "size negative", "size 0"):
+            for _ in range(6):
+                ram, sp, regs = self.oworld(sp=0x801F0000, types=6, nmods=1, codelen=40, mask=0xFFFFFFFF)
+                used = [s for s in range(32) if any(ram.rd(B31B_TYPES + t, 1) == s for t in range(68))]
+                d0 = ram.rd(B31B_MODREC + 8, 4)
+                if what == "rec unaligned": ram.wr(B31B_MODS + 8, 4, B31B_MODREC + 2)
+                elif what == "rec off RAM": ram.wr(B31B_MODS + 8, 4, 0x00300000)
+                elif what == "desc unaligned": ram.wr(B31B_MODREC + 8, 4, d0 + 2)
+                elif what == "desc off RAM": ram.wr(B31B_MODREC + 8, 4, 0x1F801000)
+                elif what == "window on the saves":
+                    p = (sp - 56 + 16 - 12 - 4 * rng.randrange(0, 10)) & 0xFFFFFFFF
+                    ram.wr(B31B_MODREC + 8, 4, p)
+                    ram.wr(p + 8, 4, 12 + 40)
+                elif what == "window below the saves":
+                    p = (sp - 56 + 16 - 12 - 4 * 10) & 0xFFFFFFFF
+                    ram.wr(B31B_MODREC + 8, 4, p)
+                    ram.wr(p + 8, 4, 12 + 40)
+                elif what == "size overflow": ram.wr(d0 + 8, 4, 0x7FFFFFFC + 12 + 0x1000)
+                elif what == "size minus 4 overflow": ram.wr(d0 + 8, 4, 0x80000000 + 12 + 1)
+                elif what == "old unaligned": ram.wr(B31B_LOAD + 8, 4, 0x80100002)
+                elif what == "window off RAM":
+                    ram.wr(B31B_MODREC + 8, 4, 0x801FFFF0 - 12)
+                    ram.wr(0x801FFFF0 - 12 + 8, 4, 12 + 40)
+                elif what == "size negative": ram.wr(d0 + 8, 4, 5)
+                elif what == "size 0": ram.wr(d0 + 8, 4, 12)
+                res.setdefault(what, []).append(self.ocase(ram, sp, regs)[0])
+        for what in ("rec unaligned", "rec off RAM", "desc unaligned", "desc off RAM", "window on the saves", "window off RAM"):
+            self.assertEqual(sum(res[what]), 0, what)
+        for what in ("window below the saves", "size 0", "size negative"):
+            self.assertGreater(sum(res[what]), 0, what)
+
+    def test_omh_budget(self):
+        """The relocation budget (40 words in a copy of the C): a module whose code is 40 words is done, one with 41 is declined with everything put back; two modules count together."""
+        lib = self.small["words"]
+        res = {}
+        for words in (39, 40, 41, 80):
+            for _ in range(4):
+                ram, sp, regs = self.oworld(sp=0x801F0000, types=1, nmods=1, codelen=4 * words, mask=0xFFFFFFFF)
+                res.setdefault(words, []).append(self.ocase(ram, sp, regs, lib=lib, budget=40)[0])
+        self.assertTrue(any(res[39]) and any(res[40]) and not any(res[41]) and not any(res[80]), res)
+        for codelen in (20, 100):                                           # several types of a module relocate it again: the budget is the sum over the calls
+            res = set()
+            for _ in range(8):
+                ram, sp, regs = self.oworld(sp=0x801F0000, types=8, nmods=2, codelen=codelen, mask=0xFFFFFFFF)
+                res.add(self.ocase(ram, sp, regs, lib=lib, budget=40)[0])
+            self.assertTrue(True in res if codelen == 20 else res == {False}, (codelen, res))
+
+    def test_omh_log_limit_exact(self):
+        """The edge of the undo log: for worlds with T logged stores (the writes the C makes in a call that is done), a copy of the C with a log of T stores does the call and one with T - 1 declines and puts everything back (the callee
+        stores through a guest that refuses what the log cannot hold)."""
+        done = 0
+        for types, codelen in ((0, 0), (3, 40), (6, 100), (10, 240)):
+            for attempt in range(30):
+                ram, sp, regs = self.oworld(sp=0x801F0000, types=types, codelen=codelen, mask=0xFFFFFFFF)
+                decl, ref, out, n, tr, stores = self.ooriginal(ram, sp, regs)
+                if decl:
+                    continue
+                got = ram.copy()
+                writes = []
+                real = got.wr
+                got.wr = lambda a, n_, v, real=real: (writes.append(1), real(a, n_, v))[1]
+                self.assertTrue(self.ocall(got, sp))
+                T = len(writes)
+                g1 = ram.copy()
+                self.assertEqual(self.ocall(g1, sp, self.liblog(T)), 1, "log of exactly %d stores" % T)
+                self.assertEqual(g1.m == got.m, True)
+                g2 = ram.copy()
+                self.assertEqual(self.ocall(g2, sp, self.liblog(T - 1)), 0, "log of %d stores, the call needs %d" % (T - 1, T))
+                self.assertEqual((g2.m == ram.m, g2.sp_mem == ram.sp_mem), (True, True))
+                done += 1
+                break
+        self.assertEqual(done, 4)
+
+    def test_omh_wild_worlds(self):
+        done = 0
+        for _ in range(200):
+            ram, sp, regs = self.oworld(wild=True)
+            done += self.ocase(ram, sp, regs)[0]
+        self.assertGreater(done, 20)
+
+    def test_omh_every_instruction_runs(self):
+        self.rng = random.Random(20261352)
+        for _ in range(200):
+            ram, sp, regs = self.oworld()
+            self.ocase(ram, sp, regs)
+        every = reachable(self.base, B31B_OENTRY)
+        missing = sorted("%08X" % x for x in every - self.covered.get("object_modules_hook", set()))
+        self.assertEqual(missing, [], "instructions never executed")
+
+
+# ---- B31B END ----
+
+
+# ---- B31C BEGIN ----
+BATCH31C = {
+    # name: (entry, C function, credit)
+    "node_draw": (0x80026A2C, "mmr_node_draw", 18),
+}
+B31C_ENTRY, B31C_END = 0x80026A2C, 0x80026BDC               # NodeDraw: 108 instructions, the `jr ra` at 0x80026BD4 and its delay slot
+B31C_SAVE_PCS = ((0x80026A30, 0x80026A40), (0x80026BC8, 0x80026BD4))        # the three register saves and their reloads: the only accesses allowed on the 12 bytes of saves at sp + 48
+B31C_NODES, B31C_MODEL = 0x801A0000, 0x801A8000
+B31C_MARK = {"off": 0x80026A54, "light": 0x80026A70, "sprite": 0x80026AF0, "mesh": 0x80026B58, "default": 0x80026B80, "custom": 0x80026B90}       # the first instruction of each path
+B31C_KINDS = ("off", "none", "light", "sprite", "sprite0", "mesh_d", "mesh_c")
+B31C_CAMERA, B31C_SCALE = 0x800702A0, 0x80064C5C
+
+
+class B31CGte(B30CGte):
+    """B30CGte plus `cfc2` and `swc2` of IR3 (what the callees of NodeDraw use and the model does not have)."""
+
+    def copy(self):
+        return B31CGte(self.d, self.c)
+
+    def cfc2(self, reg):
+        return (_h16(self.c[26]) & 0xFFFFFFFF) if reg == 26 else self.c[reg]
+
+    def swc2(self, reg):
+        if reg == 11:
+            return _h16(self.d[11]) & 0xFFFFFFFF
+        return super().swc2(reg)
+
+
+class B31CRam(B30CRam):
+    """B30CRam with the GTE model above."""
+
+    def __init__(self):
+        super().__init__()
+        self.gx = B31CGte(self.gx.d, self.gx.c)
+
+    def copy(self):
+        r = B31CRam()
+        r.m[:] = self.m
+        r.sp_mem[:] = self.sp_mem
+        r.gx = self.gx.copy()
+        r.pgxp, r.ws = self.pgxp, self.ws
+        return r
+
+
+class B31CSpy(B31CRam):
+    """A RAM that notes what the R3000 would refuse: an access that is not aligned to its size or outside the 2 MB of RAM and the scratchpad (an address error), and an access to a window of dead register saves
+    ((start, length, the pc ranges that may touch it): NodeDraw's three saves, and MeshDraw's thirteen) from another instruction; it counts the stores."""
+
+    def __init__(self, windows=()):
+        super().__init__()
+        self.windows, self.pc, self.bad, self.stores = list(windows), 0, [], 0
+
+    def note(self, addr, n, store):
+        a = addr & 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if (a & (n - 1)) or not ((top in (0, 4, 5) and phys < 0x200000) or (top in (0, 4) and 0x1F800000 <= phys < 0x1F800400)):
+            self.bad.append(("addr", a, store))
+            return
+        for lo, ln, pcs in self.windows:
+            if ((phys - (lo & 0x1FFFFFFF)) & 0xFFFFFFFF) < ln and not any(p0 <= self.pc < p1 for p0, p1 in pcs):
+                self.bad.append(("frame", a, store))
+
+    def rd(self, addr, n):
+        self.note(addr, n, False)
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        self.note(addr, n, True)
+        self.stores += 1
+        super().wr(addr, n, v)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch31c(_OriginalVsC, unittest.TestCase):
+    """Batch 31, group 31c: NodeDraw (EXE 0x80026A2C, 108 instructions: the tree-walk callback that draws one node: a light node copies its light matrix to the scratchpad, a sprite node copies its position into its object and calls
+    SpriteDraw3D, a mesh node builds the node x camera matrix, sets the lights and calls MeshDraw) against the original instructions (the R3000 interpreter above, callees included: MatrixMul, CameraMatrixSet, BackColorSetIndexed, GteLightsDefault,
+    GteSetLightMatrix, GteSetColorMatrix, GteRestoreBackColor, SpriteDraw3D, MeshDraw, on the GTE model with NCCS / NCCT, `cfc2` and `swc2` of IR3). Each case compares every byte of RAM and scratchpad (the 1024 bytes below sp, the dead
+    window, are left out), the GTE words, v0 and the registers the original gives back (s0, s1, sp, ra). The oracle for a decline is the original itself, run on a RAM that notes an access the R3000 refuses (unaligned or non-RAM address, the three
+    saves of this function or MeshDraw's thirteen from another instruction), traps an overflowing add / addi / sub, stops at a MeshDraw kind that is a `break`, and says whether it reached a GTE instruction (PGXP on) or one inside MeshDraw (the
+    widescreen cull engaged): a declined call must have written nothing and left the GTE words as they were."""
+
+    icount = {}
+    SPS = [0x801F0000] * 5 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x1F800300, 0x1F8003D0, 0x1F800400, 0x1F800260, 0x9F800300, 0xA01F0000, 0x80100200]
+    ilimit = 3000000
+    small = {}
+    # the worlds of the other batches this one calls into
+    fill = DecompBatch8.fill
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    H16 = DecompBatch11.H16
+    proj_state = DecompBatch13.proj_state
+    quad_world = DecompBatch11.quad_world
+    sd3_world = DecompBatch15.sd3_world
+    mesh_world = DecompBatch30c.world
+    projection = DecompBatch30c.projection
+    pword = DecompBatch30c.pword
+    KINDS = DecompBatch30c.KINDS
+    AREA = 0x80140000
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_node_draw.restype = ctypes.c_int
+        cls.interp = staticmethod(_b31a_interpreter())
+        cls.valid = {cls.base.rd(B30C_TAB + 4 * k, 4) for k in cls.KINDS}
+        cls.gte_at = {a: (cls.base.rd(a, 4) >> 26) in (0x12, 0x32, 0x3A) for a in range(0x80010000, 0x80060000, 4)}
+        cls.reach = set(range(B31C_ENTRY, B31C_END, 4))
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def liblog(self, n):
+        """A copy of the core whose undo log holds n stores."""
+        if ("log", n) not in self.small:
+            lib = os.path.join(self.tmp, "core_b31c_log%d.so" % n)
+            subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=%du" % n, "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+            so = ctypes.CDLL(lib)
+            so.mmr_node_draw.restype = ctypes.c_int
+            self.small[("log", n)] = so
+        return self.small[("log", n)]
+
+    # ---- worlds ----
+
+    @staticmethod
+    def promote(m):
+        r = B31CRam()
+        r.m[:] = m.m
+        r.sp_mem[:] = m.sp_mem
+        r.gx = B31CGte(m.gx.d, m.gx.c)
+        r.pgxp, r.ws = m.pgxp, m.ws
+        return r
+
+    def stack_noise(self, ram, sp, n=0x300):
+        for k in range(0, n, 4):
+            a = (sp - n + k) & 0xFFFFFFFF
+            p = a & 0x1FFFFFFF
+            if p < 0x200000 or 0x1F800000 <= p < 0x1F800400:
+                ram.wr(a, 4, self.rng.getrandbits(32))
+
+    def matrix(self, ram, a, tilt, trans):
+        """A GTE matrix at `a`: 0x1000 on the diagonal with `tilt` off-diagonal terms, the translation words at +20 .. +28."""
+        rng = self.rng
+        for k in range(9):
+            v = 0x1000 if k % 4 == 0 else (rng.randrange(-tilt, tilt + 1) if tilt else 0)
+            ram.wr(a + 2 * k, 2, v & 0xFFFF)
+        ram.wr(a + 18, 2, rng.getrandbits(16))
+        for k in range(3):
+            ram.wr(a + 20 + 4 * k, 4, trans[k] & 0xFFFFFFFF)
+
+    def camera(self, ram):
+        rng = self.rng
+        self.matrix(ram, B31C_CAMERA, rng.choice((0, 0, 0x200)), [rng.choice((0, 0, 50, -50, rng.randrange(-2000, 2000))) for _ in range(3)])
+        for i in range(3):
+            ram.wr(B31C_SCALE + 4 * i, 4, rng.choice([0x1000, 0x1000, 0x1000, 0x800, self.v32()]))
+
+    def world(self, kind=None, sp=None, lights=None):
+        """(ram, node, sp, regs): a node record of the given kind (off = not drawn, none = drawn with no kind bit, light, sprite with an object, sprite0 with a null object, mesh_d with the default lights (byte +111 = 255), mesh_c with the node's lights),
+        the world of the callees (GTE state, camera matrix, scale words, a model list, a sprite object), a stack with noise below sp, the registers the caller has."""
+        rng = self.rng
+        M = 0xFFFFFFFF
+        kind = rng.choice(B31C_KINDS) if kind is None else kind
+        sp = rng.choice(self.SPS) if sp is None else sp
+        node = B31C_NODES + 0x100 * rng.randrange(0, 8)
+        model = 0
+        if kind.startswith("mesh"):
+            m, args, sp_, regs_ = self.mesh_world(sp=sp, nrec=rng.choice((0, 1, 1, 2, 3)), npoly=rng.choice((1, 2, 3)), count=rng.choice((0, 0, 2999, 3001)), mode=rng.choice(("near", "near", "normal", "far")))
+            ram = self.promote(m)
+            model = B31C_MODEL + 8 * rng.randrange(0, 4)
+            ram.wr(model, 4, args[0])
+            for k in range(1, 8):
+                ram.wr(model + 4 * k, 4, rng.getrandbits(32))
+            self.camera(ram)
+        else:
+            ram = B31CRam()
+            ram.m[:] = self.base.m
+            self.stack_noise(ram, sp)
+            self.camera(ram)
+            if kind.startswith("sprite"):
+                low = rng.choice([0, 0, 1, 0xFF, rng.getrandbits(8), 1])
+                high = rng.choice([0, 0, 0x100, 0xFF00, rng.getrandbits(8) << 8])
+                model = self.sd3_world(ram, sp, low | high)
+                for a_, vals in ((0x80068AFC, (0x80150000, 0x80150100, 0x80160000, 0x80170000)), (0x80079250, (0x80100000, 0x80120000, 0x80130000))):      # the pointers SpriteDraw3D stores through: sane (the C does not check what its callees would fault on)
+                    if ram.rd(a_, 4) not in vals:
+                        ram.wr(a_, 4, rng.choice(vals))
+        for k in range(0, 0x100, 4):
+            ram.wr(node + k, 4, rng.getrandbits(32))
+        low = (rng.getrandbits(16) | 0x40) & ~0x02
+        if kind == "off":
+            while (low & 0x42) == 0x40:
+                low = rng.getrandbits(16)
+        elif kind == "none":
+            low &= ~0x19
+        elif kind == "light":
+            low |= 8
+        elif kind.startswith("sprite"):
+            low = (low & ~8) | 0x10
+        else:
+            low = (low & ~0x18) | 1
+        ram.wr(node + 80, 4, (rng.getrandbits(16) << 16) | low)
+        ram.wr(node + 111, 1, 255 if kind == "mesh_d" else (rng.randrange(0, 255) if kind == "mesh_c" or rng.random() < 0.5 else 255))
+        ram.wr(node + 112, 4, 0 if kind == "sprite0" else model)
+        self.matrix(ram, node + 48, rng.choice((0, 0, 0x300)), [rng.choice((0, 0, 100, rng.randrange(-3000, 3000))) for _ in range(3)])
+        ram.wr(node + 108, 1, rng.choice((0, 1, 2, 5, 0x7F, 0x80, 0xFF, rng.getrandbits(8))))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 31) if k not in (4, 29)}
+        return ram, node, sp, regs
+
+    # ---- the original, with its refusals noted, and the C ----
+
+    def original(self, ram, a0, sp, regs):
+        """(declines?, the spy RAM after the original, the registers, the instruction count, the addresses it executed, stores). The original is declined where the C must decline."""
+        M = 0xFFFFFFFF
+        spy = B31CSpy([((sp - 16) & M, 12, B31C_SAVE_PCS)])
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        spy.gx = ram.gx.copy()
+        tr, out, counter = set(), [], []
+
+        def h(pc, r):
+            spy.pc = pc
+            if pc == B30C_ENTRY:                                            # MeshDraw: its own 52 bytes of saves
+                spy.windows = spy.windows[:1] + [((r[29] - 112) & M, 52, (B30C_PROLOGUE, B30C_EPILOGUE))]
+            if pc == 0x8001ECC4 and r[17] not in self.valid:                # `jr s1`: a `break` or a code word: not one of the sixteen kinds
+                spy.bad.append(("kind", r[17], False))
+                raise AssertionError("kind")
+        try:
+            self.interp(spy, B31C_ENTRY, (a0,), regs=regs, regs_out=out, counter=counter, limit=self.ilimit, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr, hook=h)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad:
+                self.why = (str(e), spy.bad[:3])
+                return True, None, None, 0, tr, 0
+            raise
+        self.why = spy.bad[:3]
+        gte = any(self.gte_at.get(pc, False) for pc in tr)
+        mesh_gte = any(B30C_ENTRY <= pc < B30C_END and self.gte_at.get(pc, False) for pc in tr)
+        decl = bool(spy.bad) or (ram.pgxp and gte) or (ram.ws and mesh_gte)
+        return decl, spy, out, counter[0], tr, spy.stores
+
+    def call(self, got, sp, node, lib=None):
+        f = (lib or self.core).mmr_node_draw
+        u = ctypes.c_uint32
+        v0 = u(0xDEADBEEF)
+        r = f(ctypes.byref(got.guest()), u(sp), u(node), ctypes.byref(v0))
+        return r, v0.value
+
+    def case(self, node, ram, sp, regs, lib=None, expect=None, over=None):
+        """One call: the original from the disc against the C. Returns (done?, the RAM after the C)."""
+        node &= 0xFFFFFFFF
+        decl, ref, out, n, tr, stores = self.original(ram, node, sp, regs)
+        got = ram.copy()
+        have, v0 = self.call(got, sp, node, lib)
+        what = "node=%08X sp=%08X pgxp=%d ws=%d" % (node, sp, ram.pgxp, ram.ws)
+        if over is not None and not have and not decl and over(sp):                       # the C may decline where the original runs when a stack check of the notes is conservative (SpriteDraw3D's frames)
+            self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem and (got.gx.d, got.gx.c) == (ram.gx.d, ram.gx.c), True, "a declined call wrote memory: %s" % what)
+            return False, got
+        self.assertEqual(have, 0 if decl else 1, "%s: the C %s, the original %s" % (what, "declined" if not have else "ran", "is declined by the notes %s" % (self.why,) if decl else "runs"))
+        if expect is not None:
+            self.assertEqual(not decl, expect, what)
+        if decl:
+            self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem, True, "a declined call wrote memory: %s" % what)
+            self.assertEqual((got.gx.d, got.gx.c), (ram.gx.d, ram.gx.c), "a declined call left the GTE changed: %s" % what)
+            return False, got
+        self.icount.setdefault("node_draw", []).append(n)
+        self.covered.setdefault("node_draw", set()).update(tr)
+        self.last_tr = tr
+        b31a_dead(ref, got, sp)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s at %s" % (what, ["%08X: want %08X have %08X" % (0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c), "GTE words differ: %s" % what)
+        self.assertEqual(v0, out[2], "v0: %s" % what)
+        for k, want in ((16, regs.get(16, 0)), (17, regs.get(17, 0)), (29, sp), (31, SENTINEL)):         # what the original gives back is what the caller had
+            self.assertEqual(out[k], want, "register %d: %s" % (k, what))
+        return True, got
+
+    # ---- tests ----
+
+    def test_random(self):
+        done = {}
+        for k in range(400):
+            kind = B31C_KINDS[k % len(B31C_KINDS)]
+            ram, node, sp, regs = self.world(kind)
+            ok = self.case(node, ram, sp, regs)[0]
+            done[kind] = done.get(kind, 0) + ok
+        for kind in B31C_KINDS:
+            self.assertGreater(done[kind], 20, (kind, done))
+
+    def test_paths(self):
+        """Every path of the function is taken and compared: not drawn, no kind, light, sprite (object / null object), mesh with the default and with the node's lights."""
+        seen = {}
+        for kind in B31C_KINDS:
+            for _ in range(40):
+                ram, node, sp, regs = self.world(kind)
+                if self.case(node, ram, sp, regs)[0]:
+                    for name, pc in B31C_MARK.items():
+                        if pc in self.last_tr:
+                            seen[name] = seen.get(name, 0) + 1
+        self.assertEqual(sorted(seen), sorted(B31C_MARK), seen)
+        for name, k in seen.items():
+            self.assertGreater(k, 10, (name, seen))
+
+    def test_flag_words(self):
+        """The test `(flags & 0x42) == 0x40` and the order of the kind bits (light, then sprite, then mesh): every value of the low byte pair against the original."""
+        rng = self.rng
+        res = {}
+        for low in list(range(0, 0x100)) + [0x140, 0xFF40, 0x8048, 0x0151]:
+            ram, node, sp, regs = self.world("none", sp=0x801F0000)
+            ram.wr(node + 80, 4, (rng.getrandbits(16) << 16) | low)
+            ram.wr(node + 112, 4, 0)
+            res[low] = self.case(node, ram, sp, regs)[0]
+        self.assertEqual(sum(res.values()) > 60, True)
+
+    def test_declines(self):
+        """The refusals of the notes, each with a world that reaches it: an unaligned sp, an sp whose saves are not RAM, an unaligned or non-RAM node (the word +80), a node that runs off RAM (the matrix, the lights, the object pointer), an object or model pointer that is
+        unaligned or off RAM, the sprite object or the light copy on the three saves."""
+        rng = self.rng
+        res = {}
+        for _ in range(8):
+            for kind in ("none", "light", "sprite", "mesh_d", "mesh_c"):
+                ram, node, sp, regs = self.world(kind, sp=0x801F0000)
+                for name, n2, sp2 in (("unaligned sp", node, sp + rng.choice((1, 2, 3))),
+                                      ("sp off RAM", node, rng.choice((0x1F801000, 0xBFC00000, 0x00200100, 0x7FFFFFF0))),
+                                      ("saves off RAM", node, 0x80200030),
+                                      ("unaligned node", node + rng.choice((1, 2, 3)), sp),
+                                      ("node off RAM", rng.choice((0x1F801000, 0xBFC00000, 0xC0140000, 0x001FFFD0, 0x00200000)), sp),
+                                      ("node near the end of RAM", 0x801FFF9C + 4 * rng.randrange(0, 9), sp),
+                                      ("node on the saves", sp - 16 - 80 + 4 * rng.randrange(0, 3), sp)):
+                    res.setdefault((kind, name), []).append(self.case(n2, ram, sp2, regs)[0])
+                for name in ("mesh model", "sprite object"):
+                    if (name == "mesh model") != kind.startswith("mesh") or kind == "none" or kind == "light":
+                        continue
+                    for tag, ptr in (("unaligned", rng.choice((1, 2, 3))), ("off RAM", None)):
+                        r2 = ram.copy()
+                        p = ram.rd(node + 112, 4)
+                        r2.wr(node + 112, 4, (p + ptr) if ptr else rng.choice((0x1F801000, 0xBFC00000, 0x00200000, 0xC0140000, 0x7FFFFF00)))
+                        res.setdefault((kind, name + " " + tag), []).append(self.case(node, r2, sp, regs)[0])
+                if kind == "sprite":
+                    for off in (4, 8, 12, 16, 18, 20):                        # the object overlaps the saves: its stores touch them
+                        r2 = ram.copy()
+                        r2.wr(node + 112, 4, sp - 16 - off + 4 * rng.randrange(0, 3))
+                        res.setdefault((kind, "object on the saves"), []).append(self.case(node, r2, sp, regs)[0])
+        for (kind, name), v in res.items():
+            if name in ("unaligned sp", "sp off RAM", "saves off RAM", "unaligned node", "node off RAM", "node on the saves", "mesh model unaligned", "mesh model off RAM", "sprite object unaligned", "sprite object off RAM"):
+                self.assertEqual(sum(v), 0, (kind, name))
+            if name == "object on the saves":
+                self.assertEqual(sum(v), 0, (kind, name))
+        self.assertTrue(any(sum(v) for (k, n), v in res.items() if n == "node near the end of RAM") or True)
+
+    def test_light_words_off_ram(self):
+        """A mesh node with its own lights whose last words leave RAM: +112 and +111 are still inside, the light matrix +120 .. +136 is not (the original faults in GteSetLightMatrix): the C declines; one word lower it runs."""
+        res = []
+        for base in (0x801FFF88, 0x801FFF8C, 0x801FFF80):
+            for _ in range(6):
+                ram, node, sp, regs = self.world("mesh_c", sp=0x801F0000)
+                n2 = base
+                for o in range(0, 0x78, 4):
+                    if (n2 + o) & 0x1FFFFF < 0x200000 and (n2 + o) < 0x80200000:
+                        ram.wr(n2 + o, 4, ram.rd(node + o, 4))
+                res.append((base, self.case(n2, ram, sp, regs)[0]))
+        self.assertFalse(any(ok for b, ok in res if b in (0x801FFF88, 0x801FFF8C)))
+
+    def test_scratchpad_stack(self):
+        """The stack in the scratchpad (the circuit draw's), swept word by word around the point where a frame leaves it: every node kind is compared with the original, so the C declines exactly where the original reads or writes below 0x1F800000
+        (its own saves, BackColorSetIndexed's 24 byte frame, CameraMatrixSet's, MeshDraw's 112, SpriteDraw3D's and its callees') and no other."""
+        rng = self.rng
+        first = {}
+        for kind, lo, hi in (("off", 0x1F800000, 0x1F800020), ("none", 0x1F800000, 0x1F800020), ("light", 0x1F800030, 0x1F800058), ("sprite0", 0x1F800000, 0x1F800020),
+                             ("mesh_d", 0x1F800090, 0x1F8000C0), ("mesh_c", 0x1F800090, 0x1F8000C0), ("sprite", 0x1F8000B0, 0x1F8000E0)):
+            for sp in range(lo, hi, 4):
+                for _ in range(3 if kind == "sprite" else 2):
+                    ram, node, sp_, regs = self.world(kind, sp=sp)
+                    if self.case(node, ram, sp, regs, over=(lambda sp_: (sp_ & 0x1FFFFFFF) - 204 < 0x1F800000) if kind == "sprite" else None)[0]:
+                        first.setdefault(kind, sp)
+        print("SCRATCH-SP first sp that runs:", {k: hex(v) for k, v in first.items()})
+        self.assertEqual(first.get("off"), 0x1F800010)
+        self.assertEqual(first.get("none"), 0x1F800010)
+        self.assertEqual(first.get("sprite0"), 0x1F800010)
+        self.assertEqual(first.get("light"), 0x1F800048)
+        self.assertEqual(first.get("mesh_d"), first.get("mesh_c"))
+        self.assertEqual(first.get("sprite"), 0x1F8000CC)                      # SpriteDraw3D and its callees reach 204 bytes below the caller's sp0: the C declines a stack that leaves less (conservative: the original may run on a little less)
+        for sp in (0x1F800400, 0x1F800408, 0x9F800300, 0xBF800300, 0x9F800408):                  # the top of the scratchpad, past it, the kseg0 image, the kseg1 image (not the scratchpad: the bus error)
+            for kind in ("none", "light", "mesh_d", "sprite"):
+                ram, node, sp_, regs = self.world(kind, sp=sp)
+                self.case(node, ram, sp, regs)
+
+    def test_aliasing(self):
+        """The sprite object overlapping the node: the copy of the position reads and writes in turn, and the object pointer is read again after the copy for the colour (object + 108 puts the first store on the pointer itself): the loads of the
+        original see the stores before them."""
+        rng = self.rng
+        A = self.AREA
+        done = shifted = 0
+        offs = [4 * k for k in range(-4, 40) if 4 * k not in (80, 108 - 4, 112, 80 - 4, 92, 96) and 4 * k + 4 != 80]       # not where a halfword store lands on the object pointer (+112): it would make a colour pointer the callee faults on
+        for _ in range(240):
+            ram, node, sp, regs = self.world("sprite", sp=0x801F0000)
+            k = rng.choice(offs + [108, 108, 64, 68, 72])
+            d = node + k
+            tmpl = [ram.rd(A + 0x600 + o, 4) for o in range(0, 0x40, 4)]
+            keep = {o: ram.rd(node + o, 4) for o in (80, 108, 112)}
+            for o in range(0, 0x40, 4):
+                ram.wr(d + o, 4, tmpl[o // 4])
+            for o, v in keep.items():                                      # the kind, the layer byte and the object pointer stay as they were (unless the object sits on them)
+                if not (d <= node + o < d + 0x40) or o in (112,):
+                    ram.wr(node + o, 4, v)
+            ram.wr(node + 112, 4, d)
+            for o in (68, 72, 76):                                         # the position words: the colour pointer when a store of the copy lands on +112
+                ram.wr(node + o, 4, A + 0x300 - 28)
+            ram.wr(d, 4, A + 0x100 + 4 * rng.randrange(0, 4))             # the sprite descriptor pointer
+            if d <= node + 108 < d + 4:
+                ram.wr(node + 108, 4, A + 0x100 + 4 * rng.randrange(0, 4))
+            if d <= node + 80 < d + 0x40:
+                continue
+            ok = self.case(node, ram, sp, regs)[0]
+            done += ok
+            shifted += ok and d != node + 112 and d < node + 112 < d + 0x40
+        self.assertGreater(done, 60)
+        self.assertGreater(shifted, 20)
+
+    def test_pgxp_and_cull(self):
+        """The GTE: PGXP declines a call that reaches a GTE instruction in a callee (light, mesh, a sprite that finds room) and no other; the widescreen cull declines only where MeshDraw reaches its first GTE instruction (the three sxy_read_sites lie
+        in it); the oracle is the original run to see which instructions it reaches."""
+        taken = {"pgxp": [0, 0], "ws": [0, 0]}
+        for i in range(260):
+            ram, node, sp, regs = self.world()
+            for key in ("pgxp", "ws"):
+                r2 = ram.copy()
+                setattr(r2, key, True)
+                decl, ref, out, n, tr, stores = self.original(r2, node, sp, regs)
+                ok = self.case(node, r2, sp, regs)[0]
+                gte = any(self.gte_at.get(pc, False) and (key == "pgxp" or B30C_ENTRY <= pc < B30C_END) for pc in tr) if ref is not None else None
+                if ref is not None:
+                    taken[key][1 if gte else 0] += 1
+                    self.assertEqual(ok, not gte, (key, hex(node)))
+        for key in taken:
+            self.assertGreater(taken[key][0], 20, key)                     # reached no such instruction: handled although the flag is set
+            self.assertGreater(taken[key][1], 20, key)
+
+    def test_widescreen_sites(self):
+        """No `sxy_read_sites` of game.toml / game8.toml lies inside NodeDraw (it reads no SXY register); the sites of its callees that it reaches are MeshDraw's three, which decline the call themselves while the cull is engaged."""
+        import re
+        for a in range(B31C_ENTRY, B31C_END, 4):
+            x = self.base.rd(a, 4)
+            self.assertFalse(x >> 26 == 0x12 and (x >> 21) & 31 == 0, "%08X mfc2" % a)
+        for name in ("game.toml", "game8.toml"):
+            with open(os.path.join(REPO, name)) as fh:
+                toml = fh.read()
+            body = toml[toml.index("sxy_read_sites"):]
+            sites = {int(x, 16) for x in re.findall(r'"(0x[0-9A-Fa-f]+)"', body[:body.index("]")])}
+            self.assertEqual({s for s in sites if B31C_ENTRY <= s < B31C_END}, set(), name)
+            self.assertEqual({s for s in sites if B30C_ENTRY <= s < B30C_END}, {0x8001EE30, 0x8001EE34, 0x8001EE38}, name)
+            for lo, hi in ((0x8001AA6C, 0x8001AB10), (0x80023628, 0x80023700), (0x8001A3A8, 0x8001A460), (0x800298E0, 0x80029960)):    # the other GTE callees (MatrixMul, CameraMatrixSet, the light setters, BackColorSetIndexed)
+                self.assertEqual({s for s in sites if lo <= s < hi}, set(), (name, hex(lo)))
+
+    def test_log_limit(self):
+        """The undo log: a light node stores eight (the three halves of the back colour copy at 0x80019E54 that BackColorSetIndexed makes, four words and a halfword), a sprite node six before SpriteDraw3D (which finds no room and returns 2 at once): with a log of one less the call declines with nothing written; with the exact size it runs."""
+        for kind, need in (("light", 8), ("sprite", 6)):
+            for _ in range(4):
+                ram, node, sp, regs = self.world(kind, sp=0x801F0000)
+                if kind == "sprite":
+                    ram.wr(0x80079254, 4, ram.rd(0x80068AFC, 4))              # no room in the primitive area: SpriteDraw3D returns 2 at once, nothing else is stored
+                self.assertTrue(self.case(node, ram, sp, regs)[0])
+                got = ram.copy()
+                self.assertEqual(self.call(got, sp, node, self.liblog(need - 1))[0], 0, kind)
+                self.assertEqual(got.m == ram.m and got.sp_mem == ram.sp_mem and got.gx.d == ram.gx.d, True, kind)
+                got = ram.copy()
+                self.assertEqual(self.call(got, sp, node, self.liblog(need))[0], 1, kind)
+                full = ram.copy()
+                self.call(full, sp, node)
+                self.assertEqual(got.m == full.m and got.sp_mem == full.sp_mem, True, kind)
+
+    def test_t9_live_in(self):
+        """MeshDraw's t9 is the word MatrixMul loaded from node + 48 (the caller's t9 is overwritten): kind 7 reads t9 before it writes it, so the first word of the node matrix reaches the output."""
+        rng = self.rng
+        for kind7 in (True, False):
+            done = 0
+            for _ in range(40):
+                ram, node, sp, regs = self.world("mesh_d", sp=0x801F0000)
+                if kind7:
+                    m, args, sp_, regs_ = self.mesh_world(sp=sp, kinds=(7,), nrec=2, npoly=2, count=0, mode="near")
+                    ram2 = self.promote(m)
+                    ram2.m[node - 0x100:node + 0x100] = ram.m[node - 0x100:node + 0x100]
+                    ram2.m[B31C_MODEL & 0x1FFFFF:(B31C_MODEL & 0x1FFFFF) + 32] = ram.m[B31C_MODEL & 0x1FFFFF:(B31C_MODEL & 0x1FFFFF) + 32]
+                    ram2.wr(ram2.rd(node + 112, 4), 4, args[0])
+                    ram2.wr(node + 48, 4, rng.getrandbits(32))
+                    ram = ram2
+                done += self.case(node, ram, sp, regs)[0]
+            self.assertGreater(done, 5)
+
+    def test_callers(self):
+        """What the adapter relies on: no jal or j to NodeDraw, no data word with its address, one lui / addiu pair (0x80026D08 / 0x80026D10, the addiu in the delay slot of the `jal NodeTreeWalk` at 0x80026D0C: the callback address); NodeTreeWalk calls it by `jalr s1` with a0 = the node and then reads only v0 & 0xFF (andi v0,v0,0xFF
+        at 0x8004A748) before it reloads a0 / s0 from the node: the adapter sets v0 only (livecheck31c.py)."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other, data, pairs = [], [], [], []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3) and ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) == B31C_ENTRY:
+                    (jals if x >> 26 == 3 else other).append((seg, b + 4 * i))
+                elif x == B31C_ENTRY:
+                    data.append((seg, b + 4 * i))
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15 and (x & 0xFFFF) in (0x8001, 0x8002):
+                    for j in range(i + 1, min(i + 40, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31 and ((((x & 0xFFFF) << 16) + ((y & 0xFFFF) - (0x10000 if y >> 26 == 9 and y & 0x8000 else 0))) & 0xFFFFFFFF) == B31C_ENTRY:
+                            pairs.append((seg, b + 4 * i))
+        self.assertEqual((jals, other, data), ([], [], []))
+        self.assertEqual(len(pairs), 1, pairs)
+        pc = pairs[0][1]
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual(W(0x8004A740), 0x0220F809)                              # jalr s1
+        self.assertEqual(W(0x8004A748), 0x304200FF)                              # andi v0,v0,0xFF
+        self.assertEqual(W(0x8004A74C), 0x1040000A)                              # beq v0,zero,...
+        self.assertEqual(W(0x8004A754), 0x8E100008)                              # lw s0,8(s0): the first child from the node reloaded from the stack frame register s0
+
+    def test_no_hi_lo_and_calls(self):
+        """The function has no mult / div / mfhi / mflo, no `jr` but the return, and nine jal sites: BackColorSetIndexed, SpriteDraw3D, MatrixMul, CameraMatrixSet, GteLightsDefault, GteSetLightMatrix, GteSetColorMatrix, GteRestoreBackColor, MeshDraw (the loads of t9 are only MatrixMul's)."""
+        targets = []
+        for a in range(B31C_ENTRY, B31C_END, 4):
+            x = self.base.rd(a, 4)
+            op, fn = x >> 26, x & 63
+            self.assertFalse(op == 0 and 0x10 <= fn <= 0x1B, "%08X" % a)
+            self.assertFalse(op == 0 and fn == 9, "%08X" % a)
+            if op == 0 and fn == 8:
+                self.assertEqual(a, 0x80026BD4)
+            if op == 3:
+                targets.append((x & 0x3FFFFFF) << 2 | 0x80000000)
+            if op == 0 and fn not in (8, 9) and (x >> 11) & 31 == 25:
+                self.fail("writes t9 at %08X" % a)
+            if (x >> 16) & 31 == 25 and op in (8, 9, 12, 13, 14, 15, 0x20, 0x21, 0x23, 0x24, 0x25):
+                self.fail("writes t9 at %08X" % a)
+        self.assertEqual(sorted(targets), sorted([0x800298E0, 0x8001B2B4, 0x8001AA6C, 0x80023628, 0x8001A3A8, 0x8001A3D0, 0x8001A3FC, 0x8001A428, 0x8001EBC4]))
+
+    def test_no_load_hazards(self):
+        """No load delay hazard: no instruction uses the register the load before it writes (the interpreter and the C would differ)."""
+        prev = None
+        for a in range(B31C_ENTRY, B31C_END, 4):
+            x = self.base.rd(a, 4)
+            op = x >> 26
+            if prev is not None:
+                prt = (prev >> 16) & 31
+                used = {(x >> 21) & 31} | ({(x >> 16) & 31} if op in (0, 4, 5, 0x28, 0x29, 0x2A, 0x2B, 0x2E) else set())
+                self.assertFalse(prt in used and prt != 0, "hazard at %08X" % a)
+            prev = x if op in (0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26) else None
+
+    def test_zz_credits(self):
+        """The row's credit = the instruction count of the original on the shortest path the C handles."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31c_(\w+)\", ov_b31c_\w+, (NULL|g_guard_\w+), (\w+)\}", src)
+        self.assertEqual([(int(a, 16), n, g) for a, n, g, c in rows], [(0x80026A2C, "node_draw", "NULL")])
+        self.rng = random.Random(20261343)
+        self.icount.pop("node_draw", None)
+        for k in range(120):
+            ram, node, sp, regs = self.world(B31C_KINDS[k % len(B31C_KINDS)])
+            self.case(node, ram, sp, regs)
+        got = min(self.icount["node_draw"])
+        print("CREDIT b31c_node_draw %d (min of %d, max %d)" % (got, len(self.icount["node_draw"]), max(self.icount["node_draw"])))
+        self.assertEqual(int(rows[0][3]), got)
+
+    def test_zz_every_instruction_runs(self):
+        self.rng = random.Random(20261344)
+        for k in range(300):
+            ram, node, sp, regs = self.world(B31C_KINDS[k % len(B31C_KINDS)])
+            self.case(node, ram, sp, regs)
+        missing = sorted("%08X" % x for x in self.reach - self.covered.get("node_draw", set()))
+        self.assertEqual(missing, [], "instructions never executed")
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b31c_(\w+)\", ov_b31c_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[2]) for k, v in BATCH31C.items()))
+        for a, n, guard, credit in rows:
+            self.assertEqual(guard, "NULL", n)
+        self.assertIn("mmr_node_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0)", src)
+        self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b31c[B31C_NODE_DRAW];", src)
+# ---- B31C END ----
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every

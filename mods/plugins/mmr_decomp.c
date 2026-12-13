@@ -222,6 +222,23 @@
  *   back v0, v1, s0 .. s7, gp, fp and ra and the caller reads nothing else of the call, so the adapter sets no register (t9, which kind 7 can read before it writes it, goes in); the original's 112 byte frame is real memory; it issues GTE
  *   instructions, so it declines while PGXP is on and while the widescreen cull is engaged (three sxy_read_sites lie in it); it declines an unaligned sp, an unaligned or non-RAM / non-scratchpad load / store, one touching the dead register
  *   saves, an overflowing add / addi / sub, a record kind that is none of the sixteen drawn kinds or a `break` (kinds 8 .. 15, 24 .. 31), more than 400000 loop turns): EXE 0x8001EBC4 MeshDraw.
+ * Batch 31 31a (EXE: SheetDrawView, the one jal site in SheetsDraw (0x800245C0: a0 = the sheet record, set in the delay slot); SheetsDraw returns v0 and v1 of the call (the adapter sets both) and reads nothing else of it (livecheck31a.py: a1 .. a3 are only
+ *   flagged as arguments of later calls that set them; HI / LO are read by no one), the original gives back a0, s0 .. s3, gp, fp, ra and sp; the adapter passes the three GTE control words the original saves with `cfc2` (OFX, OFY raw, H sign-extended);
+ *   the original's 44 byte frame is dead and not written, its locals below sp are real memory; it issues GTE instructions from its first call, so it declines while PGXP is on (the widescreen cull has no site in it; SheetDrawCells declines for it); it
+ *   declines an unaligned sp, an unaligned or non-RAM / non-scratchpad load / store, one touching the 44 bytes of saves, an overflowing add / addi / sub, a SheetDrawCells that declines, more stores than the undo log holds): EXE 0x8001CBB0 SheetDrawView.
+ *   ProfileApplyFeatures (two jal sites: 0x80042200 in the profile code and 0x8008C7D8 in FRONTEND.BIN, a0 = the slot code; both overwrite v0 and read none of a0 .. a3, t0 .. t9 of the call; the adapter sets v0 and v1 as the original leaves them; it declines an
+ *   unaligned or non-RAM stack, a ProfileFeatureEarned that declines, the word +916 or a progress cell it could read inside the stack window): EXE 0x800439A0 ProfileApplyFeatures.
+ * Batch 31 31b (EXE: CircuitBlockDraw, the one jal site 0x80027D14 in the circuit draw loop (a0 = the block record, set in the delay slot); the caller's v0 / v1 are its own return registers, so the adapter sets both exactly and it reads no
+ *   other caller-saved register (livecheck31b.py; HI / LO read by no one); the original gives back a0, s0 .. s3, s6, gp, fp, ra and sp; its 36 byte entry frame is dead and not written, the locals below sp and the call frame it builds for
+ *   CellPolysCollect are real memory; it issues GTE instructions from its first call, so it declines while PGXP is on (the widescreen cull has no site in it); it declines an unaligned sp, an unaligned or non-RAM / non-scratchpad load / store,
+ *   one touching the 36 bytes of saves, an overflowing add / addi / sub, a CellPolysCollect or MatrixMul that declines, more than 4096 row turns, more stores than the undo log holds): EXE 0x80020A28 CircuitBlockDraw.
+ *   ObjectModulesHook (GAME.BIN, four word guard, the one jal site 0x800A2FCC; the caller reads no register of the call, so the adapter sets none; it relocates the circuit object modules through ObjectTypeOfModule and CodeJumpsRelocate (both C);
+ *   its ten dead register saves are not written and a load / store / relocated window touching them declines, as does an unaligned or non-RAM load / store, a callee that declines, more than 1048576 words of code to relocate or more stores than
+ *   the undo log holds): GAME.BIN 0x80085B38 ObjectModulesHook.
+ * Batch 31 31c (EXE: NodeDraw, entered only by jalr from NodeTreeWalk 0x8004A71C (a0 = the node); the caller reads v0 & 0xFF and nothing else of the call, so the adapter sets v0 only (0 or 1); the original gives back s0, s1, ra and sp; its three register saves at sp + 48 are dead and not
+ *   written; it reaches the GTE only through its callees (a node that is not drawn, a sprite node with no object and a mesh node without bit 0 reach none, so PGXP never declines them); it declines an unaligned sp or node, an unaligned or non-RAM / non-scratchpad load / store, one touching the
+ *   saves, more stores than the undo log holds and every decline of MatrixMul, CameraMatrixSet, BackColorSetIndexed, SpriteDraw3D and MeshDraw (the widescreen cull included)): EXE 0x80026A2C NodeDraw.
+ *   AiOffsetsBuild (0x800361F4) and RacerSetSpeedFactors (0x800395A4, which ends in a call to it) are NOT done: AiOffsetsBuild calls BiosRand (BIOS A(0x2F), no C version and a state outside the guest RAM the C could undo).
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4522,6 +4539,7 @@ static int b29c_sheet_draw_simple(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
     if (!mmr_sheet_draw_simple(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -4575,6 +4593,7 @@ static int b30b_sheet_draw_cells(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = cpu->gpr[2], v1 = 0u;
     (void)address;
+    g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
     if (!mmr_sheet_draw_cells(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[7], cpu->gpr[25], &v0, &v1))
         return 0;
     cpu->gpr[2] = v0;
@@ -4601,6 +4620,7 @@ static const char* const k_b30c_names[B30C_COUNT] = {"mesh_draw"};
 static int b30c_mesh_draw(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
+    g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
     if (!mmr_mesh_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[25]))
         return 0;
     ++g_calls_b30c[B30C_MESH_DRAW];
@@ -4612,6 +4632,106 @@ static void register_batch30c(void)
     int i;
     for (i = 0; i < B30C_COUNT; ++i)
         g_calls_b30c[i] = 0;
+}
+
+/* batch 31 31a: SheetDrawView (the one jal site in SheetsDraw, 0x800245C0: a0 = the sheet record) and ProfileApplyFeatures (jal from 0x80042200 and, in FRONTEND.BIN, 0x8008C7D8: a0 = the slot code). SheetsDraw returns the v0 / v1 of its call, so the adapter
+ * sets both; the original gives back a0, s0 .. s3, gp, fp, ra and sp, so nothing else is written. The three `cfc2` of SheetDrawView (OFX, OFY, H: the raw words 24 / 25, the helper read of 26) are read here and handed to the C. ProfileApplyFeatures'
+ * callers overwrite v0 and read none of the other caller-saved registers, so it sets v0 and v1 only. Declines (the original runs): see mmr_sheet_draw_view and mmr_profile_apply_features. */
+enum { B31A_SHEET_DRAW_VIEW, B31A_PROFILE_APPLY_FEATURES, B31A_COUNT };
+static uint64_t g_calls_b31a[B31A_COUNT];
+static const char* const k_b31a_names[B31A_COUNT] = {"sheet_draw_view", "profile_apply_features"};
+
+static int b31a_sheet_draw_view(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_sheet_draw_view(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gte_ctrl[24], cpu->gte_ctrl[25], gte_read_ctrl(cpu, 26), &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b31a[B31A_SHEET_DRAW_VIEW];
+    return 1;
+}
+
+static int b31a_profile_apply_features(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_profile_apply_features(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b31a[B31A_PROFILE_APPLY_FEATURES];
+    return 1;
+}
+
+/* batch 31 31b: CircuitBlockDraw (the one jal site, 0x80027D14 in the circuit draw loop: a0 = the block record) and ObjectModulesHook (GAME.BIN, the one jal site 0x800A2FCC, no argument). The circuit draw loop's caller reads v0 / v1 of the call
+ * (its own return registers), so CircuitBlockDraw's adapter sets both; the original gives back a0, s0 .. s3, s6, gp, fp, ra and sp. ObjectModulesHook's caller reads nothing of the call: no register is set. Declines (the original runs): see
+ * mmr_circuit_block_draw and mmr_object_modules_hook. */
+enum { B31B_CIRCUIT_BLOCK_DRAW, B31B_OBJECT_MODULES_HOOK, B31B_COUNT };
+static uint64_t g_calls_b31b[B31B_COUNT];
+static const char* const k_b31b_names[B31B_COUNT] = {"circuit_block_draw", "object_modules_hook"};
+
+static int b31b_circuit_block_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_circuit_block_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b31b[B31B_CIRCUIT_BLOCK_DRAW];
+    return 1;
+}
+
+static int b31b_object_modules_hook(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_object_modules_hook(&k_guest, cpu->gpr[29]))
+        return 0;
+    ++g_calls_b31b[B31B_OBJECT_MODULES_HOOK];
+    return 1;
+}
+
+/* batch 31 31c: EXE NodeDraw, entered only by jalr from NodeTreeWalk (0x8004A740: a0 = the node, the callback). NodeTreeWalk reads v0 & 0xFF after the call and nothing else (its code at 0x8004A748 .. 0x8004A778, DecompBatch31c.test_callers: v0 only, s0 / s1 / ra come back from the stack; HI / LO read by no one); the original gives back s0, s1, ra and sp, so the adapter
+ * sets v0 only (0 = not drawn, 1 = drawn). Declines (the original runs): see mmr_node_draw. */
+enum { B31C_NODE_DRAW, B31C_COUNT };
+static uint64_t g_calls_b31c[B31C_COUNT];
+static const char* const k_b31c_names[B31C_COUNT] = {"node_draw"};
+
+static int b31c_node_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
+    if (!mmr_node_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b31c[B31C_NODE_DRAW];
+    return 1;
+}
+
+static void register_batch31c(void)
+{
+    int i;
+    for (i = 0; i < B31C_COUNT; ++i)
+        g_calls_b31c[i] = 0;
+}
+
+static void register_batch31b(void)
+{
+    int i;
+    for (i = 0; i < B31B_COUNT; ++i)
+        g_calls_b31b[i] = 0;
+}
+
+static void register_batch31a(void)
+{
+    int i;
+    for (i = 0; i < B31A_COUNT; ++i)
+        g_calls_b31a[i] = 0;
 }
 
 static void register_batch28b(void)
@@ -4759,6 +4879,9 @@ static void decomp_activate(void)
     register_batch30a();
     register_batch30b();
     register_batch30c();
+    register_batch31a();
+    register_batch31b();
+    register_batch31c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5147,6 +5270,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B30C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b30c_names[i],
                                      (unsigned long long)g_calls_b30c[i]);
+    }
+    {                                                 /* batch 31 31a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B31A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b31a_names[i],
+                                     (unsigned long long)g_calls_b31a[i]);
+    }
+    {                                                 /* batch 31 31b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B31B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b31b_names[i],
+                                     (unsigned long long)g_calls_b31b[i]);
+    }
+    {                                                 /* batch 31 31c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B31C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b31c_names[i],
+                                     (unsigned long long)g_calls_b31c[i]);
     }
     return 0;
 }
@@ -5704,6 +5848,11 @@ static int ov_b29c_sheet_draw_simple(struct CPUState* cpu) { return b29c_sheet_d
 static int ov_b30a_tournsel_confirm_icons_draw(struct CPUState* cpu) { return b30a_tournsel_confirm_icons_draw(cpu, 0u); }
 static int ov_b30b_sheet_draw_cells(struct CPUState* cpu) { return b30b_sheet_draw_cells(cpu, 0u); }
 static int ov_b30c_mesh_draw(struct CPUState* cpu) { return b30c_mesh_draw(cpu, 0u); }
+static int ov_b31a_sheet_draw_view(struct CPUState* cpu) { return b31a_sheet_draw_view(cpu, 0u); }
+static int ov_b31a_profile_apply_features(struct CPUState* cpu) { return b31a_profile_apply_features(cpu, 0u); }
+static int ov_b31b_circuit_block_draw(struct CPUState* cpu) { return b31b_circuit_block_draw(cpu, 0u); }
+static int ov_b31b_object_modules_hook(struct CPUState* cpu) { return b31b_object_modules_hook(cpu, 0u); }
+static int ov_b31c_node_draw(struct CPUState* cpu) { return b31c_node_draw(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -5880,6 +6029,7 @@ static const uint32_t g_guard_b29a_racer_probe_segments[4] = {0x27BDFFA8u, 0xAFB
 static const uint32_t g_guard_b29b_hud_target_markers[4] = {0x27BDFF70u, 0x24040001u, 0xAFBF008Cu, 0xAFBE0088u};
 /* TOURNSEL.BIN (slot 0, 0x80084B40): the words at 0x80085728 differ in every other overlay image of that slot (GAME.BIN, FRONTEND, CHARSEL, TRACKSEL, INTRO, MEMOIRS); PRERACE / RESULTS sit in slot 1 (0x800C1B60) and do not reach it */
 static const uint32_t g_guard_b30a_tournsel_confirm_icons_draw[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
+static const uint32_t g_guard_b31b_object_modules_hook[4] = {0x27BDFFC8u, 0xAFB10014u, 0x24110001u, 0x3C02800Cu};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6481,7 +6631,15 @@ static const MmrOverride k_overrides[] = {
     /* batch 30 30b: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch30b.test_zz_credits. */
     {0x8001CFB4u, "b30b_sheet_draw_cells", ov_b30b_sheet_draw_cells, NULL, 117},
     /* batch 30 30c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch30c.test_zz_credits. */
-    {0x8001EBC4u, "b30c_mesh_draw", ov_b30c_mesh_draw, NULL, 73}
+    {0x8001EBC4u, "b30c_mesh_draw", ov_b30c_mesh_draw, NULL, 73},
+    /* batch 31 31a: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch31a.test_zz_credits. */
+    {0x8001CBB0u, "b31a_sheet_draw_view", ov_b31a_sheet_draw_view, NULL, 1271},
+    {0x800439A0u, "b31a_profile_apply_features", ov_b31a_profile_apply_features, NULL, 3699},
+    /* batch 31 31b: one EXE function (no guard) and one GAME.BIN overlay function (4-word guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch31b.test_zz_credits. */
+    {0x80020A28u, "b31b_circuit_block_draw", ov_b31b_circuit_block_draw, NULL, 1288},
+    {0x80085B38u, "b31b_object_modules_hook", ov_b31b_object_modules_hook, g_guard_b31b_object_modules_hook, 18925},
+    /* batch 31 31c: one EXE function (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch31c.test_zz_credits. */
+    {0x80026A2Cu, "b31c_node_draw", ov_b31c_node_draw, NULL, 18}
 
 };
 

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 536. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 541. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 408 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 413 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -305,6 +305,9 @@ memory-only functions.
 | 0x80085728 (TOURNSEL.BIN) | `TournselConfirmIconsDraw`: the first row outside GAME.BIN, its guard unique over the nine overlay images; calls the C `SpriteDraw2D`; **declines** unaligned or unmapped data and data under its callees' frames | C; `DecompBatch30a` |
 | 0x8001CFB4 | `SheetDrawCells`: scan-converts a corner polygon over a sheet and draws the cells as `SheetDrawSimple`; mechanical lift, scratchpad stack; **declines** under PGXP, while the widescreen cull is engaged, unmapped accesses, overflows and an unknown switch word | C; `DecompBatch30b` |
 | 0x8001EBC4 | `MeshDraw`: the model polygon list, 16 drawn kinds (8 lit through NCCS / NCCT); mechanical lift; **declines** under PGXP, while the widescreen cull is engaged, unmapped accesses, overflows and a `break` kind | C; `DecompBatch30c` |
+| 0x8001CBB0 / 0x800439A0 | `SheetDrawView` (projects a sheet box, clips its edges and calls the C `SheetDrawCells`; **declines** under PGXP and with its callee, the widescreen cull included), `ProfileApplyFeatures` (calls the C `ProfileFeatureEarned`) | C; `DecompBatch31a` |
+| 0x80020A28 / 0x80085B38 (GAME.BIN) | `CircuitBlockDraw` (calls the C `MatrixMul`, `GteSetMatrix` and `CellPolysCollect`; **declines** under PGXP and a scratchpad stack too low for its frame), `ObjectModulesHook` (calls the C `ObjectTypeOfModule` and `CodeJumpsRelocate`) | C; `DecompBatch31b` |
+| 0x80026A2C | `NodeDraw`: light, sprite or mesh node, calling the C `MeshDraw` and `SpriteDraw3D`; **declines** with its callees (PGXP, the widescreen cull) and a stack too low for their frames | C; `DecompBatch31c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -787,3 +790,14 @@ mutations survived the first worker; a second worker caught them with fixed-seed
 `DecompBatch30a`, `DecompBatch30b`, `DecompBatch30c` (67 tests, 827 in the file); 257 spot mutations, 215 caught, 42 equivalent. In
 game (2026-12-13): the demo race ran `MeshDraw` 50 549 times and `SheetDrawCells` 2 094 times with no decline, and a mid-race
 screenshot renders normally; in 16:9 both decline while the cull is engaged, by design.
+
+Batch 31 (5 functions in three groups, the callers of the batch 28-30 draws: 31a `SheetDrawView` and `ProfileApplyFeatures`, 31b
+`CircuitBlockDraw` and `ObjectModulesHook`, 31c `NodeDraw`): the plugin registers 541 overrides (the official pin arms the first 128;
+the newest 413 rows run as original code there). Dropped: `AiOffsetsBuild`, whose entry hoists into a body of about 100 instructions
+that calls `BiosRand` (a rand call cannot be undone after a decline), and `RacerSetSpeedFactors`, its caller. Fix: the 29c, 30b and
+30c adapters used the GTE hooks without setting `g_b10_cpu = cpu`; they worked only because another adapter had set it first, and now
+set it themselves. Test classes `DecompBatch31a`, `DecompBatch31b`, `DecompBatch31c` (64 tests, 891 in the file); 104 spot mutations
+run, 76 caught, 23 equivalent, 5 not proven equivalent (two t9 cases no clamped footprint reaches, a gp reload, an undo-log bound
+masked by a halfword store), and 7 not run. In game (demo race and 16:9 race, 2026-12-13): 541 armed, 4 of the 5 took real calls
+(`NodeDraw` 68 657, `CircuitBlockDraw` 7 391, `SheetDrawView` 2 118, `ObjectModulesHook` 1), none declined in the demo race, and a
+mid-race screenshot renders normally; in 16:9 the drawing ones decline while the cull is engaged, by design.
