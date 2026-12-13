@@ -75,10 +75,10 @@ pc = 0x80029224
 name = "FloorDirPatternsSet"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 4"
+note = "register chunk 4; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029258
@@ -95,10 +95,10 @@ pc = 0x80029300
 name = "FloorTriggerPatternsSet"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 20"
+note = "register chunk 20; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029330
@@ -115,10 +115,10 @@ pc = 0x8002937C
 name = "FloorMaterialPatternsSet"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 21"
+note = "register chunk 21; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800293AC
@@ -135,10 +135,10 @@ pc = 0x800293F8
 name = "CameraZonesSet"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 5"
+note = "register chunk 5; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029428
@@ -155,10 +155,10 @@ pc = 0x80029474
 name = "RacingLineSet"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 9"
+note = "register chunk 9; chunk handler (jalr from 0x8003C718); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines count > 0 with unaligned points, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800294C4
@@ -215,10 +215,10 @@ pc = 0x8002A474
 name = "MarkersSet"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "register chunk 11"
+note = "register chunk 11; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A4B0
@@ -603,20 +603,20 @@ pc = 0x80029910
 name = "RaceTuningLoad"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(record, words) chunk 18 handler: 44 values converted in place by type (0x80065414: raw, /128, /360, x1000/4096, >>12), pointer at 0x80065440"
+note = "(record, words) chunk 18 handler: 44 values converted in place by type (0x80065414: raw, /128, /360, x1000/4096, >>12), pointer at 0x80065440; chunk handler (jalr from 0x8003C718); arguments (record, words); the original runs break unless words == 44; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines words != 44 and an unaligned record, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800299F8
 name = "RaceTuningDefault"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "race settings pointer = built-in default record 0x80065364"
+note = "race settings pointer = built-in default record 0x80065364; called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80033320
@@ -1167,110 +1167,110 @@ pc = 0x80029244
 name = "FloorDirPatternsClear"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the floor direction pattern table (0x800652B0 pointer, 0x800652B4 count)"
+note = "clears the floor direction pattern table (0x800652B0 pointer, 0x800652B4 count); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002931C
 name = "FloorTriggerPatternsClear"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the floor trigger pattern table (0x80065338 / 0x8006533C)"
+note = "clears the floor trigger pattern table (0x80065338 / 0x8006533C); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029398
 name = "FloorMaterialPatternsClear"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the floor material pattern table (0x80065340 / 0x80065344)"
+note = "clears the floor material pattern table (0x80065340 / 0x80065344); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80029414
 name = "CameraZonesClear"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the camera zone table (chunk 5: 0x80065348 pointer, 0x8006534C count)"
+note = "clears the camera zone table (chunk 5: 0x80065348 pointer, 0x8006534C count); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800294A8
 name = "RacingLineClear"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the racing line registration (0x80065350..0x80065358)"
+note = "clears the racing line registration (0x80065350..0x80065358); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A050
 name = "PickupsSet"
 segment = "EXE"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(records, count): registers chunk 6 (0x80065444 / 0x80065448) and resets the pickup effect state at 0x800761B8.."
+note = "(records, count): registers chunk 6 (0x80065444 / 0x80065448) and resets the pickup effect state at 0x800761B8..; chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A0E4
 name = "PickupsClear"
 segment = "EXE"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the pickup registration (0x80065444 / 0x80065448)"
+note = "clears the pickup registration (0x80065444 / 0x80065448); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A49C
 name = "MarkersClear"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the track marker registration (chunk 11: 0x80065570 pointer, 0x80065574 count byte)"
+note = "clears the track marker registration (chunk 11: 0x80065570 pointer, 0x80065574 count byte); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A648
 name = "MaterialsSet"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(records, count): registers chunk 14 materials at 0x800655A0 / 0x800655A4, returns the end (records + 16 * count)"
+note = "(records, count): registers chunk 14 materials at 0x800655A0 / 0x800655A4, returns the end (records + 16 * count); chunk handler: the loader 0x8003C718 calls it by jalr through the chunk table 0x800650AC and reads only v0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A664
 name = "MaterialsClear"
 segment = "EXE"
 subsystem = "floor"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the material registration (0x800655A0 / 0x800655A4)"
+note = "clears the material registration (0x800655A0 / 0x800655A4); called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80027D50
 name = "CircuitPointersClear"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the loaded-circuit globals 0x80065050, 0x80065054, 0x80065058"
+note = "clears the loaded-circuit globals 0x80065050, 0x80065054, 0x80065058; called by jal from CircuitUnload; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80028780
@@ -2626,10 +2626,10 @@ pc = 0x8002A8A8
 name = "ObjectModulesCount"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(records, count, ...) chunk handler for .GT chunk 1: walks the {u16 type, u16 size} object records, sets bit table[type] (EXE 0x800655A8, -1 = none) in 0x80065658 and counts the modules (at most 5)"
+note = "(records, count, ...) chunk handler for .GT chunk 1: walks the {u16 type, u16 size} object records, sets bit table[type] (EXE 0x800655A8, -1 = none) in 0x80065658 and counts the modules (at most 5); .GT handler (jalr from 0x8003C718); break on a type outside 1..68 and on 6 or more modules; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines those breaks, unaligned data and a record over its own counters, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A864
@@ -4466,10 +4466,10 @@ pc = 0x800291E8
 name = "TtChunkHandler"
 segment = "EXE"
 subsystem = "load"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md)"
+note = "chunk type 0 handler of a .TT: stores the payload pointer in 0x8006527C and the payload size in 0x80065280 (formats/ghost.md); .TT handler (jalr from 0x8003C718); break unless a1 == 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a1 != 1 and an unaligned chunk, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800C21EC
@@ -6116,10 +6116,10 @@ pc = 0x80028320
 name = "ChunkPathsRegister"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "chunk 19 handler (table 0x800650AC index 19): up to 4 blobs {u32 size incl. itself, payload}, pointers 0x80076108[4], count 0x80076118"
+note = "chunk 19 handler (table 0x800650AC index 19): up to 4 blobs {u32 size incl. itself, payload}, pointers 0x80076108[4], count 0x80076118; chunk handler (jalr from 0x8003C718); arguments (payload, count, chunk); break when count >= 4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines count >= 4 and an unaligned chunk or size word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80025328
@@ -11906,10 +11906,10 @@ pc = 0x80028380
 name = "ChunkBlobTablesClear"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "zeroes the chunk 15 blob table (8 pointers 0x8007611C, count 0x8007613C) and the chunk 19 table (4 pointers 0x80076108, count 0x80076118); called by CircuitUnload"
+note = "zeroes the chunk 15 blob table (8 pointers 0x8007611C, count 0x8007613C) and the chunk 19 table (4 pointers 0x80076108, count 0x80076118); called by CircuitUnload; called by jal from CircuitUnload; leaves v1 = -1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003C570
@@ -12226,10 +12226,10 @@ pc = 0x800282C0
 name = "ChunkBlobsRegister"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "handler of chunk 15 in the table 0x800650AC: up to 8 blobs {u32 size incl. itself, payload} stored as pointers at 0x8007611C, count 0x8007613C; the object paths of circuit-objects.md"
+note = "handler of chunk 15 in the table 0x800650AC: up to 8 blobs {u32 size incl. itself, payload} stored as pointers at 0x8007611C, count 0x8007613C; the object paths of circuit-objects.md; chunk handler (jalr from 0x8003C718); arguments (payload, count, chunk); break when count >= 8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines count >= 8 and an unaligned chunk or size word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A0F8
@@ -16946,20 +16946,20 @@ pc = 0x80039A54
 name = "ChunkSetCharRecordPtr"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(payload, _, chunk header) chunk handler (word 0x800681C0): stores payload at +0 of the character slot 0x80076664 + 616 x [0x800682B0] (index byte written by CharacterModelsBuild 0x800344F4); returns the chunk end header + [header +8]"
+note = "(payload, _, chunk header) chunk handler (word 0x800681C0): stores payload at +0 of the character slot 0x80076664 + 616 x [0x800682B0] (index byte written by CharacterModelsBuild 0x800344F4); returns the chunk end header + [header +8]; vehicle chunk handler (jalr from 0x8003C718); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned chunk, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80039A94
 name = "ChunkSetPtr_800682A4"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(payload, _, chunk header) chunk handler (word 0x800681C4) of the VEHICLES.MNG load: [0x800682A4] = payload (buffer base); returns the chunk end"
+note = "(payload, _, chunk header) chunk handler (word 0x800681C4) of the VEHICLES.MNG load: [0x800682A4] = payload (buffer base); returns the chunk end; vehicle chunk handler (jalr from 0x8003C718); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned chunk, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003A92C

@@ -13420,3 +13420,430 @@ uint32_t mmr_particle_type28_update(const MmrGuest* g, uint32_t sp, uint32_t p)
     g->write_half(p + 102u, (uint16_t)v);
     return v;
 }
+
+/* ---- Batch 24 24a: the chunk handlers Set / Clear of five circuit tables (EXE), reached by jalr through the chunk table 0x800650AC (descriptor +8) of the loader
+ * 0x8003C718, which calls handler(a0 = payload, a1 = word +4 of the chunk header, a2 = the end so far) and reads only v0 after the call (a3 = v0 is the end of the
+ * chunk, rounded up to 4 and compared with the next header). The Clear functions are also called by jal, one after the other, from the circuit unload at
+ * 0x80028F40..0x80028F90; they leave only v0 (and v1, a1 as listed), the argument registers a0..a3 reach the next callee unchanged. None can decline.
+ *   chunk 4  0x80029224 FloorDirPatternsSet(records, count)       pointer 0x800652B0, u16 count 0x800652B4, records of 64 bytes
+ *   chunk 5  0x800293F8 CameraZonesSet(records, count)            pointer 0x80065348, word count 0x8006534C, records of 8 bytes
+ *   chunk 14 0x8002A648 MaterialsSet(records, count)              pointer 0x800655A0, word count 0x800655A4, records of 16 bytes
+ *   chunk 20 0x80029300 FloorTriggerPatternsSet(records, count)   pointer 0x80065338, u16 count 0x8006533C, records of 64 bytes
+ *   chunk 21 0x8002937C FloorMaterialPatternsSet(records, count)  pointer 0x80065340, u16 count 0x80065344, records of 64 bytes
+ * Set returns v0 = the end of the table (records + size * count) and leaves the registers the original leaves through the pointers; Clear stores 0 in the pointer and
+ * in the count (the half or the word the Set wrote) and returns v0 (the constant the original's last lui / addiu leaves). ---- */
+
+/* EXE 0x80029224 FloorDirPatternsSet(records, count): half [0x800652B4] = count (low 16 bits), word [0x800652B0] = records; v0 = records + ((count & 0xFFFF) << 6)
+ * (the count is masked here, unlike the two other pattern tables); v1 = 0x80060000 (the last lui). a1 is untouched. */
+uint32_t mmr_floor_dir_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* v1)
+{
+    g->write_half(0x800652B4u, (uint16_t)count);
+    g->write_word(0x800652B0u, records);
+    *v1 = 0x80060000u;
+    return records + ((count & 0xFFFFu) << 6);
+}
+
+/* EXE 0x80029244 FloorDirPatternsClear(): word [0x800652B0] = 0, half [0x800652B4] = 0; v0 = 0x80060000. */
+uint32_t mmr_floor_dir_patterns_clear(const MmrGuest* g)
+{
+    g->write_word(0x800652B0u, 0u);
+    g->write_half(0x800652B4u, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x800293F8 CameraZonesSet(records, count): word [0x8006534C] = count, word [0x80065348] = records; v0 = records + (count << 3) (all 32 bits of count);
+ * a1 = count << 3. */
+uint32_t mmr_camera_zones_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1)
+{
+    g->write_word(0x8006534Cu, count);
+    g->write_word(0x80065348u, records);
+    *a1 = count << 3;
+    return records + (count << 3);
+}
+
+/* EXE 0x80029414 CameraZonesClear(): word [0x80065348] = 0, word [0x8006534C] = 0; v0 = 0x80060000. */
+uint32_t mmr_camera_zones_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065348u, 0u);
+    g->write_word(0x8006534Cu, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x80029300 FloorTriggerPatternsSet(records, count): half [0x8006533C] = count (low 16 bits), word [0x80065338] = records; v0 = records + (count << 6) with
+ * all 32 bits of count; a1 = count << 6. */
+uint32_t mmr_floor_trigger_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1)
+{
+    g->write_half(0x8006533Cu, (uint16_t)count);
+    g->write_word(0x80065338u, records);
+    *a1 = count << 6;
+    return records + (count << 6);
+}
+
+/* EXE 0x8002931C FloorTriggerPatternsClear(): word [0x80065338] = 0, half [0x8006533C] = 0; v0 = 0x80060000. */
+uint32_t mmr_floor_trigger_patterns_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065338u, 0u);
+    g->write_half(0x8006533Cu, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x8002937C FloorMaterialPatternsSet(records, count): half [0x80065344] = count (low 16 bits), word [0x80065340] = records; v0 = records + (count << 6) with
+ * all 32 bits of count; a1 = count << 6. */
+uint32_t mmr_floor_material_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1)
+{
+    g->write_half(0x80065344u, (uint16_t)count);
+    g->write_word(0x80065340u, records);
+    *a1 = count << 6;
+    return records + (count << 6);
+}
+
+/* EXE 0x80029398 FloorMaterialPatternsClear(): word [0x80065340] = 0, half [0x80065344] = 0; v0 = 0x80060000. */
+uint32_t mmr_floor_material_patterns_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065340u, 0u);
+    g->write_half(0x80065344u, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x8002A648 MaterialsSet(records, count): word [0x800655A0] = records, word [0x800655A4] = count; v0 = records + (count << 4) (all 32 bits of count);
+ * a1 = count << 4. */
+uint32_t mmr_materials_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1)
+{
+    g->write_word(0x800655A0u, records);
+    g->write_word(0x800655A4u, count);
+    *a1 = count << 4;
+    return records + (count << 4);
+}
+
+/* EXE 0x8002A664 MaterialsClear(): word [0x800655A0] = 0, word [0x800655A4] = 0; v0 = 0x800655A0 (the address of the pair). */
+uint32_t mmr_materials_clear(const MmrGuest* g)
+{
+    g->write_word(0x800655A0u, 0u);
+    g->write_word(0x800655A4u, 0u);
+    return 0x800655A0u;
+}
+
+/* ---- Batch 24 24b: the chunk handlers Set / Clear of the markers, the racing line and the pickups, and the race tuning record (EXE). Same calling pattern as 24a: the Set
+ * handlers are reached by jalr through the chunk table 0x800650AC (descriptor +8) of the loader 0x8003C718, which reads only v0 after the call (a3 = v0, the end of the
+ * chunk); the Clear functions and RaceTuningDefault are called by jal, one after the other, from the circuit unload 0x80028F20..0x80028F90 with the argument registers
+ * passed on untouched (the delay slot is a nop). None can decline.
+ *   chunk 6  0x8002A050 PickupsSet(records, count)       pointer 0x80065444, word count 0x80065448, records of 16 bytes, resets the effect state 0x800761B8..0x800761EC
+ *   chunk 9  0x80029474 RacingLineSet(points, count)     pointer 0x80065350, word count 0x80065354, word 0x80065358 = points[0].+12, points of 20 bytes
+ *   chunk 11 0x8002A474 MarkersSet(markers, count)       pointer 0x80065570, byte count 0x80065574 (low 8 bits), markers of 20 bytes
+ *   chunk 18 0x80029910 RaceTuningLoad(record, words)    pointer 0x80065440, 44 words converted in place by the type bytes at 0x80065414, v0 = record + 176
+ * Set returns v0 = the end of the table and leaves the one other register the original clobbers through the pointer; Clear stores 0 in the pointer and the count and
+ * returns v0 (the constant the original's last lui / addiu leaves). ---- */
+
+/* EXE 0x8002A474 MarkersSet(markers, count): byte [0x80065574] = count (low 8 bits), word [0x80065570] = markers; v1 = count & 0xFF; v0 = markers + 20 * (count & 0xFF). */
+uint32_t mmr_markers_set(const MmrGuest* g, uint32_t markers, uint32_t count, uint32_t* v1)
+{
+    uint32_t n = count & 0xFFu;
+    g->write_byte(0x80065574u, (uint8_t)count);
+    g->write_word(0x80065570u, markers);
+    *v1 = n;
+    return markers + n * 20u;
+}
+
+/* EXE 0x8002A49C MarkersClear(): word [0x80065570] = 0, byte [0x80065574] = 0; v0 = 0x80060000. */
+uint32_t mmr_markers_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065570u, 0u);
+    g->write_byte(0x80065574u, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x80029474 RacingLineSet(points, count): word [0x80065350] = points, word [0x80065354] = count; when count > 0 (signed) word [0x80065358] = word [points + 12]
+ * (read after the two stores) and *v1 gets it; DECLINES (returns 0, writes nothing) when count > 0 and points is not 4-aligned (unaligned lw); v0 = points + 20 * count (all 32 bits; a count <= 0 gives a v0 below points). v1 is left as it was when count <= 0. */
+int mmr_racing_line_set(const MmrGuest* g, uint32_t points, uint32_t count, uint32_t* v0, uint32_t* v1)
+{
+    if ((int32_t)count > 0 && ((points + 12u) & 3u) != 0u)
+        return 0;                                       /* the lw of points[0].+12 would raise an address error: decline before any store */
+    g->write_word(0x80065350u, points);
+    g->write_word(0x80065354u, count);
+    if ((int32_t)count > 0) {
+        uint32_t w = g->read_word(points + 12u);
+        g->write_word(0x80065358u, w);
+        *v1 = w;
+    }
+    *v0 = points + count * 20u;
+    return 1;
+}
+
+/* EXE 0x800294A8 RacingLineClear(): words [0x80065350], [0x80065354], [0x80065358] = 0; v0 = 0x80060000 (the last lui). */
+uint32_t mmr_racing_line_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065350u, 0u);
+    g->write_word(0x80065354u, 0u);
+    g->write_word(0x80065358u, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x8002A050 PickupsSet(records, count): word [0x80065444] = records, word [0x80065448] = count; then the two pickup effect slots are reset (the stores in the
+ * original's order):
+ *   slot 1 at 0x800761BC: word +0 = 0, +4 = 0, +8 = 0, half +12 = 1024, half +14 = 0, half +16 = 0, word 0x800761D0 = 81, bytes 0x800761CE / CF = 0
+ *   slot 2 at 0x800761D8: word +0 = 0, +4 = 0, +8 = 0, half +12 = 0,    half +14 = 0, half +16 = 0, word 0x800761EC = 61, byte 0x800761EA = 1, byte 0x800761EB = 0
+ * v0 = records + (count << 4) (all 32 bits); *a1 = count << 4; v1 = 1 (the last constant). */
+uint32_t mmr_pickups_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1, uint32_t* v1)
+{
+    g->write_word(0x80065444u, records);
+    g->write_word(0x80065448u, count);
+    g->write_word(0x800761BCu, 0u);
+    g->write_half(0x800761C8u, 1024u);
+    g->write_word(0x800761C0u, 0u);
+    g->write_word(0x800761C4u, 0u);
+    g->write_half(0x800761CAu, 0u);
+    g->write_half(0x800761CCu, 0u);
+    g->write_word(0x800761D0u, 81u);
+    g->write_byte(0x800761CEu, 0u);
+    g->write_byte(0x800761CFu, 0u);
+    g->write_word(0x800761D8u, 0u);
+    g->write_word(0x800761DCu, 0u);
+    g->write_word(0x800761E0u, 0u);
+    g->write_half(0x800761E4u, 0u);
+    g->write_half(0x800761E6u, 0u);
+    g->write_half(0x800761E8u, 0u);
+    g->write_word(0x800761ECu, 61u);
+    g->write_byte(0x800761EAu, 1u);
+    g->write_byte(0x800761EBu, 0u);
+    *a1 = count << 4;
+    *v1 = 1u;
+    return records + (count << 4);
+}
+
+/* EXE 0x8002A0E4 PickupsClear(): word [0x80065444] = 0, word [0x80065448] = 0; v0 = 0x80065444. */
+uint32_t mmr_pickups_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065444u, 0u);
+    g->write_word(0x80065448u, 0u);
+    return 0x80065444u;
+}
+
+/* EXE 0x80027D50 CircuitPointersClear(): words [0x80065050], [0x80065054], [0x80065058] = 0; v0 = 0x80060000. */
+uint32_t mmr_circuit_pointers_clear(const MmrGuest* g)
+{
+    g->write_word(0x80065050u, 0u);
+    g->write_word(0x80065054u, 0u);
+    g->write_word(0x80065058u, 0u);
+    return 0x80060000u;
+}
+
+/* EXE 0x800299F8 RaceTuningDefault(): word [0x80065440] = 0x80065364 (the built-in record); v0 = 0x80065364; v1 = 0x80060000. */
+uint32_t mmr_race_tuning_default(const MmrGuest* g, uint32_t* v1)
+{
+    g->write_word(0x80065440u, 0x80065364u);
+    *v1 = 0x80060000u;
+    return 0x80065364u;
+}
+
+/* EXE 0x80029910 RaceTuningLoad(record, words): DECLINES (returns 0, writes nothing) unless words == 44: the original runs on only for 44 and executes a `break` for any
+ * other count (below 44 at 0x8002991C, above at 0x80029930), and when record is not 4-aligned (the first lw would raise an address error; checked before the pointer store). Word [0x80065440] = record;
+ * then the 44 words record[i] are converted in place by the type byte [0x80065414 + i] (a jump table of five entries at 0x8006350C, any larger type leaves the word):
+ *   0 raw, 1 (w << 5) >> 12 (arithmetic), 2 the signed division by 360 as the compiler's multiply by 0xB60B60B7 (high word + w, >> 8, minus the sign) cut to 16 bits
+ *   and sign-extended, 3 (w * 1000) >> 12 computed as ((w * 31 << 2) + w) << 3, 4 w >> 12 (arithmetic).
+ * Every byte and word is read from the guest at its turn (the record may overlap the type bytes or the pointer, the original reads what the earlier stores left).
+ * *v0 = [0x80065440] + 176, read after the loop. The registers v1, a0..a3, t0..t2, hi and lo the original leaves are read by nobody after the jalr and not written here. */
+int mmr_race_tuning_load(const MmrGuest* g, uint32_t record, uint32_t words, uint32_t* v0)
+{
+    uint32_t i;
+    if (words != 44u || (record & 3u) != 0u)
+        return 0;
+    g->write_word(0x80065440u, record);
+    for (i = 0; i < 44u; ++i) {
+        uint32_t type = g->read_byte(0x80065414u + i);
+        uint32_t w = g->read_word(record + 4u * i);
+        switch (type) {
+        case 1u:
+            w = (uint32_t)((int32_t)(w << 5) >> 12);
+            break;
+        case 2u: {
+            int64_t p = (int64_t)(int32_t)w * (int64_t)(int32_t)0xB60B60B7u;
+            uint32_t hi = (uint32_t)((uint64_t)p >> 32);
+            uint32_t q = (uint32_t)((int32_t)(hi + w) >> 8) - (uint32_t)((int32_t)w >> 31);
+            w = (uint32_t)(int32_t)(int16_t)(uint16_t)q;
+            break;
+        }
+        case 3u: {
+            uint32_t m = ((((w << 5) - w) << 2) + w) << 3;
+            w = (uint32_t)((int32_t)m >> 12);
+            break;
+        }
+        case 4u:
+            w = (uint32_t)((int32_t)w >> 12);
+            break;
+        default:
+            break;
+        }
+        g->write_word(record + 4u * i, w);
+    }
+    *v0 = g->read_word(0x80065440u) + 176u;
+    return 1;
+}
+
+/* ---- Batch 24 24c: seven more chunk handlers of the circuit and vehicle loaders (EXE), all reached by jalr through a handler array from the one loader 0x8003C570 (the jalr
+ * at 0x8003C718: a0 = payload, a1 = the chunk's word +4, a2 = the chunk header; it reads only v0 afterwards, a3 = v0 = the end of the chunk), plus the one function called by
+ * jal from CircuitUnload (0x80028F70). The arrays: chunk table 0x800650AC (index 15 ChunkBlobsRegister, 19 ChunkPathsRegister), 0x80065254 (TtChunkHandler), 0x800655EC (index 1
+ * ObjectModulesCount), 0x800681B8 (index 2 ChunkSetCharRecordPtr, 3 ChunkSetPtr_800682A4). A handler that would reach a `break`, or a load that would take an address error (a
+ * chunk header that is not 4-aligned: the final lw of [chunk + 8]), DECLINES: it returns 0 before any store and the original runs. ObjectRecordsSet (0x80023FA0) is not done: it
+ * calls ClockNow and MessageChannelsInit. v1, a0..a3 and t0..t4 that the originals clobber are read by nobody after the jalr and are not written here. ---- */
+
+/* EXE 0x80028380 ChunkBlobTablesClear(): the chunk 15 table (8 pointers 0x8007611C.., count word 0x8007613C) and the chunk 19 table (4 pointers 0x80076108.., count word 0x80076118)
+ * are zeroed, the count first, then the pointers from the last down. v0 = 0x80076104, v1 = -1 (the loop counters at the end). */
+uint32_t mmr_chunk_blob_tables_clear(const MmrGuest* g, uint32_t* v1)
+{
+    uint32_t i;
+    g->write_word(0x8007613Cu, 0u);
+    for (i = 8u; i > 0u; --i)
+        g->write_word(0x8007611Cu + 4u * (i - 1u), 0u);
+    g->write_word(0x80076118u, 0u);
+    for (i = 4u; i > 0u; --i)
+        g->write_word(0x80076108u + 4u * (i - 1u), 0u);
+    *v1 = 0xFFFFFFFFu;
+    return 0x80076104u;
+}
+
+/* The stores of a register loop done so far, so that a later load sees them (the loop reads its own count word and may read a size word it has just written). */
+typedef struct {
+    uint32_t addr[16];
+    uint32_t val[16];
+    unsigned n;
+} MmrChunkShadow;
+
+/* The 2 MB of main RAM answer at the same offset through KUSEG, KSEG0 and KSEG1 and four times over the first 8 MB; any other address is its own place (-1 here). */
+static uint32_t chunk_ram_offset(uint32_t addr)
+{
+    uint32_t phys = addr & 0x1FFFFFFFu;
+    return phys < 0x00800000u ? (phys & 0x001FFFFFu) : 0xFFFFFFFFu;
+}
+
+static uint32_t chunk_shadow_read(const MmrGuest* g, const MmrChunkShadow* s, uint32_t addr)
+{
+    unsigned k;
+    uint32_t off = chunk_ram_offset(addr);
+    for (k = s->n; k > 0u; --k)
+        if (chunk_ram_offset(s->addr[k - 1u]) == off && off != 0xFFFFFFFFu)
+            return s->val[k - 1u];
+        else if (s->addr[k - 1u] == addr)
+            return s->val[k - 1u];
+    return g->read_word(addr);
+}
+
+/* The body shared by ChunkBlobsRegister and ChunkPathsRegister: up to `limit - 1` blobs {u32 size including itself, payload}; blob i's payload address p + 4 goes in
+ * table[count word] and the count word is incremented (it is NOT zeroed first: it adds to what is there). The sizes are read at their turn. DECLINES (nothing written) when the
+ * count is >= limit (signed: a `break`), when the chunk header is not 4-aligned, or when a size word is at an unaligned address (the first lw at the payload, then at each p + size);
+ * the loop is first run on a copy of its stores so that a late fault leaves no store behind. v0 = chunk + [chunk + 8], read after the stores. A count <= 0 only reads v0. */
+static int chunk_register(const MmrGuest* g, uint32_t payload, uint32_t count, uint32_t chunk, int32_t limit, uint32_t table, uint32_t count_word, uint32_t* v0)
+{
+    MmrChunkShadow s;
+    unsigned k;
+    int32_t i;
+    uint32_t p = payload;
+    if ((int32_t)count >= limit || (chunk & 3u) != 0u)
+        return 0;
+    s.n = 0u;
+    for (i = 0; i < (int32_t)count; ++i) {
+        uint32_t size, idx;
+        if ((p & 3u) != 0u)
+            return 0;
+        size = chunk_shadow_read(g, &s, p);
+        idx = chunk_shadow_read(g, &s, count_word);
+        s.addr[s.n] = table + 4u * idx;
+        s.val[s.n++] = p + 4u;
+        s.addr[s.n] = count_word;
+        s.val[s.n++] = idx + 1u;
+        p += size;
+    }
+    for (k = 0u; k < s.n; ++k)
+        g->write_word(s.addr[k], s.val[k]);
+    *v0 = chunk + g->read_word(chunk + 8u);
+    return 1;
+}
+
+/* EXE 0x800282C0 ChunkBlobsRegister(payload, count, chunk) (chunk 15): table 0x8007611C[8], count word 0x8007613C; declines count >= 8, see chunk_register. */
+int mmr_chunk_blobs_register(const MmrGuest* g, uint32_t payload, uint32_t count, uint32_t chunk, uint32_t* v0)
+{
+    return chunk_register(g, payload, count, chunk, 8, 0x8007611Cu, 0x8007613Cu, v0);
+}
+
+/* EXE 0x80028320 ChunkPathsRegister(payload, count, chunk) (chunk 19): table 0x80076108[4], count word 0x80076118; declines count >= 4, see chunk_register. */
+int mmr_chunk_paths_register(const MmrGuest* g, uint32_t payload, uint32_t count, uint32_t chunk, uint32_t* v0)
+{
+    return chunk_register(g, payload, count, chunk, 4, 0x80076108u, 0x80076118u, v0);
+}
+
+/* EXE 0x800291E8 TtChunkHandler(payload, kind, chunk): chunk type 0 of a .TT. DECLINES kind != 1 (a `break`) and an unaligned chunk. end = chunk + [chunk + 8] (read first);
+ * word [0x8006527C] = payload, word [0x80065280] = end - payload; v0 = end. */
+int mmr_tt_chunk_handler(const MmrGuest* g, uint32_t payload, uint32_t kind, uint32_t chunk, uint32_t* v0)
+{
+    uint32_t end;
+    if (kind != 1u || (chunk & 3u) != 0u)
+        return 0;
+    end = chunk + g->read_word(chunk + 8u);
+    g->write_word(0x8006527Cu, payload);
+    g->write_word(0x80065280u, end - payload);
+    *v0 = end;
+    return 1;
+}
+
+/* EXE 0x80039A94 ChunkSetPtr_800682A4(payload, _, chunk): v0 = chunk + [chunk + 8] (read first), then word [0x800682A4] = payload. Declines an unaligned chunk. */
+int mmr_chunk_set_ptr_800682a4(const MmrGuest* g, uint32_t payload, uint32_t chunk, uint32_t* v0)
+{
+    uint32_t end;
+    if ((chunk & 3u) != 0u)
+        return 0;
+    end = chunk + g->read_word(chunk + 8u);
+    g->write_word(0x800682A4u, payload);
+    *v0 = end;
+    return 1;
+}
+
+/* EXE 0x80039A54 ChunkSetCharRecordPtr(payload, _, chunk): word [0x80076664 + 616 * byte [0x800682B0]] = payload (the character slot; 616 = ((5 * 4 - 1) * 4 + 1) * 8, all 32
+ * bits), then v0 = chunk + [chunk + 8] read after the store. Declines an unaligned chunk. */
+int mmr_chunk_set_char_record_ptr(const MmrGuest* g, uint32_t payload, uint32_t chunk, uint32_t* v0)
+{
+    uint32_t idx;
+    if ((chunk & 3u) != 0u)
+        return 0;
+    idx = g->read_byte(0x800682B0u);
+    g->write_word(0x80076664u + 616u * idx, payload);
+    *v0 = chunk + g->read_word(chunk + 8u);
+    return 1;
+}
+
+/* A 16-bit load at `a` touches the two words the function writes (0x80065654 and 0x80065658, at any of their RAM mirrors). */
+static int modules_hits_words(uint32_t a)
+{
+    uint32_t off = chunk_ram_offset(a);
+    return off >= 0x00065654u && off < 0x0006565Cu;
+}
+
+/* EXE 0x8002A8A8 ObjectModulesCount(records, count, chunk): chunk 1 of the .GT. The records {u16 type, u16 size} (count of them, signed: none when <= 0) are walked from `records`,
+ * each step adding the size; the type (1..68) selects the signed byte [0x800655A8 + type] and, when it is not negative, the bit (byte & 31) of the mask [0x80065658] (stored 0
+ * first); then the bits of the mask are counted into [0x80065654]. DECLINES (nothing written): a type outside 1..68 and a bit count of 6 or more (both `break`), an unaligned
+ * chunk or an unaligned record (the lhu of type and size would take an address error), and a record whose halves lie on the two words the function writes (the original would read
+ * its own stores). v0 = chunk + [chunk + 8] read after the stores. */
+int mmr_object_modules_count(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t chunk, uint32_t* v0)
+{
+    uint32_t mask = 0u, bits = 0u, p = records, type;
+    int32_t i, b;
+    if ((chunk & 3u) != 0u)
+        return 0;
+    for (i = 0; i < (int32_t)count; ++i) {
+        if ((p & 1u) != 0u || modules_hits_words(p) || modules_hits_words(p + 2u))
+            return 0;
+        type = g->read_half(p);
+        if (type - 1u >= 68u)
+            return 0;
+        b = (int8_t)g->read_byte(0x800655A8u + type);
+        if (b >= 0)
+            mask |= 1u << (b & 31);
+        p += g->read_half(p + 2u);
+    }
+    for (i = 0; i < 32; ++i)
+        bits += (mask >> i) & 1u;
+    if (bits >= 6u)
+        return 0;
+    g->write_word(0x80065658u, mask);
+    g->write_word(0x80065654u, bits);
+    *v0 = chunk + g->read_word(chunk + 8u);
+    return 1;
+}

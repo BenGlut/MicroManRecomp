@@ -151,6 +151,17 @@
  * Batch 23 23c (EXE: emitter presets and hook reached by function pointer, particle handlers reached through the particle type tables; none can decline):
  *   EXE 0x80032334 EmitterKind17Preset, 0x800324BC EmitterKind21Preset, 0x80032728 EmitterKind25Preset, 0x800325B8 EmitterKind6Hook, 0x80040C28 ParticleType9Start,
  *   0x800410A4 ParticleType21Start, 0x80040E18 ParticleType28Update.
+ * Batch 24 24a (EXE: the Set / Clear chunk handlers of five circuit tables; Set is reached by jalr through the chunk table 0x800650AC and reads back only v0, Clear is called by jal from CircuitUnload; none can decline):
+ *   EXE 0x80029224 FloorDirPatternsSet, 0x80029244 FloorDirPatternsClear, 0x800293F8 CameraZonesSet, 0x80029414 CameraZonesClear, 0x80029300 FloorTriggerPatternsSet,
+ *   0x8002931C FloorTriggerPatternsClear, 0x8002937C FloorMaterialPatternsSet, 0x80029398 FloorMaterialPatternsClear, 0x8002A648 MaterialsSet, 0x8002A664 MaterialsClear.
+ * Batch 24 24b (EXE: the Set / Clear chunk handlers of the markers, the racing line and the pickups, the race tuning record and the circuit pointers; Set is reached by jalr through the chunk
+ *   table 0x800650AC and reads back only v0, Clear and RaceTuningDefault are called by jal from CircuitUnload; only RaceTuningLoad declines, a word count other than 44):
+ *   EXE 0x8002A474 MarkersSet, 0x8002A49C MarkersClear, 0x80029474 RacingLineSet, 0x800294A8 RacingLineClear, 0x8002A050 PickupsSet, 0x8002A0E4 PickupsClear,
+ *   0x80027D50 CircuitPointersClear, 0x800299F8 RaceTuningDefault, 0x80029910 RaceTuningLoad.
+ * Batch 24 24c (EXE: seven chunk handlers of the circuit and vehicle loaders; reached by jalr through handler arrays from the one loader 0x8003C570, which reads back only v0;
+ *   ChunkBlobTablesClear by jal from CircuitUnload; all but the Clear decline on a `break` or an address error of the original, before any store):
+ *   EXE 0x80028380 ChunkBlobTablesClear, 0x800282C0 ChunkBlobsRegister, 0x80028320 ChunkPathsRegister, 0x800291E8 TtChunkHandler, 0x80039A94 ChunkSetPtr_800682A4,
+ *   0x80039A54 ChunkSetCharRecordPtr, 0x8002A8A8 ObjectModulesCount.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -3036,6 +3047,325 @@ static void register_batch23c(void)
         g_calls_b23c[i] = 0;
 }
 
+/* batch 24 24a: the Set handlers are reached by jalr through the chunk table 0x800650AC from the loader 0x8003C718 (a0 = payload, a1 = the chunk's word +4), which reads
+ * only v0 after the call (a3 = v0); no jal site exists. The Clear functions are called by jal one after the other from CircuitUnload (0x80028F40..0x80028F90) with
+ * the argument registers passed on unchanged: they write v0 only (the original's last lui / addiu). The registers the originals clobber besides v0 (a1 of the Set
+ * handlers, v1 of FloorDirPatternsSet) are written as well. None can decline. */
+enum {
+    B24A_FLOOR_DIR_PATTERNS_SET, B24A_FLOOR_DIR_PATTERNS_CLEAR, B24A_CAMERA_ZONES_SET, B24A_CAMERA_ZONES_CLEAR,
+    B24A_FLOOR_TRIGGER_PATTERNS_SET, B24A_FLOOR_TRIGGER_PATTERNS_CLEAR, B24A_FLOOR_MATERIAL_PATTERNS_SET,
+    B24A_FLOOR_MATERIAL_PATTERNS_CLEAR, B24A_MATERIALS_SET, B24A_MATERIALS_CLEAR, B24A_COUNT
+};
+static uint64_t g_calls_b24a[B24A_COUNT];
+static const char* const k_b24a_names[B24A_COUNT] = {
+    "floor_dir_patterns_set", "floor_dir_patterns_clear", "camera_zones_set", "camera_zones_clear",
+    "floor_trigger_patterns_set", "floor_trigger_patterns_clear", "floor_material_patterns_set",
+    "floor_material_patterns_clear", "materials_set", "materials_clear"
+};
+
+static int b24a_floor_dir_patterns_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_floor_dir_patterns_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &v1);
+    cpu->gpr[3] = v1;
+    ++g_calls_b24a[B24A_FLOOR_DIR_PATTERNS_SET];
+    return 1;
+}
+
+static int b24a_floor_dir_patterns_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_floor_dir_patterns_clear(&k_guest);
+    ++g_calls_b24a[B24A_FLOOR_DIR_PATTERNS_CLEAR];
+    return 1;
+}
+
+static int b24a_camera_zones_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t a1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_camera_zones_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &a1);
+    cpu->gpr[5] = a1;
+    ++g_calls_b24a[B24A_CAMERA_ZONES_SET];
+    return 1;
+}
+
+static int b24a_camera_zones_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_camera_zones_clear(&k_guest);
+    ++g_calls_b24a[B24A_CAMERA_ZONES_CLEAR];
+    return 1;
+}
+
+static int b24a_floor_trigger_patterns_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t a1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_floor_trigger_patterns_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &a1);
+    cpu->gpr[5] = a1;
+    ++g_calls_b24a[B24A_FLOOR_TRIGGER_PATTERNS_SET];
+    return 1;
+}
+
+static int b24a_floor_trigger_patterns_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_floor_trigger_patterns_clear(&k_guest);
+    ++g_calls_b24a[B24A_FLOOR_TRIGGER_PATTERNS_CLEAR];
+    return 1;
+}
+
+static int b24a_floor_material_patterns_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t a1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_floor_material_patterns_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &a1);
+    cpu->gpr[5] = a1;
+    ++g_calls_b24a[B24A_FLOOR_MATERIAL_PATTERNS_SET];
+    return 1;
+}
+
+static int b24a_floor_material_patterns_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_floor_material_patterns_clear(&k_guest);
+    ++g_calls_b24a[B24A_FLOOR_MATERIAL_PATTERNS_CLEAR];
+    return 1;
+}
+
+static int b24a_materials_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t a1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_materials_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &a1);
+    cpu->gpr[5] = a1;
+    ++g_calls_b24a[B24A_MATERIALS_SET];
+    return 1;
+}
+
+static int b24a_materials_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_materials_clear(&k_guest);
+    ++g_calls_b24a[B24A_MATERIALS_CLEAR];
+    return 1;
+}
+
+static void register_batch24a(void)
+{
+    int i;
+    for (i = 0; i < B24A_COUNT; ++i)
+        g_calls_b24a[i] = 0;
+}
+
+/* batch 24 24b: the Set handlers are reached by jalr through the chunk table 0x800650AC from the loader 0x8003C718 (a0 = payload, a1 = the chunk's word +4), which reads
+ * only v0 after the call (a3 = v0); no jal site exists. The Clear functions and RaceTuningDefault are called by jal one after the other from CircuitUnload
+ * (0x80028F20..0x80028F90, delay slot nop) with the argument registers passed on unchanged (no register is read after them but a0..a3 as the next callee's arguments): they
+ * write v0 (and v1 for RaceTuningDefault). The other registers the originals clobber (v1 of MarkersSet / RacingLineSet / PickupsSet, a1 of PickupsSet) are written as well;
+ * RaceTuningLoad writes v0 only (its v1, a0..a3, t0..t2, hi and lo are dead after the jalr) and DECLINES a word count other than 44 (the original reaches a break). */
+enum {
+    B24B_MARKERS_SET, B24B_MARKERS_CLEAR, B24B_RACING_LINE_SET, B24B_RACING_LINE_CLEAR, B24B_PICKUPS_SET, B24B_PICKUPS_CLEAR,
+    B24B_CIRCUIT_POINTERS_CLEAR, B24B_RACE_TUNING_DEFAULT, B24B_RACE_TUNING_LOAD, B24B_COUNT
+};
+static uint64_t g_calls_b24b[B24B_COUNT];
+static const char* const k_b24b_names[B24B_COUNT] = {
+    "markers_set", "markers_clear", "racing_line_set", "racing_line_clear", "pickups_set", "pickups_clear",
+    "circuit_pointers_clear", "race_tuning_default", "race_tuning_load"
+};
+
+static int b24b_markers_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_markers_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &v1);
+    cpu->gpr[3] = v1;
+    ++g_calls_b24b[B24B_MARKERS_SET];
+    return 1;
+}
+
+static int b24b_markers_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_markers_clear(&k_guest);
+    ++g_calls_b24b[B24B_MARKERS_CLEAR];
+    return 1;
+}
+
+static int b24b_racing_line_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = cpu->gpr[3];                          /* left as it was when the count is not positive */
+    (void)address;
+    uint32_t v0 = 0u;
+    if (!mmr_racing_line_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0, &v1))
+        return 0;                                       /* count > 0 and unaligned points: the original traps */
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b24b[B24B_RACING_LINE_SET];
+    return 1;
+}
+
+static int b24b_racing_line_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_racing_line_clear(&k_guest);
+    ++g_calls_b24b[B24B_RACING_LINE_CLEAR];
+    return 1;
+}
+
+static int b24b_pickups_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t a1 = 0u, v1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_pickups_set(&k_guest, cpu->gpr[4], cpu->gpr[5], &a1, &v1);
+    cpu->gpr[5] = a1;
+    cpu->gpr[3] = v1;
+    ++g_calls_b24b[B24B_PICKUPS_SET];
+    return 1;
+}
+
+static int b24b_pickups_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_pickups_clear(&k_guest);
+    ++g_calls_b24b[B24B_PICKUPS_CLEAR];
+    return 1;
+}
+
+static int b24b_circuit_pointers_clear(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_circuit_pointers_clear(&k_guest);
+    ++g_calls_b24b[B24B_CIRCUIT_POINTERS_CLEAR];
+    return 1;
+}
+
+static int b24b_race_tuning_default(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_race_tuning_default(&k_guest, &v1);
+    cpu->gpr[3] = v1;
+    ++g_calls_b24b[B24B_RACE_TUNING_DEFAULT];
+    return 1;
+}
+
+static int b24b_race_tuning_load(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_race_tuning_load(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;                                       /* words != 44 (break) or unaligned record (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24b[B24B_RACE_TUNING_LOAD];
+    return 1;
+}
+
+static void register_batch24b(void)
+{
+    int i;
+    for (i = 0; i < B24B_COUNT; ++i)
+        g_calls_b24b[i] = 0;
+}
+
+/* batch 24 24c: the six handlers are reached by jalr (chunk table 0x800650AC index 15 / 19, the arrays 0x80065254, 0x800655EC index 1 and 0x800681B8 index 2 / 3) from the loader
+ * 0x8003C570 (the jalr at 0x8003C718: a0 = payload, a1 = the chunk's word +4, a2 = the chunk header), which reads only v0 afterwards (a3 = v0); no jal site exists. They write v0
+ * only (v1, a0..a3 and t0..t4 are dead after the jalr) and DECLINE (return 0, nothing written, the original runs) where the original reaches a `break` or takes an address error.
+ * ChunkBlobTablesClear is the jal at 0x80028F70 of CircuitUnload (delay slot nop; only a0..a3 are read afterwards, as the next callee's arguments): it writes v0 and v1. */
+enum {
+    B24C_CHUNK_BLOB_TABLES_CLEAR, B24C_CHUNK_BLOBS_REGISTER, B24C_CHUNK_PATHS_REGISTER, B24C_TT_CHUNK_HANDLER, B24C_CHUNK_SET_PTR_800682A4,
+    B24C_CHUNK_SET_CHAR_RECORD_PTR, B24C_OBJECT_MODULES_COUNT, B24C_COUNT
+};
+static uint64_t g_calls_b24c[B24C_COUNT];
+static const char* const k_b24c_names[B24C_COUNT] = {
+    "chunk_blob_tables_clear", "chunk_blobs_register", "chunk_paths_register", "tt_chunk_handler", "chunk_set_ptr_800682a4",
+    "chunk_set_char_record_ptr", "object_modules_count"
+};
+
+static int b24c_chunk_blob_tables_clear(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = 0u;
+    (void)address;
+    cpu->gpr[2] = mmr_chunk_blob_tables_clear(&k_guest, &v1);
+    cpu->gpr[3] = v1;
+    ++g_calls_b24c[B24C_CHUNK_BLOB_TABLES_CLEAR];
+    return 1;
+}
+
+static int b24c_chunk_blobs_register(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_chunk_blobs_register(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;                                       /* count >= 8 (break) or an unaligned word (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_CHUNK_BLOBS_REGISTER];
+    return 1;
+}
+
+static int b24c_chunk_paths_register(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_chunk_paths_register(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;                                       /* count >= 4 (break) or an unaligned word (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_CHUNK_PATHS_REGISTER];
+    return 1;
+}
+
+static int b24c_tt_chunk_handler(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_tt_chunk_handler(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;                                       /* kind != 1 (break) or an unaligned chunk (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_TT_CHUNK_HANDLER];
+    return 1;
+}
+
+static int b24c_chunk_set_ptr_800682a4(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_chunk_set_ptr_800682a4(&k_guest, cpu->gpr[4], cpu->gpr[6], &v0))
+        return 0;                                       /* unaligned chunk (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_CHUNK_SET_PTR_800682A4];
+    return 1;
+}
+
+static int b24c_chunk_set_char_record_ptr(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_chunk_set_char_record_ptr(&k_guest, cpu->gpr[4], cpu->gpr[6], &v0))
+        return 0;                                       /* unaligned chunk (address error) */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_CHUNK_SET_CHAR_RECORD_PTR];
+    return 1;
+}
+
+static int b24c_object_modules_count(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_object_modules_count(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;                                       /* a break, an address error, or a record on the words it writes */
+    cpu->gpr[2] = v0;
+    ++g_calls_b24c[B24C_OBJECT_MODULES_COUNT];
+    return 1;
+}
+
+static void register_batch24c(void)
+{
+    int i;
+    for (i = 0; i < B24C_COUNT; ++i)
+        g_calls_b24c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -3139,6 +3469,9 @@ static void decomp_activate(void)
     register_batch23a();
     register_batch23b();
     register_batch23c();
+    register_batch24a();
+    register_batch24b();
+    register_batch24c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -3380,6 +3713,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B23C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b23c_names[i],
                                      (unsigned long long)g_calls_b23c[i]);
+    }
+    {                                                 /* batch 24 24a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B24A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b24a_names[i],
+                                     (unsigned long long)g_calls_b24a[i]);
+    }
+    {                                                 /* batch 24 24b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B24B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b24b_names[i],
+                                     (unsigned long long)g_calls_b24b[i]);
+    }
+    {                                                 /* batch 24 24c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B24C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b24c_names[i],
+                                     (unsigned long long)g_calls_b24c[i]);
     }
     return 0;
 }
@@ -3831,6 +4185,32 @@ static int ov_b23c_emitter_kind6_hook(struct CPUState* cpu) { return b23c_emitte
 static int ov_b23c_particle_type9_start(struct CPUState* cpu) { return b23c_particle_type9_start(cpu, 0u); }
 static int ov_b23c_particle_type21_start(struct CPUState* cpu) { return b23c_particle_type21_start(cpu, 0u); }
 static int ov_b23c_particle_type28_update(struct CPUState* cpu) { return b23c_particle_type28_update(cpu, 0u); }
+static int ov_b24a_floor_dir_patterns_set(struct CPUState* cpu) { return b24a_floor_dir_patterns_set(cpu, 0u); }
+static int ov_b24a_floor_dir_patterns_clear(struct CPUState* cpu) { return b24a_floor_dir_patterns_clear(cpu, 0u); }
+static int ov_b24a_camera_zones_set(struct CPUState* cpu) { return b24a_camera_zones_set(cpu, 0u); }
+static int ov_b24a_camera_zones_clear(struct CPUState* cpu) { return b24a_camera_zones_clear(cpu, 0u); }
+static int ov_b24a_floor_trigger_patterns_set(struct CPUState* cpu) { return b24a_floor_trigger_patterns_set(cpu, 0u); }
+static int ov_b24a_floor_trigger_patterns_clear(struct CPUState* cpu) { return b24a_floor_trigger_patterns_clear(cpu, 0u); }
+static int ov_b24a_floor_material_patterns_set(struct CPUState* cpu) { return b24a_floor_material_patterns_set(cpu, 0u); }
+static int ov_b24a_floor_material_patterns_clear(struct CPUState* cpu) { return b24a_floor_material_patterns_clear(cpu, 0u); }
+static int ov_b24a_materials_set(struct CPUState* cpu) { return b24a_materials_set(cpu, 0u); }
+static int ov_b24a_materials_clear(struct CPUState* cpu) { return b24a_materials_clear(cpu, 0u); }
+static int ov_b24b_markers_set(struct CPUState* cpu) { return b24b_markers_set(cpu, 0u); }
+static int ov_b24b_markers_clear(struct CPUState* cpu) { return b24b_markers_clear(cpu, 0u); }
+static int ov_b24b_racing_line_set(struct CPUState* cpu) { return b24b_racing_line_set(cpu, 0u); }
+static int ov_b24b_racing_line_clear(struct CPUState* cpu) { return b24b_racing_line_clear(cpu, 0u); }
+static int ov_b24b_pickups_set(struct CPUState* cpu) { return b24b_pickups_set(cpu, 0u); }
+static int ov_b24b_pickups_clear(struct CPUState* cpu) { return b24b_pickups_clear(cpu, 0u); }
+static int ov_b24b_circuit_pointers_clear(struct CPUState* cpu) { return b24b_circuit_pointers_clear(cpu, 0u); }
+static int ov_b24b_race_tuning_default(struct CPUState* cpu) { return b24b_race_tuning_default(cpu, 0u); }
+static int ov_b24b_race_tuning_load(struct CPUState* cpu) { return b24b_race_tuning_load(cpu, 0u); }
+static int ov_b24c_chunk_blob_tables_clear(struct CPUState* cpu) { return b24c_chunk_blob_tables_clear(cpu, 0u); }
+static int ov_b24c_chunk_blobs_register(struct CPUState* cpu) { return b24c_chunk_blobs_register(cpu, 0u); }
+static int ov_b24c_chunk_paths_register(struct CPUState* cpu) { return b24c_chunk_paths_register(cpu, 0u); }
+static int ov_b24c_tt_chunk_handler(struct CPUState* cpu) { return b24c_tt_chunk_handler(cpu, 0u); }
+static int ov_b24c_chunk_set_ptr_800682a4(struct CPUState* cpu) { return b24c_chunk_set_ptr_800682a4(cpu, 0u); }
+static int ov_b24c_chunk_set_char_record_ptr(struct CPUState* cpu) { return b24c_chunk_set_char_record_ptr(cpu, 0u); }
+static int ov_b24c_object_modules_count(struct CPUState* cpu) { return b24c_object_modules_count(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -4451,7 +4831,39 @@ static const MmrOverride k_overrides[] = {
     {0x800325B8u, "b23c_emitter_kind6_hook", ov_b23c_emitter_kind6_hook, NULL, 26},
     {0x80040C28u, "b23c_particle_type9_start", ov_b23c_particle_type9_start, NULL, 175},
     {0x800410A4u, "b23c_particle_type21_start", ov_b23c_particle_type21_start, NULL, 133},
-    {0x80040E18u, "b23c_particle_type28_update", ov_b23c_particle_type28_update, NULL, 52}
+    {0x80040E18u, "b23c_particle_type28_update", ov_b23c_particle_type28_update, NULL, 52},
+    /* batch 24 24a: all EXE (no guard). Credits: the straight-line length of each original up to its jr ra, delay slot included (no branch, no loop: every call runs it all) */
+    {0x80029224u, "b24a_floor_dir_patterns_set", ov_b24a_floor_dir_patterns_set, NULL, 8},
+    {0x80029244u, "b24a_floor_dir_patterns_clear", ov_b24a_floor_dir_patterns_clear, NULL, 5},
+    {0x800293F8u, "b24a_camera_zones_set", ov_b24a_camera_zones_set, NULL, 7},
+    {0x80029414u, "b24a_camera_zones_clear", ov_b24a_camera_zones_clear, NULL, 5},
+    {0x80029300u, "b24a_floor_trigger_patterns_set", ov_b24a_floor_trigger_patterns_set, NULL, 7},
+    {0x8002931Cu, "b24a_floor_trigger_patterns_clear", ov_b24a_floor_trigger_patterns_clear, NULL, 5},
+    {0x8002937Cu, "b24a_floor_material_patterns_set", ov_b24a_floor_material_patterns_set, NULL, 7},
+    {0x80029398u, "b24a_floor_material_patterns_clear", ov_b24a_floor_material_patterns_clear, NULL, 5},
+    {0x8002A648u, "b24a_materials_set", ov_b24a_materials_set, NULL, 7},
+    {0x8002A664u, "b24a_materials_clear", ov_b24a_materials_clear, NULL, 5},
+    /* batch 24 24b: all EXE (no guard). Credits: the instruction count of each original up to its jr ra, delay slot included, on the shortest path (RacingLineSet with a count
+     * <= 0; RaceTuningLoad with 44 words that need no conversion; the others have no branch and no loop) */
+    {0x8002A474u, "b24b_markers_set", ov_b24b_markers_set, NULL, 10},
+    {0x8002A49Cu, "b24b_markers_clear", ov_b24b_markers_clear, NULL, 5},
+    {0x80029474u, "b24b_racing_line_set", ov_b24b_racing_line_set, NULL, 10},
+    {0x800294A8u, "b24b_racing_line_clear", ov_b24b_racing_line_clear, NULL, 7},
+    {0x8002A050u, "b24b_pickups_set", ov_b24b_pickups_set, NULL, 37},
+    {0x8002A0E4u, "b24b_pickups_clear", ov_b24b_pickups_clear, NULL, 5},
+    {0x80027D50u, "b24b_circuit_pointers_clear", ov_b24b_circuit_pointers_clear, NULL, 7},
+    {0x800299F8u, "b24b_race_tuning_default", ov_b24b_race_tuning_default, NULL, 5},
+    {0x80029910u, "b24b_race_tuning_load", ov_b24b_race_tuning_load, NULL, 500},
+    /* batch 24 24c: all EXE (no guard). Credits: the instruction count of each original up to its jr ra, delay slot included, on the shortest path that does not decline (the
+     * blob / path registers with a count <= 0, ObjectModulesCount with a count <= 0 and an empty mask; the others have no branch or loop) */
+    {0x80028380u, "b24c_chunk_blob_tables_clear", ov_b24c_chunk_blob_tables_clear, NULL, 62},
+    {0x800282C0u, "b24c_chunk_blobs_register", ov_b24c_chunk_blobs_register, NULL, 9},
+    {0x80028320u, "b24c_chunk_paths_register", ov_b24c_chunk_paths_register, NULL, 9},
+    {0x800291E8u, "b24c_tt_chunk_handler", ov_b24c_tt_chunk_handler, NULL, 14},
+    {0x80039A94u, "b24c_chunk_set_ptr_800682a4", ov_b24c_chunk_set_ptr_800682a4, NULL, 5},
+    {0x80039A54u, "b24c_chunk_set_char_record_ptr", ov_b24c_chunk_set_char_record_ptr, NULL, 16},
+    {0x8002A8A8u, "b24c_object_modules_count", ov_b24c_object_modules_count, NULL, 245}
+
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 430. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 456. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 302 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 328 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -284,6 +284,9 @@ memory-only functions.
 | 0x800B0F58 ... 0x800B35F4 (GAME.BIN) | `State23/39/41/43/44/46/47/49Exit`: the last racer state exits (State39 = State27, State44 = State30, State47/49 = State35, State43/46 share one body); never decline | C; `DecompBatch23a` |
 | 0x800B139C / 0x800B21E8 / 0x800B1A14 / 0x8009B3C4 / 0x8009C26C / 0x800BB0A4 | `State14Enter` = `State15Enter`, `State33Enter` and `State2Enter` (**decline** where `StateElapsed` does), `State1Update`, `RaceObjType2Draw` (**declines** under PGXP, where `CameraMatrixSet` or `SphereVisible` do, and on a local + 20 overflow) | C; `DecompBatch23b` |
 | 0x80032334 / 0x800324BC / 0x80032728 / 0x800325B8 / 0x80040C28 / 0x800410A4 / 0x80040E18 | `EmitterKind17/21/25Preset`, `EmitterKind6Hook`, `ParticleType9Start`, `ParticleType21Start`, `ParticleType28Update`; never decline | C; `DecompBatch23c` |
+| 0x800293F8 ... 0x8002A664 (10 functions) | `CameraZonesSet/Clear`, `FloorDirPatternsSet/Clear`, `FloorTriggerPatternsSet/Clear`, `FloorMaterialPatternsSet/Clear`, `MaterialsSet/Clear`: circuit chunk handlers and their unload; never decline | C; `DecompBatch24a` |
+| 0x8002A474 ... 0x80029910 (9 functions) | `MarkersSet/Clear`, `RacingLineSet/Clear` (**declines** count > 0 with unaligned points), `PickupsSet/Clear`, `CircuitPointersClear`, `RaceTuningDefault`, `RaceTuningLoad` (**declines** words != 44, where the original runs `break`, and an unaligned record) | C; `DecompBatch24b` |
+| 0x80028380 / 0x800282C0 / 0x80028320 / 0x800291E8 / 0x80039A94 / 0x80039A54 / 0x8002A8A8 | `ChunkBlobTablesClear`, `ChunkBlobsRegister` and `ChunkPathsRegister` (**decline** count >= 8 / >= 4, `break`), `TtChunkHandler` (**declines** a1 != 1, `break`), `ChunkSetPtr_800682A4`, `ChunkSetCharRecordPtr`, `ObjectModulesCount` (**declines** a type outside 1..68 or 6 modules, `break`, and a record over its own counters); all decline unaligned data | C; `DecompBatch24c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -692,3 +695,14 @@ State14Enter with State15Enter). Finding: `mmr_matrix_scale_by_vec` does not dec
 classes `DecompBatch23a`, `DecompBatch23b`, `DecompBatch23c` (52 tests, 508 in the file); 78 spot mutations, 71 caught, 7 equivalent.
 In game (demo race and 16:9 race, 2026-12-13): 430 armed, 6 of the 21 took real calls (`State14Enter` 189, `State1Update` 60,
 `State2Enter` 4, `State49Exit` 3, `EmitterKind17Preset` 3, `EmitterKind21Preset` 1), none declined.
+
+Batch 24 (26 functions in three small groups, all from the circuit load and unload: 24a and 24b the chunk handlers and their Clear
+functions for camera zones, floor patterns, materials, markers, the racing line, pickups and the race tuning, 24c the blob and path
+tables, the .TT and vehicle handlers and the object module count): the plugin registers 456 overrides (the official pin arms the first
+128; the newest 328 rows run as original code there). Dropped: `ObjectRecordsSet`, which calls `ClockNow` and `MessageChannelsInit`.
+The loader 0x8003C718 calls the Set handlers by jalr through the chunk table 0x800650AC and reads only v0; `CircuitUnload` calls the
+Clear functions by jal. Rule applied to every load: where the original would take an address error on an unaligned lw or lh, or run
+`break` on a bad count, the C declines before any store. Test classes `DecompBatch24a`, `DecompBatch24b`, `DecompBatch24c` (33 tests,
+541 in the file); 89 spot mutations, 83 caught, 5 equivalent, 1 not compiled. In game (demo race and 16:9 race, 2026-12-13): 456
+armed, 25 of the 26 took real calls (one per circuit load, `ChunkSetCharRecordPtr` 4), none declined; only `TtChunkHandler` was not
+reached.

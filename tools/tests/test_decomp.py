@@ -16669,6 +16669,1102 @@ class DecompBatch23c(_OriginalVsC, unittest.TestCase):
                 self.assertEqual((min(counts), max(counts)), (17, 94))
 
 
+# the table of batch 24, group 24a: name -> (entry, C function, kind, table pointer, table count, count width, shift, count masked in the end, register left)
+BATCH24A = {
+    "floor_dir_patterns_set": (0x80029224, "mmr_floor_dir_patterns_set", "set", 0x800652B0, 0x800652B4, 2, 6, True, 3),
+    "floor_dir_patterns_clear": (0x80029244, "mmr_floor_dir_patterns_clear", "clear", 0x800652B0, 0x800652B4, 2, 0, False, 0),
+    "camera_zones_set": (0x800293F8, "mmr_camera_zones_set", "set", 0x80065348, 0x8006534C, 4, 3, False, 5),
+    "camera_zones_clear": (0x80029414, "mmr_camera_zones_clear", "clear", 0x80065348, 0x8006534C, 4, 0, False, 0),
+    "floor_trigger_patterns_set": (0x80029300, "mmr_floor_trigger_patterns_set", "set", 0x80065338, 0x8006533C, 2, 6, False, 5),
+    "floor_trigger_patterns_clear": (0x8002931C, "mmr_floor_trigger_patterns_clear", "clear", 0x80065338, 0x8006533C, 2, 0, False, 0),
+    "floor_material_patterns_set": (0x8002937C, "mmr_floor_material_patterns_set", "set", 0x80065340, 0x80065344, 2, 6, False, 5),
+    "floor_material_patterns_clear": (0x80029398, "mmr_floor_material_patterns_clear", "clear", 0x80065340, 0x80065344, 2, 0, False, 0),
+    "materials_set": (0x8002A648, "mmr_materials_set", "set", 0x800655A0, 0x800655A4, 4, 4, False, 5),
+    "materials_clear": (0x8002A664, "mmr_materials_clear", "clear", 0x800655A0, 0x800655A4, 4, 0, False, 0),
+}
+BATCH24A_V0_CLEAR = {"floor_dir_patterns_clear": 0x80060000, "camera_zones_clear": 0x80060000, "floor_trigger_patterns_clear": 0x80060000,
+                     "floor_material_patterns_clear": 0x80060000, "materials_clear": 0x800655A0}
+# the chunk table 0x800650AC (descriptor +8): index -> Set handler
+BATCH24A_CHUNKS = {4: 0x80029224, 5: 0x800293F8, 14: 0x8002A648, 20: 0x80029300, 21: 0x8002937C}
+BATCH24A_UNLOAD_CALLS = {0x80028F40: 0x80029414, 0x80028F48: 0x80029244, 0x80028F78: 0x8002A664, 0x80028F88: 0x8002931C, 0x80028F90: 0x80029398}
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch24a(_OriginalVsC, unittest.TestCase):
+    """Batch 24, group 24a: the Set / Clear chunk handlers of five circuit tables (FloorDirPatterns, CameraZones, FloorTriggerPatterns, FloorMaterialPatterns,
+    Materials; all EXE) against the original instructions. Each case compares all 32 registers at the return (the C returns v0 and the one other register the
+    original clobbers; every other register must be as the caller had it) and every byte of RAM, with random old contents around the table words (a half store
+    must keep the upper half of the word, a word store must not touch its neighbours). The loader that calls the Set handlers by jalr and the unload that calls
+    the Clear functions by jal are pinned (the words of the call sites, the chunk table, no other call or jump into the ten functions)."""
+
+    c = DecompBatch5.c
+    COUNTS = (0, 1, 2, 3, 7, 8, 0x7F, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x10001, 0x1FFFF, 0x20000, 0x3FFFFFF, 0x4000000, 0x7FFFFFF, 0x8000000,
+              0x1FFFFFFF, 0x20000000, 0x40000000, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFF0000, 0xFFFFFFFF, 0xFFFFFFFE)
+    RECORDS = (0, 4, 0x80100000, 0x80140020, 0x8017FFC0, 0x80000000, 0x7FFFFFC0, 0xFFFFFFC0, 0xFFFFFFFF, 0xFFFFFFF0, 0xFFFF0000)
+    icount = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for _, (entry, fn, *_r) in BATCH24A.items():
+            getattr(cls.core, fn).restype = ctypes.c_uint32
+
+    def old_words(self, ram):
+        """Random old contents over the three table areas (so a store that is too narrow, too wide or in the wrong place shows)."""
+        rng = self.rng
+        for lo, hi in ((0x80065290, 0x800652D0), (0x80065320, 0x80065360), (0x80065590, 0x800655C0)):
+            for a in range(lo, hi, 4):
+                ram.wr(a, 4, rng.getrandbits(32) if rng.random() < 0.8 else rng.choice((0, 0xFFFFFFFF)))
+
+    def case(self, name, records, count, ram=None, args=None):
+        """One call of the original from the disc against the C. Returns the C's v0."""
+        rng = self.rng
+        entry, fn, kind, ptr, cnt, width, shift, masked, other = BATCH24A[name]
+        ram = ram or self.base.copy()
+        self.old_words(ram)
+        if args is None:
+            args = (records, count, rng.getrandbits(32), rng.getrandbits(32))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        ref, out, counter = ram.copy(), [], []
+        v0 = run_mips(ref, entry, args, regs=regs, regs_out=out, counter=counter, limit=50, v0=regs.get(2, 0), trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        got = ram.copy()
+        res = ctypes.c_uint32(0xA5A5A5A5)
+        g = ctypes.byref(got.guest())
+        if kind == "set":
+            have = self.c(fn)(g, args[0], args[1], ctypes.byref(res))
+        else:
+            have = self.c(fn)(g)
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %08X %08X" % (name, args[0], args[1]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else (args[k - 4] if 4 <= k <= 7 else 0)
+        want[29], want[31] = 0x801F0000, SENTINEL
+        want[2] = have
+        if other:
+            want[other] = res.value
+        self.assertEqual(out, [w & 0xFFFFFFFF for w in want], "registers: %s %08X %08X" % (name, args[0], args[1]))
+        self.assertEqual(v0, have)
+        # the model written from the table above, independent of the C
+        if kind == "set":
+            self.assertEqual(got.rd(ptr, 4), args[0])
+            self.assertEqual(got.rd(cnt, width), args[1] & ((1 << (8 * width)) - 1))
+            if width == 2:                                           # the half store keeps the upper half of the old word
+                self.assertEqual(got.rd(cnt + 2, 2), ram.rd(cnt + 2, 2))
+            c = (args[1] & 0xFFFF) if masked else args[1]
+            self.assertEqual(have, (args[0] + (c << shift)) & 0xFFFFFFFF)
+            if other == 5:
+                self.assertEqual(res.value, (args[1] << shift) & 0xFFFFFFFF)
+            if other == 3:
+                self.assertEqual(res.value, 0x80060000)
+        else:
+            self.assertEqual(got.rd(ptr, 4), 0)
+            self.assertEqual(got.rd(cnt, width), 0)
+            self.assertEqual(have, BATCH24A_V0_CLEAR[name])
+        return have
+
+    def test_random(self):
+        rng = self.rng
+        n = 0
+        for name in BATCH24A:
+            for _ in range(250):
+                self.case(name, rng.choice((rng.getrandbits(32), 0x80100000 + 4 * rng.randrange(0x4000), rng.choice(self.RECORDS))),
+                          rng.choice((rng.getrandbits(32), rng.getrandbits(16), rng.getrandbits(8), rng.choice(self.COUNTS))))
+                n += 1
+        self.assertEqual(n, 2500)
+
+    def test_edge_pairs(self):
+        """Every pair (records, count) of the edge values for the five Set handlers: the masks (only FloorDirPatternsSet masks the count of the end), the shifts
+        and the wrap of the 32-bit sums."""
+        n = 0
+        for name, spec in BATCH24A.items():
+            if spec[2] != "set":
+                continue
+            for records in self.RECORDS:
+                for count in self.COUNTS:
+                    self.case(name, records, count)
+                    n += 1
+        self.assertEqual(n, 5 * len(self.RECORDS) * len(self.COUNTS))
+
+    def test_clear_leaves_the_arguments(self):
+        """The Clear functions are called by jal one after the other with the argument registers passed on: a0..a3 and every register but v0 stay as they were;
+        the stores are the same whatever the old contents (all zero, all ones, random)."""
+        for name, spec in BATCH24A.items():
+            if spec[2] != "clear":
+                continue
+            for fill in (0, 0xFFFFFFFF, None):
+                for _ in range(40):
+                    ram = self.base.copy()
+                    self.old_words(ram)
+                    if fill is not None:
+                        for a in range(0x80065320, 0x80065360, 4):
+                            ram.wr(a, 4, fill)
+                        for a in range(0x80065290, 0x800652D0, 4):
+                            ram.wr(a, 4, fill)
+                        for a in range(0x80065590, 0x800655C0, 4):
+                            ram.wr(a, 4, fill)
+                    ram2 = ram.copy()
+                    saved = self.old_words
+                    self.old_words = lambda r: None            # the contents are the ones just set
+                    try:
+                        self.case(name, 0, 0, ram=ram2, args=tuple(self.rng.getrandbits(32) for _ in range(4)))
+                    finally:
+                        self.old_words = saved
+
+    def test_neighbours_untouched(self):
+        """Only the table words move: every other byte of RAM is as it was (the case compares all of it against the original; this one names the words)."""
+        for name, spec in BATCH24A.items():
+            entry, fn, kind, ptr, cnt, width, *_ = spec
+            ram = self.base.copy()
+            self.old_words(ram)
+            ref = ram.copy()
+            run_mips(ref, entry, (0x80123450, 0x1234, 0, 0))
+            diff = {i for i in range(0, Ram.SIZE) if ref.m[i] != ram.m[i]}
+            allowed = set(range((ptr & 0x1FFFFF), (ptr & 0x1FFFFF) + 4)) | set(range((cnt & 0x1FFFFF), (cnt & 0x1FFFFF) + width))
+            self.assertEqual(diff - allowed, set(), name)
+            self.assertEqual(self.base.m == ram.m, False)
+
+    def test_every_instruction_runs(self):
+        for name, spec in BATCH24A.items():
+            if name not in self.covered:
+                self.case(name, 0x80123450, 7)
+            self.assert_all_executed(name, spec[0])
+
+    def test_credits(self):
+        """The rows' credit is the instruction count of the original (no branch, no loop: the same on every call), delay slot included."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b24a_(\w+)\", ov_b24a_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH24A))
+        for name, spec in BATCH24A.items():
+            if name not in self.icount:
+                self.case(name, 0x80123450, 7)
+            counts = set(self.icount[name])
+            self.assertEqual(len(counts), 1, name)
+            self.assertEqual(rows[name], (spec[0], counts.pop()), name)
+
+    def test_callers(self):
+        """What the C relies on: the Set handlers are reached only through the chunk table 0x800650AC (jalr at 0x8003C718, which reads only v0 afterwards), the
+        Clear functions only by the five jal of CircuitUnload (delay slot nop); no other jal, j, address word or lui / ori pair into the ten functions."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        W = lambda a: words[(a - base) // 4]
+        # the loader: handler = table[type] is called with a0 = payload, a1, a2; after it only v0 is read (a3 = v0), a0 / v1 / v0 are rewritten, s registers are kept
+        self.assertEqual([W(0x8003C718 + 4 * i) for i in range(4)], [0x0040F809, 0x02403021, 0x0800F1CD, 0x00403821])    # jalr v0 / a2 = s2 / j 8003C734 / a3 = v0
+        self.assertEqual([W(0x8003C728 + 4 * i) for i in range(3)], [0x8E020008, 0x00000000, 0x02423821])      # the no-handler path: a3 = s2 + [s0 + 8]
+        self.assertEqual([W(0x8003C734 + 4 * i) for i in range(5)], [0x24E40003, 0x2403FFFC, 0x8E020008, 0x00833824, 0x02421021])
+        for idx, addr in BATCH24A_CHUNKS.items():
+            self.assertEqual(W(0x800650AC + 4 * idx), addr)
+        # no other word of the table or elsewhere holds one of the ten addresses
+        ours = {spec[0] for spec in BATCH24A.values()}
+        sets = set(BATCH24A_CHUNKS.values())
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jal_sites, data_sites = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                a = b + 4 * i
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        jal_sites[a] = (x >> 26, t)
+                elif x in ours:
+                    data_sites.append((seg, a))
+        self.assertEqual(jal_sites, {a: (3, t) for a, t in BATCH24A_UNLOAD_CALLS.items()})
+        self.assertEqual(sorted(data_sites), sorted(("EXE", 0x800650AC + 4 * i) for i in BATCH24A_CHUNKS))
+        for a in BATCH24A_UNLOAD_CALLS:
+            self.assertEqual(W(a + 4), 0)                              # delay slot: nop
+        for (seg, b, ws) in segs:                                      # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
+# the chunk loader (0x8003C718, jalr), the unload (0x80028F20..0x80028F90, jal) and the jump table of RaceTuningLoad, pinned by the tests below
+BATCH24B = {
+    # name: (entry, C function, kind, C extra outputs as registers)
+    "markers_set": (0x8002A474, "mmr_markers_set", "set", (3,)),
+    "markers_clear": (0x8002A49C, "mmr_markers_clear", "clear", ()),
+    "racing_line_set": (0x80029474, "mmr_racing_line_set", "set", (3,)),
+    "racing_line_clear": (0x800294A8, "mmr_racing_line_clear", "clear", ()),
+    "pickups_set": (0x8002A050, "mmr_pickups_set", "set", (5, 3)),
+    "pickups_clear": (0x8002A0E4, "mmr_pickups_clear", "clear", ()),
+    "circuit_pointers_clear": (0x80027D50, "mmr_circuit_pointers_clear", "clear", ()),
+    "race_tuning_default": (0x800299F8, "mmr_race_tuning_default", "default", (3,)),
+    "race_tuning_load": (0x80029910, "mmr_race_tuning_load", "load", ()),
+}
+BATCH24B_V0_CLEAR = {"markers_clear": 0x80060000, "racing_line_clear": 0x80060000, "pickups_clear": 0x80065444, "circuit_pointers_clear": 0x80060000}
+BATCH24B_CHUNKS = {6: 0x8002A050, 9: 0x80029474, 11: 0x8002A474, 18: 0x80029910}          # the chunk table 0x800650AC: index -> Set handler
+BATCH24B_UNLOAD_CALLS = {0x80028F28: 0x80027D50, 0x80028F50: 0x8002A0E4, 0x80028F58: 0x800294A8, 0x80028F60: 0x8002A49C, 0x80028F80: 0x800299F8}
+BATCH24B_DEAD = (3, 4, 5, 6, 7, 8, 9, 10)                                                  # RaceTuningLoad: v1, a0..a3, t0..t2 (and hi / lo) are dead after the jalr
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch24b(_OriginalVsC, unittest.TestCase):
+    """Batch 24, group 24b: the Set / Clear chunk handlers of the markers (chunk 11), the racing line (chunk 9) and the pickups (chunk 6), CircuitPointersClear, and the race
+    tuning record (RaceTuningDefault, RaceTuningLoad = chunk 18); all EXE, against the original instructions. Each case compares memory byte for byte and all 32 registers at the
+    return (the C returns v0 and the other registers the original clobbers; every other register must be as the caller had it; RaceTuningLoad leaves the registers nobody reads
+    after the jalr). Random old contents surround every table word. The loader that calls the Set handlers by jalr and the unload that calls the Clear functions by jal are
+    pinned (the words of the call sites, the chunk table, no other call or jump into the nine functions)."""
+
+    c = DecompBatch5.c
+    COUNTS = (0, 1, 2, 3, 7, 0x7F, 0x80, 0xFF, 0x100, 0x101, 0x1FF, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFFFFF, 0x8000000, 0x1FFFFFFF, 0x20000000, 0x7FFFFFFF,
+              0x80000000, 0x80000001, 0xFFFFFF00, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFF0)
+    RECORDS = (0, 4, 0x80100000, 0x80140020, 0x8017FFC0, 0x80000000, 0x7FFFFFC0, 0xFFFFFFC0, 0xFFFFFFF0, 0xFFFF0000, 0x801FFFF0, 0x80065350, 0x80065440, 0x80065570)
+    WORDS = (0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0x80000001, 359, 360, 361, 0xFFFFFE98, 0xFFFFFE97, 0xFFFFFE99, 0x1000, 0xFFF, 0xFFFFF000, 0xFFFFFFFF, 0x7FFFF,
+             0x80000, 0x7FFFFF, 0x1FFFFF, 0x3FFFFFF, 0x4000000, 0x8000000, 0x7FFF * 360, 0x7FFF * 360 + 359, 0x8000 * 360, 0xFFFF * 360, 0x10000 * 360, 0x7FFFFFFF - 359,
+             0xFFFFFFFF - 360, 0x20000000, 0x40000000, 0x20000001, 0xE0000000)
+    icount = {}
+    # the memory around the tables written by the nine functions: (low, high) in words
+    AREAS = ((0x80065040, 0x80065068), (0x80065340, 0x80065370), (0x80065410, 0x80065450), (0x80065560, 0x80065584), (0x800761B0, 0x800761F8))
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for _, (entry, fn, kind, _o) in BATCH24B.items():
+            getattr(cls.core, fn).restype = ctypes.c_int if kind == "load" or fn == "mmr_racing_line_set" else ctypes.c_uint32
+
+    def old_words(self, ram):
+        """Random old contents over the table areas (so a store that is too narrow, too wide or in the wrong place shows)."""
+        rng = self.rng
+        for lo, hi in self.AREAS:
+            for a in range(lo, hi, 4):
+                ram.wr(a, 4, rng.getrandbits(32) if rng.random() < 0.8 else rng.choice((0, 0xFFFFFFFF)))
+
+    def set_types(self, ram, mode=None):
+        """The 44 type bytes at 0x80065414: random 0..6 (mode None), one type for all (int), or 'raw' (all 5 or more: no conversion)."""
+        rng = self.rng
+        for i in range(44):
+            if mode is None:
+                t = rng.choice((0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 0xFF, rng.getrandbits(8)))
+            elif mode == "raw":
+                t = rng.choice((5, 6, 7, 0x80, 0xFF, rng.randrange(5, 256)))
+            else:
+                t = mode
+            ram.wr(0x80065414 + i, 1, t)
+
+    def set_payload(self, ram, record):
+        rng = self.rng
+        for i in range(44):
+            ram.wr(record + 4 * i, 4, rng.choice(self.WORDS) if rng.random() < 0.7 else rng.getrandbits(32))
+
+    def case(self, name, a0, a1, ram=None, v1=None):
+        """One call of the original from the disc against the C. Returns the C's v0."""
+        rng = self.rng
+        entry, fn, kind, outs = BATCH24B[name]
+        if ram is None:
+            ram = self.base.copy()
+            self.old_words(ram)
+            if kind == "load":
+                self.set_types(ram)
+                self.set_payload(ram, a0)
+        args = (a0, a1, rng.getrandbits(32), rng.getrandbits(32))
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        if v1 is not None:
+            regs[3] = v1
+        ref, out, counter = ram.copy(), [], []
+        got = ram.copy()
+        g = ctypes.byref(got.guest())
+        trap = None
+        if kind == "load" and a1 != 44:                                  # the original reaches a break
+            trap = "break"
+        elif kind == "load" and a0 & 3:                                  # its first lw takes an address error (the interpreter does not model it)
+            trap = "unaligned"
+        elif name == "racing_line_set" and not a1 & 0x80000000 and a1 != 0 and (a0 + 12) & 3:       # the lw of points[0].+12 takes an address error
+            trap = "unaligned"
+        if trap:                                                         # the C declines and writes nothing
+            if trap == "break":
+                with self.assertRaises(AssertionError) as cm:
+                    run_mips(ref, entry, args, limit=2000)
+                self.assertIn("opcode 0000000D", str(cm.exception))
+            r0, r1 = ctypes.c_uint32(0xA5A5A5A5), ctypes.c_uint32(0x5A5A5A5A)
+            if kind == "load":
+                self.assertEqual(self.c(fn)(g, a0, a1, ctypes.byref(r0)), 0)
+            else:
+                self.assertEqual(self.c(fn)(g, a0, a1, ctypes.byref(r0), ctypes.byref(r1)), 0)
+            self.assertEqual((got.m == ram.m, r0.value, r1.value), (True, 0xA5A5A5A5, 0x5A5A5A5A))
+            return None, got, ram, None
+        v0 = run_mips(ref, entry, args, regs=regs, regs_out=out, counter=counter, limit=2000, v0=regs.get(2, 0), trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        r = [ctypes.c_uint32(regs.get(3, 0)), ctypes.c_uint32(0xA5A5A5A5)]            # v1 (in / out for RacingLineSet), second output
+        if kind == "set":
+            if name == "pickups_set":
+                have = self.c(fn)(g, a0, a1, ctypes.byref(r[1]), ctypes.byref(r[0]))
+            elif name == "racing_line_set":
+                v0c = ctypes.c_uint32(0xA5A5A5A5)
+                self.assertEqual(self.c(fn)(g, a0, a1, ctypes.byref(v0c), ctypes.byref(r[0])), 1)
+                have = v0c.value
+            else:
+                have = self.c(fn)(g, a0, a1, ctypes.byref(r[0]))
+        elif kind == "clear":
+            have = self.c(fn)(g)
+        elif kind == "default":
+            have = self.c(fn)(g, ctypes.byref(r[0]))
+        else:
+            r[1] = ctypes.c_uint32(0xA5A5A5A5)
+            self.assertEqual(self.c(fn)(g, a0, a1, ctypes.byref(r[1])), 1)
+            have = r[1].value
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %08X %08X" % (name, a0, a1))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else (args[k - 4] if 4 <= k <= 7 else 0)
+        want[29], want[31] = 0x801F0000, SENTINEL
+        want[2] = have
+        if kind == "set":
+            want[3] = r[0].value
+            if name == "pickups_set":
+                want[5] = r[1].value
+        elif kind == "default":
+            want[3] = r[0].value
+        got_regs = [w & 0xFFFFFFFF for w in want]
+        if kind == "load":
+            for k in BATCH24B_DEAD:
+                got_regs[k] = out[k]
+        self.assertEqual(out, got_regs, "registers: %s %08X %08X" % (name, a0, a1))
+        self.assertEqual(v0, have)
+        return have, got, ram, r
+
+    def test_markers(self):
+        """MarkersSet: byte count (low 8 bits of a1), word pointer, v0 = markers + 20 * count, v1 = count. MarkersClear: word and byte zero."""
+        rng = self.rng
+        for _ in range(300):
+            a0 = rng.choice((rng.getrandbits(32), 0x80100000 + 4 * rng.randrange(0x4000), rng.choice(self.RECORDS)))
+            a1 = rng.choice((rng.getrandbits(32), rng.getrandbits(8), rng.choice(self.COUNTS)))
+            have, got, old, r = self.case("markers_set", a0, a1)
+            self.assertEqual(got.rd(0x80065570, 4), a0)
+            self.assertEqual(got.rd(0x80065574, 1), a1 & 0xFF)
+            for off in (1, 2, 3):                                            # a byte store: the three other bytes of the word stay
+                self.assertEqual(got.rd(0x80065574 + off, 1), old.rd(0x80065574 + off, 1))
+            self.assertEqual(have, (a0 + 20 * (a1 & 0xFF)) & 0xFFFFFFFF)
+            self.assertEqual(r[0].value, a1 & 0xFF)
+        for a1 in self.COUNTS:
+            for a0 in self.RECORDS:
+                self.case("markers_set", a0, a1)
+        for fill in (0, 0xFFFFFFFF, None):
+            for _ in range(20):
+                have, got, old, r = self.case("markers_clear", rng.getrandbits(32), rng.getrandbits(32))
+                self.assertEqual((got.rd(0x80065570, 4), got.rd(0x80065574, 1), have), (0, 0, 0x80060000))
+
+    def test_racing_line(self):
+        """RacingLineSet: words pointer and count, and only when count > 0 (signed) the word [pointer + 12] is copied to 0x80065358 (read after the two stores, so a pointer
+        at the table itself reads what was just written); v0 = points + 20 * count with all 32 bits; v1 only changes when the word is copied. RacingLineClear: three words zero."""
+        rng = self.rng
+        pts = (0, 4, 0x80100000, 0x80140020, 0x8017FFC0, 0x80000000, 0x7FFFFFC0, 0xFFFFFFC0, 0xFFFFFFF0, 0xFFFF0000, 0x801FFFF0, 0x80065344, 0x80065348, 0x8006534C, 0x80065350, 0x80065354,
+               0x80065358, 0x8006535C, 0x80100010, 0x801FFFF4)
+        for a0 in pts:
+            for a1 in self.COUNTS:
+                self.case("racing_line_set", a0, a1)
+        for _ in range(300):
+            a0 = rng.choice((rng.getrandbits(32) & ~3, 0x80100000 + 4 * rng.randrange(0x4000), rng.choice(pts)))
+            a1 = rng.choice((rng.getrandbits(32), rng.getrandbits(8), rng.choice(self.COUNTS)))
+            ram = self.base.copy()
+            self.old_words(ram)
+            ram.wr(a0 + 12, 4, rng.getrandbits(32))
+            old = ram.copy()
+            have, got, ram, r = self.case("racing_line_set", a0, a1, ram=ram)
+            self.assertEqual((got.rd(0x80065350, 4), got.rd(0x80065354, 4)), (a0, a1))
+            self.assertEqual(have, (a0 + 20 * a1) & 0xFFFFFFFF)
+            if a1 & 0x80000000 or a1 == 0:
+                self.assertEqual(got.rd(0x80065358, 4), old.rd(0x80065358, 4))      # not positive: the word is not touched (unless the pointer overlaps: the memory compare covers it)
+        for _ in range(60):
+            have, got, old, r = self.case("racing_line_clear", rng.getrandbits(32), rng.getrandbits(32))
+            self.assertEqual(([got.rd(0x80065350 + 4 * k, 4) for k in range(3)], have), ([0, 0, 0], 0x80060000))
+
+    def test_unaligned_declines(self):
+        """RacingLineSet (count > 0) and RaceTuningLoad (44 words) load words through the record: an odd or half-word-aligned record takes an address error in the original,
+        the C declines and not one byte of memory changes (nothing is stored before the check). RacingLineSet with a count <= 0 never loads: it is not a decline and agrees."""
+        rng = self.rng
+        n = 0
+        for _ in range(200):
+            base = rng.choice((0x80100000 + 4 * rng.randrange(0x4000), rng.choice(self.RECORDS[:10]), 0x80065344, 0x80065440, rng.getrandbits(32) & ~3))
+            for off in (1, 2, 3):
+                a0 = (base + off) & 0xFFFFFFFF
+                cnt = rng.choice((1, 2, 7, 0x7FFFFFFF, rng.randrange(1, 0x7FFFFFFF)))
+                self.assertIsNone(self.case("racing_line_set", a0, cnt)[0])
+                self.assertIsNone(self.case("race_tuning_load", a0, 44)[0])
+                self.case("racing_line_set", a0, rng.choice((0, 0x80000000, 0xFFFFFFFF, rng.getrandbits(31) | 0x80000000)))     # no load: handled
+                n += 1
+        self.assertEqual(n, 600)
+
+    def test_pickups(self):
+        """PickupsSet: pointer and count words, v0 = records + 16 * count, a1 = count << 4, v1 = 1, and the two effect slots reset (the whole memory is compared with the original's)."""
+        rng = self.rng
+        for a0 in self.RECORDS:
+            for a1 in self.COUNTS:
+                self.case("pickups_set", a0, a1)
+        for _ in range(300):
+            a0 = rng.choice((rng.getrandbits(32), 0x80100000 + 4 * rng.randrange(0x4000), rng.choice(self.RECORDS)))
+            a1 = rng.choice((rng.getrandbits(32), rng.getrandbits(16), rng.choice(self.COUNTS)))
+            have, got, old, r = self.case("pickups_set", a0, a1)
+            self.assertEqual((got.rd(0x80065444, 4), got.rd(0x80065448, 4)), (a0, a1))
+            self.assertEqual((have, r[1].value, r[0].value), ((a0 + (a1 << 4)) & 0xFFFFFFFF, (a1 << 4) & 0xFFFFFFFF, 1))
+            self.assertEqual([got.rd(0x800761BC + 4 * k, 4) for k in (0, 1, 2)], [0, 0, 0])
+            self.assertEqual((got.rd(0x800761C8, 2), got.rd(0x800761CA, 2), got.rd(0x800761CC, 2), got.rd(0x800761CE, 1), got.rd(0x800761CF, 1), got.rd(0x800761D0, 4)),
+                             (1024, 0, 0, 0, 0, 81))
+            self.assertEqual([got.rd(0x800761D8 + 4 * k, 4) for k in (0, 1, 2)], [0, 0, 0])
+            self.assertEqual((got.rd(0x800761E4, 2), got.rd(0x800761E6, 2), got.rd(0x800761E8, 2), got.rd(0x800761EA, 1), got.rd(0x800761EB, 1), got.rd(0x800761EC, 4)),
+                             (0, 0, 0, 1, 0, 61))
+        for _ in range(60):
+            have, got, old, r = self.case("pickups_clear", rng.getrandbits(32), rng.getrandbits(32))
+            self.assertEqual((got.rd(0x80065444, 4), got.rd(0x80065448, 4), have), (0, 0, 0x80065444))
+
+    def test_circuit_pointers_clear(self):
+        for _ in range(60):
+            have, got, old, r = self.case("circuit_pointers_clear", self.rng.getrandbits(32), self.rng.getrandbits(32))
+            self.assertEqual(([got.rd(0x80065050 + 4 * k, 4) for k in range(3)], have), ([0, 0, 0], 0x80060000))
+
+    def test_race_tuning_default(self):
+        for _ in range(60):
+            have, got, old, r = self.case("race_tuning_default", self.rng.getrandbits(32), self.rng.getrandbits(32))
+            self.assertEqual((got.rd(0x80065440, 4), have, r[0].value), (0x80065364, 0x80065364, 0x80060000))
+
+    def convert(self, t, w):
+        """The conversion of one word by type, written from the table in the comment of the C, independent of it (Python integers)."""
+        s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x
+        s = s32(w)
+        if t == 1:
+            return (s32((w << 5) & 0xFFFFFFFF) >> 12) & 0xFFFFFFFF
+        if t == 2:                                                        # x / 360 truncated toward zero, then the low 16 bits sign-extended
+            q = -((-s) // 360) if s < 0 else s // 360
+            return ((q & 0xFFFF) - ((q & 0x8000) << 1)) & 0xFFFFFFFF
+        if t == 3:
+            return (s32((w * 1000) & 0xFFFFFFFF) >> 12) & 0xFFFFFFFF
+        if t == 4:
+            return (s >> 12) & 0xFFFFFFFF
+        return w
+
+    def test_race_tuning_load(self):
+        """RaceTuningLoad: random records and types; the conversion of each word is also checked against a model; v0 = pointer + 176 (read back from the pointer)."""
+        rng = self.rng
+        for rec in self.RECORDS[:10] + (0x80100000, 0x80123450):
+            for mode in (None, 0, 1, 2, 3, 4, 5, 255, "raw", None):
+                ram = self.base.copy()
+                self.old_words(ram)
+                self.set_types(ram, mode)
+                self.set_payload(ram, rec)
+                for cnt in (0, 43, 44, 45, 100):
+                    have, got, _, _ = self.case("race_tuning_load", rec, cnt, ram=ram)
+                    if cnt != 44:
+                        continue
+                    if rec == 0x80100000:                                 # no overlap with the type bytes: the model applies word by word
+                        for i in range(44):
+                            t = ram.rd(0x80065414 + i, 1)
+                            self.assertEqual(got.rd(rec + 4 * i, 4), self.convert(t, ram.rd(rec + 4 * i, 4)), "word %d type %d" % (i, t))
+                    self.assertEqual(have, (rec + 176) & 0xFFFFFFFF)
+        for _ in range(200):
+            rec = rng.choice((0x80100000 + 4 * rng.randrange(0x4000), rng.choice(self.RECORDS), 0x80070000 + 4 * rng.randrange(0x70000), rng.getrandbits(32) & 0xFFE00000 | 0x00100000 | (rng.getrandbits(18) << 2)))
+            self.case("race_tuning_load", rec, rng.choice((44, 44, 44, rng.getrandbits(32), 0, 43, 45, 0xFFFFFFFF, 0x1000002C)))
+
+    def test_race_tuning_load_overlap(self):
+        """The record over the type bytes (0x80065414..0x8006543F), the pointer (0x80065440) and the pickup words: the original reads each type byte and word at its turn, after
+        the earlier stores; v0 reads the pointer back after the loop (a record that covers it changes v0)."""
+        for j in range(0, 100):
+            rec = 0x800653B0 + 4 * j
+            ram = self.base.copy()
+            self.old_words(ram)
+            self.set_types(ram, None if j % 3 else 1)
+            self.set_payload(ram, rec)
+            self.case("race_tuning_load", rec, 44, ram=ram)
+
+    def test_conversions_by_value(self):
+        """Every conversion type on the edge words, one word at a time through the whole record (so the model and the C agree word for word on each edge value)."""
+        for t in range(0, 6):
+            for w in self.WORDS:
+                ram = self.base.copy()
+                self.old_words(ram)
+                self.set_types(ram, t)
+                for i in range(44):
+                    ram.wr(0x80100000 + 4 * i, 4, w)
+                have, got, _, _ = self.case("race_tuning_load", 0x80100000, 44, ram=ram)
+                self.assertEqual(got.rd(0x80100000, 4), self.convert(t, w), "type %d word %08X" % (t, w))
+
+    def test_every_instruction_runs(self):
+        for name, spec in BATCH24B.items():
+            if name not in self.covered:
+                self.case(name, 0x80123450, 7)
+            if name == "race_tuning_load":
+                for t in range(5):                                        # the five table targets
+                    ram = self.base.copy()
+                    self.old_words(ram)
+                    self.set_types(ram, t)
+                    self.set_payload(ram, 0x80100000)
+                    self.case(name, 0x80100000, 44, ram=ram)
+            if name == "racing_line_set":
+                self.case(name, 0x80123450, 0)
+                self.case(name, 0x80123450, 5)
+            self.assert_all_executed(name, spec[0])
+
+    def test_jump_table(self):
+        """The five-entry table at 0x8006350C (type -> block) and the blocks the C reproduces: raw, <<5 >>12, the 360 magic, x1000 >>12, >>12."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        W = lambda a: words[(a - base) // 4]
+        self.assertEqual([W(0x8006350C + 4 * i) for i in range(5)], [0x800299D4, 0x80029980, 0x80029988, 0x800299BC, 0x800299B4])
+        # the magic multiplier of type 2: lui 0xB60B / ori 0x60B7; the type test is sltiu 5; the loop count is 44 (t1) and the bytes are at 0x80065414
+        self.assertEqual((W(0x80029988), W(0x8002998C)), (0x3C02B60B, 0x344260B7))
+
+    def test_credits(self):
+        """The rows' credit is the instruction count of the original on its shortest path (delay slots included): no branch and no loop for seven of them; RacingLineSet with a
+        count <= 0; RaceTuningLoad with 44 words that need no conversion (44 iterations whatever the count)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b24b_(\w+)\", ov_b24b_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH24B))
+        for name, spec in BATCH24B.items():
+            if name == "racing_line_set":
+                self.case(name, 0x80123450, 0)
+            if name == "race_tuning_load":
+                ram = self.base.copy()
+                self.old_words(ram)
+                self.set_types(ram, "raw")
+                self.set_payload(ram, 0x80100000)
+                self.case(name, 0x80100000, 44, ram=ram)
+            if name not in self.icount:
+                self.case(name, 0x80123450, 7)
+            counts = self.icount[name]
+            self.assertEqual(rows[name], (spec[0], min(counts)), name)
+            if name not in ("racing_line_set", "race_tuning_load"):
+                self.assertEqual(len(set(counts)), 1, name)
+
+    def test_callers(self):
+        """What the C relies on: the Set handlers are reached only through the chunk table 0x800650AC (jalr at 0x8003C718, which reads only v0 afterwards), the Clear functions
+        and RaceTuningDefault only by the five jal of CircuitUnload (delay slot nop); no other jal, j, address word or lui / ori pair into the nine functions."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        W = lambda a: words[(a - base) // 4]
+        self.assertEqual([W(0x8003C718 + 4 * i) for i in range(4)], [0x0040F809, 0x02403021, 0x0800F1CD, 0x00403821])    # jalr v0 / a2 = s2 / j 8003C734 / a3 = v0
+        self.assertEqual([W(0x8003C734 + 4 * i) for i in range(5)], [0x24E40003, 0x2403FFFC, 0x8E020008, 0x00833824, 0x02421021])
+        for idx, addr in BATCH24B_CHUNKS.items():
+            self.assertEqual(W(0x800650AC + 4 * idx), addr)
+        ours = {spec[0] for spec in BATCH24B.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jal_sites, data_sites = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                a = b + 4 * i
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        jal_sites[a] = (x >> 26, t)
+                elif x in ours:
+                    data_sites.append((seg, a))
+        self.assertEqual(jal_sites, {a: (3, t) for a, t in BATCH24B_UNLOAD_CALLS.items()})
+        self.assertEqual(sorted(data_sites), sorted(("EXE", 0x800650AC + 4 * i) for i in BATCH24B_CHUNKS))
+        for a in BATCH24B_UNLOAD_CALLS:
+            self.assertEqual(W(a + 4), 0)                              # delay slot: nop
+        for (seg, b, ws) in segs:                                      # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
+# the loader jalr (0x8003C718), the unload jal (0x80028F70) and the handler arrays of the seven chunk handlers of batch 24, group 24c, pinned by DecompBatch24c
+BATCH24C = {
+    # name: (entry, C function, kind, registers the original clobbers that nobody reads afterwards)
+    "chunk_blob_tables_clear": (0x80028380, "mmr_chunk_blob_tables_clear", "clear", ()),
+    "chunk_blobs_register": (0x800282C0, "mmr_chunk_blobs_register", "reg", (3, 4, 5, 7, 8, 9, 10)),
+    "chunk_paths_register": (0x80028320, "mmr_chunk_paths_register", "reg", (3, 4, 5, 7, 8, 9, 10)),
+    "tt_chunk_handler": (0x800291E8, "mmr_tt_chunk_handler", "reg", (3, 4, 7)),
+    "chunk_set_ptr_800682a4": (0x80039A94, "mmr_chunk_set_ptr_800682a4", "ptr", (3,)),
+    "chunk_set_char_record_ptr": (0x80039A54, "mmr_chunk_set_char_record_ptr", "ptr", (3, 5)),
+    "object_modules_count": (0x8002A8A8, "mmr_object_modules_count", "reg", (3, 4, 5, 7, 8, 9, 10, 11, 12)),
+}
+BATCH24C_ARRAYS = {0x800650E8: 0x800282C0, 0x800650F8: 0x80028320, 0x80065254: 0x800291E8, 0x800655F0: 0x8002A8A8, 0x800681C0: 0x80039A54, 0x800681C4: 0x80039A94}
+BATCH24C_TABLES = {"chunk_blobs_register": (8, 0x8007611C, 0x8007613C), "chunk_paths_register": (4, 0x80076108, 0x80076118)}
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch24c(_OriginalVsC, unittest.TestCase):
+    """Batch 24, group 24c: seven chunk handlers of the circuit and vehicle loaders (EXE), against the original instructions: ChunkBlobTablesClear, ChunkBlobsRegister (chunk 15),
+    ChunkPathsRegister (chunk 19), TtChunkHandler, ChunkSetPtr_800682A4, ChunkSetCharRecordPtr and ObjectModulesCount. Each case compares memory byte for byte and all 32 registers at
+    the return (the C returns v0; the registers the original clobbers and nobody reads after the loader's jalr are skipped, every other register must be as the caller had it). A `break`
+    (a count or a type the original rejects) and an address error (an unaligned lw / lhu, which the interpreter does not model) are declines: the C returns 0 and writes nothing. The
+    loader that calls the handlers by jalr, the unload that calls the Clear by jal and the handler arrays are pinned."""
+
+    c = DecompBatch5.c
+    icount = {}
+    M = 0xFFFFFFFF
+    AREAS = ((0x80076100, 0x80076140), (0x80065640, 0x80065670), (0x80065270, 0x80065290), (0x800682A0, 0x800682B8))
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for _, (entry, fn, kind, _d) in BATCH24C.items():
+            getattr(cls.core, fn).restype = ctypes.c_uint32 if kind == "clear" else ctypes.c_int
+
+    def old_words(self, ram):
+        """Random old contents over the words the seven functions write (a store that is too narrow, too wide or in the wrong place shows)."""
+        rng = self.rng
+        for lo, hi in self.AREAS:
+            for a in range(lo, hi, 4):
+                ram.wr(a, 4, rng.getrandbits(32) if rng.random() < 0.8 else rng.choice((0, 0xFFFFFFFF)))
+
+    def registers(self, ram, name):
+        """A register file with a random value in every register the caller owns (v0 included, as a marker)."""
+        rng = self.rng
+        return {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+
+    def model(self, name, ram, a0, a1, a2):
+        """The ORIGINAL's reach, written independently of the C: None when it runs through, 'break' when it reaches a `break`, 'unaligned' when a lw / lhu would raise an address
+        error. The stores of the register loops are done on a copy of the memory (each load sees them)."""
+        s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x
+        M = self.M
+        if name in BATCH24C_TABLES:
+            limit, table, cword = BATCH24C_TABLES[name]
+            if s32(a1) >= limit:
+                return "break"
+            if a2 & 3:
+                return "unaligned"
+            m = ram.copy()
+            p = a0
+            for _ in range(max(0, s32(a1))):
+                if p & 3:
+                    return "unaligned"
+                size = m.rd(p, 4)
+                idx = m.rd(cword, 4)
+                m.wr((table + 4 * idx) & M, 4, (p + 4) & M)
+                m.wr(cword, 4, (idx + 1) & M)
+                p = (p + size) & M
+            return None
+        if name == "tt_chunk_handler":
+            return "break" if a1 != 1 else ("unaligned" if a2 & 3 else None)
+        if name in ("chunk_set_ptr_800682a4", "chunk_set_char_record_ptr"):
+            return "unaligned" if a2 & 3 else None
+        if name == "object_modules_count":
+            if a2 & 3:
+                return "unaligned"
+            bits, p = 0, a0
+            for _ in range(max(0, s32(a1))):
+                if p & 1:
+                    return "unaligned"
+                t = ram.rd(p, 2)
+                if not 1 <= t <= 68:
+                    return "break"
+                b = ram.rd(0x800655A8 + t, 1)
+                if b < 0x80:
+                    bits |= 1 << (b & 31)
+                p = (p + ram.rd(p + 2, 2)) & M
+            return "break" if bin(bits).count("1") >= 6 else None
+        return None
+
+    def modules_alias(self, ram, a0, a1):
+        """The C also declines a record whose halves lie on the two words ObjectModulesCount writes (0x80065654 / 58 at any RAM mirror): the original would read its own stores."""
+        s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x
+        p = a0
+        for _ in range(max(0, s32(a1))):
+            for q in (p, p + 2):
+                if 0x65654 <= ((q & 0x1FFFFFFF) & 0x1FFFFF) < 0x6565C and (q & 0x1FFFFFFF) < 0x800000:
+                    return True
+            if p & 1 or not 1 <= ram.rd(p, 2) <= 68:
+                return False
+            p = (p + ram.rd(p + 2, 2)) & self.M
+        return False
+
+    def case(self, name, a0, a1, a2, ram=None):
+        """One call of the original from the disc against the C. Returns (v0, C memory, original memory) or None for a decline."""
+        rng = self.rng
+        entry, fn, kind, dead = BATCH24C[name]
+        if ram is None:
+            ram = self.base.copy()
+            self.old_words(ram)
+        args = (a0, a1, a2, rng.getrandbits(32))
+        regs = self.registers(ram, name)
+        reach = None if kind == "clear" else self.model(name, ram, a0, a1, a2)
+        alias = name == "object_modules_count" and reach is None and self.modules_alias(ram, a0, a1)
+        got = ram.copy()
+        g = ctypes.byref(got.guest())
+        if reach or alias:
+            if reach == "break":                                         # the original reaches a break (the interpreter raises on it)
+                with self.assertRaises(AssertionError) as cm:
+                    run_mips(ram.copy(), entry, args, regs=regs, limit=5000)
+                self.assertIn("opcode 0000000D", str(cm.exception))
+            r0 = ctypes.c_uint32(0xA5A5A5A5)
+            self.assertEqual(self.call(fn, kind, g, a0, a1, a2, r0), 0)
+            self.assertEqual((got.m == ram.m, r0.value), (True, 0xA5A5A5A5))
+            return None
+        ref, out, counter = ram.copy(), [], []
+        v0 = run_mips(ref, entry, args, regs=regs, regs_out=out, counter=counter, limit=5000, v0=regs.get(2, 0), trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        r0 = ctypes.c_uint32(0xA5A5A5A5)
+        v1 = ctypes.c_uint32(0xA5A5A5A5)
+        if kind == "clear":
+            have = self.c(fn)(g, ctypes.byref(v1))
+        else:
+            self.assertEqual(self.call(fn, kind, g, a0, a1, a2, r0), 1)
+            have = r0.value
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %08X %08X %08X" % (name, a0, a1, a2))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else (args[k - 4] if 4 <= k <= 7 else 0)
+        want[29], want[31] = 0x801F0000, SENTINEL
+        want[2] = have
+        if kind == "clear":
+            want[3] = v1.value
+        got_regs = [w & 0xFFFFFFFF for w in want]
+        for k in dead:
+            got_regs[k] = out[k]
+        self.assertEqual(out, got_regs, "registers: %s %08X %08X %08X" % (name, a0, a1, a2))
+        self.assertEqual(v0, have)
+        return have, got, ref
+
+    def call(self, fn, kind, g, a0, a1, a2, r0):
+        if kind == "ptr":
+            return self.c(fn)(g, a0, a2, ctypes.byref(r0))
+        return self.c(fn)(g, a0, a1, a2, ctypes.byref(r0))
+
+    def test_blob_tables_clear(self):
+        for _ in range(60):
+            have, got, old = self.case("chunk_blob_tables_clear", self.rng.getrandbits(32), self.rng.getrandbits(32), self.rng.getrandbits(32))
+            self.assertEqual(([got.rd(0x8007611C + 4 * k, 4) for k in range(9)], [got.rd(0x80076108 + 4 * k, 4) for k in range(5)], have),
+                             ([0] * 9, [0] * 5, 0x80076104))
+            self.assertEqual(got.rd(0x80076140, 4), old.rd(0x80076140, 4))
+
+    def blobs(self, ram, p, n, sizes=None):
+        """n blobs {u32 size including itself, payload} from p; the size words by the list or random multiples of 4."""
+        rng = self.rng
+        for i in range(n):
+            size = sizes[i] if sizes else rng.choice((4, 8, 12, 16, 0x20, 0x100, rng.randrange(1, 0x40) * 4))
+            ram.wr(p, 4, size)
+            p = (p + size) & self.M
+
+    def test_registers(self):
+        """ChunkBlobsRegister / ChunkPathsRegister: counts below the limit, with every old count word and payload; v0 = chunk + [chunk + 8]; the count word adds to what it held."""
+        rng = self.rng
+        for name, (limit, table, cword) in BATCH24C_TABLES.items():
+            for count in list(range(-3, limit)):
+                for _ in range(12):
+                    ram = self.base.copy()
+                    self.old_words(ram)
+                    ram.wr(cword, 4, rng.choice((0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0xFFFFFFFF, 0xFFFFFFFC, 0xFFFFFFFE, 0x1000, 0x40000000, rng.randrange(0, 12))))
+                    a0 = rng.choice((0x80100000, 0x80100004 + 4 * rng.randrange(0x1000), 0xA0100000, 0x80200000))
+                    self.blobs(ram, a0 & self.M, max(count, 0))
+                    a2 = rng.choice((0x80120000, 0x80120040 + 4 * rng.randrange(0x400)))
+                    ram.wr(a2 + 8, 4, rng.choice((0, 4, 0x20, 0xFFFFFFF0, rng.getrandbits(32))))
+                    have, got, old = self.case(name, a0, count & self.M, a2, ram=ram)
+                    if count > 0 and ram.rd(cword, 4) + count < limit and ram.rd(cword, 4) < limit:        # no slot reaches the count word: it grew by the count
+                        self.assertEqual(got.rd(cword, 4), ram.rd(cword, 4) + count)
+                    self.assertEqual(have, (a2 + ram.rd(a2 + 8, 4)) & self.M)
+
+    def test_registers_by_hand(self):
+        """The first blob lands in the slot [count word], the pointer is payload + 4, the next payload is p + size; counts and words checked on a plain case."""
+        for name, (limit, table, cword) in BATCH24C_TABLES.items():
+            ram = self.base.copy()
+            ram.wr(cword, 4, 1)
+            self.blobs(ram, 0x80100000, 3, [8, 0x10, 4])
+            ram.wr(0x80120008, 4, 0x30)
+            have, got, old = self.case(name, 0x80100000, 3, 0x80120000, ram=ram)
+            self.assertEqual([got.rd(table + 4 * k, 4) for k in (1, 2, 3)], [0x80100004, 0x8010000C, 0x8010001C])
+            self.assertEqual((got.rd(cword, 4), have), (4, 0x80120030))
+
+    def test_register_alias(self):
+        """The loop reads its own count word and size words after its stores: the old count word 7 / 3 makes the second blob land on the count word itself, a payload on the table reads the
+        pointer just written."""
+        for name, (limit, table, cword) in BATCH24C_TABLES.items():
+            for c0 in range(limit - 2, limit + 2):
+                ram = self.base.copy()
+                self.old_words(ram)
+                ram.wr(cword, 4, c0)
+                self.blobs(ram, 0x80100000, 3, [8, 8, 8])
+                self.case(name, 0x80100000, 2, 0x80120000, ram=ram)
+                self.case(name, 0x80100000, limit - 1, 0x80120000, ram=ram)
+            for q in (table - 8, table, cword - 8, cword - 4, cword):                  # [chunk + 8] on a slot or on the count word: v0 reads what the stores left
+                ram = self.base.copy()
+                self.old_words(ram)
+                ram.wr(cword, 4, 1)
+                self.blobs(ram, 0x80100000, 2, [8, 8])
+                self.case(name, 0x80100000, 2, q, ram=ram)
+            for p in range(table - 8, cword + 8, 4):
+                for c0 in (0, 1, 2, 3, 4):
+                    ram = self.base.copy()
+                    self.old_words(ram)
+                    ram.wr(cword, 4, c0)
+                    for q in range(table - 8, cword + 16, 4):
+                        ram.wr(q, 4, self.rng.choice((0, 4, 8, 12, 0x10)))
+                    self.case(name, p, 3, 0x80120000, ram=ram)
+
+    def test_register_declines(self):
+        """A count at or above the limit reaches a break, an unaligned chunk header or an unaligned size word an address error; the C declines and no byte changes."""
+        rng = self.rng
+        n = 0
+        for name, (limit, table, cword) in BATCH24C_TABLES.items():
+            for count in (limit, limit + 1, 0x7FFFFFFF, 100, 0x1000):
+                self.assertIsNone(self.case(name, 0x80100000, count, 0x80120000))
+                n += 1
+            for count in (0, 1, 2, 3, 0xFFFFFFFF, 0x80000000, rng.getrandbits(31) | 0x80000000):                  # negative / any: an unaligned chunk header declines
+                for off in (1, 2, 3):
+                    self.assertIsNone(self.case(name, 0x80100000, count, 0x80120000 + off))
+                    n += 1
+            for off in (1, 2, 3):                                        # the first lw at the payload
+                self.assertIsNone(self.case(name, 0x80100000 + off, 1, 0x80120000))
+                self.assertIsNone(self.case(name, 0x80100000 + off, limit - 1, 0x80120000))
+                n += 2
+            for k in range(1, limit - 1):                                # a later size word unaligned: no store is left behind
+                ram = self.base.copy()
+                self.old_words(ram)
+                sizes = [8] * (limit - 1)
+                sizes[k - 1] = rng.choice((5, 6, 7, 9, 0x103))
+                self.blobs(ram, 0x80100000, limit - 1, sizes)
+                self.assertIsNone(self.case(name, 0x80100000, limit - 1, 0x80120000, ram=ram))
+                n += 1
+        self.assertGreater(n, 60)
+
+    def test_tt_chunk_handler(self):
+        """TtChunkHandler: kind 1 only (other kinds reach a break); [0x8006527C] = payload, [0x80065280] = end - payload, v0 = end = chunk + [chunk + 8]."""
+        rng = self.rng
+        for _ in range(300):
+            ram = self.base.copy()
+            self.old_words(ram)
+            a2 = rng.choice((0x80120000, 0x80100000 + 4 * rng.randrange(0x4000), 0x80065274, 0x80065278, 0x80065270, rng.getrandbits(32) & ~3, 0xA0100000))
+            ram.wr(a2 + 8, 4, rng.choice((0, 4, 0x40, 0xFFFFFFF8, rng.getrandbits(32))))
+            a0 = rng.choice((0x80100010, rng.getrandbits(32), 0, a2 + 12, 0xFFFFFFFF))
+            res = self.case("tt_chunk_handler", a0, rng.choice((1, 1, 1, 0, 2, 0xFFFFFFFF, 0x10001)), a2, ram=ram)
+            if res:
+                have, got, old = res
+                self.assertEqual((got.rd(0x8006527C, 4), got.rd(0x80065280, 4)), (a0, (have - a0) & self.M))
+        for a2 in (0x80065274 - 0x0, 0x80065270, 0x80065278 - 8 + 0x0):   # [chunk + 8] on the two words written
+            ram = self.base.copy()
+            self.old_words(ram)
+            self.case("tt_chunk_handler", 0x80100000, 1, a2, ram=ram)
+        for kind in (0, 2, 3, 0x80000001, 0xFFFFFFFF):
+            self.assertIsNone(self.case("tt_chunk_handler", 0x80100000, kind, 0x80120000))
+        for off in (1, 2, 3):
+            self.assertIsNone(self.case("tt_chunk_handler", 0x80100000, 1, 0x80120000 + off))
+
+    def test_ptr_handlers(self):
+        """ChunkSetPtr_800682A4: [0x800682A4] = payload after reading [chunk + 8]; ChunkSetCharRecordPtr: [0x80076664 + 616 * byte [0x800682B0]] = payload, then v0 reads [chunk + 8] (after the
+        store: a chunk whose +8 is the slot reads the payload)."""
+        rng = self.rng
+        for _ in range(300):
+            ram = self.base.copy()
+            self.old_words(ram)
+            idx = rng.choice((0, 1, 2, 7, 0x7F, 0x80, 0xFF, rng.getrandbits(8)))
+            ram.wr(0x800682B0, 1, idx)
+            a2 = rng.choice((0x80120000, 0x80100000 + 4 * rng.randrange(0x4000), 0x8007669C & ~3, rng.getrandbits(32) & ~3, 0xA0100000, 0x8006500C))
+            ram.wr(a2 + 8, 4, rng.choice((0, 4, 0x40, 0xFFFFFFF8, rng.getrandbits(32))))
+            a0 = rng.choice((0x80100010, rng.getrandbits(32), 0))
+            self.case("chunk_set_ptr_800682a4", a0, rng.getrandbits(32), a2, ram=ram)
+            res = self.case("chunk_set_char_record_ptr", a0, rng.getrandbits(32), a2, ram=ram)
+            self.assertEqual(res[1].rd(0x80076664 + 616 * idx, 4), a0)
+        for idx in range(256):
+            ram = self.base.copy()
+            ram.wr(0x800682B0, 1, idx)
+            for a2 in (0x80120000, (0x80076664 + 616 * idx - 8) & self.M):               # [chunk + 8] is the slot just written / the pointer word
+                have, got, old = self.case("chunk_set_char_record_ptr", 0x80ABCDEF, 0, a2, ram=ram)
+                self.assertEqual(got.rd(0x80076664 + 616 * idx, 4), 0x80ABCDEF)
+        for a2 in (0x800682A4 - 8, 0x80120000):
+            self.case("chunk_set_ptr_800682a4", 0x80ABCDEF, 0, a2)
+        for off in (1, 2, 3):
+            for name in ("chunk_set_ptr_800682a4", "chunk_set_char_record_ptr"):
+                self.assertIsNone(self.case(name, 0x80100000, 0, 0x80120000 + off))
+
+    def modules_records(self, ram, p, types, sizes=None):
+        """Records {u16 type, u16 size} from p: the size defaults to 4 (the record alone), the types as given."""
+        for i, t in enumerate(types):
+            size = sizes[i] if sizes else 4
+            ram.wr(p, 2, t)
+            ram.wr(p + 2, 2, size)
+            p = (p + size) & self.M
+
+    def valid_types_by_bit(self, ram):
+        """Types 1..68 grouped by the bit index the table gives them (bytes >= 0x80 = no bit)."""
+        by = {}
+        for t in range(1, 69):
+            b = ram.rd(0x800655A8 + t, 1)
+            if b < 0x80:
+                by.setdefault(b, []).append(t)
+        return by
+
+    def test_modules_count(self):
+        """ObjectModulesCount: records walked by their sizes, the mask bit of each type, the bit count; every type 1..68 once, random lists of up to 5 modules, repeated types."""
+        rng = self.rng
+        base = self.base
+        by = self.valid_types_by_bit(base)
+        self.assertGreater(len(by), 6)
+        alltypes = list(range(1, 69))
+        for t in alltypes:
+            for count in (1, 2):
+                ram = base.copy()
+                self.old_words(ram)
+                self.modules_records(ram, 0x80100000, [t, rng.choice(alltypes)])
+                self.case("object_modules_count", 0x80100000, count, 0x80120000, ram=ram)
+        for _ in range(500):
+            ram = base.copy()
+            self.old_words(ram)
+            bits = rng.sample(sorted(by), rng.choice((0, 1, 2, 3, 4, 5, 5, 6, 7)))
+            types = [rng.choice(by[b]) for b in bits]
+            extra = [rng.choice(alltypes) for _ in range(rng.choice((0, 1, 2, 5)))]
+            types = types + extra
+            rng.shuffle(types)
+            sizes = [rng.choice((4, 4, 8, 12, 0x10, 0x100, 0, rng.randrange(0, 0x40) * 2)) for _ in types]
+            a0 = rng.choice((0x80100000, 0x80100002 + 4 * rng.randrange(0x400), 0xA0100000, 0x80200000))
+            self.modules_records(ram, a0, types, sizes)
+            count = rng.choice((len(types), len(types), len(types) + 1, max(len(types) - 1, 0), 0, 0xFFFFFFFF, 0x80000000))
+            a2 = rng.choice((0x80120000, 0x80120040 + 4 * rng.randrange(0x400)))
+            ram.wr(a2 + 8, 4, rng.choice((0, 4, 0x20, 0xFFFFFFF0, rng.getrandbits(32))))
+            res = self.case("object_modules_count", a0, count & self.M, a2, ram=ram)
+            if res:
+                have, got, old = res
+                self.assertEqual(have, (a2 + ram.rd(a2 + 8, 4)) & self.M)
+
+    def test_modules_by_hand(self):
+        """Three modules of three distinct bits: the mask has three bits and the counter 3; a count <= 0 gives mask 0 and counter 0; a duplicate type counts once."""
+        ram = self.base.copy()
+        by = self.valid_types_by_bit(ram)
+        bits = sorted(by)[:3]
+        types = [by[b][0] for b in bits]
+        self.modules_records(ram, 0x80100000, types + [types[0]])
+        ram.wr(0x80120008, 4, 0x24)
+        have, got, old = self.case("object_modules_count", 0x80100000, 4, 0x80120000, ram=ram)
+        self.assertEqual((got.rd(0x80065654, 4), got.rd(0x80065658, 4), have), (3, sum(1 << b for b in bits), 0x80120024))
+        for count in (0, 0xFFFFFFFF, 0x80000000):
+            have, got, old = self.case("object_modules_count", 0x80100000, count, 0x80120000, ram=ram)
+            self.assertEqual((got.rd(0x80065654, 4), got.rd(0x80065658, 4)), (0, 0))
+
+    def test_modules_declines(self):
+        """A type outside 1..68, six or more modules (breaks), an unaligned chunk or record, and a record on the two words the function writes: declined, no byte changes."""
+        rng = self.rng
+        by = self.valid_types_by_bit(self.base)
+        for t in (0, 69, 70, 0x100, 0x8000, 0xFFFF):
+            for pos in range(3):
+                ram = self.base.copy()
+                self.old_words(ram)
+                types = [by[b][0] for b in sorted(by)[:3]]
+                types[pos] = t
+                self.modules_records(ram, 0x80100000, types)
+                self.assertIsNone(self.case("object_modules_count", 0x80100000, 3, 0x80120000, ram=ram))
+                self.case("object_modules_count", 0x80100000, pos, 0x80120000, ram=ram)             # the bad record not reached: handled
+        for n in range(5, 9):
+            ram = self.base.copy()
+            self.modules_records(ram, 0x80100000, [by[b][0] for b in sorted(by)[:n]])
+            res = self.case("object_modules_count", 0x80100000, n, 0x80120000, ram=ram)
+            self.assertEqual(res is None, n >= 6)
+        for off in (1, 2, 3):                                            # a good record, an unaligned chunk header
+            ram = self.base.copy()
+            self.modules_records(ram, 0x80100000, [by[sorted(by)[0]][0]])
+            self.assertIsNone(self.case("object_modules_count", 0x80100000, 1, 0x80120000 + off, ram=ram))
+            self.assertIsNone(self.case("object_modules_count", 0x80100000, 0, 0x80120000 + off, ram=ram))
+        for off in (1, 3):
+            ram = self.base.copy()
+            self.modules_records(ram, 0x80100000 + off - 1, [by[sorted(by)[0]][0]])
+            self.assertIsNone(self.case("object_modules_count", 0x80100000 + off, 1, 0x80120000, ram=ram))
+        ram = self.base.copy()
+        self.modules_records(ram, 0x80100000, [by[sorted(by)[0]][0], by[sorted(by)[1]][0]], [6, 4])           # the second record at +6: odd after a 6-byte step is fine; 7 is not
+        self.case("object_modules_count", 0x80100000, 2, 0x80120000, ram=ram)
+        ram = self.base.copy()
+        self.modules_records(ram, 0x80100000, [by[sorted(by)[0]][0], by[sorted(by)[1]][0]], [7, 4])
+        self.assertIsNone(self.case("object_modules_count", 0x80100000, 2, 0x80120000, ram=ram))
+        for p in (0x80065650, 0x80065652, 0x80065654, 0x80065656, 0x80065658, 0x8006565A, 0x8006565C, 0xA0065654, 0x00065658):
+            for count in (1, 2):
+                ram = self.base.copy()
+                self.old_words(ram)
+                self.modules_records(ram, p & self.M, [by[sorted(by)[0]][0], by[sorted(by)[1]][0]], [4, 4])
+                ram.wr(p & 0x1FFFFF, 2, by[sorted(by)[0]][0])
+                self.case("object_modules_count", p, count, 0x80120000, ram=ram)
+
+    def test_every_instruction_runs(self):
+        for name, spec in BATCH24C.items():
+            if name == "object_modules_count":
+                by = self.valid_types_by_bit(self.base)
+                ram = self.base.copy()
+                self.modules_records(ram, 0x80100000, [by[b][0] for b in sorted(by)[:3]])
+                self.case(name, 0x80100000, 3, 0x80120000, ram=ram)
+                self.case(name, 0x80100000, 0, 0x80120000, ram=ram)
+            elif name in BATCH24C_TABLES:
+                limit, table, cword = BATCH24C_TABLES[name]
+                ram = self.base.copy()
+                self.blobs(ram, 0x80100000, 2, [8, 8])
+                self.case(name, 0x80100000, 2, 0x80120000, ram=ram)
+                self.case(name, 0x80100000, 0, 0x80120000, ram=ram)
+            elif name not in self.covered:
+                self.case(name, 0x80100000, 1, 0x80120000)
+            self.assert_all_executed(name, spec[0])
+
+    def test_credits(self):
+        """The rows' credit is the instruction count of the original on its shortest path that is handled (delay slots included): no branch for four; a count <= 0 for the two registers (the
+        loop is skipped); ObjectModulesCount with a count <= 0 and an empty mask (32 passes of the bit loop)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b24c_(\w+)\", ov_b24c_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH24C))
+        for name, spec in BATCH24C.items():
+            for count in (0, 0xFFFFFFFF):
+                if name in BATCH24C_TABLES or name == "object_modules_count":
+                    self.case(name, 0x80100000, count, 0x80120000)
+            if name not in self.icount:
+                self.case(name, 0x80100000, 1, 0x80120000)
+            counts = self.icount[name]
+            self.assertEqual(rows[name], (spec[0], min(counts)), name)
+            if name not in BATCH24C_TABLES and name != "object_modules_count":
+                self.assertEqual(len(set(counts)), 1, name)
+
+    def test_callers(self):
+        """What the C relies on: the handlers are reached only through the arrays of the chunk loader (jalr at 0x8003C718, which reads only v0 afterwards): the chunk table 0x800650AC
+        (indices 15 and 19), 0x80065254, 0x800655EC index 1 and 0x800681B8 indices 2 and 3; ChunkBlobTablesClear only by the jal at 0x80028F70 of CircuitUnload (delay slot nop). No other
+        jal, j, address word or lui / addiu (ori) pair into the seven functions."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        W = lambda a: words[(a - base) // 4]
+        self.assertEqual([W(0x8003C718 + 4 * i) for i in range(4)], [0x0040F809, 0x02403021, 0x0800F1CD, 0x00403821])    # jalr v0 / a2 = s2 / j 8003C734 / a3 = v0
+        self.assertEqual([W(0x8003C734 + 4 * i) for i in range(5)], [0x24E40003, 0x2403FFFC, 0x8E020008, 0x00833824, 0x02421021])
+        self.assertEqual(W(0x800650AC + 4 * 15), 0x800282C0)
+        self.assertEqual(W(0x800650AC + 4 * 19), 0x80028320)
+        self.assertEqual(W(0x80065258 + 8), 0x80065254)                  # the descriptor of the .TT: its handler array
+        self.assertEqual((W(0x800655EC + 4), W(0x800681B8 + 8), W(0x800681B8 + 12)), (0x8002A8A8, 0x80039A54, 0x80039A94))
+        ours = {spec[0] for spec in BATCH24C.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jal_sites, data_sites = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                a = b + 4 * i
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        jal_sites[a] = (x >> 26, t)
+                elif x in ours:
+                    data_sites.append((seg, a))
+        self.assertEqual(jal_sites, {0x80028F70: (3, 0x80028380)})
+        self.assertEqual(sorted(data_sites), sorted(("EXE", a) for a in BATCH24C_ARRAYS))
+        for a, t in BATCH24C_ARRAYS.items():
+            self.assertEqual(W(a), t)
+        self.assertEqual(W(0x80028F70 + 4), 0)                          # delay slot: nop
+        for (seg, b, ws) in segs:                                      # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every

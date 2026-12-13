@@ -862,4 +862,40 @@ uint32_t mmr_particle_type9_start(const MmrGuest* g, uint32_t sp, uint32_t p);  
 uint32_t mmr_particle_type21_start(const MmrGuest* g, uint32_t sp, uint32_t p);                                                  /* 0x800410A4 */
 uint32_t mmr_particle_type28_update(const MmrGuest* g, uint32_t sp, uint32_t p);                                                 /* 0x80040E18 */
 
+/* ---- Batch 24 24a: the Set / Clear chunk handlers of five circuit tables (EXE; Set by jalr through the chunk table, Clear by jal from the circuit unload). None can
+ * decline. Set returns v0 = the end of the table and the other register the original clobbers through the pointer; Clear returns v0. ---- */
+uint32_t mmr_floor_dir_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* v1);       /* 0x80029224 */
+uint32_t mmr_floor_dir_patterns_clear(const MmrGuest* g);                                                      /* 0x80029244 */
+uint32_t mmr_camera_zones_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1);              /* 0x800293F8 */
+uint32_t mmr_camera_zones_clear(const MmrGuest* g);                                                            /* 0x80029414 */
+uint32_t mmr_floor_trigger_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1);    /* 0x80029300 */
+uint32_t mmr_floor_trigger_patterns_clear(const MmrGuest* g);                                                  /* 0x8002931C */
+uint32_t mmr_floor_material_patterns_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1);   /* 0x8002937C */
+uint32_t mmr_floor_material_patterns_clear(const MmrGuest* g);                                                 /* 0x80029398 */
+uint32_t mmr_materials_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1);                 /* 0x8002A648 */
+uint32_t mmr_materials_clear(const MmrGuest* g);                                                               /* 0x8002A664 */
+
+/* ---- Batch 24 24b: the Set / Clear chunk handlers of the markers, the racing line and the pickups, and the race tuning record (EXE; Set by jalr through the chunk table, Clear and
+ * RaceTuningDefault by jal from the circuit unload). Only RaceTuningLoad declines (a word count other than 44 reaches a `break`). Set returns v0 = the end of the table and the other registers the original clobbers through the pointer;
+ * Clear returns v0. ---- */
+uint32_t mmr_markers_set(const MmrGuest* g, uint32_t markers, uint32_t count, uint32_t* v1);                   /* 0x8002A474 */
+uint32_t mmr_markers_clear(const MmrGuest* g);                                                                 /* 0x8002A49C */
+int mmr_racing_line_set(const MmrGuest* g, uint32_t points, uint32_t count, uint32_t* v0, uint32_t* v1);         /* 0x80029474, declines count > 0 with unaligned points */
+uint32_t mmr_racing_line_clear(const MmrGuest* g);                                                             /* 0x800294A8 */
+uint32_t mmr_pickups_set(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t* a1, uint32_t* v1);     /* 0x8002A050 */
+uint32_t mmr_pickups_clear(const MmrGuest* g);                                                                 /* 0x8002A0E4 */
+uint32_t mmr_circuit_pointers_clear(const MmrGuest* g);                                                        /* 0x80027D50 */
+uint32_t mmr_race_tuning_default(const MmrGuest* g, uint32_t* v1);                                             /* 0x800299F8 */
+int mmr_race_tuning_load(const MmrGuest* g, uint32_t record, uint32_t words, uint32_t* v0);                    /* 0x80029910, declines words != 44 or unaligned record */
+
+/* ---- Batch 24 24c: seven chunk handlers of the circuit and vehicle loaders (EXE; reached by jalr from the one loader 0x8003C570; ChunkBlobTablesClear by jal from CircuitUnload).
+ * All but the Clear decline (return 0, nothing written) on the `break` or the address error the original would reach. Set returns v0 = the end of the chunk. ---- */
+uint32_t mmr_chunk_blob_tables_clear(const MmrGuest* g, uint32_t* v1);                                                   /* 0x80028380 */
+int mmr_chunk_blobs_register(const MmrGuest* g, uint32_t payload, uint32_t count, uint32_t chunk, uint32_t* v0);         /* 0x800282C0, declines count >= 8 or a misaligned size word */
+int mmr_chunk_paths_register(const MmrGuest* g, uint32_t payload, uint32_t count, uint32_t chunk, uint32_t* v0);         /* 0x80028320, declines count >= 4 or a misaligned size word */
+int mmr_tt_chunk_handler(const MmrGuest* g, uint32_t payload, uint32_t kind, uint32_t chunk, uint32_t* v0);              /* 0x800291E8, declines kind != 1 */
+int mmr_chunk_set_ptr_800682a4(const MmrGuest* g, uint32_t payload, uint32_t chunk, uint32_t* v0);                       /* 0x80039A94, declines an unaligned chunk */
+int mmr_chunk_set_char_record_ptr(const MmrGuest* g, uint32_t payload, uint32_t chunk, uint32_t* v0);                    /* 0x80039A54, declines an unaligned chunk */
+int mmr_object_modules_count(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t chunk, uint32_t* v0);         /* 0x8002A8A8, declines a type outside 1..68, 6+ modules, misaligned */
+
 #endif
