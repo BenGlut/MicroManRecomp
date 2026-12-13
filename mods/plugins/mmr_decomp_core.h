@@ -898,4 +898,30 @@ int mmr_chunk_set_ptr_800682a4(const MmrGuest* g, uint32_t payload, uint32_t chu
 int mmr_chunk_set_char_record_ptr(const MmrGuest* g, uint32_t payload, uint32_t chunk, uint32_t* v0);                    /* 0x80039A54, declines an unaligned chunk */
 int mmr_object_modules_count(const MmrGuest* g, uint32_t records, uint32_t count, uint32_t chunk, uint32_t* v0);         /* 0x8002A8A8, declines a type outside 1..68, 6+ modules, misaligned */
 
+/* ---- Batch 25 25a: seven small menu builder setters (EXE; called by jal from the menu builders). Each returns every register the original writes; they DECLINE (return 0, nothing
+ * written) where the original takes an address error: a screen that is not 4-aligned, a stack pointer that makes sp + 16 unaligned. ---- */
+int mmr_menu_set_style(const MmrGuest* g, uint32_t screen, uint32_t style);                                                                  /* 0x8006248C */
+int mmr_menu_set_parent(const MmrGuest* g, uint32_t screen, uint32_t parent);                                                                /* 0x800625F0 */
+int mmr_menu_set_vertical(const MmrGuest* g, uint32_t screen, uint32_t flag, uint32_t* v0, uint32_t* v1, uint32_t* a1);                      /* 0x800624F4 */
+int mmr_menu_set_wrap(const MmrGuest* g, uint32_t screen, uint32_t flag, uint32_t* v0, uint32_t* v1, uint32_t* a1);                          /* 0x800624D0 */
+int mmr_menu_set_screen_callbacks(const MmrGuest* g, uint32_t screen, uint32_t c34, uint32_t c38, uint32_t c3c, uint32_t sp, uint32_t* v0, uint32_t* v1);   /* 0x800628C8 */
+int mmr_menu_set_input_masks(const MmrGuest* g, uint32_t up, uint32_t down, uint32_t left, uint32_t right, uint32_t sp, uint32_t* v0, uint32_t* v1, uint32_t* t0);   /* 0x80062AE4 */
+int mmr_menu_set_item_link(const MmrGuest* g, uint32_t screen, uint32_t id, uint32_t target, uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1, uint32_t* a3, uint32_t* t0);   /* 0x800625F8 */
+
+/* ---- Batch 25 25b: five menu item builders (EXE; called by jal from the menu builders). They return only 1 or 0: no register the originals write is read after any of the 137 call
+ * sites. They DECLINE (return 0, nothing written) where the original takes an address error: a screen that is not 4-aligned, sp + 16 unaligned for MenuAddChoice. ---- */
+int mmr_menu_add_back(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id);                                                   /* 0x800612C0 */
+int mmr_menu_add_link(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t target);                                  /* 0x80061410 */
+int mmr_menu_add_button(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id);                                                 /* 0x80060F10 */
+int mmr_menu_add_toggle(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t value);                                 /* 0x800610EC */
+int mmr_menu_add_choice(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t count, uint32_t sp);                    /* 0x80060B40 */
+
+/* ---- Batch 25 25c: four small mixed EXE helpers (called by jal). Each returns every register the original writes. PadMapsForMenu, NodeLightMaskGet, RacersDestroy and MusicVolumeSet of the group
+ * are dropped: they call guest functions. mmr_gte_set_screen_offset declines while PGXP is on (nothing written); mmr_rect8_to_vram DECLINES out = 0 (the original `break`s) and an odd out. ---- */
+int mmr_pad_multitap_flag_get(const MmrGuest* g, uint32_t port, uint32_t* v0, uint32_t* v1, uint32_t* a0);                                  /* 0x8002E8D4 */
+int mmr_pad_port_in_use(const MmrGuest* g, uint32_t port, uint32_t* v0, uint32_t* a0);                                                       /* 0x8002E948 */
+int mmr_gte_set_screen_offset(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t* at, uint32_t* a0, uint32_t* a1);                          /* 0x8001AC04 */
+int mmr_rect8_to_vram(const MmrGuest* g, uint32_t out, uint32_t page, uint32_t u, uint32_t v, uint32_t sp,
+                      uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1, uint32_t* t0, uint32_t* t1, uint32_t* t2);                     /* 0x80048A54 */
+
 #endif

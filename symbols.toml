@@ -1387,10 +1387,10 @@ pc = 0x8001AC04
 name = "GteSetScreenOffset"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y) GTE OFX/OFY (<< 16), kept at 0x8001ABCC"
+note = "(x, y) GTE OFX/OFY (<< 16), kept at 0x8001ABCC; also entered by fall-through from GteSetProjection 0x8001AC00 (that path stays original code); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001ABD0
@@ -5536,10 +5536,10 @@ pc = 0x80060B40
 name = "MenuAddChoice"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, ptr, textId, count, defaultValue, flag): item kind 3 whose value 0..count-1 is changed with left/right (volumes 11, language 5, min racers 7, laps 6)"
+note = "(screen, ptr, textId, count, defaultValue, flag): item kind 3 whose value 0..count-1 is changed with left/right (volumes 11, language 5, min racers 7, laps 6); [sp+16] = default (low byte), [sp+20] bit 0 = item bit 29, count in bits 21-28; no caller reads a register after it; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen or stack word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80060D28
@@ -5556,40 +5556,40 @@ pc = 0x800610EC
 name = "MenuAddToggle"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, ptr, textId, value): on/off row, kind 3 + flag bit 22 (STEREO, WIDESCREEN, AUTO JUMP, POWER UPS, secret rows)"
+note = "(screen, ptr, textId, value): on/off row, kind 3 + flag bit 22 (STEREO, WIDESCREEN, AUTO JUMP, POWER UPS, secret rows); item word +4: bits 8-17 text id, bits 18-20 kind, bit 31 set; no caller reads a register after it (137 jal sites); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80060F10
 name = "MenuAddButton"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, ptr, textId): kind 2 item with no link (+8 = 0); confirm handled by its callback (menu modes, OK, YES)"
+note = "(screen, ptr, textId): kind 2 item with no link (+8 = 0); confirm handled by its callback (menu modes, OK, YES); item word +4: bits 8-17 text id, bits 18-20 kind, bit 31 set; no caller reads a register after it (137 jal sites); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800612C0
 name = "MenuAddBack"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, ptr, textId): kind 1 item = go to the parent screen on confirm (0x80062100..0x80062110)"
+note = "(screen, ptr, textId): kind 1 item = go to the parent screen on confirm (0x80062100..0x80062110); item word +4: bits 8-17 text id, bits 18-20 kind, bit 31 set; no caller reads a register after it (137 jal sites); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80061410
 name = "MenuAddLink"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, ptr, textId, targetScreen): kind 2 item with +8 = target screen, followed on confirm (0x80062138..0x80062148)"
+note = "(screen, ptr, textId, targetScreen): kind 2 item with +8 = target screen, followed on confirm (0x80062138..0x80062148); item word +4: bits 8-17 text id, bits 18-20 kind, bit 31 set; no caller reads a register after it (137 jal sites); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80062390
@@ -5606,40 +5606,40 @@ pc = 0x800628C8
 name = "MenuSetScreenCallbacks"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, cb34, cb38, cb3C, cb40, cb44) stores five screen callbacks at +0x34..+0x44; +0x3C is the per-frame draw prefix (0x80062A30)"
+note = "(screen, cb34, cb38, cb3C, cb40, cb44) stores five screen callbacks at +0x34..+0x44; +0x3C is the per-frame draw prefix (0x80062A30); called by jal only; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen or stack word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8006248C
 name = "MenuSetStyle"
 segment = "EXE"
 subsystem = "menu"
-level = "described"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen +0x48 = style table (FRONTEND 0x8008E218: 4 function pointers + colour)"
+note = "screen +0x48 = style table (FRONTEND 0x8008E218: 4 function pointers + colour); called by jal only (203 menu builder sites over GAME.BIN and six overlays); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800624F4
 name = "MenuSetVertical"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen +8 bit 12: 1 = Up/Down navigation, 0 = Left/Right (0x80061838..0x80061874)"
+note = "screen +8 bit 12: 1 = Up/Down navigation, 0 = Left/Right (0x80061838..0x80061874); called by jal only (203 menu builder sites over GAME.BIN and six overlays); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800624D0
 name = "MenuSetWrap"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen +8 bit 17: cursor wraps around at the ends (0x80061A18..0x80061A3C)"
+note = "screen +8 bit 17: cursor wraps around at the ends (0x80061A18..0x80061A3C); called by jal only (203 menu builder sites over GAME.BIN and six overlays); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80062514
@@ -5706,30 +5706,30 @@ pc = 0x800625F0
 name = "MenuSetParent"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, parent): screen +0x20 = parent (target of kind 1 items and of cancel)"
+note = "(screen, parent): screen +0x20 = parent (target of kind 1 items and of cancel); called by jal only (203 menu builder sites over GAME.BIN and six overlays); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800625F8
 name = "MenuSetItemLink"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(screen, itemId, target): item +8 = target when the item is kind 2"
+note = "(screen, itemId, target): item +8 = target when the item is kind 2; called by jal only (203 menu builder sites over GAME.BIN and six overlays); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned screen, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80062AE4
 name = "MenuSetInputMasks"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(up, down, left, right, confirm, cancel) pad masks stored at 0x8006FDA0..0x8006FDB4; FRONTEND passes 0x10, 0x40, 0x80, 0x20, 0x4000, 0x1000"
+note = "(up, down, left, right, confirm, cancel) pad masks stored at 0x8006FDA0..0x8006FDB4; FRONTEND passes 0x10, 0x40, 0x80, 0x20, 0x4000, 0x1000; confirm and cancel masks are the stack arguments sp+16 and sp+20; called by jal only; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned stack word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8006170C
@@ -12136,10 +12136,10 @@ pc = 0x8002E948
 name = "PadPortInUse"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(port) 1 when the u16 +0 of the port record 0x800764E8+4*port is 1 (set by PadMapAdd, cleared by PadMapsReset); used by PadVibrationUpdate"
+note = "(port) 1 when the u16 +0 of the port record 0x800764E8+4*port is 1 (set by PadMapAdd, cleared by PadMapsReset); used by PadVibrationUpdate; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80042130
@@ -14106,10 +14106,10 @@ pc = 0x8002E8D4
 name = "PadMultitapFlagGet"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(pad) tests bit pad of the multitap flag byte 0x800765CA; callers PauseScreenDraw and PreraceControllerPrompt; renamed from PadSlotFlagGet"
+note = "(pad) tests bit pad of the multitap flag byte 0x800765CA; callers PauseScreenDraw and PreraceControllerPrompt; renamed from PadSlotFlagGet; also called from PRERACE.BIN 0x800C2BFC; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80030128
@@ -17656,10 +17656,10 @@ pc = 0x80048A54
 name = "Rect8ToVram"
 segment = "EXE"
 subsystem = "gpu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(out RECT*, page, u, v, w, h) with w, h on the stack: x = 64 x (page and 15) + (u >> (2 - colour mode)), y = page y base (bit 4 and bit 11 of page) + v, width = w >> (2 - mode), height = h, colour mode = page bits 7-8; breaks when out is 0; callers ObjCreateKind32 0x800BB7E4 / 0x800BB808 (rect8 u16 +0 and bytes 4, 5, 7, 6) and the SCALECTR module (DOB 15); the old claim that this is a division trap tail is wrong"
+note = "(out RECT*, page, u, v, w, h) with w, h on the stack: x = 64 x (page and 15) + (u >> (2 - colour mode)), y = page y base (bit 4 and bit 11 of page) + v, width = w >> (2 - mode), height = h, colour mode = page bits 7-8; breaks when out is 0; callers ObjCreateKind32 0x800BB7E4 / 0x800BB808 (rect8 u16 +0 and bytes 4, 5, 7, 6) and the SCALECTR module (DOB 15); the old claim that this is a division trap tail is wrong; the original runs break when out = 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines out = 0 and an odd out, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80048AE8

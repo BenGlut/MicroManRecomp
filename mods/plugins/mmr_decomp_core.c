@@ -13847,3 +13847,298 @@ int mmr_object_modules_count(const MmrGuest* g, uint32_t records, uint32_t count
     *v0 = chunk + g->read_word(chunk + 8u);
     return 1;
 }
+
+/* ---- Batch 25 25a: seven small menu builder setters (EXE 0x80062xxx; called by jal from the menu builders of GAME.BIN and the overlays CHARSEL / FRONTEND / MEMOIRS / RESULTS / TOURNSEL / TRACKSEL (203 sites), after
+ * MenuCreate; no jalr, no j, no address word). Each one stores into the screen record (a0) or the input mask table 0x8006FDA0..0x8006FDB4 and leaves in v0 / v1 / a1 / a3 / t0 whatever
+ * the original's instructions leave there (some callers read a1 or a3 afterwards as the next callee's argument), so the C returns every register the original writes.
+ * Where the original takes an address error (an unaligned lw or sw) the C DECLINES (returns 0, nothing written): a screen pointer that is not 4-aligned, a stack pointer that
+ * makes sp + 16 unaligned.
+ *   0x8006248C MenuSetStyle(screen, style)            word [screen + 72] = style
+ *   0x800625F0 MenuSetParent(screen, parent)          word [screen + 32] = parent
+ *   0x800624F4 MenuSetVertical(screen, flag)          bit 12 of word [screen + 8] = flag & 1 (read, modified, stored)
+ *   0x800624D0 MenuSetWrap(screen, flag)              bit 17 of word [screen + 8] = flag & 1
+ *   0x800628C8 MenuSetScreenCallbacks(screen, c34, c38, c3C, [sp+16] = c40, [sp+20] = c44)   words [screen + 52 .. + 68]
+ *   0x80062AE4 MenuSetInputMasks(up, down, left, right, [sp+16] = confirm, [sp+20] = cancel) words 0x8006FDA0 .. 0x8006FDB4
+ *   0x800625F8 MenuSetItemLink(screen, id, target)    item whose id byte (+4) is (id & 255): when its kind (bits 18-20 of word +4) is 2, word item+8 = target ---- */
+
+/* EXE 0x8006248C MenuSetStyle(screen, style): word [screen + 72] = style. No register is written. DECLINES a screen that is not 4-aligned (the sw would take an address error). */
+int mmr_menu_set_style(const MmrGuest* g, uint32_t screen, uint32_t style)
+{
+    if ((screen & 3u) != 0u)
+        return 0;
+    g->write_word(screen + 72u, style);
+    return 1;
+}
+
+/* EXE 0x800625F0 MenuSetParent(screen, parent): word [screen + 32] = parent. No register is written. DECLINES an unaligned screen. */
+int mmr_menu_set_parent(const MmrGuest* g, uint32_t screen, uint32_t parent)
+{
+    if ((screen & 3u) != 0u)
+        return 0;
+    g->write_word(screen + 32u, parent);
+    return 1;
+}
+
+/* EXE 0x800624F4 MenuSetVertical(screen, flag): word [screen + 8] = ([screen + 8] & ~0x1000) | ((flag & 1) << 12). Registers: a1 = (flag & 1) << 12, v1 = 0xFFFFEFFF, v0 = the new word.
+ * DECLINES an unaligned screen (the lw takes the address error before any store). */
+int mmr_menu_set_vertical(const MmrGuest* g, uint32_t screen, uint32_t flag, uint32_t* v0, uint32_t* v1, uint32_t* a1)
+{
+    uint32_t bit = (flag & 1u) << 12;
+    uint32_t w;
+    if ((screen & 3u) != 0u)
+        return 0;
+    w = (g->read_word(screen + 8u) & 0xFFFFEFFFu) | bit;
+    g->write_word(screen + 8u, w);
+    *v0 = w;
+    *v1 = 0xFFFFEFFFu;
+    *a1 = bit;
+    return 1;
+}
+
+/* EXE 0x800624D0 MenuSetWrap(screen, flag): same as MenuSetVertical with bit 17: a1 = (flag & 1) << 17, v1 = 0xFFFDFFFF, v0 = the new word. DECLINES an unaligned screen. */
+int mmr_menu_set_wrap(const MmrGuest* g, uint32_t screen, uint32_t flag, uint32_t* v0, uint32_t* v1, uint32_t* a1)
+{
+    uint32_t bit = (flag & 1u) << 17;
+    uint32_t w;
+    if ((screen & 3u) != 0u)
+        return 0;
+    w = (g->read_word(screen + 8u) & 0xFFFDFFFFu) | bit;
+    g->write_word(screen + 8u, w);
+    *v0 = w;
+    *v1 = 0xFFFDFFFFu;
+    *a1 = bit;
+    return 1;
+}
+
+/* EXE 0x800628C8 MenuSetScreenCallbacks(screen, c34, c38, c3C, [sp + 16] = c40, [sp + 20] = c44): both stack words are read first, then words screen +52 = c34, +56 = c38, +60 = c3C,
+ * +64 = c40, +68 = c44 (in that order, so a screen on top of the stack words stores the loaded values). Registers: v0 = c40, v1 = c44. DECLINES an unaligned screen or sp + 16. */
+int mmr_menu_set_screen_callbacks(const MmrGuest* g, uint32_t screen, uint32_t c34, uint32_t c38, uint32_t c3c, uint32_t sp, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t c40, c44;
+    if ((screen & 3u) != 0u || ((sp + 16u) & 3u) != 0u)
+        return 0;
+    c40 = g->read_word(sp + 16u);
+    c44 = g->read_word(sp + 20u);
+    g->write_word(screen + 52u, c34);
+    g->write_word(screen + 56u, c38);
+    g->write_word(screen + 60u, c3c);
+    g->write_word(screen + 64u, c40);
+    g->write_word(screen + 68u, c44);
+    *v0 = c40;
+    *v1 = c44;
+    return 1;
+}
+
+/* EXE 0x80062AE4 MenuSetInputMasks(up, down, left, right, [sp + 16] = confirm, [sp + 20] = cancel): both stack words are read first, then words 0x8006FDA0 = up, FDA4 = down, FDA8 = left,
+ * FDAC = right, FDB0 = confirm, FDB4 = cancel. Registers: v1 = confirm, t0 = cancel, v0 = 0x80070000 (the last lui). DECLINES an sp that makes sp + 16 unaligned. */
+int mmr_menu_set_input_masks(const MmrGuest* g, uint32_t up, uint32_t down, uint32_t left, uint32_t right, uint32_t sp, uint32_t* v0, uint32_t* v1, uint32_t* t0)
+{
+    uint32_t confirm, cancel;
+    if (((sp + 16u) & 3u) != 0u)
+        return 0;
+    confirm = g->read_word(sp + 16u);
+    cancel = g->read_word(sp + 20u);
+    g->write_word(0x8006FDA0u, up);
+    g->write_word(0x8006FDA4u, down);
+    g->write_word(0x8006FDA8u, left);
+    g->write_word(0x8006FDACu, right);
+    g->write_word(0x8006FDB0u, confirm);
+    g->write_word(0x8006FDB4u, cancel);
+    *v0 = 0x80070000u;
+    *v1 = confirm;
+    *t0 = cancel;
+    return 1;
+}
+
+/* EXE 0x800625F8 MenuSetItemLink(screen, id, target): the item count is bits 20-25 of word [screen + 8]; the items are 32 bytes from screen + 80, their id byte at +4. The first item whose
+ * byte equals (id & 255) is the one (none when the count is 0: the byte is not compared). When it exists and bits 18-20 of its word +4 (the kind) are 2, word [item + 8] = target.
+ * Registers the original leaves (in / out: a1 and t0 keep the caller's value when the count is 0):
+ *   a3 = the index found, or the count (0 when the count is 0) when none; a1 = id & 255 and t0 = count when the count is not 0; v1 = 2;
+ *   a0 = the item pointer (0 when none); v0 = the kind (word >> 18 & 7) when the item exists and is not 0, else 0xFFFFFFE0 when none was found, else 32 * index + 80 (a found item at address 0).
+ * DECLINES an unaligned screen (the first lw takes the address error). */
+int mmr_menu_set_item_link(const MmrGuest* g, uint32_t screen, uint32_t id, uint32_t target, uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1, uint32_t* a3, uint32_t* t0)
+{
+    uint32_t count, i, item, w0;
+    if ((screen & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    i = 0;
+    if (count != 0u) {
+        id &= 0xFFu;
+        *a1 = id;
+        *t0 = count;
+        while (i < count && g->read_byte(screen + 84u + 32u * i) != id)
+            ++i;
+    }
+    *a3 = i;
+    *v1 = 2u;
+    if (i < count) {                                            /* found: a0 = screen + 80 + 32 * i */
+        w0 = 32u * i + 80u;
+        item = screen + w0;
+    } else {                                                    /* none (also count 0): v1 = -1, v0 = v1 << 5 */
+        w0 = 0xFFFFFFE0u;
+        item = 0u;
+    }
+    *a0 = item;
+    if (item == 0u) {
+        *v0 = w0;
+        return 1;
+    }
+    *v0 = (g->read_word(item + 4u) >> 18) & 7u;
+    if (*v0 == 2u)
+        g->write_word(item + 8u, target);
+    return 1;
+}
+
+/* ---- Batch 25 25b: five menu item builders (EXE 0x80060B40..0x80061410; called by jal only, 137 sites in GAME.BIN and the overlays CHARSEL / FRONTEND / MEMOIRS / RESULTS / TOURNSEL / TRACKSEL;
+ * no jalr, no j, no address word). Each appends one item to the screen record (a0): the item count is bits 20-25 of word [screen + 8], the new item is the 32 bytes at screen + 80 + 32 * count,
+ * and the count goes up by one (modulo 64) at the end. Layout of the item (little endian): +0 ptr, +4 word (id byte 0-7, text id bits 8-17, kind bits 18-20, bits 21-28 a count, bit 22 the toggle
+ * mark, bit 29 a flag, bit 31 set), +8 link / target word, +12 and +13 = 0xFF, +14..+21 eight value bytes, +24 and +28 = 0. The original first wipes the item (word +4 becomes 0x8003FF00 whatever
+ * it was, bytes +14..+21 = 0), then writes the fields; the C stores each word once.
+ * The liveness scan after the 137 call sites finds NO register read after any of the five calls (a0..a3, t0..t7, v0, v1 are all rewritten by the callers before use), so the C returns nothing
+ * but 1; the original leaves only dead registers (checked: it never writes s0..s7, gp, sp, fp).
+ * Where the original takes an address error (an unaligned lw: the screen, and sp + 16 for MenuAddChoice) the C DECLINES (returns 0, nothing written).
+ *   0x800612C0 MenuAddBack(screen, ptr, textId)                        kind 1
+ *   0x80061410 MenuAddLink(screen, ptr, textId, target)                kind 2, word +8 = target
+ *   0x80060F10 MenuAddButton(screen, ptr, textId)                      kind 2
+ *   0x800610EC MenuAddToggle(screen, ptr, textId, value)               kind 3, bit 22, bit 29, value bytes = (value & 255) != 0
+ *   0x80060B40 MenuAddChoice(screen, ptr, textId, count, [sp+16] = default, [sp+20] = flag)   kind 3, bits 21-28 = count & 255, bit 29 = flag & 1, value bytes = default & 255 ---- */
+static void mmr_b25b_add_item(const MmrGuest* g, uint32_t screen, uint32_t count, uint32_t ptr, uint32_t word4, uint32_t link, uint32_t fill)
+{
+    uint32_t item = screen + 80u + 32u * count;
+    uint32_t i;
+    g->write_word(item, ptr);
+    g->write_word(item + 4u, word4);
+    g->write_word(item + 8u, link);
+    g->write_byte(item + 12u, 0xFFu);
+    g->write_byte(item + 13u, 0xFFu);
+    for (i = 14u; i < 22u; ++i)
+        g->write_byte(item + i, (uint8_t)fill);
+    g->write_word(item + 24u, 0u);
+    g->write_word(item + 28u, 0u);
+    g->write_word(screen + 8u, (g->read_word(screen + 8u) & 0xFC0FFFFFu) | (((count + 1u) & 0x3Fu) << 20));
+}
+
+/* EXE 0x800612C0 MenuAddBack(screen, ptr, textId): item kind 1 (go back). DECLINES an unaligned screen. */
+int mmr_menu_add_back(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id)
+{
+    uint32_t count;
+    if ((screen & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    mmr_b25b_add_item(g, screen, count, ptr, 0x80000000u | ((text_id & 0x3FFu) << 8) | (1u << 18), 0u, 0u);
+    return 1;
+}
+
+/* EXE 0x80061410 MenuAddLink(screen, ptr, textId, target): item kind 2, word +8 = target. DECLINES an unaligned screen. */
+int mmr_menu_add_link(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t target)
+{
+    uint32_t count;
+    if ((screen & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    mmr_b25b_add_item(g, screen, count, ptr, 0x80000000u | ((text_id & 0x3FFu) << 8) | (2u << 18), target, 0u);
+    return 1;
+}
+
+/* EXE 0x80060F10 MenuAddButton(screen, ptr, textId): item kind 2 with no link (word +8 = 0). DECLINES an unaligned screen. */
+int mmr_menu_add_button(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id)
+{
+    uint32_t count;
+    if ((screen & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    mmr_b25b_add_item(g, screen, count, ptr, 0x80000000u | ((text_id & 0x3FFu) << 8) | (2u << 18), 0u, 0u);
+    return 1;
+}
+
+/* EXE 0x800610EC MenuAddToggle(screen, ptr, textId, value): item kind 3, bit 22 and bit 29 set, value bytes +14..+21 = 1 when (value & 255) != 0, else 0. DECLINES an unaligned screen. */
+int mmr_menu_add_toggle(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t value)
+{
+    uint32_t count;
+    if ((screen & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    mmr_b25b_add_item(g, screen, count, ptr, 0x80000000u | ((text_id & 0x3FFu) << 8) | (3u << 18) | 0x00400000u | 0x20000000u, 0u, (value & 0xFFu) != 0u ? 1u : 0u);
+    return 1;
+}
+
+/* EXE 0x80060B40 MenuAddChoice(screen, ptr, textId, count, [sp+16] = default, [sp+20] = flag): item kind 3, bits 21-28 = count & 255, bit 29 = (byte [sp+20]) & 1, the eight value bytes
+ * +14..+21 = low byte of the word [sp+16]. Both stack values are read before any store (a screen over the stack words stores the loaded values). DECLINES an unaligned screen or sp + 16. */
+int mmr_menu_add_choice(const MmrGuest* g, uint32_t screen, uint32_t ptr, uint32_t text_id, uint32_t count_arg, uint32_t sp)
+{
+    uint32_t count, def, flag;
+    if ((screen & 3u) != 0u || ((sp + 16u) & 3u) != 0u)
+        return 0;
+    count = (g->read_word(screen + 8u) >> 20) & 0x3Fu;
+    def = g->read_word(sp + 16u);
+    flag = g->read_byte(sp + 20u);
+    mmr_b25b_add_item(g, screen, count, ptr, 0x80000000u | ((text_id & 0x3FFu) << 8) | (3u << 18) | ((count_arg & 0xFFu) << 21) | ((flag & 1u) << 29), 0u, def & 0xFFu);
+    return 1;
+}
+
+/* ---- Batch 25 25c: four small mixed EXE helpers (pad flag, pad port, GTE screen offset, a VRAM rectangle). The other four functions of the group are DROPPED: PadMapsForMenu 0x8003AD3C (jal PadMapsReset
+ * and PadMapAdd), NodeLightMaskGet 0x80029890 (jal 0x800495F4, the light sort), RacersDestroy 0x80038960 (jal InstanceRemove 0x800269CC / 0x80026E98 and the free 0x8004AE44), MusicVolumeSet 0x80046624
+ * (jal 0x8002C148, the CD volume call): the C core cannot call a guest function. All four done here are called by jal only (EXE 0x800228C8 / 0x80043BAC, GAME.BIN 0x8009DC14 / 0x8009DC50 / 0x800BB7E4 /
+ * 0x800BB808, PRERACE.BIN 0x800C2BFC; no jalr, no j, no address word). The adapters set each register the original writes, as the liveness scan finds v0, a0..a3 read after some of the calls.
+ *   0x8002E8D4 PadMultitapFlagGet(port)     v0 = flag byte 0x800765CA & (1 << (port & 31)), v1 = the flag byte, a0 = port sign-extended from 16 bits
+ *   0x8002E948 PadPortInUse(port)           v0 = (u16 [0x800764E8 + 4 * port] == 1), a0 = that address (port sign-extended from 16 bits)
+ *   0x8001AC04 GteSetScreenOffset(x, y)     halves x, y kept at 0x8001ABCC / 0x8001ABCE, ctrl 24 / 25 = x << 16, y << 16; at = 0x80020000, a0 = x << 16, a1 = y << 16; declines while PGXP is on
+ *   0x80048A54 Rect8ToVram(out, page, u, v, [sp+16] = w, [sp+20] = h)   writes the RECT out (4 halves); DECLINES out = 0 (the original `break`s) and an odd out (sh / lhu address error) ---- */
+int mmr_pad_multitap_flag_get(const MmrGuest* g, uint32_t port, uint32_t* v0, uint32_t* v1, uint32_t* a0)
+{
+    uint32_t p = (uint32_t)(int32_t)(int16_t)port;
+    uint32_t flags = g->read_byte(0x800765CAu);
+    *a0 = p;
+    *v1 = flags;
+    *v0 = flags & (1u << (p & 31u));
+    return 1;
+}
+
+int mmr_pad_port_in_use(const MmrGuest* g, uint32_t port, uint32_t* v0, uint32_t* a0)
+{
+    uint32_t addr = 0x800764E8u + ((uint32_t)(int32_t)(int16_t)port << 2);
+    *a0 = addr;
+    *v0 = g->read_half(addr) == 1u ? 1u : 0u;
+    return 1;
+}
+
+int mmr_gte_set_screen_offset(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t* at, uint32_t* a0, uint32_t* a1)
+{
+    if (!gte_usable(g))
+        return 0;
+    g->write_half(MMR_GTE_OFFSET_SAVE, (uint16_t)x);
+    g->write_half(MMR_GTE_OFFSET_SAVE + 2u, (uint16_t)y);
+    g->gte_ctc2(24u, x << 16);
+    g->gte_ctc2(25u, y << 16);
+    *at = 0x80020000u;
+    *a0 = x << 16;
+    *a1 = y << 16;
+    return 1;
+}
+
+int mmr_rect8_to_vram(const MmrGuest* g, uint32_t out, uint32_t page, uint32_t u, uint32_t v, uint32_t sp,
+                      uint32_t* v0, uint32_t* v1, uint32_t* a0, uint32_t* a1, uint32_t* t0, uint32_t* t1, uint32_t* t2)
+{
+    uint32_t w, h, mode, shift, x, y;
+    if (out == 0u || (out & 1u) != 0u)
+        return 0;
+    w = g->read_byte(sp + 16u);
+    h = g->read_byte(sp + 20u);
+    mode = (page >> 7) & 3u;
+    shift = 2u - mode;                                    /* 2, 1, 0, or -1 (a shift count of 31) */
+    x = (page << 6) & 0x3FFu;
+    y = ((page << 4) & 0x100u) | ((page >> 2) & 0x200u);
+    g->write_half(out, (uint16_t)(x + ((u & 0xFFu) >> (shift & 31u))));
+    g->write_half(out + 2u, (uint16_t)(y + (v & 0xFFu)));
+    g->write_half(out + 4u, (uint16_t)(w >> (shift & 31u)));
+    g->write_half(out + 6u, (uint16_t)h);
+    *v0 = y + (v & 0xFFu);                                /* the sum before the 16-bit store (y < 0x400) */
+    *v1 = v & 0xFFu;
+    *a0 = mode;
+    *a1 = shift;
+    *t0 = out;
+    *t1 = w;
+    *t2 = h;
+    return 1;
+}

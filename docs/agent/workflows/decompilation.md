@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 456. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 472. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 328 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 344 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -287,6 +287,9 @@ memory-only functions.
 | 0x800293F8 ... 0x8002A664 (10 functions) | `CameraZonesSet/Clear`, `FloorDirPatternsSet/Clear`, `FloorTriggerPatternsSet/Clear`, `FloorMaterialPatternsSet/Clear`, `MaterialsSet/Clear`: circuit chunk handlers and their unload; never decline | C; `DecompBatch24a` |
 | 0x8002A474 ... 0x80029910 (9 functions) | `MarkersSet/Clear`, `RacingLineSet/Clear` (**declines** count > 0 with unaligned points), `PickupsSet/Clear`, `CircuitPointersClear`, `RaceTuningDefault`, `RaceTuningLoad` (**declines** words != 44, where the original runs `break`, and an unaligned record) | C; `DecompBatch24b` |
 | 0x80028380 / 0x800282C0 / 0x80028320 / 0x800291E8 / 0x80039A94 / 0x80039A54 / 0x8002A8A8 | `ChunkBlobTablesClear`, `ChunkBlobsRegister` and `ChunkPathsRegister` (**decline** count >= 8 / >= 4, `break`), `TtChunkHandler` (**declines** a1 != 1, `break`), `ChunkSetPtr_800682A4`, `ChunkSetCharRecordPtr`, `ObjectModulesCount` (**declines** a type outside 1..68 or 6 modules, `break`, and a record over its own counters); all decline unaligned data | C; `DecompBatch24c` |
+| 0x8006248C ... 0x80062AE4 (7 functions) | `MenuSetStyle`, `MenuSetParent`, `MenuSetVertical`, `MenuSetWrap`, `MenuSetScreenCallbacks`, `MenuSetInputMasks`, `MenuSetItemLink`: menu screen setters (**decline** an unaligned screen or stack word) | C; `DecompBatch25a` |
+| 0x800612C0 / 0x80061410 / 0x80060F10 / 0x800610EC / 0x80060B40 | `MenuAddBack`, `MenuAddLink`, `MenuAddButton`, `MenuAddToggle`, `MenuAddChoice`: menu item builders; no caller reads a register after them (**decline** an unaligned screen or stack word) | C; `DecompBatch25b` |
+| 0x8002E8D4 / 0x8002E948 / 0x8001AC04 / 0x80048A54 | `PadMultitapFlagGet`, `PadPortInUse`, `GteSetScreenOffset` (**declines** under PGXP), `Rect8ToVram` (**declines** out = 0, where the original runs `break`, and an odd out) | C; `DecompBatch25c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -706,3 +709,12 @@ Clear functions by jal. Rule applied to every load: where the original would tak
 541 in the file); 89 spot mutations, 83 caught, 5 equivalent, 1 not compiled. In game (demo race and 16:9 race, 2026-12-13): 456
 armed, 25 of the 26 took real calls (one per circuit load, `ChunkSetCharRecordPtr` 4), none declined; only `TtChunkHandler` was not
 reached.
+
+Batch 25 (16 functions in three small groups: 25a the seven menu screen setters, 25b the five menu item builders, 25c two pad helpers,
+the GTE screen offset and the 8-bit rect to VRAM): the plugin registers 472 overrides (the official pin arms the first 128; the newest
+344 rows run as original code there). Dropped: `PadMapsForMenu`, `NodeLightMaskGet`, `RacersDestroy` and `MusicVolumeSet`, which call
+game functions. The menu functions are called only by jal, from 203 and 137 sites over GAME.BIN and six overlays; a liveness scan of
+every site decides which registers each adapter writes (none for the item builders). Test classes `DecompBatch25a`, `DecompBatch25b`,
+`DecompBatch25c` (24 tests, 565 in the file); 144 spot mutations, 139 caught, 5 equivalent. In game (demo race and 16:9 race,
+2026-12-13): 472 armed, 12 of the 16 took real calls (the main menu is now built by the C: `MenuAddButton` 78, `MenuAddToggle` 58,
+`MenuSetScreenCallbacks` 46; `GteSetScreenOffset` 2 597), none declined.

@@ -162,6 +162,15 @@
  *   ChunkBlobTablesClear by jal from CircuitUnload; all but the Clear decline on a `break` or an address error of the original, before any store):
  *   EXE 0x80028380 ChunkBlobTablesClear, 0x800282C0 ChunkBlobsRegister, 0x80028320 ChunkPathsRegister, 0x800291E8 TtChunkHandler, 0x80039A94 ChunkSetPtr_800682A4,
  *   0x80039A54 ChunkSetCharRecordPtr, 0x8002A8A8 ObjectModulesCount.
+ * Batch 25 25a (EXE: seven small menu builder setters, called by jal from the menu builders of GAME.BIN and the overlays; each leaves every register the original writes; they decline
+ *   an unaligned screen or sp + 16, where the original takes an address error):
+ *   EXE 0x8006248C MenuSetStyle, 0x800625F0 MenuSetParent, 0x800624F4 MenuSetVertical, 0x800624D0 MenuSetWrap, 0x800628C8 MenuSetScreenCallbacks, 0x80062AE4 MenuSetInputMasks,
+ *   0x800625F8 MenuSetItemLink.
+ * Batch 25 25b (EXE: five menu item builders, called by jal from the menu builders of GAME.BIN and the overlays; no register the originals write is read after any call, so the adapters set none;
+ *   they decline an unaligned screen or sp + 16, where the original takes an address error):
+ *   EXE 0x800612C0 MenuAddBack, 0x80061410 MenuAddLink, 0x80060F10 MenuAddButton, 0x800610EC MenuAddToggle, 0x80060B40 MenuAddChoice.
+ * Batch 25 25c (EXE: four small helpers, called by jal only; each leaves every register the original writes; Rect8ToVram declines out = 0 / odd, GteSetScreenOffset declines while PGXP is on):
+ *   EXE 0x8002E8D4 PadMultitapFlagGet, 0x8002E948 PadPortInUse, 0x8001AC04 GteSetScreenOffset, 0x80048A54 Rect8ToVram.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -3366,6 +3375,248 @@ static void register_batch24c(void)
         g_calls_b24c[i] = 0;
 }
 
+/* batch 25 25a: the seven menu setters are called by jal from the menu builders (GAME.BIN and the overlays CHARSEL, FRONTEND, MEMOIRS, RESULTS, TOURNSEL, TRACKSEL: 203 sites, no jalr, no j, no address word). The
+ * liveness scan after each site found a0..a3 read as the next callee's arguments (MenuSetWrap a1, MenuSetItemLink a3) and v0 / v1 live at one return of MenuSetInputMasks, so every
+ * adapter writes each register its original writes (v0, v1, a0, a1, a3, t0 as the case may be) and nothing else. Each one DECLINES (return 0, nothing written, the original runs)
+ * where the original takes an address error: a screen pointer that is not 4-aligned, sp + 16 unaligned. */
+enum {
+    B25A_MENU_SET_STYLE, B25A_MENU_SET_PARENT, B25A_MENU_SET_VERTICAL, B25A_MENU_SET_WRAP, B25A_MENU_SET_SCREEN_CALLBACKS, B25A_MENU_SET_INPUT_MASKS,
+    B25A_MENU_SET_ITEM_LINK, B25A_COUNT
+};
+static uint64_t g_calls_b25a[B25A_COUNT];
+static const char* const k_b25a_names[B25A_COUNT] = {
+    "menu_set_style", "menu_set_parent", "menu_set_vertical", "menu_set_wrap", "menu_set_screen_callbacks", "menu_set_input_masks", "menu_set_item_link"
+};
+
+static int b25a_menu_set_style(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_set_style(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+        return 0;                                       /* unaligned screen: the original traps */
+    ++g_calls_b25a[B25A_MENU_SET_STYLE];
+    return 1;
+}
+
+static int b25a_menu_set_parent(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_set_parent(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+        return 0;
+    ++g_calls_b25a[B25A_MENU_SET_PARENT];
+    return 1;
+}
+
+static int b25a_menu_set_vertical(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = 0u;
+    (void)address;
+    if (!mmr_menu_set_vertical(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0, &v1, &a1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    ++g_calls_b25a[B25A_MENU_SET_VERTICAL];
+    return 1;
+}
+
+static int b25a_menu_set_wrap(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a1 = 0u;
+    (void)address;
+    if (!mmr_menu_set_wrap(&k_guest, cpu->gpr[4], cpu->gpr[5], &v0, &v1, &a1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[5] = a1;
+    ++g_calls_b25a[B25A_MENU_SET_WRAP];
+    return 1;
+}
+
+static int b25a_menu_set_screen_callbacks(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_menu_set_screen_callbacks(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b25a[B25A_MENU_SET_SCREEN_CALLBACKS];
+    return 1;
+}
+
+static int b25a_menu_set_input_masks(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, t0 = 0u;
+    (void)address;
+    if (!mmr_menu_set_input_masks(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[29], &v0, &v1, &t0))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[8] = t0;
+    ++g_calls_b25a[B25A_MENU_SET_INPUT_MASKS];
+    return 1;
+}
+
+static int b25a_menu_set_item_link(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u, a1 = cpu->gpr[5], a3 = 0u, t0 = cpu->gpr[8];    /* a1 and t0 are left as they were when the item count is 0 */
+    (void)address;
+    if (!mmr_menu_set_item_link(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0, &v1, &a0, &a1, &a3, &t0))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    cpu->gpr[7] = a3;
+    cpu->gpr[8] = t0;
+    ++g_calls_b25a[B25A_MENU_SET_ITEM_LINK];
+    return 1;
+}
+
+static void register_batch25a(void)
+{
+    int i;
+    for (i = 0; i < B25A_COUNT; ++i)
+        g_calls_b25a[i] = 0;
+}
+
+/* batch 25 25b: the five menu item builders are called by jal from the menu builders (GAME.BIN and the overlays CHARSEL, FRONTEND, MEMOIRS, RESULTS, TOURNSEL, TRACKSEL: 137 sites, no jalr, no j,
+ * no address word). The liveness scan after each site found NO register read before it is written (a0..a3, t0..t7, v0, v1 are all dead; the originals write no s register), so every adapter sets
+ * no register. Each one DECLINES (return 0, nothing written, the original runs) where the original takes an address error: a screen pointer that is not 4-aligned, sp + 16 unaligned (Choice). */
+enum {
+    B25B_MENU_ADD_BACK, B25B_MENU_ADD_LINK, B25B_MENU_ADD_BUTTON, B25B_MENU_ADD_TOGGLE, B25B_MENU_ADD_CHOICE, B25B_COUNT
+};
+static uint64_t g_calls_b25b[B25B_COUNT];
+static const char* const k_b25b_names[B25B_COUNT] = {
+    "menu_add_back", "menu_add_link", "menu_add_button", "menu_add_toggle", "menu_add_choice"
+};
+
+static int b25b_menu_add_back(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_add_back(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+        return 0;                                       /* unaligned screen: the original traps */
+    ++g_calls_b25b[B25B_MENU_ADD_BACK];
+    return 1;
+}
+
+static int b25b_menu_add_link(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_add_link(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+        return 0;
+    ++g_calls_b25b[B25B_MENU_ADD_LINK];
+    return 1;
+}
+
+static int b25b_menu_add_button(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_add_button(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6]))
+        return 0;
+    ++g_calls_b25b[B25B_MENU_ADD_BUTTON];
+    return 1;
+}
+
+static int b25b_menu_add_toggle(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_add_toggle(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]))
+        return 0;
+    ++g_calls_b25b[B25B_MENU_ADD_TOGGLE];
+    return 1;
+}
+
+static int b25b_menu_add_choice(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_menu_add_choice(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[29]))
+        return 0;                                       /* unaligned screen or sp + 16 */
+    ++g_calls_b25b[B25B_MENU_ADD_CHOICE];
+    return 1;
+}
+
+static void register_batch25b(void)
+{
+    int i;
+    for (i = 0; i < B25B_COUNT; ++i)
+        g_calls_b25b[i] = 0;
+}
+
+/* batch 25 25c: the four helpers are called by jal only (EXE 0x800228C8 / 0x80043BAC, GAME.BIN 0x8009DC14 / 0x8009DC50 / 0x800BB7E4 / 0x800BB808, PRERACE.BIN 0x800C2BFC; no jalr, no j, no address
+ * word). The liveness scan found v0 read after PadMultitapFlagGet / PadPortInUse and a0..a3 passed on after some calls, so every adapter writes each register its original writes (v0, v1, a0 for the
+ * flag, v0, a0 for the port, at, a0, a1 for the offset, v0, v1, a0, a1, t0, t1, t2 for the rectangle). Rect8ToVram DECLINES out = 0 (the original `break`s) and an odd out (address error);
+ * GteSetScreenOffset DECLINES while the PGXP engine is on (nothing written). */
+enum {
+    B25C_PAD_MULTITAP_FLAG_GET, B25C_PAD_PORT_IN_USE, B25C_GTE_SET_SCREEN_OFFSET, B25C_RECT8_TO_VRAM, B25C_COUNT
+};
+static uint64_t g_calls_b25c[B25C_COUNT];
+static const char* const k_b25c_names[B25C_COUNT] = {
+    "pad_multitap_flag_get", "pad_port_in_use", "gte_set_screen_offset", "rect8_to_vram"
+};
+
+static int b25c_pad_multitap_flag_get(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u;
+    (void)address;
+    if (!mmr_pad_multitap_flag_get(&k_guest, cpu->gpr[4], &v0, &v1, &a0))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[4] = a0;
+    ++g_calls_b25c[B25C_PAD_MULTITAP_FLAG_GET];
+    return 1;
+}
+
+static int b25c_pad_port_in_use(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, a0 = 0u;
+    (void)address;
+    if (!mmr_pad_port_in_use(&k_guest, cpu->gpr[4], &v0, &a0))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[4] = a0;
+    ++g_calls_b25c[B25C_PAD_PORT_IN_USE];
+    return 1;
+}
+
+static int b25c_gte_set_screen_offset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t at = 0u, a0 = 0u, a1 = 0u;
+    (void)address;
+    if (!mmr_gte_set_screen_offset(&k_guest, cpu->gpr[4], cpu->gpr[5], &at, &a0, &a1))
+        return 0;                                       /* PGXP on: the original runs */
+    cpu->gpr[1] = at;
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    ++g_calls_b25c[B25C_GTE_SET_SCREEN_OFFSET];
+    return 1;
+}
+
+static int b25c_rect8_to_vram(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u, a0 = 0u, a1 = 0u, t0 = 0u, t1 = 0u, t2 = 0u;
+    (void)address;
+    if (!mmr_rect8_to_vram(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[29], &v0, &v1, &a0, &a1, &t0, &t1, &t2))
+        return 0;                                       /* out = 0 (break) or odd (address error) */
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    cpu->gpr[8] = t0;
+    cpu->gpr[9] = t1;
+    cpu->gpr[10] = t2;
+    ++g_calls_b25c[B25C_RECT8_TO_VRAM];
+    return 1;
+}
+
+static void register_batch25c(void)
+{
+    int i;
+    for (i = 0; i < B25C_COUNT; ++i)
+        g_calls_b25c[i] = 0;
+}
+
 static void register_batch18c(void)
 {
     int i;
@@ -3472,6 +3723,9 @@ static void decomp_activate(void)
     register_batch24a();
     register_batch24b();
     register_batch24c();
+    register_batch25a();
+    register_batch25b();
+    register_batch25c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -3734,6 +3988,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B24C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b24c_names[i],
                                      (unsigned long long)g_calls_b24c[i]);
+    }
+    {                                                 /* batch 25 25a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B25A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b25a_names[i],
+                                     (unsigned long long)g_calls_b25a[i]);
+    }
+    {                                                 /* batch 25 25b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B25B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b25b_names[i],
+                                     (unsigned long long)g_calls_b25b[i]);
+    }
+    {                                                 /* batch 25 25c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B25C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b25c_names[i],
+                                     (unsigned long long)g_calls_b25c[i]);
     }
     return 0;
 }
@@ -4211,6 +4486,22 @@ static int ov_b24c_tt_chunk_handler(struct CPUState* cpu) { return b24c_tt_chunk
 static int ov_b24c_chunk_set_ptr_800682a4(struct CPUState* cpu) { return b24c_chunk_set_ptr_800682a4(cpu, 0u); }
 static int ov_b24c_chunk_set_char_record_ptr(struct CPUState* cpu) { return b24c_chunk_set_char_record_ptr(cpu, 0u); }
 static int ov_b24c_object_modules_count(struct CPUState* cpu) { return b24c_object_modules_count(cpu, 0u); }
+static int ov_b25a_menu_set_style(struct CPUState* cpu) { return b25a_menu_set_style(cpu, 0u); }
+static int ov_b25a_menu_set_parent(struct CPUState* cpu) { return b25a_menu_set_parent(cpu, 0u); }
+static int ov_b25a_menu_set_vertical(struct CPUState* cpu) { return b25a_menu_set_vertical(cpu, 0u); }
+static int ov_b25a_menu_set_wrap(struct CPUState* cpu) { return b25a_menu_set_wrap(cpu, 0u); }
+static int ov_b25a_menu_set_screen_callbacks(struct CPUState* cpu) { return b25a_menu_set_screen_callbacks(cpu, 0u); }
+static int ov_b25a_menu_set_input_masks(struct CPUState* cpu) { return b25a_menu_set_input_masks(cpu, 0u); }
+static int ov_b25a_menu_set_item_link(struct CPUState* cpu) { return b25a_menu_set_item_link(cpu, 0u); }
+static int ov_b25b_menu_add_back(struct CPUState* cpu) { return b25b_menu_add_back(cpu, 0u); }
+static int ov_b25b_menu_add_link(struct CPUState* cpu) { return b25b_menu_add_link(cpu, 0u); }
+static int ov_b25b_menu_add_button(struct CPUState* cpu) { return b25b_menu_add_button(cpu, 0u); }
+static int ov_b25b_menu_add_toggle(struct CPUState* cpu) { return b25b_menu_add_toggle(cpu, 0u); }
+static int ov_b25b_menu_add_choice(struct CPUState* cpu) { return b25b_menu_add_choice(cpu, 0u); }
+static int ov_b25c_pad_multitap_flag_get(struct CPUState* cpu) { return b25c_pad_multitap_flag_get(cpu, 0u); }
+static int ov_b25c_pad_port_in_use(struct CPUState* cpu) { return b25c_pad_port_in_use(cpu, 0u); }
+static int ov_b25c_gte_set_screen_offset(struct CPUState* cpu) { return b25c_gte_set_screen_offset(cpu, 0u); }
+static int ov_b25c_rect8_to_vram(struct CPUState* cpu) { return b25c_rect8_to_vram(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -4862,7 +5153,27 @@ static const MmrOverride k_overrides[] = {
     {0x800291E8u, "b24c_tt_chunk_handler", ov_b24c_tt_chunk_handler, NULL, 14},
     {0x80039A94u, "b24c_chunk_set_ptr_800682a4", ov_b24c_chunk_set_ptr_800682a4, NULL, 5},
     {0x80039A54u, "b24c_chunk_set_char_record_ptr", ov_b24c_chunk_set_char_record_ptr, NULL, 16},
-    {0x8002A8A8u, "b24c_object_modules_count", ov_b24c_object_modules_count, NULL, 245}
+    {0x8002A8A8u, "b24c_object_modules_count", ov_b24c_object_modules_count, NULL, 245},
+    /* batch 25 25a: all EXE (no guard). Credits: the instruction count of each original up to its jr ra, delay slot included, on the shortest path that does not decline (MenuSetItemLink
+     * with an item count of 0; the others have no branch and no loop) */
+    {0x8006248Cu, "b25a_menu_set_style", ov_b25a_menu_set_style, NULL, 2},
+    {0x800625F0u, "b25a_menu_set_parent", ov_b25a_menu_set_parent, NULL, 2},
+    {0x800624F4u, "b25a_menu_set_vertical", ov_b25a_menu_set_vertical, NULL, 8},
+    {0x800624D0u, "b25a_menu_set_wrap", ov_b25a_menu_set_wrap, NULL, 9},
+    {0x800628C8u, "b25a_menu_set_screen_callbacks", ov_b25a_menu_set_screen_callbacks, NULL, 8},
+    {0x80062AE4u, "b25a_menu_set_input_masks", ov_b25a_menu_set_input_masks, NULL, 15},
+    {0x800625F8u, "b25a_menu_set_item_link", ov_b25a_menu_set_item_link, NULL, 15},
+    /* batch 25 25b: all EXE (no guard). Credits: the instruction count of each original up to its jr ra, delay slot included (no branch except two fixed 8-pass loops, no early exit) */
+    {0x800612C0u, "b25b_menu_add_back", ov_b25b_menu_add_back, NULL, 112},
+    {0x80061410u, "b25b_menu_add_link", ov_b25b_menu_add_link, NULL, 119},
+    {0x80060F10u, "b25b_menu_add_button", ov_b25b_menu_add_button, NULL, 224},
+    {0x800610ECu, "b25b_menu_add_toggle", ov_b25b_menu_add_toggle, NULL, 222},
+    {0x80060B40u, "b25b_menu_add_choice", ov_b25b_menu_add_choice, NULL, 227},
+    /* batch 25 25c: all EXE (no guard). Credits: the instruction count of each original up to its jr ra, delay slot included (the handled path of Rect8ToVram, 37 minus the 3 instructions of its `break` block; the break and odd-out paths decline) */
+    {0x8002E8D4u, "b25c_pad_multitap_flag_get", ov_b25c_pad_multitap_flag_get, NULL, 8},
+    {0x8002E948u, "b25c_pad_port_in_use", ov_b25c_pad_port_in_use, NULL, 10},
+    {0x8001AC04u, "b25c_gte_set_screen_offset", ov_b25c_gte_set_screen_offset, NULL, 10},
+    {0x80048A54u, "b25c_rect8_to_vram", ov_b25c_rect8_to_vram, NULL, 34}
 
 };
 

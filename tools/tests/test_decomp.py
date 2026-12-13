@@ -17765,6 +17765,772 @@ class DecompBatch24c(_OriginalVsC, unittest.TestCase):
                             self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
 
 
+BATCH25A = {
+    # name: (entry, C function, the registers the C returns through its pointers (in order), credit)
+    "menu_set_style": (0x8006248C, "mmr_menu_set_style", (), 2),
+    "menu_set_parent": (0x800625F0, "mmr_menu_set_parent", (), 2),
+    "menu_set_vertical": (0x800624F4, "mmr_menu_set_vertical", (2, 3, 5), 8),
+    "menu_set_wrap": (0x800624D0, "mmr_menu_set_wrap", (2, 3, 5), 9),
+    "menu_set_screen_callbacks": (0x800628C8, "mmr_menu_set_screen_callbacks", (2, 3), 8),
+    "menu_set_input_masks": (0x80062AE4, "mmr_menu_set_input_masks", (2, 3, 8), 15),
+    "menu_set_item_link": (0x800625F8, "mmr_menu_set_item_link", (2, 3, 4, 5, 7, 8), 15),
+}
+BATCH25A_JALS = {0x8006248C: 7, 0x800624D0: 7, 0x800624F4: 7, 0x800625F0: 6, 0x800625F8: 3, 0x800628C8: 7, 0x80062AE4: 1}     # jal sites in GAME.BIN (38; the overlays hold 165 more)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch25a(_OriginalVsC, unittest.TestCase):
+    """Batch 25, group 25a: seven small menu builder setters (MenuSetStyle, MenuSetParent, MenuSetVertical, MenuSetWrap, MenuSetScreenCallbacks, MenuSetInputMasks,
+    MenuSetItemLink; all EXE) against the original instructions. Each case compares all 32 registers at the return (the C returns every register the original writes,
+    the adapter sets exactly those) and every byte of RAM, with random contents around the screen (the item array, ids that repeat, kinds, the stack words, the mask table).
+    The interpreter does not model address errors: the declines (an unaligned screen, an unaligned sp + 16) are checked on the C side only, nothing may be written."""
+
+    icount = {}
+    COUNTS = (0, 1, 2, 3, 7, 8, 31, 32, 61, 62, 63)
+    IDS = (0, 1, 2, 3, 4, 5, 0x7F, 0x80, 0xFF)
+
+    def fill(self, ram, screen, sp, count=None):
+        """Random words over the screen record and its 64 items (id bytes from a small set so that ids repeat, kinds biased to 2), the two stack words, the mask table."""
+        rng = self.rng
+        for a in range(screen - 16, screen + 80 + 32 * 64 + 16, 4):
+            ram.wr(a & 0xFFFFFFFF, 4, rng.getrandbits(32))
+        for i in range(64):
+            kind = rng.choice((2, 2, 2, 0, 1, 3, 7, rng.randrange(8)))
+            w = (rng.getrandbits(32) & ~0x1C00FF) | (kind << 18) | rng.choice(self.IDS)
+            ram.wr((screen + 84 + 32 * i) & 0xFFFFFFFF, 4, w)
+        c = rng.choice(self.COUNTS + (rng.randrange(64),)) if count is None else count
+        ram.wr((screen + 8) & 0xFFFFFFFF, 4, (rng.getrandbits(32) & ~0x3F00000) | (c << 20))
+        for off in (16, 20):
+            ram.wr((sp + off) & 0xFFFFFFFF, 4, rng.choice((self.rnd32(), rng.getrandbits(32))))
+        for a in range(0x8006FD90, 0x8006FDC4, 4):
+            ram.wr(a, 4, rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32))))
+
+    def setup(self, name, count=None):
+        rng = self.rng
+        ram = self.base.copy()
+        sp = 0x801E0000 + 4 * rng.randrange(0x3000)
+        screen = 0x80100000 + 4 * rng.randrange(0x1000)
+        if rng.random() < 0.15:
+            screen = (sp + 16 + 4 * rng.randrange(-30, 6)) & 0xFFFFFFFF            # the screen on top of the stack words: the loads come first
+        if name == "menu_set_input_masks" and rng.random() < 0.3:
+            sp = 0x8006FDA0 - 16 + 4 * rng.randrange(-4, 8)                           # the stack words inside the mask table
+        self.fill(ram, screen, sp, count)
+        v = lambda: rng.choice((self.rnd32(), rng.getrandbits(32)))
+        if name == "menu_set_item_link":
+            a = (screen, rng.choice((rng.choice(self.IDS), rng.choice(self.IDS) | 0x100, rng.getrandbits(32), rng.getrandbits(8))), v(), v())
+        elif name == "menu_set_input_masks":
+            a = (v(), v(), v(), v())
+        else:
+            a = (screen, v(), v(), v())
+        return ram, a, sp
+
+    def case(self, name, a, ram, sp=0x801F0000, regs=None):
+        """One call: the original from the disc against the C. Returns (handled, C outputs, got, ram). Declines are asserted from the alignment rule."""
+        entry, fn, outs, credit = BATCH25A[name]
+        rng = self.rng
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = regs or {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        u = ctypes.c_uint32
+        res = [u(0xA5A5A5A5) for _ in outs]
+        if name == "menu_set_item_link":
+            res[outs.index(5)].value = a[1]
+            res[outs.index(8)].value = regs[8]
+        before = [r.value for r in res]
+        got = ram.copy()
+        g = ctypes.byref(got.guest())
+        f = getattr(self.core, fn)
+        if name in ("menu_set_screen_callbacks", "menu_set_input_masks"):
+            lead = (g, u(a[0]), u(a[1]), u(a[2]), u(a[3]), u(sp))
+        elif name == "menu_set_item_link":
+            lead = (g, u(a[0]), u(a[1]), u(a[2]))
+        else:
+            lead = (g, u(a[0]), u(a[1]))
+        have = f(*lead, *[ctypes.byref(r) for r in res])
+        decl = (name != "menu_set_input_masks" and a[0] & 3 != 0) or (name in ("menu_set_screen_callbacks", "menu_set_input_masks") and (sp + 16) & 3 != 0)
+        self.assertEqual(have, 0 if decl else 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual([r.value for r in res], before)
+            return False, res, got, ram
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=2000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else a[k - 4]
+        want[29], want[31] = sp, SENTINEL
+        for r, x in zip(outs, res):
+            want[r] = x.value
+        self.assertEqual(out, want, "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, res, got, ram
+
+    def test_random(self):
+        n = 0
+        for name in BATCH25A:
+            for _ in range(300):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+                n += 1
+        self.assertEqual(n, 2100)
+
+    def test_style_parent_flags_and_callbacks(self):
+        """The independent model: the words stored, the bit set / cleared, the registers."""
+        rng = self.rng
+        for _ in range(200):
+            ram, a, sp = self.setup("menu_set_style")
+            ok, res, got, _r = self.case("menu_set_style", a, ram, sp)
+            self.assertEqual(got.rd(a[0] + 72, 4), a[1])
+            ram, a, sp = self.setup("menu_set_parent")
+            self.assertEqual(self.case("menu_set_parent", a, ram, sp)[2].rd(a[0] + 32, 4), a[1])
+        for name, bit in (("menu_set_vertical", 12), ("menu_set_wrap", 17)):
+            for flag in (0, 1, 2, 3, 0xFFFFFFFE, 0xFFFFFFFF, 0x80000001, 0x1000, 0x20000, rng.getrandbits(32)):
+                for _ in range(20):
+                    ram, a, sp = self.setup(name)
+                    a = (a[0], flag, a[2], a[3])
+                    ok, res, got, _r = self.case(name, a, ram, sp)
+                    old = ram.rd(a[0] + 8, 4)
+                    new = (old & ~(1 << bit) & 0xFFFFFFFF) | ((flag & 1) << bit)
+                    self.assertEqual(got.rd(a[0] + 8, 4), new)
+                    self.assertEqual([r.value for r in res], [new, (~(1 << bit)) & 0xFFFFFFFF, (flag & 1) << bit])
+        for _ in range(200):
+            ram, a, sp = self.setup("menu_set_screen_callbacks")
+            ok, res, got, _r = self.case("menu_set_screen_callbacks", a, ram, sp)
+            c40, c44 = ram.rd(sp + 16, 4), ram.rd(sp + 20, 4)
+            if a[0] + 68 < sp + 16 or a[0] + 52 > sp + 20:                                        # the record does not overlap the stack words
+                self.assertEqual([got.rd(a[0] + o, 4) for o in (52, 56, 60, 64, 68)], [a[1], a[2], a[3], c40, c44])
+            self.assertEqual([r.value for r in res], [c40, c44])
+        for _ in range(200):
+            ram, a, sp = self.setup("menu_set_input_masks")
+            ok, res, got, _r = self.case("menu_set_input_masks", a, ram, sp)
+            confirm, cancel = ram.rd(sp + 16, 4), ram.rd(sp + 20, 4)
+            self.assertEqual([got.rd(0x8006FDA0 + 4 * k, 4) for k in range(6)], [a[0], a[1], a[2], a[3], confirm, cancel])
+            self.assertEqual([r.value for r in res], [0x80070000, confirm, cancel])
+
+    def link_model(self, ram, screen, id_, target):
+        """MenuSetItemLink written from its description: the memory after, and (v0, v1, a0, a1, a3, t0) with a1 / t0 given as they were."""
+        count = (ram.rd(screen + 8, 4) >> 20) & 63
+        idx = next((i for i in range(count) if ram.rd(screen + 84 + 32 * i, 1) == id_ & 0xFF), None)
+        want = ram.copy()
+        item = 0 if idx is None else (screen + 80 + 32 * idx) & 0xFFFFFFFF
+        if item != 0 and (ram.rd(item + 4, 4) >> 18) & 7 == 2:
+            want.wr(item + 8, 4, target)
+        if idx is None:
+            v0 = 0xFFFFFFE0
+        elif item == 0:
+            v0 = 32 * idx + 80
+        else:
+            v0 = (ram.rd(item + 4, 4) >> 18) & 7
+        return want.m, (v0, 2, item, (id_ & 0xFF) if count else None, idx if idx is not None else count, count if count else None)
+
+    def test_item_link(self):
+        rng = self.rng
+        n = 0
+        for count in (0, 1, 2, 3, 5, 32, 62, 63):
+            for _ in range(40):
+                ram, a, sp = self.setup("menu_set_item_link", count)
+                screen = a[0]
+                where = rng.choice(("none", "first", "last", "mid", "dup", "random"))        # where the wanted id sits
+                if count and where != "random":
+                    idw = rng.choice(self.IDS)
+                    pos = {"none": [], "first": [0], "last": [count - 1], "mid": [count // 2], "dup": [count // 2, count - 1]}[where]
+                    for i in range(count):                                                   # no other item carries the id
+                        w = ram.rd(screen + 84 + 32 * i, 4)
+                        if i not in pos and (w & 0xFF) == idw:
+                            ram.wr(screen + 84 + 32 * i, 4, (w & ~0xFF) | ((idw + 1) & 0xFF))
+                    for i in pos:
+                        w = ram.rd(screen + 84 + 32 * i, 4)
+                        ram.wr(screen + 84 + 32 * i, 4, (w & ~0xFF) | idw)
+                    if rng.random() < 0.7:
+                        for i in range(count, 64):                                           # an item past the count carries the id: never matched
+                            w = ram.rd(screen + 84 + 32 * i, 4)
+                            ram.wr(screen + 84 + 32 * i, 4, (w & ~0xFF) | idw)
+                    a = (a[0], idw | rng.choice((0, 0x100, 0xFFFFFF00)), a[2], a[3])
+                ok, res, got, _r = self.case("menu_set_item_link", a, ram, sp)
+                mem, (v0, v1, a0, a1, a3, t0) = self.link_model(ram, screen, a[1], a[2])
+                self.assertEqual(got.m == mem, True, "model memory")
+                r = [x.value for x in res]
+                self.assertEqual((r[0], r[1], r[2], r[4]), (v0, v1, a0, a3))
+                if a1 is not None:
+                    self.assertEqual((r[3], r[5]), (a1, t0))
+                else:
+                    self.assertEqual(r[3], a[1] & 0xFFFFFFFF)                                # count 0: a1 is not masked, t0 is not written
+                n += 1
+        self.assertEqual(n, 320)
+
+    def test_item_link_item_at_zero(self):
+        """A found item whose address wraps to 0 (screen = -80 - 32 * i): the store is skipped and v0 = 32 * i + 80 (the original's address register is 0, no load)."""
+        rng = self.rng
+        n = 0
+        for i in (0, 1, 5, 30, 62):
+            for count in (i + 1, 63):
+                screen = (-80 - 32 * i) & 0xFFFFFFFF
+                for _ in range(4):
+                    ram = self.base.copy()
+                    ram.wr(screen + 8, 4, (rng.getrandbits(32) & ~0x3F00000) | (count << 20))
+                    for j in range(count):
+                        ram.wr(screen + 84 + 32 * j, 4, rng.getrandbits(32) & ~0xFF | 0x55)
+                    ram.wr(screen + 84 + 32 * i, 4, ram.rd(screen + 84 + 32 * i, 4) & ~0xFF | 0x77)       # the wanted id: first at i
+                    ok, res, got, _r = self.case("menu_set_item_link", (screen, 0x77, rng.getrandbits(32), 0), ram)
+                    self.assertEqual([x.value for x in res][:5:2], [32 * i + 80, 0, i])
+                    n += 1
+        self.assertEqual(n, 40)
+
+    def test_unaligned_declines(self):
+        """An unaligned screen takes an address error at the first lw / sw of the original; an unaligned sp + 16 at the first stack load: the C declines and writes nothing."""
+        rng = self.rng
+        n = 0
+        for name in BATCH25A:
+            for _ in range(60):
+                ram, a, sp = self.setup(name)
+                for off in (1, 2, 3):
+                    if name == "menu_set_input_masks":
+                        self.assertFalse(self.case(name, a, ram, sp + off)[0])
+                    else:
+                        self.assertFalse(self.case(name, (a[0] + off,) + a[1:], ram, sp)[0])
+                        if name == "menu_set_screen_callbacks":
+                            self.assertFalse(self.case(name, a, ram, sp + off)[0])                       # an aligned screen, a bad sp
+                            self.assertFalse(self.case(name, (a[0] + off,) + a[1:], ram, sp + off)[0])
+                    n += 1
+                if name == "menu_set_item_link":
+                    ram, a, sp = self.setup(name, 0)
+                    self.assertFalse(self.case(name, (a[0] + 2,) + a[1:], ram, sp)[0])               # the count is not read yet: the first lw already traps
+                if name in ("menu_set_style", "menu_set_parent", "menu_set_vertical", "menu_set_wrap", "menu_set_item_link", "menu_set_input_masks"):
+                    self.assertTrue(self.case(name, a, ram, sp + 4 * rng.randrange(8))[0])             # a stack pointer is not read: it never declines
+        self.assertEqual(n, 7 * 60 * 3)
+
+    def test_zz_credits(self):
+        """The rows' credit is the instruction count of the original, delay slot included (the shortest path of MenuSetItemLink: an item count of 0)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b25a_(\w+)\", ov_b25a_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH25A))
+        for name, spec in BATCH25A.items():
+            if name not in self.icount:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assertEqual(rows[name], (spec[0], spec[3]), name)
+            counts = self.icount[name]
+            self.assertEqual(min(counts), spec[3], name)
+            if name != "menu_set_item_link":
+                self.assertEqual(set(counts), {spec[3]}, name)
+            else:
+                self.assertGreater(max(counts), spec[3])
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH25A.items():
+            if name not in self.covered:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on: the seven functions are entered only by jal (203 sites: 38 in GAME.BIN, 165 in the overlays CHARSEL / FRONTEND / MEMOIRS / RESULTS / TOURNSEL / TRACKSEL, none in the EXE),
+        never by jalr / j (no j, no address word, no lui / addiu pair into them in the EXE and GAME.BIN, the same scan of the overlays was run by hand). Every register the originals write
+        is returned, so the registers the call sites read afterwards (a1 after MenuSetWrap, a3 after MenuSetItemLink, v0 / v1 after MenuSetInputMasks) are right."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH25A.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3:
+                            jals.setdefault((seg, t), []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    other.append((seg, b + 4 * i))
+        self.assertEqual(other, [])
+        self.assertEqual({k: len(v) for k, v in jals.items()}, {("GAME.BIN", t): n for t, n in BATCH25A_JALS.items()})
+        for (seg, t), sites in jals.items():
+            for s in sites:                                                                       # none of them sits in the EXE
+                self.assertGreaterEqual(s, 0x80084B40)
+        for (seg, b, ws) in segs:                                                                   # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
+BATCH25B = {
+    # name: (entry, C function, credit)
+    "menu_add_back": (0x800612C0, "mmr_menu_add_back", 112),
+    "menu_add_link": (0x80061410, "mmr_menu_add_link", 119),
+    "menu_add_button": (0x80060F10, "mmr_menu_add_button", 224),
+    "menu_add_toggle": (0x800610EC, "mmr_menu_add_toggle", 222),
+    "menu_add_choice": (0x80060B40, "mmr_menu_add_choice", 227),
+}
+BATCH25B_JALS = {0x800612C0: 3, 0x80061410: 9, 0x80060F10: 1, 0x800610EC: 6, 0x80060B40: 2}     # jal sites in GAME.BIN (21; the overlays hold 116 more)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch25b(_OriginalVsC, unittest.TestCase):
+    """Batch 25, group 25b: five menu item builders (MenuAddBack, MenuAddLink, MenuAddButton, MenuAddToggle, MenuAddChoice; all EXE) against the original instructions. Each case compares
+    every byte of RAM (random contents over the screen record, its 64 items and the stack words) and the registers the original must not touch (s0..s7, gp, sp, ra); no other register is
+    compared because the scan of the 137 call sites finds none read afterwards. The C is also checked against a model written from the item layout. The interpreter does not model address
+    errors: the declines (an unaligned screen, an unaligned sp + 16) are checked on the C side only, nothing may be written."""
+
+    icount = {}
+    COUNTS = (0, 1, 2, 3, 7, 8, 31, 32, 61, 62, 63)
+
+    def fill(self, ram, screen, sp, count):
+        rng = self.rng
+        for a in range(screen - 16, screen + 80 + 32 * 65 + 16, 4):
+            ram.wr(a & 0xFFFFFFFF, 4, rng.choice((rng.getrandbits(32), 0, 0xFFFFFFFF)))
+        c = rng.choice(self.COUNTS + (rng.randrange(64),)) if count is None else count
+        ram.wr((screen + 8) & 0xFFFFFFFF, 4, (rng.getrandbits(32) & ~0x3F00000) | (c << 20))
+        for off in (16, 20):
+            ram.wr((sp + off) & 0xFFFFFFFF, 4, rng.choice((self.rnd32(), rng.getrandbits(32))))
+
+    def setup(self, name, count=None):
+        rng = self.rng
+        ram = self.base.copy()
+        sp = 0x801E0000 + 4 * rng.randrange(0x3000)
+        screen = 0x80100000 + 4 * rng.randrange(0x1000)
+        if name == "menu_add_choice" and rng.random() < 0.3:
+            screen = (sp + 16 - 80 - 32 * rng.randrange(0, 66) + 4 * rng.randrange(-8, 8)) & 0xFFFFFFFC          # the stack words inside the new item: they are read first
+        self.fill(ram, screen, sp, count)
+        v = lambda: rng.choice((self.rnd32(), rng.getrandbits(32), rng.getrandbits(10), rng.getrandbits(8) << 8))
+        a = (screen, v(), v(), v())
+        return ram, a, sp
+
+    def case(self, name, a, ram, sp=0x801F0000):
+        """One call: the original from the disc against the C. Returns (handled, got). Declines are asserted from the alignment rule."""
+        entry, fn, credit = BATCH25B[name]
+        rng = self.rng
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        u = ctypes.c_uint32
+        got = ram.copy()
+        g = ctypes.byref(got.guest())
+        f = getattr(self.core, fn)
+        n = {"menu_add_back": 3, "menu_add_link": 4, "menu_add_button": 3, "menu_add_toggle": 4, "menu_add_choice": 4}[name]
+        args = [g] + [u(x) for x in a[:n]] + ([u(sp)] if name == "menu_add_choice" else [])
+        have = f(*args)
+        decl = a[0] & 3 != 0 or (name == "menu_add_choice" and (sp + 16) & 3 != 0)
+        self.assertEqual(have, 0 if decl else 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            return False, got
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=2000, sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        for k in list(range(16, 24)) + [28]:                                                         # s0..s7, gp: the original never writes them
+            self.assertEqual(out[k], regs[k], "r%d" % k)
+        self.assertEqual((out[29], out[31]), (sp, SENTINEL))
+        return True, got
+
+    def model(self, name, ram, a, sp):
+        """The memory after, written from the item layout (independent of the C and of the instructions)."""
+        want = ram.copy()
+        screen, ptr, text = a[0], a[1], a[2] & 0x3FF
+        w8 = ram.rd(screen + 8, 4)
+        count = (w8 >> 20) & 63
+        item = (screen + 80 + 32 * count) & 0xFFFFFFFF
+        kind, link, fill, extra = {"menu_add_back": (1, 0, 0, 0), "menu_add_link": (2, a[3], 0, 0), "menu_add_button": (2, 0, 0, 0),
+                                   "menu_add_toggle": (3, 0, 1 if a[3] & 0xFF else 0, (1 << 22) | (1 << 29))}.get(name, (3, 0, 0, 0))
+        if name == "menu_add_choice":
+            fill = ram.rd(sp + 16, 4) & 0xFF
+            extra = ((a[3] & 0xFF) << 21) | ((ram.rd(sp + 20, 1) & 1) << 29)
+        want.wr(item + 24, 4, 0)                                                                      # bytes +22 and +23 are never written
+        want.wr(item + 28, 4, 0)
+        want.wr(item, 4, ptr)
+        want.wr(item + 4, 4, 0x80000000 | (text << 8) | (kind << 18) | extra)
+        want.wr(item + 8, 4, link)
+        want.wr(item + 12, 1, 255)
+        want.wr(item + 13, 1, 255)
+        for o in range(14, 22):
+            want.wr(item + o, 1, fill)
+        want.wr(screen + 8, 4, (w8 & 0xFC0FFFFF) | (((count + 1) & 63) << 20))
+        return want
+
+    def test_random(self):
+        n = 0
+        for name in BATCH25B:
+            for _ in range(300):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+                n += 1
+        self.assertEqual(n, 1500)
+
+    def test_model(self):
+        """Each field of the item, against the model, with the edge values: text ids above 0x3FF, counts above 255, values with a zero low byte, the item count 0 / 63 (wraps to 0)."""
+        rng = self.rng
+        n = 0
+        for name in BATCH25B:
+            for count in self.COUNTS:
+                for text in (0, 1, 0x3FF, 0x400, 0xFFFFFFFF, rng.getrandbits(32)):
+                    for val in (0, 1, 0xFF, 0x100, 0x80, 0xFFFFFF00, rng.getrandbits(32)):
+                        ram, a, sp = self.setup(name, count)
+                        a = (a[0], a[1], text, val)
+                        if name == "menu_add_choice":
+                            ram.wr(sp + 20, 4, rng.choice((0, 1, 2, 3, 0x100, 0xFFFFFFFF, 0xFFFFFF00, rng.getrandbits(32))))
+                        ok, got = self.case(name, a, ram, sp)
+                        self.assertEqual(got.m == self.model(name, ram, a, sp).m, True, "model: %s count %d text %X val %X" % (name, count, text, val))
+                        n += 1
+        self.assertEqual(n, 5 * 11 * 6 * 7)
+
+    def test_count_field(self):
+        """The count (bits 20-25 of word +8) goes up by one modulo 64 and nothing else of that word changes; the item is where the old count says."""
+        rng = self.rng
+        for name in BATCH25B:
+            for count in (0, 5, 62, 63):
+                ram, a, sp = self.setup(name, count)
+                ok, got = self.case(name, a, ram, sp)
+                self.assertEqual(got.rd(a[0] + 8, 4), (ram.rd(a[0] + 8, 4) & 0xFC0FFFFF) | (((count + 1) & 63) << 20))
+                self.assertEqual(got.rd(a[0] + 80 + 32 * count, 4), a[1] & 0xFFFFFFFF)
+
+    def test_choice_stack_words(self):
+        """MenuAddChoice reads default (the whole word, low byte used) and flag (the byte, bit 0) before it stores: a screen whose new item covers the stack words stores the loaded values."""
+        rng = self.rng
+        n = 0
+        for _ in range(300):
+            ram, a, sp = self.setup("menu_add_choice")
+            screen = (sp + 16 - 80 - 32 * rng.randrange(0, 64) - 4 * rng.randrange(0, 8)) & 0xFFFFFFFC
+            self.fill(ram, screen, sp, rng.randrange(64))
+            a = (screen,) + a[1:]
+            ok, got = self.case("menu_add_choice", a, ram, sp)
+            self.assertEqual(got.m == self.model("menu_add_choice", ram, a, sp).m, True)
+            n += 1
+        self.assertEqual(n, 300)
+
+    def test_unaligned_declines(self):
+        """An unaligned screen takes an address error at the first lw of the original; for MenuAddChoice an unaligned sp + 16 at the second: the C declines and writes nothing."""
+        n = 0
+        for name in BATCH25B:
+            for _ in range(60):
+                ram, a, sp = self.setup(name)
+                for off in (1, 2, 3):
+                    self.assertFalse(self.case(name, (a[0] + off,) + a[1:], ram, sp)[0])
+                    if name == "menu_add_choice":
+                        self.assertFalse(self.case(name, a, ram, sp + off)[0])                         # an aligned screen, a bad sp
+                        self.assertFalse(self.case(name, (a[0] + off,) + a[1:], ram, sp + off)[0])
+                    n += 1
+                self.assertTrue(self.case(name, a, ram, sp)[0])
+                if name != "menu_add_choice":
+                    self.assertTrue(self.case(name, a, ram, sp + 4 * self.rng.randrange(8) + self.rng.randrange(4))[0])     # sp is not read: it never declines
+        self.assertEqual(n, 5 * 60 * 3)
+
+    def test_zz_credits(self):
+        """The rows' credit is the instruction count of the original, delay slot included (no early exit, the two loops run 8 times: the count is the same on every input)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b25b_(\w+)\", ov_b25b_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH25B))
+        for name, spec in BATCH25B.items():
+            if name not in self.icount:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assertEqual(rows[name], (spec[0], spec[2]), name)
+            self.assertEqual(set(self.icount[name]), {spec[2]}, name)
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH25B.items():
+            if name not in self.covered:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assert_all_executed(name, spec[0])
+
+    def test_callers(self):
+        """What the adapters rely on: the five functions are entered only by jal (137 sites: 21 in GAME.BIN, 116 in the overlays CHARSEL / FRONTEND / MEMOIRS / RESULTS / TOURNSEL / TRACKSEL, none in the
+        EXE), never by jalr / j (no j, no address word, no lui / addiu pair into them in the EXE and GAME.BIN, the same scan of the overlays was run by hand). The liveness scan over all 137 sites
+        (each register of v0, v1, a0..a3, t0..t7 read after the call before it is written) found none, so the adapters set no register."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH25B.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3:
+                            jals.setdefault((seg, t), []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    other.append((seg, b + 4 * i))
+        self.assertEqual(other, [])
+        self.assertEqual({k: len(v) for k, v in jals.items()}, {("GAME.BIN", t): n for t, n in BATCH25B_JALS.items()})
+        for (seg, b, ws) in segs:                                                                   # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
+BATCH25C = {
+    # name: (entry, C function, the registers the C returns through its pointers (in order), credit)
+    "pad_multitap_flag_get": (0x8002E8D4, "mmr_pad_multitap_flag_get", (2, 3, 4), 8),
+    "pad_port_in_use": (0x8002E948, "mmr_pad_port_in_use", (2, 4), 10),
+    "gte_set_screen_offset": (0x8001AC04, "mmr_gte_set_screen_offset", (1, 4, 5), 10),
+    "rect8_to_vram": (0x80048A54, "mmr_rect8_to_vram", (2, 3, 4, 5, 8, 9, 10), 34),
+}
+BATCH25C_JALS = {("EXE", 0x8001AC04): 1, ("EXE", 0x8002E948): 1, ("GAME.BIN", 0x8002E8D4): 2, ("GAME.BIN", 0x80048A54): 2}     # jal sites (PRERACE.BIN holds one more of PadMultitapFlagGet)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch25c(_OriginalVsC, unittest.TestCase):
+    """Batch 25, group 25c: PadMultitapFlagGet, PadPortInUse, GteSetScreenOffset and Rect8ToVram (all EXE) against the original instructions. Each case compares every byte of RAM, the GTE
+    words and the WHOLE register file (the registers the C returns, every other register = its value before the call). PadMapsForMenu, NodeLightMaskGet, RacersDestroy and MusicVolumeSet are
+    dropped: they call guest functions. The interpreter does not model `break` or address errors: the declines (out = 0, odd out, PGXP on) are checked on the C side only, nothing may be written."""
+
+    icount = {}
+    FLAGS, PORTS, RECTS = 0x800765CA, 0x800764E8, 0x80100000
+
+    def setup(self, name):
+        rng = self.rng
+        ram = self.base.copy()
+        sp = 0x801E0000 + 4 * rng.randrange(0x3000)
+        v = lambda: rng.choice((self.rnd32(), rng.getrandbits(32), rng.getrandbits(8), rng.getrandbits(16)))
+        if name == "pad_multitap_flag_get":
+            ram.wr(self.FLAGS, 1, rng.choice((0, 0xFF, 1, 0x80, rng.getrandbits(8), rng.getrandbits(8))))
+            ram.wr(self.FLAGS - 1, 1, rng.choice((0, 0xFF, rng.getrandbits(8))))                   # the neighbours are not part of the flag byte
+            ram.wr(self.FLAGS + 1, 1, rng.choice((0, 0xFF, rng.getrandbits(8))))
+            a = (rng.choice((0, 1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 0xFFFF, 0x10001, 0xFFFFFFFF, 0x8000, 0x7FFF, v())), v(), v(), v())
+        elif name == "pad_port_in_use":
+            port = rng.choice((0, 1, 2, 3, 4, 7, 0xFFFF, 0x8000, 0x7FFF, 0x12345, 0xFFFFFFFF, v()))
+            addr = (self.PORTS + 4 * (((port & 0xFFFF) ^ 0x8000) - 0x8000)) & 0xFFFFFFFF
+            ram.wr(addr, 2, rng.choice((0, 1, 1, 2, 0x100, 0x8001, 0xFFFF, rng.getrandbits(16))))
+            ram.wr(addr + 2, 2, rng.getrandbits(16))
+            a = (port, v(), v(), v())
+        elif name == "gte_set_screen_offset":
+            a = (rng.choice((0, 1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0xFFFF8000, 0x12345678, 0xFFFFFFFF, v())), rng.choice((0, 0x100, 0xFFFF, 0x8000, 0x1FFFF, v())), v(), v())
+            for k in (0, 1):
+                ram.gx.c[24 + k] = rng.getrandbits(32)
+        else:
+            out = self.RECTS + 2 * rng.randrange(0x1000)
+            if rng.random() < 0.3:
+                out = sp + 16 + 2 * rng.randrange(-7, 8)                                     # the rectangle covers the stack bytes: they are read first
+            for off in (0, 4, 8, 12, 16, 20, 24):
+                ram.wr(sp + off, 4, rng.getrandbits(32))
+            for off in (16, 20):
+                ram.wr(sp + off, 4, rng.choice((rng.getrandbits(32), 0xFFFFFFFF, 0x100, 0xFF)))
+            page = rng.choice((0, 0x10, 0x800, 0x810, 0x80, 0x100, 0x180, 0x8F, 0xFFFF, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(12), rng.getrandbits(16)))
+            a = (out, page, rng.choice((0, 1, 0xFF, 0x100, 0xFFFFFFFF, v())), rng.choice((0, 1, 0xFF, 0x100, 0xFFFFFFFF, v())))
+            for k in range(0, 8, 2):
+                ram.wr(out + k, 2, rng.getrandbits(16))
+        return ram, a, sp
+
+    def call(self, name, got, a, sp, res):
+        f = getattr(self.core, name_c(name))
+        u = ctypes.c_uint32
+        g = ctypes.byref(got.guest())
+        refs = [ctypes.byref(r) for r in res]
+        if name in ("pad_multitap_flag_get", "pad_port_in_use"):
+            return f(g, u(a[0]), *refs)
+        if name == "gte_set_screen_offset":
+            return f(g, u(a[0]), u(a[1]), *refs)
+        return f(g, u(a[0]), u(a[1]), u(a[2]), u(a[3]), u(sp), *refs)
+
+    def case(self, name, a, ram, sp=0x801F0000, regs=None):
+        """One call: the original from the disc against the C. Returns (handled, got). Declines are asserted from the rules (out 0 / odd, PGXP)."""
+        entry, fn, outs, credit = BATCH25C[name]
+        rng = self.rng
+        a = tuple(x & 0xFFFFFFFF for x in a)
+        regs = regs or {k: rng.choice((0, 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(32))) for k in range(1, 29) if not 4 <= k <= 7}
+        res = [ctypes.c_uint32(0xA5A5A5A5) for _ in outs]
+        before = [r.value for r in res]
+        got = ram.copy()
+        have = self.call(name, got, a, sp, res)
+        decl = name == "rect8_to_vram" and (a[0] == 0 or a[0] & 1 != 0) or (name == "gte_set_screen_offset" and ram.pgxp)
+        self.assertEqual(have, 0 if decl else 1, "%s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        if decl:
+            self.assertEqual(got.m == ram.m, True, "a declined call wrote memory: %s" % name)
+            self.assertEqual((got.gx.d, got.gx.c, got.hook_calls), (ram.gx.d, ram.gx.c, 0))
+            self.assertEqual([r.value for r in res], before)
+            return False, got
+        ref, out, counter = ram.copy(), [], []
+        run_mips(ref, entry, a, regs=regs, regs_out=out, counter=counter, limit=2000, v0=regs.get(2, 0), sp=sp, trace=self.covered.setdefault(name, set()))
+        self.icount.setdefault(name, []).append(counter[0])
+        self.assertEqual(got.m == ref.m, True, "memory differs: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c))
+        want = [0] * 32
+        for k in range(1, 29):
+            want[k] = regs[k] if k in regs else a[k - 4]
+        want[29], want[31] = sp, SENTINEL
+        for r, x in zip(outs, res):
+            want[r] = x.value
+        self.assertEqual(out, want, "registers: %s %s sp=%08X" % (name, [hex(x) for x in a], sp))
+        return True, got
+
+    def model(self, name, ram, a, sp):
+        """The memory after, written from the notes of the functions (independent of the C and of the instructions)."""
+        want = ram.copy()
+        if name == "rect8_to_vram":
+            out, page, u, v = a[0], a[1], a[2] & 0xFF, a[3] & 0xFF
+            w, h = ram.rd(sp + 16, 1), ram.rd(sp + 20, 1)
+            mode = (page >> 7) & 3
+            sh = 2 - mode if mode < 3 else 31
+            want.wr(out, 2, (64 * (page & 15) + (u >> sh)) & 0xFFFF)
+            want.wr(out + 2, 2, (256 * ((page >> 4) & 1) + 512 * ((page >> 11) & 1) + v) & 0xFFFF)
+            want.wr(out + 4, 2, w >> sh)
+            want.wr(out + 6, 2, h)
+        return want
+
+    def test_random(self):
+        n = 0
+        for name in BATCH25C:
+            for _ in range(500):
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+                n += 1
+        self.assertEqual(n, 2000)
+
+    def test_values(self):
+        """The two pad functions against the notes: bit n of the flag byte (n = the port sign-extended from 16 bits, mod 32); (u16 of the port record == 1)."""
+        rng = self.rng
+        for port in list(range(-4, 40)) + [0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x10005, 0xFFFFFFFF, 0x80000000]:
+            for flags in (0, 0xFF, 0x55, 0xAA, rng.getrandbits(8)):
+                ram, a, sp = self.setup("pad_multitap_flag_get")
+                ram.wr(self.FLAGS, 1, flags)
+                ok, got = self.case("pad_multitap_flag_get", (port,) + a[1:], ram, sp)
+                res = [ctypes.c_uint32(0) for _ in range(3)]
+                self.call("pad_multitap_flag_get", got, (port,), sp, res)
+                p = ((port & 0xFFFF) ^ 0x8000) - 0x8000
+                self.assertEqual(res[0].value, flags & (1 << (p & 31)))
+                self.assertEqual((res[1].value, res[2].value), (flags, p & 0xFFFFFFFF))
+            for val in (0, 1, 2, 0x101, 0x8001, 0xFFFF):
+                ram, a, sp = self.setup("pad_port_in_use")
+                addr = (self.PORTS + 4 * (((port & 0xFFFF) ^ 0x8000) - 0x8000)) & 0xFFFFFFFF
+                ram.wr(addr, 2, val)
+                ok, got = self.case("pad_port_in_use", (port,) + a[1:], ram, sp)
+                res = [ctypes.c_uint32(0) for _ in range(2)]
+                self.call("pad_port_in_use", got, (port,), sp, res)
+                self.assertEqual((res[0].value, res[1].value), (1 if val == 1 else 0, addr))
+
+    def test_screen_offset(self):
+        """x, y are kept at 0x8001ABCC / 0x8001ABCE (16 bits) and ctrl 24 / 25 = x << 16, y << 16, with the edge values; with PGXP on the C declines and touches nothing."""
+        rng = self.rng
+        for x in (0, 1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0xFFFF8000, 0x12345678, 0xFFFFFFFF, 0xA5A5):
+            for y in (0, 0x100, 0x8000, 0xFFFF, 0x1FFFF, 0xFFFFFFFF, 0x5A5A):
+                ram, a, sp = self.setup("gte_set_screen_offset")
+                ok, got = self.case("gte_set_screen_offset", (x, y) + a[2:], ram, sp)
+                self.assertEqual((got.rd(0x8001ABCC, 2), got.rd(0x8001ABCE, 2)), (x & 0xFFFF, y & 0xFFFF))
+                self.assertEqual((got.gx.c[24], got.gx.c[25]), ((x << 16) & 0xFFFFFFFF, (y << 16) & 0xFFFFFFFF))
+                self.assertEqual(got.hook_calls, 2)
+                ram.pgxp = True
+                self.assertFalse(self.case("gte_set_screen_offset", (x, y) + a[2:], ram, sp)[0])
+
+    def test_rect8(self):
+        """Rect8ToVram against the model of its note, every colour mode and the page bits 4 and 11, the rectangle over the stack bytes; the C reads both stack bytes before it stores."""
+        rng = self.rng
+        n = 0
+        for mode in range(4):
+            for bit4 in (0, 1):
+                for bit11 in (0, 1):
+                    for _ in range(25):
+                        ram, a, sp = self.setup("rect8_to_vram")
+                        page = (rng.getrandbits(32) & ~0x890) | (mode << 7) | (bit4 << 4) | (bit11 << 11)
+                        a = (a[0], page, a[2], a[3])
+                        ok, got = self.case("rect8_to_vram", a, ram, sp)
+                        self.assertEqual(got.m == self.model("rect8_to_vram", ram, a, sp).m, True, "model: %s sp=%08X" % ([hex(x) for x in a], sp))
+                        n += 1
+        self.assertEqual(n, 400)
+
+    def test_declines(self):
+        """Rect8ToVram: out = 0 is a `break`, an odd out an address error of the first sh: the C declines and writes nothing. GteSetScreenOffset: PGXP on."""
+        n = 0
+        for _ in range(200):
+            ram, a, sp = self.setup("rect8_to_vram")
+            self.assertFalse(self.case("rect8_to_vram", (0,) + a[1:], ram, sp)[0])
+            for off in (1, 3):
+                self.assertFalse(self.case("rect8_to_vram", (a[0] + off,) + a[1:], ram, sp)[0])
+                n += 1
+            self.assertTrue(self.case("rect8_to_vram", a, ram, sp)[0])
+            ram, a, sp = self.setup("gte_set_screen_offset")
+            ram.pgxp = True
+            self.assertFalse(self.case("gte_set_screen_offset", a, ram, sp)[0])
+        self.assertEqual(n, 400)
+
+    def test_zz_credits(self):
+        """The rows' credit is the instruction count of the original, delay slot included (no branch of Rect8ToVram is taken on the handled path: the count is the same on every input)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in
+                re.finditer(r"\{0x([0-9A-F]{8})u, \"b25c_(\w+)\", ov_b25c_\w+, NULL, (\d+)\}", src)}
+        self.assertEqual(sorted(rows), sorted(BATCH25C))
+        for name, spec in BATCH25C.items():
+            if name not in self.icount:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assertEqual(rows[name], (spec[0], spec[3]), name)
+            self.assertEqual(set(self.icount[name]), {spec[3]}, name)
+
+    def test_zz_every_instruction_runs(self):
+        for name, spec in BATCH25C.items():
+            if name not in self.covered:
+                ram, a, sp = self.setup(name)
+                self.case(name, a, ram, sp)
+            self.assert_all_executed(name, spec[0], impossible=(0x80048A68, 0x80048A6C, 0x80048A70) if name == "rect8_to_vram" else ())
+
+    def test_callers(self):
+        """What the adapters rely on: the four functions are entered only by jal (EXE: GteSetScreenOffset 0x800228C8, PadPortInUse 0x80043BAC; GAME.BIN: PadMultitapFlagGet 2, Rect8ToVram 2; PRERACE.BIN
+        holds one more jal of PadMultitapFlagGet, 0x800C2BFC), never by jalr / j (no j, no address word, no lui / addiu pair into them in the EXE and GAME.BIN, the same scan of the overlays was run by
+        hand). The liveness scan (w25/25c/live25c.txt) reads v0 after PadMultitapFlagGet / PadPortInUse and passes a0..a3 on after some calls: the adapters set every register the originals write."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        ours = {spec[0] for spec in BATCH25C.values()}
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        jals, other = {}, []
+        for seg, b, ws in segs:
+            for i, x in enumerate(ws):
+                if x >> 26 in (2, 3):
+                    t = (b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    if t in ours:
+                        if x >> 26 == 3:
+                            jals.setdefault((seg, t), []).append(b + 4 * i)
+                        else:
+                            other.append((seg, b + 4 * i))
+                elif x in ours:
+                    other.append((seg, b + 4 * i))
+        self.assertEqual(other, [])
+        self.assertEqual({k: len(v) for k, v in jals.items()}, BATCH25C_JALS)
+        for (seg, b, ws) in segs:                                                                   # the pairs lui / addiu (ori) that build one of the addresses
+            for i in range(len(ws) - 1):
+                x = ws[i]
+                if x >> 26 == 15:
+                    for j in range(i + 1, min(i + 6, len(ws))):
+                        y = ws[j]
+                        if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31:
+                            lo = y & 0xFFFF
+                            v = ((x & 0xFFFF) << 16) + (lo - 0x10000 if y >> 26 == 9 and lo & 0x8000 else lo)
+                            self.assertNotIn(v & 0xFFFFFFFF, ours, "address built at %08X" % (b + 4 * i))
+
+
+def name_c(name):
+    return BATCH25C[name][1]
+
+
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):
     """The k_overrides table of mmr_decomp.c: unique addresses, none of the other mods' hooks, and every
