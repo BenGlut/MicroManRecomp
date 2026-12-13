@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 521. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 530. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 393 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 402 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -296,6 +296,9 @@ memory-only functions.
 | 0x80027190 / 0x800271A8 / 0x800271C0 / 0x80024630 / 0x800245F4 / 0x80023FA0 / 0x80031290 / 0x80031330 | `NodeSetShadeCallback`, `NodeSetBiasCallback`, `NodeSetMeshFlagsCallback`, `SheetsReset`, `SheetsSet` (**declines** a count above 4096), `ObjectRecordsSet` (calls the C `ClockNow` and `MessageChannelsInit`), `EffectObjectEnd`, `EffectWalkMatch`; all **decline** unaligned data and data over their own frame | C; `DecompBatch27a` |
 | 0x80040B50 / 0x80040CBC / 0x800406E8 / 0x80040F90 / 0x80032430 / 0x80032580 / 0x800AD17C / 0x800AD518 | `ParticleType25/9/20Update`, `ParticleFadeEndUpdate`, `EmitterKind23Preset` (a 19c table row), `EmitterKind6Preset`, `DiscFlashEffect6Start` and `Effect64Start` (GAME.BIN, call the C tween functions); all **decline** unaligned data | C; `DecompBatch27b` |
 | 0x8003B72C / 0x8003AE70 / 0x8003B1CC / 0x8003B490 / 0x80042FBC / 0x80047A18 / 0x80044824 / 0x800BAE48 | `BackdropSpriteDrift`, `BackdropSpriteWrap`, `BackdropKindDamp`, `BackdropKindBounce`, `PlayerCircuitOpen`, `OverlaySwitchAllowed`, `Record16Clear`, `RaceObjType1Slot0` (GAME.BIN); C callees called directly; **decline** unaligned data, data over their frame and where their callees do | C; `DecompBatch27c` |
+| 0x80041E58 / 0x800434F0 / 0x8002C634 | `PlayerLevelSingle`, `ProfileFeatureEarned`, `CheatCodeDetector`; C callees called directly; **decline** an unaligned sp, an odd code address and data under their callees' frames | C; `DecompBatch28a` |
+| 0x800260E8 / 0x800447AC / 0x8002F860 / 0x8002114C / 0x8009B034 | `ModelInstanceCopy` (**declines** a short destination list, where the original hangs), `VibrationInit`, `PadPortLabelByPort`, `CodeJumpsRelocate` (**declines** the add / addi traps), `HudNop` (GAME.BIN) | C; `DecompBatch28b` |
+| 0x8001C330 | `CellPolysCollect`: the cells under a footprint, as polygon list pointers; a mechanical lift through the logging guest, stack in RAM or in the scratchpad; **declines** unaligned or unmapped accesses, its saved registers, add / sub overflows and runaway loops | C; `DecompBatch28c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -745,3 +748,15 @@ Symbol notes corrected: `EffectWalkMatch` stores the record, `ParticleFadeEndUpd
 663 in the file); 199 spot mutations, 193 caught, 6 equivalent. In game (demo race and 16:9 race, 2026-12-13): 521 armed, 11 of the 24
 took real calls (`BackdropSpriteDrift` and `BackdropSpriteWrap` 75 540, `NodeSetBiasCallback` 52 255, `BackdropKindDamp` 3 450,
 `ParticleFadeEndUpdate` 997), none declined; `VecDiv` declined 7 zero divisors by design in the 16:9 run.
+
+Batch 28 (9 functions in three groups: 28a three save and menu helpers, 28b five model, pad, code and HUD helpers, 28c
+`CellPolysCollect` alone, 544 instructions): the plugin registers 530 overrides (the official pin arms the first 128; the newest 402
+rows run as original code there). Left out: `PlayerCharacterOpen`, a `mod_function_entry_funcs` hook of mmr.unlocks (a function
+override runs before that hook, so a row would silently disable the mod); the candidate ranking now skips those hooks. Trap: the first
+`CellPolysCollect` declined every one of its 10 854 calls in game while all its tests passed. A probe on the first decline showed sp =
+0x1F800128: the circuit renderer runs with its stack in the 1 KB scratchpad, and the C accepted only the 2 MB RAM. It now accepts
+aligned scratchpad words (kuseg and kseg0 images), and its tests model the scratchpad as memory of its own. A function whose in-game
+declines equal its calls has a check that is too strict. Test classes `DecompBatch28a`, `DecompBatch28b`, `DecompBatch28c` (49 tests,
+712 in the file); 111 spot mutations, 100 caught, 11 equivalent. In game (demo race and 16:9 race, 2026-12-13): 530 armed, 5 of the 9
+took real calls (`CellPolysCollect` 10 952, `CheatCodeDetector` 5 542, `HudNop` 895, `CodeJumpsRelocate` 5, `VibrationInit` 3), none
+declined.

@@ -15199,3 +15199,1527 @@ int mmr_race_obj_type1_slot0(const MmrGuest* g, uint32_t obj, uint32_t sp, uint3
         return 0;
     return mmr_message_post(g, (g->read_word(obj + 96u) << 16) | 0x13u, v0);
 }
+
+/* ---- Batch 28 28a: three EXE functions of the profile and cheat code logic: PlayerLevelSingle 0x80041E58, ProfileFeatureEarned 0x800434F0, CheatCodeDetector 0x8002C634. Where they are entered:
+ * PlayerLevelSingle by jal from PlayerLevelsSet (0x80042118), which returns at once (its v0 / v1 are written here as the original leaves them, nothing else); ProfileFeatureEarned by jal from eight sites of
+ * the profile code (0x80042410 ..), which read v0 & 0xFF only; CheatCodeDetector by jal from the screen code at 0x80047560 (a0 = 0), nothing read afterwards. PlayerCharacterOpen 0x80042C24 is NOT done:
+ * the package mmr.unlocks replaces it (mod_function_entry_funcs of game.toml), see the report. Alignment rule: where the original would raise an address error (an unaligned sp for a function with a
+ * frame, an unaligned halfword of a cheat code) the C DECLINES before any store; a stack window (the 512 bytes below sp: the dead saves of the function and the frames of its callees ProgressGet / ProgressAnyCharacter / PadButtonsGet, which clobber whatever lies there) that
+ * overlaps a cell the function or a callee reads or writes declines too (the cells of the callees included, the pad tables as one range). ---- */
+
+#define B28A_WINDOW 512u               /* the stack window below sp the originals' frames (and their callees') may overwrite */
+
+#define MMR_PLAYER_LEVEL_CELLS 0x80065A0Cu
+
+/* The word of the progress flags ProgressGet / ProgressAnyCharacter read for the character `chr`: the same cell as progress_flags(). */
+static uint32_t b28a_progress_cell(uint32_t chr, uint32_t profile, uint32_t mode, uint32_t circuit)
+{
+    uint32_t c = sext16(circuit);
+    return MMR_PROGRESS_BASE + chr * 12u + sext16(mode) * 144u + sext16(profile) * 1080u + ((int32_t)c < 16 ? 0x3C4u : (int32_t)c < 32 ? 0x3C8u : 0x3CCu);
+}
+
+/* 1 when a cell ProgressGet(circuit, profile, player, mode) reads (the character word of the player record, then the flags word) is inside [lo, lo + len). */
+static int b28a_get_hits(const MmrGuest* g, uint32_t circuit, uint32_t profile, uint32_t player, uint32_t mode, uint32_t lo, uint32_t len)
+{
+    uint32_t cell = MMR_PROGRESS_BASE + sext16(player) * 48u + 0x24u;
+    return b27_overlap(cell, 4u, lo, len) || b27_overlap(b28a_progress_cell(g->read_word(cell), profile, mode, circuit), 4u, lo, len);
+}
+
+/* The same for ProgressAnyCharacter(circuit, profile, mode): the 12 characters. */
+static int b28a_any_hits(uint32_t circuit, uint32_t profile, uint32_t mode, uint32_t lo, uint32_t len)
+{
+    uint32_t i;
+    for (i = 0u; i < 12u; ++i)
+        if (b27_overlap(b28a_progress_cell(i, profile, mode, circuit), 4u, lo, len))
+            return 1;
+    return 0;
+}
+
+/* 1 when one of ProgressGet(c, prof, 0, 2), (.., 0, 0), (.., 0, 3) (in this order, stopping at the first) is non-zero, 0 when none, -1 when a cell read is inside the frame. */
+static int b28a_level_kinds(const MmrGuest* g, uint32_t c, uint32_t prof, uint32_t sp)
+{
+    static const uint32_t kinds[3] = {2u, 0u, 3u};
+    uint32_t k;
+    for (k = 0u; k < 3u; ++k) {
+        if (b28a_get_hits(g, c, prof, 0u, kinds[k], sp - B28A_WINDOW, B28A_WINDOW))
+            return -1;
+        if (mmr_progress_get(g, c, prof, 0u, kinds[k]) != 0u)
+            return 1;
+    }
+    return 0;
+}
+
+/* EXE 0x80041E58 PlayerLevelSingle(), `sp` the caller's (frame at sp - 64): the special attack level of the single human: the highest circuit s2 (31 down to 0,
+ * the loop ends at 0 found or not) for which one of ProgressGet(s2, profile, 0, 2 / 0 / 3) is non-zero, profile = the signed byte +74 of the player record 0x80065A0C; the three calls are made again for
+ * that circuit and none non-zero makes it -1. Level = 4 when bit 2 of (word +916 & word +920) of the state block, else by the circuit: -1 -> 0, 0..7 -> 1, 8..15 -> 2, 16..23 -> 3, 24..31 -> 4; stored as the
+ * byte +80 of the state block. v0 = the level (1 when the level 0 is stored: the delay slot of the test leaves 1), v1 = word +920 (level 4 by the feature bit) or the s16 circuit. DECLINES an unaligned sp and a stack window touching a cell the function reads (+74, +916, +920,
+ * the progress cells) or the byte it writes (+80), all before the store. */
+int mmr_player_level_single(const MmrGuest* g, uint32_t sp, uint32_t* v0, uint32_t* v1)
+{
+    uint32_t prof, s2, level, w;
+    int r;
+    if ((sp & 3u) != 0u || b27_overlap(MMR_PLAYER_LEVEL_CELLS + 74u, 1u, sp - B28A_WINDOW, B28A_WINDOW) || b27_overlap(MMR_PLAYER_LEVEL_CELLS + 80u, 1u, sp - B28A_WINDOW, B28A_WINDOW)
+        || b27_overlap(MMR_PLAYER_LEVEL_CELLS + 916u, 4u, sp - B28A_WINDOW, B28A_WINDOW) || b27_overlap(MMR_PLAYER_LEVEL_CELLS + 920u, 4u, sp - B28A_WINDOW, B28A_WINDOW))
+        return 0;
+    prof = sext8(g->read_byte(MMR_PLAYER_LEVEL_CELLS + 74u));
+    s2 = 31u;
+    for (;;) {
+        r = b28a_level_kinds(g, s2, prof, sp);
+        if (r < 0)
+            return 0;
+        if (r > 0 || s2 == 0u)
+            break;
+        --s2;
+    }
+    r = b28a_level_kinds(g, s2, prof, sp);                         /* the same three calls again for the circuit found (or 0) */
+    if (r < 0)
+        return 0;
+    if (r == 0)
+        s2 = 0xFFFFFFFFu;
+    w = g->read_word(MMR_PLAYER_LEVEL_CELLS + 916u) & g->read_word(MMR_PLAYER_LEVEL_CELLS + 920u) & 4u;
+    if (w != 0u) {
+        level = 4u;
+        *v1 = g->read_word(MMR_PLAYER_LEVEL_CELLS + 920u);
+    } else {
+        *v1 = s2;
+        level = (int32_t)s2 < 0 ? 0u : (int32_t)s2 < 8 ? 1u : (int32_t)s2 < 16 ? 2u : (int32_t)s2 < 24 ? 3u : 4u;
+    }
+    g->write_byte(MMR_PLAYER_LEVEL_CELLS + 80u, (uint8_t)level);
+    *v0 = (int32_t)s2 < 0 && w == 0u ? 1u : level;               /* circuit -1: the byte 0 is stored but v0 keeps the 1 of the delay slot before it */
+    return 1;
+}
+
+/* EXE 0x800434F0 ProfileFeatureEarned(feature, profile), `sp` the caller's (frame at sp - 40): feature (s16) 8 / 9 / 10 / 11 -> group 0 / 1 / 2 / 3, any other
+ * 0. For the modes 0, 3, 2 in this order the eight circuits group + 4 k (k = 0 .. 7) must all have a non-zero ProgressAnyCharacter(circuit, profile (s16), mode) (stopping at the first that has not): 1 at the
+ * first mode where they do, 0 when none. Writes nothing. v0 = 0 / 1. DECLINES an unaligned sp (even for an unknown feature: the first sw) and a stack window touching a cell ProgressAnyCharacter reads. */
+int mmr_profile_feature_earned(const MmrGuest* g, uint32_t feature, uint32_t profile, uint32_t sp, uint32_t* v0)
+{
+    static const uint32_t modes[3] = {0u, 3u, 2u};
+    uint32_t f = sext16(feature), s0, s1, m, k, a;
+    if ((sp & 3u) != 0u)
+        return 0;
+    if (f - 8u > 3u) {
+        *v0 = 0u;
+        return 1;
+    }
+    s0 = f - 8u;
+    s1 = sext16(profile);
+    for (m = 0u; m < 3u; ++m) {
+        for (k = 0u; k < 8u; ++k) {
+            a = sext16(s0 + 4u * k);
+            if (b28a_any_hits(a, s1, modes[m], sp - B28A_WINDOW, B28A_WINDOW))
+                return 0;
+            if (mmr_progress_any_character(g, a, s1, modes[m]) == 0u)
+                break;
+        }
+        if (k == 8u) {
+            *v0 = 1u;
+            return 1;
+        }
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+#define MMR_CHEAT_CODES   0x8006579Cu    /* 12 pointers to the halfword sequences of the codes (0 ends a code) */
+#define MMR_CHEAT_ENABLE  0x800657CCu    /* byte: the detector is armed */
+#define MMR_CHEAT_INDEX   0x800657CDu    /* byte: the position in the codes */
+#define MMR_CHEAT_STATE   0x800656D0u    /* word: 0 idle, 1 Select seen, 2 a button group is being matched */
+#define MMR_CHEAT_MASK    0x800657D0u    /* word: bit i = code i is still possible */
+#define MMR_CHEAT_BUTTONS 0x800657D4u    /* half: the buttons of the last accepted step */
+
+/* EXE 0x8002C634 CheatCodeDetector(port), `sp` the caller's (frame at sp - 24): h = PadButtonsGet(port, 0), t = h & 0xFFF7. The byte 0x800657CC clear or Select (bit 0 of h) not
+ * held: the state word 0x800656D0 = 0. Else by the state word: 0 -> index byte 0x800657CD = 0, state = 1, mask word 0x800657D0 = 4095; 1 with t == 1 (Select alone) -> the first code i (0 .. 11) whose mask
+ * bit is set and whose halfword at [code pointer i + 2 index] is 0 (the sequence is complete) is earned: state = 0, bit i of the word +916 of the state block 0x80065A0C set; 1 with another t -> every code
+ * whose halfword differs from t loses its mask bit (the mask is stored once per code, even unchanged), then the mask non-zero: state = 2, half 0x800657D4 = t, the index byte + 1, else state = 0; 2 with t == 1
+ * -> state = 1, with another t and t != the half 0x800657D4 -> state = 0; any other state: nothing. DECLINES an unaligned sp, an odd halfword address of a code, and a stack window touching a cell the function
+ * reads or may store (path by path) or the pad tables (0x800764E8 .. 0x800765C7), all before any store. */
+int mmr_cheat_code_detector(const MmrGuest* g, uint32_t port, uint32_t sp)
+{
+    uint32_t fl = sp - B28A_WINDOW, held, t, state, idx2, mask, i, bit, a, a2, v;
+#define B28A_FR(addr, n) b27_overlap((addr), (n), fl, B28A_WINDOW)
+    if ((sp & 3u) != 0u || B28A_FR(0x800764E8u, 0xE0u))
+        return 0;
+    held = mmr_pad_buttons_get(g, port, 0u);
+    t = held & 0xFFF7u;
+    if (B28A_FR(MMR_CHEAT_ENABLE, 1u))
+        return 0;
+    if (g->read_byte(MMR_CHEAT_ENABLE) == 0u || (held & 1u) == 0u) {
+        if (B28A_FR(MMR_CHEAT_STATE, 4u))
+            return 0;
+        g->write_word(MMR_CHEAT_STATE, 0u);
+        return 1;
+    }
+    if (B28A_FR(MMR_CHEAT_STATE, 4u))
+        return 0;
+    state = g->read_word(MMR_CHEAT_STATE);
+    if (state == 0u) {
+        if (B28A_FR(MMR_CHEAT_INDEX, 1u) || B28A_FR(MMR_CHEAT_MASK, 4u))
+            return 0;
+        g->write_byte(MMR_CHEAT_INDEX, 0u);
+        g->write_word(MMR_CHEAT_STATE, 1u);
+        g->write_word(MMR_CHEAT_MASK, 0xFFFu);
+        return 1;
+    }
+    if (state == 1u) {
+        if (B28A_FR(MMR_CHEAT_INDEX, 1u) || B28A_FR(MMR_CHEAT_MASK, 4u))
+            return 0;
+        idx2 = (uint32_t)g->read_byte(MMR_CHEAT_INDEX) << 1;
+        mask = g->read_word(MMR_CHEAT_MASK);
+        if (t == 1u) {
+            for (i = 0u; i < 12u; ++i) {
+                bit = 1u << i;
+                if ((mask & bit) == 0u)
+                    continue;
+                if (B28A_FR(MMR_CHEAT_CODES + 4u * i, 4u))
+                    return 0;
+                a = g->read_word(MMR_CHEAT_CODES + 4u * i) + idx2;
+                if ((a & 1u) != 0u || B28A_FR(a, 2u))
+                    return 0;
+                if (g->read_half(a) == 0u) {
+                    if (B28A_FR(MMR_STATE_BASE + 916u, 4u))
+                        return 0;
+                    v = g->read_word(MMR_STATE_BASE + 916u) | bit;
+                    g->write_word(MMR_CHEAT_STATE, 0u);
+                    g->write_word(MMR_STATE_BASE + 916u, v);
+                    return 1;
+                }
+            }
+            return 1;
+        }
+        if (B28A_FR(MMR_CHEAT_BUTTONS, 2u))                          /* the cells the matching pass may store */
+            return 0;
+        for (i = 0u; i < 12u; ++i) {                                   /* the halfwords it will read: all checked before the first store */
+            if ((mask & (1u << i)) == 0u)
+                continue;
+            if (B28A_FR(MMR_CHEAT_CODES + 4u * i, 4u))
+                return 0;
+            a = g->read_word(MMR_CHEAT_CODES + 4u * i) + idx2;
+            if ((a & 1u) != 0u || B28A_FR(a, 2u))
+                return 0;
+        }
+        for (i = 0u; i < 12u; ++i) {
+            bit = 1u << i;
+            a2 = g->read_word(MMR_CHEAT_MASK);
+            if ((a2 & bit) != 0u && t == g->read_half(g->read_word(MMR_CHEAT_CODES + 4u * i) + idx2))
+                continue;
+            g->write_word(MMR_CHEAT_MASK, a2 & ~bit);
+        }
+        if (g->read_word(MMR_CHEAT_MASK) == 0u) {
+            g->write_word(MMR_CHEAT_STATE, 0u);
+            return 1;
+        }
+        g->write_word(MMR_CHEAT_STATE, 2u);
+        v = g->read_byte(MMR_CHEAT_INDEX);
+        g->write_half(MMR_CHEAT_BUTTONS, (uint16_t)t);
+        g->write_byte(MMR_CHEAT_INDEX, (uint8_t)(v + 1u));
+        return 1;
+    }
+    if (state == 2u) {
+        if (t == 1u) {
+            if (B28A_FR(MMR_CHEAT_STATE, 4u))
+                return 0;
+            g->write_word(MMR_CHEAT_STATE, 1u);
+            return 1;
+        }
+        if (B28A_FR(MMR_CHEAT_BUTTONS, 2u))
+            return 0;
+        if (t != g->read_half(MMR_CHEAT_BUTTONS)) {
+            if (B28A_FR(MMR_CHEAT_STATE, 4u))
+                return 0;
+            g->write_word(MMR_CHEAT_STATE, 0u);
+        }
+        return 1;
+    }
+    return 1;
+#undef B28A_FR
+}
+
+/* ---- Batch 28 28b: four EXE functions and one GAME.BIN function: ModelInstanceCopy 0x800260E8, VibrationInit 0x800447AC, PadPortLabelByPort 0x8002F860, CodeJumpsRelocate 0x8002114C, HudNop 0x8009B034. Where they are entered:
+ * ModelInstanceCopy by jal from GhostLapDone (GAME.BIN 0x800B7E48; the caller reloads v0 / a0 / a1 at once); VibrationInit by jal from the EXE (0x80047328) and FRONTEND.BIN (0x80086D88), nothing read after;
+ * PadPortLabelByPort by jal from 13 sites of FRONTEND / CHARSEL / PRERACE / GAME.BIN, which read v0 (the buffer address) only; CodeJumpsRelocate by jal from the two sites of ObjectModulesHook (GAME.BIN
+ * 0x80085858, 0x80085CAC), nothing read after (v0 = 0); HudNop by jal from RaceViewDraw (0x80099CB0), no register read. Alignment rule: where the original would raise an address error (an unaligned
+ * sp for a function with a frame, an unaligned instance / node / word, an add / addi that overflows) the C DECLINES before any store. The original's `break` (a node of the destination chain missing) is
+ * declined too: the recompiled build runs it as a nop and then spins on the same pair for ever. A frame (the register saves below sp) that overlaps a cell the function reads or writes declines. The
+ * callees (Record16Clear, PadMultitapPresent) are leaves without a frame, so the frame is the function's own. ---- */
+
+#define MMR_B28B_NODES_MAX 256u        /* ModelInstanceCopy: node pairs walked before the C declines (a cyclic chain makes the original run for ever) */
+
+#define MMR_VIB_HALVES   0x80078DD8u   /* VibrationInit: 8 halfwords, then the 8 port records of 16 bytes, then the budget cells */
+#define MMR_VIB_RECORDS  0x80078DE8u
+#define MMR_VIB_BUDGET   0x80078DC4u   /* half; the bytes +2 / +3 follow */
+
+#define MMR_PAD_LABELS   0x80063BC0u   /* 9 labels of 4 bytes: '---', '1-A' .. '1-D', '2-A' .. '2-D' */
+#define MMR_PAD_JUMPS    0x80063BE4u   /* 16 words: the jump table of the port code 4 .. 19 (the code addresses of the original) */
+#define MMR_PAD_BUFFER   0x800765D0u   /* the 4 byte label buffer the function returns */
+#define MMR_PAD_ENABLED  0x800765CCu   /* byte: the label is valid */
+
+/* The 4 bytes at an address of any alignment, as the lwl / lwr pair loads them, and the swl / swr pair that stores them. */
+static uint32_t b28b_lw4(const MmrGuest* g, uint32_t a)
+{
+    return (uint32_t)g->read_byte(a) | ((uint32_t)g->read_byte(a + 1u) << 8) | ((uint32_t)g->read_byte(a + 2u) << 16) | ((uint32_t)g->read_byte(a + 3u) << 24);
+}
+
+static void b28b_sw4(const MmrGuest* g, uint32_t a, uint32_t v)
+{
+    g->write_byte(a, (uint8_t)v);
+    g->write_byte(a + 1u, (uint8_t)(v >> 8));
+    g->write_byte(a + 2u, (uint8_t)(v >> 16));
+    g->write_byte(a + 3u, (uint8_t)(v >> 24));
+}
+
+/* One node of the model part list: the fields +80 .. +137 of the source node s copied to the destination node d, loaded and stored in the order of the original (the nodes may overlap). */
+static void b28b_copy_node(const MmrGuest* g, uint32_t s, uint32_t d)
+{
+    uint32_t t2, t3, t4, t5, v1;
+    t2 = b28b_lw4(g, s + 84u);
+    t3 = sext16(g->read_half(s + 88u));
+    b28b_sw4(g, d + 84u, t2);
+    g->write_half(d + 88u, (uint16_t)t3);
+    t2 = b28b_lw4(g, s + 90u);
+    t3 = sext16(g->read_half(s + 94u));
+    b28b_sw4(g, d + 90u, t2);
+    g->write_half(d + 94u, (uint16_t)t3);
+    t2 = b28b_lw4(g, s + 96u);
+    t3 = b28b_lw4(g, s + 100u);
+    b28b_sw4(g, d + 96u, t2);
+    b28b_sw4(g, d + 100u, t3);
+    g->write_word(d + 104u, g->read_word(s + 104u));
+    g->write_byte(d + 108u, g->read_byte(s + 108u));
+    g->write_byte(d + 109u, g->read_byte(s + 109u));
+    v1 = (g->read_word(d + 108u) & 0xFFC0FFFFu) | ((uint32_t)(g->read_half(s + 110u) & 0x3Fu) << 16);
+    g->write_word(d + 108u, v1);                                                       /* bits 16-21 from the source half +110 ... */
+    g->write_word(d + 108u, (v1 & 0xFF3FFFFFu) | (g->read_word(s + 108u) & 0x00C00000u));   /* ... then bits 22-23 from the source word +108 (read after the first store) */
+    g->write_byte(d + 111u, g->read_byte(s + 111u));
+    g->write_word(d + 112u, g->read_word(s + 112u));
+    g->write_word(d + 116u, g->read_word(s + 116u));
+    t2 = b28b_lw4(g, s + 120u);
+    t3 = b28b_lw4(g, s + 124u);
+    t4 = b28b_lw4(g, s + 128u);
+    t5 = b28b_lw4(g, s + 132u);
+    b28b_sw4(g, d + 120u, t2);
+    b28b_sw4(g, d + 124u, t3);
+    b28b_sw4(g, d + 128u, t4);
+    b28b_sw4(g, d + 132u, t5);
+    t2 = sext16(g->read_half(s + 136u));
+    g->write_half(d + 136u, (uint16_t)t2);
+    g->write_half(d + 80u, g->read_half(s + 80u));
+}
+
+/* EXE 0x800260E8 ModelInstanceCopy(dst, src): copies the instance fields +8 .. +59 of src to dst (+56 as the original builds it: the half +56, bits 16-17 from the half +58, bits 26-31 from the word +56
+ * of src), then walks the part lists [[src+4]+8] and [[dst+4]+8] together (link word +12 of each node) and copies the node fields +80 .. +137 of every pair (b28b_copy_node). The loop ends when the
+ * source list does. v0 and the other registers are not results (the caller reloads them). DECLINES (nothing written): an unaligned dst / src / model pointer / node (an address error in the
+ * original), a destination list shorter than the source list (the original's `break`, then a spin), a chain of more than 256 pairs, and a store of the function that could reach a link word of the
+ * chains (the nodes overlapping the stores: the link words read after are then not the ones read before). */
+int mmr_model_instance_copy(const MmrGuest* g, uint32_t dst, uint32_t src)
+{
+    uint32_t sm, dm, t1, t0, p, q, v0, v1, t2, t3, t4, n = 0u, i, j;
+    uint32_t ps[MMR_B28B_NODES_MAX], qs[MMR_B28B_NODES_MAX];
+    if (((dst | src) & 3u) != 0u)
+        return 0;
+    sm = g->read_word(src + 4u);
+    dm = g->read_word(dst + 4u);
+    if (((sm | dm) & 3u) != 0u)
+        return 0;
+    t1 = g->read_word(sm + 8u);
+    t0 = g->read_word(dm + 8u);
+    for (p = t1, q = t0; p != 0u;) {                  /* the lists, walked before any store */
+        if (q == 0u || ((p | q) & 3u) != 0u || n == MMR_B28B_NODES_MAX)
+            return 0;
+        ps[n] = p;
+        qs[n] = q;
+        ++n;
+        p = g->read_word(p + 12u);
+        q = g->read_word(q + 12u);
+    }
+    for (i = 0u; i < n; ++i) {                        /* no store of the function reaches a link word read at the end of any pair */
+        for (j = 0u; j < n; ++j) {
+            if (b27_overlap(dst + 8u, 52u, ps[j] + 12u, 4u) || b27_overlap(dst + 8u, 52u, qs[j] + 12u, 4u)
+                || b27_overlap(qs[i] + 80u, 58u, ps[j] + 12u, 4u) || b27_overlap(qs[i] + 80u, 58u, qs[j] + 12u, 4u))
+                return 0;
+        }
+    }
+    g->write_word(dst + 8u, g->read_word(src + 8u));
+    g->write_word(dst + 12u, g->read_word(src + 12u));
+    t2 = b28b_lw4(g, src + 16u);
+    t3 = b28b_lw4(g, src + 20u);
+    b28b_sw4(g, dst + 16u, t2);
+    b28b_sw4(g, dst + 20u, t3);
+    t2 = b28b_lw4(g, src + 24u);
+    t3 = b28b_lw4(g, src + 28u);
+    b28b_sw4(g, dst + 24u, t2);
+    b28b_sw4(g, dst + 28u, t3);
+    t2 = b28b_lw4(g, src + 32u);
+    t3 = sext16(g->read_half(src + 36u));
+    b28b_sw4(g, dst + 32u, t2);
+    g->write_half(dst + 36u, (uint16_t)t3);
+    t2 = b28b_lw4(g, src + 38u);
+    t3 = sext16(g->read_half(src + 42u));
+    b28b_sw4(g, dst + 38u, t2);
+    g->write_half(dst + 42u, (uint16_t)t3);
+    t2 = g->read_word(src + 44u);
+    t3 = g->read_word(src + 48u);
+    t4 = g->read_word(src + 52u);
+    g->write_word(dst + 44u, t2);
+    g->write_word(dst + 48u, t3);
+    g->write_word(dst + 52u, t4);
+    v0 = g->read_half(src + 56u);
+    g->write_half(dst + 56u, (uint16_t)v0);
+    v1 = g->read_word(dst + 56u);
+    v0 = g->read_half(src + 58u);
+    v1 = (v1 & 0xFFFCFFFFu) | ((v0 & 3u) << 16);
+    g->write_word(dst + 56u, v1);
+    v0 = g->read_word(src + 56u);
+    v1 = (v1 & 0x03FFFFFFu) | ((v0 >> 26) << 26);
+    g->write_word(dst + 56u, v1);
+    for (i = 0u; i < n; ++i)
+        b28b_copy_node(g, ps[i], qs[i]);
+    return 1;
+}
+
+/* EXE 0x800447AC VibrationInit(), `sp` the caller's (frame at sp - 32, saves at sp - 16 .. sp): for the 8 ports i: halfword 0x80078DD8 + 2 i = 0 and Record16Clear(0x80078DE8 + 16 i); then the half
+ * 0x80078DC4 and the bytes 0x80078DC6 / 0x80078DC7 = 0 (the budget counters). No result. DECLINES an unaligned sp and a frame touching a cell it writes (the records, the halves, the budget cells). */
+int mmr_vibration_init(const MmrGuest* g, uint32_t sp)
+{
+    uint32_t i;
+    if ((sp & 3u) != 0u || b27_overlap(sp - 16u, 16u, MMR_VIB_BUDGET, MMR_VIB_RECORDS + 128u - MMR_VIB_BUDGET))
+        return 0;
+    for (i = 0u; i < 8u; ++i) {
+        g->write_half(MMR_VIB_HALVES + 2u * i, 0u);
+        (void)mmr_record16_clear(g, MMR_VIB_RECORDS + 16u * i);      /* an aligned constant record: never declines */
+    }
+    g->write_half(MMR_VIB_BUDGET, 0u);
+    g->write_byte(MMR_VIB_BUDGET + 2u, 0u);
+    g->write_byte(MMR_VIB_BUDGET + 3u, 0u);
+    return 1;
+}
+
+/* 4 bytes of the label table to the label buffer. */
+static void b28b_label(const MmrGuest* g, uint32_t n)
+{
+    b28b_sw4(g, MMR_PAD_BUFFER, b28b_lw4(g, MMR_PAD_LABELS + 4u * n));
+}
+
+/* The multitap test the function makes twice: the label is valid (flag byte not 0) and no multitap is present on the pad (second = 0 / 1) and the short flag is 0: the label is cut after its first character. */
+static void b28b_label_cut(const MmrGuest* g, uint32_t second, uint32_t short_flag)
+{
+    if (g->read_byte(MMR_PAD_ENABLED) != 0u && (mmr_pad_multitap_present(g, second) & 0xFFFFu) == 0u && (short_flag & 0xFFu) == 0u)
+        g->write_byte(MMR_PAD_BUFFER + 1u, 0u);
+}
+
+/* EXE 0x8002F860 PadPortLabelByPort(port, short_flag), `sp` the caller's (frame at sp - 32, saves at sp - 16 .. sp - 4): the 4 byte label of a port code in the buffer 0x800765D0 (v0 = the buffer). The first
+ * label is '---' and the flag byte 0x800765CC is 1; port code (s16) 0 / 1 / 2 / 3 = labels 1 / 2 / 3 / 4 of the table 0x80063BC0 ('1-A', '1-B', '1-C', '1-D'; the table is read as 4 bytes at run time),
+ * any other code clears the flag; the flag is set again, and when it was set and PadMultitapPresent(0) is 0 and short_flag & 0xFF is 0 the byte +1 of the buffer is zeroed (the label is cut after
+ * its first character). Then the code (s16) minus 4, when below 16 (unsigned), is looked up in the word table 0x80063BE4: its target 0x8002FA00 / FA2C / FA58 / FA84 = the labels 5 .. 8 ('2-A' .. '2-D')
+ * copied over the buffer, 0x8002FAB0 = the flag cleared; a code outside 4 .. 19 clears the flag; with the flag set the same multitap test (PadMultitapPresent(16)) cuts the label. DECLINES an unaligned
+ * sp, a frame touching a cell the function reads or writes, and a jump table target the original does not have (read before any store). */
+int mmr_pad_port_label_by_port(const MmrGuest* g, uint32_t port, uint32_t short_flag, uint32_t sp, uint32_t* v0)
+{
+    uint32_t code = sext16(port), idx = sext16(port - 4u), tgt = 0u;
+    if ((sp & 3u) != 0u || b27_overlap(sp - 16u, 12u, MMR_PAD_LABELS, 0x64u) || b27_overlap(sp - 16u, 12u, 0x80076498u, 0x24u)
+        || b27_overlap(sp - 16u, 12u, MMR_PAD_ENABLED, 8u))
+        return 0;
+    if (idx < 16u) {
+        tgt = g->read_word(MMR_PAD_JUMPS + 4u * idx);
+        if (tgt != 0x8002FA00u && tgt != 0x8002FA2Cu && tgt != 0x8002FA58u && tgt != 0x8002FA84u && tgt != 0x8002FAB0u)
+            return 0;
+    }
+    b28b_label(g, 0u);
+    g->write_byte(MMR_PAD_ENABLED, 1u);
+    if (code < 4u)
+        b28b_label(g, code + 1u);
+    else
+        g->write_byte(MMR_PAD_ENABLED, 0u);
+    b28b_label_cut(g, 0u, short_flag);
+    g->write_byte(MMR_PAD_ENABLED, 1u);
+    if (idx < 16u && tgt != 0x8002FAB0u)
+        b28b_label(g, 5u + ((tgt - 0x8002FA00u) / 0x2Cu));
+    else
+        g->write_byte(MMR_PAD_ENABLED, 0u);
+    b28b_label_cut(g, 16u, short_flag);
+    *v0 = MMR_PAD_BUFFER;
+    return 1;
+}
+
+/* EXE 0x8002114C CodeJumpsRelocate(size, oldBase, words, delta): for the words of the code block (size bytes: a0 > 0 steps by 4 while the count stays positive, a negative size runs once) whose top 5
+ * bits are 1 (a j or jal) and whose 26-bit target (word index) lies in [oldBase / 4, (size + oldBase) / 4) (both masked to 26 bits), the word is rewritten with delta / 4 (arithmetic) subtracted. A size of 0 does
+ * nothing. v0 = 0. The words are code the game runs afterwards from the heap: they are stored through the same store path as the original's (psx_mod_write_word reaches the executable-page notes of
+ * the runtime like a CPU store; psx_mod_write_code_word would only add the "executable" mark that a CPU store does not make). DECLINES (nothing written) an unaligned `words`, a `size + oldBase` that
+ * overflows (the original's `add` traps), a size below -0x7FFFFFFC (the original's `addi a0,a0,-4` traps), and a block that leaves the 2 MB of RAM (kuseg / kseg0 / kseg1 images). */
+int mmr_code_jumps_relocate(const MmrGuest* g, uint32_t size, uint32_t old_base, uint32_t words, uint32_t delta, uint32_t* v0)
+{
+    uint32_t t1, t2, t3, cnt, w, v1, k;
+    int64_t sum;
+    if (size == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    sum = (int64_t)(int32_t)size + (int64_t)(int32_t)old_base;
+    if (sum > 0x7FFFFFFFLL || sum < -0x80000000LL || (int64_t)(int32_t)size - 4 < -0x80000000LL || (words & 3u) != 0u)
+        return 0;
+    cnt = (int32_t)size < 0 ? 1u : (size + 3u) / 4u;
+    if ((words >> 29) != 0u && (words >> 29) != 4u && (words >> 29) != 5u)
+        return 0;
+    if (cnt > 0x80000u || (words & 0x1FFFFFFFu) + 4u * cnt > 0x00200000u)
+        return 0;
+    t1 = (old_base >> 2) & 0x03FFFFFFu;
+    t2 = ((size + old_base) >> 2) & 0x03FFFFFFu;
+    t3 = (uint32_t)((int32_t)delta >> 2);
+    *v0 = 0u;
+    for (k = 0u; k < cnt; ++k) {
+        w = g->read_word(words + 4u * k);
+        if ((w >> 27) != 1u)
+            continue;
+        v1 = w & 0x03FFFFFFu;
+        if ((int32_t)(v1 - t2) >= 0 || (int32_t)(v1 - t1) < 0)
+            continue;
+        g->write_word(words + 4u * k, w - t3);
+    }
+    return 1;
+}
+
+/* GAME.BIN 0x8009B034 HudNop: `jr ra ; nop`, nothing is written, no register changes. */
+int mmr_hud_nop(const MmrGuest* g)
+{
+    (void)g;
+    return 1;
+}
+
+/* ---- Batch 28 28c: EXE CellPolysCollect 0x8001C330 (544 instructions, drawing). Where it is entered: by jal from CircuitBlockDraw (0x80020EF4, the one call site; that function has just lowered sp by 308 and saved
+ * a0, v0, v1, fp, gp in its own frame, and reloads them after the call), arguments a0 = the block record, a1 = the cell row offset (v0 of the caller), a2 = the output pointer into the visible list of cell polygon
+ * lists (0x800750D4 + 4 * [0x80070 5070]), a3 = the number of footprint points. Nothing is read after the call (checked on the jal: no caller-saved register, HI / LO not read; the original gives back v0, v1, s0 .. s7, fp, gp
+ * and ra as it found them). The original is the lift of its 544 instructions (gen28c.py: named registers, one statement per instruction, the branch delay slots run before the jump, `add` / `addi` / `sub` overflow is
+ * a decline, `mult` / `div` / `mflo` through a LO word): the footprint points of the table at 0x80075074 (8 bytes each: x, y) are copied to a local array at frame + 64, the top one (greatest y, then least x) starts a
+ * walk of the outline (cross products of the edge vectors choose the next vertex, the byte offsets are kept in the arrays at frame + 160 and + 164), the two sides get their x slope per row (a div, skipped for a
+ * zero height), then each row from the top (y >> 14, cut to the block's row count [a0 + 12]) takes the cell columns between the two edges (cut to [a0 + 8]) and walks the cell list of the block ([a0 + 24], index
+ * [a0 + 20] * a1 + row * [a0 + 8] + column): a negative entry is a polygon list pointer, stored at a2 (word 0x80070 5070 counts them, at most 1024), a positive one is a count of bytes to skip.
+ * The original's own frame (268 bytes: the register saves at sp .. sp + 51 and the local arrays) is real memory here: every load and store goes through the guest, so the locals are the original's bytes. The register
+ * saves are dead (the caller's registers come back unchanged) and are not written: a load or store that touches those 52 bytes DECLINES, as does everything the original would fault on or trap on: an unaligned sp
+ * (the saves), an unaligned or non-RAM / non-scratchpad load or store address (an address error), an `add` / `addi` / `sub` that overflows, and a turn count above MMR_B28C_STEPS (400000: the original runs for ever on a huge
+ * row / column count) or more stores than the undo log holds. A declined call has undone every store (b13_undo). No GTE instruction is issued: the widescreen cull (it only rewrites mfc2 reads of SXY) and PGXP do not
+ * touch this function, so neither declines it. The only register the original reads that the caller does not pass is t9 (the offset of the top vertex stays the caller's when the first point is (any x > 0x7FFF0000,
+ * y = INT_MIN)): the adapter passes it. ---- */
+#ifndef MMR_B28C_STEPS
+#define MMR_B28C_STEPS 400000u
+#endif
+
+/* True where a word access of the original at `a` is aligned and inside the 2 MB of RAM (kuseg / kseg0 / kseg1 images) or the 1 KB scratchpad 0x1F800000 .. 0x1F8003FF (kuseg / kseg0 images only: the
+ * game's stack lives there during the circuit draw). The guest bus (psx_mod_read_word / write_word) decodes both. */
+static int b28c_ram(uint32_t a)
+{
+    uint32_t top = a >> 29, phys = a & 0x1FFFFFFFu;
+    if ((a & 3u) != 0u)
+        return 0;
+    if (top == 0u || top == 4u || top == 5u)
+        if (phys < 0x00200000u)
+            return 1;
+    return (top == 0u || top == 4u) && phys >= 0x1F800000u && phys < 0x1F800400u;
+}
+
+/* True where a load or store at `a` is such an access and does not touch the dead register saves at [sp, sp + 52). */
+static int b28c_ok(uint32_t a, uint32_t sp)
+{
+    return b28c_ram(a) && a - sp >= 52u;
+}
+
+/* The R3000 `div` quotient (LO): a zero divisor gives -1 or 1 by the sign of the dividend (the code never reads it then), INT_MIN / -1 gives INT_MIN. */
+static uint32_t b28c_div(uint32_t a, uint32_t b)
+{
+    int32_t n = (int32_t)a, d = (int32_t)b;
+    if (d == 0)
+        return n < 0 ? 1u : 0xFFFFFFFFu;
+    if (n == INT32_MIN && d == -1)
+        return 0x80000000u;
+    return (uint32_t)(n / d);
+}
+
+#define B28C_LW(dst, ea) do { uint32_t a_ = (ea); if (!b28c_ok(a_, sp)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B28C_SW(ea, v) do { uint32_t a_ = (ea); if (!b28c_ok(a_, sp) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+#define B28C_STEP() do { if (++steps > MMR_B28C_STEPS) goto fail; } while (0)
+
+int mmr_cell_polys_collect(const MmrGuest* g, uint32_t sp0, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t9)
+{
+    const MmrGuest* lg;
+    uint32_t sp, lo = 0u, steps = 0u;
+    uint32_t at = 0u, v0 = 0u, v1 = 0u, t0 = 0u, t1 = 0u, t2 = 0u, t3 = 0u, t4 = 0u, t5 = 0u, t6 = 0u, t7 = 0u, t8 = 0u;
+    uint32_t s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s4 = 0u, s5 = 0u, s6 = 0u, s7 = 0u;
+    if ((sp0 & 3u) != 0u || add_overflows(sp0, (uint32_t)-268))
+        return 0;
+    sp = sp0 - 268u;                                   /* the frame of the original */
+    if (!b28c_ram(sp) || !b28c_ram(sp + 48u))
+        return 0;
+    lg = b15_logging_guest(g);
+    s6 = 0x80070000u;   /* 8001C368 */
+    B28C_LW(s6, s6 + 20592u);   /* 8001C36C */
+    t0 = a3;   /* 8001C370 */
+    at = 0x8000u;   /* 8001C374 */
+    t1 = at;   /* 8001C378 */
+    t1 = t1 << 16;   /* 8001C37C */
+    t6 = 32767u;   /* 8001C380 */
+    t6 = t6 << 16;   /* 8001C384 */
+    t2 = 0u;   /* 8001C388 */
+    if (add_overflows(sp, 64u)) goto fail;
+    t5 = sp + 64u;   /* 8001C38C */
+L_8001C390:
+    B28C_STEP();
+    at = 0x80070000u;   /* 8001C390 */
+    at = at + t2;   /* 8001C394 */
+    B28C_LW(t3, at + 20596u);   /* 8001C398 */
+    at = 0x80070000u;   /* 8001C39C */
+    at = at + t2;   /* 8001C3A0 */
+    B28C_LW(t4, at + 20600u);   /* 8001C3A4 */
+    B28C_SW(t5 + 0u, t3);   /* 8001C3A8 */
+    B28C_SW(t5 + 4u, t4);   /* 8001C3AC */
+    if (add_overflows(t5, 8u)) goto fail;
+    t5 = t5 + 8u;   /* 8001C3B0 */
+    at = (int32_t)t4 < (int32_t)t1 ? 1u : 0u;   /* 8001C3B4 */
+    /* 8001C3B8 */ if (at != 0u) {
+        if (add_overflows(t0, (uint32_t)-1)) goto fail;
+        t0 = t0 - 1u;
+        goto L_8001C3E0;
+    }
+    if (add_overflows(t0, (uint32_t)-1)) goto fail;
+    t0 = t0 - 1u;   /* 8001C3BC */
+    /* 8001C3C0 */ if (t4 != t1) {
+        /* nop */
+        goto L_8001C3D4;
+    }
+    /* nop */   /* 8001C3C4 */
+    at = (int32_t)t6 < (int32_t)t3 ? 1u : 0u;   /* 8001C3C8 */
+    /* 8001C3CC */ if (at != 0u) {
+        /* nop */
+        goto L_8001C3E0;
+    }
+    /* nop */   /* 8001C3D0 */
+L_8001C3D4:
+    t9 = t2;   /* 8001C3D4 */
+    t6 = t3;   /* 8001C3D8 */
+    t1 = t4;   /* 8001C3DC */
+L_8001C3E0:
+    /* 8001C3E0 */ if ((int32_t)t0 > 0) {
+        if (add_overflows(t2, 8u)) goto fail;
+        t2 = t2 + 8u;
+        goto L_8001C390;
+    }
+    if (add_overflows(t2, 8u)) goto fail;
+    t2 = t2 + 8u;   /* 8001C3E4 */
+    a3 = a3 << 3;   /* 8001C3E8 */
+    if (add_overflows(sp, 164u)) goto fail;
+    s0 = sp + 164u;   /* 8001C3EC */
+    s4 = t9;   /* 8001C3F0 */
+    B28C_SW(s0 + 0u, t9);   /* 8001C3F4 */
+    if (add_overflows(s0, 8u)) goto fail;
+    s0 = s0 + 8u;   /* 8001C3F8 */
+    t0 = 0u;   /* 8001C3FC */
+L_8001C400:
+    B28C_STEP();
+    if (add_overflows(t9, 8u)) goto fail;
+    t8 = t9 + 8u;   /* 8001C400 */
+    at = (int32_t)t8 < (int32_t)a3 ? 1u : 0u;   /* 8001C404 */
+    /* 8001C408 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C414;
+    }
+    /* nop */   /* 8001C40C */
+    t8 = 0u;   /* 8001C410 */
+L_8001C414:
+    if (add_overflows(t8, 8u)) goto fail;
+    t7 = t8 + 8u;   /* 8001C414 */
+    at = (int32_t)t7 < (int32_t)a3 ? 1u : 0u;   /* 8001C418 */
+    /* 8001C41C */ if (at != 0u) {
+        /* nop */
+        goto L_8001C428;
+    }
+    /* nop */   /* 8001C420 */
+    t7 = 0u;   /* 8001C424 */
+L_8001C428:
+    B28C_STEP();
+    /* 8001C428 */ if (t7 == t9) {
+        if (add_overflows(sp, t9)) goto fail;
+        s1 = sp + t9;
+        goto L_8001C4AC;
+    }
+    if (add_overflows(sp, t9)) goto fail;
+    s1 = sp + t9;   /* 8001C42C */
+    if (add_overflows(sp, t8)) goto fail;
+    s2 = sp + t8;   /* 8001C430 */
+    if (add_overflows(sp, t7)) goto fail;
+    s3 = sp + t7;   /* 8001C434 */
+    B28C_LW(t1, s1 + 64u);   /* 8001C438 */
+    B28C_LW(t2, s2 + 64u);   /* 8001C43C */
+    B28C_LW(t5, s3 + 64u);   /* 8001C440 */
+    if (sub_overflows(t2, t1)) goto fail;
+    t3 = t2 - t1;   /* 8001C444 */
+    if (sub_overflows(t5, t1)) goto fail;
+    t5 = t5 - t1;   /* 8001C448 */
+    B28C_LW(t1, s1 + 68u);   /* 8001C44C */
+    B28C_LW(t2, s2 + 68u);   /* 8001C450 */
+    B28C_LW(t6, s3 + 68u);   /* 8001C454 */
+    if (sub_overflows(t2, t1)) goto fail;
+    t4 = t2 - t1;   /* 8001C458 */
+    if (sub_overflows(t6, t1)) goto fail;
+    t6 = t6 - t1;   /* 8001C45C */
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001C460 */
+    t6 = (uint32_t)((int32_t)t6 >> 14);   /* 8001C464 */
+    lo = (uint32_t)((int64_t)(int32_t)t3 * (int64_t)(int32_t)t6);   /* 8001C468 */
+    t3 = lo;   /* 8001C46C */
+    t4 = (uint32_t)((int32_t)t4 >> 14);   /* 8001C470 */
+    t5 = (uint32_t)((int32_t)t5 >> 14);   /* 8001C474 */
+    lo = (uint32_t)((int64_t)(int32_t)t4 * (int64_t)(int32_t)t5);   /* 8001C478 */
+    t4 = lo;   /* 8001C47C */
+    at = (int32_t)t4 < (int32_t)t3 ? 1u : 0u;   /* 8001C480 */
+    /* 8001C484 */ if (at == 0u) {
+        /* nop */
+        goto L_8001C490;
+    }
+    /* nop */   /* 8001C488 */
+    t8 = t7;   /* 8001C48C */
+L_8001C490:
+    if (add_overflows(t7, 8u)) goto fail;
+    t7 = t7 + 8u;   /* 8001C490 */
+    at = (int32_t)t7 < (int32_t)a3 ? 1u : 0u;   /* 8001C494 */
+    /* 8001C498 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C4A4;
+    }
+    /* nop */   /* 8001C49C */
+    t7 = 0u;   /* 8001C4A0 */
+L_8001C4A4:
+    /* 8001C4A4 */
+    /* nop */
+    goto L_8001C428;
+L_8001C4AC:
+    t9 = t8;   /* 8001C4AC */
+    B28C_SW(s0 + 0u, t8);   /* 8001C4B0 */
+    if (add_overflows(s0, 8u)) goto fail;
+    s0 = s0 + 8u;   /* 8001C4B4 */
+    if (add_overflows(t0, 8u)) goto fail;
+    t0 = t0 + 8u;   /* 8001C4B8 */
+    at = (int32_t)a3 < (int32_t)t0 ? 1u : 0u;   /* 8001C4BC */
+    /* 8001C4C0 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C4D0;
+    }
+    /* nop */   /* 8001C4C4 */
+    /* 8001C4C8 */ if (t9 != s4) {
+        /* nop */
+        goto L_8001C400;
+    }
+    /* nop */   /* 8001C4CC */
+L_8001C4D0:
+    t9 = 0x2000u;   /* 8001C4D0 */
+    if (add_overflows(s0, (uint32_t)-8)) goto fail;
+    s0 = s0 - 8u;   /* 8001C4D4 */
+    B28C_LW(t2, s0 + 0u);   /* 8001C4D8 */
+    /* nop */   /* 8001C4DC */
+    if (add_overflows(sp, t2)) goto fail;
+    t1 = sp + t2;   /* 8001C4E0 */
+    B28C_LW(t1, t1 + 68u);   /* 8001C4E4 */
+    if (add_overflows(s0, (uint32_t)-8)) goto fail;
+    s0 = s0 - 8u;   /* 8001C4E8 */
+    s1 = sp;   /* 8001C4EC */
+    t3 = 0u;   /* 8001C4F0 */
+L_8001C4F4:
+    B28C_STEP();
+    t4 = t1;   /* 8001C4F4 */
+    B28C_SW(s1 + 160u, t2);   /* 8001C4F8 */
+    if (add_overflows(s1, 8u)) goto fail;
+    s1 = s1 + 8u;   /* 8001C4FC */
+    B28C_LW(t2, s0 + 0u);   /* 8001C500 */
+    if (add_overflows(s0, (uint32_t)-8)) goto fail;
+    s0 = s0 - 8u;   /* 8001C504 */
+    if (add_overflows(sp, t2)) goto fail;
+    t0 = sp + t2;   /* 8001C508 */
+    B28C_LW(t0, t0 + 68u);   /* 8001C50C */
+    if (add_overflows(t3, 8u)) goto fail;
+    t3 = t3 + 8u;   /* 8001C510 */
+    at = (int32_t)t0 < (int32_t)t1 ? 1u : 0u;   /* 8001C514 */
+    /* 8001C518 */ if (at != 0u) {
+        t1 = t0;
+        goto L_8001C4F4;
+    }
+    t1 = t0;   /* 8001C51C */
+    at = (int32_t)t3 < 16 ? 1u : 0u;   /* 8001C520 */
+    /* 8001C524 */ if (at == 0u) {
+        /* nop */
+        goto L_8001C530;
+    }
+    /* nop */   /* 8001C528 */
+    t3 = 0x10u;   /* 8001C52C */
+L_8001C530:
+    B28C_SW(sp + 56u, t3);   /* 8001C530 */
+    t4 = (uint32_t)((int32_t)t4 >> 14);   /* 8001C534 */
+    B28C_SW(sp + 256u, t4);   /* 8001C538 */
+    v1 = 0u;   /* 8001C53C */
+    if (add_overflows(sp, 164u)) goto fail;
+    s1 = sp + 164u;   /* 8001C540 */
+    B28C_LW(t1, s1 + 0u);   /* 8001C544 */
+    t3 = a3;   /* 8001C548 */
+    if (add_overflows(t1, sp)) goto fail;
+    t1 = t1 + sp;   /* 8001C54C */
+    B28C_LW(t1, t1 + 68u);   /* 8001C550 */
+L_8001C554:
+    B28C_STEP();
+    B28C_LW(t0, s1 + 8u);   /* 8001C554 */
+    /* nop */   /* 8001C558 */
+    if (add_overflows(t0, sp)) goto fail;
+    t0 = t0 + sp;   /* 8001C55C */
+    B28C_LW(t0, t0 + 68u);   /* 8001C560 */
+    if (add_overflows(t3, (uint32_t)-8)) goto fail;
+    t3 = t3 - 8u;   /* 8001C564 */
+    /* 8001C568 */ if (t0 != t1) {
+        t1 = t0;
+        goto L_8001C580;
+    }
+    t1 = t0;   /* 8001C56C */
+    if (add_overflows(v1, 8u)) goto fail;
+    v1 = v1 + 8u;   /* 8001C570 */
+    /* 8001C574 */ if ((int32_t)t3 > 0) {
+        if (add_overflows(s1, 8u)) goto fail;
+        s1 = s1 + 8u;
+        goto L_8001C554;
+    }
+    if (add_overflows(s1, 8u)) goto fail;
+    s1 = s1 + 8u;   /* 8001C578 */
+    /* 8001C57C */
+    t2 = v1;
+    goto L_8001CB6C;
+L_8001C580:
+    t2 = v1;   /* 8001C580 */
+    B28C_LW(t1, s1 + 0u);   /* 8001C584 */
+    /* nop */   /* 8001C588 */
+    if (add_overflows(t1, sp)) goto fail;
+    t1 = t1 + sp;   /* 8001C58C */
+    B28C_LW(t1, t1 + 68u);   /* 8001C590 */
+L_8001C594:
+    B28C_STEP();
+    if (add_overflows(s1, 8u)) goto fail;
+    s1 = s1 + 8u;   /* 8001C594 */
+    B28C_LW(t0, s1 + 0u);   /* 8001C598 */
+    /* nop */   /* 8001C59C */
+    if (add_overflows(t0, sp)) goto fail;
+    t0 = t0 + sp;   /* 8001C5A0 */
+    B28C_LW(t0, t0 + 68u);   /* 8001C5A4 */
+    if (add_overflows(t2, 8u)) goto fail;
+    t2 = t2 + 8u;   /* 8001C5A8 */
+    at = (int32_t)t0 < (int32_t)t1 ? 1u : 0u;   /* 8001C5AC */
+    /* 8001C5B0 */ if (at != 0u) {
+        t1 = t0;
+        goto L_8001C594;
+    }
+    t1 = t0;   /* 8001C5B4 */
+    B28C_SW(sp + 60u, t2);   /* 8001C5B8 */
+    /* 8001C5BC */ if ((int32_t)t3 <= 0) {
+        /* nop */
+        goto L_8001CB6C;
+    }
+    /* nop */   /* 8001C5C0 */
+    B28C_LW(t0, sp + 160u);   /* 8001C5C4 */
+    v0 = 0x8u;   /* 8001C5C8 */
+    if (add_overflows(sp, t0)) goto fail;
+    t0 = sp + t0;   /* 8001C5CC */
+    B28C_LW(s2, t0 + 64u);   /* 8001C5D0 */
+    if (add_overflows(v1, sp)) goto fail;
+    t0 = v1 + sp;   /* 8001C5D4 */
+    B28C_LW(t0, t0 + 164u);   /* 8001C5D8 */
+    /* nop */   /* 8001C5DC */
+    if (add_overflows(sp, t0)) goto fail;
+    t0 = sp + t0;   /* 8001C5E0 */
+    B28C_LW(s3, t0 + 64u);   /* 8001C5E4 */
+    B28C_LW(s0, t0 + 68u);   /* 8001C5E8 */
+    /* nop */   /* 8001C5EC */
+    s0 = (uint32_t)((int32_t)s0 >> 14);   /* 8001C5F0 */
+    B28C_LW(t0, sp + 168u);   /* 8001C5F4 */
+    /* nop */   /* 8001C5F8 */
+    if (add_overflows(sp, t0)) goto fail;
+    t0 = sp + t0;   /* 8001C5FC */
+    B28C_LW(s4, t0 + 68u);   /* 8001C600 */
+    /* nop */   /* 8001C604 */
+    s4 = (uint32_t)((int32_t)s4 >> 14);   /* 8001C608 */
+    B28C_LW(t1, sp + 160u);   /* 8001C60C */
+    /* nop */   /* 8001C610 */
+    if (add_overflows(sp, t1)) goto fail;
+    t2 = sp + t1;   /* 8001C614 */
+    B28C_LW(t1, t2 + 68u);   /* 8001C618 */
+    /* nop */   /* 8001C61C */
+    t1 = (uint32_t)((int32_t)t1 >> 14);   /* 8001C620 */
+    if (sub_overflows(t1, s4)) goto fail;
+    t1 = t1 - s4;   /* 8001C624 */
+    B28C_LW(s4, t0 + 64u);   /* 8001C628 */
+    B28C_LW(t2, t2 + 64u);   /* 8001C62C */
+    /* nop */   /* 8001C630 */
+    if (sub_overflows(s4, t2)) goto fail;
+    s4 = s4 - t2;   /* 8001C634 */
+    lo = b28c_div(s4, t1);   /* 8001C638 */
+    /* 8001C63C */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001C648;
+    }
+    /* nop */   /* 8001C640 */
+    s4 = lo;   /* 8001C644 */
+L_8001C648:
+    if (add_overflows(v1, sp)) goto fail;
+    t0 = v1 + sp;   /* 8001C648 */
+    B28C_LW(t0, t0 + 172u);   /* 8001C64C */
+    /* nop */   /* 8001C650 */
+    if (add_overflows(sp, t0)) goto fail;
+    t0 = sp + t0;   /* 8001C654 */
+    B28C_LW(s5, t0 + 68u);   /* 8001C658 */
+    /* nop */   /* 8001C65C */
+    s5 = (uint32_t)((int32_t)s5 >> 14);   /* 8001C660 */
+    if (add_overflows(v1, sp)) goto fail;
+    t1 = v1 + sp;   /* 8001C664 */
+    B28C_LW(t1, t1 + 164u);   /* 8001C668 */
+    /* nop */   /* 8001C66C */
+    if (add_overflows(sp, t1)) goto fail;
+    t2 = sp + t1;   /* 8001C670 */
+    B28C_LW(t1, t2 + 68u);   /* 8001C674 */
+    /* nop */   /* 8001C678 */
+    t1 = (uint32_t)((int32_t)t1 >> 14);   /* 8001C67C */
+    if (sub_overflows(t1, s5)) goto fail;
+    t1 = t1 - s5;   /* 8001C680 */
+    B28C_LW(s5, t0 + 64u);   /* 8001C684 */
+    B28C_LW(t2, t2 + 64u);   /* 8001C688 */
+    /* nop */   /* 8001C68C */
+    if (sub_overflows(s5, t2)) goto fail;
+    s5 = s5 - t2;   /* 8001C690 */
+    lo = b28c_div(s5, t1);   /* 8001C694 */
+    /* 8001C698 */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001C6A4;
+    }
+    /* nop */   /* 8001C69C */
+    s5 = lo;   /* 8001C6A0 */
+L_8001C6A4:
+    B28C_LW(t0, a0 + 20u);   /* 8001C6A4 */
+    B28C_LW(t8, a0 + 8u);   /* 8001C6A8 */
+    lo = (uint32_t)((int64_t)(int32_t)t0 * (int64_t)(int32_t)a1);   /* 8001C6AC */
+    B28C_LW(t7, a0 + 24u);   /* 8001C6B0 */
+    if (add_overflows(v1, 8u)) goto fail;
+    v1 = v1 + 8u;   /* 8001C6B4 */
+    s7 = lo;   /* 8001C6B8 */
+L_8001C6BC:
+    B28C_STEP();
+    B28C_LW(t0, sp + 256u);   /* 8001C6BC */
+    if (add_overflows(sp, v1)) goto fail;
+    t1 = sp + v1;   /* 8001C6C0 */
+    at = (int32_t)t0 < (int32_t)s0 ? 1u : 0u;   /* 8001C6C4 */
+    /* 8001C6C8 */ if (at == 0u) {
+        if (add_overflows(sp, v0)) goto fail;
+        t0 = sp + v0;
+        goto L_8001CA28;
+    }
+    if (add_overflows(sp, v0)) goto fail;
+    t0 = sp + v0;   /* 8001C6CC */
+    B28C_LW(t0, t0 + 160u);   /* 8001C6D0 */
+    B28C_LW(t1, t1 + 164u);   /* 8001C6D4 */
+    if (add_overflows(sp, t0)) goto fail;
+    t0 = sp + t0;   /* 8001C6D8 */
+    B28C_LW(t0, t0 + 68u);   /* 8001C6DC */
+    if (add_overflows(sp, t1)) goto fail;
+    t1 = sp + t1;   /* 8001C6E0 */
+    B28C_LW(t1, t1 + 68u);   /* 8001C6E4 */
+    /* nop */   /* 8001C6E8 */
+    at = (int32_t)t1 < (int32_t)t0 ? 1u : 0u;   /* 8001C6EC */
+    /* 8001C6F0 */ if (at == 0u) {
+        /* nop */
+        goto L_8001C704;
+    }
+    /* nop */   /* 8001C6F4 */
+    s1 = (uint32_t)((int32_t)t0 >> 14);   /* 8001C6F8 */
+    /* 8001C6FC */
+    t5 = 0x1u;
+    goto L_8001C71C;
+L_8001C704:
+    at = (int32_t)t0 < (int32_t)t1 ? 1u : 0u;   /* 8001C704 */
+    /* 8001C708 */ if (at == 0u) {
+        s1 = (uint32_t)((int32_t)t1 >> 14);
+        goto L_8001C718;
+    }
+    s1 = (uint32_t)((int32_t)t1 >> 14);   /* 8001C70C */
+    /* 8001C710 */
+    t5 = 0x2u;
+    goto L_8001C71C;
+L_8001C718:
+    t5 = 0x3u;   /* 8001C718 */
+L_8001C71C:
+    /* 8001C71C */ if ((int32_t)s1 >= 0) {
+        B28C_LW(t2, a0 + 12u);
+        goto L_8001C728;
+    }
+    B28C_LW(t2, a0 + 12u);   /* 8001C720 */
+    s1 = 0u;   /* 8001C724 */
+L_8001C728:
+    /* nop */   /* 8001C728 */
+    at = (int32_t)s0 < (int32_t)t2 ? 1u : 0u;   /* 8001C72C */
+    /* 8001C730 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C778;
+    }
+    /* nop */   /* 8001C734 */
+    at = (int32_t)s1 < (int32_t)t2 ? 1u : 0u;   /* 8001C738 */
+    /* 8001C73C */ if (at != 0u) {
+        /* nop */
+        goto L_8001C750;
+    }
+    /* nop */   /* 8001C740 */
+    if (sub_overflows(s0, s1)) goto fail;
+    t1 = s0 - s1;   /* 8001C744 */
+    /* 8001C748 */
+    s0 = s1 | s1;
+    goto L_8001C75C;
+L_8001C750:
+    if (add_overflows(t2, (uint32_t)-1)) goto fail;
+    t2 = t2 - 1u;   /* 8001C750 */
+    if (sub_overflows(s0, t2)) goto fail;
+    t1 = s0 - t2;   /* 8001C754 */
+    s0 = t2 | t2;   /* 8001C758 */
+L_8001C75C:
+    lo = (uint32_t)((int64_t)(int32_t)t1 * (int64_t)(int32_t)s4);   /* 8001C75C */
+    t2 = lo;   /* 8001C760 */
+    if (add_overflows(s2, t2)) goto fail;
+    s2 = s2 + t2;   /* 8001C764 */
+    /* nop */   /* 8001C768 */
+    lo = (uint32_t)((int64_t)(int32_t)t1 * (int64_t)(int32_t)s5);   /* 8001C76C */
+    t2 = lo;   /* 8001C770 */
+    if (add_overflows(s3, t2)) goto fail;
+    s3 = s3 + t2;   /* 8001C774 */
+L_8001C778:
+    t0 = t5;   /* 8001C778 */
+    at = (int32_t)s1 < (int32_t)s0 ? 1u : 0u;   /* 8001C77C */
+    /* 8001C780 */ if (at == 0u) {
+        t1 = t0 & 0x1u;
+        goto L_8001C900;
+    }
+    t1 = t0 & 0x1u;   /* 8001C784 */
+    /* 8001C788 */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001C7A0;
+    }
+    /* nop */   /* 8001C78C */
+    if (sub_overflows(s2, t9)) goto fail;
+    t2 = s2 - t9;   /* 8001C790 */
+    t2 = (uint32_t)((int32_t)t2 >> 14);   /* 8001C794 */
+    /* 8001C798 */
+    t0 = t0 & 0xFFFEu;
+    goto L_8001C7BC;
+L_8001C7A0:
+    /* 8001C7A0 */ if ((int32_t)s4 >= 0) {
+        /* nop */
+        goto L_8001C7B0;
+    }
+    /* nop */   /* 8001C7A4 */
+    /* 8001C7A8 */
+    if (add_overflows(s2, s4)) goto fail;
+    t2 = s2 + s4;
+    goto L_8001C7B4;
+L_8001C7B0:
+    if (sub_overflows(s2, s4)) goto fail;
+    t2 = s2 - s4;   /* 8001C7B0 */
+L_8001C7B4:
+    if (sub_overflows(t2, t9)) goto fail;
+    t2 = t2 - t9;   /* 8001C7B4 */
+    t2 = (uint32_t)((int32_t)t2 >> 14);   /* 8001C7B8 */
+L_8001C7BC:
+    /* 8001C7BC */ if ((int32_t)t2 >= 0) {
+        /* nop */
+        goto L_8001C7C8;
+    }
+    /* nop */   /* 8001C7C0 */
+    t2 = 0u;   /* 8001C7C4 */
+L_8001C7C8:
+    t1 = t0 & 0x2u;   /* 8001C7C8 */
+    /* 8001C7CC */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001C7E4;
+    }
+    /* nop */   /* 8001C7D0 */
+    if (add_overflows(s3, t9)) goto fail;
+    t3 = s3 + t9;   /* 8001C7D4 */
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001C7D8 */
+    /* 8001C7DC */
+    t0 = t0 & 0xFFFDu;
+    goto L_8001C800;
+L_8001C7E4:
+    /* 8001C7E4 */ if ((int32_t)s5 <= 0) {
+        /* nop */
+        goto L_8001C7F4;
+    }
+    /* nop */   /* 8001C7E8 */
+    /* 8001C7EC */
+    if (add_overflows(s3, s5)) goto fail;
+    t3 = s3 + s5;
+    goto L_8001C7F8;
+L_8001C7F4:
+    if (sub_overflows(s3, s5)) goto fail;
+    t3 = s3 - s5;   /* 8001C7F4 */
+L_8001C7F8:
+    if (add_overflows(t3, t9)) goto fail;
+    t3 = t3 + t9;   /* 8001C7F8 */
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001C7FC */
+L_8001C800:
+    at = (int32_t)t3 < (int32_t)t8 ? 1u : 0u;   /* 8001C800 */
+    /* 8001C804 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C810;
+    }
+    /* nop */   /* 8001C808 */
+    if (add_overflows(t8, (uint32_t)-1)) goto fail;
+    t3 = t8 - 1u;   /* 8001C80C */
+L_8001C810:
+    /* 8001C810 */
+    /* nop */
+    goto L_8001C860;
+L_8001C818:
+    B28C_STEP();
+    /* 8001C818 */ if ((int32_t)s4 >= 0) {
+        if (sub_overflows(s4, t9)) goto fail;
+        t2 = s4 - t9;
+        goto L_8001C828;
+    }
+    if (sub_overflows(s4, t9)) goto fail;
+    t2 = s4 - t9;   /* 8001C81C */
+    /* 8001C820 */
+    if (add_overflows(s2, t2)) goto fail;
+    t2 = s2 + t2;
+    goto L_8001C82C;
+L_8001C828:
+    if (sub_overflows(s2, t2)) goto fail;
+    t2 = s2 - t2;   /* 8001C828 */
+L_8001C82C:
+    /* 8001C82C */ if ((int32_t)t2 >= 0) {
+        t2 = (uint32_t)((int32_t)t2 >> 14);
+        goto L_8001C838;
+    }
+    t2 = (uint32_t)((int32_t)t2 >> 14);   /* 8001C830 */
+    t2 = 0u;   /* 8001C834 */
+L_8001C838:
+    /* 8001C838 */ if ((int32_t)s5 <= 0) {
+        if (add_overflows(s5, t9)) goto fail;
+        t3 = s5 + t9;
+        goto L_8001C848;
+    }
+    if (add_overflows(s5, t9)) goto fail;
+    t3 = s5 + t9;   /* 8001C83C */
+    /* 8001C840 */
+    if (add_overflows(s3, t3)) goto fail;
+    t3 = s3 + t3;
+    goto L_8001C84C;
+L_8001C848:
+    if (sub_overflows(s3, t3)) goto fail;
+    t3 = s3 - t3;   /* 8001C848 */
+L_8001C84C:
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001C84C */
+    at = (int32_t)t3 < (int32_t)t8 ? 1u : 0u;   /* 8001C850 */
+    /* 8001C854 */ if (at != 0u) {
+        /* nop */
+        goto L_8001C860;
+    }
+    /* nop */   /* 8001C858 */
+    if (add_overflows(t8, (uint32_t)-1)) goto fail;
+    t3 = t8 - 1u;   /* 8001C85C */
+L_8001C860:
+    lo = (uint32_t)((int64_t)(int32_t)t8 * (int64_t)(int32_t)s0);   /* 8001C860 */
+    if (sub_overflows(t3, t2)) goto fail;
+    t3 = t3 - t2;   /* 8001C864 */
+    if (add_overflows(t3, 1u)) goto fail;
+    t3 = t3 + 1u;   /* 8001C868 */
+    if (add_overflows(t3, s6)) goto fail;
+    t1 = t3 + s6;   /* 8001C86C */
+    if (add_overflows(t1, (uint32_t)-1024)) goto fail;
+    t1 = t1 - 1024u;   /* 8001C870 */
+    /* 8001C874 */ if ((int32_t)t1 < 0) {
+        /* nop */
+        goto L_8001C880;
+    }
+    /* nop */   /* 8001C878 */
+    if (add_overflows(t1, (uint32_t)-1025)) goto fail;
+    t3 = t1 - 1025u;   /* 8001C87C */
+L_8001C880:
+    if (add_overflows(s7, t2)) goto fail;
+    t2 = s7 + t2;   /* 8001C880 */
+    t1 = lo;   /* 8001C884 */
+    if (add_overflows(t1, t2)) goto fail;
+    t2 = t1 + t2;   /* 8001C888 */
+    t2 = t2 << 2;   /* 8001C88C */
+    if (add_overflows(t2, t7)) goto fail;
+    t1 = t2 + t7;   /* 8001C890 */
+    /* 8001C894 */ if ((int32_t)t3 <= 0) {
+        /* nop */
+        goto L_8001C8E0;
+    }
+    /* nop */   /* 8001C898 */
+L_8001C89C:
+    B28C_STEP();
+    B28C_LW(t2, t1 + 0u);   /* 8001C89C */
+    if (add_overflows(t1, 4u)) goto fail;
+    t1 = t1 + 4u;   /* 8001C8A0 */
+    /* 8001C8A4 */ if ((int32_t)t2 < 0) {
+        /* nop */
+        goto L_8001C8CC;
+    }
+    /* nop */   /* 8001C8A8 */
+    if (add_overflows(t1, t2)) goto fail;
+    t1 = t1 + t2;   /* 8001C8AC */
+    t2 = (uint32_t)((int32_t)t2 >> 2);   /* 8001C8B0 */
+    if (sub_overflows(t3, t2)) goto fail;
+    t3 = t3 - t2;   /* 8001C8B4 */
+    if (add_overflows(t3, (uint32_t)-1)) goto fail;
+    t3 = t3 - 1u;   /* 8001C8B8 */
+    /* 8001C8BC */ if ((int32_t)t3 > 0) {
+        /* nop */
+        goto L_8001C89C;
+    }
+    /* nop */   /* 8001C8C0 */
+    /* 8001C8C4 */
+    if (add_overflows(s2, s4)) goto fail;
+    s2 = s2 + s4;
+    goto L_8001C8E4;
+L_8001C8CC:
+    B28C_SW(a2 + 0u, t2);   /* 8001C8CC */
+    if (add_overflows(a2, 4u)) goto fail;
+    a2 = a2 + 4u;   /* 8001C8D0 */
+    if (add_overflows(t3, (uint32_t)-1)) goto fail;
+    t3 = t3 - 1u;   /* 8001C8D4 */
+    /* 8001C8D8 */ if ((int32_t)t3 > 0) {
+        if (add_overflows(s6, 1u)) goto fail;
+        s6 = s6 + 1u;
+        goto L_8001C89C;
+    }
+    if (add_overflows(s6, 1u)) goto fail;
+    s6 = s6 + 1u;   /* 8001C8DC */
+L_8001C8E0:
+    if (add_overflows(s2, s4)) goto fail;
+    s2 = s2 + s4;   /* 8001C8E0 */
+L_8001C8E4:
+    if (add_overflows(s3, s5)) goto fail;
+    s3 = s3 + s5;   /* 8001C8E4 */
+    if (add_overflows(s0, (uint32_t)-1)) goto fail;
+    s0 = s0 - 1u;   /* 8001C8E8 */
+    at = (int32_t)s0 < (int32_t)s1 ? 1u : 0u;   /* 8001C8EC */
+    /* 8001C8F0 */ if (at == 0u) {
+        /* nop */
+        goto L_8001C818;
+    }
+    /* nop */   /* 8001C8F4 */
+    /* 8001C8F8 */ if (s0 == 0u) {
+        /* nop */
+        goto L_8001C818;
+    }
+    /* nop */   /* 8001C8FC */
+L_8001C900:
+    t0 = t5 & 0x1u;   /* 8001C900 */
+    /* 8001C904 */ if (t0 == 0u) {
+        /* nop */
+        goto L_8001C97C;
+    }
+    /* nop */   /* 8001C908 */
+    B28C_LW(t0, sp + 56u);   /* 8001C90C */
+    /* nop */   /* 8001C910 */
+    if (add_overflows(t0, (uint32_t)-8)) goto fail;
+    t0 = t0 - 8u;   /* 8001C914 */
+    at = (int32_t)v0 < (int32_t)t0 ? 1u : 0u;   /* 8001C918 */
+    /* 8001C91C */ if (at == 0u) {
+        if (add_overflows(a3, (uint32_t)-16)) goto fail;
+        t2 = a3 - 16u;
+        goto L_8001C978;
+    }
+    if (add_overflows(a3, (uint32_t)-16)) goto fail;
+    t2 = a3 - 16u;   /* 8001C920 */
+    if (sub_overflows(v0, t2)) goto fail;
+    t1 = v0 - t2;   /* 8001C924 */
+    /* 8001C928 */ if ((int32_t)t1 > 0) {
+        if (add_overflows(sp, v0)) goto fail;
+        t0 = sp + v0;
+        goto L_8001C978;
+    }
+    if (add_overflows(sp, v0)) goto fail;
+    t0 = sp + v0;   /* 8001C92C */
+    B28C_LW(t1, t0 + 168u);   /* 8001C930 */
+    B28C_LW(t0, t0 + 160u);   /* 8001C934 */
+    /* nop */   /* 8001C938 */
+    if (add_overflows(sp, t0)) goto fail;
+    t2 = sp + t0;   /* 8001C93C */
+    B28C_LW(t0, t2 + 68u);   /* 8001C940 */
+    if (add_overflows(sp, t1)) goto fail;
+    t3 = sp + t1;   /* 8001C944 */
+    t0 = (uint32_t)((int32_t)t0 >> 14);   /* 8001C948 */
+    B28C_LW(t1, t3 + 68u);   /* 8001C94C */
+    B28C_LW(s4, t2 + 64u);   /* 8001C950 */
+    t1 = (uint32_t)((int32_t)t1 >> 14);   /* 8001C954 */
+    if (sub_overflows(t0, t1)) goto fail;
+    t0 = t0 - t1;   /* 8001C958 */
+    B28C_LW(t1, t3 + 64u);   /* 8001C95C */
+    /* nop */   /* 8001C960 */
+    if (sub_overflows(t1, s4)) goto fail;
+    s4 = t1 - s4;   /* 8001C964 */
+    lo = b28c_div(s4, t0);   /* 8001C968 */
+    /* 8001C96C */ if (t0 == 0u) {
+        /* nop */
+        goto L_8001C978;
+    }
+    /* nop */   /* 8001C970 */
+    s4 = lo;   /* 8001C974 */
+L_8001C978:
+    if (add_overflows(v0, 8u)) goto fail;
+    v0 = v0 + 8u;   /* 8001C978 */
+L_8001C97C:
+    t0 = t5 & 0x2u;   /* 8001C97C */
+    /* 8001C980 */ if (t0 == 0u) {
+        /* nop */
+        goto L_8001CA00;
+    }
+    /* nop */   /* 8001C984 */
+    B28C_LW(t0, sp + 60u);   /* 8001C988 */
+    /* nop */   /* 8001C98C */
+    if (add_overflows(t0, (uint32_t)-8)) goto fail;
+    t0 = t0 - 8u;   /* 8001C990 */
+    at = (int32_t)v1 < (int32_t)t0 ? 1u : 0u;   /* 8001C994 */
+    /* 8001C998 */ if (at == 0u) {
+        /* nop */
+        goto L_8001C9FC;
+    }
+    /* nop */   /* 8001C99C */
+    if (add_overflows(a3, (uint32_t)-16)) goto fail;
+    t2 = a3 - 16u;   /* 8001C9A0 */
+    if (sub_overflows(v1, t2)) goto fail;
+    t1 = v1 - t2;   /* 8001C9A4 */
+    /* 8001C9A8 */ if ((int32_t)t1 > 0) {
+        /* nop */
+        goto L_8001C9FC;
+    }
+    /* nop */   /* 8001C9AC */
+    if (add_overflows(sp, v1)) goto fail;
+    t0 = sp + v1;   /* 8001C9B0 */
+    B28C_LW(t1, t0 + 172u);   /* 8001C9B4 */
+    B28C_LW(t0, t0 + 164u);   /* 8001C9B8 */
+    /* nop */   /* 8001C9BC */
+    if (add_overflows(sp, t0)) goto fail;
+    t2 = sp + t0;   /* 8001C9C0 */
+    B28C_LW(t0, t2 + 68u);   /* 8001C9C4 */
+    if (add_overflows(sp, t1)) goto fail;
+    t3 = sp + t1;   /* 8001C9C8 */
+    t0 = (uint32_t)((int32_t)t0 >> 14);   /* 8001C9CC */
+    B28C_LW(t1, t3 + 68u);   /* 8001C9D0 */
+    B28C_LW(s5, t2 + 64u);   /* 8001C9D4 */
+    t1 = (uint32_t)((int32_t)t1 >> 14);   /* 8001C9D8 */
+    if (sub_overflows(t0, t1)) goto fail;
+    t0 = t0 - t1;   /* 8001C9DC */
+    B28C_LW(t1, t3 + 64u);   /* 8001C9E0 */
+    /* nop */   /* 8001C9E4 */
+    if (sub_overflows(t1, s5)) goto fail;
+    s5 = t1 - s5;   /* 8001C9E8 */
+    lo = b28c_div(s5, t0);   /* 8001C9EC */
+    /* 8001C9F0 */ if (t0 == 0u) {
+        /* nop */
+        goto L_8001C9FC;
+    }
+    /* nop */   /* 8001C9F4 */
+    s5 = lo;   /* 8001C9F8 */
+L_8001C9FC:
+    if (add_overflows(v1, 8u)) goto fail;
+    v1 = v1 + 8u;   /* 8001C9FC */
+L_8001CA00:
+    B28C_LW(t1, sp + 56u);   /* 8001CA00 */
+    B28C_LW(t2, sp + 60u);   /* 8001CA04 */
+    at = (int32_t)v0 < (int32_t)t1 ? 1u : 0u;   /* 8001CA08 */
+    /* 8001CA0C */ if (at == 0u) {
+        /* nop */
+        goto L_8001CA28;
+    }
+    /* nop */   /* 8001CA10 */
+    at = (int32_t)v1 < (int32_t)t2 ? 1u : 0u;   /* 8001CA14 */
+    /* 8001CA18 */ if (at == 0u) {
+        /* nop */
+        goto L_8001CA28;
+    }
+    /* nop */   /* 8001CA1C */
+    /* 8001CA20 */
+    /* nop */
+    goto L_8001C6BC;
+L_8001CA28:
+    s4 = (uint32_t)((int32_t)s4 >> 1);   /* 8001CA28 */
+    s5 = (uint32_t)((int32_t)s5 >> 1);   /* 8001CA2C */
+    if (sub_overflows(s2, s4)) goto fail;
+    s2 = s2 - s4;   /* 8001CA30 */
+    if (sub_overflows(s3, s5)) goto fail;
+    s3 = s3 - s5;   /* 8001CA34 */
+    B28C_LW(t0, sp + 256u);   /* 8001CA38 */
+    B28C_LW(t2, a0 + 12u);   /* 8001CA3C */
+    at = (int32_t)s0 < (int32_t)t0 ? 1u : 0u;   /* 8001CA40 */
+    /* 8001CA44 */ if (at != 0u) {
+        /* nop */
+        goto L_8001CB6C;
+    }
+    /* nop */   /* 8001CA48 */
+    /* 8001CA4C */ if ((int32_t)s0 < 0) {
+        /* nop */
+        goto L_8001CB6C;
+    }
+    /* nop */   /* 8001CA50 */
+    at = (int32_t)s0 < (int32_t)t2 ? 1u : 0u;   /* 8001CA54 */
+    /* 8001CA58 */ if (at == 0u) {
+        t1 = t0 & 0x1u;
+        goto L_8001CB6C;
+    }
+    t1 = t0 & 0x1u;   /* 8001CA5C */
+    /* 8001CA60 */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001CA78;
+    }
+    /* nop */   /* 8001CA64 */
+    if (sub_overflows(s2, t9)) goto fail;
+    t2 = s2 - t9;   /* 8001CA68 */
+    t2 = (uint32_t)((int32_t)t2 >> 14);   /* 8001CA6C */
+    /* 8001CA70 */
+    t0 = t0 & 0xFFFEu;
+    goto L_8001CA94;
+L_8001CA78:
+    /* 8001CA78 */ if ((int32_t)s4 >= 0) {
+        /* nop */
+        goto L_8001CA88;
+    }
+    /* nop */   /* 8001CA7C */
+    /* 8001CA80 */
+    if (add_overflows(s2, s4)) goto fail;
+    t2 = s2 + s4;
+    goto L_8001CA8C;
+L_8001CA88:
+    if (sub_overflows(s2, s4)) goto fail;
+    t2 = s2 - s4;   /* 8001CA88 */
+L_8001CA8C:
+    if (sub_overflows(t2, t9)) goto fail;
+    t2 = t2 - t9;   /* 8001CA8C */
+    t2 = (uint32_t)((int32_t)t2 >> 14);   /* 8001CA90 */
+L_8001CA94:
+    /* 8001CA94 */ if ((int32_t)t2 >= 0) {
+        /* nop */
+        goto L_8001CAA0;
+    }
+    /* nop */   /* 8001CA98 */
+    t2 = 0u;   /* 8001CA9C */
+L_8001CAA0:
+    t1 = t0 & 0x2u;   /* 8001CAA0 */
+    /* 8001CAA4 */ if (t1 == 0u) {
+        /* nop */
+        goto L_8001CABC;
+    }
+    /* nop */   /* 8001CAA8 */
+    if (add_overflows(s3, t9)) goto fail;
+    t3 = s3 + t9;   /* 8001CAAC */
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001CAB0 */
+    /* 8001CAB4 */
+    t0 = t0 & 0xFFFDu;
+    goto L_8001CAD8;
+L_8001CABC:
+    /* 8001CABC */ if ((int32_t)s5 <= 0) {
+        /* nop */
+        goto L_8001CACC;
+    }
+    /* nop */   /* 8001CAC0 */
+    /* 8001CAC4 */
+    if (add_overflows(s3, s5)) goto fail;
+    t3 = s3 + s5;
+    goto L_8001CAD0;
+L_8001CACC:
+    if (sub_overflows(s3, s5)) goto fail;
+    t3 = s3 - s5;   /* 8001CACC */
+L_8001CAD0:
+    if (add_overflows(t3, t9)) goto fail;
+    t3 = t3 + t9;   /* 8001CAD0 */
+    t3 = (uint32_t)((int32_t)t3 >> 14);   /* 8001CAD4 */
+L_8001CAD8:
+    at = (int32_t)t3 < (int32_t)t8 ? 1u : 0u;   /* 8001CAD8 */
+    /* 8001CADC */ if (at != 0u) {
+        /* nop */
+        goto L_8001CAE8;
+    }
+    /* nop */   /* 8001CAE0 */
+    if (add_overflows(t8, (uint32_t)-1)) goto fail;
+    t3 = t8 - 1u;   /* 8001CAE4 */
+L_8001CAE8:
+    lo = (uint32_t)((int64_t)(int32_t)t8 * (int64_t)(int32_t)s0);   /* 8001CAE8 */
+    if (sub_overflows(t3, t2)) goto fail;
+    t3 = t3 - t2;   /* 8001CAEC */
+    if (add_overflows(t3, 1u)) goto fail;
+    t3 = t3 + 1u;   /* 8001CAF0 */
+    if (add_overflows(t3, s6)) goto fail;
+    t1 = t3 + s6;   /* 8001CAF4 */
+    if (add_overflows(t1, (uint32_t)-1024)) goto fail;
+    t1 = t1 - 1024u;   /* 8001CAF8 */
+    /* 8001CAFC */ if ((int32_t)t1 < 0) {
+        /* nop */
+        goto L_8001CB08;
+    }
+    /* nop */   /* 8001CB00 */
+    if (add_overflows(t1, (uint32_t)-1025)) goto fail;
+    t3 = t1 - 1025u;   /* 8001CB04 */
+L_8001CB08:
+    t1 = lo;   /* 8001CB08 */
+    if (add_overflows(t1, t2)) goto fail;
+    t2 = t1 + t2;   /* 8001CB0C */
+    if (add_overflows(s7, t2)) goto fail;
+    t2 = s7 + t2;   /* 8001CB10 */
+    B28C_LW(t1, a0 + 24u);   /* 8001CB14 */
+    t2 = t2 << 2;   /* 8001CB18 */
+    if (add_overflows(t2, t1)) goto fail;
+    t1 = t2 + t1;   /* 8001CB1C */
+    /* 8001CB20 */ if ((int32_t)t3 <= 0) {
+        /* nop */
+        goto L_8001CB6C;
+    }
+    /* nop */   /* 8001CB24 */
+L_8001CB28:
+    B28C_STEP();
+    B28C_LW(t2, t1 + 0u);   /* 8001CB28 */
+    if (add_overflows(t1, 4u)) goto fail;
+    t1 = t1 + 4u;   /* 8001CB2C */
+    /* 8001CB30 */ if ((int32_t)t2 < 0) {
+        /* nop */
+        goto L_8001CB58;
+    }
+    /* nop */   /* 8001CB34 */
+    if (add_overflows(t1, t2)) goto fail;
+    t1 = t1 + t2;   /* 8001CB38 */
+    t2 = (uint32_t)((int32_t)t2 >> 2);   /* 8001CB3C */
+    if (sub_overflows(t3, t2)) goto fail;
+    t3 = t3 - t2;   /* 8001CB40 */
+    if (add_overflows(t3, (uint32_t)-1)) goto fail;
+    t3 = t3 - 1u;   /* 8001CB44 */
+    /* 8001CB48 */ if ((int32_t)t3 > 0) {
+        /* nop */
+        goto L_8001CB28;
+    }
+    /* nop */   /* 8001CB4C */
+    /* 8001CB50 */
+    if (add_overflows(s2, s4)) goto fail;
+    s2 = s2 + s4;
+    goto L_8001CB6C;
+L_8001CB58:
+    B28C_SW(a2 + 0u, t2);   /* 8001CB58 */
+    if (add_overflows(a2, 4u)) goto fail;
+    a2 = a2 + 4u;   /* 8001CB5C */
+    if (add_overflows(t3, (uint32_t)-1)) goto fail;
+    t3 = t3 - 1u;   /* 8001CB60 */
+    /* 8001CB64 */ if ((int32_t)t3 > 0) {
+        if (add_overflows(s6, 1u)) goto fail;
+        s6 = s6 + 1u;
+        goto L_8001CB28;
+    }
+    if (add_overflows(s6, 1u)) goto fail;
+    s6 = s6 + 1u;   /* 8001CB68 */
+L_8001CB6C:
+    at = 0x80070000u;   /* 8001CB6C */
+    B28C_SW(at + 20592u, s6);   /* 8001CB70 */
+    goto done;
+
+done:
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+#undef B28C_LW
+#undef B28C_SW
+#undef B28C_STEP

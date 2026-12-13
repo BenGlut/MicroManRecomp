@@ -192,6 +192,16 @@
  *   v0 only (the backdrop movers: nothing); they decline an unaligned sp (functions with a frame), an unaligned record / object, a frame touching a cell they read, a FeatureOn / MessagePost / Atan2 decline):
  *   EXE 0x8003B72C BackdropSpriteDrift, 0x8003AE70 BackdropSpriteWrap, 0x8003B1CC BackdropKindDamp, 0x8003B490 BackdropKindBounce, 0x80042FBC PlayerCircuitOpen, 0x80047A18 OverlaySwitchAllowed,
  *   0x80044824 Record16Clear; GAME.BIN 0x800BAE48 RaceObjType1Slot0.
+ * Batch 28 28a (EXE: PlayerLevelSingle, called by jal from PlayerLevelsSet which returns at once (v0 / v1 written, nothing else); ProfileFeatureEarned, eight jal sites that read v0 & 0xFF only; CheatCodeDetector,
+ *   one jal site (a0 = 0) that reads nothing; they decline an unaligned sp, an odd cheat code halfword, a frame touching a cell they read or write, and the pad tables for the detector):
+ *   EXE 0x80041E58 PlayerLevelSingle, 0x800434F0 ProfileFeatureEarned, 0x8002C634 CheatCodeDetector. (PlayerCharacterOpen 0x80042C24 is left to the package mmr.unlocks, which replaces it.)
+ * Batch 28 28b (EXE: ModelInstanceCopy, one jal site in GhostLapDone that reads nothing of it; VibrationInit, two jal sites that read nothing; PadPortLabelByPort, thirteen jal sites that read v0 only;
+ *   CodeJumpsRelocate, two jal sites in ObjectModulesHook that read nothing (v0 = 0); GAME.BIN: HudNop, one jal site in RaceViewDraw; they decline an unaligned sp / instance / node / word, a frame
+ *   touching a cell they read or write, the original's `break`, a jump table target the original does not have and an overflowing add / addi):
+ *   EXE 0x800260E8 ModelInstanceCopy, 0x800447AC VibrationInit, 0x8002F860 PadPortLabelByPort, 0x8002114C CodeJumpsRelocate; GAME.BIN 0x8009B034 HudNop.
+ * Batch 28 28c (EXE: CellPolysCollect, one jal site in CircuitBlockDraw (0x80020EF4) that reads nothing of it: v0 / v1 and the saved registers come back as they were; the original's 268 byte frame is real memory;
+ *   it declines an unaligned sp, an unaligned or non-RAM load / store, one touching the dead register saves, an overflowing add / addi / sub, more than 400000 turns; no GTE, so PGXP and the widescreen cull
+ *   do not decline it): EXE 0x8001C330 CellPolysCollect.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4300,6 +4310,139 @@ static int b27c_race_obj_type1_slot0(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+/* batch 28 28a: three EXE functions. PlayerLevelSingle (jal from PlayerLevelsSet 0x80042118, which returns at once) leaves v0 = the level and v1; ProfileFeatureEarned (eight jal sites, each followed by
+ * andi v0,v0,0xFF) leaves v0 = 0 / 1; CheatCodeDetector (jal at 0x80047560, a0 = 0) leaves no result. Declines (the original runs): an unaligned sp, an odd cheat code halfword, a frame touching a cell the
+ * function reads or writes (the pad tables for the detector). */
+enum { B28A_PLAYER_LEVEL_SINGLE, B28A_PROFILE_FEATURE_EARNED, B28A_CHEAT_CODE_DETECTOR, B28A_COUNT };
+static uint64_t g_calls_b28a[B28A_COUNT];
+static const char* const k_b28a_names[B28A_COUNT] = {"player_level_single", "profile_feature_earned", "cheat_code_detector"};
+
+static int b28a_player_level_single(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u, v1 = 0u;
+    (void)address;
+    if (!mmr_player_level_single(&k_guest, cpu->gpr[29], &v0, &v1))
+        return 0;
+    cpu->gpr[2] = v0;
+    cpu->gpr[3] = v1;
+    ++g_calls_b28a[B28A_PLAYER_LEVEL_SINGLE];
+    return 1;
+}
+
+static int b28a_profile_feature_earned(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_profile_feature_earned(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b28a[B28A_PROFILE_FEATURE_EARNED];
+    return 1;
+}
+
+static int b28a_cheat_code_detector(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_cheat_code_detector(&k_guest, cpu->gpr[4], cpu->gpr[29]))
+        return 0;
+    ++g_calls_b28a[B28A_CHEAT_CODE_DETECTOR];
+    return 1;
+}
+
+/* batch 28 28b: four EXE functions and one GAME.BIN function. ModelInstanceCopy (jal from GhostLapDone, which reloads every register it uses) leaves no result; VibrationInit (two jal sites) none;
+ * PadPortLabelByPort (thirteen jal sites) leaves v0 = the label buffer 0x800765D0; CodeJumpsRelocate (two jal sites of ObjectModulesHook) leaves v0 = 0; HudNop (jal from RaceViewDraw) changes
+ * nothing. Declines (the original runs): an unaligned sp / instance / node / word, a frame touching a cell the function reads or writes, the original's `break`, an unknown jump table target, an
+ * overflowing add / addi. */
+enum { B28B_MODEL_INSTANCE_COPY, B28B_VIBRATION_INIT, B28B_PAD_PORT_LABEL_BY_PORT, B28B_CODE_JUMPS_RELOCATE, B28B_HUD_NOP, B28B_COUNT };
+static uint64_t g_calls_b28b[B28B_COUNT];
+static const char* const k_b28b_names[B28B_COUNT] = {"model_instance_copy", "vibration_init", "pad_port_label_by_port", "code_jumps_relocate", "hud_nop"};
+
+static int b28b_model_instance_copy(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_model_instance_copy(&k_guest, cpu->gpr[4], cpu->gpr[5]))
+        return 0;
+    ++g_calls_b28b[B28B_MODEL_INSTANCE_COPY];
+    return 1;
+}
+
+static int b28b_vibration_init(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_vibration_init(&k_guest, cpu->gpr[29]))
+        return 0;
+    ++g_calls_b28b[B28B_VIBRATION_INIT];
+    return 1;
+}
+
+static int b28b_pad_port_label_by_port(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_pad_port_label_by_port(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b28b[B28B_PAD_PORT_LABEL_BY_PORT];
+    return 1;
+}
+
+static int b28b_code_jumps_relocate(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_code_jumps_relocate(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b28b[B28B_CODE_JUMPS_RELOCATE];
+    return 1;
+}
+
+static int b28b_hud_nop(struct CPUState* cpu, uint32_t address)
+{
+    (void)cpu;
+    (void)address;
+    if (!mmr_hud_nop(&k_guest))
+        return 0;
+    ++g_calls_b28b[B28B_HUD_NOP];
+    return 1;
+}
+
+/* batch 28 28c: EXE CellPolysCollect, the one jal site in CircuitBlockDraw (a0 = the block, a1 = the row offset, a2 = the visible list output pointer, a3 = the point count; t9 is the caller's, which the original may
+ * leave unset). It sets no register: v0 / v1 and the saved ones come back as they were and nothing else is read after the call. Declines (the original runs): see mmr_cell_polys_collect. */
+enum { B28C_CELL_POLYS_COLLECT, B28C_COUNT };
+static uint64_t g_calls_b28c[B28C_COUNT];
+static const char* const k_b28c_names[B28C_COUNT] = {"cell_polys_collect"};
+
+static int b28c_cell_polys_collect(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_cell_polys_collect(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], cpu->gpr[25]))
+        return 0;
+    ++g_calls_b28c[B28C_CELL_POLYS_COLLECT];
+    return 1;
+}
+
+static void register_batch28c(void)
+{
+    int i;
+    for (i = 0; i < B28C_COUNT; ++i)
+        g_calls_b28c[i] = 0;
+}
+
+static void register_batch28b(void)
+{
+    int i;
+    for (i = 0; i < B28B_COUNT; ++i)
+        g_calls_b28b[i] = 0;
+}
+
+static void register_batch28a(void)
+{
+    int i;
+    for (i = 0; i < B28A_COUNT; ++i)
+        g_calls_b28a[i] = 0;
+}
+
 static void register_batch27c(void)
 {
     int i;
@@ -4422,6 +4565,9 @@ static void decomp_activate(void)
     register_batch27a();
     register_batch27b();
     register_batch27c();
+    register_batch28a();
+    register_batch28b();
+    register_batch28c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -4747,6 +4893,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B27C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b27c_names[i],
                                      (unsigned long long)g_calls_b27c[i]);
+    }
+    {                                                 /* batch 28 28a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B28A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b28a_names[i],
+                                     (unsigned long long)g_calls_b28a[i]);
+    }
+    {                                                 /* batch 28 28b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B28B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b28b_names[i],
+                                     (unsigned long long)g_calls_b28b[i]);
+    }
+    {                                                 /* batch 28 28c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B28C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b28c_names[i],
+                                     (unsigned long long)g_calls_b28c[i]);
     }
     return 0;
 }
@@ -5289,6 +5456,15 @@ static int ov_b27c_player_circuit_open(struct CPUState* cpu) { return b27c_playe
 static int ov_b27c_overlay_switch_allowed(struct CPUState* cpu) { return b27c_overlay_switch_allowed(cpu, 0u); }
 static int ov_b27c_record16_clear(struct CPUState* cpu) { return b27c_record16_clear(cpu, 0u); }
 static int ov_b27c_race_obj_type1_slot0(struct CPUState* cpu) { return b27c_race_obj_type1_slot0(cpu, 0u); }
+static int ov_b28a_player_level_single(struct CPUState* cpu) { return b28a_player_level_single(cpu, 0u); }
+static int ov_b28a_profile_feature_earned(struct CPUState* cpu) { return b28a_profile_feature_earned(cpu, 0u); }
+static int ov_b28a_cheat_code_detector(struct CPUState* cpu) { return b28a_cheat_code_detector(cpu, 0u); }
+static int ov_b28b_model_instance_copy(struct CPUState* cpu) { return b28b_model_instance_copy(cpu, 0u); }
+static int ov_b28b_vibration_init(struct CPUState* cpu) { return b28b_vibration_init(cpu, 0u); }
+static int ov_b28b_pad_port_label_by_port(struct CPUState* cpu) { return b28b_pad_port_label_by_port(cpu, 0u); }
+static int ov_b28b_code_jumps_relocate(struct CPUState* cpu) { return b28b_code_jumps_relocate(cpu, 0u); }
+static int ov_b28b_hud_nop(struct CPUState* cpu) { return b28b_hud_nop(cpu, 0u); }
+static int ov_b28c_cell_polys_collect(struct CPUState* cpu) { return b28c_cell_polys_collect(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -5460,6 +5636,7 @@ static const uint32_t g_guard_b26b_state0_update[4] = {0x27BDFFE8u, 0x3C048007u,
 static const uint32_t g_guard_b27b_disc_flash_effect6_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0xAFBF0034u};
 static const uint32_t g_guard_b27b_effect64_start[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00A08021u, 0x260400C8u};
 static const uint32_t g_guard_b27c_race_obj_type1_slot0[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C840060u, 0x00000000u};
+static const uint32_t g_guard_b28b_hud_nop[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFC8u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6037,7 +6214,19 @@ static const MmrOverride k_overrides[] = {
     {0x80042FBCu, "b27c_player_circuit_open", ov_b27c_player_circuit_open, NULL, 39},
     {0x80047A18u, "b27c_overlay_switch_allowed", ov_b27c_overlay_switch_allowed, NULL, 31},
     {0x80044824u, "b27c_record16_clear", ov_b27c_record16_clear, NULL, 7},
-    {0x800BAE48u, "b27c_race_obj_type1_slot0", ov_b27c_race_obj_type1_slot0, g_guard_b27c_race_obj_type1_slot0, 28}
+    {0x800BAE48u, "b27c_race_obj_type1_slot0", ov_b27c_race_obj_type1_slot0, g_guard_b27c_race_obj_type1_slot0, 28},
+    /* batch 28 28a: three EXE (no guard). Credits: the instruction count of the original on the shortest path it handles (callees included), measured by DecompBatch28a.test_zz_credits. */
+    {0x80041E58u, "b28a_player_level_single", ov_b28a_player_level_single, NULL, 132},
+    {0x800434F0u, "b28a_profile_feature_earned", ov_b28a_profile_feature_earned, NULL, 31},
+    {0x8002C634u, "b28a_cheat_code_detector", ov_b28a_cheat_code_detector, NULL, 64},
+    /* batch 28 28b: four EXE (no guard) and one GAME.BIN (4-word guard). Credits: the instruction count of the original on the shortest path it handles (callees included), measured by DecompBatch28b.test_zz_credits. */
+    {0x800260E8u, "b28b_model_instance_copy", ov_b28b_model_instance_copy, NULL, 64},
+    {0x800447ACu, "b28b_vibration_init", ov_b28b_vibration_init, NULL, 142},
+    {0x8002F860u, "b28b_pad_port_label_by_port", ov_b28b_pad_port_label_by_port, NULL, 54},
+    {0x8002114Cu, "b28b_code_jumps_relocate", ov_b28b_code_jumps_relocate, NULL, 4},
+    {0x8009B034u, "b28b_hud_nop", ov_b28b_hud_nop, g_guard_b28b_hud_nop, 2},
+    /* batch 28 28c: one EXE (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch28c.test_zz_credits. */
+    {0x8001C330u, "b28c_cell_polys_collect", ov_b28c_cell_polys_collect, NULL, 130}
 
 };
 

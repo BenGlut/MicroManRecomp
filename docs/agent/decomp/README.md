@@ -156,6 +156,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 99 | Twenty-fourth C batch, in three small groups: 16 functions, the menu screen setters and item builders, two pad helpers, the GTE screen offset and the 8-bit rect to VRAM | `workflows/decompilation.md` |
 | 100 | Twenty-fifth C batch, in three small groups: 25 functions, item effect callbacks (five calling C callees), the HUD clock icon, object callbacks, the state 0 draw and eight loading and race-setup helpers | `workflows/decompilation.md` |
 | 101 | Twenty-sixth C batch, in three small groups: 24 functions, node callbacks, sheet tables, object records, particles, emitters, two effect starts, the menu backdrop movers and helpers | `workflows/decompilation.md` |
+| 102 | Twenty-seventh C batch, in three groups: 9 functions, save and menu helpers, model, pad and code helpers, and `CellPolysCollect` (scratchpad stack) | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

@@ -994,4 +994,23 @@ int mmr_overlay_switch_allowed(const MmrGuest* g, uint32_t state, uint32_t sp, u
 int mmr_record16_clear(const MmrGuest* g, uint32_t rec);                                                                                      /* 0x80044824 */
 int mmr_race_obj_type1_slot0(const MmrGuest* g, uint32_t obj, uint32_t sp, uint32_t* v0);                                                     /* GAME.BIN 0x800BAE48 */
 
+/* ---- Batch 28 28a: EXE PlayerLevelSingle, ProfileFeatureEarned and CheatCodeDetector (`sp` = the caller's stack pointer). 0 = declined (nothing written: an unaligned sp, an odd cheat code halfword, a frame
+ * touching a cell the function reads or writes), 1 = done. PlayerCharacterOpen 0x80042C24 is not here (replaced by the package mmr.unlocks). ---- */
+int mmr_player_level_single(const MmrGuest* g, uint32_t sp, uint32_t* v0, uint32_t* v1);                                                      /* 0x80041E58 */
+int mmr_profile_feature_earned(const MmrGuest* g, uint32_t feature, uint32_t profile, uint32_t sp, uint32_t* v0);                             /* 0x800434F0 */
+int mmr_cheat_code_detector(const MmrGuest* g, uint32_t port, uint32_t sp);                                                                   /* 0x8002C634 */
+
+/* ---- Batch 28 28b: EXE ModelInstanceCopy, VibrationInit, PadPortLabelByPort, CodeJumpsRelocate and GAME.BIN HudNop (`sp` = the caller's stack pointer). 0 = declined (nothing written: an unaligned sp /
+ * instance / node / word, a frame touching a cell the function reads or writes, an address error or `break` of the original, an unknown jump table target), 1 = done. ---- */
+int mmr_model_instance_copy(const MmrGuest* g, uint32_t dst, uint32_t src);                                                                   /* 0x800260E8 */
+int mmr_vibration_init(const MmrGuest* g, uint32_t sp);                                                                                       /* 0x800447AC */
+int mmr_pad_port_label_by_port(const MmrGuest* g, uint32_t port, uint32_t short_flag, uint32_t sp, uint32_t* v0);                             /* 0x8002F860 */
+int mmr_code_jumps_relocate(const MmrGuest* g, uint32_t size, uint32_t old_base, uint32_t words, uint32_t delta, uint32_t* v0);               /* 0x8002114C */
+int mmr_hud_nop(const MmrGuest* g);                                                                                                           /* GAME.BIN 0x8009B034 */
+
+/* ---- Batch 28 28c: EXE CellPolysCollect (`sp` = the caller's stack pointer: the original's 268 byte frame is real memory here; `t9` = the caller's t9, which the original may leave unset). Nothing is returned (v0, v1 and
+ * the saved registers come back as they were, no caller reads another one). 0 = declined (every store undone: an unaligned sp, an unaligned or non-RAM / non-scratchpad (0x1F800000 .. 0x1F8003FF) load / store address, a load or store touching the 52 bytes of the
+ * register saves, an add / addi / sub overflow, more than 400000 turns, more stores than the undo log holds), 1 = done. No GTE: neither PGXP nor the widescreen cull declines it. ---- */
+int mmr_cell_polys_collect(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t9);                  /* 0x8001C330 */
+
 #endif

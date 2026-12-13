@@ -891,10 +891,10 @@ pc = 0x800434F0
 name = "ProfileFeatureEarned"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2"
+note = "(feature 8-11, profile): circuits f-8, f-4, ... f+20 (one per group of 4) all won in mode 0, 3 or 2; modes 0, 3, 2 in that order, groups of 8 circuits f-8 + 4k, any character (ProgressAnyCharacter); writes nothing; every caller reads v0 & 0xFF; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp and data under its callees' frames, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800439A0
@@ -4136,10 +4136,10 @@ pc = 0x8009B034
 name = "HudNop"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty function called at the end of RaceViewDraw"
+note = "empty function called at the end of RaceViewDraw; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80051ED0
@@ -4376,10 +4376,10 @@ pc = 0x8002C634
 name = "CheatCodeDetector"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728)"
+note = "per frame from GameLoop, pad 0: with Select held and screen SECRET OPTIONS current, matches the 12 button codes at 0x8006579C and sets earned bit i in state+0x394 (0x8002C65C..0x8002C728); state word 0x800656D0 (0 idle, 1 Select seen, 2 matching), index byte 0x800657CD, candidate mask 0x800657D0, last buttons 0x800657D4, enable byte 0x800657CC; the earned bit goes to state+0x394; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, an odd code address and data under its callees' frames, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B78DC
@@ -4836,10 +4836,10 @@ pc = 0x800447AC
 name = "VibrationInit"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "clears the 8 port records (Record16Clear) and the budget counters 0x80078DC4 / 0x80078DC6 / 0x80078DC7"
+note = "clears the 8 port records (Record16Clear) and the budget counters 0x80078DC4 / 0x80078DC6 / 0x80078DC7; also clears the 8 halfwords at 0x80078DD8; calls the C Record16Clear; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp and its frame over the cells it writes, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80044840
@@ -7486,10 +7486,10 @@ pc = 0x8001C330
 name = "CellPolysCollect"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(block, ..., out*, n): scans the coarse cells under the block footprint and appends their polygon list pointers to the visible list 0x800750D4; the scan algorithm itself is not decoded"
+note = "(block, ..., out*, n): scans the coarse cells under the block footprint and appends their polygon list pointers to the visible list 0x800750D4; the scan algorithm itself is not decoded; [corrected 2026-12-13] arguments (block, row offset, out, point count); n (x, y) points in 16.14 at 0x80075074; walks the footprint outline from the top vertex and, per row and column inside it, the cell list [a0+24]: a negative entry is a polygon list pointer stored at out, a positive one a byte count to skip; 0x80075070 counts the pointers (cap 1024); frame 268 bytes, n > 12 overwrites its own arrays; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or non-RAM accesses, its saved registers, add/sub overflows, more than 400000 turns and an undo log overflow, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80028C48
@@ -11056,10 +11056,10 @@ pc = 0x800260E8
 name = "ModelInstanceCopy"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(dst, src) copies instance fields and per node flags, mesh pointers, shade, light matrix (not matrices, not animator); used so the ghost wears the player's character (GhostLapDone)"
+note = "(dst, src) copies instance fields and per node flags, mesh pointers, shade, light matrix (not matrices, not animator); used so the ghost wears the player's character (GhostLapDone); also copies node fields +80..+137 pair by pair along the part lists ([[inst+4]+8], link +12); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned data, a destination list shorter than the source (the original hangs) and more than 256 pairs, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80026340
@@ -12206,20 +12206,20 @@ pc = 0x8002F860
 name = "PadPortLabelByPort"
 segment = "EXE"
 subsystem = "text"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(port code, short flag) same labels from the table 0x80063BC0 ('---', '1-A'..'2-D') into the buffer 0x800765D0, with the multitap test and the 4..19 jump table; callers CharselAnotherPlayerPrompt, CharselSplitPrompt, FrontendBootCardDraw"
+note = "(port code, short flag) same labels from the table 0x80063BC0 ('---', '1-A'..'2-D') into the buffer 0x800765D0, with the multitap test and the 4..19 jump table; callers CharselAnotherPlayerPrompt, CharselSplitPrompt, FrontendBootCardDraw; codes 0..3 give '1-A'..'1-D' (flag 0x800765CC = 0), 4..19 give '2-A'..'2-D' (flag 1), others '---'; cut to one character without multitap and short flag 0; also called from PRERACE.BIN 0x800C2C40 and GAME.BIN 0x8009DD30; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp, its frame over its cells and an unknown jump-table target, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002114C
 name = "CodeJumpsRelocate"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(size, oldBase, words*, delta) for every word of the code block that is a j / jal (top 5 bits = 1) whose 26-bit target lies inside [oldBase, oldBase + size) subtracts delta / 4: moves the internal jumps of a code module copied to the heap; caller ObjectModulesHook 0x80085CAC (mung.md: internal j / jal moved)"
+note = "(size, oldBase, words*, delta) for every word of the code block that is a j / jal (top 5 bits = 1) whose 26-bit target lies inside [oldBase, oldBase + size) subtracts delta / 4: moves the internal jumps of a code module copied to the heap; caller ObjectModulesHook 0x80085CAC (mung.md: internal j / jal moved); size in bytes, delta >> 2 arithmetic, target range [oldBase/4, (oldBase+size)/4) with 26-bit masks; v0 = 0; writes through the same guest store path as the CPU; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned words, the add and addi traps and a block outside RAM, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800282C0
@@ -12396,10 +12396,10 @@ pc = 0x80041E58
 name = "PlayerLevelSingle"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "one human: record +0x50 (level) from the highest circuit won by his profile / character (ProgressGet kinds 2 and 3), PlayerLevelsSet for one human (charsel.md 188-195)"
+note = "one human: record +0x50 (level) from the highest circuit won by his profile / character (ProgressGet kinds 2 and 3), PlayerLevelsSet for one human (charsel.md 188-195); [corrected 2026-12-13] the kinds are ProgressGet modes 2, 0, 3 (not only 2 and 3), player 0 in all six calls; for level 0 byte 0 is stored but v0 = 1; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned sp and data under its callees' frames, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002E720
