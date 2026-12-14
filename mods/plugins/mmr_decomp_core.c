@@ -24003,3 +24003,281 @@ fail:
 #undef B31C_SW
 #undef B31C_SH
 #undef B31C_GTE
+
+/* ---- Batch 32 32a: EXE SheetsDraw 0x800243BC (142 instructions) and CircuitDrawVisible 0x80027A5C (189 instructions), the two passes of the circuit draw. Where they are entered: by jal from the circuit draw (0x800272E8 and 0x800272F0,
+ * one call site each, in that order: the pointer tables and the lui / addiu pairs hold no other reference), with no argument; the code after each call reads no register of the call (livecheck32a.py: only a0 .. a3 as arguments of the next
+ * jal, which sets them first; HI / LO read by no one), and the original gives back s0 .. s3 (s5), ra and sp as it found them, so the adapters set no register and the C returns nothing. SheetsDraw: pass 1 walks the list of sheet records
+ * [0x80064FA8] (link = the word +0): for each, GteSetMatrix(0x80070260) and the four corner points (vector words +12 .. +43) go through RTPS; the screen points and depths are tested against the screen rect (halves 0x80079258 / 0x8007925A,
+ * x / y limits) and counted (t0 = corners at or behind the near plane, byte counters of corners off the left / right / top / bottom in a1, the smallest positive depth in t1); a sheet that is not wholly off one side (`a1 & 0x04040404`) nor
+ * wholly behind (t0 < 4) is linked at the head of the visible list 0x80074FE4 (link +4), gets the half +26 = 1 when every corner is inside and in front (else 0), the half +18 = the smallest depth, and the count 0x80074FE8 grows. Pass 2 walks
+ * the visible list: a sheet with the half +26 = 1, or one cell per axis (words +104 = +120 = 1), is drawn by CameraMatrixSet(0x800702A0) then SheetDrawSimple, any other by SheetDrawView. CircuitDrawVisible: MatrixScaleByVec(sp + 16, 0x80070260,
+ * 0x80064C5C) builds the view matrix scaled by the vector; for each block of the list [0x80065050] (link = the word +0) with a positive s16 +156, its eight box corners (s16 triples from +92) are turned by MatrixApply, moved by the matrix
+ * translation, projected (x * 512 / z, y * 512 / z, a zero depth is replaced by 1, a depth <= 0 only counts as behind) onto the screen offset halves 0x8001ABCC / 0x8001ABCE and classified against the screen rect the same way; a block not wholly outside is
+ * linked in the list 0x800760D4 (link +4), gets the half +98 = 1 when wholly inside and in front, and the count 0x8006505C grows; then GteSetMatrix(0x80070260) and every block of the list is drawn by CircuitCellsAll (half +98 = 1, or a
+ * one cell block: words +8 = +12 = +16 = 1) or by CircuitBlockDraw. The originals are written by hand, in the order of their loads and stores (the lists, the counters and the halves are read and written through memory, so a record that aliases one of
+ * them behaves as the original does), the callees are called as C (the Batch 5 method: GteSetMatrix, CameraMatrixSet's body, SheetDrawView, SheetDrawSimple, MatrixScaleByVec, MatrixApply, CircuitCellsAll, CircuitBlockDraw) through a copy of the logging
+ * guest without the GTE mark hooks, so that one mark / undo of the function (the plugin keeps ONE saved GTE state) covers all of them: a decline of any callee (PGXP, the widescreen cull of SheetDrawCells / SheetDrawSimple, an unaligned or non-RAM access,
+ * their saved registers, overflows, an undo log overflow) undoes the shared log and the GTE words, and the original then runs from scratch. The frame locals (the screen point and depth words of SheetsDraw at sp + 16 / + 20; the matrix at sp + 16 and the
+ * vector at sp + 48 of CircuitDrawVisible) and the register saves are dead after the call and are not written when only the C reads them back (the matrix and the vector words MatrixApply and MatrixScaleByVec use ARE written, as they read them): a load
+ * or store of a record that lands in the frame, the saves included, DECLINES, as does everything the original would fault on (an unaligned sp, a record or list pointer that is unaligned or not RAM / scratchpad 0x1F800000 .. 0x1F8003FF, a halfword
+ * at an odd address), the divide that would break (x * 512 = INT_MIN over a depth of -1) and more than 4096 turns of one list. Neither function has a widescreen cull site (sxy_read_sites start at 0x8001B7DC, inside PolysTransform); the sites of
+ * SheetDrawSimple / SheetDrawCells are those callees' declines. SheetsDraw reaches the GTE only from its first sheet (an empty list issues none and is taken with PGXP on); CircuitDrawVisible issues MatrixScaleByVec first, so it declines at once
+ * with PGXP on. sp = the caller's stack pointer; a stack in the scratchpad (sp = 0x1F8001xx) makes every call decline in the callees (SheetDrawView needs sp >= 0x1F80024C), see 31a / 31b. ---- */
+#ifndef MMR_B32A_STEPS
+#define MMR_B32A_STEPS 4096u
+#endif
+#define B32A_OK4(a) (b28c_ram(a) && !b31b_in((a), fb, flen))
+#define B32A_OK2(a) (((a) & 1u) == 0u && b28c_ram((a) & ~3u) && !b31b_in((a) & ~3u, fb, flen))
+#define B32A_LW(dst, ea) do { uint32_t a_ = (ea); if (!B32A_OK4(a_)) goto fail; (dst) = lg->read_word(a_); } while (0)
+#define B32A_LH(dst, ea) do { uint32_t a_ = (ea); if (!B32A_OK2(a_)) goto fail; (dst) = sext16(lg->read_half(a_)); } while (0)
+#define B32A_SW(ea, v) do { uint32_t a_ = (ea); if (!B32A_OK4(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word(a_, (v)); } while (0)
+#define B32A_SH(ea, v) do { uint32_t a_ = (ea); if (!B32A_OK2(a_) || g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_half(a_, (uint16_t)(v)); } while (0)
+#define B32A_LSW(ea, v) do { if (g_b13_log_n >= MMR_B13_LOG_MAX) goto fail; lg->write_word((ea), (v)); } while (0)   /* a store to the function's own locals (checked at entry) */
+/* room for the stores of a callee that does not check the undo log itself and writes RECORDS (CircuitCellsAll: up to two stores for each of 1024 list entries); the matrix helpers write only the dead locals below / in the frame, whose undo does not matter */
+#define B32A_ROOM(n) do { if (g_b13_log_n + (n) > MMR_B13_LOG_MAX) goto fail; } while (0)
+#define B32A_GTE() do { if (!started) { if (!gte_usable(g)) goto fail; gte_mark(g); started = 1; } } while (0)
+
+int mmr_sheets_draw(const MmrGuest* g, uint32_t sp0, uint32_t ofx, uint32_t ofy, uint32_t h)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t sp, fb, flen = 28u, s0, a1, t0, t1, w, i, steps, sxy, sz, r = 0u, r1 = 0u;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 48u;                                    /* addiu sp,sp,-48: no overflow trap */
+    fb = sp + 16u;                                     /* the two locals (sp + 16 / + 20) and the five register saves (sp + 24 .. + 40) */
+    if (!b28c_ram(fb) || !b28c_ram(sp + 40u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    B32A_LW(s0, 0x80064FA8u);   /* 800243C8 */
+    B32A_SW(0x80074FE4u, 0u);   /* 800243D0 */
+    B32A_SW(0x80074FE8u, 0u);   /* 800243EC */
+    steps = 0u;
+    while (s0 != 0u) {                                 /* pass 1, 80024400 .. 80024558 */
+        if (++steps > MMR_B32A_STEPS)
+            goto fail;
+        B32A_GTE();
+        if (!mmr_gte_set_matrix(&ng, 0x80070260u))     /* 80024400 GteSetMatrix(0x80070260) */
+            goto fail;
+        a1 = 0u;
+        t0 = 0u;
+        t1 = 0xFFFFu;
+        for (i = 0u; i < 4u; ++i) {
+            B32A_LW(w, s0 + 12u + 8u * i);
+            lg->gte_mtc2(0, w);   /* 80024428 lwc2 $0 */
+            B32A_LW(w, s0 + 16u + 8u * i);
+            lg->gte_mtc2(1, w);   /* 8002442C lwc2 $1 */
+            lg->gte_cop2(0x0180001u);   /* 80024438 RTPS */
+            sxy = lg->gte_mfc2(14);   /* 8002443C swc2 $14,16(sp): the word is a local, read back at once */
+            sz = lg->gte_mfc2(19);   /* 80024440 swc2 $19,20(sp) */
+            if ((int32_t)sz > 0) {                     /* 8002444C */
+                if ((int32_t)sz < (int32_t)t1)
+                    t1 = sz;
+            } else {
+                t0 += 1u;
+            }
+            if ((sxy & 0x80000000u) != 0u) {           /* 80024474: the y half is negative */
+                a1 += 0x01000000u;
+            } else {
+                B32A_LH(w, 0x8007925Au);
+                if ((w << 16) < (sxy & 0x7FFF0000u))   /* 80024480 .. 8002448C sltu */
+                    a1 += 0x00010000u;
+            }
+            if ((sxy & 0x8000u) != 0u) {               /* 800244A4 */
+                a1 += 256u;
+            } else {
+                B32A_LH(w, 0x80079258u);
+                if (w < (sxy & 0x7FFFu))               /* 800244B8 .. 800244C0 sltu */
+                    a1 += 1u;
+            }
+        }
+        if ((int32_t)t0 < 4 && (a1 & 0x04040404u) == 0u) {   /* 800244E0 .. 800244F4 */
+            B32A_LW(w, 0x80074FE4u);   /* 800244FC */
+            if (w != 0u) {
+                B32A_SW(s0 + 4u, w);   /* 80024518 */
+                B32A_SW(0x80074FE4u, s0);   /* 8002451C */
+            } else {
+                B32A_SW(0x80074FE4u, s0);   /* 8002450C */
+                B32A_SW(s0 + 4u, 0u);   /* 80024514 */
+            }
+            B32A_SH(s0 + 26u, (a1 == 0u && t0 == 0u) ? 1u : 0u);   /* 80024520 .. 80024538 */
+            B32A_LW(w, 0x80074FE8u);   /* 80024540 */
+            B32A_SH(s0 + 18u, t1);   /* 80024544 */
+            B32A_SW(0x80074FE8u, w + 1u);   /* 8002454C */
+        }
+        B32A_LW(s0, s0 + 0u);   /* 80024550 */
+    }
+    B32A_LW(s0, 0x80074FE4u);   /* 80024564 */
+    steps = 0u;
+    while (s0 != 0u) {                                 /* pass 2, 80024578 .. 800245D0 */
+        int simple;
+        if (++steps > MMR_B32A_STEPS)
+            goto fail;
+        B32A_LH(w, s0 + 26u);   /* 80024578 */
+        simple = (w == 1u);
+        if (!simple) {
+            B32A_LW(w, s0 + 104u);   /* 80024588 */
+            if (w == 1u) {
+                uint32_t c;
+                B32A_LW(c, s0 + 120u);   /* 80024598 */
+                simple = (c == w);
+            }
+        }
+        B32A_GTE();
+        if (simple) {
+            if (!b28c_ram(sp - 88u) || !b28c_ram(sp - 8u))   /* CameraMatrixSet's frame: the diagonal matrix at sp - 88, the matrix at sp - 40, ra at sp - 8 */
+                goto fail;
+            if (!mmr_camera_matrix_set(&ng, sp, 0x800702A0u, &r))   /* 800245A8 CameraMatrixSet(0x800702A0) */
+                goto fail;
+            if (!mmr_sheet_draw_simple(&ng, sp, s0, &r))   /* 800245B0 SheetDrawSimple(sheet) */
+                goto fail;
+        } else if (!mmr_sheet_draw_view(&ng, sp, s0, ofx, ofy, h, &r, &r1)) {   /* 800245C0 SheetDrawView(sheet) */
+            goto fail;
+        }
+        B32A_LW(s0, s0 + 4u);   /* 800245C8 */
+    }
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+int mmr_circuit_draw_visible(const MmrGuest* g, uint32_t sp0)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t sp, fb, flen = 76u, s0, s1, s2, s4, i, steps, w, x, y, z, ox, oy, q, n, r = 0u, r1 = 0u;
+    int started = 0;
+    if ((sp0 & 3u) != 0u || !gte_usable(g))
+        return 0;
+    sp = sp0 - 96u;                                    /* addiu sp,sp,-96: no overflow trap */
+    fb = sp + 16u;                                     /* the matrix (sp + 16 .. + 47), the vector (sp + 48 .. + 59), the seven register saves (sp + 64 .. + 91) */
+    if (!b28c_ram(fb) || !b28c_ram(sp + 88u) || !b28c_ram(sp - 32u) || !b28c_ram(sp - 4u))   /* the saves, and the diagonal matrix MatrixScaleByVec builds in the dead words below sp */
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    started = 1;
+    B32A_LW(s0, 0x80065050u);   /* 80027A7C */
+    B32A_SW(0x800760D4u, 0u);   /* 80027A84 */
+    B32A_SW(0x80075070u, 0u);   /* 80027A8C */
+    B32A_SW(0x8006505Cu, 0u);   /* 80027AB0 */
+    if (!mmr_matrix_scale_by_vec(&ng, sp + 16u, 0x80070260u, 0x80064C5Cu, &r))   /* 80027AAC MatrixScaleByVec(sp + 16, 0x80070260, 0x80064C5C) */
+        goto fail;
+    steps = 0u;
+    while (s0 != 0u) {                                 /* 80027AC0 .. 80027C9C */
+        if (++steps > MMR_B32A_STEPS)
+            goto fail;
+        B32A_LH(w, s0 + 156u);   /* 80027AC0 */
+        if ((int32_t)w > 0) {                          /* 80027AC8 blez */
+            s1 = 0u;
+            s4 = 0u;
+            for (i = 0u; i < 8u; ++i) {
+                B32A_LH(x, s0 + 92u + 8u * i);   /* 80027ADC */
+                B32A_LH(y, s0 + 94u + 8u * i);   /* 80027AE8 */
+                B32A_LH(z, s0 + 96u + 8u * i);   /* 80027AF4 */
+                B32A_LSW(sp + 48u, x);
+                B32A_LSW(sp + 52u, y);
+                B32A_LSW(sp + 56u, z);
+                if (!mmr_matrix_apply(&ng, sp + 48u, sp + 48u, sp + 16u, &r))   /* 80027AFC MatrixApply(sp + 48, sp + 48, sp + 16) */
+                    goto fail;
+                x = lg->read_word(sp + 48u);   /* 80027B04 */
+                w = lg->read_word(sp + 36u);   /* 80027B08 */
+                y = lg->read_word(sp + 52u);   /* 80027B0C */
+                x += w;                                /* 80027B14: x + the translation x */
+                w = lg->read_word(sp + 40u);   /* 80027B18 */
+                y += w;                                /* 80027B24 */
+                z = lg->read_word(sp + 56u);   /* 80027B1C */
+                w = lg->read_word(sp + 44u);   /* 80027B10 */
+                z += w;                                /* 80027B28 */
+                if (z == 0u)                           /* 80027B30 .. 80027B3C: a zero depth is replaced by 1 */
+                    z = 1u;
+                if ((int32_t)z == -1 && (x << 9) == 0x80000000u)   /* 80027B58 .. 80027B6C: INT_MIN / -1 breaks */
+                    goto fail;
+                q = (z == 0xFFFFFFFFu) ? (0u - (x << 9)) : (uint32_t)((int32_t)(x << 9) / (int32_t)z);   /* 80027B48 div, 80027B70 mflo */
+                if ((int32_t)z == -1 && (y << 9) == 0x80000000u)   /* 80027B8C .. 80027BA0 */
+                    goto fail;
+                n = (z == 0xFFFFFFFFu) ? (0u - (y << 9)) : (uint32_t)((int32_t)(y << 9) / (int32_t)z);   /* 80027B7C div, 80027BA4 mflo */
+                ox = sext16(lg->read_half(0x8001ABCCu)) + q;   /* 80027BB0 */
+                oy = sext16(lg->read_half(0x8001ABCEu)) + n;   /* 80027BB4 */
+                if ((int32_t)z > 0) {                  /* 80027BBC bgtz */
+                    B32A_LH(w, 0x80079258u);   /* 80027BCC */
+                    if ((int32_t)w < (int32_t)ox)
+                        s1 += 1u;
+                    else if ((int32_t)ox < 0)          /* 80027BE8 bgez */
+                        s1 += 256u;
+                    B32A_LH(w, 0x8007925Au);   /* 80027BF4 */
+                    if ((int32_t)w < (int32_t)oy)
+                        s1 += 0x00010000u;
+                    else if ((int32_t)oy < 0)          /* 80027C08 bgez */
+                        s1 += 0x01000000u;
+                } else {
+                    s4 += 1u;                          /* 80027BC8 */
+                }
+            }
+            if ((int32_t)s4 < 8 && (s1 & 0x08080808u) == 0u) {   /* 80027C24 .. 80027C38 */
+                B32A_LW(w, 0x800760D4u);   /* 80027C40 */
+                if (w != 0u) {
+                    B32A_SW(s0 + 4u, w);   /* 80027C5C */
+                    B32A_SW(0x800760D4u, s0);   /* 80027C60 */
+                } else {
+                    B32A_SW(0x800760D4u, s0);   /* 80027C50 */
+                    B32A_SW(s0 + 4u, 0u);   /* 80027C58 */
+                }
+                B32A_SH(s0 + 98u, (s1 == 0u && s4 == 0u) ? 1u : 0u);   /* 80027C64 .. 80027C7C */
+                B32A_LW(w, 0x8006505Cu);   /* 80027C84 */
+                B32A_SW(0x8006505Cu, w + 1u);   /* 80027C90 */
+            }
+        }
+        B32A_LW(s0, s0 + 0u);   /* 80027C94 */
+    }
+    if (!mmr_gte_set_matrix(&ng, 0x80070260u))         /* 80027CA8 GteSetMatrix(0x80070260) */
+        goto fail;
+    B32A_LW(s0, 0x800760D4u);   /* 80027CB4 */
+    steps = 0u;
+    while (s0 != 0u) {                                 /* 80027CC4 .. 80027D24 */
+        int all;
+        if (++steps > MMR_B32A_STEPS)
+            goto fail;
+        B32A_LH(w, s0 + 98u);   /* 80027CC4 */
+        all = (w == 1u);
+        if (!all) {
+            B32A_LW(s1, s0 + 8u);   /* 80027CD4 */
+            if (s1 == 1u) {
+                B32A_LW(s2, s0 + 12u);   /* 80027CE4 */
+                if (s2 == s1) {
+                    B32A_LW(w, s0 + 16u);   /* 80027CF4 */
+                    all = (w == s2);
+                }
+            }
+        }
+        if (all) {
+            B32A_ROOM(2050u);
+            if (!mmr_circuit_cells_all(&ng, s0, &r))   /* 80027D04 CircuitCellsAll(block) */
+                goto fail;
+        } else if (!mmr_circuit_block_draw(&ng, sp, s0, &r, &r1)) {   /* 80027D14 CircuitBlockDraw(block) */
+            goto fail;
+        }
+        B32A_LW(s0, s0 + 4u);   /* 80027D1C */
+    }
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+#undef B32A_OK4
+#undef B32A_OK2
+#undef B32A_LW
+#undef B32A_LH
+#undef B32A_SW
+#undef B32A_SH
+#undef B32A_LSW
+#undef B32A_ROOM
+#undef B32A_GTE

@@ -29193,6 +29193,758 @@ class DecompBatch31c(_OriginalVsC, unittest.TestCase):
         self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b31c[B31C_NODE_DRAW];", src)
 # ---- B31C END ----
 
+# ---- B32A BEGIN ----
+BATCH32A = {
+    # name: (entry, C function, credit)
+    "sheets_draw": (0x800243BC, "mmr_sheets_draw", 25),
+    "circuit_draw_visible": (0x80027A5C, "mmr_circuit_draw_visible", 184),
+}
+B32A_SD, B32A_SD_END = 0x800243BC, 0x800245F4              # SheetsDraw: 142 instructions, the `jr ra` at 0x800245EC and its delay slot
+B32A_CV, B32A_CV_END = 0x80027A5C, 0x80027D50              # CircuitDrawVisible: 189 instructions, the `jr ra` at 0x80027D48 and its delay slot
+B32A_HEADS = {"sd": (0x80024400, 0x80024578), "cv": (0x80027AC0, 0x80027CC4)}      # the list loop heads (pass 1 / 2): the C counts a turn at each
+B32A_LIB = (0x8001A7C0, 0x8001AC00)                        # the matrix helpers (MatrixApply .. MatrixMul): they may touch CircuitDrawVisible's matrix and vector words
+B32A_NODES, B32A_BLOCKS = 0x80140000, B31B_BLOCK
+B32A_HEAD_SD, B32A_HEAD_CV = 0x80064FA8, 0x80065050
+B32A_STEPS, B32A_LOG = 4096, 33000                         # the limits of the C (the small-limit copies below cut them)
+B32A_CALLEES = {                                           # callee entry: the dead register saves of its frame (start, length, the pc ranges that may touch it), from the sp it is entered with
+    0x8001CBB0: lambda sp: (sp - 44, 44, B31A_SAVE_PCS),
+    0x8001E0E0: lambda sp: (sp - 300, 32, (B29C_PROLOGUE, B29C_EPILOGUE)),
+    0x8001CFB4: lambda sp: (sp - 300, 32, (B30B_PROLOGUE, B30B_EPILOGUE)),
+    0x80023628: lambda sp: (sp - 8, 4, ((0x80023634, 0x80023638), (0x80023658, 0x8002365C))),
+    0x80020A28: lambda sp: (sp - 36, 36, B31B_SAVE_PCS),
+    0x8001C330: lambda sp: (sp - 268, 52, (B28C_PROLOGUE, B28C_EPILOGUE)),
+}
+
+
+class B32AGte(B31AGte):
+    """B31AGte plus `swc2` of SZ3 (the generated code stores the helper read: an unsigned half)."""
+
+    def copy(self):
+        return B32AGte(self.d, self.c)
+
+    def swc2(self, reg):
+        if reg == 19:
+            return self.mfc2(19)
+        return super().swc2(reg)
+
+
+class B32ARam(B31ARam):
+    def __init__(self):
+        super().__init__()
+        self.gx = B32AGte(self.gx.d, self.gx.c)
+
+    def copy(self):
+        r = B32ARam()
+        r.m[:] = self.m
+        r.sp_mem[:] = self.sp_mem
+        r.gx = self.gx.copy()
+        r.pgxp, r.ws = self.pgxp, self.ws
+        return r
+
+
+class B32ASpy(B32ARam):
+    """A RAM that notes what the R3000 would refuse: an access that is not aligned to its size or outside the 2 MB of RAM and the scratchpad (an address error), and an access to a window of dead register saves / locals
+    ((start, length, the pc ranges that may touch it)) from another instruction; it counts the stores."""
+
+    def __init__(self, windows=()):
+        super().__init__()
+        self.windows, self.pc, self.bad, self.stores = list(windows), 0, [], 0
+
+    def note(self, addr, n, store):
+        a = addr & 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if (a & (n - 1)) or not ((top in (0, 4, 5) and phys < 0x200000) or (top in (0, 4) and 0x1F800000 <= phys < 0x1F800400)):
+            self.bad.append(("addr", a, store))
+            return
+        for lo, ln, pcs in self.windows:
+            if ((phys - (lo & 0x1FFFFFFF)) & 0xFFFFFFFF) < ln and not any(p0 <= self.pc < p1 for p0, p1 in pcs):
+                self.bad.append(("frame", a, store))
+
+    def rd(self, addr, n):
+        self.note(addr, n, False)
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        self.note(addr, n, True)
+        self.stores += 1
+        super().wr(addr, n, v)
+
+
+def b32a_sp_pcs(ram, lo, hi):
+    """The loads and stores of the function whose base register is sp: the only instructions that may touch its frame."""
+    out = []
+    for pc in range(lo, hi, 4):
+        x = ram.rd(pc, 4)
+        if (x >> 21) & 31 == 29 and ((x >> 26) >= 0x20 or (x >> 26) in (0x32, 0x3A)):
+            out.append((pc, pc + 4))
+    return out
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch32a(_OriginalVsC, unittest.TestCase):
+    """Batch 32, group 32a: SheetsDraw (EXE 0x800243BC, 142 instructions: pass 1 of the circuit draw, the sheets projected and listed, then each drawn by SheetDrawSimple or SheetDrawView) and CircuitDrawVisible (EXE 0x80027A5C,
+    189 instructions: the same for the track blocks, drawn by CircuitCellsAll or CircuitBlockDraw) against the original instructions (the R3000 interpreter above, callees included, on a GTE model with `cfc2` and `swc2` of IR3 / SZ3).
+    The C is written by hand and calls the C callees directly; the frames (register saves, the locals the C does not need in memory) are dead and not written. Each case compares every byte of RAM and scratchpad (the 1024 bytes
+    below sp, the dead window, are left out), the GTE words and the registers the original gives back (s0 .. s7, gp, fp, sp, ra). The oracle for a decline is the original itself, run on a RAM that notes an access the R3000 refuses
+    (unaligned or non-RAM address, the frame of the function or of a callee from another instruction than the one that owns it), traps an overflowing add / addi / sub, breaks on an INT_MIN / -1 divide, counts the list turns and says whether
+    it reached a GTE instruction (PGXP) or a widescreen cull site of SheetDrawSimple / SheetDrawCells: a declined call must have written nothing and left the GTE words as they were. The log and callee-specific limits that the original
+    cannot show (the undo log of 33000 stores) are tested on copies of the C with small limits, where the C either runs as the original or declines with everything put back."""
+
+    icount = {}
+    SPS = [0x1F800300, 0x1F8003D0] + [0x801F0000] * 6 + [0x801F0000 - 8 * i for i in (1, 3, 8, 21)] + [0x801C0000 + 8 * i for i in range(0, 40, 9)] + [0x80100200, 0x9F800300, 0xA01F0000]
+    A3S, POLYS = DecompBatch30b.A3S, DecompBatch30b.POLYS
+    projection, polygon, world30 = DecompBatch30b.projection, DecompBatch30b.polygon, DecompBatch30b.world
+    noise, sparse, set_field, progress_noise, prof_byte = DecompBatch28a.noise, DecompBatch28a.sparse, DecompBatch28a.set_field, DecompBatch28a.progress_noise, DecompBatch28a.prof_byte
+    cell, field = staticmethod(DecompBatch28a.cell), staticmethod(DecompBatch28a.field)
+    matrix, sheet_world = DecompBatch31a.matrix, DecompBatch31a.world
+    stack_noise, cell_world, valid = DecompBatch31b.stack_noise, DecompBatch31b.world, staticmethod(DecompBatch31b.valid)
+    small = {}
+    ilimit = 4000000
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.rng = random.Random(20261432)
+        for name in ("mmr_sheets_draw", "mmr_circuit_draw_visible"):
+            getattr(cls.core, name).restype = ctypes.c_int
+        cls.interp = staticmethod(_b31a_interpreter())
+        for key, defs in (("steps", ["-DMMR_B32A_STEPS=2u"]),):
+            cls.small[key] = cls.lib(key, defs)
+
+    @classmethod
+    def lib(cls, key, defs):
+        lib = os.path.join(cls.tmp, "core_b32a_%s.so" % key)
+        subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O1"] + defs + ["-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+        so = ctypes.CDLL(lib)
+        for name in ("mmr_sheets_draw", "mmr_circuit_draw_visible"):
+            getattr(so, name).restype = ctypes.c_int
+        return so
+
+    def liblog(self, n):
+        if ("log", n) not in self.small:
+            self.small[("log", n)] = self.lib("log%d" % n, ["-DMMR_B13_LOG_MAX=%du" % n])
+        return self.small[("log", n)]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    @staticmethod
+    def up(r31):
+        r = B32ARam()
+        r.m[:] = r31.m
+        r.sp_mem[:] = r31.sp_mem
+        r.gx = B32AGte(r31.gx.d, r31.gx.c)
+        r.pgxp, r.ws = r31.pgxp, r31.ws
+        return r
+
+    # ---- worlds ----
+
+    def screen(self, ram):
+        """The screen rect halves (x / y limits), the projection (screen offsets, H) and the screen offset halves GteSetProjection keeps."""
+        rng = self.rng
+        ram.wr(0x80079258, 2, rng.choice((319, 511, 255, 320, 639, 0x7FFF, rng.randrange(0, 600))))
+        ram.wr(0x8007925A, 2, rng.choice((239, 255, 511, 120, 0x7FFF, rng.randrange(0, 400))))
+        ram.wr(0x8001ABCC, 2, rng.choice((160, 160, 160, 0, rng.getrandbits(16))))
+        ram.wr(0x8001ABCE, 2, rng.choice((120, 120, 120, 0, rng.getrandbits(16))))
+        if rng.random() < 0.85:
+            ram.gx.c[24], ram.gx.c[25], ram.gx.c[26] = 160 << 16, 120 << 16, rng.choice((200, 400, 500, 1000))
+
+    def sd_world(self, sp=None, nn=None, H=None, W=None, kinds=None, geom="good"):
+        """(ram, sp, regs): the sheet list [0x80064FA8] of nn records (copies of one sheet world 0x1400 bytes apart, links in +0, four corner vectors at +12), the view matrix 0x80070260, the screen rect."""
+        rng = self.rng
+        ram, a0, sp, regs = self.sheet_world(sp=sp, H=H, W=W, geom=geom)
+        ram = self.up(ram)
+        nn = rng.choice((0, 1, 1, 2, 2, 3)) if nn is None else nn
+        nodes = [a0 + 0x1400 * k for k in range(nn)]
+        for n in nodes[1:]:
+            for off in range(0, 0x1400, 4):
+                ram.wr(n + off, 4, ram.rd(a0 + off, 4))
+        self.matrix(ram, 0x80070260, rng.choice((0, 0, 0x200)), (rng.randrange(-200, 200), rng.randrange(-200, 200), rng.randrange(300, 3000)))
+        self.screen(ram)
+        for i, n in enumerate(nodes):
+            kind = rng.choice(("in", "in", "part", "out", "behind", "mix")) if kinds is None else kinds[i % len(kinds)]
+            s = {"in": 60, "part": 600, "out": 12000, "behind": 300, "mix": 3000}[kind]
+            for c in range(4):
+                x, y = rng.randrange(-s, s + 1), rng.randrange(-s, s + 1)
+                z = rng.randrange(-400, 0) if kind == "behind" else (rng.randrange(-200, 1200) if kind == "mix" else rng.randrange(1, 1500))
+                ram.wr(n + 12 + 8 * c, 2, x & 0xFFFF)
+                ram.wr(n + 14 + 8 * c, 2, y & 0xFFFF)
+                ram.wr(n + 16 + 8 * c, 4, z & 0xFFFF if rng.random() < 0.9 else rng.getrandbits(32))
+            ram.wr(n, 4, nodes[i + 1] if i + 1 < len(nodes) else 0)
+            ram.wr(n + 4, 4, rng.getrandbits(32))
+            if rng.random() < 0.3:
+                ram.wr(n + 104, 4, 1)
+                ram.wr(n + 120, 4, 1)
+        ram.wr(B32A_HEAD_SD, 4, nodes[0] if nodes else 0)
+        ram.wr(0x80074FE4, 4, rng.getrandbits(32))
+        ram.wr(0x80074FE8, 4, rng.getrandbits(32))
+        return ram, sp, regs
+
+    def cv_world(self, sp=None, nn=None, kinds=None, geom="good", **kw):
+        """(ram, sp, regs): the block list [0x80065050] of nn records (copies of one block world 0x200 bytes apart, links in +0, the eight corners at +92, the s16 +156), the view matrix 0x80070260 and the scale vector."""
+        rng = self.rng
+        ram, a0, sp, regs = self.cell_world(sp=sp, geom=geom, **kw)
+        ram = self.up(ram)
+        nn = rng.choice((0, 1, 1, 2, 2, 3)) if nn is None else nn
+        slots = [B31B_BLOCK + 0x200 * s for s in range(8) if B31B_BLOCK + 0x200 * s != a0]
+        nodes = ([a0] + rng.sample(slots, max(0, nn - 1)))[:nn] if nn else []
+        for n in nodes[1:]:
+            for off in range(0, 0x200, 4):
+                ram.wr(n + off, 4, ram.rd(a0 + off, 4))
+        self.matrix(ram, 0x80070260, rng.choice((0, 0, 0x200)), (rng.randrange(-300, 300), rng.randrange(-300, 300), rng.randrange(300, 6000)))
+        for k in range(3):
+            ram.wr(0x80064C5C + 4 * k, 4, rng.choice((0x1000, 0x1000, 0x1000, 0xFFFFF000, 0x800, rng.getrandbits(16))))
+        self.screen(ram)
+        for i, n in enumerate(nodes):
+            kind = rng.choice(("in", "in", "part", "out", "behind", "mix")) if kinds is None else kinds[i % len(kinds)]
+            s = {"in": 200, "part": 1500, "out": 30000, "behind": 800, "mix": 6000}[kind]
+            for c in range(8):
+                x, y = rng.randrange(-s, s + 1), rng.randrange(-s, s + 1)
+                z = rng.randrange(-3000, -100) if kind == "behind" else (rng.randrange(-3000, 3000) if kind == "mix" else rng.randrange(-60, 3000))
+                ram.wr(n + 92 + 8 * c, 2, x & 0xFFFF)
+                ram.wr(n + 94 + 8 * c, 2, y & 0xFFFF)
+                ram.wr(n + 96 + 8 * c, 2, z & 0xFFFF)
+            ram.wr(n, 4, nodes[i + 1] if i + 1 < len(nodes) else 0)
+            ram.wr(n + 4, 4, rng.getrandbits(32))
+            if rng.random() < 0.85:
+                ram.wr(n + 156, 2, rng.choice((2048, 1024, 4096, 0x7FFF, 1, 3000)))
+        ram.wr(B32A_HEAD_CV, 4, nodes[0] if nodes else 0)
+        for a in (0x800760D4, 0x8006505C):
+            ram.wr(a, 4, rng.getrandbits(32))
+        return ram, sp, regs
+
+    # ---- the original, with its refusals noted, and the C ----
+
+    def original(self, ram, sp, regs, which, steps=B32A_STEPS):
+        """(declines?, the spy RAM after the original, the registers, the instruction count, the addresses it executed, the list turns, GTE reached, cull site reached)."""
+        entry, end = (B32A_SD, B32A_SD_END) if which == "sd" else (B32A_CV, B32A_CV_END)
+        fb, ln = (sp - 48 + 16, 28) if which == "sd" else (sp - 96 + 16, 76)
+        own = b32a_sp_pcs(self.base, entry, end) + ([(0x8002443C, 0x80024444)] if which == "sd" else [B32A_LIB])      # SheetsDraw stores the two screen words with swc2 through s2 / s1 (= sp + 16 / + 20)
+        base = [(fb, ln, own)]
+        spy = B32ASpy(base)
+        spy.m[:] = ram.m
+        spy.sp_mem[:] = ram.sp_mem
+        spy.gx = ram.gx.copy()
+        self.last = spy
+        tr, out, counter, turns, win = set(), [], [], {0: 0, 1: 0}, {}
+        heads = B32A_HEADS[which]
+
+        def h(pc, r):
+            spy.pc = pc
+            if pc == heads[0]:
+                turns[0] += 1
+            elif pc == heads[1]:
+                turns[1] += 1
+            if pc in B32A_CALLEES and entry <= r[31] < end:                  # a callee of this function (not a nested one: its frame is the callee C's own business)
+                win[pc] = B32A_CALLEES[pc](r[29])
+                spy.windows = base + list(win.values())
+            elif entry <= pc < end and win:
+                win.clear()
+                spy.windows = base
+        try:
+            self.interp(spy, entry, (), regs=regs, regs_out=out, counter=counter, limit=self.ilimit, v0=regs.get(2, 0), sp=sp, trap=True, trace=tr, hook=h)
+        except AssertionError as e:
+            if "overflows" in str(e) or spy.bad or "0006000D" in str(e) or "0007000D" in str(e) or str(e) == "did not return":                             # a runaway (a list that loops, a callee's loop past its own limit): the C must decline
+                return True, None, None, 0, tr, max(turns.values()), False, False
+            raise
+        gte = (turns[0] > 0) if which == "sd" else True
+        cull = bool(tr & set(B29C_GTE_FIRST + B30B_GTE_FIRST))
+        decl = bool(spy.bad) or max(turns.values()) > steps or (ram.pgxp and gte) or (ram.ws and cull)
+        return decl, spy, out, counter[0], tr, max(turns.values()), gte, cull
+
+    def call(self, got, sp, which, lib=None):
+        lib = lib or self.core
+        u = ctypes.c_uint32
+        if which == "sd":
+            return lib.mmr_sheets_draw(ctypes.byref(got.guest()), u(sp), u(got.gx.cfc2(24)), u(got.gx.cfc2(25)), u(got.gx.cfc2(26)))
+        return lib.mmr_circuit_draw_visible(ctypes.byref(got.guest()), u(sp))
+
+    def case(self, ram, sp, regs, which, lib=None, steps=B32A_STEPS, expect=None, loose=False):
+        """One call: the original from the disc against the C. Returns (done?, the RAM after the C). loose: the C may decline where the original runs (a limit of the C the original does not show), but then it changes nothing."""
+        decl, ref, out, n, tr, turns, gte, cull = self.original(ram, sp, regs, which, steps)
+        got = ram.copy()
+        have = self.call(got, sp, which, lib)
+        what = "%s sp=%08X pgxp=%d ws=%d" % (which, sp, ram.pgxp, ram.ws)
+        if not loose:
+            self.assertEqual(have, 0 if decl else 1, "%s: the C %s, the original %s" % (what, "declined" if not have else "ran", "is declined by the notes" if decl else "runs"))
+        elif decl:
+            self.assertEqual(have, 0, what)
+        if expect is not None:
+            self.assertEqual(not decl, expect, what)
+        if decl or not have:
+            keep = ram.copy()
+            if loose:                                                          # a small log cannot undo the dead stack words a callee helper (MatrixMul, MatrixApply) writes once it is full: nobody reads them
+                b31a_dead(keep, got, sp)
+            self.assertEqual(got.m == keep.m and got.sp_mem == keep.sp_mem, True, "a declined call wrote memory: %s" % what)
+            self.assertEqual((got.gx.d, got.gx.c), (ram.gx.d, ram.gx.c), "a declined call left the GTE changed: %s" % what)
+            return False, got
+        tag = "sheets_draw" if which == "sd" else "circuit_draw_visible"
+        self.icount.setdefault(tag, []).append(n)
+        self.covered.setdefault(tag, set()).update(tr)
+        b31a_dead(ref, got, sp)
+        self.assertEqual(got.sp_mem, ref.sp_mem, "scratchpad differs: %s" % what)
+        if got.m != ref.m:
+            diff = [i for i in range(0, Ram.SIZE, 4) if got.m[i:i + 4] != ref.m[i:i + 4]][:4]
+            self.fail("memory differs: %s at %s" % (what, ["%08X: want %08X have %08X" % (0x80000000 + i, int.from_bytes(ref.m[i:i + 4], "little"), int.from_bytes(got.m[i:i + 4], "little")) for i in diff]))
+        self.assertEqual((got.gx.d, got.gx.c), (ref.gx.d, ref.gx.c), "GTE words differ: %s" % what)
+        for k in (16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31):         # what the original gives back is what the caller had
+            self.assertEqual(out[k], regs.get(k, 0) if k not in (29, 31) else {29: sp, 31: SENTINEL}[k], "register %d: %s" % (k, what))
+        return True, got
+
+    def worlds(self, which, **kw):
+        return self.sd_world(**kw) if which == "sd" else self.cv_world(**kw)
+
+    # ---- tests ----
+
+    def run_random(self, which, n, **kw):
+        done = 0
+        for _ in range(n):
+            ram, sp, regs = self.worlds(which, **kw)
+            done += self.case(ram, sp, regs, which)[0]
+        return done
+
+    def test_sheets_random(self):
+        self.assertGreater(self.run_random("sd", 220), 60)
+
+    def test_circuit_random(self):
+        self.assertGreater(self.run_random("cv", 220), 60)
+
+    def test_sheets_paths(self):
+        """Every kind of sheet in every order: wholly visible (the half +26 = 1, SheetDrawSimple), partly visible (SheetDrawView), wholly off one side, behind, one cell per axis."""
+        ran = {}
+        for kinds in (("in",), ("part",), ("out",), ("behind",), ("mix",), ("in", "part", "out"), ("part", "behind", "in"), ("out", "in", "out"), ("mix", "mix", "in")):
+            for H, W in ((1, 1), (2, 3), (None, None)):
+                for _ in range(4):
+                    ram, sp, regs = self.sd_world(nn=3, kinds=kinds, H=H, W=W)
+                    ok = self.case(ram, sp, regs, "sd")[0]
+                    ran[kinds] = ran.get(kinds, 0) + ok
+        self.assertGreater(len([k for k, v in ran.items() if v]), 6)
+        cov = self.covered["sheets_draw"]
+        for pc in (0x80024454, 0x80024498, 0x800244B0, 0x800244CC, 0x8002450C, 0x80024518, 0x80024530, 0x80024538, 0x80024550, 0x800245A8, 0x800245C0, 0x80024598, 0x80024464, 0x8002449C):
+            self.assertIn(pc, cov, "%08X" % pc)
+
+    def test_circuit_paths(self):
+        ran = {}
+        for kinds in (("in",), ("part",), ("out",), ("behind",), ("mix",), ("in", "part", "out"), ("part", "behind", "in"), ("out", "in", "out"), ("mix", "mix", "in")):
+            for cols, rows in ((1, 1), (3, 2), (None, None)):
+                for _ in range(4):
+                    ram, sp, regs = self.cv_world(nn=3, kinds=kinds, cols=cols, rows=rows)
+                    ok = self.case(ram, sp, regs, "cv")[0]
+                    ran[kinds] = ran.get(kinds, 0) + ok
+        self.assertGreater(len([k for k, v in ran.items() if v]), 6)
+        cov = self.covered["circuit_draw_visible"]
+        for pc in (0x80027BC8, 0x80027BE0, 0x80027BF0, 0x80027C10, 0x80027C50, 0x80027C5C, 0x80027C74, 0x80027C7C, 0x80027D04, 0x80027D14, 0x80027C94):
+            self.assertIn(pc, cov, "%08X" % pc)
+
+    def test_empty_lists(self):
+        for which in ("sd", "cv"):
+            for _ in range(8):
+                ram, sp, regs = self.worlds(which, nn=0)
+                self.assertTrue(self.case(ram, sp, regs, which)[0])
+                r2 = ram.copy()
+                r2.pgxp = True
+                self.assertEqual(self.case(r2, sp, regs, which)[0], which == "sd")          # an empty sheet list issues no GTE instruction: PGXP does not matter
+                r2 = ram.copy()
+                r2.ws = True
+                self.assertTrue(self.case(r2, sp, regs, which)[0])
+
+    def test_declines(self):
+        """The refusals of the notes, each with a world that reaches it: an unaligned sp, an sp whose frame is not RAM, a list head or link that is unaligned or not RAM, a record whose fields lie in the frame."""
+        rng = self.rng
+        for which in ("sd", "cv"):
+            res = {}
+            head = B32A_HEAD_SD if which == "sd" else B32A_HEAD_CV
+            for _ in range(10):
+                ram, sp, regs = self.worlds(which, nn=2, kinds=("in", "part"), sp=0x801F0000)
+                fl = (sp - 48 + 16) if which == "sd" else (sp - 96 + 16)
+                for name, sp2 in (("unaligned sp", sp + rng.choice((1, 2, 3))), ("sp off RAM", rng.choice((0x1F801000, 0xBFC00000, 0x00200100, 0x7FFFFFF0, 0x1F800410)))):
+                    res.setdefault(name, []).append(self.case(ram, sp2, regs, which)[0])
+                for name, h in (("unaligned head", ram.rd(head, 4) + rng.choice((1, 2, 3))), ("head off RAM", rng.choice((0x1F801000, 0xBFC00000, 0xC0140000, 0x1F800400, 0x00200000))),
+                                ("head near the end of RAM", 0x801FFFF0), ("head on the last save", (fl + 12) if which == "sd" else (fl - 84)), ("head in the frame", fl - rng.choice((92, 88, 20, 12, 8)) + rng.choice((0, 4, 8, 16, 28, 40, 60)))):
+                    r2 = ram.copy()
+                    r2.wr(head, 4, h)
+                    res.setdefault(name, []).append(self.case(r2, sp, regs, which)[0])
+                n0 = ram.rd(head, 4)
+                for name, link in (("unaligned link", n0 + 1), ("link off RAM", 0x1F801000), ("link in the frame", fl + rng.choice((0, 4, 8, 12, 24, 40, 60))), ("link to itself", n0)):
+                    r2 = ram.copy()
+                    r2.wr(n0, 4, link)
+                    res.setdefault(name, []).append(self.case(r2, sp, regs, which)[0])
+            for name in ("unaligned sp", "sp off RAM", "unaligned head", "head off RAM", "head near the end of RAM", "head on the last save", "unaligned link", "link off RAM", "link to itself"):
+                self.assertEqual(sum(res[name]), 0, "%s %s" % (which, name))
+            for name in ("head in the frame", "link in the frame"):                 # a record that starts in the frame and reaches past it is read as the original does; one whose fields land in the frame declines
+                self.assertLess(sum(res[name]), len(res[name]), "%s %s" % (which, name))
+                self.assertGreater(len(res[name]) - sum(res[name]), 3, "%s %s" % (which, name))
+
+    def test_sd_odd_fields(self):
+        """Sheet fields the C reads or writes through memory: an odd record address (the first word access faults), the halfword flag at an odd record, halves of the screen rect reached by a record."""
+        rng = self.rng
+        for _ in range(20):
+            ram, sp, regs = self.sd_world(nn=2, kinds=("in", "part"))
+            n0 = ram.rd(B32A_HEAD_SD, 4)
+            for off in (2, 1, 3):
+                r2 = ram.copy()
+                r2.wr(B32A_HEAD_SD, 4, n0 + off)
+                self.assertFalse(self.case(r2, sp, regs, "sd")[0])
+            r2 = ram.copy()                                                  # a record on the list head words: its links and halves alias the list
+            r2.wr(B32A_HEAD_SD, 4, rng.choice((0x80074FE4 - 4, 0x80074FE4 - 12, 0x80074FE4 - 26, 0x80074FE8 - 18, 0x80074FE0)) & ~3)
+            self.case(r2, sp, regs, "sd")
+
+    def test_pgxp_and_cull(self):
+        """PGXP declines a non-empty sheet list (the original issues GTE from the first RTPS); the widescreen cull declines exactly where SheetDrawSimple / SheetDrawCells reach their cull sites."""
+        seen = {"pgxp": 0, "ws_decl": 0, "ws_run": 0}
+        for _ in range(50):
+            ram, sp, regs = self.sd_world(nn=3)
+            r2 = ram.copy()
+            r2.pgxp = True
+            seen["pgxp"] += self.case(r2, sp, regs, "sd")[0] == False
+            r2 = ram.copy()
+            r2.ws = True
+            decl, *_ = self.original(r2, sp, regs, "sd")
+            ok = self.case(r2, sp, regs, "sd")[0]
+            seen["ws_decl" if decl else "ws_run"] += 1
+        self.assertGreater(seen["pgxp"], 20)
+        self.assertGreater(seen["ws_decl"], 3)
+        self.assertGreater(seen["ws_run"], 3)
+        for _ in range(40):
+            ram, sp, regs = self.cv_world(nn=2)
+            r2 = ram.copy()
+            r2.pgxp = True
+            self.assertFalse(self.case(r2, sp, regs, "cv")[0])
+            r2 = ram.copy()
+            r2.ws = True
+            decl, *_ = self.original(r2, sp, regs, "cv")
+            self.assertEqual(self.case(r2, sp, regs, "cv")[0], not decl)
+
+    def test_widescreen_sites(self):
+        """No `sxy_read_sites` of game.toml / game8.toml lies inside SheetsDraw or CircuitDrawVisible, and neither reads an SXY register through mfc2 ($12 .. $14): the cull needs no decline of their own (their callees decline)."""
+        import re
+        for name in ("game.toml", "game8.toml"):
+            with open(os.path.join(REPO, name)) as fh:
+                toml = fh.read()
+            body = toml[toml.index("sxy_read_sites"):]
+            sites = {int(x, 16) for x in re.findall(r'"(0x[0-9A-Fa-f]+)"', body[:body.index("]")])}
+            for lo, hi in ((B32A_SD, B32A_SD_END), (B32A_CV, B32A_CV_END)):
+                self.assertEqual({s for s in sites if lo <= s < hi}, set(), name)
+        for lo, hi in ((B32A_SD, B32A_SD_END), (B32A_CV, B32A_CV_END)):
+            self.assertEqual([a for a in range(lo, hi, 4) if self.base.rd(a, 4) >> 26 == 0x12 and (self.base.rd(a, 4) >> 21) & 31 == 0 and 12 <= (self.base.rd(a, 4) >> 11) & 31 <= 14], [])
+
+    def test_step_limit(self):
+        """The list turn limit (2 in a copy of the C): 2 turns are done, 3 are declined with everything put back, for each list of each function."""
+        lib = self.small["steps"]
+        for which in ("sd", "cv"):
+            seen = {}
+            for nn in (0, 1, 2, 3):
+                for _ in range(6):
+                    ram, sp, regs = self.worlds(which, nn=nn, kinds=("in", "part", "in"))
+                    decl, ref, out, n, tr, turns, gte, cull = self.original(ram, sp, regs, which, steps=10 ** 9)
+                    if decl:
+                        continue
+                    seen.setdefault(turns, []).append(self.case(ram, sp, regs, which, lib=lib, steps=2)[0])
+            self.assertEqual({t: all(v) for t, v in seen.items() if t <= 2}, {t: True for t in seen if t <= 2})
+            self.assertEqual({t: any(v) for t, v in seen.items() if t > 2}, {t: False for t in seen if t > 2})
+            self.assertTrue(any(t > 2 for t in seen) and any(t == 2 for t in seen))
+
+    def test_log_limit(self):
+        """A copy of the C whose undo log holds N stores: whatever N, the C runs exactly as the original or declines with every store undone and the GTE words put back; a small log declines some worlds, a big one none."""
+        res = {}
+        for n in (12, 40, 100, 300, 2000):
+            lib = self.liblog(n)
+            for which in ("sd", "cv"):
+                for _ in range(8):
+                    ram, sp, regs = self.worlds(which, nn=3, kinds=("in", "part", "in"))
+                    res.setdefault((n, which), []).append(self.case(ram, sp, regs, which, lib=lib, loose=True)[0])
+        for which in ("sd", "cv"):
+            self.assertLess(sum(res[(12, which)]), len(res[(12, which)]))
+            self.assertGreater(sum(res[(2000, which)]), 0)
+            self.assertGreaterEqual(sum(res[(2000, which)]), sum(res[(100, which)]))
+
+    def test_circuit_divide_break(self):
+        """A corner whose projected depth is -1 with x * 512 = INT_MIN breaks in the original: declined; a depth of 0 is replaced by 1 and runs; the depth + 1 / - 1 neighbours run."""
+        res = {}
+        for tz, tx in ((0xFFFFFFFF, 0x00400000), (0, 0x00400000), (1, 0x00400000), (0xFFFFFFFE, 0x00400000), (0xFFFFFFFF, 0x00400001), (0xFFFFFFFF, 0x00800000), (0xFFFFFFFF, 0xFFC00000), (0, 0)):
+            for ty in (0, 0x00400000):
+                ram, sp, regs = self.cv_world(nn=1, kinds=("in",), geom="good", cols=3, rows=2)
+                n = ram.rd(B32A_HEAD_CV, 4)
+                for c in range(8):
+                    for o in (92, 94, 96):
+                        ram.wr(n + o + 8 * c, 2, 0)
+                ram.wr(n + 156, 2, 2048)
+                for a, v in ((0x80079258, 511), (0x8007925A, 239), (0x8001ABCC, 160), (0x8001ABCE, 120)):
+                    ram.wr(a, 2, v)
+                self.matrix(ram, 0x80070260, 0, (tx, ty, tz))
+                for k in range(3):
+                    ram.wr(0x80064C5C + 4 * k, 4, 0x1000)
+                res[(tz, tx, ty)] = self.case(ram, sp, regs, "cv")[0]
+        self.assertEqual(res[(0xFFFFFFFF, 0x00400000, 0)], False)
+        self.assertEqual(res[(0xFFFFFFFF, 0x00400000, 0x00400000)], False)
+        self.assertEqual(res[(0xFFFFFFFF, 0, 0x00400000)] if (0xFFFFFFFF, 0, 0x00400000) in res else False, False)
+        self.assertTrue(res[(0, 0x00400000, 0)], "a zero depth is replaced by 1 and the call runs")
+        self.assertTrue(res[(0, 0, 0)], "a zero depth is replaced by 1: the block is in front and inside, and listed")
+        self.assertTrue(res[(1, 0x00400000, 0)] and res[(0xFFFFFFFE, 0x00400000, 0)])
+
+    def test_circuit_edges(self):
+        """The screen edges of the block classification: a corner projected exactly on, one below and one above the x / y limits (halves 0x80079258 / 0x8007925A) and on 0 / -1 / 1 (view matrix = identity, depth 512, corners at the origin, so the screen point is the offset + the translation)."""
+        X, Y, ran = 300, 200, 0
+        for tx in (X - 160 - 1, X - 160, X - 160 + 1, -160, -161, -159, 0):
+            for ty in (Y - 120 - 1, Y - 120, Y - 120 + 1, -120, -121, -119, 0):
+                ram, sp, regs = self.cv_world(nn=1, kinds=("in",), geom="good", cols=3, rows=2)
+                n = ram.rd(B32A_HEAD_CV, 4)
+                for c in range(8):
+                    for o in (92, 94, 96):
+                        ram.wr(n + o + 8 * c, 2, 0)
+                ram.wr(n + 156, 2, 2048)
+                for a, v in ((0x80079258, X), (0x8007925A, Y), (0x8001ABCC, 160), (0x8001ABCE, 120)):
+                    ram.wr(a, 2, v)
+                self.matrix(ram, 0x80070260, 0, (tx & 0xFFFFFFFF, ty & 0xFFFFFFFF, 512))
+                for k in range(3):
+                    ram.wr(0x80064C5C + 4 * k, 4, 0x1000)
+                ran += self.case(ram, sp, regs, "cv")[0]
+        self.assertGreater(ran, 20)
+
+    def sd_chain(self, ram):
+        """The node addresses of the sheet list, in list order."""
+        out, n = [], ram.rd(B32A_HEAD_SD, 4)
+        while n and len(out) < 8:
+            out.append(n)
+            n = ram.rd(n, 4)
+        return out
+
+    def test_sd_last_save(self):
+        """A record whose word +0 (list head or link) or +104 is the last register save of the frame (sp + 40, the saved ra): the original reads its own save from an instruction that does not own it and declines, so the C must decline (a frame window of 28 bytes, not 24)."""
+        ran = 0
+        for _ in range(24):
+            ram, sp, regs = self.sd_world(nn=2, kinds=("in", "part"), sp=0x801F0000)
+            fb = sp - 48 + 16
+            last = fb + 24                                                   # sp + 40 of the function
+            n0 = ram.rd(B32A_HEAD_SD, 4)
+            for what in ("head", "link", "plus104"):
+                r2 = ram.copy()
+                base = {"head": last, "link": last, "plus104": last - 104}[what]
+                for off in range(4, 0x7C, 4):                                # a record around `base`, the same fields as the first one
+                    r2.wr(base + off, 4, ram.rd(n0 + off, 4))
+                if what == "plus104":
+                    r2.wr(base, 4, 0)
+                    for c in range(1, 4):
+                        r2.wr(base + 12 + 8 * c, 2, 10 * c)
+                        r2.wr(base + 14 + 8 * c, 2, 0xFFFF - 10 * c)
+                        r2.wr(base + 16 + 8 * c, 4, 500 * c)
+                    r2.wr(base + 16, 4, 0x8AD0)                              # one corner behind the plane: listed, the half +26 = 0, so the word +104 is read
+                    for a, v in ((0x80079258, 0x7FFF), (0x8007925A, 0x7FFF)):
+                        r2.wr(a, 2, v)
+                    r2.wr(0x80070260 + 28, 4, 3000)
+                    r2.gx.c[24], r2.gx.c[25], r2.gx.c[26] = 160 << 16, 120 << 16, 400
+                    r2.wr(base + 104, 4, 0)
+                    r2.wr(B32A_HEAD_SD, 4, base)
+                elif what == "head":
+                    r2.wr(last, 4, 0)                                        # what the C would read where the original reads its saved ra
+                    r2.wr(B32A_HEAD_SD, 4, last)
+                else:
+                    r2.wr(last, 4, 0)
+                    r2.wr(n0, 4, last)
+                done = self.case(r2, sp, regs, "sd")[0]
+                ran += done
+                self.assertFalse(done, what)
+
+    def test_sd_far_sheets(self):
+        """Sheets so far away that every corner's depth saturates at 0xFFFF (the smallest positive depth stays 0xFFFF, stored in the half +18), alone and next to a corner behind the plane."""
+        rng, ran = self.rng, 0
+        for tz in (70000, 0x20000, 0x7FFFFF, 65536 - 100, 65536 - 1500):
+            for _ in range(4):
+                ram, sp, regs = self.sd_world(nn=rng.choice((1, 2, 3)), kinds=("in",))
+                self.matrix(ram, 0x80070260, 0, (rng.randrange(-100, 100), rng.randrange(-100, 100), tz))
+                ram.wr(0x80079258, 2, 319)
+                ram.wr(0x8007925A, 2, 239)
+                ram.gx.c[24], ram.gx.c[25], ram.gx.c[26] = 160 << 16, 120 << 16, 400
+                for n in self.sd_chain(ram):
+                    for c in range(4):
+                        ram.wr(n + 12 + 8 * c, 2, rng.randrange(-60, 61) & 0xFFFF)
+                        ram.wr(n + 14 + 8 * c, 2, rng.randrange(-60, 61) & 0xFFFF)
+                        ram.wr(n + 16 + 8 * c, 4, rng.randrange(0, 1500))
+                ran += self.case(ram, sp, regs, "sd")[0]
+        self.assertGreater(ran, 6)
+
+    def test_sd_all_behind_inside(self):
+        """Sheets whose four corners are all at or behind the near plane but project inside the screen (a corner on the axis projects to the screen centre whatever its depth): the original does not list them."""
+        rng, ran = self.rng, 0
+        for tz in (0, -300, -2000, 0xFFFF0000):
+            for nn in (1, 2, 3):
+                for _ in range(3):
+                    ram, sp, regs = self.sd_world(nn=nn, kinds=("in",))
+                    self.matrix(ram, 0x80070260, 0, (0, 0, tz))
+                    ram.wr(0x80079258, 2, 319)
+                    ram.wr(0x8007925A, 2, 239)
+                    ram.gx.c[24], ram.gx.c[25], ram.gx.c[26] = 160 << 16, 120 << 16, 400
+                    for n in self.sd_chain(ram):
+                        for c in range(4):
+                            ram.wr(n + 12 + 8 * c, 2, rng.randrange(-20, 21) & 0xFFFF)
+                            ram.wr(n + 14 + 8 * c, 2, rng.randrange(-20, 21) & 0xFFFF)
+                            ram.wr(n + 16 + 8 * c, 4, rng.choice((0, 0xFFFFFFFF, rng.randrange(-1500, 1) & 0xFFFFFFFF)) if tz <= 0 else rng.randrange(1, 100))
+                    ran += self.case(ram, sp, regs, "sd")[0]
+        self.assertGreater(ran, 6)
+
+    def test_sd_flag_alias(self):
+        """Two sheet records 8 bytes apart: the second one's half +18 (the depth) lands on the first one's half +26 (the flag), so a listed sheet reaches the draw pass with a flag other than 0 or 1 (only the value 1 selects SheetDrawSimple)."""
+        rng, ran, odd = self.rng, 0, 0
+        for _ in range(40):
+            ram, sp, regs = self.sd_world(nn=2, kinds=("in",))
+            n1 = ram.rd(B32A_HEAD_SD, 4)
+            n2 = n1 + 8
+            ram.wr(n1, 4, n2)
+            ram.wr(n1 + 8, 4, 0)
+            for c in range(4):
+                ram.wr(n1 + 12 + 8 * c, 2, rng.randrange(-40, 41) & 0xFFFF)
+                ram.wr(n1 + 14 + 8 * c, 2, rng.randrange(-40, 41) & 0xFFFF)
+                ram.wr(n1 + 16 + 8 * c, 4, rng.randrange(1, 1500))
+            ram.wr(n1 + 44, 2, rng.randrange(-40, 41) & 0xFFFF)
+            ram.wr(n1 + 46, 2, rng.randrange(-40, 41) & 0xFFFF)
+            ram.wr(n1 + 48, 4, rng.randrange(1, 1500))
+            ram.wr(n1 + 104, 4, rng.choice((0, 0, 1)))
+            ram.wr(n1 + 120, 4, rng.choice((0, 1)))
+            ram.wr(0x80079258, 2, 511)
+            ram.wr(0x8007925A, 2, 511)
+            ok, got = self.case(ram, sp, regs, "sd")
+            ran += ok
+            if ok:
+                odd += got.rd(n1 + 26, 2) not in (0, 1)
+        self.assertGreater(ran, 5)
+        self.assertGreater(odd, 3)
+
+    def test_cv_flag_alias(self):
+        """Two block records 92 bytes apart: the second one's link store (word +4) lands on the first one's halves +96 / +98, so a listed block reaches the draw pass with a flag other than 0 or 1 (only the value 1 selects CircuitCellsAll without looking at the words +8 / +12 / +16). The second block's cell count word +20 is the first one's depth +112 = 0, so its CircuitCellsAll walks nothing."""
+        rng, ran, odd = self.rng, 0, 0
+        for _ in range(40):
+            ram, sp, regs = self.cv_world(nn=2, kinds=("in", "in"))
+            n1 = ram.rd(B32A_HEAD_CV, 4)
+            n2 = n1 + 92
+            ram.wr(n1, 4, n2)
+            for a, v in ((0x80079258, 319), (0x8007925A, 239), (0x8001ABCC, 160), (0x8001ABCE, 120)):
+                ram.wr(a, 2, v)
+            for base in (n1, n2):
+                for c in range(8):
+                    ram.wr(base + 92 + 8 * c, 2, rng.randrange(-20, 21) & 0xFFFF)
+                    ram.wr(base + 94 + 8 * c, 2, rng.randrange(-20, 21) & 0xFFFF)
+                    ram.wr(base + 96 + 8 * c, 2, rng.randrange(0, 2000))
+                ram.wr(base + 156, 2, 2048)
+            ram.wr(n1 + 92, 4, 0)                                            # the first corner of the first block is (0, 0, z) and the link of the second block is 0
+            ram.wr(n1 + 112, 4, 0)                                           # the third corner's depth = the second block's word +20
+            ok, got = self.case(ram, sp, regs, "cv")
+            ran += ok
+            if ok:
+                odd += got.rd(n1 + 98, 2) not in (0, 1)
+        self.assertGreater(ran, 5)
+        self.assertGreater(odd, 3)
+
+    def test_cv_low_stack(self):
+        """An sp just above the start of RAM or of the scratchpad: the diagonal matrix of MatrixScaleByVec (sp - 32 .. sp - 4) falls below it and the original declines even though sp - 4 is inside."""
+        for base in (0x80000000, 0xA0000000, 0x00000000, 0x1F800000, 0x9F800000):
+            for k in (4, 8, 16, 28):
+                ram, sp, regs = self.cv_world(nn=2, kinds=("in", "part"), sp=0x801F0000)
+                self.assertFalse(self.case(ram, base + 96 + k, regs, "cv")[0], "%08X + %d" % (base, k))
+            for k in (32, 36, 64):                                           # the matrix fits: whatever the original does, the C does
+                ram, sp, regs = self.cv_world(nn=2, kinds=("in", "part"), sp=0x801F0000)
+                self.case(ram, base + 96 + k, regs, "cv")
+
+    def test_scratchpad_stack(self):
+        """The stack in the scratchpad: the callees' frames reach several hundred bytes below sp; the C runs where the original stays inside the scratchpad and declines where it reads outside (SheetDrawView needs sp - 48 >= 0x1F80024C)."""
+        for which in ("sd", "cv"):
+            res = {}
+            for sp in (0x1F800240, 0x1F800280, 0x1F800290, 0x1F8002C4, 0x1F800300, 0x1F8003D0, 0x1F800400, 0x1F800408, 0x9F800300, 0xBF800300):
+                for _ in range(8):
+                    ram, sp_, regs = self.worlds(which, nn=2, kinds=("part", "part"), sp=sp)
+                    res.setdefault(sp, []).append(self.case(ram, sp, regs, which)[0])
+            for sp in (0x1F800408, 0xBF800300):
+                self.assertEqual(sum(res[sp]), 0, "%s %x" % (which, sp))
+            self.assertLess(sum(res[0x1F800240]), len(res[0x1F800240]), which)
+            self.assertGreater(sum(res[0x1F8003D0]) + sum(res[0x1F800300]) + sum(res[0x9F800300]), 2, which)
+
+    def test_callers(self):
+        """What the adapters rely on: each function has one jal site (0x800272E8 and 0x800272F0, in the same function, no argument, the next instruction a nop and then the next jal), no j, no table word, no lui / addiu pair; no HI / LO read after either (hilo32a.py); the register scan is livecheck32a.py."""
+        base, img = exe_image()
+        words = struct.unpack("<%dI" % (len(img) // 4), img)
+        gb = game_bin()
+        segs = (("EXE", base, words), ("GAME.BIN", 0x80084B40, struct.unpack("<%dI" % (len(gb) // 4), gb[:len(gb) // 4 * 4])))
+        for entry, want in ((B32A_SD, [("EXE", 0x800272E8)]), (B32A_CV, [("EXE", 0x800272F0)])):
+            jals, other, data, pairs = [], [], [], []
+            for seg, b, ws in segs:
+                for i, x in enumerate(ws):
+                    if x >> 26 in (2, 3) and ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) == entry:
+                        (jals if x >> 26 == 3 else other).append((seg, b + 4 * i))
+                    elif x == entry:
+                        data.append((seg, b + 4 * i))
+                for i in range(len(ws) - 1):
+                    x = ws[i]
+                    if x >> 26 == 15 and (x & 0xFFFF) in (0x8002, 0x8008):
+                        for j in range(i + 1, min(i + 40, len(ws))):
+                            y = ws[j]
+                            if y >> 26 in (9, 13) and (y >> 21) & 31 == (x >> 16) & 31 and ((((x & 0xFFFF) << 16) + ((y & 0xFFFF) - (0x10000 if y >> 26 == 9 and y & 0x8000 else 0))) & 0xFFFFFFFF) == entry:
+                                pairs.append((seg, b + 4 * i))
+            self.assertEqual((jals, other, data, pairs), (want, [], [], []), hex(entry))
+        W = lambda a: struct.unpack_from("<I", img, a - base)[0]
+        self.assertEqual([W(0x800272E8 + 4 * k) for k in range(4)], [0x0C0090EF, 0x00000000, 0x0C009E97, 0x00000000])      # jal SheetsDraw ; nop ; jal CircuitDrawVisible ; nop
+        self.assertEqual(W(0x800272F8), 0x0C00A312)                                                                      # jal 0x80028C48 (sets a0 = 0, calls CameraMatrixSet and 0x8001B6A0)
+
+    def test_no_load_hazards(self):
+        """No load delay slot hazard in the originals (an lw / lh / lwc2 result read by the next instruction): the C may read the loaded value at once."""
+        for lo, hi in ((B32A_SD, B32A_SD_END), (B32A_CV, B32A_CV_END)):
+            for a in range(lo, hi - 4, 4):
+                x = self.base.rd(a, 4)
+                if x >> 26 in (0x20, 0x21, 0x23, 0x24, 0x25):
+                    rt, y = (x >> 16) & 31, self.base.rd(a + 4, 4)
+                    if rt:
+                        rs2, rt2 = (y >> 21) & 31, (y >> 16) & 31
+                        op2 = y >> 26
+                        reads = ({rs2} if op2 not in (2, 3, 0x0F) else set()) | ({rt2} if op2 in (0, 4, 5, 0x28, 0x29, 0x2B) else set())
+                        self.assertNotIn(rt, reads, "load delay hazard at %08X" % a)
+
+    def test_zz_credits(self):
+        """The rows' credits = the instruction count of the original on the shortest path the C handles (an empty list)."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b32a_(\w+)\", ov_b32a_\w+, (NULL|g_guard_\w+), (\w+)\}", src)
+        self.assertEqual([(int(a, 16), n, g) for a, n, g, c in rows], [(0x800243BC, "sheets_draw", "NULL"), (0x80027A5C, "circuit_draw_visible", "NULL")])
+        self.rng = random.Random(20261450)
+        for which, tag, row in (("sd", "sheets_draw", 0), ("cv", "circuit_draw_visible", 1)):
+            self.icount.pop(tag, None)
+            for _ in range(120):
+                ram, sp, regs = self.worlds(which)
+                self.case(ram, sp, regs, which)
+            for _ in range(20):
+                ram, sp, regs = self.worlds(which, nn=0)
+                self.case(ram, sp, regs, which)
+            got = min(self.icount[tag])
+            print("CREDIT b32a_%s %d (min of %d, max %d)" % (tag, got, len(self.icount[tag]), max(self.icount[tag])))
+            self.assertEqual(int(rows[row][3]), got)
+
+    def test_zz_every_instruction_runs(self):
+        self.rng = random.Random(20261451)
+        for which, tag, entry in (("sd", "sheets_draw", B32A_SD), ("cv", "circuit_draw_visible", B32A_CV)):
+            for _ in range(500):
+                ram, sp, regs = self.worlds(which)
+                self.case(ram, sp, regs, which)
+            for kinds in (("in",), ("part",), ("in", "part", "out", "behind", "mix")):
+                for _ in range(20):
+                    ram, sp, regs = self.worlds(which, nn=3, kinds=kinds)
+                    self.case(ram, sp, regs, which)
+            every = reachable(self.base, entry)
+            missing = sorted("%08X" % x for x in every - self.covered.get(tag, set()))
+            self.assertEqual(missing, [], "instructions never executed in %s" % tag)
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = re.findall(r"\{0x([0-9A-F]{8})u, \"b32a_(\w+)\", ov_b32a_\w+, (NULL|g_guard_\w+), (\d+)\}", src)
+        self.assertEqual(sorted((int(a, 16), n, int(c)) for a, n, g, c in rows), sorted((v[0], k, v[2]) for k, v in BATCH32A.items()))
+        self.assertIn("mmr_sheets_draw(&k_guest, cpu->gpr[29], cpu->gte_ctrl[24], cpu->gte_ctrl[25], gte_read_ctrl(cpu, 26))", src)
+        self.assertIn("mmr_circuit_draw_visible(&k_guest, cpu->gpr[29])", src)
+        self.assertIn("g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */\n    if (!mmr_sheets_draw(", src)
+        self.assertIn("g_b10_cpu = cpu;\n    if (!mmr_circuit_draw_visible(", src)
+# ---- B32A END ----
+
+
 
 @unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
 class OverrideTable(unittest.TestCase):

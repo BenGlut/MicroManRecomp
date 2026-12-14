@@ -1061,4 +1061,11 @@ int mmr_object_modules_hook(const MmrGuest* g, uint32_t sp);                    
  * and the GTE words put back: PGXP on, an unaligned sp or node, an unaligned or non-RAM / non-scratchpad load / store address, a load or store touching the three saves, more stores than the undo log holds, a callee that declines: the widescreen cull inside MeshDraw included), 1 = done. ---- */
 int mmr_node_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0);                                                                    /* 0x80026A2C */
 
+/* ---- Batch 32 32a: EXE SheetsDraw (`sp` = the caller's stack pointer; ofx / ofy / h = the GTE control words 24, 25 and 26 as the cfc2 reads them, handed to SheetDrawView; no result: the caller reads no register of the call) and CircuitDrawVisible (`sp` as before). Both walk their
+ * lists through the C callees (SheetDrawView, SheetDrawSimple, CameraMatrixSet, MatrixScaleByVec, MatrixApply, CircuitCellsAll, CircuitBlockDraw) and decline, with every store undone and the GTE words put back: PGXP on (SheetsDraw only from its first sheet), an unaligned sp,
+ * a record, list pointer or stack word that is unaligned or not RAM / scratchpad, a halfword at an odd address, a load or store that lands in the function's frame, an INT_MIN / -1 divide (CircuitDrawVisible), more than 4096 turns of a list, more stores than the undo log holds
+ * and every decline of a callee (the widescreen cull of SheetDrawSimple / SheetDrawCells included). ---- */
+int mmr_sheets_draw(const MmrGuest* g, uint32_t sp, uint32_t ofx, uint32_t ofy, uint32_t h);                                                     /* 0x800243BC */
+int mmr_circuit_draw_visible(const MmrGuest* g, uint32_t sp);                                                                                     /* 0x80027A5C */
+
 #endif

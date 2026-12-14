@@ -7466,10 +7466,10 @@ pc = 0x80027A5C
 name = "CircuitDrawVisible"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "projects the 8 box corners of every circuit block (x * 512 / z against the screen rect), drops blocks wholly off-screen or behind, lists the rest at 0x800760D4, then draws each whole (CircuitCellsAll) or by cells (CircuitBlockDraw)"
+note = "projects the 8 box corners of every circuit block (x * 512 / z against the screen rect), drops blocks wholly off-screen or behind, lists the rest at 0x800760D4, then draws each whole (CircuitCellsAll) or by cells (CircuitBlockDraw); [decoded 2026-12-13] MatrixScaleByVec(sp+16, 0x80070260, 0x80064C5C); blocks of [0x80065050] with s16 +156 > 0 have their corners at +92 (s16 triples) put through MatrixApply and the translation, then x * 512 / z (z = 0 becomes 1, z <= 0 counts as behind), offset by the halves 0x8001ABCC / 0x8001ABCE and classified against the rect; listed in 0x800760D4 (half +98), count 0x8006505C; then GteSetMatrix and CircuitCellsAll or CircuitBlockDraw; single caller 0x800272F0; calls those in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, and on unaligned or unmapped accesses, records inside its frame, INT_MIN / -1 (the original breaks), more than 4096 list turns, too little undo-log room and its callees' declines, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80028044
@@ -7526,10 +7526,10 @@ pc = 0x800243BC
 name = "SheetsDraw"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "pass 1 start: projects the 4 corner points of every chunk 10 record (RTPS), keeps those not wholly outside (list 0x80074FE4), draws them with SheetDrawView or SheetDrawSimple; BATH has one 23 x 25 cell sheet at z = 0 (ground plane, ?)"
+note = "pass 1 start: projects the 4 corner points of every chunk 10 record (RTPS), keeps those not wholly outside (list 0x80074FE4), draws them with SheetDrawView or SheetDrawSimple; BATH has one 23 x 25 cell sheet at z = 0 (ground plane, ?); [corrected 2026-12-13] pass 1: sheet list [0x80064FA8], GteSetMatrix(0x80070260), RTPS of the 4 corner vectors at +12..+43 tested against the halves 0x80079258 / 0x8007925A; visible sheets are linked into 0x80074FE4 (link +4), half +26 = 1 when wholly inside and in front, half +18 = smallest depth, count 0x80074FE8; pass 2: CameraMatrixSet(0x800702A0) then SheetDrawSimple when +26 = 1 or +104 = +120 = 1, else SheetDrawView; single caller 0x800272E8; calls those in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on (from its first sheet; an empty list is taken), and on unaligned or unmapped accesses, records inside its frame, more than 4096 list turns and its callees' declines (the widescreen cull included), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001CBB0

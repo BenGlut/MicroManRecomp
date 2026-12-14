@@ -238,6 +238,12 @@
  * Batch 31 31c (EXE: NodeDraw, entered only by jalr from NodeTreeWalk 0x8004A71C (a0 = the node); the caller reads v0 & 0xFF and nothing else of the call, so the adapter sets v0 only (0 or 1); the original gives back s0, s1, ra and sp; its three register saves at sp + 48 are dead and not
  *   written; it reaches the GTE only through its callees (a node that is not drawn, a sprite node with no object and a mesh node without bit 0 reach none, so PGXP never declines them); it declines an unaligned sp or node, an unaligned or non-RAM / non-scratchpad load / store, one touching the
  *   saves, more stores than the undo log holds and every decline of MatrixMul, CameraMatrixSet, BackColorSetIndexed, SpriteDraw3D and MeshDraw (the widescreen cull included)): EXE 0x80026A2C NodeDraw.
+ * Batch 32 32a (EXE: SheetsDraw and CircuitDrawVisible, the two passes of the circuit draw, each entered by one jal (0x800272E8 and 0x800272F0) with no argument; the code after each call reads no register of the call, so the adapters set
+ *   none; the originals give back s0 .. s3 (s5), ra and sp. SheetsDraw tests the sheets of the list [0x80064FA8] against the screen (RTPS of their four corners), lists the visible ones and draws them through CameraMatrixSet + SheetDrawSimple or
+ *   SheetDrawView; CircuitDrawVisible does the same for the blocks of [0x80065050] (MatrixScaleByVec, MatrixApply, a divide per corner) and draws them through CircuitCellsAll or CircuitBlockDraw, all C callees called directly. The register saves
+ *   and frame locals are not written (the matrix / vector words the callees read are); a load or store landing in the frame declines, as do an unaligned sp, an unaligned or non-RAM / non-scratchpad record or list word, a halfword at an odd address, an
+ *   INT_MIN / -1 divide, more than 4096 turns of a list, more stores than the undo log holds, PGXP on (SheetsDraw: from its first sheet; CircuitDrawVisible at once) and every decline of a callee, the widescreen cull of SheetDrawSimple /
+ *   SheetDrawCells included): EXE 0x800243BC SheetsDraw, 0x80027A5C CircuitDrawVisible.
  *   AiOffsetsBuild (0x800361F4) and RacerSetSpeedFactors (0x800395A4, which ends in a call to it) are NOT done: AiOffsetsBuild calls BiosRand (BIOS A(0x2F), no C version and a state outside the guest RAM the C could undo).
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
@@ -4713,6 +4719,40 @@ static int b31c_node_draw(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+/* batch 32 32a: EXE SheetsDraw (the one jal site 0x800272E8) and CircuitDrawVisible (the one jal site 0x800272F0), both without argument. The code after each call reads no register of the call (livecheck32a.py: only a0 .. a3 as the
+ * arguments of the next jal, which sets them first; HI / LO read by no one), so the adapters set none: the original gives back s0 .. s3 (s5), ra and sp. SheetsDraw hands the three GTE control words SheetDrawView saves and restores (OFX, OFY raw,
+ * H sign-extended: the helper read) to the C, which calls it for each sheet (the call puts them back, so they are the same for every sheet). Declines (the original runs): see mmr_sheets_draw and mmr_circuit_draw_visible. */
+enum { B32A_SHEETS_DRAW, B32A_CIRCUIT_DRAW_VISIBLE, B32A_COUNT };
+static uint64_t g_calls_b32a[B32A_COUNT];
+static const char* const k_b32a_names[B32A_COUNT] = {"sheets_draw", "circuit_draw_visible"};
+
+static int b32a_sheets_draw(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
+    if (!mmr_sheets_draw(&k_guest, cpu->gpr[29], cpu->gte_ctrl[24], cpu->gte_ctrl[25], gte_read_ctrl(cpu, 26)))
+        return 0;
+    ++g_calls_b32a[B32A_SHEETS_DRAW];
+    return 1;
+}
+
+static int b32a_circuit_draw_visible(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_circuit_draw_visible(&k_guest, cpu->gpr[29]))
+        return 0;
+    ++g_calls_b32a[B32A_CIRCUIT_DRAW_VISIBLE];
+    return 1;
+}
+
+static void register_batch32a(void)
+{
+    int i;
+    for (i = 0; i < B32A_COUNT; ++i)
+        g_calls_b32a[i] = 0;
+}
+
 static void register_batch31c(void)
 {
     int i;
@@ -4882,6 +4922,7 @@ static void decomp_activate(void)
     register_batch31a();
     register_batch31b();
     register_batch31c();
+    register_batch32a();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5291,6 +5332,13 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B31C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b31c_names[i],
                                      (unsigned long long)g_calls_b31c[i]);
+    }
+    {                                                 /* batch 32 32a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B32A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b32a_names[i],
+                                     (unsigned long long)g_calls_b32a[i]);
     }
     return 0;
 }
@@ -5853,6 +5901,8 @@ static int ov_b31a_profile_apply_features(struct CPUState* cpu) { return b31a_pr
 static int ov_b31b_circuit_block_draw(struct CPUState* cpu) { return b31b_circuit_block_draw(cpu, 0u); }
 static int ov_b31b_object_modules_hook(struct CPUState* cpu) { return b31b_object_modules_hook(cpu, 0u); }
 static int ov_b31c_node_draw(struct CPUState* cpu) { return b31c_node_draw(cpu, 0u); }
+static int ov_b32a_sheets_draw(struct CPUState* cpu) { return b32a_sheets_draw(cpu, 0u); }
+static int ov_b32a_circuit_draw_visible(struct CPUState* cpu) { return b32a_circuit_draw_visible(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6639,7 +6689,10 @@ static const MmrOverride k_overrides[] = {
     {0x80020A28u, "b31b_circuit_block_draw", ov_b31b_circuit_block_draw, NULL, 1288},
     {0x80085B38u, "b31b_object_modules_hook", ov_b31b_object_modules_hook, g_guard_b31b_object_modules_hook, 18925},
     /* batch 31 31c: one EXE function (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch31c.test_zz_credits. */
-    {0x80026A2Cu, "b31c_node_draw", ov_b31c_node_draw, NULL, 18}
+    {0x80026A2Cu, "b31c_node_draw", ov_b31c_node_draw, NULL, 18},
+    /* batch 32 32a: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles (an empty list), measured by DecompBatch32a.test_zz_credits. */
+    {0x800243BCu, "b32a_sheets_draw", ov_b32a_sheets_draw, NULL, 25},
+    {0x80027A5Cu, "b32a_circuit_draw_visible", ov_b32a_circuit_draw_visible, NULL, 184}
 
 };
 

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 541. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 543. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 413 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 415 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -308,6 +308,7 @@ memory-only functions.
 | 0x8001CBB0 / 0x800439A0 | `SheetDrawView` (projects a sheet box, clips its edges and calls the C `SheetDrawCells`; **declines** under PGXP and with its callee, the widescreen cull included), `ProfileApplyFeatures` (calls the C `ProfileFeatureEarned`) | C; `DecompBatch31a` |
 | 0x80020A28 / 0x80085B38 (GAME.BIN) | `CircuitBlockDraw` (calls the C `MatrixMul`, `GteSetMatrix` and `CellPolysCollect`; **declines** under PGXP and a scratchpad stack too low for its frame), `ObjectModulesHook` (calls the C `ObjectTypeOfModule` and `CodeJumpsRelocate`) | C; `DecompBatch31b` |
 | 0x80026A2C | `NodeDraw`: light, sprite or mesh node, calling the C `MeshDraw` and `SpriteDraw3D`; **declines** with its callees (PGXP, the widescreen cull) and a stack too low for their frames | C; `DecompBatch31c` |
+| 0x800243BC / 0x80027A5C | `SheetsDraw` (projects every sheet's 4 corners, lists the visible ones and calls the C `SheetDrawSimple` or `SheetDrawView`), `CircuitDrawVisible` (projects every block's 8 corners, lists the visible ones and calls the C `CircuitCellsAll` or `CircuitBlockDraw`); **decline** under PGXP, on INT_MIN / -1 and with their callees, the widescreen cull included | C; `DecompBatch32a` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -801,3 +802,13 @@ run, 76 caught, 23 equivalent, 5 not proven equivalent (two t9 cases no clamped 
 masked by a halfword store), and 7 not run. In game (demo race and 16:9 race, 2026-12-13): 541 armed, 4 of the 5 took real calls
 (`NodeDraw` 68 657, `CircuitBlockDraw` 7 391, `SheetDrawView` 2 118, `ObjectModulesHook` 1), none declined in the demo race, and a
 mid-race screenshot renders normally; in 16:9 the drawing ones decline while the cull is engaged, by design.
+
+Batch 32 (2 functions, the two draw passes above the batch 31 callers: 32a `SheetsDraw` and `CircuitDrawVisible`): the plugin
+registers 543 overrides (the official pin arms the first 128; the newest 415 rows run as original code there). Both call the C
+versions of their callees directly and share one GTE mark and undo. Test class `DecompBatch32a` (25 tests, 916 in the file); 42 spot
+mutations run, 38 caught, 4 equivalent (a redundant stack check, a redundant GTE mark, a depth that is never 0 after its replacement,
+an unused RTPS opcode bit); two of the catches need overlapping records, the only way a listed flag can hold something other than 0 or
+1. Known gap left as is: the batch 22 `CircuitCellsAll` reads its cell list without a RAM check, which real block records never need.
+In game (demo race and 16:9 race, 2026-12-14): 543 armed, both took real calls (894 each in the demo race, none declined), and a
+mid-race screenshot renders normally; in 16:9 `SheetsDraw` declines while the cull is engaged, by design. With these the directly
+convertible candidates are used up: the rest wait on callees with no C version, touch the CD hardware, or call `BiosRand`.
