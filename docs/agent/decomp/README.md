@@ -161,6 +161,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 104 | Twenty-ninth C batch: the first row outside GAME.BIN (`TournselConfirmIconsDraw`) and the two largest draws, `SheetDrawCells` and `MeshDraw` | `workflows/decompilation.md` |
 | 105 | Thirtieth C batch: the callers of the large draws (`SheetDrawView`, `CircuitBlockDraw`, `NodeDraw`), `ProfileApplyFeatures` and `ObjectModulesHook` | `workflows/decompilation.md` |
 | 106 | Thirty-first C batch: the two draw passes `SheetsDraw` and `CircuitDrawVisible` | `workflows/decompilation.md` |
+| 107 | Thirty-second C batch: eight functions unlocked by an inline FixMul (`RacerSizeSet`, `EaseCurve`, `RaceSettingsFeatureScale`, `RacerGravity`, `CameraPresetSetTarget`, `RacerSetPosition`, `CameraPoseBuild`, `RacerCountdownRev`) | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

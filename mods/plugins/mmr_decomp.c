@@ -245,6 +245,20 @@
  *   INT_MIN / -1 divide, more than 4096 turns of a list, more stores than the undo log holds, PGXP on (SheetsDraw: from its first sheet; CircuitDrawVisible at once) and every decline of a callee, the widescreen cull of SheetDrawSimple /
  *   SheetDrawCells included): EXE 0x800243BC SheetsDraw, 0x80027A5C CircuitDrawVisible.
  *   AiOffsetsBuild (0x800361F4) and RacerSetSpeedFactors (0x800395A4, which ends in a call to it) are NOT done: AiOffsetsBuild calls BiosRand (BIOS A(0x2F), no C version and a state outside the guest RAM the C could undo).
+ * Batch 33 33a (EXE: RacerSizeSet, EaseCurve, RaceSettingsFeatureScale; GAME.BIN: RacerGravity; four small functions with their own frame, the register saves and locals dead and not written; callers read only v0 (RacerSizeSet, EaseCurve, RacerGravity) or nothing
+ *   (RaceSettingsFeatureScale); FixMul is inline: a first argument from data equal to 6021 declines (EaseCurve, RaceSettingsFeatureScale), and RacerGravity's own FixMul(6021, ...) is the gravity mod's hook, so its whole gravity path declines and only the paths that return
+ *   before it are taken; FeatureOn and Sqrt are the C callees; every decline leaves memory as it was): EXE 0x80039988 RacerSizeSet, 0x8003A684 EaseCurve, 0x80035C8C RaceSettingsFeatureScale, GAME.BIN 0x80093ED4 RacerGravity.
+ * Batch 33 33b (EXE: CameraPresetSetTarget and RacerSetPosition, no guard; the adapters hand the C the caller's sp and read no register after the call but v0: every jal site was scanned (the a2 / a3 the scan reports are arguments of the next
+ *   callee, which reads fewer or sets a3 first). CameraPresetSetTarget(preset, blend, angles, vec) fills the camera preset slot (0x800700B0 + 36 preset) from the target angles / vector, with the pitch table, Atan2 and Sqrt for presets 0, 7 and 10; RacerSetPosition
+ *   stores the racer position (x32 at +0x184, world units at +0x19C) and places its model instance (InstanceSetPosition, three FixMul for locomotion 7 and for the shape), then RacerDistancesAll. FixMul first arguments from data (the s16 of the instance, the
+ *   target vector) decline when 6021; the register saves and locals are not written; a stack that is unaligned, not RAM / scratchpad (252 bytes below sp for RacerSetPosition) or an access landing in the frame declines): EXE 0x800228F4 CameraPresetSetTarget, 0x80034B88 RacerSetPosition.
+ * Batch 33 33c (EXE: CameraPoseBuild, entered by jal from three places (0x800223CC, 0x80022634, 0x80022E28) with a0 = the output matrix and a1 = the pose {target words, distance +16, height +20, yaw half +28}, and RacerCountdownRev, entered by jal from
+ *   State4to6Enter (GAME.BIN 0x8009BF1C) with a0 = the racer. After CameraPoseBuild the callers read nothing it sets (the next jal sets a0 and a1; a2 / a3 only look live), so the adapter sets v0 (dead) only; after RacerCountdownRev the caller reads
+ *   no register except that v1 can reach its own `jr ra`: the original leaves v1 alone when it returns at once (no racer, or +0x31C bit 0) and otherwise ends with the speed word it read (throttle on) or the FixMul result (throttle off), which the adapter
+ *   sets. HI / LO are read by no one after any call. CameraPoseBuild builds Rx(Atan2(distance, height)) and Rz(yaw) in its frame, calls MatrixMul (C) and puts target - (FixMul(distance, sin), FixMul(distance, cos), height) in the translation words;
+ *   RacerCountdownRev raises or lowers the engine speed +0x120 of a human racer by the throttle (analog stick heading within 226 of the racer heading, pad action 3 negative or action 2 set). The register saves and locals are not written; a load or
+ *   store landing in them, an unaligned sp or word, a non-RAM / non-scratchpad address, FixMul with 6021 first (distance / +0x130 from data: the gravity mod), an Atan2 / RacerStickHeadingBuild / MatrixMul decline (PGXP on where the original reaches
+ *   the GTE), and a stack too low for the callee frames decline (the original runs): EXE 0x800219D4 CameraPoseBuild, 0x8003689C RacerCountdownRev.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4753,6 +4767,142 @@ static void register_batch32a(void)
         g_calls_b32a[i] = 0;
 }
 
+/* batch 33 33a: RacerSizeSet (jal sites 0x800A33E8, 0x800AEA90, 0x800AEB10, 0x800AF81C in GAME.BIN, 0x800C24D0 in PRERACE.BIN: a0 = racer, a1 = size; the code after the call reads only v0 (and the tail-call site a v1 that the scan flags at a jr ra, a conservative false positive); the original gives back s0, s1, ra and sp),
+ * EaseCurve (jal 0x8003D3E0: a0 = t, a1 = curve; the caller reads v0; Sqrt leaves LZCS / LZCR set, handed to the GTE by the C through the hooks), RacerGravity (GAME.BIN, jal 0x8008EC88: a0 = racer; no register of the call is read; v0 = 1 or 8 is set as the original leaves it) and
+ * RaceSettingsFeatureScale (GAME.BIN jal 0x800A3338, no argument and no register read after it: the callees that follow, 0x80093C34 / 0x80038750 / 0x800945F0, load a0 first and never read a1 .. a3 before setting them). livecheck33a.py / hilo33a.py / tabscan33a.py: no HI / LO read, no j, table word or lui pair. Declines: see mmr_racer_size_set and the three others. */
+enum { B33A_RACER_SIZE_SET, B33A_EASE_CURVE, B33A_RACER_GRAVITY, B33A_RACE_SETTINGS_FEATURE_SCALE, B33A_COUNT };
+static uint64_t g_calls_b33a[B33A_COUNT];
+static const char* const k_b33a_names[B33A_COUNT] = {"racer_size_set", "ease_curve", "racer_gravity", "race_settings_feature_scale"};
+
+static int b33a_racer_size_set(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_racer_size_set(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33a[B33A_RACER_SIZE_SET];
+    return 1;
+}
+
+static int b33a_ease_curve(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;                                  /* the Sqrt of the original sets LZCS / LZCR: its GTE hook needs the CPU */
+    if (!mmr_ease_curve(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33a[B33A_EASE_CURVE];
+    return 1;
+}
+
+static int b33a_racer_gravity(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_racer_gravity(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33a[B33A_RACER_GRAVITY];
+    return 1;
+}
+
+static int b33a_race_settings_feature_scale(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!mmr_race_settings_feature_scale(&k_guest, cpu->gpr[29]))
+        return 0;
+    ++g_calls_b33a[B33A_RACE_SETTINGS_FEATURE_SCALE];
+    return 1;
+}
+
+static void register_batch33a(void)
+{
+    int i;
+    for (i = 0; i < B33A_COUNT; ++i)
+        g_calls_b33a[i] = 0;
+}
+
+
+/* Batch 33 33b: EXE CameraPresetSetTarget (0x800228F4) and RacerSetPosition (0x80034B88), the C callee-calling versions of the originals. Every jal site (checked): the code after each call reads v0 / v1 only (the tail callers hand them on) or
+ * a register it sets itself (the a2 / a3 the next call is given are false hits: the callees read fewer arguments or write a3 first). Neither function writes a register other than v0 that a caller keeps: the originals give back s0 .. s6, ra and sp. */
+enum { B33B_CAMERA_PRESET_SET_TARGET, B33B_RACER_SET_POSITION, B33B_COUNT };
+static uint64_t g_calls_b33b[B33B_COUNT];
+static const char* const k_b33b_names[B33B_COUNT] = {"camera_preset_set_target", "racer_set_position"};
+
+static int b33b_camera_preset_set_target(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;                                  /* Sqrt sets LZCS / LZCR through the GTE hooks */
+    if (!mmr_camera_preset_set_target(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33b[B33B_CAMERA_PRESET_SET_TARGET];
+    return 1;
+}
+
+static int b33b_racer_set_position(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;                                  /* RacerDistancesAll calls Sqrt */
+    if (!mmr_racer_set_position(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33b[B33B_RACER_SET_POSITION];
+    return 1;
+}
+
+static void register_batch33b(void)
+{
+    int i;
+    for (i = 0; i < B33B_COUNT; ++i)
+        g_calls_b33b[i] = 0;
+}
+
+
+/* batch 33 33c: EXE CameraPoseBuild (three jal sites, a0 = out, a1 = pose; v0 is dead) and RacerCountdownRev (one jal site, a0 = racer; v1 is set where the original sets it, see the header). Declines (the original runs): see mmr_camera_pose_build and
+ * mmr_racer_countdown_rev. */
+enum { B33C_CAMERA_POSE_BUILD, B33C_RACER_COUNTDOWN_REV, B33C_COUNT };
+static uint64_t g_calls_b33c[B33C_COUNT];
+static const char* const k_b33c_names[B33C_COUNT] = {"camera_pose_build", "racer_countdown_rev"};
+
+static int b33c_camera_pose_build(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;                                  /* MatrixMul's GTE hooks need the CPU, whatever ran before */
+    if (!mmr_camera_pose_build(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b33c[B33C_CAMERA_POSE_BUILD];
+    return 1;
+}
+
+static int b33c_racer_countdown_rev(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v1 = 0u;
+    int v1_set = 0;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_racer_countdown_rev(&k_guest, cpu->gpr[29], cpu->gpr[4], &v1, &v1_set))
+        return 0;
+    if (v1_set)
+        cpu->gpr[3] = v1;
+    ++g_calls_b33c[B33C_RACER_COUNTDOWN_REV];
+    return 1;
+}
+
+static void register_batch33c(void)
+{
+    int i;
+    for (i = 0; i < B33C_COUNT; ++i)
+        g_calls_b33c[i] = 0;
+}
+
+
 static void register_batch31c(void)
 {
     int i;
@@ -4923,6 +5073,9 @@ static void decomp_activate(void)
     register_batch31b();
     register_batch31c();
     register_batch32a();
+    register_batch33a();
+    register_batch33b();
+    register_batch33c();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5339,6 +5492,27 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B32A_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b32a_names[i],
                                      (unsigned long long)g_calls_b32a[i]);
+    }
+    {                                                 /* batch 33 33a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B33A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b33a_names[i],
+                                     (unsigned long long)g_calls_b33a[i]);
+    }
+    {                                                 /* batch 33 33b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B33B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b33b_names[i],
+                                     (unsigned long long)g_calls_b33b[i]);
+    }
+    {                                                 /* batch 33 33c counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B33C_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b33c_names[i],
+                                     (unsigned long long)g_calls_b33c[i]);
     }
     return 0;
 }
@@ -5903,6 +6077,14 @@ static int ov_b31b_object_modules_hook(struct CPUState* cpu) { return b31b_objec
 static int ov_b31c_node_draw(struct CPUState* cpu) { return b31c_node_draw(cpu, 0u); }
 static int ov_b32a_sheets_draw(struct CPUState* cpu) { return b32a_sheets_draw(cpu, 0u); }
 static int ov_b32a_circuit_draw_visible(struct CPUState* cpu) { return b32a_circuit_draw_visible(cpu, 0u); }
+static int ov_b33a_racer_size_set(struct CPUState* cpu) { return b33a_racer_size_set(cpu, 0u); }
+static int ov_b33a_ease_curve(struct CPUState* cpu) { return b33a_ease_curve(cpu, 0u); }
+static int ov_b33a_racer_gravity(struct CPUState* cpu) { return b33a_racer_gravity(cpu, 0u); }
+static int ov_b33a_race_settings_feature_scale(struct CPUState* cpu) { return b33a_race_settings_feature_scale(cpu, 0u); }
+static int ov_b33b_camera_preset_set_target(struct CPUState* cpu) { return b33b_camera_preset_set_target(cpu, 0u); }
+static int ov_b33b_racer_set_position(struct CPUState* cpu) { return b33b_racer_set_position(cpu, 0u); }
+static int ov_b33c_camera_pose_build(struct CPUState* cpu) { return b33c_camera_pose_build(cpu, 0u); }
+static int ov_b33c_racer_countdown_rev(struct CPUState* cpu) { return b33c_racer_countdown_rev(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6080,6 +6262,8 @@ static const uint32_t g_guard_b29b_hud_target_markers[4] = {0x27BDFF70u, 0x24040
 /* TOURNSEL.BIN (slot 0, 0x80084B40): the words at 0x80085728 differ in every other overlay image of that slot (GAME.BIN, FRONTEND, CHARSEL, TRACKSEL, INTRO, MEMOIRS); PRERACE / RESULTS sit in slot 1 (0x800C1B60) and do not reach it */
 static const uint32_t g_guard_b30a_tournsel_confirm_icons_draw[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
 static const uint32_t g_guard_b31b_object_modules_hook[4] = {0x27BDFFC8u, 0xAFB10014u, 0x24110001u, 0x3C02800Cu};
+/* GAME.BIN RacerGravity (0x80093ED4): the first four words of the original; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b33a_racer_gravity[4] = {0x27BDFFD0u, 0xAFBF0028u, 0xAFB10024u, 0xAFB00020u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6692,7 +6876,18 @@ static const MmrOverride k_overrides[] = {
     {0x80026A2Cu, "b31c_node_draw", ov_b31c_node_draw, NULL, 18},
     /* batch 32 32a: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles (an empty list), measured by DecompBatch32a.test_zz_credits. */
     {0x800243BCu, "b32a_sheets_draw", ov_b32a_sheets_draw, NULL, 25},
-    {0x80027A5Cu, "b32a_circuit_draw_visible", ov_b32a_circuit_draw_visible, NULL, 184}
+    {0x80027A5Cu, "b32a_circuit_draw_visible", ov_b32a_circuit_draw_visible, NULL, 184},
+    /* batch 33 33a: three EXE functions (no guard) and one GAME.BIN overlay function (4-word guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch33a.test_zz_credits. */
+    {0x80039988u, "b33a_racer_size_set", ov_b33a_racer_size_set, NULL, 51},
+    {0x8003A684u, "b33a_ease_curve", ov_b33a_ease_curve, NULL, 15},
+    {0x80035C8Cu, "b33a_race_settings_feature_scale", ov_b33a_race_settings_feature_scale, NULL, 15},
+    {0x80093ED4u, "b33a_racer_gravity", ov_b33a_racer_gravity, g_guard_b33a_racer_gravity, 33},
+    /* batch 33 33b: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles (CameraPresetSetTarget: a preset of 12 or more; RacerSetPosition: no instance), measured by DecompBatch33b.test_zz_credits. */
+    {0x800228F4u, "b33b_camera_preset_set_target", ov_b33b_camera_preset_set_target, NULL, 32},
+    {0x80034B88u, "b33b_racer_set_position", ov_b33b_racer_set_position, NULL, 32},
+    /* batch 33 33c: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch33c.test_zz_credits. */
+    {0x800219D4u, "b33c_camera_pose_build", ov_b33c_camera_pose_build, NULL, 401},
+    {0x8003689Cu, "b33c_racer_countdown_rev", ov_b33c_racer_countdown_rev, NULL, 17},
 
 };
 

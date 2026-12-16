@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 543. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 551. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 415 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 423 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -309,6 +309,9 @@ memory-only functions.
 | 0x80020A28 / 0x80085B38 (GAME.BIN) | `CircuitBlockDraw` (calls the C `MatrixMul`, `GteSetMatrix` and `CellPolysCollect`; **declines** under PGXP and a scratchpad stack too low for its frame), `ObjectModulesHook` (calls the C `ObjectTypeOfModule` and `CodeJumpsRelocate`) | C; `DecompBatch31b` |
 | 0x80026A2C | `NodeDraw`: light, sprite or mesh node, calling the C `MeshDraw` and `SpriteDraw3D`; **declines** with its callees (PGXP, the widescreen cull) and a stack too low for their frames | C; `DecompBatch31c` |
 | 0x800243BC / 0x80027A5C | `SheetsDraw` (projects every sheet's 4 corners, lists the visible ones and calls the C `SheetDrawSimple` or `SheetDrawView`), `CircuitDrawVisible` (projects every block's 8 corners, lists the visible ones and calls the C `CircuitCellsAll` or `CircuitBlockDraw`); **decline** under PGXP, on INT_MIN / -1 and with their callees, the widescreen cull included | C; `DecompBatch32a` |
+| 0x80039988 / 0x8003A684 / 0x80035C8C / 0x80093ED4 | `RacerSizeSet` (size factor table 0x80068344, 57 or 114 with feature 10), `EaseCurve` (the jump table of curve shapes), `RaceSettingsFeatureScale` (the chained FixMul scaling of the race settings), `RacerGravity` (**only the early returns**: its gravity path is FixMul(6021), the gravity mod's hook, and always declines) | C; `DecompBatch33a` |
+| 0x800228F4 / 0x80034B88 | `CameraPresetSetTarget` (jump table 0x800633C8, 12 preset slots of 36 bytes, Atan2 and Sqrt for the vector target), `RacerSetPosition` (instance position with the character offset table 0x80063D24, the shifted points and RacerDistancesAll) | C; `DecompBatch33b` |
+| 0x800219D4 / 0x8003689C | `CameraPoseBuild` (the camera pose of a racer), `RacerCountdownRev` (the countdown throttle from the pad stick bit) | C; `DecompBatch33c` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -812,3 +815,16 @@ an unused RTPS opcode bit); two of the catches need overlapping records, the onl
 In game (demo race and 16:9 race, 2026-12-14): 543 armed, both took real calls (894 each in the demo race, none declined), and a
 mid-race screenshot renders normally; in 16:9 `SheetsDraw` declines while the cull is engaged, by design. With these the directly
 convertible candidates are used up: the rest wait on callees with no C version, touch the CD hardware, or call `BiosRand`.
+
+Batch 33 (8 functions, the first ones unlocked by computing FixMul inline: `FixMul` itself stays a mod hook with no row, and the C
+runs the same fx12 product with `fixmul()`, declining wherever the first argument comes from data and equals 6021, the gravity mod's
+marker; 34 candidates had FixMul as their only missing callee): 33a `RacerSizeSet`, `EaseCurve`, `RaceSettingsFeatureScale`,
+`RacerGravity`; 33b `CameraPresetSetTarget`, `RacerSetPosition`; 33c `CameraPoseBuild`, `RacerCountdownRev`. The plugin registers 551
+overrides (the official pin arms the first 128; the newest 423 rows run as original code there). `RacerGravity` is only partly in C:
+its early returns are, while its gravity path is FixMul(6021) and always declines to the original. Test classes `DecompBatch33a` (14
+tests), `DecompBatch33b` (17) and `DecompBatch33c` (28), 975 in the file. Mutations: 33a 71 run, 67 caught, 4 equivalent; 33b 42 run,
+37 caught, 5 equivalent (an alignment the frame base already gives, a mask the reader repeats, a re-read of an unchanged word, a
+reordered read of a word no store touches, one no-op); 33c 18 spot mutations run, 15 caught, 3 equivalent (two overlap ranges the next
+range covers, an angle boundary that sets nothing). In game (demo race and 16:9 race, 2026-12-16): 551 armed, all eight took real
+calls (from 1 for RaceSettingsFeatureScale to 4241 for RacerSetPosition in the demo race), only RacerGravity declined (its gravity
+path, by design), and a mid-race screenshot renders normally.

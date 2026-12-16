@@ -5196,10 +5196,10 @@ pc = 0x80034B88
 name = "RacerSetPosition"
 segment = "EXE"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "stores the racer position (x32 at +0x184, world units at +0x19C) and places its model instance; locomotion 7 shifts the model per character"
+note = "stores the racer position (x32 at +0x184, world units at +0x19C) and places its model instance; locomotion 7 shifts the model per character; [2026-12-16] returns the racer, 0 with no instance; after InstanceSetPosition rewrites +0x184..+0x18C, stores +0x19C..+0x1A4 (position at the model offset) and the midpoints +0x190..+0x198, then calls RacerDistancesAll; calls those in C, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (6 sites), an unknown character jump-table word, unaligned or unmapped accesses and a stack that does not reach sp-252 when RacerDistancesAll runs, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80037920
@@ -5246,10 +5246,10 @@ pc = 0x80093ED4
 name = "RacerGravity"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl); stays in MIPS: its FixMul(6021, ...) is the gravity mod's hook (mods/plugins/mmr_tuning.c)"
+note = "AI path gravity: off the floor and not locomotion 1 or 8, adds FixMul(6021, ticks*4096/1000) to vertical velocity and wanted vertical velocity (the human path does the same inline in RacerHumanControl); stays in MIPS: its FixMul(6021, ...) is the gravity mod's hook (mods/plugins/mmr_tuning.c); [2026-12-16] the C takes only the two early returns (bit 3 of +796 gives v0 = 1; locomotion 1 or 8 gives v0 = 8); the gravity path always runs the original, so the mod still sees its FixMul(6021, ...); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines the whole gravity path by design and unaligned or unmapped accesses, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093DF0
@@ -5876,10 +5876,10 @@ pc = 0x800219D4
 name = "CameraPoseBuild"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MATRIX Rz(yaw)*Rx(pitch) with pitch = atan2(distance, height) and position = target - (d sin yaw, d cos yaw, height) from a {target, distance, height, yaw} struct"
+note = "MATRIX Rz(yaw)*Rx(pitch) with pitch = atan2(distance, height) and position = target - (d sin yaw, d cos yaw, height) from a {target, distance, height, yaw} struct; [2026-12-16] callers 0x800223CC, 0x80022634, 0x80022E28; calls the C Atan2 and MatrixMul, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (pose word +16, both calls), unaligned or unmapped accesses and pose or output words inside its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800491B8
@@ -5906,10 +5906,10 @@ pc = 0x800228F4
 name = "CameraPresetSetTarget"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(preset, blend_ms, angles s16[3], vector s32[3]): preset 0 pitch mode (40 sin/cos), 1 8 11 yaw only, 2-6 and 9 distance=v[1] height=v[2] yaw=a[2], 7 and 10 vector = target - camera; sets slot durations only for changed values"
+note = "(preset, blend_ms, angles s16[3], vector s32[3]): preset 0 pitch mode (40 sin/cos), 1 8 11 yaw only, 2-6 and 9 distance=v[1] height=v[2] yaw=a[2], 7 and 10 vector = target - camera; sets slot durations only for changed values; [2026-12-16] v0 = angle[1] as an unsigned half, 0 for preset 12 and up; jump table 0x800633C8 with 4 distinct targets; calls the C Atan2 and Sqrt, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (vector words 0 and 1, presets 7 and 10), Atan2's break and an unknown jump-table word, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002315C
@@ -13306,10 +13306,10 @@ pc = 0x8003A684
 name = "EaseCurve"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(t 4.12, curve) the easing of the tweens as a function: curve 0 / out of range = t, 1 quadratic in-out, 2 quadratic out, 3 circular out (Sqrt), 4 quadratic in, 5 circular in (jump table 0x80063EC4); caller ParticleClusterMorph"
+note = "(t 4.12, curve) the easing of the tweens as a function: curve 0 / out of range = t, 1 quadratic in-out, 2 quadratic out, 3 circular out (Sqrt), 4 quadratic in, 5 circular in (jump table 0x80063EC4); caller ParticleClusterMorph; [confirmed 2026-12-16] jump table targets 0x8003A6C8, A700, A718, A738, A74C; calls the C Sqrt, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), an unknown jump-table word and a frame over the Sqrt table, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003A890
@@ -15396,10 +15396,10 @@ pc = 0x8003689C
 name = "RacerCountdownRev"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer) human racers only (skips +0x31C bit 0): during the countdown +0x120 (speed) rises by +0x130 up to +0x114 while the throttle is on and falls by FixMul(+0x130, 1024) otherwise; throttle = pad action 2 or negative action 3 (0x80036998-0x800369CC) or, with an analog pad (PadPortType 1) and the stick-steer bit of byte 0x80065DAC, a stick heading +0x3B0 within +-226 of the racer heading +0x13E (0x800368F4-0x80036990); caller State4to6Enter 0x8009BF1C. This is the speed the start-boost code later reads"
+note = "(racer) human racers only (skips +0x31C bit 0): during the countdown +0x120 (speed) rises by +0x130 up to +0x114 while the throttle is on and falls by FixMul(+0x130, 1024) otherwise; throttle = pad action 2 or negative action 3 (0x80036998-0x800369CC) or, with an analog pad (PadPortType 1) and the stick-steer bit of byte 0x80065DAC, a stick heading +0x3B0 within +-226 of the racer heading +0x13E (0x800368F4-0x80036990); caller State4to6Enter 0x8009BF1C. This is the speed the start-boost code later reads; [2026-12-16] the stick bit is (byte 0x80065DAC >> (player & 31)) & 1, so players 8 and up never see it; the speed rises by +0x130 only while below +0x114, with no clamp; single caller GAME.BIN 0x8009BF1C (State4to6Enter), which reads v1; calls the C PadPortType, RacerStickHeadingBuild and PadAction, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (+0x130), RacerStickHeadingBuild's declines (PGXP) and a stack too low for its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80038064
@@ -17546,10 +17546,10 @@ pc = 0x80035C8C
 name = "RaceSettingsFeatureScale"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() once per race (RacerPlaceOnTrack 0x800A3338), only when state +8 bit 19 (set at the end of RaceSetup) is 1: with 2 or more humans, mode (state +4 bits 6-8) 0 or 1 and TURBO VS FREEPLAY (feature 9) on, settings words 1, 0, 6, 5 and 6 again of [0x80065440] are multiplied by 1.5 (so word 6 by 2.25); with SUPER SLIPPY (feature 11) on, words 5 and 6 are halved in every mode (0x80035D78-0x80035DC0)"
+note = "() once per race (RacerPlaceOnTrack 0x800A3338), only when state +8 bit 19 (set at the end of RaceSetup) is 1: with 2 or more humans, mode (state +4 bits 6-8) 0 or 1 and TURBO VS FREEPLAY (feature 9) on, settings words 1, 0, 6, 5 and 6 again of [0x80065440] are multiplied by 1.5 (so word 6 by 2.25); with SUPER SLIPPY (feature 11) on, words 5 and 6 are halved in every mode (0x80035D78-0x80035DC0); [checked 2026-12-16] single caller GAME.BIN 0x800A3338; the 0.5 block halves words 5 then 6; reads the record pointer again before each access; FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (the 4014 * 1.5 = 6021 chain included, every store undone), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800361FC
@@ -17596,10 +17596,10 @@ pc = 0x80039988
 name = "RacerSizeSet"
 segment = "EXE"
 subsystem = "racer"
-level = "described"
+level = "live"
 emit = false
 status = "guessed"
-note = "(racer, a1) racer +0x2EC := a1 (the word 0x8006828C instead when the locomotion state +0x17C is 2-4 or 7 and that word is non-zero); +0x304 := FixMul(57, or 114 with FeatureOn(10), s16 table 0x80078344[state]); the block +0x2EC..+0x30B is the 32-byte sprite object of the racer node +0x30C (RacerCreateFromDescriptor, +0x18 = size read by SpriteDraw3D, colour bytes +0x308-0x30A eased by RacerShadowTintUpdate), so this sets its texture word and size, a ground shadow (?); callers RacerPlaceOnTrack, PowerUp2EffectUpdate x2, PowerUp2EffectEnd, PreraceState0"
+note = "(racer, a1) racer +0x2EC := a1 (the word 0x8006828C instead when the locomotion state +0x17C is 2-4 or 7 and that word is non-zero); +0x304 := FixMul(57, or 114 with FeatureOn(10), s16 table 0x80078344[state]); the block +0x2EC..+0x30B is the 32-byte sprite object of the racer node +0x30C (RacerCreateFromDescriptor, +0x18 = size read by SpriteDraw3D, colour bytes +0x308-0x30A eased by RacerShadowTintUpdate), so this sets its texture word and size, a ground shadow (?); callers RacerPlaceOnTrack, PowerUp2EffectUpdate x2, PowerUp2EffectEnd, PreraceState0; [corrected 2026-12-16] the s16 table is at 0x80068344 (not 0x80078344); FeatureOn(10) on gives 57, off 114; callers also GAME.BIN 0x800AEB10 and 0x800AF81C and PRERACE.BIN 0x800C24D0; calls the C FeatureOn, FixMul inline (constant first argument); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or unmapped accesses and accesses inside its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80042194

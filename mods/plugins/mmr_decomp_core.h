@@ -1068,4 +1068,19 @@ int mmr_node_draw(const MmrGuest* g, uint32_t sp, uint32_t a0, uint32_t* v0);   
 int mmr_sheets_draw(const MmrGuest* g, uint32_t sp, uint32_t ofx, uint32_t ofy, uint32_t h);                                                     /* 0x800243BC */
 int mmr_circuit_draw_visible(const MmrGuest* g, uint32_t sp);                                                                                     /* 0x80027A5C */
 
+/* ---- Batch 33 33a: EXE RacerSizeSet, EaseCurve, RaceSettingsFeatureScale and GAME.BIN RacerGravity (`sp` = the caller's stack pointer: the register saves and frame locals are dead and not written). 0 = declined (nothing written or every store undone: an unaligned sp, an unaligned or
+ * non-RAM / non-scratchpad access, an access that lands in the frame, FeatureOn's decline, a FixMul whose first argument from data is 6021 (gravity mod), a jump table target EaseCurve has not, and RacerGravity's whole gravity path, whose FixMul first argument is the constant 6021), 1 = done. ---- */
+int mmr_racer_size_set(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t size, uint32_t* v0);                                              /* 0x80039988: *v0 = the FixMul result stored at +772 */
+int mmr_ease_curve(const MmrGuest* g, uint32_t sp, uint32_t t, uint32_t curve, uint32_t* v0);                                                    /* 0x8003A684: also sets LZCS / LZCR through gte_set when it calls Sqrt */
+int mmr_racer_gravity(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v0);                                                             /* 0x80093ED4 (GAME.BIN): *v0 = 1 or 8 */
+int mmr_race_settings_feature_scale(const MmrGuest* g, uint32_t sp);                                                                             /* 0x80035C8C */
+
+/* ---- Batch 33 33b: EXE CameraPresetSetTarget and RacerSetPosition (`sp` = the caller's stack pointer: the register saves and frame locals are dead and not written). 0 = declined (nothing written or every store undone: an unaligned sp, vec, racer or instance,
+ * an odd angles pointer, an access that is not RAM / scratchpad or lands in the frame, Atan2's decline, a FixMul whose first argument from data is 6021 (gravity mod), a jump table word the EXE does not hold), 1 = done with *v0 set. ---- */
+int mmr_camera_preset_set_target(const MmrGuest* g, uint32_t sp, uint32_t preset, uint32_t blend, uint32_t angles, uint32_t vec, uint32_t* v0);      /* 0x800228F4: also sets LZCS / LZCR through gte_set for presets 7 and 10 */
+int mmr_racer_set_position(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t x, uint32_t y, uint32_t z, uint32_t* v0);                       /* 0x80034B88: calls RacerDistancesAll (gte_set too) */
+/* ---- Batch 33 33c: EXE CameraPoseBuild and RacerCountdownRev (`sp` = the caller's stack pointer; the register saves and frame locals are dead and not written). 0 = declined (nothing written or every store undone, the GTE put back: an unaligned sp, an unaligned or non-RAM /
+ * non-scratchpad access, an access that lands in the frame or saves, FixMul with 6021 as its first argument, an Atan2 / RacerStickHeadingBuild / MatrixMul decline), 1 = done. ---- */
+int mmr_camera_pose_build(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t pose, uint32_t* v0);                                            /* 0x800219D4: *v0 = the last translation word stored */
+int mmr_racer_countdown_rev(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v1, int* v1_set);                                          /* 0x8003689C: *v1_set = 1 when the original changes v1 (then *v1) */
 #endif
