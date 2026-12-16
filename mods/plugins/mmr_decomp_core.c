@@ -24970,3 +24970,381 @@ fail:
 #undef B33C_PAD_OK
 #undef B33C_ROOM
 
+/* ---- Batch 34 34a: EXE PathYawPitchGet 0x80028508, PathMarkValuesGet 0x8002864C and ZoneFormationPoint 0x8002A0F8 (`sp` = the caller's stack pointer: each original has its own frame, 48, 48 and 80 bytes).
+ * Where they are entered: PathYawPitchGet by jal from the race modules of DOB_BIN.MNG (heap, linked at 0x800C9878: types 15 and 21; a0 = the path state, a1 = the output position, a2 = the angle triple) and PathMarkValuesGet by jal from the
+ * module of DOB 12 (a0 = state, a1 = the speed vector, a2 = flags), none of them from the EXE or an overlay image; ZoneFormationPoint by jal from RacerPlaceAtPoint (EXE 0x8002A388, reads v0) and from PRERACE.BIN 0x800C691C (reads v0).
+ * Nothing else is read after any call (mngscan34a.py / livecheck34a.py), HI / LO are read by no one (hilo34a.py, mnghilo34a.py), no j, table word or lui pair reaches them (tabscan34a.py). The register saves of the frames are dead (the callers' registers
+ * come back unchanged) and are not written: an unaligned sp, a frame word that is not RAM / scratchpad, or any load or store of the function that is unaligned, not RAM / scratchpad, or inside the saves DECLINES (b28c_ram, b33c_hit), as does
+ * anything the original would fault on (a `break` of Atan2); the frame locals (the path tangent, the 3 x 3 matrix) are real memory: the original's bytes are written in its order. FixMul is inline (`fixmul`): a first argument that is data declines when
+ * it is 6021 (the gravity mod hooks that call); where it cannot be (PathMarkValuesGet: (tag & 0x7F) << 12 has its low 12 bits clear) there is no check. Sqrt leaves LZCS / LZCR set (gte_set). A declined call has undone every store. ---- */
+
+#define B34A_W(a) (b28c_ram(a) && !b33c_hit((a), 4u, fb, flen))
+#define B34A_H(a) ((((a) & 1u) == 0u) && b28c_ram((a) & ~3u) && !b33c_hit((a), 2u, fb, flen))
+#define B34A_B(a) (b28c_ram((a) & ~3u) && !b33c_hit((a), 1u, fb, flen))
+#define B34A_LDW(dst, ea) do { uint32_t a_ = (ea); if (!B34A_W(a_)) goto fail; (dst) = g->read_word(a_); } while (0)
+#define B34A_LDH(dst, ea) do { uint32_t a_ = (ea); if (!B34A_H(a_)) goto fail; (dst) = g->read_half(a_); } while (0)
+#define B34A_STL(ea, val) do { uint32_t a_ = (ea); if (!B34A_W(a_)) goto fail; g->write_word(a_, (val)); } while (0)   /* through a logging guest */
+#define B34A_STW(ea, val) do { uint32_t a_ = (ea); if (!B34A_W(a_)) goto fail; b13_st(g, a_, 4u, (val)); } while (0)
+
+/* EXE 0x80028508 PathYawPitchGet(state, out, ang) (frame 48: saves s0 / s1 / s2 / ra at sp - 16 .. sp - 1, the tangent words at sp - 32 .. sp - 21): PathEval(state, out, tangent) (the tangent is the derivative), then
+ * half ang + 4 = Atan2(t0, t1) + 2048 (the yaw), half ang + 0 = Atan2(t2, Sqrt(FixMul(t1, t1) + FixMul(t0, t0))) (the pitch), half ang + 2 = 0 (no null check on ang, unlike PathYawGet); v0 = the half +36 of the segment
+ * (word[state] >> 12 arithmetic) of the table [state + 12] + 36 * segment, read after the stores. The words t1 and t0 are read again after the yaw store (ang may overlap the tangent). FixMul first arguments t1 and t0 are data: 6021
+ * declines. Declines like PathEval and Atan2 (stores undone); PathEval's loads and stores are pre-checked (aligned, RAM / scratchpad, not inside the saves), and so are the Sqrt and Atan2 tables against the frame.
+ * *v0 = the key tag. 0 = declined. */
+int mmr_path_yaw_pitch_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t ang, uint32_t* v0)
+{
+    uint32_t fb = sp - 16u, flen = 16u, tmp = sp - 32u, w0, w1, w2, a, b, pw, base, t8, seg, keys, addr, s0;
+    Gte gt;
+    if (!b28c_ram(tmp) || !b28c_ram(tmp + 8u) || !b28c_ram(fb) || !b28c_ram(sp - 4u))
+        return 0;
+    if (b33c_hit(MMR_SQRT_TABLE - 640u, 1024u, tmp, 32u) || b33c_hit(MMR_ATAN_TABLE, 2056u, tmp, 32u))
+        return 0;
+    if (!B34A_W(state) || !B34A_W(state + 12u))                                  /* PathEval: the state words */
+        return 0;
+    pw = g->read_word(state);
+    base = g->read_word(state + 12u);
+    t8 = (pw >> 12) * 36u + base + 4u;                                           /* PathEval: the key + 4; the halves it reads lie in [t8, t8 + 30) */
+    if ((t8 & 1u) != 0u || !b28c_ram(t8 & ~3u) || !b28c_ram((t8 + 28u) & ~3u) || b33c_hit(t8, 30u, fb, flen))
+        return 0;
+    if (!b28c_ram(out) || !b28c_ram(out + 8u) || b33c_hit(out, 12u, fb, flen))   /* PathEval: three words of out */
+        return 0;
+    if ((ang & 1u) != 0u || !b28c_ram(ang & ~3u) || !b28c_ram((ang + 4u) & ~3u) || b33c_hit(ang, 6u, fb, flen))
+        return 0;
+    gt.set = 0;
+    gt.lzcs = 0u;
+    if (!mmr_path_eval(g, state, out, tmp, &a))                                  /* 80028520: the log is reset in it */
+        return 0;
+    w0 = g->read_word(tmp);                                                      /* 8002852C */
+    w1 = g->read_word(tmp + 4u);
+    if (!mmr_atan2(g, w0, w1, &a))                                               /* 80028534 */
+        goto fail;
+    b13_st(g, ang + 4u, 2u, a + 2048u);                                          /* 80028540 */
+    w1 = g->read_word(tmp + 4u);                                                 /* 80028544: read after the store */
+    if (w1 == MMR_GRAVITY_ARG)                                                   /* FixMul(w1, w1) 8002854C */
+        goto fail;
+    s0 = fixmul(w1, w1);
+    w0 = g->read_word(tmp);                                                      /* 80028550 */
+    if (w0 == MMR_GRAVITY_ARG)                                                   /* FixMul(w0, w0) 80028558 */
+        goto fail;
+    b = sqrt_calc(g, &gt, s0 + fixmul(w0, w0));                                  /* 80028560 */
+    w2 = g->read_word(tmp + 8u);                                                 /* 80028568 */
+    if (!mmr_atan2(g, w2, b, &a))                                                /* 80028570 */
+        goto fail;
+    b13_st(g, ang, 2u, a);                                                       /* 80028574 */
+    b13_st(g, ang + 2u, 2u, 0u);
+    B34A_LDW(pw, state);                                                         /* 8002857C: after the stores */
+    seg = (uint32_t)((int32_t)pw >> 12);
+    B34A_LDW(keys, state + 12u);
+    addr = keys + seg * 36u + 36u;
+    B34A_LDH(b, addr);
+    gte_flush(g, &gt);
+    *v0 = b;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x8002864C PathMarkValuesGet(state, out, flags) (frame 48: saves s0 .. s5 and ra at sp - 32 .. sp - 5; no locals): with bit 8 of flags set, out[1] = 0 and the keys after the current one (index (word[state] >> 12) + 1 up
+ * to the s16 count at the start of the table [state + 12]; 36-byte keys, u16 tag at +36 of each) are walked until the first whose tag has bit 8 set (the walk stops after it): out[2] = FixMul((tag & 0x7F) << 12, 0x14000) of it and
+ * out[0] = FixMul((tag & 0x7F) << 12, 0x14000) of the CURRENT key (re-read after the first store). Then always out[0] moves 20480 toward out[2] (v1 = out[0], a0 = out[2]: out[0] < out[2] gives out[0] + 20480, else out[0] - 20480,
+ * equal included). The FixMul first argument is (tag & 0x7F) << 12 (its low 12 bits are clear), never 6021: no check. *v0 = the new out[0]. 0 = declined (an unaligned or non-RAM access, one inside the saves; stores undone). */
+int mmr_path_mark_values_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t flags, uint32_t* v0)
+{
+    uint32_t fb = sp - 32u, flen = 28u, cur, s0, s1, s5, s2, keys, n, tag, v1, a0, r;
+    if (!b28c_ram(fb) || !b28c_ram(sp - 8u))
+        return 0;
+    b13_log_reset();
+    if ((flags & 0x100u) != 0u) {
+        B34A_LDW(cur, state);                                                    /* 8002867C */
+        cur = (uint32_t)((int32_t)cur >> 12);
+        B34A_STW(out + 4u, 0u);
+        B34A_LDW(keys, state + 12u);
+        B34A_LDH(n, keys);
+        n = sext16(n);
+        s0 = cur + 1u;
+        s2 = 0xFFFFFFFFu;
+        if ((int32_t)s0 < (int32_t)n) {
+            s5 = cur * 36u;
+            s1 = s0 * 36u;
+            for (;;) {
+                if (s2 != 0xFFFFFFFFu)                                           /* 800286BC */
+                    break;
+                B34A_LDH(tag, keys + s1 + 36u);                                  /* 800286C4 */
+                if ((tag & 0x100u) != 0u) {
+                    s2 = fixmul((tag & 0x7Fu) << 12, 0x14000u);                  /* 800286E0 */
+                    B34A_STW(out + 8u, s2);
+                    B34A_LDW(a0, state + 12u);                                   /* 800286F0 */
+                    B34A_LDH(tag, a0 + s5 + 36u);
+                    B34A_STW(out, fixmul((tag & 0x7Fu) << 12, 0x14000u));       /* 80028710 */
+                }
+                B34A_LDW(keys, state + 12u);                                     /* 80028714 */
+                B34A_LDH(n, keys);
+                n = sext16(n);
+                ++s0;
+                s1 += 36u;
+                if (!((int32_t)s0 < (int32_t)n))
+                    break;
+            }
+        }
+    }
+    B34A_LDW(v1, out);                                                           /* 80028730 */
+    B34A_LDW(a0, out + 8u);
+    r = (int32_t)v1 < (int32_t)a0 ? v1 + 20480u : v1 - 20480u;
+    B34A_STW(out, r);
+    *v0 = r;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* EXE 0x8002A0F8 ZoneFormationPoint(out, marker, zOffset, slot) (frame 80: the matrix in the frame at sp - 64 .. sp - 33, saves s0 .. s6 and ra at sp - 32 .. sp - 1): the world offset of a start-grid slot. The mode word (+380) of
+ * racer 0 (word 0x800682C8) picks the scale pair at 0x80065578 + 4 * mode. With a marker (non-null) the heading is Atan2(s16 +6, s16 +8) and the formation kind the byte +15; the matrix in the frame is Rz(heading) (cos, sin, 0, -sin, cos, 0,
+ * 0, 0, 4096 from the sine table 0x80017CC0, the halves at sp - 62 and sp - 30 left as the stack had them); without it MatrixIdentity and kind 5, heading 0. The slot offsets are the s16 pairs at 0x8006544C + 48 * kind + 6 * slot: when
+ * bits 6 .. 8 of the word 0x80065A10 are 3 the result is (0, zOffset, 0), else out[0] = FixMul(x, s16 scale[0]) + s16 0x800761F0[2 * slot], out[2] = 0, out[1] = FixMul(y, s16 scale[1]) + s16 0x800761F0[2 * slot + 1] + zOffset (the
+ * FixMul first arguments x and y are table data: 6021 declines). Then MatrixApply(out, out, matrix) (C: declines while PGXP is on, checked first). *v0 = the heading as an s16 (0 without a marker). The output must not touch the frame (a
+ * conservative decline). 0 = declined (every store undone). */
+int mmr_zone_formation_point(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t marker, uint32_t zoff, uint32_t slot, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t fb = sp - 32u, flen = 32u, m = sp - 64u, r1, mode, s5, h6, h8, kind = 5u, ang = 0u, u1, t, v, s1, w, x, y, tb, r;
+    if (!gte_usable(g) || (sp & 3u) != 0u || !b28c_ram(m) || !b28c_ram(sp - 4u))
+        return 0;
+    if (!b28c_ram(out) || !b28c_ram(out + 8u) || b33c_hit(out, 12u, sp - 80u, 80u))
+        return 0;
+    lg = b15_logging_guest(g);
+    if (g_b13_log_n + 40u > MMR_B13_LOG_MAX)
+        return 0;
+    g = lg;
+    B34A_LDW(r1, 0x800682C8u);                                                   /* 8002A108 */
+    B34A_LDW(mode, r1 + 380u);                                                   /* 8002A134 */
+    s5 = 0x80065578u + (mode << 2);
+    if (marker != 0u) {
+        B34A_LDH(h6, marker + 6u);                                               /* 8002A160 */
+        B34A_LDH(h8, marker + 8u);
+        if (!B34A_B(marker + 15u))
+            goto fail;
+        kind = g->read_byte(marker + 15u);
+        if (!mmr_atan2(g, sext16(h6), sext16(h8), &ang))                         /* 8002A16C */
+            goto fail;
+        B34A_LDH(u1, MMR_SIN_TABLE + ((((uint32_t)(int32_t)(int16_t)ang + 1024u) & 0xFFFu) << 1));
+        g->write_half(m, u1);                                                    /* 8002A19C */
+        B34A_LDH(t, MMR_SIN_TABLE + ((ang & 0xFFFu) << 1));                      /* 8002A1AC */
+        g->write_half(m + 4u, 0u);
+        g->write_half(m + 2u, t);
+        B34A_LDH(v, MMR_SIN_TABLE + ((ang & 0xFFFu) << 1));                      /* 8002A1B8 */
+        g->write_half(m + 6u, 0u - v);
+        B34A_LDH(v, MMR_SIN_TABLE + ((((uint32_t)(int32_t)(int16_t)ang + 1024u) & 0xFFFu) << 1));   /* 8002A1C8 */
+        g->write_half(m + 10u, 0u);
+        g->write_half(m + 12u, 0u);
+        g->write_half(m + 14u, 0u);
+        g->write_half(m + 16u, 4096u);
+        g->write_half(m + 8u, v);
+    } else {
+        mmr_matrix_identity(g, m);                                               /* 8002A14C */
+    }
+    s1 = 0x8006544Cu + kind * 48u + slot * 6u;                                   /* 8002A1E4 */
+    B34A_LDW(w, 0x80065A10u);                                                    /* 8002A20C */
+    if (((w >> 6) & 7u) == 3u) {
+        B34A_STL(out, 0u);                                                       /* 8002A228 */
+        B34A_STL(out + 4u, zoff);
+        B34A_STL(out + 8u, 0u);
+    } else {
+        B34A_LDH(x, s1);                                                         /* 8002A238 */
+        x = sext16(x);
+        B34A_LDH(y, s5);
+        y = sext16(y);
+        if (x == MMR_GRAVITY_ARG)
+            goto fail;
+        r = fixmul(x, y);
+        tb = 0x800761F0u + (slot << 2);
+        B34A_LDH(v, tb);                                                         /* 8002A254 */
+        B34A_STL(out, r + sext16(v));
+        B34A_LDH(x, s1 + 2u);                                                    /* 8002A264 */
+        x = sext16(x);
+        B34A_LDH(y, s5 + 2u);
+        y = sext16(y);
+        if (x == MMR_GRAVITY_ARG)
+            goto fail;
+        r = fixmul(x, y);
+        B34A_LDH(v, tb + 2u);                                                    /* 8002A274 */
+        B34A_STL(out + 8u, 0u);
+        B34A_STL(out + 4u, r + sext16(v) + zoff);
+    }
+    if (!mmr_matrix_apply(g, out, out, m, &r))                                   /* 8002A290 */
+        goto fail;
+    *v0 = sext16(ang);
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+
+/* ---- Batch 34 34b: EXE LoadProgress 0x8002A9A8, TransitionBarsDraw 0x80033D1C and GAME.BIN RacerYawSpinStep 0x800948C4 (`sp` = the caller's stack pointer). The register saves of the originals are dead and not written
+ * (LoadProgress sp - 8 .. sp - 1, TransitionBarsDraw sp - 24 .. sp - 5, RacerYawSpinStep sp - 16 .. sp - 1); the rectangle TransitionBarsDraw builds at sp - 32 is real memory (RectFill reads it) and is written through the logging
+ * guest. Every access the function's own code makes that is unaligned for its size, outside RAM / scratchpad or inside the saves DECLINES (nothing written or every store undone), as does an unaligned sp, a frame outside RAM, and a FixMul
+ * whose first argument comes from data and is 6021 (the gravity mod): LoadProgress (the quotient), TransitionBarsDraw (the word 0x80076640, read again before each of its three calls). RacerYawSpinStep's FixMul first argument is the s16 of
+ * the spin rate it has just stored, one of +-682 / 512 / 341 / 170 (a code constant: no 6021 check). The accesses of the callees' own code (RectFill, ClockNow) are not checked against the frame. ---- */
+
+/* True where an access of `n` bytes (1, 2 or 4) at `a` is aligned to its size, inside RAM / scratchpad and clear of the saves [fb, fb + flen). */
+static int b34b_ok(uint32_t a, uint32_t n, uint32_t fb, uint32_t flen)
+{
+    return (a & (n - 1u)) == 0u && b28c_ram(a & ~3u) && b33a_apart(a, n, fb, flen);
+}
+
+/* EXE 0x8002A9A8 LoadProgress() (frame 24: saves ra / s0 at sp - 4 / sp - 8): the progress of the pre-race load in 4.12. With the started count (u16 0x800656BA) not below the count (u16 0x800656B8): 4096. Otherwise the sum of the first
+ * `started` s16 weights of the table [0x800656B4], plus, when the u16 0x800656BC (total sectors) is not 0, FixMul(([0x800656BE] << 12) / total, the weight after them) (the table pointer is read again for that weight). *v0 = the sum.
+ * 0 = declined (an unaligned sp, a frame outside RAM, a load that is unaligned / not RAM / in the saves, a quotient of 6021). No store: nothing to undo. */
+int mmr_load_progress(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    uint32_t fb = sp - 8u, flen = 8u, started, count, tab, sum, i, total, q, w;
+    if (!b28c_ram(fb) || !b28c_ram(fb + 4u))                          /* sw ra / s0 at sp' + 20 / 16 (8002A9B4, 8002A9B8) */
+        return 0;
+    if (!b34b_ok(0x800656BAu, 2u, fb, flen) || !b34b_ok(0x800656B8u, 2u, fb, flen))
+        return 0;
+    started = g->read_half(0x800656BAu) & 0xFFFFu;                   /* 8002A9BC lhu */
+    if (!(started < (g->read_half(0x800656B8u) & 0xFFFFu))) {         /* 8002A9C0 / 8002A9C8 sltu */
+        *v0 = 4096u;
+        return 1;
+    }
+    count = g->read_half(0x800656BAu) & 0xFFFFu;                     /* 8002A9DC */
+    sum = 0u;
+    if (count != 0u) {
+        if (!b34b_ok(0x800656B4u, 4u, fb, flen))
+            return 0;
+        tab = g->read_word(0x800656B4u);                              /* 8002A9F0 */
+        for (i = 0u; i < count; ++i) {                                /* 8002A9F4 .. 8002AA0C: do { s0 += lh [v1]; v1 += 2 } while (++a1 < count) */
+            if (!b34b_ok(tab + 2u * i, 2u, fb, flen))
+                return 0;
+            sum += sext16(g->read_half(tab + 2u * i));
+        }
+    }
+    if (!b34b_ok(0x800656BCu, 2u, fb, flen))
+        return 0;
+    total = g->read_half(0x800656BCu) & 0xFFFFu;                     /* 8002AA18 */
+    if (total != 0u) {
+        if (!b34b_ok(0x800656BEu, 2u, fb, flen) || !b34b_ok(0x800656B4u, 4u, fb, flen))
+            return 0;
+        q = (uint32_t)((int32_t)((g->read_half(0x800656BEu) & 0xFFFFu) << 12) / (int32_t)total);   /* 8002AA28 .. 8002AA5C: a0 = lhu << 12 (at most 0x0FFFF000), total 1 .. 65535: no zero divisor, no overflow */
+        tab = g->read_word(0x800656B4u);                              /* 8002AA60 */
+        if (!b34b_ok(tab + 2u * count, 2u, fb, flen))
+            return 0;
+        w = sext16(g->read_half(tab + 2u * count));                   /* 8002AA6C: a1 = count after the loop (0 when it did not run) */
+        if (q == MMR_GRAVITY_ARG)                                     /* FixMul(q, w): the first argument is data */
+            return 0;
+        sum += fixmul(q, w);                                          /* 8002AA78 */
+    }
+    *v0 = sum;                                                        /* 8002AA7C */
+    return 1;
+}
+
+/* EXE 0x80033D1C TransitionBarsDraw() (frame 48: saves s0 .. s3 / ra at sp - 24 .. sp - 5, the rectangle {x, y, w, h halves} at sp - 32): the two letterbox bars of a screen transition. Let k = FixMul([0x80076640], [0x80076650]) >> 12.
+ * First a bar of height k + 1 from the top ({0, 0, [0x80079258], k + 1}), RectFill(rect, 0x80076660, 0); then the words are read again, the rectangle's x is stored 0 again, and the bottom bar {0, [0x8007925A] - k - 1, [0x80079258], k + 1} (the
+ * height from a third FixMul of the same words) is drawn the same way. Each FixMul's first argument is data: the word 0x80076640 equal to 6021 declines, in the first call before any store, in the other two with every store undone (RectFill's
+ * included). *v0 = RectFill's v0 of the last call, or the bar height when that colour has mode 0 (RectFill leaves v0 alone). 0 = declined (an unaligned sp, a frame outside RAM, a global that is unaligned or in the saves, a 6021). */
+int mmr_transition_bars_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    static const uint32_t k_tb_acc[9][2] = {{0x80076640u, 4u}, {0x80076650u, 4u}, {0x80079258u, 2u}, {0x8007925Au, 2u}, {0x80076660u, 4u}, {MMR_PRIM_PTR, 4u}, {MMR_PRIM_COUNT, 4u}, {MMR_PRIM_LIMIT, 4u}, {0x80079250u, 4u}};
+    uint32_t f = sp - 32u, fb = sp - 24u, flen = 20u, a, b, w, h, s, r, rv, i;
+    if (!b28c_ram(f) || !b28c_ram(sp - 8u))                           /* the rectangle halves at sp' + 16 .. 22 and the saves up to sp' + 40 */
+        return 0;
+    for (i = 0u; i < 9u; ++i) {                                       /* the function's own globals and the fixed words RectFill reads (the colour record, the primitive pointer, count and limit, the ordering table head): */
+        if (!b34b_ok(k_tb_acc[i][0], k_tb_acc[i][1], fb, flen) || !b33a_apart(k_tb_acc[i][0], k_tb_acc[i][1], sp - 144u, 96u))   /* aligned, RAM, clear of the saves and of RectFill's own dead frame (40 bytes below sp - 48) */
+            return 0;
+        if (i >= 4u && !b33a_apart(k_tb_acc[i][0], k_tb_acc[i][1], f, 28u))   /* RectFill's words are also clear of the rectangle, whose stores RectFill would read back */
+            return 0;                                                 /* (the primitive area and the table slot those words lead to are not checked) */
+    }
+    a = g->read_word(0x80076640u);                                    /* 80033D38, 80033D3C */
+    b = g->read_word(0x80076650u);
+    if (a == MMR_GRAVITY_ARG)                                         /* call 1: FixMul(a, b), nothing written yet */
+        return 0;
+    lg = b15_logging_guest(g);
+    w = lg->read_half(0x80079258u) & 0xFFFFu;                        /* 80033D48 */
+    lg->write_half(f, 0u);                                            /* 80033D50 .. 80033D5C: x = 0, y = 0, w */
+    lg->write_half(f + 2u, 0u);
+    lg->write_half(f + 4u, (uint16_t)w);
+    h = (uint32_t)((int32_t)fixmul(a, b) >> 12) + 1u;                 /* 80033D60 */
+    lg->write_half(f + 6u, (uint16_t)h);                              /* 80033D80 */
+    rv = h;
+    if (mmr_rect_fill(lg, f, 0x80076660u, 0u, &r))                    /* 8005146C RectFill(rect, colour, 0) */
+        rv = r;
+    a = lg->read_word(0x80076640u);                                   /* 80033D84 */
+    b = lg->read_word(0x80076650u);
+    lg->write_half(f, 0u);                                            /* 80033D90 */
+    if (a == MMR_GRAVITY_ARG)                                         /* call 2 */
+        goto fail;
+    s = (uint32_t)((int32_t)fixmul(a, b) >> 12);                      /* 80033D94 */
+    a = lg->read_word(0x80076640u);                                   /* 80033D98 .. 80033DAC: both words and both halves are read before the two stores */
+    h = lg->read_half(0x8007925Au) & 0xFFFFu;
+    b = lg->read_word(0x80076650u);
+    w = lg->read_half(0x80079258u) & 0xFFFFu;
+    lg->write_half(f + 2u, (uint16_t)(h - s - 1u));                   /* 80033DB0 */
+    lg->write_half(f + 4u, (uint16_t)w);                              /* 80033DB8 */
+    if (a == MMR_GRAVITY_ARG)                                         /* call 3 */
+        goto fail;
+    h = (uint32_t)((int32_t)fixmul(a, b) >> 12) + 1u;                 /* 80033DBC */
+    lg->write_half(f + 6u, (uint16_t)h);                              /* 80033DD4 */
+    rv = h;
+    if (mmr_rect_fill(lg, f, 0x80076660u, 0u, &r))
+        rv = r;
+    *v0 = rv;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+
+/* GAME.BIN 0x800948C4 RacerYawSpinStep(racer, scale, interval) (frame 32: saves s0 .. s2 / ra at sp - 16 .. sp - 1; no caller in the EXE, the overlays or the tables): when more than `interval` (signed) clock-1 milliseconds
+ * (ClockNow(1)) have passed since the word +892 of the racer, +892 = now and the half +896 = a spin rate chosen by the low three bits of the clock through the jump table 0x800853F8 (+682, -682, +512, -512, +341, -341, +170, -170: the
+ * targets 80094930 / 38 / 40 / 48 / 50 / 58 / 60 / 68; any other target declines) scaled by FixMul(rate, scale) (rate is a code constant: no 6021 check). Always then the yaw half +236 = (+236 + +896) & 0xFFF. *v0 = the new yaw. 0 = declined
+ * (an unaligned sp or racer, a frame outside RAM, an access that is not RAM or lands in the saves, a jump table target the code does not have, ClockNow's decline: every store undone). */
+int mmr_racer_yaw_spin_step(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t scale, uint32_t interval, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    uint32_t fb = sp - 16u, flen = 16u, now, last, idx, target, rate, y;
+    if (!b28c_ram(fb) || !b28c_ram(fb + 12u))                         /* sw s1 / s2 / s0 / ra at sp' + 20 / 24 / 16 / 28 */
+        return 0;
+    if (!b34b_ok(0x80069558u, 4u, fb, flen) || !b34b_ok(0x80069574u, 4u, fb, flen))               /* the words ClockNow(1) reads: stopwatch base, run mask, and, while it runs, the free counter and its start */
+        return 0;
+    if ((g->read_word(0x80069574u) & 2u) != 0u && (!b34b_ok(0x80069584u, 4u, fb, flen) || !b34b_ok(0x80069568u, 4u, fb, flen)))
+        return 0;
+    if (!mmr_clock_now(g, 1u, &now))                                  /* 800948E0: ClockNow(1) */
+        return 0;
+    if (!b34b_ok(racer + 892u, 4u, fb, flen) || !b34b_ok(racer + 896u, 2u, fb, flen) || !b34b_ok(racer + 236u, 2u, fb, flen))
+        return 0;
+    lg = b15_logging_guest(g);
+    last = lg->read_word(racer + 892u);                               /* 800948EC */
+    if ((int32_t)interval < (int32_t)(now - last)) {                  /* 800948F0 .. 800948FC */
+        lg->write_word(racer + 892u, now);                            /* 80094904 */
+        idx = now & 7u;
+        if (!b34b_ok(0x800853F8u + 4u * idx, 4u, fb, flen))
+            goto fail;
+        target = lg->read_word(0x800853F8u + 4u * idx);               /* 80094914 .. 80094924: jr through the table */
+        switch (target) {
+        case 0x80094930u: rate = 682u; break;
+        case 0x80094938u: rate = (uint32_t)-682; break;
+        case 0x80094940u: rate = 512u; break;
+        case 0x80094948u: rate = (uint32_t)-512; break;
+        case 0x80094950u: rate = 341u; break;
+        case 0x80094958u: rate = (uint32_t)-341; break;
+        case 0x80094960u: rate = 170u; break;
+        case 0x80094968u: rate = (uint32_t)-170; break;
+        default:                                                      /* a target the original code would jump to: not ours */
+            goto fail;
+        }
+        lg->write_half(racer + 896u, (uint16_t)rate);                 /* 8009496C */
+        rate = sext16(lg->read_half(racer + 896u));                   /* 80094970: the s16 just stored */
+        lg->write_half(racer + 896u, (uint16_t)fixmul(rate, scale));  /* 8009497C: FixMul(rate, scale), rate a code constant */
+    }
+    y = ((lg->read_half(racer + 236u) & 0xFFFFu) + (lg->read_half(racer + 896u) & 0xFFFFu)) & 0xFFFu;   /* 80094980 .. 80094990 */
+    lg->write_half(racer + 236u, (uint16_t)y);                        /* 80094994 */
+    *v0 = y;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+

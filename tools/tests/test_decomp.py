@@ -31728,6 +31728,1268 @@ class DecompBatch33c(_OriginalVsC, unittest.TestCase):
         self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b33c[B33C_CAMERA_POSE_BUILD];", src)
         self.assertIn("if (v1_set)\n        cpu->gpr[3] = v1;\n    ++g_calls_b33c[B33C_RACER_COUNTDOWN_REV];", src)
 # ---- B33C END ----
+# ---- B34A BEGIN ----
+B34A_EXE = {"ypg": 0x80028508, "mark": 0x8002864C, "zone": 0x8002A0F8}
+B34A_FRAME = {"ypg": (16, 16, 48), "mark": (32, 28, 48), "zone": (32, 32, 80)}        # (saves window start below sp, window length, frame size)
+B34A_NEED = {"ypg": (32, 24, 16, 4), "mark": (32, 8), "zone": (64, 4)}                 # words below sp the original (or its callees) store to: the first / last ones must be RAM
+B34A_LOW_BAD = {"ypg": 0x8000001C, "mark": 0x8000001C, "zone": 0x8000003C}
+B34A_LOW_OK = {"ypg": 0x80000020, "mark": 0x80000020, "zone": 0x80000040}
+
+
+class B34ASpy(B33ASpy):
+    pass
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch34a(_OriginalVsC, unittest.TestCase):
+    """Batch 34, group 34a: PathYawPitchGet (EXE 0x80028508), PathMarkValuesGet (0x8002864C) and ZoneFormationPoint (0x8002A0F8) against the original instructions (the R3000 interpreter, callees included: PathEval, Atan2, FixMul, Sqrt,
+    MatrixIdentity, MatrixApply). The oracle for the 6021 declines is a copy of the original whose FixMul notes a first argument of 6021; the interpreter raises where an add / addi / sub overflows or a `break` runs, and a spy
+    RAM logs every access outside the frame (an unaligned or non-RAM one is an address error). A taken call must give the same v0, memory (the dead frame window left out) and GTE words; a declined one must leave both as they were."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 4000
+    icnt = {}
+    cov = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_path_yaw_pitch_get", "mmr_path_mark_values_get", "mmr_zone_formation_point"):
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {"ypg": cls.core.mmr_path_yaw_pitch_get, "mark": cls.core.mmr_path_mark_values_get, "zone": cls.core.mmr_zone_formation_point}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    fresh = DecompBatch33a.fresh
+    spy = DecompBatch33a.spy
+    ram_ok = staticmethod(DecompBatch33a.ram_ok)
+    apart = staticmethod(DecompBatch33a.apart)
+
+    def frame_ok(self, sp, kind):
+        return all(self.ram_ok(sp - o) for o in B34A_NEED[kind]) and sp & 3 == 0
+
+    def run_c(self, kind, ram, sp, cargs):
+        out = ctypes.c_uint32(0xDEAD)
+        took = self.cfn[kind](ctypes.byref(ram.guest()), sp, *cargs, ctypes.byref(out))
+        return took, out.value
+
+    def case(self, kind, ram, args, sp, cargs, must_decline=None, limit=None):
+        """One call: the C on a copy and the original on another. Returns v0 when the C took the call, None when it declined. The C must decline exactly when the original passes 6021 to FixMul, traps, breaks, or touches an
+        unaligned / non-RAM address outside its frame, or `must_decline` says so (the frame rules and the conservative ones, from the caller)."""
+        entry = B34A_EXE[kind]
+        cov = self.cov.setdefault(kind, set())
+        lo, ln, fs = B34A_FRAME[kind]
+        lim = limit or self.LIM
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        spied.pgxp, spied.ws = ram.pgxp, ram.ws
+        self.spy(spied)
+        gave = False
+        try:
+            run_mips(spied, entry, args, sp=sp, trace=cov, limit=lim, trap=True)
+        except AssertionError:
+            gave = True
+        hit = spied.rd(self.SPY_FLAG, 4) != 0
+        bad = any(not (self.ram_ok(a) if n == 4 else (a & (n - 1)) == 0 and self.ram_ok(a & ~3)) for a, n in spied.log)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, cargs)
+        should = bool(must_decline or hit or gave or bad)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s" % [hex(a) for a in args])
+            self.assertEqual(probe.gx.d, ram.gx.d, "declined but set the GTE")
+            self.assertTrue(should, "declined where the original runs through: %s sp=%x" % ([hex(a) for a in args], sp))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(a) for a in args], sp))
+        ref = ram.copy()
+        cnt = []
+        want = run_mips(ref, entry, args, sp=sp, counter=cnt, limit=lim, trap=True)
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        for a in range(sp - fs, sp):                                  # the original's own dead frame (saves and locals)
+            probe.wr(a, 1, ref.rd(a, 1))
+        if not (probe.m == ref.m and probe.sp_mem == ref.sp_mem):
+            d = [i for i in range(len(ref.m)) if ref.m[i] != probe.m[i]][:4]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(a) for a in args], sp, [hex(0x80000000 + i) for i in d]))
+        self.assertEqual(probe.gx.d, ref.gx.d, "GTE words differ %s" % [hex(a) for a in args])
+        self.assertEqual(out, want, "v0 for %s" % [hex(a) for a in args])
+        return out
+
+    SPS = DecompBatch33a.SPS
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    def sweep(self, kind, center, mk, span=96, limit=None, win=None, skipwin=None):
+        """Every stack pointer from center - span to center + span: the call must decline exactly when the dead saves window overlaps a range the original reads or writes (`acc`, from mk(center) -> (ram, args, cargs, acc)), and be taken, identical to the original, otherwise."""
+        lo, ln = win or B34A_FRAME[kind][:2]
+        n_in = n_out = 0
+        for sp in range(center - span, center + span + 1, 4):
+            ram, args, cargs, acc = mk(center)
+            inside = any(not self.apart(x, y, sp - lo, ln) for x, y in acc)
+            if skipwin and any(not self.apart(x, y, sp - skipwin[0], skipwin[1]) for x, y in acc):      # the frame locals over the data: the original itself goes elsewhere
+                continue
+            v = self.case(kind, ram, args, sp, cargs, must_decline=True if inside else None, limit=limit)
+            self.assertEqual(v is None, inside, (kind, hex(sp)))
+            n_in += inside
+            n_out += not inside
+        self.assertTrue(n_in > 0 and n_out > 0)
+
+    def bad_sps(self, kind):
+        lo, ln, _ = B34A_FRAME[kind]
+        sps = [0x801F0001, 0x801F0002, 0x801F0003, 0x80200030, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100, 0x80200000 + lo - ln + 4, 0x1F800400 + lo - ln + 4, B34A_LOW_BAD[kind]]
+        for sp in sps:
+            self.assertFalse(self.frame_ok(sp, kind), hex(sp))
+        return sps
+
+    def edge_sps(self, kind):
+        lo, ln, _ = B34A_FRAME[kind]
+        return [0x80200000 + lo - ln, 0x1F800400 + lo - ln, 0x00200000 + lo - ln, B34A_LOW_OK[kind]]
+
+    def assert_all_executed_b34a(self, kind, impossible=()):
+        want = reachable(self.base, B34A_EXE[kind])
+        missing = want - self.cov.get(kind, set()) - set(impossible)
+        self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    # ---- PathYawPitchGet ----
+    def ypg_world(self, st, keys, out, ang, seg=None, t10=None, nseg=6, wild=False, tag=None, axes=None):
+        """The state at st (word = seg << 12 | t10 << 2, keys pointer +12), the key table at keys (count half, 36-byte segments from keys + 4), the tag half at keys + 36 * seg + 36. `axes`: {axis: (h8, h16, h24)} halves."""
+        rng = self.rng
+        ram = self.fresh()
+        seg = rng.randrange(0, nseg) if seg is None else seg
+        t10 = rng.choice([0, 1, 511, 1023, rng.randrange(0, 1024)]) if t10 is None else t10
+        ram.wr(st, 4, ((seg << 12) | (t10 << 2) | rng.randrange(0, 4)) & 0xFFFFFFFF)
+        ram.wr(st + 12, 4, keys)
+        lim = 30000 if wild else 2500
+        for off in range(0, 36 * (nseg + 3) + 8, 2):
+            ram.wr(keys + off, 2, rng.randrange(-lim, lim) & 0xFFFF)
+        ram.wr(keys, 2, nseg)
+        ram.wr(keys + 36 * seg + 36, 2, rng.getrandbits(16) if tag is None else tag)
+        t8 = keys + 4 + 36 * seg
+        for ax, (h8, h16, h24) in (axes or {}).items():
+            ram.wr(t8 + 2 * ax + 8, 2, h8)
+            ram.wr(t8 + 2 * ax + 16, 2, h16)
+            ram.wr(t8 + 2 * ax + 24, 2, h24)
+        for a in range(0, 12, 4):
+            ram.wr(out + a, 4, rng.getrandbits(32))
+        for a in range(0, 8, 2):
+            ram.wr(ang + a, 2, rng.getrandbits(16))
+        return ram
+
+    YPG_AT = (0x80140000, 0x80150000, 0x80160000, 0x80161000)
+
+    def test_path_yaw_pitch_get(self):
+        rng = self.rng
+        n_taken = n_decl = 0
+        for i in range(2200):
+            st, keys, out, ang = (a + 4 * rng.randrange(0, 40) for a in self.YPG_AT)
+            ram = self.ypg_world(st, keys, out, ang, wild=rng.random() < 0.25)
+            sp = self.sp_pick()
+            v = self.case("ypg", ram, (st, out, ang), sp, (st, out, ang))
+            n_taken += v is not None
+            n_decl += v is None
+        self.assertGreater(n_taken, 900)
+        self.assertGreater(n_decl, 20)
+        self.assert_all_executed_b34a("ypg")
+
+    def test_path_yaw_pitch_get_value(self):
+        """Written from the symbol: yaw = Atan2(tx, ty) + 2048, pitch = Atan2(tz, sqrt(tx * tx + ty * ty)) with the tangent of a line (h8 only), the key tag as v0."""
+        st, keys, out, ang = self.YPG_AT
+        for h in ((3000, 0, 0), (0, 3000, 0), (-3000, 0, 0), (0, -2000, 0), (1000, 1000, 1000), (0, 0, 2000), (0, 0, -2000)):
+            ram = self.ypg_world(st, keys, out, ang, seg=1, t10=100, axes={0: (h[0], 0, 0), 1: (h[1], 0, 0), 2: (h[2], 0, 0)}, tag=0x4321)
+            got = ram.copy()
+            took, v0 = self.run_c("ypg", got, 0x801F0000, (st, out, ang))
+            self.assertEqual(took, 1)
+            self.assertEqual(v0, 0x4321)
+            import math
+            yaw = (int(round(math.degrees(math.atan2(h[0], h[1])) / 360 * 4096)) + 2048) & 0xFFF
+            pitch = int(round(math.degrees(math.atan2(h[2], math.hypot(h[0], h[1]))) / 360 * 4096)) & 0xFFF
+            self.assertLessEqual(abs(((got.rd(ang + 4, 2) & 0xFFF) - yaw + 2048) % 4096 - 2048), 3, h)
+            self.assertLessEqual(abs(((got.rd(ang, 2) & 0xFFF) - pitch + 2048) % 4096 - 2048), 3, h)
+            self.assertEqual(got.rd(ang + 2, 2), 0)
+
+    def test_path_yaw_pitch_get_6021(self):
+        """6021 in the tangent word read first by FixMul (y) or second (x): the C declines (the gravity mod hooks the call); 6021 in the z word is not a FixMul argument."""
+        st, keys, out, ang = self.YPG_AT
+        for ax, must in ((1, True), (0, True), (2, False)):
+            ram = self.ypg_world(st, keys, out, ang, seg=2, t10=40, axes={0: (5, 0, 0), 1: (5, 0, 0), 2: (5, 0, 0), ax: (6021, 0, 0)})
+            for sp in (0x801F0000, 0x1F800200):
+                v = self.case("ypg", ram, (st, out, ang), sp, (st, out, ang))
+                self.assertEqual(v is None, must, (ax, hex(sp)))
+
+    def test_path_yaw_pitch_get_alias(self):
+        """The angle triple placed over the tangent words (and over the state, the key table, the tag): the words are read again after the stores, as the original does."""
+        rng = self.rng
+        st, keys, out, _ = self.YPG_AT
+        sp = 0x801F0000
+        n = 0
+        for _ in range(900):
+            tmp = sp - 32
+            ang = tmp + rng.choice([-6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, -8])
+            ram = self.ypg_world(st, keys, out, ang, wild=False)
+            must = not self.apart(ang, 6, sp - 16, 16)
+            n += self.case("ypg", ram, (st, out, ang), sp, (st, out, ang), must_decline=must or None) is not None
+        for _ in range(500):
+            seg = rng.randrange(0, 6)
+            for tgt in (st, st + 2, st + 12, st + 14, keys, keys + 36 * seg + 36, keys + 36 * seg + 34, keys + 36 * seg + 38, out, out + 4, out + 8, out - 2, out + 10):
+                ang = tgt - rng.choice([0, 2, 4])
+                ram = self.ypg_world(st, keys, out, ang, seg=seg)
+                n += self.case("ypg", ram, (st, out, ang), sp, (st, out, ang)) is not None
+        self.assertGreater(n, 800)
+
+    def ypg_acc(self, st, keys, out, ang, seg):
+        t8 = keys + 4 + 36 * seg
+        return [(st, 4), (st + 12, 4), (t8, 30), (keys + 36 * seg + 36, 2), (out, 12), (ang, 6)]
+
+    def test_path_yaw_pitch_get_frame(self):
+        """A load or store of the function inside its dead saves [sp - 16, sp) declines, one word before or after is taken (every sp around each word: the state words, the segment halves, the tag, the output words, the angle halves)."""
+        st, keys, out, ang = self.YPG_AT
+        seg = 2
+        for what, center in (("st", st), ("st12", st + 12), ("t8", keys + 4 + 36 * seg), ("t8e", keys + 4 + 36 * seg + 28), ("tag", keys + 36 * seg + 36), ("out", out), ("out8", out + 8), ("ang", ang), ("ang4", ang + 4)):
+            def mk(wa):
+                ram = self.ypg_world(st, keys, out, ang, seg=seg, t10=77)
+                return ram, (st, out, ang), (st, out, ang), self.ypg_acc(st, keys, out, ang, seg)
+            self.sweep("ypg", center & ~3, mk, skipwin=(32, 16))
+
+    def test_path_yaw_pitch_get_declines(self):
+        st, keys, out, ang = self.YPG_AT
+        for sp in self.bad_sps("ypg"):
+            ram = self.ypg_world(st, keys, out, ang)
+            self.assertIsNone(self.case("ypg", ram, (st, out, ang), sp, (st, out, ang), must_decline=True))
+        for sp in self.edge_sps("ypg"):
+            ram = self.ypg_world(st, keys, out, ang)
+            self.assertIsNotNone(self.case("ypg", ram, (st, out, ang), sp, (st, out, ang)), hex(sp))
+        for bad in (1, 2, 3, 0x80200000, 0x1F801000, 0xBF800000):          # unaligned / non-RAM state, output, angle triple
+            for which in range(3):
+                if which == 2 and bad == 2:
+                    continue                                           # an even angle triple is a valid halfword address
+                a = [st, out, ang]
+                a[which] = bad
+                ram = self.ypg_world(st, keys, out, ang)
+                self.assertIsNone(self.case("ypg", ram, tuple(a), 0x801F0000, tuple(a), must_decline=True), (which, hex(bad)))
+        for kb in (keys + 1, keys + 3, 0x80200000, 0x1F801000):            # an unaligned or non-RAM key table
+            ram = self.ypg_world(st, keys, out, ang)
+            ram.wr(st + 12, 4, kb)
+            self.assertIsNone(self.case("ypg", ram, (st, out, ang), 0x801F0000, (st, out, ang), must_decline=True), hex(kb))
+        for ang2 in (ang + 1, ang + 3):                                     # an odd angle triple: the halfword stores fault
+            ram = self.ypg_world(st, keys, out, ang)
+            self.assertIsNone(self.case("ypg", ram, (st, out, ang2), 0x801F0000, (st, out, ang2), must_decline=True))
+        for sp in (0x80068BB0 - 640 + 16, 0x80068BB0 + 300, 0x80068BB0 + 384 + 32, 0x80068D44 + 100, 0x80068D44 + 2056 + 32 - 4):    # the Sqrt / Atan2 tables under the frame
+            ram = self.ypg_world(st, keys, out, ang)
+            self.assertIsNone(self.case("ypg", ram, (st, out, ang), sp, (st, out, ang), must_decline=True), hex(sp))
+
+    def test_path_yaw_pitch_get_overflow(self):
+        """PathEval's adds overflow (the original traps): a decline with every store undone, a taken call on the same segment with small halves."""
+        st, keys, out, ang = self.YPG_AT
+        big = {0: (0x7FFF, 0x7FFF, 0x7FFF), 1: (0x7FFF, 0x7FFF, 0x7FFF), 2: (0x7FFF, 0x7FFF, 0x7FFF)}
+        n = 0
+        for t10 in (1023, 1000, 900, 700):
+            ram = self.ypg_world(st, keys, out, ang, seg=1, t10=t10, axes=big)
+            n += self.case("ypg", ram, (st, out, ang), 0x801F0000, (st, out, ang)) is None
+        self.assertGreater(n, 0)
+
+    # ---- PathMarkValuesGet ----
+    def mark_world(self, st, keys, out, cur=None, count=None, tags=None, o0=None, o2=None, frac=0):
+        """State at st (word = cur << 12), key table at keys: the s16 count, tags at keys + 36 * k (k >= 1) with bit 8 set from index `hit` ... `tags` {k: value}."""
+        rng = self.rng
+        ram = self.fresh()
+        count = rng.choice([0, 1, 2, 3, 5, 8, 12, rng.randrange(-3, 15)]) if count is None else count
+        cur = rng.randrange(-2, max(2, count + 2)) if cur is None else cur
+        ram.wr(st, 4, ((cur << 12) | frac) & 0xFFFFFFFF)
+        ram.wr(st + 12, 4, keys)
+        for off in range(0, 36 * 40 + 4, 2):
+            ram.wr(keys + off, 2, rng.getrandbits(16))
+        ram.wr(keys, 2, count & 0xFFFF)
+        for k in range(1, 40):
+            ram.wr(keys + 36 * k, 2, (rng.getrandbits(16) | 0x100) if rng.random() < 0.18 else (rng.getrandbits(16) & ~0x100))
+        for k, val in (tags or {}).items():
+            ram.wr(keys + 36 * k, 2, val)
+        pick = [0, 20480, 20479, 20481, -20480 & 0xFFFFFFFF, 1, 0xFFFFFFFF, 100000, -100000 & 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 40960, 81920, 2 * 81920, 5 * 81920]
+        ram.wr(out, 4, rng.choice(pick + [rng.getrandbits(32)]) if o0 is None else o0)
+        ram.wr(out + 8, 4, rng.choice(pick + [rng.getrandbits(32)]) if o2 is None else o2)
+        ram.wr(out + 4, 4, rng.getrandbits(32))
+        return ram
+
+    MARK_AT = (0x80140000, 0x80150000, 0x80160000)
+
+    def test_path_mark_values_get(self):
+        rng = self.rng
+        for i in range(2600):
+            st, keys, out = (a + 4 * rng.randrange(0, 40) for a in self.MARK_AT)
+            ram = self.mark_world(st, keys, out)
+            flags = rng.choice([0x100, 0x100, 0x100, 0, 0x1FF, 0xFFFFFF00, 0x0FF, 0xFFFFFFFF, 0x8100, rng.getrandbits(32)])
+            sp = self.sp_pick()
+            self.assertIsNotNone(self.case("mark", ram, (st, out, flags), sp, (st, out, flags)))
+        self.assert_all_executed_b34a("mark")
+
+    def rd_after(ram, v, out):
+        return ram.rd(out + 8, 4)
+
+    def test_path_mark_values_get_value(self):
+        """Written from the symbol: the first key after the current one whose tag has bit 8 set gives out[2] = (tag & 0x7F) * 81920 and out[0] = (tag of the current key & 0x7F) * 81920, then out[0] eases 20480 toward out[2]; out[1] = 0."""
+        st, keys, out = self.MARK_AT
+        tags = {k: 0x0001 for k in range(1, 12)}
+        tags[2] = 0x0005          # the current key (cur = 1: its tag at keys + 36 * 2)
+        tags[5] = 0x0100 | 0x0003  # the first marked key after it: index 4 (tag at keys + 36 * 5)
+        tags[7] = 0x0100 | 0x0009  # a later one, never looked at
+        ram = self.mark_world(st, keys, out, cur=1, count=10, tags=tags, o0=0x12345678, o2=0x23456789)
+        got = ram.copy()
+        took, v0 = self.run_c("mark", got, 0x801F0000, (st, out, 0x100))
+        self.assertEqual(took, 1)
+        o2 = 3 * 81920
+        o0 = 5 * 81920
+        self.assertEqual(got.rd(out + 8, 4), o2)
+        self.assertEqual(got.rd(out + 4, 4), 0)
+        self.assertEqual(got.rd(out, 4), (o0 - 20480) & 0xFFFFFFFF)
+        self.assertEqual(v0, (o0 - 20480) & 0xFFFFFFFF)
+        got = ram.copy()
+        got.wr(out, 4, 0)
+        took, v0 = self.run_c("mark", got, 0x801F0000, (st, out, 0))              # without bit 8: only the easing (out[2] stays 0x23456789, out[0] = 0 < it)
+        self.assertEqual((took, got.rd(out, 4), got.rd(out + 4, 4), got.rd(out + 8, 4), v0), (1, 20480, ram.rd(out + 4, 4), 0x23456789, 20480))
+        for o0, o2, want in ((5, 5, 5 - 20480), (4, 5, 4 + 20480), (6, 5, 6 - 20480), (-9, -9, -9 - 20480), (-9, -8, -9 + 20480), (0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF - 20480)):
+            got = ram.copy()
+            got.wr(out, 4, o0 & 0xFFFFFFFF)
+            got.wr(out + 8, 4, o2 & 0xFFFFFFFF)
+            took, v0 = self.run_c("mark", got, 0x801F0000, (st, out, 0xFF))
+            self.assertEqual((took, got.rd(out, 4), v0), (1, want & 0xFFFFFFFF, want & 0xFFFFFFFF), (o0, o2))
+
+    def test_path_mark_values_get_walk(self):
+        """The walk over every count / current key, the marked key first, last, absent, beyond the count; a count above 32000 keys (the original runs long: only the oracle with a big limit)."""
+        rng = self.rng
+        st, keys, out = self.MARK_AT
+        n = 0
+        for count in (-1, 0, 1, 2, 3, 4, 10, 20):
+            for cur in range(-3, 24):
+                for mk in (None, 1, 2, 3, 4, 9, 19, 21):
+                    tags = {k: 0 for k in range(1, 40)}
+                    if mk is not None:
+                        tags[mk] = 0x0100 | rng.randrange(0, 128)
+                    ram = self.mark_world(st, keys, out, cur=cur, count=count, tags=tags)
+                    n += self.case("mark", ram, (st, out, 0x100), 0x801F0000, (st, out, 0x100)) is not None
+        self.assertEqual(n, 8 * 27 * 8)
+        # a long walk: 20000 keys without a marked tag
+        ram = self.mark_world(st, keys, out, cur=0, count=15000, tags={k: 0 for k in range(1, 40)})
+        for k in range(40, 15000):
+            ram.wr(keys + 36 * k, 2, 0)
+        self.assertIsNotNone(self.case("mark", ram, (st, out, 0x100), 0x801F0000, (st, out, 0x100), limit=400000))
+
+    def test_path_mark_values_get_no_6021(self):
+        """FixMul's first argument is (tag & 0x7F) << 12: no tag makes the C decline, whatever the other bits."""
+        st, keys, out = self.MARK_AT
+        for tag in range(0, 0x200):
+            tags = {k: 0 for k in range(1, 12)}
+            tags[2] = tag | 0x100
+            tags[1] = tag
+            ram = self.mark_world(st, keys, out, cur=0, count=6, tags=tags)
+            self.assertIsNotNone(self.case("mark", ram, (st, out, 0x100), 0x801F0000, (st, out, 0x100)), hex(tag))
+
+    def test_path_mark_values_get_alias(self):
+        """The output vector over the state, the key table, a tag: the words are read again after the stores, as the original does (a store of out[2] / out[0] that moves the tables)."""
+        rng = self.rng
+        st, keys, out0 = self.MARK_AT
+        n = 0
+        for _ in range(400):
+            cur = rng.randrange(0, 4)
+            for tgt in (st, st + 12, keys, keys + 36 * (cur + 1), keys + 36 * (cur + 2), keys + 36 * (cur + 3), keys + 36 * (cur + 1) - 4, keys + 36 * (cur + 2) - 4):
+                for k in (0, 4, 8):
+                    out = tgt - k
+                    ram = self.mark_world(st, keys, out0, cur=cur, count=rng.choice([4, 6, 10]), tags={cur + 1: 0x103, cur + 2: 0x105, cur + 3: 0x107})
+                    for a in range(0, 12, 4):
+                        ram.wr(out + a, 4, rng.choice([0, 20480, 5, rng.getrandbits(32), 0x00040004, 0x00000100]))
+                    n += self.case("mark", ram, (st, out, 0x100), 0x801F0000, (st, out, 0x100), limit=900000) is not None
+        self.assertGreater(n, 800)
+
+    def test_path_mark_values_get_frame(self):
+        st, keys, out = self.MARK_AT
+        cur = 1
+        def mk(wa):
+            ram = self.mark_world(st, keys, out, cur=cur, count=8, tags={2: 0x1, 3: 0x1, 4: 0x105})
+            return ram, (st, out, 0x100), (st, out, 0x100), [(st, 4), (st + 12, 4), (keys, 2), (keys + 36 * 2, 2), (keys + 36 * 3, 2), (keys + 36 * 4, 2), (out, 12)]
+        for center in (st, st + 12, keys, keys + 72, keys + 108, keys + 144, out, out + 4, out + 8):
+            self.sweep("mark", center & ~3, mk)
+        def mk0(wa):                                               # no bit 8: only the easing words
+            ram = self.mark_world(st, keys, out, cur=cur, count=8)
+            return ram, (st, out, 0), (st, out, 0), [(out, 4), (out + 8, 4)]
+        for center in (out, out + 8):
+            self.sweep("mark", center, mk0)
+
+    def test_path_mark_values_get_declines(self):
+        st, keys, out = self.MARK_AT
+        for sp in self.bad_sps("mark"):
+            ram = self.mark_world(st, keys, out)
+            self.assertIsNone(self.case("mark", ram, (st, out, 0x100), sp, (st, out, 0x100), must_decline=True))
+        for sp in self.edge_sps("mark"):
+            ram = self.mark_world(st, keys, out)
+            self.assertIsNotNone(self.case("mark", ram, (st, out, 0x100), sp, (st, out, 0x100)), hex(sp))
+        for bad in (1, 2, 3, 0x80200000, 0x1F801000, 0xBF800000):
+            for flags in (0x100, 0):
+                for which in range(2):
+                    a = [st, out]
+                    a[which] = bad
+                    ram = self.mark_world(st, keys, out)
+                    v = self.case("mark", ram, (a[0], a[1], flags), 0x801F0000, (a[0], a[1], flags))
+                    self.assertEqual(v is None, which == 1 or bool(flags & 0x100), (which, hex(bad), flags))
+        for kb in (keys + 1, keys + 2, keys + 3, 0x80200000, 0x1F801000):
+            ram = self.mark_world(st, keys, out, count=6)
+            ram.wr(st + 12, 4, kb)
+            v = self.case("mark", ram, (st, out, 0x100), 0x801F0000, (st, out, 0x100))
+            self.assertEqual(v is None, kb != keys + 2, hex(kb))
+
+    # ---- ZoneFormationPoint ----
+    ZONE_AT = {"racer": 0x80140000, "marker": 0x80150000, "out": 0x80160000}
+
+    def zone_world(self, marker=True, mode=None, kind=None, slot=0, loc=None, h6=None, h8=None, hv=None, p3=None, tbl=None):
+        """Racer 0 (the pointer 0x800682C8) with the locomotion mode word +380, the marker record, the table words 0x80065A10 (bits 6 .. 8 = 3 for the (0, zOffset, 0) result)."""
+        rng = self.rng
+        ram = self.fresh()
+        racer = self.ZONE_AT["racer"]
+        ram.wr(0x800682C8, 4, racer)
+        loc = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, rng.randrange(0, 12)]) if loc is None else loc
+        ram.wr(racer + 380, 4, loc)
+        w = ram.rd(0x80065A10, 4) & ~(7 << 6)
+        ram.wr(0x80065A10, 4, w | ((3 if (rng.random() < 0.2 if p3 is None else p3) else rng.choice([0, 1, 2, 4, 5, 6, 7])) << 6))
+        mk = self.ZONE_AT["marker"]
+        ram.wr(mk + 6, 2, rng.choice([0, 1, 100, 0x7FFF, 0x8000, 0xFFFF, 0xF000, rng.getrandbits(16)]) if h6 is None else h6)
+        ram.wr(mk + 8, 2, rng.choice([0, 1, 100, 0x7FFF, 0x8000, 0xFFFF, 0xF000, rng.getrandbits(16)]) if h8 is None else h8)
+        ram.wr(mk + 15, 1, rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, rng.getrandbits(8)]) if kind is None else kind)
+        for a in range(0, 12, 4):
+            ram.wr(self.ZONE_AT["out"] + a, 4, rng.getrandbits(32))
+        for t in range(0, 64):
+            ram.wr(0x80065578 + 2 * t, 2, rng.choice([0x1000, 0x800, 0x1800, 0, 0xFFFF, 0x8000, 0x7FFF, rng.getrandbits(16)]))
+        for a in range(0x800761F0, 0x800761F0 + 64, 2):
+            ram.wr(a, 2, rng.choice([0, 5, 0xFFFB, 0x7FFF, 0x8000, rng.getrandbits(16)]))
+        for k, val in (tbl or {}).items():
+            ram.wr(k, 2, val)
+        return ram
+
+    def zone_args(self, marker=True, zoff=None, slot=None):
+        rng = self.rng
+        out = self.ZONE_AT["out"]
+        return (out, self.ZONE_AT["marker"] if marker else 0, rng.choice([0, 100, 0xFFFFFF00, rng.getrandbits(32)]) if zoff is None else zoff,
+                rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 0xFFFFFFFF, rng.randrange(0, 12)]) if slot is None else slot)
+
+    def test_zone_formation_point(self):
+        rng = self.rng
+        n_taken = n_decl = 0
+        seen = set()
+        for i in range(2400):
+            marker = rng.random() < 0.7
+            ram = self.zone_world()
+            args = self.zone_args(marker)
+            sp = self.sp_pick()
+            v = self.case("zone", ram, args, sp, args)
+            if v is None:
+                n_decl += 1
+            else:
+                n_taken += 1
+                seen.add((marker, (ram.rd(0x80065A10, 4) >> 6) & 7 == 3))
+        self.assertGreater(n_taken, 1500)
+        self.assertEqual(seen, {(True, True), (True, False), (False, True), (False, False)})
+        self.assert_all_executed_b34a("zone")
+
+    def test_zone_formation_point_value(self):
+        """Written from the symbol: with no marker the identity matrix leaves the offset (kind 5, the table entry of the slot scaled by FixMul with the pair of the locomotion mode, plus 0x800761F0[2 * slot]) as it is and the heading is 0; mode 3 gives (0, zOffset, 0); a heading of a quarter turn turns it."""
+        sx = lambda h: h - 0x10000 if h & 0x8000 else h
+        s1 = 0x8006544C + 48 * 5 + 6 * 2
+        sc = 0x80065578 + 4 * 1
+        tbl = {s1: 100, s1 + 2: 200, sc: 0x1000, sc + 2: 0x2000, 0x800761F0 + 8: 7, 0x800761F0 + 10: 9}
+        ram = self.zone_world(marker=False, loc=1, p3=True, tbl=tbl)
+        args = self.zone_args(False, zoff=0x1234, slot=2)
+        got = ram.copy()
+        took, v0 = self.run_c("zone", got, 0x801F0000, args)
+        self.assertEqual((took, v0), (1, 0))
+        self.assertEqual([got.rd(args[0] + a, 4) for a in (0, 4, 8)], [0, 0x1234, 0])
+        ram = self.zone_world(marker=False, loc=1, p3=False, tbl=tbl)
+        got = ram.copy()
+        took, v0 = self.run_c("zone", got, 0x801F0000, args)
+        self.assertEqual((took, v0), (1, 0))
+        self.assertEqual([got.rd(args[0] + a, 4) for a in (0, 4, 8)], [100 + 7, 400 + 9 + 0x1234, 0])
+        ram = self.zone_world(marker=True, loc=1, p3=True, h6=0, h8=100, kind=5)       # heading Atan2(0, 100) = 0: the identity again
+        args = self.zone_args(True, zoff=2000, slot=0)
+        got = ram.copy()
+        took, v0 = self.run_c("zone", got, 0x801F0000, args)
+        self.assertEqual((took, v0), (1, 0))
+        self.assertEqual([got.rd(args[0] + a, 4) for a in (0, 4, 8)], [0, 2000, 0])
+        ram = self.zone_world(marker=True, loc=1, p3=True, h6=100, h8=0, kind=5)       # heading Atan2(100, 0) = 1024: (0, z, 0) becomes (z, 0, 0)
+        got = ram.copy()
+        took, v0 = self.run_c("zone", got, 0x801F0000, args)
+        self.assertEqual((took, v0), (1, 1024))
+        self.assertEqual([got.rd(args[0] + a, 4) for a in (0, 4, 8)], [2000, 0, 0])
+
+    def test_zone_formation_point_6021(self):
+        """6021 as the table half read first (x: FixMul 1) or second (y: FixMul 2) declines; in the mode-3 path the table is not read; the half of the scale pair is not a first argument."""
+        for marker in (False, True):
+            args = self.zone_args(marker, zoff=7, slot=1)
+            kind = 5 if not marker else 3
+            s1 = 0x8006544C + 48 * kind + 6 * 1
+            for off, must in ((0, True), (2, True), (4, False)):
+                for p3 in (False, True):
+                    ram = self.zone_world(marker=marker, kind=kind, p3=p3, loc=2, tbl={s1 + off: 6021})
+                    v = self.case("zone", ram, args, 0x801F0000, args)
+                    self.assertEqual(v is None, must and not p3, (marker, off, p3))
+            ram = self.zone_world(marker=marker, kind=kind, p3=False, loc=2, tbl={0x80065578 + 8: 6021, 0x80065578 + 10: 6021})
+            self.assertIsNotNone(self.case("zone", ram, args, 0x801F0000, args))
+
+    def test_zone_formation_point_pgxp(self):
+        for marker in (False, True):
+            ram = self.zone_world(marker=marker)
+            ram.pgxp = True
+            args = self.zone_args(marker)
+            self.assertIsNone(self.case("zone", ram, args, 0x801F0000, args, must_decline=True))
+            ram.pgxp = False
+            self.assertIsNotNone(self.case("zone", ram, args, 0x801F0000, args))
+
+    def zone_acc(self, args, ram):
+        out, marker, zoff, slot = args
+        racer = ram.rd(0x800682C8, 4)
+        mode = ram.rd(racer + 380, 4)
+        s5 = (0x80065578 + 4 * mode) & 0xFFFFFFFF
+        kind = ram.rd(marker + 15, 1) if marker else 5
+        s1 = (0x8006544C + 48 * kind + 6 * slot) & 0xFFFFFFFF
+        tb = (0x800761F0 + 4 * slot) & 0xFFFFFFFF
+        acc = [(0x800682C8, 4), (racer + 380, 4), (0x80065A10, 4), (out, 12)]
+        if marker:
+            acc += [(marker + 6, 4), (marker + 15, 1)]
+        if (ram.rd(0x80065A10, 4) >> 6) & 7 != 3:
+            acc += [(s1 & ~1, 4), (s5 & ~1, 4), (tb & ~1, 4)]
+        return acc
+
+    def test_zone_formation_point_frame(self):
+        """A load or store of the function inside its dead saves [sp - 32, sp) declines, one word before or after is taken (every sp around each word); the output inside the frame [sp - 80, sp) declines."""
+        for marker in (True, False):
+            for p3 in (False, True):
+                for center in (0x800682C8, 0x80065A10, self.ZONE_AT["racer"] + 380, self.ZONE_AT["marker"] + 4, self.ZONE_AT["marker"] + 12):
+                    if not marker and center in (self.ZONE_AT["marker"] + 4, self.ZONE_AT["marker"] + 12):
+                        continue
+                    def mk(wa, marker=marker, p3=p3):
+                        ram = self.zone_world(marker=marker, kind=3, p3=p3, loc=2, h6=100, h8=7)
+                        args = self.zone_args(marker, zoff=5, slot=1)
+                        return ram, args, args, self.zone_acc(args, ram)
+                    self.sweep("zone", center & ~3, mk)
+        for center in (self.ZONE_AT["out"], self.ZONE_AT["out"] + 8):                   # the output: the whole frame [sp - 80, sp) is the conservative window
+            def mk(wa):
+                ram = self.zone_world(marker=True, kind=3, p3=False, loc=2, h6=100, h8=7)
+                args = self.zone_args(True, zoff=5, slot=1)
+                return ram, args, args, [(args[0], 12)]
+            self.sweep("zone", center, mk, span=120, win=(80, 80))
+
+    def test_zone_formation_point_declines(self):
+        for sp in self.bad_sps("zone"):
+            ram = self.zone_world()
+            args = self.zone_args(True)
+            self.assertIsNone(self.case("zone", ram, args, sp, args, must_decline=True))
+        for sp in self.edge_sps("zone"):
+            ram = self.zone_world(kind=5)
+            args = self.zone_args(True)
+            self.assertIsNotNone(self.case("zone", ram, args, sp, args), hex(sp))
+        for bad in (1, 2, 3, 0x80200000, 0x1F801000, 0xBF800000, 0x80200000 - 8):         # the output: unaligned or not RAM
+            ram = self.zone_world()
+            args = (bad,) + self.zone_args(True)[1:]
+            self.assertIsNone(self.case("zone", ram, args, 0x801F0000, args, must_decline=True), hex(bad))
+        mk = self.ZONE_AT["marker"]
+        for m, none in ((mk + 1, True), (mk + 2, False), (mk + 3, True), (0x80200000 - 6, True), (0x80200000 - 10, True), (0x80200000 - 16, False), (0x1F800200, False), (0x1F801000, True)):
+            ram = self.zone_world(kind=5)
+            if m == 0x80200000 - 16:
+                ram.wr(m + 15, 1, 5)
+            args = (self.ZONE_AT["out"], m) + self.zone_args(True)[2:]
+            self.assertEqual(self.case("zone", ram, args, 0x801F0000, args) is None, none, hex(m))
+        for racer in (0x80150001, 0x80150002, 0x80150003, 0x80200000, 0x1F801000):          # the racer-0 pointer
+            ram = self.zone_world()
+            ram.wr(0x800682C8, 4, racer)
+            args = self.zone_args(True)
+            self.assertIsNone(self.case("zone", ram, args, 0x801F0000, args, must_decline=True), hex(racer))
+        for loc in (0x00100000, 0x00200000, 0x02000000, 0x04000000):                        # the scale pair lands outside RAM
+            ram = self.zone_world(loc=loc, p3=False)
+            args = self.zone_args(True)
+            self.assertIsNone(self.case("zone", ram, args, 0x801F0000, args))
+            ram = self.zone_world(loc=loc, p3=True)                                         # mode 3: the pair is not read
+            self.assertIsNotNone(self.case("zone", ram, args, 0x801F0000, args))
+
+    def test_zone_formation_point_alias(self):
+        """The output placed over the tables / the marker / the pointers the function reads after its stores: the reads see the stores, as in the original."""
+        rng = self.rng
+        n = 0
+        for _ in range(500):
+            mode3 = rng.random() < 0.3
+            tgt = rng.choice([0x80065A10, 0x800761F0, 0x800761F4, 0x80065578, 0x8006557C, self.ZONE_AT["racer"] + 380, 0x800682C8, self.ZONE_AT["marker"], 0x80065578 + 8, 0x8006544C + 48 * 5 + 6 * 2])
+            out = (tgt - rng.choice([0, 4, 8])) & ~3
+            ram = self.zone_world(marker=rng.random() < 0.5, kind=5, loc=2, p3=mode3)
+            args = (out, self.ZONE_AT["marker"] if rng.random() < 0.7 else 0, rng.getrandbits(32) & 0xFFFF, 2)
+            n += self.case("zone", ram, args, 0x801F0000, args) is not None
+        self.assertGreater(n, 250)
+
+    def test_zone_formation_point_stack_alias(self):
+        """The marker record and the racer record placed over the frame (read before the matrix is written): taken, identical to the original, unless the words read are in the dead saves."""
+        rng = self.rng
+        sp = 0x801F0000
+        n = 0
+        for off in range(-90, 0, 2):
+            for which in ("marker", "racer"):
+                ram = self.zone_world(marker=True, kind=5)
+                args = self.zone_args(True, zoff=5, slot=1)
+                if which == "marker":
+                    mk = sp + off
+                    for a in range(0, 16, 2):
+                        ram.wr(mk + a, 2, rng.getrandbits(16))
+                    ram.wr(mk + 15, 1, 5)
+                    args = (args[0], mk, args[2], args[3])
+                    must = off % 2 == 0 and not (self.apart(mk + 6, 4, sp - 32, 32) and self.apart(mk + 15, 1, sp - 32, 32))
+                    if off % 2:
+                        continue
+                else:
+                    if off % 4:
+                        continue
+                    ram.wr(0x800682C8, 4, sp + off - 380)
+                    ram.wr(sp + off, 4, rng.randrange(0, 12))
+                    must = not self.apart(sp + off, 4, sp - 32, 32)
+                v = self.case("zone", ram, args, sp, args, must_decline=must or None)
+                n += v is not None
+        self.assertGreater(n, 15)
+
+    def test_path_yaw_pitch_get_negative_segment(self):
+        """A negative state word: PathEval takes the segment unsigned (srl) while the tag read takes it signed (sra), 36 MB apart. The key table pointer is chosen so that PathEval's key is RAM (kuseg 0x00100000) and the
+        tag address (the pointer itself) is not: the original faults there, the C declines."""
+        st, keys, out, ang = self.YPG_AT
+        for t10 in (0, 50, 1023):
+            ram = self.ypg_world(st, keys, out, ang, seg=1, t10=t10)
+            ram.wr(st, 4, 0xFFFFF000 | (t10 << 2))
+            ram.wr(st + 12, 4, (0x00100000 - 4 - 0xFFFFF * 36) & 0xFFFFFFFF)
+            for off in range(0, 64, 2):
+                ram.wr(0x80100000 + off, 2, self.rng.randrange(-2000, 2000) & 0xFFFF)
+            self.assertIsNone(self.case("ypg", ram, (st, out, ang), 0x801F0000, (st, out, ang)), t10)
+
+    def test_path_yaw_pitch_get_ram_end(self):
+        """The angle triple at the very end of RAM: its last half (ang + 4) lies past 0x80200000, so the yaw store faults in the original and the C declines; two halves earlier it is taken."""
+        st, keys, out, ang = self.YPG_AT
+        for a2, must in ((0x801FFFFC, True), (0x801FFFFE, True), (0x801FFFF8, False)):
+            ram = self.ypg_world(st, keys, out, ang, seg=2, t10=40)
+            v = self.case("ypg", ram, (st, out, a2), 0x801F0000, (st, out, a2), must_decline=True if must else None)
+            self.assertEqual(v is None, must, hex(a2))
+
+    def test_path_mark_values_get_reload(self):
+        """out[2] over the state's key table pointer (out = state + 4): the store of out[2] replaces the pointer, and the original reads it again for the current key's tag (800286F0) and the count (80028714)."""
+        st, keys, out = self.MARK_AT
+        n = 0
+        for i in range(60):
+            o = st + 4
+            tags = {3: 0x0100 | self.rng.randrange(1, 14), 2: self.rng.randrange(0, 0x80)}    # the new table (tag & 0x7F) * 81920 stays in RAM, below the state
+            ram = self.mark_world(st, keys, o, cur=1, count=10, tags=tags)
+            ram.wr(st + 12, 4, keys)
+            ram.wr(st, 4, (1 << 12) | self.rng.randrange(0, 4096))
+            for off in range(0, 36 * 4 + 40, 2):
+                ram.wr(0x80000000 + (tags[3] & 0x7F) * 81920 + off, 2, self.rng.getrandbits(16))
+            n += self.case("mark", ram, (st, o, 0x100), 0x801F0000, (st, o, 0x100)) is not None
+        self.assertGreater(n, 30)
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 3:
+            self.skipTest("the other tests of the class have not run")
+        self.assertEqual(got, {"ypg": 250, "mark": 30, "zone": 133})
+# ---- B34A END ----
+
+# ---- B34B BEGIN ----
+B34B_EXE = {"lp": 0x8002A9A8, "tb": 0x80033D1C, "ys": 0x800948C4}
+B34B_TABLE = 0x800853F8
+B34B_TARGETS = (0x80094930, 0x80094938, 0x80094940, 0x80094948, 0x80094950, 0x80094958, 0x80094960, 0x80094968)
+B34B_RATES = (682, -682, 512, -512, 341, -341, 170, -170)
+B34B_CREDITS = {"lp": 17, "tb": 101, "ys": 48}
+
+
+def b34b_q6021():
+    """(done, total) pairs whose quotient (done << 12) / total is exactly 6021, and the neighbours 6020 / 6022."""
+    out = {6020: [], 6021: [], 6022: []}
+    for total in (1, 2, 3, 7, 10, 100, 1000, 4096, 12345, 65535):
+        for q in out:
+            done = -(-q * total // 4096)
+            if done <= 0xFFFF and (done << 12) // total == q:
+                out[q].append((done, total))
+    return out
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch34b(_OriginalVsC, unittest.TestCase):
+    """Batch 34, group 34b: LoadProgress (EXE 0x8002A9A8), TransitionBarsDraw (EXE 0x80033D1C) and RacerYawSpinStep (GAME.BIN 0x800948C4) against the original instructions (the R3000 interpreter above, callees included: FixMul,
+    RectFill, ClockNow). The oracle for the 6021 declines is a copy of the original whose FixMul notes a first argument of 6021 (as in batches 7, 10 and 33): the C must decline exactly then, or when the original makes an unaligned /
+    non-RAM access of its own (logged outside its frame, written below from the instructions' loads and stores), or when `must_decline` says so (an access that lands in the dead saves). A taken call must give the same v0 and the
+    same memory (the original's dead saves left out; TransitionBarsDraw's rectangle IS compared); a declined one must leave memory and GTE as they were."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 3000
+    icnt = {}
+    cov = {}
+    FRAME = {"lp": (8, 8, 24, 8, 8), "tb": (32, 28, 48, 24, 20), "ys": (16, 16, 32, 16, 16)}    # touched window start / length below sp, frame size, saves window start / length below sp
+    GLOBALS_TB = ((0x80076640, 4), (0x80076650, 4), (0x80079258, 2), (0x8007925A, 2))
+    CALLEE_TB = ((0x80076660, 4, 1), (0x80068AFC, 4, 1), (0x80068B00, 4, 1), (0x80079254, 4, 1), (0x80079250, 4, 1))      # the colour record and the fixed words RectFill reads: also clear of the rectangle
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_load_progress", "mmr_transition_bars_draw", "mmr_racer_yaw_spin_step"):
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {"lp": cls.core.mmr_load_progress, "tb": cls.core.mmr_transition_bars_draw, "ys": cls.core.mmr_racer_yaw_spin_step}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- helpers ----
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def spy(self, ram):
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD6A0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    @staticmethod
+    def ram_ok(a):
+        a &= 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if a & 3:
+            return False
+        if top in (0, 4, 5) and phys < 0x200000:
+            return True
+        return top in (0, 4) and 0x1F800000 <= phys < 0x1F800400
+
+    @staticmethod
+    def apart(a, alen, b, blen):
+        pa, pb = a & 0x1FFFFFFF, b & 0x1FFFFFFF
+        return ((pa - pb) & 0xFFFFFFFF) >= blen and ((pb - pa) & 0xFFFFFFFF) >= alen
+
+    def frame_ok(self, sp, kind):
+        lo, ln = self.FRAME[kind][:2]
+        return self.ram_ok(sp - lo) and self.ram_ok(sp - lo + ln - 4)
+
+    def run_c(self, kind, ram, sp, cargs):
+        out = ctypes.c_uint32(0xDEAD)
+        took = self.cfn[kind](ctypes.byref(ram.guest()), sp, *cargs, ctypes.byref(out))
+        return took, out.value
+
+    def case(self, kind, ram, args, sp, cargs, must_decline=None, limit=None):
+        """One call: the C on a copy and the original (with the 6021 spy, on a RAM that logs its accesses outside its own frame) on another. Returns v0 when the C took the call, None when it declined. The C must decline exactly when
+        the original passes 6021 to FixMul, or makes an unaligned / non-RAM access outside its frame, or does not return, or `must_decline` says so."""
+        entry = B34B_EXE[kind]
+        cov = self.cov.setdefault(kind, set())
+        lo, ln, fs, slo, sln = self.FRAME[kind]
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        self.spy(spied)
+        gave = False
+        try:
+            run_mips(spied, entry, args, sp=sp, trace=cov, limit=limit or self.LIM)
+        except Exception:
+            gave = True
+        hit = spied.rd(self.SPY_FLAG, 4) != 0
+        bad = any(not (self.ram_ok(a) if n == 4 else (a & (n - 1)) == 0 and self.ram_ok(a & ~3)) for a, n in spied.log)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, cargs)
+        should = bool(must_decline or hit or gave or bad)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s" % [hex(a) for a in args])
+            self.assertEqual(probe.gx.d, ram.gx.d, "declined but set the GTE")
+            self.assertTrue(should, "declined where the original runs through: %s sp=%x" % ([hex(a) for a in args], sp))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(a) for a in args], sp))
+        ref = ram.copy()
+        cnt = []
+        want = run_mips(ref, entry, args, sp=sp, counter=cnt, limit=limit or self.LIM)
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        for a in range(sp - slo, sp - slo + sln):                    # the original's dead register saves
+            probe.wr(a, 1, ref.rd(a, 1))
+        if kind == "tb":                                              # the dead frame of RectFill (and its callees) below the function's own frame
+            for a in range(sp - fs - 0x100, sp - fs):
+                probe.wr(a, 1, ref.rd(a, 1))
+        if not (probe.m == ref.m and probe.sp_mem == ref.sp_mem):
+            d = [i for i in range(len(ref.m)) if ref.m[i] != probe.m[i]][:4]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(a) for a in args], sp, [hex(0x80000000 + i) for i in d]))
+        self.assertEqual(probe.gx.d, ref.gx.d, "GTE words differ %s" % [hex(a) for a in args])
+        self.assertEqual(out, want, "v0 for %s" % [hex(a) for a in args])
+        return out
+
+    SPS = [0x801F0000] * 6 + [0x801E8000, 0x801FF000 - 64, 0x80100100, 0xA01F0000, 0x001F0000, 0x1F800200, 0x1F800400, 0x9F800300, 0x1F8003F8]
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    def sweep(self, kind, center, mk, span=96, limit=None, below=None):
+        """Every stack pointer from center - span to center + span: the call must decline exactly when the dead saves window overlaps a word or range the original reads or writes (`acc`, from mk(center) -> (ram, args, cargs, acc),
+        listed from the instructions' loads and stores) and be taken, identical to the original, otherwise (the exact edges: the window ending at / starting after the word)."""
+        slo, sln = self.FRAME[kind][3:]
+        n_in = n_out = 0
+        for sp in range(center - span, center + span + 1, 4):
+            ram, args, cargs, acc = mk(center)
+            inside = any(not self.apart(e[0], e[1], sp - slo, sln) for e in acc)
+            inside = inside or any(not self.apart(e[0], e[1], sp - self.FRAME[kind][0], self.FRAME[kind][1]) for e in acc if len(e) > 2)   # a word that must also stay clear of the whole touched frame
+            if below:                                                  # (start below sp, length): a callee's dead frame under the function's own
+                inside = inside or any(not self.apart(e[0], e[1], sp - below[0], below[1]) for e in acc)
+            v = self.case(kind, ram, args, sp, cargs, must_decline=True if inside else None, limit=limit)
+            self.assertEqual(v is None, inside, (kind, hex(sp)))
+            n_in += inside
+            n_out += not inside
+        self.assertTrue(n_in > 0 and n_out > 0)
+
+    def bad_sps(self, kind):
+        """Stack pointers whose touched frame has an unaligned word or a word outside RAM / scratchpad (the last two: only the last word outside, at the exact edge)."""
+        lo, ln = self.FRAME[kind][:2]
+        sps = [0x801F0001, 0x801F0002, 0x801F0003, 0x80200030, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100, 0x80200000 + lo - ln + 4, 0x1F800400 + lo - ln + 4]
+        for sp in sps:
+            self.assertFalse(self.frame_ok(sp, kind), hex(sp))
+        return sps
+
+    def edge_sps(self, kind):
+        """The last stack pointers whose touched frame still fits in RAM / scratchpad."""
+        lo, ln = self.FRAME[kind][:2]
+        return [0x80200000 + lo - ln, 0x1F800400 + lo - ln, 0x00200000 + lo - ln]
+
+    def assert_all_executed_b34b(self, kind, extra=(), impossible=()):
+        want = reachable(self.base, B34B_EXE[kind])
+        for t in extra:
+            want |= reachable(self.base, t)
+        missing = want - self.cov.get(kind, set()) - set(impossible)
+        self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    # ---- LoadProgress ----
+    LP = {"tab": 0x800656B4, "count": 0x800656B8, "started": 0x800656BA, "total": 0x800656BC, "done": 0x800656BE}
+    HALVES = [0, 1, 0xFFFF, 0x8000, 0x7FFF, 0x1000, 100]
+
+    def lp_world(self, started=None, count=None, tab=None, total=None, done=None, weights=None):
+        rng = self.rng
+        ram = self.fresh()
+        started = rng.choice([0, 0, 1, 2, 3, 7, rng.randrange(0, 60)]) if started is None else started
+        count = started + rng.choice([1, 1, 2, 5, rng.randrange(1, 100)]) if count is None else count
+        tab = rng.choice([0x80140000 + 2 * rng.randrange(0, 0x400), 0x80140000, 0xA0140000, 0x00140000, 0x1F800100]) if tab is None else tab
+        total = rng.choice([0, 1, 2, 4096, 65535, rng.getrandbits(16), rng.randrange(1, 300)]) if total is None else total
+        done = rng.choice([0, 1, 4096, 65535, rng.getrandbits(16), rng.randrange(0, 300)]) if done is None else done
+        ram.wr(self.LP["tab"], 4, tab)
+        ram.wr(self.LP["count"], 2, count)
+        ram.wr(self.LP["started"], 2, started)
+        ram.wr(self.LP["total"], 2, total)
+        ram.wr(self.LP["done"], 2, done)
+        for i in range(0, min(started, 400) + 2):
+            ram.wr(tab + 2 * i, 2, rng.choice([0, 1, 0xFFFF, 0x8000, 0x7FFF, 0x0123, rng.getrandbits(16)]) if weights is None else weights[i % len(weights)])
+        return ram
+
+    def test_load_progress(self):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(2500):
+            ram = self.lp_world()
+            sp = self.sp_pick()
+            if rng.random() < 0.08:                                    # a table pointer the original faults on or reads in odd places
+                ram.wr(self.LP["tab"], 4, rng.choice([0x80140001, 0x80140003, 0x80200000 - 2, 0x1F801000, 0xBF800000, 0x80200000, 0x1F800400 - 2, 0x1F800400 - 4, 0x80140002]))
+            if rng.random() < 0.05:                                    # the started count above the count: 4096
+                ram.wr(self.LP["started"], 2, ram.rd(self.LP["count"], 2) + rng.choice([0, 1, 100, 0xFFFF]))
+            v = self.case("lp", ram, (), sp, ())
+            if v is not None:
+                taken += 1
+                s, c, t = ram.rd(self.LP["started"], 2), ram.rd(self.LP["count"], 2), ram.rd(self.LP["total"], 2)
+                seen.add((s >= c, s == 0, t == 0))
+        self.assertGreater(taken, 1500)
+        self.assertTrue({(False, True, True), (False, True, False), (False, False, True), (False, False, False), (True, False, True), (True, False, False)} <= seen, seen)
+
+    def test_load_progress_value(self):
+        """The result, written from the symbol: 4096 when started >= count, else the sum of the first `started` s16 weights + FixMul((done << 12) / total, the weight after them) when total is not 0."""
+        rng = self.rng
+
+        def s16(x):
+            return x - 0x10000 if x & 0x8000 else x
+        for _ in range(500):
+            ram = self.lp_world(started=rng.randrange(0, 40), total=rng.choice([0, 5, 1000, 65535]), done=rng.choice([0, 7, 4096, 65535]))
+            ram.wr(self.LP["count"], 2, ram.rd(self.LP["started"], 2) + 1)
+            tab, st = ram.rd(self.LP["tab"], 4), ram.rd(self.LP["started"], 2)
+            tot, dn = ram.rd(self.LP["total"], 2), ram.rd(self.LP["done"], 2)
+            want = sum(s16(ram.rd(tab + 2 * i, 2)) for i in range(st))
+            if tot:
+                q = (dn << 12) // tot
+                if q == 6021:
+                    continue
+                want += (q * s16(ram.rd(tab + 2 * st, 2))) >> 12
+            got = ram.copy()
+            took, v = self.run_c("lp", got, 0x801F0000, ())
+            self.assertEqual(took, 1)
+            self.assertEqual(v, want & 0xFFFFFFFF)
+            self.assertEqual(got.m, ram.m)
+        ram = self.lp_world(started=5, count=5)
+        took, v = self.run_c("lp", ram, 0x801F0000, ())
+        self.assertEqual((took, v), (1, 4096))
+
+    def test_load_progress_gravity_quotient(self):
+        """The quotient (done << 12) / total of exactly 6021 declines (the gravity mod hooks FixMul(6021, ...)); 6020 and 6022 do not; with total 0 the division is skipped, so nothing declines."""
+        pairs = b34b_q6021()
+        n = {6020: 0, 6021: 0, 6022: 0}
+        for q, lst in pairs.items():
+            for done, total in lst:
+                ram = self.lp_world(started=3, count=9, tab=0x80140000, total=total, done=done)
+                v = self.case("lp", ram, (), 0x801F0000, ())
+                self.assertEqual(v is None, q == 6021, (q, done, total))
+                n[q] += 1
+        self.assertTrue(all(n.values()), n)
+        ram = self.lp_world(started=3, count=9, tab=0x80140000, total=0, done=0xFFFF)
+        self.assertIsNotNone(self.case("lp", ram, (), 0x801F0000, ()))
+
+    def test_load_progress_declines(self):
+        rng = self.rng
+        for _ in range(30):
+            ram = self.lp_world(started=rng.randrange(0, 12), total=rng.choice([0, 100]))
+            ram.wr(self.LP["count"], 2, ram.rd(self.LP["started"], 2) + 1)
+            for sp in self.bad_sps("lp"):
+                self.assertIsNone(self.case("lp", ram, (), sp, (), must_decline=True))
+            for sp in self.edge_sps("lp"):
+                self.assertIsNotNone(self.case("lp", ram, (), sp, ()))
+        for tab in (0x80140001, 0x80140003, 0x80200000 - 2 + 4, 0x1F801000, 0xBF800000, 0x80300000):   # a table the original cannot read: it reads it when started > 0 (the sum) or total != 0 (the weight after it)
+            for started in (0, 1, 4):
+                for total in (0, 50):
+                    ram = self.lp_world(started=started, count=started + 1, tab=tab, total=total)
+                    v = self.case("lp", ram, (), 0x801F0000, ())
+                    self.assertEqual(v is None, started > 0 or total != 0, (hex(tab), started, total))
+        # the last half of the table is the first one outside RAM: the sum reads it (started > 0) or the weight after the sum does (total != 0)
+        for started in (1, 3):
+            for total in (0, 50):
+                tab = 0x80200000 - 2 * started + (0 if total == 0 else -2)
+                ram = self.lp_world(started=started, count=started + 1, tab=tab, total=total, weights=[3, 4])
+                v = self.case("lp", ram, (), 0x801F0000, ())
+                self.assertIsNotNone(v, (started, total, hex(tab)))
+                ram = self.lp_world(started=started, count=started + 1, tab=tab + 2, total=total, weights=[3, 4])
+                self.assertIsNone(self.case("lp", ram, (), 0x801F0000, ()), (started, total))
+
+    def test_load_progress_frame(self):
+        """A load of the function inside its dead saves [sp - 8, sp) declines; one word before or after is taken (every sp around each word)."""
+        tab = 0x80140000
+        for name in ("count", "started", "total", "done"):
+            def mk(wa, name=name):
+                ram = self.lp_world(started=2, count=5, tab=tab, total=100, done=50, weights=[1, 2, 3])
+                return ram, (), (), [(self.LP[name], 2), (self.LP["started"], 2), (self.LP["count"], 2), (self.LP["total"], 2), (self.LP["done"], 2), (self.LP["tab"], 4)]
+            self.sweep("lp", self.LP[name] & ~3, mk)
+
+        def mkt(wa):
+            ram = self.lp_world(started=3, count=5, tab=tab, total=100, done=50, weights=[1, 2, 3, 4])
+            return ram, (), (), [(self.LP[k], 2) for k in ("count", "started", "total", "done")] + [(self.LP["tab"], 4)] + [(tab + 2 * i, 2) for i in range(4)]
+        self.sweep("lp", tab + 4, mkt)
+        self.sweep("lp", self.LP["tab"], mkt)
+
+        def mk0(wa):                                               # started 0: the table is not read for the sum, only for the weight after it
+            ram = self.lp_world(started=0, count=5, tab=tab, total=100, done=50, weights=[7])
+            return ram, (), (), [(self.LP[k], 2) for k in ("count", "started", "total", "done")] + [(self.LP["tab"], 4), (tab, 2)]
+        self.sweep("lp", tab, mk0)
+
+        def mkn(wa):                                               # total 0: neither the quotient nor the weight is read
+            ram = self.lp_world(started=1, count=5, tab=tab, total=0, done=50, weights=[7, 8])
+            return ram, (), (), [(self.LP[k], 2) for k in ("count", "started", "total")] + [(self.LP["tab"], 4), (tab, 2)]
+        self.sweep("lp", self.LP["done"] & ~3, mkn)
+
+    def test_load_progress_long_table(self):
+        """A long sum (started up to 2000 weights) matches the original (the interpreter limit raised)."""
+        for started in (400, 2000):
+            ram = self.lp_world(started=started, count=started + 3, tab=0x80140000, total=77, done=1234)
+            self.assertIsNotNone(self.case("lp", ram, (), 0x801F0000, (), limit=40 * started + 200))
+
+    # ---- TransitionBarsDraw ----
+    def tb_world(self, mode=None, a=None, b=None, w=None, h=None, ptr=None, limit=None):
+        rng = self.rng
+        ram = self.fresh()
+        ptr = 0x80150000 + 8 * rng.randrange(0, 40) if ptr is None else ptr
+        mode = rng.choice([0, 0, 1, 64, 127, 128, 129, 130, 131, 132, 133, 255, rng.randrange(0, 256)]) if mode is None else mode
+        ram.wr(0x80068AFC, 4, ptr)
+        ram.wr(0x80079254, 4, rng.choice([ptr + 24, ptr + 23, ptr + 48, ptr + 47, ptr + 100, ptr, 0, ptr + 24 * rng.randrange(0, 4)]) if limit is None else limit)
+        ram.wr(0x80068B00, 4, rng.choice([0, 1, 7, 0x7FFFFFFF, 0xFFFFFFFF, rng.getrandbits(32)]))
+        ram.wr(0x80079250, 4, 0x80120000)
+        for j in range(0, 4):
+            ram.wr(0x80120000 + 0xA4 + 4 * j, 4, rng.getrandbits(32))
+        ram.wr(0x80076660, 4, (mode << 24) | rng.getrandbits(24))
+        ram.wr(0x80076640, 4, rng.choice([0, 1, 4096, 8192, 100, 240, rng.getrandbits(16), 0xFFFFFFFF, rng.getrandbits(32), 0x80000000, 5000]) if a is None else a)
+        ram.wr(0x80076650, 4, rng.choice([0, 4096, 2048, 1, rng.randrange(0, 4097), rng.getrandbits(32), 0xFFFFFFFF]) if b is None else b)
+        ram.wr(0x80079258, 2, rng.choice([320, 256, 640, 0, 0xFFFF, 0x8000, rng.getrandbits(16)]) if w is None else w)
+        ram.wr(0x8007925A, 2, rng.choice([240, 256, 0, 0xFFFF, rng.getrandbits(16)]) if h is None else h)
+        return ram
+
+    def test_transition_bars_draw(self):
+        rng = self.rng
+        taken = 0
+        modes = set()
+        for _ in range(2200):
+            ram = self.tb_world()
+            sp = self.sp_pick()
+            v = self.case("tb", ram, (), sp, ())
+            if v is not None:
+                taken += 1
+                modes.add(min(ram.rd(0x80076663, 1), 134))
+        self.assertGreater(taken, 1500)
+        self.assertTrue({0, 1, 64, 127, 128, 129, 132, 133} <= modes, modes)
+        self.assert_all_executed_b34b("tb")
+
+    def test_transition_bars_draw_bars(self):
+        """The two bars, written from the symbol: top {0, 0, W, k + 1}, bottom {0, H - k - 1, W, k + 1} with k = FixMul(A, B) >> 12; the rectangle is left in the frame; v0 = RectFill's."""
+        rng = self.rng
+        for _ in range(300):
+            ram = self.tb_world(mode=128, a=rng.choice([240, 100, 1]) << 12, b=rng.choice([0, 1024, 4096, 3000]), w=320, h=rng.choice([240, 256]), limit=0x80190000)
+            k = ((ram.rd(0x80076640, 4) * ram.rd(0x80076650, 4)) >> 12) >> 12          # FixMul, then the original's own >> 12
+            sp = 0x801F0000
+            got = ram.copy()
+            took, v = self.run_c("tb", got, sp, ())
+            self.assertEqual(took, 1)
+            h = ram.rd(0x8007925A, 2)
+            self.assertEqual([got.rd(sp - 32 + 2 * j, 2) for j in range(4)], [0, (h - k - 1) & 0xFFFF, 320, (k + 1) & 0xFFFF])
+            ptr = ram.rd(0x80068AFC, 4)
+            self.assertEqual([got.rd(ptr + 16 + 2 * j, 2) for j in range(4)], [0, 0, 320, k + 1])          # the first bar
+            self.assertEqual([got.rd(ptr + 24 + 16 + 2 * j, 2) for j in range(4)], [0, (h - k - 1) & 0xFFFF, 320, k + 1])   # the second bar
+            self.assertEqual(v, (ptr + 24) & 0xFFFFFF)
+
+    def test_transition_bars_draw_gravity(self):
+        """The word 0x80076640 equal to 6021 declines before any store (call 1). Calls 2 and 3 read it again: a RectFill whose primitive lands on the word makes the second call's first argument 6021 (the primitive at 0x8007662C holds the
+        rectangle's width and height halves at 0x80076640: width 6021 and height 0), which declines with the first bar's stores undone; 6020 is taken."""
+        for sp in (0x801F0000, 0x1F800200):
+            ram = self.tb_world(a=6021, mode=128, limit=0x80190000)
+            self.assertIsNone(self.case("tb", ram, (), sp, ()))
+        for w, taken in ((6021, False), (6020, True), (6022, True)):
+            ram = self.tb_world(a=4096, b=0xFFFFFFFF, w=w, h=240, mode=128, ptr=0x8007662C, limit=0x80190000)
+            v = self.case("tb", ram, (), 0x801F0000, ())
+            self.assertEqual(v is not None, taken, w)
+        for mode in (129, 130, 131, 132):
+            ram = self.tb_world(a=4096, b=0xFFFFFFFF, w=6021, h=240, mode=mode, ptr=0x8007662C, limit=0x80190000)
+            self.assertIsNone(self.case("tb", ram, (), 0x801F0000, ()))
+
+    def test_transition_bars_draw_rect_x(self):
+        """The rectangle's x is stored 0 again before the second bar: a first primitive placed so that its colour / code bytes (+12 .. +15) land on x leaves a non-zero x that only the second store clears (the second RectFill has no room, so only the frame shows it)."""
+        sp = 0x801F0000
+        for mode in (128, 129, 131):
+            ptr = sp - 32 - 12
+            ram = self.tb_world(mode=mode, a=100, b=1000, w=320, h=240, ptr=ptr, limit=ptr + 24)
+            self.assertIsNotNone(self.case("tb", ram, (), sp, ()))
+            got = ram.copy()
+            self.run_c("tb", got, sp, ())
+            self.assertEqual(got.rd(sp - 32, 2), 0)
+
+    def test_transition_bars_draw_declines(self):
+        for sp in self.bad_sps("tb"):
+            self.assertIsNone(self.case("tb", self.tb_world(mode=128, limit=0x80190000), (), sp, (), must_decline=True))
+        for sp in self.edge_sps("tb"):
+            self.assertIsNotNone(self.case("tb", self.tb_world(mode=128, limit=0x80190000, a=100, b=100), (), sp, ()))
+
+    def test_transition_bars_draw_frame(self):
+        """A load of the function inside its dead saves [sp - 24, sp - 4) declines; the rectangle [sp - 32, sp - 24) and the words below it are real memory (taken, compared with the original, also with the rectangle over a global)."""
+        for ga, gn, *_ in self.GLOBALS_TB + self.CALLEE_TB:
+            def mk(wa, ga=ga):
+                return self.tb_world(mode=128, a=100, b=1000, w=320, h=240, limit=0x80190000), (), (), list(self.GLOBALS_TB + self.CALLEE_TB)
+            self.sweep("tb", ga & ~3, mk, span=100, below=(144, 96))
+
+    # ---- RacerYawSpinStep ----
+    CLOCK = {"base": 0x80069558, "start": 0x80069568, "mask": 0x80069574, "free": 0x80069584}      # stopwatch 1
+
+    def ys_now(self, ram):
+        v = ram.rd(self.CLOCK["base"], 4)
+        if ram.rd(self.CLOCK["mask"], 4) & 2:
+            v += ram.rd(self.CLOCK["free"], 4) - ram.rd(self.CLOCK["start"], 4)
+        return v & 0xFFFFFFFF
+
+    def ys_world(self, racer, d=None, idx=None, rate_bits=None):
+        """A racer whose +892 word is d milliseconds behind the clock (d random when None), the clock chosen so that now & 7 = idx (random when None)."""
+        rng = self.rng
+        ram = self.fresh()
+        for off in range(0, 0x400, 4):
+            ram.wr(racer + off, 4, rng.getrandbits(32))
+        ram.wr(self.CLOCK["base"], 4, rng.getrandbits(32))
+        ram.wr(self.CLOCK["start"], 4, rng.getrandbits(32))
+        ram.wr(self.CLOCK["free"], 4, rng.getrandbits(32))
+        ram.wr(self.CLOCK["mask"], 4, rng.getrandbits(32))
+        if idx is not None:
+            ram.wr(self.CLOCK["base"], 4, (ram.rd(self.CLOCK["base"], 4) + ((idx - self.ys_now(ram)) & 7)) & 0xFFFFFFFF)
+            assert self.ys_now(ram) & 7 == idx
+        d = rng.choice([0, 1, 5, 100, 1000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, rng.getrandbits(32), rng.randrange(0, 3000)]) if d is None else d
+        ram.wr(racer + 892, 4, (self.ys_now(ram) - d) & 0xFFFFFFFF)
+        return ram
+
+    def test_racer_yaw_spin_step(self):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(3000):
+            racer = rng.choice([0x80130000 + 4 * rng.randrange(0, 0x2000), 0x80130000, 0xA0130000, 0x00130000, 0x1F800100, 0x80065A0C - 0x100])
+            ram = self.ys_world(racer)
+            d = (self.ys_now(ram) - ram.rd(racer + 892, 4)) & 0xFFFFFFFF
+            interval = rng.choice([0, 1, 100, 1000, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), (d - 1) & 0xFFFFFFFF, d, (d + 1) & 0xFFFFFFFF, (d + 1) & 0xFFFFFFFF])
+            scale = rng.choice([0, 4096, 6021, 0xFFFFF000, 2048, 1, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(0, 8192)])
+            sp = self.sp_pick()
+            v = self.case("ys", ram, (racer, scale, interval), sp, (racer, scale, interval))
+            if v is not None:
+                taken += 1
+                fired = s32(interval) < s32(d)
+                seen.add((fired, self.ys_now(ram) & 7 if fired else -1))
+        self.assertGreater(taken, 1700)
+        self.assertEqual(seen, {(False, -1)} | {(True, k) for k in range(8)})
+        self.assert_all_executed_b34b("ys", extra=B34B_TARGETS)
+
+    def test_racer_yaw_spin_step_value(self):
+        """The stored words, written from the symbol: when the interval is exceeded +892 = now and +896 = FixMul(rate, scale) (the rate chosen by the low three bits of the clock) low 16 bits; always +236 = (+236 + +896) & 0xFFF; v0 = it."""
+        rng = self.rng
+        racer = 0x80130000
+        for idx in range(8):
+            for fire in (True, False):
+                for _ in range(40):
+                    ram = self.ys_world(racer, d=500, idx=idx)
+                    scale = rng.getrandbits(32)
+                    interval = 499 if fire else 500
+                    old892, old896, old236 = ram.rd(racer + 892, 4), ram.rd(racer + 896, 2), ram.rd(racer + 236, 2)
+                    got = ram.copy()
+                    took, v = self.run_c("ys", got, 0x801F0000, (racer, scale, interval))
+                    self.assertEqual(took, 1)
+                    new896 = old896
+                    if fire:
+                        new896 = (B34B_RATES[idx] * s32(scale) >> 12) & 0xFFFF
+                    self.assertEqual(got.rd(racer + 892, 4), self.ys_now(ram) if fire else old892)
+                    self.assertEqual(got.rd(racer + 896, 2), new896)
+                    self.assertEqual(got.rd(racer + 236, 2), (old236 + new896) & 0xFFF)
+                    self.assertEqual(v, got.rd(racer + 236, 2))
+
+    def test_racer_yaw_spin_step_interval_edge(self):
+        """The comparison is signed on the elapsed time: interval < now - last. Exact edges and signs (a negative elapsed time after a clock wrap, a negative interval)."""
+        racer = 0x80130000
+        for d, interval, fires in ((10, 9, True), (10, 10, False), (10, 11, False), (0xFFFFFFFF, 0xFFFFFFFE, True), (0xFFFFFFFF, 0xFFFFFFFF, False),
+                                   (0x80000000, 0x7FFFFFFF, False), (0x7FFFFFFF, 0x7FFFFFFE, True), (0x80000001, 0x80000000, True), (0x80000000, 0x80000000, False), (0, 0xFFFFFFFF, True)):
+            ram = self.ys_world(racer, d=d, idx=3)
+            ram.wr(racer + 896, 2, 0x1234)                                # a spin rate (+-682 .. +-170) replaces it only when the interval is exceeded
+            v = self.case("ys", ram, (racer, 4096, interval), 0x801F0000, (racer, 4096, interval))
+            self.assertIsNotNone(v)
+            got = ram.copy()
+            self.run_c("ys", got, 0x801F0000, (racer, 4096, interval))
+            self.assertEqual(got.rd(racer + 896, 2) != 0x1234, fires, (hex(d), hex(interval)))
+
+    def test_racer_yaw_spin_step_table(self):
+        """The jump table is read after the +892 store: a racer whose word +892 is a table entry reads `now` back there (a valid target when now is one); an entry that is not one of the eight targets declines with the store undone
+        (the original would jump into other code), a permuted table is followed."""
+        rng = self.rng
+        ram = self.ys_world(0x80130000, d=500, idx=0)
+        for idx in range(8):
+            for bad in (0, 0x80094970, 0x80094934, 0x80094930 + 0x100, 0xFFFFFFFF, 0x80094980, 0x80094928):
+                r2 = self.ys_world(0x80130000, d=500, idx=idx)
+                r2.wr(B34B_TABLE + 4 * idx, 4, bad)
+                took, _ = self.run_c("ys", r2.copy(), 0x801F0000, (0x80130000, 4096, 0))
+                self.assertEqual(took, 0, (idx, hex(bad)))
+                self.assertIsNone(self.case("ys", r2, (0x80130000, 4096, 0), 0x801F0000, (0x80130000, 4096, 0), must_decline=True))
+        for _ in range(60):                                              # a permuted table (the C follows the table, as the original does)
+            tg = list(B34B_TARGETS)
+            rng.shuffle(tg)
+            r2 = self.ys_world(0x80130000, d=500, idx=rng.randrange(0, 8))
+            for k, a in enumerate(tg):
+                r2.wr(B34B_TABLE + 4 * k, 4, a)
+            self.assertIsNotNone(self.case("ys", r2, (0x80130000, 4096, 0), 0x801F0000, (0x80130000, 4096, 0)))
+        racer = B34B_TABLE - 892                                          # the +892 word IS table entry 0: the store of `now` is read back as the target (valid when now is one of the eight)
+        for tgt in B34B_TARGETS + (0x80094938 + 1 * 8 + 1, 0x80094938 + 3, 0x80094970, 0):
+            r2 = self.ys_world(racer, d=500, idx=0)
+            for k, a in enumerate(B34B_TARGETS):
+                r2.wr(B34B_TABLE + 4 * k, 4, a)
+            r2.wr(self.CLOCK["base"], 4, (r2.rd(self.CLOCK["base"], 4) + tgt - self.ys_now(r2)) & 0xFFFFFFFF)
+            now = self.ys_now(r2)
+            self.assertEqual(now, tgt)
+            r2.wr(racer + 892, 4, (now - 500) & 0xFFFFFFFF)
+            idx = now & 7
+            r3 = r2.copy()
+            r3.wr(racer + 892, 4, (now - 500) & 0xFFFFFFFF)
+            valid = now in B34B_TARGETS and idx == 0
+            if idx != 0:                                                 # another entry: the racer word is the entry of index 0, the table read is of entry idx (an ordinary one)
+                continue
+            v = self.case("ys", r3, (racer, 4096, 0), 0x801F0000, (racer, 4096, 0), must_decline=None if valid else True)
+            self.assertEqual(v is not None, valid, hex(now))
+            if valid:
+                got = r3.copy()
+                self.run_c("ys", got, 0x801F0000, (racer, 4096, 0))
+                self.assertEqual(got.rd(racer + 896, 2), (B34B_RATES[B34B_TARGETS.index(now)] * 4096 >> 12) & 0xFFFF)
+        for idx in range(1, 8):                                          # racer word on entry idx: now = 0x80094930 + idx is no target
+            racer = B34B_TABLE + 4 * idx - 892
+            r2 = self.ys_world(racer, d=500, idx=idx)
+            for k, a in enumerate(B34B_TARGETS):
+                r2.wr(B34B_TABLE + 4 * k, 4, a)
+            r2.wr(self.CLOCK["base"], 4, (r2.rd(self.CLOCK["base"], 4) + 0x80094930 + idx - self.ys_now(r2)) & 0xFFFFFFFF)
+            r2.wr(racer + 892, 4, (self.ys_now(r2) - 500) & 0xFFFFFFFF)
+            self.assertIsNone(self.case("ys", r2, (racer, 4096, 0), 0x801F0000, (racer, 4096, 0), must_decline=True), idx)
+
+    def test_racer_yaw_spin_step_declines(self):
+        rng = self.rng
+        racer = 0x80130000
+        for _ in range(20):
+            ram = self.ys_world(racer, d=500, idx=rng.randrange(0, 8))
+            for r in (racer + 1, racer + 2, racer + 3, 0x80200000 - 892, 0x80200000 - 896, 0x80200000 - 236, 0x1F800400 - 892, 0x1F801000, 0xBF800000, 0x80200000):
+                ram2 = self.ys_world(r, d=500, idx=rng.randrange(0, 8))
+                self.case("ys", ram2, (r, 4096, 0), 0x801F0000, (r, 4096, 0))
+            for r in (racer + 1, racer + 2, racer + 3, 0x80200000 - 892 + 4, 0x80200000 - 896 + 4, 0x80200000 - 236 + 4, 0x80300000, 0x1F801000):
+                r2 = self.fresh()
+                self.assertIsNone(self.case("ys", r2, (r, 4096, 0), 0x801F0000, (r, 4096, 0), must_decline=True), hex(r))
+            for sp in self.bad_sps("ys"):
+                self.assertIsNone(self.case("ys", ram, (racer, 4096, 0), sp, (racer, 4096, 0), must_decline=True))
+            for sp in self.edge_sps("ys"):
+                self.assertIsNotNone(self.case("ys", ram, (racer, 4096, 0), sp, (racer, 4096, 0)))
+        # the last racer whose three fields still fit in RAM: +896 (half, word 0x801FFFFC + 0 .. ) is the first outside at racer = 0x80200000 - 896
+        self.assertIsNotNone(self.case("ys", self.ys_world(0x80200000 - 900, d=500, idx=1), (0x80200000 - 900, 4096, 0), 0x801F0000, (0x80200000 - 900, 4096, 0)))
+        self.assertIsNone(self.case("ys", self.ys_world(0x80200000 - 896, d=500, idx=1), (0x80200000 - 896, 4096, 0), 0x801F0000, (0x80200000 - 896, 4096, 0)))
+
+    def test_racer_yaw_spin_step_frame(self):
+        """A load or store of the function inside its dead saves [sp - 16, sp) declines; one word before or after it is taken (every sp around each word)."""
+        for field in (892, 896, 236):
+            for fire in (True, False):
+                def mk(wa, field=field, fire=fire):
+                    racer = (wa & ~3) - (field & ~3)
+                    ram = self.ys_world(racer, d=500, idx=2)
+                    acc = [(racer + 892, 4), (racer + 896, 2), (racer + 236, 2)] + ([(B34B_TABLE + 8, 4)] if fire else [])
+                    return ram, (racer, 4096, 499 if fire else 500), (racer, 4096, 499 if fire else 500), acc
+                self.sweep("ys", 0x80140000, mk)
+        def mkt(wa):
+            ram = self.ys_world(0x80130000, d=500, idx=2)
+            return ram, (0x80130000, 4096, 0), (0x80130000, 4096, 0), [(0x80130000 + 892, 4), (0x80130000 + 896, 2), (0x80130000 + 236, 2), (B34B_TABLE + 8, 4)]
+        self.sweep("ys", B34B_TABLE + 8, mkt)
+
+    def test_racer_yaw_spin_step_clock_words(self):
+        """The words ClockNow(1) reads (stopwatch base, run mask, and while bit 1 of the mask is set the free counter and its start) are checked against the saves too: a stack over them declines, over the two others only while the clock runs."""
+        for running in (True, False):
+            for ca in (0x80069558, 0x80069574, 0x80069584, 0x80069568):
+                def mk(wa, running=running):
+                    ram = self.ys_world(0x80130000, d=500, idx=5)
+                    ram.wr(self.CLOCK["mask"], 4, (ram.rd(self.CLOCK["mask"], 4) | 2) if running else (ram.rd(self.CLOCK["mask"], 4) & ~2))
+                    ram.wr(0x80130000 + 892, 4, (self.ys_now(ram) - 500) & 0xFFFFFFFF)
+                    acc = [(0x80069558, 4), (0x80069574, 4)] + ([(0x80069584, 4), (0x80069568, 4)] if running else [])
+                    return ram, (0x80130000, 4096, 0), (0x80130000, 4096, 0), acc
+                self.sweep("ys", ca, mk, span=40)
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 3:
+            self.skipTest("the other tests of the class have not run")
+        self.assertEqual(got, B34B_CREDITS)
+
+    def test_zz_rows(self):
+        """The plugin source: the three rows (GAME.BIN one with its guard, the EXE ones without), the adapters set v0 and the counters, and the guard is the first four words of the original."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for addr, label, guard in ((0x8002A9A8, "b34b_load_progress", "NULL"), (0x80033D1C, "b34b_transition_bars_draw", "NULL"), (0x800948C4, "b34b_racer_yaw_spin_step", "g_guard_b34b_racer_yaw_spin_step")):
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, (\w+), (\d+)\}," % (addr, label, label), src)
+            self.assertIsNotNone(m, label)
+            self.assertEqual(m.group(1), guard, label)
+            self.assertGreater(int(m.group(2)), 0)
+        m = re.search(r"g_guard_b34b_racer_yaw_spin_step\[4\] = \{([^}]*)\}", src)
+        words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+        self.assertEqual(words, struct.unpack_from("<IIII", game_bin(), 0x800948C4 - 0x80084B40))
+        self.assertIn("mmr_load_progress(&k_guest, cpu->gpr[29], &v0)", src)
+        self.assertIn("mmr_transition_bars_draw(&k_guest, cpu->gpr[29], &v0)", src)
+        self.assertIn("mmr_racer_yaw_spin_step(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0)", src)
+        for n in ("LOAD_PROGRESS", "TRANSITION_BARS_DRAW", "RACER_YAW_SPIN_STEP"):
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b34b[B34B_%s];" % n, src)
+        self.assertIn("register_batch34b();", src)
+# ---- B34B END ----
 
 
 

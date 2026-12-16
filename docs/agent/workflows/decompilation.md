@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 551. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 557. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 423 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 429 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -312,6 +312,8 @@ memory-only functions.
 | 0x80039988 / 0x8003A684 / 0x80035C8C / 0x80093ED4 | `RacerSizeSet` (size factor table 0x80068344, 57 or 114 with feature 10), `EaseCurve` (the jump table of curve shapes), `RaceSettingsFeatureScale` (the chained FixMul scaling of the race settings), `RacerGravity` (**only the early returns**: its gravity path is FixMul(6021), the gravity mod's hook, and always declines) | C; `DecompBatch33a` |
 | 0x800228F4 / 0x80034B88 | `CameraPresetSetTarget` (jump table 0x800633C8, 12 preset slots of 36 bytes, Atan2 and Sqrt for the vector target), `RacerSetPosition` (instance position with the character offset table 0x80063D24, the shifted points and RacerDistancesAll) | C; `DecompBatch33b` |
 | 0x800219D4 / 0x8003689C | `CameraPoseBuild` (the camera pose of a racer), `RacerCountdownRev` (the countdown throttle from the pad stick bit) | C; `DecompBatch33c` |
+| 0x80028508 / 0x8002864C / 0x8002A0F8 | `PathYawPitchGet` (pitch and yaw of the path tangent, Atan2 and Sqrt), `PathMarkValuesGet` (the speed ramp toward the next marked key), `ZoneFormationPoint` (the start-grid slot offset of a formation) | C; `DecompBatch34a` |
+| 0x8002A9A8 / 0x80033D1C / 0x800948C4 | `LoadProgress` (the pre-race load progress in 4.12), `TransitionBarsDraw` (the two letterbox bars of the transition, RectFill), `RacerYawSpinStep` (the timed yaw spin; no caller, never runs) | C; `DecompBatch34b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -828,3 +830,12 @@ reordered read of a word no store touches, one no-op); 33c 18 spot mutations run
 range covers, an angle boundary that sets nothing). In game (demo race and 16:9 race, 2026-12-16): 551 armed, all eight took real
 calls (from 1 for RaceSettingsFeatureScale to 4241 for RacerSetPosition in the demo race), only RacerGravity declined (its gravity
 path, by design), and a mid-race screenshot renders normally.
+
+Batch 34 (6 functions, more FixMul-only candidates): 34a `PathYawPitchGet`, `PathMarkValuesGet`, `ZoneFormationPoint`; 34b
+`LoadProgress`, `TransitionBarsDraw`, `RacerYawSpinStep`. The plugin registers 557 overrides (the official pin arms the first 128; the
+newest 429 rows run as original code there). `TransitionBarsDraw` takes no argument (the old note said it took the progress), and
+`RacerYawSpinStep` has no caller anywhere, so it is in C but never runs. Test classes `DecompBatch34a` (23 tests) and `DecompBatch34b`
+(21), 1022 tests in the file. Mutations: 34a 41 run, 39 caught (3 after new tests), 2 equivalent; 34b 55 run, 46 caught (2 after a new
+test and a re-run), 8 equivalent, 1 that did not compile. In the demo race 3 of the 6 run: `ZoneFormationPoint`, `LoadProgress` and
+`TransitionBarsDraw`; the two path functions belong to path followers that the demo course does not use, and `RacerYawSpinStep` has no
+caller.

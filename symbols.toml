@@ -11936,10 +11936,10 @@ pc = 0x80028508
 name = "PathYawPitchGet"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(path state, ?, out s16[3]) like PathYawGet and also out[0] = atan2(z, sqrt(x*x + y*y)) of the tangent; returns the key tag"
+note = "(path state, ?, out s16[3]) like PathYawGet and also out[0] = atan2(z, sqrt(x*x + y*y)) of the tangent; returns the key tag; [corrected 2026-12-16] no null check on the output; pitch at +0 = Atan2(t2, Sqrt(FixMul(t1,t1) + FixMul(t0,t0))), yaw at +4 = Atan2(t0, t1) + 2048, +2 = 0; v0 = the u16 key tag; callers DOB_BIN.MNG modules 15 and 21; calls the C Atan2 and Sqrt, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (both tangent words) and unaligned or unmapped accesses, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002DC14
@@ -12236,10 +12236,10 @@ pc = 0x8002A0F8
 name = "ZoneFormationPoint"
 segment = "EXE"
 subsystem = "track"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out s32[3], marker record or 0, zOffset, slot) world offset of a start-grid slot: formation kind = marker byte +0xF (5 without marker), slot offsets from the table 0x8006544C (6 bytes per slot, 0x30 per kind) scaled by FixMul with the entry of the table 0x80065578 indexed by the locomotion mode (+0x17C) of racer 0 plus 0x800761F0[slot]; mode 3 uses (0, zOffset, 0); rotated by the marker heading (atan2 of +6, +8) through MatrixApply; returns the heading; callers RacerPlaceAtPoint, PreraceSceneWalkIn (racer-physics.md batch 63, results-prerace.md 287)"
+note = "(out s32[3], marker record or 0, zOffset, slot) world offset of a start-grid slot: formation kind = marker byte +0xF (5 without marker), slot offsets from the table 0x8006544C (6 bytes per slot, 0x30 per kind) scaled by FixMul with the entry of the table 0x80065578 indexed by the locomotion mode (+0x17C) of racer 0 plus 0x800761F0[slot]; mode 3 uses (0, zOffset, 0); rotated by the marker heading (atan2 of +6, +8) through MatrixApply; returns the heading; callers RacerPlaceAtPoint, PreraceSceneWalkIn (racer-physics.md batch 63, results-prerace.md 287); [checked 2026-12-16] the mode-3 test is bits 6..8 of word 0x80065A10; without a marker kind 5 and heading 0; v0 = the heading as an s16; callers EXE 0x8002A388 and PRERACE.BIN 0x800C691C; FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) and unaligned or unmapped accesses, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A2C8
@@ -12256,10 +12256,10 @@ pc = 0x8002A9A8
 name = "LoadProgress"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() progress of the pre-race load in 4.12 (4096 = done): 4096 when started count 0x800656BA >= count 0x800656B8, else the sum of the weights of the started loads plus FixMul((finished sectors +10 << 12) / total sectors +8, current weight); weights from LoadWeightsSet; caller PreraceLoadingBar 0x800C2320"
+note = "() progress of the pre-race load in 4.12 (4096 = done): 4096 when started count 0x800656BA >= count 0x800656B8, else the sum of the weights of the started loads plus FixMul((finished sectors +10 << 12) / total sectors +8, current weight); weights from LoadWeightsSet; caller PreraceLoadingBar 0x800C2320; [checked 2026-12-16] the loop runs `started` (u16 0x800656BA) times and the extra term uses the weight table[started]; single caller PRERACE.BIN 0x800C2320, which reads v0 only; FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (the sector quotient) and unaligned or unmapped accesses, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002A5A8
@@ -14156,10 +14156,10 @@ pc = 0x80033D1C
 name = "TransitionBarsDraw"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(progress) two RectFill bars, one at the top (height FixMul(0x80076640, progress) >> 12 + 1) and one at the bottom, colour 0x80076660 and the screen width 0x80079258: the closing letterbox bars of the transition; caller TransitionDraw"
+note = "(progress) two RectFill bars, one at the top (height FixMul(0x80076640, progress) >> 12 + 1) and one at the bottom, colour 0x80076660 and the screen width 0x80079258: the closing letterbox bars of the transition; caller TransitionDraw; [corrected 2026-12-16] takes NO argument (a0 is overwritten at once): top bar height (FixMul(word 0x80076640, ratio word 0x80076650) >> 12) + 1, bottom bar {0, H-k-1, W, k+1}, colour record 0x80076660, RectFill ot 0; single caller TransitionDraw 0x80033EE0; calls the C RectFill, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (word 0x80076640, every store undone) and RectFill's fixed words or the rectangle inside its frame, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003419C
@@ -17406,10 +17406,10 @@ pc = 0x8002864C
 name = "PathMarkValuesGet"
 segment = "EXE"
 subsystem = "track"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "(state*, out s32[3], flags) path speed ramp: with flag bit 8 it finds the next key whose tag has bit 8 set and stores (tag and 0x7F) x 5.0 in out[8] and the current key value in out[0]; always moves out[0] by 20480 toward out[8]; the JAP path followers (types 41 and 45, DOB 12) pass out[0] >> 12 as the delta of PathAdvance (0x800C9C44-0x800C9C54), so it is the eased speed along the path; exact units (?)"
+note = "(state*, out s32[3], flags) path speed ramp: with flag bit 8 it finds the next key whose tag has bit 8 set and stores (tag and 0x7F) x 5.0 in out[8] and the current key value in out[0]; always moves out[0] by 20480 toward out[8]; the JAP path followers (types 41 and 45, DOB 12) pass out[0] >> 12 as the delta of PathAdvance (0x800C9C44-0x800C9C54), so it is the eased speed along the path; exact units (?); [corrected 2026-12-16] out[2] = (tag & 0x7F) * 81920 of the first marked key after the current one; out[0] = the same for the current key, then moves 20480 toward out[2] (equal moves it down); v0 = the new out[0]; caller DOB_BIN.MNG module 12; FixMul inline (its first argument is (tag & 0x7F) << 12, never 6021); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines unaligned or unmapped accesses, not reached in the demo race yet"
 
 [[func]]
 pc = 0x80028798
@@ -17896,10 +17896,10 @@ pc = 0x800948C4
 name = "RacerYawSpinStep"
 segment = "GAME.BIN"
 subsystem = "racer"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "(racer, scale, interval): every interval ms (ClockNow 1 vs +0x37C) picks one of 8 spin rates from the clock low bits (+-682, +-512, +-341, +-170, scaled by FixMul), stores it in +0x380, and adds it to the yaw +0xEC each call; no caller (dead); no caller found in the EXE, overlays or SA/DOB modules"
+note = "(racer, scale, interval): every interval ms (ClockNow 1 vs +0x37C) picks one of 8 spin rates from the clock low bits (+-682, +-512, +-341, +-170, scaled by FixMul), stores it in +0x380, and adds it to the yaw +0xEC each call; no caller (dead); no caller found in the EXE, overlays or SA/DOB modules; [checked 2026-12-16] offsets +0x37C, +0x380, +0xEC, jump table 0x800853F8; still no caller (jal, j, table words and lui pairs scanned), so it never runs in game; calls the C ClockNow, FixMul inline (its first argument is a code constant); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unknown jump-table word, clock words inside its frame and unaligned or unmapped accesses, not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009C5D8

@@ -1083,4 +1083,14 @@ int mmr_racer_set_position(const MmrGuest* g, uint32_t sp, uint32_t racer, uint3
  * non-scratchpad access, an access that lands in the frame or saves, FixMul with 6021 as its first argument, an Atan2 / RacerStickHeadingBuild / MatrixMul decline), 1 = done. ---- */
 int mmr_camera_pose_build(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t pose, uint32_t* v0);                                            /* 0x800219D4: *v0 = the last translation word stored */
 int mmr_racer_countdown_rev(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v1, int* v1_set);                                          /* 0x8003689C: *v1_set = 1 when the original changes v1 (then *v1) */
+/* ---- Batch 34 34a: EXE PathYawPitchGet, PathMarkValuesGet and ZoneFormationPoint (`sp` = the caller's stack pointer; the register saves are dead and not written; the frame locals are written as the original does). 0 = declined (every store undone: an unaligned sp or word,
+ * an access that is not RAM / scratchpad or lands in the saves, FixMul with 6021 as its first argument, a PathEval / Atan2 / MatrixApply decline), 1 = done. ---- */
+int mmr_path_yaw_pitch_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t ang, uint32_t* v0);                         /* 0x80028508: *v0 = the key tag; sets LZCS / LZCR through gte_set */
+int mmr_path_mark_values_get(const MmrGuest* g, uint32_t sp, uint32_t state, uint32_t out, uint32_t flags, uint32_t* v0);                       /* 0x8002864C: *v0 = the new out[0] */
+int mmr_zone_formation_point(const MmrGuest* g, uint32_t sp, uint32_t out, uint32_t marker, uint32_t zoff, uint32_t slot, uint32_t* v0);       /* 0x8002A0F8: *v0 = the heading (s16); MatrixApply sets the GTE */
+/* ---- Batch 34 34b: EXE LoadProgress and TransitionBarsDraw, GAME.BIN RacerYawSpinStep (`sp` = the caller's stack pointer: the register saves are dead and not written; TransitionBarsDraw's rectangle in its frame is real memory). 0 = declined (nothing written or every store undone: an unaligned sp,
+ * an unaligned or non-RAM / non-scratchpad access, an access that lands in the saves, a FixMul whose first argument from data is 6021 (gravity mod), a jump table target RacerYawSpinStep has not), 1 = done with *v0 set. ---- */
+int mmr_load_progress(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                              /* 0x8002A9A8: *v0 = the progress in 4.12 */
+int mmr_transition_bars_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                       /* 0x80033D1C: *v0 = RectFill's v0 (or the bar height) */
+int mmr_racer_yaw_spin_step(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t scale, uint32_t interval, uint32_t* v0);                     /* 0x800948C4 (GAME.BIN): *v0 = the new yaw */
 #endif

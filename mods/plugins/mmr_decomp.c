@@ -259,6 +259,17 @@
  *   RacerCountdownRev raises or lowers the engine speed +0x120 of a human racer by the throttle (analog stick heading within 226 of the racer heading, pad action 3 negative or action 2 set). The register saves and locals are not written; a load or
  *   store landing in them, an unaligned sp or word, a non-RAM / non-scratchpad address, FixMul with 6021 first (distance / +0x130 from data: the gravity mod), an Atan2 / RacerStickHeadingBuild / MatrixMul decline (PGXP on where the original reaches
  *   the GTE), and a stack too low for the callee frames decline (the original runs): EXE 0x800219D4 CameraPoseBuild, 0x8003689C RacerCountdownRev.
+ * Batch 34 34a (EXE: PathYawPitchGet 0x80028508, PathMarkValuesGet 0x8002864C, ZoneFormationPoint 0x8002A0F8; the original frames are 48, 48 and 80 bytes, `sp` is the caller's). PathYawPitchGet is entered by jal from the DOB_BIN.MNG race modules 15 and 21
+ *   (heap code linked at 0x800C9878; none in the EXE or an overlay image) and PathMarkValuesGet from module 12; the code after them reads no register of the call (a1 .. a3 only look live: the next callee sets them), v0 is set as the original leaves it.
+ *   ZoneFormationPoint: jal from RacerPlaceAtPoint (0x8002A388) and PRERACE.BIN 0x800C691C, both read v0 (the heading) only. HI / LO are read by no one, no j / table / lui pair reaches the three (mngscan34a.py, livecheck34a.py, hilo34a.py, mnghilo34a.py, tabscan34a.py).
+ *   PathYawPitchGet and ZoneFormationPoint reach the GTE hooks (Sqrt sets LZCS / LZCR; MatrixApply): g_b10_cpu is set before the call. The register saves are not written: an unaligned sp or word, a non-RAM / non-scratchpad access, an access inside the saves, FixMul with 6021
+ *   (PathYawPitchGet: the two tangent words; ZoneFormationPoint: the two table halves), a PathEval / Atan2 / MatrixApply decline and an output inside the frame decline (the original runs; every store undone).
+ * Batch 34 34b (EXE: LoadProgress, entered by jal from PreraceLoadingBar (PRERACE.BIN 0x800C2320, no argument; the code after the call reads v0 only: the a3 the scan flags is set by the next callee first), and TransitionBarsDraw, entered by jal from
+ *   TransitionDraw (0x80033EE0, no argument; the code after it is a `j` to TransitionDraw's own epilogue, so v0 / v1 only reach its `jr ra`, where TransitionStart's callers keep them as TransitionStart's return value: the adapter sets v0 as the original
+ *   does, RectFill's v0 or the bar height, and v1 stays as the C RectFill leaves it, as in the batch 16 RectFill adapter); GAME.BIN: RacerYawSpinStep, which has no caller in the EXE, the overlays or the tables (jal / j / lui pairs / table words all checked), so
+ *   nothing reads a register of it; the adapter sets v0 = the new yaw. LoadProgress sums the weights of the loads started so far plus the share of the current one (FixMul of the sector ratio with its weight; the quotient 6021 declines: the gravity mod),
+ *   TransitionBarsDraw draws the two letterbox bars with RectFill (the word 0x80076640 equal to 6021 declines before any store or with every store undone), RacerYawSpinStep adds a clock-chosen spin rate to the yaw +0xEC (the rate is a code constant: no 6021 check).
+ *   The register saves are not written; an unaligned sp, an access that is unaligned, not RAM / scratchpad or inside the saves declines (the original runs): EXE 0x8002A9A8 LoadProgress, 0x80033D1C TransitionBarsDraw, GAME.BIN 0x800948C4 RacerYawSpinStep.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -4901,6 +4912,97 @@ static void register_batch33c(void)
     for (i = 0; i < B33C_COUNT; ++i)
         g_calls_b33c[i] = 0;
 }
+/* batch 34 34a: PathYawPitchGet (a0 = state, a1 = out, a2 = angle triple), PathMarkValuesGet (a0 = state, a1 = out vector, a2 = flags), ZoneFormationPoint (a0 = out, a1 = marker or 0, a2 = zOffset, a3 = slot). See the header of the batch for the callers. */
+enum { B34A_PATH_YAW_PITCH_GET, B34A_PATH_MARK_VALUES_GET, B34A_ZONE_FORMATION_POINT, B34A_COUNT };
+static uint64_t g_calls_b34a[B34A_COUNT];
+static const char* const k_b34a_names[B34A_COUNT] = {"path_yaw_pitch_get", "path_mark_values_get", "zone_formation_point"};
+
+static int b34a_path_yaw_pitch_get(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;                                  /* the Sqrt of the original sets LZCS / LZCR: its GTE hook needs the CPU */
+    if (!mmr_path_yaw_pitch_get(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34a[B34A_PATH_YAW_PITCH_GET];
+    return 1;
+}
+
+static int b34a_path_mark_values_get(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_path_mark_values_get(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34a[B34A_PATH_MARK_VALUES_GET];
+    return 1;
+}
+
+static int b34a_zone_formation_point(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;                                  /* MatrixApply's GTE hooks need the CPU, whatever ran before */
+    if (!mmr_zone_formation_point(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34a[B34A_ZONE_FORMATION_POINT];
+    return 1;
+}
+
+static void register_batch34a(void)
+{
+    int i;
+    for (i = 0; i < B34A_COUNT; ++i)
+        g_calls_b34a[i] = 0;
+}
+/* batch 34 34b: LoadProgress, TransitionBarsDraw (EXE) and RacerYawSpinStep (GAME.BIN, no caller). Callers checked (jal, jalr, j, table words, lui pairs): see the header. Each adapter sets v0 only. */
+enum { B34B_LOAD_PROGRESS, B34B_TRANSITION_BARS_DRAW, B34B_RACER_YAW_SPIN_STEP, B34B_COUNT };
+static uint64_t g_calls_b34b[B34B_COUNT];
+static const char* const k_b34b_names[B34B_COUNT] = {"load_progress", "transition_bars_draw", "racer_yaw_spin_step"};
+
+static int b34b_load_progress(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_load_progress(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34b[B34B_LOAD_PROGRESS];
+    return 1;
+}
+
+static int b34b_transition_bars_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_transition_bars_draw(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34b[B34B_TRANSITION_BARS_DRAW];
+    return 1;
+}
+
+static int b34b_racer_yaw_spin_step(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_racer_yaw_spin_step(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b34b[B34B_RACER_YAW_SPIN_STEP];
+    return 1;
+}
+
+static void register_batch34b(void)
+{
+    int i;
+    for (i = 0; i < B34B_COUNT; ++i)
+        g_calls_b34b[i] = 0;
+}
+
 
 
 static void register_batch31c(void)
@@ -5076,6 +5178,8 @@ static void decomp_activate(void)
     register_batch33a();
     register_batch33b();
     register_batch33c();
+    register_batch34a();
+    register_batch34b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5513,6 +5617,20 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B33C_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b33c_names[i],
                                      (unsigned long long)g_calls_b33c[i]);
+    }
+    {                                                 /* batch 34 34a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B34A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b34a_names[i],
+                                     (unsigned long long)g_calls_b34a[i]);
+    }
+    {                                                 /* batch 34 34b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B34B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b34b_names[i],
+                                     (unsigned long long)g_calls_b34b[i]);
     }
     return 0;
 }
@@ -6085,6 +6203,12 @@ static int ov_b33b_camera_preset_set_target(struct CPUState* cpu) { return b33b_
 static int ov_b33b_racer_set_position(struct CPUState* cpu) { return b33b_racer_set_position(cpu, 0u); }
 static int ov_b33c_camera_pose_build(struct CPUState* cpu) { return b33c_camera_pose_build(cpu, 0u); }
 static int ov_b33c_racer_countdown_rev(struct CPUState* cpu) { return b33c_racer_countdown_rev(cpu, 0u); }
+static int ov_b34a_path_yaw_pitch_get(struct CPUState* cpu) { return b34a_path_yaw_pitch_get(cpu, 0u); }
+static int ov_b34a_path_mark_values_get(struct CPUState* cpu) { return b34a_path_mark_values_get(cpu, 0u); }
+static int ov_b34a_zone_formation_point(struct CPUState* cpu) { return b34a_zone_formation_point(cpu, 0u); }
+static int ov_b34b_load_progress(struct CPUState* cpu) { return b34b_load_progress(cpu, 0u); }
+static int ov_b34b_transition_bars_draw(struct CPUState* cpu) { return b34b_transition_bars_draw(cpu, 0u); }
+static int ov_b34b_racer_yaw_spin_step(struct CPUState* cpu) { return b34b_racer_yaw_spin_step(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6264,6 +6388,8 @@ static const uint32_t g_guard_b30a_tournsel_confirm_icons_draw[4] = {0x27BDFFD0u
 static const uint32_t g_guard_b31b_object_modules_hook[4] = {0x27BDFFC8u, 0xAFB10014u, 0x24110001u, 0x3C02800Cu};
 /* GAME.BIN RacerGravity (0x80093ED4): the first four words of the original; another overlay in the slot holds other code there. */
 static const uint32_t g_guard_b33a_racer_gravity[4] = {0x27BDFFD0u, 0xAFBF0028u, 0xAFB10024u, 0xAFB00020u};
+/* GAME.BIN RacerYawSpinStep (0x800948C4): the first four words of the original; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b34b_racer_yaw_spin_step[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB20018u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -6888,6 +7014,14 @@ static const MmrOverride k_overrides[] = {
     /* batch 33 33c: two EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles, measured by DecompBatch33c.test_zz_credits. */
     {0x800219D4u, "b33c_camera_pose_build", ov_b33c_camera_pose_build, NULL, 401},
     {0x8003689Cu, "b33c_racer_countdown_rev", ov_b33c_racer_countdown_rev, NULL, 17},
+    /* batch 34 34a: three EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch34a.test_zz_credits. */
+    {0x80028508u, "b34a_path_yaw_pitch_get", ov_b34a_path_yaw_pitch_get, NULL, 250},
+    {0x8002864Cu, "b34a_path_mark_values_get", ov_b34a_path_mark_values_get, NULL, 30},
+    {0x8002A0F8u, "b34a_zone_formation_point", ov_b34a_zone_formation_point, NULL, 133},
+    /* batch 34 34b: two EXE functions (no guard) and one GAME.BIN overlay function (4-word guard). Credit: the instruction count of the original on the shortest path it handles (LoadProgress: started >= count; TransitionBarsDraw: both bars, mode 0 colour; RacerYawSpinStep: interval not reached; ClockNow included), measured by DecompBatch34b.test_zz_credits. */
+    {0x8002A9A8u, "b34b_load_progress", ov_b34b_load_progress, NULL, 17},
+    {0x80033D1Cu, "b34b_transition_bars_draw", ov_b34b_transition_bars_draw, NULL, 101},
+    {0x800948C4u, "b34b_racer_yaw_spin_step", ov_b34b_racer_yaw_spin_step, g_guard_b34b_racer_yaw_spin_step, 48},
 
 };
 
