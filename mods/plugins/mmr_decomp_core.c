@@ -25348,3 +25348,636 @@ fail:
     return 0;
 }
 
+/* ---- Batch 35 35a: GAME.BIN ArcFlightInit 0x800BB8F8 and ObjKind44SlotDraw 0x800BCDA4 (`sp` = the caller's stack pointer). SwayApplyBody 0x80023998 is DROPPED: it is not a function, only the body half of SwayApply
+ * 0x80023990 (C since batch 13; the generated code has no entry there, only the three continuation labels of func_80023990).
+ * Where they are entered: ArcFlightInit by jal from the type 7 routine (GAME.BIN 0x800B96BC: a0 flight, a1 target, a2 base, a3 time scale, the steps at its sp + 16 and the index at sp + 20; nothing the call leaves is read: a2 / a3 are jal-argument
+ * false positives, v0 is overwritten by the next lui), ObjKind44SlotDraw by jal from ObjKind44Draw (0x800BCD64, a loop over the 36-byte slots; the next instructions overwrite v0, nothing else is read; ObjKind44Draw (0x800BCD1C) is entered by jalr from ObjectsCallDraw (table word 0x800C00B4; the call site reloads its registers as in batch 26b),
+ * which reloads its registers, so v1 / a-registers the callees leave are dead as in batch 26b). No j, table word or lui pair reaches either (tabscan35a.py), HI / LO are read by no one (hilo35a.py). The register saves of the two frames are dead and
+ * not written; the colour record SlotDraw builds in its frame is real memory (SpriteDraw3D reads it). An unaligned sp / pointer, a word outside RAM / scratchpad, or any access of the function inside its saves DECLINES (nothing written or every store
+ * undone: the original runs), as do the callees' declines. FixMul is inline (`fixmul`): ArcFlightInit's two calls with the constant 150 need no check, FixMul(scale, scale) declines on scale == 6021; ObjKind44SlotDraw's first argument is the data word
+ * +32, 6021 declines. FixDiv declines a zero divisor. ---- */
+
+/* GAME.BIN 0x800BB8F8 ArcFlightInit(flight, target, base, scale; steps = word [sp + 16], index = word [sp + 20]) (frame 48: saves s0 .. s5 / ra at sp - 32 .. sp - 5): a ballistic throw. n = steps if steps > 0 (signed) else 1;
+ * phase = (4096 / n) * index; word flight+44 = [base] + FixMul(150, sin(phase)), then flight+48 = [base + 4] + FixMul(150, sin(phase + 1024)) (the table 0x80017CC0, 4096 per turn; the second entry is read after the first store),
+ * flight+52 = [base + 8]; t2 = FixMul(scale, scale); flight+16 = FixDiv([base + 8] - [target + 8] - t2, scale), flight+8 = FixDiv([flight + 44] - [target], scale), flight+12 = FixDiv([flight + 48] - [target + 4], scale) (every word read
+ * where the original reads it: after the stores before it); then flight+20 / +24 / +28 / +32 / +36 = target words 0 / 4 / 8 / 0 / 4, the word [target + 8] is read, flight+56 / +60 = 0 and flight+40 = that word. *v0 = [target + 8] (the last v0).
+ * 0 = declined (an unaligned sp, flight, target or base; a word outside RAM / scratchpad; a word of the call inside the saves; scale 0 (FixDiv) or 6021 (FixMul)). Every decline comes before the first store. */
+int mmr_arc_flight_init(const MmrGuest* g, uint32_t sp, uint32_t fl, uint32_t tgt, uint32_t base, uint32_t scale, uint32_t* v0)
+{
+    uint32_t fb = sp - 32u, flen = 28u, steps, idx, ph, x, y, z, t2, a, q, v;
+    if (!b28c_ram(fb) || !b28c_ram(sp - 8u) || !b28c_ram(sp + 16u) || !b28c_ram(sp + 20u))      /* the saves (sp' + 16 .. + 40) and the two stack arguments */
+        return 0;
+    if (!b28c_ram(fl + 8u) || !b28c_ram(fl + 60u) || !b33a_apart(fl + 8u, 56u, fb, flen))       /* the words +8 .. +63 of the flight */
+        return 0;
+    if (!b28c_ram(tgt) || !b28c_ram(tgt + 8u) || !b33a_apart(tgt, 12u, fb, flen))
+        return 0;
+    if (!b28c_ram(base) || !b28c_ram(base + 8u) || !b33a_apart(base, 12u, fb, flen))
+        return 0;
+    if (!b33a_apart(MMR_SIN_TABLE, 8192u, fb, flen))                                           /* the table halves are read in place */
+        return 0;
+    if (scale == MMR_GRAVITY_ARG || scale == 0u)                                               /* FixMul(scale, scale) at 800BB9D4 (data first argument); FixDiv's divisor */
+        return 0;
+    steps = g->read_word(sp + 16u);                                                            /* 800BB8FC */
+    idx = g->read_word(sp + 20u);                                                              /* 800BB960 */
+    if ((int32_t)steps <= 0)
+        steps = 1u;
+    ph = (uint32_t)((int32_t)4096 / (int32_t)steps) * idx;                                     /* 800BB93C .. 800BB964: div, mult, mflo (the divisor is 1 .. INT_MAX: no break) */
+    x = g->read_word(base) + fixmul(150u, sin_entry(g, ph));                                   /* 800BB984 FixMul(150, sin) */
+    g->write_word(fl + 44u, x);                                                                /* 800BB9B4 */
+    y = g->read_word(base + 4u) + fixmul(150u, sin_entry(g, ph + 1024u));                      /* 800BB9B8 .. 800BB9CC */
+    g->write_word(fl + 48u, y);
+    z = g->read_word(base + 8u);
+    g->write_word(fl + 52u, z);                                                                /* 800BB9E0 */
+    t2 = fixmul(scale, scale);                                                                 /* 800BB9E4: a0 = a1 = scale */
+    a = g->read_word(base + 8u) - g->read_word(tgt + 8u) - t2;
+    (void)mmr_fix_div(a, scale, &q);                                                           /* scale != 0 (checked above): cannot decline */
+    g->write_word(fl + 16u, q);                                                                /* 800BB9FC */
+    a = g->read_word(fl + 44u) - g->read_word(tgt);
+    (void)mmr_fix_div(a, scale, &q);
+    g->write_word(fl + 8u, q);                                                                 /* 800BBA14 */
+    a = g->read_word(fl + 48u) - g->read_word(tgt + 4u);
+    (void)mmr_fix_div(a, scale, &q);
+    g->write_word(fl + 12u, q);                                                                /* 800BBA2C */
+    g->write_word(fl + 20u, g->read_word(tgt));
+    g->write_word(fl + 24u, g->read_word(tgt + 4u));
+    g->write_word(fl + 28u, g->read_word(tgt + 8u));
+    g->write_word(fl + 32u, g->read_word(tgt));
+    g->write_word(fl + 36u, g->read_word(tgt + 4u));
+    v = g->read_word(tgt + 8u);                                                                /* 800BBA68: read before the two zero stores */
+    g->write_word(fl + 56u, 0u);
+    g->write_word(fl + 60u, 0u);
+    g->write_word(fl + 40u, v);
+    *v0 = v;
+    return 1;
+}
+
+/* GAME.BIN 0x800BCDA4 ObjKind44SlotDraw(slot) (frame 32: saves s0 / ra at sp - 8 / sp - 4; the colour record at sp - 16 .. sp - 13 is real memory): c = FixDiv(word +28, FixMul(word +32, 16384)); c += 15 when negative, c >>= 4 (arithmetic),
+ * grey = ~c; the bytes sp - 14 / sp - 15 / sp - 16 = grey, sp - 13 = 130 (mode); SpriteDraw3D(slot, colour = sp - 16, layer 4, no matrix). *v0 = SpriteDraw3D's v0 (130 when it built nothing). One GTE mark is taken here (the batch 26b pattern).
+ * 0 = declined (an unaligned sp or slot, a word outside RAM / scratchpad, a word of the slot (descriptor +0 .. +27, +28, +32) inside the saves, FixMul's first argument 6021 (gravity mod), a zero FixDiv divisor, a SpriteDraw3D decline: every store
+ * undone, the GTE words as they were). */
+int mmr_obj_kind44_slot_draw(const MmrGuest* g, uint32_t sp, uint32_t slot, uint32_t* v0)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    uint32_t f = sp - 32u, life, age, d, c, v = 0u, r;
+    if (!b28c_ram(sp - 8u) || !b28c_ram(sp - 4u) || !b28c_ram(f + 16u))                         /* the saves and the colour word */
+        return 0;
+    if (!b28c_ram(slot) || !b28c_ram(slot + 32u) || !b33a_apart(slot, 36u, sp - 8u, 8u))        /* the descriptor, the age and the life */
+        return 0;
+    life = g->read_word(slot + 32u);                                                           /* 800BCDB4 */
+    if (life == MMR_GRAVITY_ARG)                                                               /* FixMul(life, 16384) 800BCDB8 */
+        return 0;
+    d = fixmul(life, 16384u);
+    age = g->read_word(slot + 28u);                                                            /* 800BCDC0 */
+    if (!mmr_fix_div(age, d, &c))                                                              /* 800BCDC8 */
+        return 0;
+    if ((int32_t)c < 0)
+        c += 15u;
+    c = ~(uint32_t)((int32_t)c >> 4);
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    lg->write_byte(f + 18u, (uint8_t)c);                                                       /* 800BCDE4 .. 800BCDEC */
+    lg->write_byte(f + 17u, (uint8_t)c);
+    lg->write_byte(f + 16u, (uint8_t)c);
+    lg->write_byte(f + 19u, 130u);                                                             /* 800BCE00 */
+    r = (uint32_t)mmr_sprite_draw3d(&ng, f, slot, f + 16u, 4u, 0u, &v);                        /* 800BCDF8 .. 800BCE00: SpriteDraw3D(slot, colour, 4, 0) */
+    if (r == 0u) {
+        gte_undo(g);
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = r == 2u ? 130u : v;
+    return 1;
+}
+
+
+/* ---- Batch 35 35b: GAME.BIN DustEffectStart 0x800A5978, EffectDiscDraw 0x800A5CDC and SplashEffectDraw 0x800A80F0 (`sp` = the caller's stack pointer; the frames are 80, 104 and 104 bytes). Where they are entered: only by jalr through the effect
+ * callback tables (start: EffectStart 0x80031188 with (owner racer, effect, player - 1), the code after the call reads no register of it; draw: EffectCallSlot12 0x800312C8, which reads none after its jalr either; no jal, j, table word of another
+ * kind or lui pair names them: tabscan35b.py), so the adapters set v0 only, exactly as the original leaves it (a draw callback returns void through the object slot). The register saves of the originals are dead and not written (Dust sp' + 64 .. +79,
+ * Disc sp' + 64 .. +99, Splash sp' + 64 .. +103, sp' = sp - frame); every other word the original stores is real memory (the local vector and colours, the stack arguments of ColorTweenStart, the sine arguments, the Sprite3D batch below sp') and is written through
+ * the logging guest, so a decline undoes it, with the GTE words put back. Every access of the function's own code that is unaligned for its size, not RAM / scratchpad or inside the saves DECLINES (the original runs), as does an unaligned sp, a stack too low for
+ * the batch (Sprite3D state, point and triangle records reach 56 + 24 * slices bytes below sp', the callees' frames 88), a ring of more than 120 slices (the batch byte counts 2 points per slice), an effect or racer record lying within 8 KB of the frame, more stores
+ * than the undo log holds, and every decline of the callees (PGXP, an overflowing add, the depth break of Sprite3DBegin, a batch Sprite3DEnd cannot read back: none of the three has a widescreen cull site, sxy_read_sites start at 0x8001B7DC). The accesses of
+ * the callees' own code that go through data pointers (RacerPartPositionGet's model chain, the tween records inside the effect) are not checked, as for every C that calls them. The sine / cosine table words (0x80017CC0) are the FIRST argument of every FixMul of the
+ * two draws and of the two of Dust: a value of 6021 (the gravity mod rescales FixMul(6021, ...)) DECLINES, with every store undone; the second arguments (the radii, 20) never matter. A callee that resets the undo log (Sprite3D*) is called through
+ * b35b_keep_save / b35b_keep_merge, which keep the entries made so far. t9 for Sprite3DEnd is the first word of the product matrix (MatrixMul's `lw t9,0(a1)` runs again inside CameraMatrixSet), as in NodeDraw. ---- */
+#define B35B_TABLE 0x80017CC0u            /* the s16 sine table: sin(a) at +2 * (a & 0xFFF), cos(a) = sin(a + 1024) */
+#define B35B_MAXC 120u                    /* slices of a ring (2 points and 2 triangles each) the C takes */
+#define B35B_STEPS 400u
+#define B35B_KEEP 8192u                   /* undo entries kept across a callee that resets the log */
+
+static B13Store g_b35b_keep[B35B_KEEP];
+
+typedef struct {
+    const MmrGuest *lg, *ng;
+    uint32_t sp, fb, flen, e, ra;      /* ra: the return address the original's CameraMatrixSet saves at sp' - 8 (Sprite3DEnd reads that word back as the texture word of the batch) */
+} B35BCtx;
+
+static int b35b_ld(const B35BCtx* c, uint32_t a, uint32_t n, uint32_t sx, uint32_t* out)
+{
+    uint32_t v;
+    if (!b34b_ok(a, n, c->fb, c->flen))
+        return 0;
+    v = n == 4u ? c->lg->read_word(a) : n == 2u ? (c->lg->read_half(a) & 0xFFFFu) : (c->lg->read_byte(a) & 0xFFu);
+    if (sx != 0u)
+        v = n == 2u ? sext16(v) : n == 1u ? sext8(v) : v;
+    *out = v;
+    return 1;
+}
+
+static int b35b_st(const B35BCtx* c, uint32_t a, uint32_t n, uint32_t v)
+{
+    if (!b34b_ok(a, n, c->fb, c->flen) || g_b13_log_n >= MMR_B13_LOG_MAX)
+        return 0;
+    if (n == 4u)
+        c->lg->write_word(a, v);
+    else if (n == 2u)
+        c->lg->write_half(a, (uint16_t)v);
+    else
+        c->lg->write_byte(a, (uint8_t)v);
+    return 1;
+}
+
+#define B35B_LW(dst, a) do { if (!b35b_ld(c, (a), 4u, 0u, &(dst))) return 0; } while (0)
+#define B35B_LHU(dst, a) do { if (!b35b_ld(c, (a), 2u, 0u, &(dst))) return 0; } while (0)
+#define B35B_LH(dst, a) do { if (!b35b_ld(c, (a), 2u, 1u, &(dst))) return 0; } while (0)
+#define B35B_LBU(dst, a) do { if (!b35b_ld(c, (a), 1u, 0u, &(dst))) return 0; } while (0)
+#define B35B_LB(dst, a) do { if (!b35b_ld(c, (a), 1u, 1u, &(dst))) return 0; } while (0)
+#define B35B_SW(a, v) do { if (!b35b_st(c, (a), 4u, (v))) return 0; } while (0)
+#define B35B_SH(a, v) do { if (!b35b_st(c, (a), 2u, (v))) return 0; } while (0)
+#define B35B_SB(a, v) do { if (!b35b_st(c, (a), 1u, (v))) return 0; } while (0)
+#define B35B_FIX(dst, a0, a1) do { if ((a0) == MMR_GRAVITY_ARG) return 0; (dst) = fixmul((a0), (a1)); } while (0)   /* the first argument comes from the sine table (data): 6021 declines */
+
+/* Keep the undo entries made so far across a callee that starts with b13_log_reset(): save them, and put them back in front of the callee's own (done) or in place of its (declined: it has undone them). `room` = entries the callee may add. */
+static int b35b_keep_save(uint32_t room, uint32_t* n0)
+{
+    uint32_t i, n = g_b13_log_n;
+    if (n > B35B_KEEP || n + room > MMR_B13_LOG_MAX)
+        return 0;
+    for (i = 0u; i < n; ++i)
+        g_b35b_keep[i] = g_b13_log[i];
+    *n0 = n;
+    return 1;
+}
+
+static int b35b_keep_merge(uint32_t n0, int ok)
+{
+    uint32_t m = g_b13_log_n, i;
+    if (!ok) {
+        for (i = 0u; i < n0; ++i)
+            g_b13_log[i] = g_b35b_keep[i];
+        g_b13_log_n = n0;
+        return 0;
+    }
+    for (i = m; i > 0u; --i)
+        g_b13_log[n0 + i - 1u] = g_b13_log[i - 1u];
+    for (i = 0u; i < n0; ++i)
+        g_b13_log[i] = g_b35b_keep[i];
+    g_b13_log_n = n0 + m;
+    return 1;
+}
+
+static int b35b_begin(const B35BCtx* c, uint32_t base)
+{
+    uint32_t n0;
+    if (!b34b_ok(0x80068D30u, 4u, c->fb, c->flen) || !b35b_keep_save(24u, &n0))
+        return 0;
+    return b35b_keep_merge(n0, mmr_sprite3d_begin(c->ng, c->sp, 0x80068D30u, base, 0u, 0u));
+}
+
+static int b35b_point(const B35BCtx* c, uint32_t vec, uint32_t val)
+{
+    uint32_t n0, r;
+    if (!b35b_keep_save(24u, &n0))
+        return 0;
+    return b35b_keep_merge(n0, mmr_sprite3d_point(c->ng, c->sp, vec, val, &r));
+}
+
+static int b35b_tri(const B35BCtx* c, uint32_t a, uint32_t b, uint32_t cc)
+{
+    uint32_t n0;
+    if (!b35b_keep_save(16u, &n0))
+        return 0;
+    return b35b_keep_merge(n0, mmr_sprite3d_triangle(c->ng, c->sp, a, b, cc));
+}
+
+/* Sprite3DEnd(130): v0 = the new primitive count when packets were built, else *v0 stays. */
+static int b35b_end(const B35BCtx* c, uint32_t t9, uint32_t tris, uint32_t* v0)
+{
+    uint32_t n0, r = 0u;
+    int rc;
+    if (!b35b_keep_save(24u * tris + 64u, &n0))
+        return 0;
+    rc = mmr_sprite3d_end(c->ng, c->sp, 130u, t9, &r);
+    if (!b35b_keep_merge(n0, rc != 0))
+        return 0;
+    if (rc == 1)
+        *v0 = r;
+    return 1;
+}
+
+/* The ring of points (800A5D98 .. 800A5E4C, 800A81B4 .. 800A8268): per slice the outer point (radius +242, colour sp + 56) and the inner one (radius s4, colour sp + 60) of the angle s3 (+= u16 +252). */
+static int b35b_points_a(const B35BCtx* c, uint32_t s4)
+{
+    uint32_t e = c->e, sp = c->sp, s3 = 0u, s2 = 0u, s1, s0, a0, a1, v0, v1, cnt, steps = 0u;
+    B35B_LHU(cnt, e + 254u);
+    if (cnt == 0u)
+        return 1;
+    do {
+        if (++steps > B35B_STEPS)
+            return 0;
+        s1 = B35B_TABLE + 2u * (s3 & 0xFFFu);
+        B35B_LH(a0, s1);
+        B35B_LH(a1, e + 242u);
+        B35B_FIX(v0, a0, a1);                                              /* FixMul(sin, radius) */
+        s0 = B35B_TABLE + 2u * ((sext16(s3) + 1024u) & 0xFFFu);
+        B35B_SH(sp + 48u, v0);
+        B35B_LH(a0, s0);
+        B35B_LH(a1, e + 242u);
+        s2 += 1u;
+        B35B_FIX(v0, a0, a1);                                              /* FixMul(cos, radius) */
+        B35B_SH(sp + 50u, v0);
+        if (!b35b_point(c, sp + 48u, sp + 56u))
+            return 0;
+        B35B_LH(a0, s1);
+        B35B_FIX(v0, a0, s4);                                              /* FixMul(sin, s4) */
+        B35B_SH(sp + 48u, v0);
+        B35B_LH(a0, s0);
+        B35B_FIX(v0, a0, s4);                                              /* FixMul(cos, s4) */
+        B35B_SH(sp + 50u, v0);
+        if (!b35b_point(c, sp + 48u, sp + 60u))
+            return 0;
+        B35B_LHU(v1, e + 252u);
+        B35B_LHU(v0, e + 254u);
+        s3 += v1;
+    } while ((int32_t)s2 < (int32_t)v0);
+    return 1;
+}
+
+/* The triangles of the ring (800A5E4C .. 800A5EDC, 800A8268 .. 800A82F8, 800A8418 .. 800A84A4): slice i is (2i, 2i + 1, 2i + 2) and (2i + 1, 2i + 2, 2i + 3), the last one closes on points 0 and 1. *v0 = 0 when the loop ran. */
+static int b35b_tris(const B35BCtx* c, uint32_t* v0)
+{
+    uint32_t e = c->e, s2 = 0u, s3 = 0u, s4 = 1u, s5 = 2u, s6 = 3u, s0, s1, v1, a0, steps = 0u;
+    B35B_LHU(v1, e + 254u);
+    if (v1 == 0u)
+        return 1;
+    do {
+        if (++steps > B35B_STEPS)
+            return 0;
+        a0 = s3 & 0xFFu;
+        if (s2 != v1 - 1u) {
+            s1 = s4 & 0xFFu;
+            s0 = s5 & 0xFFu;
+            if (!b35b_tri(c, a0, s1, s0) || !b35b_tri(c, s1, s0, s6 & 0xFFu))
+                return 0;
+        } else {
+            s0 = s4 & 0xFFu;
+            if (!b35b_tri(c, a0, s0, 0u) || !b35b_tri(c, s0, 0u, 1u))
+                return 0;
+        }
+        s6 += 2u;
+        s5 += 2u;
+        s4 += 2u;
+        B35B_LHU(v1, e + 254u);
+        s2 += 1u;
+        *v0 = (int32_t)s2 < (int32_t)v1 ? 1u : 0u;
+        s3 += 2u;
+    } while (*v0 != 0u);
+    return 1;
+}
+
+/* The start of both draws (800A5CDC .. 800A5D3C, 800A80F0 .. 800A8154): MatrixMul(sp' + 16, effect + 40, 0x800702A0), CameraMatrixSet(sp' + 16), SphereVisible(0, 0, 0, s16 +242); *vis = its low byte. */
+static int b35b_view(const B35BCtx* c, uint32_t* t9, uint32_t* vis)
+{
+    uint32_t sp = c->sp, e = c->e, m = sp + 16u, r, rad;
+    if (!b31c_matrix_ok(e + 40u) || !b33a_apart(e + 40u, 32u, c->fb, c->flen) || !b31c_matrix_ok(0x800702A0u) || !b33a_apart(0x800702A0u, 32u, c->fb, c->flen))
+        return 0;
+    if (!mmr_matrix_mul(c->ng, m, e + 40u, 0x800702A0u, &r))                  /* MatrixMul(sp + 16, effect + 40, 0x800702A0) */
+        return 0;
+    *t9 = c->lg->read_word(m);
+    if (!mmr_camera_matrix_set(c->ng, sp, m, &r))                              /* CameraMatrixSet(sp + 16) */
+        return 0;
+    B35B_SW(sp - 8u, c->ra);                                                   /* its dead save of ra (sw ra,48(sp) of its 56 byte frame): the batch has no texture, so Sprite3DEnd reads this word */
+    B35B_LH(rad, e + 242u);
+    if (!mmr_sphere_visible(c->ng, sp, 0u, 0u, 0u, rad, &r))                   /* SphereVisible(0, 0, 0, radius) */
+        return 0;
+    if ((int32_t)rad > 0)                                                      /* the sphere test itself (not the radius <= 0 early return) loads t9 = 0x80076140 (lui / ori at 80021018) */
+        *t9 = MMR_FRUSTUM;
+    *vis = r & 0xFFu;
+    return 1;
+}
+
+/* The colours (800A5D44 .. 800A5D70, 800A815C .. 800A8188): outer colour bytes +80 +81 +82 to sp' + 56 .. 58 (the third loaded before the zero stores), inner colour sp' + 60 .. 62 = 0; then Sprite3DBegin(0x80068D30, s8 +256, 0, 0) and the half sp' + 52 = 0. */
+static int b35b_colours_begin(const B35BCtx* c)
+{
+    uint32_t sp = c->sp, e = c->e, b0, b1, b2, base;
+    B35B_LBU(b0, e + 80u);
+    B35B_SB(sp + 56u, b0);
+    B35B_LBU(b1, e + 81u);
+    B35B_SB(sp + 57u, b1);
+    B35B_LBU(b2, e + 82u);
+    B35B_SB(sp + 60u, 0u);
+    B35B_SB(sp + 61u, 0u);
+    B35B_SB(sp + 62u, 0u);
+    B35B_SB(sp + 58u, b2);
+    B35B_LB(base, e + 256u);
+    if (!b35b_begin(c, base))
+        return 0;
+    B35B_SH(sp + 52u, 0u);
+    return 1;
+}
+
+/* The stack the batch needs: the callees' frames reach 88 bytes below sp', the points and triangle records 56 + 24 * slices. */
+static int b35b_room(const B35BCtx* c, uint32_t cnt)
+{
+    uint32_t need = 56u + 24u * cnt;
+    if (cnt > B35B_MAXC)
+        return 0;
+    if (need < 88u)
+        need = 88u;
+    return b28c_ram(c->sp - need);
+}
+
+/* An effect or racer record lying near the frame: the C reads the slice count once before the batch, so such a record DECLINES. */
+static int b35b_near(uint32_t sp, uint32_t p)
+{
+    return b31b_in(p, sp - 0x2000u, 0x2100u);
+}
+
+/* GAME.BIN 0x800A5CDC EffectDiscDraw(owner, effect) (frame 104, saves s0 .. s7 / ra at sp' + 64 .. 99): a flat ring around the effect centre drawn as a Sprite3D batch. *v0 = 0 when the sphere is not visible, else Sprite3DEnd's
+ * primitive count, or 0 when it built none. 0 = declined. */
+int mmr_effect_disc_draw(const MmrGuest* g, uint32_t sp0, uint32_t e, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, t9 = 0u, vis = 0u, v0 = 0u, rad, cnt, s4;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 104u;                                                   /* addiu sp,sp,-104 */
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 96u) || !b28c_ram(sp - 88u) || b35b_near(sp, e) || b35b_near(sp, e + 268u))
+        return 0;
+    if (!gte_usable(g))                                                /* MatrixMul is the first callee: GTE work on every path */
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = sp + 64u;
+    cx.flen = 36u;
+    cx.e = e;
+    cx.ra = 0x800A5D24u;
+    gte_mark(g);
+    started = 1;
+    if (!b35b_view(c, &t9, &vis))
+        goto fail;
+    if (vis == 0u) {                                                   /* 800A5D3C: nothing visible: v0 = 0 */
+        *v0p = 0u;
+        return 1;
+    }
+    if (!b35b_ld(c, e + 254u, 2u, 0u, &cnt) || !b35b_room(c, cnt))
+        goto fail;
+    if (!b35b_colours_begin(c))
+        goto fail;
+    if (!b35b_ld(c, e + 242u, 2u, 1u, &rad))                           /* 800A5D84 */
+        goto fail;
+    s4 = rad - 81u;
+    if ((int32_t)s4 < 0)
+        s4 = 0u;
+    if (!b35b_ld(c, e + 254u, 2u, 0u, &v0))                            /* 800A5D98 */
+        goto fail;
+    if (!b35b_points_a(c, s4))
+        goto fail;
+    v0 = 0u;                                                           /* the loop ends with its slt = 0, or was skipped with the count 0 */
+    if (!b35b_tris(c, &v0))
+        goto fail;
+    if (!b35b_end(c, t9, 2u * cnt, &v0))                               /* 800A5EDC Sprite3DEnd(130) */
+        goto fail;
+    *v0p = v0;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+/* The second strip of SplashEffectDraw (800A8300 .. 800A8418): the points of a ring of radius R / 2 (R = s16 +242, rounded to 0) around the offset (u16 +260, +264); the outer point has the radius s6, the inner one s4 = s6 - s16 +226 (not clamped). */
+static int b35b_points_b(const B35BCtx* c, uint32_t s6, uint32_t s4)
+{
+    uint32_t e = c->e, sp = c->sp, s3 = 0u, s2 = 0u, s1, s0, a0, v0, v1, steps = 0u;
+    do {
+        if (++steps > B35B_STEPS)
+            return 0;
+        s1 = B35B_TABLE + 2u * (s3 & 0xFFFu);
+        B35B_LH(a0, s1);
+        B35B_FIX(v0, a0, s6);                                              /* FixMul(sin, R / 2) */
+        s0 = B35B_TABLE + 2u * ((sext16(s3) + 1024u) & 0xFFFu);
+        B35B_LHU(v1, e + 260u);
+        v1 += v0;
+        B35B_SH(sp + 48u, v1);
+        B35B_LH(a0, s0);
+        B35B_FIX(v0, a0, s6);                                              /* FixMul(cos, R / 2) */
+        B35B_LHU(v1, e + 264u);
+        v1 += v0;
+        B35B_SH(sp + 50u, v1);
+        if (!b35b_point(c, sp + 48u, sp + 56u))
+            return 0;
+        B35B_LH(a0, s1);
+        B35B_FIX(v0, a0, s4);                                              /* FixMul(sin, s4) */
+        B35B_LHU(v1, e + 260u);
+        s2 += 1u;
+        v1 += v0;
+        B35B_SH(sp + 48u, v1);
+        B35B_LH(a0, s0);
+        B35B_FIX(v0, a0, s4);                                              /* FixMul(cos, s4) */
+        B35B_LHU(v1, e + 264u);
+        v1 += v0;
+        B35B_SH(sp + 50u, v1);
+        if (!b35b_point(c, sp + 48u, sp + 60u))
+            return 0;
+        B35B_LHU(v1, e + 252u);
+        B35B_LHU(v0, e + 254u);
+        s3 += v1;
+    } while ((int32_t)s2 < (int32_t)v0);
+    return 1;
+}
+
+/* GAME.BIN 0x800A80F0 SplashEffectDraw(owner, effect) (frame 104, saves s0 .. s7 / fp / ra at sp' + 64 .. 103): the same view set-up as EffectDiscDraw, then two Sprite3D batches (each ended by Sprite3DEnd(130)): the ring of radius +242 with the inner radius
+ * +242 - s16 +226 (min 0) and the half-size ring offset by (+260, +264). *v0 = Sprite3DEnd's last primitive count when it built packets, else what the code left (0, or s16 +226 when the second ring has no slices). 0 = declined. */
+int mmr_splash_effect_draw(const MmrGuest* g, uint32_t sp0, uint32_t e, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, t9 = 0u, vis = 0u, v0 = 0u, rad, inner, cnt, s4, s6, base;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 104u;
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 100u) || !b28c_ram(sp - 88u) || b35b_near(sp, e) || b35b_near(sp, e + 268u))
+        return 0;
+    if (!gte_usable(g))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = sp + 64u;
+    cx.flen = 40u;
+    cx.e = e;
+    cx.ra = 0x800A813Cu;
+    gte_mark(g);
+    started = 1;
+    if (!b35b_view(c, &t9, &vis))
+        goto fail;
+    if (vis == 0u) {
+        *v0p = 0u;
+        return 1;
+    }
+    if (!b35b_ld(c, e + 254u, 2u, 0u, &cnt) || !b35b_room(c, cnt))
+        goto fail;
+    if (!b35b_colours_begin(c))                                        /* strip 1: 800A815C .. 800A8194 */
+        goto fail;
+    if (!b35b_ld(c, e + 242u, 2u, 1u, &rad) || !b35b_ld(c, e + 226u, 2u, 1u, &inner))
+        goto fail;
+    s4 = rad - inner;                                                  /* 800A8194 .. 800A81B0 */
+    if ((int32_t)s4 < 0)
+        s4 = 0u;
+    if (!b35b_ld(c, e + 254u, 2u, 0u, &v0))
+        goto fail;
+    if (!b35b_points_a(c, s4))
+        goto fail;
+    v0 = 0u;
+    if (!b35b_tris(c, &v0))
+        goto fail;
+    if (!b35b_end(c, t9, 2u * cnt, &v0))                               /* 800A82F8 */
+        goto fail;
+    if (!b35b_ld(c, e + 256u, 1u, 1u, &base) || !b35b_begin(c, base))  /* strip 2: 800A8300 */
+        goto fail;
+    if (!b35b_st(c, sp + 52u, 2u, 0u))
+        goto fail;
+    if (!b35b_ld(c, e + 242u, 2u, 1u, &rad))
+        goto fail;
+    s6 = (uint32_t)(((int32_t)rad + (int32_t)(rad >> 31)) >> 1);       /* R / 2, rounded to 0 */
+    if (!b35b_ld(c, e + 226u, 2u, 1u, &v0) || !b35b_ld(c, e + 254u, 2u, 0u, &cnt))
+        goto fail;
+    s4 = s6 - v0;
+    if (cnt != 0u) {
+        if (!b35b_points_b(c, s6, s4))
+            goto fail;
+        v0 = 0u;
+    }
+    if (!b35b_tris(c, &v0))
+        goto fail;
+    if (!b35b_end(c, t9, 2u * cnt, &v0))                               /* 800A84A4 */
+        goto fail;
+    *v0p = v0;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+#define B35B_FIX_D(dst, a0, a1) do { if ((a0) == MMR_GRAVITY_ARG) goto fail; (dst) = fixmul((a0), (a1)); } while (0)   /* FixMul(table word, 20): the first argument is data */
+
+/* GAME.BIN 0x800A5978 DustEffectStart(racer, effect) (frame 80; the frames of ColorTweenStart / ClockNow reach 8 bytes below sp': that word must be RAM, saves s0 .. s2 / ra at sp' + 64 .. 79; the stack arguments of ColorTweenStart at sp' + 16 .. 27 and the vector at sp' + 32 .. 43 are real memory): the footstep dust puff of the effect.
+ * The start offset (effect words +60 / +64 / +68): with the racer flag bit 2 (word +796) set, the position of the foot part (RacerPartPositionGet: part 9 when the effect word +268 & 0x30000 is not 0, else 12; it writes only when the part exists, the
+ * stack words are what they were otherwise); else the racer words +388 / +392 / +396 divided by 32 (rounded to 0), the first two moved by 20 * sin / cos of the heading (s16 +318 +- 1024 / 2048) as FixMul(table, 20). Then TweenSet16(effect + 152, s16
+ * +318), the dust colour (bytes +12 .. +14 of the material record, word +260) copied to sp' + 48 and set as the colour tween effect + 72, and the fade (128, 0, 0) -> (0, 0, 0) over u32 +264 ms as the colour tween effect + 92 (ColorTweenStart, curve 0,
+ * a = 4, b = 0). *v0 = ColorTweenStart's ClockNow(1). 0 = declined (nothing written). */
+int mmr_dust_effect_start(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t e, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, fb, w, flags, h, a0, v, node, b, now = 0u, dur, i, t;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 80u;                                                    /* addiu sp,sp,-80 */
+    fb = sp + 64u;
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 76u) || !b28c_ram(sp - 8u) || b35b_near(sp, racer) || b35b_near(sp, e) || b35b_near(sp, e + 268u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = fb;
+    cx.flen = 16u;
+    cx.e = e;
+    cx.ra = 0u;
+    if (!b34b_ok(e + 60u, 4u, fb, 16u) || !b34b_ok(e + 268u, 4u, fb, 16u) || !b33a_apart(e + 60u, 212u, fb, 16u))   /* every word of the effect the function touches lies in [e + 60, e + 272) */
+        goto fail;
+    if (!b35b_ld(c, racer + 796u, 4u, 0u, &flags))                     /* 800A5994 */
+        goto fail;
+    if (((flags >> 2) & 1u) != 0u) {                                   /* 800A59A8 */
+        if (!b35b_ld(c, e + 268u, 4u, 0u, &w))
+            goto fail;
+        (void)mmr_racer_part_position_get(&ng, racer, sp + 32u, (w & 0x30000u) == 0u ? 12u : 9u);   /* 800A59BC / 800A59CC */
+    } else {
+        for (i = 0u; i < 3u; ++i) {                                    /* 800A59E0 .. 800A5A30: (x + 31 if negative) >> 5 */
+            if (!b35b_ld(c, racer + 388u + 4u * i, 4u, 0u, &w) || !b35b_st(c, sp + 32u + 4u * i, 4u, (uint32_t)(((int32_t)w + ((int32_t)w < 0 ? 31 : 0)) >> 5)))
+                goto fail;
+        }
+        if (!b35b_ld(c, e + 268u, 4u, 0u, &w))
+            goto fail;
+        if ((w & 0x30000u) != 0u) {                                    /* 800A5A48 */
+            if (!b35b_ld(c, racer + 318u, 2u, 1u, &h) || !b35b_ld(c, B35B_TABLE + 2u * ((h + 1024u) & 0xFFFu), 2u, 1u, &a0))
+                goto fail;
+            B35B_FIX_D(v, a0, 20u);
+            if (!b35b_ld(c, sp + 32u, 4u, 0u, &t) || !b35b_st(c, sp + 32u, 4u, t + v))
+                goto fail;
+            if (!b35b_ld(c, racer + 318u, 2u, 1u, &h))
+                goto fail;
+            h += 2048u;
+        } else {                                                       /* 800A5A88 */
+            if (!b35b_ld(c, racer + 318u, 2u, 1u, &h) || !b35b_ld(c, B35B_TABLE + 2u * ((h - 1024u) & 0xFFFu), 2u, 1u, &a0))
+                goto fail;
+            B35B_FIX_D(v, a0, 20u);
+            if (!b35b_ld(c, sp + 32u, 4u, 0u, &t) || !b35b_st(c, sp + 32u, 4u, t + v))
+                goto fail;
+            if (!b35b_ld(c, racer + 318u, 2u, 0u, &h))
+                goto fail;
+        }
+        if (!b35b_ld(c, B35B_TABLE + 2u * (h & 0xFFFu), 2u, 1u, &a0))  /* 800A5AC0 */
+            goto fail;
+        B35B_FIX_D(v, a0, 20u);
+        if (!b35b_ld(c, sp + 36u, 4u, 0u, &t) || !b35b_st(c, sp + 36u, 4u, t + v))
+            goto fail;
+    }
+    for (i = 0u; i < 3u; ++i) {                                        /* 800A5AEC: the vector to effect +60 / +64 / +68 */
+        if (!b35b_ld(c, sp + 32u + 4u * i, 4u, 0u, &w) || !b35b_st(c, e + 60u + 4u * i, 4u, w))
+            goto fail;
+    }
+    if (!b35b_ld(c, racer + 318u, 2u, 1u, &h))
+        goto fail;
+    (void)mmr_tween_set16(&ng, e + 152u, h);                           /* 800A5B14 TweenSet16(effect + 152, heading) */
+    for (i = 0u; i < 3u; ++i) {                                        /* 800A5B1C .. 800A5B58: the dust colour bytes +12 .. +14 of the material record */
+        if (!b35b_ld(c, e + 260u, 4u, 0u, &node) || !b35b_ld(c, node + 12u + i, 1u, 0u, &b) || !b35b_st(c, sp + 48u + i, 1u, b))
+            goto fail;
+    }
+    (void)mmr_color_tween_set(&ng, e + 72u, sp + 48u);                 /* 800A5B58 ColorTweenSet(effect + 72, sp + 48) */
+    if (!b35b_st(c, sp + 48u, 1u, 128u) || !b35b_st(c, sp + 49u, 1u, 0u) || !b35b_st(c, sp + 50u, 1u, 0u) ||
+        !b35b_st(c, sp + 56u, 1u, 0u) || !b35b_st(c, sp + 57u, 1u, 0u) || !b35b_st(c, sp + 58u, 1u, 0u) ||
+        !b35b_st(c, sp + 16u, 4u, 0u) || !b35b_st(c, sp + 20u, 4u, 4u) || !b35b_st(c, sp + 24u, 4u, 0u))
+        goto fail;
+    if (!b35b_ld(c, e + 264u, 4u, 0u, &dur))
+        goto fail;
+    now = mmr_color_tween_start(&ng, e + 92u, sp + 48u, sp + 56u, dur, 0u, 4u, 0u);   /* 800A5B90 ColorTweenStart(effect + 92, sp + 48, sp + 56, duration) */
+    *v0p = now;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+

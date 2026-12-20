@@ -32990,6 +32990,1025 @@ class DecompBatch34b(_OriginalVsC, unittest.TestCase):
             self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b34b[B34B_%s];" % n, src)
         self.assertIn("register_batch34b();", src)
 # ---- B34B END ----
+# ---- B35A BEGIN ----
+B35A_ENTRY = {"af": 0x800BB8F8, "sd": 0x800BCDA4}
+B35A_CREDITS = {"af": 158, "sd": 62}
+B35A_SIN = 0x80017CC0
+
+
+def b35a_fixmul(a, b):
+    return ((s32(a) * s32(b)) >> 12) & 0xFFFFFFFF
+
+
+def b35a_fixdiv(a, b):
+    q = int(0x01000000 / s32(b))                                    # C division: toward zero
+    return b35a_fixmul(a, q)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch35a(_OriginalVsC, unittest.TestCase):
+    """Batch 35, group 35a: ArcFlightInit (GAME.BIN 0x800BB8F8) and ObjKind44SlotDraw (GAME.BIN 0x800BCDA4) against the original instructions (the R3000 interpreter above, callees included: FixMul, FixDiv, SpriteDraw3D).
+    The oracle for the 6021 declines is a copy of the original whose FixMul notes a first argument of 6021 (as in batches 7, 10, 33 and 34): the C must decline exactly then, or when the original makes an unaligned / non-RAM access
+    of its own outside its frame (logged), divides by zero (the interpreter raises), or `must_decline` says so (a word that lands in the dead register saves, an unaligned or non-RAM frame). SlotDraw also declines where
+    SpriteDraw3D does with PGXP on. A taken call must give the same v0, the same memory (the dead saves and SpriteDraw3D's dead frame left out) and the same GTE words; a declined one must leave memory and GTE as they were.
+    SwayApplyBody (0x80023998) is not tested: it is dropped (it is the body half of SwayApply, a continuation of a function that is C already)."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 30000
+    icnt = {}
+    cov = {}
+    FRAME = {"af": (32, 28, 48, 32, 28), "sd": (16, 16, 32, 8, 8)}    # touched window start / length below sp, frame size, saves window start / length below sp
+    DEAD = {"af": 0, "sd": 0x100}                                     # a callee's dead frame under the function's own (SpriteDraw3D)
+    AREA = 0x80140000
+    SP = 0x801F0000
+    SIN = B35A_SIN
+    c = DecompBatch5.c
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    H16 = DecompBatch11.H16
+    proj_state = DecompBatch13.proj_state
+    packet_world = DecompBatch13.packet_world
+    frustum = DecompBatch14.frustum
+    quad_world = DecompBatch11.quad_world
+    sd3_world = DecompBatch15.sd3_world
+    COLOUR_WORDS = DecompBatch15.COLOUR_WORDS
+    sin_poison = DecompBatch19b.sin_poison
+    sprite_env = DecompBatch19b.sprite_env
+    mode_byte = DecompBatch19b.mode_byte
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_arc_flight_init", "mmr_obj_kind44_slot_draw"):
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {"af": cls.core.mmr_arc_flight_init, "sd": cls.core.mmr_obj_kind44_slot_draw}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- helpers (the 34b machinery, with PGXP for SpriteDraw3D) ----
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def spy(self, ram):
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD6A0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    ram_ok = staticmethod(DecompBatch34b.ram_ok)
+    apart = staticmethod(DecompBatch34b.apart)
+
+    def frame_ok(self, sp, kind):
+        lo, ln = self.FRAME[kind][:2]
+        return self.ram_ok(sp - lo) and self.ram_ok(sp - lo + ln - 4)
+
+    def run_c(self, kind, ram, sp, cargs):
+        out = ctypes.c_uint32(0xDEAD)
+        took = self.cfn[kind](ctypes.byref(ram.guest()), sp, *cargs, ctypes.byref(out))
+        return took, out.value
+
+    def case(self, kind, ram, args, sp, cargs, must_decline=None, limit=None, ignore=()):
+        """One call: the C on a copy and the original (6021 spy, a RAM that logs its accesses outside its own frame) on another. Returns v0 when the C took the call, None when it declined."""
+        entry = B35A_ENTRY[kind]
+        cov = self.cov.setdefault(kind, set())
+        lo, ln, fs, slo, sln = self.FRAME[kind]
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        spied.pgxp, spied.ws = ram.pgxp, ram.ws
+        self.spy(spied)
+        gave = False
+        try:
+            run_mips(spied, entry, args, sp=sp, trace=cov, limit=limit or self.LIM, trap=True)
+        except Exception:
+            gave = True
+        hit = spied.rd(self.SPY_FLAG, 4) != 0
+        own = spied.log
+        if kind == "sd":                                              # SpriteDraw3D's own accesses (its primitive writes, table reads) are the callee's: not checked against the saves, aligned or in RAM; the slot words (the descriptor it reads and the two words the function reads itself) are
+            own = [(a, n) for a, n in spied.log if (a - args[0]) & 0xFFFFFFFF < 36]
+        bad = any(not (self.ram_ok(a) if n == 4 else (a & (n - 1)) == 0 and self.ram_ok(a & ~3)) for a, n in own)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, cargs)
+        should = bool(must_decline or hit or gave or bad)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s" % [hex(a) for a in args])
+            self.assertEqual(probe.gx.d, ram.gx.d, "declined but set the GTE")
+            self.assertTrue(should or ram.pgxp, "declined where the original runs through: %s sp=%x" % ([hex(a) for a in args], sp))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(a) for a in args], sp))
+        self.assertFalse(ram.pgxp and probe.hook_calls, "took a GTE path while PGXP is on")
+        ref = ram.copy()
+        cnt = []
+        want = run_mips(ref, entry, args, sp=sp, counter=cnt, limit=limit or self.LIM, trap=True)
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        spans = [(sp - slo, sln)] + [(sp - fs - self.DEAD[kind], self.DEAD[kind])] * (self.DEAD[kind] > 0) + list(ignore)
+        for a0, n in spans:
+            for a in range(a0, a0 + n):
+                probe.wr(a, 1, ref.rd(a, 1))
+        if not (probe.m == ref.m and probe.sp_mem == ref.sp_mem):
+            d = [i for i in range(len(ref.m)) if ref.m[i] != probe.m[i]][:4]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(a) for a in args], sp, [hex(0x80000000 + i) for i in d]))
+        self.assertEqual(probe.gx.d, ref.gx.d, "GTE words differ %s" % [hex(a) for a in args])
+        self.assertEqual(out, want, "v0 for %s" % [hex(a) for a in args])
+        return out
+
+    SPS = [0x801F0000] * 6 + [0x801E8000, 0x801FF000 - 64, 0x80100100, 0xA01F0000, 0x1F800200, 0x1F800300, 0x9F800300, 0x1F8003E0]
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    def sweep(self, kind, center, mk, span=96, limit=None, hi=None, need_in=True):
+        """Every stack pointer from center - span to center + span: the call must decline exactly when the dead saves window overlaps a word or range the original reads or writes (`acc` of mk(center) -> (ram, args, cargs, acc)) and be taken, identical to the original, otherwise."""
+        slo, sln = self.FRAME[kind][3:]
+        n_in = n_out = 0
+        for sp in range(center - span, center + (span if hi is None else hi) + 1, 4):
+            ram, args, cargs, acc = mk(center)
+            inside = any(not self.apart(e[0], e[1], sp - slo, sln) for e in acc)
+            v = self.case(kind, ram, args, sp, cargs, must_decline=True if inside else None, limit=limit)
+            if inside:
+                self.assertIsNone(v, (kind, hex(sp)))
+            n_in += inside
+            n_out += (not inside) and v is not None                    # an outside decline is a callee's (checked by `case`)
+        self.assertTrue((n_in > 0 or not need_in) and n_out > 0, (kind, hex(center), n_in, n_out))
+
+    def bad_sps(self, kind):
+        lo, ln = self.FRAME[kind][:2]
+        sps = [0x801F0001, 0x801F0002, 0x801F0003, 0x80200030, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100, 0x80200000 + lo - ln + 4, 0x1F800400 + lo - ln + 4,
+               0x80000000 + lo - 4, 0x1F800000 + lo - 4, lo - 4]                # the last three: the first saved word just below RAM / the scratchpad / kuseg 0
+        for sp in sps:
+            self.assertFalse(self.frame_ok(sp, kind), hex(sp))
+        return sps
+
+    def assert_all_executed_b35a(self, kind, impossible=()):
+        want = reachable(self.base, B35A_ENTRY[kind])
+        missing = want - self.cov.get(kind, set()) - set(impossible)
+        self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    # ---- ArcFlightInit ----
+    AFW = {"fl": 0x80140000, "tgt": 0x80140400, "base": 0x80140800}
+    SCALES = [1, 2, 3, 4, 5, 7, 16, 100, 1000, 4096, 4097, 6020, 6021, 6022, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFF000, 0]
+    STEPS = [0, 1, 2, 3, 4, 5, 7, 10, 60, 100, 4095, 4096, 4097, 5000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFFF0]
+    IDXS = [0, 1, 2, 3, 7, 10, 59, 100, 4095, 4096, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
+
+    def af_world(self, sp, fl=None, tgt=None, base=None, scale=None, steps=None, idx=None, words=None):
+        rng = self.rng
+        ram = self.fresh()
+        A = self.AREA
+        self.fill(ram, A, 0x1000)
+        fl = A + 4 * rng.randrange(0, 0x100) if fl is None else fl
+        tgt = A + 0x400 + 4 * rng.randrange(0, 0x100) if tgt is None else tgt
+        base = A + 0x800 + 4 * rng.randrange(0, 0x100) if base is None else base
+        for a in (tgt, base):
+            for k in range(3):
+                ram.wr(a + 4 * k, 4, rng.choice([0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.getrandbits(16), (-rng.getrandbits(20)) & 0xFFFFFFFF, rng.randrange(0, 1 << 26)]))
+        scale = rng.choice(self.SCALES + [rng.getrandbits(32), rng.randrange(1, 9000)]) if scale is None else scale
+        steps = rng.choice(self.STEPS + [rng.getrandbits(32), rng.randrange(0, 200)]) if steps is None else steps
+        idx = rng.choice(self.IDXS + [rng.getrandbits(32), rng.randrange(0, 200)]) if idx is None else idx
+        ram.wr(sp + 16, 4, steps)
+        ram.wr(sp + 20, 4, idx)
+        return ram, (fl, tgt, base, scale)
+
+    def test_arc_flight_init(self):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(2500):
+            sp = self.sp_pick()
+            ram, args = self.af_world(sp)
+            if rng.random() < 0.08:                                    # pointers the original faults on, or aliases among the three blocks
+                k = rng.randrange(0, 3)
+                p = list(args)
+                p[k] = rng.choice([p[k] + 1, p[k] + 2, p[k] + 3, 0x80200000 - 4, 0x80200000, 0x1F800400 - 4, 0x1F800400, 0x1F801000, 0xBF800000, 0x1F800100, 0x80000000, p[(k + 1) % 3] + 4 * rng.randrange(-16, 17)])
+                args = tuple(p)
+                ram.wr(sp + 16, 4, ram.rd(sp + 16, 4))
+            v = self.case("af", ram, args, sp, args)
+            if v is not None:
+                taken += 1
+                seen.add((s32(ram.rd(sp + 16, 4)) > 0, args[3] != 0))
+        self.assertGreater(taken, 1200)
+        self.assertEqual(seen, {(True, True), (False, True)})
+        self.assert_all_executed_b35a("af", impossible=self.AF_IMPOSSIBLE)
+
+    AF_IMPOSSIBLE = (0x800BB954, 0x800BB958)       # the INT_MIN / -1 test of the signed divide: the divisor is steps >= 1
+
+    def test_arc_flight_init_value(self):
+        """The words written, from the symbol's description: n = steps if > 0 else 1, phase = (4096 / n) * index (low 32 bits), +44 = [base] + FixMul(150, sin(phase)), +48 = [base + 4] + FixMul(150, sin(phase + 1024)), +52 = [base + 8],
+        +16 = FixDiv([base + 8] - [target + 8] - FixMul(scale, scale), scale), +8 = FixDiv(+44 - [target], scale), +12 = FixDiv(+48 - [target + 4], scale), +20 / +24 / +28 / +32 / +36 / +40 = the target words, +56 = +60 = 0; v0 = [target + 8]."""
+        rng = self.rng
+        sp = self.SP
+        A = self.AREA
+        fl, tgt, base = A, A + 0x400, A + 0x800
+        n = 0
+        for _ in range(400):
+            scale = rng.choice([s for s in self.SCALES if s not in (0, 6021)] + [rng.randrange(1, 9000), rng.getrandbits(32)])
+            if scale in (0, 6021):
+                continue
+            ram, args = self.af_world(sp, fl, tgt, base, scale)
+            steps, idx = ram.rd(sp + 16, 4), ram.rd(sp + 20, 4)
+            T = [ram.rd(tgt + 4 * k, 4) for k in range(3)]
+            B = [ram.rd(base + 4 * k, 4) for k in range(3)]
+            st = s32(steps) if s32(steps) > 0 else 1
+            ph = (int(4096 / st) * idx) & 0xFFFFFFFF
+            def sin(a):
+                return s32(ram.rd(B35A_SIN + 2 * (a & 0xFFF), 2) << 16) >> 16
+            x = (B[0] + b35a_fixmul(150, sin(ph) & 0xFFFFFFFF)) & 0xFFFFFFFF
+            y = (B[1] + b35a_fixmul(150, sin(ph + 1024) & 0xFFFFFFFF)) & 0xFFFFFFFF
+            t2 = b35a_fixmul(scale, scale)
+            want = {44: x, 48: y, 52: B[2], 16: b35a_fixdiv((B[2] - T[2] - t2) & 0xFFFFFFFF, scale), 8: b35a_fixdiv((x - T[0]) & 0xFFFFFFFF, scale),
+                    12: b35a_fixdiv((y - T[1]) & 0xFFFFFFFF, scale), 20: T[0], 24: T[1], 28: T[2], 32: T[0], 36: T[1], 40: T[2], 56: 0, 60: 0}
+            got = ram.copy()
+            took, v = self.run_c("af", got, sp, args)
+            self.assertEqual(took, 1)
+            for off, w in want.items():
+                self.assertEqual(got.rd(fl + off, 4), w, (off, hex(scale), hex(steps), hex(idx)))
+            self.assertEqual(v, T[2])
+            n += 1
+        self.assertGreater(n, 300)
+
+    def test_arc_flight_init_gravity(self):
+        """FixMul(scale, scale) takes the data word scale first: 6021 declines (the gravity mod); 6020 / 6022 do not; scale 0 declines (FixDiv's zero divisor, the original divides by zero). The calls with the constant 150 need no check."""
+        for scale, dec in ((6021, True), (6020, False), (6022, False), (0, True), (1, False), (0xFFFFFFFF, False), (0x80000000, False)):
+            for _ in range(20):
+                sp = self.sp_pick()
+                ram, args = self.af_world(sp, scale=scale)
+                v = self.case("af", ram, args, sp, args)
+                self.assertEqual(v is None, dec, hex(scale))
+        # the sine table holding 6021: FixMul(150, 6021) is a call with a constant first argument: not a decline
+        for _ in range(30):
+            sp = self.SP
+            ram, args = self.af_world(sp, scale=100, steps=1, idx=0)
+            ram.wr(B35A_SIN, 2, 6021)
+            ram.wr(B35A_SIN + 2048, 2, 6021)
+            self.assertIsNotNone(self.case("af", ram, args, sp, args))
+
+    def test_arc_flight_init_edges(self):
+        """steps <= 0 -> 1; the quotient 4096 / steps and the index product wrap in 32 bits; the table index is the phase & 0xFFF."""
+        rng = self.rng
+        for steps in self.STEPS:
+            for idx in self.IDXS:
+                sp = self.SP
+                ram, args = self.af_world(sp, scale=rng.choice([1, 4096, 100, 7]), steps=steps, idx=idx)
+                self.assertIsNotNone(self.case("af", ram, args, sp, args), (hex(steps), hex(idx)))
+
+    def test_arc_flight_init_overlaps(self):
+        """Words read after earlier stores: the flight laid over the base / target blocks, over the stack arguments and over the sine entry the second FixMul reads (+44 over it)."""
+        rng = self.rng
+        sp = self.SP
+        A = self.AREA
+        n = 0
+        for d in range(-72, 73, 4):
+            for which in ("tgt", "base", "both"):
+                ram, args = self.af_world(sp, fl=A + 0x400 + 0x100, tgt=A + 0x400 + 0x100 + d if which in ("tgt", "both") else None, base=A + 0x400 + 0x100 + d if which in ("base", "both") else None, scale=rng.choice([3, 100, 4096]))
+                self.assertIsNotNone(self.case("af", ram, args, sp, args))
+                n += 1
+        for d in list(range(-72, 29, 4)) + list(range(112, 150, 4)):   # the stack arguments inside the flight (the steps word is read before any store, the index after the first ones); the flight clear of the saves [sp - 32, sp - 4)
+            fl = sp + 16 - d
+            ram, args = self.af_world(sp, fl=fl, scale=rng.choice([3, 100, 4096]))
+            self.assertIsNotNone(self.case("af", ram, args, sp, args), d)
+            n += 1
+        for idx in (0, 1, 5, 1000, 4095):                              # +44 over the second sine entry (phase + 1024)
+            ph = (4096 * idx) & 0xFFF
+            ent = B35A_SIN + 2 * ((ph + 1024) & 0xFFF)
+            for lo in (0, 1):
+                fl = (ent & ~3) - 44
+                ram, args = self.af_world(sp, fl=fl, scale=rng.choice([3, 100, 4096]), steps=1, idx=idx)
+                self.assertIsNotNone(self.case("af", ram, args, sp, args), (idx, lo))
+                n += 1
+        self.assertGreater(n, 150)
+
+    def test_arc_flight_init_frame(self):
+        """A word of the call inside the dead saves [sp - 32, sp - 4) declines; one word before or after it is taken (every sp around each block)."""
+        def mk(center):
+            ram, args = self.af_world(self.SP, fl=self.AREA + 0x40, tgt=self.AREA + 0x400, base=self.AREA + 0x800, scale=100, steps=3, idx=5)
+            return ram, args, args, [(args[0] + 8, 56), (args[1], 12), (args[2], 12)]
+        for blk, off in ((0, 8), (0, 60), (1, 0), (1, 8), (2, 0), (2, 8)):
+            def mkb(center, blk=blk, off=off):
+                A = self.AREA
+                pos = [(center & ~3) - off, A + 0x400, A + 0x800]
+                if blk:
+                    pos[0], pos[blk] = A + 0x40, (center & ~3) - off
+                ram, args = self.af_world(self.SP, fl=pos[0], tgt=pos[1], base=pos[2], scale=100, steps=3, idx=5)
+                return ram, args, args, [(args[0] + 8, 56), (args[1], 12), (args[2], 12)]
+            self.sweep("af", 0x80150000, mkb, span=100)
+
+        def mks(center):                                               # the sine table over the saves
+            ram, args = self.af_world(self.SP, scale=100, steps=3, idx=5)
+            return ram, args, args, [(B35A_SIN, 8192)]
+        self.sweep("af", B35A_SIN, mks, span=100)
+        for sp in range(B35A_SIN + 8192 - 100, B35A_SIN + 8192 + 101, 4):  # the upper edge of the 8 KB table (a halved length would miss it): C alone, the original's saves would run over FixMul / FixDiv there
+            ram, args = self.af_world(self.SP, scale=100, steps=3, idx=5)
+            ram.wr(sp + 16, 4, 3)
+            ram.wr(sp + 20, 4, 5)
+            probe = ram.copy()
+            took, _ = self.run_c("af", probe, sp, args)
+            inside = not self.apart(B35A_SIN, 8192, sp - 32, 28)
+            self.assertEqual(took == 0, inside, hex(sp))
+            if inside:
+                self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem))
+
+    def test_arc_flight_init_declines(self):
+        rng = self.rng
+        for sp in self.bad_sps("af"):
+            ram, args = self.af_world(sp)
+            self.assertIsNone(self.case("af", ram, args, sp, args, must_decline=True), hex(sp))
+        for sp in (0x80200000 + 32 - 28, 0x1F800400 + 32 - 28, 0x00200000 + 32 - 28):         # the last stack pointers whose saves fit; the stack arguments sp + 16 / sp + 20 are then outside RAM: declined by the C and by the oracle
+            ram, args = self.af_world(sp)
+            self.assertIsNone(self.case("af", ram, args, sp, args), hex(sp))
+        for sp in (0x801FFFE0, 0x1F8003E0, 0x801FFFEC, 0x1F8003EC):                          # sp + 20 on the last word, sp + 16 / sp + 20 outside
+            ram, args = self.af_world(sp)
+            self.case("af", ram, args, sp, args)
+        A = self.AREA
+        for _ in range(60):
+            for k in range(3):
+                for bad in (1, 2, 3, 0x80200000 - 8 + 4, 0x80200000 - 4, 0x80200000, 0x1F800400 - 4, 0x1F800400, 0x1F801000, 0xBF800000, 0x80000000 - 8, 0x80300000):
+                    ram, args = self.af_world(self.SP)
+                    p = list(args)
+                    p[k] = (p[k] & ~3) + bad if bad < 4 else bad
+                    self.case("af", ram, tuple(p), self.SP, tuple(p))
+        for k, lows in ((0, (0x7FFFFFF4, 0x1F7FFFF4, 0x7FFFFFF8, 0x80000000 - 8)), (1, (0x7FFFFFFC, 0x1F7FFFFC)), (2, (0x7FFFFFFC, 0x1F7FFFFC))):    # the first word just below RAM / the scratchpad: the others of the block are inside
+            for lo in lows:
+                for d in (0, 4, 8):
+                    ram, args = self.af_world(self.SP)
+                    p = list(args)
+                    p[k] = lo + d
+                    self.case("af", ram, tuple(p), self.SP, tuple(p))
+        # the last flight / block words that still fit in RAM
+        for k, span in ((0, 64), (1, 12), (2, 12)):
+            for end in (0x80200000, 0x1F800400):
+                for d in (0, 4):
+                    ram, args = self.af_world(self.SP)
+                    p = list(args)
+                    p[k] = end - span + d - (8 if k == 0 else 0) + (8 if k == 0 else 0)
+                    p[k] = end - (span - 8 if k == 0 else span) + d
+                    self.case("af", ram, tuple(p), self.SP, tuple(p))
+
+    # ---- ObjKind44SlotDraw ----
+    def sd_world(self, sp, slot=None, life=None, age=None, desc=True):
+        rng = self.rng
+        ram = self.fresh()
+        self.noise(ram)
+        A = self.AREA
+        self.fill(ram, A, 0x300)
+        d = self.sprite_env(ram, sp)
+        slot = A + 0x400 + 36 * rng.randrange(0, 8) if slot is None else slot
+        self.fill(ram, slot & ~3, 0x40)
+        if desc:
+            for off in range(0, 28, 4):
+                ram.wr(slot + off, 4, ram.rd(d + off, 4))
+        life = rng.choice([1, 2, 3, 4, 10, 100, 0x1000, 0x2000, 0x7FFF, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x7FFFFFFF, 0xFFFFFFFF, 0x80000000, 0x40000000, 0xC0000000, 0xFFFFFFFC, 6020, 6022, 6021, 0, rng.getrandbits(32), rng.randrange(1, 5000)]) if life is None else life
+        if age is None:
+            d4 = (life * 4) & 0xFFFFFFFF
+            age = rng.choice([0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, d4, d4 // 2, d4 // 16, (d4 * 3) // 4, (-d4) & 0xFFFFFFFF, (-(d4 // 3)) & 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(16), (-rng.getrandbits(16)) & 0xFFFFFFFF, rng.randrange(0, max(1, d4 + 1))])
+        ram.wr(slot + 28, 4, age)
+        ram.wr(slot + 32, 4, life)
+        return ram, slot
+
+    def sd_roomy(self, slot=None, need_take=True):
+        """A world with room in the primitive area, PGXP off and a life that gives a divisor, in which the C takes the call at the ordinary stack pointer (unless need_take is false): the declines of the tests that follow are then the function's own."""
+        rng = self.rng
+        for _ in range(200):
+            ram, s = self.sd_world(self.SP, slot=slot, life=rng.choice([100, 4096, 7, 1000, 0x2000]))
+            ram.pgxp = False
+            ram.wr(0x80068AFC, 4, 0x80150000)
+            ram.wr(0x80079254, 4, 0x80300000)
+            if not need_take:
+                return ram, s
+            took, _ = self.run_c("sd", ram.copy(), self.SP, (s,))
+            if took:
+                return ram, s
+        self.fail("no world in which the C takes the call")
+
+    def test_obj_kind44_slot_draw(self):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(2500):
+            sp = self.sp_pick()
+            ram, slot = self.sd_world(sp)
+            v = self.case("sd", ram, (slot,), sp, (slot,))
+            if v is not None:
+                taken += 1
+                seen.add("drawn" if v != 130 else "130")
+        self.assertGreater(taken, 800)
+        self.assertIn("drawn", seen)
+        self.assert_all_executed_b35a("sd", impossible=self.SD_IMPOSSIBLE)
+
+    SD_IMPOSSIBLE = ()
+
+    def test_obj_kind44_slot_draw_grey(self):
+        """The colour record the original builds, from the symbol: c = FixDiv(age, FixMul(life, 16384)); c += 15 when negative; c >>= 4 (arithmetic); grey = ~c; bytes sp - 16 / - 15 / - 14 = grey, sp - 13 = 130."""
+        rng = self.rng
+        n = 0
+        for _ in range(400):
+            sp = self.SP
+            life = rng.choice([1, 2, 7, 100, 0x1000, 0x7FFF, rng.randrange(1, 1 << 20)])
+            d = b35a_fixmul(life, 16384)
+            age = rng.choice([0, d, d // 2, (-d) & 0xFFFFFFFF, rng.getrandbits(32), rng.getrandbits(14), (-rng.getrandbits(12)) & 0xFFFFFFFF])
+            ram, slot = self.sd_world(sp, life=life, age=age)
+            ram.pgxp = False
+            got = ram.copy()
+            took, v = self.run_c("sd", got, sp, (slot,))
+            if not took:
+                continue
+            c = s32(b35a_fixdiv(age, d))
+            if c < 0:
+                c += 15
+            grey = (~(c >> 4)) & 0xFF
+            self.assertEqual([got.rd(sp - 16 + k, 1) for k in range(4)], [grey, grey, grey, 130], (hex(life), hex(age)))
+            n += 1
+        self.assertGreater(n, 100)
+
+    def test_obj_kind44_slot_draw_grey_edges(self):
+        """With life 1024 the divisor is 4096 and c = age: every c around the rounding (+15 when negative, >> 4) and the byte wrap, compared with the original and with the symbol's formula."""
+        n = 0
+        for age in list(range(-70, 70)) + [255 * 16, 256 * 16, 257 * 16 - 1, -255 * 16, -256 * 16, -257 * 16, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 4096 * 16]:
+            age &= 0xFFFFFFFF
+            sp = self.SP
+            ram, slot = self.sd_world(sp, life=1024, age=age)
+            ram.pgxp = False
+            ram.wr(0x80079254, 4, 0x80300000)                          # room in the primitive area
+            ram.wr(0x80068AFC, 4, 0x80150000)
+            v = self.case("sd", ram, (slot,), sp, (slot,))
+            if v is None:
+                continue
+            got = ram.copy()
+            self.run_c("sd", got, sp, (slot,))
+            c = s32(age)
+            c = (c + 15 if c < 0 else c) >> 4
+            grey = (~c) & 0xFF
+            self.assertEqual([got.rd(sp - 16 + k, 1) for k in range(4)], [grey, grey, grey, 130], hex(age))
+            n += 1
+        self.assertGreater(n, 100)
+
+    def test_obj_kind44_slot_draw_gravity(self):
+        """FixMul(life, 16384): the data word +32 equal to 6021 declines (the gravity mod); 6020 / 6022 do not. A life whose product is 0 (0, 0x40000000, 0x80000000, 0xC0000000) is a zero FixDiv divisor: declined (the original divides by zero)."""
+        for life, dec in ((6021, True), (6020, False), (6022, False), (0, True), (0x40000000, True), (0x80000000, True), (0xC0000000, True), (1, False), (0xFFFFFFFF, False)):
+            n = 0
+            for _ in range(60):
+                sp = self.SP
+                ram, slot = self.sd_world(sp, life=life)
+                ram.pgxp = False
+                v = self.case("sd", ram, (slot,), sp, (slot,))
+                if dec:
+                    self.assertIsNone(v, hex(life))
+                else:
+                    n += v is not None
+            if not dec:
+                self.assertGreater(n, 5, hex(life))
+
+    def test_obj_kind44_slot_draw_no_room(self):
+        """SpriteDraw3D returns 2 (no room in the primitive area): v0 stays 130, the value the original holds."""
+        rng = self.rng
+        n = 0
+        for _ in range(1500):
+            sp = self.SP
+            ram, slot = self.sd_world(sp, life=rng.choice([100, 4096, 7]))
+            ptr = ram.rd(0x80068AFC, 4)
+            ram.wr(0x80079254, 4, (ptr + 40 - rng.randrange(0, 40)) & 0xFFFFFFFF)
+            ram.pgxp = False
+            v = self.case("sd", ram, (slot,), sp, (slot,))
+            n += v == 130
+        self.assertGreater(n, 50)
+
+    def test_obj_kind44_slot_draw_decline_restores(self):
+        """Every decline of SpriteDraw3D (PGXP on, an overflow or 6021 inside it) leaves memory and the GTE words as they were, checked on the C alone."""
+        late = 0
+        for _ in range(2500):
+            sp = self.SP
+            ram, slot = self.sd_world(sp, life=self.rng.choice([100, 4096, 7, 1000]))
+            probe = ram.copy()
+            took, _ = self.run_c("sd", probe, sp, (slot,))
+            if not took:
+                late += 1
+                self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem))
+                self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c))
+            self.case("sd", ram, (slot,), sp, (slot,))
+        self.assertGreater(late, 30)
+
+    def test_obj_kind44_slot_draw_overlaps(self):
+        """The slot laid over the colour record the function builds (SpriteDraw3D reads the descriptor, the stores come first), and the word +32 / +28 reads before them."""
+        rng = self.rng
+        sp = self.SP
+        n = 0
+        for d in range(-60, -27, 4):                                   # the slot over the colour record, clear of the saves [sp - 8, sp)
+            slot = (sp - 16) + d
+            ram, slot = self.sd_world(sp, slot=slot, life=rng.choice([100, 4096, 7]), desc=False)
+            for k in range(3):
+                ram.wr(slot + 4 * k, 4, rng.getrandbits(32))
+            v = self.case("sd", ram, (slot,), sp, (slot,), ignore=())
+            n += 1
+        self.assertGreater(n, 8)
+
+    def test_obj_kind44_slot_draw_frame(self):
+        """A word of the slot (descriptor +0 .. +27, the age +28, the life +32) inside the dead saves [sp - 8, sp) declines; one word before or after it is taken (every sp around the slot)."""
+        edge_taken = [0]
+        for off in (0, 12, 24, 28, 32):
+            def mk(center, off=off):
+                ram, slot = self.sd_world(self.SP, slot=(center & ~3) - off, life=100)
+                ram.pgxp = False
+                return ram, (slot,), (slot,), [(slot, 36)]
+            self.sweep("sd", 0x80190000, mk, span=60, hi=-off, need_in=False)       # sp <= slot: the saves are below the slot (every sp where the slot is clear of them and above the callee's frame is compared with the original)
+            for sp in range(0x80190000 - off - 4, 0x80190000 - off + 61, 4):    # sp above the slot: inside the saves up to slot + 40 (declined), clear from slot + 44 (taken; SpriteDraw3D's own frame then lies over the slot: not compared with the original)
+                ram, args, cargs, acc = mk(0x80190000)
+                inside = not self.apart(args[0], 36, sp - 8, 8)
+                probe = ram.copy()
+                took, _ = self.run_c("sd", probe, sp, cargs)
+                if inside:
+                    self.assertEqual(took, 0, (off, hex(sp)))
+                edge_taken[0] += (not inside) and took == 1                  # an outside decline is SpriteDraw3D's own (PGXP, an overflow, 6021)
+                if not took:
+                    self.assertEqual((probe.m, probe.sp_mem, probe.gx.d), (ram.m, ram.sp_mem, ram.gx.d))
+        self.assertGreater(edge_taken[0], 10)
+
+    def test_obj_kind44_slot_draw_declines(self):
+        rng = self.rng
+        for sp in self.bad_sps("sd"):
+            ram, slot = self.sd_roomy()
+            self.assertIsNone(self.case("sd", ram, (slot,), sp, (slot,), must_decline=True), hex(sp))
+        for slot in (0x80140001, 0x80140002, 0x80140003, 0x80200000 - 32, 0x80200000, 0x1F800400 - 32, 0x1F800400, 0x1F801000, 0xBF800000, 0x80300000, 0x7FFFFFFC, 0x7FFFFFF8, 0x1F7FFFFC, 0x7FFFFFE0, 0x80200000 - 28):
+            ram, _ = self.sd_roomy(slot=slot, need_take=False)
+            self.case("sd", ram, (slot,), self.SP, (slot,))
+        for slot in (0x80200000 - 36, 0x80200000 - 36 + 4):
+            ram, s = self.sd_world(self.SP, slot=slot, life=100)
+            ram.pgxp = False
+            self.case("sd", ram, (slot,), self.SP, (slot,))
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 2:
+            self.skipTest("the other tests of the class have not run")
+        print("CREDIT b35a", got)
+        self.assertEqual(got, B35A_CREDITS)
+
+    def test_zz_rows(self):
+        """The plugin source: the two rows (GAME.BIN, 4-word guards = the first four words of the originals), the adapters set v0 and the counters."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for addr, label in ((0x800BB8F8, "b35a_arc_flight_init"), (0x800BCDA4, "b35a_obj_kind44_slot_draw")):
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, g_guard_%s, (\d+)\}," % (addr, label, label, label), src)
+            self.assertIsNotNone(m, label)
+            self.assertEqual(int(m.group(1)), B35A_CREDITS["af" if "arc" in label else "sd"], label)
+            m = re.search(r"g_guard_%s\[4\] = \{([^}]*)\}" % label, src)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            self.assertEqual(words, struct.unpack_from("<IIII", game_bin(), addr - 0x80084B40), label)
+        self.assertIn("mmr_arc_flight_init(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0)", src)
+        self.assertIn("mmr_obj_kind44_slot_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0)", src)
+        for n in ("ARC_FLIGHT_INIT", "OBJ_KIND44_SLOT_DRAW"):
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b35a[B35A_%s];" % n, src)
+        self.assertIn("register_batch35a();", src)
+# ---- B35A END ----
+# ---- B35B BEGIN ----
+B35B_ENTRY = {"dust": 0x800A5978, "disc": 0x800A5CDC, "spl": 0x800A80F0}
+B35B_FRAME = {"dust": (80, 16), "disc": (104, 36), "spl": (104, 40)}        # frame size, length of the dead register saves (they start at sp' + 64, sp' = sp - frame)
+B35B_CREDITS = {"dust": 206, "disc": 325, "spl": 327}
+B35B_TABLE = 0x80017CC0
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch35b(_OriginalVsC, unittest.TestCase):
+    """Batch 35, group 35b: DustEffectStart (GAME.BIN 0x800A5978), EffectDiscDraw (0x800A5CDC) and SplashEffectDraw (0x800A80F0) against the original instructions (the R3000 interpreter above, callees included: MatrixMul, CameraMatrixSet, SphereVisible, FixMul,
+    Sprite3DBegin / Point / Triangle / End, the tweens, RacerPartPositionGet, ClockNow; adds that would trap raise). The oracle for the 6021 declines is a copy of the original whose FixMul notes a first argument of 6021; the C must decline exactly then, or when the original
+    traps / breaks / makes an unaligned or non-RAM access of its own, or when `must_decline` says so; `lenient` allows a decline where the original runs through (a batch Sprite3DEnd cannot read back). A taken call must give the same v0, memory (the dead register saves and the dead
+    callee frames left out) and GTE words; a declined one must leave memory and GTE as they were."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 400000
+    icnt = {}
+    cov = {}
+    CLOCK = {"base": 0x80069558, "start": 0x80069568, "mask": 0x80069574, "free": 0x80069584}
+    SPS = [0x801F0000] * 6 + [0x801E8000, 0x801FF000 - 64, 0x80100100, 0xA01F0000, 0x001F0000, 0x1F800380]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_dust_effect_start", "mmr_effect_disc_draw", "mmr_splash_effect_draw"):
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {"dust": cls.core.mmr_dust_effect_start, "disc": cls.core.mmr_effect_disc_draw, "spl": cls.core.mmr_splash_effect_draw}
+        lib = os.path.join(cls.tmp, "core_small.so")                                  # a copy with a 60 entry undo log: the room checks decline
+        subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=60u", "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+        so = ctypes.CDLL(lib)
+        for n in ("mmr_dust_effect_start", "mmr_effect_disc_draw", "mmr_splash_effect_draw"):
+            getattr(so, n).restype = ctypes.c_int
+        cls.sfn = {"dust": so.mmr_dust_effect_start, "disc": so.mmr_effect_disc_draw, "spl": so.mmr_splash_effect_draw}
+        cls.use_small = False
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- helpers ----
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def spy(self, ram):
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD6A0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    @staticmethod
+    def ram_ok(a):
+        a &= 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if a & 3:
+            return False
+        if top in (0, 4, 5) and phys < 0x200000:
+            return True
+        return top in (0, 4) and 0x1F800000 <= phys < 0x1F800400
+
+    def run_c(self, kind, ram, sp, a, b):
+        out = ctypes.c_uint32(0xDEAD)
+        fn = (self.sfn if self.use_small else self.cfn)[kind]
+        took = (fn(ctypes.byref(ram.guest()), sp, a, b, ctypes.byref(out)) if kind == "dust" else fn(ctypes.byref(ram.guest()), sp, b, ctypes.byref(out)))
+        return took, out.value
+
+    def case(self, kind, ram, a, b, sp, must_decline=None, lenient=False, limit=None):
+        """One call (a, b = the two arguments: owner / racer and effect): the C on a copy and the original (with the 6021 spy, on a RAM that logs its accesses outside its own frame) on another. Returns v0 when the C took the call, None when it declined."""
+        fs, slen = B35B_FRAME[kind]
+        cov = self.cov.setdefault(kind, set())
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        self.spy(spied)
+        gave, want, cnt = False, 0, []
+        try:
+            want = run_mips(spied, B35B_ENTRY[kind], (a, b), sp=sp, trace=cov, counter=cnt, limit=limit or self.LIM, trap=True)
+        except Exception:
+            gave = True
+        hit = spied.rd(self.SPY_FLAG, 4) != 0
+        bad = any(not (self.ram_ok(x) if n == 4 else (x & (n - 1)) == 0 and self.ram_ok(x & ~3)) for x, n in spied.log)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, a, b)
+        should = bool(must_decline or hit or gave or bad)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s sp=%x" % ([hex(x) for x in (a, b)], sp))
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), "declined but set the GTE")
+            self.assertTrue(should or lenient, "declined where the original runs through: %s sp=%x" % ([hex(x) for x in (a, b)], sp))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(x) for x in (a, b)], sp))
+        for lo, hi in ((0x80019CC0, 0x80019CC8), (self.FIXMUL_SPY, self.SPY_FLAG + 4)):       # undo the spy patch in the original's memory
+            spied.m[lo & 0x1FFFFF:hi & 0x1FFFFF] = ram.m[lo & 0x1FFFFF:hi & 0x1FFFFF]
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        sp1 = sp - fs
+        wins = [(sp1 + 64, slen)] + ([(sp1 - 88, 72)] if kind != "dust" else [(sp1 - 64, 64)])     # the dead saves; the dead frames of the callees and Sprite3DEnd's saves
+        for lo, n in wins:
+            for x in range(lo, lo + n):
+                probe.wr(x, 1, spied.rd(x, 1))
+        if not (probe.m == spied.m and probe.sp_mem == spied.sp_mem):
+            d = [i & ~3 for i in range(len(spied.m)) if spied.m[i] != probe.m[i]]
+            d = sorted(set(d))[:6]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(x) for x in (a, b)], sp, [(hex(0x80000000 + i), hex(int.from_bytes(spied.m[i:i + 4], "little")), hex(int.from_bytes(probe.m[i:i + 4], "little"))) for i in d]))
+        self.assertEqual((probe.gx.d, probe.gx.c), (spied.gx.d, spied.gx.c), "GTE words differ %s" % [hex(x) for x in (a, b)])
+        self.assertEqual(out, want, "v0 for %s" % [hex(x) for x in (a, b)])
+        return out
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    # ---- worlds ----
+    def matrix(self, ram, addr, noise=True):
+        rng = self.rng
+        rot = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+        if noise and rng.random() < 0.6:
+            rot = [r + rng.randrange(-0x300, 0x300) for r in rot]
+        if rng.random() < 0.08:
+            rot = [rng.getrandbits(16) for _ in rot]
+        for i, r in enumerate(rot):
+            ram.wr(addr + 2 * i, 2, r & 0xFFFF)
+        for k in range(3):
+            ram.wr(addr + 20 + 4 * k, 4, rng.choice([0, rng.randrange(-300, 300), rng.getrandbits(32)]) & 0xFFFFFFFF)
+
+    def gte_world(self, ram):
+        """A GTE that projects the point 0x80068D30 to a depth Sprite3DBegin accepts most of the time, a primitive area and ordering table for Sprite3DEnd."""
+        rng = self.rng
+        c = ram.gx.c
+        for r in (0, 1, 2, 3, 4):
+            c[r] = rng.choice([0x1000, 0, rng.getrandbits(32)])
+        c[5] = rng.randrange(-300, 300) & 0xFFFFFFFF
+        c[6] = rng.randrange(-300, 300) & 0xFFFFFFFF
+        c[7] = rng.choice([rng.randrange(1500, 30000), rng.randrange(0, 3000), 0xFFFFFF00, rng.getrandbits(32)]) & 0xFFFFFFFF
+        c[24] = (rng.randrange(-300, 300) << 16) & 0xFFFFFFFF
+        c[25] = (rng.randrange(-300, 300) << 16) & 0xFFFFFFFF
+        c[26] = rng.choice([0x200, 0x400, 0x800, 0xFFFF, rng.getrandbits(16)])
+        c[27] = rng.choice([0, 0x100, rng.getrandbits(16)])
+        c[28] = rng.choice([0, 0x1000000, rng.getrandbits(32)])
+        c[29] = rng.choice([0x155, 0x400, 0x200, 0x7FFF, 0, rng.getrandbits(16)])
+        c[30] = rng.choice([0x100, 0x200, 0, rng.getrandbits(16)])
+        ram.wr(0x80064C54, 2, rng.choice([0x100, 0x180, 0x200, 0x7F, rng.getrandbits(16)]))
+        ram.wr(0x80064C56, 2, rng.choice([0xFFF, 0x7FF, 0x3FF, 0xFFFF, rng.getrandbits(16)]))
+        ram.wr(0x80064C58, 2, rng.choice([0, 0x40, 0x100, rng.getrandbits(16)]))
+        for k in range(3):
+            ram.wr(0x80064C5C + 4 * k, 4, rng.choice([0x1000, 0x1000, 0x800, 0x2000, rng.getrandbits(32)]))
+            ram.wr(0x80068D30 + 4 * k, 4, rng.choice([0, rng.randrange(-200, 200), rng.getrandbits(32)]) & 0xFFFFFFFF)
+        for k, w in enumerate([0x7FFF8000, rng.choice([0x40000000, 0x10000000, 0x7FFF0000 | rng.getrandbits(8)]), rng.choice([0, 0x1000, 0x2000, rng.getrandbits(16)]), 0x7FFF,
+                               rng.choice([0x40000000, 0x7FFF0000]), rng.choice([0, 0x1000, 0x800]), 0x7FFF]):       # the frustum of SphereVisible: mostly wide open
+            ram.wr(0x80076140 + 4 * k, 4, w if rng.random() < 0.85 else rng.getrandbits(32))
+        self.matrix(ram, 0x800702A0)
+        ram.wr(0x80068AFC, 4, 0x80170000 + 4 * rng.randrange(0, 64))
+        ram.wr(0x80068B00, 4, rng.randrange(0, 100))
+        ram.wr(0x8007924C, 4, 0x80140000 + 0x1000 * rng.randrange(0, 4))
+        ram.wr(0x8007924C + 8, 4, 0x80190000)
+
+    def draw_world(self, kind, e, count=None, radius=None):
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        for off in range(0, 0x120, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        self.matrix(ram, e + 40)
+        for off in range(0, 0x500, 4):                                 # noise on the stack the batch will use (the dead words must not matter, the live ones are written)
+            ram.wr(0x801F0000 - 0x500 + off, 4, rng.getrandbits(32))
+            ram.wr(0x801E8000 - 0x500 + off, 4, rng.getrandbits(32))
+        cnt = rng.choice([1, 2, 3, 4, 5, 6, 8, 12, 15, rng.randrange(1, 20)]) if count is None else count
+        ram.wr(e + 254, 2, cnt)
+        ram.wr(e + 252, 2, rng.choice([4096 // max(cnt, 1), 0x100, 0, 1, 0x1000, rng.getrandbits(16), 4096 // max(cnt, 1)]))
+        ram.wr(e + 242, 2, rng.choice([30, 81, 82, 100, 200, 400, 0, 0xFFC0, rng.getrandbits(16), rng.randrange(1, 300)]) if radius is None else radius)
+        ram.wr(e + 226, 2, rng.choice([0, 10, 100, 300, rng.getrandbits(16)]))
+        ram.wr(e + 256, 1, rng.choice([0, 1, 0x7F, 0xFF, rng.getrandbits(8)]))
+        return ram
+
+    # ---- EffectDiscDraw / SplashEffectDraw ----
+    def draw_loop(self, kind, n, **kw):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(n):
+            e = rng.choice([0x80138000 + 4 * rng.randrange(0, 0x400), 0x80138000, 0xA0138000, 0x00138000])
+            ram = self.draw_world(kind, e, **kw)
+            sp = self.sp_pick()
+            a0 = rng.getrandbits(32)
+            pg = rng.random() < 0.04
+            ram.pgxp = pg
+            cnt = ram.rd(e + 254, 2)
+            v = self.case(kind, ram, a0, e, sp, must_decline=pg or cnt > 120, lenient=cnt == 0)
+            seen.add(v is None)
+            if v is not None:
+                taken += 1
+        return taken, seen
+
+    def test_effect_disc_draw(self):
+        taken, seen = self.draw_loop("disc", 700)
+        self.assertGreater(taken, 120)
+        self.assertEqual(seen, {True, False})
+
+    def test_splash_effect_draw(self):
+        taken, seen = self.draw_loop("spl", 700)
+        self.assertGreater(taken, 120)
+        self.assertEqual(seen, {True, False})
+
+    def test_draw_slices(self):
+        """Every slice count from 1 to 20, a long ring (120 slices), and the counts the C declines (121 and more: the batch byte; 0: Sprite3DEnd reads its own saves)."""
+        rng = self.rng
+        for kind in ("disc", "spl"):
+            for cnt in list(range(1, 21)) + [40, 120, 121, 200, 0]:
+                for _ in range(3 if cnt < 21 else 4):
+                    e = 0x80138000
+                    ram = self.draw_world(kind, e, count=cnt, radius=rng.choice([100, 200, 400]) if cnt <= 120 else 0)
+                    ram.wr(0x80064C54, 2, 0x100)
+                    ram.wr(0x80064C56, 2, 0xFFF)
+                    ram.wr(0x80064C58, 2, 0)
+                    ram.gx.c[7] = rng.randrange(2000, 20000)
+                    self.case(kind, ram, 0, e, 0x801F0000, must_decline=cnt > 120, lenient=cnt == 0, limit=3000000)
+
+    def test_draw_pgxp(self):
+        """With the PGXP engine on every path of the two draws declines (MatrixMul is the first callee); the original runs through."""
+        rng = self.rng
+        for kind in ("disc", "spl"):
+            for _ in range(20):
+                e = 0x80138000
+                ram = self.draw_world(kind, e)
+                ram.pgxp = True
+                self.assertIsNone(self.case(kind, ram, 0, e, 0x801F0000, must_decline=True))
+
+    # ---- DustEffectStart ----
+    MAT = 0x8013C000
+
+    def dust_world(self, racer, e, bit2=None, w268=None):
+        rng = self.rng
+        ram = self.fresh()
+        for off in range(0, 0x400, 4):
+            ram.wr(racer + off, 4, rng.getrandbits(32))
+        for off in range(0, 0x130, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        bit2 = rng.random() < 0.5 if bit2 is None else bit2
+        ram.wr(racer + 796, 4, (rng.getrandbits(32) & ~4) | (4 if bit2 else 0))
+        ram.wr(racer + 318, 2, rng.choice([0, 1, 0x400, 0x800, 0xC00, 0xFFFF, 0x1234, rng.getrandbits(16)]))
+        for k in range(3):
+            ram.wr(racer + 388 + 4 * k, 4, rng.choice([0, 31, 32, 0xFFFFFFE1, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(-5000, 5000) & 0xFFFFFFFF]))
+        ram.wr(e + 268, 4, (rng.getrandbits(32) & ~0x30000) | rng.choice([0, 0x10000, 0x20000, 0x30000]) if w268 is None else w268)
+        ram.wr(e + 260, 4, self.MAT + 4 * rng.randrange(0, 8))
+        for off in range(0, 0x40, 4):
+            ram.wr(self.MAT + off, 4, rng.getrandbits(32))
+        for a in self.CLOCK.values():
+            ram.wr(a, 4, rng.getrandbits(32))
+        for off in range(0, 0x100, 4):                                 # noise in the frame the function and its callees use
+            ram.wr(0x801F0000 - 0x100 + off, 4, rng.getrandbits(32))
+            ram.wr(0x801E8000 - 0x100 + off, 4, rng.getrandbits(32))
+        M, L, E, R, N = 0x80130000, 0x80131000, 0x80131100, 0x80132000, 0x80133000    # the model chain of RacerPartNode: id table, node list
+        count = rng.choice([1, 2, 4, 8])
+        ram.wr(racer + 0x2E4, 4, M)
+        ram.wr(M + 0x38, 4, (count << 26) | rng.getrandbits(26))
+        ram.wr(M + 12, 4, L)
+        ram.wr(L + 4, 4, E)
+        ram.wr(M + 4, 4, R)
+        ram.wr(R + 8, 4, N)
+        for i in range(count):
+            ram.wr(E + 8 * i + 4, 4, rng.getrandbits(32))
+            ram.wr(E + 8 * i + 4 + 2, 1, rng.choice([9, 12, 12, 9, 3, 77]))
+            ram.wr(N + 0x80 * i + 12, 4, N + 0x80 * (i + 1))
+            for o in (0x44, 0x48, 0x4C):
+                ram.wr(N + 0x80 * i + o, 4, rng.getrandbits(32))
+        return ram
+
+    def dust_loop(self, n, **kw):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(n):
+            racer = 0x80120000 + 4 * rng.randrange(0, 0x1000)
+            e = 0x80128000 + 4 * rng.randrange(0, 0x1000)
+            ram = self.dust_world(racer, e, **kw)
+            v = self.case("dust", ram, racer, e, self.sp_pick())
+            if v is not None:
+                taken += 1
+                seen.add(((ram.rd(racer + 796, 4) >> 2) & 1, (ram.rd(e + 268, 4) >> 16) & 3 != 0))
+        return taken, seen
+
+    def test_dust_effect_start(self):
+        taken, seen = self.dust_loop(1500)
+        self.assertGreater(taken, 1300)
+        self.assertEqual(seen, {(a, b) for a in (0, 1) for b in (False, True)})
+        want = reachable(self.base, B35B_ENTRY["dust"]) - self.cov["dust"]
+        self.assertEqual(sorted("%08X" % a for a in want), [], "instructions never executed for dust")
+
+    def test_dust_gravity(self):
+        """The FixMul first argument is a table word: 6021 at the word the heading selects (three sites: heading +- 1024 / 2048 in the two bit-2-clear paths) declines; a neighbour value is taken."""
+        rng = self.rng
+        for sub in (0, 1):
+            for val in (6021, 6020, 6022):
+                for _ in range(40):
+                    racer, e = 0x80120000, 0x80128000
+                    ram = self.dust_world(racer, e, bit2=False, w268=0x30000 if sub else 0)
+                    h = ram.rd(racer + 318, 2)
+                    idx = ((h + 1024) if sub else (h - 1024)) & 0xFFF
+                    ram.wr(B35B_TABLE + 2 * idx, 2, val)
+                    v = self.case("dust", ram, racer, e, 0x801F0000)
+                    self.assertEqual(v is None, val == 6021, (sub, val))
+        for val in (6021, 6020):                                       # the second FixMul: the table word of the heading itself (+ 2048 / the plain heading)
+            for sub in (0, 1):
+                racer, e = 0x80120000, 0x80128000
+                ram = self.dust_world(racer, e, bit2=False, w268=0x30000 if sub else 0)
+                h = ram.rd(racer + 318, 2)
+                ram.wr(B35B_TABLE + 2 * (((h + 2048) if sub else h) & 0xFFF), 2, val)
+                self.assertEqual(self.case("dust", ram, racer, e, 0x801F0000) is None, val == 6021)
+
+    def test_dust_declines(self):
+        """An unaligned sp, a frame outside RAM, a racer or effect record that is unaligned / outside RAM / inside the saves / near the frame decline; the exact edges are taken."""
+        rng = self.rng
+        racer, e = 0x80120000, 0x80128000
+        for sp in (0x801F0001, 0x801F0002, 0x801F0003, 0x80200004, 0x80200040, 0x1F800404, 0x1F801000, 0x80300000, 0xBFC00100, 0x1F80003C, 0x1F800054):
+            ram = self.dust_world(racer, e)
+            self.assertIsNone(self.case("dust", ram, racer, e, sp, must_decline=True), hex(sp))
+        for sp in (0x80200000, 0x1F800400, 0x1F800058, 0x00200000):
+            ram = self.dust_world(racer, e, bit2=True)
+            self.assertIsNotNone(self.case("dust", ram, racer, e, sp), hex(sp))
+        for bad in (racer + 1, racer + 2, racer + 3):
+            self.assertIsNone(self.case("dust", self.dust_world(bad, e), bad, e, 0x801F0000, must_decline=True))
+        for bad in (e + 1, e + 2, e + 3):
+            self.assertIsNone(self.case("dust", self.dust_world(racer, bad), racer, bad, 0x801F0000, must_decline=True))
+        for bad in (0x80200000 - 796 + 4, 0x1F800400 - 796 + 4, 0x80300000):          # racer words outside RAM
+            ram = self.dust_world(racer, e)
+            self.assertIsNone(self.case("dust", ram, bad, e, 0x801F0000, must_decline=True))
+        sp = 0x801F0000
+        for k in range(-24, 24, 4):                                    # the record inside or beside the saves [sp - 16, sp) and the frame
+            for who in (0, 1):
+                r2, e2 = (sp - 16 + k - 796, e) if who == 0 else (racer, sp - 16 + k - 268)
+                ram = self.dust_world(racer, e)
+                self.case("dust", ram, r2, e2, sp, must_decline=True)
+
+    def test_draw_declines(self):
+        """An unaligned sp, a frame outside RAM, an effect that is unaligned or near the frame: declined; a stack that is one word short of the batch (56 + 24 * slices): declined, the exact edge taken."""
+        rng = self.rng
+        for kind in ("disc", "spl"):
+            e = 0x80138000
+            fs, slen = B35B_FRAME[kind]
+            for sp in (0x801F0001, 0x801F0002, 0x801F0003, 0x80200040, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100):
+                ram = self.draw_world(kind, e)
+                self.assertIsNone(self.case(kind, ram, 0, e, sp, must_decline=True), hex(sp))
+            for bad in (e + 1, e + 2, e + 3):
+                ram = self.draw_world(kind, e)
+                self.assertIsNone(self.case(kind, ram, 0, bad, 0x801F0000, must_decline=True))
+            for bad in (0x801F0000 - 0x1000, 0x801F0000 - fs, 0x801F0000 - 0x2100 + 0x80):
+                ram = self.draw_world(kind, bad)
+                self.assertIsNone(self.case(kind, ram, 0, bad, 0x801F0000, must_decline=True))
+            for cnt in (1, 3):                                         # the scratchpad stack: the batch needs 56 + 24 * cnt below sp', 88 for the callees
+                need = max(88, 56 + 24 * cnt)
+                for sp0 in range(0x1F800000 + fs + need - 16, 0x1F800000 + fs + need + 20, 4):
+                    ram = self.draw_world(kind, e, count=cnt, radius=200)
+                    ram.wr(0x80064C54, 2, 0x100); ram.wr(0x80064C56, 2, 0xFFF); ram.wr(0x80064C58, 2, 0)
+                    ram.gx.c[7] = 5000
+                    low = sp0 - fs - need
+                    self.case(kind, ram, 0, e, sp0)
+
+    def test_draw_gravity(self):
+        """A 6021 in the sine table word of the first slice (angle 0: sin; angle 1024: cos) declines the draws; with nothing visible the table is not read."""
+        rng = self.rng
+        for kind in ("disc", "spl"):
+            for idx in (0, 1024, 1, 1025):
+                for val in (6021, 6020):
+                    e = 0x80138000
+                    ram = self.draw_world(kind, e, count=2, radius=0)
+                    ram.wr(0x80064C54, 2, 0x100); ram.wr(0x80064C56, 2, 0xFFF); ram.wr(0x80064C58, 2, 0)
+                    ram.gx.c[7] = 6000
+                    ram.wr(e + 252, 2, 1)                              # the second slice is angle 1
+                    ram.wr(B35B_TABLE + 2 * idx, 2, val)
+                    v = self.case(kind, ram, 0, e, 0x801F0000, must_decline=None)
+                    if val == 6021:
+                        self.assertIsNone(v, (kind, idx))
+
+    def test_zz_coverage(self):
+        """Every instruction of the three originals that can run was run by some case of this class (the other tests must have run)."""
+        if len(self.cov) < 3 or min(len(self.icnt.get(k, ())) for k in B35B_ENTRY) < 100:
+            self.skipTest("the other tests of the class have not run")
+        for kind in B35B_ENTRY:
+            missing = reachable(self.base, B35B_ENTRY[kind]) - self.cov[kind]
+            self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 3:
+            self.skipTest("the other tests of the class have not run")
+        self.assertEqual(got, B35B_CREDITS)
+
+    def test_zz_rows(self):
+        """The plugin source: the three GAME.BIN rows with their guards (the first four words of each original), the adapters set v0 only and count."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for addr, label in ((0x800A5978, "b35b_dust_effect_start"), (0x800A5CDC, "b35b_effect_disc_draw"), (0x800A80F0, "b35b_splash_effect_draw")):
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, (g_guard_%s), (\d+)\}," % (addr, label, label, label[:]), src)
+            self.assertIsNotNone(m, label)
+            self.assertGreater(int(m.group(2)), 0)
+            m = re.search(r"%s\[4\] = \{([^}]*)\}" % m.group(1), src)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            self.assertEqual(words, struct.unpack_from("<IIII", game_bin(), addr - 0x80084B40))
+        self.assertIn("mmr_dust_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0)", src)
+        self.assertIn("mmr_effect_disc_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0)", src)
+        self.assertIn("mmr_splash_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0)", src)
+        for n in ("DUST_EFFECT_START", "EFFECT_DISC_DRAW", "SPLASH_EFFECT_DRAW"):
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b35b[B35B_%s];" % n, src)
+        self.assertIn("register_batch35b();", src)
+
+    def test_small_log(self):
+        """With an undo log of 60 entries the stores of a ring do not fit: the C declines with every store undone (or, when it fits, takes the call and matches the original)."""
+        rng = self.rng
+        self.use_small = True
+        try:
+            took = 0
+            for kind in ("disc", "spl"):
+                for cnt in (1, 2, 3, 6):
+                    for _ in range(6):
+                        e = 0x80138000
+                        ram = self.draw_world(kind, e, count=cnt, radius=0)
+                        ram.wr(0x80064C54, 2, 0x100); ram.wr(0x80064C56, 2, 0xFFF); ram.wr(0x80064C58, 2, 0)
+                        ram.gx.c[7] = rng.randrange(2000, 20000)
+                        took += self.case(kind, ram, 0, e, 0x801F0000, lenient=True) is not None
+            for _ in range(40):
+                racer, e = 0x80120000, 0x80128000
+                ram = self.dust_world(racer, e)
+                self.case("dust", ram, racer, e, 0x801F0000, lenient=True)
+        finally:
+            self.use_small = False
+
+    def test_dust_material_in_saves(self):
+        """The material record pointer (effect word +260) lets the colour byte loads reach the dead saves [sp - 16, sp): declined; one word before / after is taken."""
+        racer, e = 0x80120000, 0x80128000
+        sp = 0x801F0000
+        for k in range(-28, 12, 4):
+            ram = self.dust_world(racer, e)
+            ram.wr(e + 260, 4, sp - 16 + k - 12 + 0)
+            v = self.case("dust", ram, racer, e, sp, must_decline=True if (sp - 16 <= sp - 16 + k + 2 and sp - 16 + k < sp) else None)
+            self.assertEqual(v is None, sp - 16 <= sp - 16 + k + 2 and sp - 16 + k < sp, k)
+# ---- B35B END ----
 
 
 

@@ -270,6 +270,15 @@
  *   nothing reads a register of it; the adapter sets v0 = the new yaw. LoadProgress sums the weights of the loads started so far plus the share of the current one (FixMul of the sector ratio with its weight; the quotient 6021 declines: the gravity mod),
  *   TransitionBarsDraw draws the two letterbox bars with RectFill (the word 0x80076640 equal to 6021 declines before any store or with every store undone), RacerYawSpinStep adds a clock-chosen spin rate to the yaw +0xEC (the rate is a code constant: no 6021 check).
  *   The register saves are not written; an unaligned sp, an access that is unaligned, not RAM / scratchpad or inside the saves declines (the original runs): EXE 0x8002A9A8 LoadProgress, 0x80033D1C TransitionBarsDraw, GAME.BIN 0x800948C4 RacerYawSpinStep.
+ * Batch 35 35a (GAME.BIN: ArcFlightInit, entered by jal from the type 7 routine (0x800B96BC; reads nothing the call leaves: a2 / a3 are jal-argument false positives, v0 is overwritten by the next lui), and ObjKind44SlotDraw, entered by jal from
+ *   ObjKind44Draw (0x800BCD64, a loop over 36-byte slots; the code after the call overwrites v0 and reads nothing else; ObjKind44Draw (0x800BCD1C) itself is entered by jalr from ObjectsCallDraw through the table word 0x800C00B4, whose call site reloads its registers (batch 26b)). No j, table word or lui pair reaches either; HI / LO are read
+ *   by no one; SwayApplyBody 0x80023998 is not a function (the body half of SwayApply, C since batch 13) and was dropped. ArcFlightInit builds a ballistic throw (start point + a 150 unit circle offset, velocity words by FixDiv; FixMul(scale, scale): scale == 6021 declines (gravity mod),
+ *   scale == 0 declines (FixDiv)), ObjKind44SlotDraw draws one slot of the sprite pool through the C SpriteDraw3D (FixMul(word +32, 16384): 6021 declines). The register saves are not written; an unaligned sp / pointer, a word outside RAM / scratchpad or inside the saves declines (the original runs): GAME.BIN 0x800BB8F8, 0x800BCDA4.
+ * Batch 35 35b (GAME.BIN: DustEffectStart 0x800A5978, EffectDiscDraw 0x800A5CDC, SplashEffectDraw 0x800A80F0; the frames are 80, 104 and 104 bytes, `sp` is the caller's). No jal, j, lui pair or table word of another kind names them: they are effect callbacks entered by jalr
+ *   (start: EffectStart 0x80031188 with (owner racer, effect, player - 1), the code after its jalr reads no register of the call; draw: the table slot read by EffectCallSlot12 0x800312C8, whose code after its jalr reads none either), so each adapter sets v0 only, as the original
+ *   leaves it. The three have overlay guards (four words), since another overlay can sit in the slot. Dust sets the start offset, the tweens and the dust colour of a footstep puff (no GTE); the two draws are Sprite3D ring batches (MatrixMul, CameraMatrixSet, SphereVisible, Sprite3DBegin /
+ *   Point / Triangle / End through the C callees: PGXP on declines, no widescreen cull site lies in them). The register saves are not written; an unaligned sp or word, a non-RAM access, a record inside the saves or within 8 KB of the frame, a stack too short for the batch, more than 120 slices
+ *   and a sine table word of 6021 (the gravity mod rescales FixMul(6021, ...); it is the first FixMul argument of all their calls) decline with every store undone and the GTE put back (the original runs): GAME.BIN 0x800A5978 DustEffectStart, 0x800A5CDC EffectDiscDraw, 0x800A80F0 SplashEffectDraw.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5002,6 +5011,84 @@ static void register_batch34b(void)
     for (i = 0; i < B34B_COUNT; ++i)
         g_calls_b34b[i] = 0;
 }
+/* batch 35 35a: ArcFlightInit and ObjKind44SlotDraw (GAME.BIN, jal only; callers checked, see the header). Each adapter sets v0 only. */
+enum { B35A_ARC_FLIGHT_INIT, B35A_OBJ_KIND44_SLOT_DRAW, B35A_COUNT };
+static uint64_t g_calls_b35a[B35A_COUNT];
+static const char* const k_b35a_names[B35A_COUNT] = {"arc_flight_init", "obj_kind44_slot_draw"};
+
+static int b35a_arc_flight_init(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_arc_flight_init(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b35a[B35A_ARC_FLIGHT_INIT];
+    return 1;
+}
+
+static int b35a_obj_kind44_slot_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = cpu->gpr[2];
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind44_slot_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b35a[B35A_OBJ_KIND44_SLOT_DRAW];
+    return 1;
+}
+
+static void register_batch35a(void)
+{
+    int i;
+    for (i = 0; i < B35A_COUNT; ++i)
+        g_calls_b35a[i] = 0;
+}
+/* batch 35 35b: DustEffectStart, EffectDiscDraw and SplashEffectDraw (GAME.BIN effect callbacks, entered by jalr). Callers checked: see the header. Each adapter sets v0 only. */
+enum { B35B_DUST_EFFECT_START, B35B_EFFECT_DISC_DRAW, B35B_SPLASH_EFFECT_DRAW, B35B_COUNT };
+static uint64_t g_calls_b35b[B35B_COUNT];
+static const char* const k_b35b_names[B35B_COUNT] = {"dust_effect_start", "effect_disc_draw", "splash_effect_draw"};
+
+static int b35b_dust_effect_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_dust_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b35b[B35B_DUST_EFFECT_START];
+    return 1;
+}
+
+static int b35b_effect_disc_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_effect_disc_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b35b[B35B_EFFECT_DISC_DRAW];
+    return 1;
+}
+
+static int b35b_splash_effect_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_splash_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b35b[B35B_SPLASH_EFFECT_DRAW];
+    return 1;
+}
+
+static void register_batch35b(void)
+{
+    int i;
+    for (i = 0; i < B35B_COUNT; ++i)
+        g_calls_b35b[i] = 0;
+}
 
 
 
@@ -5180,6 +5267,8 @@ static void decomp_activate(void)
     register_batch33c();
     register_batch34a();
     register_batch34b();
+    register_batch35a();
+    register_batch35b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5631,6 +5720,20 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B34B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b34b_names[i],
                                      (unsigned long long)g_calls_b34b[i]);
+    }
+    {                                                 /* batch 35 35a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B35A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b35a_names[i],
+                                     (unsigned long long)g_calls_b35a[i]);
+    }
+    {                                                 /* batch 35 35b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B35B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b35b_names[i],
+                                     (unsigned long long)g_calls_b35b[i]);
     }
     return 0;
 }
@@ -6209,6 +6312,11 @@ static int ov_b34a_zone_formation_point(struct CPUState* cpu) { return b34a_zone
 static int ov_b34b_load_progress(struct CPUState* cpu) { return b34b_load_progress(cpu, 0u); }
 static int ov_b34b_transition_bars_draw(struct CPUState* cpu) { return b34b_transition_bars_draw(cpu, 0u); }
 static int ov_b34b_racer_yaw_spin_step(struct CPUState* cpu) { return b34b_racer_yaw_spin_step(cpu, 0u); }
+static int ov_b35a_arc_flight_init(struct CPUState* cpu) { return b35a_arc_flight_init(cpu, 0u); }
+static int ov_b35a_obj_kind44_slot_draw(struct CPUState* cpu) { return b35a_obj_kind44_slot_draw(cpu, 0u); }
+static int ov_b35b_dust_effect_start(struct CPUState* cpu) { return b35b_dust_effect_start(cpu, 0u); }
+static int ov_b35b_effect_disc_draw(struct CPUState* cpu) { return b35b_effect_disc_draw(cpu, 0u); }
+static int ov_b35b_splash_effect_draw(struct CPUState* cpu) { return b35b_splash_effect_draw(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6390,6 +6498,13 @@ static const uint32_t g_guard_b31b_object_modules_hook[4] = {0x27BDFFC8u, 0xAFB1
 static const uint32_t g_guard_b33a_racer_gravity[4] = {0x27BDFFD0u, 0xAFBF0028u, 0xAFB10024u, 0xAFB00020u};
 /* GAME.BIN RacerYawSpinStep (0x800948C4): the first four words of the original; another overlay in the slot holds other code there. */
 static const uint32_t g_guard_b34b_racer_yaw_spin_step[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB20018u};
+/* GAME.BIN ArcFlightInit (0x800BB8F8) and ObjKind44SlotDraw (0x800BCDA4): the first four words of the originals; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b35a_arc_flight_init[4] = {0x27BDFFD0u, 0x8FA20040u, 0xAFB20018u, 0x00809021u};
+static const uint32_t g_guard_b35a_obj_kind44_slot_draw[4] = {0x27BDFFE0u, 0xAFB00018u, 0x00808021u, 0xAFBF001Cu};
+/* GAME.BIN DustEffectStart (0x800A5978), EffectDiscDraw (0x800A5CDC), SplashEffectDraw (0x800A80F0): the first four words of the originals; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b35b_dust_effect_start[4] = {0x27BDFFB0u, 0xAFB10044u, 0x00808821u, 0xAFBF004Cu};
+static const uint32_t g_guard_b35b_effect_disc_draw[4] = {0x27BDFF98u, 0xAFB7005Cu, 0x00A0B821u, 0x27A40010u};
+static const uint32_t g_guard_b35b_splash_effect_draw[4] = {0x27BDFF98u, 0xAFB50054u, 0x00A0A821u, 0x27A40010u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7022,6 +7137,13 @@ static const MmrOverride k_overrides[] = {
     {0x8002A9A8u, "b34b_load_progress", ov_b34b_load_progress, NULL, 17},
     {0x80033D1Cu, "b34b_transition_bars_draw", ov_b34b_transition_bars_draw, NULL, 101},
     {0x800948C4u, "b34b_racer_yaw_spin_step", ov_b34b_racer_yaw_spin_step, g_guard_b34b_racer_yaw_spin_step, 48},
+    /* batch 35 35a: two GAME.BIN overlay functions (4-word guards). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch35a.test_zz_credits. */
+    {0x800BB8F8u, "b35a_arc_flight_init", ov_b35a_arc_flight_init, g_guard_b35a_arc_flight_init, 158},
+    {0x800BCDA4u, "b35a_obj_kind44_slot_draw", ov_b35a_obj_kind44_slot_draw, g_guard_b35a_obj_kind44_slot_draw, 62},
+    /* batch 35 35b: three GAME.BIN overlay functions (4-word guards). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch35b.test_zz_credits. */
+    {0x800A5978u, "b35b_dust_effect_start", ov_b35b_dust_effect_start, g_guard_b35b_dust_effect_start, 206},
+    {0x800A5CDCu, "b35b_effect_disc_draw", ov_b35b_effect_disc_draw, g_guard_b35b_effect_disc_draw, 325},
+    {0x800A80F0u, "b35b_splash_effect_draw", ov_b35b_splash_effect_draw, g_guard_b35b_splash_effect_draw, 327},
 
 };
 

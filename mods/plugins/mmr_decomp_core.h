@@ -1093,4 +1093,15 @@ int mmr_zone_formation_point(const MmrGuest* g, uint32_t sp, uint32_t out, uint3
 int mmr_load_progress(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                              /* 0x8002A9A8: *v0 = the progress in 4.12 */
 int mmr_transition_bars_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                       /* 0x80033D1C: *v0 = RectFill's v0 (or the bar height) */
 int mmr_racer_yaw_spin_step(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t scale, uint32_t interval, uint32_t* v0);                     /* 0x800948C4 (GAME.BIN): *v0 = the new yaw */
+/* ---- Batch 35 35a: GAME.BIN ArcFlightInit and ObjKind44SlotDraw (`sp` = the caller's stack pointer; the register saves are dead and not written). 0 = declined (nothing written or every store undone: an unaligned sp / pointer, a word outside RAM / scratchpad
+ * or inside the saves, FixMul with a first argument of 6021 (gravity mod), a zero FixDiv divisor, a SpriteDraw3D decline), 1 = done with *v0 set. ---- */
+int mmr_arc_flight_init(const MmrGuest* g, uint32_t sp, uint32_t flight, uint32_t target, uint32_t base, uint32_t scale, uint32_t* v0);          /* 0x800BB8F8 (GAME.BIN): steps / index at sp + 16 / sp + 20; *v0 = [target + 8] */
+int mmr_obj_kind44_slot_draw(const MmrGuest* g, uint32_t sp, uint32_t slot, uint32_t* v0);                                                         /* 0x800BCDA4 (GAME.BIN): *v0 = SpriteDraw3D's v0 */
+/* ---- Batch 35 35b: GAME.BIN effect functions. `sp` = the caller's stack pointer; 0 = declined (every store undone, the GTE words put back), 1 = done with *v0 = the original's v0. ---- */
+/* GAME.BIN 0x800A5978 DustEffectStart(racer, effect). */
+int mmr_dust_effect_start(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+/* GAME.BIN 0x800A5CDC EffectDiscDraw(owner, effect): a Sprite3D ring batch; declines while PGXP is on and on a FixMul table word of 6021. */
+int mmr_effect_disc_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+/* GAME.BIN 0x800A80F0 SplashEffectDraw(owner, effect): two Sprite3D ring batches. */
+int mmr_splash_effect_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
 #endif

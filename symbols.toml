@@ -7076,10 +7076,10 @@ pc = 0x800A5978
 name = "DustEffectStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 2 start: footstep dust puff at a foot part (9 or 12) or the racer, colour = the dust r g b bytes 12-14 of the material record kept in effect +0x104, plus a 128 to 0 fade of the fourth byte"
+note = "effect 2 start: footstep dust puff at a foot part (9 or 12) or the racer, colour = the dust r g b bytes 12-14 of the material record kept in effect +0x104, plus a 128 to 0 fade of the fourth byte; [checked 2026-12-20] part 9 or 12 from effect word +268 & 0x30000; v0 = ColorTweenStart's ClockNow value; calls those in C, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (two table sites) and unaligned or unmapped accesses, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AD160
@@ -14366,10 +14366,10 @@ pc = 0x800A5CDC
 name = "EffectDiscDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effects 6, 8, 9 draw (table k2): flat ring of +254 slices of +252 (4096 / count) around the effect centre, outer radius +242, inner radius +242 - 81 (min 0), outer colour tween +80, inner black, last slice faded (Sprite3DPoint x2 per slice, Sprite3DTriangle strip 0x800A5E68-0x800A5ED8)"
+note = "effects 6, 8, 9 draw (table k2): flat ring of +254 slices of +252 (4096 / count) around the effect centre, outer radius +242, inner radius +242 - 81 (min 0), outer colour tween +80, inner black, last slice faded (Sprite3DPoint x2 per slice, Sprite3DTriangle strip 0x800A5E68-0x800A5ED8); [corrected 2026-12-20] ignores a0, the effect is a1; Sprite3DBegin vector is the global 0x80068D30; ring inner radius R - s16 +226 (min 0); callers through jalr (EffectStart, EffectCallSlot12); calls the C MatrixMul, CameraMatrixSet, SphereVisible and the Sprite3D builders, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, more than 120 slices, a stack too short for the slices declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (sine table words), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A9548
@@ -14746,10 +14746,10 @@ pc = 0x800BB8F8
 name = "ArcFlightInit"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(flight*, a1 target*, a2 base*, a3 time scale, steps and index on the stack): builds a ballistic throw: start point + a 150 unit circular offset (cos / sin of phase x step, 0x800BB97C-0x800BB9D0), initial velocity words +8 / +12 / +16 = distance / time with the vertical part corrected for gravity (FixDiv 0x800BB9F4-0x800BBA2C), copies the start to +20..+40, clears +56 / +60; used by the type 7 routine (call 0x800B96BC)"
+note = "(flight*, a1 target*, a2 base*, a3 time scale, steps and index on the stack): builds a ballistic throw: start point + a 150 unit circular offset (cos / sin of phase x step, 0x800BB97C-0x800BB9D0), initial velocity words +8 / +12 / +16 = distance / time with the vertical part corrected for gravity (FixDiv 0x800BB9F4-0x800BBA2C), copies the start to +20..+40, clears +56 / +60; used by the type 7 routine (call 0x800B96BC); [checked 2026-12-20] steps at the caller's sp+16, index at sp+20; +8 / +12 / +16 = FixDiv(delta, scale); +44 / +48 / +52 = the start point; +20 .. +40 = target copies; +56 / +60 = 0; single caller GAME.BIN 0x800B96BC; FixMul inline (FixMul(150, sin) has a constant first argument); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (FixMul(scale, scale)), a zero scale (FixDiv) and unaligned or unmapped accesses, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BBAA0
@@ -14916,10 +14916,10 @@ pc = 0x800BCDA4
 name = "ObjKind44SlotDraw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(was G_800BCDA4) draws one live slot of the JAP sprite pool (type 44): grey level = ~((age / (life * 4)) >> 4), size 4, SpriteDraw3D mode 130; called from ObjKind44Draw 0x800BCD64"
+note = "(was G_800BCDA4) draws one live slot of the JAP sprite pool (type 44): grey level = ~((age / (life * 4)) >> 4), size 4, SpriteDraw3D mode 130; called from ObjKind44Draw 0x800BCD64; [checked 2026-12-20] layer 4, no matrix, mode 130; single caller ObjKind44Draw 0x800BCD1C (table word 0x800C00B4), call at 0x800BCD64; calls the C SpriteDraw3D, FixMul and FixDiv inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (the life word), a zero FixDiv divisor and SpriteDraw3D's declines (PGXP), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCE14
@@ -15186,10 +15186,10 @@ pc = 0x800A80F0
 name = "SplashEffectDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 65 draw (table slot 0x800BE7AC; the jet-ski splash of locomotion.md): two flat ring strips of Sprite3D quads (Sprite3DBegin 0x800A818C and 0x800A8314, 3 columns, end call arg 130) with the slice counts set by the start 0x800AD47C"
+note = "effect 65 draw (table slot 0x800BE7AC; the jet-ski splash of locomotion.md): two flat ring strips of Sprite3D quads (Sprite3DBegin 0x800A818C and 0x800A8314, 3 columns, end call arg 130) with the slice counts set by the start 0x800AD47C; [corrected 2026-12-20] ignores a0, the effect is a1; strip 1 is the disc ring (inner radius R - s16 +226, min 0), strip 2 a ring of radius R / 2 offset by (u16 +260, +264) with inner radius R / 2 - s16 +226, unclamped; calls the same C callees as EffectDiscDraw, FixMul inline; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, more than 120 slices, a stack too short for the slices declines a FixMul first argument of 6021 taken from data (the gravity mod's hook) (8 sine table sites), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A88DC
