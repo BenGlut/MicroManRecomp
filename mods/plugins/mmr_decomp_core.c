@@ -25981,3 +25981,1187 @@ fail:
     return 0;
 }
 
+/* ---- Batch 36 36a: GAME.BIN ReentryAuraEffectDraw 0x800AB610, RacerGaugeRingDraw 0x800AAF6C and AttackIndicatorADraw 0x800A8F4C (`sp` = the caller's stack pointer; the frames are 104, 128 and 144 bytes). Where they are entered:
+ * ReentryAuraEffectDraw (table slot 0x800BE6C4 and its copy 0x800BEC14) and AttackIndicatorADraw (0x800BE6B4, copy 0x800BEC04) only by jalr through the effect draw tables, read by EffectCallSlot12 0x800312C8 (a0 = the owner racer, a1 = the effect;
+ * the code after its jalr reads no register); RacerGaugeRingDraw by jal from the special-attack modules SA 1, 6, 7 and 8 (BIN/SA_BIN.MNG, tools/re/mngcode.py: the code after each call overwrites v0 / a0 / a1 / a2 before reading them and reads no other
+ * caller-saved register); no j, lui pair or other table word names any of them (tabscan36a.py). So the adapters set v0 only, exactly as the original leaves it. The register saves of the originals are dead and not written (Reentry sp' + 64 .. 99, Gauge sp' + 88 ..
+ * 127, Attack sp' + 104 .. 143, sp' = sp - frame); every other word the original stores is real memory (the local matrix, vectors and colours, the home slots sp' + 140 = a3 of the Gauge and sp' + 144 = a0 of the Attack in the caller's frame, the Sprite3D batch below sp')
+ * and goes through the logging guest, so a decline undoes it with the GTE words put back. Every access of the function's own code that is unaligned for its size, not RAM / scratchpad or inside the saves DECLINES (the original runs), as does an unaligned sp, a stack too low
+ * for the batch (56 + 8 points + 4 triangles bytes below sp', the callees' frames 88), a racer or effect record within 8 KB of the frame, a colour pointer (Gauge a3) inside [sp' - 2 KB, sp0), more stores than the undo log holds, and every decline of the callees
+ * (PGXP, an overflowing add, the depth break of Sprite3DBegin, the break of Atan2, a batch Sprite3DEnd cannot read back; none of them has a widescreen cull site, sxy_read_sites start at 0x8001B7DC). The accesses of the callees' own code that go through data pointers are
+ * not checked, as for every C that calls them. The sine / cosine table words (0x80017CC0) are the FIRST argument of every FixMul of the three draws: a value of 6021 (the gravity mod rescales FixMul(6021, ...)) DECLINES, with every store undone; the second
+ * arguments (86, 73, 98, 106, 122 and the effect radius s16 +226) never matter. A callee that resets the undo log (Sprite3D*) is called through b35b_keep_save / b35b_keep_merge. t9 for Sprite3DEnd is the first word of the product matrix, then MMR_FRUSTUM after a
+ * SphereVisible with a radius above 0, as in the 35b draws. ---- */
+#define B36A_LD(dst, a, n, sx) do { if (!b35b_ld(c, (a), (n), (sx), &(dst))) goto fail; } while (0)
+#define B36A_ST(a, n, v) do { if (!b35b_st(c, (a), (n), (v))) goto fail; } while (0)
+
+/* addiu 31 when negative, sra 5: the signed division by 32 the compiler emits for the three position words. */
+static uint32_t b36a_div32(uint32_t v)
+{
+    if ((int32_t)v < 0)
+        v += 31u;
+    return (uint32_t)((int32_t)v >> 5);
+}
+
+/* The stack the batch needs: 56 bytes of state, 8 per point, 4 per triangle record; the callees' frames reach 88 bytes below sp'. */
+static int b36a_room(const B35BCtx* c, uint32_t points, uint32_t tris)
+{
+    uint32_t need = 56u + 8u * points + 4u * tris;
+    if (need < 88u)
+        need = 88u;
+    return b28c_ram(c->sp - need);
+}
+
+/* The view set-up shared by the three draws: MatrixMul(sp' + 16, a, 0x800702A0), CameraMatrixSet(sp' + 16), SphereVisible(0, 0, 0, radius); the radius is the s16 at rad_addr, or `rad_const` when rad_addr is 0. *vis = its low byte, *t9 as in b35b_view. */
+static int b36a_view(const B35BCtx* c, uint32_t a, uint32_t rad_addr, uint32_t rad_const, uint32_t* t9, uint32_t* vis)
+{
+    uint32_t sp = c->sp, m = sp + 16u, r, rad;
+    if (!b31c_matrix_ok(a) || !b33a_apart(a, 32u, c->fb, c->flen) || !b31c_matrix_ok(0x800702A0u) || !b33a_apart(0x800702A0u, 32u, c->fb, c->flen))
+        return 0;
+    if (g_b13_log_n + 48u > MMR_B13_LOG_MAX)                                   /* the stores of MatrixMul and CameraMatrixSet do not check the log */
+        return 0;
+    if (!mmr_matrix_mul(c->ng, m, a, 0x800702A0u, &r))                         /* MatrixMul(sp + 16, a, 0x800702A0) */
+        return 0;
+    *t9 = c->lg->read_word(m);
+    if (!mmr_camera_matrix_set(c->ng, sp, m, &r))                              /* CameraMatrixSet(sp + 16) */
+        return 0;
+    B35B_SW(sp - 8u, c->ra);                                                   /* its dead save of ra: the batch has no texture, so Sprite3DEnd reads this word */
+    if (rad_addr != 0u)
+        B35B_LH(rad, rad_addr);
+    else
+        rad = rad_const;
+    if (!mmr_sphere_visible(c->ng, sp, 0u, 0u, 0u, rad, &r))                   /* SphereVisible(0, 0, 0, radius) */
+        return 0;
+    if ((int32_t)rad > 0)                                                      /* the sphere test itself (not the radius <= 0 early return) loads t9 = 0x80076140 */
+        *t9 = MMR_FRUSTUM;
+    *vis = r & 0xFFu;
+    return 1;
+}
+
+/* One slice of a Sprite3D ring: the point (sin * A, cos * A) with colour `col1`, then (sin * B, cos * B) with `col2`; s1 / s0 = the table addresses of the sine and cosine of the angle. A = the s16 at a_addr, or a_const when a_addr is 0; B is a constant.
+ * zst != 0: the half there (the z of the vector) is stored 0 before each point (Reentry). The vector is at `vec` (halves +0 and +2). */
+static int b36a_pair(const B35BCtx* c, uint32_t vec, uint32_t zst, uint32_t s1, uint32_t s0, uint32_t a_addr, uint32_t a_const, uint32_t b_const, uint32_t col1, uint32_t col2)
+{
+    uint32_t a0, a1, v0;
+    B35B_LH(a0, s1);
+    if (a_addr != 0u)
+        B35B_LH(a1, a_addr);
+    else
+        a1 = a_const;
+    B35B_FIX(v0, a0, a1);                                                      /* FixMul(sin, A) */
+    B35B_SH(vec, v0);
+    B35B_LH(a0, s0);
+    if (a_addr != 0u)
+        B35B_LH(a1, a_addr);
+    else
+        a1 = a_const;
+    B35B_FIX(v0, a0, a1);                                                      /* FixMul(cos, A) */
+    B35B_SH(vec + 2u, v0);
+    if (zst != 0u)
+        B35B_SH(zst, 0u);
+    if (!b35b_point(c, vec, col1))
+        return 0;
+    B35B_LH(a0, s1);
+    B35B_FIX(v0, a0, b_const);                                                 /* FixMul(sin, B) */
+    B35B_SH(vec, v0);
+    B35B_LH(a0, s0);
+    B35B_FIX(v0, a0, b_const);                                                 /* FixMul(cos, B) */
+    B35B_SH(vec + 2u, v0);
+    if (zst != 0u)
+        B35B_SH(zst, 0u);
+    return b35b_point(c, vec, col2);
+}
+
+/* The triangle pairs of a strip with n slices (the ring closes on the last pair by the next slice's indices, no wrap): slice i is (2i & 0xFE, 2i + 1, 2i + 2) and (2i + 1, 2i + 2, 2i + 3), all & 0xFF (800AB188 .. 800AB1C4, 800A918C .. 800A91C8, 800A94B0 .. 800A94E8). */
+static int b36a_tris_a(const B35BCtx* c, uint32_t n)
+{
+    uint32_t s3 = 0u, s0 = 0u, s1, s2, a0;
+    do {
+        a0 = s0 & 0xFEu;
+        s0 = (s0 + 1u) & 0xFFu;
+        s3 += 1u;
+        s1 = s3 << 1;
+        s2 = s1 & 0xFFu;
+        if (!b35b_tri(c, a0, s0, s2))
+            return 0;
+        s1 += 1u;
+        if (!b35b_tri(c, s0, s2, s1 & 0xFFu))
+            return 0;
+        s0 = s3 << 1;
+    } while ((int32_t)s3 < (int32_t)n);
+    return 1;
+}
+
+/* The 16 slices of the closed ring (800AB2A0 .. 800AB318, 800A92A4 .. 800A9318): the last one closes on points 0 and 1. */
+static int b36a_tris_b(const B35BCtx* c)
+{
+    uint32_t s3 = 0u, s5 = 3u, s4 = 2u, s2 = 1u, s1, s0;
+    do {
+        if (s3 != 15u) {
+            s1 = s2 & 0xFFu;
+            s0 = s4 & 0xFFu;
+            if (!b35b_tri(c, (s3 << 1) & 0xFEu, s1, s0) || !b35b_tri(c, s1, s0, s5 & 0xFFu))
+                return 0;
+        } else if (!b35b_tri(c, 30u, 31u, 0u) || !b35b_tri(c, 31u, 0u, 1u)) {
+            return 0;
+        }
+        s5 += 2u;
+        s4 += 2u;
+        s3 += 1u;
+        s2 += 2u;
+    } while ((int32_t)s3 < 16);
+    return 1;
+}
+
+/* GAME.BIN 0x800AB610 ReentryAuraEffectDraw(racer, effect) (frame 104, saves s0 .. s7 / ra at sp' + 64 .. 99): with the s8 +279 of the effect below 2 nothing is drawn (v0 = 1, no store, no GTE); else the three racer position words / 32 go to the effect +60 / +64 / +68
+ * (the translation of its matrix at +40), then the view set-up (radius s16 +226), then one Sprite3D batch of 20 slices (40 points: radius s16 +226 with the colour sp' + 60 = the bytes +100 +101 +102, radius 106 with the colour sp' + 56 = the bytes +80 +81 +82; angle u16 +162
+ * advancing by 204) and 10 triangles, ended by Sprite3DEnd(130). *v0 = 1 (the early return), 0 (not visible), else Sprite3DEnd's primitive count or 0 when it built none. 0 = declined. */
+int mmr_reentry_aura_effect_draw(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t e, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, t9 = 0u, vis = 0u, v0 = 0u, w, k, b0, b1, b2, base, s3, s2, s1, s0;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 104u;
+    if (!b28c_ram(sp + 64u) || !b28c_ram(sp + 96u) || b35b_near(sp, e) || b35b_near(sp, e + 280u) || b35b_near(sp, racer) || b35b_near(sp, racer + 400u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = sp + 64u;
+    cx.flen = 36u;
+    cx.e = e;
+    cx.ra = 0x800AB6C0u;
+    if (!b35b_ld(c, e + 279u, 1u, 1u, &w))                             /* 800AB63C */
+        return 0;
+    if ((int32_t)w < 2) {                                              /* 800AB648: slti, v0 = 1 */
+        *v0p = 1u;
+        return 1;
+    }
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp - 88u) || !gte_usable(g))  /* MatrixMul is the first callee: GTE work on every path */
+        return 0;
+    gte_mark(g);
+    started = 1;
+    for (k = 0u; k < 3u; ++k) {                                        /* 800AB650 .. 800AB6B4 */
+        B36A_LD(w, racer + 388u + 4u * k, 4u, 0u);
+        B36A_ST(e + 60u + 4u * k, 4u, b36a_div32(w));
+    }
+    if (!b36a_view(c, e + 40u, e + 226u, 0u, &t9, &vis))
+        goto fail;
+    if (vis == 0u) {                                                   /* 800AB6D8: v0 = 0 */
+        *v0p = 0u;
+        return 1;
+    }
+    if (!b36a_room(c, 40u, 10u))
+        goto fail;
+    B36A_LD(b0, e + 80u, 1u, 0u);                                      /* 800AB6E0 .. 800AB72C: the colours, then Sprite3DBegin(0x80068D30, s8 +256, 0, 0) */
+    B36A_ST(sp + 56u, 1u, b0);
+    B36A_LD(b1, e + 81u, 1u, 0u);
+    B36A_ST(sp + 57u, 1u, b1);
+    B36A_LD(b2, e + 82u, 1u, 0u);
+    B36A_ST(sp + 58u, 1u, b2);
+    B36A_LD(b0, e + 100u, 1u, 0u);
+    B36A_ST(sp + 60u, 1u, b0);
+    B36A_LD(b1, e + 101u, 1u, 0u);
+    B36A_ST(sp + 61u, 1u, b1);
+    B36A_LD(b2, e + 102u, 1u, 0u);
+    B36A_ST(sp + 62u, 1u, b2);
+    B36A_LD(base, e + 256u, 1u, 1u);
+    if (!b35b_begin(c, base))
+        goto fail;
+    B36A_LD(s3, e + 162u, 2u, 0u);                                     /* 800AB740 */
+    s2 = 0u;
+    do {                                                               /* 800AB748 .. 800AB7D4: 20 slices */
+        s1 = B35B_TABLE + 2u * (s3 & 0xFFFu);
+        s0 = B35B_TABLE + 2u * ((sext16(s3) + 1024u) & 0xFFFu);
+        s2 += 1u;
+        s3 += 204u;
+        if (!b36a_pair(c, sp + 48u, sp + 52u, s1, s0, e + 226u, 0u, 106u, sp + 60u, sp + 56u))
+            goto fail;
+    } while ((int32_t)s2 < 20);
+    s1 = 4u;                                                           /* 800AB7DC .. 800AB824: 10 triangles */
+    s0 = 3u;
+    for (s2 = 0u; s2 < 10u; ++s2) {
+        if (s2 != 9u) {
+            if (!b35b_tri(c, (s2 << 2) & 0xFCu, s0 & 0xFFu, s1 & 0xFFu))
+                goto fail;
+        } else if (!b35b_tri(c, 36u, 39u, 0u)) {
+            goto fail;
+        }
+        s1 += 4u;
+        s0 += 4u;
+    }
+    v0 = 0u;                                                           /* the loop ends with its slt = 0 */
+    if (!b35b_end(c, t9, 10u, &v0))                                    /* 800AB828 Sprite3DEnd(130) */
+        goto fail;
+    *v0p = v0;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+/* True where the colour word at `val` (read by Sprite3DPoint) is aligned, RAM / scratchpad, outside the saves and clear of the region the original's callees write (their dead frames and the batch): [sp' - 2 KB, sp0). */
+static int b36a_colour_ok(const B35BCtx* c, uint32_t val)
+{
+    return b34b_ok(val, 4u, c->fb, c->flen) && !b31b_in(val, c->sp - 0x800u, 0x800u + 128u);
+}
+
+/* GAME.BIN 0x800AAF6C RacerGaugeRingDraw(racer, max, current, colours, flag) (frame 128, saves s0 .. s7 / fp / ra at sp' + 88 .. 127; `flag` = the byte at the caller's sp + 16, `colours` = a pointer to two colour words, a3 is stored in the caller's home slot sp' + 140): a progress
+ * gauge around the racer. MatrixIdentity(sp' + 16), the racer position words / 32 into its translation (sp' + 36 .. 44), MatrixMul(sp' + 16, sp' + 16, 0x800702A0), CameraMatrixSet, SphereVisible(0, 0, 0, 122): not visible: v0 = (current < max) signed, nothing else.
+ * With current < max: CameraRelative(sp' + 64, racer + 400), Atan2 of its x / y words (the break declines), the step ((max - current) << 12) / max (max = 0 declines) / 16 (rounded to 0, then logical), a batch of 17 slices (34 points: radii 86 / 73, colour a3 + 4) and 32 triangles.
+ * With the flag byte not 0: a second batch of 16 slices (32 points: radii 122 / 98, colours sp' + 48 = black and a3) and 32 triangles. *v0 = 0 when no second batch ran, else Sprite3DEnd's primitive count or 0. 0 = declined. */
+int mmr_racer_gauge_ring_draw(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t max, uint32_t cur, uint32_t a3, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, t9 = 0u, vis = 0u, v0 = 0u, w, k, flag, base, ang, w0, w1, v1, q, s7, s2, s3, s1, s0, t0, a1;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 128u;
+    if (!b28c_ram(sp + 88u) || !b28c_ram(sp + 124u) || !b28c_ram(sp + 16u) || !b28c_ram(sp - 88u) || !b28c_ram(sp + 140u) || !b28c_ram(sp + 144u)
+        || b35b_near(sp, racer) || b35b_near(sp, racer + 960u))
+        return 0;
+    if (!gte_usable(g))                                                /* MatrixMul is the first GTE callee on every path */
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = sp + 88u;
+    cx.flen = 40u;
+    cx.e = racer;
+    cx.ra = 0x800AB028u;
+    gte_mark(g);
+    started = 1;
+    B36A_LD(flag, sp + 144u, 1u, 0u);                                  /* 800AAF84 */
+    B36A_ST(sp + 140u, 4u, a3);                                        /* 800AAFAC: the home slot of a3 */
+    B36A_ST(sp + 80u, 1u, flag);                                       /* 800AAFB4 */
+    if (g_b13_log_n + 16u > MMR_B13_LOG_MAX)
+        goto fail;
+    mmr_matrix_identity(&ng, sp + 16u);                                /* 800AAFB0 MatrixIdentity(sp + 16) */
+    for (k = 0u; k < 3u; ++k) {                                        /* 800AAFB8 .. 800AB008 */
+        B36A_LD(w, racer + 388u + 4u * k, 4u, 0u);
+        B36A_ST(sp + 36u + 4u * k, 4u, b36a_div32(w));
+    }
+    if (!b36a_view(c, sp + 16u, 0u, 122u, &t9, &vis))                  /* MatrixMul(sp + 16, sp + 16, ...) */
+        goto fail;
+    if (vis == 0u) {                                                   /* 800AB040: the delay slot sets v0 = (current < max) */
+        *v0p = (int32_t)cur < (int32_t)max ? 1u : 0u;
+        return 1;
+    }
+    B36A_ST(sp + 48u, 1u, 0u);                                         /* 800AB048 .. 800AB054 */
+    B36A_ST(sp + 49u, 1u, 0u);
+    B36A_ST(sp + 50u, 1u, 0u);
+    if ((int32_t)cur < (int32_t)max) {
+        if (!b36a_room(c, 34u, 32u))
+            goto fail;
+        if (!b34b_ok(racer + 400u, 4u, cx.fb, cx.flen) || !b34b_ok(racer + 404u, 4u, cx.fb, cx.flen) || !b34b_ok(racer + 408u, 4u, cx.fb, cx.flen)
+            || !b28c_ram(MMR_CAMERA_REC + 0x14u) || !b28c_ram(MMR_CAMERA_REC + 0x1Cu) || g_b13_log_n + 8u > MMR_B13_LOG_MAX)
+            goto fail;
+        mmr_camera_relative(&ng, sp + 64u, racer + 400u);              /* 800AB058 CameraRelative(sp + 64, racer + 400) */
+        B36A_LD(w0, sp + 64u, 4u, 0u);
+        B36A_LD(w1, sp + 68u, 4u, 0u);
+        if (!mmr_atan2(&ng, w0, w1, &ang))                             /* 800AB06C: the break declines */
+            goto fail;
+        v1 = (max - cur) << 12;
+        if (max == 0u || (max == 0xFFFFFFFFu && v1 == 0x80000000u))    /* 800AB080 / 800AB0A0: the compiler's two breaks (divide by zero, minimum / -1) */
+            goto fail;
+        q = (uint32_t)((int32_t)v1 / (int32_t)max);
+        a1 = q;
+        if ((int32_t)a1 < 0)
+            a1 += 15u;
+        s7 = a1 >> 4;                                                  /* srl: logical */
+        s2 = ang + 2048u;
+        B36A_LD(base, racer + 952u, 2u, 1u);
+        if (!b35b_begin(c, base))
+            goto fail;
+        B36A_ST(sp + 60u, 2u, 0u);                                     /* 800AB0E8 */
+        B36A_LD(t0, sp + 140u, 4u, 0u);                                /* 800AB0DC */
+        if (!b36a_colour_ok(c, t0 + 4u))
+            goto fail;
+        for (s3 = 0u; s3 < 17u; ) {                                    /* 800AB0F4 .. 800AB178: 17 slices */
+            s1 = B35B_TABLE + 2u * (s2 & 0xFFFu);
+            s0 = B35B_TABLE + 2u * ((sext16(s2) + 1024u) & 0xFFFu);
+            s3 += 1u;
+            s2 += s7;
+            if (!b36a_pair(c, sp + 56u, 0u, s1, s0, 0u, 86u, 73u, t0 + 4u, t0 + 4u))
+                goto fail;
+        }
+        if (!b36a_tris_a(c, 16u))
+            goto fail;
+        v0 = 0u;
+        if (!b35b_end(c, t9, 32u, &v0))                                /* 800AB1CC Sprite3DEnd(130) */
+            goto fail;
+    }
+    B36A_LD(w, sp + 80u, 1u, 0u);                                      /* 800AB1D4 */
+    if (w == 0u) {
+        *v0p = 0u;
+        return 1;
+    }
+    if (!b36a_room(c, 32u, 32u))
+        goto fail;
+    B36A_LD(base, racer + 952u, 2u, 1u);                               /* 800AB1E4 */
+    if (!b35b_begin(c, base))
+        goto fail;
+    B36A_ST(sp + 60u, 2u, 0u);
+    B36A_LD(t0, sp + 140u, 4u, 0u);
+    if (!b36a_colour_ok(c, t0))
+        goto fail;
+    s2 = 0u;
+    for (s3 = 0u; s3 < 16u; ) {                                        /* 800AB214 .. 800AB298: 16 slices */
+        s1 = B35B_TABLE + 2u * (s2 & 0xFFFu);
+        s0 = B35B_TABLE + 2u * ((sext16(s2) + 1024u) & 0xFFFu);
+        s3 += 1u;
+        s2 += 256u;
+        if (!b36a_pair(c, sp + 56u, 0u, s1, s0, 0u, 122u, 98u, sp + 48u, t0))
+            goto fail;
+    }
+    if (!b36a_tris_b(c))
+        goto fail;
+    v0 = 0u;
+    if (!b35b_end(c, t9, 32u, &v0))                                    /* 800AB31C Sprite3DEnd(130) */
+        goto fail;
+    *v0p = v0;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+/* GAME.BIN 0x800A8F4C AttackIndicatorADraw(racer, effect) (frame 144, saves s0 .. s7 / fp / ra at sp' + 104 .. 143; a0 is stored in the caller's home slot sp' + 144 and read back): the three racer position words / 32 go to the effect +60 / +64 / +68, the view set-up (radius s16 +226),
+ * the three colours (bytes +80 +81 +82 to sp' + 48, +100 .. +102 to sp' + 52, +120 .. +122 to sp' + 56), CameraRelative(sp' + 72, racer + 400) and Atan2 of its x / y words (the break declines), then a batch of 25 slices (50 points: radii 86 / 73, colour sp' + 56; the angle advances by
+ * s16 +162 / 24) with 48 triangles. With the s8 +279 equal to 63 a second batch closes a ring of 16 slices (32 points: radii s16 +226 / 98, colours sp' + 60 = black and sp' + 52) with 32 triangles; with another value N (0 declines: 16 / 0 breaks) the arcs: s6 = max(16 / N, 2), the step
+ * (s16 +252 - 113) / s6 (stored as a half at sp' + 88), and for each of the N sectors (N <= 0 draws none, returns the step) a batch of s6 + 1 slices (radii s16 +226 / 98, colour sp' + 48, or sp' + 52 for the first (u8 racer +668 & 0x3F) sectors) with 2 * s6 triangles; the start angle
+ * (u16 +194) advances by u16 +252 per sector. *v0 = 0 (not visible, or the loops ran out), the step (N <= 0), else Sprite3DEnd's primitive count of the ring or 0. 0 = declined (a batch count that outgrows the kept undo entries declines too). */
+int mmr_attack_indicator_a_draw(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t e, uint32_t* v0p)
+{
+    const MmrGuest* lg;
+    MmrGuest ng;
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    uint32_t sp, t9 = 0u, vis = 0u, v0 = 0u, w, k, b, base, ang, w0, w1, h, s7, s5, s3, s2, s1, s0, s6, t0, a0, lo, sect, col, cnt;
+    int started = 0;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 144u;
+    if (!b28c_ram(sp + 104u) || !b28c_ram(sp + 140u) || !b28c_ram(sp + 16u) || !b28c_ram(sp - 88u) || !b28c_ram(sp + 144u)
+        || b35b_near(sp, e) || b35b_near(sp, e + 280u) || b35b_near(sp, racer) || b35b_near(sp, racer + 672u))
+        return 0;
+    if (!gte_usable(g))                                                /* MatrixMul is the first callee: GTE work on every path */
+        return 0;
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    cx.lg = lg;
+    cx.ng = &ng;
+    cx.sp = sp;
+    cx.fb = sp + 104u;
+    cx.flen = 40u;
+    cx.e = e;
+    cx.ra = 0x800A8FF0u;
+    gte_mark(g);
+    started = 1;
+    B36A_ST(sp + 144u, 4u, racer);                                     /* 800A8F78: the home slot of a0 */
+    B36A_LD(w, racer + 388u, 4u, 0u);                                  /* 800A8F7C .. 800A8FE4 */
+    B36A_ST(e + 60u, 4u, b36a_div32(w));
+    B36A_LD(t0, sp + 144u, 4u, 0u);
+    B36A_LD(w, t0 + 392u, 4u, 0u);
+    B36A_ST(e + 64u, 4u, b36a_div32(w));
+    B36A_LD(w, t0 + 396u, 4u, 0u);
+    B36A_ST(e + 68u, 4u, b36a_div32(w));
+    if (!b36a_view(c, e + 40u, e + 226u, 0u, &t9, &vis))
+        goto fail;
+    if (vis == 0u) {                                                   /* 800A9008: v0 = 0 */
+        *v0p = 0u;
+        return 1;
+    }
+    if (!b36a_room(c, 50u, 48u))
+        goto fail;
+    B36A_LD(t0, sp + 144u, 4u, 0u);                                    /* 800A9010 .. 800A9088: the three colours of three bytes (+80, +100, +120 to sp' + 48, 52, 56), then sp' + 60 .. 62 = 0 */
+    for (k = 0u; k < 3u; ++k) {
+        for (w = 0u; w < 3u; ++w) {
+            B36A_LD(b, e + 80u + 20u * k + w, 1u, 0u);
+            B36A_ST(sp + 48u + 4u * k + w, 1u, b);
+        }
+    }
+    B36A_ST(sp + 60u, 1u, 0u);
+    B36A_ST(sp + 61u, 1u, 0u);
+    B36A_ST(sp + 62u, 1u, 0u);
+    if (!b34b_ok(t0 + 400u, 4u, cx.fb, cx.flen) || !b34b_ok(t0 + 404u, 4u, cx.fb, cx.flen) || !b34b_ok(t0 + 408u, 4u, cx.fb, cx.flen)
+        || !b28c_ram(MMR_CAMERA_REC + 0x14u) || !b28c_ram(MMR_CAMERA_REC + 0x1Cu) || g_b13_log_n + 8u > MMR_B13_LOG_MAX)
+        goto fail;
+    mmr_camera_relative(&ng, sp + 72u, t0 + 400u);                     /* 800A907C CameraRelative(sp + 72, racer + 400) */
+    B36A_LD(w0, sp + 72u, 4u, 0u);
+    B36A_LD(w1, sp + 76u, 4u, 0u);
+    if (!mmr_atan2(&ng, w0, w1, &ang))                                 /* 800A9090: the break declines */
+        goto fail;
+    s5 = ang + 2048u;
+    B36A_LD(base, e + 256u, 1u, 1u);
+    if (!b35b_begin(c, base))
+        goto fail;
+    B36A_ST(sp + 68u, 2u, 0u);                                         /* 800A90BC */
+    B36A_LD(h, e + 162u, 2u, 0u);
+    s7 = (uint32_t)((int32_t)(((int64_t)(int32_t)sext16(h) * (int64_t)0x2AAAAAABLL) >> 32) >> 2) - (uint32_t)((int32_t)(h << 16) >> 31);   /* the signed division by 24 (multiply by 0x2AAAAAAB, hi >> 2, minus the sign) */
+    for (s3 = 0u; s3 < 25u; ) {                                        /* 800A90F8 .. 800A917C: 25 slices */
+        s1 = B35B_TABLE + 2u * (s5 & 0xFFFu);
+        s0 = B35B_TABLE + 2u * ((sext16(s5) + 1024u) & 0xFFFu);
+        s3 += 1u;
+        s5 += s7;
+        if (!b36a_pair(c, sp + 64u, 0u, s1, s0, 0u, 86u, 73u, sp + 56u, sp + 56u))
+            goto fail;
+    }
+    if (!b36a_tris_a(c, 24u))
+        goto fail;
+    v0 = 0u;
+    if (!b35b_end(c, t9, 48u, &v0))                                    /* 800A91D0 Sprite3DEnd(130) */
+        goto fail;
+    B36A_LD(sect, e + 279u, 1u, 1u);                                   /* 800A91D8 */
+    if (sect == 63u) {                                                 /* 800A91E8: the closed ring */
+        B36A_LD(base, e + 256u, 1u, 1u);
+        if (!b35b_begin(c, base))
+            goto fail;
+        s5 = 0u;
+        for (s3 = 0u; s3 < 16u; ) {                                    /* 800A9218 .. 800A929C: 16 slices */
+            s1 = B35B_TABLE + 2u * (s5 & 0xFFFu);
+            s0 = B35B_TABLE + 2u * ((sext16(s5) + 1024u) & 0xFFFu);
+            s3 += 1u;
+            s5 += 256u;
+            if (!b36a_pair(c, sp + 64u, 0u, s1, s0, e + 226u, 0u, 98u, sp + 60u, sp + 52u))
+                goto fail;
+        }
+        if (!b36a_tris_b(c))
+            goto fail;
+        v0 = 0u;
+        if (!b35b_end(c, t9, 32u, &v0))                                /* 800A9320 Sprite3DEnd(130) */
+            goto fail;
+        *v0p = v0;
+        return 1;
+    }
+    if (sect == 0u)                                                    /* 800A9330: 16 / 0 breaks */
+        goto fail;
+    s6 = (uint32_t)(16 / (int32_t)sect);
+    if ((int32_t)s6 < 2)                                               /* 800A935C .. 800A936C */
+        s6 = 2u;
+    B36A_LD(h, e + 252u, 2u, 1u);
+    lo = (uint32_t)((int32_t)(h - 113u) / (int32_t)s6);                /* 800A9370: s6 >= 2, no overflow */
+    B36A_LD(s5, e + 194u, 2u, 0u);                                     /* 800A93A4 */
+    B36A_ST(sp + 88u, 2u, lo);
+    if ((int32_t)sect <= 0) {
+        *v0p = lo;
+        return 1;
+    }
+    B36A_ST(sp + 96u, 4u, sp + 64u);                                   /* 800A93BC */
+    for (s7 = 0u;;) {                                                  /* 800A93C0 .. 800A9510: one batch per sector */
+        s2 = s5;
+        B36A_LD(t0, sp + 144u, 4u, 0u);
+        B36A_LD(w, t0 + 668u, 1u, 0u);
+        B36A_LD(base, e + 256u, 1u, 1u);
+        col = (int32_t)s7 < (int32_t)(w & 0x3Fu) ? 1u : 0u;
+        if (!b35b_begin(c, base))
+            goto fail;
+        s1 = s2 & 0xFFFu;
+        for (s3 = 0u;;) {                                              /* 800A9404 .. 800A9498: s6 + 1 slices */
+            s1 = B35B_TABLE + 2u * s1;
+            s0 = B35B_TABLE + 2u * ((sext16(s2) + 1024u) & 0xFFFu);
+            s3 += 1u;
+            B36A_LD(cnt, sp + 88u, 2u, 0u);
+            s2 += cnt;
+            if (!b36a_pair(c, sp + 64u, 0u, s1, s0, e + 226u, 0u, 98u, sp + 48u + 4u * col, sp + 48u + 4u * col))
+                goto fail;
+            if ((int32_t)s6 < (int32_t)s3)
+                break;
+            s1 = s2 & 0xFFFu;
+        }
+        if (!b36a_tris_a(c, s6))
+            goto fail;
+        v0 = 0u;
+        if (!b35b_end(c, t9, 2u * s6, &v0))                            /* 800A94F4 Sprite3DEnd(130) */
+            goto fail;
+        s7 += 1u;
+        B36A_LD(w, e + 252u, 2u, 0u);
+        B36A_LD(a0, e + 279u, 1u, 1u);
+        s5 += w;
+        if (!((int32_t)s7 < (int32_t)a0))
+            break;
+    }
+    *v0p = 0u;
+    return 1;
+fail:
+    if (started)
+        gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+
+
+/* ---- Batch 36 36b: GAME.BIN RacersSortByDistanceFrom 0x800B5F4C, AttackTargets 0x800B56BC and ObjKind8Tick 0x800B8AD8 (`sp` = the caller's stack pointer; the frames are 112, 96 and 88 bytes).
+ * Where they are entered: RacersSortByDistanceFrom by jal from the TWISTER special attack module (SA_BIN 0x800C98C0; the next instructions load v1 afresh, a2 / a3 are jal-argument false positives), AttackTargets by jal from 0x800B4448 (the next
+ * instruction loads v0; v1 'jr-ra' and a1 .. a3 'jal-arg' are false positives: the code after it only reads s-registers and registers it sets), ObjKind8Tick by jalr from ObjectsDraw (0x80023728, which reloads s0 and v0 after the call) through the type 8
+ * row (table word 0x800BFB10). No j, table word of another kind or lui pair names them; HI / LO are read by no one (tabscan36b.py, hilo36b.py, livecheck36b.py), so each adapter sets v0 only. Every access the function's own code makes goes through
+ * the logging guest in the original's order, so overlapping words (the stack locals, the racer records) behave as in the original; the register saves of the originals are dead and not written (RacersSortByDistanceFrom sp' + 72 .. +107, AttackTargets
+ * sp' + 56 .. +95, ObjKind8Tick sp' + 64 .. +83, sp' = sp - frame). Every access that is unaligned for its size, not RAM / scratchpad or inside the saves DECLINES (the original runs), as does an unaligned sp, a `break` of the original (AttackTargets: attack
+ * index of the racer above 4) and a FixMul whose first argument comes from data and is 6021 (the gravity mod rescales FixMul(6021, ...)): RacersSortByDistanceFrom the three coordinate differences, ObjKind8Tick the sine table word (type 2) and the three
+ * s16 tilt words SwayApply left (AttackTargets calls no FixMul). A decline undoes every store. The callees that start by resetting the undo log (ModelKeyBlend, PathEval, SwayApply) are called through b35b_keep_save / b35b_keep_merge. The accesses of the
+ * callees' own code that go through data pointers (instance, model and path records) are not checked, as for every C that calls them. ---- */
+#define B36B_LW(dst, a) do { if (!b35b_ld(c, (a), 4u, 0u, &(dst))) goto fail; } while (0)
+#define B36B_LHU(dst, a) do { if (!b35b_ld(c, (a), 2u, 0u, &(dst))) goto fail; } while (0)
+#define B36B_LH(dst, a) do { if (!b35b_ld(c, (a), 2u, 1u, &(dst))) goto fail; } while (0)
+#define B36B_LBU(dst, a) do { if (!b35b_ld(c, (a), 1u, 0u, &(dst))) goto fail; } while (0)
+#define B36B_LB(dst, a) do { if (!b35b_ld(c, (a), 1u, 1u, &(dst))) goto fail; } while (0)
+#define B36B_SW(a, v) do { if (!b35b_st(c, (a), 4u, (v))) goto fail; } while (0)
+#define B36B_SH(a, v) do { if (!b35b_st(c, (a), 2u, (v))) goto fail; } while (0)
+#define B36B_SB(a, v) do { if (!b35b_st(c, (a), 1u, (v))) goto fail; } while (0)
+#define B36B_FIX(dst, a0, a1) do { if ((a0) == MMR_GRAVITY_ARG) goto fail; (dst) = fixmul((a0), (a1)); } while (0)   /* the first argument comes from data: 6021 declines */
+#define B36B_FLAGS 0x80065A10u            /* the race word: bits 9..12 = number of racers, 6..8 = mode */
+#define B36B_RACERS 0x800682C8u           /* the racer record pointers */
+
+static void b36b_ctx(B35BCtx* cx, const MmrGuest* lg, uint32_t sp, uint32_t fb, uint32_t flen)
+{
+    cx->lg = lg;
+    cx->ng = lg;
+    cx->sp = sp;
+    cx->fb = fb;
+    cx->flen = flen;
+    cx->e = 0u;
+    cx->ra = 0u;
+}
+
+/* 0x800B5F4C RacersSortByDistanceFrom(racer, point) (frame 112; saves s0 .. s7 / ra at sp' + 72 .. +107; locals: the 8 slot indices at sp' + 16, the squared distances at sp' + 24 + 4 i, the difference vector at sp' + 56): n = bits 9..12 of [0x80065A10]; the 8 bytes at
+ * 0x8008575C are copied to the indices; per racer slot i < n (re-reading n each time) the distance is 0x7FFFFFFF for an empty slot, else the sum of FixMul(d, d) of the three differences between the slot's record words +400 / +404 / +408 and the point's words
+ * (the differences are stored to sp' + 56 .. 64 and read back); a bubble sort of the n indices by distance (signed, nearer first); racer + 616 + 4 i = the racer pointer of the i-th index; racer word +668 bits 8..11 = bits 9..12 of the race word.
+ * *v0 = (race word >> 1) & 0xF00. 0 = declined (an unaligned sp or access, a frame outside RAM, an access in the saves, a first FixMul argument of 6021: every store undone). */
+int mmr_racers_sort_by_distance_from(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t point, uint32_t* v0p)
+{
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    const MmrGuest* lg;
+    uint32_t sp, fl, n, i, t3, t4, slot, a0, v1, a2, v, f1, f2, f3, s2, a1, a3, x1, x2, w0, w1, idx;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 112u;
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 108u - 4u) || !b28c_ram(sp + 72u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b36b_ctx(&cx, lg, sp, sp + 72u, 36u);
+    B36B_LW(fl, B36B_FLAGS);                                          /* 800B5F84 */
+    B36B_LW(t3, 0x8008575Cu);                                         /* 800B5F90 .. 800B5F9C: lwl / lwr of an aligned word */
+    B36B_LW(t4, 0x80085760u);
+    B36B_SW(sp + 16u, t3);                                            /* 800B5FA0 .. 800B5FAC */
+    B36B_SW(sp + 20u, t4);
+    n = (fl >> 9) & 0xFu;
+    if (n != 0u) {
+        i = 0u;
+        do {                                                          /* 800B5FD0 */
+            B36B_LW(slot, B36B_RACERS + 4u * i);
+            if (slot == 0u) {
+                B36B_SW(sp + 24u + 4u * i, 0x7FFFFFFFu);              /* 800B6078 */
+            } else {
+                B36B_LW(a0, slot + 400u);                             /* 800B5FE0 */
+                B36B_SW(sp + 56u, a0);
+                B36B_LW(slot, B36B_RACERS + 4u * i);
+                B36B_LW(v1, slot + 404u);
+                B36B_SW(sp + 60u, v1);
+                B36B_LW(slot, B36B_RACERS + 4u * i);
+                B36B_LW(a2, slot + 408u);
+                B36B_SW(sp + 64u, a2);
+                B36B_LW(v, point);
+                a0 -= v;
+                B36B_SW(sp + 56u, a0);
+                B36B_LW(v, point + 4u);
+                v1 -= v;
+                B36B_SW(sp + 60u, v1);
+                B36B_LW(v, point + 8u);
+                a2 -= v;
+                B36B_SW(sp + 64u, a2);
+                B36B_FIX(f1, a0, a0);                                 /* 800B6040: FixMul(dx, dx) */
+                B36B_LW(a0, sp + 60u);
+                B36B_FIX(f2, a0, a0);                                 /* 800B6050 */
+                B36B_LW(a0, sp + 64u);
+                B36B_FIX(f3, a0, a0);                                 /* 800B6060 */
+                B36B_SW(sp + 24u + 4u * i, f1 + f2 + f3);             /* 800B6074 */
+            }
+            B36B_LW(fl, B36B_FLAGS);                                  /* 800B6084 */
+            i += 1u;
+        } while ((int32_t)i < (int32_t)((fl >> 9) & 0xFu));
+    }
+    B36B_LW(fl, B36B_FLAGS);                                          /* 800B60A4: the bubble sort */
+    if (((fl >> 9) & 0xFu) != 0u) {
+        s2 = 0u;
+        do {                                                          /* 800B60D0 */
+            B36B_LW(fl, B36B_FLAGS);
+            a0 = ((fl >> 9) & 0xFu) - 1u;
+            a3 = a0 - 1u;
+            if ((int32_t)s2 < (int32_t)a0) {
+                do {                                                  /* 800B60F0 */
+                    a1 = sp + 16u + a0;
+                    a2 = sp + 16u + a3;
+                    B36B_LB(x1, a2);
+                    B36B_LB(x2, a1);
+                    B36B_LW(w1, sp + 24u + 4u * x1);
+                    B36B_LW(w0, sp + 24u + 4u * x2);
+                    B36B_LBU(x2, a1);
+                    B36B_LBU(x1, a2);
+                    if ((int32_t)w0 < (int32_t)w1) {
+                        B36B_SB(a1, x1);                              /* 800B612C */
+                        B36B_SB(a2, x2);
+                    }
+                    a0 = a3;                                          /* 800B6134 */
+                    v = (int32_t)s2 < (int32_t)a3;
+                    a3 = a0 - 1u;
+                } while (v != 0u);
+            }
+            B36B_LW(fl, B36B_FLAGS);                                  /* 800B6144 */
+            s2 += 1u;
+        } while ((int32_t)s2 < (int32_t)((fl >> 9) & 0xFu));
+    }
+    B36B_LW(fl, B36B_FLAGS);                                          /* 800B6160 */
+    if (((fl >> 9) & 0xFu) != 0u) {
+        s2 = 0u;
+        v1 = racer;
+        do {                                                          /* 800B6194 */
+            B36B_LB(idx, sp + 16u + s2);
+            B36B_LW(v, B36B_RACERS + 4u * idx);
+            s2 += 1u;
+            B36B_SW(v1 + 616u, v);
+            B36B_LW(fl, B36B_FLAGS);
+            v1 += 4u;
+        } while ((int32_t)s2 < (int32_t)((fl >> 9) & 0xFu));
+    }
+    B36B_LW(v1, racer + 668u);                                        /* 800B61D0 */
+    B36B_LW(fl, B36B_FLAGS);
+    v = (fl >> 1) & 0x0F00u;
+    B36B_SW(racer + 668u, (v1 & 0xFFFFF0FFu) | v);
+    *v0p = v;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+
+/* (x << 12 already done) x / 100 the way the original does it: the high word of x * 0x51EB851F, >> 5, minus the sign. */
+static uint32_t b36b_div100(uint32_t x)
+{
+    int64_t p = (int64_t)(int32_t)x * (int64_t)0x51EB851F;
+    return (uint32_t)(((int32_t)(p >> 32) >> 5) - ((int32_t)x >> 31));
+}
+
+/* GAME.BIN 0x800B8AD8 ObjKind8Tick(obj) (frame 88; saves s0 .. s3 / ra at sp' + 64 .. +83; locals: the position vector sp' + 16, the tilt halves sp' + 32, the sway vector sp' + 40, the angles sp' + 56): the tick of circuit object type 8. P = [obj + 168] (the record).
+ * Per the s16 mode P+32 (> 0 only): the angle half obj+152 += P+34 when the mode is 1 or 2, or 3 and the angle is below 4096; a texture parameter t from the mode (2: FixMul(sin(angle), 2048) + 2048 with the sine table 0x80017CC0; 3: the angle; 1: the angle up to 4096, then
+ * 8192 - angle up to 8192, else the angle is reset to 0 and t = 0; else 0), then ModelKeyBlendAt([0x800702E4 + 616 * s16 P+12], t). Then the turn speeds (+124 / +126 / +128) are added to the angles +130 / +132 / +134. With a path (word +88): the counter +150 is
+ * decremented; when it was above 0 the angle +134 gains 64, else PathAdvance(obj + 76, [+140], [+136], 0) (a 0x8000 end with mode 3 sets the counter to 32); PathYawGet(obj + 76, position, angles) then adds the angles +130 / +132 / +134 to its yaw output. Without: the position
+ * is the s16 triple P+0..4 and the angles the three +130.. halves. SwayApply on the position (a copy at sp' + 40, tilt at sp' + 32) when the s16 P+36 or P+38 is above 0: the tilt halves times P+36 / 100 are added to the angles (three FixMul), the copy is scaled twice by P+38 / 100 (VecScale) and its
+ * 12-bit shift added to the position. Finally the position words go to +156 / +160 / +164, InstanceSetRotation / InstanceSetScale ([+144 .. +148]) / InstanceSetPosition on the instance [+36]. *v0 = the instance. 0 = declined (an unaligned sp or access, a frame outside RAM, an access in the saves,
+ * a first FixMul argument of 6021, a decline of a callee: every store undone). */
+int mmr_obj_kind8_tick(const MmrGuest* g, uint32_t sp0, uint32_t o, uint32_t* v0p)
+{
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    const MmrGuest* lg;
+    uint32_t sp, p, q, h, a0, a1, a2, a3, v, v1, r, n0, w88, s3;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 88u;
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 80u) || !b28c_ram(sp + 64u) || !b28c_ram(sp - 8u) || !b28c_ram(sp - 64u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b36b_ctx(&cx, lg, sp, sp + 64u, 20u);
+    B36B_LW(p, o + 168u);                                             /* 800B8AF4 */
+    B36B_LH(h, p + 32u);
+    if ((int32_t)h > 0) {                                             /* 800B8B04: blez */
+        a1 = 0u;
+        if ((int32_t)h < 3) {
+            goto add_angle;
+        } else {
+            B36B_LH(v, o + 152u);                                     /* 800B8B14 */
+            if ((int32_t)v < 4096)
+                goto add_angle;
+        }
+        goto after_add;
+add_angle:
+        B36B_LHU(v, o + 152u);                                        /* 800B8B28 */
+        B36B_LHU(v1, p + 34u);
+        B36B_SH(o + 152u, v + v1);
+after_add:
+        B36B_LW(q, o + 168u);                                         /* 800B8B3C */
+        B36B_LH(h, q + 32u);
+        if (h == 2u) {
+            B36B_LHU(v, o + 152u);                                    /* 800B8B54 */
+            B36B_LH(a0, 0x80017CC0u + 2u * (v & 0xFFFu));
+            B36B_FIX(r, a0, 2048u);                                   /* 800B8B6C: the first argument is a sine table word */
+            a1 = r + 2048u;
+        }
+        B36B_LW(q, o + 168u);                                         /* 800B8B78 */
+        B36B_LH(h, q + 32u);
+        if (h == 3u)
+            B36B_LH(a1, o + 152u);                                    /* 800B8B90 */
+        if (h == 1u) {
+            B36B_LH(a1, o + 152u);                                    /* 800B8B9C */
+            if ((int32_t)a1 >= 4097) {
+                if ((int32_t)a1 < 8193) {
+                    a1 = 8192u - a1;                                  /* 800B8BBC */
+                } else {
+                    B36B_SH(o + 152u, 0u);                            /* 800B8BC0 */
+                    a1 = 0u;
+                }
+            }
+        }
+        B36B_LW(q, o + 168u);                                         /* 800B8BC8 */
+        B36B_LH(h, q + 12u);
+        B36B_LW(a0, 0x800702E4u + 616u * h);
+        if (!b35b_keep_save(6100u, &n0))
+            goto fail;
+        if (!b35b_keep_merge(n0, mmr_model_key_blend_at(lg, a0, a1, &r) != 0))   /* 800B8BFC ModelKeyBlendAt(model, t) */
+            goto fail;
+    }
+    B36B_LHU(v, o + 130u);                                            /* 800B8C04 */
+    B36B_LHU(a0, o + 124u);
+    B36B_LHU(v1, o + 132u);
+    B36B_LHU(a1, o + 126u);
+    B36B_SH(o + 130u, v + a0);
+    B36B_LHU(v, o + 134u);
+    B36B_SH(o + 132u, v1 + a1);
+    B36B_LHU(v1, o + 128u);
+    B36B_LW(w88, o + 88u);
+    B36B_SH(o + 134u, v + v1);
+    if (w88 != 0u) {
+        B36B_LHU(v, o + 150u);                                        /* 800B8C3C */
+        B36B_SH(o + 150u, v - 1u);
+        if ((int32_t)(int16_t)v > 0) {
+            B36B_LHU(v, o + 134u);                                    /* 800B8C54 */
+            B36B_SH(o + 134u, v + 64u);
+        } else {
+            B36B_LW(a1, o + 140u);                                    /* 800B8C68 */
+            B36B_LW(a2, o + 136u);
+            r = mmr_path_advance(lg, o + 76u, a1, a2, 0u);            /* 800B8C74 PathAdvance(state, delta, mode, 0) */
+            if ((r & 0x8000u) != 0u) {
+                B36B_LW(v1, o + 136u);                                /* 800B8C88 */
+                if (v1 == 3u)
+                    B36B_SH(o + 150u, 32u);
+            }
+        }
+        if (!b35b_keep_save(64u, &n0))
+            goto fail;
+        if (!b35b_keep_merge(n0, mmr_path_yaw_get(lg, sp, o + 76u, sp + 16u, sp + 56u, &r) != 0))   /* 800B8CA8 PathYawGet(state, position, angles) */
+            goto fail;
+        B36B_LHU(v, sp + 56u);                                        /* 800B8CB0 */
+        B36B_LHU(v1, o + 130u);
+        B36B_SH(sp + 56u, v + v1);
+        B36B_LHU(v, sp + 58u);
+        B36B_LHU(v1, o + 132u);
+        B36B_SH(sp + 58u, v + v1);
+        B36B_LHU(v, sp + 60u);
+        B36B_LHU(v1, o + 134u);
+        B36B_SH(sp + 60u, v + v1);
+    } else {
+        B36B_LW(q, o + 168u);                                         /* 800B8CE8 */
+        B36B_LH(v, q);
+        B36B_SW(sp + 16u, v);
+        B36B_LW(q, o + 168u);
+        B36B_LH(v, q + 2u);
+        B36B_SW(sp + 20u, v);
+        B36B_LW(q, o + 168u);
+        B36B_LH(v, q + 4u);
+        B36B_SW(sp + 24u, v);
+        B36B_LHU(v, o + 130u);
+        B36B_SH(sp + 56u, v);
+        B36B_LHU(v, o + 132u);
+        B36B_SH(sp + 58u, v);
+        B36B_LHU(v, o + 134u);
+        B36B_SH(sp + 60u, v);
+    }
+    B36B_LW(q, o + 168u);                                             /* 800B8D48 */
+    B36B_LH(h, q + 36u);
+    if ((int32_t)h <= 0) {
+        B36B_LH(h, q + 38u);                                          /* 800B8D60 */
+        if ((int32_t)h <= 0)
+            goto place;
+    }
+    B36B_LW(v, sp + 16u);                                             /* 800B8D70 */
+    B36B_LW(v1, sp + 20u);
+    B36B_LW(a2, sp + 24u);
+    B36B_SW(sp + 40u, v);
+    B36B_SW(sp + 44u, v1);
+    B36B_SW(sp + 48u, a2);
+    if (!b35b_keep_save(64u, &n0))
+        goto fail;
+    if (!b35b_keep_merge(n0, mmr_sway_apply(lg, sp + 40u, sp + 32u, &r) != 0))   /* 800B8D8C SwayApply(vector, tilt) */
+        goto fail;
+    B36B_LW(q, o + 168u);                                             /* 800B8D94 */
+    B36B_LH(h, q + 36u);
+    s3 = b36b_div100(h << 12);
+    B36B_LH(a0, sp + 32u);
+    B36B_FIX(r, a0, s3);                                              /* 800B8DC0: the tilt halves SwayApply stored are data */
+    B36B_LHU(v1, sp + 56u);
+    B36B_LH(a0, sp + 34u);
+    B36B_SH(sp + 56u, v1 + r);
+    B36B_FIX(r, a0, s3);                                              /* 800B8DD8 */
+    B36B_LHU(v1, sp + 58u);
+    B36B_LH(a0, sp + 36u);
+    B36B_SH(sp + 58u, v1 + r);
+    B36B_FIX(r, a0, s3);                                              /* 800B8DF0 */
+    B36B_LHU(v1, sp + 60u);
+    B36B_SH(sp + 60u, v1 + r);
+    B36B_LW(q, o + 168u);                                             /* 800B8E08 */
+    B36B_LH(h, q + 38u);
+    s3 = b36b_div100(h << 12);
+    (void)mmr_vec_scale(lg, sp + 40u, sp + 40u, s3);                  /* 800B8E38 */
+    B36B_LW(v, sp + 40u);                                             /* 800B8E44 */
+    B36B_LW(v1, sp + 16u);
+    v1 += (uint32_t)((int32_t)v >> 12);
+    B36B_LW(v, sp + 44u);
+    B36B_SW(sp + 16u, v1);
+    B36B_LW(v1, sp + 20u);
+    v1 += (uint32_t)((int32_t)v >> 12);
+    B36B_LW(v, sp + 48u);
+    B36B_SW(sp + 20u, v1);
+    B36B_LW(v1, sp + 24u);
+    v1 += (uint32_t)((int32_t)v >> 12);
+    B36B_SW(sp + 24u, v1);
+    (void)mmr_vec_scale(lg, sp + 40u, sp + 40u, s3);                  /* 800B8E84 */
+place:
+    B36B_LW(v, sp + 16u);                                             /* 800B8E8C */
+    B36B_LW(a0, o + 36u);
+    B36B_SW(o + 156u, v);
+    B36B_LW(v, sp + 20u);
+    B36B_SW(o + 160u, v);
+    B36B_LW(v, sp + 24u);
+    B36B_SW(o + 164u, v);
+    B36B_LH(a1, sp + 56u);
+    B36B_LH(a2, sp + 58u);
+    B36B_LH(a3, sp + 60u);
+    (void)mmr_instance_set_rotation(lg, a0, a1, a2, a3);              /* 800B8EBC InstanceSetRotation */
+    B36B_LW(a0, o + 36u);                                             /* 800B8EC4 */
+    B36B_LH(a1, o + 144u);
+    B36B_LH(a2, o + 146u);
+    B36B_LH(a3, o + 148u);
+    (void)mmr_instance_set_scale(lg, a0, a1, a2, a3);                 /* 800B8ED4 InstanceSetScale */
+    B36B_LW(a0, o + 36u);                                             /* 800B8EDC */
+    B36B_LW(a1, sp + 16u);
+    B36B_LW(a2, sp + 20u);
+    B36B_LW(a3, sp + 24u);
+    *v0p = mmr_instance_set_position(lg, a0, a1, a2, a3);             /* 800B8EEC InstanceSetPosition */
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+
+/* Angle of a target, as AttackTargets and its Atan2 call turn it into a signed difference: x = Atan2 - (u16 racer +318), then +- 4096 until the s16 lies in -2048 .. 2048 (800B5904 .. 800B593C); returns the sign-extended s16. */
+static uint32_t b36b_angle_diff(uint32_t x)
+{
+    while ((int32_t)(int16_t)x >= 2049)
+        x -= 4096u;
+    while ((int32_t)(int16_t)x < -2048)
+        x += 4096u;
+    return sext16(x);
+}
+
+/* The bubble sort of the selected indices (bytes at sp' + 16 .. s1 - 1) by the word [racer + 824 + 4 idx] (unsigned, bigger first), from element s0 (800B5BD0 .. 800B5C54 with s0 = s7, 800B5C7C .. 800B5CF0 with 0): 0 = declined. */
+static int b36b_sort_words(const B35BCtx* c, uint32_t racer, uint32_t sp, uint32_t s0, uint32_t s1)
+{
+    uint32_t a0, a1, a2, a3, x1, x2, w0, w1, y1, y2, cond;
+    while ((int32_t)s0 < (int32_t)s1) {
+        a0 = s1 - 1u;
+        a3 = a0 - 1u;
+        if ((int32_t)s0 < (int32_t)a0) {
+            do {
+                a2 = sp + 16u + a3;
+                a1 = sp + 16u + a0;
+                if (!b35b_ld(c, a2, 1u, 1u, &x1) || !b35b_ld(c, a1, 1u, 1u, &x2) || !b35b_ld(c, racer + 824u + 4u * x1, 4u, 0u, &w1) ||
+                    !b35b_ld(c, racer + 824u + 4u * x2, 4u, 0u, &w0) || !b35b_ld(c, a1, 1u, 0u, &y1) || !b35b_ld(c, a2, 1u, 0u, &y2))
+                    return 0;
+                if (w0 < w1) {
+                    if (!b35b_st(c, a1, 1u, y2) || !b35b_st(c, a2, 1u, y1))
+                        return 0;
+                }
+                a0 = a3;
+                cond = (int32_t)s0 < (int32_t)a3;
+                a3 = a0 - 1u;
+            } while (cond != 0u);
+        }
+        s0 += 1u;
+    }
+    return 1;
+}
+
+/* GAME.BIN 0x800B56BC AttackTargets(racer) (frame 96; saves s0 .. s7 / fp / ra at sp' + 56 .. +95; locals: the selected racer indices (bytes) at sp' + 16, the difference vector at sp' + 24 .. 32, the mask half at sp' + 40, the box at sp' + 48 / 52): picks the targets of an attack.
+ * The attack record A comes from the racer word +672 (bit 19 set: the 24-byte records at 0x800BF0F8 by bits 13..18, none from index 5 on; else by the character byte +820 (176 bytes), the level (+672 bits 11..12, 88 bytes) and the index (+672 bits 8..10, 20 bytes; above 4 the original BREAKS: declined)
+ * in the table 0x800BF170; A+16 & 0xF is the number of targets. The box is the racer's word +408 +- the s16 A+12. First the racers of the racer's own list (+616, nibbles +668 bits 8..11 and 12..15 = the count): each other racer with bit 20 of its word +796, its +408 inside the box, +824 + 4 * its byte +822 not above
+ * the s16 A+10, and an angle (Atan2 of the +400 / +404 differences minus the u16 +318, brought into -2048 .. 2048) within the s16 A+14 is selected (its byte +822 joins the index list, its bit in the mask half). Then every racer of the table 0x800682C8 (up to 8 selected in all; in the mode bits 6..8 of the race word = 1 only racers
+ * whose +44 word of the 48-byte entry differs), not yet selected, with bit 20 of +796, in the box, +824 + 4 slot not above the s16 A+4 and the angle within the s16 A+8, joins. The list is bubble sorted by the word +824 + 4 index (twice: from the first new entry, then all), cut to the A+16 count, sorted again moving racers with +792 >= 308 behind the others, written to
+ * +616 + 4 i as racer pointers; +668 bits 12..15 = the number of them with +792 >= 308, bits 8..11 = count - that (low nibble); the first (bits 8..11) racers get +672 bits 28..29 = 2, the others 1 where those bits were 0. *v0 = +668 bits 8..11 afterwards. 0 = declined (an unaligned sp or access, a frame outside RAM,
+ * an access in the saves, the break, a decline of Atan2: every store undone). */
+int mmr_attack_targets(const MmrGuest* g, uint32_t sp0, uint32_t racer, uint32_t* v0p)
+{
+    B35BCtx cx;
+    const B35BCtx* c = &cx;
+    const MmrGuest* lg;
+    uint32_t sp, w672, a0, a1, a2, s4, s0, s1, s7, v, v1, lim, k, other, cnt, team, ang, t3, t4, slot, tab, s6, s5, fp, a3, mask, r;
+    if ((sp0 & 3u) != 0u)
+        return 0;
+    sp = sp0 - 96u;
+    if (!b28c_ram(sp + 16u) || !b28c_ram(sp + 92u) || !b28c_ram(sp + 56u))
+        return 0;
+    lg = b15_logging_guest(g);
+    b36b_ctx(&cx, lg, sp, sp + 56u, 40u);
+    B36B_LW(w672, racer + 672u);                                      /* 800B56EC */
+    B36B_LBU(a2, racer + 820u);
+    if (((w672 >> 19) & 1u) != 0u) {
+        a0 = (w672 >> 13) & 0x3Fu;
+        s4 = (int32_t)a0 < 5 ? 0x800BF0F8u + 24u * a0 : 0u;           /* 800B5708 .. 800B5730 */
+    } else {
+        a1 = (w672 >> 8) & 7u;
+        if (a1 >= 5u)
+            goto fail;                                                /* 800B5748: break */
+        a0 = a2 << 1;
+        if (a1 != 0u)
+            a1 -= 1u;
+        a0 = 176u * a2;                                               /* 800B5760 .. 800B576C */
+        s4 = a0 + 0x800BF170u + 88u * ((w672 >> 11) & 3u) + 20u * a1;
+    }
+    s1 = 0u;                                                          /* 800B57AC */
+    B36B_LW(v, s4 + 16u);
+    if ((int32_t)(v & 0xFu) <= 0) {
+        B36B_LW(v1, racer + 668u);                                    /* 800B5EF4 */
+        B36B_SW(racer + 668u, v1 & 0xFFFFF0FFu & 0xFFFF0FFFu);
+        goto done;
+    }
+    s7 = s1;
+    B36B_SH(sp + 40u, 0u);                                            /* 800B57C8 */
+    B36B_LW(t3, 0x80085754u);                                         /* 800B57D0 .. 800B57DC: lwl / lwr of an aligned word */
+    B36B_LW(t4, 0x80085758u);
+    B36B_SW(sp + 16u, t3);                                            /* 800B57E0 .. 800B57EC */
+    B36B_SW(sp + 20u, t4);
+    B36B_LH(a0, s4 + 12u);
+    B36B_LW(v, racer + 408u);
+    B36B_SW(sp + 48u, v - a0);
+    B36B_LW(v1, racer + 668u);
+    B36B_SW(sp + 52u, v + a0);
+    cnt = ((v1 >> 8) & 0xFu) + ((v1 >> 12) & 0xFu);
+    s0 = s1;
+    if ((int32_t)s1 < (int32_t)cnt) {                                 /* 800B5824 */
+        k = 0u;
+        for (;;) {                                                    /* 800B5834: the racer's own list */
+            B36B_LW(other, racer + 616u + 4u * k);
+            if (other != racer) {
+                B36B_LW(v, other + 796u);
+                if (((v >> 20) & 1u) != 0u) {
+                    B36B_LW(v1, other + 408u);
+                    B36B_LW(t3, sp + 48u);
+                    if (!((int32_t)v1 < (int32_t)t3)) {
+                        B36B_LW(t4, sp + 52u);
+                        if (!((int32_t)t4 < (int32_t)v1)) {
+                            B36B_LHU(v, other + 822u);
+                            B36B_LH(v1, s4 + 10u);
+                            B36B_LW(v, racer + 824u + 4u * v);
+                            if (!(v1 < v)) {
+                                B36B_LW(a0, other + 400u);            /* 800B58AC */
+                                B36B_LW(v, racer + 400u);
+                                a0 -= v;
+                                B36B_SW(sp + 24u, a0);
+                                B36B_LW(v, racer + 616u + 4u * k);
+                                B36B_LW(a1, v + 404u);
+                                B36B_LW(v, racer + 404u);
+                                a1 -= v;
+                                B36B_SW(sp + 28u, a1);
+                                B36B_LW(v, racer + 616u + 4u * k);
+                                B36B_LW(v1, racer + 408u);
+                                B36B_LW(v, v + 408u);
+                                B36B_SW(sp + 32u, v - v1);
+                                if (!mmr_atan2(lg, a0, a1, &r))       /* 800B58F0 */
+                                    goto fail;
+                                B36B_LHU(v1, racer + 318u);
+                                ang = b36b_angle_diff(r - v1);
+                                B36B_LH(a0, s4 + 14u);
+                                if (!((int32_t)a0 < (int32_t)ang) && !((int32_t)ang < -(int32_t)a0)) {
+                                    B36B_LW(v, racer + 616u + 4u * k);
+                                    B36B_LBU(v1, v + 822u);
+                                    B36B_SB(sp + s7 + 16u, v1);
+                                    s7 += 1u;
+                                    B36B_LW(v, racer + 616u + 4u * k);
+                                    B36B_LHU(mask, sp + 40u);
+                                    B36B_LHU(v1, v + 822u);
+                                    B36B_SH(sp + 40u, mask | (1u << (v1 & 31u)));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            B36B_LW(v1, racer + 668u);                                /* 800B5994 */
+            s0 += 1u;
+            cnt = ((v1 >> 8) & 0xFu) + ((v1 >> 12) & 0xFu);
+            if (!((int32_t)s0 < (int32_t)cnt))
+                break;
+            k += 1u;
+        }
+    }
+    s1 = s7;                                                          /* 800B59BC */
+    s0 = 0u;
+    B36B_LH(a0, s4 + 6u);
+    B36B_LW(v1, racer + 408u);
+    B36B_SW(sp + 48u, v1 - a0);
+    B36B_LW(v, B36B_FLAGS);
+    B36B_SW(sp + 52u, v1 + a0);
+    if (((v >> 9) & 0xFu) != 0u) {
+        s6 = racer;
+        fp = 0x80065A0Cu;
+        s5 = fp;
+        s0 = 0u;
+        tab = B36B_RACERS;
+        for (;;) {                                                    /* 800B5A08 */
+            if (!((int32_t)s1 < 8))
+                break;
+            B36B_LW(v, fp + 4u);
+            team = 1u;
+            if (((v >> 6) & 7u) == 1u) {
+                B36B_LHU(v1, racer + 822u);
+                B36B_LW(v, fp + 48u * v1 + 44u);
+                B36B_LW(v1, s5 + 44u);
+                team = (v ^ v1) != 0u;
+            }
+            B36B_LW(a0, tab);                                         /* 800B5A64 */
+            if (a0 != racer) {
+                B36B_LHU(mask, sp + 40u);
+                if (((mask >> (s0 & 31u)) & 1u) == 0u) {
+                    B36B_LW(v, a0 + 796u);
+                    if (((v >> 20) & 1u) != 0u && (team & 0xFFu) != 0u) {
+                        B36B_LW(v1, a0 + 408u);
+                        B36B_LW(t3, sp + 48u);
+                        if (!((int32_t)v1 < (int32_t)t3)) {
+                            B36B_LW(t4, sp + 52u);
+                            if (!((int32_t)t4 < (int32_t)v1)) {
+                                B36B_LH(v, s4 + 4u);
+                                B36B_LW(v1, s6 + 824u);
+                                if (!(v < v1)) {
+                                    B36B_LW(a0, a0 + 400u);           /* 800B5AF0 */
+                                    B36B_LW(v, racer + 400u);
+                                    a0 -= v;
+                                    B36B_SW(sp + 24u, a0);
+                                    B36B_LW(v, tab);
+                                    B36B_LW(a1, v + 404u);
+                                    B36B_LW(v, racer + 404u);
+                                    a1 -= v;
+                                    B36B_SW(sp + 28u, a1);
+                                    B36B_LW(v, tab);
+                                    B36B_LW(v1, racer + 408u);
+                                    B36B_LW(v, v + 408u);
+                                    B36B_SW(sp + 32u, v - v1);
+                                    if (!mmr_atan2(lg, a0, a1, &r))   /* 800B5B34 */
+                                        goto fail;
+                                    B36B_LHU(v1, racer + 318u);
+                                    ang = b36b_angle_diff(r - v1);
+                                    B36B_LH(a0, s4 + 8u);
+                                    if (!((int32_t)a0 < (int32_t)ang) && !((int32_t)ang < -(int32_t)a0)) {
+                                        B36B_SB(sp + s1 + 16u, s0);
+                                        s1 += 1u;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            tab += 4u;                                                /* 800B5BAC */
+            s6 += 4u;
+            B36B_LW(v, fp + 4u);
+            s0 += 1u;
+            s5 += 48u;
+            if (!((int32_t)s0 < (int32_t)((v >> 9) & 0xFu)))
+                break;
+        }
+    }
+    if (!b36b_sort_words(c, racer, sp, s7, s1))                       /* 800B5BD0 */
+        goto fail;
+    B36B_LW(v, s4 + 16u);                                             /* 800B5C58 */
+    lim = v & 0xFu;
+    if ((int32_t)lim < (int32_t)s1)
+        s1 = lim;
+    if ((int32_t)s1 > 0 && !b36b_sort_words(c, racer, sp, 0u, s1))    /* 800B5C74 */
+        goto fail;
+    if ((int32_t)s1 > 0) {                                            /* 800B5CF4: racers with +792 >= 308 move back */
+        s0 = 0u;
+        while ((int32_t)s0 < (int32_t)s1) {
+            a0 = s1 - 1u;
+            a3 = a0 - 1u;
+            if ((int32_t)s0 < (int32_t)a0) {
+                do {
+                    a2 = sp + 16u + a3;
+                    B36B_LB(v, a2);
+                    B36B_LW(slot, B36B_RACERS + 4u * v);
+                    B36B_LW(v, slot + 792u);
+                    B36B_LBU(a1, a2);
+                    if ((int32_t)v >= 308) {
+                        B36B_LBU(v1, sp + 16u + a0);
+                        B36B_SB(sp + 16u + a0, a1);
+                        B36B_SB(a2, v1);
+                    }
+                    a0 = a3;
+                    v = (int32_t)s0 < (int32_t)a3;
+                    a3 = a0 - 1u;
+                } while (v != 0u);
+            }
+            s0 += 1u;
+        }
+    }
+    if ((int32_t)s1 > 0) {                                            /* 800B5D74 */
+        for (s0 = 0u; (int32_t)s0 < (int32_t)s1;) {
+            B36B_LB(v, sp + 16u + s0);
+            B36B_LW(v, B36B_RACERS + 4u * v);
+            B36B_SW(racer + 616u + 4u * s0, v);
+            s0 += 1u;
+        }
+    }
+    B36B_LW(v, racer + 668u);                                         /* 800B5DB8 */
+    B36B_SW(racer + 668u, v & 0xFFFF0FFFu);
+    if ((int32_t)s1 > 0) {
+        for (s0 = 0u; (int32_t)s0 < (int32_t)s1; ++s0) {              /* 800B5DE0 */
+            B36B_LW(other, racer + 616u + 4u * s0);
+            B36B_LW(v, other + 792u);
+            if ((int32_t)v >= 308) {
+                B36B_LW(v, racer + 668u);
+                B36B_SW(racer + 668u, (v & 0xFFFF0FFFu) | ((((v >> 12) & 0xFu) + 1u) & 0xFu) << 12);
+            }
+        }
+    }
+    s0 = 0u;
+    B36B_LW(v, racer + 668u);                                         /* 800B5E38 */
+    B36B_SW(racer + 668u, (v & 0xFFFFF0FFu) | (((s1 - ((v >> 12) & 0xFu)) & 0xFu) << 8));
+    if ((int32_t)s1 > 0) {
+        for (; (int32_t)s0 < (int32_t)s1; ++s0) {                     /* 800B5E78 */
+            B36B_LW(v, racer + 668u);
+            if ((int32_t)s0 < (int32_t)((v >> 8) & 0xFu)) {
+                B36B_LW(other, racer + 616u + 4u * s0);
+                B36B_LW(v, other + 672u);
+                B36B_SW(other + 672u, (v & 0xCFFFFFFFu) | 0x20000000u);
+            } else {
+                B36B_LW(other, racer + 616u + 4u * s0);               /* 800B5EB4 */
+                B36B_LW(v1, other + 672u);
+                if (((v1 >> 28) & 3u) == 0u)
+                    B36B_SW(other + 672u, (v1 & 0xCFFFFFFFu) | 0x10000000u);
+            }
+        }
+    }
+done:
+    B36B_LW(v, racer + 668u);                                         /* 800B5F10 */
+    *v0p = (v >> 8) & 0xFu;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+

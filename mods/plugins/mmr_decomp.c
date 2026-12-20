@@ -279,6 +279,18 @@
  *   leaves it. The three have overlay guards (four words), since another overlay can sit in the slot. Dust sets the start offset, the tweens and the dust colour of a footstep puff (no GTE); the two draws are Sprite3D ring batches (MatrixMul, CameraMatrixSet, SphereVisible, Sprite3DBegin /
  *   Point / Triangle / End through the C callees: PGXP on declines, no widescreen cull site lies in them). The register saves are not written; an unaligned sp or word, a non-RAM access, a record inside the saves or within 8 KB of the frame, a stack too short for the batch, more than 120 slices
  *   and a sine table word of 6021 (the gravity mod rescales FixMul(6021, ...); it is the first FixMul argument of all their calls) decline with every store undone and the GTE put back (the original runs): GAME.BIN 0x800A5978 DustEffectStart, 0x800A5CDC EffectDiscDraw, 0x800A80F0 SplashEffectDraw.
+ * Batch 36 36a (GAME.BIN: ReentryAuraEffectDraw 0x800AB610, RacerGaugeRingDraw 0x800AAF6C, AttackIndicatorADraw 0x800A8F4C; the frames are 104, 128 and 144 bytes, `sp` is the caller's). The first and third are effect draw callbacks entered by jalr through
+ *   the table slots 0x800BE6C4 / 0x800BEC14 and 0x800BE6B4 / 0x800BEC04 (EffectCallSlot12 0x800312C8 reads no register after its jalr); the gauge is entered by jal from the special-attack modules SA 1, 6, 7 and 8 (BIN/SA_BIN.MNG, tools/re/mngcode.py), whose code after the
+ *   call overwrites v0 / a0 / a1 / a2 and reads no other caller-saved register. No j, lui pair or other table word names them (tabscan36a.py): each adapter sets v0 only. The three have overlay guards (four words). They are Sprite3D ring batches (MatrixMul, CameraMatrixSet,
+ *   SphereVisible, Sprite3DBegin / Point / Triangle / End through the C callees; the gauge and the attack ring also MatrixIdentity, CameraRelative and Atan2): PGXP on declines, no widescreen cull site lies in them. The register saves are not written; the home slots they
+ *   store in the caller's frame (a3 of the gauge, a0 of the attack indicator) are. An unaligned sp or word, a non-RAM access, a record inside the saves or within 8 KB of the frame, a colour pointer of the gauge near the frame, a stack too short for the batch, the breaks
+ *   (Atan2, a division by zero), a sector count that outgrows the kept undo entries and a sine table word of 6021 (the gravity mod rescales FixMul(6021, ...); it is the first FixMul argument of all their calls) decline with every store undone and the GTE put back
+ *   (the original runs): GAME.BIN 0x800AB610 ReentryAuraEffectDraw, 0x800AAF6C RacerGaugeRingDraw, 0x800A8F4C AttackIndicatorADraw.
+ * Batch 36 36b (GAME.BIN: RacersSortByDistanceFrom 0x800B5F4C, AttackTargets 0x800B56BC, ObjKind8Tick 0x800B8AD8; the frames are 112, 96 and 88 bytes, `sp` is the caller's). RacersSortByDistanceFrom is entered by jal from the TWISTER special attack module (SA_BIN 2, 0x800C98C0; the code after the call
+ *   loads v1 afresh; a2 / a3 are jal-argument false positives), AttackTargets by jal from 0x800B4448 (the next instruction loads v0; v1 'jr-ra' and a1 .. a3 'jal-arg' are false positives), ObjKind8Tick by jalr from ObjectsDraw (0x80023728, which reloads s0 and v0 after the call) through the table word 0x800BFB10.
+ *   No j or lui pair reaches them and HI / LO are read by no one, so each adapter sets v0 only. RacersSortByDistanceFrom sorts the racers by squared distance to a point (FixMul of the three differences: a first argument of 6021 declines) and stores the sorted pointers in the racer's list, AttackTargets picks the targets
+ *   of an attack from the racer's list and the field (Atan2, three bubble sorts; the original BREAKS on an attack index above 4: declined), ObjKind8Tick ticks the circuit object type 8 (angle ramps, texture parameter through ModelKeyBlendAt, the path through PathAdvance / PathYawGet, SwayApply with three FixMul of its tilt halves: 6021 declines,
+ *   InstanceSetRotation / Scale / Position). The register saves are not written; an unaligned sp or access, a non-RAM access or one inside the saves declines with every store undone (the original runs): GAME.BIN 0x800B5F4C, 0x800B56BC, 0x800B8AD8.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5089,6 +5101,93 @@ static void register_batch35b(void)
     for (i = 0; i < B35B_COUNT; ++i)
         g_calls_b35b[i] = 0;
 }
+enum { B36A_REENTRY_AURA_EFFECT_DRAW, B36A_RACER_GAUGE_RING_DRAW, B36A_ATTACK_INDICATOR_A_DRAW, B36A_COUNT };
+static uint64_t g_calls_b36a[B36A_COUNT];
+static const char* const k_b36a_names[B36A_COUNT] = {"reentry_aura_effect_draw", "racer_gauge_ring_draw", "attack_indicator_a_draw"};
+
+static int b36a_reentry_aura_effect_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_reentry_aura_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36a[B36A_REENTRY_AURA_EFFECT_DRAW];
+    return 1;
+}
+
+static int b36a_racer_gauge_ring_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_racer_gauge_ring_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36a[B36A_RACER_GAUGE_RING_DRAW];
+    return 1;
+}
+
+static int b36a_attack_indicator_a_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_attack_indicator_a_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36a[B36A_ATTACK_INDICATOR_A_DRAW];
+    return 1;
+}
+
+static void register_batch36a(void)
+{
+    int i;
+    for (i = 0; i < B36A_COUNT; ++i)
+        g_calls_b36a[i] = 0;
+}
+/* batch 36 36b: RacersSortByDistanceFrom, AttackTargets (GAME.BIN, jal) and ObjKind8Tick (GAME.BIN, jalr). Callers checked: see the header. Each adapter sets v0 only. */
+enum { B36B_RACERS_SORT_BY_DISTANCE_FROM, B36B_ATTACK_TARGETS, B36B_OBJ_KIND8_TICK, B36B_COUNT };
+static uint64_t g_calls_b36b[B36B_COUNT];
+static const char* const k_b36b_names[B36B_COUNT] = {"racers_sort_by_distance_from", "attack_targets", "obj_kind8_tick"};
+
+static int b36b_racers_sort_by_distance_from(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_racers_sort_by_distance_from(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36b[B36B_RACERS_SORT_BY_DISTANCE_FROM];
+    return 1;
+}
+
+static int b36b_attack_targets(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_attack_targets(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36b[B36B_ATTACK_TARGETS];
+    return 1;
+}
+
+static int b36b_obj_kind8_tick(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_obj_kind8_tick(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b36b[B36B_OBJ_KIND8_TICK];
+    return 1;
+}
+
+static void register_batch36b(void)
+{
+    int i;
+    for (i = 0; i < B36B_COUNT; ++i)
+        g_calls_b36b[i] = 0;
+}
 
 
 
@@ -5269,6 +5368,8 @@ static void decomp_activate(void)
     register_batch34b();
     register_batch35a();
     register_batch35b();
+    register_batch36a();
+    register_batch36b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5734,6 +5835,20 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B35B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b35b_names[i],
                                      (unsigned long long)g_calls_b35b[i]);
+    }
+    {
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B36A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b36a_names[i],
+                                     (unsigned long long)g_calls_b36a[i]);
+    }
+    {                                                 /* batch 36 36b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B36B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b36b_names[i],
+                                     (unsigned long long)g_calls_b36b[i]);
     }
     return 0;
 }
@@ -6317,6 +6432,12 @@ static int ov_b35a_obj_kind44_slot_draw(struct CPUState* cpu) { return b35a_obj_
 static int ov_b35b_dust_effect_start(struct CPUState* cpu) { return b35b_dust_effect_start(cpu, 0u); }
 static int ov_b35b_effect_disc_draw(struct CPUState* cpu) { return b35b_effect_disc_draw(cpu, 0u); }
 static int ov_b35b_splash_effect_draw(struct CPUState* cpu) { return b35b_splash_effect_draw(cpu, 0u); }
+static int ov_b36a_reentry_aura_effect_draw(struct CPUState* cpu) { return b36a_reentry_aura_effect_draw(cpu, 0u); }
+static int ov_b36a_racer_gauge_ring_draw(struct CPUState* cpu) { return b36a_racer_gauge_ring_draw(cpu, 0u); }
+static int ov_b36a_attack_indicator_a_draw(struct CPUState* cpu) { return b36a_attack_indicator_a_draw(cpu, 0u); }
+static int ov_b36b_racers_sort_by_distance_from(struct CPUState* cpu) { return b36b_racers_sort_by_distance_from(cpu, 0u); }
+static int ov_b36b_attack_targets(struct CPUState* cpu) { return b36b_attack_targets(cpu, 0u); }
+static int ov_b36b_obj_kind8_tick(struct CPUState* cpu) { return b36b_obj_kind8_tick(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6505,6 +6626,14 @@ static const uint32_t g_guard_b35a_obj_kind44_slot_draw[4] = {0x27BDFFE0u, 0xAFB
 static const uint32_t g_guard_b35b_dust_effect_start[4] = {0x27BDFFB0u, 0xAFB10044u, 0x00808821u, 0xAFBF004Cu};
 static const uint32_t g_guard_b35b_effect_disc_draw[4] = {0x27BDFF98u, 0xAFB7005Cu, 0x00A0B821u, 0x27A40010u};
 static const uint32_t g_guard_b35b_splash_effect_draw[4] = {0x27BDFF98u, 0xAFB50054u, 0x00A0A821u, 0x27A40010u};
+/* GAME.BIN ReentryAuraEffectDraw (0x800AB610), RacerGaugeRingDraw (0x800AAF6C), AttackIndicatorADraw (0x800A8F4C): the first four words of the originals; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b36a_reentry_aura_effect_draw[4] = {0x27BDFF98u, 0xAFB40050u, 0x00A0A021u, 0xAFBF0060u};
+static const uint32_t g_guard_b36a_racer_gauge_ring_draw[4] = {0x27BDFF80u, 0xAFBE0078u, 0x0080F021u, 0xAFB00058u};
+static const uint32_t g_guard_b36a_attack_indicator_a_draw[4] = {0x27BDFF70u, 0xAFBF008Cu, 0xAFBE0088u, 0xAFB70084u};
+/* GAME.BIN RacersSortByDistanceFrom (0x800B5F4C), AttackTargets (0x800B56BC), ObjKind8Tick (0x800B8AD8): the first four words of the originals; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b36b_racers_sort_by_distance_from[4] = {0x27BDFF90u, 0xAFB70064u, 0x0080B821u, 0xAFB5005Cu};
+static const uint32_t g_guard_b36b_attack_targets[4] = {0x27BDFFA0u, 0xAFB20040u, 0x00809021u, 0xAFBF005Cu};
+static const uint32_t g_guard_b36b_obj_kind8_tick[4] = {0x27BDFFA8u, 0xAFB20048u, 0x00809021u, 0xAFBF0050u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7144,6 +7273,14 @@ static const MmrOverride k_overrides[] = {
     {0x800A5978u, "b35b_dust_effect_start", ov_b35b_dust_effect_start, g_guard_b35b_dust_effect_start, 206},
     {0x800A5CDCu, "b35b_effect_disc_draw", ov_b35b_effect_disc_draw, g_guard_b35b_effect_disc_draw, 325},
     {0x800A80F0u, "b35b_splash_effect_draw", ov_b35b_splash_effect_draw, g_guard_b35b_splash_effect_draw, 327},
+    /* batch 36 36a: three GAME.BIN overlay functions (4-word guards). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch36a.test_zz_credits. */
+    {0x800AB610u, "b36a_reentry_aura_effect_draw", ov_b36a_reentry_aura_effect_draw, g_guard_b36a_reentry_aura_effect_draw, 27},
+    {0x800AAF6Cu, "b36a_racer_gauge_ring_draw", ov_b36a_racer_gauge_ring_draw, g_guard_b36a_racer_gauge_ring_draw, 368},
+    {0x800A8F4Cu, "b36a_attack_indicator_a_draw", ov_b36a_attack_indicator_a_draw, g_guard_b36a_attack_indicator_a_draw, 346},
+    /* batch 36 36b: three GAME.BIN overlay functions (4-word guards). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch36b.test_zz_credits. */
+    {0x800B5F4Cu, "b36b_racers_sort_by_distance_from", ov_b36b_racers_sort_by_distance_from, g_guard_b36b_racers_sort_by_distance_from, 65},
+    {0x800B56BCu, "b36b_attack_targets", ov_b36b_attack_targets, g_guard_b36b_attack_targets, 52},
+    {0x800B8AD8u, "b36b_obj_kind8_tick", ov_b36b_obj_kind8_tick, g_guard_b36b_obj_kind8_tick, 128},
 
 };
 

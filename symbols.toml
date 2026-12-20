@@ -1119,10 +1119,10 @@ pc = 0x800B56BC
 name = "AttackTargets"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS"
+note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS; [corrected 2026-12-20] attack record from racer +0x2A0: bit 19 set = table 0x800BF0F8 x 24 bytes, else 0x800BF170 + 176 * character (+0x334) + 88 * level (bits 11-12) + 20 * index (bits 8-10; above 4 the original breaks); sorts by word +0x338 + 4 * id, then pushes racers with +0x318 >= 308 behind; +0x29C bits 12-15 / 8-11 = the two counts, +0x2A0 bits 28-29 marked; only caller 0x800B4448; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines the index break and an Atan2 break, not reached in the demo race yet"
 [[func]]
 pc = 0x80030C9C
 name = "EffectSpawn"
@@ -7626,10 +7626,10 @@ pc = 0x800B8AD8
 name = "ObjKind8Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 8 tick: adds the turn speeds to the angles, follows the chunk 15 path with PathAdvance or sways around the record position, ramps a model texture parameter (off, triangle, sine, ramp), sets the instance rotation, scale and position"
+note = "type 8 tick: adds the turn speeds to the angles, follows the chunk 15 path with PathAdvance or sways around the record position, ramps a model texture parameter (off, triangle, sine, ramp), sets the instance rotation, scale and position; [corrected 2026-12-20] tick table word 0x800BFB10 (type 8 row), caller ObjectsDraw 0x80023728 by jalr; ramp mode s16 record +0x20 (1 triangle 0..8192, 2 sine, 3 saw); the path is word +0x58, the data pointer of the PathState at +0x4C; calls ModelKeyBlendAt, PathAdvance, PathYawGet, SwayApply and the InstanceSet helpers in C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BA8E8
@@ -14266,10 +14266,10 @@ pc = 0x800B5F4C
 name = "RacersSortByDistanceFrom"
 segment = "GAME.BIN"
 subsystem = "attack"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, point*): squared distance of every racer to the point (0x7FFFFFFF for an empty slot), bubble sorts the slot indices (start order table 0x8008575C) and stores the sorted racer pointers in the racer +0x268 list and the racer count in +0x29C bits 8-11; only caller found is the TWISTER module 0x800C98C0 (effect position +284)"
+note = "(racer, point*): squared distance of every racer to the point (0x7FFFFFFF for an empty slot), bubble sorts the slot indices (start order table 0x8008575C) and stores the sorted racer pointers in the racer +0x268 list and the racer count in +0x29C bits 8-11; only caller found is the TWISTER module 0x800C98C0 (effect position +284); [checked 2026-12-20] calls FixMul inline (3 sites); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B6220
@@ -14336,10 +14336,10 @@ pc = 0x800A8F4C
 name = "AttackIndicatorADraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 3 draw: ring of 25 points (radii 86 / 73 x size tween, rotating by the heading seen from the camera, Atan2 0x800A9094), then either a full 16-step ring when the sector byte +279 is 63 (0x800A91D8) or +279 arc sectors, the first (racer +0x29C & 0x3F) ones in the second colour (0x800A93DC-0x800A9418); what the sectors count is not established (?)"
+note = "effect 3 draw: ring of 25 points (radii 86 / 73 x size tween, rotating by the heading seen from the camera, Atan2 0x800A9094), then either a full 16-step ring when the sector byte +279 is 63 (0x800A91D8) or +279 arc sectors, the first (racer +0x29C & 0x3F) ones in the second colour (0x800A93DC-0x800A9418); what the sectors count is not established (?); [checked 2026-12-20] byte +279 = 63 gives the closed 16-slice ring, else +279 arcs of s6 + 1 slices with s6 = max(16 / N, 2), step (s16 +252 - 113) / s6; entered by jalr through the draw table copies 0x800BE6B4 / 0x800BEC04; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines a sector byte of 0 (the original's 16 / 0 break), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80095024
@@ -14546,10 +14546,10 @@ pc = 0x800AAF6C
 name = "RacerGaugeRingDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, max, current, ..., colour byte on the stack): helper of three SA modules (jal in modules 1, 6, 7): draws an arc ring (radii 86 / 73 / 98 / 122) around the racer whose length is (max - current) / max of a turn (0x800AB074-0x800AB0A0), i.e. a progress gauge; what each module feeds it (cooldown or timer) is not read (?)"
+note = "(racer, max, current, ..., colour byte on the stack): helper of three SA modules (jal in modules 1, 6, 7): draws an arc ring (radii 86 / 73 / 98 / 122) around the racer whose length is (max - current) / max of a turn (0x800AB074-0x800AB0A0), i.e. a progress gauge; what each module feeds it (cooldown or timer) is not read (?); [corrected 2026-12-20] (racer, max, current, colours*, flag byte at the caller's sp+16); jal callers in SA modules 1, 6, 7 and 8; the first ring (radii 86 / 73) is the gauge, the stack flag adds a second ring (radii 122 / 98); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines INT_MIN / -1 where the original breaks, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFDD8
@@ -15206,10 +15206,10 @@ pc = 0x800AB610
 name = "ReentryAuraEffectDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 7 draw (table slot 0x800BE6C4; the re-entry aura): one Sprite3D ring strip around the racer (radius 106, 9 columns x 4 rows, SphereVisible culled, 0x800AB72C-0x800AB828)"
+note = "effect 7 draw (table slot 0x800BE6C4; the re-entry aura): one Sprite3D ring strip around the racer (radius 106, 9 columns x 4 rows, SphereVisible culled, 0x800AB72C-0x800AB828); [checked 2026-12-20] returns 1 without drawing when s8 +279 < 2 (taken even with PGXP on); copies the racer position / 32 into effect +60 / +64 / +68; entered by jalr through the draw table copies 0x800BE6C4 / 0x800BEC14; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AD7C0

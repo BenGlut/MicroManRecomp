@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 562. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 568. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 434 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 440 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -316,6 +316,8 @@ memory-only functions.
 | 0x8002A9A8 / 0x80033D1C / 0x800948C4 | `LoadProgress` (the pre-race load progress in 4.12), `TransitionBarsDraw` (the two letterbox bars of the transition, RectFill), `RacerYawSpinStep` (the timed yaw spin; no caller, never runs) | C; `DecompBatch34b` |
 | 0x800BB8F8 / 0x800BCDA4 | `ArcFlightInit` (a ballistic throw: start point, velocity words by FixDiv), `ObjKind44SlotDraw` (one slot of the kind 44 object, SpriteDraw3D) | C; `DecompBatch35a` |
 | 0x800A5978 / 0x800A5CDC / 0x800A80F0 | `DustEffectStart` (a dust part on the racer), `EffectDiscDraw` (a flat disc ring of Sprite3D triangles), `SplashEffectDraw` (the two rings of a splash) | C; `DecompBatch35b` |
+| 0x800AB610 / 0x800AAF6C / 0x800A8F4C | `ReentryAuraEffectDraw` (the re-entry aura ring), `RacerGaugeRingDraw` (the special attack gauge ring), `AttackIndicatorADraw` (the attack sector ring) | C; `DecompBatch36a` |
+| 0x800B5F4C / 0x800B56BC / 0x800B8AD8 | `RacersSortByDistanceFrom` (sorts the racers by distance to a point), `AttackTargets` (picks the racers an attack locks on), `ObjKind8Tick` (the type 8 circuit object tick) | C; `DecompBatch36b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -849,3 +851,12 @@ arms the first 128; the newest 434 rows run as original code there). `EffectDisc
 not a0. Test classes `DecompBatch35a` (18 tests) and `DecompBatch35b` (14), 1054 tests in the file. Mutations: 35a 83 run, 75 caught
 (5 after new tests), 8 equivalent; 35b 40 run, 33 caught, 5 equivalent, 2 defensive log-room guards no test can observe.
 DustEffectStart runs live in the demo race (88 calls); the other four did not come up in the demo.
+
+Batch 36 (6 functions, more FixMul-only candidates): 36a `ReentryAuraEffectDraw`, `RacerGaugeRingDraw`, `AttackIndicatorADraw`; 36b
+`RacersSortByDistanceFrom`, `AttackTargets`, `ObjKind8Tick`. The 36b functions call their callees' C directly (Atan2, ModelKeyBlendAt,
+PathAdvance, PathYawGet, SwayApply, the InstanceSet helpers), with the undo entries kept across callees that reset the log. The plugin
+registers 568 overrides (the official pin arms the first 128; the newest 440 rows run as original code there). Test classes
+`DecompBatch36a` (18 tests) and `DecompBatch36b` (24), 1096 tests in the file. Mutations: 36a 105 run, 87 caught (5 after new tests or
+a compiling variant), 16 equivalent, 2 defensive log-room margins no test can observe; 36b 112 run, 106 caught (10 after new tests), 6
+equivalent. ReentryAuraEffectDraw and AttackIndicatorADraw run live in the 16:9 race (239 and 76 calls); the other four did not come
+up in the races.

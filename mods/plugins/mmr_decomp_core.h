@@ -1104,4 +1104,15 @@ int mmr_dust_effect_start(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32
 int mmr_effect_disc_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
 /* GAME.BIN 0x800A80F0 SplashEffectDraw(owner, effect): two Sprite3D ring batches. */
 int mmr_splash_effect_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+/* Batch 36 36a (GAME.BIN, `sp` = the caller's stack pointer; 0 = declined, every store undone and the GTE words put back): Sprite3D ring draws. *v0 = what the original leaves in v0. */
+/* GAME.BIN 0x800AB610 ReentryAuraEffectDraw(racer, effect): one 20 slice ring batch; declines while PGXP is on and on a FixMul table word of 6021. */
+int mmr_reentry_aura_effect_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+/* GAME.BIN 0x800AAF6C RacerGaugeRingDraw(racer, max, current, colours, flag): `flag` is the byte at the caller's sp + 16; one or two ring batches. */
+int mmr_racer_gauge_ring_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t max, uint32_t current, uint32_t colours, uint32_t* v0);
+/* GAME.BIN 0x800A8F4C AttackIndicatorADraw(racer, effect): a 25 slice ring, then a closed ring or one arc batch per sector. */
+int mmr_attack_indicator_a_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+/* Batch 36 36b (GAME.BIN, `sp` = the caller's stack pointer; 0 = declined, every store undone): RacersSortByDistanceFrom 0x800B5F4C, ObjKind8Tick 0x800B8AD8, AttackTargets 0x800B56BC. *v0 = what the original leaves in v0. */
+int mmr_racers_sort_by_distance_from(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t point, uint32_t* v0);
+int mmr_obj_kind8_tick(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);
+int mmr_attack_targets(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v0);
 #endif
