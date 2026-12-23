@@ -96,10 +96,9 @@ tables, toys). Read through the game's loader (0x8002740C) and lookups (0x800276
          high byte, b = v1 pad low byte, GPU code = v1 pad high byte (0x20/0x22 triangle,
          0x28/0x2A quad). They are scenery: a tiled ground plane under the circuit and
          object outlines/props. track_polygons exports them as flat colour.
-  surface flags (the u16 after every normal): bits 6-11 = index into the circuit's material
-         table (chunk 14; on all 41 circuits every index used is below its entry count),
-         bits 14-15 = 3 when a material is set, 0 for plain surfaces (index 0). The low 6 bits
-         are almost always 0. The collision OBJ groups by these flags.
+  surface word (u16 at +0x1E of every kind: after a triangle's normal, in the pad of a quad's
+         vertex 3): bits 0-5 = trigger code (RacerTriggerUpdate), bits 6-11 = index into the
+         circuit's material table (chunk 14), bits 14-15 set. The collision OBJ groups by it.
 Chunk 14: materials, 16 bytes {u8 sound[4], u8 base_sound, u8 0xFF, u8 f1, f2, f3,
          u8 special, u8 0xFF 0xFF, u8 r, g, b, u8 particle}. Sound numbers (0xFF = none) index
          the circuit's sound table (chunk -3; below its count on all 41 circuits); the four
@@ -451,9 +450,9 @@ def track_problems(data):
 
 
 def surface(data, kind, r):
-    """The u16 after a polygon's normal: (bits 14-15, bits 6-11). Meaning not confirmed."""
-    nv = TRACK_KINDS[kind][1]
-    f = struct.unpack_from("<H", data, r + nv * 8 + 6)[0]
+    """The surface word, u16 at +0x1E of every kind (after a triangle's normal, the pad of a quad's vertex 3):
+    (bits 14-15, bits 6-11). The game reads it there for both (PolyTrigger 0x80093DD0, PolyMaterial 0x80093DDC)."""
+    f = struct.unpack_from("<H", data, r + 0x1E)[0]
     return f >> 14, (f >> 6) & 63
 
 

@@ -39,7 +39,7 @@ if(NOT IS_DIRECTORY "${PSX_PRELOADED_MODS}")
 endif()
 
 # Local experiment: player count overridable per build dir (-DMM_MAX_PLAYERS=8).
-set(MM_MAX_PLAYERS 5 CACHE STRING "Players the runtime can host (5 = one multitap, 8 = two)")
+set(MM_MAX_PLAYERS 8 CACHE STRING "Players the runtime can host (5 = one multitap, 8 = two)")
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
     ENABLE_NETPLAY_IF_PRESENT
@@ -63,10 +63,13 @@ psxrecomp_add_game_runtime(psx-runtime
 )
 
 # Title-owned trusted plugins (statically linked; activated only through the
-# packages in mods/preloaded). Game logic cheats: mmr.cheats; own-view
-# widescreen: mmr.widescreen.
+# packages in mods/preloaded, or by mmtrack packages). Game logic cheats:
+# mmr.cheats; own-view widescreen: mmr.widescreen; circuits larger than the
+# original file: mmr.track.<name> (tools/mmtrack pack).
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_cheats.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_tracks.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_ram8.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_widescreen.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_unlocks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_tuning.c"

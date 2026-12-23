@@ -1,0 +1,265 @@
+import contextlib
+import hashlib
+import io
+import os
+import sys
+import tempfile
+import tomllib
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+from mmtrack import cli, gt, images, limits, pack  # noqa: E402
+from mmtrack.disc import DiscFile  # noqa: E402
+import synth  # noqa: E402
+
+ORIG = synth.make_gt()
+FILE = DiscFile("MANIACS/TRACK/A.GT", 1000, len(ORIG) + 4096)
+STOCK = ORIG + b"\x00" * 4096
+DISC = "ab" * 32
+GROWTH = 8192        # test limit: the data block may grow by this many bytes
+
+
+def grow(n, sound=0):
+    """ORIG with every entry's data block n bytes longer (and the sound block by `sound`)."""
+    t = gt.read(ORIG)
+    t.tails = [x + b"\x5a" * n for x in t.tails]
+    t.container["blocks"] = [(v, s + b"\x00" * sound, d) for v, s, d in t.container["blocks"]]
+    return gt.write(t)
+
+
+EXACT = 3744         # grow(EXACT) is exactly FILE.size; grow(EXACT + 1) is one sector larger
+
+
+def files(root):
+    out = {}
+    for d, _, names in os.walk(root):
+        for n in names:
+            p = os.path.join(d, n)
+            with open(p, "rb") as fh:
+                out[os.path.relpath(p, root)] = fh.read()
+    return out
+
+
+class PackTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_pack(self, sub, gt_bytes=ORIG, growth=GROWTH, growth8=GROWTH):
+        return pack.pack(gt_bytes, FILE, STOCK, DISC, os.path.join(self.tmp.name, sub), "my.track", "1.0.0", "My Track",
+                         growth=growth, growth8=growth8)
+
+    def manifest(self, folder):
+        with open(os.path.join(folder, "manifest.toml"), "rb") as fh:
+            return tomllib.load(fh)
+
+    def with_tiles(self, tiles):
+        t = gt.read(ORIG)
+        images.install(t.container, {x: bytes(2048) for x in tiles})
+        return gt.write(t)
+
+    def test_manifest_name_with_control_characters_is_valid_toml(self):
+        name = 'Meine\tStrecke\nNeu "x" \\ \x7f\x01'
+        m = tomllib.loads(pack.manifest("my.track", "1.0.0", name, "ab" * 32, "RATMAZE1", "a.GT", 0, "cd" * 32,
+                                        "ef" * 32))
+        self.assertEqual(m["name"], name)
+
+    def test_vram_extra_free_ok(self):
+        self.run_pack("a", self.with_tiles([0x411, 0x412]))
+
+    def test_vram_extra_taken_error(self):
+        with self.assertRaises(pack.PackError) as cm:
+            self.run_pack("a", self.with_tiles([0x0000]))
+        self.assertIn("VRAM", str(cm.exception))
+
+    def test_vram_same_unchanged(self):
+        self.run_pack("a", ORIG)
+
+    def test_pack_deterministic(self):
+        self.run_pack("a")
+        self.run_pack("b")
+        a, b = files(os.path.join(self.tmp.name, "a")), files(os.path.join(self.tmp.name, "b"))
+        self.assertEqual(a, b)
+        self.assertIn(os.path.join("my.track", "1.0.0", "manifest.toml"), a)
+
+    def test_pack_too_large(self):
+        with self.assertRaises(pack.PackError) as cm:
+            self.run_pack("a", grow(GROWTH + 100))
+        msg = str(cm.exception)
+        self.assertIn("zu groß", msg)
+        self.assertIn("100 Bytes", msg)
+
+    def test_pack_exact_original_keeps_overlay(self):
+        new = grow(EXACT)
+        self.assertEqual(len(new), FILE.size)
+        folder = self.run_pack("a", new)
+        m = self.manifest(folder)
+        self.assertIn("overlay", m)
+        self.assertNotIn("plugin", m)
+        self.assertNotIn("resource", m)
+        with open(os.path.join(folder, m["overlay"][0]["file"]), "rb") as fh:
+            self.assertEqual(fh.read(), new)
+
+    def test_pack_larger_uses_plugin(self):
+        new = grow(EXACT + 1)
+        self.assertGreater(len(new), FILE.size)
+        folder = self.run_pack("a", new)
+        m = self.manifest(folder)
+        self.assertEqual(m["format_version"], 11)
+        self.assertEqual(m["plugin"][0], {"feature": "circuit-a", "id": "mmr.track.a"})
+        r = m["resource"][0]
+        with open(os.path.join(folder, "assets", "A.GT"), "rb") as fh:
+            asset = fh.read()
+        self.assertEqual(asset, new)
+        self.assertEqual((r["feature"], r["id"], r["format"], r["default"]), ("circuit-a", "gt", "file", "assets/A.GT"))
+        self.assertEqual(r["size"], len(new))
+        self.assertEqual(r["sha256"], hashlib.sha256(new).hexdigest())
+        self.assertTrue(r["hidden"])
+        self.assertTrue(r["required"])
+        self.assertNotIn("overlay", m)
+        self.assertEqual(m["target"][0], {"game_id": "SLES-01921", "disc_sha256": DISC})
+        self.assertEqual(pack.plugin_id("FLYONBEE"), "mmr.track.flyonbee")
+
+    def test_pack_at_limit_ok(self):
+        folder = self.run_pack("a", grow(GROWTH))
+        self.assertIn("plugin", self.manifest(folder))
+
+    def test_pack_over_limit(self):
+        out = os.path.join(self.tmp.name, "a")
+        with self.assertRaises(pack.PackError) as cm:
+            self.run_pack("a", grow(GROWTH + 1))
+        msg = str(cm.exception)
+        self.assertIn("zu groß", msg)
+        self.assertIn("1 Bytes", msg)
+        self.assertIn(str(352 + GROWTH), msg)      # limit
+        self.assertIn("352", msg)                  # original data block
+        self.assertFalse(os.path.exists(out) and os.listdir(out))
+
+    def test_pack_sound_growth_rejected(self):
+        with self.assertRaises(pack.PackError) as cm:
+            self.run_pack("a", grow(0, sound=16))
+        self.assertIn("Klang", str(cm.exception))
+
+    def test_pack_larger_deterministic(self):
+        new = grow(5000)
+        self.run_pack("a", new)
+        self.run_pack("b", new)
+        self.assertEqual(files(os.path.join(self.tmp.name, "a")), files(os.path.join(self.tmp.name, "b")))
+
+    RAM8 = {"feature": "circuit-a", "package": "mmr.ram8", "requires_feature": "heap8"}
+
+    def test_pack_2mb_limit_no_requirement(self):
+        m = self.manifest(self.run_pack("a", grow(GROWTH), growth8=3 * GROWTH))
+        self.assertIn("plugin", m)
+        self.assertNotIn("requirement", m)
+
+    def test_pack_over_2mb_needs_8mb(self):
+        m = self.manifest(self.run_pack("a", grow(GROWTH + 4), growth8=3 * GROWTH))
+        self.assertEqual(m["plugin"][0], {"feature": "circuit-a", "id": "mmr.track.a"})
+        self.assertEqual(m["requirement"], [self.RAM8])
+        self.assertEqual((pack.RAM8_PACKAGE, pack.RAM8_FEATURE), ("mmr.ram8", "heap8"))
+        self.assertIn("8 MB RAM", m["feature"][0]["description"])
+        self.assertIn("8 MB RAM", m["description"])
+
+    def test_pack_2mb_description_without_8mb(self):
+        m = self.manifest(self.run_pack("a", grow(GROWTH), growth8=3 * GROWTH))
+        self.assertNotIn("8 MB", m["description"] + m["feature"][0]["description"])
+
+    def test_pack_slack_growth_needs_8mb(self):
+        new = grow(EXACT)
+        self.assertEqual(len(new), FILE.size)
+        m = self.manifest(self.run_pack("a", new, growth=0, growth8=GROWTH))
+        self.assertNotIn("overlay", m)
+        self.assertIn("plugin", m)
+        self.assertEqual(m["requirement"], [self.RAM8])
+
+    def test_pack_over_8mb_limit(self):
+        out = os.path.join(self.tmp.name, "a")
+        with self.assertRaises(pack.PackError) as cm:
+            self.run_pack("a", grow(3 * GROWTH + 4), growth8=3 * GROWTH)
+        msg = str(cm.exception)
+        self.assertIn("zu groß", msg)
+        self.assertIn("8 MB", msg)
+        self.assertIn("4 Bytes", msg)
+        self.assertIn(str(352 + 3 * GROWTH), msg)
+        self.assertFalse(os.path.exists(out))
+
+    def test_limits_table(self):
+        self.assertEqual(len(limits.MEASURED_FREE), 41)
+        # RUN.GC, per character: data + SA_BIN + skeleton block (once) and the racer block (each racer)
+        self.assertEqual(limits.character_load(0, 9), 64400 + 13392 + 528)
+        self.assertEqual(limits.racer_block(9), 1156 + 140 * 18)
+        self.assertEqual(limits.racer_block(8), 1156 + 140 * 15)
+        self.assertEqual(limits.racer_block(0), 3116)
+        # 8-player run 2026-12-15 (RATMAZE1, characters 0 0 8 8 9 9 10 11) against the measurement
+        # run (4 4 1 5 2 2 6 6): tail 321680 vs 325552 plus the skeleton block (+160) left in a gap
+        self.assertEqual(limits.character_heap(0, [0, 0, 8, 8, 9, 9, 10, 11])
+                         - limits.character_heap(0, [4, 4, 1, 5, 2, 2, 6, 6]), 325552 - 321680 + 160)
+        # worst: characters 3 9 4 0 2, the three extra racers on 9
+        self.assertEqual(limits.character_heap(0, [3, 9, 4, 0, 2, 9, 9, 9]), 417308)
+        self.assertEqual(limits.character_extra("SCALECTR"), 417308 - 387000)
+        self.assertEqual(limits.max_data_growth("ratmaze1"), 325552 - 30308 - 16384)
+        # RIDE.GC (bees): blocks land in other gaps; measured up to 1776 below the model (FLYONBEE)
+        self.assertEqual(limits.LAYOUT[2], 1776)
+        self.assertEqual(limits.max_data_growth("FLYONBEE"),
+                         150636 - limits.character_extra("FLYONBEE") - 1776 - 16384)
+        # tracks already short of the reserve with the original circuit may not grow at all
+        self.assertEqual(limits.max_data_growth("SCALECTR"), 0)
+        self.assertTrue(all(limits.max_data_growth(t) >= 0 for t in limits.MEASURED_FREE))
+        with self.assertRaises(KeyError):
+            limits.max_data_growth("A")
+
+    def test_limits_8mb(self):
+        self.assertEqual(limits.EXPANDED_BYTES, 6291456)
+        self.assertEqual(limits.max_data_growth_8mb("RATMAZE1"),
+                         325552 + 6291456 - limits.character_extra("RATMAZE1") - 16384)
+        self.assertEqual(limits.max_data_growth_8mb("FLYONBEE"),
+                         150636 + 6291456 - limits.character_extra("FLYONBEE") - 1776 - 16384)
+        # SCALECTR may not grow with 2 MB, but with 8 MB
+        self.assertEqual(limits.max_data_growth("SCALECTR"), 0)
+        self.assertGreater(limits.max_data_growth_8mb("SCALECTR"), 6000000)
+        with self.assertRaises(KeyError):
+            limits.max_data_growth_8mb("A")
+
+    def test_pack_unknown_track_without_limit(self):
+        with self.assertRaises(pack.PackError) as cm:
+            pack.pack(ORIG, FILE, STOCK, DISC, os.path.join(self.tmp.name, "a"), "my.track", "1.0.0", "My Track")
+        self.assertIn("Grenze", str(cm.exception))
+
+    def test_pack_pads_to_original(self):
+        folder = self.run_pack("a")
+        with open(os.path.join(folder, "manifest.toml"), "rb") as fh:
+            m = tomllib.load(fh)
+        ov = m["overlay"][0]
+        with open(os.path.join(folder, ov["file"]), "rb") as fh:
+            asset = fh.read()
+        self.assertEqual(len(asset), FILE.size)
+        self.assertEqual(asset, STOCK)
+        self.assertEqual(ov["target"], "disc_user")
+        self.assertEqual(ov["offset"], FILE.lba * 2048)
+        self.assertEqual(ov["sha256"], hashlib.sha256(asset).hexdigest())
+        self.assertEqual(ov["expected_sha256"], hashlib.sha256(STOCK).hexdigest())
+        self.assertEqual(m["target"][0], {"game_id": "SLES-01921", "disc_sha256": DISC})
+        self.assertEqual(ov["feature"], m["feature"][0]["id"])
+
+    def test_pack_rejects_non_circuit(self):
+        with self.assertRaises(pack.PackError):
+            self.run_pack("a", b"NOPE" * 100)
+
+    def test_pack_wrong_disc(self):
+        with tempfile.TemporaryDirectory() as d:
+            cue = synth.make_disc(d, {"MANIACS/TRACK/A.GT": ORIG})
+            gt_path = os.path.join(d, "edit.gt")
+            with open(gt_path, "wb") as fh:
+                fh.write(ORIG)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cli.main(["pack", cue, "A", gt_path, "--out", os.path.join(d, "out"), "--id", "my.track"])
+        self.assertEqual(rc, 2)
+        self.assertIn("SLES-01921", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
