@@ -1,0 +1,758 @@
+"""track.json <-> mesh data, without bpy (tested by tools/blender/tests/test_convert.py).
+
+Coordinates: Blender (X, Y, Z) = (x, -y, -z) / 1000. The game's z grows downwards; this is a
+rotation (no mirror), so Blender's Z is up and face windings stay as in the game. Values are
+rounded back to whole numbers; float32 keeps every s16 value exact.
+
+Walls and obstacles to add ("blocks" in track.json) are meshes with the object property
+mm_block = 1 (optional mm_height, whole number; mm_style, a wall style name or farbe:rrggbb; mm_visible 0/1,
+default 1): every face with an area in x/y is one footprint, faces repeating one are dropped.
+Visible blocks import as solids (the footprint extruded to its height, a preview only), invisible
+ones as the flat footprint.
+One mesh per polygon list ("mm_list_NNN"). Faces carry mm_poly (index in the list) and mm_wall
+(1 = footprint polygon of a wall box: moving it moves the wall). Quads are stored by the game as
+0-1-3-2 strips; the face ring is 0-1-3-2. Equal positions inside a list share one vertex, so
+moving it moves every polygon that touches it; a polygon that repeats a corner gets its own
+vertex for the repeat (Blender faces need distinct vertices).
+"""
+import copy
+import math
+import re
+from dataclasses import dataclass, field
+
+SCALE = 1000.0
+QUAD_RING = (0, 1, 3, 2)
+UNTEXTURED = "mm_untextured"
+WHOLE_PAGE = (0, 0, 256, 256)
+
+
+class ConvertError(Exception):
+    def __init__(self, messages):
+        self.messages = list(messages)
+        super().__init__("\n".join(self.messages))
+
+
+@dataclass
+class MeshData:
+    name: str
+    verts: list = field(default_factory=list)       # [(X, Y, Z)]
+    faces: list = field(default_factory=list)       # [[vertex index]] in ring order
+    poly: list = field(default_factory=list)        # per face: index in the list
+    wall: list = field(default_factory=list)        # per face: 1 = wall footprint
+    uv: list = field(default_factory=list)          # per face: [(u, v)] per corner, or None
+    color: list = field(default_factory=list)       # per face: [(r, g, b, a)] per corner
+    material: list = field(default_factory=list)    # per face: material name
+
+
+@dataclass
+class FloorEmpty:
+    name: str
+    z: int
+    location: tuple
+
+
+def list_name(i):
+    return "mm_list_%03d" % i
+
+
+COLOR = "farbe:"
+
+
+def color_style(rgb):
+    """Wall style farbe:rrggbb from a Blender colour (sRGB, 0..1; clamped)."""
+    return COLOR + "".join("%02x" % round(min(1.0, max(0.0, c)) * 255) for c in rgb[:3])
+
+
+def color_preview(style):
+    """(material name, linear RGBA) of a colour style for the viewport, None for other styles."""
+    if not isinstance(style, str) or not style.lower().startswith(COLOR):
+        return None
+    h = style[len(COLOR):].lower()
+    if len(h) != 6 or any(c not in "0123456789abcdef" for c in h):
+        return None
+
+    def lin(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return "mm_farbe_" + h, tuple(lin(int(h[i:i + 2], 16)) for i in (0, 2, 4)) + (1.0,)
+
+
+def material_name(tex):
+    return UNTEXTURED if tex is None else "mm_tex_" + tex
+
+
+def to_blender(p):
+    return (p[0] / SCALE, -p[1] / SCALE, -p[2] / SCALE)
+
+
+def _num(x, what, errors):
+    if not isinstance(x, (int, float)) or not math.isfinite(x):
+        errors.append("%s: ungültige Zahl %r" % (what, x))
+        return 0
+    return int(round(x * SCALE))
+
+
+def from_blender(p, what, errors):
+    x, y, z = (_num(c, what, errors) for c in p)
+    return [x, -y, -z]
+
+
+def _ring(n):
+    return QUAD_RING if n == 4 else tuple(range(n))
+
+
+def _rect(j, tex):
+    if tex and tex.startswith(IMAGE_STYLE):
+        im = (j.get("images") or {}).get(tex[len(IMAGE_STYLE):])
+        return (0, 0) + tuple(im["size"]) if isinstance(im, dict) and "size" in im else WHOLE_PAGE
+    t = j.get("textures", {}).get(tex) if tex else None
+    return tuple(t["rect"]) if t else WHOLE_PAGE
+
+
+def _uv_to(uv, r):
+    return ((uv[0] - r[0] + 0.5) / r[2], 1.0 - (uv[1] - r[1] + 0.5) / r[3])
+
+
+def _uv_from(uv, r):
+    return [int(math.floor(uv[0] * r[2])) + r[0], int(math.floor((1.0 - uv[1]) * r[3])) + r[1]]
+
+
+def _uv_from_clamped(uv, r):
+    """_uv_from for decor: Blender's 0..1 edges (u 1.0, v 0.0) stay on the last texel; values
+    clearly outside 0..1 still land outside the rect, so the build reports them."""
+    eps = 1e-4
+    u = min(uv[0], 1.0 - eps) if uv[0] <= 1.0 + eps else uv[0]
+    v = max(uv[1], eps) if uv[1] >= -eps else uv[1]
+    return _uv_from((max(u, 0.0) if u >= -eps else u, min(v, 1.0) if v <= 1.0 + eps else v), r)
+
+
+def to_meshes(j, walls, textures):
+    """walls: [(list, poly)]; textures: {(list, poly): texture name} (trackdir.poly_info)."""
+    walls = {tuple(w) for w in walls}
+    out = []
+    for li, lst in enumerate(j["lists"]):
+        m = MeshData(list_name(li))
+        shared = {}
+        for pi, p in enumerate(lst["polys"]):
+            ring = _ring(len(p["v"]))
+            face = []
+            for k in ring:
+                pos = tuple(p["v"][k])
+                vi = shared.get(pos)
+                if vi is None or vi in face:
+                    vi = len(m.verts)
+                    m.verts.append(to_blender(pos))
+                    shared.setdefault(pos, vi)
+                face.append(vi)
+            tex = textures.get((li, pi))
+            m.faces.append(face)
+            m.poly.append(pi)
+            m.wall.append(1 if (li, pi) in walls else 0)
+            r = _rect(j, tex)
+            m.uv.append(None if p["uv"] is None else [_uv_to(p["uv"][k], r) for k in ring])
+            rgb = p["rgb"] or [[255, 255, 255]]
+            m.color.append([tuple(c / 255.0 for c in rgb[min(k, len(rgb) - 1)]) + (1.0,) for k in ring])
+            m.material.append(material_name(tex))
+        out.append(m)
+    return out
+
+
+START = "mm_start"
+SLOT_OFFSETS = ((14, -249), (-145, -70), (-16, -67), (9, 68))  # = mmtrack/start.py OFFSETS
+
+
+def start_pose(j):
+    """(Blender location, rotation about z) of the start arrow, None without "start".
+    Blender's y is the game's -y, so the angle turns the other way."""
+    s = j.get("start")
+    if not isinstance(s, dict):
+        return None
+    return to_blender((s["x"], s["y"], s["z"])), -math.radians(s["angle"])
+
+
+def start_from_pose(loc, rot_z, errors):
+    x, y, z = from_blender(loc, START, errors)
+    if not isinstance(rot_z, (int, float)) or not math.isfinite(rot_z):
+        errors.append("%s: ungültige Drehung %r" % (START, rot_z))
+        return {"x": x, "y": y, "z": z, "angle": 0.0}
+    return {"x": x, "y": y, "z": z, "angle": round(-math.degrees(rot_z) % 360, 1) % 360}
+
+
+def slot_locals():
+    """The four measured driver slots in the arrow's local frame (shown, never exported)."""
+    return [(ox / SCALE, -oy / SCALE, 0.0) for ox, oy in SLOT_OFFSETS]
+
+
+IMAGE_PREFIX = "mm_bild_"
+IMAGE_STYLE = "bild:"
+IMAGE_DIR = "textures/eigene"
+IMAGE_MAX_SIDE = 256
+_IMAGE_NAME = re.compile(r"[a-z0-9_]{1,32}\Z")
+
+
+def image_target_size(w, h):
+    """Size of an own image after the build shrinks it (= tools/mmtrack/images.target_size)."""
+    if max(w, h) <= IMAGE_MAX_SIDE:
+        return w, h
+    if w >= h:
+        return IMAGE_MAX_SIDE, max(1, (h * IMAGE_MAX_SIDE + w // 2) // w)
+    return max(1, (w * IMAGE_MAX_SIDE + h // 2) // h), IMAGE_MAX_SIDE
+
+
+IMAGE_LEVELS = ("16", "16R", "16B", "16BR", "256")   # 16, 16 dithered, block palettes (dithered), 256
+
+
+def image_level(entry):
+    """Colour level of a track.json images entry: farben 256 -> "256", bloecke -> "16B" / "16BR" (raster),
+    raster -> "16R", else "16"."""
+    if not isinstance(entry, dict):
+        return "16"
+    if entry.get("farben") == 256 and not isinstance(entry.get("farben"), bool):
+        return "256"
+    if entry.get("bloecke") is True:
+        return "16BR" if entry.get("raster") is True else "16B"
+    return "16R" if entry.get("raster") is True else "16"
+
+
+def _level_fields(level):
+    return {"256": {"farben": 256}, "16R": {"raster": True}, "16B": {"bloecke": True},
+            "16BR": {"bloecke": True, "raster": True}}.get(level, {})
+
+
+def image_name_ok(name):
+    return bool(_IMAGE_NAME.match(name))
+
+
+NAME_BYTES = 63                         # of an object name in Blender before 5.0
+
+
+def _cut_name(name, limit):
+    return name if limit is None else name.encode()[:limit].decode(errors="ignore")
+
+
+def unique_names(names, limit=None, last=()):
+    """The names, repeats numbered like Blender's own (a, a.001, ...) with numbers that no other name of the
+    list has, all cut to limit bytes. The first of equal names stays as it is; names that had to be cut and
+    those at the indices last only do when no other one has theirs."""
+    out = [_cut_name(n, limit) for n in names]
+    taken, used = set(out), set()
+    for i in sorted(range(len(out)), key=lambda i: out[i] != names[i] or i in last):
+        name, k = out[i], 0
+        if name in used:
+            stem = re.sub(r"\.[0-9]{3,}\Z", "", name)
+            while name in taken:
+                k += 1
+                end = ".%03d" % k
+                name = _cut_name(stem, None if limit is None else limit - len(end)) + end
+            taken.add(name)
+        used.add(name)
+        out[i] = name
+    return out
+
+
+def _entry_names(meshes, prefix):
+    """track.json names of the objects: without the prefix. Beside "<prefix>a" an object renamed to "a" gets
+    a number, or the next import would find two entries of one name."""
+    return unique_names([m.name[len(prefix):] if m.name.startswith(prefix) else m.name for m in meshes],
+                        last={i for i, m in enumerate(meshes) if not m.name.startswith(prefix)})
+
+
+DECOR_PREFIX = "mm_decor_"
+LIT = "beleuchtet"
+LIT_MATERIAL = "mm_beleuchtet"
+
+
+def decor_name(d, i):
+    n = d.get("name") if isinstance(d, dict) else None
+    return DECOR_PREFIX + (n if isinstance(n, str) and n else "%03d" % i)
+
+
+def decor_material(style):
+    """Material name for a decor face style (None: no material = automatic style)."""
+    if style is None:
+        return None
+    if style == LIT:
+        return LIT_MATERIAL
+    if style.startswith(IMAGE_STYLE):
+        return IMAGE_PREFIX + style[len(IMAGE_STYLE):]
+    col = color_preview(style)
+    return col[0] if col else material_name(style)
+
+
+def _style_of(mat, errors, where):
+    if mat is None:
+        return None
+    if mat == LIT_MATERIAL:
+        return LIT
+    if mat.startswith("mm_farbe_") and color_preview(COLOR + mat[len("mm_farbe_"):]):
+        return COLOR + mat[len("mm_farbe_"):]
+    if mat.startswith(IMAGE_PREFIX) and image_name_ok(mat[len(IMAGE_PREFIX):]):
+        return IMAGE_STYLE + mat[len(IMAGE_PREFIX):]
+    if mat.startswith("mm_tex_") and len(mat) > len("mm_tex_"):
+        return mat[len("mm_tex_"):]
+    errors.append("%s: Material %s ist kein Deko-Aussehen (mm_tex_…, mm_farbe_rrggbb, mm_bild_<name> "
+                  "mit a-z, 0-9, _, %s)." % (where, mat, LIT_MATERIAL))
+    return None
+
+
+def _default_uv(rect, n):
+    u0, v0, w, h = rect
+    return [[u0, v0], [u0 + w - 1, v0], [u0 + w - 1, v0 + h - 1], [u0, v0 + h - 1]][:n]
+
+
+def decor_to_meshes(j, limit=NAME_BYTES):
+    """One mesh per decor entry, each with a name of its own (unique_names, at most limit bytes);
+    corners shared by position, a material name (or None) and UVs (in the texture's rect, the
+    default rect when the face has none) per face."""
+    out = []
+    entries = j.get("decor", [])
+    for d, name in zip(entries, unique_names([decor_name(d, i) for i, d in enumerate(entries)], limit)):
+        m = MeshData(name)
+        shared = {}
+        for f in d.get("faces", []):
+            face = []
+            for p in f["v"]:
+                pos = tuple(p)
+                vi = shared.get(pos)
+                if vi is None or vi in face:
+                    vi = len(m.verts)
+                    m.verts.append(to_blender(pos))
+                    shared.setdefault(pos, vi)
+                face.append(vi)
+            m.faces.append(face)
+            style = f.get("style")
+            m.material.append(decor_material(style))
+            tex = style if style and style != LIT and not color_preview(style) else None
+            if tex:
+                r = _rect(j, tex)
+                m.uv.append([_uv_to(u, r) for u in (f.get("uv") or _default_uv(r, len(f["v"])))])
+            else:
+                m.uv.append(None)
+            m.poly.append(-1)
+            m.wall.append(0)
+            m.color.append([(1.0, 1.0, 1.0, 1.0)] * len(face))
+        out.append(m)
+    return out
+
+
+def _planar(pts):
+    a, b, c, d = pts
+    u = [b[k] - a[k] for k in range(3)]
+    w = [c[k] - a[k] for k in range(3)]
+    n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+    ln = math.sqrt(sum(x * x for x in n))
+    return ln == 0 or abs(sum(n[k] * (d[k] - a[k]) for k in range(3))) / ln <= 1.0
+
+
+def _faces_from_mesh(j, m, errors):
+    """Faces of one decor-style mesh: polygons with more than four corners and bent quads become
+    triangle fans; material = style, UVs only when not the default rect."""
+    faces = []
+    for fi, face in enumerate(m.faces):
+        where = "%s, Fläche %d" % (m.name, fi + 1)
+        pts = [from_blender(m.verts[k], m.name, errors) for k in face]
+        style = _style_of(m.material[fi], errors, where)
+        tex = style if style and style != LIT and not style.startswith(COLOR) else None
+        uv = None
+        if tex and m.uv[fi] is not None:
+            uv = [_uv_from_clamped(u, _rect(j, tex)) for u in m.uv[fi]]
+        if len(pts) > 4 or (len(pts) == 4 and not _planar(pts)):
+            parts = [(0, k, k + 1) for k in range(1, len(pts) - 1)]
+        else:
+            parts = [tuple(range(len(pts)))]
+        for part in parts:
+            f = {"v": [pts[k] for k in part]}
+            if style is not None:
+                f["style"] = style
+            if uv is not None:
+                puv = [uv[k] for k in part]
+                if puv != _default_uv(_rect(j, tex), len(part)):
+                    f["uv"] = puv
+            faces.append(f)
+    return faces
+
+
+def decor_from_meshes(j, meshes):
+    """track.json decor from the decor meshes (MeshData in world coordinates): polygons with more
+    than four corners and bent quads become triangle fans."""
+    errors = []
+    out = []
+    meshes = sorted(meshes, key=lambda m: m.name)
+    for m, name in zip(meshes, _entry_names(meshes, DECOR_PREFIX)):
+        out.append({"name": name, "faces": _faces_from_mesh(j, m, errors)})
+    if errors:
+        raise ConvertError(errors)
+    return out
+
+
+DRIVE_PREFIX = "mm_drive_"
+DRIVE_SPECIAL = ("normal", "schanze", "schanze2", "schanze3", "toedlich")      # = mmtrack/drive.py SPEZIAL
+DRIVE_SPECIAL_BAD = "%s: Untergrund %r unbekannt (normal, schanze, schanze2, schanze3 oder toedlich)."
+INT_MAX = 2 ** 31 - 1                   # of a Blender integer property
+
+
+def drive_name(d, i):
+    n = d.get("name") if isinstance(d, dict) else None
+    return DRIVE_PREFIX + (n if isinstance(n, str) and n else "%03d" % i)
+
+
+def _drive_names(j, limit):
+    """The object names of the "befahrbar" entries, the same for the meshes and their properties."""
+    return unique_names([drive_name(d, i) for i, d in enumerate(j.get("befahrbar", []))], limit)
+
+
+def drive_to_meshes(j, limit=NAME_BYTES):
+    """One mesh per "befahrbar" entry, built like a decor mesh from its faces."""
+    ms = decor_to_meshes(dict(j, decor=j.get("befahrbar", [])), limit)
+    for m, name in zip(ms, _drive_names(j, limit)):
+        m.name = name
+    return ms
+
+
+def drive_props(j, limit=NAME_BYTES):
+    """{mesh name: {"spezial", "material", "visible"[, "section"]}} of the entries, defaults filled in but for
+    the section. ConvertError lists the values (edited by hand) that a Blender object cannot hold."""
+    out, errors = {}, []
+    for i, (d, own) in enumerate(zip(j.get("befahrbar", []), _drive_names(j, limit))):
+        name = drive_name(d, i)                     # for the messages: as in track.json
+        spezial, material = d.get("spezial", "normal"), d.get("material", 0)
+        if spezial not in DRIVE_SPECIAL:
+            errors.append(DRIVE_SPECIAL_BAD % (name, spezial))
+        if isinstance(material, bool) or not isinstance(material, int) or not 0 <= material <= INT_MAX:
+            errors.append("%s: material muss eine ganze Zahl ab 0 sein, wie in der Materialtabelle der Strecke (%r)."
+                          % (name, material))
+        out[own] = {"spezial": spezial, "material": material, "visible": d.get("visible", True) is not False}
+        section = d.get("section")
+        if section is not None:
+            if isinstance(section, bool) or not isinstance(section, int) or not 0 <= section <= INT_MAX:
+                errors.append("%s: section muss eine ganze Zahl ab 0 sein, die Nummer einer Sektion, oder fehlen (%r)."
+                              % (name, section))
+            out[own]["section"] = section
+    if errors:
+        raise ConvertError(errors)
+    return out
+
+
+def drive_from_meshes(j, meshes, props):
+    """track.json "befahrbar" from the drivable meshes (MeshData in world coordinates) and their
+    object properties props = {mesh name: {"spezial", "material", "visible", "section"}} (missing = defaults;
+    without a section the entry has none: the build chooses it)."""
+    errors = []
+    out = []
+    meshes = sorted(meshes, key=lambda m: m.name)
+    for m, name in zip(meshes, _entry_names(meshes, DRIVE_PREFIX)):
+        p = props.get(m.name) or {}
+        spezial, material, visible = p.get("spezial", "normal"), p.get("material", 0), p.get("visible", True)
+        if spezial not in DRIVE_SPECIAL:
+            errors.append(DRIVE_SPECIAL_BAD % (m.name, spezial))
+        if isinstance(material, bool) or not isinstance(material, int) or material < 0:
+            errors.append("%s: mm_material muss eine ganze Zahl ab 0 sein (%r)." % (m.name, material))
+        out.append({"name": name, "faces": _faces_from_mesh(j, m, errors), "visible": bool(visible),
+                    "spezial": spezial, "material": material})
+        section = p.get("section")
+        if isinstance(section, float) and section.is_integer():
+            section = int(section)                  # Blender makes new custom properties float
+        if section is not None:
+            if isinstance(section, bool) or not isinstance(section, int) or section < 0:
+                errors.append("%s: mm_section muss eine ganze Zahl ab 0 sein (%r)." % (m.name, section))
+            out[-1]["section"] = section
+    if errors:
+        raise ConvertError(errors)
+    return out
+
+
+def floor_empties(j):
+    return [FloorEmpty("mm_floor_s%d_o%d" % (f["section"], f["index"]), f["z"], (0.0, 0.0, -f["z"] / SCALE))
+            for f in j.get("floors", [])]
+
+
+def _racing_order(line):
+    """Indices in driving order: new format as listed, old format (next, no id) along next from 0."""
+    old = any("next" in e for e in line) and not any("id" in e for e in line)
+    if not old:
+        return list(range(len(line)))
+    out, cur = [], 0
+    for _ in range(len(line)):
+        out.append(cur)
+        nxt = line[cur].get("next")
+        if not isinstance(nxt, int) or not 0 < nxt < len(line) or nxt in out:
+            break
+        cur = nxt
+    return out if len(out) == len(line) else list(range(len(line)))
+
+
+def racing_points(j):
+    """Racing line points in driving order (Blender coordinates)."""
+    line = j["racing_line"]
+    return [to_blender((line[i]["x"], line[i]["y"], line[i]["z"])) for i in _racing_order(line)]
+
+
+def racing_ids(j):
+    """[[id, x, y, z]] of the points that carry a node number (old format: the index); stored on the
+    curve as mm_line_ids so the export can tell kept points from new ones."""
+    line = j["racing_line"]
+    old = any("next" in e for e in line) and not any("id" in e for e in line)
+    return [[i if old else line[i]["id"], line[i]["x"], line[i]["y"], line[i]["z"]]
+            for i in _racing_order(line) if old or "id" in line[i]]
+
+
+def racing_from_curve(j, points, known, errors=None):
+    """racing_line for the curve points. known = the curve's mm_line_ids; None = a curve from a
+    part 1-6 import, built in list (node number) order: point i is node i, the count must stay."""
+    errors = [] if errors is None else errors
+    line = j["racing_line"]
+    old = any("next" in e for e in line) and not any("id" in e for e in line)
+    if known is None and old:
+        if len(points) != len(line):
+            raise ConvertError(["Ideallinie: Diese Blender-Datei stammt von vor Teil 7. Zum Hinzufügen "
+                                "oder Löschen von Punkten den Streckenordner neu importieren."])
+        out = copy.deepcopy(line)
+        for i, (e, p) in enumerate(zip(out, points)):
+            x, y, z = from_blender(p, "Ideallinie Punkt %d" % i, errors)
+            e.update({"x": x, "y": y, "z": z})
+        return out
+    return racing_entries(points, racing_ids(j) if known is None else known, errors)
+
+
+def racing_entries(points, known, errors=None):
+    """Curve points (Blender coordinates) -> racing_line in the new format. The first point is
+    node 0; another point keeps its id when it sits exactly where one remembered point (not 0)
+    sat and that id is still free; every other point is new (no id)."""
+    errors = [] if errors is None else errors
+    spots = {}
+    for k in known or []:
+        if k[0] != 0:
+            spots.setdefault(tuple(k[1:4]), []).append(k[0])
+    out, used = [], set()
+    for i, p in enumerate(points):
+        x, y, z = from_blender(p, "Ideallinie Punkt %d" % i, errors)
+        e = {"x": x, "y": y, "z": z}
+        if i == 0:
+            e = {"id": 0, **e}
+        else:
+            ids = [n for n in spots.get((x, y, z), []) if n not in used]
+            if len(spots.get((x, y, z), [])) == 1 and ids:
+                used.add(ids[0])
+                e = {"id": ids[0], **e}
+        out.append(e)
+    return out
+
+
+def _apply_mesh(j, lst, m, tex_of, errors):
+    n = len(lst["polys"])
+    counts = [len(m.faces), len(m.poly), len(m.uv), len(m.color), len(m.material)]
+    if any(c != n for c in counts):
+        errors.append("%s: %d Flächen, die Strecke hat dort %d Polygone. Flächen hinzufügen oder "
+                      "löschen geht noch nicht." % (m.name, len(m.faces), n))
+        return
+    if sorted(m.poly) != list(range(n)):
+        errors.append("%s: Die Flächen-Kennungen mm_poly passen nicht mehr (doppelt oder fehlend)." % m.name)
+        return
+    for fi, pi in enumerate(m.poly):
+        p = lst["polys"][pi]
+        nv = len(p["v"])
+        face = m.faces[fi]
+        what = "%s, Polygon %d" % (m.name, pi)
+        tex = tex_of(pi)
+        if m.material[fi] != material_name(tex):
+            errors.append("%s: Material %s statt %s. Material oder Textur einer Fläche ändern geht "
+                          "noch nicht." % (what, m.material[fi], material_name(tex)))
+            continue
+        if len(face) != nv:
+            errors.append("%s: %d Ecken statt %d." % (what, len(face), nv))
+            continue
+        ring = _ring(nv)
+        v = [None] * nv
+        for c, k in enumerate(ring):
+            if not 0 <= face[c] < len(m.verts):
+                errors.append("%s: Eckindex %d ungültig." % (what, face[c]))
+                return
+            v[k] = from_blender(m.verts[face[c]], what, errors)
+        p["v"] = v
+        if p["uv"] is not None and m.uv[fi] is not None:
+            r = _rect(j, tex)
+            uv = [None] * nv
+            for c, k in enumerate(ring):
+                uv[k] = _uv_from(m.uv[fi][c], r)
+            p["uv"] = uv
+        if p["rgb"]:
+            cols = {k: m.color[fi][c] for c, k in enumerate(ring)}
+            rgb = []
+            for i in range(len(p["rgb"])):
+                col = cols[i]
+                bad = [x for x in col[:3] if not isinstance(x, (int, float)) or not math.isfinite(x)]
+                if bad:
+                    errors.append("%s: ungültige Farbe %r" % (what, col))
+                    break
+                rgb.append([min(255, max(0, int(round(x * 255.0)))) for x in col[:3]])
+            else:
+                p["rgb"] = rgb
+
+
+def _used_images(j):
+    styles = [f.get("style") for d in (j.get("decor") or []) + (j.get("befahrbar") or [])
+              for f in d.get("faces", [])]
+    styles += [b.get("style") for b in j.get("blocks") or []]
+    return sorted({s[len(IMAGE_STYLE):] for s in styles if isinstance(s, str) and s.startswith(IMAGE_STYLE)})
+
+
+def from_meshes(j, meshes, textures=None, floors=None, racing=None, blocks=None, known=None, start=None,
+                decor=None, images=None, drive=None):
+    """New track.json from edited meshes. floors: {empty name: z}; racing: [(X, Y, Z)] curve points
+    with known = the curve's mm_line_ids (default: the ids of j);
+    blocks: [(name, world verts, faces, mm_height or None)] of the mm_block objects;
+    start: (location, rotation about z) of the mm_start arrow, None = keep j["start"];
+    decor: MeshData of the decor meshes, None = keep j["decor"];
+    drive: (MeshData list, props) of the drivable meshes, None = keep j["befahrbar"];
+    images: {name: (width, height, level)} of the scene's mm_bild_ material images (level one of
+    IMAGE_LEVELS), None = keep
+    j["images"]; else "images" lists exactly the images decor and blocks use.
+    ConvertError (all problems at once) when the structure no longer matches."""
+    out = copy.deepcopy(j)
+    errors = []
+    byname = {}
+    for m in meshes:
+        byname.setdefault(m.name, m)
+    want = [list_name(i) for i in range(len(out["lists"]))]
+    missing = [n for n in want if n not in byname]
+    extra = sorted(n for n in byname if n not in want)
+    if missing:
+        errors.append("Objekte fehlen oder wurden umbenannt: %s." % ", ".join(missing))
+    if extra:
+        errors.append("Unbekannte Streckenobjekte: %s. Für ein neues Hindernis die Eigenschaft "
+                      "mm_block = 1 setzen." % ", ".join(extra))
+    textures = textures or {}
+    for li, name in enumerate(want):
+        if name in byname:
+            _apply_mesh(out, out["lists"][li], byname[name], lambda pi, li=li: textures.get((li, pi)), errors)
+    if floors is not None:
+        empties = {e.name: i for i, e in enumerate(floor_empties(out))}
+        for name, z in sorted(floors.items()):
+            if name not in empties:
+                errors.append("Unbekanntes Boden-Objekt %s." % name)
+            elif isinstance(z, bool) or not isinstance(z, int):
+                errors.append("%s: mm_floor_z muss eine ganze Zahl sein (%r)." % (name, z))
+            else:
+                out["floors"][empties[name]]["z"] = z
+    if racing is not None:
+        try:
+            out["racing_line"] = racing_from_curve(j, racing, known, errors)
+        except ConvertError as e:
+            errors.extend(e.messages)
+    if blocks is not None:
+        try:
+            out["blocks"] = blocks_from_meshes(blocks)
+        except ConvertError as e:
+            errors.extend(e.messages)
+    if start is not None:
+        out["start"] = start_from_pose(start[0], start[1], errors)
+    if images is not None:
+        out["images"] = {n: dict({"file": "%s/%s.png" % (IMAGE_DIR, n), "size": list(image_target_size(w, h))},
+                                 **_level_fields(level))
+                         for n, (w, h, level) in sorted(images.items())}
+    if decor is not None:
+        try:
+            out["decor"] = decor_from_meshes(out, decor)
+        except ConvertError as e:
+            errors.extend(e.messages)
+    if drive is not None:
+        try:
+            out["befahrbar"] = drive_from_meshes(out, drive[0], drive[1])
+        except ConvertError as e:
+            errors.extend(e.messages)
+        if not out.get("befahrbar") and "befahrbar" not in j:
+            out.pop("befahrbar", None)
+    if images is not None:
+        used = _used_images(out)
+        errors.extend("Bild %s: Material %s%s mit Bild fehlt." % (n, IMAGE_PREFIX, n)
+                      for n in used if n not in out["images"])
+        out["images"] = {n: out["images"][n] for n in used if n in out["images"]}
+        if not out["images"]:
+            del out["images"]
+    if errors:
+        raise ConvertError(errors)
+    return out
+
+
+def block_name(i):
+    return "mm_block_%03d" % i
+
+
+DEFAULT_BLOCK_HEIGHT = 754
+
+
+def blocks_to_meshes(j):
+    """One mesh per block on the floor of its section (or the first floor when the block names
+    none; the build finds the section itself): visible blocks as a solid of their height (top
+    face first, in the footprint's order, so the export reads it back), invisible ones flat."""
+    zs = {f["section"]: f["z"] for f in j.get("floors", [])}
+    first = j["floors"][0]["z"] if j.get("floors") else 0
+    out = []
+    for i, b in enumerate(j.get("blocks", [])):
+        z = zs.get(b.get("section"), first)
+        m = MeshData(block_name(i))
+        n = len(b["polygon"])
+        m.verts = [to_blender((p[0], p[1], z)) for p in b["polygon"]]
+        m.faces = [list(range(n))]
+        if b.get("visible", True) is not False:
+            h = b.get("height", DEFAULT_BLOCK_HEIGHT)
+            top = z - (h if isinstance(h, int) and not isinstance(h, bool) else DEFAULT_BLOCK_HEIGHT)
+            m.verts = [to_blender((p[0], p[1], top)) for p in b["polygon"]] + m.verts
+            m.faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
+            m.faces += [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)]
+        out.append(m)
+    return out
+
+
+def blocks_from_meshes(meshes):
+    """track.json blocks from (name, world verts, faces, mm_height or None[, mm_style or None,
+    mm_visible or None]), in name order; every face with an area in x/y is one block, repeats
+    of a footprint are dropped. ConvertError lists all problems."""
+    out, errors = [], []
+    for name, verts, faces, height, *rest in sorted(meshes, key=lambda m: m[0]):
+        style, visible = (list(rest) + [None, None])[:2]
+        if isinstance(visible, float) and visible.is_integer():
+            visible = int(visible)
+        if visible is not None and visible not in (0, 1):
+            errors.append("%s: mm_visible muss 0 oder 1 sein (%r)." % (name, visible))
+            continue
+        if style is not None and not isinstance(style, str):
+            errors.append("%s: mm_style muss ein Name sein (%r)." % (name, style))
+            continue
+        if isinstance(height, float) and height.is_integer():
+            height = int(height)                    # Blender makes new custom properties float
+        if height is not None and (isinstance(height, bool) or not isinstance(height, int)):
+            errors.append("%s: mm_height muss eine ganze Zahl sein (%r)." % (name, height))
+            continue
+        seen, blocks = set(), []
+        solid = False
+        for face in faces:
+            ring = [from_blender(verts[k], name, errors)[:2] for k in face]
+            # faces standing upright (sides of a solid) have no footprint; top and bottom repeat it
+            area = sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring)))
+            key = frozenset(map(tuple, ring))
+            if area == 0:
+                solid = True                        # a side face: the object is a solid
+                continue
+            if key in seen:
+                continue
+            seen.add(key)
+            b = {"polygon": ring}
+            if height is not None:
+                b["height"] = height
+            if style:
+                b["style"] = style
+            if visible == 0:
+                b["visible"] = False
+            blocks.append(b)
+        if not blocks:
+            errors.append("%s: hat keine waagrechte Fläche; ein Hindernis braucht eine Grundfläche." % name)
+        elif solid and len(blocks) > 1:
+            errors.append("%s: Klotz mit verschiedener Ober- und Unterseite (oder schrägen Seiten). Ecken "
+                          "oben und unten gleich setzen, oder für mehrere Hindernisse flache Flächen "
+                          "ohne Seiten zeichnen." % name)
+            continue
+        out.extend(blocks)
+    if errors:
+        raise ConvertError(errors)
+    return out

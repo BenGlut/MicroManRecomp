@@ -31,7 +31,7 @@
 |---|---|
 | Game | Micro Maniacs, Codemasters, 2000 |
 | Disc | Europe (PAL), SLES-01921 |
-| Players | 1–5 (local multitap, online netplay) |
+| Players | 1–8 (two multitaps, online netplay) |
 | Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
 | Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) (official `master`; until its open pull requests are merged, pinned to [BenGlut/psxrecomp `micro-maniacs-official`](https://github.com/BenGlut/psxrecomp/tree/micro-maniacs-official), see `patches/psxrecomp/README.md`) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
 
@@ -157,7 +157,7 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
 ## Features
 
 - **Native recompilation**: the game runs as native code, not under an emulator.
-- **Online multiplayer** (netplay) and local play for up to 5 players with the multitap.
+- **Online multiplayer** (netplay) and local play for up to 8 players with two multitaps.
 - **Enhancements**, all optional and chosen per player unless noted:
   - internal resolution, texture filtering, FSR 1 upscaling;
   - dithering off, PGXP, CRT and post-processing effects;
@@ -325,7 +325,8 @@ On Windows PowerShell: `psxrecomp/tools/package_title_release.ps1 --channel publ
 Built by the *Setup kit* workflow (`.github/workflows/setup-kit.yml`): pushing a
 tag `vX.Y.Z` builds the Linux, Windows and macOS kits and attaches them to that
 release. Local packaging: `scripts/package_setup_kit.sh [linux-x64|windows-x64|macos-arm64]`
-(on macOS, run it with bash 4+).
+(on macOS, run it with bash 4+). On Linux,
+`scripts/build_kit_local.sh windows-x64|linux-x64` builds those kits locally (MinGW-w64 / podman) into `dist/`.
 
 ### Prebuilt packages
 
@@ -349,10 +350,10 @@ forked packager.
 | `symbols.toml` | Progressive symbol map |
 | `psxrecomp/`, `recomp-ui/` | Framework submodules |
 | `scripts/` | Release and kit packaging |
-| `tools/` | Helper scripts; `tools/re/` reverse-engineering tools, `tools/reforged/` data mods, `tools/tests/` |
+| `tools/` | Helper scripts; `tools/re/` reverse-engineering tools, `tools/reforged/` data mods, `tools/tests/`; `tools/mmtrack/` and `tools/blender/` track editor ([guide](docs/strecken-editor.md), in German) |
 | `docs/agent/` | Decompilation notes, workflows, file formats (Reforged branch) |
 | `patches/psxrecomp/` | Framework changes not upstream yet (optional) |
-| `assets/` | App icon |
+| `assets/` | App icon, logo (`assets/logo/`) |
 
 ### Symbols
 
@@ -369,8 +370,14 @@ See `psxrecomp/docs/SYMBOLS.md`.
 
 ### Icon and box art
 
-- Default app icon: `assets/psxrecomp.ico` (and `.png` / `.svg`), the Retro-themed
-  controller mark from `psxrecomp/assets/`. Windows builds embed it via `APP_ICON`.
+- Logo and app icon: original artwork made for this project (chip with a tiny
+  racer on a track), not taken from the game. Sources in `assets/logo/`
+  (`icon.svg`, `banner.svg`, `social.svg`; text converted to paths).
+- The app icon `assets/psxrecomp.ico` / `.png` / `.svg` is rendered from
+  `icon.svg`. Windows builds embed it via `APP_ICON`; Linux uses the PNG as
+  window and desktop icon.
+- `assets/logo/social-preview.png` is meant for GitHub's social preview
+  (Settings → General).
 - Optional box art under `launcher_assets/img/` may come from
   [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails)
   (`Named_Boxarts`); see `BOXART_SOURCE.txt` when present.

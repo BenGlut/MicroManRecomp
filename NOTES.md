@@ -10,20 +10,99 @@
 | 4     | Netplay 2 Spieler           | in Arbeit    | 2026-11-06 |
 | 5     | Multitap / mehr Spieler     | in Arbeit    | 2026-11-06 |
 | 6     | Grafikverbesserungen        | in Arbeit    | 2026-11-06 |
-| 7     | Später / optional           | offen        |       |
+| 7     | Später / optional           | in Arbeit    | 2026-12-13 |
 
 Status-Werte: offen · in Arbeit · blockiert · erledigt
+
+**VR (Pico 4) ist eine eigene Version:** Zweig `vr` = `master` plus die VR-Commits
+(Bericht `docs/research/vr-pico4.md`; der Android/VR-Code liegt im lokalen Spike-Repo
+`~/Projects/MicroManAndroidSpike`, wird nie gepusht). Nach jedem Merge nach `master`:
+`git rebase master vr` und `vr` mit `--force-with-lease` pushen. VR-Arbeit nur auf `vr`.
 
 ## Aktueller Stand
 <!-- 2–5 Sätze: Wo stehen wir gerade, was ist der nächste Schritt? -->
 Phase 4 lokal fertig (2 Spieler), offen: Lobby/echtes Online (Nutzer).
-Phase 5 lokal fertig: Netplay mit 3–5 Spielern ohne Desync, auf 5 Spieler
-begrenzt (zwei Multitaps → Intro-Hänger im Framework-CD-Datenpfad), Tap-Pads
+Phase 5 lokal fertig: Netplay mit 3–8 Spielern ohne Desync; seit 2026-12-13
+8 Spieler (zwei Multitaps) dank CD-Fix aus Fork-PR #2 (BenGlut), Tap-Pads
 digital. Phase 6 lokal fertig: Grafikoptionen über eingebaute Mods,
-Widescreen-Mod mmr.widescreen (Host-Wahl gilt im Netplay für alle).
-FSR 1 (Framework, Image Filtering → Upscaling) und Cull-Fix für die
-fehlenden Polygone am linken Rand gebaut, Framework-Änderungen noch nicht
-committet. Wartet auf OK.
+Widescreen-Mod mmr.widescreen (Host-Wahl gilt im Netplay für alle), FSR 1.
+Phase 7 (Stand v0.1.3, 2026-12-13): Smooth motion fertig (Spitzen- und
+Ergebnisbildschirm-Fix), Kits für Linux/Windows/macOS per CI und Release.
+Offen: erster Build auf echtem Windows (Nutzer), macOS nur von BenGlut
+geprüft; Overlay-Abdeckung: Rest im Interpreter ist OpenBIOS-Kernel im RAM
+und MNG-Code im Heap (~3–9k Befehle/s, Nutzen gering, Framework-Arbeit) –
+Entscheidung beim Nutzer.
+Strecken-Editor Teil 2 fertig (Branch strecken-editor-teil2, 2026-12-15):
+Streckenordner (export/build/pack), Wände/Boden/Texturen/Ideallinie,
+Blender-Add-on (tools/blender, Anleitung docs/strecken-editor.md), im Spiel
+und im Netplay belegt. Vorschlag Teil 3 unter „Offene Fragen“.
+Strecken-Editor Teil 3a fertig (Branch strecken-editor-teil3, 2026-12-15): größere
+`.GT` per Plugin `mmr_tracks` + Paket-Ressource (Framework: Default mit size/sha256),
+Grenze je Strecke gemessen (8er-Netplay, 5 Figuren) minus Figuren-Aufschlag (Datenblock, SA_BIN, Fahrerblöcke; Bienen + Lage) minus 16 KB, 3 Strecken 0,
+im Spiel, Vs 8 und Netplay belegt.
+Strecken-Editor Teil 3b (8 MB RAM, gleicher Branch, 2026-12-15): Plugin `mmr_ram8` + Paket
+`mmr.ram8` verlegen Heap/Stack in 8 MB; `pack` setzt über der 2-MB-Grenze die Anforderung,
+zweite Grenze +6 291 456. Einzelspiel, Rollback 2 Peers, Vs 8 belegt. Nicht gepusht/gemergt
+(Nutzer sagte „weiter“, ohne Push/Merge zu nennen).
+Strecken-Editor Teil 4 (Branch strecken-editor-teil4, 2026-12-15): unsichtbare Wände und
+Hindernisse. `track.json` `blocks` (Polygon, Höhe, optional Sektion), Build zerlegt in konvexe
+Stücke, je Stück ein Quader mit Kettenbaum über unsichtbare Trägerpolygone in Chunk 0;
+Prüfungen (Form, eine Bodenebene, 1000 Objekte, 16 Vorfilter je Punkt). Blender: Objekte mit
+`mm_block = 1`, Knopf „Als Hindernis markieren“. Belege: Einzelrennen (Halt, Gleiten, L),
+Netplay 2 und 8 Peers desync 0, Heap genau um den Datenblock-Zuwachs. Anleitung
+docs/strecken-editor.md „Wände und Hindernisse hinzufügen“. Gemergt und gepusht.
+Strecken-Editor Teil 5 (Branch strecken-editor-teil5, 2026-12-16): sichtbare Hindernisse.
+Standard sichtbar: Wände (gekachelt) und Deckel als Kopie einer Originalwand der Strecke
+(`style`: Texturname oder `beleuchtet`, sonst nächste Originalwand), eingehängt in die
+Rasterzelle ihres Mittelpunkts (`insert.add_to_cell`); `visible: false` = Teil 4; Höhe ≤ 3000.
+Baumblätter sind vorzeichenlos (Teil-4-Grenze 0x7FFF auf 0xFFFF korrigiert). Blender: Klotz-
+Vorschau, Wandstil-Menü, Sichtbar-Schalter. Belege: Einzelrennen (sichtbar, Halt wie unsichtbar),
+Netplay 2 und 8 Peers desync 0, Heap genau um den Datenzuwachs. Gemergt und gepusht (2026-12-16).
+Strecken-Editor Teil 6 (Branch strecken-editor-teil6, 2026-12-19): farbige, deckende Hindernisse.
+Wandstil `farbe:RRGGBB`: Kopie eines deckenden Art-20-Polygons der Strecke (Gouraud-Viereck,
+GPU-Code 0x38), alle Ecken einfarbig, Wände ganzzahlig nach Richtung schattiert, Kacheln
+1024 × 1024. Ohne Originalwand-Stil, aber mit Farbvorlage: Standard grau. Blender: „Farbe
+wählen …“ (Farbdialog), Vorschau in der Farbe. Belege unter „Teil 6: Belege“. Gemergt und
+gepusht (2026-12-19).
+Strecken-Editor Teil 7 (Branch strecken-editor-teil7, 2026-12-20): Fahrlinie der Computerfahrer.
+`track.json` `racing_line` in Fahrtrichtung mit `id` (neue Punkte ohne), beliebig viele Punkte
+(3–255; Rasterzellen speichern die Nummer in einem Byte), Altformat mit `next` bei gleicher Punktzahl weiter gültig; unveränderte Nummern →
+bytegleich (41/41). Neu nummerierte Linie → Build beschriftet die Zellraster aller Sektionen
+um (`line.retag`, Befund „Teil 7: Spike Fahrlinie“). `line CUE DIR` / Blender-Knopf „Fahrlinie
+um Hindernisse legen“: Umweg 300 um jedes Hindernis (konvexe Hülle, kürzere gültige Seite);
+`build`/`pack`/Blender-Export melden Linie durch Hindernis. Belege unter „Teil 7: Belege“.
+Gemergt und gepusht (2026-12-20).
+Strecken-Editor Teil 8 (Branch strecken-editor-teil8, 2026-12-20): Startplatz. `track.json`
+`start` {x, y, z, angle} = Chunk 11 Knoten 0 (Anker der ganzen Aufstellung, beide Einträge;
+dz bleibt). Unverändert → bytegleich. Build-Fehler: Platz in eigenem Hindernis (gleiche Ebene)
+oder Wand-Box; Hinweise: >2048 von Linienpunkt 0, Richtung >90° gegen die Linie. Kein
+Bodenhinweis (unzuverlässig, s. Belege). Blender: Pfeil `mm_start` mit Richtungskegel und vier
+Platzkugeln, Warnung beim Export. Belege unter „Teil 8: Belege“. Gemergt und gepusht (2026-12-20).
+Strecken-Editor Teil 9 (Branch strecken-editor-teil9, 2026-12-20): Deko (Variante B). Beliebige
+Meshes in Blender „Als Deko markieren“ → `track.json` `decor` → nur gezeichnet, keine Kollision.
+Aussehen je Fläche über das Material (`mm_tex_<textur>`, `mm_farbe_rrggbb`, `mm_beleuchtet`,
+ohne = automatisch). `decor.py`: jede Fläche zweimal (beide Seiten), Kante höchstens 1024,
+Einhängen in die Zelle des Flächenmittelpunkts (Sektion nach x/y, über dem Raster oberste Zelle).
+Ohne `decor` bytegleich. Belege unter „Teil 9: Spike Deko“ und „Teil 9: Belege“. Gemergt und gepusht (2026-12-20).
+Strecken-Editor Teil 10 (Branch strecken-editor-teil10, 2026-12-20): eigene Bilder. Blender-
+Material `mm_bild_<name>` → PNG `textures/eigene/<name>.png` + `track.json` `images` (Größe nach
+dem Verkleinern) → Stil `bild:<name>` für Deko und Hindernisse. `images.py`: höchstens
+256 × 256, 15 Farben + durchsichtig (Median-Cut), 4 Bit, eigene Palette; Kacheln an Stellen, die
+andere Originalstrecken nutzen (`ORIGINAL_TILES`, 184; `check` vergleicht mit der Disc), in beiden
+Einträgen; `pack` erlaubt zusätzliche Kacheln nur dort. Ohne `images` bytegleich. Belege unter
+„Teil 10: Spike eigene Texturen“ und „Teil 10: Belege“. Gemergt und gepusht (2026-12-20).
+Strecken-Editor Teil 11 (Branch strecken-editor-teil11, 2026-12-20): Farbstufen je Bild (16, 16
+gerastert, 256). Belege unter „Teil 11: Spike 8-Bit-Bilder“ und „Teil 11: Belege“. Gemergt und
+gepusht (2026-12-21).
+Strecken-Editor Teil 12 (Branch strecken-editor-teil12, 2026-12-21): Block-Paletten (je Block
+64 × 64 eine 16-Farben-Palette, Flächen werden an Blockgrenzen geschnitten). Belege unter „Teil 12:
+Spike Block-Paletten“ und „Teil 12: Belege“. Gemergt und gepusht (2026-12-22, 9bcf892).
+Strecken-Editor Teil 13 (Branch strecken-editor-teil13, 2026-12-23): befahrbare Böden und Untergrund.
+Gemergt und gepusht (2026-12-23, 5691818). Blender „Als befahrbar markieren“ → `track.json` `befahrbar` →
+`drive.py`: je nach oben zeigender Fläche (≤ 60°) ein unsichtbares Trägerpolygon und ein Typ-1-Objekt; `spezial`
+(normal, 3 Schanzen, tödlich) und `material` stehen im Oberflächenwort; die Sektion wählt der Build. Ohne
+`befahrbar` bytegleich. Befunde und Belege unter „Teil 13: Befunde im Code“, „Teil 13: Belege“ und „Teil 13:
+Spike Nähte“, Reste unter „Offene Fragen“. Anleitung docs/strecken-editor.md.
 
 ## Entscheidungen
 <!-- Format: Datum – Entscheidung – Begründung -->
@@ -371,6 +450,11 @@ committet. Wartet auf OK.
   Geprüft: Intro läuft mit 5 Spielern (451 Decodes, ReadS sofort), Rennen
   mit 5 Spielern ~5 min, desync 0, core_mismatch 0. CD-Datenpfad-Umbau
   bleibt offen (Framework).
+- Aufgehoben 2026-12-13: Fork-PR #2 (BenGlut, "cdrom: start a queued
+  command after the ack, not inside it") behebt die Ursache – ein während
+  eines unquittierten INT geschriebener Befehl startete synchron in der
+  Quittierung; jetzt 2000 Takte danach (wie Beetle CDCReadyReceiveCounter /
+  DuckStation UpdateCommandEvent). players = 8, MAX_PLAYERS 8.
 - multitap_analog-Ursache (2026-11-06): Mitschnitt mit DualShock an Tap:
   Spiel schickt direkt an Slot A 43 01, 45, 4C, 47 und nie 43 00; im
   Sammelmodus nur 42 pro Slot (kein versteckter Exit). An direkten Ports
@@ -506,7 +590,7 @@ committet. Wartet auf OK.
 ### Overlays
 | Datei auf Disc | Ladeadresse | Wann geladen | nativ kompiliert? |
 |----------------|-------------|--------------|-------------------|
-| (in EXE, Header-ID 5) | 0x80084B40 | Boot (eingelinkt) | statisch (EXE) |
+| (kein Code in der EXE) | – | – | EXE enthält bei 0x80084B40 nur das Header-Wort 5; echte EXE-Bytes enden bei 0x8006FF9C, darüber BSS (korrigiert 2026-11-08) |
 | MANIACS/BIN/INTRO.BIN (84352) | 0x80084B40 (Slot 0) | Intro/FMV | AOT (35 Fkt., supplemental_entries=false) |
 | MANIACS/BIN/FRONTEND.BIN (44288) | 0x80084B40 (Slot 0) | Hauptmenü | AOT |
 | MANIACS/BIN/GAME.BIN (247840) | 0x80084B40 (Slot 0) | Rennen | AOT (im Rennen im RAM bestätigt) |
@@ -517,16 +601,1082 @@ committet. Wartet auf OK.
 | MANIACS/BIN/MEMOIRS.BIN (50456) | 0x80084B40 (Slot 0) | Memoirs | AOT |
 | MANIACS/BIN/PRERACE.BIN (29976) | 0x800C1B60 (Slot 1) | vor dem Rennen (mit GAME) | AOT + Komposition GAME+PRERACE |
 | MANIACS/BIN/RESULTS.BIN (14488) | 0x800C1B60 (Slot 1) | Ergebnis (mit GAME) | AOT + Komposition GAME+RESULTS |
-| MANIACS/BIN/DOB_BIN.MNG, SA_BIN.MNG | ? | ? | ungeklärt (evtl. Code in 0x8016C000/0x801A8000) |
+| MANIACS/BIN/DOB_BIN.MNG (32 Module), SA_BIN.MNG (12 Module) | Heap, wechselnd (z. B. SA 0x8019B21C…, DOB 0x801AB668) | Rennen | nein – MUNG-Container, je Eintrag ein Datenblock = Code-Modul; gelinkt für 0x800C9880, beim Laden nur J26 (j/jal ins Modul) relokiert; interpretiert (~4k Befehle/s) |
 
 Overlay-Belege (SLES_019.21): Tabelle 0x800689B8, 16-Byte-Records {slot, BIN*,
 MNG*, id}; Slot-Basistabelle 0x8006331C = [0x80084B40, 0x800C1B60]; Loader-Code
 0x80047444..0x80047A68. Dateien werden komplett inkl. 8-Byte-Header (u32 id, 0)
 geladen. Daten-Track-SHA256 ddfdbf86…a62166.
 
+### Strecken-Editor – Belege (ab 2026-12-14, Branch strecken-editor-teil1)
+
+Werkzeug: `tools/mmtrack/` (Plan `docs/superpowers/plans/2026-12-14-strecken-editor-teil1.md`).
+
+**Disc-Inventar (PAL SLES-01921):**
+- `MANIACS/TRACK/` enthält 41 `.GT` (Strecken, 370–1894 KB, Größen sind Vielfache von 2048)
+  und 37 `.TT` (je 51200 Bytes), alle lückenlos hintereinander (LBA 190167–217778).
+- Nach keiner Datei ist freier Platz. Eine geänderte Strecke kann per Disc-Overlay also
+  höchstens so groß werden wie das Original (Rest wird aufgefüllt).
+- `disc_sha256` für Mod-Ziele = SHA-256 der Daten-Track-Datei
+  (psxrecomp `runtime/include/disc_content_hash.h`). Wert dieser Disc: `ddfdbf86…a0d62166`.
+
+**Lade-Weg (statisch gelesen im EXE, belegt am Code, noch nicht am laufenden Spiel):**
+- `0x80028D90` lädt die Strecke:
+  - Name über `0x8002FDD0(track & 0x3F, …)`, dann `sprintf` mit `"\MANIACS\TRACK\%s.GT;1"`
+    (String `0x800634C0`),
+  - danach Laden über `0x8002BF70(pfad, 0, 0x8006512C, modus)`.
+- Die `.TT` wird dort ebenfalls geladen (`0x800634F4`), aber nur wenn Bits 6–8 von
+  `*(0x80065A10)` == 3 sind. Ziel ist `0x800761A4`.
+- `0x8002BF70` sucht die Datei mit `0x80046DCC(&CdlFILE, pfad)`. Signatur und Nutzung
+  ({pos, size} auf dem Stack, Größe auf Sektoren gerundet) entsprechen Psy-Q `CdSearchFile`.
+  Das Spiel nimmt **Ort und Größe aus dem ISO-Verzeichnis**, keine eigene Tabelle.
+  Ein Overlay mit Originalgröße passt dazu.
+- Offen: ob die Ladegröße eine Heap-Grenze hat (Modus 3 = gestreamt über den
+  Handler bei `0x8006512C`). Erst relevant, wenn Strecken größer werden sollen.
+
+**Mod-Weg im Spiel belegt (2026-12-14, `python3 -m tools.mmtrack pack`):**
+- Mice N Easy (erste Challenge-Strecke) = `RATMAZE1.GT`. Belegt über den RAM: Chunk 9
+  liegt im Rennen bei `0x80190BD4`, identisch in beiden MUNG-Einträgen. Chunk 0 und 13
+  fanden sich nicht wörtlich im RAM, sie werden beim Laden vermutlich umgebaut.
+- Test-Mod: alle Polygonfarben in Chunk 0 rot, als `disc_user`-Overlay (`offset = lba*2048`,
+  aufgefüllt auf die Originalgröße), Ordner nach `build-release/mods/installed/`, Feature
+  in `mods/state.toml` eingeschaltet. Im Rennen sind die Krümel-Decals und die Wandkanten rot,
+  ohne Mod braun bzw. grau. Boden und Wandflächen bleiben unverändert, kommen also aus
+  anderen Daten (Kandidat: Chunk 13, Plan Aufgabe 7). Der Mod-Weg funktioniert.
+- Netplay (LAN, Delay, `content_negotiation = true`):
+  - Beide Peers mit demselben Paket: Sitzung startet, beide zeigen die rote Strecke,
+    Rennen ~25 s mit Gas, Tick 5554, desync 0, core_desync 0.
+  - Gast ohne Mod: „LAN content differs between peers“, `stall=content_mismatch`, kein
+    Frame läuft. Der Mod wird also für alle erzwungen.
+- Hinweis zu Farben: Bei Polygonen mit einer Farbe pro Ecke (kind 16/20/24/28) liegt die
+  letzte Farbe nicht im Farbblock, sondern in einem Füllfeld der Ecken (mm_model.py).
+  `gt.py` lässt Datensätze nicht mehr wachsen, sondern meldet einen Fehler.
+
+**Chunk 9 = KI-Ideallinie (belegt 2026-12-14):**
+- 20 Bytes je Knoten `{s16 x,y,z, u16 a, u16 next, s16 b, u32 distance, u16 w1, u16 w2}`,
+  in beiden MUNG-Einträgen aller 41 Strecken gleich.
+- `next` ist der Folgeknoten. Bei jeder Strecke bilden die Knoten einen Kreis.
+- `distance` ist die Strecke ab Start, Knoten 0 trägt die Rundenlänge. Bei RATMAZE1 ist
+  Knoten 1 bei 1378, das entspricht dem Abstand von Knoten 0 zu 1.
+- Änderungstest per RAM, Savestate im laufenden Rennen, Chunk 9 liegt bei `0x80190D1C`
+  und wird direkt benutzt. Fahrerpositionen: s16 x,y,z bei `0x801694FC + i*0xC38`
+  (nur in diesem Lauf, der Heap ändert sich mit den Gegnern).
+  - Knoten 6–8 (untere Gerade, y 6537) um +500 in y verschoben: KI-Fahrer dort im Mittel
+    bei y 6903 statt 6550, höchstens 7079.
+  - Gleiche Änderung an Chunk 11: keine Wirkung (6549 gegenüber 6550).
+- `a` (0/1) und `w2` auf den Knoten 5–8 geändert (a=0 bzw. w2=24576): keine messbare
+  Wirkung in 20 s (bei w2 streut die KI etwas enger, nicht eindeutig).
+  - `b`: fast immer -1, nur bei NURSERY Knoten 28 (→30) und RATMAZE2 Knoten 1 (→2) eine
+    Knotennummer. Vermutlich eine Abzweigung, nicht belegt.
+  - `w1` ist immer 4096.
+  - Die Felder bleiben unbenannt (`gt.RacingNode`).
+
+**Strecken-Editor Teil 7: Spike Fahrlinie (2026-12-20, RATMAZE1, Mod-Weg, offscreen):**
+- **Zellraster je Sektion (belegt im Code und im Spiel):** Der Sektionskopf trägt ein zweites
+  Raster: Zellbreite/-höhe u16 `+0xB0/+0xB2`, Spalten/Zeilen u16 `+0xB4/+0xB6`, Offset u32
+  `+0xB8` (ab Sektionsanfang) auf `Spalten × Zeilen` Datensätze zu 8 Bytes (zeilenweise).
+  Lage: lokal = M·pos/4096 + T (`+0x3C` Matrix, `+0x50` s32 ×3) + `+0xBC` (s16 ×3); Zelle =
+  lokal / Zellgröße (`0x800276AC`). RATMAZE1 Sektion 1: Ursprung (4718, 5767), Zelle 525,
+  20 × 10.
+- Datensatz: Byte 0 Flags (Bit 0 = keine Fahrbahn, `0x8002963C` liefert dann 0), Byte 2 =
+  **Nummer des Linienpunkts, auf den man in dieser Zelle zufährt** (0xFF = keiner), Rest offen.
+  Der Fahrer speichert den Datensatz unter seinen Füßen (`racer+0x2E0`, `0x800940DC`).
+- KI-Fortschritt (`0x8008FA38`): Punkt aus der Zelle unter dem Fahrer; nur wenn er `next` oder
+  `b` des aktuellen Punkts ist, rückt die KI weiter. Fahrerstruktur: aktuelle Punkte u32 bei
+  `racer+0xCC/+0xD0/+0xD4/+0xD8` (im 0xC38-Slot ab Position: `+0x8E8…`).
+- Folge: **Punkte einfügen ohne Zellen umzubeschriften bricht die KI** (Fahrer pendeln am Start
+  oder hängen an Punkt 0 fest; belegt mit Einfügen hinter Punkt 0, 1, 2; „ans Ende hängen und
+  über next einhängen“ hängt an Punkt 0). Einfügen hinter Punkt 6 lief nur zufällig.
+  Löschen (Punkt 1, Punkte 7+12) lief auch ohne Umbeschriftung.
+- **Mit Umbeschriftung klappt es:** Zellen eines Abschnitts A→B werden dem nächstgelegenen
+  neuen Teilstück zugeordnet (Nummer = dessen Endpunkt), danach neue Nummern. Variante mit
+  17 Punkten (2 Zusatzpunkte am Start, Umweg mit 2 Punkten 300 neben einem 400er-Klotz,
+  Punkt 7 im Klotz gelöscht): KI fährt ganze Runden über alle Punkte, am Klotz nur auf der
+  Umweg-Seite (y 7050–7250, Linie 7037, Klotz bis 6737), 0 Messpunkte im Klotz.
+  Netplay 2 Peers mit diesem Mod: desync 0, core_desync 0 (1500 Ticks).
+- Abstand 300 reicht: die KI weicht am Umweg bis etwa +200 von der Linie ab.
+- **KI und Hindernisse:** Mit der Originallinie blieben die KI-Fahrer an einem sichtbaren
+  400er-Klotz (Höhe 600) an der Kante hängen (x ≈ 10200), statt hindurchzufahren.
+- Chunk 20 (64 B je Eintrag, Getter `0x80029330` = `Tabelle[i*64 + j]`) gehört **nicht** zur
+  Linie: nur auf RATMAZE1 und einer weiteren Strecke gleich viele Einträge wie Punkte.
+- Alle 41 Strecken: Rasterwerte außer 0xFF liegen unter der Punktzahl (Prüfung per Skript).
+- Testwerkzeuge: `.superpowers/tools/t7run.sh`, `t7slotrun.sh`, `t7drive.py`, `t7slot.py`,
+  `t7retag.py`; ohne Monitor mit `SDL_VIDEODRIVER=offscreen`.
+
+**Chunk 11 (nicht belegt):**
+- 20 Bytes je Eintrag `{s16 x,y,z, s16 dx,dy (Einheitsrichtung, 4096 = 1,0), s16 ?, u32 distance
+  (24 Bit genutzt), u16 768, u16 819/410/1229/41, s16 -12851}`.
+- Das Spiel registriert ihn bei `0x8002A474` (Zeiger `0x80065570`, Anzahl `0x80065574`).
+- `0x8002A4B0` sucht den Eintrag zu einer Streckendistanz, `0x8002A570` holt Eintrag i.
+- Steuert nicht die KI-Linie (Test oben).
+- Hypothese: Rücksetzpunkte nach Sturz. Knoten 0 (9293, 10240) liegt 230 neben der
+  Startposition des Spielers (9284, 10010).
+
+**Chunk 13:** Baustempel, z. B. `.\ratmaze1..wed v8937 22/02/00 14:32:59`. Die beiden
+MUNG-Einträge sind zwei Builds im Abstand von Sekunden. Bei BARBEQUE unterscheidet sich
+auch Chunk 0.
+
+**Startplätze (Spike Teil 8, 2026-12-20, RATMAZE1, Mod-Weg, offscreen):**
+- Fahrerpositionen: Slots mit Abstand 0xC38 ab `0x80169F4C` (s16 x, y, z), Adresse bei
+  jedem Start gleich. Werkzeuge `.superpowers/tools/t8start.sh` (Positionen ab Laden
+  mitschreiben, `t8poll.py`), `t8gas.py` (Fahrtrichtung beim Losfahren).
+- Original-Aufstellung RATMAZE1 (4 Slots, Spieler zuerst): (9307, 9991), (9148, 10170),
+  (9277, 10173), (9302, 10308), z -4194. Der HUD zeigt 5 Fahrer; Slot 4 hält keine
+  Position (5. Fahrer anderswo, offen).
+- **Chunk 11 Knoten 0 bestimmt die Startaufstellung:** x +1000 → alle Plätze genau +1000.
+  Richtung (dx, dy) von (4096, 0) auf (0, -4096) → alle Plätze um denselben Winkel um
+  Knoten 0 gedreht (Versatz (14,-249), (-145,-70), (-16,-67), (9,68) bei Richtung +x), und
+  der Spieler fährt in die neue Richtung los (-y statt +x).
+- Chunk 9 Knoten 0 (Fahrlinie) um +1000: keine Wirkung auf die Aufstellung.
+- Die Versätze der einzelnen Plätze stehen nicht in Chunk 11 (vermutlich im Code, je
+  Spielerzahl); einzelne Plätze sind damit nicht frei setzbar. Vs-Modus mit 8 Fahrern
+  ungeprüft.
+- Schreibspur (`wtrace`) zeichnet Schreibzugriffe aus Overlay-Code nicht auf (Overlays mit
+  `PSX_NO_DEBUG_TOOLS` gebaut); deshalb Änderungstests statt Spur.
+
+**Strecken-Editor Teil 8: Belege (2026-12-20):**
+- Echter Weg: `export` RATMAZE1 → `start` x +1000, angle 270 → `pack` → Mod `t8.e2e`, offscreen.
+  Gemessene Plätze (10044, 10226), (10223, 10384), (10226, 10255), (10360, 10231) =
+  `start.slots` ±1. Gas: (10044, 10226) → (10044, 9611), also Losfahren in -y wie gedreht.
+  Rennen läuft (LAP 1, Zeit zählt). Eine ganze Runde ist mit den Werkzeugen nicht gefahren
+  (offen).
+- Bodenerkennung unter den Original-Aufstellungen (Start +1 Einheit, volle Prüfung):
+  `blocks.floors_xy` findet unter 29/41 keinen waagrechten Boden; Streckenpolygone (ohne
+  Sektions-Verschiebung) unter 14/41 nicht innerhalb 500. Deshalb kein Bodenhinweis.
+- Originale: BONUS1 Startrichtung weicht 101° von Linie 0→1 ab (Original, kein Fehler; geprüft
+  wird ohnehin nur ein veränderter Start).
+
+**Strecken-Editor Teil 9: Spike Deko (2026-12-20, RATMAZE1, Mod-Weg, offscreen):**
+- Werkzeuge: Generator `/tmp/.../t9/gen.py` (Wegwerf), `.superpowers/tools/t9run.sh <name> <variante>`
+  (Rennen, Screenshot am Start und je Gas-Schritt). Deko verschiebt den Heap, die Fahrerslots
+  liegen dann nicht mehr bei `0x80169F4C`.
+- **Rückseiten fehlen:** Freie Flächen zeichnet das Spiel nur von einer Seite. Platten in
+  umgekehrter Windung (gleiche Stelle) sind unsichtbar, senkrechte Bretter in einer Windung
+  ebenso (von hinten gesehen). Mit beiden Windungen (zweite Fläche a,d,c,b, Normale negiert)
+  ist alles sichtbar. → Deko jede Fläche zweimal.
+- Sichtbare Seite einer waagrechten Platte: Ring gegen den Uhrzeigersinn in x/y (wie die Originalböden),
+  Normale dazu (0, 0, -4096) = −(v1−v0)×(v2−v0).
+- **Schräg (45°) und schwebend:** gezeichnet, Farbe wie gesetzt.
+- **Kantenlänge:** Flächen mit 1024, 2048 und 4096 Kante werden gezeichnet, auch teils außerhalb
+  des Bilds. Aber eine 4096 lange Platte 15 über dem Boden verdeckt den Fahrer, sobald er über ihre
+  hintere Hälfte fährt (Sortierung nach mittlerer Tiefe). In 1024er-Kacheln (auch 512, 256) bleibt
+  der Fahrer in allen Bildern sichtbar. → Grenze 1024.
+- **Zellen:** drei Bretter in drei Zellen (eines über einer Zellgrenze) alle sichtbar; Einhängen in
+  der Zelle des Flächenmittelpunkts reicht. Sektion 0 statt 1 für dieselbe Stelle: ebenfalls sichtbar.
+- **Textur:** Krümel-Textur (8, 8608) einer Bodenfläche als Vorlage auf schwebender Platte sichtbar;
+  halbe UV ergibt sichtbar gestreckte Krümel. Glasplatte (`beleuchtet`, Art 4) senkrecht sichtbar.
+- **Last:** 2000 Deko-Flächen: p50 20 007 µs wie ohne Mod (fps 29,7), Heap-Tail 325 832 → 213 832
+  (genau der Datenzuwachs). 4000 Flächen in Sektion 1: Formatgrenze der Baumindizes (`insert`
+  meldet „Polygon 65557 … Grenze 65534“).
+
+**„Oberflächen-Flags“ in Chunk 0 (Strukturbefund 2026-12-14; berichtigt 2026-12-22, Teil 13):**
+- **Berichtigung:** „Bei Vierecken immer 0“ war ein Lesefehler: gelesen wurde `+0x26`. Das Oberflächenwort liegt
+  bei Dreiecken **und** Vierecken an `+0x1E` (bei Vierecken das Pad der 4. Ecke) und ist nie 0. Aufbau und
+  Bedeutung: „Teil 13: Befunde im Code“. `gt.py` ist berichtigt (62921e9), `tools/mm_model.py` liest noch `+0x26`.
+  Die folgenden Punkte sind der alte Stand.
+- Das u16 hinter der Normalen ist bei allen Vierecken (Arten 4/12/20/28) auf allen 41
+  Strecken 0.
+- Bei allen Dreiecken (Arten 0/8/16/24) ist es `0xC000`, bei einem Teil zusätzlich mit
+  Bits 6–11 und 0–5.
+- Die Gruppen in `mm_model.py track` unterscheiden also vor allem Dreiecke von Vierecken.
+  Material (Grip, Wand, Geräusch) liegt vermutlich nicht oder nicht nur hier.
+- Kandidaten für die Lesestelle: 2 Zugriffe `lh/lhu 0x1E(...)` in der EXE, 26 in
+  GAME.BIN (0x1E/0x26). Nicht ausgewertet.
+- Kandidaten für Materialdaten: Chunk 10, 12 und 15.
+- `gt.Poly.surface_group` bildet die Gruppe wie mm_model, ohne Bedeutung.
+
+**Chunk-Handler (belegt im Code, 2026-12-14):**
+- Tabelle `0x800650AC`, 23 Einträge (`0x80065108`), Index = Chunk-Typ:
+
+  | Typ | Handler | Typ | Handler | Typ | Handler |
+  |---|---|---|---|---|---|
+  | 0 | `0x8002740C` | 9 | `0x80029474` | 15 | `0x800282C0` |
+  | 1 | `0x80023FA0` | 10 | `0x800245F4` | 18 | `0x80029910` |
+  | 2 | `0x80029700` | 11 | `0x8002A474` | 19 | `0x80028320` |
+  | 4 | `0x80029224` | 12 | `0x80023870` | 20 | `0x80029300` |
+  | 5 | `0x800293F8` | 13 | `0x80029130` | 21 | `0x8002937C` |
+  | 6 | `0x8002A050` | 14 | `0x8002A648` | | |
+
+  Typ 3, 7, 8, 16, 17 und 22 haben keinen Handler.
+- **Chunk 0** (`0x8002740C`): Liste von Sektionen, Anzahl = Chunk-`count`, verkettet über
+  `+0x00` (Offset zur nächsten Sektion). Je Sektion:
+  - Rastermaße bei `+0x08/+0x0C/+0x10/+0x14`,
+  - Zelltabelle über Offset `+0x18` (`+0x14*+0x10` Einträge, Einträge ≠ 0 werden zu Zeigern),
+  - Offset `+0xB8`,
+  - Objekte: Anzahl `+0x9E` (u16), Offsettabelle `+0xAC`. Je Objekt Typbyte `+6`; bei Typ 1
+    oder 6–7 werden die Offsets `+0x3C/+0x40` umgerechnet.
+  - Das Spiel wandelt alle Offsets in Zeiger um. Darum steht Chunk 0 nicht wörtlich im RAM.
+  - Danach folgt `0x80027FB4`. Grundlage für Plan-Aufgabe 6 (räumlicher Index).
+
+**Räumlicher Index in Chunk 0 (entschlüsselt 2026-12-14, `tools/mmtrack/spatial.py`):**
+- Chunk 0 ist eine Kette von Sektionen. Ihre Anzahl ist das Chunk-`count`; das gilt für alle
+  41 Strecken.
+- Sektionskopf, 0xCC Bytes:
+
+  | Offset | Inhalt |
+  |---|---|
+  | `+0x00` | u32 Sektionsgröße (die letzte Sektion darf 0 haben) |
+  | `+0x08` | u32 nx, ny, nz (Rastergröße) |
+  | `+0x14` | u32 nx·ny |
+  | `+0x18` | u32 Offset der Zelltabelle |
+  | `+0x1C` / `+0x30` | Matrix 9×s16 + Verschiebung 3×s32: lokal → Welt (vermutet, Gegenstück) |
+  | `+0x3C` / `+0x50` | Matrix 9×s16 + Verschiebung 3×s32: Welt → lokal (4096 = 1,0) |
+  | `+0x9E` / `+0xAC` | Objekte: Anzahl (u16) und Offsettabelle |
+  | `+0xB8` | weiterer Offset |
+
+- Zelltabelle: nx·ny·nz Einträge (u32) mit Index `ix + iy·nx + iz·nx·ny`. Jeder Eintrag ist
+  der Offset einer Polygonliste ab Tabellenanfang, 0 = leer. Keine Liste wird von zwei Zellen
+  geteilt.
+- Zuordnungsregel:
+  1. Mittel aller Ecken der Liste bilden.
+  2. Mit der Welt→lokal-Transformation umrechnen.
+  3. Durch 2048 teilen, abrunden, an das Raster klemmen.
+- Ergebnis: Alle 5784 Zellen aller Strecken werden exakt nachgebaut. `spatial.build` ergibt
+  für alle 82 MUNG-Einträge die Original-Bytes.
+- Folge für die Listensuche: Die Listenanfänge aus der Zelltabelle sind maßgeblich.
+  - Die bisherige Heuristik (wie `mm_model.py`) verlor bei STUDENT eine ganze Liste (0x1E200,
+    171 Polygone der Art 0, mit GPU-Code außerhalb 0x20–0x3F).
+  - Bei RESTAURA fand sie einen falschen Treffer 0x24 vor der echten Liste.
+  - Jetzt werden in Eintrag 0 aller Strecken 237 771 Polygone gefunden.
+- Sektionen ohne Raster (nx=0, bewegliche Teile?) haben ihre Polygone nur über die
+  Objekttabelle. Die wird noch heuristisch gelesen.
+- Belegt durch Datenabgleich und den Handler `0x8002740C`, nicht durch einen Spieltest.
+  Weil `build` bytegleich ist, braucht es keinen funktionalen Ersatznachweis.
+
+**Weitere Chunks und `.TT` (Bestandsaufnahme 2026-12-14):**
+- Chunks in Eintrag 0 aller 41 `.GT` (Typ: Datensatzgröße, Anzahl):
+
+  | Typ | Größe, Anzahl | Typ | Größe, Anzahl |
+  |---|---|---|---|
+  | -3 | 8 B, 7–98 | 12 | variabel, 34 Strecken |
+  | 1 | variabel, 1–167 | 13 | Baustempel |
+  | 2 | 24 B, 3–4; zweimal je Eintrag, unterscheidet sich zwischen den Einträgen | 14 | 16 B |
+  | 4 | 64 B | 15 | variabel, 37 Strecken |
+  | 5 | 8 B | 18 | 4 B, immer 44 |
+  | 6 | 16 B, 36 Strecken | 19 | variabel, 1–3 |
+  | 9 | Ideallinie | 20 | 64 B, 2–283 |
+  | 10 | variabel, 40 Strecken | 21 | 64 B |
+  | 11 | 20 B | 22 | 8 B, 1–3, ohne Handler in der Tabelle `0x800650AC` |
+
+- Bis auf 0, 2, 10 und 13 sind alle Chunks in beiden MUNG-Einträgen gleich.
+- Handler-Adressen: siehe Tabelle oben. Die Bedeutung ist nicht belegt.
+- `.TT`: 37 Dateien zu je 51 200 Bytes. Für BONUS1–4 gibt es keine `.TT`.
+  - Aufbau: MUNG, 2 Einträge mit je einem Chunk Typ 0 (Anzahl 1, 24 008 Bytes Nutzdaten).
+  - Kopf u16 `0, 342, 20000, 512`, dann etwa 1200 Datensätze zu 20 Bytes mit langsam
+    steigenden Werten.
+  - Die beiden Einträge unterscheiden sich.
+  - Geladen wird die Datei nur, wenn Bits 6–8 von `*(0x80065A10)` = 3 sind (Ziel
+    `0x800761A4`).
+  - Hypothese: Geist- oder Replay-Aufzeichnung für Time Trial. Nicht belegt.
+
+**Stand Strecken-Editor Teil 1 (2026-12-14):**
+- Fertig und belegt:
+  - Lesen und bytegleiches Schreiben aller 41 `.GT`.
+  - Packen als Disc-Overlay-Mod; das Spiel lädt ihn, auch im Netplay.
+  - Ideallinie (Chunk 9, KI folgt).
+  - Räumlicher Index: Zuordnung und Neubau bytegleich.
+- Offen: Startplätze, Oberflächen- und Materialdaten, Chunk 11 (Rücksetzpunkte?), kleinere
+  Chunks, `.TT`, Polygone hinzufügen (die Sektionsstruktur muss dann neu gelegt werden).
+- Vorschlag für Plan Teil 2 (Abwandeln + Blender):
+  1. Blender-Add-on: Import und Export einer Strecke über `mmtrack`. Ecken verschieben,
+     Texturen/UV/Farben ändern, Ideallinie als Kurve. Export ruft `spatial.build` und
+     `pack` auf.
+  2. Größenregel: Die Strecke darf nicht größer als das Original werden. Zuerst nur
+     Änderungen ohne neue Polygone.
+  3. Danach Polygone hinzufügen und entfernen. Dafür Sektionen neu aufbauen (Kopf-Offsets
+     `+0xAC/+0xB8`, Objekte) und Platz auf der Disc schaffen (Mod-Mechanismus für größere
+     Dateien klären).
+  4. Parallel: Startplätze und Material per Änderungstest belegen (Fahrerstruktur über
+     Zeiger finden).
+
+**Abgeleitete Werte (Strecken-Editor Teil 2, 2026-12-14, `tools/mmtrack/derive.py`):**
+- **Polygon-Normale:**
+  - Vermutlich −(v1−v0)×(v2−v0), auf 4096 normiert (auch bei Vierecken die ersten drei Ecken).
+  - Genau trifft die Regel nur bei 29 % der Dreiecke (Runden) und 78 % der Vierecke.
+  - Winkel zur gespeicherten Normale über alle 41 Strecken (rund 237 700 Polygone):
+    - 111 381 unter 0,05°,
+    - 89 338 unter 0,5°,
+    - 30 489 unter 2°,
+    - 4265 unter 10°,
+    - 2227 darüber,
+    - 3 umgedreht.
+  - 64 Polygone sind entartet.
+  - Die Normalen wurden also vor der Quantisierung der Ecken berechnet. Einzelne weichen
+    stärker ab, vielleicht absichtlich.
+  - 4143 gespeicherte Normalen haben die Länge 4088 statt 4096.
+- **Distanz der Ideallinie:**
+  - 3D-Summe entlang `next`, Knoten 0 = Rundenlänge.
+  - Nachgerechnet mit Abrundung auf höchstens 4 Einheiten genau (0,9 %), aber nicht bytegleich.
+  - NURSERY (Abzweigung bei Knoten 28) weicht bis 668 ab. Die Regel für Abzweigungen ist offen.
+- **Folge für den Bau:**
+  - Gespeicherte Werte bleiben, solange sich nichts ändert.
+  - Wird ein Polygon nur verschoben (gleiche Ausrichtung ±0,05°), bleibt seine Normale.
+  - Sonst wird sie neu berechnet.
+  - Distanzen werden nur bei geänderter Linie neu berechnet.
+  - Linien mit Abzweigung werden abgelehnt.
+
+**Texturen der Strecken (2026-12-14, `tools/mmtrack/vram.py`):**
+- Beide MUNG-Einträge tragen dieselben VRAM-Tiles, bei allen 41 Strecken gleich verteilt.
+- Texturen nach (tpage, clut) über alle Strecken:
+  - 4688 Kombinationen: 4687 mit 4 Bit, 1 mit 8 Bit, keine mit 15 Bit.
+  - Lesen und unverändert Zurückschreiben aller Texturen ergibt ein bytegleiches VRAM (41/41).
+  - Eine Textur (FLYONBY, Seite y 0) liegt außerhalb der eigenen Tiles. Sie kommt aus
+    gemeinsamem VRAM und ist nicht bearbeitbar.
+- Schreibregel:
+  - Jede Farbe wird auf die nächste Farbe der vorhandenen Palette gesetzt; bei Gleichstand
+    zählt der kleinste Index.
+  - Alpha < 128 ergibt Farbe 0 (transparent).
+  - Unveränderte Texel behalten ihren Index.
+  - Mehrere Texturen können sich Texel teilen (gleiche Seite, andere CLUT). Übermalen wirkt
+    dann auf alle.
+
+**Spieltest Teil 2, Aufgabe 4 (2026-12-14, unvollständig):**
+- Der Mod wird geladen; das ist belegt:
+  - Die geänderten Polygonsätze aus Chunk 0 liegen im Spiel-RAM (20 von 20 Stichproben gefunden, Original 0).
+  - Das GPU-VRAM im Texturbereich (x 512–575, y 128–255) gleicht dem gebauten Mod in 8192 von 8192 Halbwörtern.
+- Chunk 0 ist **nicht** die befahrene Strecke:
+  - Test: Boden am Start (x 8500–10500, y 9600–10900, 78 Ecken) um 400 angehoben, also gut die halbe Wandhöhe. Im Fly-by und im Rennen bleiben Boden und Wände unverändert.
+  - Die Fahrer fahren durch diesen Bereich mit unverändertem z = -4194.
+  - Die angehobenen Polygone (kind 12, Textur `0008_2160`) sind die Krümel-Decals. Dazu passt der Befund aus Teil 1: Rot färben in Chunk 0 färbt nur Krümel und Wandkanten.
+  - Folge: Boden, Wände und Kollision liegen in anderen Daten. Kandidaten nach Größe: Chunk 12 (24 904 B), 10 (9 336 B), 15 (2 708 B). Nicht belegt.
+- Texturen:
+  - Bounding-Box-Rechtecke überlappen über Texturgrenzen. `0008_21a0` (5 Polygone) hat das Rechteck (0,128,128,128) und deckt dabei Texel von `0008_2160` ab.
+  - Gelöst: Nur Texel, die die UV-Dreiecke wirklich abdecken, werden exportiert und geschrieben (`vram.coverage`).
+  - Ein geändertes Texel, das eine andere Textur mit anderer Palette ebenfalls nutzt, ist ein Fehler beim Bauen.
+  - Paletten werden nie überschrieben (`Vram.protect`).
+  - Gegenprobe Disc: export+build für 41 von 41 Strecken bytegleich.
+- Fahrer-Array im Rennen: 5 Slots zu je `0xC38` Bytes. Die Basis wechselt je nach Gegnern (gesehen: `0x80169FC8`, `0x8016AD68`, `0x80169F4C`). Das s16-Tripel dort folgt der Ideallinie mit festem z; ob es die Körperposition ist, ist nicht belegt.
+
+**Forschung: Boden, Wände, Kollision in RATMAZE1 (2026-12-14, Mod-Tests im Fly-by und mit Gas):**
+- Live-Änderungen im RAM nach dem Laden wirken nicht (Boden, Quader). Das Spiel baut beim Laden eigene Daten auf. Gültige Tests gehen nur über eine geänderte `.GT` als Mod.
+- **Boden** = ein Ebenen-Objekt in Sektion 1 von Chunk 0 (Objekt 0, Typ `0x3483`, 52 Bytes):
+  - Aufbau: Ursprung (4719, 5767, -4194), Breite 10485, Tiefe 5242, Matrix, Verschiebung (-4719, -5767, 4194).
+  - Test: z und Verschiebung um 400 angehoben. Die Wände wirken niedriger, die Fahrer stehen auf z = -4594.
+  - Belegt: Die Ebene ist Bild und Bodenhöhe zugleich.
+  - Hinter der Kante (x > 15204) fällt man hinunter bis z = 0.
+- **Sichtbare Wände** = Polygone in Chunk 0:
+  - Test: alle Ecken auf z = -4948 um 300 angehoben. Die Wände werden höher.
+  - Wandstück 34 als Barriere quer über die Strecke gedreht: Die Barriere ist sichtbar, Spielfigur und KI fahren aber hindurch.
+  - Belegt: Chunk-0-Polygone sind keine Kollision.
+- **Wandkollision** hängt an den Quader-Objekten (Typ 1, 100 Bytes; Sektion 1 hat 36 davon):
+  - Mit Gas geradeaus stoppt die Spielfigur bei x ≈ 15095. Das ist vor Quader 4 (x 15122–15286).
+  - Quader 4 um 1000 nach innen verschoben: Die Figur fährt durch die neue und die alte Stelle und fällt bei 15204 von der Bodenkante.
+  - Belegt: Quader 4 ist die Endwand.
+  - An der neuen Stelle kollidierte er nicht, weil die Wandlinie aus dem Grundriss-Polygon kommt. Das Polygon war nicht mitverschoben. Aufgeklärt im Abschnitt "Wandkollision: Code" unten.
+- Die Randebenen in Sektion 2–5 (gedreht, Typ `0x3483`, z. B. x = 15204) sind nicht die Endwand: Um 1000 verschoben, ändert sich nichts.
+- Die KI-Fahrer prüfen keine Wände; sie fahren durch Quader und Barrieren.
+- Chunk 15 im RAM auf Null gesetzt: keine sichtbare Wirkung (wegen des ersten Punkts nicht aussagekräftig).
+- Chunk 12 = 2 größenpräfixierte Blöcke. Der Handler `0x80023870` legt sie in ein Array bei `0x800702E4` (Schritt `0x268`); vermutlich Modelle. Nicht belegt.
+
+**Zweites Raster je Sektion (Code belegt 2026-12-14, Bedeutung teils offen):**
+- Funktion `0x800276ac(section, point, out)`:
+  - Rechnet den Punkt mit der Welt→lokal-Matrix (`+0x3C`, `+0x50`) in Sektionskoordinaten um und addiert den Versatz `+0xBC/+0xBE/+0xC0`.
+  - Teilt durch die Zellgröße `+0xB0/+0xB2`. Die Anzahl Zellen steht bei `+0xB4/+0xB6`.
+  - Gibt den Zeiger `+0xB8 + 8*(y*nx+x)` zurück. In `*out` schreibt sie die 8×8-Unterposition in der Zelle (Byte = sy*8+sx).
+- RATMAZE1, Sektion 1:
+  - 20×10 Zellen zu 525 Einheiten, Versatz (-101, -82, -754). Das deckt die Bodenfläche (10485 × 5242) ab.
+  - Tabelle bei Payload `0x22a98`, direkt hinter den 36 Quadern, bis zum Sektionsende.
+- Zelleintrag, 8 Bytes `00 10 NN KK 00 00 00|01 00|01`:
+  - NN (0–13) folgt dem Streckenverlauf. Vermutung: nächster Ideallinienknoten (14 Knoten), also Fortschritt bzw. Platzierung. Nicht belegt.
+  - KK hat die Werte 0, 1, 2, 3, 6, 8, 0x0b, 0x0c, 0x0d. Bedeutung offen.
+  - Die letzten beiden Bytes sind Flags. Bedeutung offen.
+- Die anderen Sektionen: Sektion 0 hat 10×9 Zellen zu 2098; die Randsektionen 2–5 haben 40×2 bzw. 20×2 Zellen zu 263.
+- In der EXE liest nur der Lader `0x8002740C` die Felder `+0x9E/+0xAC`. Die Physik in `GAME.BIN` liest sie aber jedes Bild (siehe unten).
+
+**Wandkollision: Code (belegt 2026-12-15, Disassembly plus Mod-Test):**
+- Der Renncode liegt im Overlay `MANIACS/BIN/GAME.BIN`. Es hat keinen Kopf und wird nach `0x80084B40` geladen.
+- Die Physikfunktion je Fahrer ist `0x8008746C` (rund 19 KB).
+  - Die Position steht als 32-Bit-Wert bei `+0/+4/+8`; durch 32 geteilt ergibt sie Weltkoordinaten.
+  - Die Funktion läuft über alle Sektionen (`0x80065050`) und deren Objekte (`+0x9E` Anzahl, `+0xAC` Tabelle).
+  - Sie verzweigt nach dem Typ-Byte `+6 & 0x7F`:
+    - 3 = Bodenebene;
+    - 2 = unendliche Ebene (Normale `+0..+4`, Abstand `+8`);
+    - 5 und 4 = noch nicht ausgewertet;
+    - 1, 6 und 7 = Quader, Code ab `0x8008A1FC`.
+- Quader-Prüfung:
+  1. Vorfilter mit dem Quader-Rechteck. In x und y gilt ein Rand von 245, in z die Spanne von min-1960 bis max+245.
+  2. Danach folgt der Kantenbaum hinter `+0x40` (Funktion `0x80086990`). Typ 7 hat zusätzlich einen Baum hinter `+0x3C`.
+     - In der Datei ist der Zeiger relativ zum Quader. Bei Quader 4 ist er `0x44`, der Baum folgt also direkt auf den Kopf.
+- Baumknoten, 8 Bytes `u16 poly, u16 flags, s16 a, s16 b`:
+  - `poly × 4` ist ein Offset ab dem Polygonbereich der Sektion. Bei RATMAZE1, Sektion 1, liegt der Bereich bei Sektion+0x114. Der Zeiger wird über eine Kette ab `+0x18` gefunden.
+  - `flags & 3` und `flags & 0x40` wählen eine Kante des Polygons. Die Kantentabelle steht bei `0x8001ADA0`; Dreiecke haben die Kanten 0–2, Vierecke 4–7 mit der Eckenfolge 0-1-3-2.
+  - `flags & 4` und `flags & 8` markieren Blätter.
+  - a und b sind Kindindizes.
+  - Die Prüfung ist zweidimensional (Kreuzprodukt in x/y). Die z-Werte zählen nur im Vorfilter.
+- Quader 4 verweist mit 4 Knoten auf ein Viereck (kind 4) bei Payload `0x1CFB0`. Seine Ecken sind genau das Quader-Rechteck (15122/15286 × 8348/10527, z = -4194). Die Wand ist also der Rand dieses Grundriss-Polygons.
+- Mod-Tests (Gas geradeaus):
+  - Quader-Rechteck und Grundriss-Polygon beide um 1000 nach innen verschoben: Die Figur stoppt bei x ≈ 14113 statt ≈ 15100. **Die Wand ist verschoben.**
+  - Nur das Polygon verschoben: Die Figur fährt durch beide Linien und fällt hinter der Bodenkante hinunter. Der Vorfilter mit dem Rechteck ist also nötig.
+- Folge für den Editor: Eine Wand besteht aus dem Quader-Objekt (Rechteck plus Kantenbaum) und dem Grundriss-Polygon in Chunk 0. Beim Verschieben müssen beide mitwandern. Für neue Wände muss der Kantenbaum erzeugt werden.
+- Blätter (Code `0x800870E8`/`0x800871AC`):
+  - Endet die Suche an einem Blatt, legt das Spiel einen Treffer an (Array `0x800C0928`, je 0x38 Bytes). Bei `+0x34` steht der Kindwert.
+  - -1 heißt frei. Ein anderer Wert ist ein Polygonindex und heißt massiv; die Physik merkt sich dieses Polygon (Fahrer `+0x70/+0x74`).
+- Alle 36 Objekte von RATMAZE1, Sektion 1, ausgewertet:
+  - 35 Quader (Typ 1) und 1 Bodenebene.
+  - 32 Bäume sind die Vorlage für ein konvexes Viereck: Kette aus 4 Knoten, Flags `0x48, 0x49, 0x4A, 0xDF`, a = nächster Knoten, b = -1. Im letzten Knoten ist a der Polygonindex.
+  - 3 Bäume haben 14–16 Knoten.
+  - Die Bits 0x10, 0x80 und 0x100 kommen nur an Blattknoten vor. Der Baum-Code liest sie nicht. Beim Erzeugen werden sie wie im Original gesetzt.
+- Test schräge Wand: Ecke 1 des Grundrisses von Quader 4 auf x = 14122 gesetzt, das Rechteck mitgezogen.
+  - Die Figur trifft die Schräge bei x ≈ 14335 (y 9947), gleitet daran entlang und bleibt in der Ecke (15114, 8301) stehen.
+  - Belegt: Schräge Kanten wirken, Gleiten entlang der Kante funktioniert.
+- Offen:
+  - die Typen 4 und 5;
+  - ob der Polygonbereich in allen Sektionen bei +0x114 liegt (Code: Kette ab `+0x18`, siehe `0x80088F10`).
+
+**Wände und Boden im Editor-Kern (Aufgabe 4, 2026-12-15, `tools/mmtrack/objects.py`):**
+- Basis der Polygonindizes ist die erste belegte Zelle der Zelltabelle, in Tabellenreihenfolge. So läuft der Code bei `0x80088F10`.
+  - Verschiebt man Polygone in andere Zellen, kann sich die Basis ändern. Der Build rechnet die Baumindizes und Blattwerte dann neu.
+  - Läge die Basis hinter einem Grundriss, wäre er nicht erreichbar, weil die Indizes vorzeichenlos sind. Der Build meldet das.
+- Prüfung über alle 41 Strecken:
+  - 4410 Objekte mit Kantenbaum. Jeder Baumverweis trifft einen Polygonanfang.
+  - Export/Build bytegleich 41/41.
+- Nur 368 Bäume sind die 4er-Vorlage. 4042 sind echte BSP-Bäume:
+  - a = nächster Knoten, b = späterer Knoten;
+  - bis über 4000 Knoten (RUNONCAR);
+  - vor allem hinter `+0x3C` (1806 Bäume, `+0x40`: 836).
+- Wofür die `+0x3C`-Bäume genau stehen (Boden, Rampen?), ist offen. Der Code ruft für sie denselben Kantentest auf.
+- Folge für Teil 2: Vorlagen-Wände lassen sich frei umformen, wenn sie konvex und gleich gedreht bleiben. Polygone großer Bäume nur gemeinsam verschieben. BSP-Bäume neu erzeugen gehört zu Teil 3.
+- Boden: `floors` in `track.json` (alle Typ-3-Ebenen); z und Verschiebung ändern sich um denselben Betrag.
+
+**Spieltest abgewandelte Strecke (Teil 2, Aufgabe 5, 2026-12-15):**
+- RATMAZE1 nur über den Streckenordner abgewandelt (`export`, Skript ändert `track.json` und eine PNG, `build`/`pack`):
+  - Boden Sektion 1: z -4194 → -4394 (200 höher);
+  - Endwand: Grundriss Quader 4 und alle 71 Polygone in seinem Rechteck um 350 nach innen (-x);
+  - Textur `0008_21a0`: Schachbrett (1076 Texel) in der hellsten vorhandenen Palettenfarbe;
+  - Ideallinie Knoten 6–8 (untere Gerade): y 6537 → 7037.
+- Endwand um 500 (wie im Plan) lehnt der Build ab: Liste 41 (Mittelpunkt wandert) landet in derselben Rasterzelle wie eine andere Liste. 450 und 400: dieselbe Meldung für eine andere Liste. 350 baut sauber. Grenze von Teil 2 (keine neuen Rasterzellen), die Meldung ist verständlich.
+- Zwei Builds und zwei Pakete aus demselben Ordner: bytegleich (`.GT` sha256 `ae72f6cb…`).
+- Einzelrennen (Mice N Easy):
+  - Die Spielfigur steht auf z = -4394 (vorher -4194). Der Boden folgt.
+  - Mit Gas geradeaus stoppt sie bei x ≈ 14765 (vorher ≈ 15095, Wand 350 weiter innen). Im Bild steht die Wand sichtbar weiter innen.
+  - GPU-VRAM (x 512–575, y 128–255) gleicht dem Mod in 8192 von 8192 Halbwörtern; 439 geänderte Halbwörter, alle wie im Mod.
+  - KI auf der unteren Geraden (x 9000–11500, 40 s, 4 KI-Slots): mit Mod Mittel y 7022 (6961–7129), ohne Mod 6537 (6507–6597). Die KI folgt der neuen Linie.
+- Netplay (LAN, 2 Peers, Delay): Peer B lief aus einer zweiten Programmkopie (Symlinks, eigenes `mods/`), mit getrennt gebautem Paket (bytegleich zu A).
+  - Zweikampf mit 2 Spielern auf Mice N Easy; beide Peers haben den Boden bei z = -4394 im RAM.
+  - Beide Figuren mit Gas: Sie stoppen an der neuen Wand (x ≈ 14760).
+  - Spieler 1 fährt die Strecke ab, Spieler 2 bleibt zurück: Durchgang entschieden (Siege 1:0).
+  - Tick 12 361, desync 0, core_desync 0, core_mismatch_ticks 0 auf beiden Peers.
+- Nicht getestet: Zweikampf mit 2 lokalen Pads ohne Netplay (der Netplay-Zweikampf ist dasselbe Spiel mit 2 Pads; Multitap-Eingabe lokal nicht skriptbar).
+
+**Strecken-Editor Teil 3a: Speichergrenze (Aufgaben 1–2, 2026-12-15):**
+- Lade-Weg:
+  - `0x80028D90` holt den Dateinamen über `0x8002FDD0` aus der Streckentabelle `0x8006581C` (41 Einträge zu 12 Bytes: Anzeigename, Dateiname, Flags).
+  - Dann `0x8002BF70(pfad, 0, 0x8006512C, modus)`: CdSearchFile `0x80046DCC`, Auftrag (malloc 0x18) in die Warteschlange `0x800656C0`. Modus ≠ 0 → Art 3 (gestreamt, Sprungtabelle `0x80063614` → `0x8002ADB0`).
+  - Das untere Halbbyte der Flags (`+8`) wählt über `0x8002FE54` die Fahrzeug-Figurendatei (`SKATE/RIDE/RUNSL/RUN.GC` unter `\MANIACS\DATA\`).
+- Heap (first fit, `0x8004AB74`): Kopf `*(0x8006959C)`, Start `0x800C9878`, Ende `*(0x80050ECC)` = `0x801FFF00` (≈ 1,27 MB). Block `{size, prev, next}`, Daten ab +0xC. Kein Platz → `break` (Absturz), kein sauberer Fehler.
+- `.GT`: Das Spiel streamt die Datei. VRAM- und Klangteil gehen in VRAM/SPU. Im Heap bleibt genau **ein** Datenblock eines Eintrags in seiner exakten Größe (FLYONBEE 468 112 = größter, BONUS3 141 376 = kleinster).
+- Freier Platz am Heap-Ende im Rennen (Tail; Lücken dazwischen ≤ 5 KB):
+
+  | Modus | Strecke (Datenblock) | Tail frei |
+  |---|---|---|
+  | Zeitfahren, 1 Fahrer | RATMAZE2 (262 708) | ≈ 533 KB |
+  | Herausforderung, 5 Fahrer | RATMAZE1 (186 476) | ≈ 335 KB |
+  | Herausforderung, 5 Fahrer | FLYONBEE (468 112)¹ | 161 080 |
+  | Zweikampf 1P (2 Fahrer) | FLYONBEE | 299 600 |
+  | Netplay 8 Peers, 5 Figuren | RATMAZE1 | 325 552 |
+  | Netplay 8 Peers, 5 Figuren | FLYONBEE | 150 636 |
+  | Netplay 8 Peers, 5 Figuren | GREENHOU (461 204) | **43 340** |
+
+  ¹ Streckentabelle im RAM per Debug-Server auf FLYONBEE umgelenkt (nur Messung).
+- Netplay-Läufe: 8 Peers, desync 0 / core_desync 0. Tail auf GREENHOU 40 s im Rennen stabil (43 340), neue Kleinblöcke kommen aus Lücken.
+- Die Figurenauswahl begrenzt verschiedene Figuren (nach 5 verschiedenen werden die übrigen durchgestrichen). Das Spiel rechnet sein Budget also vor der Streckenwahl.
+- Modell: Tail ≈ K(Fahrzeugtyp, Fahrer, Figuren) − Datenblock − kleiner Streckenrest (≈ 7,5 KB Unterschied RATMAZE1/GREENHOU).
+  - Typ 0 (Läufer, Figurenblöcke ≈ 60 KB): K ≈ 505–512 KB bei 8 Spielern.
+  - Typ 2 (Bienen u. a., Figurenblöcke ≈ 31 KB): K ≈ 619 KB.
+  - Der ungünstigste Modus ist 8 Spieler mit 5 verschiedenen Figuren.
+- Ergebnis (Nutzer, 2026-12-15: Variante A, Grenze je Strecke, 16 KB Reserve):
+  - Jede Strecke im ungünstigsten Fall gemessen: Zweikampf über Netplay, 8 Peers, 5 verschiedene Figuren (8P). Bonusstrecken (nur Herausforderung): 5 Fahrer, Streckentabelle im RAM umgelenkt (H5).
+  - „frei“ = Tail im Rennen in Bytes. „Typ“ = Flags & 0xF (Fahrzeugtyp: 0 RUN.GC, 1 RUNSL.GC, 2 RIDE.GC, 3 SKATE.GC).
+  - Figuren (Code 0x80034440..0x800347BC, Allocator-Mitschnitt `fntrace` + Heap-Läufe, 2026-12-15). Je verschiedener Figur (höchstens 5):
+    - Datenblock der Fahrzeug-`.GC` (12 Einträge, Index = Figur; Raster der Figurenwahl spaltenweise: Zeile c%4, Spalte c//4);
+    - Eintrag aus `MANIACS/BIN/SA_BIN.MNG` (gleicher Index, für alle Fahrzeuge: 18 816, 13 640, 13 248, 17 456, 16 648, 4 224, 10 624, 11 728, 9 440, 13 392, 10 544, 17 376);
+    - 16·(1 + drei Skelett-Zähler) in einem gemeinsamen Block (Zähler im Datenblock bei Struktur+0x18, Struktur bei 0 oder hinter dem 0xFFFFFFFE-Kopf; in allen vier `.GC` gleich: 12/12/0, Figur 7 und 11 13/13/0, Figur 9 16/16/0).
+    - Je Fahrer: 1156 + 140·n, n = Zähler + 2 (+1 bei Figur 8), Funktion 0x800346C8, Tabelle 0x80076664 + 0x268·Figur (+0x21C). SKATE und RIDE haben je Fahrer einen festen Zuschlag (408 bzw. 1248), der sich herauskürzt.
+  - Die 8er-Läufe fuhren die Fahrer 4 4 1 5 2 2 6 6. „Figuren-Aufschlag“ = schwerste Wahl (5 Figuren, die 3 übrigen Fahrer auf der mit dem größten Fahrerblock) minus Messwahl; Bonus: schwerste 5 − leichteste 5.
+  - Bienen (RIDE.GC): Die Blöcke landen in anderen Lücken; frei lag bis 1 776 unter dem Modell. „Lage“ zieht das ab (`LAYOUT`).
+  - „Grenze“ = max(0, frei − Figuren-Aufschlag − Lage − 16 384) = erlaubtes Wachstum des Datenblocks (`tools/mmtrack/limits.py`).
+  - Gegenproben: GREENHOU in zwei Sitzungen und RATMAZE1 frisch/nach mehreren Rennen byte-gleich. Mehrere Rennen hintereinander verfälschen nichts.
+  - Knappste Strecken: SCALECTR, CROQUET, GREENHOU dürfen gar nicht wachsen: schon mit dem Original bleiben im ungünstigsten Fall nur 7 476 / 10 032 / 13 160 frei (gemessen, Figuren 0 2 3 4 9 9 9 9), weniger als die 16-KB-Reserve. 19 Strecken liegen unter 32 KB.
+  - Prüfläufe ungünstigste Wahl (8 Peers, desync 0), frei gemessen / Modell: SCALECTR 7 476 / 7 348, CROQUET 10 032 / 9 904, GREENHOU 13 160 / 13 032, FLUME 45 096 / 44 936, SK8BOARD 94 796 / 94 668, RAMPSTEP 172 104 / 171 976, JETSKI 253 784 / 253 844, FLYONBEE 124 688 / 126 336. Das Modell liegt sonst 128–160 vorsichtig (der Skelett-Block sitzt in einer vorderen Lücke). Mit Figuren 0 0 8 8 9 9 10 11: RATMAZE1 321 680 (Modell +160), FLUME und SK8BOARD genau, FLYONBEE 1 776 darunter.
+
+  | Nr | Datei | Typ | Modus | frei | Figuren-Aufschlag + Lage | Grenze |
+  |---|---|---|---|---|---|---|
+  | 0 | BATH | 0 | 8P | 119716 | 30308 | 73024 |
+  | 1 | JETSKI | 2 | 8P | 278144 | 26076 | 235684 |
+  | 2 | DARKROOM | 0 | 8P | 151596 | 30308 | 104904 |
+  | 3 | GREENHOU | 0 | 8P | 43340 | 30308 | 0 |
+  | 4 | FIGEIGHT | 0 | 8P | 63420 | 30308 | 16728 |
+  | 5 | FLYONBEE | 2 | 8P | 150636 | 26076 | 108176 |
+  | 6 | HANDHURD | 0 | 8P | 130076 | 30308 | 83384 |
+  | 7 | CROQUET | 0 | 8P | 40212 | 30308 | 0 |
+  | 8 | SLICDICE | 0 | 8P | 80872 | 30308 | 34180 |
+  | 9 | TOYSWEEP | 0 | 8P | 76120 | 30308 | 29428 |
+  | 10 | KIDPARTY | 0 | 8P | 54540 | 30308 | 7848 |
+  | 11 | DIY | 0 | 8P | 132640 | 30308 | 85948 |
+  | 12 | CONSOLE | 0 | 8P | 48452 | 30308 | 1760 |
+  | 13 | SK8BOARD | 3 | 8P | 124160 | 29492 | 78284 |
+  | 14 | RUNONCAR | 0 | 8P | 59572 | 30308 | 12880 |
+  | 15 | DOMESTIC | 0 | 8P | 62172 | 30308 | 15480 |
+  | 16 | OPERATIN | 0 | 8P | 51012 | 30308 | 4320 |
+  | 17 | FROZENPO | 0 | 8P | 49984 | 30308 | 3292 |
+  | 18 | RAMPSTEP | 2 | 8P | 196276 | 26076 | 153816 |
+  | 19 | BATHROOM | 0 | 8P | 73580 | 30308 | 26888 |
+  | 20 | STUDENT | 0 | 8P | 82724 | 30308 | 36032 |
+  | 21 | LASER | 0 | 8P | 101512 | 30308 | 54820 |
+  | 22 | TRAIN1 | 0 | 8P | 53236 | 30308 | 6544 |
+  | 23 | FLUME | 1 | 8P | 78348 | 33412 | 28552 |
+  | 24 | ROLLERCO | 0 | 8P | 120920 | 30308 | 74228 |
+  | 25 | WEBWARS | 0 | 8P | 79236 | 30308 | 32544 |
+  | 26 | WARGAME | 0 | 8P | 146488 | 30308 | 99796 |
+  | 27 | RESTAURA | 0 | 8P | 47892 | 30308 | 1200 |
+  | 28 | NURSERY | 0 | 8P | 62760 | 30308 | 16068 |
+  | 29 | SCALECTR | 0 | 8P | 37656 | 30308 | 0 |
+  | 30 | SCAFFOLD | 0 | 8P | 203984 | 30308 | 157292 |
+  | 31 | BARBEQUE | 0 | 8P | 52860 | 30308 | 6168 |
+  | 32 | RATMAZE1 | 0 | 8P | 325552 | 30308 | 278860 |
+  | 33 | JAP | 0 | 8P | 60472 | 30308 | 13780 |
+  | 34 | TURBOTUR | 2 | 8P | 210132 | 26076 | 167672 |
+  | 35 | TRAIN2 | 0 | 8P | 87912 | 30308 | 41220 |
+  | 36 | RATMAZE2 | 0 | 8P | 232712 | 30308 | 186020 |
+  | 37 | BONUS1 | 0 | H5 | 363216 | 50028 | 296804 |
+  | 38 | BONUS2 | 0 | H5 | 341188 | 50028 | 274776 |
+  | 39 | BONUS3 | 0 | H5 | 375636 | 50028 | 309224 |
+  | 40 | BONUS4 | 0 | H5 | 363692 | 50028 | 297280 |
+
+- `pack` prüft deshalb nicht die Dateigröße, sondern den größten Datenblock der Einträge gegen Original + Grenze (VRAM- und Klangteil liegen nicht im Heap). Welchen der zwei Einträge das Spiel nimmt, ist offen; der größere zählt.
+- Beleg Plugin-Weg (Aufgabe 5, 2026-12-15, Herausforderung Mice N Easy, 5 Fahrer):
+  - RATMAZE1 mit +300 000 Bytes Datenblock (Datei 1 046 528 statt 448 512), Marker in den letzten 64 Bytes; Paket per `pack` (Plugin `mmr.track.ratmaze1`, Ressource `gt`).
+  - Heap: Datenblock 486 476 (Original 186 476); Marker steht am Blockende im RAM (`0x801E57F8`). 42 s gefahren, stabil; `mmr_tracks.replace_failed` nie gezählt.
+  - Frei im Rennen 18 156 / 25 820 / 32 900 in drei Läufen; ohne Mod 329 400. Die Streuung kommt allein von den wechselnden Gegnern (Figurenblöcke verschieden groß), nach Abzug wächst der Heap exakt um die 300 000. Daher der Figuren-Aufschlag.
+  - Gegenprobe Overlay-Weg (unverändertes RATMAZE1, Originalgröße): Datenblock 186 476, Vorbeiflug und Rennen wie ohne Mod.
+  - Mit der Figuren-Korrektur liegt die Grenze für RATMAZE1 bei 298 680; ein Paket mit +300 000 lehnt `pack` jetzt ab. Nach dem vollständigen Figuren-Modell (Review, 2026-12-15) liegt sie bei 278 860; die Belege mit +298 000 / +300 000 liefen mit leichteren Figuren und liegen über der heutigen Grenze.
+- Beleg Vs/Netplay (Aufgabe 6, 2026-12-15, Testpaket RATMAZE1 +298 000 Bytes Datenblock, knapp unter der Grenze 298 680, Marker am Blockende):
+  - Zwei getrennt gebaute Pakete (`pack` zweimal) bytegleich (`diff -r` leer).
+  - 8 Peers (Netplay, 5 Figuren): Datenblock 484 476, frei im Rennen 27 552 (= 325 552 − 298 000, genau wie gemessen vorhergesagt). Marker auf Peer 0/3/7 im RAM. 60 s Vollgas aller 8: desync 0, core_desync 0.
+  - 2 Peers, Gast aus eigener Programmkopie (`build-release/peerB`, Symlinks, eigenes `mods/` mit getrenntem Paket): Herausforderung, Marker auf beiden Peers, eine Runde des Führenden in 48,90 s, Tick 10 528, desync 0, core_mismatch_ticks 0. Frei im Rennen 16 616 (Gegner mit schweren Figuren). Das liegt 448 Bytes unter dem Modell (325 552 − 298 000 − 10 488 = 17 064): Die Figuren-Nebenblöcke (≈ 1,3 KB) fehlen im Aufschlag. An der Grenze (+298 680) blieben ≈ 15 936 frei, also weniger als die 16-KB-Reserve; für den Stack bleiben effektiv ≈ 14,7–15 KB. Nutzer wählte den vollständigen Aufschlag (2026-12-15): siehe Figuren-Modell oben; damit liegt die Grenze für RATMAZE1 bei 278 860.
+  - Gast ohne Paket und Gast mit anderem Paket (Overlay in Originalgröße): Start verweigert, „LAN content differs between peers; choose matching mods, options and media before restarting.“, dann `stall=content_mismatch` und Rückkehr in die Lobby.
+  - Overlay-Paket und Plugin-Paket für RATMAZE1 gleichzeitig an: das Plugin gewinnt (Datenblock 484 476, Marker im RAM). Es gibt keine Warnung über die doppelte Belegung.
+  - Datei 1 Byte über der Grenze: `pack` bricht ab (Exit 2) und schreibt nichts: „die Strecke ist zu groß: Datenblock 485157 Bytes, 1 Bytes über der Grenze (Original 186476 + erlaubt 298680 = 485156 Bytes, gemessen im ungünstigsten Modus)“.
+- Netplay-Desync (Befund, 2026-12-15): In der ersten 8er-Messsitzung riss nach 10 sauberen Rennen bei LASER die Partie ab. Peer 3 wich ab sim 138 658 ab; CPU, RAM und Dirty gleich, nur `clk` und `tim` verschieden (Takt/Timer). Danach „returning to lobby“ bei Peer 3, die anderen meldeten den Abgang. LASER lief in der zweiten Sitzung sauber. 8 Instanzen auf einem Rechner, Debug-Server-Eingaben nur am Host. Logs lagen im Scratchpad (`desync_2026-12-15/`), Ursache offen (siehe Offene Fragen).
+- Variante C, 8 MB (untersucht; gebaut in Teil 3b, siehe unten):
+  - Framework hat schon das eingebaute Paket `psx.8mb-ram` (`psx_mod_set_main_ram_8mb`, auch per `[[requirement]]` erzwingbar). Die Netplay-Prüfsumme nimmt die echte RAM-Größe; der Host-Plan gilt für alle.
+  - Spiel: Heap-Start fest `0x800C9878` (lui/addiu in `0x8004AB74`), Ende = Datenwort `0x80050ECC` (`0x801FFF00`), nur gelesen (Allocator `0x8004ABEC`, Freigabeprüfung `0x8002B498`). Stack: Start-Code `0x80050EDC` setzt `$sp = 0x801FFFF0`, wächst also in den Heap-Rest hinein.
+  - Ein Plugin müsste am Start (Instruktions-Hook nach `lui/ori $sp`, Stelle in `game.toml` `mod_instruction_sites`) `$sp` auf `0x807FFFF0` und das Heap-Ende auf `0x807FFF00` setzen: rund 6 MB mehr Heap.
+  - Offen: ob das Spiel auf die 2-MB-Spiegelung baut; wie stark die 4× größeren Netplay-Schnappschüsse Rollback belasten. `0x80050F48` rechnet mit 2 MB die Größe des libc-Heaps (`0x80050EC4`), ob der benutzt wird, ist offen.
+- Teil 3b, 8 MB (gebaut ab 2026-12-15, Plan `docs/superpowers/plans/2026-12-15-strecken-editor-teil3b-8mb.md`):
+  - Spike (2026-12-15): RATMAZE1 +1 500 000 Bytes Datenblock (Datei 3,4 MB) mit Heap in 8 MB. Einzelspiel: Block 1 686 476 bei `0x8016CFFC`, Marker am Ende im RAM, Runde gefahren, 5,1 MB frei. 8 Peers (Delay-Sync), Figuren 0 2 3 4 9 9 9 9: 50 Ticks/s, desync 0, frei 5 086 828 (Modell 5 086 700). 2 Peers Rollback, getrennt gebaute bytegleiche Pakete: 50 Ticks/s, desync 0, core_mismatch_ticks 0, Marker auf beiden.
+  - Plugin `mmr.ram8.heap` (`mods/plugins/mmr_ram8.c`, Stelle `0x80050EEC` in `game.toml`), Paket `mods/preloaded/packages/mmr.ram8` (Feature `heap8`, versteckt, verlangt `psx.enhancement.8mb-ram`). Geprüft 2026-12-15 (Frame 300 nach Start): ohne Mods Heap-Ende `0x801FFF00`, kein Zähler; nur `heap8` an: Log „8mb-ram activated implicitly (required by mmr.ram8/heap8)“, Heap-Ende `0x807FFF00`, `mmr_ram8.applied` 1; nur `8mb-ram` an: RAM getrennt (0x1FFF00 ≠ 0x7FFF00), Heap-Ende bleibt `0x801FFF00`, Herausforderung RATMAZE1 lädt (4,4 s) und fährt normal.
+  - Belege mit echten Paketen (2026-12-15, `python3 -m tools.mmtrack pack`):
+    - RATMAZE1 +1 500 000: `pack` meldet „verlangt 8 MB RAM (mmr.ram8)“, Manifest mit `[[requirement]]` auf `mmr.ram8/heap8`. Log: heap8 implizit aktiviert (von `test.r8/circuit-ratmaze1`), dann 8mb-ram (von `mmr.ram8/heap8`). 2 Peers Rollback, Gast aus `peerB` mit getrennt gebautem bytegleichem Paket: lädt in 3,7 s, Heap-Ende `0x807FFF00` auf beiden, Marker bei `0x80309838` (über 2 MB) auf beiden, 50 Ticks/s, desync 0, core_mismatch_ticks 0, Führender beendet Runde 1 in 47,88 s.
+    - SCALECTR +100 000 (2-MB-Grenze 0): 8 Peers, Figuren 0 2 3 4 9 9 9 9, Delay-Sync: Datenblock 564 088, Marker im RAM, desync 0 bei allen 8, 50 Ticks/s, tail_gap 6 198 932 = Modell (7 476 − 100 000 + 6 291 456) genau.
+    - Gast mit 2-MB-Paket derselben Strecke (RATMAZE1 +200 000) und Gast ohne Paket: „LAN content differs between peers; …“, `stall=content_mismatch`, zurück in die Lobby.
+    - RATMAZE1 1 Byte über der 8-MB-Grenze: Exit 2, nichts geschrieben, „… 1 Bytes über der Grenze (Original 186476 + erlaubt 6570316 = 6756792 Bytes mit 8 MB RAM, gemessen im ungünstigsten Modus)“.
+
+**Strecken-Editor Teil 4: Spike (2026-12-15, RATMAZE1 Sektion 1, Mod-Tests mit Gas geradeaus):**
+- **Wand-Vorlage** (Baum hinter `+0x40`, 4 Knoten, alle 41 Strecken):
+  - 113 Quader, alle mit demselben Kopf `+0x00..+0x43` außer Rechteck (`+0/+8`) und Baum-Offset (`+0x40`).
+  - Kopf als Hex, Rechteck und `+0x40` genullt:
+    `000000000000010000000000000000000010000000000000001000000000000000f0cdcd000000000000000000000000040000000000000000f000000000000000000000`.
+  - Grundriss Art 4, Normale (0, 0, 4096), `surface_flags` 0.
+  - Ecken auf Bodenhöhe der Sektion. Drehrichtung: `objects._cross_signs` alle −1 (Spielkoordinaten, Ring 0-1-3-2).
+  - Höhe: Rechteck-z von Boden − 754 bis Boden. 754 ist auch die z-Spanne im Sektionskopf.
+  - Die 71 Vorlagen hinter `+0x3C` (Flags `0x44 …`, Arten 12/28, Drehrichtung +1) sind keine Wände (sichtbare Flächen, Bedeutung offen).
+- **Kantentabelle** `0x8001ADA0`, Funktion `0x8001ADE0`:
+  - Kante = `(flags & 3) | ((flags & 0x40) >> 4)`.
+  - Dreieck: 0 = v0→v1, 1 = v1→v2, 2 = v2→v0.
+  - Viereck (gespeichert 0-1-3-2, Ring r0..r3): 4 = r0→r1, 5 = r1→r2, 6 = r2→r3, 7 = r3→r0.
+  - Blattbits: 8 = b ist Blatt, 4 = a ist Blatt. 0x10/0x80 zieren nur die Blätter.
+  - Der Baumlauf `0x80086990` bricht nach 1000 Knoten ab.
+- **Einfügen (Weg A) belegt:**
+  - Neue Polygonliste ohne Rasterzelle direkt vor der Objekttabelle. Nachziehen: Sektionsgröße `+0x00`, `+0xAC`, `+0xB8`. Objekttabelle +4 Bytes, Einträge +4, Objekt vor dem zweiten Raster (`+0xB8`), `+0x9E` +1.
+  - Andere Sektionskopf-Felder sind keine Offsets. Im Kopf stehen 8 Eckpunkte (Rechteck der Sektion) ab `+0x5C`.
+  - Andere Chunks zeigen nicht in Chunk 0: Abgleich aller u32 gegen Listen- und Objektanfänge, nur Zufallstreffer.
+  - Folge für den Editor: `spatial.build` würde die neue Liste einer Zelle zuordnen. Zelltabelle bleibt gleich, `build` darf den Index danach nicht neu rechnen.
+- **Mod-Tests:**
+  - Querbalken (Art 4, 13000–13200 × 8348–10527): Figur stoppt bei x ≈ 12990, gleitet zum Balkenende und fährt vorbei; danach Endwand wie gewohnt (≈ 15110).
+  - Unsichtbar: Spielbild vor dem Balken zeigt normalen Boden (`screenshot_file` des Debug-Servers).
+  - Dreieck (Art 0, Flags `0x08, 0x09, 0x1E`, wie das einzige Original SK8BOARD Sektion 30 Objekt 0): Figur trifft die 45°-Kante bei x ≈ 13109, gleitet nach −y, fährt um die Spitze.
+  - **Konvexes Achteck als ein Quader:** Kette über 8 Randkanten, verteilt auf 3 Vierecke (Fächer). Figur trifft die schräge Seite bei x ≈ 12548 (berechnet ≈ 12546), gleitet nach −y. Ketten über mehrere Polygone gehen also, im Original kommen sie nicht vor.
+- **Treffer-Grenze:**
+  - Jeder Quader, in dessen Vorfilter die Figur steht, belegt einen Treffer (Array `0x800C0928`, je 0x38 Bytes, Zähler `0x800C1098`), auch ohne Kontakt.
+  - Das Spiel nimmt höchstens 34 (`sltiu 0x22`). **Berichtigt 2026-12-22 (Teil 13):** Die Grenze gilt je Objekt, nicht
+    für alle Quader zusammen; der Zähler wird vor jedem Objekt auf 0 gesetzt (`0x8008A358`). Belegt: 41 Objekte an einem
+    Punkt, das zuletzt geprüfte wirkt noch (Versuch E6, `.superpowers/research/teil13-versuche.md`). Die Build-Grenze von
+    16 überlappenden Vorfiltern für Hindernisse ist damit vorsichtiger als nötig; sie bleibt vorerst.
+  - Originale: höchstens 14 überlappende Vorfilter-Rechtecke an einem Punkt (STUDENT), Median 7 (z nicht berücksichtigt).
+- **Objektzahl und Speicher** (Einzelrennen, 10 s Gas, `perf` und Heap-Tail):
+  - ohne Mod: p50 20,0 ms, 29,7 fps, Tail 325 832;
+  - +50 Säulen: Tail −7 600;
+  - +200: −30 400;
+  - +964 (1000 Objekte in der Sektion): −146 528, Bildzeit unverändert.
+  - Je Quader mit 4er-Kette: 152 Bytes (Liste 48 + Tabelle 4 + Objekt 100). Es wächst nur der Datenblock, genau um seinen Zuwachs.
+  - Ob der Recompiler Gast-Takte für die Physik anrechnet, ist nicht geprüft. Die Bildzeit zeigt nur den Host.
+
+**Strecken-Editor Teil 4: Belege (2026-12-15, RATMAZE1, Figur fährt bei y ≈ 9990 in +x):**
+- Blender (MCP, Add-on verlinkt): Ordner importiert (48 Listen), L-Hindernis gezeichnet, „Als Hindernis markieren“, „Mod bauen“ → `blocks` in track.json, Paket gebaut.
+- Ordner mit drei Hindernissen (Querwand 13000–13200 × 9500–10700; Schräge 45° von (12000, 10700) nach (13000, 9700), 141 breit; L 12000–12800 × 9600–10600, Schenkel 150/200), zweimal `pack`: bytegleich (sha256 über alle Dateien `5b4f72ce…9f27`). Datenblock 186 476 → 187 084 (+608, 4 Quader: L = 2 konvexe Stücke).
+- Einzelrennen, Gas geradeaus (je ein Hindernis):
+  - Querwand: Halt bei x ≈ 12 980 (Wand ab 13 000), wippt dort 12 815–12 984.
+  - Schräge: bei x 12 562 an die Kante, gleitet nach −y entlang (13 056, 9 587), dann um das Ende herum weiter (15 049, 9 567).
+  - L: Halt am senkrechten Schenkel bei x ≈ 12 590 (Schenkel ab 12 600), zwischen den Schenkeln (y 9 762–9 891).
+  - Bilder: Grundrisse unsichtbar, Boden sieht aus wie im Original.
+- Netplay 2 Peers (Gast aus `peerB`), Zweikampf, Querwand: beide Figuren halten bei x ≈ 12 990, gleiche Positionen auf beiden Peers, Tick 7 321, `desync 0`, `core_desync 0`, `core_mismatch_ticks 0`.
+- Netplay 8 Peers, Zweikampf, 5 Figuren, Paket mit drei Hindernissen: Heap-Tail im Rennen 324 944 gegen 325 552 ohne Mod = −608, genau der Zuwachs des Datenblocks; die Quader belegen zur Laufzeit keinen weiteren Heap. `desync 0`, `core_desync 0` (Host und Peer 7).
+- Hinweis Testskripte: Bei 8 Peers erscheint die Sprachwahl, bei 1–2 Peers nicht (gespeicherte Einstellung); `np8vs.sh` wählt Deutsch.
+
+**Strecken-Editor Teil 5: Spike (2026-12-16, RATMAZE1, Einzelrennen, `screenshot_file`):**
+- **Arten 0/4 sind sichtbar.** Die Annahme „0, 4: unsichtbar, nur Kollision“ (`tools/mm_model.py`) ist falsch. Die senkrechten Glaswände von RATMAZE1 sind Art 4/0 ohne Farbe und ohne Textur. Das Spiel beleuchtet sie zur Laufzeit über die Normale und zeichnet sie durchscheinend. Die Wandkappen oben sind Art 20/16 (Gouraud). Unsichtbar ist nur, was in keiner Rasterzelle hängt (Trägerliste Teil 4).
+- **Andere Strecken:** 2034 senkrechte texturierte Wandvierecke auf der Disc (Art 12: 1194, Art 28: 840; GPU-Code 0x2C/0x3C, halbtransparent 0x2E/0x3E nur 14, JAP und WARGAME). Die Texeldichte schwankt je Strecke (STUDENT ≈ 12 × 21 Einheiten je Texel, GREENHOU ≈ 4 × 7). Folge: Eine Kachel nimmt die Weltgröße ihrer Vorlage an, statt einer festen Dichte.
+- **Einhängen belegt:**
+  - (a) Als neue Gruppe an die Liste der Zelle angehängt (vor `FFFF FFFF`): sichtbar. Der Mittelpunkt bleibt in der Zelle, `spatial.build` ist gleich.
+  - (b) Als neue Liste in einer leeren Zelle (RATMAZE1 Sektion 0, Zelle 60, Liste an der Einfügestelle von Teil 4): sichtbar.
+  - Nachzuziehen ist dasselbe wie in Teil 4: Sektionsgröße, `+0xAC`, `+0xB8`, Zellen, Baumindizes. Bei (b) zusätzlich der Zelleintrag.
+  - Vorsicht Basis: Liegt die neue Zelle in der Tabellenreihenfolge vor der ersten belegten, wird sie zur Polygonbasis. Dann muss die neue Liste vor die alte Basisliste. Damit bleiben alle alten Indizes gleichmäßig verschoben. Nicht im Spiel getestet.
+  - Auf RATMAZE1 Sektion 1 sind alle 18 Zellen belegt; auf der Disc sind 16 059 von 21 845 Zellen leer.
+- **Stil:**
+  - Glas: Art 4 + Deckel Art 20, Kopie der Endwand bzw. Wandkappe; sieht aus wie die Originalwände.
+  - Textur: Art 12, Kopie eines Rohrvierecks; undurchsichtig, verdeckt die Figur korrekt.
+  - Klotz über einer Zellgrenze (in der Zelle des Mittelpunkts eingehängt): vollständig sichtbar.
+- **Rückseiten:** Ein Klotz mit umgekehrter Eckenfolge und Normale ist ebenfalls sichtbar. Das Spiel lässt keine Rückseiten weg; die Normale bestimmt nur das Licht.
+- **Höhe:** 754, 1500 und 3000 werden gezeichnet, nicht abgeschnitten. Belegte Grenze: 3000.
+- **Last** (Klötze zu 5 Flächen, je 220 Bytes): ohne Mod p50 20,04 ms, Tail 325 832.
+  - 100 Klötze: p50 20,04 ms, Tail −22 000;
+  - 400: 20,04 ms, −88 000;
+  - 800 (4000 Flächen): 20,26 ms, −176 000.
+  - Originalwände bleiben vollständig, kein Absturz. Der Speicher sinkt genau um den Datenzuwachs.
+- **Formatgrenze:** Bei 1600 Klötzen (352 KB) laufen die Baumindizes über 0xFFFF (Index × 4 ab Polygonbasis); neue Flächen schieben die Polygone dahinter nach hinten. Blätter liest das Spiel vorzeichenlos: Die Originale haben 10 116 Blattwerte über 0x7FFF (z. B. BATH 42 214). Grenze also < 0xFFFF, d. h. knapp 256 KB Polygondaten zwischen Basis und letzter Wand; der Build meldet das (Korrektur 2026-12-16: die Teil-4-Grenze 0x7FFF war zu streng).
+
+**Strecken-Editor Teil 5: Belege (2026-12-16, RATMAZE1):**
+- Ordner mit drei sichtbaren Hindernissen wie in Teil 4 (Querwand 13000–13200 × 9500–10700; Schräge von (12000, 10700) nach (13000, 9700); L 12000–12800 × 9600–10600, 1500 hoch), Stil automatisch = `beleuchtet` (RATMAZE1 hat nur Glaswände).
+  - Build zweimal bytegleich; `pack` zweimal bytegleich (GT sha256 `2a4c21f6bb18…`).
+  - Über das Blender-Add-on (headless, echte Disc) gebaut: dieselbe GT.
+  - Datenblock +3340 Bytes (unsichtbar: +608).
+- Einzelrennen: Die Hindernisse sind als hohe Glaswände sichtbar, die Figur hält vor dem L an (x 11786–11990 bei Wand x = 12000). Gegenprobe mit `visible: false`: x 11777–11942. Die sichtbaren Flächen ändern die Kollision also nicht.
+- Bildzeit p50: ohne Mod 20 040 µs, sichtbar 20 036 µs, unsichtbar 20 043 µs (fps 29,68).
+- Heap-Tail im Einzelrennen schwankt je Lauf um bis zu ±12 KB (Zuteilungen während des Rennens):
+  - sichtbar 322 492 / 314 336 / 314 336;
+  - unsichtbar 317 028 / 337 704 / 325 224;
+  - ohne Mod 325 832.
+  - Je ein Lauf trifft den Datenzuwachs genau (−3340 bzw. −608).
+- Netplay:
+  - 2 Peers, Zweikampf: beide Figuren halten vor den sichtbaren Wänden, desync 0, core_desync 0.
+  - 8 Peers (`np8vs.sh`): Tail 325 552 → 322 212 (−3340, genau der Datenzuwachs), desync 0, core_desync 0.
+- Disc-Durchlauf texturierte Stile (je Strecke mit Art-12/28-Wänden ein sichtbarer 400er-Klotz mitten auf die erste Bodenebene, erster texturierter Stil):
+  - 19 bauen und lesen sich wieder ein;
+  - 4 Meldungen aus Teil 4 (CONSOLE, GREENHOU, TRAIN2: Sektion ohne Polygonlisten; SCALECTR: Klotz ragt über den Boden);
+  - 11 ohne waagrechte Bodenebene;
+  - kein Absturz.
+
+**Strecken-Editor Teil 7: Belege (2026-12-20):**
+- Export → Build ohne Änderung: 41/41 bytegleich (39 neues Format, NURSERY/RATMAZE2 mit
+  Abzweigung bleiben im Altformat).
+- Umbeschriftung gegen Spike-Variante `mehrr2` (RATMAZE1, im Spiel belegt): Chunk 9 gleich,
+  Zellraster bis auf eine Grenzzelle gleich (Spalte 9 Zeile 0: 10 statt 11; der Spike rechnete
+  mit genäherten Rastermaßen).
+- `line` auf dem Nutzerordner RATMAZE1 (Klotz 8888–10888 × 6010–6989): „kein Platz zum
+  Ausweichen“ – richtig, bis zu den Wänden bei y 5849/7258 bleiben 161/269. Kopie mit Klotz
+  400 × 400 (9800–10200 × 6337–6737, Höhe 600): 2 Punkte bei y 7037 eingefügt, Punkt 7
+  entfernt; zweiter Lauf 0. `pack` zweimal bytegleich.
+- Je Strecke ein 400er-Klotz auf der Linie: 11 Umweg, 5 Meldung (3 kein Platz, 2 Punkt 0 zu
+  nah), 25 ohne passende waagrechte Bodenebene/Gabel übersprungen, 0 Abstürze; alle Umwege
+  schnittfrei und beim zweiten Lauf unverändert.
+- Original-Quader, durch die die Originallinie fährt, sind keine Wände (BATHROOM: 188 hohe
+  Stufen); sie zählen für den Umweg nicht.
+- Einzelrennen (offscreen, Spieler fährt per Autolenkung): drei Computerfahrer je drei
+  Durchfahrten am Klotz, 0 Proben im Klotz, Rennen endet (Ergebnisliste 47,39 / 56,06 /
+  1:10,85).
+- Netplay 2 Peers Zweikampf mit dem Paket: Rennen läuft, desync 0, core_desync 0.
+
+**Strecken-Editor Teil 6: Spike und Belege (2026-12-19, RATMAZE1):**
+- Anlass: Ein sichtbarer Klotz des Nutzers war auf Mice N Easy kaum zu sehen. Ursache: Die Strecke
+  hat als Wandstil nur `beleuchtet` (Glas, Art 4), und das Spiel zeichnet ihn durchsichtig wie die
+  Glasscheiben. Es fehlen keine Flächen (Screenshot im Spiel).
+- Texturen auf RATMAZE1: nur Krümelboden (`0008_2160`, `0008_21a0`) und zwei 16 × 1-Verläufe; als
+  Wand unbrauchbar.
+- Art 20 (Gouraud-Viereck, 52 Bytes): 4 × (x, y, z, u16) + Normale + 3 Farbwörter (Code im
+  ersten: 0x38 deckend, 0x3A halbtransparent). Die vierte Eckfarbe liegt in den u16 von v0
+  (r, g) und v1 (b, 0); an vier Originalflächen geprüft (z. B. d5e7ff/d9ecff/d3e7ff, v0/v1 =
+  d9ec/ff00). Die u16 von v2/v3 (z. B. 9403/80c0) bleiben aus der Vorlage (Bedeutung offen).
+- Vorlagen: 38 von 41 Strecken haben ein deckendes Art-20-Polygon, 29 davon senkrecht. Ohne:
+  BONUS2, JAP, JETSKI.
+- Disc-Durchlauf (farbiger 400er-Klotz mitten auf der ersten Bodenebene): 22 bauen und lesen sich
+  wieder ein, 3 ohne Farbvorlage, 5 Meldungen aus Teil 4 (BONUS3, CONSOLE, GREENHOU, TRAIN2:
+  Sektion ohne Polygonlisten; SCALECTR: ragt über den Boden), 11 ohne waagrechte Bodenebene,
+  kein Absturz.
+- Ordner des Nutzers plus ein Klotz vor dem Start (`farbe:c05030`, `farbe:30a050`, Höhe 1000):
+  `pack` zweimal bytegleich (GT sha256 `8df1cc8664dd…`, unsichtbar `045ffc2299d2…`; nach dem
+  Deckel-Fix `fce1e42cb8a5…`, wieder zweimal gleich). Datenblock +936 Bytes sichtbar (nach dem
+  Fix +988, Deckel gekachelt), +304 unsichtbar.
+- Einzelrennen: Klötze deckend und schattiert sichtbar. Halt vor der Kante x = 11400: sichtbar
+  x 11365–11398, unsichtbar 11330–11397 (gleiche Startspur).
+- Netplay: 2 Peers Zweikampf, beide sehen den Klotz und halten davor, desync 0, core_desync 0;
+  8 Peers (`np8vs.sh`) im Rennen, alle 8 desync 0 / core_desync 0, Klotz im Bild.
+  Die Menü-Skripte liefen im ersten Versuch nicht bis ins Rennen (Figuren-/Streckenwahl hing),
+  im zweiten schon; Ursache Timing, nicht die Strecke. Beide Netplay-Läufe waren vor dem
+  Deckel-Fix (nur gezeichnete Flächen geändert, keine Kollision).
+- **Deckel waren seit Teil 5 unsichtbar** (Review-Befund nachgeprüft): Alle 590 Originalböden mit
+  Normale nach oben laufen in x/y gegen den Uhrzeigersinn (Ring 0-1-3-2), unsere Deckel liefen
+  im Uhrzeigersinn; das Spiel verwirft sie. Im Spiel waren nur die Wände zu sehen, bei jeder
+  Größe und auch innerhalb einer Zelle. Fix: Deckel gegen den Uhrzeigersinn und auf einem
+  1024er-Raster zerschnitten. Danach im Spiel deckend sichtbar (Klotz über einer Zellgrenze und
+  2500 × 2500). Teil-5-Builds mit sichtbaren Klötzen ändern dadurch ihre Bytes.
+
+**Strecken-Editor Teil 10: Spike eigene Texturen (2026-12-20, RATMAZE1, offscreen):**
+- Werkzeuge: `.superpowers/tools/t10run.sh` (wie t9run, Spiel läuft danach weiter),
+  `vramdump.py <prefix>` (ganzes VRAM als PNG/.bin; `vram_peek` liefert höchstens 128 breit).
+- VRAM im Rennen: x 0–511 zwei Bildpuffer; Streckentexturen ab x 512, y 128. Jede Strecke legt
+  ihre Kacheln (32 × 32 Halbwörter) dorthin; beide MUNG-Einträge tragen bei allen 41 Strecken
+  dieselben Stellen. RATMAZE1 12 Kacheln (x 512–607, y 128–255), DOMESTIC 184 = die Vereinigung aller. Die Vereinigung aller 41 Strecken deckt x 512–1023, y 128–511 fast ganz.
+  Was eine kleine Strecke frei lässt, sind Menüreste (Figurenbilder der Auswahl); große Strecken
+  überschreiben es mit eigenen Texturen.
+- Freie, im Rennen unberührte Bereiche auf RATMAZE1 (Einzelrennen und Zweikampf gleich), u. a.
+  x 800–895 × y 256–511 (eine ganze 4-Bit-Seite x 832, y 256).
+- **Mehr Kacheln gehen:** `pack` verbot bisher einen größeren VRAM-Teil (ungeprüfte Vorsicht).
+  Mit Umgehung (Wegwerf-Skript): 3 verdoppelte Kacheln je Eintrag → Rennen normal; 3 neue
+  Kacheln bei (832, 256), (832, 288) (Bild 64 × 64, 4 Bit) und (864, 256) (Palette, 16 Farben)
+  → liegen im Spiel-VRAM genau so. Der VRAM-Teil kostet keinen Heap (Tail 8 Peers 325 336,
+  vorher 325 552; Differenz = Deko-Polygone).
+- **Bild im Spiel:** Deko-Platte (schwebend) und senkrechtes Schild mit Art-12-Vorlage, tpage
+  auf Seite 13 | 0x10 (4 Bit), CLUT (864, 256), UV 0..63, Farbe 128: Testbild scharf und
+  farbrichtig, beide Seiten. 8 Läufe Einzelrennen: 7 bis ins Rennen; der erste hing auf dem
+  Figurenbild nach dem Laden (Animation lief, Tasten ohne Wirkung). Sein erstes Bild zeigte
+  noch das Menü, also verrutschte Menü-Eingaben; nicht wieder aufgetreten (offen).
+- Zweikampf 8 Peers (`np8vs.sh`, 5 Figuren): Rennen, Bild sichtbar, Kacheln und Palette im
+  VRAM unversehrt, desync 0, core_desync 0.
+
+**Strecken-Editor Teil 13: Befunde im Code (2026-12-22/23; ausführlich, git-ignoriert: `.superpowers/research/teil13-*.md`,
+`.superpowers/sdd/2026-12-22-strecken-editor-teil13-boeden-untergrund/task-3-report.md`):**
+- **Oberflächenwort** u16 `+0x1E` jedes Polygons: `0xC000 | B << 6 | A`. A = Wirkung (Sprungtabelle `0x80085268`), B =
+  Material. Bedeutung der Bits 14–15 offen.
+- **Fahrer-Felder:** Position s32 `+0x184/+0x188/+0x18C` (Welt × 32), Kontaktsektion `+0x1F0`, Bodenpolygon `+0x1F4` (0 auf
+  Ebenen), Rasterzelle `+0x2E0`, `+0x31C` (Bit 3 Bodenkontakt, Bit 15 ausgeschieden), Sprung `+0x35C`, A `+0x374`,
+  B `+0x375`, gemerkter Knoten `+0xCC`.
+- **Material:** Chunk 14, 16 Bytes je Eintrag, Index B, vom Spiel nicht geprüft. Byte 7 = Höchsttempo-Faktor
+  (256 − b)/128, 0xFF = unverändert (im Spiel belegt: 0xC0 halbiert). Byte 6 ist ein Faktor auf `+0x128/+0x144`, geradeaus
+  ohne Wirkung. Mit Bodenpolygon gilt immer dessen B, auch 0 (`0x800935B4`): „Material 0“ ist Eintrag 0.
+- **Zweites Raster je Sektion** (`+0xB0…+0xC2`, Zellen zu 8 Bytes): Byte 0 Bit 5 = Abkürzung zählt, Byte 2 = Knoten der
+  Ideallinie, Byte 3 → Chunk 20 = A, Byte 7 → Chunk 21 = B, je 8 × 8 Teile.
+- **Kontakt:** `0x80094010` sucht die Zelle in der Kontaktsektion, sonst in allen (`0x800278AC`, höchstes Raster unter dem
+  Punkt z − 40). Mehr als 57 darüber verliert die Figur den Kontakt, ohne Raster scheidet sie aus (`0x800940D4`).
+- **Tödliche Werte:** `0x80093470` nimmt A aus der Fläche, bei 0 aus der Zelle. Nur mit Kontakt: 1, 15, 20, 51, 53; auch in
+  der Luft: 11, 44, 52, 54, 63; 30 nur bei `+0x210` ≠ 0; 48 wirkt nur vom Polygon.
+- **Knoten der Ideallinie:** `0x8008FA38` folgt nur zu benachbarten Knoten. Nennt die Zelle einen anderen und hat Bit 5,
+  scheidet eine Figur mit Kontakt aus; ohne Bit 5 bleibt der gemerkte stehen und kann beim Landen zu alt sein.
+- **Sektionsflag (nur Code gelesen, nicht gemessen):** Hat die Kontaktsektion in `+0xAA` den Wert 2 gesetzt, ersetzt
+  `0x8008BDB8…0x8008BDDC` sie durch die Sektion des nächsten Bodens. Auf der Disc tragen es 82 von 796 Sektionen auf 18
+  Strecken. `drive.py` berücksichtigt das nicht.
+- **Ausscheiden bei großen Flächen (gerechnet, gerade Bahnen, nicht gefahren; Reste nach 8f043c7):** 400 × 400: 1 auf der
+  Fläche und 3 danach von 1070 Bahnen; 1400 × 1400: 5 und 22 von 813. Oft ohne Hinweis; steht so in der Anleitung.
+
+**Strecken-Editor Teil 13: Belege (2026-12-23, offscreen, echter Weg Ordner → `build`/`pack` → Spiel):**
+- Werkzeuge (git-ignoriert): `.superpowers/sdd/2026-12-22-strecken-editor-teil13-boeden-untergrund/game/`
+  (`gen.py`, `game.sh`, `fahr.py`, `raster.py`, `np.sh`, `bl.py`, `grid2.py`), Bericht `task-6-report.md`.
+  Alle Strecken außer RATMAZE1 (und GREENHOU im Zweikampf) nur über `allto.py` erreicht (Streckentabelle im RAM, nur Messung).
+- **RATMAZE1 ohne `section` (belegt):** sichtbare Rampe 0→300 aus 4 Dreiecken mit eigenem Bild, Plateau 300,
+  Material 2 (`+0x375` = 2), unsichtbares Plateau 60, tödliche Fläche (Ausscheiden, Neustart). Plateau 3000
+  (Ecken angehoben, Teleport): steht und fährt auf z −7194 ohne Hüpfen. Unter dem Plateau kommt niemand
+  durch, auch die KI nicht: Der Boden ist ein Klotz bis zum Grund (der Kanten-Hinweis sagt es).
+- **Schanzen (belegt):** `schanze`/`schanze2`/`schanze3` mit `+0x35C` = 0,5/0,75/1,0 × Tempo, Scheitel
+  103/209/353 über Grund.
+- **Fläche genau auf der Typ-3-Ebene (belegt):** Die Fläche gewinnt, Mindesthöhe 0. Material, Schanze und
+  tödlich wirken bei Höhe 0, Material und tödlich auch beim Landen. Bei Höhe 0 bis 6 bleibt z auf der
+  Ebene, ab 8 (gemessen) liegt es auf der Fläche.
+- **BARBEQUE (belegt):** sichtbare Rampe 0→200 befahrbar, Tempo steigt. Nahe der unteren Ecken scheint der
+  Fleck des Originalbodens etwas durch (Bildsortierung).
+- **Blender-Weg (belegt):** Quader und Rampenkeil (Skalierung y = −1) headless markiert, „Mod bauen“, gefahren:
+  Oberseiten sind Boden, Seiten gezeichnet.
+- **Geteilte Fläche (belegt):** Kerbe gezeichnet = befahren (in der Kerbe z −4194, dahinter −4254); geknicktes
+  Viereck 1000 × 1000 mit Schnittlinie 1414: gefahrene Höhe folgt der gezeichneten Diagonale, Figur nicht
+  schlechter sichtbar als auf ganzen Flächen. Aber: Eine **ganze** Fläche 1000 × 1000 verdeckt in der
+  kamerafernen Ecke die Beine, 850 auch noch, 512 und 700 nicht. Die Schnittlinie konkaver Vierecke ist nie
+  länger als die Kanten.
+- **Boden ohne Bodenkontakt (belegt, behoben in 1d5c830):** Lag der Boden in einer Sektion, deren grid2
+  (`+0xB0…+0xC2`) den Punkt nicht deckt, trug er, aber Bit 3 von `+0x31C` fehlte: Gas wirkte nicht. Code:
+  `0x80094010` sucht die Zelle in der Sektion des Kontakts (`0x800276AC`), sonst über alle Sektionen
+  (`0x800278AC`); liegt der Fahrerpunkt (z − 40) mehr als 57 darüber, löscht es das Bit (`0x800940E8…0x80094108`).
+  Jetzt ohne `section`: SCAFFOLD S4 (vorher S0: 950 → 30; jetzt 1224 → 1810, mit Material 2 1012 → 1791),
+  GREENHOU S2 (vorher S0: 1642 → 1002; jetzt 1643 → 2078). Beide `.GT` sind bytegleich mit den vorher mit
+  `section` gefahrenen; GREENHOU ist zusätzlich neu im Zweikampf gefahren.
+- **Nachtest 1d5c830 (belegt):** RUNONCAR S3 (1561 → 1813) und OPERATIN S5 (1584 → 1816) mit Kontakt. Dieselben
+  Flächen in S0, der alten Wahl: Kontakt ja, aber die Figur scheidet sofort aus (Ursache im nächsten Punkt).
+  Rampen, deren Kontakt am Raster einer anderen Sektion hängt (GREENHOU, STUDENT, JAP; Reserve bis herab zu
+  3–9 Einheiten), mit Tempo 1900–2450: kein Kontaktverlust auf der Rampe, die Figur lag höchstens 3 über
+  der Fläche. Das Schweben um 20 trat nicht auf, der Fall „Schweben größer als die Reserve“ ist also nicht geprüft.
+- **Fehler: „normale“ Fläche kann tödlich sein (belegt, tödlicher Untergrund behoben in 4844e2a, Knotenwahl in 8f043c7):**
+  Bei A = 0 nimmt das Spiel A aus dem Raster der Kontaktsektion (`0x80093470`: Zelle Byte 3 → Chunk 20). In Hüllsektionen steht dort oft „tödlich“. Automatische
+  Wahl, ohne Meldung: WEBWARS Start (S0) und eine Rampe auf JAP (S2, abseits der Ideallinie) → Ausscheiden bei
+  der ersten Berührung. Von Hand `"section": 0` auf RUNONCAR/OPERATIN ebenso. Auch andere Werte werden geerbt
+  (STUDENT: A 34). Gerechnet (Boden 400 × 400, 60 über jedem Punkt der Ideallinie, **nicht gefahren**): 87 von 1210
+  Punkten auf 17 Strecken (WEBWARS 19, SCALECTR 12, DOMESTIC 9, SK8BOARD 9 …), vor 1d5c830 314; bei 68 der 87
+  gibt es eine andere, nicht tödliche Sektion. Versuch mit A = 36 statt 0 (im Spiel ohne eigene Aktion): Beide
+  Flächen sind dann befahrbar, auf WEBWARS scheidet die Figur aber kurz nach dem Landen hinter dem Boden aus
+  (ohne Boden nicht). Ursache ist nicht die tödliche Zelle von S0 (frühere Vermutung, widerlegt), sondern der
+  Knotensprung im übernächsten Punkt.
+- **Nachtest 4844e2a (belegt; Figur per RAM versetzt, Knoten/Zelle/Blickrichtung passend gesetzt, wo nötig; ohne `section`, Kontakt, lebt auf der Fläche und danach weiter):** WEBWARS Start (S4)
+  1973 → 2259, landet x 15491, lebt weiter bis x 5200 (dort neben der Strecke). JAP-Rampe (S0) 2454 → 2478, landet y 19620, lebt
+  bis y 32500; die Zellen nennen Knoten 4/30, ohne Bit 5, das stört nicht. STUDENT-Rampe (S0) 1894 → 2035, lebt 8000
+  weiter. Neu gewählt: SK8BOARD S16 1757 → 1917; SCALECTR S16 (Start im Stand auf der Fläche) 0 → 1994, landet in S26.
+  Nicht gelungen: SK8BOARD S14 (Figur kam nicht auf die Fläche).
+- **Ausscheiden durch Knotensprung (Code gelesen, im Spiel belegt; Wahl geändert in 8f043c7, Reste siehe Nachtest):** `0x8008FA38`: Nennt die Zelle (Byte 2) einen
+  Knoten, der dem gemerkten (`+0xCC`) nicht benachbart ist, bleibt der gemerkte stehen; mit Bodenkontakt und Byte 0
+  Bit 5 der Zelle scheidet die Figur aus (Bit 15 von `+0x31C`). Eine Fläche erbt Knoten und Bit 5 ihrer Sektion.
+  - **Schon auf der Fläche**, von der Länge unabhängig: WEBWARS x 7839–8439, y 2703–3703, 60 hoch, Wahl vor 8f043c7 S6
+    (nennt 5, Bit 5; der Boden S4 nennt 11): gemerkt 11, Bit 15 spätestens 120 hinter der Kante. Gegenprobe
+    `"section": 4`: fährt durch, lebt bis y 10200 (dort tödlicher Originalboden). Der Build meldete das nicht (nur den Hinweis zum
+    Untergrund daneben, auch bei der Gegenprobe).
+  - **Beim Landen:** FROZENPO ab x 12302, y 7094, Rampe 400 + n × 500, Wahl vor 8f043c7 S0 (nennt immer 24, kein Bit 5). Gesamtlänge
+    900, 1400, 1900: lebt. 2400: landet x 15034 auf Knoten 26, gemerkt 24, Bit 15. Gegenprobe letzte zwei Flächen
+    `"section": 1`: lebt. Maßgeblich ist, ob dabei ein ganzer Knotenbereich übersprungen wird, nicht eine feste Länge.
+  - Gerechnet (gerade Bahnen, 60 hoch, 600 breit, Stücke von 500, **nicht gefahren** außer den beiden): Tod auf der Fläche bei
+    9 von 953 Bahnen mit Länge 500 (FLUME, WEBWARS), 7–11 bei 1000–3000; beim Landen erst ab 1500 (2 von 766), 2500: 5 von 585.
+- **Nachtest 8f043c7 (Endstand der Sektionswahl, Knoten der Ideallinie zählen mit; belegt, wo nicht anders vermerkt):**
+  - WEBWARS x 7839–8439 (jetzt S4) und FROZENPO 2400 (letzte zwei Flächen jetzt S1) bauen bytegleich zu den oben gefahrenen
+    Gegenproben, die leben; nicht neu gefahren. RATMAZE1-Hauptszene ebenfalls bytegleich zur gefahrenen.
+  - Neu gewählt und gefahren: FROZENPO x 6782–5882, y 13897 (S0 → S1), zweimal: Kontakt, landet bei x 5586/5633, Knoten 8 → 9, lebt bis
+    x ≈ 2700 (tödlicher Originalboden). SLICDICE x 8671–7571, y 4420 (S0 → S2): Kontakt, 2043 → 2160, lebt auf der Fläche; dahinter fällt
+    die Figur über die Streckenkante (die Straße biegt ab), Landen dort also nicht gezeigt.
+  - Lange Böden durch Kurven, je 2800, entlang der Ideallinie: FROZENPO (115°, S1, Knoten 14–17) 0 → 2192 und TURBOTUR (81°, S10/S3/S9)
+    0 → 2391 und 0 → 2420: Kontakt, landen, leben danach weiter.
+  - Neuer Hinweis „als Abkürzung werten“: SK8BOARD x 14199–14799, y 10719–9319 (S0 nennt 6 mit Bit 5, Boden S32 nennt 8/9): Die Figur
+    scheidet dort wirklich aus (zweimal, Bit 15 bei y 10577/10574, rund 140 hinter dem Rampenanfang). Ohne Boden auf derselben Spur lebt sie.
+  - Zweikampf 2 Peers auf GREENHOU: beide Figuren mit Kontakt über den Boden, `desync 0`, `core_desync 0`, 314 von 314 Prüfsummen
+    (core und RAM) gleich, davon 19 im Rennen.
+  - Gerechnet, nicht gefahren: Bei Länge 3000 bleiben 14 Bahnen mit Tod auf der Fläche und 4 beim Landen von 987 (vorher 20 und 34).
+- **Hinweis „Neben der Fläche ist der Untergrund tödlich“ (belegt; seit 8f043c7 auch für die JAP-Rampe, TRAIN2 weiterhin; der Rest des Punkts
+  beschreibt den Stand davor):** Er las das Raster der Flächen-Sektion, nicht den
+  echten Boden daneben. Fehlalarm: SCALECTR seitlich herunter über die gemeldeten Zellen (S16 A 44, echter Boden S26
+  A 60): nichts passiert. Zu Recht: TRAIN2 Ende bei x 14000 (Boden S14 A 1): scheidet beim Landen aus
+  (gemeldet wird aber A 44 aus S0). **Fehlte:**
+  JAP-Rampe: Hinter ihr ist der Originalboden (S2) bis y 19460 tödlich; mit 1793 landet die Figur bei y 19360 und scheidet
+  aus, mit 2478 springt sie darüber; der Build meldete nichts. Gerechnet je Punkt der Ideallinie (400 × 400, 60 hoch):
+  173 Hinweise ohne tödlichen echten Boden, 36 mit, 10 Stellen ohne Hinweis trotz tödlichem Boden (JAP, NURSERY, TRAIN2;
+  5 der 10 sind die Abgrundebene von JAP).
+- **Letzte Stufe der Sektionswahl:** An 31 Punkten von TRAIN1 (und STUDENT 11) liegt die Fläche unter dem echten
+  Boden: TRAIN1 z −60 bei Ebene −131. Sie wirkt nicht, stört nicht und der Build sagt nichts (belegt, je ein Punkt).
+  60 über dem echten Boden (TRAIN1 z −191, S0): Kontakt, 2164 → 2208 (belegt). JAP S20 (nicht abgesucht): Kontakt,
+  1296 → 1529 (belegt).
+- **Zweikampf 2 Peers auf GREENHOU (belegt, über das normale Menü):** beide Figuren mit Kontakt über den Boden,
+  1463 → 2061; `desync 0`, `core_desync 0`, 168 von 168 Prüfsummen gleich.
+- **Zweikampf 2 Peers (belegt):** beide über Material, Rampe, Plateau und tödliche Fläche; `desync 0`,
+  `core_desync 0`, 209 von 209 Prüfsummen (core und RAM, alle 32 Bilder) in beiden Logs gleich.
+
+**Strecken-Editor Teil 13: Spike Nähte (2026-12-22, RATMAZE1 Sektion 1 und BARBEQUE Sektion 0, offscreen):**
+- Werkzeuge (git-ignoriert, `.superpowers/research/teil13-versuche/`): `cap_chain`/`add_face` in
+  `common.py`, `gen13.py` (n1, n1y, n2, n3), `genb.py` (n4), `runb.sh` (BARBEQUE über Herausforderung
+  plus `allto.py 31`, nur Messung), `m13b.py`, `ana13.py`, `scan3c.py`/`scanwind.py` (Originale).
+  Bericht: `.superpowers/sdd/2026-12-22-strecken-editor-teil13-boeden-untergrund/task-1-report.md`.
+- **Kettenregel (belegt aus allen 41 Strecken):** 1806 `+0x3C`-Bäume, davon 74 Viereck- und 14
+  Dreieck-Deckel mit genau einem Polygon. Knoten k prüft Kante e (Dreieck e = k, Viereck e = 4 + k),
+  Flags `(e & 3) | ((e & 4) << 4) | 0x04`, a = −1, b = k + 1; letzter Knoten `| 0x08`, b = Polygonindex.
+  Zierbits wie Original: erster Knoten `0x100` (Original teils ohne), letzter `0x20`, beim Viereck
+  zusätzlich `0x100`. Alle Originale gegen den Uhrzeigersinn in x/y, Normale z < 0.
+
+  | Knoten | Viereck (Polygon, Flag, a, b) | Dreieck (Polygon, Flag, a, b) |
+  |---|---|---|
+  | 0 | (i, `0x144`, −1, 1) | (i, `0x104`, −1, 1) |
+  | 1 | (i, `0x45`, −1, 2) | (i, `0x05`, −1, 2) |
+  | 2 | (i, `0x46`, −1, 3) | (i, `0x2E`, −1, i) |
+  | 3 | (i, `0x16F`, −1, i) | – |
+- **n1** Rampe 0→300 über 2000 (8,5°) aus 4 Dreiecks-Objekten (Streifen y 9000–10500/10500–11500),
+  Plateau 300 aus 2 Viereck-Objekten (Naht x 14000): z monoton; Wechsel über die Diagonale zwischen
+  zwei Objekten bei x ≈ 11700 (`+0x1F4` wechselt), danach bis 19,6 über der Ebene, sonst ≤ 10,8
+  darunter; Tempo 1810 → 1816 an der Naht. Naht x 14000: z −4494 gleich, nur `+0x1F4` wechselt, Tempo
+  steigt (1676 → 1692). Oberkante x 13000 (Dreieck → Viereck = Knick): Hüpfer 13 über das Plateau,
+  2 Proben ohne Boden. **belegt** (`logs/n1.json`). Vergleich E2 (Original-Vorlage, ein Objekt mit
+  BSP): bis 12,2 über und 14,2 unter der Ebene, gleicher Sprung an der Diagonale → Nähte zwischen
+  Objekten verhalten sich wie die Original-Diagonale. **belegt**.
+- **n1y** wie n1, Streifengrenze y 10000, Figur fährt 9 daneben (y 9991): kein Wechsel, kein Ruck,
+  z ≤ 13,2 über der Ebene. **belegt**. Einzelbild-Flackern zwischen den Proben (≈ 2,5 Bilder) nicht
+  ausgeschlossen.
+- Tempoabfall −11 % bei x ≈ 13500 mit y-Versatz 9991 → 9846 in n1 und E2: tritt auch ohne Boden auf
+  dem Grund auf (E1a, x 13600) → Strecke/Eingabe, nicht die Naht. **belegt**.
+- **n2** ein Dreieck-Objekt 60 hoch: z −4254 von x 11548 bis zur Kante (Soll 12844, Probe 12883).
+  **belegt**: Dreieckskette befahrbar.
+- **n3** Plateau 60 mit A = 46: `+0x35C` = −1299 bei Tempo 1732 (= −0,75 v), Scheitel 230 über
+  Grund, Landung ≈ 900 weiter. A = 47: −1858 bei 1858 (= −v), Scheitel 388, Landung ≈ 1300 weiter.
+  Mit A = 45 (−v/2) gilt: 45/46/47 = 0,5/0,75/1,0 × Tempo. **belegt**.
+- **n4** BARBEQUE Sektion 0 (keine Typ-3-Ebene, Grund z 0 aus Typ-2-Ebene): Rampe 0→200 über 1200
+  aus 2 Dreiecks-Objekten, Rechteck z-max = 35 = größtes z der unteren Sektionsecken (`+0x80…+0x98`).
+  Figur fährt hoch, z monoton, bis 14,7 unter der Ebene, Diagonalwechsel ohne Ruck, Tempo steigt.
+  **belegt**. Dass ein anderes z-max scheitern würde: nicht geprüft.
+- Vermutung: Die Abweichung unter der Ebene (10–15) ist Nachlauf um etwa ein Bild, kein Nahtfehler.
+- Tor: Nähte ok, Dreieckskette ok, A 46 ok, A 47 ok.
+
+**Strecken-Editor Teil 12: Belege (2026-12-22, offscreen):**
+- Testordner per Skript (`.superpowers/sdd/2026-12-21-strecken-editor-teil12-block-paletten/gen.py`,
+  git-ignoriert): RATMAZE1 mit Schildern `blk` (16B, Testbild 256 × 256), `blkr` (16BR), `flach` (16)
+  und einem Hindernis 1024 × 300 × 1024 mit `bild:blk`. Build 3,1 s; 41 neue Kacheln (2 × 16 Bild,
+  8 flach, 1 Palettenkachel mit 33 Paletten). Blender-Weg (16B → `bloecke`, Build, Import) im
+  Smoke-Test.
+- Rennen 4x, Nearest und Bilinear: Schilder, Hinderniswände und Deckel glatt, keine Risse zwischen
+  den Stücken, keine farbigen Säume an Blockgrenzen, Bild auf Wand und Deckel richtig ausgerichtet;
+  16BR mit feinem Raster. VRAM: 41 neue Kacheln im Spiel bytegleich zum Build.
+- Teil-11-Ordner (foto 256, verlauf 16R, flach 16) baut vor und nach Teil 12 bytegleich (`cmp`).
+- SCALECTR: Blockbild 128 × 128 auf Deko gebaut und gepackt; `pack` verlangt 8 MB und zeigt den
+  Block-Hinweis. Nicht gefahren (Menüweg zu SCALECTR fehlt im Test-Werkzeug, wie Teil 10).
+- Zweikampf 8 Peers (`np8vs.sh`, EXTRA_STATE `t12.st`): Hindernis sichtbar, desync 0,
+  core_desync 0, 41 neue Kacheln auf Peer 0 und 7 bytegleich; Heap-Ende im Rennen 318 612 frei.
+
+**Strecken-Editor Teil 12: Spike Block-Paletten (2026-12-21, RATMAZE1, offscreen):**
+- Wegwerf-Skript (Scratchpad `t12/spike.py`): Testbild 256 × 256 (Farbkreis über x, Helligkeit
+  über y, zwei weiße Flecken) einmal als 16 eigene Bilder 64 × 64 (je 15 Farben, eigene Palette)
+  lückenlos bei VRAM (512..575, 256..511) und 16 Teilflächen à 250 × 250 (UV je 0..63), daneben
+  dasselbe Bild als ein Bild mit einer Palette (576, 256). 17 Paletten in einer Kachel (640, 256).
+- Rennen Nearest und Bilinear (`PSX_TEXTURE_FILTER=1`), je 4x: Blockversion deutlich glatter,
+  Einzelpalette breite Farbflächen. Keine Filternähte an den Blockgrenzen; Grund im Renderer:
+  `fetch_texel`/`stable_texel` (`gpu_gl_renderer.c`) klemmen jeden Abruf auf die UV-Grenzen der
+  Fläche (`v_limits`, `gpu_uv.h`). Nur GL im Code geprüft; Vulkan/Software teilen `gpu_uv.h`.
+- Sichtbar: leichte Farbstufen an manchen Blockgrenzen (Paletten der Nachbarblöcke unabhängig).
+- Kosten: Viereck 52 Byte, Deko doppelseitig; 16 Teilflächen ≈ 1,6 KB statt 0,1 KB. Reserve
+  (`limits.max_data_growth`, 2 MB): RATMAZE1 278 860, DOMESTIC 15 480, SCALECTR 0 (8 MB: > 6 MB).
+- Ergebnis: Block-Paletten 64 × 64 tragen; Nachbarblöcke beim Bau angleichen.
+
+**Strecken-Editor Teil 11: Spike 8-Bit-Bilder (2026-12-20, RATMAZE1, offscreen):**
+- Wegwerf-Skript (Scratchpad `t11/spike.py`): `images.layout` von Hand ersetzt. Bild a 256 × 64
+  (8 Bit, Verlauf rot nach rechts, 4 Bänder, 129 Farben, schwarze Striche bei u 0/64/128/255)
+  bei VRAM (640, 128), also über zwei 64er-Spalten (u0 0); Bild b 64 × 64 (Schachbrett) bei
+  (608, 128), u0 64; beide 256er-Paletten im Streifen (608..863, 192..193). tpage Bit 7 gesetzt.
+- Rennen: a glatt, alle 4 Striche an ihrem Platz, Bänder richtig; b unverzerrt, scharf.
+  VRAM-Abzug: a, b und Streifen bytegleich zum Build (0 Abweichungen).
+- Ergebnis: keine Einschränkung nötig – 8-Bit-Bilder dürfen zwei 64er-Spalten überspannen und
+  innerhalb der Seite beginnen.
+
+**Strecken-Editor Teil 11: Belege (2026-12-20, offscreen):**
+- Echter Weg in Blender (headless, echte Disc, Scratchpad `t11/st.py`): `export` RATMAZE1 →
+  Import → drei Schilder bei x 11300: „foto“ (JPG 512 × 256, Farbkreis-Verlauf mit zwei
+  Lichtkreisen) auf 256, „verlauf“ (dasselbe Bild) auf 16 gerastert, „flach“ (PNG, Streifen mit
+  schwarzem Rand) auf 16 → Export schreibt `farben: 256` bzw. `raster: true` → `build` 3,1 s →
+  `pack` `t11.st`. 53 Kacheln je Eintrag (12 eigene + 16 Foto + 8 Streifen + 8 Verlauf + 8 flach +
+  1 Paletten-Kachel).
+- Einzelrennen (`t11run.sh`): 256 glatt mit weichen Kreisen, gerastert als Punktmuster ohne
+  Stufen (bei vollem Regenbogen auf 16 Farben körnig), 16 wie Teil 10. VRAM-Abzug: alle 53
+  Kacheln bytegleich zum Build.
+- Zweikampf 8 Peers (`np8vs.sh`, EXTRA_STATE mit `t11.st`): Foto-Schild sichtbar, die 41 neuen
+  Kacheln bei Peer 0 und 7 bytegleich zum Build, desync 0, core_desync 0 (auch nach Gas);
+  Heap-Tail im Rennen 325 224.
+
+**Strecken-Editor Teil 10: Belege (2026-12-20, offscreen):**
+- Volle Ladung RATMAZE1 (`export` → 14 Bilder: 8 × 256², 5 × 256 × 128, 1 × 128 × 96 als
+  senkrechte Deko-Schilder bei x 12500, dazu ein Hindernis 1024 × 300 mit `bild:b00` → `build`,
+  `pack` `t10.voll`): 184 Kacheln je Eintrag (12 eigene + 172 neue), beide gleich; Kopf 768 Bytes.
+- Einzelrennen 4 Läufe (`t10run.sh`): jedes Mal Rennstart, kein Hänger. Bilder scharf und
+  farbrichtig (Karo, Diagonale, schwarzer Rand), Hindernis als rot karierter Kasten. VRAM-Abzug:
+  alle 184 Kacheln bytegleich zum Build. Bereich außerhalb der Streckenkacheln (x ≥ 512): gleich
+  wie ohne Mod (2 Läufe ohne Mod, 2 mit; ein Abzug später im Rennen weicht bei x 576–831,
+  y 0–127 ab, auch ohne Mod zeitabhängig).
+- Zweikampf 8 Peers (`np8vs.sh`, EXTRA_STATE mit `t10.voll`): Rennen, nach Gas Hindernis-Bild
+  sichtbar, Kacheln bei Peer 0 und 7 bytegleich zum Build, desync 0, core_desync 0 (auch nach
+  dem Fahren); Heap-Tail im Rennen 323 664.
+- SCALECTR: Bild 128 × 224 belegt genau die 8 freien Kacheln (eine Spalte x 0x1e, y-Kachel
+  8–15, 7 Bild + 1 Palette); `pack` nimmt es an. Nicht gefahren (Menüweg zu SCALECTR fehlt im
+  Skript). DOMESTIC: „Bilder: 8 Kacheln fehlen (frei 0, gebraucht 8)“.
+- Blender (Smoke): JPG 300 × 200 auf `mm_bild_holz` → PNG 300 × 200, `size` [256, 171], Build,
+  Re-Import mit Material, Stilmenü `bild:holz`, zweiter Export bytegleich.
+
+**Strecken-Editor Teil 9: Belege (2026-12-20):**
+- Echter Weg: `export` RATMAZE1 → `decor` mit schrägem Krümel-Brett (Textur `0008_21a0`, UV
+  ein Viertel → vergrößert), orangem Bogen (`farbe:ff8000`, 3 Flächen, über die Zellgrenze
+  x 10761) und Glasplatte (`beleuchtet`) vor dem Start → `pack` `t9.e2e`; `build` zweimal
+  bytegleich (GT sha256 `b88b047f9575…` vor der UV-Änderung).
+- Einzelrennen offscreen: alle drei Teile sichtbar, Bogen und Glas richtig schattiert, der
+  Fahrer fährt durch den Bogen, kein Flackern in 5 Bildern.
+- Alle Texturen von RATMAZE1 sind durchsichtige Aufkleber (Deckung 12–14 %): ein flach
+  liegendes Texturbrett ist auf dem Boden kaum zu sehen. Das ist die Textur, nicht der Weg.
+- Netplay 2 Peers Zweikampf auf der Deko-Strecke (`np2race.sh`, `EXTRA_STATE` mit `t9.e2e`):
+  Rennen läuft, Tick 6 482, desync 0, core_desync 0 auf beiden. Das Schlussbild zeigt eine
+  andere Stelle der Strecke (Deko nicht im Bild).
+- Last (Spike): 2000 Flächen ohne Bildzeitverlust; 4000 Flächen in einer Sektion sprengen die
+  Formatgrenze, der Build meldet das.
+
 ## Offene Fragen / unsichere Annahmen
 <!-- Alles, was noch nicht geklärt ist. Erledigtes nach "Erkenntnisse"
      oder "Entscheidungen" verschieben. -->
+- Strecken-Editor Teil 13 (befahrbare Böden):
+  - ~~Blender verliert `section` eines `befahrbar`-Eintrags beim Schreiben des Ordners~~ → behoben (2026-12-23):
+    Objekteigenschaft `mm_section`, im Panel sichtbar, wenn gesetzt. Gleichnamige Einträge (Deko und befahrbar), von denen
+    der Import nur einen behielt, werden jetzt nummeriert (`convert.unique_names`). Test: `blender_smoke.py`.
+  - Die Sektionswahl nutzt die Fahrlinie vor dem Umlegen (`drive.apply` läuft vor dem Einbau der neuen Linie, passend zu den
+    Rastern zu diesem Zeitpunkt). Eigene Böden mit verlegter Fahrlinie: nicht gefahren.
+  - Wirkt das Sektionsflag `+0xAA` (Wert 2) auf eigene Böden? Nur Code gelesen; es könnte die gewählte Sektion ersetzen.
+  - Wie oft scheidet die Figur bei großen oder langen Böden wirklich aus? Nur gerechnet, Kurven fehlen in der Rechnung.
+  - Schmale tödliche Streifen neben einer Fläche kann der Hinweis übersehen (Proben alle 50 Einheiten).
+  - Schwebt die Figur auf einer Rampe weiter über der Fläche, als das Ersatzraster reicht (57)? Trat nie auf, nicht geprüft.
+  - Fläche genau auf Bodenhöhe: nur auf Typ-3-Ebenen gefahren, nicht auf Polygonböden. Stufen zwischen 75 und 90 ungeprüft.
+  - Verdeckung großer Flächen (Empfehlung 700): nur RATMAZE1, eine Kamerarichtung.
+  - Was setzt Bit 0x80 von `+0x31C` (Sprungfedern A 33–35)? Welche Chunk-11-Knoten sind Rücksetzpunkte?
+  - Netplay mit mehr als 2 Peers auf eigenen Böden nicht gefahren.
+- Strecken-Editor Teil 10 (eigene Texturen):
+  - Bleiben Kacheln an Stellen, die andere Strecken nutzen, auf allen Strecken im Rennen unberührt?
+    Belegt für RATMAZE1 mit voller Ladung (Einzelrennen, Zweikampf 8 Peers); SCALECTR nur gebaut.
+  - Einmaliger Hänger nach dem Laden im ersten Spike-Lauf (vermutlich Menü-Timing des Skripts);
+    in Teil 10 nicht wieder aufgetreten (4 Einzelrennen, 1 Zweikampf mit voller Ladung).
+  - Lesen oder schreiben Textur-Animationen (Datenchunk −2) einer Strecke außerhalb ihrer eigenen
+    Kacheln? Dann könnten sie eigene Bilder überschreiben. Nicht untersucht.
+  - Noch offen (Review): Import/Export in Blender bei von Hand kaputtem `images`/`decor` wirft statt
+    zu melden; große Fotos sind langsam (Python-Schleifen); `pack` lehnt doppelte Zusatzkacheln
+    einer von Hand gebauten .GT nicht ab.
+- Strecken-Editor Teil 9 (Deko):
+  - Deko über der Rasterhöhe (Wandhöhe) hängt in der obersten Zelle ihrer Spalte; ob das Spiel
+    sie dort beim Kameraschwenk zu früh ausblendet, ist nur für Höhen bis 700 im Bild geprüft.
+  - Mehr Flächen als ~2000 je Sektion: genaue Grenze hängt vom Platz in der Liste ab (Formatgrenze
+    der Baumindizes); nur gemeldet, nicht verteilt.
+- Strecken-Editor Teil 8 (Startplatz):
+  - Wo steht der 5. Fahrer (Slot 4 ohne Position)? Aufstellung im Vs-Modus mit bis zu 8 Fahrern?
+    Die Prüfung kennt nur die vier vermessenen Plätze (RATMAZE1-Versätze, für alle Strecken angenommen).
+  - Sind die Versätze auf allen Strecken gleich? Nur RATMAZE1 vermessen.
+  - Zählt eine Runde bei weit verschobenem Start richtig? Sind die übrigen Chunk-11-Knoten Rücksetzpunkte?
+- Strecken-Editor Teil 4 (Spike):
+  - Kosten vieler Quader auf echter Hardware (Gast-Takte) nicht gemessen; 1000 Objekte laufen im Recompiler ohne Bildzeitverlust.
+  - Bedeutung der 8 Eckpunkte im Sektionskopf (`+0x5C`); Hindernisse höher als die z-Spanne der Sektion sind nicht getestet.
+  - ~~Welche anderen Objekte Treffer belegen, deshalb Reserve unter 34~~ → Die Grenze gilt je Objekt (Teil 13). Offen: die
+    Build-Grenze von 16 Vorfiltern lockern?
+- Strecken-Editor Teil 5 (Spike):
+  - Neue Liste in einer Zelle, die vor der bisherigen Polygonbasis liegt: Regel hergeleitet, nicht im Spiel getestet.
+  - Flackern/Tiefe nur auf Standbildern geprüft, nicht im Video.
+  - Texturierte Wandstile (Art 12/28) über den fertigen Build nicht im Spiel gesehen; die Testskripte fahren nur RATMAZE1 (nur Glaswände). Im Spike war eine kopierte Art-12-Wand auf RATMAZE1 sichtbar.
+  - Deckel-Dreiecke als Vierecke mit doppelter Ecke: im Spiel nicht einzeln geprüft (alle Testklötze hatten Vierecksdeckel; das L besteht aus zwei Vierecken).
+  - Hindernisse auf Strecken mit sich überdeckenden Bodenebenen (Brücken, mehrere Etagen): nur synthetisch getestet, nicht im Spiel.
+  - KI fährt durch neue Hindernisse (laut Entwurf belegt); eine automatische Ideallinie drumherum gibt es nicht.
+- Strecken-Editor Teil 3a:
+  - Welchen der zwei `.GT`-Einträge hält das Spiel im Heap? (`pack` nimmt vorsichtig den größeren.)
+  - Wie tief reicht der Stack in den Heap-Rest? Die 16 KB Reserve decken ihn mit ab, gemessen ist er nicht.
+  - Bienen-Strecken: Die Lage-Abweichung (bis 1 776) ist an zwei Wahlen gemessen, nicht hergeleitet. Andere Wahlen könnten etwas mehr verschieben; die Reserve deckt es mit ab.
+  - Overlay- und Plugin-Paket für dieselbe Strecke: Das Plugin gewinnt, aber ohne Hinweis. Soll das Framework hier warnen (allgemein: zwei Features ersetzen dieselbe Disc-Datei)?
+  - Nächster Teil (neue Geometrie): Wie viel Heap brauchen umgebaute Chunks zusätzlich zum Datenblock (Arbeitspuffer, BSP)? Die Grenze in `limits.py` deckt nur den Datenblock.
+  - 8 MB (Teil 3b, gebaut): offen sind (1) Rollback-Kosten über ein echtes Netz – lokal kaum Resimulationen, die 4× größeren Zustände sind nicht unter Last gemessen; (2) ob irgendein Lesezugriff auf die 2-MB-Spiegelung baut – Menüs, Herausforderung, Vs 8 und Rollback liefen ohne Auffälligkeit, ausgeschlossen ist es nicht; (3) `0x80050F48` rechnet die Größe des libc-Heaps (`0x80050EC4`) mit 2 MB, ob der benutzt wird, ist offen.
+  - Ist die Grenze von 5 verschiedenen Figuren eine feste Zahl oder ein Speicherbudget? Bei schweren Figuren könnten es weniger sein (dann wäre die Rechnung vorsichtiger als nötig).
+  - Netplay-Desync bei 8 Peers (nur `clk`/`tim` verschieden, sim 138 658): Ursache? Einmalig, nicht wiederholt.
+- Strecken-Editor:
+  - Wo stehen die Startplätze?
+  - ~~Wo liegt das Material (Grip, Wand, Geräusch)?~~ → Oberflächenwort und Chunk 14 (Teil 13); Grip-Byte offen.
+  - Was bedeuten Chunk 11 (Rücksetzpunkte?), 1, 2, 4, 5, 6, 10, 12, 14, 15, 18–22 und -3?
+  - Sind die `.TT` Time-Trial-Geister?
+  - Was bedeuten die Felder a, b, w2 der Ideallinie?
+  - Verträgt das Spiel eine kleinere `.GT`, die `pack` mit Nullen auf die Originalgröße
+    auffüllt? Getestet wurde nur eine gleich große Datei.
+  - ~~Wofür stehen die `+0x3C`-Bäume?~~ → Böden und Rampen (Teil 13). Offen: Objekttypen 4 und 5.
+  - Rasterzellen: Eine verschobene Liste darf nicht in eine belegte Zelle (2048er-Raster) fallen.
+    Darf der Build neue Zellen belegen oder Listen teilen, ohne dass das Spiel etwas verliert?
+    Nicht getestet.
+  - Ideallinien mit Abzweigung (`b` ≠ -1, NURSERY/RATMAZE2): Distanzregel unbekannt, nicht editierbar.
+  - Zweikampf mit Mod an 2 lokalen Pads (Multitap) nicht getestet, nur im Netplay.
+  - Belege und Hypothesen: Abschnitt „Strecken-Editor – Belege“.
+  - **Vorschlag Teil 3:**
+    1. Neue Wände: Quader-Objekte und Kantenbäume erzeugen (4er-Vorlage belegt), danach
+       BSP-Bäume neu bauen, damit auch große Wände frei umformbar werden.
+    2. Neue Geometrie und Assets: Polygone und Listen hinzufügen (Raster neu belegen,
+       Größe bis zur Originaldatei), Texturen in freie VRAM-Bereiche, eigene Paletten.
+    3. Startplätze und Material (Grip, Geräusch) belegen, dann im Editor anbieten.
+    4. Danach der Browser-Viewer aus der Spec.
+- DOB_BIN.MNG/SA_BIN.MNG: Format geklärt (siehe Erkenntnisse 2026-12-13).
+  Offen: Wo sitzt die Relokationsroutine im Spielcode, und ist die
+  Heap-Platzierung je Strecke/Modus deterministisch (endliche Liste)? Erst
+  dann lohnt eine generische AOT-Methode (Linkbasis + J26) im Framework.
+- OpenBIOS-Kernelcode im RAM (0x281C, 0x357C, 0xDFAC–0xDFD4) läuft im
+  Interpreter. Gibt es für OpenBIOS eine Resident-Recipe wie für SCPH-1001
+  (tools/aot_overlay_spike/bios_resident_code.json)? Framework-Thema.
+- Vor dem Text-Size-Fix zeigte eine Messung segment_alias_interp 0 im Rennen,
+  jetzt ~22k/20 s (Kernel 0x281C). Abhängig vom Rennzustand? Nicht geklärt.
 - ~~Unterstützt die Runtime (SIO0) bereits einen Multitap?~~ → Ja (siehe
   Erkenntnisse). Offen: Wie viele Spieler/Multitaps unterstützt Micro Maniacs
   PAL genau (4 an einem Tap? 8 an zwei?) – am Original in DuckStation prüfen.
@@ -579,6 +1729,148 @@ geladen. Daten-Track-SHA256 ddfdbf86…a62166.
 ## Sitzungsprotokoll
 <!-- Kurz pro Sitzung, neueste oben. Ältere Einträge gelegentlich
      zusammenfassen, damit die Datei übersichtlich bleibt. -->
+- 2026-12-20 – Strecken-Editor Teil 9 (Deko): Spike (Rückseiten fehlen → doppelt; große
+  Flächen verdecken Fahrer → Kante ≤ 1024), `decor.py`, `track.json` `decor`, Blender „Als Deko
+  markieren“, Beleg im Spiel und Netplay 2 Peers. Wartet auf OK.
+- 2026-12-20 – Strecken-Editor Teil 8 (Startplatz): Spike (Chunk 11 Knoten 0 = Anker),
+  `start.py`, `track.json` `start`, Build-Prüfung, Blender-Pfeil, Beleg im Spiel. Wartet auf OK.
+- 2026-12-20 – Strecken-Editor Teil 7 (Fahrlinie): Spike (Zellraster tragen Linienpunkt-Nummern),
+  `line.py` (Format mit id, Umbeschriftung, Umweg), CLI `line`, Blender-Knopf, Belege
+  Einzelrennen und Netplay. VR auf eigenem Zweig `vr`. Wartet auf OK.
+- 2026-12-15 – Strecken-Editor Teil 3b (8 MB): Spike (Hook `0x80050EEC`), Spec/Plan, `limits.max_data_growth_8mb`,
+  `pack` mit Anforderung auf `mmr.ram8`, Plugin + Paket `mmr.ram8`, Belege (Rollback 2 Peers, Vs 8 SCALECTR, Abweisung).
+  Spieltests schneller: `quick8.sh` (Frame 300 statt Menü), sofort Start nach Laden.
+- 2026-12-15 – Strecken-Editor Teil 3a: Speichergrenze aller 41 Strecken gemessen,
+  Variante C untersucht, Framework-Ressource mit size/sha256, `pack` Plugin-Weg mit Grenze,
+  Plugin `mmr_tracks`, Belege Einzelspiel/Vs 8/Netplay, Figuren-Aufschlag. Wartet auf OK.
+- 2026-12-15 – Strecken-Editor Teil 2 abgeschlossen: Spieltest der abgewandelten
+  RATMAZE1 (Boden, Endwand, Textur, Ideallinie; Einzelrennen und Netplay-Zweikampf,
+  desync 0), Blender-Add-on (Import/Export/Mod bauen, Rauchtest, echte Wand in Blender
+  verschoben → Figur stoppt dort), Anleitung docs/strecken-editor.md. Prüfung:
+  check 41/41, Export/Build 41/41, Mesh-Roundtrip 41/41.
+- 2026-12-14 – Kits lokal statt CI (Nutzerwunsch: Actions-Kontingent):
+  Workflow nur noch manuell (f809f72). Neues scripts/build_kit_local.sh:
+  sauberer Worktree von HEAD (Submodule aus lokalen Kopien). windows-x64:
+  Cross-Build mit toolchain-mingw-w64.cmake (Fedora mingw64-gcc-c++,
+  winpthreads-static), statisch, gestrippt → 48 MB, nur System-DLLs; gleiche
+  Dateiliste wie der erste lokale Versuch; Prüfung wie CI ok; unter Wine
+  startet der Launcher (wie CI-Kit). linux-x64: im Ubuntu-24.04-Container
+  (podman), weil lokal glibc 2.43 (Kit sonst nicht auf älteren Distros) –
+  noch nicht ausgeführt (braucht Image-Download, Nutzer-OK). macOS: nur auf
+  einem Mac.
+- 2026-12-14 – Phase 7 Punkt 4, OpenBIOS-Resident-Code (Framework lokal,
+  noch nicht committet): Der Kernelcode im Interpreter ist nicht von OpenBIOS,
+  sondern vom Spiel installiert: SLES-01921 kopiert ein 28-Wort-Hilfsprogramm
+  aus seiner EXE (0x8006068C) nach 0x8000DF80 und patcht die Kernel-Slots
+  0x281C (jalr 0x3554) und 0x357C (jr 0xA000DFAC). Code bei DF80 ist
+  Wort für Wort die SCPH-1001-Recipe (CRC 0x4EE6AC69, 5 Zustände, 2 Sitzungen).
+  Einstieg über KSEG1 (ungecacht) → braucht KSEG1-Variante. Änderungen:
+  bios_resident_code.json OpenBIOS-Eintrag mit dispatch_entry_segments
+  (kseg1 DFAC/DFC0/DFD4); extract_generic: optionales dispatch_entry_segments
+  (geprüft) + Standard-ROM PSXRECOMP_BIOS_ROM → SCPH1001.BIN → openbios.bin
+  (auch in aot_overlay_pipeline); Test erweitert. Spiel: aot/overlays.json
+  bios_resident=true, expected_records 13. Gemessen mit leerem Laufzeit-Cache:
+  A000DFAC 9400 native Aufrufe, Hilfsprogramm nicht mehr interpretiert (vorher
+  ~188k Befehle beim Booten). 0x281C/0x357C bleiben interpretiert (deklarierte
+  install_slots, ~70k Befehle, nur in den ersten ~15 s). Hinweis: Der
+  Laufzeit-Compiler hatte Kernelseite und Hilfsprogramm schon früher
+  (Cache 11-08) selbst übersetzt; die Recipe macht es ab dem ersten Start
+  nativ. Rennen läuft, Pad-Eingaben ok. Rest im Rennen: MNG-Code im Heap.
+- 2026-12-13 – Smooth-motion-Spitze gefunden und behoben (Framework, lokal,
+  Nutzer-OK für Zähler; Fix noch nicht committet): Diagnose-Zähler stretch_*
+  im frame_gen-Befehl + PSX_FG_STRETCH_SHOT=PX (Zwischenbild mit verzogenem
+  Dreieck als PNG). Treffer beim Rennstart/Kamerafahrt, wenn die Fahrer dicht
+  stehen: fit_view paart Eckpunkte einzeln nach nächster gleicher Kennung;
+  Figuren teilen Kennungen → eine Ecke paart mit der Nachbarfigur (als OBJECT
+  vom Nachbarn her geschoben, oder als "Welt" stehen gelassen, wenn der falsche
+  Partner zufällig ruhte) → lange Linie zwischen zwei Figuren. Fix in
+  fg_cam_fit: in bewegten Dreiecken mit drei gepaarten Ecken überstimmen zwei
+  übereinstimmende Ecken eine dritte, deren Bewegung um mehr als 1,5 × längste
+  Kante abweicht → diese Position in allen Dreiecken NEIGHBOUR (mispaired).
+  Test test_mispaired_instance (ohne Fix rot, mit grün), frame_gen_test
+  2070/0. gl_frame_gen_test: p05-Prüfsummen identisch zum Stand ohne Fix; 33
+  Fehlschläge der Present-Thread-Varianten auch ohne Fix (Umgebung). Im Spiel
+  150 s mit 16:9: stretch_max 123 → 66 px, Zwischenbilder > 60 px 64+ → 2
+  (eines außerhalb des Bildes, eines in der Startkamerafahrt mit senkrechten
+  weißen Streifen – vermutlich Licht-Effekt, ungeprüft).
+  Ergebnisbildschirm (Nutzer: "sieht komisch aus"): Spiel hat dort selbst
+  einen Nachzieh-Effekt (auch ohne Smooth motion). Mit Smooth motion pulsiert
+  er (Zwischenbilder 1–3 fast scharf, 4–5 doppelt): das Spiel blendet das
+  vorige Bild über das neue, Zwischenbilder lesen es nicht passend (bekannte
+  Grenze in FRAME_GENERATION.md). Offen; Idee: solche Bilder nicht
+  interpolieren.
+- 2026-12-13 – Ergebnisbildschirm gelöst (Framework, lokal, noch nicht
+  committet): Bilder mit texturiertem Zeichenbefehl, dessen Texel in einem
+  Anzeigepuffer liegen (Framebuffer-Feedback), werden nicht interpoliert
+  (rejected_feedback, "samples a display buffer"). Gemessen: Rennen 80 s voll
+  interpoliert, rejected_feedback +0; ab Ergebnisbildschirm jedes Bild
+  abgelehnt (echte Bilder, kein Pulsieren). Auch einige Intro-/Übergangsbilder
+  betroffen (98 beim Start). gl_frame_gen_test: Prüfsummen identisch.
+- 2026-12-13 – Phase 7 Punkt 1, offene Smooth-motion-Tests: (1) Netplay
+  mit ungleicher Einstellung (Peer 0 PSX_RENDER_THREAD=1 PSX_FRAME_GEN=1,
+  Peer 1 aus): Framework startet den Render-Thread im Netplay nie
+  (gl_rth_eligible: !psx_netplay_active()), Log "render thread requested but
+  not started" → Smooth motion im Netplay immer aus, kein Desync-Risiko.
+  README behauptete "each netplay player may choose it freely" → korrigiert.
+  (2) Offline 16:9 (mmr.widescreen) + Smooth motion, Herausforderung Mice N
+  Easy mit Gas, 40 s: 25 Flips/s, 147 generierte + 24,5 echte Bilder/s
+  (175 Hz), trips 0, gen ~0,6–1 ms, present_shot zeigt 16:9 korrekt.
+  mods/state.toml danach zurückgesetzt. (3) Nutzer sieht dabei selten eine
+  lange Spitze, die von einem Modell ausgeht → vermutlich Zwischenbild
+  (Objekt-Vertex falsch gepaart/geschätzt; Frame-Gen ist auf R4 abgestimmt).
+  Noch nicht eingefangen; Werkzeug: PSX_PRESENT_SHOT_BURST=N. Offen.
+- 2026-12-13 – Fork-PR #2 (CD-Befehl nach Quittierung) gemergt, Spielerzahl
+  5 → 8 (game.toml players, CMakeLists MAX_PLAYERS, README). Geprüft: CD-
+  Unit-Tests (sector_fifo, irq_mask, getlocl, resident_sector, lid_state)
+  grün; offline 8er-Build mit multitap=true: Intro dekodiert durch (320/200
+  Makroblöcke, früher 319/320 + Hänger), Hauptmenü. Netplay lokal 8 Peers
+  (host_relay): Intro läuft, Sprache, Zweikampf, alle 8 beigetreten (1-A..
+  1-D, 2-A..2-D), Mice N Easy mit 8 Fahrern, ~2 min Vollgas; bis Tick 15292
+  desync 0, core_mismatch 0, stall ok auf allen Peers. Früherer Stillstand
+  bei Tick 877 nicht wieder aufgetreten. Hinweis: CDF5-Savestate-Erweiterung
+  des PR kollidiert mit upstream-Master (dort CDF5 = CD-Audio-Lautstärke);
+  beim Wechsel auf upstream den PR-Commit verwerfen, upstream bb487397 nehmen.
+  Alter Slot-9-Savestate lädt mit dem neuen Build nicht (LOAD FAILED, wie
+  schon nach früheren Code-Änderungen) → für Spieler: Savestates aus v0.1.1
+  sind nach dem Update ungültig; Memory-Card-Dateien liegen getrennt
+  (nicht eigens geprüft).
+- 2026-12-13 – Phase 7 Punkt 4, MNG-Code: Mit tools/mung.py (BenGlut)
+  DOB_BIN.MNG (32 Einträge) und SA_BIN.MNG (12) entpackt: nur Datenblöcke,
+  je ein Code-Modul. Aufbau: 0x14-Byte-Kopf {0, 1, Länge, Modul-ID (DOB
+  0x23…, SA 0x17…), 0}, dann MIPS-Code, Ende 0xFFFFFFFF. Im Rennen (Slot 9,
+  Mice N Easy) per read_ram 6 Module im Heap gefunden (SA 00/01/02/04/05,
+  DOB 06). Abgleich Wort für Wort: alle Abweichungen sind j/jal mit Ziel im
+  Modul, gelinkt für Basis 0x800C9880 und auf die Ladeadresse verschoben
+  (DOB 1, SA 59/39/29/52/11 Stellen, 0 Fehler); alle anderen Wörter
+  dateigleich, keine HI16/LO16-Relokation. Damit wäre eine AOT-Methode
+  möglich, aber nur für bekannte Heap-Platzierungen (wie
+  counted_relocated_members); neue Platzierungen blieben interpretiert.
+  Nutzen gering (~4k Befehle/s im Interpreter), Framework-Arbeit nötig →
+  nicht umgesetzt, Entscheidung beim Nutzer.
+- 2026-11-08 – Phase 7 Punkt 4 (Overlay-Abdeckung): (1) game.toml
+  [game] text_size 0xBA000 → 0x60000: die EXE-Bytes enden bei 0x8006FF9C,
+  darüber BSS, in das GAME.BIN/PRERACE geladen werden. Mit dem alten Wert
+  hielt die statische Analyse die BSS für EXE-Code; der Stale-Text-Guard
+  schickte dadurch Aufrufe in GAME.BIN an den Interpreter. (2) Dadurch
+  setzte die generische Rohcode-Heuristik SCALECTR.TT/WARGAME.TT (Streckendaten,
+  "MUNG") auf 0x800C452C → in aot/overlays.json generic_exclude_files.
+  (3) Framework (Nutzer-OK): resolve_self_limited_jump_table akzeptiert jetzt
+  auch `add` statt `addu` bei der Tabellenadresse → 6 Sprungtabellen in
+  0x8001D7E0..0x8001E954 (Boden-Renderer, je 8 Fälle) nativ; Test
+  computed_stride_jump_codegen erweitert (ohne Fix rot, mit Fix grün);
+  ctest: 12 Fehler mit Fix gegenüber 14 im Ausgangsstand, kein neuer Fehler.
+  (4) seeds/ghidra_funcs.txt: call_root 0x8001ADE0 (jal-Ziel aus Overlays,
+  davor Halbwort-Datentabelle). Messung 20 s Rennen (Mice N Easy):
+  vorher fallback 52997, danach 26579 Blöcke; 0x8001D800/0x8001DDD4/
+  0x8001ADE0 nicht mehr interpretiert. Rest: OpenBIOS-Kernel im RAM
+  (0x281C/0x357C/0xDFxx, ~3k Befehle/s) und MNG-Code im Heap (~4k Befehle/s).
+  Slot-9-Savestate neu angelegt (Countdown). Warnungen im Release-Build: 35.
+  Gegenprüfung: Regenerieren reproduzierbar (42 Dateien gleich); Boot,
+  Sprache, Titel, Hauptmenü, Modus, Charakter- und Streckenwahl: im
+  Interpreter nur OpenBIOS-Kernel 0x281C (~4k Befehle/s); Rennen mit Gas bis
+  Ergebnisbildschirm (RESULTS) durchgelaufen, dort ~9k Befehle/s (Kernel +
+  MNG-Code, diesmal bei 0x801AF9EC). MNG-Lader und OpenBIOS-Kernel als
+  Framework-Themen geparkt (Nutzen gering).
 - 2026-11-08 – Phase 7 Punkt 1 (60 fps, experimentell): Framework-
   Frame-Generation (redraw, docs/FRAME_GENERATION.md) läuft ohne Anpassung.
   Rennen flippt alle 2 VBlanks (25 Hz); auf 175 Hz 6 Zwischenbilder/Flip,

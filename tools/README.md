@@ -8,6 +8,8 @@ None of them ship or embed game data: they read files from your own disc.
 | `sync_symbols.py` | `symbols.toml` → `psx_symbols.h` (see `psxrecomp/docs/SYMBOLS.md`) |
 | `mung.py` | List, unpack and repack the game's MUNG data containers |
 | `mm_model.py` | Export characters, animations and circuits to OBJ, PNG and JSON |
+| `mmtrack/` | Circuit library (read/write `.GT`, spatial index, racing line, walls/floors, textures), track folders and mod packing |
+| `blender/mmtrack_blender/` | Blender add-on: edit a track folder, build the mod (guide: `docs/strecken-editor.md`) |
 
 ## `mung.py` — MUNG containers
 
@@ -53,7 +55,48 @@ python3 tools/mm_model.py track  bath/00_data.bin --out bath_obj/
   overhead previews.
 
 The record layouts are documented at the top of the script. Still open: the
-meaning of the surface flag bits, the circuits' spatial index, the smaller
-chunks and the `.TT` files. The joint rotation follows the game (about Y, then X, then Z).
+meaning of the surface flag bits, the smaller chunks and the `.TT` files (see
+`mmtrack` below for the spatial index). The joint rotation follows the game (about Y, then X, then Z).
+
+## `mmtrack/` — circuit library and mod packing
+
+Core library for the track editor (parts 1 and 2). It reads every `.GT` circuit straight from
+the disc image and writes it back byte-identical; unknown bytes are carried along raw.
+
+```bash
+python3 -m tools.mmtrack check  <cue>                        # all circuits: read + write + compare
+python3 -m tools.mmtrack info   <cue> RATMAZE1
+python3 -m tools.mmtrack export <cue> RATMAZE1 ~/tracks/ratmaze1      # track folder
+python3 -m tools.mmtrack build  <cue> ~/tracks/ratmaze1 --out new.GT  # checks everything first
+python3 -m tools.mmtrack pack   <cue> RATMAZE1 ~/tracks/ratmaze1 --out ~/mmtrack-out --id my.ratmaze
+python3 -m unittest discover -s tools/mmtrack/tests           # synthetic tests, no game data
+python3 -m unittest discover -s tools/blender/tests           # add-on conversion, no Blender needed
+blender -b --factory-startup --python tools/blender/tests/blender_smoke.py
+```
+
+- Track folder: `track.json` (integers only, sorted keys: polygon lists, floor heights,
+  racing line, texture rectangles) plus `textures/*.png`. `build` applies it to the original
+  circuit: normals, racing-line distances, the cell index, wall boxes (`objects`) and floor
+  planes follow; textures are mapped into the existing palettes. Unchanged folder → original
+  bytes (all 41 circuits). Messages for the editing user are in German.
+- `objects`: section objects (floor planes, wall boxes with edge trees); `trackdir.poly_info`
+  names wall footprints and textures per polygon for the add-on.
+
+- `gt.read` / `gt.write`: MUNG entries, chunk chains, polygon lists (`Geometry`, `Poly`),
+  racing line (`racing_line` / `set_racing_line`, chunk 9).
+- `spatial`: the chunk-0 sections and their 2048-unit cell grids; `spatial.build` recomputes
+  the cell tables after vertices move (byte-identical on all 41 PAL circuits).
+- `pack` builds `<out>/<id>/<version>/` (`manifest.toml` + `assets/<TRACK>.GT`), a
+  file-backed disc overlay for the PAL disc (SLES-01921) only. A circuit larger than the
+  original becomes a plugin package instead (plugin `mmr.track.<name>` in the game build,
+  resource `gt` with size and sha256); only the data block may grow, up to the per-circuit
+  limit in `mmtrack/limits.py` (measured worst case minus the heaviest character choice minus 16 KB; some circuits may not grow at all). Above that limit the package requires 8 MB RAM (`mmr.ram8`), which allows 6291456 bytes more (`limits.max_data_growth_8mb`).
+  `build` still refuses circuits larger than the original. Copy the folder to `mods/installed/<id>/<version>/` next to
+  the game and enable it under `[[feature]]` in `mods/state.toml`.
+- The package contains the whole circuit (game data): keep `--out` outside the repository.
+- For personal use. In netplay every player builds the same mod from the same source; the
+  build is deterministic, and peers with different content are refused.
+
+Field evidence and open questions: `NOTES.md`, section "Strecken-Editor – Belege".
 
 Keep unpacked and exported output outside the repository: it is game data.
