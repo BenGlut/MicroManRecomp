@@ -105,7 +105,7 @@ def poly4(verts):
 
 
 def box(bbox, trees):
-    """Type-1 object (NOTES.md, "Wandkollision: Code"): bbox min at +0, type at +6, max at +8,
+    """Type-1 object (NOTES.md, "Wall collision: code"): bbox min at +0, type at +6, max at +8,
     tree offsets (from the object) at +0x3C/+0x40, header 0x44, then the trees.
     trees: {0x3C or 0x40: [(poly, flags, a, b)]}."""
     head = bytearray(0x44)

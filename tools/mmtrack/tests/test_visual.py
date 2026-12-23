@@ -55,14 +55,14 @@ L = [(0, 0), (600, 0), (600, 200), (200, 200), (200, 600), (0, 600)]
 class StylesTest(unittest.TestCase):
     def test_wall_styles(self):
         st = visual.wall_styles(geo())
-        self.assertEqual(sorted(st), ["0015_7fc0", "beleuchtet"])       # semi-transparent left out
-        self.assertEqual(st["beleuchtet"].kind, 4)
+        self.assertEqual(sorted(st), ["0015_7fc0", "lit"])       # semi-transparent left out
+        self.assertEqual(st["lit"].kind, 4)
         self.assertEqual(st["0015_7fc0"].kind, 12)
         self.assertEqual(st["0015_7fc0"].size, (200, 400))
 
     def test_nearest_wall_style(self):
         g = geo()
-        self.assertEqual(visual.nearest_wall_style(g, [(900, 100), (950, 100), (950, 200)]), "beleuchtet")
+        self.assertEqual(visual.nearest_wall_style(g, [(900, 100), (950, 100), (950, 200)]), "lit")
         self.assertEqual(visual.nearest_wall_style(g, [(0, 2900), (100, 2900), (100, 2950)]), "0015_7fc0")
 
 
@@ -85,7 +85,7 @@ class FacesTest(unittest.TestCase):
         self.assertTrue(all(f.kind == 12 for f in faces))
 
     def test_lit_style_kind4(self):
-        faces = visual.faces(SQUARE, FLOOR, 754, self.st["beleuchtet"])
+        faces = visual.faces(SQUARE, FLOOR, 754, self.st["lit"])
         self.assertTrue(all(f.kind == 4 for f in faces))
         self.assertEqual(len(self.walls(faces)), 4 * 2 * 1)              # tile 500 x 754
 
@@ -100,7 +100,7 @@ class FacesTest(unittest.TestCase):
 
     def test_walls_face_outward(self):
         for ring in (L, list(reversed(L))):
-            for f in self.walls(visual.faces(ring, FLOOR, 754, self.st["beleuchtet"])):
+            for f in self.walls(visual.faces(ring, FLOOR, 754, self.st["lit"])):
                 v = f.vertices
                 mx = sum(p[0] for p in v) / 4
                 my = sum(p[1] for p in v) / 4
@@ -110,7 +110,7 @@ class FacesTest(unittest.TestCase):
                 self.assertTrue(inside((mx - nx / 409.6, my - ny / 409.6), L))
 
     def test_cap_covers_footprint(self):
-        caps = [f for f in visual.faces(L, FLOOR, 754, self.st["beleuchtet"])
+        caps = [f for f in visual.faces(L, FLOOR, 754, self.st["lit"])
                 if len({v[2] for v in f.vertices}) == 1]
         total = 0
         for f in caps:
@@ -123,9 +123,9 @@ class FacesTest(unittest.TestCase):
 
     def test_cap_winds_like_original_floors(self):
         # RATMAZE1: all 590 original floors with an upward normal run counter-clockwise in
-        # x/y (stored ring 0-1-3-2); the game culls the other way round (NOTES.md, Teil 6)
+        # x/y (stored ring 0-1-3-2); the game culls the other way round (NOTES.md, part 6)
         for ring in (SQUARE, L, list(reversed(L)), [(0, 0), (3000, 0), (3000, 2500), (0, 2500)]):
-            for f in visual.faces(ring, FLOOR, 754, self.st["beleuchtet"]):
+            for f in visual.faces(ring, FLOOR, 754, self.st["lit"]):
                 if f.normal == (0, 0, -4096):
                     v = f.vertices
                     self.assertGreater(area([v[0][:2], v[1][:2], v[3][:2], v[2][:2]]), 0)
@@ -160,10 +160,10 @@ def geo20(cells=None):
 
 class ColorTest(unittest.TestCase):
     def test_parse_color(self):
-        self.assertEqual(visual.parse_color("farbe:C05030"), (0xC0, 0x50, 0x30))
-        self.assertIsNone(visual.parse_color("beleuchtet"))
+        self.assertEqual(visual.parse_color("color:C05030"), (0xC0, 0x50, 0x30))
+        self.assertIsNone(visual.parse_color("lit"))
         self.assertIsNone(visual.parse_color("0015_7fc0"))
-        for bad in ("farbe:12345", "farbe:gg0000", "farbe:", "farbe:1234567"):
+        for bad in ("color:12345", "color:gg0000", "color:", "color:1234567"):
             with self.assertRaises(ValueError):
                 visual.parse_color(bad)
 

@@ -53,12 +53,12 @@ def cmd_check(a):
             print("tiles ok %d" % len(union))
         else:
             tiles_bad = True
-            print("TILES MISMATCH: Disc %d Kacheln, Tabelle %d (nur Disc %s, nur Tabelle %s)"
+            print("TILES MISMATCH: disc %d tiles, table %d (disc only %s, table only %s)"
                   % (len(union), len(images.ORIGINAL_TILES),
                      sorted("%04x" % t for t in union - images.ORIGINAL_TILES),
                      sorted("%04x" % t for t in images.ORIGINAL_TILES - union)))
     else:
-        print("tiles: nicht geprüft (Vergleich nur mit allen %d Strecken der Disc)" % STOCK_CIRCUITS)
+        print("tiles: not checked (compared only with all %d tracks of the disc)" % STOCK_CIRCUITS)
     return 1 if bad or tiles_bad else 0
 
 
@@ -75,9 +75,9 @@ def cmd_info(a):
     t = gt.read(disc.read_file(a.cue, f), f.name)
     geo = t.geometry(0)
     keys = {vram.texture_key(p) for p in geo.polys()} - {None}
-    print("%s: %d Bytes, %d MUNG-Einträge" % (_bare(f), f.size, len(t.entries)))
-    print("  %d Polygonlisten, %d Polygone, %d Texturen" % (len(geo.lists()), len(geo.polys()), len(keys)))
-    print("  Ideallinie: %d Punkte, Rundenlänge %d" % (len(t.racing_line(0)), t.racing_line(0)[0].distance))
+    print("%s: %d bytes, %d MUNG entries" % (_bare(f), f.size, len(t.entries)))
+    print("  %d polygon lists, %d polygons, %d textures" % (len(geo.lists()), len(geo.polys()), len(keys)))
+    print("  Racing line: %d points, lap length %d" % (len(t.racing_line(0)), t.racing_line(0)[0].distance))
     return 0
 
 
@@ -95,8 +95,8 @@ def _build(cue, folder):
     j = trackdir.read_json(folder)
     sha = disc.image_sha256(cue)
     if j.get("disc_sha256") != sha:
-        raise trackdir.BuildError(["Der Ordner wurde von einer anderen Disc exportiert "
-                                   "(sha256 %s, diese Disc %s)." % (j.get("disc_sha256"), sha)])
+        raise trackdir.BuildError(["The folder was exported from another disc "
+                                   "(sha256 %s, this disc %s)." % (j.get("disc_sha256"), sha)])
     f = _track(cue, str(j.get("track")))
     orig = disc.read_file(cue, f)
     return f, orig, trackdir.build(orig, folder)
@@ -107,7 +107,7 @@ def cmd_build(a):
         _, orig, new = _build(a.cue, a.dir)
     except trackdir.BuildError as e:
         for m in e.messages:
-            print("Fehler: %s" % m, file=sys.stderr)
+            print("Error: %s" % m, file=sys.stderr)
         return 2
     with open(a.out, "wb") as fh:
         fh.write(new)
@@ -116,18 +116,18 @@ def cmd_build(a):
     return 0
 
 
-BLOCK_HINT = ("Bilder mit Blöcken brauchen viele Flächen; weniger Blockbilder, kleinere Bilder oder 16 Farben "
-              "ohne Blöcke verwenden.")
+BLOCK_HINT = ("Images with blocks need many faces; use fewer block images, smaller images or 16 colours "
+              "without blocks.")
 
 
 def _has_block_images(folder):
-    """True if the folder's track.json has an image with "bloecke": true (anything unreadable: False)."""
+    """True if the folder's track.json has an image with "block_palettes": true (anything unreadable: False)."""
     try:
         with open(os.path.join(folder, "track.json"), encoding="utf-8") as fh:
             imgs = json.load(fh).get("images")
     except (OSError, ValueError, AttributeError):
         return False
-    return isinstance(imgs, dict) and any(isinstance(im, dict) and im.get("bloecke") is True
+    return isinstance(imgs, dict) and any(isinstance(im, dict) and im.get("block_palettes") is True
                                           for im in imgs.values())
 
 
@@ -150,23 +150,23 @@ def cmd_line(a):
         except trackdir.BuildError as e:
             raise line.LineError(e.messages)
         if not isinstance(j, dict):
-            raise line.LineError(["track.json muss ein Objekt sein."])
+            raise line.LineError(["track.json must be an object."])
         if j.get("disc_sha256") != sha:
-            raise line.LineError(["Der Ordner wurde von einer anderen Disc exportiert."])
+            raise line.LineError(["The folder was exported from another disc."])
         orig = disc.read_file(a.cue, _track(a.cue, str(j.get("track"))))
         floors, walls = line.context(orig, j)
         entries = line.normalize(j.get("racing_line"), gt.read(orig).racing_line(0))
         new = line.route(entries, j.get("blocks", []), floors, walls)
     except line.LineError as e:
         for m in e.messages:
-            print("Fehler: %s" % m, file=sys.stderr)
+            print("Error: %s" % m, file=sys.stderr)
         return 2
     added = sum("id" not in e for e in new) - sum("id" not in e for e in entries)
     removed = len(entries) + added - len(new)
     if new != j.get("racing_line"):
         j["racing_line"] = new
         trackdir.write_json(os.path.join(a.dir, "track.json"), j)
-    print("%d Umweg-Punkte eingefügt, %d entfernt" % (added, removed))
+    print("%d detour points added, %d removed" % (added, removed))
     return 0
 
 
@@ -183,7 +183,7 @@ def cmd_pack(a):
             built, orig, new = _build(a.cue, a.file)
         except trackdir.BuildError as e:
             for m in e.messages:
-                print("Fehler: %s" % m, file=sys.stderr)
+                print("Error: %s" % m, file=sys.stderr)
             return 2
         if built.lba != f.lba:
             raise disc.DiscError("%s holds circuit %s, not %s" % (a.file, _bare(built), _bare(f)))
@@ -205,8 +205,8 @@ def cmd_pack(a):
     print("%s -> %s" % (a.file, folder))
     with open(os.path.join(folder, "manifest.toml"), encoding="utf-8") as fh:
         if "[[requirement]]" in fh.read():
-            print("Hinweis: die Strecke ist größer als mit 2 MB RAM möglich; das Paket verlangt 8 MB RAM "
-                  "(%s). Im Netplay brauchen es alle Spieler." % pack.RAM8_PACKAGE)
+            print("Note: the track is larger than 2 MB of RAM allows; the package requires 8 MB of RAM "
+                  "(%s). In netplay every player needs it." % pack.RAM8_PACKAGE)
             if blocky:
                 print(BLOCK_HINT)
     return 0

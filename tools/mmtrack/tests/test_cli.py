@@ -46,7 +46,7 @@ class CliTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 rc = cli.main(["check", cue])
         self.assertEqual(rc, 0)
-        self.assertIn("tiles: nicht geprüft", out.getvalue())
+        self.assertIn("tiles: not checked", out.getvalue())
 
     def test_check_bad_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -74,7 +74,7 @@ class CliTest(unittest.TestCase):
             self.assertEqual(open(out, "rb").read(), gt_bytes)
             rc, text = self.cli("info", cue, "A")
             self.assertEqual(rc, 0)
-            self.assertIn("Polygone", text)
+            self.assertIn("polygons", text)
 
     def test_export_refuses_existing_folder(self):
         with tempfile.TemporaryDirectory() as d:
@@ -94,7 +94,7 @@ class CliTest(unittest.TestCase):
             self.cli("export", cue_a, "A", folder)
             rc, text = self.cli("build", cue_b, folder, "--out", os.path.join(d, "x.GT"))
             self.assertEqual(rc, 2)
-            self.assertIn("Disc", text)
+            self.assertIn("another disc", text)
             self.assertFalse(os.path.exists(os.path.join(d, "x.GT")))
 
     def test_line_command(self):
@@ -113,16 +113,16 @@ class CliTest(unittest.TestCase):
             trackdir.write_json(p, j)
             rc, text = self.cli("build", cue, folder, "--out", os.path.join(d, "x.GT"))
             self.assertEqual(rc, 0, text)
-            self.assertIn("Hinweis: Die Fahrlinie läuft durch Hindernis 1", text)
+            self.assertIn("Note: the racing line runs through obstacle 1", text)
             rc, text = self.cli("line", cue, folder)
             self.assertEqual(rc, 0, text)
-            self.assertIn("Umweg-Punkte eingefügt", text)
+            self.assertIn("detour points added", text)
             self.assertGreater(len(json.load(open(p))["racing_line"]), 4)
             rc, text = self.cli("build", cue, folder, "--out", os.path.join(d, "x.GT"))
             self.assertEqual(rc, 0, text)
-            self.assertNotIn("Hinweis", text)
+            self.assertNotIn("Note", text)
             rc, text = self.cli("line", cue, folder)
-            self.assertIn("0 Umweg-Punkte eingefügt", text)
+            self.assertIn("0 detour points added", text)
 
     def test_build_prints_start_hint(self):
         import json
@@ -137,14 +137,14 @@ class CliTest(unittest.TestCase):
             self.cli("export", cue, "A", folder)
             rc, text = self.cli("build", cue, folder, "--out", os.path.join(d, "x.GT"))
             self.assertEqual(rc, 0, text)
-            self.assertNotIn("Hinweis", text)
+            self.assertNotIn("Note", text)
             p = os.path.join(folder, "track.json")
             j = json.load(open(p))
             j["start"]["x"] = 5000
             trackdir.write_json(p, j)
             rc, text = self.cli("build", cue, folder, "--out", os.path.join(d, "x.GT"))
             self.assertEqual(rc, 0, text)
-            self.assertIn("Punkt 0", text)
+            self.assertIn("point 0", text)
 
     def test_hints_step(self):
         import test_trackdir
@@ -155,18 +155,18 @@ class CliTest(unittest.TestCase):
             p = os.path.join(folder, "track.json")
             for z, hint in ((-60, False), (-300, True)):
                 j = json.load(open(p))
-                j["befahrbar"] = [{"name": "klotz", "visible": False, "faces": [
+                j["drivable"] = [{"name": "block", "visible": False, "faces": [
                     {"v": [[1000, 1000, z], [1000, 1500, z], [1500, 1500, z], [1500, 1000, z]]}]}]
                 with open(p, "w") as fh:
                     json.dump(j, fh)
                 rc, text = self.cli("build", cue, folder, "--out", os.path.join(d, "x.GT"))
                 self.assertEqual(rc, 0, text)
-                self.assertEqual("Befahrbar klotz: Kante bei" in text and "300 über dem Boden" in text, hint, text)
+                self.assertEqual("Drivable block: the edge at" in text and "300 above the floor" in text, hint, text)
 
     def test_line_command_bad_folder(self):
         with tempfile.TemporaryDirectory() as d:
             cue = make_disc_in(d, "disc", {"MANIACS/TRACK/A.GT": synth.make_gt()})
-            rc, text = self.cli("line", cue, os.path.join(d, "fehlt"))
+            rc, text = self.cli("line", cue, os.path.join(d, "missing"))
         self.assertEqual(rc, 2)
         self.assertNotIn("Traceback", text)
 
@@ -184,13 +184,13 @@ def folder_with(d, images):
 class PackHintTest(unittest.TestCase):
     def test_has_block_images(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(cli._has_block_images(folder_with(d, {"a": {"bloecke": True}, "b": {}})))
-            self.assertFalse(cli._has_block_images(folder_with(d, {"a": {"bloecke": False}})))
+            self.assertTrue(cli._has_block_images(folder_with(d, {"a": {"block_palettes": True}, "b": {}})))
+            self.assertFalse(cli._has_block_images(folder_with(d, {"a": {"block_palettes": False}})))
             self.assertFalse(cli._has_block_images(folder_with(d, None)))
-            self.assertFalse(cli._has_block_images(folder_with(d, ["kaputt"])))
-            self.assertFalse(cli._has_block_images(folder_with(d, {"a": "kaputt"})))
+            self.assertFalse(cli._has_block_images(folder_with(d, ["broken"])))
+            self.assertFalse(cli._has_block_images(folder_with(d, {"a": "broken"})))
             with open(os.path.join(d, "track.json"), "w") as f:
-                f.write("{kaputt")
+                f.write("{broken")
             self.assertFalse(cli._has_block_images(d))
 
     def run_pack(self, d, fake_pack):
@@ -210,7 +210,7 @@ class PackHintTest(unittest.TestCase):
 
     def test_pack_block_hint(self):
         def too_big(*a):
-            raise pack.PackError("RATMAZE1: die Strecke ist zu groß")
+            raise pack.PackError("RATMAZE1: the track is too large")
 
         def needs_8mb(new, f, orig, sha, out, pid, version, name):
             os.makedirs(out, exist_ok=True)
@@ -220,9 +220,9 @@ class PackHintTest(unittest.TestCase):
 
         for fake in (too_big, needs_8mb):
             with tempfile.TemporaryDirectory() as d:
-                rc, text = self.run_pack(folder_with(d, {"a": {"bloecke": True}}), fake)
+                rc, text = self.run_pack(folder_with(d, {"a": {"block_palettes": True}}), fake)
                 self.assertIn(cli.BLOCK_HINT, text, fake.__name__)
-                self.assertIn("zu groß" if fake is too_big else "8 MB RAM", text)
+                self.assertIn("too large" if fake is too_big else "8 MB of RAM", text)
             with tempfile.TemporaryDirectory() as d:
                 rc, text = self.run_pack(folder_with(d, {"a": {}}), fake)
                 self.assertNotIn(cli.BLOCK_HINT, text)

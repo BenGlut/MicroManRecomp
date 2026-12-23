@@ -1,4 +1,4 @@
-"""The racing line in track.json (chunk 9), NOTES.md "Strecken-Editor Teil 7: Spike Fahrlinie".
+"""The racing line in track.json (chunk 9), NOTES.md "Track editor part 7: spike on the racing line".
 
 Format (from part 7): racing_line is listed in driving order from node 0; every original node
 carries "id" (its node number), new nodes have none. Folders from parts 1-6 list the nodes by
@@ -17,8 +17,8 @@ MIN_POINTS, MAX_POINTS = 3, 255      # grid cells hold the node number in one by
 HEIGHT = 500            # line points farther above/below an obstacle's floor are on another level
 MARGIN = 300            # detour distance from an obstacle (spike: AI strays up to ~200 off the line)
 NO_NODE = 0xFF
-FORK = ("Die Linie dieser Strecke hat eine Abzweigung; Punkte hinzufügen, löschen oder umsortieren "
-        "geht hier nicht.")
+FORK = ("The line of this track has a branch; adding, deleting or reordering points "
+        "is not possible here.")
 
 
 class LineError(Exception):
@@ -66,12 +66,12 @@ def _coords(entries, errors):
     out = []
     for i, e in enumerate(entries, 1):
         if not isinstance(e, dict):
-            errors.append("Punkt %d: Eintrag muss ein Objekt mit x, y, z sein." % i)
+            errors.append("Point %d: the entry must be an object with x, y, z." % i)
             out.append(None)
             continue
         xyz = [e.get(k) for k in ("x", "y", "z")]
         if not all(_int(v, -32768, 32767) for v in xyz):
-            errors.append("Punkt %d: x, y, z müssen ganze Zahlen von -32768 bis 32767 sein (%r)." % (i, xyz))
+            errors.append("Point %d: x, y, z must be whole numbers from -32768 to 32767 (%r)." % (i, xyz))
             out.append(None)
         else:
             out.append(tuple(xyz))
@@ -91,9 +91,9 @@ def _old(entries, orig):
     if len(entries) != len(orig) and any(n.b != -1 for n in orig):
         raise LineError([FORK])
     if len(entries) != len(orig):
-        raise LineError(["Die Linie steht im alten Format (mit next) und hat %d Punkte statt %d. "
-                         "Punkte hinzufügen oder löschen geht nur im neuen Format: die Strecke neu "
-                         "exportieren oder in Blender neu importieren." % (len(entries), len(orig))])
+        raise LineError(["The line is in the old format (with next) and has %d points instead of %d. "
+                         "Adding or deleting points works only in the new format: export the track "
+                         "again or import it again in Blender." % (len(entries), len(orig))])
     xyz = _coords(entries, errors)
     nodes = [gt.RacingNode(**vars(n)) for n in orig]
     changed = False
@@ -102,7 +102,7 @@ def _old(entries, orig):
             continue
         nxt = e.get("next")
         if not _int(nxt, 0, len(nodes) - 1):
-            errors.append("Punkt %d: next muss eine Punktnummer von 0 bis %d sein (%r)." % (i, len(nodes) - 1, nxt))
+            errors.append("Point %d: next must be a point number from 0 to %d (%r)." % (i, len(nodes) - 1, nxt))
             continue
         if (n.x, n.y, n.z, n.next) != (*p, nxt):
             n.x, n.y, n.z, n.next = *p, nxt
@@ -119,31 +119,31 @@ def nodes(entries, orig):
     """(nodes, ids) for track.json entries, ids[i] = original number of node i (None = new);
     None when the line is unchanged. LineError lists every problem."""
     if not isinstance(entries, list):
-        raise LineError(["racing_line muss eine Liste sein."])
+        raise LineError(["racing_line must be a list."])
     if entries == to_json(orig):
         return None
     if _old_format(entries):
         return _old(entries, orig)
     errors = []
     if not MIN_POINTS <= len(entries) <= MAX_POINTS:
-        errors.append("Die Linie braucht mindestens %d und höchstens %d Punkte (%d)."
+        errors.append("The line needs at least %d and at most %d points (%d)."
                       % (MIN_POINTS, MAX_POINTS, len(entries)))
     xyz = _coords(entries, errors)
     ids, seen = [], set()
     for i, e in enumerate(entries, 1):
         v = e.get("id") if isinstance(e, dict) else None
         if v is not None and not _int(v, 0, len(orig) - 1):
-            errors.append("Punkt %d: id %r gibt es in der Strecke nicht (0 bis %d)." % (i, v, len(orig) - 1))
+            errors.append("Point %d: id %r does not exist in the track (0 to %d)." % (i, v, len(orig) - 1))
             v = None
         elif v is not None and v in seen:
-            errors.append("Punkt %d: id %d kommt doppelt vor." % (i, v))
+            errors.append("Point %d: id %d appears twice." % (i, v))
             v = None
         if v is not None:
             seen.add(v)
         ids.append(v)
     if entries and ids[0] != 0:
-        errors.append("Punkt 0 (id 0, Start der Rundenzählung) muss als erster Punkt in der Liste stehen."
-                      if 0 in ids else "Punkt 0 (id 0, Start der Rundenzählung) fehlt; er darf nicht gelöscht werden.")
+        errors.append("Point 0 (id 0, start of the lap count) must be the first point in the list."
+                      if 0 in ids else "Point 0 (id 0, start of the lap count) is missing; it must not be deleted.")
     if errors:
         raise LineError(errors)
     try:
@@ -470,7 +470,7 @@ def crossings(entries, blocks):
             continue
         for i in range(len(pts)):
             if _polygon_crossed(ring, pts[i], pts[(i + 1) % len(pts)]):
-                out.append("Hinweis: Die Fahrlinie läuft durch Hindernis %d (zwischen Punkt %d und %d)."
+                out.append("Note: the racing line runs through obstacle %d (between point %d and %d)."
                            % (n, i + 1, (i + 1) % len(pts) + 1))
     return out
 
@@ -486,7 +486,7 @@ class _Obstacle:
         self.section, self.z = section, z
 
     def __repr__(self):
-        return "Hindernis %d" % self.names[0]
+        return "Obstacle %d" % self.names[0]
 
 
 def _place(n, ring, b, floors):
@@ -496,19 +496,19 @@ def _place(n, ring, b, floors):
         return f[2] <= p[0] <= f[4] and f[3] <= p[1] <= f[5]
     full = [f for f in floors if (want is None or f[0] == want) and all(on(f, p) for p in ring)]
     if len(full) != 1:
-        raise LineError(["Hindernis %d liegt nicht auf genau einer waagrechten Bodenebene; die Fahrlinie "
-                         "kann nicht automatisch umgelegt werden." % n])
+        raise LineError(["Obstacle %d does not lie on exactly one horizontal floor plane; the racing line "
+                         "cannot be rerouted automatically." % n])
     return full[0][0], full[0][1]
 
 
 def _obstacles(blocks, floors, margin):
     if not isinstance(blocks, list):
-        raise LineError(["blocks muss eine Liste sein."])
+        raise LineError(["blocks must be a list."])
     raw = []
     for n, b in enumerate(blocks, 1):
         ring = _ring(b) if isinstance(b, dict) else None
         if ring is None:
-            raise LineError(["Hindernis %d ist ungültig; erst mit build prüfen." % n])
+            raise LineError(["Obstacle %d is invalid; check it with build first." % n])
         raw.append(([n], ring, b))
     # obstacles whose grown outlines overlap on one floor become one (detour around both)
     groups = []
@@ -576,7 +576,7 @@ def _bridge(ob, a, b, obs, walls, floors):
             if best is None or key < best[0]:
                 best = (key, path)
     if best is None:
-        raise LineError(["Hindernis %s blockiert die Fahrlinie, kein Platz zum Ausweichen."
+        raise LineError(["Obstacle %s blocks the racing line, no room to get around it."
                          % ", ".join(map(str, ob.names))])
     return [{"x": int(x), "y": int(y), "z": ob.z} for x, y in best[1]]
 
@@ -614,7 +614,7 @@ def _detour(ob, p, q, obs, walls, floors):
     c = _clip(ob.corners, p, q)
     n = len(ob.corners)
     if c is None or c[2] is None or c[3] is None:
-        raise LineError(["%r: die Fahrlinie läuft am Hindernis entlang; bitte von Hand umlegen." % ob])
+        raise LineError(["%r: the racing line runs along the obstacle; please reroute it by hand." % ob])
     e0, e1 = c[2], c[3]
     ccw = [ob.corners[(e0 + 1 + k) % n] for k in range((e1 - e0) % n)]
     cw = [ob.corners[(e0 - k) % n] for k in range((e0 - e1) % n)]
@@ -628,7 +628,7 @@ def _detour(ob, p, q, obs, walls, floors):
             if best is None or key < best[0]:
                 best = (key, path)
     if best is None:
-        raise LineError(["Hindernis %s blockiert die Fahrlinie, kein Platz zum Ausweichen."
+        raise LineError(["Obstacle %s blocks the racing line, no room to get around it."
                          % ", ".join(map(str, ob.names))])
     return best[1]
 
@@ -645,13 +645,13 @@ def route(entries, blocks, floors, walls, margin=MARGIN):
         for e in out:
             if _level(ob, e) and _inside(ob.test, (e["x"], e["y"])):
                 if e.get("id") == 0:
-                    raise LineError(["Punkt 0 (Start der Rundenzählung) liegt im Hindernis %s oder näher "
-                                     "als %d daran; Hindernis oder Punkt 0 verschieben." % (ob.names[0], margin)])
+                    raise LineError(["Point 0 (start of the lap count) lies in obstacle %s or closer "
+                                     "than %d to it; move the obstacle or point 0." % (ob.names[0], margin)])
                 gap.add(len(keep))
                 continue
             keep.append(e)
         if len(keep) < MIN_POINTS:
-            raise LineError(["Hindernis %d verdeckt fast die ganze Fahrlinie." % ob.names[0]])
+            raise LineError(["Obstacle %d covers almost the whole racing line." % ob.names[0]])
         out = []
         for k, e in enumerate(keep):                  # a removed point leaves a gap: check or bridge it
             out.append(e)
@@ -680,7 +680,7 @@ def route(entries, blocks, floors, walls, margin=MARGIN):
         if not changed:
             break
     else:
-        raise LineError(["Der Umweg um die Hindernisse findet kein Ende; die Linie bitte von Hand umlegen."])
+        raise LineError(["The detour around the obstacles finds no end; please reroute the line by hand."])
     if len(out) > MAX_POINTS:
-        raise LineError(["Mit Umweg hätte die Linie %d Punkte (höchstens %d)." % (len(out), MAX_POINTS)])
+        raise LineError(["With the detour the line would have %d points (at most %d)." % (len(out), MAX_POINTS)])
     return out if out != entries else entries

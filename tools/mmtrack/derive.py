@@ -1,4 +1,4 @@
-"""Values the game data derives from geometry (NOTES.md, "Abgeleitete Werte").
+"""Values the game data derives from geometry (NOTES.md, "Derived values").
 
 The stored values were computed before the coordinates were quantised: recomputing them from
 the file's integers matches only approximately (normals mostly within 2 degrees, racing

@@ -116,7 +116,7 @@ class ChainTest(unittest.TestCase):
 class FacesTest(unittest.TestCase):
     def rings(self, *rings):
         errors = []
-        return drive.drivable_faces(entry("x", *rings), "Befahrbar x", errors), errors
+        return drive.drivable_faces(entry("x", *rings), "Drivable x", errors), errors
 
     def cube(self):
         """Blender's own cube (vertex and face order of primitive_cube_add), 1 x 1 x 1, through the export."""
@@ -127,7 +127,7 @@ class FacesTest(unittest.TestCase):
 
     def test_blender_cube_top_only(self):
         errors = []
-        got = drive.drivable_faces(self.cube(), "Befahrbar q", errors)
+        got = drive.drivable_faces(self.cube(), "Drivable q", errors)
         self.assertEqual(errors, [])
         self.assertEqual([sorted(r) for r in got],
                          [[(0, 0, -1100), (0, 1000, -1100), (1000, 0, -1100), (1000, 1000, -1100)]])
@@ -191,12 +191,12 @@ class FacesTest(unittest.TestCase):
 
     def test_crossed_quad_error(self):
         _, e = self.rings([[0, 0, 0], [1000, 1000, 0], [1000, 0, 0], [0, 1000, 0]])
-        self.assertEqual(e, ["Befahrbar x, Fläche 1: Die Kanten kreuzen sich."])
+        self.assertEqual(e, ["Drivable x, face 1: the edges cross."])
 
     def test_bad_corners(self):
         for v in (None, [[0, 0, 0]] * 2, [[0, 0, 0], [1, 0, 0], [0, 1, True]], [[0, 0, 0], [1, 0, 0], [0, 1, 40000]]):
             _, e = self.rings(v)
-            self.assertEqual(e, ["Befahrbar x, Fläche 1: v muss 3 oder 4 Ecken [x, y, z] mit ganzen Zahlen haben."])
+            self.assertEqual(e, ["Drivable x, face 1: v must have 3 or 4 corners [x, y, z] with whole numbers."])
 
 
 def height(tri, x, y):
@@ -221,7 +221,7 @@ class DrawnTest(unittest.TestCase):
         style = self.TEX[tmpl]
         pay, e = test_decor.payload(), []
         out = decor.apply(pay, [], {style: {"rect": self.RECT}}, e, cut=drive.cut,
-                          drawn=[("Befahrbar x", {"faces": [dict(face, v=v, style=style)]})])
+                          drawn=[("Drivable x", {"faces": [dict(face, v=v, style=style)]})])
         self.assertEqual(e, [])
         got = test_decor.new_polys(pay, out)
         self.assertEqual({p.nv for p in got}, {4 if tmpl == "quad" else 3})
@@ -315,16 +315,16 @@ class ApplyTest(unittest.TestCase):
         self.assertGreater((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), 0)
 
     def test_surface_values(self):
-        for spezial, a in (("normal", 0), ("schanze", 45), ("schanze2", 46), ("schanze3", 47), ("toedlich", 1)):
+        for special, a in (("normal", 0), ("jump", 45), ("jump2", 46), ("jump3", 47), ("deadly", 1)):
             for ring in (sq(1000, 1000, -160), sq(1000, 1000, -160)[:3]):
-                pay, out, e = run(entry("a", ring, spezial=spezial, material=2))
+                pay, out, e = run(entry("a", ring, special=special, material=2))
                 self.assertEqual(e, [])
                 self.assertEqual(carrier(out, new_objects(pay, out)[0]).surface_flags, 0xC000 | 2 << 6 | a)
 
     def test_steep_ignored(self):
         steep = up([(1000, 1000, -100), (1100, 1000, -375), (1100, 1500, -375), (1000, 1500, -100)])   # 70 degrees
         pay, out, e = run(entry("x", steep))
-        self.assertEqual(e, ["Befahrbar x: keine Fläche ist befahrbar (flacher als 60° und nach oben)"])
+        self.assertEqual(e, ["Drivable x: no face is drivable (flatter than 60° and facing up)"])
         self.assertEqual(out, pay)
         pay, out, e = run(entry("x", steep, sq(1100, 1000, -375)))
         self.assertEqual((e, len(new_objects(pay, out))), ([], 1))
@@ -340,40 +340,40 @@ class ApplyTest(unittest.TestCase):
 
     def test_overlap_error(self):
         pay, out, e = run(entry("a", sq(1000, 1000, -160)), entry("b", sq(1500, 1000, -900)))
-        self.assertEqual(e, ["Befahrbar b: überdeckt Befahrbar a (Brücken gehen noch nicht)."])
+        self.assertEqual(e, ["Drivable b: covers Drivable a (bridges are not possible yet)."])
         self.assertEqual(out, pay)
         self.assertEqual(run(entry("a", sq(1000, 1000, -160)), entry("b", sq(1200, 1200, -160, 100)))[2], e)  # inside
         self.assertEqual(run(entry("a", sq(1000, 1000, -160), sq(1500, 1000, -900)))[2],
-                         ["Befahrbar a: überdeckt sich selbst (Brücken gehen noch nicht)."])
+                         ["Drivable a: covers itself (bridges are not possible yet)."])
 
     def test_material_errors(self):
         def one(**kw):
             pay, out, e = run(entry("a", sq(1000, 1000, -160), **kw))
             self.assertEqual(out, pay)
             return e
-        self.assertEqual(one(material=3), ["Befahrbar a: material 3 gibt es nicht (Strecke hat 0 bis 2)."])
-        self.assertEqual(one(material=-1), ["Befahrbar a: material -1 gibt es nicht (Strecke hat 0 bis 2)."])
+        self.assertEqual(one(material=3), ["Drivable a: material 3 does not exist (the track has 0 to 2)."])
+        self.assertEqual(one(material=-1), ["Drivable a: material -1 does not exist (the track has 0 to 2)."])
         for bad in (True, "2", 1.0, None):
-            self.assertEqual(one(material=bad), ["Befahrbar a: material muss eine ganze Zahl sein (%r)." % (bad,)])
+            self.assertEqual(one(material=bad), ["Drivable a: material must be a whole number (%r)." % (bad,)])
         self.assertEqual(run(entry("a", sq(1000, 1000, -160), material=64), materials=100)[2],
-                         ["Befahrbar a: material 64 gibt es nicht (Strecke hat 0 bis 63)."])
-        for bad in ("Schanze", True, []):
-            self.assertEqual(one(spezial=bad), [
-                "Befahrbar a: spezial muss normal, schanze, schanze2, schanze3 oder toedlich sein."])
+                         ["Drivable a: material 64 does not exist (the track has 0 to 63)."])
+        for bad in ("Jump", True, []):
+            self.assertEqual(one(special=bad), [
+                "Drivable a: special must be normal, jump, jump2, jump3 or deadly."])
 
     def test_malformed(self):
         e = []
         self.assertEqual(drive.apply(payload(), {"a": 1}, 3, e, PATTERNS, NODES), payload())
-        self.assertEqual(e, ["befahrbar muss eine Liste sein."])
-        self.assertEqual(run(7, {"name": "b"})[2], ["Befahrbar 1: Feld faces (Liste von Flächen) fehlt.",
-                                                   "Befahrbar b: Feld faces (Liste von Flächen) fehlt."])
-        self.assertIn("visible muss true oder false sein", run(entry("a", sq(1000, 1000, -160), visible=1))[2][0])
-        self.assertIn("section muss eine ganze Zahl sein", run(entry("a", sq(1000, 1000, -160), section=True))[2][0])
-        self.assertIn("Sektion 9", run(entry("a", sq(1000, 1000, -160), section=9))[2][0])
+        self.assertEqual(e, ["drivable must be a list."])
+        self.assertEqual(run(7, {"name": "b"})[2], ["Drivable 1: field faces (list of faces) is missing.",
+                                                   "Drivable b: field faces (list of faces) is missing."])
+        self.assertIn("visible must be true or false", run(entry("a", sq(1000, 1000, -160), visible=1))[2][0])
+        self.assertIn("section must be a whole number", run(entry("a", sq(1000, 1000, -160), section=True))[2][0])
+        self.assertIn("section 9", run(entry("a", sq(1000, 1000, -160), section=9))[2][0])
 
     def test_outside_track(self):
         pay, out, e = run(entry("a", sq(9000, 1000, -160), sq(11000, 1000, -160)))
-        self.assertEqual(e, ["Befahrbar a: liegt außerhalb der Strecke."])
+        self.assertEqual(e, ["Drivable a: lies outside the track."])
         self.assertEqual(out, pay)
 
     def test_section_by_hand(self):
@@ -413,18 +413,18 @@ class ApplyTest(unittest.TestCase):
             z = -160
             return run(entry("a", up([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]), **kw))[2]
         self.assertEqual(e(-490, -490, 6634, 4586), [])
-        msg = ["Befahrbar a: ragt über Sektion 0 hinaus; Fläche teilen oder section angeben."]
+        msg = ["Drivable a: sticks out over section 0; split the face or give a section."]
         for r in ((-491, 0, 1000, 1000), (0, -491, 1000, 1000), (5000, 0, 6635, 1000), (0, 3000, 1000, 4587)):
             self.assertEqual(e(*r), msg)
-        # by hand: "section angeben" would be no advice
+        # by hand: "give a section" would be no advice
         self.assertEqual(e(1000, 1000, 2000, 2000, section=1),
-                         ["Befahrbar a: ragt über Sektion 1 hinaus; Fläche teilen, andere section angeben oder "
-                          "weglassen."])
+                         ["Drivable a: sticks out over section 1; split the face, give another section or "
+                          "leave it out."])
 
-    NO_GRID = ("Befahrbar a: Sektion %d hat hier kein Bodenraster (die Figur hätte keinen Halt); andere section "
-               "angeben oder Fläche verschieben.")
-    NOWHERE = ("Befahrbar a: keine Sektion trägt die ganze Fläche (die Figur hätte keinen Halt); Fläche teilen "
-               "oder verschieben.")
+    NO_GRID = ("Drivable a: section %d has no floor grid here (the figure would have no hold); give another section "
+               "or move the face.")
+    NOWHERE = ("Drivable a: no section carries the whole face (the figure would have no hold); split the face "
+               "or move it.")
 
     def chosen(self, pay, ring, **kw):
         """Section of the only new floor, or the messages."""
@@ -498,17 +498,17 @@ class ApplyTest(unittest.TestCase):
                        ((3000, 1), (0, 1), (-150, 0), (-100, 1), (-100, 1), (-900, 1)))
         self.assertEqual(self.chosen(pay, sq(1000, 1000, -160)), 3)
 
-    DEAD = "Befahrbar a: Der Untergrund der Strecke ist hier tödlich (Sektion %d); Fläche verschieben%s."
+    DEAD = "Drivable a: the track's ground is deadly here (section %d); move the face%s."
 
     def test_deadly_ground_other_section(self):
         # 0x80093470: a normal floor takes the type of the cell in its section's grid
         pay = _section(0, cells2=1) + _section(0, planes=(), low=GROUND + 500)
         face = sq(1000, 1000, -160)
         self.assertEqual(self.chosen(pay, face), 1)
-        self.assertEqual(self.chosen(pay, face, section=0), [self.DEAD % (0, " oder andere section angeben")])
-        self.assertEqual(self.chosen(pay, face, section=0, spezial="toedlich"), 0)
-        self.assertEqual(self.chosen(pay, face, spezial="toedlich"), 0)
-        self.assertEqual(self.chosen(pay, face, spezial="schanze"), 1)      # the figure is in the air there too
+        self.assertEqual(self.chosen(pay, face, section=0), [self.DEAD % (0, " or give another section")])
+        self.assertEqual(self.chosen(pay, face, section=0, special="deadly"), 0)
+        self.assertEqual(self.chosen(pay, face, special="deadly"), 0)
+        self.assertEqual(self.chosen(pay, face, special="jump"), 1)      # the figure is in the air there too
 
     def test_deadly_ground_everywhere(self):
         pay = _section(0, cells2=1)
@@ -551,7 +551,7 @@ class ApplyTest(unittest.TestCase):
         for near, want in (((0x20, 0, 0), 1), (self.CUT, 0), (self.STAYS, 0), ((0x20, 255, 0), 0)):
             self.assertEqual(self.chosen(ground + _section(0, planes=(), cells2=near), face), want, near)
         self.assertEqual(self.chosen(ground + _section(0, planes=(), cells2=self.CUT), face, section=1), 1)
-        self.assertEqual(self.chosen(ground + _section(0, planes=(), cells2=self.CUT), face, spezial="toedlich"), 1)
+        self.assertEqual(self.chosen(ground + _section(0, planes=(), cells2=self.CUT), face, special="deadly"), 1)
 
     def test_order_of_the_reasons(self):
         ground = bytearray(_section(0, low=GROUND + 900))
@@ -627,7 +627,7 @@ class ApplyTest(unittest.TestCase):
         def e(low):
             return run(entry("a", up([(1000, 1000, 900), (2000, 1000, low), (2000, 2000, low), (1000, 2000, 900)])))[2]
         self.assertEqual(e(1010), [])
-        self.assertEqual(e(1011), ["Befahrbar a: ragt über Sektion 0 hinaus; Fläche teilen oder section angeben."])
+        self.assertEqual(e(1011), ["Drivable a: sticks out over section 0; split the face or give a section."])
 
     def test_corners_raised(self):
         top = GROUND - 3000
@@ -672,7 +672,7 @@ class ApplyTest(unittest.TestCase):
         pay = payload(planes=[synth.plane(GROUND, (0, 0, 4096, 4096))] * (objects.MAX_OBJECTS - 1))
         self.assertEqual(run(entry("a", sq(1000, 1000, -160)), pay=pay)[2], [])
         _, out, e = run(entry("a", sq(1000, 1000, -160)), entry("b", sq(2000, 1000, -160)), pay=pay)
-        self.assertEqual(e, ["Befahrbar b: Sektion 0 hätte 1001 Objekte (Grenze 1000)."])
+        self.assertEqual(e, ["Drivable b: section 0 would have 1001 objects (limit 1000)."])
         self.assertEqual(out, pay)
 
     def test_existing_objects_kept(self):
@@ -689,12 +689,12 @@ class ApplyTest(unittest.TestCase):
 
 class StepHintsTest(unittest.TestCase):
     def hints(self, *entries, **j):
-        return drive.step_hints(make_gt(payload()), dict(j, befahrbar=list(entries)))
+        return drive.step_hints(make_gt(payload()), dict(j, drivable=list(entries)))
 
     def test_step_hints(self):
         h = self.hints(entry("a", sq(1000, 1000, GROUND - 300)))
         self.assertEqual(len(h), 1)
-        self.assertRegex(h[0], r"^Befahrbar a: Kante bei \(\d+, \d+\) liegt 300 über dem Boden und wirkt als Wand\.$")
+        self.assertRegex(h[0], r"^Drivable a: the edge at \(\d+, \d+\) is 300 above the floor and acts as a wall\.$")
         self.assertEqual(self.hints(entry("a", sq(1000, 1000, GROUND - 60))), [])
         self.assertEqual(self.hints(entry("a", sq(1000, 1000, GROUND - 75))), [])
         self.assertEqual(len(self.hints(entry("a", sq(1000, 1000, GROUND - 76)))), 1)
@@ -713,19 +713,19 @@ class StepHintsTest(unittest.TestCase):
 
     def test_moved_floor_counts(self):
         a = entry("a", sq(1000, 1000, GROUND - 60))
-        self.assertIn("260 über", self.hints(a, floors=[{"section": 0, "index": 0, "z": GROUND + 200}])[0])
+        self.assertIn("260 above", self.hints(a, floors=[{"section": 0, "index": 0, "z": GROUND + 200}])[0])
 
     def test_plane_of_another_section_counts(self):
         # RATMAZE1: faces go to the hull section 0, the floor plane belongs to section 1
         geo = _section(0, planes=()) + _section(0)
-        h = drive.step_hints(make_gt(geo), {"befahrbar": [entry("a", sq(1000, 1000, GROUND - 300))]})
+        h = drive.step_hints(make_gt(geo), {"drivable": [entry("a", sq(1000, 1000, GROUND - 300))]})
         self.assertEqual(len(h), 1)
 
-    BESIDE = "Befahrbar a: Neben der Fläche ist der Untergrund tödlich; die Figur kann beim Herunterfahren ausscheiden."
+    BESIDE = "Drivable a: the ground beside the face is deadly; the figure can be eliminated when driving off it."
 
     def beside(self, *faces, pay=None, **kw):
         pay = _section(0, cells2=ApplyTest.STRIPE) if pay is None else pay
-        return drive.step_hints(make_gt(pay), {"befahrbar": [entry("a", *faces, **kw)]})
+        return drive.step_hints(make_gt(pay), {"drivable": [entry("a", *faces, **kw)]})
 
     def test_deadly_beside_hint(self):
         def rect(x0, x1):
@@ -733,7 +733,7 @@ class StepHintsTest(unittest.TestCase):
         self.assertEqual(self.beside(rect(1000, 1031)), [])             # type 44 also acts in the air
         self.assertEqual(self.beside(rect(1000, 1032)), [self.BESIDE])
         self.assertEqual(self.beside(rect(1000, 1032), rect(1200, 1300)), [self.BESIDE])     # one per entry
-        self.assertEqual(self.beside(rect(1000, 1032), spezial="toedlich"), [])
+        self.assertEqual(self.beside(rect(1000, 1032), special="deadly"), [])
 
     CONTACT = {k: 1 for k in range(48) if k % 8 == 3}       # type 1 from x 2072 to 3095
 
@@ -751,33 +751,33 @@ class StepHintsTest(unittest.TestCase):
             floor = synth.plane(-160 + deep, (0, 0, 4096, 4096))
             pay = _section(0, planes=[floor], low=-160 + deep, cells2=self.CONTACT)
             hints = self.beside(face, pay=pay + _section(0, planes=()))
-            self.assertEqual([h for h in hints if "Kante" not in h], want)
+            self.assertEqual([h for h in hints if "the edge at" not in h], want)
         # another face covers it, but for the part beyond y 2200
         pay = _section(0, low=GROUND + 500, cells2=self.CONTACT) + _section(0, planes=())
         for y1, want in ((2500, []), (2200, [self.BESIDE])):
             cover = entry("b", up([(2000, 500, -160), (2500, 500, -160), (2500, y1, -160), (2000, y1, -160)]),
-                          spezial="toedlich")
-            self.assertEqual(drive.step_hints(make_gt(pay), {"befahrbar": [entry("a", face), cover]}), want)
+                          special="deadly")
+            self.assertEqual(drive.step_hints(make_gt(pay), {"drivable": [entry("a", face), cover]}), want)
 
     def test_beside_deadly_polygon(self):
-        pay = run(entry("x", sq(2100, 1000, GROUND - 10), spezial="toedlich"))[1]      # as the game's own floors
+        pay = run(entry("x", sq(2100, 1000, GROUND - 10), special="deadly"))[1]      # as the game's own floors
         self.assertEqual(self.beside(sq(1000, 1000, -160), pay=pay), [self.BESIDE])
         self.assertEqual(self.beside(sq(500, 1000, -160), pay=pay), [])
 
-    CUT = ("Befahrbar a: Das Spiel kann die Fahrt über diese Fläche als Abkürzung werten, die Figur scheidet dann "
-           "aus; Fläche verschieben%s.")
+    CUT = ("Drivable a: the game can count driving over this face as a shortcut, and the figure is then "
+           "eliminated; move the face%s.")
 
     def test_shortcut_hint(self):
         face, ground = sq(1000, 1000, -160), _section(0, low=GROUND + 500)
         near = _section(0, planes=(), cells2=ApplyTest.CUT)
         self.assertEqual(self.beside(face, pay=ground + near), [])
         self.assertEqual(self.beside(face, pay=ground + near, section=1),
-                         [self.CUT % ", teilen oder andere section angeben"])
-        self.assertEqual(self.beside(face, pay=ground + near, section=1, spezial="toedlich"), [])
+                         [self.CUT % ", split it or give another section"])
+        self.assertEqual(self.beside(face, pay=ground + near, section=1, special="deadly"), [])
         # the ground's own grid ends in the face: only the near section holds it
         half = _section(0, low=GROUND + 500, grid2=ApplyTest.HALF)
         for kw in ({}, {"section": 1}):
-            self.assertEqual(self.beside(face, pay=half + near, **kw), [self.CUT % " oder teilen"])
+            self.assertEqual(self.beside(face, pay=half + near, **kw), [self.CUT % " or split it"])
         stays = _section(0, planes=(), cells2=ApplyTest.STAYS)
         self.assertEqual(self.beside(face, pay=half + stays), [])
 
@@ -800,12 +800,12 @@ class StepHintsTest(unittest.TestCase):
         # cut into a flat triangle and one that falls 2500 over 707: steeper than 60 degrees
         v = [[1000, 1000, -100], [1000, 2000, -100], [2000, 2000, 2400], [2000, 1000, -100]]
         v = v[1:] + v[:1]
-        want = "Befahrbar a: Fläche 2 ist nur zum Teil befahrbar (ein Teil ist steiler als 60°)."
-        self.assertEqual([h for h in self.hints(entry("a", sq(3000, 1000, -100), v)) if "Teil" in h], [want])
-        self.assertEqual([h for h in self.hints(entry("a", v[1:] + v[:1])) if "Teil" in h], [])     # both too steep
+        want = "Drivable a: face 2 is only partly drivable (a part is steeper than 60°)."
+        self.assertEqual([h for h in self.hints(entry("a", sq(3000, 1000, -100), v)) if "only partly drivable" in h], [want])
+        self.assertEqual([h for h in self.hints(entry("a", v[1:] + v[:1])) if "only partly drivable" in h], [])     # both too steep
 
     def test_box_no_partly_hint(self):
-        self.assertEqual([h for h in self.hints(FacesTest().cube()) if "Teil" in h], [])
+        self.assertEqual([h for h in self.hints(FacesTest().cube()) if "only partly drivable" in h], [])
 
     def test_no_plane_no_hint(self):
         self.assertEqual(self.hints(entry("a", sq(21000, 1000, -900))), [])
@@ -814,7 +814,7 @@ class StepHintsTest(unittest.TestCase):
 class GroundTest(unittest.TestCase):
     def test_planes_and_polygons(self):
         cap = up([(1000, 1000, -300), (2000, 1000, -500), (2000, 2000, -500), (1000, 2000, -300)])
-        pay = run(entry("a", cap, spezial="schanze"))[1]                # a floor polygon like the game's
+        pay = run(entry("a", cap, special="jump"))[1]                # a floor polygon like the game's
         g = ground.Ground(pay)
         self.assertEqual(g.column(1500, 1500), [(-400, 0, 45), (GROUND, 0, 0)])
         self.assertEqual(g.column(1000, 1000), [(-300, 0, 45), (GROUND, 0, 0)])        # edges belong to it

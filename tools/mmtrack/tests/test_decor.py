@@ -120,14 +120,14 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(decor.section_of(payload(), (100, 100, -9000)), 0)    # above the grid: same column
 
     def test_face_above_grid_hangs_in_top_cell(self):
-        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100, z=-6000), "style": "farbe:ff0000"}]}])
+        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100, z=-6000), "style": "color:ff0000"}]}])
         self.assertEqual(e, [])
         self.assertEqual(len(new_polys(payload(), out)), 2)
 
     def test_apply_groups_by_cell(self):
         before = payload()
-        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100), "style": "farbe:ff0000"},
-                                              {"v": sq(6300, 100), "style": "farbe:00ff00"}]}])
+        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100), "style": "color:ff0000"},
+                                              {"v": sq(6300, 100), "style": "color:00ff00"}]}])
         self.assertEqual(e, [])
         cells = spatial.sections(out)[0].cells
         lists = gt.Geometry(out).lists()
@@ -136,7 +136,7 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(sum(len(ps) for pl in lists for _, ps in pl.groups), 4 + 4)
 
     def test_face_on_cell_border(self):
-        out, e = run([{"name": "a", "faces": [{"v": sq(2048 - 200, 100), "style": "farbe:ff0000"}]}])
+        out, e = run([{"name": "a", "faces": [{"v": sq(2048 - 200, 100), "style": "color:ff0000"}]}])
         self.assertEqual(e, [])
         self.assertEqual(len(new_polys(payload(), out)), 2)
         self.assertEqual(spatial.build(gt.Geometry(out)), out)
@@ -146,26 +146,26 @@ class ApplyTest(unittest.TestCase):
                                              "uv": [[0, 0], [40, 0], [40, 10], [0, 10]]}]}],
                    {"0015_7fc0": {"rect": [0, 0, 16, 32]}})
         self.assertEqual(len(e), 1)
-        self.assertIn("Deko a, Fläche 1", e[0])
+        self.assertIn("Decor a, face 1", e[0])
         self.assertIn("UV", e[0])
 
     def test_edge_too_long_error(self):
-        _, e = run([{"name": "a", "faces": [{"v": sq(0, 0, decor.MAX_EDGE + 1), "style": "farbe:ff0000"}]}])
-        self.assertTrue(e and "unterteilen" in e[0], e)
-        _, e = run([{"name": "a", "faces": [{"v": sq(0, 0, decor.MAX_EDGE), "style": "farbe:ff0000"}]}])
+        _, e = run([{"name": "a", "faces": [{"v": sq(0, 0, decor.MAX_EDGE + 1), "style": "color:ff0000"}]}])
+        self.assertTrue(e and "subdivide" in e[0], e)
+        _, e = run([{"name": "a", "faces": [{"v": sq(0, 0, decor.MAX_EDGE), "style": "color:ff0000"}]}])
         self.assertEqual(e, [])
 
     def test_face_outside_sections_error(self):
-        _, e = run([{"name": "a", "faces": [{"v": sq(100, 5000), "style": "farbe:ff0000"}]}])
-        self.assertTrue(e and "Sektion" in e[0], e)
+        _, e = run([{"name": "a", "faces": [{"v": sq(100, 5000), "style": "color:ff0000"}]}])
+        self.assertTrue(e and "no section with a grid" in e[0], e)
 
     def test_degenerate_error(self):
-        _, e = run([{"name": "a", "faces": [{"v": [[0, 0, Z], [100, 0, Z], [200, 0, Z]], "style": "farbe:ff0000"}]}])
-        self.assertTrue(e and "Fläche 1" in e[0], e)
+        _, e = run([{"name": "a", "faces": [{"v": [[0, 0, Z], [100, 0, Z], [200, 0, Z]], "style": "color:ff0000"}]}])
+        self.assertTrue(e and "face 1" in e[0], e)
 
     def test_unknown_style_error(self):
         _, e = run([{"name": "a", "faces": [{"v": sq(0, 0), "style": "abcd_0000"}]}])
-        self.assertTrue(e and "0015_7fc0" in e[0] and "beleuchtet" in e[0], e)
+        self.assertTrue(e and "0015_7fc0" in e[0] and "lit" in e[0], e)
 
     def test_auto_style(self):
         ring = sq(1200, 100)
@@ -176,7 +176,7 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(auto, given)
 
     def test_lit_style(self):
-        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100), "style": "beleuchtet"}]}])
+        out, e = run([{"name": "a", "faces": [{"v": sq(100, 100), "style": "lit"}]}])
         self.assertEqual(e, [])
         self.assertEqual({p.kind for p in new_polys(payload(), out)}, {4})
 
@@ -194,7 +194,7 @@ def run_img(decor_, pay=None):
 
 class ImageDecorTest(unittest.TestCase):
     def test_image_style_uv_offset(self):
-        before, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100)[:3], "style": "bild:a",
+        before, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100)[:3], "style": "image:a",
                                                            "uv": [[0, 0], [3, 0], [3, 1]]}]}])
         self.assertEqual(e, [])
         ps = new_polys(before, out)
@@ -204,24 +204,24 @@ class ImageDecorTest(unittest.TestCase):
             self.assertEqual(p.clut, 0x4036)
 
     def test_image_style_default_uv(self):
-        before, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "bild:a"}]}])
+        before, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "image:a"}]}])
         self.assertEqual(e, [])
         self.assertEqual(set(new_polys(before, out)[0].uv), {(8, 32), (23, 32), (23, 39), (8, 39)})
 
     def test_image_uv_outside(self):
-        _, _, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100)[:3], "style": "bild:a",
+        _, _, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100)[:3], "style": "image:a",
                                                     "uv": [[0, 0], [16, 0], [3, 1]]}]}])
-        self.assertIn("UV liegt außerhalb des Bildes a", " ".join(e))
-        self.assertTrue(e[0].startswith("Deko a, Fläche 1"))
+        self.assertIn("UV is outside the image a", " ".join(e))
+        self.assertTrue(e[0].startswith("Decor a, face 1"))
 
     def test_image_unknown(self):
-        _, _, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "bild:b"}]}])
-        self.assertIn("Bild b gibt es nicht", " ".join(e))
+        _, _, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "image:b"}]}])
+        self.assertIn("image b does not exist", " ".join(e))
 
     def test_image_no_template(self):
         pay = synth.section((1, 1, 1), {0: [synth.poly4(WALL4)]}, translation=(0, 0, 2048))
-        _, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "bild:a"}]}], pay)
-        self.assertIn("keine deckende texturierte Vorlage", " ".join(e))
+        _, out, e = run_img([{"name": "a", "faces": [{"v": sq(100, 100), "style": "image:a"}]}], pay)
+        self.assertIn("no opaque textured template", " ".join(e))
         self.assertEqual(out, pay)
 
 

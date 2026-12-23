@@ -83,7 +83,7 @@ class WallsTest(unittest.TestCase):
                 self.edit(lambda j: j["floors"][0].__setitem__("z", bad))
                 with self.assertRaises(trackdir.BuildError) as cm:
                     trackdir.build(self.orig, self.dir)
-                self.assertIn("ganze Zahlen", str(cm.exception.messages))
+                self.assertIn("whole numbers", str(cm.exception.messages))
 
     def test_build_floors_not_a_list_or_infinite(self):
         for bad in (None, 5, [{"section": 0, "index": 0, "z": float("inf")}]):
@@ -127,7 +127,7 @@ class WallsTest(unittest.TestCase):
         self.edit(lambda j: j["lists"][0]["polys"][0]["v"].__setitem__(0, [400, 500, -10]))
         with self.assertRaises(trackdir.BuildError) as cm:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("konvex", str(cm.exception.messages))
+        self.assertIn("no longer convex", str(cm.exception.messages))
 
 
 class TrackDirTest(unittest.TestCase):
@@ -200,7 +200,7 @@ class TrackDirTest(unittest.TestCase):
                 trackdir.write_json(p, j)
                 with self.assertRaises(trackdir.BuildError) as cm:
                     trackdir.build(self.orig, self.dir + field)
-                self.assertIn("Liste 1, Polygon 1", str(cm.exception.messages))
+                self.assertIn("List 1, polygon 1", str(cm.exception.messages))
 
     def test_build_malformed_list_structure(self):
         """Wrong JSON types in lists/polys are build errors, never a traceback."""
@@ -231,8 +231,8 @@ class TrackDirTest(unittest.TestCase):
             trackdir.build(self.orig, self.dir)
         msg = "\n".join(cm.exception.messages)
         self.assertIn("40000", msg)
-        self.assertIn("Liste 2", msg)
-        self.assertIn("Polygon 1", msg)
+        self.assertIn("List 2", msg)
+        self.assertIn("polygon 1", msg)
 
     def test_build_cell_collision_message(self):
         def move(j):
@@ -241,13 +241,13 @@ class TrackDirTest(unittest.TestCase):
         self.edit(move)
         with self.assertRaises(trackdir.BuildError) as cm:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("Zelle", "\n".join(cm.exception.messages))
+        self.assertIn("cell", "\n".join(cm.exception.messages))
 
     def test_build_poly_count_changed(self):
         self.edit(lambda j: j["lists"][1]["polys"].append(j["lists"][1]["polys"][0]))
         with self.assertRaises(trackdir.BuildError) as cm:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("Polygone", "\n".join(cm.exception.messages))
+        self.assertIn("polygons", "\n".join(cm.exception.messages))
 
     def test_build_wrong_track(self):
         self.edit(lambda j: j.__setitem__("format", 2))
@@ -283,7 +283,7 @@ class TrackDirTest(unittest.TestCase):
         self.edit(lambda j: j["racing_line"].pop(0))
         with self.assertRaises(trackdir.BuildError) as cm:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("Ideallinie: Punkt 0", "\n".join(cm.exception.messages))
+        self.assertIn("Racing line: Point 0", "\n".join(cm.exception.messages))
 
     def test_build_texture_edit(self):
         j = json.load(open(os.path.join(self.dir, "track.json")))
@@ -315,7 +315,14 @@ class TrackDirTest(unittest.TestCase):
                 self.edit(lambda j: fn(j["textures"]))
                 with self.assertRaises(trackdir.BuildError) as cm:
                     trackdir.build(self.orig, self.dir)
-                self.assertIn("Textur", str(cm.exception.messages))
+                self.assertIn("Texture", str(cm.exception.messages))
+
+    def test_build_unknown_field(self):
+        """A misspelt or older field is refused by name: its content would be missing in the circuit."""
+        self.edit(lambda j: j.__setitem__("drivabel", []))
+        with self.assertRaises(trackdir.BuildError) as cm:
+            trackdir.build(self.orig, self.dir)
+        self.assertIn("unknown fields: drivabel", str(cm.exception.messages))
 
     def test_build_textures_not_a_mapping(self):
         self.edit(lambda j: j.__setitem__("textures", []))
@@ -446,7 +453,7 @@ class BlocksBuildTest(unittest.TestCase):
         self.set_blocks([{"polygon": [[9000, 9000], [9600, 9000], [9600, 9400]]}])
         with self.assertRaises(trackdir.BuildError) as cm:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("Hindernis 1", str(cm.exception))
+        self.assertIn("Obstacle 1", str(cm.exception))
 
     def test_visible_block_twice_identical_and_walls_kept(self):
         orig = vwalled()
@@ -464,7 +471,7 @@ class BlocksBuildTest(unittest.TestCase):
         self.assertEqual(len(after) - len(before), 1)                    # one carrier quad, no visible faces
 
     def test_poly_info_lists_wall_styles(self):
-        self.assertEqual(trackdir.poly_info(gt.read(vwalled()))["styles"], ["beleuchtet"])
+        self.assertEqual(trackdir.poly_info(gt.read(vwalled()))["styles"], ["lit"])
         self.assertEqual(trackdir.poly_info(gt.read(self.orig))["styles"], [])
 
     def test_poly_info_color_flag(self):
@@ -533,14 +540,14 @@ class StartBuildTest(unittest.TestCase):
             {"polygon": [[x - 60, y - 60], [x + 60, y - 60], [x + 60, y + 60], [x - 60, y + 60]], "visible": False}))
         with self.assertRaises(trackdir.BuildError) as c:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("Startplatz", " ".join(c.exception.messages))
+        self.assertIn("Start grid", " ".join(c.exception.messages))
 
     def test_build_start_invalid(self):
         for bad in (5, {"x": 1}, {"x": True, "y": 0, "z": 0, "angle": 0}):
             self.edit(lambda j: j.update(start=bad))
             with self.assertRaises(trackdir.BuildError) as c:
                 trackdir.build(self.orig, self.dir)
-            self.assertTrue(c.exception.messages[0].startswith("Startplatz: "), c.exception.messages)
+            self.assertTrue(c.exception.messages[0].startswith("Start grid: "), c.exception.messages)
 
     def test_build_start_without_chunk11(self):
         d = os.path.join(self.tmp.name, "u")
@@ -552,7 +559,7 @@ class StartBuildTest(unittest.TestCase):
         trackdir.write_json(p, j)
         with self.assertRaises(trackdir.BuildError) as c:
             trackdir.build(orig, d)
-        self.assertIn("Startplatz", " ".join(c.exception.messages))
+        self.assertIn("Start grid", " ".join(c.exception.messages))
 
 
 class DecorBuildTest(unittest.TestCase):
@@ -606,7 +613,7 @@ class DecorBuildTest(unittest.TestCase):
             self.edit(lambda j: j.update(decor=bad))
             with self.assertRaises(trackdir.BuildError) as c:
                 trackdir.build(self.orig, self.dir)
-            self.assertTrue(any(m.startswith("Deko") or m.startswith("decor") for m in c.exception.messages),
+            self.assertTrue(any(m.startswith("Decor") or m.startswith("decor") for m in c.exception.messages),
                             (bad, c.exception.messages))
 
 
@@ -627,28 +634,28 @@ def drivable():
 class DriveBuildTest(unittest.TestCase):
     # seen from above both turn clockwise in the game's x/y, as Blender exports them
     PLATEAU = {"name": "plateau", "faces": [{"v": [[1000, 1000, -60], [1000, 1500, -60], [1500, 1500, -60],
-                                                   [1500, 1000, -60]], "style": "bild:a"}]}
-    RAMP = {"name": "rampe", "faces": [{"v": [[500, 1000, 0], [500, 1500, 0], [1000, 1500, -60],
-                                              [1000, 1000, -60]], "style": "bild:a"}],
-            "spezial": "schanze", "material": 2}
+                                                   [1500, 1000, -60]], "style": "image:a"}]}
+    RAMP = {"name": "ramp", "faces": [{"v": [[500, 1000, 0], [500, 1500, 0], [1000, 1500, -60],
+                                              [1000, 1000, -60]], "style": "image:a"}],
+            "special": "jump", "material": 2}
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = os.path.join(self.tmp.name, "t")
         self.orig = drivable()
         trackdir.export(gt.read(self.orig), "RATMAZE1", SHA, self.dir)
-        os.makedirs(os.path.join(self.dir, "textures", "eigene"))
-        png.write(os.path.join(self.dir, "textures", "eigene", "a.png"), 64, 64, [[(255, 0, 0, 255)] * 64] * 64)
+        os.makedirs(os.path.join(self.dir, "textures", "custom"))
+        png.write(os.path.join(self.dir, "textures", "custom", "a.png"), 64, 64, [[(255, 0, 0, 255)] * 64] * 64)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def build(self, *entries, **kw):
-        """Built track with these "befahrbar" entries (or befahrbar=... as it is)."""
+        """Built track with these "drivable" entries (or drivable=... as it is)."""
         p = os.path.join(self.dir, "track.json")
         j = json.load(open(p))
-        j["images"] = {"a": {"file": "textures/eigene/a.png", "size": [64, 64]}}
-        j["befahrbar"] = list(entries)
+        j["images"] = {"a": {"file": "textures/custom/a.png", "size": [64, 64]}}
+        j["drivable"] = list(entries)
         j.update(kw)
         trackdir.write_json(p, j)
         return gt.read(trackdir.build(self.orig, self.dir))
@@ -672,12 +679,12 @@ class DriveBuildTest(unittest.TestCase):
     def tiles(self, t):
         return len(vram._entry_tiles(t.container)[0])
 
-    def test_build_without_befahrbar_identical(self):
+    def test_build_without_drivable_identical(self):
         self.assertEqual(trackdir.build(self.orig, self.dir), self.orig)
         for none in ([], None):
-            self.assertEqual(gt.write(self.build(befahrbar=none)), self.orig)
+            self.assertEqual(gt.write(self.build(drivable=none)), self.orig)
 
-    def test_build_befahrbar(self):
+    def test_build_drivable(self):
         t = self.build(self.PLATEAU, self.RAMP)
         for e in range(2):
             self.assertEqual(self.floors(t, e), [((1000, 1000, -60, 1500, 1500, 0), 0xC000),
@@ -686,62 +693,62 @@ class DriveBuildTest(unittest.TestCase):
         self.assertGreater(self.tiles(t), self.tiles(gt.read(self.orig)))
         self.assertEqual(gt.write(t), gt.write(self.build(self.PLATEAU, self.RAMP)))
 
-    def test_build_befahrbar_invisible(self):
+    def test_build_drivable_invisible(self):
         t = self.build(dict(self.PLATEAU, visible=False), dict(self.RAMP, visible=False))
         self.assertEqual([len(self.floors(t, e)) for e in range(2)], [2, 2])
         self.assertEqual((self.drawn(t), self.tiles(t)), (0, self.tiles(gt.read(self.orig))))
 
-    def test_build_befahrbar_draws_all_faces(self):
-        side = {"v": [[1000, 1000, 0], [1000, 1000, -60], [1500, 1000, -60], [1500, 1000, 0]], "style": "bild:a"}
+    def test_build_drivable_draws_all_faces(self):
+        side = {"v": [[1000, 1000, 0], [1000, 1000, -60], [1500, 1000, -60], [1500, 1000, 0]], "style": "image:a"}
         t = self.build(dict(self.PLATEAU, faces=self.PLATEAU["faces"] + [side]))
         self.assertEqual((len(self.floors(t, 0)), self.drawn(t)), (1, 8))
 
-    def test_build_befahrbar_drawn_like_decor(self):
+    def test_build_drivable_drawn_like_decor(self):
         face = [{"name": "x", "faces": self.PLATEAU["faces"]}]
         a = self.build(dict(self.PLATEAU, visible=False), decor=face)
         self.assertEqual(gt.write(a), gt.write(self.build(self.PLATEAU, decor=[])))
 
-    def test_build_befahrbar_concave_drawn_as_driven(self):
+    def test_build_drivable_concave_drawn_as_driven(self):
         v = [[1000, 1900, -60], [1300, 1300, -60], [1900, 1000, -60], [1000, 1000, -60]]     # reflex corner b
-        t = self.build({"name": "winkel", "faces": [{"v": v, "style": "bild:a"}]})
+        t = self.build({"name": "angle", "faces": [{"v": v, "style": "image:a"}]})
         for e in range(2):
             new = {frozenset(p.vertices) for p in t.geometry(e).polys() if p.kind not in (0, 4)}
             new -= {frozenset(p.vertices) for p in gt.read(self.orig).geometry(e).polys()}
             a, b, c, d = (tuple(p) for p in v)
             self.assertEqual(new, {frozenset((a, b, d)), frozenset((b, c, d))})
 
-    def test_build_befahrbar_messages(self):
+    def test_build_drivable_messages(self):
         f = self.PLATEAU["faces"][0]
-        bad = dict(self.PLATEAU, faces=[f, dict(f, style="nix")])
+        bad = dict(self.PLATEAU, faces=[f, dict(f, style="nope")])
         bad["faces"][1]["v"] = [[x + 500, y, z] for x, y, z in f["v"]]
-        deco = {"name": "d", "faces": [dict(f, style="nix")]}
+        deco = {"name": "d", "faces": [dict(f, style="nope")]}
         got = self.errors(self.RAMP, bad, decor=[deco])
-        self.assertEqual([m.split(": ")[0] for m in got], ["Deko d, Fläche 1", "Befahrbar plateau, Fläche 2"])
-        self.assertTrue(all("Stil nix gibt es auf dieser Strecke nicht" in m for m in got), got)
-        nameless = {"faces": [dict(f, style="nix")]}
-        self.assertTrue(self.errors(self.RAMP, nameless, decor=[])[0].startswith("Befahrbar 2, Fläche 1: "))
+        self.assertEqual([m.split(": ")[0] for m in got], ["Decor d, face 1", "Drivable plateau, face 2"])
+        self.assertTrue(all("style nope does not exist on this track" in m for m in got), got)
+        nameless = {"faces": [dict(f, style="nope")]}
+        self.assertTrue(self.errors(self.RAMP, nameless, decor=[])[0].startswith("Drivable 2, face 1: "))
         self.assertEqual(self.errors(dict(self.PLATEAU, material=3)),
-                         ["Befahrbar plateau: material 3 gibt es nicht (Strecke hat 0 bis 2)."])
-        self.assertEqual(self.errors(self.PLATEAU, decor=5), ["decor muss eine Liste sein."])
+                         ["Drivable plateau: material 3 does not exist (the track has 0 to 2)."])
+        self.assertEqual(self.errors(self.PLATEAU, decor=5), ["decor must be a list."])
 
-    def test_build_befahrbar_malformed(self):
+    def test_build_drivable_malformed(self):
         v = self.PLATEAU["faces"][0]["v"]
-        self.assertEqual(self.errors(befahrbar={"a": 1}), ["befahrbar muss eine Liste sein."])
+        self.assertEqual(self.errors(drivable={"a": 1}), ["drivable must be a list."])
         for bad in (5, 0, "x", {}, False, [5], [None], [{}], [{"faces": 5}], [{"faces": []}], [{"faces": [5]}],
                     [{"faces": [{"v": 5}]}], [{"name": 7, "faces": [{"v": v[:2]}]}],
-                    [{"faces": [{"v": v, "style": 3}]}], [{"faces": [{"v": v, "style": ["bild:a"]}]}],
-                    [{"faces": [{"v": v, "uv": 3, "style": "bild:a"}]}], [{"faces": [{"v": v}], "visible": "ja"}],
-                    [{"faces": [{"v": v}], "visible": None}], [{"faces": [{"v": v}], "spezial": []}],
+                    [{"faces": [{"v": v, "style": 3}]}], [{"faces": [{"v": v, "style": ["image:a"]}]}],
+                    [{"faces": [{"v": v, "uv": 3, "style": "image:a"}]}], [{"faces": [{"v": v}], "visible": "ja"}],
+                    [{"faces": [{"v": v}], "visible": None}], [{"faces": [{"v": v}], "special": []}],
                     [{"faces": [{"v": v}], "material": "1"}], [{"faces": [{"v": v}], "section": 1.5}]):
-            got = self.errors(befahrbar=bad)
-            self.assertTrue(got and all(m.startswith(("Befahrbar", "befahrbar")) for m in got), (bad, got))
+            got = self.errors(drivable=bad)
+            self.assertTrue(got and all(m.startswith(("Drivable", "drivable")) for m in got), (bad, got))
             drive.drawn(bad)                                     # no traceback on its own either
 
     def test_entries_not_changed(self):
         es = [dict(self.PLATEAU), dict(self.RAMP)]
         keep = json.dumps(es)
         self.assertEqual([(w, d is e) for (w, d), e in zip(drive.drawn(es), es)],
-                         [("Befahrbar plateau", True), ("Befahrbar rampe", True)])
+                         [("Drivable plateau", True), ("Drivable ramp", True)])
         self.assertEqual(json.dumps(es), keep)
 
 
@@ -753,8 +760,8 @@ class ImagesTest(unittest.TestCase):
         self.dir = os.path.join(self.tmp.name, "t")
         self.orig = original()
         trackdir.export(gt.read(self.orig), "RATMAZE1", SHA, self.dir)
-        os.makedirs(os.path.join(self.dir, "textures", "eigene"))
-        png.write(os.path.join(self.dir, "textures", "eigene", "a.png"), 300, 40,
+        os.makedirs(os.path.join(self.dir, "textures", "custom"))
+        png.write(os.path.join(self.dir, "textures", "custom", "a.png"), 300, 40,
                   [[(255, 0, 0, 255)] * 150 + [(0, 0, 255, 255)] * 150] * 40)
 
     def tearDown(self):
@@ -767,8 +774,8 @@ class ImagesTest(unittest.TestCase):
         trackdir.write_json(p, j)
 
     def use(self, j, faces=1, size=(256, 34)):
-        j["images"] = {"a": {"file": "textures/eigene/a.png", "size": list(size)}}
-        j["decor"] = [{"name": "d%d" % i, "faces": [{"v": self.FACE, "style": "bild:a"}]} for i in range(faces)]
+        j["images"] = {"a": {"file": "textures/custom/a.png", "size": list(size)}}
+        j["decor"] = [{"name": "d%d" % i, "faces": [{"v": self.FACE, "style": "image:a"}]} for i in range(faces)]
 
     def test_images_absent_identical(self):
         self.assertEqual(trackdir.build(self.orig, self.dir), self.orig)
@@ -776,13 +783,13 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(trackdir.build(self.orig, self.dir), self.orig)
 
     def test_images_unused_cost_nothing(self):
-        self.edit(lambda j: j.update(images={"a": {"file": "textures/eigene/a.png", "size": [256, 34]}}))
+        self.edit(lambda j: j.update(images={"a": {"file": "textures/custom/a.png", "size": [256, 34]}}))
         self.assertEqual(trackdir.build(self.orig, self.dir), self.orig)
 
     def test_images_build_256(self):
         def fn(j):
             self.use(j)
-            j["images"]["a"]["farben"] = 256
+            j["images"]["a"]["colors"] = 256
         self.edit(fn)
         t = gt.read(trackdir.build(self.orig, self.dir))
         per = vram._entry_tiles(t.container)
@@ -793,7 +800,7 @@ class ImagesTest(unittest.TestCase):
     def test_images_build_blocks(self):
         def fn(j):
             self.use(j)
-            j["images"]["a"]["bloecke"] = True
+            j["images"]["a"]["block_palettes"] = True
         self.edit(fn)
         t = gt.read(trackdir.build(self.orig, self.dir))
         per = vram._entry_tiles(t.container)
@@ -825,18 +832,18 @@ class ImagesTest(unittest.TestCase):
         orig = synth.make_gt(geo=geo, nodes=[(0, 0, 0, 0)], vram=bytes(2048 * len(full)), tiles=full)
         trackdir.export(gt.read(orig), "DOMESTIC", SHA, os.path.join(self.tmp.name, "u"))
         self.dir = os.path.join(self.tmp.name, "u")
-        os.makedirs(os.path.join(self.dir, "textures", "eigene"))
-        png.write(os.path.join(self.dir, "textures", "eigene", "a.png"), 4, 4, [[(1, 2, 3, 255)] * 4] * 4)
+        os.makedirs(os.path.join(self.dir, "textures", "custom"))
+        png.write(os.path.join(self.dir, "textures", "custom", "a.png"), 4, 4, [[(1, 2, 3, 255)] * 4] * 4)
         self.edit(lambda j: self.use(j, size=(4, 4)))
         with self.assertRaises(trackdir.BuildError) as c:
             trackdir.build(orig, self.dir)
-        self.assertIn("Kacheln fehlen", " ".join(c.exception.messages))
+        self.assertIn("tiles are missing", " ".join(c.exception.messages))
 
     def test_images_bad_entry_is_build_error(self):
         self.edit(lambda j: self.use(j, size=(10, 10)))
         with self.assertRaises(trackdir.BuildError) as c:
             trackdir.build(self.orig, self.dir)
-        self.assertIn("neu exportieren", " ".join(c.exception.messages))
+        self.assertIn("export again", " ".join(c.exception.messages))
 
 
 if __name__ == "__main__":

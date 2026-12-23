@@ -282,6 +282,6 @@ jobs:
           if ! gh release view "${RELEASE_TAG}" --repo "${REPO}" >/dev/null 2>&1; then
             gh release create "${RELEASE_TAG}" --repo "${REPO}" \
               --title "Micro Maniacs Recompiled ${RELEASE_TAG#v}" \
-              --notes "Selbstkompilier-Kit (Linux x64, Windows x64, macOS Apple Silicon): kein Spielcode, keine Disc. Beim ersten Start die eigene Disc wählen; der Spielcode wird lokal erzeugt und gebaut. Siehe README."
+              --notes "Self-compiling kit (Linux x64, Windows x64, macOS Apple Silicon): no game code, no disc. Choose your own disc on first start; the game code is generated and built locally. See README."
           fi
           gh release upload "${RELEASE_TAG}" kits/*.zip --clobber --repo "${REPO}"

@@ -15,7 +15,7 @@
  * exactly as the original.
  *
  * Deterministic: depends only on the committed plan (8 MB on or off), never
- * on host state; netplay peers get the host's plan (NOTES.md, Teil 3b). */
+ * on host state; netplay peers get the host's plan (NOTES.md, part 3b). */
 
 #include <stdint.h>
 

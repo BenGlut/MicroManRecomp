@@ -1,4 +1,4 @@
-"""Spatial index of chunk 0 (NOTES.md, "Räumlicher Index").
+"""Spatial index of chunk 0 (NOTES.md, "Spatial index").
 
 Chunk 0 is a chain of sections. Each section header (0xCC bytes) holds:
   +0x00 u32 section size (offset to the next section; the last one may hold 0)

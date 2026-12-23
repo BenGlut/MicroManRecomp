@@ -143,11 +143,11 @@ def _check_vram(name, new_container, old_container):
     for i, tiles in enumerate(vram._entry_tiles(new_container)):
         o = old[min(i, len(old) - 1)]
         if list(tiles[:len(o)]) != list(o):
-            raise PackError("%s: die VRAM-Kacheln von Eintrag %d weichen vom Original ab" % (name, i))
+            raise PackError("%s: the VRAM tiles of entry %d differ from the original" % (name, i))
         bad = [t for t in tiles[len(o):] if t not in free]
         if bad:
-            raise PackError("%s: der VRAM-Teil von Eintrag %d hat Kacheln an Stellen, die keine Strecke "
-                            "nutzt oder diese Strecke schon belegt (%s)"
+            raise PackError("%s: the VRAM part of entry %d has tiles in places that no track "
+                            "uses or that this track already occupies (%s)"
                             % (name, i, ", ".join("%04x" % t for t in bad)))
 
 
@@ -160,13 +160,13 @@ def _check_blocks(name, new, old, growth, ram8=False):
     for i, (v, s, d) in enumerate(new.container["blocks"]):
         _, os_, _ = old[min(i, len(old) - 1)]
         if len(s) > os_:
-            raise PackError("%s: der Klang-Teil von Eintrag %d ist größer als das Original (%d > %d Bytes)"
+            raise PackError("%s: the sound part of entry %d is larger than the original (%d > %d bytes)"
                             % (name, i, len(s), os_))
         if len(d) > limit:
-            raise PackError("%s: die Strecke ist zu groß: Datenblock %d Bytes, %d Bytes über der Grenze "
-                            "(Original %d + erlaubt %d = %d Bytes%s, gemessen im ungünstigsten Modus)"
+            raise PackError("%s: the track is too large: data block %d bytes, %d bytes over the limit "
+                            "(original %d + allowed %d = %d bytes%s, measured in the worst mode)"
                             % (name, len(d), len(d) - limit, old_data, growth, limit,
-                               " mit 8 MB RAM" if ram8 else ""))
+                               " with 8 MB of RAM" if ram8 else ""))
     return max(len(d) for _, _, d in new.container["blocks"]) - old_data
 
 
@@ -192,7 +192,7 @@ def pack(gt_bytes, original, original_bytes, disc_sha256, out_root, mod_id, vers
         if growth8 is None:
             growth8 = limits.max_data_growth_8mb(track)
     except KeyError:
-        raise PackError("%s: keine gemessene Grenze für diese Strecke" % original.name)
+        raise PackError("%s: no measured limit for this track" % original.name)
     grown = _check_blocks(original.name, new, old, max(growth, growth8), ram8=growth8 > growth)
     needs8 = grown > growth
     asset = "assets/%s.GT" % track

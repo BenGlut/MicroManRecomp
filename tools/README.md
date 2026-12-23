@@ -9,7 +9,7 @@ None of them ship or embed game data: they read files from your own disc.
 | `mung.py` | List, unpack and repack the game's MUNG data containers |
 | `mm_model.py` | Export characters, animations and circuits to OBJ, PNG and JSON |
 | `mmtrack/` | Circuit library (read/write `.GT`, spatial index, racing line, walls/floors, textures), track folders and mod packing |
-| `blender/mmtrack_blender/` | Blender add-on: edit a track folder, build the mod (guide: `docs/strecken-editor.md`) |
+| `blender/mmtrack_blender/` | Blender add-on: edit a track folder, build the mod (guide: `docs/track-editor.md`) |
 
 ## `mung.py` — MUNG containers
 
@@ -78,7 +78,7 @@ blender -b --factory-startup --python tools/blender/tests/blender_smoke.py
   racing line, texture rectangles) plus `textures/*.png`. `build` applies it to the original
   circuit: normals, racing-line distances, the cell index, wall boxes (`objects`) and floor
   planes follow; textures are mapped into the existing palettes. Unchanged folder → original
-  bytes (all 41 circuits). Messages for the editing user are in German.
+  bytes (all 41 circuits).
 - `objects`: section objects (floor planes, wall boxes with edge trees); `trackdir.poly_info`
   names wall footprints and textures per polygon for the add-on.
 
@@ -97,6 +97,6 @@ blender -b --factory-startup --python tools/blender/tests/blender_smoke.py
 - For personal use. In netplay every player builds the same mod from the same source; the
   build is deterministic, and peers with different content are refused.
 
-Field evidence and open questions: `NOTES.md`, section "Strecken-Editor – Belege".
+Field evidence and open questions: `NOTES.md`, section "Track editor – evidence".
 
 Keep unpacked and exported output outside the repository: it is game data.

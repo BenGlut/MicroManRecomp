@@ -1,4 +1,4 @@
-"""Start grid (part 8): chunk 11 node 0 anchors the whole grid (NOTES.md, "Startplätze").
+"""Start grid (part 8): chunk 11 node 0 anchors the whole grid (NOTES.md, "Start grid").
 
 Node 0: s16 x, y, z, then the start direction as a unit vector s16 dx, dy, dz (4096 = 1.0),
 then 8 more bytes nobody here touches. The driver slots are fixed offsets in the game code,
@@ -41,17 +41,17 @@ def read(t):
 
 def parse(s):
     if not isinstance(s, dict):
-        raise StartError(["Startplatz: start muss ein Objekt mit x, y, z und angle sein."])
+        raise StartError(["Start grid: start must be an object with x, y, z and angle."])
     errors = []
     out = {}
     for k in ("x", "y", "z"):
         v = s.get(k)
         if isinstance(v, bool) or not isinstance(v, int) or not -32768 <= v <= 32767:
-            errors.append("Startplatz: %s muss eine ganze Zahl von -32768 bis 32767 sein (%r)." % (k, v))
+            errors.append("Start grid: %s must be a whole number from -32768 to 32767 (%r)." % (k, v))
         out[k] = v
     a = s.get("angle")
     if isinstance(a, bool) or not isinstance(a, (int, float)) or not math.isfinite(a):
-        errors.append("Startplatz: angle muss eine Zahl in Grad sein (%r)." % (a,))
+        errors.append("Start grid: angle must be a number in degrees (%r)." % (a,))
     out["angle"] = a
     if errors:
         raise StartError(errors)
@@ -121,22 +121,22 @@ def check(s, orig, orig_payload, floors, blocks, entries, full=True):
     for i, p in enumerate(pts, 1):
         for n, ring in rings:
             if line._in_ring(ring, p) or p in ring:
-                errors.append("Startplatz: Platz %d (%d, %d) steht in Hindernis %d." % (i, p[0], p[1], n))
+                errors.append("Start grid: slot %d (%d, %d) stands in obstacle %d." % (i, p[0], p[1], n))
         if any(_in_rect(p, r) for r in walls):
-            errors.append("Startplatz: Platz %d (%d, %d) steht in einer Wand der Strecke." % (i, p[0], p[1]))
+            errors.append("Start grid: slot %d (%d, %d) stands in a wall of the track." % (i, p[0], p[1]))
     if full and entries:
         p0 = entries[0]
         d = math.hypot(p0["x"] - s["x"], p0["y"] - s["y"])
         if d > NEAR:
-            hints.append("Hinweis: Der Start liegt %d Einheiten von Punkt 0 der Fahrlinie entfernt; "
-                         "die Rundenzählung beginnt dort." % d)
+            hints.append("Note: the start is %d units away from point 0 of the racing line; "
+                         "the lap count starts there." % d)
         if len(entries) > 1:
             p1 = entries[1]
             want = _angle(p1["x"] - p0["x"], p1["y"] - p0["y"])
             diff = (s["angle"] - want) % 360
             if min(diff, 360 - diff) > 90:
-                hints.append("Hinweis: Die Startrichtung weicht %d° von der Richtung der Fahrlinie "
-                             "(Punkt 0 → 1) ab." % round(min(diff, 360 - diff)))
+                hints.append("Note: the start direction differs by %d° from the direction of the racing line "
+                             "(point 0 → 1)." % round(min(diff, 360 - diff)))
     return errors, hints
 
 

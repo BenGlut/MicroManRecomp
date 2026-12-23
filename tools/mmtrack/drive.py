@@ -1,10 +1,10 @@
-"""Drivable floors with a surface (part 13; NOTES.md, "Strecken-Editor Teil 13: Spike Nähte").
+"""Drivable floors with a surface (part 13; NOTES.md, "Track editor part 13: spike on seams").
 
-track.json "befahrbar": [{"name", "faces": [{"v": [[x, y, z]] * 3|4, ...}], "visible"?, "spezial"?,
+track.json "drivable": [{"name", "faces": [{"v": [[x, y, z]] * 3|4, ...}], "visible"?, "special"?,
 "material"?, "section"?}]. Every face that shows upwards and is at most MAX_SLOPE steep becomes an
 invisible carrier polygon and a type-1 object of its own, built like the game's one-polygon caps: an
 edge chain at +0x3C (cap_chain), no wall tree, box from the highest point down to the ground.
-Drawing the faces of the visible entries (drawn) is decor's job. Messages are German.
+Drawing the faces of the visible entries (drawn) is decor's job.
 
 - Up: Blender exports faces turning outwards, and convert.py only rotates; a face seen from above so
   turns clockwise in the game's x/y (its right-hand normal has z < 0, z grows downwards). The game
@@ -34,7 +34,7 @@ from . import blocks, decor, gt, insert, objects, spatial
 from .ground import Ground
 from .gt import FormatError
 
-SPEZIAL = {"normal": 0, "schanze": 45, "schanze2": 46, "schanze3": 47, "toedlich": 1}
+SPECIAL = {"normal": 0, "jump": 45, "jump2": 46, "jump3": 47, "deadly": 1}
 MAX_SLOPE = 60              # degrees; steeper faces are walls
 STEP_WARN = 75              # higher edges stop the drivers
 CORNER_REACH = 1960         # of the section's upper corners
@@ -56,10 +56,10 @@ ABYSS = 1000                # ground further below a face than this is none to c
 CORNERS = 0x5C              # section header: 8 corners (x, y, z, pad s16), 0-3 upper, 4-7 lower
 
 
-DEADLY_GROUND = "Der Untergrund der Strecke ist hier tödlich (Sektion %d); Fläche verschieben%s."
-SHORT_CUT = ("Das Spiel kann die Fahrt über diese Fläche als Abkürzung werten, die Figur scheidet dann aus; "
-             "Fläche verschieben%s.")
-BEYOND = "ragt über Sektion %d hinaus; Fläche teilen%s."
+DEADLY_GROUND = "the track's ground is deadly here (section %d); move the face%s."
+SHORT_CUT = ("the game can count driving over this face as a shortcut, and the figure is then eliminated; "
+             "move the face%s.")
+BEYOND = "sticks out over section %d; split the face%s."
 
 
 def surface_word(a, material):
@@ -146,21 +146,21 @@ def drivable_faces(entry, where, errors):
     for i, f in enumerate(entry["faces"], 1):
         v = _corners(f)
         if v is None:
-            errors.append("%s, Fläche %d: v muss 3 oder 4 Ecken [x, y, z] mit ganzen Zahlen haben." % (where, i))
+            errors.append("%s, face %d: v must have 3 or 4 corners [x, y, z] with whole numbers." % (where, i))
             continue
         pieces, crossed = _pieces(v)
         rings = [r[:1] + r[:0:-1] for r in pieces if _drivable(r)]
         if rings and crossed:
-            errors.append("%s, Fläche %d: Die Kanten kreuzen sich." % (where, i))
+            errors.append("%s, face %d: the edges cross." % (where, i))
         out += rings
     if not out and len(errors) == first:
-        errors.append("%s: keine Fläche ist befahrbar (flacher als %d° und nach oben)" % (where, MAX_SLOPE))
+        errors.append("%s: no face is drivable (flatter than %d° and facing up)" % (where, MAX_SLOPE))
     return out
 
 
 def _where(n, d):
-    """How messages name entry d, the n-th of "befahrbar"."""
-    return "Befahrbar %s" % (d["name"] if isinstance(d, dict) and isinstance(d.get("name"), str) else n)
+    """How messages name entry d, the n-th of "drivable"."""
+    return "Drivable %s" % (d["name"] if isinstance(d, dict) and isinstance(d.get("name"), str) else n)
 
 
 def drawn(drive):
@@ -175,20 +175,20 @@ def _entries(drive, errors):
     if drive is None:
         return []
     if not isinstance(drive, list):
-        errors.append("befahrbar muss eine Liste sein.")
+        errors.append("drivable must be a list.")
         return []
     out = []
     for n, d in enumerate(drive, 1):
         where = _where(n, d)
         if not isinstance(d, dict) or not isinstance(d.get("faces"), list):
-            errors.append("%s: Feld faces (Liste von Flächen) fehlt." % where)
+            errors.append("%s: field faces (list of faces) is missing." % where)
             continue
         want, vis = d.get("section"), d.get("visible", True)
         if want is not None and (isinstance(want, bool) or not isinstance(want, int)):
-            errors.append("%s: section muss eine ganze Zahl sein (%r)." % (where, want))
+            errors.append("%s: section must be a whole number (%r)." % (where, want))
             continue
         if not isinstance(vis, bool):
-            errors.append("%s: visible muss true oder false sein (%r)." % (where, vis))
+            errors.append("%s: visible must be true or false (%r)." % (where, vis))
             continue
         out.append((where, d, drivable_faces(d, where, errors)))
     return out
@@ -215,10 +215,10 @@ def _overlap(p, q):
 def _check_overlaps(entries, errors):
     for i, (where, _, rings) in enumerate(entries):
         if any(_overlap(r, q) for k, r in enumerate(rings) for q in rings[:k]):
-            errors.append("%s: überdeckt sich selbst (Brücken gehen noch nicht)." % where)
+            errors.append("%s: covers itself (bridges are not possible yet)." % where)
         for other, _, rings2 in entries[:i]:
             if any(_overlap(r, q) for r in rings for q in rings2):
-                errors.append("%s: überdeckt %s (Brücken gehen noch nicht)." % (where, other))
+                errors.append("%s: covers %s (bridges are not possible yet)." % (where, other))
 
 
 def _templates(payload):
@@ -273,13 +273,13 @@ def _place(track, ring, want, deadly=False):
     usable = (i for i in order if _within(payload, secs[i], ring) and _holds(grids, i, ring, at))
     if want is not None:
         if not _within(payload, secs[want], ring):
-            return None, None, BEYOND % (want, ", andere section angeben oder weglassen")
+            return None, None, BEYOND % (want, ", give another section or leave it out")
         if not _holds(grids, want, ring, at):
-            return None, None, ("Sektion %d hat hier kein Bodenraster (die Figur hätte keinen Halt); andere "
-                                "section angeben oder Fläche verschieben." % want)
+            return None, None, ("section %d has no floor grid here (the figure would have no hold); give another "
+                                "section or move the face." % want)
         if _risk(track, want, ring, deadly)[0]:
             other = not all(_risk(track, i, ring, deadly)[0] for i in usable)
-            return None, None, DEADLY_GROUND % (want, " oder andere section angeben" if other else "")
+            return None, None, DEADLY_GROUND % (want, " or give another section" if other else "")
         sec = want
     else:
         best = None
@@ -293,11 +293,11 @@ def _place(track, ring, want, deadly=False):
             sec = decor.section_of(payload, centre)
             near = near or [sec] * (sec is not None)
             if not near:
-                return None, None, "liegt außerhalb der Strecke."
+                return None, None, "lies outside the track."
             if len(near) == 1 and not _within(payload, secs[near[0]], ring):
-                return None, None, BEYOND % (near[0], " oder section angeben")
-            return None, None, ("keine Sektion trägt die ganze Fläche (die Figur hätte keinen Halt); Fläche "
-                                "teilen oder verschieben.")
+                return None, None, BEYOND % (near[0], " or give a section")
+            return None, None, ("no section carries the whole face (the figure would have no hold); split "
+                                "the face or move it.")
         risk, sec = best
         if risk[0]:
             return None, None, DEADLY_GROUND % (sec, "")
@@ -593,7 +593,7 @@ def _corner_z(payload, section, k):
 
 
 def apply(payload, drive, materials, errors, patterns, nodes):
-    """payload with every drivable face built in; problems go to errors ("Befahrbar <name>: ...")
+    """payload with every drivable face built in; problems go to errors ("Drivable <name>: ...")
     and leave the payload unchanged. materials: entries of the track's material table
     (chunk 14); patterns: its surface types (chunk 20); nodes: the racing line its grids name."""
     if not drive and (drive is None or isinstance(drive, list)):
@@ -604,32 +604,32 @@ def apply(payload, drive, materials, errors, patterns, nodes):
     secs, top = track.secs, min(63, materials - 1)
     todo = {}                                       # {section: [(where, ring, surface word, ground z)]}
     for where, d, rings in entries:
-        spezial, material, want = d.get("spezial", "normal"), d.get("material", 0), d.get("section")
-        if not isinstance(spezial, str) or spezial not in SPEZIAL:
-            errors.append("%s: spezial muss normal, schanze, schanze2, schanze3 oder toedlich sein." % where)
+        special, material, want = d.get("special", "normal"), d.get("material", 0), d.get("section")
+        if not isinstance(special, str) or special not in SPECIAL:
+            errors.append("%s: special must be normal, jump, jump2, jump3 or deadly." % where)
             continue
         if isinstance(material, bool) or not isinstance(material, int):
-            errors.append("%s: material muss eine ganze Zahl sein (%r)." % (where, material))
+            errors.append("%s: material must be a whole number (%r)." % (where, material))
             continue
         if not 0 <= material <= top:
-            errors.append("%s: material %d gibt es nicht (Strecke hat 0 bis %d)." % (where, material, top))
+            errors.append("%s: material %d does not exist (the track has 0 to %d)." % (where, material, top))
             continue
         if want is not None and (not 0 <= want < len(secs) or not any(secs[want].cells)):
-            errors.append("%s: Sektion %d gibt es nicht oder sie hat keine Polygone." % (where, want))
+            errors.append("%s: section %d does not exist or has no polygons." % (where, want))
             continue
-        found = [_place(track, r, want, spezial == "toedlich") for r in rings]
+        found = [_place(track, r, want, special == "deadly") for r in rings]
         problems = list(dict.fromkeys(p for _, _, p in found if p))
         if problems:
             errors.extend("%s: %s" % (where, p) for p in problems)
             continue
         for (sec, ground, _), ring in zip(found, rings):
-            todo.setdefault(sec, []).append((where, ring, surface_word(SPEZIAL[spezial], material), ground))
+            todo.setdefault(sec, []).append((where, ring, surface_word(SPECIAL[special], material), ground))
     _check_overlaps(entries, errors)
     if len(errors) > first:
         return payload
     templates = _templates(payload)
     if 0 not in templates:
-        errors.append("Befahrbar: Die Strecke hat kein unsichtbares Dreieck als Vorlage.")
+        errors.append("Drivable: the track has no invisible triangle as a template.")
         return payload
     out = payload
     for sec, faces in sorted(todo.items()):
@@ -638,7 +638,7 @@ def apply(payload, drive, materials, errors, patterns, nodes):
                      for t in ([r] if len(r) == 3 else [r[:3], [r[0], r[2], r[3]]])]
         count = struct.unpack_from("<H", payload, secs[sec].offset + 0x9E)[0]
         if count + len(faces) > objects.MAX_OBJECTS:
-            errors.append("%s: Sektion %d hätte %d Objekte (Grenze %d)."
+            errors.append("%s: section %d would have %d objects (limit %d)."
                           % (faces[objects.MAX_OBJECTS - count][0] if count < objects.MAX_OBJECTS else faces[0][0],
                              sec, count + len(faces), objects.MAX_OBJECTS))
             continue
@@ -656,7 +656,7 @@ def apply(payload, drive, materials, errors, patterns, nodes):
                 struct.pack_into("<I", head, 0x3C, len(head))
                 out = objects.add_object(out, sec, head, cap_chain((off - base) // 4, len(ring)))
         except FormatError as e:
-            errors.append("Befahrbar: %s" % e)
+            errors.append("Drivable: %s" % e)
             return payload
         buf = bytearray(out)
         want = min(v[2] for _, r, _, _ in faces for v in r) + CORNER_REACH - CORNER_RESERVE
@@ -688,11 +688,11 @@ def _partly(face):
 
 
 def step_hints(original, j):
-    """Hints for the "befahrbar" entries of track.json j: every face of which only a part is floor, and one
+    """Hints for the "drivable" entries of track.json j: every face of which only a part is floor, and one
     per entry with a face the game may take for a shortcut, with deadly ground beside a face, and with an
     outer edge (no other drivable face joins it) that lies more than STEP_WARN above the floor plane under
     it. original: .GT bytes."""
-    entries = _entries(j.get("befahrbar"), [])
+    entries = _entries(j.get("drivable"), [])
     if not entries:
         return []
     t = gt.read(original)
@@ -701,21 +701,21 @@ def step_hints(original, j):
     faces = [r for _, _, rings in entries for r in rings]
     out = []
     for where, d, rings in entries:
-        out += ["%s: Fläche %d ist nur zum Teil befahrbar (ein Teil ist steiler als %d°)." % (where, n, MAX_SLOPE)
+        out += ["%s: face %d is only partly drivable (a part is steeper than %d°)." % (where, n, MAX_SLOPE)
                 for n, f in enumerate(d["faces"], 1) if _partly(f)]
         want = d.get("section")
-        if d.get("spezial") != "toedlich" and (want is None or 0 <= want < len(track.secs)):
+        if d.get("special") != "deadly" and (want is None or 0 <= want < len(track.secs)):
             placed = [(s, r) for r in rings for s in [_place(track, r, want)[0]] if s is not None]
             short = [r for s, r in placed if _strays(track, s, r)[0]]
             if short:
                 # the automatic choice takes such a section only when there is no better one
                 best = [_place(track, r, None)[0] for r in short] if want is not None else []
                 other = any(s is not None and not _strays(track, s, r)[0] for s, r in zip(best, short))
-                out.append("%s: %s" % (where, SHORT_CUT % (", teilen oder andere section angeben" if other
-                                                             else " oder teilen")))
+                out.append("%s: %s" % (where, SHORT_CUT % (", split it or give another section" if other
+                                                             else " or split it")))
             if any(_deadly_beside(track, s, r, faces) for s, r in placed):
-                out.append("%s: Neben der Fläche ist der Untergrund tödlich; die Figur kann beim Herunterfahren "
-                           "ausscheiden." % where)
+                out.append("%s: the ground beside the face is deadly; the figure can be eliminated when driving "
+                           "off it." % where)
         for ring, i in ((r, i) for r in rings for i in range(len(r))):
             a, b = ring[i - 1], ring[i]
             x, y, low = (a[0] + b[0]) // 2, (a[1] + b[1]) // 2, max(a[2], b[2])
@@ -724,7 +724,7 @@ def step_hints(original, j):
                 continue
             if any(_joined(a, b, r[k - 1], r[k]) for r in faces if r is not ring for k in range(len(r))):
                 continue
-            out.append("%s: Kante bei (%d, %d) liegt %d über dem Boden und wirkt als Wand."
+            out.append("%s: the edge at (%d, %d) is %d above the floor and acts as a wall."
                        % (where, x, y, ground[0] - low))
             break
     return out

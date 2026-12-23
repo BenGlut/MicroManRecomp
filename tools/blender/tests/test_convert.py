@@ -138,7 +138,7 @@ class ConvertTest(unittest.TestCase):
         self.m[0].material[1] = "mm_untextured"
         with self.assertRaises(convert.ConvertError) as e:
             self.back()
-        self.assertIn("Material", str(e.exception))
+        self.assertIn("Changing the material", str(e.exception))
 
     def test_racing_line(self):
         pts = convert.racing_points(self.j)
@@ -208,7 +208,7 @@ class RacingTest(unittest.TestCase):
         pts = [convert.to_blender((e["x"], e["y"], e["z"])) for e in OLD6["racing_line"]][:5]
         with self.assertRaises(convert.ConvertError) as c:
             convert.racing_from_curve(OLD6, pts, None)
-        self.assertIn("neu importieren", " ".join(c.exception.messages))
+        self.assertIn("import the track folder again", " ".join(c.exception.messages))
 
     def test_racing_entries_insert(self):
         pts = [bl(0, 0), bl(1000, 0), bl(1500, 0), bl(2000, 0), bl(3000, 0)]
@@ -270,127 +270,127 @@ class StartTest(unittest.TestCase):
         self.assertEqual(out["start"], {"x": 2000, "y": 2000, "z": 3000, "angle": 90.0})
 
 
-DECOR = [{"name": "bogen", "faces": [
+DECOR = [{"name": "arch", "faces": [
     {"v": [[0, 0, -100], [400, 0, -100], [400, 400, -100], [0, 400, -100]], "style": "0008_21a0",
      "uv": [[0, 128], [63, 128], [63, 191], [0, 191]]},
-    {"v": [[0, 0, -100], [400, 0, -100], [400, 0, -500]], "style": "farbe:c05030"},
-    {"v": [[0, 400, -100], [400, 400, -100], [400, 400, -500]], "style": "beleuchtet"},
+    {"v": [[0, 0, -100], [400, 0, -100], [400, 0, -500]], "style": "color:c05030"},
+    {"v": [[0, 400, -100], [400, 400, -100], [400, 400, -500]], "style": "lit"},
     {"v": [[0, 0, -500], [0, 400, -500], [0, 400, -900]]},
     {"v": [[100, 0, -100], [500, 0, -100], [500, 400, -100], [100, 400, -100]], "style": "0008_21a0"}]}]
 
 
-DRIVE = [{"name": "rampe", "faces": [
+DRIVE = [{"name": "ramp", "faces": [
     {"v": [[0, 0, -100], [400, 0, -100], [400, 400, -300], [0, 400, -300]], "style": "0008_21a0",
      "uv": [[0, 128], [63, 128], [63, 191], [0, 191]]},
-    {"v": [[400, 0, -100], [800, 0, -100], [800, 400, -100]], "style": "farbe:c05030"}],
-    "visible": False, "spezial": "schanze", "material": 3}]
+    {"v": [[400, 0, -100], [800, 0, -100], [800, 400, -100]], "style": "color:c05030"}],
+    "visible": False, "special": "jump", "material": 3}]
 
 
 class DriveTest(unittest.TestCase):
     def setUp(self):
-        self.j = dict(track(), befahrbar=copy.deepcopy(DRIVE))
+        self.j = dict(track(), drivable=copy.deepcopy(DRIVE))
 
     def test_drive_roundtrip(self):
         ms = blenderize(convert.drive_to_meshes(self.j))
-        self.assertEqual([m.name for m in ms], ["mm_drive_rampe"])
+        self.assertEqual([m.name for m in ms], ["mm_drive_ramp"])
         props = convert.drive_props(self.j)
-        self.assertEqual(props, {"mm_drive_rampe": {"spezial": "schanze", "material": 3, "visible": False}})
+        self.assertEqual(props, {"mm_drive_ramp": {"special": "jump", "material": 3, "visible": False}})
         self.assertEqual(convert.drive_from_meshes(self.j, ms, props), DRIVE)
 
     def test_drive_roundtrip_every_special(self):
-        for s in ("normal", "schanze", "schanze2", "schanze3", "toedlich"):
-            j = dict(self.j, befahrbar=[dict(DRIVE[0], spezial=s)])
+        for s in ("normal", "jump", "jump2", "jump3", "deadly"):
+            j = dict(self.j, drivable=[dict(DRIVE[0], special=s)])
             ms = blenderize(convert.drive_to_meshes(j))
-            self.assertEqual(convert.drive_from_meshes(j, ms, convert.drive_props(j)), j["befahrbar"])
+            self.assertEqual(convert.drive_from_meshes(j, ms, convert.drive_props(j)), j["drivable"])
 
     def test_drive_special_as_in_the_build(self):
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
         from mmtrack import drive
-        self.assertEqual(sorted(convert.DRIVE_SPECIAL), sorted(drive.SPEZIAL))
+        self.assertEqual(sorted(convert.DRIVE_SPECIAL), sorted(drive.SPECIAL))
 
     def test_drive_props_bad_values(self):
-        for bad in ({"spezial": "schanzee"}, {"spezial": 5}, {"spezial": None}, {"spezial": []}, {"material": "2"},
+        for bad in ({"special": "jumpe"}, {"special": 5}, {"special": None}, {"special": []}, {"material": "2"},
                     {"material": -1}, {"material": True}, {"material": 1.5}, {"material": None}, {"material": 2 ** 31}):
-            j = dict(self.j, befahrbar=[dict(DRIVE[0], name="gut"), dict(DRIVE[0], **bad)])
+            j = dict(self.j, drivable=[dict(DRIVE[0], name="gut"), dict(DRIVE[0], **bad)])
             with self.assertRaises(convert.ConvertError) as c:
                 convert.drive_props(j)
             self.assertEqual(len(c.exception.messages), 1)
-            self.assertTrue(c.exception.messages[0].startswith("mm_drive_rampe: "), c.exception.messages)
+            self.assertTrue(c.exception.messages[0].startswith("mm_drive_ramp: "), c.exception.messages)
         with self.assertRaises(convert.ConvertError) as c:
-            convert.drive_props(dict(self.j, befahrbar=[dict(DRIVE[0], spezial="x", material=-1)]))
+            convert.drive_props(dict(self.j, drivable=[dict(DRIVE[0], special="x", material=-1)]))
         self.assertEqual(len(c.exception.messages), 2)
 
     def test_drive_defaults(self):
-        j = dict(track(), befahrbar=[{"faces": copy.deepcopy(DRIVE[0]["faces"])}])
+        j = dict(track(), drivable=[{"faces": copy.deepcopy(DRIVE[0]["faces"])}])
         ms = blenderize(convert.drive_to_meshes(j))
         self.assertEqual(ms[0].name, "mm_drive_000")
         out = convert.drive_from_meshes(j, ms, convert.drive_props(j))
-        self.assertEqual((out[0]["visible"], out[0]["spezial"], out[0]["material"]), (True, "normal", 0))
+        self.assertEqual((out[0]["visible"], out[0]["special"], out[0]["material"]), (True, "normal", 0))
         out = convert.drive_from_meshes(j, ms, {})
-        self.assertEqual((out[0]["visible"], out[0]["spezial"], out[0]["material"]), (True, "normal", 0))
+        self.assertEqual((out[0]["visible"], out[0]["special"], out[0]["material"]), (True, "normal", 0))
 
     def test_drive_bad_props(self):
         ms = convert.drive_to_meshes(self.j)
-        for bad in ({"spezial": "schanzee"}, {"material": -1}, {"material": True}, {"material": 1.5}):
+        for bad in ({"special": "jumpe"}, {"material": -1}, {"material": True}, {"material": 1.5}):
             with self.assertRaises(convert.ConvertError) as c:
-                convert.drive_from_meshes(self.j, ms, {"mm_drive_rampe": bad})
-            self.assertIn("mm_drive_rampe", " ".join(c.exception.messages))
+                convert.drive_from_meshes(self.j, ms, {"mm_drive_ramp": bad})
+            self.assertIn("mm_drive_ramp", " ".join(c.exception.messages))
 
     def test_drive_section_roundtrip(self):
         for n in (0, 4):
-            j = dict(self.j, befahrbar=[dict(DRIVE[0], section=n), dict(DRIVE[0], name="zwei")])
+            j = dict(self.j, drivable=[dict(DRIVE[0], section=n), dict(DRIVE[0], name="two")])
             ms = blenderize(convert.drive_to_meshes(j))
-            self.assertEqual(convert.drive_from_meshes(j, ms, convert.drive_props(j)), j["befahrbar"])
+            self.assertEqual(convert.drive_from_meshes(j, ms, convert.drive_props(j)), j["drivable"])
 
     def test_drive_section_only_when_set(self):
-        j = dict(self.j, befahrbar=[dict(DRIVE[0], section=None)])          # null: as without it, like the build
+        j = dict(self.j, drivable=[dict(DRIVE[0], section=None)])          # null: as without it, like the build
         props = convert.drive_props(j)
-        self.assertNotIn("section", props["mm_drive_rampe"])
+        self.assertNotIn("section", props["mm_drive_ramp"])
         self.assertNotIn("section", convert.drive_from_meshes(j, convert.drive_to_meshes(j), props)[0])
 
     def test_drive_bad_section(self):
         for bad in (True, False, 1.5, 1.0, "1", [], -1, 2 ** 31):
-            j = dict(self.j, befahrbar=[dict(DRIVE[0], section=bad)])
+            j = dict(self.j, drivable=[dict(DRIVE[0], section=bad)])
             with self.assertRaises(convert.ConvertError) as c:
                 convert.drive_props(j)
-            self.assertEqual(c.exception.messages, ["mm_drive_rampe: section muss eine ganze Zahl ab 0 sein, die Nummer "
-                                                    "einer Sektion, oder fehlen (%r)." % (bad,)])
+            self.assertEqual(c.exception.messages, ["mm_drive_ramp: section must be a whole number from 0, the number "
+                                                    "of a section, or be left out (%r)." % (bad,)])
 
     def test_drive_section_from_object(self):
         ms = convert.drive_to_meshes(self.j)
-        out = convert.drive_from_meshes(self.j, ms, {"mm_drive_rampe": {"section": 2.0}})   # added in Blender: float
+        out = convert.drive_from_meshes(self.j, ms, {"mm_drive_ramp": {"section": 2.0}})   # added in Blender: float
         self.assertEqual((out[0]["section"], type(out[0]["section"])), (2, int))
         for bad in (True, False, 1.5, "1", -1, float("nan")):
             with self.assertRaises(convert.ConvertError) as c:
-                convert.drive_from_meshes(self.j, ms, {"mm_drive_rampe": {"section": bad}})
-            self.assertEqual(c.exception.messages, ["mm_drive_rampe: mm_section muss eine ganze Zahl ab 0 sein (%r)." % bad])
+                convert.drive_from_meshes(self.j, ms, {"mm_drive_ramp": {"section": bad}})
+            self.assertEqual(c.exception.messages, ["mm_drive_ramp: mm_section must be a whole number from 0 (%r)." % bad])
 
     def test_drive_same_names(self):
         es = [dict(DRIVE[0], name=n, material=i, section=i) for i, n in enumerate(("a", "a.001", "a", "a"))]
-        j = dict(self.j, befahrbar=es)
+        j = dict(self.j, drivable=es)
         ms, props = convert.drive_to_meshes(j), convert.drive_props(j)
         names = ["mm_drive_a", "mm_drive_a.001", "mm_drive_a.002", "mm_drive_a.003"]
         self.assertEqual([m.name for m in ms], names)
         self.assertEqual([props[n]["material"] for n in names], [0, 1, 2, 3])
         out = convert.drive_from_meshes(j, ms, props)
         self.assertEqual(out, [dict(e, name=n) for e, n in zip(es, ("a", "a.001", "a.002", "a.003"))])
-        j = dict(j, befahrbar=out)                                          # and then stays as it is
+        j = dict(j, drivable=out)                                          # and then stays as it is
         self.assertEqual(convert.drive_from_meshes(j, convert.drive_to_meshes(j), convert.drive_props(j)), out)
 
     def test_drive_name_like_a_missing_one(self):
-        j = dict(self.j, befahrbar=[dict(DRIVE[0], name="001"), dict(DRIVE[0], name="")])
+        j = dict(self.j, drivable=[dict(DRIVE[0], name="001"), dict(DRIVE[0], name="")])
         self.assertEqual([m.name for m in convert.drive_to_meshes(j)], ["mm_drive_001", "mm_drive_001.001"])
         self.assertEqual(len(convert.drive_props(j)), 2)
 
     def test_drive_same_name_in_messages(self):
-        j = dict(self.j, befahrbar=[DRIVE[0], dict(DRIVE[0], spezial="x")])
+        j = dict(self.j, drivable=[DRIVE[0], dict(DRIVE[0], special="x")])
         with self.assertRaises(convert.ConvertError) as c:
             convert.drive_props(j)
-        self.assertTrue(c.exception.messages[0].startswith("mm_drive_rampe: "))   # as in track.json
+        self.assertTrue(c.exception.messages[0].startswith("mm_drive_ramp: "))   # as in track.json
 
     def test_drive_unprefixed_object_of_the_same_name(self):
         """Renamed in Blender: "aplateau" beside "mm_drive_aplateau"; the prefixed one keeps the name."""
-        a = convert.drive_to_meshes(dict(self.j, befahrbar=[dict(DRIVE[0], name="aplateau")]))[0]
+        a = convert.drive_to_meshes(dict(self.j, drivable=[dict(DRIVE[0], name="aplateau")]))[0]
         b = copy.deepcopy(a)
         b.name = "aplateau"
         out = convert.drive_from_meshes(self.j, [a, b], {a.name: {"material": 1}, b.name: {"material": 2}})
@@ -398,24 +398,24 @@ class DriveTest(unittest.TestCase):
 
     def test_from_meshes_drive_none_keeps(self):
         out = convert.from_meshes(self.j, blenderize(convert.to_meshes(self.j, set(), {})))
-        self.assertEqual(out["befahrbar"], DRIVE)
+        self.assertEqual(out["drivable"], DRIVE)
 
     def test_from_meshes_drive_set(self):
         ms = blenderize(convert.drive_to_meshes(self.j))
         out = convert.from_meshes(self.j, blenderize(convert.to_meshes(self.j, set(), {})), drive=(ms, convert.drive_props(self.j)))
-        self.assertEqual(out["befahrbar"], DRIVE)
+        self.assertEqual(out["drivable"], DRIVE)
         out = convert.from_meshes(self.j, blenderize(convert.to_meshes(self.j, set(), {})), drive=([], {}))
-        self.assertEqual(out["befahrbar"], [])
+        self.assertEqual(out["drivable"], [])
 
     def test_from_meshes_empty_drive_no_key(self):
         j = track()
         out = convert.from_meshes(j, blenderize(convert.to_meshes(j, set(), {})), drive=([], {}))
-        self.assertNotIn("befahrbar", out)
+        self.assertNotIn("drivable", out)
 
 
 class UniqueNamesTest(unittest.TestCase):
     def test_unique_names_stay(self):
-        for names in ([], ["b", "a", "a.001", "A"], ["x" * 300, "ä"]):
+        for names in ([], ["b", "a", "a.001", "A"], ["x" * 300, "é"]):
             self.assertEqual(convert.unique_names(names), names)
 
     def test_number_free_in_the_whole_list(self):
@@ -423,9 +423,9 @@ class UniqueNamesTest(unittest.TestCase):
         self.assertEqual(convert.unique_names(["a.001", "a.001"]), ["a.001", "a.002"])
 
     def test_limit_in_bytes(self):
-        u = "ä" * 40                                                        # 80 bytes
+        u = "é" * 40                                                        # 80 bytes
         got = convert.unique_names([u, u, "x" * 63, "x" * 64], 63)
-        self.assertEqual(got, ["ä" * 31, "ä" * 29 + ".001", "x" * 63, "x" * 59 + ".001"])
+        self.assertEqual(got, ["é" * 31, "é" * 29 + ".001", "x" * 63, "x" * 59 + ".001"])
         self.assertTrue(all(len(n.encode()) <= 63 for n in got))
 
     def test_name_that_fits_keeps_it(self):
@@ -439,18 +439,18 @@ class DecorTest(unittest.TestCase):
     def test_decor_same_names(self):
         es = [dict(DECOR[0], faces=[f]) for f in DECOR[0]["faces"][:3]]
         ms = blenderize(convert.decor_to_meshes(dict(self.j, decor=es)))
-        self.assertEqual([m.name for m in ms], ["mm_decor_bogen", "mm_decor_bogen.001", "mm_decor_bogen.002"])
+        self.assertEqual([m.name for m in ms], ["mm_decor_arch", "mm_decor_arch.001", "mm_decor_arch.002"])
         self.assertEqual(convert.decor_from_meshes(self.j, ms),
-                         [dict(e, name=n) for e, n in zip(es, ("bogen", "bogen.001", "bogen.002"))])
+                         [dict(e, name=n) for e, n in zip(es, ("arch", "arch.001", "arch.002"))])
 
     def test_decor_unprefixed_object_of_the_same_name(self):
         a = convert.decor_to_meshes(self.j)[0]
         b = copy.deepcopy(a)
-        b.name = "bogen"
-        self.assertEqual([d["name"] for d in convert.decor_from_meshes(self.j, [a, b])], ["bogen.001", "bogen"])
+        b.name = "arch"
+        self.assertEqual([d["name"] for d in convert.decor_from_meshes(self.j, [a, b])], ["arch.001", "arch"])
 
     def test_long_names_same_for_mesh_and_props(self):
-        j = dict(self.j, befahrbar=[dict(DRIVE[0], name="x" * 80, material=i) for i in range(2)])
+        j = dict(self.j, drivable=[dict(DRIVE[0], name="x" * 80, material=i) for i in range(2)])
         for limit in (63, 255):
             names = [m.name for m in convert.drive_to_meshes(j, limit)]
             self.assertEqual(names, list(convert.drive_props(j, limit)))
@@ -459,12 +459,12 @@ class DecorTest(unittest.TestCase):
 
     def test_decor_roundtrip(self):
         ms = blenderize(convert.decor_to_meshes(self.j))
-        self.assertEqual([m.name for m in ms], ["mm_decor_bogen"])
+        self.assertEqual([m.name for m in ms], ["mm_decor_arch"])
         self.assertEqual(convert.decor_from_meshes(self.j, ms), DECOR)
 
     def test_decor_material_styles(self):
         m = convert.decor_to_meshes(self.j)[0]
-        self.assertEqual(m.material, ["mm_tex_0008_21a0", "mm_farbe_c05030", "mm_beleuchtet", None,
+        self.assertEqual(m.material, ["mm_tex_0008_21a0", "mm_color_c05030", "mm_lit", None,
                                       "mm_tex_0008_21a0"])
 
     def test_decor_default_uv_stays_implicit(self):
@@ -546,7 +546,7 @@ class BlocksTest(unittest.TestCase):
         # a solid drawn as obstacle: side faces have no area in x/y, top and bottom are the same footprint
         v = [(x, y, z) for z in (0, 1) for y in (0, -1) for x in (0, 1)]
         faces = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]
-        got = convert.blocks_from_meshes([("Wuerfel", v, faces, None)])
+        got = convert.blocks_from_meshes([("Cube", v, faces, None)])
         self.assertEqual(got, [{"polygon": [[0, 0], [1000, 0], [1000, 1000], [0, 1000]]}])
 
     def test_whole_float_height_accepted(self):
@@ -557,7 +557,7 @@ class BlocksTest(unittest.TestCase):
     def test_from_meshes_takes_blocks(self):
         j = track()
         meshes = blenderize(convert.to_meshes(j, [], {}))
-        new = convert.from_meshes(j, meshes, blocks=[("Hindernis", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], 300)])
+        new = convert.from_meshes(j, meshes, blocks=[("Obstacle", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], 300)])
         self.assertEqual(new["blocks"], [{"polygon": [[0, 0], [1000, 0], [1000, 1000]], "height": 300}])
 
     def test_block_style_roundtrip(self):
@@ -568,23 +568,23 @@ class BlocksTest(unittest.TestCase):
 
     def test_color_style_roundtrip(self):
         j = track()
-        j["blocks"] = [{"polygon": [[0, 0], [1000, 0], [1000, 500]], "style": "farbe:c05030"}]
-        t = [m + ("farbe:c05030", None) for m in block_tuples(convert.blocks_to_meshes(j))]
+        j["blocks"] = [{"polygon": [[0, 0], [1000, 0], [1000, 500]], "style": "color:c05030"}]
+        t = [m + ("color:c05030", None) for m in block_tuples(convert.blocks_to_meshes(j))]
         self.assertEqual(convert.blocks_from_meshes(t), j["blocks"])
 
     def test_color_preview(self):
-        name, rgba = convert.color_preview("farbe:FF8000")
-        self.assertEqual(name, "mm_farbe_ff8000")
+        name, rgba = convert.color_preview("color:FF8000")
+        self.assertEqual(name, "mm_color_ff8000")
         self.assertEqual(rgba[0], 1.0)
         self.assertAlmostEqual(rgba[1], ((128 / 255 + 0.055) / 1.055) ** 2.4, places=6)   # sRGB -> linear
         self.assertEqual(rgba[2], 0.0)
         self.assertEqual(rgba[3], 1.0)
-        self.assertIsNone(convert.color_preview("beleuchtet"))
-        self.assertIsNone(convert.color_preview("farbe:zz"))
+        self.assertIsNone(convert.color_preview("lit"))
+        self.assertIsNone(convert.color_preview("color:zz"))
 
     def test_color_style_name(self):
-        self.assertEqual(convert.color_style((0.7529, 0.3137, 0.0)), "farbe:c05000")
-        self.assertEqual(convert.color_style((1.2, -0.1, 0.5)), "farbe:ff0080")
+        self.assertEqual(convert.color_style((0.7529, 0.3137, 0.0)), "color:c05000")
+        self.assertEqual(convert.color_style((1.2, -0.1, 0.5)), "color:ff0080")
 
     def test_invisible_roundtrip(self):
         j = track()
@@ -623,7 +623,7 @@ class BlocksTest(unittest.TestCase):
         m.verts[1] = (x + 0.5, y, z)                                     # top corner only
         with self.assertRaises(convert.ConvertError) as cm:
             convert.blocks_from_meshes(block_tuples([m]))
-        self.assertIn("Ober- und Unterseite", str(cm.exception))
+        self.assertIn("top and bottom", str(cm.exception))
 
     def test_import_bad_height_type_does_not_crash(self):
         j = track()
@@ -646,7 +646,7 @@ def _core_images():
     return images
 
 
-IMG = {"a": {"file": "textures/eigene/a.png", "size": [256, 128]}}
+IMG = {"a": {"file": "textures/custom/a.png", "size": [256, 128]}}
 
 
 class ImageLevelTest(unittest.TestCase):
@@ -654,20 +654,20 @@ class ImageLevelTest(unittest.TestCase):
         base = {"file": "x.png", "size": [8, 8]}
         self.assertEqual(convert.IMAGE_LEVELS, ("16", "16R", "16B", "16BR", "256"))
         self.assertEqual(convert.image_level(base), "16")
-        self.assertEqual(convert.image_level(dict(base, raster=True)), "16R")
-        self.assertEqual(convert.image_level(dict(base, farben=256)), "256")
-        self.assertEqual(convert.image_level(dict(base, farben=256, raster=True)), "256")
+        self.assertEqual(convert.image_level(dict(base, dither=True)), "16R")
+        self.assertEqual(convert.image_level(dict(base, colors=256)), "256")
+        self.assertEqual(convert.image_level(dict(base, colors=256, dither=True)), "256")
         self.assertEqual(convert.image_level(None), "16")
-        self.assertEqual(convert.image_level(dict(base, bloecke=True)), "16B")
-        self.assertEqual(convert.image_level(dict(base, bloecke=True, raster=True)), "16BR")
-        self.assertEqual(convert.image_level(dict(base, bloecke=False, raster=True)), "16R")
-        self.assertEqual(convert.image_level(dict(base, farben=256, bloecke=True)), "256")
+        self.assertEqual(convert.image_level(dict(base, block_palettes=True)), "16B")
+        self.assertEqual(convert.image_level(dict(base, block_palettes=True, dither=True)), "16BR")
+        self.assertEqual(convert.image_level(dict(base, block_palettes=False, dither=True)), "16R")
+        self.assertEqual(convert.image_level(dict(base, colors=256, block_palettes=True)), "256")
 
     def test_export_levels(self):
         j = dict(track(), images=copy.deepcopy(IMG), decor=[
-            {"name": "s", "faces": [{"v": [[0, 0, 0], [1000, 0, 0], [1000, 0, -500]], "style": "bild:a"}]}])
-        want = {"16": {}, "16R": {"raster": True}, "256": {"farben": 256}, "16B": {"bloecke": True},
-                "16BR": {"bloecke": True, "raster": True}}
+            {"name": "s", "faces": [{"v": [[0, 0, 0], [1000, 0, 0], [1000, 0, -500]], "style": "image:a"}]}])
+        want = {"16": {}, "16R": {"dither": True}, "256": {"colors": 256}, "16B": {"block_palettes": True},
+                "16BR": {"block_palettes": True, "dither": True}}
         for level, extra in want.items():
             out = convert.from_meshes(j, blenderize(convert.to_meshes(j, set(), {})),
                                       decor=blenderize(convert.decor_to_meshes(j)), images={"a": (256, 128, level)})
@@ -677,9 +677,9 @@ class ImageLevelTest(unittest.TestCase):
 class ImagesTest(unittest.TestCase):
     def setUp(self):
         self.j = dict(track(), images=copy.deepcopy(IMG), decor=[
-            {"name": "s", "faces": [{"v": [[0, 0, 0], [1000, 0, 0], [1000, 0, -500]], "style": "bild:a",
+            {"name": "s", "faces": [{"v": [[0, 0, 0], [1000, 0, 0], [1000, 0, -500]], "style": "image:a",
                                      "uv": [[0, 0], [200, 0], [200, 100]]},
-                                    {"v": [[0, 0, 0], [1000, 0, -500], [0, 0, -500]], "style": "bild:a"}]}])
+                                    {"v": [[0, 0, 0], [1000, 0, -500], [0, 0, -500]], "style": "image:a"}]}])
 
     def meshes(self):
         return blenderize(convert.to_meshes(self.j, set(), {}))
@@ -695,7 +695,7 @@ class ImagesTest(unittest.TestCase):
 
     def test_decor_image_roundtrip(self):
         ms = blenderize(convert.decor_to_meshes(self.j))
-        self.assertEqual(ms[0].material, ["mm_bild_a", "mm_bild_a"])
+        self.assertEqual(ms[0].material, ["mm_image_a", "mm_image_a"])
         self.assertEqual(convert.decor_from_meshes(self.j, ms), self.j["decor"])
 
     def test_images_only_used(self):
@@ -718,19 +718,19 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(out["images"], IMG)
 
     def test_block_image_style_needs_material(self):
-        blocks = [("mm_block_000", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], None, "bild:c", None)]
+        blocks = [("mm_block_000", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], None, "image:c", None)]
         with self.assertRaises(convert.ConvertError) as c:
             convert.from_meshes(self.j, self.meshes(), blocks=blocks, decor=[], images={})
-        self.assertIn("mm_bild_c", " ".join(c.exception.messages))
+        self.assertIn("mm_image_c", " ".join(c.exception.messages))
 
     def test_block_image_style_counts_as_used(self):
-        blocks = [("mm_block_000", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], None, "bild:a", None)]
+        blocks = [("mm_block_000", [(0, 0, 0), (1, 0, 0), (1, -1, 0)], [[0, 1, 2]], None, "image:a", None)]
         out = convert.from_meshes(self.j, self.meshes(), blocks=blocks, decor=[], images={"a": (256, 128, "16")})
         self.assertEqual(out["images"], IMG)
 
     def test_image_material_name_rules(self):
         m = convert.decor_to_meshes(self.j)[0]
-        m.material[0] = "mm_bild_A-b"
+        m.material[0] = "mm_image_A-b"
         with self.assertRaises(convert.ConvertError):
             convert.decor_from_meshes(self.j, [m])
 

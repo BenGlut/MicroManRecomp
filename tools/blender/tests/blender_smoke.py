@@ -58,9 +58,9 @@ def main():
     check(after == before, "unchanged export gives an identical track.json")
 
     # new obstacle: a mesh with one face, marked with the operator
-    me = bpy.data.meshes.new("Hindernis")
+    me = bpy.data.meshes.new("Obstacle")
     me.from_pydata([(1.0, -1.0, 0.0), (1.6, -1.0, 0.0), (1.6, -1.4, 0.0), (1.0, -1.4, 0.0)], [], [[0, 1, 2, 3]])
-    ob = bpy.data.objects.new("Hindernis", me)
+    ob = bpy.data.objects.new("Obstacle", me)
     bpy.context.scene.collection.objects.link(ob)
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -78,19 +78,19 @@ def main():
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
     check(j["blocks"][0].get("visible") is False, "visible false in the json: %s" % j["blocks"])
     bpy.ops.mmtrack.toggle_visible()
-    ob["mm_style"] = "beleuchtet"
+    ob["mm_style"] = "lit"
     check(bpy.ops.mmtrack.set_style(style="AUTO") == {"FINISHED"} and "mm_style" not in ob, "style back to automatic")
-    ob["mm_style"] = "beleuchtet"
+    ob["mm_style"] = "lit"
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export styled block")
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
     check(j["blocks"] == [{"height": 300, "polygon": [[1000, 1000], [1600, 1000], [1600, 1400], [1000, 1400]],
-                           "style": "beleuchtet"}], "styled block in the json: %s" % j["blocks"])
+                           "style": "lit"}], "styled block in the json: %s" % j["blocks"])
     check(bpy.ops.mmtrack.set_color(color=(0.7529, 0.3137, 0.1882)) == {"FINISHED"}
-          and ob.get("mm_style") == "farbe:c05030", "set colour: %s" % ob.get("mm_style"))
-    check(ob.data.materials[0].name == "mm_farbe_c05030", "colour preview material")
+          and ob.get("mm_style") == "color:c05030", "set colour: %s" % ob.get("mm_style"))
+    check(ob.data.materials[0].name == "mm_color_c05030", "colour preview material")
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export coloured block")
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
-    check(j["blocks"][0].get("style") == "farbe:c05030", "colour in the json: %s" % j["blocks"])
+    check(j["blocks"][0].get("style") == "color:c05030", "colour in the json: %s" % j["blocks"])
     bpy.data.objects.remove(ob)
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export after removing the block")
     check(open(os.path.join(folder, "track.json"), encoding="utf-8").read() == before, "json back to the original")
@@ -129,7 +129,7 @@ def main():
     bm.to_mesh(ob.data)
     bm.free()
     r, msg = run(bpy.ops.mmtrack.export_folder)
-    check(r == {"CANCELLED"} and "Flächen" in msg, "deleted face refused: %s" % msg.splitlines()[-1:])
+    check(r == {"CANCELLED"} and "faces" in msg, "deleted face refused: %s" % msg.splitlines()[-1:])
     check(open(os.path.join(folder, "track.json"), encoding="utf-8").read() == saved, "nothing written")
     # unreadable track.json -> a report, not a Python traceback
     with open(os.path.join(folder, "track.json"), "w", encoding="utf-8") as fh:
@@ -178,9 +178,9 @@ def route_smoke(tmp):
         bpy.data.objects.remove(ob)
     bpy.data.collections.remove(bpy.data.collections["mmtrack"])
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import route track")
-    me = bpy.data.meshes.new("Klotz")
+    me = bpy.data.meshes.new("Block")
     me.from_pydata([(4.8, -0.8, 0.0), (5.2, -0.8, 0.0), (5.2, -1.2, 0.0), (4.8, -1.2, 0.0)], [], [[0, 1, 2, 3]])
-    ob = bpy.data.objects.new("Klotz", me)
+    ob = bpy.data.objects.new("Block", me)
     bpy.data.collections["mmtrack"].objects.link(ob)
     ob["mm_block"] = 1
     check(bpy.ops.mmtrack.route_line() == {"FINISHED"}, "route button")
@@ -210,8 +210,8 @@ def start_smoke(tmp):
     ar = bpy.data.objects.get("mm_start")
     check(ar is not None and ar.type == "EMPTY", "start arrow imported")
     kids = sorted(c.name for c in ar.children)
-    check(kids == ["mm_start_platz_1", "mm_start_platz_2", "mm_start_platz_3", "mm_start_platz_4",
-                  "mm_start_richtung"],
+    check(kids == ["mm_start_slot_1", "mm_start_slot_2", "mm_start_slot_3", "mm_start_slot_4",
+                  "mm_start_direction"],
           "slot markers %s" % kids)
     before = open(os.path.join(folder, "track.json"), encoding="utf-8").read()
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export unchanged start")
@@ -227,11 +227,11 @@ def start_smoke(tmp):
     check(start.read(gt.read(open(out, "rb").read()))["angle"] == 270.0, "built start turned")
     # a block on slot 1 -> the export warns
     x, y = start.slots(j["start"])[0]
-    me = bpy.data.meshes.new("Klotz")
+    me = bpy.data.meshes.new("Block")
     me.from_pydata([((x - 60) / 1000, -(y - 60) / 1000, 4.194), ((x + 60) / 1000, -(y - 60) / 1000, 4.194),
                     ((x + 60) / 1000, -(y + 60) / 1000, 4.194), ((x - 60) / 1000, -(y + 60) / 1000, 4.194)],
                    [], [[0, 1, 2, 3]])
-    ob = bpy.data.objects.new("Klotz", me)
+    ob = bpy.data.objects.new("Block", me)
     bpy.data.collections["mmtrack"].objects.link(ob)
     ob["mm_block"] = 1
     ob["mm_visible"] = 0
@@ -240,7 +240,7 @@ def start_smoke(tmp):
     from mmtrack_blender import ops
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
     msgs = ops.start_messages(bpy.context, j)
-    check(any("Platz 1" in m for m in msgs), "export warns about the start slot: %s" % msgs)
+    check(any("slot 1" in m for m in msgs), "export warns about the start slot: %s" % msgs)
     # a stale arrow left in the scene (other track objects are renamed loudly; the arrow
     # would be ignored silently): a re-import must still give an arrow the export reads
     bpy.data.objects.remove(ob)
@@ -275,23 +275,23 @@ def decor_smoke(tmp):
     bpy.data.collections.remove(bpy.data.collections["mmtrack"])
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import decor track")
     tex = "%04x_%04x" % (test_trackdir.TPAGE, test_trackdir.CLUT)
-    me = bpy.data.meshes.new("Bogen")
+    me = bpy.data.meshes.new("Arch")
     me.from_pydata([(0.3, -0.3, 0.0), (0.7, -0.3, 0.0), (0.7, -0.7, 0.0), (0.3, -0.7, 0.0),
                     (0.3, -0.3, 0.4), (0.7, -0.3, 0.4)], [], [[0, 3, 2, 1], [0, 1, 5, 4]])
     me.materials.append(bpy.data.materials.get("mm_tex_" + tex) or bpy.data.materials.new("mm_tex_" + tex))
-    ob = bpy.data.objects.new("Bogen", me)
+    ob = bpy.data.objects.new("Arch", me)
     bpy.context.scene.collection.objects.link(ob)
     for o in bpy.context.selected_objects:
         o.select_set(False)
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     check(bpy.ops.mmtrack.mark_decor() == {"FINISHED"}, "mark decor")
-    check(ob.name == "mm_decor_Bogen" and ob.get("mm_decor") == 1, "decor named %s" % ob.name)
+    check(ob.name == "mm_decor_Arch" and ob.get("mm_decor") == 1, "decor named %s" % ob.name)
     r, msg = run(bpy.ops.mmtrack.export_folder)
     check(r == {"FINISHED"}, "export decor: %s" % msg)
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
     faces = j["decor"][0]["faces"] if j["decor"] else []
-    check(j["decor"] and j["decor"][0]["name"] == "Bogen" and len(faces) == 2
+    check(j["decor"] and j["decor"][0]["name"] == "Arch" and len(faces) == 2
           and all(f.get("style") == tex for f in faces), "decor in the json: %s" % j["decor"])
     check(faces[0]["v"] == [[300, 300, 0], [300, 700, 0], [700, 700, 0], [700, 300, 0]], "corners %s" % faces[0]["v"])
     out = os.path.join(d, "x.GT")
@@ -302,21 +302,21 @@ def decor_smoke(tmp):
         bpy.data.objects.remove(o)
     bpy.data.collections.remove(bpy.data.collections["mmtrack"])
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import with decor")
-    ob = bpy.data.objects.get("mm_decor_Bogen")
+    ob = bpy.data.objects.get("mm_decor_Arch")
     check(ob is not None and ob.get("mm_decor") == 1 and len(ob.data.polygons) == 2, "decor re-imported")
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export re-imported decor")
     check(open(os.path.join(folder, "track.json"), encoding="utf-8").read() == before, "decor json unchanged")
     # a scene imported before part 9 (no marker, no decor objects) keeps the folder's decor
     coll = bpy.data.collections["mmtrack"]
     del coll["mm_decor_ok"]
-    bpy.data.objects.remove(bpy.data.objects["mm_decor_Bogen"])
+    bpy.data.objects.remove(bpy.data.objects["mm_decor_Arch"])
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export old scene")
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
     check(len(j["decor"]) == 1, "old scene keeps decor: %s" % j["decor"])
 
 
 def drive_smoke(tmp):
-    """A box marked as drivable (ramp style, material 1) and a mirrored one: exported to "befahrbar",
+    """A box marked as drivable (ramp style, material 1) and a mirrored one: exported to "drivable",
     built, re-imported."""
     from mmtrack import cli, drive, objects
     from mmtrack_blender import convert
@@ -331,40 +331,40 @@ def drive_smoke(tmp):
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import drive track")
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.5, -0.5, 0.2))
     ob = bpy.context.active_object
-    ob.name = "Quader"
+    ob.name = "Box"
     tex = "%04x_%04x" % (test_trackdir.TPAGE, test_trackdir.CLUT)
     ob.data.materials.append(bpy.data.materials["mm_tex_" + tex])
     _whole_uvs(ob)
     check(bpy.ops.mmtrack.mark_drive() == {"FINISHED"}, "mark drive")
-    check(ob.name == "mm_drive_Quader" and ob.get("mm_drive") == 1 and "mm_decor" not in ob,
+    check(ob.name == "mm_drive_Box" and ob.get("mm_drive") == 1 and "mm_decor" not in ob,
           "drive named %s" % ob.name)
-    ob.mm_spezial = "SCHANZE"
+    ob.mm_special = "JUMP"
     ob.mm_material = 1
     r, msg = run(bpy.ops.mmtrack.export_folder)
     check(r == {"FINISHED"}, "export drive: %s" % msg)
     path = os.path.join(folder, "track.json")
     j = json.load(open(path, encoding="utf-8"))
-    e = (j.get("befahrbar") or [{}])[0]
-    check(len(j.get("befahrbar", [])) == 1 and e["name"] == "Quader" and e["spezial"] == "schanze"
+    e = (j.get("drivable") or [{}])[0]
+    check(len(j.get("drivable", [])) == 1 and e["name"] == "Box" and e["special"] == "jump"
           and e["material"] == 1 and e["visible"] is True and len(e["faces"]) == 6,
-          "befahrbar in the json: %s" % j.get("befahrbar"))
+          "drivable in the json: %s" % j.get("drivable"))
     check(not j.get("decor"), "a drivable mesh is not decor: %s" % j.get("decor"))
     # mirrored (scale x -1): its top must still be the floor, with every UV on its own corner
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(1.6, -1.5, 0.2))
     mir = bpy.context.active_object
-    mir.name = "Spiegel"
+    mir.name = "Mirror"
     mir.data.materials.append(bpy.data.materials["mm_tex_" + tex])
     _whole_uvs(mir)
     mir.scale.x = -1.0
     bpy.context.view_layer.update()
     check(bpy.ops.mmtrack.mark_drive() == {"FINISHED"}, "mark mirrored drive")
-    mir.mm_spezial = "SCHANZE3"
+    mir.mm_special = "JUMP3"
     r, msg = run(bpy.ops.mmtrack.export_folder)
     check(r == {"FINISHED"}, "export mirrored drive: %s" % msg)
     j = json.load(open(path, encoding="utf-8"))
-    e = next(x for x in j["befahrbar"] if x["name"] == "Spiegel")
+    e = next(x for x in j["drivable"] if x["name"] == "Mirror")
     errors = []
-    rings = drive.drivable_faces(e, "Befahrbar Spiegel", errors)
+    rings = drive.drivable_faces(e, "Drivable Mirror", errors)
     check(errors == [] and [sorted(q) for q in rings]
           == [[(1100, 1000, -700), (1100, 2000, -700), (2100, 1000, -700), (2100, 2000, -700)]],
           "top of the mirrored box is the floor: %s %s" % (rings, errors))
@@ -376,7 +376,7 @@ def drive_smoke(tmp):
              tuple(convert._uv_from_clamped(uvl.data[k].uv, rect)) for k in poly.loop_indices} for poly in mir.data.polygons]
     check(got == want and all(len(set(x.values())) == 4 for x in want), "UVs stay on their corners: %s" % got)
     out = os.path.join(d, "x.GT")
-    check(cli.main(["build", cue, folder, "--out", out]) == 0, "build with befahrbar")
+    check(cli.main(["build", cue, folder, "--out", out]) == 0, "build with drivable")
     for n in range(2):
         t = gt.read(open(out, "rb").read())
         pay = t.chunk(n, 0).payload
@@ -388,26 +388,26 @@ def drive_smoke(tmp):
               "all faces of both boxes drawn")
     before = open(path, encoding="utf-8").read()
     _reset_scene()
-    check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import with befahrbar")
-    ob = bpy.data.objects.get("mm_drive_Quader")
+    check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import with drivable")
+    ob = bpy.data.objects.get("mm_drive_Box")
     check(ob is not None and ob.get("mm_drive") == 1 and len(ob.data.polygons) == 6
-          and ob.mm_spezial == "SCHANZE" and ob.mm_material == 1 and ob.get("mm_visible") == 1,
+          and ob.mm_special == "JUMP" and ob.mm_material == 1 and ob.get("mm_visible") == 1,
           "drive re-imported")
-    check(bpy.data.objects["mm_drive_Spiegel"].mm_spezial == "SCHANZE3", "third ramp style re-imported")
-    items = [(i.identifier, i.name) for i in bpy.types.Object.bl_rna.properties["mm_spezial"].enum_items]
-    check(items == [("NORMAL", "Normal"), ("SCHANZE", "Schanze klein"), ("SCHANZE2", "Schanze mittel"),
-                    ("SCHANZE3", "Schanze groß"), ("TOEDLICH", "Tödlich")], "surface menu %s" % items)
+    check(bpy.data.objects["mm_drive_mirror"].mm_special == "JUMP3", "third ramp style re-imported")
+    items = [(i.identifier, i.name) for i in bpy.types.Object.bl_rna.properties["mm_special"].enum_items]
+    check(items == [("NORMAL", "Normal"), ("JUMP", "Small jump"), ("JUMP2", "Medium jump"),
+                    ("JUMP3", "Large jump"), ("DEADLY", "Deadly")], "surface menu %s" % items)
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export re-imported drive")
     check(open(path, encoding="utf-8").read() == before, "drive json unchanged")
     # values edited by hand that the scene cannot hold: a message, no traceback, no half-loaded track
     _reset_scene()
-    for bad in ({"spezial": "schanzee"}, {"spezial": 5}, {"material": 1.5}, {"material": -1}, {"material": 2 ** 40},
+    for bad in ({"special": "jumpe"}, {"special": 5}, {"material": 1.5}, {"material": -1}, {"material": 2 ** 40},
                 {"section": 1.5}, {"section": True}, {"section": "1"}, {"section": -1}, {"section": 2 ** 40}):
         j = json.loads(before)
-        j["befahrbar"][0].update(bad)
+        j["drivable"][0].update(bad)
         trackdir.write_json(path, j)
         r, msg = run(lambda: bpy.ops.mmtrack.import_folder(directory=folder))
-        check(r == {"CANCELLED"} and "mm_drive_Quader" in msg and "Traceback" not in msg
+        check(r == {"CANCELLED"} and "mm_drive_Box" in msg and "Traceback" not in msg
               and "mmtrack" not in bpy.data.collections, "import refuses %s: %s" % (bad, msg))
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(before)
@@ -442,7 +442,7 @@ def _text(folder):
 
 def _floor(name, x, z=-60, **kw):
     """A complete drivable entry: a level square of 100 units."""
-    return dict({"name": name, "visible": False, "spezial": "normal", "material": 0,
+    return dict({"name": name, "visible": False, "special": "normal", "material": 0,
                  "faces": [{"v": [[x, 100, z], [x, 200, z], [x + 100, 200, z], [x + 100, 100, z]]}]}, **kw)
 
 
@@ -479,7 +479,7 @@ def _panel(ob):
 
 def section_smoke(tmp):
     """"section" of a drivable entry: kept (also 0), shown in the panel, changed, removed."""
-    folder, _ = _drive_track(tmp, "sec", befahrbar=[_floor("a", 100, section=0), _floor("b", 300)])
+    folder, _ = _drive_track(tmp, "sec", drivable=[_floor("a", 100, section=0), _floor("b", 300)])
     before = _text(folder)
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import section")
     a, b = (bpy.data.objects["mm_drive_" + n] for n in "ab")
@@ -489,15 +489,15 @@ def section_smoke(tmp):
     check(not {'["mm_section"]', "mmtrack.clear_section"} & set(_panel(b)), "panel shows no section when not set")
     a["mm_section"] = 3
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}
-          and [d.get("section") for d in _json(folder)["befahrbar"]] == [3, None], "section changed")
+          and [d.get("section") for d in _json(folder)["drivable"]] == [3, None], "section changed")
     for bad in (True, 1.5):
         a["mm_section"] = bad
         r, msg = run(bpy.ops.mmtrack.export_folder)
-        check(r == {"CANCELLED"} and "mm_section muss eine ganze Zahl" in msg, "export refuses section %s: %s" % (bad, msg))
+        check(r == {"CANCELLED"} and "mm_section must be a whole number" in msg, "export refuses section %s: %s" % (bad, msg))
     bpy.context.view_layer.objects.active = a
     check(bpy.ops.mmtrack.clear_section() == {"FINISHED"} and "mm_section" not in a, "section removed")
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}
-          and not any("section" in d for d in _json(folder)["befahrbar"]), "no section in the json")
+          and not any("section" in d for d in _json(folder)["drivable"]), "no section in the json")
 
 
 def names_smoke(tmp):
@@ -507,7 +507,7 @@ def names_smoke(tmp):
     drives = [_floor(n, 100 + 200 * i, material=i, section=i)
               for i, n in enumerate(("a", "a", "a.001", long, long))]
     decors = [{"name": n, "faces": _floor("", 100 + 200 * i, -900)["faces"]} for i, n in enumerate(("a", "a", "b"))]
-    folder, _ = _drive_track(tmp, "nam", befahrbar=drives, decor=decors)
+    folder, _ = _drive_track(tmp, "nam", drivable=drives, decor=decors)
 
     def scene():
         """{x of the first corner: (object name, material, section)} of the drivable, {x: name} of the decor objects."""
@@ -530,21 +530,21 @@ def names_smoke(tmp):
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"} and scene() == first, "re-import replaces")
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export same names")
     j = _json(folder)
-    check(sorted((d["material"], d["section"], d["faces"][0]["v"][0][0]) for d in j["befahrbar"])
-          == [(i, i, 100 + 200 * i) for i in range(5)] and len({d["name"] for d in j["befahrbar"]}) == 5
+    check(sorted((d["material"], d["section"], d["faces"][0]["v"][0][0]) for d in j["drivable"])
+          == [(i, i, 100 + 200 * i) for i in range(5)] and len({d["name"] for d in j["drivable"]}) == 5
           and [d["name"] for d in j["decor"]] == ["a", "a.001", "b"], "all entries exported under their own names")
     before = _text(folder)
     _reset_scene()
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}
           and bpy.ops.mmtrack.export_folder() == {"FINISHED"} and _text(folder) == before, "names stay from then on")
     # built in Blender alone: an object without the prefix beside the one with it
-    _write(folder, dict(j, befahrbar=[_floor("aplateau", 100), _floor("b", 300)], decor=[]))
+    _write(folder, dict(j, drivable=[_floor("aplateau", 100), _floor("b", 300)], decor=[]))
     _reset_scene()
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import aplateau")
     bpy.data.objects["mm_drive_b"].name = "aplateau"
     for _ in range(2):
         check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export aplateau twice")
-        got = {d["name"]: d["faces"][0]["v"][0][0] for d in _json(folder)["befahrbar"]}
+        got = {d["name"]: d["faces"][0]["v"][0][0] for d in _json(folder)["drivable"]}
         check(got == {"aplateau": 100, "aplateau.001": 300}, "both plateaus exported: %s" % got)
         _reset_scene()
         check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import both plateaus")
@@ -555,7 +555,7 @@ def build_reports_smoke(tmp):
     from types import SimpleNamespace
     from mmtrack import pack
     from mmtrack_blender import ops
-    folder, cue = _drive_track(tmp, "rep", "RATMAZE1", befahrbar=[_floor("a", 100, -200), _floor("b", 400, -300)])
+    folder, cue = _drive_track(tmp, "rep", "RATMAZE1", drivable=[_floor("a", 100, -200), _floor("b", 400, -300)])
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import for the build")
     got = []
     kept, pack.PAL_DISC_SHA256 = pack.PAL_DISC_SHA256, disc.image_sha256(cue)
@@ -564,11 +564,11 @@ def build_reports_smoke(tmp):
     finally:
         pack.PAL_DISC_SHA256 = kept
     check(r == {"FINISHED"}, "build mod: %s" % got)
-    walls = [m for kind, m in got if kind == {"WARNING"} and "wirkt als Wand" in m]
-    check([m.split(":")[0] for m in walls] == ["Befahrbar a", "Befahrbar b"], "one warning per hint: %s" % got)
+    walls = [m for kind, m in got if kind == {"WARNING"} and "acts as a wall" in m]
+    check([m.split(":")[0] for m in walls] == ["Drivable a", "Drivable b"], "one warning per hint: %s" % got)
     check(all("\n" not in m for _, m in got), "one line per report")
     infos = [m for kind, m in got if kind == {"INFO"}]
-    check(infos and " -> " in infos[0] and not any("Befahrbar" in m for m in infos), "the package as info: %s" % infos)
+    check(infos and " -> " in infos[0] and not any("Drivable" in m for m in infos), "the package as info: %s" % infos)
     check(got[-1][0] == {"WARNING"}, "a warning comes last, where the status bar shows it")
 
 
@@ -600,15 +600,15 @@ def image_smoke(tmp):
     bpy.context.preferences.addons["mmtrack_blender"].preferences.cue = cue
     _reset_scene()
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "import image track")
-    img = bpy.data.images.new("holz", 300, 200)
+    img = bpy.data.images.new("wood", 300, 200)
     img.pixels[:] = [v for i in range(300 * 200) for v in ((0.8, 0.4, 0.1, 1.0) if (i % 300) < 150 else (0.1, 0.2, 0.9, 1.0))]
-    jpg = os.path.join(d, "holz.jpg")
+    jpg = os.path.join(d, "wood.jpg")
     img.filepath_raw = jpg
     img.file_format = "JPEG"
     img.save()
     bpy.data.images.remove(img)
     img = bpy.data.images.load(jpg)
-    mat = bpy.data.materials.new("mm_bild_holz")
+    mat = bpy.data.materials.new("mm_image_holz")
     mat.use_nodes = True
     node = mat.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = img
@@ -622,76 +622,76 @@ def image_smoke(tmp):
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     check(bpy.ops.mmtrack.mark_decor() == {"FINISHED"}, "mark image decor")
-    check(("bild:holz", "bild:holz") in [i[:2] for i in ops._style_items(None, bpy.context)], "style menu offers bild:holz")
+    check(("image:wood", "image:wood") in [i[:2] for i in ops._style_items(None, bpy.context)], "style menu offers image:wood")
     # an obstacle with the image style alone keeps the image in the json
-    bm = bpy.data.meshes.new("Klotz")
+    bm = bpy.data.meshes.new("Block")
     bm.from_pydata([(0.1, -0.1, 0.0), (0.2, -0.1, 0.0), (0.2, -0.2, 0.0)], [], [[0, 1, 2]])
     blk = bpy.data.objects.new("mm_block_900", bm)
     blk["mm_block"] = 1
-    blk["mm_style"] = "bild:holz"
+    blk["mm_style"] = "image:wood"
     bpy.data.collections["mmtrack"].objects.link(blk)
     r, msg = run(bpy.ops.mmtrack.export_folder)
     check(r == {"FINISHED"}, "export image decor and block: %s" % msg)
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
-    check(j.get("images") == {"holz": {"file": "textures/eigene/holz.png", "size": [256, 171]}},
+    check(j.get("images") == {"wood": {"file": "textures/custom/wood.png", "size": [256, 171]}},
           "images in the json: %s" % j.get("images"))
-    check(j["blocks"][-1].get("style") == "bild:holz", "block style %s" % j["blocks"][-1])
-    w, h, _ = png.read(os.path.join(folder, "textures", "eigene", "holz.png"))
+    check(j["blocks"][-1].get("style") == "image:wood", "block style %s" % j["blocks"][-1])
+    w, h, _ = png.read(os.path.join(folder, "textures", "custom", "wood.png"))
     check((w, h) == (300, 200), "PNG written at the image size: %dx%d" % (w, h))
     bpy.data.objects.remove(blk)
     r, msg = run(bpy.ops.mmtrack.export_folder)
     check(r == {"FINISHED"}, "export image decor: %s" % msg)
     check(cli.main(["build", cue, folder, "--out", os.path.join(d, "x.GT")]) == 0, "build with an image")
     before = open(os.path.join(folder, "track.json"), encoding="utf-8").read()
-    pbefore = open(os.path.join(folder, "textures", "eigene", "holz.png"), "rb").read()
+    pbefore = open(os.path.join(folder, "textures", "custom", "wood.png"), "rb").read()
     _reset_scene()
     bpy.data.materials.remove(mat)
     bpy.data.images.remove(img)
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import with an image")
-    m2 = bpy.data.materials.get("mm_bild_holz")
+    m2 = bpy.data.materials.get("mm_image_holz")
     check(m2 is not None and ops._material_image(m2) is not None, "image material re-created")
-    check(("bild:holz", "bild:holz") in [i[:2] for i in ops._style_items(None, bpy.context)], "menu after re-import")
+    check(("image:wood", "image:wood") in [i[:2] for i in ops._style_items(None, bpy.context)], "menu after re-import")
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export re-imported image")
     check(open(os.path.join(folder, "track.json"), encoding="utf-8").read() == before, "image json unchanged")
-    check(open(os.path.join(folder, "textures", "eigene", "holz.png"), "rb").read() == pbefore, "PNG unchanged")
+    check(open(os.path.join(folder, "textures", "custom", "wood.png"), "rb").read() == pbefore, "PNG unchanged")
     # colour level: material field -> track.json -> back on import (also onto a kept material)
-    check(m2.mm_farben == "16", "level default 16")
-    m2.mm_farben = "256"
+    check(m2.mm_colors == "16", "level default 16")
+    m2.mm_colors = "256"
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export level 256")
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
-    check(j["images"]["holz"].get("farben") == 256 and "raster" not in j["images"]["holz"], "json farben 256: %s" % j["images"])
+    check(j["images"]["wood"].get("colors") == 256 and "dither" not in j["images"]["wood"], "json colors 256: %s" % j["images"])
     check(cli.main(["build", cue, folder, "--out", os.path.join(d, "x256.GT")]) == 0, "build with a 256-colour image")
     _reset_scene()
     bpy.data.materials.remove(m2)
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import level 256")
-    m2 = bpy.data.materials.get("mm_bild_holz")
-    check(m2 is not None and m2.mm_farben == "256", "level 256 back after import")
-    del j["images"]["holz"]["farben"]
-    j["images"]["holz"]["raster"] = True
+    m2 = bpy.data.materials.get("mm_image_holz")
+    check(m2 is not None and m2.mm_colors == "256", "level 256 back after import")
+    del j["images"]["wood"]["colors"]
+    j["images"]["wood"]["dither"] = True
     trackdir.write_json(os.path.join(folder, "track.json"), j)
     _reset_scene()
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import with kept material")
-    check(bpy.data.materials["mm_bild_holz"].mm_farben == "16R", "kept material takes the level from track.json")
-    # block palettes: 16B -> "bloecke": true, builds; back on import; kept material takes 16BR
-    bpy.data.materials["mm_bild_holz"].mm_farben = "16B"
+    check(bpy.data.materials["mm_image_holz"].mm_colors == "16R", "kept material takes the level from track.json")
+    # block palettes: 16B -> "block_palettes": true, builds; back on import; kept material takes 16BR
+    bpy.data.materials["mm_image_holz"].mm_colors = "16B"
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export level 16B")
     j = json.load(open(os.path.join(folder, "track.json"), encoding="utf-8"))
-    check(j["images"]["holz"].get("bloecke") is True and "raster" not in j["images"]["holz"], "json bloecke: %s" % j["images"])
+    check(j["images"]["wood"].get("block_palettes") is True and "dither" not in j["images"]["wood"], "json block_palettes: %s" % j["images"])
     check(cli.main(["build", cue, folder, "--out", os.path.join(d, "xblk.GT")]) == 0, "build with a block image")
     _reset_scene()
-    bpy.data.materials.remove(bpy.data.materials["mm_bild_holz"])
+    bpy.data.materials.remove(bpy.data.materials["mm_image_holz"])
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import level 16B")
-    check(bpy.data.materials["mm_bild_holz"].mm_farben == "16B", "level 16B back after import")
-    j["images"]["holz"]["raster"] = True
+    check(bpy.data.materials["mm_image_holz"].mm_colors == "16B", "level 16B back after import")
+    j["images"]["wood"]["dither"] = True
     trackdir.write_json(os.path.join(folder, "track.json"), j)
     _reset_scene()
     check(bpy.ops.mmtrack.import_folder(directory=folder) == {"FINISHED"}, "re-import 16BR with kept material")
-    check(bpy.data.materials["mm_bild_holz"].mm_farben == "16BR", "kept material takes 16BR")
-    bpy.data.materials["mm_bild_holz"].mm_farben = "16"
+    check(bpy.data.materials["mm_image_holz"].mm_colors == "16BR", "kept material takes 16BR")
+    bpy.data.materials["mm_image_holz"].mm_colors = "16"
     check(bpy.ops.mmtrack.export_folder() == {"FINISHED"}, "export level 16 again")
     check(open(os.path.join(folder, "track.json"), encoding="utf-8").read() == before, "level 16: json as before")
     # a 16-bit PNG loads as a float (scene-linear) buffer: the export must still write sRGB values
-    grey = bpy.data.images.new("grau", 8, 8)
+    grey = bpy.data.images.new("grey", 8, 8)
     grey.pixels[:] = [0.5, 0.5, 0.5, 1.0] * 64
     p16 = os.path.join(d, "grau16.png")
     grey.filepath_raw = p16
@@ -702,7 +702,7 @@ def image_smoke(tmp):
     bpy.data.images.remove(grey)
     g16 = bpy.data.images.load(p16)
     check(g16.is_float, "16-bit PNG loads as float")
-    m16 = bpy.data.materials.get("mm_bild_holz")
+    m16 = bpy.data.materials.get("mm_image_holz")
     next(n for n in m16.node_tree.nodes if n.type == "TEX_IMAGE").image = g16
     out16 = os.path.join(d, "g16.png")
     ops.write_image_png(bpy.context, g16, out16)

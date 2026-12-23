@@ -1,4 +1,4 @@
-"""How much a circuit's data block may grow (NOTES.md, "Strecken-Editor Teil 3a: Speichergrenze").
+"""How much a circuit's data block may grow (NOTES.md, "Track editor part 3a: memory limit").
 
 The game streams a .GT; of it only ONE entry's data block stays in the heap, at its exact size
 (VRAM and sound parts go to VRAM/SPU). The heap ends at 0x801FFF00, the stack grows down into

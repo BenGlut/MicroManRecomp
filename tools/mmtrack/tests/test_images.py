@@ -121,10 +121,10 @@ class Prepare(unittest.TestCase):
 
     def test_prepare_ok(self):
         with tempfile.TemporaryDirectory() as d:
-            os.makedirs(os.path.join(d, "textures", "eigene"))
-            png.write(os.path.join(d, "textures", "eigene", "a.png"), 300, 2, [[(255, 0, 0, 255)] * 300] * 2)
+            os.makedirs(os.path.join(d, "textures", "custom"))
+            png.write(os.path.join(d, "textures", "custom", "a.png"), 300, 2, [[(255, 0, 0, 255)] * 300] * 2)
             errors = []
-            out = images.prepare(d, {"a": {"file": "textures/eigene/a.png", "size": [256, 2]}}, errors)
+            out = images.prepare(d, {"a": {"file": "textures/custom/a.png", "size": [256, 2]}}, errors)
         self.assertEqual(errors, [])
         self.assertEqual([(p.name, p.w, p.h) for p in out], [("a", 256, 2)])
         self.assertEqual(out[0].index[0][0], 1)
@@ -138,19 +138,19 @@ class Prepare(unittest.TestCase):
             base = {"file": "a.png", "size": [64, 8]}
             errors = []
             p16 = images.prepare(d, {"a": dict(base)}, errors)[0]
-            p256 = images.prepare(d, {"a": dict(base, farben=256)}, errors)[0]
-            pr = images.prepare(d, {"a": dict(base, raster=True)}, errors)[0]
+            p256 = images.prepare(d, {"a": dict(base, colors=256)}, errors)[0]
+            pr = images.prepare(d, {"a": dict(base, dither=True)}, errors)[0]
             self.assertEqual(errors, [])
             self.assertEqual((p16.bits, len(p16.palette)), (4, 16))
             self.assertEqual((p256.bits, len(p256.palette)), (8, 256))
             self.assertEqual((pr.bits, pr.index), (4, images.quantize(rows, 15, True)[1]))
             self.assertEqual(p256.index, images.quantize(rows, 255)[1])
-            for extra, text in ((dict(farben=255), "farben muss 16 oder 256 sein."),
-                                (dict(farben=True), "farben muss 16 oder 256 sein."),
-                                (dict(raster=1), "raster muss true oder false sein.")):
+            for extra, text in ((dict(colors=255), "colors must be 16 or 256."),
+                                (dict(colors=True), "colors must be 16 or 256."),
+                                (dict(dither=1), "dither must be true or false.")):
                 errors = []
                 self.assertEqual(images.prepare(d, {"a": dict(base, **extra)}, errors), [])
-                self.assertEqual(errors, ["Bild a: " + text])
+                self.assertEqual(errors, ["Image a: " + text])
 
     def test_prepare_corrupt_png_is_message(self):
         with tempfile.TemporaryDirectory() as d:
@@ -164,7 +164,7 @@ class Prepare(unittest.TestCase):
                 errors = []
                 self.assertEqual(images.prepare(d, {"x": {"file": f, "size": [20, 20]}}, errors), [])
                 self.assertEqual(len(errors), 1, f)
-                self.assertTrue(errors[0].startswith("Bild x: "), errors[0])
+                self.assertTrue(errors[0].startswith("Image x: "), errors[0])
 
     def test_prepare_errors(self):
         with tempfile.TemporaryDirectory() as d:
@@ -172,7 +172,7 @@ class Prepare(unittest.TestCase):
             with open(os.path.join(d, "bad.png"), "wb") as fh:
                 fh.write(b"JPEG")
             cases = [
-                {"x": {"file": "fehlt.png", "size": [1, 1]}},
+                {"x": {"file": "missing.png", "size": [1, 1]}},
                 {"x": {"file": "bad.png", "size": [1, 1]}},
                 {"x": {"file": "x.png", "size": [256, 128]}},
                 {"x": {"file": "x.png"}},
@@ -188,10 +188,10 @@ class Prepare(unittest.TestCase):
             images.prepare(d, ["x"], errors)
             self.assertEqual(len(errors), 1)
         for m in msgs[:4]:
-            self.assertTrue(m.startswith("Bild x: "), m)
-        self.assertIn("neu exportieren", msgs[2])
+            self.assertTrue(m.startswith("Image x: "), m)
+        self.assertIn("export again", msgs[2])
         self.assertIn("256 × 171", msgs[2])
-        self.assertTrue(msgs[4].startswith("Bild A-b: "), msgs[4])
+        self.assertTrue(msgs[4].startswith("Image A-b: "), msgs[4])
 
 
 def ramp(w=256, h=8):
@@ -300,21 +300,21 @@ class QuantizeBlocks(unittest.TestCase):
             png.write(os.path.join(d, "a.png"), 256, 256, rows)
             base = {"file": "a.png", "size": [256, 256]}
             errors = []
-            pb = images.prepare(d, {"a": dict(base, bloecke=True)}, errors)[0]
-            pr = images.prepare(d, {"a": dict(base, bloecke=True, raster=True)}, errors)[0]
-            p0 = images.prepare(d, {"a": dict(base, bloecke=False)}, errors)[0]
+            pb = images.prepare(d, {"a": dict(base, block_palettes=True)}, errors)[0]
+            pr = images.prepare(d, {"a": dict(base, block_palettes=True, dither=True)}, errors)[0]
+            p0 = images.prepare(d, {"a": dict(base, block_palettes=False)}, errors)[0]
             self.assertEqual(errors, [])
             self.assertEqual((pb.block, pb.bits, len(pb.palettes)), (64, 4, 16))
             self.assertEqual(pb.palette, pb.palettes[0])
             self.assertEqual((pb.palettes, pb.index), images.quantize_blocks(rows))
             self.assertEqual((pr.palettes, pr.index), images.quantize_blocks(rows, dither=True))
             self.assertEqual((p0.block, p0.palettes), (0, None))
-            for extra, text in ((dict(bloecke=1), "bloecke muss true oder false sein."),
-                                (dict(bloecke="ja"), "bloecke muss true oder false sein."),
-                                (dict(farben=256, bloecke=True), "bloecke geht nur mit 16 Farben.")):
+            for extra, text in ((dict(block_palettes=1), "block_palettes must be true or false."),
+                                (dict(block_palettes="ja"), "block_palettes must be true or false."),
+                                (dict(colors=256, block_palettes=True), "block_palettes works only with 16 colours.")):
                 errors = []
                 self.assertEqual(images.prepare(d, {"a": dict(base, **extra)}, errors), [])
-                self.assertEqual(errors, ["Bild a: " + text])
+                self.assertEqual(errors, ["Image a: " + text])
 
 
 def prep(name, w, h, fill=1, bits=4):
@@ -388,7 +388,7 @@ class Layout(unittest.TestCase):
         errors = []
         self.assertEqual(images.layout(imgs + [prep("z", 16, 16)], rat_free(), errors), ({}, {}))
         self.assertEqual(len(errors), 1)
-        self.assertIn("Kacheln fehlen", errors[0])
+        self.assertIn("tiles are missing", errors[0])
 
     def test_layout_block_palettes(self):
         b = prepb("b", 256, 256)
@@ -419,21 +419,21 @@ class Layout(unittest.TestCase):
                 + [prep("h%d" % i, 256, 128) for i in range(5)] + [prep("k", 128, 96)])
         errors = []
         self.assertEqual(images.layout(imgs, rat_free(), errors), ({}, {}))           # 134 palettes: 3 tiles
-        self.assertEqual(errors, ["Bilder: 2 Kacheln fehlen (frei 172, gebraucht 174); kleinere oder weniger "
-                                  "Bilder verwenden."])
+        self.assertEqual(errors, ["Images: 2 tiles are missing (free 172, needed 174); use smaller or fewer "
+                                  "images instead."])
 
     def test_layout_no_piece_names_image(self):
         column = [((y // 32) << 8) | 0x1e for y in range(256, 512, 32)]    # one free column (SCALECTR)
         errors = []
         self.assertEqual(images.layout([prep("w", 256, 64)], column, errors), ({}, {}))
         self.assertEqual(len(errors), 1)
-        self.assertIn("Bild w (256 × 64)", errors[0])
-        self.assertNotIn("Kacheln fehlen", errors[0])
+        self.assertIn("Image w (256 × 64)", errors[0])
+        self.assertNotIn("tiles are missing", errors[0])
 
     def test_layout_no_free(self):
         errors = []
         self.assertEqual(images.layout([prep("a", 8, 8)], [], errors), ({}, {}))
-        self.assertIn("Kacheln fehlen", errors[0])
+        self.assertIn("tiles are missing", errors[0])
         self.assertEqual(images.layout([], [], errors), ({}, {}))
 
 
@@ -490,15 +490,15 @@ class Layout8(unittest.TestCase):
         column = [((y // 32) << 8) | 0x1e for y in range(256, 512, 32)]
         errors = []
         self.assertEqual(images.layout([prep("w", 256, 256, bits=8)], column, errors), ({}, {}))
-        self.assertEqual(errors, ["Bild w (256 Farben, 256 × 256) findet keinen Platz; auf 16 Farben stellen "
-                                  "oder kleiner machen."])
+        self.assertEqual(errors, ["Image w (256 colours, 256 × 256) finds no room; set it to 16 colours "
+                                  "or make it smaller."])
 
     def test_layout8_no_strip(self):
         column = [((y // 32) << 8) | 0x1e for y in range(256, 512, 32)]
         errors = []
         self.assertEqual(images.layout([prep("w", 64, 32, bits=8)], column, errors), ({}, {}))
-        self.assertEqual(errors, ["Bilder: keine 8 freien Kacheln nebeneinander für die 256-Farben-Palette; "
-                                  "Bilder auf 16 Farben stellen."])
+        self.assertEqual(errors, ["Images: no 8 free tiles side by side for the 256-colour palette; "
+                                  "set the images to 16 colours."])
 
 
 class Template(unittest.TestCase):

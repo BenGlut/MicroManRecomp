@@ -1,4 +1,4 @@
-"""Free-form visible decor (part 9; NOTES.md, "Teil 9: Spike Deko").
+"""Free-form visible decor (part 9; NOTES.md, "Part 9: spike on decor").
 
 track.json "decor": [{"name", "faces": [{"v": [[x, y, z]] * 3|4, "style"?, "uv"?}]}]. Every face
 becomes a polygon copied from a template of the track and is hung into the grid cell of its
@@ -9,7 +9,7 @@ centre (insert.add_to_cell). Decor is only drawn; it has no collision.
 - Edges are at most MAX_EDGE: longer faces are drawn, but cover the drivers once they pass their
   far half (the game sorts by mean depth); 1024 tiles do not (spike).
 - Styles: any texture of the track ("tttt_cccc", template = an original polygon with that
-  texture, quad before triangle), "farbe:RRGGBB" (kind 20) or "beleuchtet" (kind 4); without a
+  texture, quad before triangle), "color:RRGGBB" (kind 20) or "lit" (kind 4); without a
   style the same automatic choice as for obstacles.
 - uv: absolute texels of the texture page, inside the texture's rect from track.json
   (whole page without one); without uv the rect is laid once over the face.
@@ -152,34 +152,34 @@ def _int3(v):
 def _check_face(where, f, errors):
     if not isinstance(f, dict) or not isinstance(f.get("v"), list) or len(f["v"]) not in (3, 4) \
             or not all(_int3(v) for v in f["v"]):
-        errors.append("%s: v muss 3 oder 4 Ecken [x, y, z] mit ganzen Zahlen haben." % where)
+        errors.append("%s: v must have 3 or 4 corners [x, y, z] with whole numbers." % where)
         return False
     if f.get("style") is not None and not isinstance(f["style"], str):
-        errors.append("%s: style muss ein Name sein (%r)." % (where, f["style"]))
+        errors.append("%s: style must be a name (%r)." % (where, f["style"]))
         return False
     uv = f.get("uv")
     if uv is not None and (not isinstance(uv, list) or len(uv) != len(f["v"]) or not all(
             isinstance(u, list) and len(u) == 2 and all(not isinstance(c, bool) and isinstance(c, int) for c in u)
             for u in uv)):
-        errors.append("%s: uv muss je Ecke ein Paar ganzer Zahlen [u, v] haben." % where)
+        errors.append("%s: uv must have one pair of whole numbers [u, v] per corner." % where)
         return False
     ring = f["v"]
     for i in range(len(ring)):
         a, b = ring[i], ring[(i + 1) % len(ring)]
         d = math.dist(a, b)
         if d > MAX_EDGE:
-            errors.append("%s: Kante %d Einheiten lang (Grenze %d); die Fläche in Blender unterteilen."
+            errors.append("%s: edge %d units long (limit %d); subdivide the face in Blender."
                           % (where, round(d), MAX_EDGE))
             return False
     if normal(ring) is None:
-        errors.append("%s: Die Fläche hat keine Ausdehnung (Ecken auf einer Linie)." % where)
+        errors.append("%s: the face has no area (corners on one line)." % where)
         return False
     return True
 
 
 def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
-    """payload with every decor face hung in; problems go to errors ("Deko <name>, Fläche <i>:")
-    and leave the payload unchanged. images: {name: images.Slot} for the styles bild:<name>.
+    """payload with every decor face hung in; problems go to errors ("Decor <name>, face <i>:")
+    and leave the payload unchanged. images: {name: images.Slot} for the styles image:<name>.
     drawn: [(where, entry)] drawn after the decor in the same way, where = their name in messages
     (the visible drivable floors, drive.drawn); cut(corners) = the corner numbers of the pieces to draw
     of such a face (drive.cut: the picture then lies on the floor whatever the template's kind)."""
@@ -188,7 +188,7 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
             return payload
         decor = []
     if not isinstance(decor, list):
-        errors.append("decor muss eine Liste sein.")
+        errors.append("decor must be a list.")
         return payload
     if not isinstance(textures, dict):
         textures = {}
@@ -201,14 +201,14 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
     secs = spatial.sections(payload)
     groups = {}
     first = len(errors)
-    entries = [("Deko %s" % (d["name"] if isinstance(d, dict) and isinstance(d.get("name"), str) else n), d)
+    entries = [("Decor %s" % (d["name"] if isinstance(d, dict) and isinstance(d.get("name"), str) else n), d)
                for n, d in enumerate(decor, 1)]
     for k, (name, d) in enumerate(entries + list(drawn)):
         if not isinstance(d, dict) or not isinstance(d.get("faces"), list):
-            errors.append("%s: Feld faces (Liste von Flächen) fehlt." % name)
+            errors.append("%s: field faces (list of faces) is missing." % name)
             continue
         for i, f in enumerate(d["faces"], 1):
-            where = "%s, Fläche %d" % (name, i)
+            where = "%s, face %d" % (name, i)
             if not _check_face(where, f, errors):
                 continue
             ring = [tuple(v) for v in f["v"]]
@@ -217,7 +217,7 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
                 key = (visual.nearest_wall_style(geo, [v[:2] for v in ring]) if styles
                        else visual.DEFAULT_COLOR if colour else None)
             if key is None:
-                errors.append("%s: Die Strecke hat keine Vorlage für sichtbare Flächen; style angeben." % where)
+                errors.append("%s: the track has no template for visible faces; give a style." % where)
                 continue
             try:
                 rgb = visual.parse_color(key)
@@ -229,17 +229,17 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
             if key.startswith(imgs.STYLE):
                 slot = images.get(key[len(imgs.STYLE):])
                 if slot is None:
-                    errors.append("%s: Bild %s gibt es nicht (vorhanden: %s)."
-                                  % (where, key[len(imgs.STYLE):], ", ".join(sorted(images)) or "keine"))
+                    errors.append("%s: image %s does not exist (available: %s)."
+                                  % (where, key[len(imgs.STYLE):], ", ".join(sorted(images)) or "none"))
                     continue
                 if image_tmpl is None:
-                    errors.append("%s: Die Strecke hat keine deckende texturierte Vorlage für Bilder." % where)
+                    errors.append("%s: the track has no opaque textured template for images." % where)
                     continue
                 uv = f.get("uv")
                 if uv is not None:
                     if not all(0 <= u < slot.w and 0 <= v < slot.h for u, v in uv):
-                        errors.append("%s: UV liegt außerhalb des Bildes %s (0..%d, 0..%d); die Fläche in "
-                                      "Blender unterteilen statt das Bild zu kacheln."
+                        errors.append("%s: UV is outside the image %s (0..%d, 0..%d); subdivide the face in "
+                                      "Blender instead of tiling the image."
                                       % (where, slot.name, slot.w - 1, slot.h - 1))
                         continue
                     f = dict(f, uv=[[u + slot.u0, v + slot.v0] for u, v in uv])
@@ -256,21 +256,21 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
             else:
                 tmpl = None
             if tmpl is None:
-                have = sorted(tex) + [visual.LIT] * (visual.LIT in styles) + ["farbe:RRGGBB"] * bool(colour)
-                errors.append("%s: Stil %s gibt es auf dieser Strecke nicht (vorhanden: %s)."
+                have = sorted(tex) + [visual.LIT] * (visual.LIT in styles) + ["color:RRGGBB"] * bool(colour)
+                errors.append("%s: style %s does not exist on this track (available: %s)."
                               % (where, key, ", ".join(have)))
                 continue
             if rect is not None and f.get("uv") is not None and not key.startswith(imgs.STYLE):
                 u0, v0, w, h = rect
                 if not all(u0 <= u <= u0 + w - 1 and v0 <= v <= v0 + h - 1 for u, v in f["uv"]):
-                    errors.append("%s: UV liegt außerhalb der Textur %s (%d..%d, %d..%d); die Fläche in "
-                                  "Blender unterteilen statt die Textur zu kacheln."
+                    errors.append("%s: UV is outside the texture %s (%d..%d, %d..%d); subdivide the face in "
+                                  "Blender instead of tiling the texture."
                                   % (where, key, u0, u0 + w - 1, v0, v0 + h - 1))
                     continue
             centre = tuple(sum(v[k] for v in ring) / len(ring) for k in range(3))
             sec = section_of(payload, centre)
             if sec is None:
-                errors.append("%s: liegt in keiner Sektion mit Raster (außerhalb der Strecke)." % where)
+                errors.append("%s: lies in no section with a grid (outside the track)." % where)
                 continue
             if cut is None or k < len(entries):
                 polys = faces(f, tmpl, rgb, rect)
@@ -289,6 +289,6 @@ def apply(payload, decor, textures, errors, images=None, drawn=(), cut=None):
         for (sec, _), polys in sorted(groups.items(), key=lambda kv: kv[0]):
             out, _ = insert.add_to_cell(out, sec, polys)
     except FormatError as e:
-        errors.append("%s: %s" % ("/".join(["Deko"] * bool(decor) + ["Befahrbar"] * bool(drawn)), e))
+        errors.append("%s: %s" % ("/".join(["Decor"] * bool(decor) + ["Drivable"] * bool(drawn)), e))
         return payload
     return out

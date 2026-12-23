@@ -13,7 +13,7 @@ CIRCLE64 = [(round(5000 + 3000 * math.cos(2 * math.pi * i / 64)), round(5000 + 3
 OCT = [(round(1000 * math.cos(2 * math.pi * i / 8)), round(1000 * math.sin(2 * math.pi * i / 8))) for i in range(8)]
 STAR = [(round((1000 if i % 2 == 0 else 400) * math.cos(math.pi * i / 5)),
          round((1000 if i % 2 == 0 else 400) * math.sin(math.pi * i / 5))) for i in range(10)]
-TEMPLATE_SIGN = -1          # NOTES.md "Teil 4: Spike": template footprints turn this way (game coordinates)
+TEMPLATE_SIGN = -1          # NOTES.md "Part 4: spike": template footprints turn this way (game coordinates)
 
 
 def area2(r):
@@ -84,10 +84,10 @@ class BlocksTest(unittest.TestCase):
                          [(0, 0), (100, 0), (100, 100), (0, 100)])
 
     def test_too_few_points_reported(self):
-        self.assertIn("Ecken", " ".join(blocks.problems([(0, 0), (10, 0), (20, 0)])))
+        self.assertIn("corners", " ".join(blocks.problems([(0, 0), (10, 0), (20, 0)])))
 
     def test_self_intersection_reported(self):
-        self.assertIn("schneidet", " ".join(blocks.problems([(0, 0), (100, 100), (100, 0), (0, 100)])))
+        self.assertIn("crosses or touches", " ".join(blocks.problems([(0, 0), (100, 100), (100, 0), (0, 100)])))
 
     def test_out_of_range_reported(self):
         self.assertIn("32767", " ".join(blocks.problems([(0, 0), (40000, 0), (0, 100)])))
@@ -216,23 +216,23 @@ class ApplyTest(unittest.TestCase):
     def test_block_outside_floor_rejected(self):
         _, errors = apply(two(), [{"polygon": [[100, 5000], [600, 5000], [600, 5400]]}])
         msg = " ".join(errors)
-        self.assertIn("Hindernis 1", msg)
-        self.assertIn("Boden", msg)
+        self.assertIn("Obstacle 1", msg)
+        self.assertIn("floor plane", msg)
 
     def test_block_across_two_sections_rejected(self):
         _, errors = apply(two(), [{"polygon": [[3800, 100], [4200, 100], [4200, 400], [3800, 400]]}])
         msg = " ".join(errors)
-        self.assertIn("Hindernis 1", msg)
+        self.assertIn("Obstacle 1", msg)
         self.assertIn("0, 1", msg)
 
     def test_section_field_restricts(self):
         _, errors = apply(two(), [{"polygon": [[100, 100], [600, 100], [600, 400]], "section": 1}])
-        self.assertIn("Sektion 1", " ".join(errors))
+        self.assertIn("section 1", " ".join(errors))
 
     def test_problems_prefixed(self):
         _, errors = apply(two(), [{"polygon": [[0, 0], [100, 100], [100, 0], [0, 100]]}, {"polygon": [[1, 1]]}])
-        self.assertTrue(errors[0].startswith("Hindernis 1:"))
-        self.assertTrue(any(e.startswith("Hindernis 2:") for e in errors))
+        self.assertTrue(errors[0].startswith("Obstacle 1:"))
+        self.assertTrue(any(e.startswith("Obstacle 2:") for e in errors))
 
     def test_bad_height_rejected(self):
         _, errors = apply(two(), [{"polygon": [[100, 100], [600, 100], [600, 400]], "height": 0}])
@@ -263,8 +263,8 @@ class ApplyTest(unittest.TestCase):
         finally:
             objects.MAX_OBJECTS = old
         msg = " ".join(errors)
-        self.assertIn("Hindernis 2", msg)
-        self.assertIn("Grenze 2", msg)
+        self.assertIn("Obstacle 2", msg)
+        self.assertIn("limit 2", msg)
 
     def test_deterministic(self):
         b = [{"polygon": [[100, 100], [700, 100], [700, 300], [300, 300], [300, 900], [100, 900]]}]
@@ -291,7 +291,7 @@ def two_styles():
 class VisibleTest(unittest.TestCase):
     def test_auto_style_ignores_earlier_blocks(self):
         b = {"polygon": [[3000, 1000], [3200, 1000], [3200, 1200], [3000, 1200]]}
-        a = {"polygon": [[3000, 700], [3200, 700], [3200, 900], [3000, 900]], "style": "beleuchtet"}
+        a = {"polygon": [[3000, 700], [3200, 700], [3200, 900], [3000, 900]], "style": "lit"}
         alone, errors = apply(two_styles(), [b], visible=None)
         self.assertEqual(errors, [])
         both, errors = apply(two_styles(), [a, b], visible=None)
@@ -332,19 +332,19 @@ class VisibleTest(unittest.TestCase):
         p = vsec()
         out, errors = apply(p, [dict(SQ_BLOCK, style="ffff_ffff")], visible=None)
         self.assertEqual(out, p)
-        self.assertIn("Hindernis 1", errors[0])
+        self.assertIn("Obstacle 1", errors[0])
         self.assertIn("ffff_ffff", errors[0])
-        self.assertIn("beleuchtet", errors[0])                          # offers what exists
+        self.assertIn("lit", errors[0])                          # offers what exists
 
     def test_named_style(self):
-        out, errors = apply(vsec(), [dict(SQ_BLOCK, style="beleuchtet")], visible=None)
+        out, errors = apply(vsec(), [dict(SQ_BLOCK, style="lit")], visible=None)
         self.assertEqual(errors, [])
 
     def test_no_style_on_track(self):
         p = two()                                                        # no vertical walls
         out, errors = apply(p, [SQ_BLOCK], visible=None)
         self.assertEqual(out, p)
-        self.assertIn("Hindernis 1", errors[0])
+        self.assertIn("Obstacle 1", errors[0])
         self.assertIn("visible", errors[0])
 
     def test_too_high_visible(self):
@@ -420,7 +420,7 @@ def last_group(p, ci):
 
 class ColorBlockTest(unittest.TestCase):
     def test_color_style_adds_kind20_in_cell(self):
-        out, errors = apply(csec(), [dict(C_BLOCK, style="farbe:C05030")], visible=None)
+        out, errors = apply(csec(), [dict(C_BLOCK, style="color:C05030")], visible=None)
         self.assertEqual(errors, [])
         kind, polys = last_group(out, 1)
         self.assertEqual(kind, 20)
@@ -429,14 +429,14 @@ class ColorBlockTest(unittest.TestCase):
         self.assertTrue(cells_ok(out))
 
     def test_bad_color_message(self):
-        out, errors = apply(csec(), [dict(C_BLOCK, style="farbe:xyz")], visible=None)
+        out, errors = apply(csec(), [dict(C_BLOCK, style="color:xyz")], visible=None)
         self.assertEqual(len(errors), 1)
-        self.assertIn("farbe:RRGGBB", errors[0])
+        self.assertIn("color:RRGGBB", errors[0])
 
     def test_color_without_template(self):
-        out, errors = apply(csec(color=False), [dict(C_BLOCK, style="farbe:c05030")], visible=None)
+        out, errors = apply(csec(color=False), [dict(C_BLOCK, style="color:c05030")], visible=None)
         self.assertEqual(len(errors), 1)
-        self.assertIn("keine Vorlage für farbige Wände", errors[0])
+        self.assertIn("no template for coloured walls", errors[0])
 
     def test_default_grey_without_wall_style(self):
         out, errors = apply(csec(lit=False), [C_BLOCK], visible=None)
@@ -449,7 +449,7 @@ class ColorBlockTest(unittest.TestCase):
     def test_no_template_at_all_keeps_part5_message(self):
         out, errors = apply(csec(lit=False, color=False), [C_BLOCK], visible=None)
         self.assertEqual(len(errors), 1)
-        self.assertIn("keine Originalwand als Vorlage", errors[0])
+        self.assertIn("no original wall as a template", errors[0])
 
     def test_auto_style_unchanged_with_wall_styles(self):
         out, errors = apply(csec(), [C_BLOCK], visible=None)
@@ -458,8 +458,8 @@ class ColorBlockTest(unittest.TestCase):
         self.assertEqual(kinds.count(20), 1)                         # only the original kind-20 group
 
     def test_color_build_twice_identical(self):
-        blks = [dict(C_BLOCK, style="farbe:c05030"),
-                {"polygon": [[500, 2000], [900, 2000], [900, 2600]], "style": "farbe:00ff00", "height": 2000}]
+        blks = [dict(C_BLOCK, style="color:c05030"),
+                {"polygon": [[500, 2000], [900, 2000], [900, 2600]], "style": "color:00ff00", "height": 2000}]
         a, e1 = apply(csec(), blks, visible=None)
         b, e2 = apply(csec(), blks, visible=None)
         self.assertEqual((e1, e2), ([], []))
@@ -468,7 +468,7 @@ class ColorBlockTest(unittest.TestCase):
 
 
 SLOT = images.Slot("a", 16, 8, page=0x19, clut=0x4036, u0=8, v0=32)
-LONG = {"polygon": [[100, 100], [2148, 100], [2148, 400], [100, 400]], "style": "bild:a"}
+LONG = {"polygon": [[100, 100], [2148, 100], [2148, 400], [100, 400]], "style": "image:a"}
 
 
 class ImageBlockTest(unittest.TestCase):
@@ -516,12 +516,12 @@ class ImageBlockTest(unittest.TestCase):
                                       1: [synth.poly8([(3000, 10, FLOOR_Z), (3100, 10, FLOOR_Z), (3000, 90, FLOOR_Z)])]},
                           objects=objs, grid2=bytes(8))
         out, errors = self.build(p, LONG)
-        self.assertIn("keine deckende texturierte Vorlage", " ".join(errors))
+        self.assertIn("no opaque textured template", " ".join(errors))
         self.assertEqual(out, p)
 
     def test_image_unknown(self):
-        _, errors = self.build(two_styles(), dict(LONG, style="bild:zz"))
-        self.assertIn("Bild zz gibt es nicht", " ".join(errors))
+        _, errors = self.build(two_styles(), dict(LONG, style="image:zz"))
+        self.assertIn("image zz does not exist", " ".join(errors))
 
 
 if __name__ == "__main__":

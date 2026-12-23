@@ -5,7 +5,7 @@ order), the racing line and the circuit's own textures. Build applies the folder
 original .GT from the disc: changed polygons get their normal updated, the spatial index and
 racing distances are recomputed, textures are mapped into the existing palettes. Anything the
 folder cannot express (new polygons, other lists) is refused with a readable message.
-Messages are German: they are shown to the person editing the circuit.
+Messages are shown to the person editing the circuit.
 """
 import json
 import os
@@ -14,6 +14,8 @@ import re
 from . import blocks, decor, derive, drive, gt, images, line, objects, png, spatial, start, visual, vram
 
 FORMAT = 1
+KEYS = {"format", "track", "disc_sha256", "lists", "floors", "racing_line", "textures", "blocks", "decor", "start", "images",
+        "drivable"}                                 # every top-level field of track.json
 
 
 class BuildError(Exception):
@@ -107,7 +109,7 @@ def poly_info(track):
     """What track.json does not say about each polygon, keyed (list, poly) in track.json order:
     {"walls": [(list, poly)] footprint polygons of wall boxes, "textures": {(list, poly): name},
     "styles": [wall style names for visible obstacles (visual.wall_styles)],
-    "color": whether colour styles farbe:RRGGBB work (visual.color_template)}."""
+    "color": whether colour styles color:RRGGBB work (visual.color_template)}."""
     from .gt import TRACK_KINDS
     geo = track.geometry(0)
     refs = {r for o in objects.read(geo.encode()) for r in o.refs}
@@ -134,9 +136,9 @@ def read_json(track_dir):
         with open(path, encoding="utf-8") as fh:
             j = json.load(fh)
     except (OSError, ValueError) as e:
-        raise BuildError(["%s lässt sich nicht lesen: %s" % (path, e)])
+        raise BuildError(["%s cannot be read: %s" % (path, e)])
     if not isinstance(j, dict):
-        raise BuildError(["%s: erwartet ein JSON-Objekt { … }, nicht %s." % (path, type(j).__name__)])
+        raise BuildError(["%s: expected a JSON object { … }, not %s." % (path, type(j).__name__)])
     return j
 
 
@@ -144,17 +146,17 @@ def _ints(x, lo, hi, what, errors, n=None):
     try:
         vals = [int(a) for a in x]
     except (TypeError, ValueError, OverflowError):
-        errors.append("%s: keine ganzen Zahlen (%r)" % (what, x))
+        errors.append("%s: not whole numbers (%r)" % (what, x))
         return None
     if n is not None and len(vals) != n:
-        errors.append("%s: %d Werte statt %d (%r)" % (what, len(vals), n, x))
+        errors.append("%s: %d values instead of %d (%r)" % (what, len(vals), n, x))
         return None
     if any(a != b for a, b in zip(vals, x)):
-        errors.append("%s: keine ganzen Zahlen (%r)" % (what, x))
+        errors.append("%s: not whole numbers (%r)" % (what, x))
         return None
     bad = [a for a in vals if not lo <= a <= hi]
     if bad:
-        errors.append("%s: Wert %d liegt außerhalb %d..%d" % (what, bad[0], lo, hi))
+        errors.append("%s: value %d is outside %d..%d" % (what, bad[0], lo, hi))
         return None
     return vals
 
@@ -162,36 +164,36 @@ def _ints(x, lo, hi, what, errors, n=None):
 def _apply_polys(geo, j, errors):
     lists = geo.lists()
     if not isinstance(j.get("lists", []), list):
-        errors.append("lists muss eine Liste sein.")
+        errors.append("lists must be a list.")
         return
     if len(j.get("lists", [])) != len(lists):
-        errors.append("Die Strecke hat %d Polygonlisten, der Ordner %d. Listen hinzufügen oder "
-                      "entfernen geht noch nicht." % (len(lists), len(j.get("lists", []))))
+        errors.append("The track has %d polygon lists, the folder %d. Adding or removing "
+                      "lists is not possible yet." % (len(lists), len(j.get("lists", []))))
         return
     for li, (pl, jl) in enumerate(zip(lists, j["lists"]), 1):
         polys = [p for _, g in pl.groups for p in g]
         jp = jl.get("polys", []) if isinstance(jl, dict) else None
         if not isinstance(jp, list):
-            errors.append("Liste %d: erwartet {\"start\": …, \"polys\": [ … ]}." % li)
+            errors.append("List %d: expected {\"start\": …, \"polys\": [ … ]}." % li)
             continue
         if jl.get("start") != pl.start or len(jp) != len(polys):
-            errors.append("Liste %d: %d Polygone im Ordner, %d in der Strecke. Polygone hinzufügen "
-                          "oder entfernen geht noch nicht." % (li, len(jp), len(polys)))
+            errors.append("List %d: %d polygons in the folder, %d in the track. Adding "
+                          "or removing polygons is not possible yet." % (li, len(jp), len(polys)))
             continue
         for pi, (p, q) in enumerate(zip(polys, jp), 1):
-            where = "Liste %d, Polygon %d" % (li, pi)
+            where = "List %d, polygon %d" % (li, pi)
             if not isinstance(q, dict) or any(q.get(k) is not None and not isinstance(q[k], list)
                                               for k in ("v", "uv", "rgb")):
-                errors.append("%s: erwartet {\"kind\": …, \"v\": [ … ], \"uv\": [ … ], \"rgb\": [ … ]}." % where)
+                errors.append("%s: expected {\"kind\": …, \"v\": [ … ], \"uv\": [ … ], \"rgb\": [ … ]}." % where)
                 continue
             if q.get("kind") != p.kind:
-                errors.append("%s: Art %r statt %d" % (where, q.get("kind"), p.kind))
+                errors.append("%s: kind %r instead of %d" % (where, q.get("kind"), p.kind))
                 continue
             verts = q.get("v") or []
             if len(verts) != p.nv:
-                errors.append("%s: %d Ecken statt %d" % (where, len(verts), p.nv))
+                errors.append("%s: %d corners instead of %d" % (where, len(verts), p.nv))
                 continue
-            new = [_ints(v, -32768, 32767, where + " Ecke %d" % (k + 1), errors, 3) for k, v in enumerate(verts)]
+            new = [_ints(v, -32768, 32767, where + " corner %d" % (k + 1), errors, 3) for k, v in enumerate(verts)]
             if None in new:
                 continue
             new = [tuple(v) for v in new]
@@ -200,7 +202,7 @@ def _apply_polys(geo, j, errors):
                 try:
                     n = derive.update_normal(old, new, p.normal)
                 except ValueError:
-                    errors.append("%s: die Ecken liegen auf einer Linie (keine Fläche)" % where)
+                    errors.append("%s: the corners lie on one line (no area)" % where)
                     continue
                 p.vertices, p.normal = new, n
             if p.uv is not None and q.get("uv") is not None:
@@ -208,13 +210,13 @@ def _apply_polys(geo, j, errors):
                 if None not in uv and len(uv) == p.nv:
                     p.uv = [tuple(u) for u in uv]
                 elif None not in uv:
-                    errors.append("%s: %d UVs statt %d" % (where, len(uv), p.nv))
+                    errors.append("%s: %d UVs instead of %d" % (where, len(uv), p.nv))
             if p.colors and q.get("rgb") is not None:
-                rgb = [_ints(c, 0, 255, where + " Farbe", errors, 3) for c in q["rgb"]]
+                rgb = [_ints(c, 0, 255, where + " colour", errors, 3) for c in q["rgb"]]
                 if None not in rgb and len(rgb) == len(p.colors):
                     p.colors = [tuple(c) for c in rgb]
                 elif None not in rgb:
-                    errors.append("%s: %d Farben statt %d" % (where, len(rgb), len(p.colors)))
+                    errors.append("%s: %d colours instead of %d" % (where, len(rgb), len(p.colors)))
 
 
 def _apply_racing_line(t, j, errors):
@@ -223,7 +225,7 @@ def _apply_racing_line(t, j, errors):
     try:
         got = line.nodes(j.get("racing_line", []), old)
     except line.LineError as e:
-        errors.extend("Ideallinie: %s" % m for m in e.messages)
+        errors.extend("Racing line: %s" % m for m in e.messages)
         return
     if got is None:
         return
@@ -240,7 +242,7 @@ def _apply_start(t, j, original_bytes, errors):
     if "start" not in j:
         return
     if len([c for c in t.entries[0] if c.type == 11]) != 1:
-        errors.append("Startplatz: Diese Strecke hat keine Startdaten (Chunk 11).")
+        errors.append("Start grid: this track has no start data (chunk 11).")
         return
     errs, _ = start.problems(original_bytes, j)
     if errs:
@@ -256,17 +258,17 @@ def _check_textures(j, errors):
     """track.json "textures" as export writes it: {"tttt_cccc": {"file": str, "rect": [u, v, w, h]}}."""
     tex = j.get("textures", {})
     if not isinstance(tex, dict):
-        errors.append("textures muss eine Zuordnung Name → {file, rect} sein.")
+        errors.append("textures must map name → {file, rect}.")
         return
     for name, e in sorted(tex.items()):
         if not TEX_NAME.match(name):
-            errors.append("Textur %s: Name muss wie beim Export tttt_cccc sein (4 + 4 Hex-Ziffern, klein)." % name)
+            errors.append("Texture %s: the name must be tttt_cccc as in the export (4 + 4 hex digits, lower case)." % name)
         elif not isinstance(e, dict) or not isinstance(e.get("file"), str):
-            errors.append("Textur %s: braucht file (Pfad zum PNG) und rect." % name)
+            errors.append("Texture %s: needs file (path to the PNG) and rect." % name)
         elif not (isinstance(e.get("rect"), list) and len(e["rect"]) == 4
                   and all(isinstance(x, int) and not isinstance(x, bool) for x in e["rect"])
                   and min(e["rect"][2:]) >= 1):
-            errors.append("Textur %s: rect muss [u, v, Breite, Höhe] aus ganzen Zahlen sein; neu exportieren."
+            errors.append("Texture %s: rect must be [u, v, width, height] in whole numbers; export again."
                           % name)
 
 
@@ -291,10 +293,10 @@ def _apply_textures(t, j, track_dir, errors, exported):
             rect = tuple(tex["rect"])
             w, h, rows = png.read(os.path.join(track_dir, tex["file"]))
         except (OSError, ValueError, KeyError, png.PngError) as e:
-            errors.append("Textur %s: %s" % (name, e))
+            errors.append("Texture %s: %s" % (name, e))
             continue
         if (w, h) != rect[2:]:
-            errors.append("Textur %s: Bild ist %dx%d, erwartet %dx%d" % (name, w, h, rect[2], rect[3]))
+            errors.append("Texture %s: the image is %dx%d, expected %dx%d" % (name, w, h, rect[2], rect[3]))
             continue
         base_cov = exported.get(key, (None, set()))[1]
         cur = v.read_texture(key, rect)
@@ -311,25 +313,25 @@ def _apply_textures(t, j, track_dir, errors, exported):
             continue
         clash = sorted({o for uvp in edits for o in owners.get(v.halfword_of(key, *uvp), ()) if o != key})
         if clash:
-            errors.append("Textur %s: geänderte Pixel werden auch von Textur %s (andere Palette) "
-                          "genutzt; dort würden sie sich mitändern." % (name, ", ".join(_key_name(c) for c in clash)))
+            errors.append("Texture %s: changed pixels are also used by texture %s (another palette) "
+                          "and would change there too." % (name, ", ".join(_key_name(c) for c in clash)))
             continue
         try:
             v.write_texture(key, rect, rows, covered=edits)
             changed = True
         except ValueError as e:
-            errors.append("Textur %s: %s" % (name, e))
+            errors.append("Texture %s: %s" % (name, e))
     if changed:
         v.to_track(t)
 
 
 def _image_names(j):
-    """Image names that a decor face, a drawn drivable face or a block style names (bild:<name>);
+    """Image names that a decor face, a drawn drivable face or a block style names (image:<name>);
     malformed entries are skipped here, decor/drive/blocks report them."""
     styles = []
     decor_ = j.get("decor") if isinstance(j.get("decor"), list) else []
     blocks_ = j.get("blocks") if isinstance(j.get("blocks"), list) else []
-    for d in decor_ + [d for _, d in drive.drawn(j.get("befahrbar"))]:
+    for d in decor_ + [d for _, d in drive.drawn(j.get("drivable"))]:
         if isinstance(d, dict) and isinstance(d.get("faces"), list):
             styles += [f.get("style") for f in d["faces"] if isinstance(f, dict)]
     styles += [b.get("style") for b in blocks_ if isinstance(b, dict)]
@@ -354,8 +356,11 @@ def build(original_bytes, track_dir):
     """New .GT bytes from the original and the folder; BuildError lists every problem."""
     j = read_json(track_dir)
     if j.get("format") != FORMAT:
-        raise BuildError(["track.json hat Format %r, dieses Werkzeug kann Format %d"
+        raise BuildError(["track.json has format %r, this tool handles format %d"
                           % (j.get("format"), FORMAT)])
+    unknown = sorted(set(j) - KEYS)
+    if unknown:                                     # a misspelt or older key would silently drop its content
+        raise BuildError(["track.json has unknown fields: %s. Known: %s." % (", ".join(unknown), ", ".join(sorted(KEYS)))])
     t = gt.read(original_bytes)
     errors = []
     _check_textures(j, errors)
@@ -369,8 +374,8 @@ def build(original_bytes, track_dir):
     for e in range(len(t.entries)):
         geo = t.geometry(e)
         if [p.raw for p in geo.polys()] != [p.raw for p in base.polys()]:
-            errors.append("Eintrag %d hat andere Polygone als Eintrag 0; diese Strecke lässt sich "
-                          "so noch nicht bearbeiten." % e)
+            errors.append("Entry %d has other polygons than entry 0; this track cannot "
+                          "be edited this way yet." % e)
             break
         before = t.chunk(e, 0).payload
         _apply_polys(geo, j, errors)
@@ -380,8 +385,8 @@ def build(original_bytes, track_dir):
         try:
             new = spatial.build(gt.Geometry(t.chunk(e, 0).payload))
         except gt.FormatError as ex:
-            errors.append("Räumlicher Index: %s. Zwei Polygonlisten liegen jetzt in derselben "
-                          "Zelle (2048 Einheiten) oder eine Liste wurde zu weit verschoben." % ex)
+            errors.append("Spatial index: %s. Two polygon lists now lie in the same "
+                          "cell (2048 units) or a list was moved too far." % ex)
             break
         errors.extend(objects.check(before, new))       # walls follow their footprint polygons
         if errors:
@@ -392,14 +397,14 @@ def build(original_bytes, track_dir):
                 new = objects.set_floors(new, j["floors"], errors)
             if not errors:
                 new = blocks.apply(new, j.get("blocks", []), errors, images=slots)     # new walls and obstacles
-            if not errors and j.get("befahrbar") not in (None, []):                    # new drivable floors
-                new = drive.apply(new, j["befahrbar"], len(t.chunk(e, 14).payload) // 16, errors,
+            if not errors and j.get("drivable") not in (None, []):                    # new drivable floors
+                new = drive.apply(new, j["drivable"], len(t.chunk(e, 14).payload) // 16, errors,
                                   t.chunk(e, 20).payload, t.racing_line(e))
             if not errors:                                                             # drawn only
                 new = decor.apply(new, j.get("decor", []), j.get("textures", {}), errors, images=slots,
-                                  drawn=drive.drawn(j.get("befahrbar")), cut=drive.cut)
+                                  drawn=drive.drawn(j.get("drivable")), cut=drive.cut)
         except gt.FormatError as ex:
-            errors.append("Wände/Boden: %s" % ex)
+            errors.append("Walls/floor: %s" % ex)
             break
         t.chunk(e, 0).payload = new
     if not errors:

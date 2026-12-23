@@ -1,5 +1,5 @@
-"""Section objects of chunk 0: floors and walls (NOTES.md, "Forschung: Boden, Wände, Kollision"
-and "Wandkollision: Code"; physics 0x8008746C in GAME.BIN).
+"""Section objects of chunk 0: floors and walls (NOTES.md, "Research: floor, walls, collision"
+and "Wall collision: code"; physics 0x8008746C in GAME.BIN).
 
 Section header: +0x9E u16 object count, +0xAC u32 object table (from the section start);
 the table holds u32 offsets from the table start. Object type = byte +6 & 0x7F.
@@ -149,16 +149,16 @@ def check(original, new):
     for o in read(original):
         if not o.trees:
             continue
-        name = "Sektion %d, Wand-Objekt %d" % (o.section, o.index)
+        name = "Section %d, wall object %d" % (o.section, o.index)
         missing = [r for r in o.refs if r not in at0]
         if missing:
-            errors.append("%s: der Kantenbaum zeigt auf 0x%x, dort beginnt kein Polygon." % (name, missing[0]))
+            errors.append("%s: the edge tree points to 0x%x, no polygon starts there." % (name, missing[0]))
             continue
         base1 = _base(spatial.sections(new)[o.section])
         if base1 is None or any(not 0 <= (r - base1) // 4 < FREE for r in o.refs):
-            errors.append("%s: Nach dem Verschieben liegt die erste Polygonliste der Sektion (in der "
-                          "Reihenfolge der Zellen) hinter dem Grundriss; der Kantenbaum kann ihn so "
-                          "nicht erreichen. Den Grundriss weniger weit verschieben." % name)
+            errors.append("%s: after the move the first polygon list of the section (in the "
+                          "order of the cells) lies behind the footprint; the edge tree cannot "
+                          "reach it that way. Move the footprint less far." % name)
             continue
         old = [at0[r].vertices for r in o.refs]
         cur = [at1[r].vertices for r in o.refs]
@@ -166,8 +166,8 @@ def check(original, new):
             continue
         bad = [x for x in _new_bbox(o, at0, at1) if not -32768 <= x <= 32767]
         if bad:
-            errors.append("%s: Der Wand-Quader (Grundriss-Polygon bei 0x%x) läge mit dem Wert %d "
-                          "außerhalb -32768..32767. Den Grundriss weniger weit verschieben."
+            errors.append("%s: the wall box (footprint polygon at 0x%x) would lie with the value %d "
+                          "outside -32768..32767. Move the footprint less far."
                           % (name, o.refs[0], bad[0]))
             continue
         if _is_quad_template(o, at0):
@@ -175,17 +175,17 @@ def check(original, new):
             sign0 = 1 if s0[0] > 0 else -1
             if any(x * sign0 <= 0 for x in s1):
                 if all(x * sign0 < 0 for x in s1):
-                    errors.append("%s: Grundriss (Polygon bei 0x%x) hat jetzt die umgekehrte "
-                                  "Drehrichtung (gespiegelt). Die Wand würde nicht mehr halten."
+                    errors.append("%s: the footprint (polygon at 0x%x) now has the opposite "
+                                  "winding (mirrored). The wall would no longer hold."
                                   % (name, o.refs[0]))
                 else:
-                    errors.append("%s: Grundriss (Polygon bei 0x%x) ist nicht mehr konvex. Die "
-                                  "Wand hätte Lücken." % (name, o.refs[0]))
+                    errors.append("%s: the footprint (polygon at 0x%x) is no longer convex. The "
+                                  "wall would have gaps." % (name, o.refs[0]))
         else:
             deltas = {tuple(c[k] - b[k] for k in range(3)) for vo, vc in zip(old, cur) for b, c in zip(vo, vc)}
             if len(deltas) != 1:
-                errors.append("%s: Die %d Grundriss-Polygone dieser Wand dürfen nur gemeinsam um "
-                              "denselben Weg verschoben werden." % (name, len(o.refs)))
+                errors.append("%s: the %d footprint polygons of this wall may only be moved together by "
+                              "the same distance." % (name, len(o.refs)))
     return errors
 
 
@@ -234,20 +234,20 @@ def set_floors(payload, wanted, errors):
     objs = {(o.section, o.index): o for o in allobjs if o.type == FLOOR_TYPE}
     boxes = [o for o in allobjs if o.trees]
     if not isinstance(wanted, list):
-        errors.append("floors muss eine Liste sein.")
+        errors.append("floors must be a list.")
         return payload
     for f in wanted:
         vals = [f.get(k) for k in ("section", "index", "z")] if isinstance(f, dict) else [None]
         if not all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
-            errors.append("Boden %r: Felder section, index, z (ganze Zahlen) nötig." % (f,))
+            errors.append("Floor %r: fields section, index, z (whole numbers) required." % (f,))
             continue
         key, z = tuple(vals[:2]), vals[2]
         o = objs.get(key)
         if o is None:
-            errors.append("Boden Sektion %d, Objekt %d: dort liegt keine Bodenebene." % key)
+            errors.append("Floor section %d, object %d: there is no floor plane there." % key)
             continue
         if not -32768 <= z <= 32767:
-            errors.append("Boden Sektion %d, Objekt %d: z %d liegt außerhalb -32768..32767." % (key + (z,)))
+            errors.append("Floor section %d, object %d: z %d is outside -32768..32767." % (key + (z,)))
             continue
         z0 = struct.unpack_from("<h", out, o.offset + 4)[0]
         lost = [b for b in boxes if b.section == o.section
@@ -255,9 +255,9 @@ def set_floors(payload, wanted, errors):
                 and not b.bbox[2] - Z_BELOW <= z <= b.bbox[5] + Z_ABOVE]
         if lost:
             b = lost[0]
-            errors.append("Boden Sektion %d, Objekt %d: Bei z %d wirkt die Wand Sektion %d, "
-                          "Wand-Objekt %d nicht mehr (sie wirkt für z %d bis %d). Die Wand-Grundrisse "
-                          "mit verschieben." % (key + (z, b.section, b.index, b.bbox[2] - Z_BELOW,
+            errors.append("Floor section %d, object %d: at z %d the wall section %d, "
+                          "wall object %d no longer works (it works for z %d to %d). Move the wall "
+                          "footprints too." % (key + (z, b.section, b.index, b.bbox[2] - Z_BELOW,
                                                        b.bbox[5] + Z_ABOVE)))
             continue
         t = struct.unpack_from("<i", out, o.offset + 0x2C)[0]
@@ -266,8 +266,8 @@ def set_floors(payload, wanted, errors):
     return bytes(out)
 
 
-# Head of a wall box as all 113 originals with a +0x40 template hold it (NOTES.md, "Strecken-Editor
-# Teil 4: Spike"), with the box (+0, +8) and the tree offset (+0x40) zeroed.
+# Head of a wall box as all 113 originals with a +0x40 template hold it (NOTES.md, "Track editor
+# part 4: spike"), with the box (+0, +8) and the tree offset (+0x40) zeroed.
 BOX_HEAD = bytes.fromhex("000000000000010000000000000000000010000000000000001000000000000000f0cdcd"
                          "000000000000000000000000040000000000000000f000000000000000000000")
 MAX_OBJECTS = 1000          # per section; 1000 tested in RATMAZE1 without frame-time change

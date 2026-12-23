@@ -78,7 +78,7 @@ vertex 3), 0xC000 | material << 6 | trigger. Bits 0-5 = trigger code (jump table
 read at +0x26, which is always 0. On the 41 circuits 13577 of 30430 quads have a material
 above 0 and 571 have a trigger code.
 
-Editing circuits in Blender: `docs/strecken-editor.md` (German) and `tools/mmtrack`.
+Editing circuits in Blender: `docs/track-editor.md` and `tools/mmtrack`.
 
 ## Building a block
 

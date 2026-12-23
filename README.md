@@ -350,7 +350,7 @@ forked packager.
 | `symbols.toml` | Progressive symbol map |
 | `psxrecomp/`, `recomp-ui/` | Framework submodules |
 | `scripts/` | Release and kit packaging |
-| `tools/` | Helper scripts; `tools/re/` reverse-engineering tools, `tools/reforged/` data mods, `tools/tests/`; `tools/mmtrack/` and `tools/blender/` track editor ([guide](docs/strecken-editor.md), in German) |
+| `tools/` | Helper scripts; `tools/re/` reverse-engineering tools, `tools/reforged/` data mods, `tools/tests/`; `tools/mmtrack/` and `tools/blender/` track editor ([guide](docs/track-editor.md)) |
 | `docs/agent/` | Decompilation notes, workflows, file formats (Reforged branch) |
 | `patches/psxrecomp/` | Framework changes not upstream yet (optional) |
 | `assets/` | App icon, logo (`assets/logo/`) |

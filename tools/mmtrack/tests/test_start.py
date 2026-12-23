@@ -90,7 +90,7 @@ class StartTest(unittest.TestCase):
         for b in bad:
             with self.assertRaises(start.StartError) as c:
                 start.parse(b)
-            self.assertTrue(all(m.startswith("Startplatz: ") for m in c.exception.messages), b)
+            self.assertTrue(all(m.startswith("Start grid: ") for m in c.exception.messages), b)
 
 
 class CheckTest(unittest.TestCase):
@@ -105,8 +105,8 @@ class CheckTest(unittest.TestCase):
         x, y = start.slots(ORIG)[0]
         e, _ = self.check(ORIG, blocks_=[block(x - 50, y - 50, x + 50, y + 50)])
         self.assertEqual(len(e), 1)
-        self.assertIn("Platz 1", e[0])
-        self.assertIn("Hindernis 1", e[0])
+        self.assertIn("slot 1", e[0])
+        self.assertIn("obstacle 1", e[0])
 
     def test_block_other_level(self):
         x, y = start.slots(ORIG)[0]
@@ -121,8 +121,8 @@ class CheckTest(unittest.TestCase):
         payload = synth.section((1, 1, 1), {0: [synth.poly0([(0, 0, 0)] * 3)]}, objects=[wall])
         e, _ = self.check(moved, payload=payload)
         self.assertEqual(len(e), 1)
-        self.assertIn("Platz 3", e[0])
-        self.assertIn("Wand", e[0])
+        self.assertIn("slot 3", e[0])
+        self.assertIn("wall", e[0])
 
     def test_wall_with_original_slot_ignored(self):
         x, y = start.slots(ORIG)[2]
@@ -140,9 +140,9 @@ class CheckTest(unittest.TestCase):
     def test_hints(self):
         self.assertEqual(self.check(ORIG, floors=[]), ([], []))       # no floor hint (unreliable)
         _, h = self.check(dict(ORIG, y=10240 - 3000), floors=[floor(-4194, (0, 0, 20000, 20000))])
-        self.assertTrue(any("Punkt 0" in m for m in h), h)
+        self.assertTrue(any("point 0" in m for m in h), h)
         _, h = self.check(dict(ORIG, angle=180))
-        self.assertTrue(any("Richtung" in m for m in h), h)
+        self.assertTrue(any("start direction" in m for m in h), h)
 
 
 class ProblemsTest(unittest.TestCase):
@@ -158,7 +158,7 @@ class ProblemsTest(unittest.TestCase):
 
     def test_invalid_start(self):
         e, h = start.problems(synth.make_gt(extra_chunks=[c11()]), {"start": 5})
-        self.assertTrue(e and e[0].startswith("Startplatz: "))
+        self.assertTrue(e and e[0].startswith("Start grid: "))
         self.assertEqual(h, [])
 
 

@@ -77,7 +77,7 @@ class ObjectsTest(unittest.TestCase):
         q = moved(p, shift(345))
         msg = " ".join(objects.check(p, q))
         self.assertIn("32945", msg)
-        self.assertIn("Wand-Objekt 0", msg)
+        self.assertIn("wall object 0", msg)
 
     def test_floor_leaving_wall_height_rejected(self):
         p = payload()                                      # box z -400..-10: reach -2360..235
@@ -85,7 +85,7 @@ class ObjectsTest(unittest.TestCase):
         objects.set_floors(p, [{"section": 0, "index": 0, "z": -450}], errors)
         self.assertEqual(errors, [])
         objects.set_floors(p, [{"section": 0, "index": 0, "z": -3000}], errors)
-        self.assertIn("Wand-Objekt 1", " ".join(errors))
+        self.assertIn("wall object 1", " ".join(errors))
 
     def test_update_rebases_after_cell_swap(self):
         p = payload_tri_first()
@@ -99,7 +99,7 @@ class ObjectsTest(unittest.TestCase):
         p = payload()
         q = moved(p, lambda r: setattr(r, "vertices", [(x + 2000 if r.kind == 4 else x - 2000, y, z)
                                                        for x, y, z in r.vertices]))
-        self.assertIn("Reihenfolge", " ".join(objects.check(p, q)))
+        self.assertIn("order of the cells", " ".join(objects.check(p, q)))
 
     def test_unchanged_is_identity(self):
         p = payload()
@@ -109,19 +109,19 @@ class ObjectsTest(unittest.TestCase):
     def test_nonconvex_footprint_rejected(self):
         p = payload()
         q = moved(p, lambda r: setattr(r, "vertices", [(400, 500, -10)] + r.vertices[1:]) if r.kind == 4 else None)
-        self.assertIn("konvex", " ".join(objects.check(p, q)))
+        self.assertIn("no longer convex", " ".join(objects.check(p, q)))
 
     def test_flipped_winding_rejected(self):
         p = payload()
         q = moved(p, lambda r: setattr(r, "vertices", [(x, 1100 - y, z) for x, y, z in r.vertices]) if r.kind == 4 else None)
-        self.assertIn("Drehrichtung", " ".join(objects.check(p, q)))
+        self.assertIn("winding", " ".join(objects.check(p, q)))
 
     def test_big_tree_requires_rigid_move(self):
         tree = [(1, 0x48, 1, -1), (1, 0x49, 2, -1), (1, 0x42, 3, 4), (1, 0xDF, 1, -1), (1, 0xDF, 1, -1)]
         p = payload(extra_tree=tree)
         self.assertEqual(objects.check(p, moved(p, shift(-50, 30))), [])
         q = moved(p, lambda r: setattr(r, "vertices", [(120, 200, -10)] + r.vertices[1:]) if r.kind == 4 else None)
-        self.assertIn("gemeinsam", " ".join(objects.check(p, q)))
+        self.assertIn("together", " ".join(objects.check(p, q)))
 
     def test_floor_z_roundtrip(self):
         p = payload()

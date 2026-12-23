@@ -300,7 +300,7 @@ NODE = struct.Struct("<hhhHHhIHH")
 
 @dataclass
 class RacingNode:
-    """Chunk 9, 20 bytes per node. Evidence: NOTES.md, Strecken-Editor.
+    """Chunk 9, 20 bytes per node. Evidence: NOTES.md, "Track editor – evidence".
     x, y, z: the line the computer drivers follow (moving nodes moves their path).
     next: index of the following node (every circuit's nodes form one cycle).
     distance: track distance from the start; node 0 holds the lap length.

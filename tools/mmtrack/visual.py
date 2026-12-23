@@ -1,7 +1,7 @@
-"""Visible faces for obstacles (NOTES.md, "Strecken-Editor Teil 5: Spike").
+"""Visible faces for obstacles (NOTES.md, "Track editor part 5: spike").
 
 A wall style is an original vertical wall polygon of the track: kind 4 without texture, lit by
-its normal at run time (`beleuchtet`, glass on RATMAZE1), or a textured quad (kind 12/28),
+its normal at run time (`lit`, glass on RATMAZE1), or a textured quad (kind 12/28),
 named like the textures in track.json. Faces copy the style's record (colours, GPU code,
 texture page, palette) and change only vertices, normal and UVs. One tile has the world size
 of the style polygon; walls are cut into tiles along the edge and upwards, the cap is a fan of
@@ -10,8 +10,8 @@ like the original floors (triangles as quads with a repeated corner).
 The game draws both sides (spike), the normal only sets the light: walls point outwards, the
 cap up (0, 0, -4096; game z grows downwards).
 
-A colour style `farbe:RRGGBB` (part 6) copies an opaque gouraud quad of the track (kind 20, GPU
-code 0x38) and paints it in one colour, walls darker by direction (NOTES.md, "Teil 6: Spike").
+A colour style `color:RRGGBB` (part 6) copies an opaque gouraud quad of the track (kind 20, GPU
+code 0x38) and paints it in one colour, walls darker by direction (NOTES.md, "Part 6: spike").
 Kind 20 keeps three colour words after the normal; the fourth colour sits in the u16 after the
 vertices: v0 = (r, g), v1 = (b, 0).
 """
@@ -21,10 +21,10 @@ from fractions import Fraction
 
 from . import blocks, gt, vram
 
-LIT = "beleuchtet"
+LIT = "lit"
 STYLE_KINDS = (4, 12, 28)
-COLOR = "farbe:"
-DEFAULT_COLOR = "farbe:a0a0a0"
+COLOR = "color:"
+DEFAULT_COLOR = "color:a0a0a0"
 COLOR_KIND = 20
 COLOR_OPAQUE = 0x38                  # GPU code of an opaque gouraud quad (0x3A: semi-transparent)
 COLOR_TILE = (1024, 1024)
@@ -110,7 +110,7 @@ def parse_color(style):
         return None
     h = style[len(COLOR):]
     if len(h) != 6 or any(c not in "0123456789abcdefABCDEF" for c in h):
-        raise ValueError("Stil %r: Farbe als farbe:RRGGBB angeben (6 Hex-Ziffern)." % style)
+        raise ValueError("Style %r: give the colour as color:RRGGBB (6 hex digits)." % style)
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 

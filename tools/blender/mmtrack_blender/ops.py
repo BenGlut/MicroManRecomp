@@ -1,5 +1,5 @@
 """Blender side: operators, panel, preferences. All format work is in convert.py and the core
-library tools/mmtrack (found through the add-on preference "Repo-Ordner")."""
+library tools/mmtrack (found through the add-on preference "Repo folder")."""
 import contextlib
 import io
 import json
@@ -26,8 +26,8 @@ def core(context):
     """The mmtrack core library (tools/mmtrack of the repository)."""
     tools = os.path.join(bpy.path.abspath(prefs(context).repo), "tools")
     if not os.path.isfile(os.path.join(tools, "mmtrack", "__init__.py")):
-        raise convert.ConvertError(["Repo-Ordner in den Add-on-Einstellungen zeigt nicht auf das "
-                                    "MicroManRecomp-Repository (tools/mmtrack fehlt): %s" % tools])
+        raise convert.ConvertError(["The repo folder in the add-on preferences does not point to the "
+                                    "MicroManRecomp repository (tools/mmtrack is missing): %s" % tools])
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import mmtrack
@@ -39,7 +39,7 @@ def poly_info(context, j):
     _, disc, gt, trackdir = core(context)
     cue = bpy.path.abspath(prefs(context).cue)
     if not os.path.isfile(cue):
-        raise convert.ConvertError(["Disc (.cue) in den Add-on-Einstellungen fehlt: %s" % cue])
+        raise convert.ConvertError(["Disc (.cue) is missing in the add-on preferences: %s" % cue])
     f = disc.find(cue, j["track"] + ".GT")
     info = trackdir.poly_info(gt.read(disc.read_file(cue, f), f.name))
     return info
@@ -47,11 +47,11 @@ def poly_info(context, j):
 
 class MMTRACK_Prefs(bpy.types.AddonPreferences):
     bl_idname = ADDON
-    repo: StringProperty(name="Repo-Ordner", subtype="DIR_PATH", default=DEFAULT_REPO)
+    repo: StringProperty(name="Repo folder", subtype="DIR_PATH", default=DEFAULT_REPO)
     cue: StringProperty(name="Disc (.cue)", subtype="FILE_PATH")
-    out: StringProperty(name="Mod-Ausgabe", subtype="DIR_PATH",
-                        description="z. B. <Spielordner>/mods/installed")
-    mod_id: StringProperty(name="Mod-ID", default="mmtrack.meinestrecke")
+    out: StringProperty(name="Mod output", subtype="DIR_PATH",
+                        description="e.g. <game folder>/mods/installed")
+    mod_id: StringProperty(name="Mod ID", default="mmtrack.mytrack")
 
     def draw(self, context):
         for p in ("repo", "cue", "out", "mod_id"):
@@ -108,15 +108,15 @@ def _build_mesh(md, folder, j, coll):
 
 
 def _image_material(name, folder, j):
-    """Material mm_bild_<name> with its exported PNG (an existing material keeps its image); its
+    """Material mm_image_<name> with its exported PNG (an existing material keeps its image); its
     colour level always follows track.json."""
     im = (j.get("images") or {}).get(name[len(convert.IMAGE_PREFIX):])
     mat = bpy.data.materials.get(name)
     if mat is not None:
-        mat.mm_farben = convert.image_level(im)
+        mat.mm_colors = convert.image_level(im)
         return mat
     mat = bpy.data.materials.new(name)
-    mat.mm_farben = convert.image_level(im)
+    mat.mm_colors = convert.image_level(im)
     if not isinstance(im, dict) or not isinstance(im.get("file"), str):
         return mat
     path = os.path.join(folder, im["file"])
@@ -145,7 +145,7 @@ def _material_image(mat):
 
 
 def scene_images():
-    """{name: bpy image} of every mm_bild_<name> material with an image."""
+    """{name: bpy image} of every mm_image_<name> material with an image."""
     out = {}
     for mat in bpy.data.materials:
         if mat.name.startswith(convert.IMAGE_PREFIX) and convert.image_name_ok(mat.name[len(convert.IMAGE_PREFIX):]):
@@ -187,8 +187,8 @@ def _decor_material(name, folder, j):
         mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         mat.diffuse_color = (0.65, 0.77, 1.0, 0.5)
         return mat
-    if name.startswith("mm_farbe_"):
-        col = convert.color_preview(convert.COLOR + name[len("mm_farbe_"):])
+    if name.startswith("mm_color_"):
+        col = convert.color_preview(convert.COLOR + name[len("mm_color_"):])
         mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         mat.diffuse_color = col[1]
         return mat
@@ -223,18 +223,18 @@ def _build_drive(md, props, folder, j, coll):
     ob = _build_decor(md, folder, j, coll)
     del ob["mm_decor"]
     ob["mm_drive"] = 1
-    ob.mm_spezial = props["spezial"].upper()
+    ob.mm_special = props["special"].upper()
     ob.mm_material = props["material"]
     ob["mm_visible"] = 1 if props["visible"] else 0
     if "section" in props:
         ob["mm_section"] = props["section"]
-        ob.id_properties_ui("mm_section").update(min=0, description="Sektion der Strecke, zu der der Boden gehört "
-                                                                    "(ohne: der Build wählt sie)")
+        ob.id_properties_ui("mm_section").update(min=0, description="Section of the track the floor belongs to "
+                                                                    "(without: the build chooses it)")
     return ob
 
 
 def _drive_props(ob):
-    return {"spezial": ob.mm_spezial.lower(), "material": ob.mm_material,
+    return {"special": ob.mm_special.lower(), "material": ob.mm_material,
             "visible": bool(ob.get("mm_visible", 1)), "section": ob.get("mm_section")}
 
 
@@ -265,9 +265,9 @@ def _decor_data(context, ob, unmirror=False):
 
 
 class MMTRACK_OT_import(bpy.types.Operator):
-    """Streckenordner (track.json + textures/) als Blender-Objekte laden"""
+    """Load a track folder (track.json + textures/) as Blender objects"""
     bl_idname = "mmtrack.import_folder"
-    bl_label = "Streckenordner importieren"
+    bl_label = "Import track folder"
     directory: StringProperty(subtype="DIR_PATH")
 
     def invoke(self, context, event):
@@ -288,7 +288,7 @@ class MMTRACK_OT_import(bpy.types.Operator):
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
         if COLLECTION in bpy.data.collections:
-            self.report({"ERROR"}, "Es ist schon eine Strecke geladen (Sammlung '%s')." % COLLECTION)
+            self.report({"ERROR"}, "A track is already loaded (collection '%s')." % COLLECTION)
             return {"CANCELLED"}
         coll = bpy.data.collections.new(COLLECTION)
         context.scene.collection.children.link(coll)
@@ -326,7 +326,7 @@ class MMTRACK_OT_import(bpy.types.Operator):
             _build_decor(md, folder, j, coll)
         for md in convert.drive_to_meshes(j, NAME_BYTES):
             _build_drive(md, pr[md.name], folder, j, coll)
-        self.report({"INFO"}, "%s: %d Polygonlisten geladen." % (j["track"], len(j["lists"])))
+        self.report({"INFO"}, "%s: %d polygon lists loaded." % (j["track"], len(j["lists"])))
         return {"FINISHED"}
 
 
@@ -370,7 +370,7 @@ def start_arrow(coll, j):
     ar.location = pose[0]
     ar.rotation_euler = (0.0, 0.0, pose[1])
     coll.objects.link(ar)
-    tip = bpy.data.objects.new(convert.START + "_richtung", None)
+    tip = bpy.data.objects.new(convert.START + "_direction", None)
     tip.empty_display_type = "CONE"
     tip.empty_display_size = 0.08
     tip.location = (0.3, 0.0, 0.0)
@@ -379,7 +379,7 @@ def start_arrow(coll, j):
     tip.hide_select = True
     coll.objects.link(tip)
     for i, loc in enumerate(convert.slot_locals(), 1):
-        m = bpy.data.objects.new("%s_platz_%d" % (convert.START, i), None)
+        m = bpy.data.objects.new("%s_slot_%d" % (convert.START, i), None)
         m.empty_display_type = "SPHERE"
         m.empty_display_size = 0.05
         m.location = loc
@@ -416,14 +416,14 @@ def collect(context):
     """(folder, original json, new json, dirty images); ConvertError when anything does not fit."""
     coll = bpy.data.collections.get(COLLECTION)
     if coll is None or "mm_folder" not in coll:
-        raise convert.ConvertError(["Keine importierte Strecke (Sammlung '%s') gefunden." % COLLECTION])
+        raise convert.ConvertError(["No imported track (collection '%s') found." % COLLECTION])
     folder = coll["mm_folder"]
     path = os.path.join(folder, "track.json")
     try:
         with open(path, encoding="utf-8") as fh:
             j = json.load(fh)
     except (OSError, ValueError) as e:
-        raise convert.ConvertError(["%s lässt sich nicht lesen: %s" % (path, e)])
+        raise convert.ConvertError(["%s cannot be read: %s" % (path, e)])
     info = poly_info(context, j)
     meshes, floors, racing, blocks, known, start, decor = [], {}, None, [], None, None, []
     drive, dprops = [], {}
@@ -447,7 +447,7 @@ def collect(context):
         elif ob.type == "CURVE" and ob.name == CURVE:
             sp = ob.data.splines
             if len(sp) != 1:
-                raise convert.ConvertError(["%s: genau ein Linienzug erwartet." % CURVE])
+                raise convert.ConvertError(["%s: expected exactly one spline." % CURVE])
             racing = [tuple(ob.matrix_world @ p.co.xyz) for p in sp[0].points]
             if "mm_line_ids" in ob:
                 try:
@@ -455,13 +455,13 @@ def collect(context):
                 except ValueError:
                     known = None
     if racing is None:
-        raise convert.ConvertError(["Die Ideallinie '%s' fehlt oder wurde umbenannt." % CURVE])
+        raise convert.ConvertError(["The racing line '%s' is missing or was renamed." % CURVE])
     new = convert.from_meshes(j, meshes, info["textures"], floors=floors, racing=racing, blocks=blocks,
                                known=known, start=start,
                                decor=decor if decor or coll.get("mm_decor_ok") else None,
                                drive=(drive, dprops) if drive or coll.get("mm_drive_ok") else None,
                                images={n: (im.size[0], im.size[1],
-                                           bpy.data.materials[convert.IMAGE_PREFIX + n].mm_farben)
+                                           bpy.data.materials[convert.IMAGE_PREFIX + n].mm_colors)
                                        for n, im in scene_images().items()})
     dirty = [im for im in bpy.data.images if "mm_texture" in im and im.is_dirty]
     return folder, j, new, dirty
@@ -478,9 +478,9 @@ def write_folder(context, folder, new, dirty):
 
 
 class MMTRACK_OT_export(bpy.types.Operator):
-    """Änderungen in den Streckenordner zurückschreiben (track.json und geänderte Texturen)"""
+    """Write the changes back to the track folder (track.json and changed textures)"""
     bl_idname = "mmtrack.export_folder"
-    bl_label = "In Streckenordner schreiben"
+    bl_label = "Write to track folder"
 
     def execute(self, context):
         try:
@@ -494,7 +494,7 @@ class MMTRACK_OT_export(bpy.types.Operator):
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
         _report_crossings(self, context, new)
-        self.report({"INFO"}, "Gespeichert: %s (%d Texturen)" % (folder, len(dirty)))
+        self.report({"INFO"}, "Saved: %s (%d textures)" % (folder, len(dirty)))
         return {"FINISHED"}
 
 
@@ -517,14 +517,14 @@ def start_messages(context, new):
     cue = bpy.path.abspath(prefs(context).cue)
     orig = disc.read_file(cue, disc.find(cue, new["track"] + ".GT"))
     errors, hints = start.problems(orig, new)
-    return ["%s (der Build lehnt das ab)" % m for m in errors] + hints
+    return ["%s (the build refuses this)" % m for m in errors] + hints
 
 
 class MMTRACK_OT_route_line(bpy.types.Operator):
-    """Szene in den Streckenordner schreiben und die Fahrlinie der Computerfahrer mit Abstand um
-    alle Hindernisse legen (Kurve wird neu aufgebaut)"""
+    """Write the scene to the track folder and lay the racing line of the computer drivers around
+    all obstacles with some distance (the curve is rebuilt)"""
     bl_idname = "mmtrack.route_line"
-    bl_label = "Fahrlinie um Hindernisse legen"
+    bl_label = "Route racing line around obstacles"
 
     def execute(self, context):
         try:
@@ -551,7 +551,7 @@ class MMTRACK_OT_route_line(bpy.types.Operator):
             return {"CANCELLED"}
         for m in start_messages(context, new):
             self.report({"WARNING"}, m)
-        self.report({"INFO"}, "Fahrlinie: %d Umweg-Punkte eingefügt, %d entfernt."
+        self.report({"INFO"}, "Racing line: %d detour points added, %d removed."
                     % (added, len(entries) + added - len(routed)))
         return {"FINISHED"}
 
@@ -561,13 +561,13 @@ def build_reports(text, folder):
     "<folder> -> <package>", as warnings of their own. They come last: the status bar shows the last report."""
     lines = [m for m in text.splitlines() if m.strip()]
     n = next((i for i, m in enumerate(lines) if m.startswith("%s -> " % folder)), 0)
-    return [("INFO", m) for m in lines[n:] or ["Mod gebaut."]] + [("WARNING", m) for m in lines[:n]]
+    return [("INFO", m) for m in lines[n:] or ["Mod built."]] + [("WARNING", m) for m in lines[:n]]
 
 
 class MMTRACK_OT_build(bpy.types.Operator):
-    """Streckenordner schreiben, prüfen und als Mod-Paket bauen"""
+    """Write the track folder, check it and build it as a mod package"""
     bl_idname = "mmtrack.build_mod"
-    bl_label = "Mod bauen"
+    bl_label = "Build mod"
 
     def execute(self, context):
         p = prefs(context)
@@ -575,7 +575,7 @@ class MMTRACK_OT_build(bpy.types.Operator):
             folder, j, new, dirty = collect(context)
             mmtrack, _, _, _ = core(context)
             if not p.out or not p.mod_id:
-                raise convert.ConvertError(["Mod-Ausgabe und Mod-ID in den Add-on-Einstellungen setzen."])
+                raise convert.ConvertError(["Set the mod output and the mod ID in the add-on preferences."])
             write_folder(context, folder, new, dirty)
         except convert.ConvertError as e:
             for m in e.messages:
@@ -596,7 +596,7 @@ class MMTRACK_OT_build(bpy.types.Operator):
                 print("%s: %s" % (type(e).__name__, e), file=sys.stderr)
                 rc = 2
         if rc:
-            for line in err.getvalue().splitlines() or ["Bauen fehlgeschlagen (Code %s)." % rc]:
+            for line in err.getvalue().splitlines() or ["Build failed (code %s)." % rc]:
                 self.report({"ERROR"}, line)
             return {"CANCELLED"}
         for kind, m in build_reports(out.getvalue(), folder):
@@ -616,7 +616,7 @@ def _block_look(ob):
     elif isinstance(style, str) and style.startswith(convert.IMAGE_STYLE):
         mat = bpy.data.materials.get(convert.IMAGE_PREFIX + style[len(convert.IMAGE_STYLE):])
     else:
-        mat = bpy.data.materials.get(convert.material_name(style)) if style and style != "beleuchtet" else None
+        mat = bpy.data.materials.get(convert.material_name(style)) if style and style != "lit" else None
     if mat is None:
         mat = bpy.data.materials.get("mm_block_lit") or bpy.data.materials.new("mm_block_lit")
         mat.diffuse_color = (0.65, 0.77, 1.0, 0.5)
@@ -633,8 +633,8 @@ def _style_items(self, context):
     imgs = {n for n in (coll.get("mm_images", "") if coll else "").split(",") if n}
     imgs |= {m.name[len(convert.IMAGE_PREFIX):] for m in bpy.data.materials
              if m.name.startswith(convert.IMAGE_PREFIX) and convert.image_name_ok(m.name[len(convert.IMAGE_PREFIX):])}
-    items = [("AUTO", "Automatisch (nächste Originalwand)", "")] + [(n, n, "Wandstil der Strecke") for n in names]
-    items += [(convert.IMAGE_STYLE + n, convert.IMAGE_STYLE + n, "Eigenes Bild (Material %s%s)"
+    items = [("AUTO", "Automatic (nearest original wall)", "")] + [(n, n, "Wall style of the track") for n in names]
+    items += [(convert.IMAGE_STYLE + n, convert.IMAGE_STYLE + n, "Own image (material %s%s)"
                % (convert.IMAGE_PREFIX, n)) for n in sorted(imgs)]
     if items != _STYLE_ITEMS:
         _STYLE_ITEMS[:] = items
@@ -651,10 +651,10 @@ def _decor_set_all(ob, name):
 
 
 class MMTRACK_OT_set_style(bpy.types.Operator):
-    """Wandstil der ausgewählten Hindernisse setzen (Stile von Originalwänden dieser Strecke)"""
+    """Set the wall style of the selected obstacles (styles of this track's original walls)"""
     bl_idname = "mmtrack.set_style"
-    bl_label = "Wandstil"
-    style: EnumProperty(name="Wandstil", items=_style_items)
+    bl_label = "Wall style"
+    style: EnumProperty(name="Wall style", items=_style_items)
 
     def execute(self, context):
         for ob in context.selected_objects:
@@ -670,10 +670,10 @@ class MMTRACK_OT_set_style(bpy.types.Operator):
 
 
 class MMTRACK_OT_set_color(bpy.types.Operator):
-    """Ausgewählte Hindernisse deckend in einer Farbe zeigen (Wandstil farbe:RRGGBB)"""
+    """Show the selected obstacles opaque in one colour (wall style color:RRGGBB)"""
     bl_idname = "mmtrack.set_color"
-    bl_label = "Farbe wählen"
-    color: FloatVectorProperty(name="Farbe", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0,
+    bl_label = "Choose colour"
+    color: FloatVectorProperty(name="Colour", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0,
                                default=(0.75, 0.31, 0.19))
 
     def invoke(self, context, event):
@@ -691,9 +691,9 @@ class MMTRACK_OT_set_color(bpy.types.Operator):
 
 
 class MMTRACK_OT_toggle_visible(bpy.types.Operator):
-    """Ausgewählte Hindernisse sichtbar/unsichtbar schalten (unsichtbar = nur Kollision, wie Teil 4)"""
+    """Make the selected obstacles visible/invisible (invisible = collision only, as in part 4)"""
     bl_idname = "mmtrack.toggle_visible"
-    bl_label = "Sichtbar umschalten"
+    bl_label = "Toggle visible"
 
     def execute(self, context):
         for ob in context.selected_objects:
@@ -704,9 +704,9 @@ class MMTRACK_OT_toggle_visible(bpy.types.Operator):
 
 
 class MMTRACK_OT_mark_block(bpy.types.Operator):
-    """Ausgewählte Meshes als neue Wand/Hindernis markieren (jede Fläche = ein Grundriss auf dem Boden)"""
+    """Mark the selected meshes as a new wall/obstacle (each face = one footprint on the floor)"""
     bl_idname = "mmtrack.mark_block"
-    bl_label = "Als Hindernis markieren"
+    bl_label = "Mark as obstacle"
 
     def execute(self, context):
         coll = bpy.data.collections.get(COLLECTION)
@@ -721,15 +721,15 @@ class MMTRACK_OT_mark_block(bpy.types.Operator):
             if coll is not None and ob.name not in coll.objects:
                 coll.objects.link(ob)
             n += 1
-        self.report({"INFO"}, "%d Hindernis(se) markiert." % n)
+        self.report({"INFO"}, "%d obstacle(s) marked." % n)
         return {"FINISHED"}
 
 
 class MMTRACK_OT_mark_decor(bpy.types.Operator):
-    """Ausgewählte Meshes als Deko markieren: nur sichtbar, man fährt hindurch. Aussehen je Fläche
-    über das Material (mm_tex_…, mm_farbe_rrggbb, mm_beleuchtet; ohne = automatisch)"""
+    """Mark the selected meshes as decor: only visible, you drive through it. Look per face
+    through the material (mm_tex_…, mm_color_rrggbb, mm_lit; without = automatic)"""
     bl_idname = "mmtrack.mark_decor"
-    bl_label = "Als Deko markieren"
+    bl_label = "Mark as decor"
 
     def execute(self, context):
         coll = bpy.data.collections.get(COLLECTION)
@@ -743,15 +743,15 @@ class MMTRACK_OT_mark_decor(bpy.types.Operator):
             if coll is not None and ob.name not in coll.objects:
                 coll.objects.link(ob)
             n += 1
-        self.report({"INFO"}, "%d Deko-Objekt(e) markiert." % n)
+        self.report({"INFO"}, "%d decor object(s) marked." % n)
         return {"FINISHED"}
 
 
 class MMTRACK_OT_mark_drive(bpy.types.Operator):
-    """Ausgewählte Meshes als befahrbar markieren: nach oben zeigende Flächen werden Boden oder Rampe.
-    Untergrund und Material stellt das Panel ein; Aussehen je Fläche wie bei Deko"""
+    """Mark the selected meshes as drivable: faces that point up become floor or ramp.
+    The panel sets surface and material; look per face as for decor"""
     bl_idname = "mmtrack.mark_drive"
-    bl_label = "Als befahrbar markieren"
+    bl_label = "Mark as drivable"
 
     def execute(self, context):
         coll = bpy.data.collections.get(COLLECTION)
@@ -769,14 +769,14 @@ class MMTRACK_OT_mark_drive(bpy.types.Operator):
             if coll is not None and ob.name not in coll.objects:
                 coll.objects.link(ob)
             n += 1
-        self.report({"INFO"}, "%d befahrbare(s) Objekt(e) markiert." % n)
+        self.report({"INFO"}, "%d drivable object(s) marked." % n)
         return {"FINISHED"}
 
 
 class MMTRACK_OT_clear_section(bpy.types.Operator):
-    """Die Sektion des aktiven befahrbaren Objekts entfernen: Der Build wählt sie dann selbst"""
+    """Remove the section of the active drivable object: the build then chooses it itself"""
     bl_idname = "mmtrack.clear_section"
-    bl_label = "Sektion entfernen"
+    bl_label = "Remove section"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -804,33 +804,33 @@ class MMTRACK_PT_panel(bpy.types.Panel):
         col.operator(MMTRACK_OT_mark_drive.bl_idname, icon="MOD_PHYSICS")
         ob = context.active_object
         if ob and ob.type == "MESH" and ob.get("mm_drive"):
-            col.prop(ob, "mm_spezial", text="Untergrund")
+            col.prop(ob, "mm_special", text="Surface")
             col.prop(ob, "mm_material", text="Material")
-            col.prop(ob, '["mm_visible"]', text="Sichtbar (1 = ja, 0 = unsichtbar)")
+            col.prop(ob, '["mm_visible"]', text="Visible (1 = yes, 0 = invisible)")
             if "mm_section" in ob:
                 row = col.row(align=True)
-                row.prop(ob, '["mm_section"]', text="Sektion")
+                row.prop(ob, '["mm_section"]', text="Section")
                 row.operator(MMTRACK_OT_clear_section.bl_idname, text="", icon="X")
         if ob and ob.type == "MESH" and ob.get("mm_block"):
             if "mm_height" in ob:
-                col.prop(ob, '["mm_height"]', text="Höhe über Boden")
+                col.prop(ob, '["mm_height"]', text="Height above floor")
             else:
-                col.label(text="Höhe: Standard (754)")
+                col.label(text="Height: default (754)")
             vis = ob.get("mm_visible", 1)
             col.operator(MMTRACK_OT_toggle_visible.bl_idname,
-                         text="Sichtbar: ja" if vis else "Sichtbar: nein (nur Kollision)",
+                         text="Visible: yes" if vis else "Visible: no (collision only)",
                          icon="HIDE_OFF" if vis else "HIDE_ON")
             if vis:
                 col.operator_menu_enum(MMTRACK_OT_set_style.bl_idname, "style",
-                                       text="Wandstil: %s" % ob.get("mm_style", "automatisch"))
+                                       text="Wall style: %s" % ob.get("mm_style", "automatic"))
                 coll = bpy.data.collections.get(COLLECTION)
                 if coll is None or coll.get("mm_color_ok", 1):
-                    col.operator(MMTRACK_OT_set_color.bl_idname, text="Farbe wählen …", icon="COLOR")
+                    col.operator(MMTRACK_OT_set_color.bl_idname, text="Choose colour …", icon="COLOR")
         mat = ob.active_material if ob and ob.type == "MESH" else None
         if mat is not None and mat.name.startswith(convert.IMAGE_PREFIX):
-            col.prop(mat, "mm_farben", text="Farben")
+            col.prop(mat, "mm_colors", text="Colours")
         if ob and ob.type == "EMPTY" and "mm_floor_z" in ob:
-            col.prop(ob, '["mm_floor_z"]', text="Bodenhöhe z (Spiel)")
+            col.prop(ob, '["mm_floor_z"]', text="Floor height z (game)")
 
 
 CLASSES = (MMTRACK_Prefs, MMTRACK_OT_import, MMTRACK_OT_export, MMTRACK_OT_build, MMTRACK_OT_route_line, MMTRACK_OT_mark_block,
@@ -841,28 +841,28 @@ CLASSES = (MMTRACK_Prefs, MMTRACK_OT_import, MMTRACK_OT_export, MMTRACK_OT_build
 def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
-    bpy.types.Object.mm_spezial = EnumProperty(
-        name="Untergrund", default="NORMAL",
+    bpy.types.Object.mm_special = EnumProperty(
+        name="Surface", default="NORMAL",
         # numbers: what a .blend stores
-        items=[("NORMAL", "Normal", "Gewöhnlicher Boden", 0),
-               ("SCHANZE", "Schanze klein", "Katapultiert die Figur", 1),
-               ("SCHANZE2", "Schanze mittel", "Katapultiert die Figur stärker", 3),
-               ("SCHANZE3", "Schanze groß", "Katapultiert die Figur am stärksten", 4),
-               ("TOEDLICH", "Tödlich", "Die Figur stirbt beim Berühren", 2)])
+        items=[("NORMAL", "Normal", "Ordinary floor", 0),
+               ("JUMP", "Small jump", "Launches the figure", 1),
+               ("JUMP2", "Medium jump", "Launches the figure harder", 3),
+               ("JUMP3", "Large jump", "Launches the figure hardest", 4),
+               ("DEADLY", "Deadly", "The figure dies on touching it", 2)])
     bpy.types.Object.mm_material = IntProperty(
-        name="Material", default=0, min=0, description="Material der Strecke (Index in der Materialtabelle)")
-    bpy.types.Material.mm_farben = EnumProperty(
-        name="Farben", default="16",
-        items=[("16", "16 Farben", "4 Bit: wenig Platz, für Schilder und Flächiges"),
-               ("16R", "16 Farben gerastert", "4 Bit mit Rastern: für Verläufe"),
-               ("16B", "16 Farben Blöcke", "4 Bit, eigene Palette je 64 × 64 Block: Fotos auf wenig Platz"),
-               ("16BR", "16 Farben Blöcke gerastert", "Blöcke mit Rastern: noch weichere Übergänge"),
-               ("256", "256 Farben", "8 Bit: doppelter Platz, für Fotos")])
+        name="Material", default=0, min=0, description="Material of the track (index in the material table)")
+    bpy.types.Material.mm_colors = EnumProperty(
+        name="Colours", default="16",
+        items=[("16", "16 colours", "4 bit: little space, for signs and flat areas"),
+               ("16R", "16 colours, dithered", "4 bit with dithering: for gradients"),
+               ("16B", "16 colours, blocks", "4 bit, own palette per 64 × 64 block: photos in little space"),
+               ("16BR", "16 colours, blocks, dithered", "Blocks with dithering: even smoother transitions"),
+               ("256", "256 colours", "8 bit: twice the space, for photos")])
 
 
 def unregister():
-    del bpy.types.Material.mm_farben
+    del bpy.types.Material.mm_colors
     del bpy.types.Object.mm_material
-    del bpy.types.Object.mm_spezial
+    del bpy.types.Object.mm_special
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

@@ -1,42 +1,42 @@
 # CLAUDE.md – Micro Maniacs Recomp
 
-## Bei jedem Sitzungsstart
-1. PLAN.md lesen (Ziel, Phasen, Regeln)
-2. NOTES.md lesen (aktueller Stand, offene Fragen)
-3. Bei der aktuellen Phase weitermachen und kurz sagen, wo wir stehen
-4. Bei Änderungen am Verhalten: TESTS.md durchgehen
+## At the start of every session
+1. Read PLAN.md (goal, phases, rules)
+2. Read NOTES.md (current state, open questions)
+3. Continue with the current phase and say briefly where we stand
+4. When behaviour changes: go through TESTS.md
 
-## Umgebung
-- Betriebssystem: Linux, Nobara (Fedora-basiert) – Pakete per dnf, nicht apt
-- GPU: AMD Radeon RX 9070 XT (Mesa radeonsi, laut Runtime-Log), 175-Hz-Panel, 32 GB RAM
-- Referenz-Emulator zum Vergleich: DuckStation
-- Debugger: PCSX-Redux (nativ, per Lua/GDB-Server automatisierbar –
-  bevorzugt nutzen), no$psx (über Wine, nur manuell durch mich)
-- Disc-Image: [~/dumps/Micro Maniacs(Europe)(En,Fr,De,Es,It)/Micro Maniacs (Europe) (En,Fr,De,Es,It).cue] – Seriennummer: [SLES-01921]
+## Environment
+- Operating system: Linux, Nobara (Fedora-based) – packages with dnf, not apt
+- GPU: AMD Radeon RX 9070 XT (Mesa radeonsi, according to the runtime log), 175 Hz panel, 32 GB RAM
+- Reference emulator for comparison: DuckStation
+- Debuggers: PCSX-Redux (native, can be automated through Lua / GDB server –
+  use it first), no$psx (through Wine, only by hand by me)
+- Disc image: [~/dumps/Micro Maniacs(Europe)(En,Fr,De,Es,It)/Micro Maniacs (Europe) (En,Fr,De,Es,It).cue] – serial number: [SLES-01921]
 
-## Projektstruktur
-- psxrecomp/ und recomp-ui/ sind Submodule (Framework). Deren eigene
-  CLAUDE.md gilt dort ebenfalls und wird befolgt.
-- Spielcode (game.toml, Seeds, CMake, Mods) liegt im Wurzelverzeichnis.
-- docs/reference/ enthält Hilfsmaterial: psx-spx, Cheat-Codes,
-  Screenshots/Videos vom Original, Handbuch.
+## Project structure
+- psxrecomp/ and recomp-ui/ are submodules (framework). Their own
+  CLAUDE.md applies there as well and is followed.
+- Game code (game.toml, seeds, CMake, mods) lives in the root directory.
+- docs/reference/ holds helper material: psx-spx, cheat codes,
+  screenshots/videos of the original, manual.
 
-## Feste Regeln
-- Generierten Code NIE von Hand ändern. Ursache im Recompiler oder in
-  game.toml/Seeds beheben und neu generieren.
-- Keine Änderungen an psxrecomp/ oder recomp-ui/ ohne meine Zustimmung.
-  Framework-Änderungen nur generisch, nie spielspezifisch.
-- Keine Spieldaten, BIOS-Dumps, Disc-Images oder overlay_captures.json
-  committen. Vor jedem Commit .gitignore und git status prüfen.
-- Nicht raten: Unsichere Annahmen in NOTES.md unter "Offene Fragen"
-  eintragen. Fehler gegen DuckStation/Beetle-Oracle abgleichen.
-- Nach jeder Phase Statusbericht und auf mein OK warten.
+## Fixed rules
+- NEVER edit generated code by hand. Fix the cause in the recompiler or in
+  game.toml/seeds and generate again.
+- No changes to psxrecomp/ or recomp-ui/ without my consent.
+  Framework changes only generic, never game-specific.
+- Never commit game data, BIOS dumps, disc images or overlay_captures.json.
+  Check .gitignore and git status before every commit.
+- Do not guess: write uncertain assumptions into NOTES.md under "Open questions".
+  Check errors against DuckStation / the Beetle oracle.
+- After every phase: status report, then wait for my OK.
 
-## Netplay-Grundsatz
-- Rein visuelle Einstellungen: pro Spieler frei wählbar.
-- Alles, was Spiellogik, Timing oder Bildausschnitt im Vs-Modus berührt:
-  beim Netplay für alle Spieler identisch erzwingen.
+## Netplay principle
+- Purely visual settings: each player may choose freely.
+- Everything that touches game logic, timing or the visible area in Vs mode:
+  force it to be identical for all players in netplay.
 
-## Kommunikation
-- Antworten und Notizen auf Deutsch.
-- Kurze Statusberichte: was gemacht, was geprüft, was offen.
+## Communication
+- Everything written in the project (code, messages, docs, notes) is in English.
+- Short status reports: what was done, what was checked, what is open.

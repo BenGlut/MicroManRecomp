@@ -1,4 +1,4 @@
-"""Insert polygon records into a chunk-0 section (NOTES.md, "Strecken-Editor Teil 4: Spike").
+"""Insert polygon records into a chunk-0 section (NOTES.md, "Track editor part 4: spike").
 
 The new records form one polygon list without a grid cell, placed in front of the section's
 object table (or its second grid, or the section end, whichever comes first). Wall trees reach
@@ -88,8 +88,8 @@ def _splice(payload, section, at, body, cell=None):
                 over = [v for v, leaf in ((w, True), (a, (f, k, "a") in o.leaves), (b, (f, k, "b") in o.leaves))
                         if leaf and v >= objects.FREE]
                 if over:
-                    raise FormatError("Sektion %d: Polygon %d läge zu weit hinter der ersten Liste "
-                                      "(Grenze %d); zu viele neue Flächen in dieser Sektion"
+                    raise FormatError("Section %d: polygon %d would lie too far behind the first list "
+                                      "(limit %d); too many new faces in this section"
                                       % (section, over[0], objects.FREE - 1))
                 struct.pack_into("<HHhh", out, tree + 8 * k, w, fl,
                                  a if a < 0x8000 else a - 0x10000, b if b < 0x8000 else b - 0x10000)
@@ -119,7 +119,7 @@ def add_polys(payload, section, polys):
 
 def add_to_cell(payload, section, polys):
     """(new payload, payload offsets of the inserted records) with polys drawn by the game: they
-    go into the grid cell of their vertex centre (NOTES.md, "Teil 5: Spike"). An occupied cell's
+    go into the grid cell of their vertex centre (NOTES.md, "Part 5: spike"). An occupied cell's
     list gets them as new groups in front of its end mark; an empty cell gets a new list, in
     front of the old base list when the cell comes first in table order (it becomes the base),
     else at the insert point. The list's centre stays in its cell: the centre of the new
@@ -129,7 +129,7 @@ def add_to_cell(payload, section, polys):
         raise FormatError("section %d does not exist" % section)
     s = secs[section]
     if not s.cells:
-        raise FormatError("Sektion %d hat kein Raster; dort lässt sich nichts Sichtbares einhängen" % section)
+        raise FormatError("Section %d has no grid; nothing visible can be added there" % section)
     verts = [v for p in polys for v in p.vertices]
     if not verts:
         raise FormatError("no polygons to attach")

@@ -174,7 +174,7 @@ class AddToCellTest(unittest.TestCase):
         many = [quad(SQ)] * 6600                   # 6600 * 40 bytes > 0xFFFF * 4
         with self.assertRaises(gt.FormatError) as cm:
             insert.add_to_cell(p, 0, many)
-        self.assertIn("Polygon", str(cm.exception))
+        self.assertIn("polygon", str(cm.exception))
 
 
 if __name__ == "__main__":

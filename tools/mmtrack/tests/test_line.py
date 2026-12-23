@@ -70,15 +70,15 @@ class FormatTest(unittest.TestCase):
     def test_id0_first(self):
         j = line.to_json(line6())
         j[0], j[2] = j[2], j[0]
-        self.assertIn("Punkt 0", err(line.nodes, j, line6()))
+        self.assertIn("Point 0", err(line.nodes, j, line6()))
 
     def test_id0_missing(self):
-        self.assertIn("Punkt 0", err(line.nodes, line.to_json(line6())[1:], line6()))
+        self.assertIn("Point 0", err(line.nodes, line.to_json(line6())[1:], line6()))
 
     def test_duplicate_id(self):
         j = line.to_json(line6())
         j[4]["id"] = 2
-        self.assertIn("doppelt", err(line.nodes, j, line6()))
+        self.assertIn("twice", err(line.nodes, j, line6()))
 
     def test_unknown_id(self):
         j = line.to_json(line6())
@@ -86,16 +86,16 @@ class FormatTest(unittest.TestCase):
         self.assertIn("id 6", err(line.nodes, j, line6()))
 
     def test_too_few(self):
-        self.assertIn("mindestens 3", err(line.nodes, line.to_json(line6())[:2], line6()))
+        self.assertIn("at least 3", err(line.nodes, line.to_json(line6())[:2], line6()))
 
     def test_too_many(self):
         j = line.to_json(line6()) + [{"x": 5, "y": 5, "z": 0} for _ in range(250)]     # 256: tag 255 = none
-        self.assertIn("höchstens 255", err(line.nodes, j, line6()))
+        self.assertIn("at most 255", err(line.nodes, j, line6()))
 
     def test_bad_coordinate(self):
         j = line.to_json(line6())
         j[1]["x"] = 1.5
-        self.assertIn("Punkt 2", err(line.nodes, j, line6()))
+        self.assertIn("Point 2", err(line.nodes, j, line6()))
 
     def test_old_format_same_count(self):
         old = [{"x": n.x, "y": n.y, "z": n.z, "next": n.next} for n in line6()]
@@ -110,14 +110,14 @@ class FormatTest(unittest.TestCase):
 
     def test_old_format_other_count(self):
         old = [{"x": n.x, "y": n.y, "z": n.z, "next": n.next} for n in line6()][:5]
-        self.assertIn("neu exportieren", err(line.nodes, old, line6()))
+        self.assertIn("export the track again", err(line.nodes, old, line6()))
 
     def test_fork_change_count(self):
         ns = line6()
         ns[4].b = 3
         j = line.to_json(ns)
         j.insert(2, {"x": 1500, "y": 0, "z": 0})
-        self.assertIn("Abzweigung", err(line.nodes, j, ns))
+        self.assertIn("branch", err(line.nodes, j, ns))
 
 
 def grid_section(cells, matrix=(4096, 0, 0, 0, 4096, 0, 0, 0, 4096), size=1000, nx=4, ny=1):
@@ -223,7 +223,7 @@ def clear_of(e, b, margin):
 class CrossingsTest(unittest.TestCase):
     def test_crossings_reports_block(self):
         msgs = line.crossings(ring_entries(), [block(4800, 800, 5200, 1200)])
-        self.assertEqual(msgs, ["Hinweis: Die Fahrlinie läuft durch Hindernis 1 (zwischen Punkt 1 und 2)."])
+        self.assertEqual(msgs, ["Note: the racing line runs through obstacle 1 (between point 1 and 2)."])
 
     def test_crossings_clear(self):
         self.assertEqual(line.crossings(ring_entries(), [block(4800, 1500, 5200, 1900)]), [])
@@ -260,13 +260,13 @@ class RouteTest(unittest.TestCase):
         entries = ring_entries()
         with self.assertRaises(line.LineError) as c:
             self.route([block(4800, 0, 5200, 4000)], entries=entries)
-        self.assertIn("kein Platz", " ".join(c.exception.messages))
+        self.assertIn("no room", " ".join(c.exception.messages))
         self.assertEqual(entries, ring_entries())
 
     def test_route_start_inside(self):
         with self.assertRaises(line.LineError) as c:
             self.route([block(900, 900, 1100, 1100)])
-        self.assertIn("Punkt 0", " ".join(c.exception.messages))
+        self.assertIn("Point 0", " ".join(c.exception.messages))
 
     def test_route_removes_point_inside(self):
         b = block(4800, 800, 5200, 1200)
@@ -304,7 +304,7 @@ class RouteTest(unittest.TestCase):
     def test_route_block_off_floor(self):
         with self.assertRaises(line.LineError) as c:
             self.route([block(11000, 800, 11400, 1200)])
-        self.assertIn("Hindernis 1", " ".join(c.exception.messages))
+        self.assertIn("Obstacle 1", " ".join(c.exception.messages))
 
 
 class ContextTest(unittest.TestCase):

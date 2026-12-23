@@ -1,101 +1,101 @@
-# TESTS.md – Testcheckliste Micro Maniacs Recomp
+# TESTS.md – Test checklist Micro Maniacs Recomp
 
-Nach jeder Änderung, die Verhalten oder Darstellung betreffen kann, die
-passenden Abschnitte durchgehen. Ergebnis kurz in NOTES.md
-(Sitzungsprotokoll) festhalten. Bei Abweichungen: mit DuckStation
-vergleichen und Screenshots aus docs/reference/ heranziehen.
+After every change that can affect behaviour or display, go through the
+matching sections. Record the result briefly in NOTES.md
+(session log). On deviations: compare with DuckStation
+and use the screenshots from docs/reference/.
 
-## A – Basis (immer)
-- [ ] Projekt baut ohne Fehler und ohne neue Warnungen
-- [ ] Generierter Code ist unverändert reproduzierbar (Regenerieren ergibt
-      keinen Diff)
-- [ ] Spiel bootet bis zum Titelbild
-- [ ] Hauptmenü ist bedienbar (Tastatur und Gamepad)
-- [ ] git status: keine Spieldaten, Disc-Images, BIOS oder
-      overlay_captures.json zum Commit vorgemerkt
+## A – Basics (always)
+- [ ] The project builds without errors and without new warnings
+- [ ] Generated code is reproducible unchanged (generating again gives
+      no diff)
+- [ ] The game boots to the title screen
+- [ ] The main menu can be used (keyboard and gamepad)
+- [ ] git status: no game data, disc images, BIOS or
+      overlay_captures.json staged for the commit
 
-## B – Spielablauf
-- [ ] Einzelspieler-Rennen startet, läuft durch, Ergebnisbildschirm erscheint
-- [ ] Mindestens zwei verschiedene Strecken getestet
-- [ ] Waffen/Items funktionieren
-- [ ] Musik und Soundeffekte laufen, kein Knacksen
-- [ ] Zwischensequenzen/FMVs (falls vorhanden) laufen
-- [ ] Speichern und Laden auf Memory Card funktioniert
-- [ ] Kein Absturz und kein Hänger nach 15 Minuten Spielzeit
+## B – Game flow
+- [ ] A single-player race starts, runs to the end, the result screen appears
+- [ ] At least two different tracks tested
+- [ ] Weapons/items work
+- [ ] Music and sound effects play, no crackling
+- [ ] Cutscenes/FMVs (if any) play
+- [ ] Saving to and loading from the memory card works
+- [ ] No crash and no hang after 15 minutes of play
 
-## C – Lokaler Mehrspieler
-- [ ] Vs-Modus mit 2 Gamepads
+## C – Local multiplayer
+- [ ] Vs mode with 2 gamepads
 - [ ] Vs Teams
-- [ ] (ab Phase 5) Vs mit 3–4 Spielern per Multitap
-      (2026-11-06 nur über lokales Netplay geprüft: 3, 4 und 5 Spieler,
-      weitere Spieler drücken in der Figurenauswahl Start)
-- [ ] (ab Phase 5) Vs mit bis zu 8 Spielern
-      (entfällt: auf 5 Spieler begrenzt, zwei Multitaps lassen das Intro
-      hängen – Framework-CD-Datenpfad, siehe NOTES.md)
+- [ ] (from phase 5) Vs with 3–4 players through a multitap
+      (2026-11-06 checked only through local netplay: 3, 4 and 5 players,
+      further players press Start in the character selection)
+- [ ] (from phase 5) Vs with up to 8 players
+      (dropped: limited to 5 players, two multitaps make the intro
+      hang – framework CD data path, see NOTES.md)
 
-## D – Netplay (ab Phase 4)
-- [ ] Lobby erstellen und beitreten funktioniert
-- [ ] Komplettes 2-Spieler-Rennen online ohne Desync
-      (2026-11-06 lokal über 127.0.0.1 ok: Zweikampf Mice N Easy bis
-      Siegerbild/Ergebnis, desync 0; echtes Online noch offen)
-- [ ] Mehrere Rennen hintereinander ohne Desync
-      (2026-11-06 lokal: 2 Rennen nacheinander, ~4 min, desync 0)
-- [x] Verhalten bei Verbindungsabbruch sauber (kein Absturz)
-      (2026-11-06: Gast per kill -9 beendet, Host meldet "The match ended:
-      the other player left or stopped responding." und beendet sich ohne
-      Absturz/Coredump)
-- [ ] Logikrelevante Einstellungen werden für alle erzwungen
-      (2026-11-06: Mod-Plan und BIOS-Boot-Plan werden abgeglichen, bei
-      Abweichung startet die Sitzung nicht (content_mismatch); Übernahme der
-      Host-Werte über die Lobby noch manuell zu prüfen)
-- [ ] Unterschiedliche visuelle Einstellungen bei den Spielern verursachen
-      keinen Desync
-      (2026-11-06 teilweise: Host OpenGL, Gast Software-Renderer, ganzes
-      Rennen desync 0; Vulkan fällt im Netplay auf Software zurück)
+## D – Netplay (from phase 4)
+- [ ] Creating and joining a lobby works
+- [ ] A complete 2-player race online without a desync
+      (2026-11-06 ok locally over 127.0.0.1: duel Mice N Easy to the
+      winner picture/result, desync 0; real online still open)
+- [ ] Several races in a row without a desync
+      (2026-11-06 locally: 2 races one after the other, ~4 min, desync 0)
+- [x] Clean behaviour when the connection drops (no crash)
+      (2026-11-06: guest ended with kill -9, the host reports "The match ended:
+      the other player left or stopped responding." and exits without a
+      crash/core dump)
+- [ ] Settings relevant to the logic are forced for all players
+      (2026-11-06: mod plan and BIOS boot plan are compared, on a
+      difference the session does not start (content_mismatch); taking over the
+      host's values through the lobby still to be checked by hand)
+- [ ] Different visual settings of the players cause
+      no desync
+      (2026-11-06 partly: host OpenGL, guest software renderer, whole
+      race desync 0; Vulkan falls back to software in netplay)
 
-- [ ] (ab Phase 5) Netplay mit 3–5 Spielern ohne Desync
-      (2026-11-06 lokal über 127.0.0.1, Host als Hub: 3 Spieler Rennen
-      komplett, 4 Spieler Rennen komplett mit Ergebnis, 5 Spieler ~5 min;
-      jeweils desync 0, core_mismatch 0; echtes Online noch offen)
-- [ ] Pad 1 am Multitap reagiert (multitap_analog = false; mit true tot)
+- [ ] (from phase 5) Netplay with 3–5 players without a desync
+      (2026-11-06 locally over 127.0.0.1, host as hub: 3 players race
+      complete, 4 players race complete with result, 5 players ~5 min;
+      each desync 0, core_mismatch 0; real online still open)
+- [ ] Pad 1 on the multitap responds (multitap_analog = false; dead with true)
 
-## G – Cheats (Paket mmr.cheats)
-- [ ] Infinite Lives an: Leben bleiben nach verlorener Runde auf dem
-      eingestellten Wert (Option "Lives")
-- [ ] Secret Options an: alle 12 Einträge unter Optionen > Geheimoptionen
-- [ ] Beide aus: Spiel verhält sich wie das Original (Leben sinken)
-- [ ] (ab Phase 4) Netplay: Cheat-Auswahl des Hosts gilt für alle, kein Desync
-      (2026-11-06 Direktverbindung ok: gleicher Plan → Leben 5 und Maske ffff
-      auf beiden Peers, desync 0; Host-Plan über Lobby noch ungeprüft)
+## G – Cheats (package mmr.cheats)
+- [ ] Infinite Lives on: after a lost round the lives stay at the
+      chosen value (option "Lives")
+- [ ] Secret Options on: all 12 entries under Options > Secret Options
+- [ ] Both off: the game behaves like the original (lives go down)
+- [ ] (from phase 4) Netplay: the host's cheat selection applies to all, no desync
+      (2026-11-06 direct connection ok: same plan → lives 5 and mask ffff
+      on both peers, desync 0; host plan through the lobby not checked yet)
 
-## E – Grafik (ab Phase 6)
-- [ ] Supersampling 1x / 2x / 4x: Darstellung korrekt, keine Artefakte
-- [ ] geometry_correction an/aus: kein Polygonwackeln mehr, nichts kaputt
-- [ ] perspective_texturing an/aus: Bodentexturen nicht mehr verzerrt
-      (2026-11-06: wirkt leicht auf großen Bodenflächen, keine Artefakte)
-- [ ] Dithering aus (Mod Image Filtering): Rastermuster weg
-      (2026-11-06: wirkt, Vergleich vom Savestate)
-- [ ] 4:3-Ausgabe bei ausgeschalteten Verbesserungen identisch zum Original
-- [ ] Widescreen: keine fehlenden Objekte am Bildrand (Culling)
-      (2026-11-06 Mod mmr.widescreen: nach sxy_read_sites-Fix Rand voll,
-      A/B schwarzer Anteil links 22,8 % → 2,2 %; nur Mice N Easy geprüft)
-- [ ] FSR 1 (Image Filtering → Upscaling): bei Internal Resolution 1x/2x
-      schärfer, keine Artefakte; bei 4x inaktiv; Dithering Aus empfohlen
-      (2026-11-06: 1x geprüft, live umschaltbar)
-- [ ] Widescreen im Vs-Modus: verhält sich wie in NOTES.md entschieden
-      (2026-11-06: Ausscheiden an der 4:3-Grenze wie Original; Netplay:
-      Host-Wahl gilt für alle, beide 16:9 ganzes Rennen desync 0,
-      ungleiche Wahl → Sitzung startet nicht; mit sxy_read_sites-Cull
-      erneut ~4 min Vs desync 0)
-- [ ] Optionen über den Launcher änderbar und gespeichert
+## E – Graphics (from phase 6)
+- [ ] Supersampling 1x / 2x / 4x: correct display, no artefacts
+- [ ] geometry_correction on/off: no more polygon wobble, nothing broken
+- [ ] perspective_texturing on/off: floor textures no longer distorted
+      (2026-11-06: slight effect on large floor areas, no artefacts)
+- [ ] Dithering off (mod Image Filtering): dither pattern gone
+      (2026-11-06: works, compared from a save state)
+- [ ] 4:3 output with the improvements turned off identical to the original
+- [ ] Widescreen: no missing objects at the screen edge (culling)
+      (2026-11-06 mod mmr.widescreen: edge filled after the sxy_read_sites fix,
+      A/B black share on the left 22.8 % → 2.2 %; only Mice N Easy checked)
+- [ ] FSR 1 (Image Filtering → Upscaling): sharper at internal resolution
+      1x/2x, no artefacts; inactive at 4x; dithering off recommended
+      (2026-11-06: checked at 1x, can be switched live)
+- [ ] Widescreen in Vs mode: behaves as decided in NOTES.md
+      (2026-11-06: elimination at the 4:3 border as in the original; netplay:
+      the host's choice applies to all, both 16:9 whole race desync 0,
+      different choice → the session does not start; with the sxy_read_sites cull
+      again ~4 min Vs desync 0)
+- [ ] Options can be changed in the launcher and are saved
 
-- [ ] Smooth motion (experimentell, Render thread + Smooth motion im
-      Launcher): Zwischenbilder bis zur Bildschirmrate, Spieltempo unverändert
-      (Rennen 25 Flips/s), keine Breaker-Auslösungen (`frame_gen` trips 0)
-- [ ] Smooth motion + Widescreen 16:9: keine Artefakte am Rand
-- [ ] Netplay: nur ein Spieler mit Smooth motion → kein Desync
+- [ ] Smooth motion (experimental, Render thread + Smooth motion in the
+      launcher): in-between frames up to the display rate, game speed unchanged
+      (race 25 flips/s), no breaker trips (`frame_gen` trips 0)
+- [ ] Smooth motion + widescreen 16:9: no artefacts at the edge
+- [ ] Netplay: only one player with Smooth motion → no desync
 
 ## F – Performance
-- [ ] Volle Bildrate im Rennen (50 Hz PAL bzw. 60 Hz NTSC)
-- [ ] Keine Ruckler beim Laden neuer Bereiche (Overlays)
-- [ ] Anteil Interpreter vs. nativ notiert (Ziel: Interpreter möglichst leer)
+- [ ] Full frame rate in the race (50 Hz PAL or 60 Hz NTSC)
+- [ ] No stutter when new areas load (overlays)
+- [ ] Share of interpreter vs. native noted (goal: interpreter as empty as possible)

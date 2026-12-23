@@ -7,7 +7,7 @@
  * verified bytes to psx_mod_replace_disc_file: the framework places them in
  * an extent behind the disc end and patches the ISO directory record, so the
  * game's own CdSearchFile finds the new position and size (NOTES.md,
- * "Strecken-Editor Teil 3a"). Up to the original size pack keeps using a
+ * "Track editor part 3a"). Up to the original size pack keeps using a
  * plain [[overlay]]; this plugin is not involved then.
  *
  * How far a circuit may grow is checked by pack against the per-circuit limit

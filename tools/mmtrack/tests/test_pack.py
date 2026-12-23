@@ -88,8 +88,8 @@ class PackTest(unittest.TestCase):
         with self.assertRaises(pack.PackError) as cm:
             self.run_pack("a", grow(GROWTH + 100))
         msg = str(cm.exception)
-        self.assertIn("zu groß", msg)
-        self.assertIn("100 Bytes", msg)
+        self.assertIn("too large", msg)
+        self.assertIn("100 bytes", msg)
 
     def test_pack_exact_original_keeps_overlay(self):
         new = grow(EXACT)
@@ -131,8 +131,8 @@ class PackTest(unittest.TestCase):
         with self.assertRaises(pack.PackError) as cm:
             self.run_pack("a", grow(GROWTH + 1))
         msg = str(cm.exception)
-        self.assertIn("zu groß", msg)
-        self.assertIn("1 Bytes", msg)
+        self.assertIn("too large", msg)
+        self.assertIn("1 bytes", msg)
         self.assertIn(str(352 + GROWTH), msg)      # limit
         self.assertIn("352", msg)                  # original data block
         self.assertFalse(os.path.exists(out) and os.listdir(out))
@@ -140,7 +140,7 @@ class PackTest(unittest.TestCase):
     def test_pack_sound_growth_rejected(self):
         with self.assertRaises(pack.PackError) as cm:
             self.run_pack("a", grow(0, sound=16))
-        self.assertIn("Klang", str(cm.exception))
+        self.assertIn("sound", str(cm.exception))
 
     def test_pack_larger_deterministic(self):
         new = grow(5000)
@@ -180,9 +180,9 @@ class PackTest(unittest.TestCase):
         with self.assertRaises(pack.PackError) as cm:
             self.run_pack("a", grow(3 * GROWTH + 4), growth8=3 * GROWTH)
         msg = str(cm.exception)
-        self.assertIn("zu groß", msg)
+        self.assertIn("too large", msg)
         self.assertIn("8 MB", msg)
-        self.assertIn("4 Bytes", msg)
+        self.assertIn("4 bytes", msg)
         self.assertIn(str(352 + 3 * GROWTH), msg)
         self.assertFalse(os.path.exists(out))
 
@@ -226,7 +226,7 @@ class PackTest(unittest.TestCase):
     def test_pack_unknown_track_without_limit(self):
         with self.assertRaises(pack.PackError) as cm:
             pack.pack(ORIG, FILE, STOCK, DISC, os.path.join(self.tmp.name, "a"), "my.track", "1.0.0", "My Track")
-        self.assertIn("Grenze", str(cm.exception))
+        self.assertIn("limit", str(cm.exception))
 
     def test_pack_pads_to_original(self):
         folder = self.run_pack("a")

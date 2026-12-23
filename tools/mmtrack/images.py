@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from . import gt, png, visual, vram
 
 NAME_RE = re.compile(r"[a-z0-9_]{1,32}\Z")
-STYLE = "bild:"
+STYLE = "image:"
 MAX_SIDE = 256
 COLOURS = 15                 # plus colour 0 = transparent
 BLOCK = 64                   # block palettes: one palette per BLOCK x BLOCK pixels
@@ -275,48 +275,48 @@ def prepare(track_dir, images_json, errors):
     if not images_json:
         return []
     if not isinstance(images_json, dict):
-        errors.append("images muss eine Zuordnung Name → {file, size} sein.")
+        errors.append("images must map name → {file, size}.")
         return []
     out = []
     for name, im in sorted(images_json.items()):
-        where = "Bild %s: " % name
+        where = "Image %s: " % name
         if not NAME_RE.match(name):
-            errors.append(where + "Name nur aus a-z, 0-9 und _ (1 bis 32 Zeichen).")
+            errors.append(where + "name only from a-z, 0-9 and _ (1 to 32 characters).")
             continue
         if not isinstance(im, dict) or not isinstance(im.get("file"), str) or not _size_ok(im.get("size")):
-            errors.append(where + "braucht file (Pfad zum PNG) und size [Breite, Höhe] bis %d." % MAX_SIDE)
+            errors.append(where + "needs file (path to the PNG) and size [width, height] up to %d." % MAX_SIDE)
             continue
         try:
             w, h, rows = png.read(os.path.join(track_dir, im["file"]))
         except (OSError, ValueError, png.PngError) as e:
-            errors.append(where + "%s nicht lesbar (%s)." % (im["file"], e))
+            errors.append(where + "%s cannot be read (%s)." % (im["file"], e))
             continue
         tw, th = target_size(w, h)
         if [tw, th] != im["size"]:
-            errors.append(where + "hat jetzt %d × %d, exportiert war %d × %d; neu exportieren."
+            errors.append(where + "is now %d × %d, but was exported as %d × %d; export again."
                           % (tw, th, im["size"][0], im["size"][1]))
             continue
-        farben, raster = im.get("farben", 16), im.get("raster", False)
-        if isinstance(farben, bool) or farben not in (16, 256):
-            errors.append(where + "farben muss 16 oder 256 sein.")
+        colors, dither = im.get("colors", 16), im.get("dither", False)
+        if isinstance(colors, bool) or colors not in (16, 256):
+            errors.append(where + "colors must be 16 or 256.")
             continue
-        if not isinstance(raster, bool):
-            errors.append(where + "raster muss true oder false sein.")
+        if not isinstance(dither, bool):
+            errors.append(where + "dither must be true or false.")
             continue
-        bloecke = im.get("bloecke", False)
-        if not isinstance(bloecke, bool):
-            errors.append(where + "bloecke muss true oder false sein.")
+        block_palettes = im.get("block_palettes", False)
+        if not isinstance(block_palettes, bool):
+            errors.append(where + "block_palettes must be true or false.")
             continue
-        if bloecke and farben == 256:
-            errors.append(where + "bloecke geht nur mit 16 Farben.")
+        if block_palettes and colors == 256:
+            errors.append(where + "block_palettes works only with 16 colours.")
             continue
         w, h, rows = shrink(w, h, rows)
-        if bloecke:
-            pals, idx = quantize_blocks(rows, dither=raster)
+        if block_palettes:
+            pals, idx = quantize_blocks(rows, dither=dither)
             out.append(Prepared(name, w, h, pals[0], idx, 4, pals, BLOCK))
             continue
-        pal, idx = quantize(rows, COLOURS8 if farben == 256 else COLOURS, raster)
-        out.append(Prepared(name, w, h, pal, idx, 8 if farben == 256 else 4))
+        pal, idx = quantize(rows, COLOURS8 if colors == 256 else COLOURS, dither)
+        out.append(Prepared(name, w, h, pal, idx, 8 if colors == 256 else 4))
     return out
 
 
@@ -394,8 +394,8 @@ def layout(prepared, free, errors):
     order = sorted((p for p in prepared if p.bits != 8), key=key)
     placed8, stuck8 = _place(order8, free, left)
     if stuck8 is not None:
-        errors.append("Bild %s (256 Farben, %d × %d) findet keinen Platz; auf 16 Farben stellen oder kleiner "
-                      "machen." % (stuck8.name, stuck8.w, stuck8.h))
+        errors.append("Image %s (256 colours, %d × %d) finds no room; set it to 16 colours or make it "
+                      "smaller." % (stuck8.name, stuck8.w, stuck8.h))
         return {}, {}
     strips = []
     for _ in range(-(-len(order8) // 32)):
@@ -405,8 +405,8 @@ def layout(prepared, free, errors):
                 strips.append(t)
                 break
         else:
-            errors.append("Bilder: keine 8 freien Kacheln nebeneinander für die 256-Farben-Palette; Bilder auf "
-                          "16 Farben stellen.")
+            errors.append("Images: no 8 free tiles side by side for the 256-colour palette; set the images to "
+                          "16 colours.")
             return {}, {}
     avail = len(left)
     rest = [t for t in free if t in left]
@@ -415,14 +415,14 @@ def layout(prepared, free, errors):
     placed, stuck = _place(order, rest, left)
     pal_tiles = [t for t in rest if t in left][:-(-npal // PALETTES_PER_TILE)]
     if stuck is not None and need <= avail:
-        errors.append("Bild %s (%d × %d) findet keinen zusammenhängenden Platz: es braucht %d × %d Kacheln "
-                      "in einer Texturseite, frei sind %d Kacheln, aber verstreut; kleiner machen (bis 128 "
-                      "breit belegt nur eine Kachelspalte)."
+        errors.append("Image %s (%d × %d) finds no contiguous room: it needs %d × %d tiles "
+                      "in one texture page, %d tiles are free, but scattered; make it smaller (up to 128 "
+                      "wide takes only one tile column)."
                       % (stuck.name, stuck.w, stuck.h, (stuck.w + 127) // 128, (stuck.h + 31) // 32, avail))
         return {}, {}
     if len(placed) < len(order) or len(pal_tiles) * PALETTES_PER_TILE < npal:
-        errors.append("Bilder: %d Kacheln fehlen (frei %d, gebraucht %d); kleinere oder weniger Bilder "
-                      "verwenden." % (max(1, need - avail), avail, need))
+        errors.append("Images: %d tiles are missing (free %d, needed %d); use smaller or fewer images "
+                      "instead." % (max(1, need - avail), avail, need))
         return {}, {}
     tiles = {}
     slots = {}
