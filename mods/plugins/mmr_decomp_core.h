@@ -1115,4 +1115,12 @@ int mmr_attack_indicator_a_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, 
 int mmr_racers_sort_by_distance_from(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t point, uint32_t* v0);
 int mmr_obj_kind8_tick(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);
 int mmr_attack_targets(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t* v0);
+/* Batch 37 37a (GAME.BIN, `sp` = the caller's stack pointer; 0 = declined, every store undone): AttackIndicatorBDraw 0x800A88DC (racer, effect), Effect64Draw 0x800A5F10 and Effect67Draw 0x800A99E4 (owner unused, effect). *v0 = 0, or the step of Attack B for a sector count <= 0. */
+int mmr_attack_indicator_b_draw(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t effect, uint32_t* v0);
+int mmr_effect64_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_effect67_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+/* Batch 37 37b (lifted from the original instructions, see mmr_decomp_core.c): GAME.BIN Effect5Draw 0x800A4A60 (`sp` = the caller's), SegmentVsBox 0x8008D2BC, PickupsDraw 0x80099CDC; 0 = declined, 1 = *v0 set. */
+int mmr_effect5_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
+int mmr_segment_vs_box(const MmrGuest* g, uint32_t sp, uint32_t pos, uint32_t move, uint32_t box, uint32_t ext, uint32_t* v0);
+int mmr_pickups_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);
 #endif

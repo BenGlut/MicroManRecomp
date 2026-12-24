@@ -6626,10 +6626,10 @@ pc = 0x800A4A60
 name = "Effect5Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw callback of effect 5 (table 0x800BE6A8 + 4*5 = 0x800BE6BC), the stun area of race object type 1; Sprite3D ring mesh, shape not decoded"
+note = "draw callback of effect 5 (table 0x800BE6A8 + 4*5 = 0x800BE6BC), the stun area of race object type 1; Sprite3D ring mesh, shape not decoded; [corrected 2026-12-24] only a1 (the effect) is read: ring of slices with radii s16 +226 and +242, height u16 +210, colour bytes +80 / +100 / +120, each slice two batches of 10 points and 11 triangles lerped (FixMul) between this slice's ring points and the previous ones; second draw table copy 0x800BEC0C; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800313C4
@@ -15086,10 +15086,10 @@ pc = 0x80099CDC
 name = "PickupsDraw"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "entry (8 bytes) of the pickups overlay body 0x80099CE4 (described in hud.md section 9): skipped in time trial, culls by distance (0x80099FB0-0x80099FBC), one camera-facing SpriteDraw3D per pickup (0x8009A1DC) with kind-dependent sprites and pulsing colours; called by PauseScreenDraw 0x8009DBAC and the race draw"
+note = "entry (8 bytes) of the pickups overlay body 0x80099CE4 (described in hud.md section 9): skipped in time trial, culls by distance (0x80099FB0-0x80099FBC), one camera-facing SpriteDraw3D per pickup (0x8009A1DC) with kind-dependent sprites and pulsing colours; called by PauseScreenDraw 0x8009DBAC and the race draw; [checked 2026-12-24] jal callers 0x80099CA8 and PauseScreenDraw 0x8009DBAC; the C covers entry and body; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines more than 400 records, runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009A758
@@ -15196,10 +15196,10 @@ pc = 0x800A88DC
 name = "AttackIndicatorBDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 4 draw (table slot 0x800BE6B8; the locked-target indicator, AttackIndicatorCreate): a ring strip of 24 points (0x800A8ACC-0x800A8BF4), a second strip of marker quads (radius 73) per locked target and a third marker strip (0x800A8C6C-0x800A8EF8), lit by racer +0x29C bits 8-11"
+note = "effect 4 draw (table slot 0x800BE6B8; the locked-target indicator, AttackIndicatorCreate): a ring strip of 24 points (0x800A8ACC-0x800A8BF4), a second strip of marker quads (radius 73) per locked target and a third marker strip (0x800A8C6C-0x800A8EF8), lit by racer +0x29C bits 8-11; [checked 2026-12-24] (racer, effect): copies the racer position / 32 into effect +60 / +64 / +68, closed ring of 24 slices (48 points), then one marker batch per sector (u8 +279 sectors) with a second batch for the first (racer +669 & 15) locked ones; entered by jalr through the draw table copies 0x800BE6B8 / 0x800BEC08; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines a sector byte of 0 (the original's 4096 / 0 break), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AB610
@@ -15236,10 +15236,10 @@ pc = 0x800A99E4
 name = "Effect67Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 67 draw (table slot 0x800BE7B4; jet-ski wake): walks the 15 slots, skips unused or invisible ones (SphereVisible), averages neighbour headings (0x800A9A90-0x800A9BF4) and draws the ribbon as Sprite3D strips with colour words"
+note = "effect 67 draw (table slot 0x800BE7B4; jet-ski wake): walks the 15 slots, skips unused or invisible ones (SphereVisible), averages neighbour headings (0x800A9A90-0x800A9BF4) and draws the ribbon as Sprite3D strips with colour words; [checked 2026-12-24] each slot (156 bytes, table at effect +260) is one batch of 8 points and 8 additive triangles, textured from CharEntry28Ptr(1); second draw table copy 0x800BED04; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines an angle wrap of more than 15 steps (some s16 pairs never end in the original), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AA598
@@ -17086,10 +17086,10 @@ pc = 0x8008D2BC
 name = "SegmentVsBox"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(pos*, move*, box*, ext*) swept point against an axis-aligned box (s16 min +0..+4, max +8..+12, any order) grown by |ext|; returns 0 when the end point is not strictly inside; else pos += move and by the entry face (smallest signed distance, jump table 0x80084BD0): pos on the face -4 / +4 and move component := -0.5 x |move| (returns 1), or when the ext component of that axis is negative and dominant pos 8 inside and factor 409 (returns 2 = floor); callers RacerVsVolumes volume types 4 and 5"
+note = "(pos*, move*, box*, ext*) swept point against an axis-aligned box (s16 min +0..+4, max +8..+12, any order) grown by |ext|; returns 0 when the end point is not strictly inside; else pos += move and by the entry face (smallest signed distance, jump table 0x80084BD0): pos on the face -4 / +4 and move component := -0.5 x |move| (returns 1), or when the ext component of that axis is negative and dominant pos 8 inside and factor 409 (returns 2 = floor); callers RacerVsVolumes volume types 4 and 5; [checked 2026-12-24] jal callers 0x80088C84, 0x80089E48 and 0x8008A034 read v0 only; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8008DB34
@@ -17956,10 +17956,10 @@ pc = 0x800A5F10
 name = "Effect64Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw callback of effect 64 (draw table word 0x800BECF8 = 0x800BEBF8 + 4 x 64), attached by circuit-object module DOB 18; 3 passes of textured bands, 12 sectors x 4 rows, UV scroll byte +140, MatrixMul and SphereVisible first; what the player sees is not seen (?)"
+note = "draw callback of effect 64 (draw table word 0x800BECF8 = 0x800BEBF8 + 4 x 64), attached by circuit-object module DOB 18; 3 passes of textured bands, 12 sectors x 4 rows, UV scroll byte +140, MatrixMul and SphereVisible first; what the player sees is not seen (?); [checked 2026-12-24] the sphere test of pass 1 has a negative radius, so it always answers visible; second draw table copy 0x800BE7A8; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AAC50

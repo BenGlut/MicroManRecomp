@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 568. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 574. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 440 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 446 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -318,6 +318,8 @@ memory-only functions.
 | 0x800A5978 / 0x800A5CDC / 0x800A80F0 | `DustEffectStart` (a dust part on the racer), `EffectDiscDraw` (a flat disc ring of Sprite3D triangles), `SplashEffectDraw` (the two rings of a splash) | C; `DecompBatch35b` |
 | 0x800AB610 / 0x800AAF6C / 0x800A8F4C | `ReentryAuraEffectDraw` (the re-entry aura ring), `RacerGaugeRingDraw` (the special attack gauge ring), `AttackIndicatorADraw` (the attack sector ring) | C; `DecompBatch36a` |
 | 0x800B5F4C / 0x800B56BC / 0x800B8AD8 | `RacersSortByDistanceFrom` (sorts the racers by distance to a point), `AttackTargets` (picks the racers an attack locks on), `ObjKind8Tick` (the type 8 circuit object tick) | C; `DecompBatch36b` |
+| 0x800A88DC / 0x800A5F10 / 0x800A99E4 | `AttackIndicatorBDraw` (the locked-target ring), `Effect64Draw` (three passes of textured bands), `Effect67Draw` (the jet-ski wake) | C; `DecompBatch37a` |
+| 0x800A4A60 / 0x8008D2BC / 0x80099CDC | `Effect5Draw` (the stun area ring), `SegmentVsBox` (swept point against a box), `PickupsDraw` (the pickup sprites) | C; `DecompBatch37b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -860,3 +862,12 @@ registers 568 overrides (the official pin arms the first 128; the newest 440 row
 a compiling variant), 16 equivalent, 2 defensive log-room margins no test can observe; 36b 112 run, 106 caught (10 after new tests), 6
 equivalent. ReentryAuraEffectDraw and AttackIndicatorADraw run live in the 16:9 race (239 and 76 calls); the other four did not come
 up in the races.
+
+Batch 37 (6 functions, the larger FixMul-only candidates): 37a `AttackIndicatorBDraw`, `Effect64Draw`, `Effect67Draw`; 37b
+`Effect5Draw`, `SegmentVsBox`, `PickupsDraw`. The three 37b functions are lifted mechanically, one C statement per instruction, each
+with its address, and are not yet rewritten in readable form. Both groups keep their own longer undo log, because their batches store
+more than the shared one holds. The plugin registers 574 overrides (the official pin arms the first 128; the newest 446 rows run as
+original code there). Test classes `DecompBatch37a` (24 tests) and `DecompBatch37b` (24), 1144 tests in the file. Mutations: 37a 207
+run, 175 caught (11 after new tests or a compiling variant), 24 equivalent, 8 safety margins (undo log room, distance to the frame) no
+test can observe; 37b 127 run, 108 caught, 19 equivalent. PickupsDraw runs live in the demo race (664 calls) and the 16:9 race (324);
+the other five did not come up in the races.

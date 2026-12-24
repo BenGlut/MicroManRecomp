@@ -35305,6 +35305,1524 @@ class DecompBatch36b(_OriginalVsC, unittest.TestCase):
             self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b36b[B36B_%s];" % n, src)
         self.assertIn("register_batch36b();", src)
 # ---- B36B END ----
+# ---- B37A BEGIN ----
+B37A_ENTRY = {"attb": 0x800A88DC, "e64": 0x800A5F10, "e67": 0x800A99E4}
+B37A_FRAME = {"attb": (144, 104, 40), "e64": (128, 88, 40), "e67": (176, 136, 36)}        # frame size, offset and length of the dead register saves (sp' = sp - frame)
+B37A_CREDITS = {"attb": 346, "e64": 467, "e67": 210}
+B37A_DEAD = {"attb": set(), "e64": set(), "e67": set()}
+B37A_TABLE = 0x80017CC0
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch37a(_OriginalVsC, unittest.TestCase):
+    """Batch 37, group 37a: AttackIndicatorBDraw (GAME.BIN 0x800A88DC), Effect64Draw (0x800A5F10) and Effect67Draw (0x800A99E4) against the original instructions (the R3000 interpreter above, callees included: MatrixMul, CameraMatrixSet,
+    SphereVisible, CharEntry28Ptr, FixMul, Sprite3DBegin / Point / Triangle / TriangleAdd / End; adds that would trap raise). The oracle for the 6021 declines is a copy of the original whose FixMul notes a first argument of 6021. A call is taken by the C unless the original
+    traps / breaks / makes an unaligned or non-RAM access of its own, or when `must_decline` says so; `lenient` allows a decline where the original runs through (a batch Sprite3DEnd cannot read back, a pointer near the frame, a log that is too short). A taken call must give the
+    same v0, memory (the dead register saves and the dead callee frames left out) and GTE words; a declined one must leave memory and GTE as they were."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 900000
+    icnt = {}
+    cov = {}
+    SPS = [0x801F0000] * 6 + [0x801E8000, 0x801FF000 - 64, 0x80100100, 0xA01F0000, 0x001F0000, 0x1F800380 + 0x80]
+    RACER = 0x80120000
+    EFF = 0x80138000
+    COL = 0x80130000
+    CAM = 0x800702C0
+    TEX = 0x80150000                                                               # the texture record of the Effect64 / 67 batches
+    SLOTS = 0x80100000                                                             # the 15 slots of Effect67
+    NODES = 0x80110000
+    CTAB = 0x80160000                                                              # the vehicle table of CharEntry28Ptr
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        names = {"attb": "mmr_attack_indicator_b_draw", "e64": "mmr_effect64_draw", "e67": "mmr_effect67_draw"}
+        for n in names.values():
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {k: getattr(cls.core, n) for k, n in names.items()}
+        lib = os.path.join(cls.tmp, "core_small37a.so")                              # a copy with a 60 entry undo log: the room checks decline
+        subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=60u", "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+        so = ctypes.CDLL(lib)
+        for n in names.values():
+            getattr(so, n).restype = ctypes.c_int
+        cls.sfn = {k: getattr(so, n) for k, n in names.items()}
+        cls.use_small = False
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def run_c(self, kind, ram, sp, args):
+        out = ctypes.c_uint32(0xDEAD)
+        fn = (self.sfn if self.use_small else self.cfn)[kind]
+        a = args if kind == "attb" else (args[1],)               # Effect64 / 67 read only a1
+        took = fn(ctypes.byref(ram.guest()), sp, *a, ctypes.byref(out))
+        return took, out.value
+
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def spy(self, ram):
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD6A0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    def matrix(self, ram, addr, noise=True):
+        rng = self.rng
+        rot = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+        if noise and rng.random() < 0.6:
+            rot = [r + rng.randrange(-0x300, 0x300) for r in rot]
+        if rng.random() < 0.08:
+            rot = [rng.getrandbits(16) for _ in rot]
+        for i, r in enumerate(rot):
+            ram.wr(addr + 2 * i, 2, r & 0xFFFF)
+        for k in range(3):
+            ram.wr(addr + 20 + 4 * k, 4, rng.choice([0, rng.randrange(-300, 300), rng.getrandbits(32)]) & 0xFFFFFFFF)
+
+    def gte_world(self, ram):
+        """A GTE that projects the point 0x80068D30 to a depth Sprite3DBegin accepts most of the time, a primitive area and ordering table for Sprite3DEnd."""
+        rng = self.rng
+        c = ram.gx.c
+        for r in (0, 1, 2, 3, 4):
+            c[r] = rng.choice([0x1000, 0, rng.getrandbits(32)])
+        c[5] = rng.randrange(-300, 300) & 0xFFFFFFFF
+        c[6] = rng.randrange(-300, 300) & 0xFFFFFFFF
+        c[7] = rng.choice([rng.randrange(1500, 30000), rng.randrange(0, 3000), 0xFFFFFF00, rng.getrandbits(32)]) & 0xFFFFFFFF
+        c[24] = (rng.randrange(-300, 300) << 16) & 0xFFFFFFFF
+        c[25] = (rng.randrange(-300, 300) << 16) & 0xFFFFFFFF
+        c[26] = rng.choice([0x200, 0x400, 0x800, 0xFFFF, rng.getrandbits(16)])
+        c[27] = rng.choice([0, 0x100, rng.getrandbits(16)])
+        c[28] = rng.choice([0, 0x1000000, rng.getrandbits(32)])
+        c[29] = rng.choice([0x155, 0x400, 0x200, 0x7FFF, 0, rng.getrandbits(16)])
+        c[30] = rng.choice([0x100, 0x200, 0, rng.getrandbits(16)])
+        ram.wr(0x80064C54, 2, rng.choice([0x100, 0x180, 0x200, 0x7F, rng.getrandbits(16)]))
+        ram.wr(0x80064C56, 2, rng.choice([0xFFF, 0x7FF, 0x3FF, 0xFFFF, rng.getrandbits(16)]))
+        ram.wr(0x80064C58, 2, rng.choice([0, 0x40, 0x100, rng.getrandbits(16)]))
+        for k in range(3):
+            ram.wr(0x80064C5C + 4 * k, 4, rng.choice([0x1000, 0x1000, 0x800, 0x2000, rng.getrandbits(32)]))
+            ram.wr(0x80068D30 + 4 * k, 4, rng.choice([0, rng.randrange(-200, 200), rng.getrandbits(32)]) & 0xFFFFFFFF)
+        for k, w in enumerate([0x7FFF8000, rng.choice([0x40000000, 0x10000000, 0x7FFF0000 | rng.getrandbits(8)]), rng.choice([0, 0x1000, 0x2000, rng.getrandbits(16)]), 0x7FFF,
+                               rng.choice([0x40000000, 0x7FFF0000]), rng.choice([0, 0x1000, 0x800]), 0x7FFF]):       # the frustum of SphereVisible: mostly wide open
+            ram.wr(0x80076140 + 4 * k, 4, w if rng.random() < 0.85 else rng.getrandbits(32))
+        self.matrix(ram, 0x800702A0)
+        ram.wr(0x80068AFC, 4, 0x80170000 + 4 * rng.randrange(0, 64))
+        ram.wr(0x80068B00, 4, rng.randrange(0, 100))
+        ram.wr(0x8007924C, 4, 0x80140000 + 0x1000 * rng.randrange(0, 4))
+        ram.wr(0x8007924C + 8, 4, 0x80190000)
+
+    def noise(self, ram):
+        rng = self.rng
+        for off in range(0, 0x500, 4):                                 # noise on the stack the batch will use (the dead words must not matter, the live ones are written)
+            ram.wr(0x801F0000 - 0x500 + off, 4, rng.getrandbits(32))
+            ram.wr(0x801E8000 - 0x500 + off, 4, rng.getrandbits(32))
+            ram.wr(0x801FF000 - 0x500 + off, 4, rng.getrandbits(32))
+            ram.wr(0x1F800000 + off, 4, rng.getrandbits(32)) if off < 0x400 else None
+
+    def racer_words(self, ram, racer):
+        rng = self.rng
+        for off in range(0, 0x3C0, 4):
+            ram.wr(racer + off, 4, rng.getrandbits(32))
+        for k in range(3):
+            ram.wr(racer + 388 + 4 * k, 4, rng.choice([0, 31, 32, 0xFFFFFFE1, 0x7FFFFFFF, 0x80000000, rng.getrandbits(32), rng.randrange(-5000, 5000) & 0xFFFFFFFF]))
+        for k in range(3):                                             # the position the camera is subtracted from
+            ram.wr(racer + 400 + 4 * k, 4, rng.choice([0, rng.randrange(-3000, 3000), rng.getrandbits(32)]) & 0xFFFFFFFF)
+        for k in range(3):
+            ram.wr(self.CAM + 0x14 + 4 * k, 4, rng.choice([0, rng.randrange(-3000, 3000), rng.getrandbits(32)]) & 0xFFFFFFFF)
+        ram.wr(racer + 668, 1, rng.choice([0, 1, 2, 3, 0x3F, 0x40, 0xFF, rng.getrandbits(8)]))
+        ram.wr(racer + 952, 2, rng.choice([0, 1, 0x7F, 0xFF, 0xFFFF, rng.getrandbits(16)]))
+
+    def effect_world(self, racer, e, b279=None, radius=None):
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        self.racer_words(ram, racer)
+        for off in range(0, 0x120, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        self.matrix(ram, e + 40)
+        self.noise(ram)
+        ram.wr(e + 162, 2, rng.choice([0, 1, 0x400, 0xFFFF, 0x0FFF, 0x8000, 0x7FFF, rng.getrandbits(16)]))
+        ram.wr(e + 194, 2, rng.choice([0, 1, 0x400, 0xFFFF, 0x0FFF, 0x8000, rng.getrandbits(16)]))
+        ram.wr(e + 252, 2, rng.choice([113, 114, 150, 0x100, 0, 0x1000, 0xFFFF, 0x8000, rng.getrandbits(16)]))
+        ram.wr(e + 226, 2, rng.choice([30, 100, 200, 400, 0, 0xFFC0, rng.getrandbits(16), rng.randrange(1, 300), rng.randrange(1, 300)]) if radius is None else radius)
+        ram.wr(e + 256, 1, rng.choice([0, 1, 0x7F, 0xFF, rng.getrandbits(8)]))
+        ram.wr(e + 279, 1, rng.choice([2, 3, 4, 5, 8, 63, 63, 127, 0, 1, 0xFF, 0x80, 2, 3, 2, 6, 16, 17]) if b279 is None else b279 & 0xFF)
+        return ram
+
+    def tab_idx(self, ang):
+        """The sine and cosine table indices of an angle word (the C and the original use the low 12 bits and the sign extended half + 1024)."""
+        a = ang & 0xFFFFFFFF
+        return a & 0xFFF, (((a & 0xFFFF) ^ 0x8000) - 0x8000 + 1024) & 0xFFF
+
+    def visible(self, ram, racer, e=None):
+        """A world where SphereVisible always says yes: no racer position (the translation is 0), identity matrices, a wide frustum."""
+        for k in range(3):
+            ram.wr(racer + 388 + 4 * k, 4, 0)
+        ident = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+        for base in ([0x800702A0] + ([e + 40] if e else [])):
+            for k in range(9):
+                ram.wr(base + 2 * k, 2, ident[k])
+            for k in range(3):
+                ram.wr(base + 20 + 4 * k, 4, 0)
+        for k, w in enumerate([0x7FFF8000, 0x40000000, 0x1000, 0x7FFF, 0x40000000, 0x1000, 0x7FFF]):
+            ram.wr(0x80076140 + 4 * k, 4, w)
+        for k, w in enumerate([0, 0, 8000]):                           # the point Sprite3DBegin projects: a depth it accepts
+            ram.wr(0x80068D30 + 4 * k, 4, w)
+
+    def open_gte(self, ram):
+        """A world where the sphere is visible and the batch depth is accepted."""
+        ram.wr(0x80064C54, 2, 0x100); ram.wr(0x80064C56, 2, 0xFFF); ram.wr(0x80064C58, 2, 0)
+        ram.gx.c[7] = self.rng.randrange(2000, 20000)
+
+    def tryc(self, kind, build, args, sp=0x801F0000, tries=80, want_gave=False, **kw):
+        """Worlds from build() until the oracle reached the drawing (the C took the call and the original ran 1200 instructions or more, or the original called FixMul(6021), or with want_gave broke): a few worlds in a hundred break in Sprite3DBegin (random GTE matrices)."""
+        v = None
+        for _ in range(tries):
+            v = self.case(kind, build(), args, sp, **kw)
+            if self.last[0] or (self.last[1] and want_gave) or (v is not None and self.last_n > 1200):
+                return v
+        return v
+
+    def reen(self, racer=None, e=None, **kw):
+        racer = self.RACER if racer is None else racer
+        e = self.EFF if e is None else e
+        ram = self.effect_world(racer, e, **kw)
+        return ram, racer, e
+
+    @staticmethod
+    def ram_ok(a):
+        a &= 0xFFFFFFFF
+        top, phys = a >> 29, a & 0x1FFFFFFF
+        if a & 3:
+            return False
+        if top in (0, 4, 5) and phys < 0x200000:
+            return True
+        return top in (0, 4) and 0x1F800000 <= phys < 0x1F800400
+
+    def case(self, kind, ram, args, sp, must_decline=None, lenient=False, limit=None):
+        """One call (args = a0 .. a3): the C on a copy and the original (with the 6021 spy, on a RAM that logs its accesses outside its own frame) on another. Returns v0 when the C took the call, None when it declined."""
+        fs, soff, slen = B37A_FRAME[kind]
+        cov = self.cov.setdefault(kind, set())
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        self.spy(spied)
+        gave, want, cnt = False, 0, []
+        try:
+            want = run_mips(spied, B37A_ENTRY[kind], tuple(args), sp=sp, trace=cov, counter=cnt, limit=limit or self.LIM, trap=True)
+        except Exception as ex:
+            gave = True
+            self.exc = repr(ex)[:100]
+        hit = spied.rd(self.SPY_FLAG, 4) != 0
+        bad = any(not (self.ram_ok(x) if n == 4 else (x & (n - 1)) == 0 and self.ram_ok(x & ~3)) for x, n in spied.log)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, args)
+        should = bool(must_decline or hit or gave or bad)
+        self.last = (hit, gave, bad)
+        self.last_n = cnt[0] if cnt else 0
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s sp=%x" % ([hex(x) for x in args], sp))
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), "declined but set the GTE")
+            self.assertTrue(should or lenient, "declined where the original runs through: %s sp=%x" % ([hex(x) for x in args], sp))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(x) for x in args], sp))
+        for lo, hi in ((0x80019CC0, 0x80019CC8), (self.FIXMUL_SPY, self.SPY_FLAG + 4)):       # undo the spy patch in the original's memory
+            spied.m[lo & 0x1FFFFF:hi & 0x1FFFFF] = ram.m[lo & 0x1FFFFF:hi & 0x1FFFFF]
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        sp1 = sp - fs
+        for lo, n in ((sp1 + soff, slen), (sp1 - 88, 72)):          # the dead saves; the dead frames of the callees and Sprite3DEnd's saves
+            for x in range(lo, lo + n):
+                probe.wr(x, 1, spied.rd(x, 1))
+        if not (probe.m == spied.m and probe.sp_mem == spied.sp_mem):
+            d = [i & ~3 for i in range(len(spied.m)) if spied.m[i] != probe.m[i]]
+            d = sorted(set(d))[:6]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(x) for x in args], sp, [(hex(0x80000000 + i), hex(int.from_bytes(spied.m[i:i + 4], "little")), hex(int.from_bytes(probe.m[i:i + 4], "little"))) for i in d]))
+        self.assertEqual((probe.gx.d, probe.gx.c), (spied.gx.d, spied.gx.c), "GTE words differ %s" % [hex(x) for x in args])
+        self.assertEqual(out, want, "v0 for %s" % [hex(x) for x in args])
+        return out
+
+    # ---- worlds ----
+    def tex_world(self, ram, word=None):
+        rng = self.rng
+        ram.wr(0x800BDE60, 4, ((self.TEX - 336) if word is None else word) & 0xFFFFFFFF)
+        ram.wr(self.TEX + 20, 4, rng.choice([0x80100000, rng.getrandbits(32), 0]))
+        ram.wr(self.TEX + 24, 2, rng.getrandbits(16))
+
+    def e64_world(self, e, d=None, r226=None, r242=None, b140=None, texword=None):
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        for off in range(0, 0x120, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        self.matrix(ram, e + 40)
+        self.noise(ram)
+        self.tex_world(ram, texword)
+        ram.wr(e + 210, 2, rng.choice([0, 1, 100, 500, 0x1000, 0x7FFF, 0x8000, 0xFFFF, rng.getrandbits(16), rng.randrange(-3000, 3000) & 0xFFFF, 4000, 6000]) if d is None else d & 0xFFFF)
+        ram.wr(e + 226, 2, rng.choice([30, 100, 200, 400, 0, 0xFFC0, rng.getrandbits(16), rng.randrange(1, 300)]) if r226 is None else r226 & 0xFFFF)
+        ram.wr(e + 242, 2, rng.choice([10, 50, 100, 0xFFF0, rng.getrandbits(16), rng.randrange(1, 300)]) if r242 is None else r242 & 0xFFFF)
+        ram.wr(e + 256, 1, rng.choice([0, 1, 0x7F, 0xFF, 0x80, rng.getrandbits(8)]))
+        ram.wr(e + 140, 1, rng.choice([0, 1, 31, 32, 33, 47, 48, 49, 255, rng.getrandbits(8)]) if b140 is None else b140)
+        return ram
+
+    def e64_build(self, vis=True, **kw):
+        def build():
+            ram = self.e64_world(self.EFF, **kw)
+            if vis:
+                self.open_gte(ram)
+                self.visible(ram, self.RACER, self.EFF)
+            return ram
+        return build
+
+    @staticmethod
+    def e67_hangs(slot, node):
+        """True when the original's wrap of the node angle (800A9AB4 .. 800A9B10) never ends for these two s16 values: a loop that has not ended after 32 steps repeats (the period is 16)."""
+        s = ((slot & 0xFFFF) ^ 0x8000) - 0x8000
+        a = ((node & 0xFFFF) ^ 0x8000) - 0x8000
+        for step, stop in ((-4096, lambda x: x <= s + 2048), (4096, lambda x: x >= s - 2048)):
+            n = 0
+            while not stop(a):
+                a = ((a + step + 0x8000) & 0xFFFF) - 0x8000
+                n += 1
+                if n > 32:
+                    return True
+        return False
+
+    def e67_world(self, e, nodes=None, flags=None, texword=None, table=None, ang=None):
+        """15 slots at SLOTS: flag word (high byte `flags[i]` or random, low half = the radius), position words (small x / y, z a depth Sprite3DBegin accepts), node pointers +0 / +4 (0 or a node whose s16 +20 is an angle)."""
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        self.noise(ram)
+        for off in range(0, 0x120, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        ram.wr(e + 256, 1, rng.choice([0, 1, 0x7F, 0xFF, 0x80, rng.getrandbits(8)]))
+        ram.wr(e + 260, 4, self.SLOTS)
+        self.tex_world(ram, texword)
+        ram.wr(0x8006828C, 4, rng.choice([0, self.CTAB, self.CTAB]) if table is None else table)
+        for off in range(0, 0x100, 4):
+            ram.wr(self.CTAB + off, 4, rng.getrandbits(32))
+        for i in range(15):
+            r = self.SLOTS + 156 * i
+            for off in range(0, 156, 4):
+                ram.wr(r + off, 4, rng.getrandbits(32))
+            hb = (rng.choice([0x40, 0x40, 0x40, 0x41, 0x42, 0x43, 0x7F, 0x55, 0xC0, 0x42]) if rng.random() < 0.25 else rng.choice([0x80, 0x00, 0x02, 0x3F])) if flags is None else (flags[i] if isinstance(flags, (list, tuple)) else flags)
+            ram.wr(r + 16, 4, (hb << 24) | rng.choice([50, 100, 200, 300, 0, 0xFFF0, rng.getrandbits(16), rng.randrange(1, 400)]))
+            for k, off in enumerate((72, 76, 80)):
+                ram.wr(r + off, 4, (rng.randrange(-400, 400) if k < 2 else rng.randrange(4200, 30000)) & 0xFFFFFFFF)
+            for off in (0, 4):
+                n = self.NODES + 32 * i + 16 * (off // 4)
+                if (rng.random() < 0.6) if nodes is None else nodes:
+                    ram.wr(r + off, 4, n)
+                    slot = ram.rd(r + 20, 2) if ang is None else ang
+                    v = rng.getrandbits(16)
+                    while self.e67_hangs(slot, v):                          # the original never returns: test_e67_angles covers those
+                        v = rng.getrandbits(16)
+                    ram.wr(n + 20, 2, v)
+                else:
+                    ram.wr(r + off, 4, 0)
+            if ang is not None:
+                ram.wr(r + 20, 2, ang)
+        return ram
+
+    def e67_visible(self, ram):
+        self.visible(ram, self.RACER)
+        ident = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+        for k in range(9):
+            ram.wr(2 * k, 2, ident[k])
+        for k in range(3):
+            ram.wr(20 + 4 * k, 4, 0)
+
+    def e67_build(self, vis=True, **kw):
+        def build():
+            ram = self.e67_world(self.EFF, **kw)
+            if vis:
+                self.open_gte(ram)
+                self.e67_visible(ram)
+            return ram
+        return build
+
+    def attb(self, b279, racer=None, e=None, radius=None, lock=None):
+        ram, racer, e = self.reen(racer=racer, e=e, b279=b279, radius=radius)
+        self.open_gte(ram)
+        self.visible(ram, racer, e)
+        if lock is not None:
+            ram.wr(racer + 669, 1, (ram.rd(racer + 669, 1) & 0xF0) | lock)
+        return ram, racer, e
+
+    def attb_build(self, sect, radius=100, lock=None, poison=None, dens=0.0, fp=None):
+        def build():
+            ram, racer, e = self.attb(sect, radius=radius, lock=lock)
+            if fp is not None:
+                ram.wr(e + 194, 2, fp)
+            if poison is not None:
+                ang, which, val = poison
+                ram.wr(B37A_TABLE + 2 * self.tab_idx(ang)[which], 2, val)
+            for i in range(4096):
+                if dens and self.rng.random() < dens:
+                    ram.wr(B37A_TABLE + 2 * i, 2, 6021)
+            return ram
+        return build
+
+    # ---- random worlds ----
+    def active67(self, ram):
+        return any(ram.rd(self.SLOTS + 156 * i + 19, 1) & 0x40 for i in range(15))
+
+    def loop(self, kind, n):
+        rng = self.rng
+        taken = 0
+        seen = set()
+        for _ in range(n):
+            sp = self.sp_pick()
+            e = rng.choice([self.EFF + 4 * rng.randrange(0, 0x400), self.EFF])
+            lenient = False
+            if kind == "attb":
+                racer = self.RACER + 4 * rng.randrange(0, 0x1000)
+                ram = self.effect_world(racer, e)
+                args = (racer, e)
+                lenient = ((ram.rd(e + 279, 1) ^ 0x80) - 0x80) > 20
+                if rng.random() < 0.7:
+                    self.open_gte(ram)
+                    self.visible(ram, racer, e)
+            elif kind == "e64":
+                ram = self.e64_world(e)
+                args = (rng.getrandbits(32), e)
+                if rng.random() < 0.7:
+                    self.open_gte(ram)
+                    self.visible(ram, self.RACER, e)
+            else:
+                ram = self.e67_world(e)
+                args = (rng.getrandbits(32), e)
+                if rng.random() < 0.7:
+                    self.open_gte(ram)
+                    self.e67_visible(ram)
+            pg = rng.random() < 0.04
+            ram.pgxp = pg
+            must = pg and (kind != "e67" or self.active67(ram))
+            if kind == "e67" and (self.SLOTS - (sp - 176 - 0x2000 - 2400)) & 0x1FFFFFFF < 0x2100 + 2400:
+                must = True                                            # the slot array lies near the frame: declined by design
+            v = self.case(kind, ram, args, sp, must_decline=must, lenient=lenient)
+            seen.add(v is None)
+            taken += v is not None
+        return taken, seen
+
+    def test_attack_b_draw(self):
+        taken, seen = self.loop("attb", 600)
+        self.assertGreater(taken, 100)
+        self.assertEqual(seen, {True, False})
+
+    def test_effect64_draw(self):
+        taken, seen = self.loop("e64", 500)
+        self.assertGreater(taken, 80)
+        self.assertEqual(seen, {True, False})
+
+    def test_effect67_draw(self):
+        taken, seen = self.loop("e67", 150)
+        self.assertGreater(taken, 80)
+        self.assertEqual(seen, {True, False})
+
+    # ---- AttackIndicatorBDraw ----
+    def test_attb_sectors(self):
+        """Every sector count: 1 .. 24 (the number of sectors and, with the racer nibble, the locked ones), 0 (4096 / 0 breaks), negative (returns the step 4096 / N), 127 (too many batches for the kept undo entries: may decline)."""
+        broke = 0
+        taken = set()
+        for sect in [0, 0xFF, 0x80, 0xFE, 0xF0, 0xC0] + list(range(1, 25)) + [31, 32, 63, 64, 100, 127]:
+            for _ in range(2):
+                v = self.tryc("attb", self.attb_build(sect, radius=self.rng.choice([100, 200])), (self.RACER, self.EFF), lenient=sect > 20, want_gave=sect == 0, tries=6 if sect > 63 else 80)      # past 63 sectors every world declines (the batches outgrow the kept undo entries)
+                if sect == 0 and self.last[1]:
+                    self.assertIsNone(v)
+                    broke += 1
+                taken.add((sect, v is not None))
+        self.assertGreater(broke, 0)
+        for sect in [1, 2, 3, 8, 16, 17, 0xFF, 0x80, 0xC0]:
+            self.assertIn((sect, True), taken, sect)
+
+    def test_attb_locked(self):
+        """The locked count (racer nibble +669): every sector below it draws the second batch of marker quads and the colour sp' + 48, the others sp' + 52."""
+        for lock in range(16):
+            for sect in (1, 2, 5, 12, 16):
+                v = self.tryc("attb", self.attb_build(sect, lock=lock), (self.RACER, self.EFF), lenient=sect > 20)
+                self.assertIsNotNone(v, (lock, sect))
+
+    def test_attb_gravity(self):
+        """A 6021 in the sine / cosine word of the ring (angles 170 s), of the markers (the start angle, + 227, the quads going back by 170) declines (the oracle says which words are read); random words are poisoned in every branch; the same words at 6020 are taken."""
+        hits = 0
+        for s in range(24):
+            for which in (0, 1):
+                self.tryc("attb", self.attb_build(3, poison=(170 * s, which, 6021)), (self.RACER, self.EFF), lenient=True)
+                hits += self.last[0]
+        self.assertGreater(hits, 20)
+        for k in range(8):
+            for ang in (0x100 - 170 * k, 0x100 + 227 - 170 * k, 0x100 + 1000 * k):
+                for which in (0, 1):
+                    self.tryc("attb", self.attb_build(3, lock=15, fp=0x100, poison=(ang, which, 6021)), (self.RACER, self.EFF), lenient=True)
+                    hits += self.last[0]
+        self.assertGreater(hits, 40)
+        for dens in (0.002, 0.01, 0.05):
+            for sect in (3, 8):
+                for _ in range(5):
+                    self.tryc("attb", self.attb_build(sect, lock=self.rng.choice([0, 3, 15]), dens=dens), (self.RACER, self.EFF), lenient=sect > 20)
+                    hits += self.last[0]
+        self.assertGreater(hits, 60)
+        for _ in range(6):                                             # the same words at 6020: taken
+            def build():
+                ram = self.attb_build(3, lock=3)()
+                for i in range(4096):
+                    ram.wr(B37A_TABLE + 2 * i, 2, 6020) if self.rng.random() < 0.05 else None
+                return ram
+            self.tryc("attb", build, (self.RACER, self.EFF), lenient=True)
+            self.assertFalse(self.last[0])
+
+    def test_attb_colours(self):
+        """The colour bytes (the divisions by 3 and 6 of the byte, the halves) for every value of the byte +100 .. +102."""
+        for b in list(range(0, 256, 5)) + [255, 254, 253, 252, 251, 250, 6, 7, 11, 12, 13]:
+            def build():
+                ram = self.attb_build(2, lock=1)()
+                for k in range(3):
+                    ram.wr(self.EFF + 100 + k, 1, (b + k * 17) & 0xFF)
+                return ram
+            self.tryc("attb", build, (self.RACER, self.EFF), tries=40)
+
+    # ---- Effect64Draw ----
+    def test_e64_passes(self):
+        """The three passes behind their own SphereVisible: the depth s16 +210 (positive, negative, zero, the extremes) and the radii s16 +226 / +242 decide which of the passes draw; the rotation byte +140 (the wrap of the row index at 48)."""
+        rng = self.rng
+        seen = set()
+        for d in (0, 1, 100, 1000, 4000, 0x7FFF, 0x8000, 0xFFFF, 0xF000, 0x8001, 6020, 6022):
+            for r226, r242 in ((100, 50), (0, 0), (0xFF00, 0xFF00), (300, 0xFFF0), (30000, 30000), (1, 1)):
+                v = self.tryc("e64", self.e64_build(d=d, r226=r226, r242=r242), (0, self.EFF), tries=15)                # taken wherever the original runs through
+                seen.add(self.last_n > 20000 if v is not None else None)
+        self.assertTrue({True, False} <= seen, seen)                  # worlds that draw the passes and worlds that draw none
+        for b in list(range(0, 256, 7)) + [47, 48, 49, 31, 32, 33, 255]:
+            v = self.tryc("e64", self.e64_build(b140=b, d=2000, r226=100, r242=40), (0, self.EFF), tries=15)
+
+    def e64_poison_build(self, pass_, k, which, d=2000):
+        def build():
+            ram = self.e64_build(d=d, r226=100, r242=40)()
+            if pass_ == 3:                                             # the profile angles 2048 - 512 j: the cosine words (1024 + a) and the sine words (a) of the rows
+                a = (2048 - 512 * (k % 5)) & 0xFFFF
+                ang = a if which == 0 else (a)
+                ram.wr(B37A_TABLE + 2 * ((a + 1024) & 0xFFF if which == 1 else a & 0xFFF), 2, 6021)
+            else:
+                ang = 341 * k
+                ram.wr(B37A_TABLE + 2 * self.tab_idx(ang)[which], 2, 6021)
+            return ram
+        return build
+
+    def test_e64_sphere_edges(self):
+        """The centres and radii of the spheres of the passes 1 and 2 (depth x 1024, 3072 and -1024 / 4096; only a negative depth gives a radius the test looks at): the view depth of the effect is moved to the exact
+        places where a pass appears or vanishes, and the C must switch at the same place as the original."""
+        flips = 0
+        for d in (-20000, -12345, -30001):
+            for _ in range(30):                                       # a world that the C takes with the effect well in view
+                world = self.e64_build(d=d, r226=100, r242=40)()
+                world.wr(self.EFF + 60 + 8, 4, 30000)
+                if self.case("e64", world.copy(), (0, self.EFF), 0x801F0000, lenient=True) is not None and self.last_n > 20000:
+                    break
+            else:
+                self.fail("no world for %d" % d)
+
+            def n(z):
+                ram = world.copy()
+                ram.wr(self.EFF + 60 + 8, 4, z & 0xFFFFFFFF)
+                self.case("e64", ram, (0, self.EFF), 0x801F0000, lenient=True)
+                return self.last_n
+            zs = list(range(-10000, 32001, 3500))
+            ns = [n(z) for z in zs]
+            for lo, hi, a, c in zip(zs, zs[1:], ns, ns[1:]):
+                if abs(a - c) < 5000:
+                    continue
+                while hi - lo > 1:
+                    mid = (lo + hi) // 2
+                    if abs(n(mid) - a) < 5000:
+                        lo = mid
+                    else:
+                        hi = mid
+                flips += 1
+                for z in range(lo - 9, lo + 11):
+                    n(z)
+        self.assertGreaterEqual(flips, 4)
+
+    def test_e64_gravity(self):
+        """A 6021 in the depth word s16 +210 (the first FixMul argument of the passes 1 and 2 and the visibility tests) or in any sine / cosine word the sectors read declines; 6020 is taken."""
+        hits = 0
+        v = self.tryc("e64", self.e64_build(d=6021, r226=100, r242=40), (0, self.EFF), lenient=True)
+        self.assertIsNone(v)
+        self.assertTrue(self.last[0])
+        v = self.tryc("e64", self.e64_build(d=6020, r226=100, r242=40), (0, self.EFF), lenient=True)
+        self.assertFalse(self.last[0])
+        for pass_ in (1, 3):
+            for k in range(12):
+                for which in (0, 1):
+                    self.tryc("e64", self.e64_poison_build(pass_, k, which), (0, self.EFF), lenient=True)
+                    hits += self.last[0]
+        self.assertGreater(hits, 20)
+        for dens in (0.002, 0.01, 0.05):
+            for _ in range(8):
+                def build():
+                    ram = self.e64_build(d=self.rng.choice([100, 2000, 5000]), r226=100, r242=40)()
+                    for i in range(4096):
+                        if self.rng.random() < dens:
+                            ram.wr(B37A_TABLE + 2 * i, 2, 6021)
+                    return ram
+                self.tryc("e64", build, (0, self.EFF), lenient=True)
+                hits += self.last[0]
+        self.assertGreater(hits, 40)
+
+    def test_e64_texture(self):
+        """The texture pointer word 0x800BDE60: + 336 is the record (words +20 / half +24 are read by Sprite3DBegin): null (no texture), unaligned, outside RAM, near the frame: declined where the original faults or the C cannot tell; a good one is taken."""
+        sp = 0x801F0000
+        for word, must in ((-336, False), (self.TEX - 336, False), (self.TEX - 336 + 1, True), (self.TEX - 336 + 2, True), (0x90000000, True), (self.TEX - 336 + 0x200000, True), (sp - 128 - 400 - 336, True), (sp - 128 + 0x80 - 336, True), (0x80200000 - 24 - 336, True)):      # the last: word +20 is the last of RAM, half +24 is past it
+            for d in (2000, 6000):
+                v = self.tryc("e64", self.e64_build(d=d, r226=100, r242=40, texword=word), (0, self.EFF), sp=sp, tries=10, lenient=must)
+                if must and self.last_n > 0:
+                    self.assertIsNone(v, hex(word & 0xFFFFFFFF))
+
+    # ---- Effect67Draw ----
+    def test_e67_flags(self):
+        """The slot flag word: bit 30 clear leaves the slot (bit 31 set: rewritten as (w & 0x7FFFFFFF) | 0x40000000, even with PGXP on), type bits 3 skip, type 2 draws with black colours; every combination of the high byte."""
+        for hb in (0x00, 0x80, 0xC0, 0x40, 0x41, 0x42, 0x43, 0x03, 0x02, 0x7F, 0xFF, 0xBF, 0x45, 0x40 | 0x3C, 0x62, 0x63, 0x52, 0x53):      # the last four: the type is six bits wide
+            for pg in (False, True):
+                for _ in range(3):
+                    ram = self.e67_build(flags=hb)()
+                    ram.pgxp = pg
+                    self.case("e67", ram, (0, self.EFF), 0x801F0000, must_decline=pg and bool(hb & 0x40), lenient=False)
+        mixed = [0x80, 0x40, 0x03, 0x42, 0xC0, 0x00, 0x43, 0x40, 0x80, 0x41, 0x40, 0x7F, 0x42, 0xC0, 0x40]
+        ram = self.e67_build(flags=mixed)()                            # PGXP: the decline at the first active slot undoes the rewrite of the slot before it
+        ram.pgxp = True
+        self.assertIsNone(self.case("e67", ram, (0, self.EFF), 0x801F0000, must_decline=True))
+        for _ in range(8):
+            self.tryc("e67", self.e67_build(flags=mixed), (0, self.EFF), tries=10, lenient=True)
+
+    def test_e67_angles(self):
+        """The node pointers (+0 and +4 of the slot, null or a node whose s16 +20 is an angle): the wrap by 4096 into the slot's window, both directions, the mean with its rounding toward 0. Where the original would wrap for ever (slot angle near an end of s16) the C declines with every store undone."""
+        hits, hung = 0, set()
+        for slot_ang in (0, 1, 0x7FFF, 0x8000, 0xFFFF, 0x1000, 0xF000, 0x4000, 0xC000, 0x8AD0, 0x6D60):      # the last two: 15 steps down / up, the longest wraps that end
+            for node_ang in (0, 1, 0x7FFF, 0x8000, 0xFFFF, 0x1000, 0xF000, 0x2800, 0xD800, 0x5000, 0xB000, 0x7000, 0x9000, 0x0800, 0xF800):      # the last two: exactly 2048 from the slot angle 0, no wrap
+                def build():
+                    ram = self.e67_build(flags=0x40, nodes=True, ang=slot_ang)()
+                    for i in range(15):
+                        for off in (0, 4):
+                            p = ram.rd(self.SLOTS + 156 * i + off, 4)
+                            ram.wr(p + 20, 2, node_ang)
+                    return ram
+                if not self.e67_hangs(slot_ang, node_ang):
+                    v = self.tryc("e67", build, (0, self.EFF), tries=6, lenient=True)
+                    hits += v is not None
+                    continue
+                hung.add(((slot_ang ^ 0x8000) - 0x8000) > 0)
+                for off, first in ((0, 0), (4, 0), (0, 8), (4, 8)):          # one node of the slot only, in every slot or in the last ones (the stores of the earlier slots are undone)
+                    for _ in range(40):                                        # a world the C draws whole when no node hangs
+                        ram = self.e67_build(flags=0x40, nodes=True, ang=slot_ang)()
+                        if self.case("e67", ram, (0, self.EFF), 0x801F0000, lenient=True) is not None and self.last_n > 8000:
+                            break
+                    else:
+                        self.fail("no control world for %x" % slot_ang)
+                    for i in range(first, 15):
+                        ram.wr(ram.rd(self.SLOTS + 156 * i + off, 4) + 20, 2, node_ang)
+                    probe = ram.copy()
+                    took, _out = self.run_c("e67", probe, 0x801F0000, (0, self.EFF))
+                    self.assertFalse(took, (hex(slot_ang), hex(node_ang), off, first))
+                    self.assertEqual((probe.m, probe.sp_mem, probe.gx.d, probe.gx.c), (ram.m, ram.sp_mem, ram.gx.d, ram.gx.c))
+        self.assertGreater(hits, 30)
+        self.assertEqual(hung, {True, False})
+
+    def test_e67_table(self):
+        """The vehicle table pointer 0x8006828C: null leaves the stale word at sp' + 128 as the texture record (a good one, a null one, an unaligned one, one outside RAM); a table gives CTAB + 28."""
+        sp = 0x801F0000
+        for stale in (self.TEX, 0, 1, 2, 0x90000000, 0x801F0000 - 176 + 0x40, 0x12345678):
+            for table in (0, self.CTAB, self.CTAB + 1, 0x90000000):
+                def build():
+                    ram = self.e67_build(flags=0x40, table=table)()
+                    ram.wr(sp - 176 + 128, 4, stale)
+                    return ram
+                v = self.tryc("e67", build, (0, self.EFF), sp=sp, tries=6, lenient=True)
+
+    def e67_poison_build(self, slot, which, a, val=6021):
+        def build():
+            ram = self.e67_build(flags=0x40, nodes=False, ang=a)()
+            ang = (a + 1024) & 0xFFFF
+            ram.wr(B37A_TABLE + 2 * self.tab_idx(ang)[which], 2, val)
+            return ram
+        return build
+
+    def test_e67_gravity(self):
+        """A 6021 in the sine / cosine word of the slot's angle (the four FixMul of a slot) declines; 6020 is taken; random words poisoned."""
+        hits = 0
+        for a in (0, 0x100, 0x333, 0x7FF, 0xC00, 0xFF00, 0x1234):
+            for which in (0, 1):
+                v = self.tryc("e67", self.e67_poison_build(0, which, a), (0, self.EFF), tries=15, lenient=True)
+                hits += self.last[0]
+                v = self.tryc("e67", self.e67_poison_build(0, which, a, 6020), (0, self.EFF), tries=15, lenient=True)
+                self.assertFalse(self.last[0])
+        self.assertGreater(hits, 8)
+        for dens in (0.002, 0.01, 0.05):
+            for _ in range(8):
+                def build():
+                    ram = self.e67_build()()
+                    for i in range(4096):
+                        if self.rng.random() < dens:
+                            ram.wr(B37A_TABLE + 2 * i, 2, 6021)
+                    return ram
+                self.tryc("e67", build, (0, self.EFF), lenient=True)
+                hits += self.last[0]
+        self.assertGreater(hits, 14)
+
+    # ---- declines ----
+    def test_declines(self):
+        """An unaligned sp, a frame outside RAM, a racer / effect pointer that is unaligned, outside RAM, inside the saves or near the frame, the slot array / node pointers of Effect67 unaligned, outside RAM or near the frame: declined."""
+        sps_bad = (0x801F0001, 0x801F0002, 0x801F0003, 0x80200040, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100)
+        for kind in B37A_ENTRY:
+            fs, soff, slen = B37A_FRAME[kind]
+            mk = {"attb": lambda e=self.EFF: self.attb(3, e=e)[0], "e64": lambda e=self.EFF: self.e64_build(d=2000, r226=100, r242=40)(), "e67": lambda e=self.EFF: self.e67_build(flags=0x40)()}[kind]
+            for sp in sps_bad:
+                self.assertIsNone(self.case(kind, mk(), (self.RACER, self.EFF), sp, must_decline=True), hex(sp))
+            for bad in (1, 2, 3):
+                for ee in (self.EFF + bad,):
+                    self.assertIsNone(self.case(kind, mk(), (self.RACER, ee), 0x801F0000, must_decline=True), (kind, bad))
+                if kind == "attb":
+                    self.assertIsNone(self.case(kind, mk(), (self.RACER + bad, self.EFF), 0x801F0000, must_decline=True), bad)
+            for bad in (0x801F0000 - 0x1000, 0x801F0000 - fs, 0x801F0000 - 0x2100 + 0x80, 0x801F0000 - fs + 64, 0x801F0000 + 0x40):    # the effect near or inside the frame
+                self.assertIsNone(self.case(kind, mk(), (self.RACER, bad), 0x801F0000, must_decline=True), (kind, hex(bad)))
+        for slots in (self.SLOTS + 2, 0x801F0000 - 0x1000, 0x801F0000 - 176 - 0x2100, 0x801F0000 - 0x100, 0x90000000, 0x80200000 - 100, 0x801F0000 - 176 + 0x40):
+            for _ in range(2):
+                ram = self.e67_build(flags=0x40)()
+                ram.wr(self.EFF + 260, 4, slots)
+                self.case("e67", ram, (0, self.EFF), 0x801F0000, must_decline=slots in (self.SLOTS + 2, 0x801F0000 - 0x1000, 0x801F0000 - 0x100, 0x90000000, 0x801F0000 - 176 + 0x40), lenient=True)
+        for node in (self.NODES + 1, self.NODES + 2, 0x90000000, 0x801F0000 - 0x1000, 0x801F0000 - 176 + 0x40, 0x80200000 - 16):
+            for off in (0, 4):
+                ram = self.e67_build(flags=0x40, nodes=True)()
+                ram.wr(self.SLOTS + off, 4, node)
+                self.case("e67", ram, (0, self.EFF), 0x801F0000, must_decline=node in (self.NODES + 1, 0x90000000, 0x801F0000 - 0x1000), lenient=node != self.NODES + 2)
+
+    def test_stack_edges(self):
+        """The scratchpad stack: the batch needs 56 + 8 points + 8 (4 for Attack B) per triangle bytes below sp' (the callees 88): the exact edge is taken, a word less is declined."""
+        for kind in B37A_ENTRY:
+            fs, soff, slen = B37A_FRAME[kind]
+            need = {"attb": 56 + 8 * 48 + 4 * 48, "e64": 56 + 8 * 60 + 8 * 8, "e67": 56 + 8 * 8 + 8 * 8}[kind]
+            for sp0 in range(0x1F800000 + fs + need - 12, 0x1F800000 + fs + need + 16, 4):
+                if kind == "attb":
+                    ram, racer, e = self.attb(3)
+                    args = (racer, e)
+                elif kind == "e64":
+                    ram = self.e64_build(d=2000, r226=100, r242=40)()
+                    args = (0, self.EFF)
+                else:
+                    ram = self.e67_build(flags=0x40)()
+                    args = (0, self.EFF)
+                self.case(kind, ram, args, sp0, lenient=False)
+
+    def test_zz_coverage(self):
+        """Every instruction of the three originals that can run was run by some case of this class (the other tests must have run)."""
+        if len(self.cov) < 3 or min(len(self.icnt.get(k, ())) for k in B37A_ENTRY) < 100:
+            self.skipTest("the other tests of the class have not run")
+        for kind in B37A_ENTRY:
+            missing = reachable(self.base, B37A_ENTRY[kind]) - self.cov[kind] - B37A_DEAD.get(kind, set())
+            self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 3:
+            self.skipTest("the other tests of the class have not run")
+        self.assertEqual(got, B37A_CREDITS)
+
+    def test_zz_rows(self):
+        """The plugin source: the three GAME.BIN rows with their guards (the first four words of each original), the adapters set v0 only and count."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for addr, label in ((0x800A88DC, "b37a_attack_indicator_b_draw"), (0x800A5F10, "b37a_effect64_draw"), (0x800A99E4, "b37a_effect67_draw")):
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, (g_guard_%s), (\d+)\}," % (addr, label, label, label), src)
+            self.assertIsNotNone(m, label)
+            self.assertGreater(int(m.group(2)), 0)
+            m = re.search(r"%s\[4\] = \{([^}]*)\}" % m.group(1), src)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            self.assertEqual(words, struct.unpack_from("<IIII", game_bin(), addr - 0x80084B40))
+        self.assertIn("mmr_attack_indicator_b_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0)", src)
+        self.assertIn("mmr_effect64_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0)", src)
+        self.assertIn("mmr_effect67_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0)", src)
+        for n in ("ATTACK_INDICATOR_B_DRAW", "EFFECT64_DRAW", "EFFECT67_DRAW"):
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b37a[B37A_%s];" % n, src)
+        self.assertIn("register_batch37a();", src)
+
+    def test_cam_over_saves(self):
+        """A stack low enough for the saves of Effect64 (sp' + 88 .. 127) to lie on the camera matrix 0x800702A0: the original overwrites it before MatrixMul, the C (which does not write the saves) declines."""
+        for sp in range(0x800702A4, 0x800702E8, 4):
+            self.assertIsNone(self.case("e64", self.e64_build(d=2000, r226=100, r242=40)(), (0, self.EFF), sp, must_decline=True), hex(sp))
+
+    def test_log_edges(self):
+        """The room checks before MatrixMul / CameraMatrixSet, whose stores are dropped from a full undo log: Effect64 has logged 10 stores there (48 more are asked), Effect67 none (16 more). With logs of 20 and 4 entries the C declines with nothing left written."""
+        for kind, size, build in (("e64", 20, self.e64_build(d=2000, r226=100, r242=40)), ("e67", 4, self.e67_build(flags=0x40))):
+            lib = os.path.join(self.tmp, "core_edge37a_%d.so" % size)
+            subprocess.check_call([CC, "-std=c99", "-shared", "-fPIC", "-O0", "-DMMR_B13_LOG_MAX=%du" % size, "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+            fn = getattr(ctypes.CDLL(lib), {"e64": "mmr_effect64_draw", "e67": "mmr_effect67_draw"}[kind])
+            fn.restype = ctypes.c_int
+            self.sfn = {kind: fn}
+            self.use_small = True
+            try:
+                for _ in range(3):
+                    self.assertIsNone(self.case(kind, build(), (0, self.EFF), 0x801F0000, lenient=True), kind)
+            finally:
+                self.use_small = False
+                del self.sfn
+
+    def test_small_log(self):
+        """With an undo log of 60 entries the stores of a batch do not fit: the C declines with every store undone (or, when it fits, takes the call and matches the original)."""
+        rng = self.rng
+        self.use_small = True
+        try:
+            for _ in range(10):
+                ram, racer, e = self.attb(rng.choice([3, 5]), radius=100)
+                self.case("attb", ram, (racer, e), 0x801F0000, lenient=True)
+                self.case("e64", self.e64_build(d=2000, r226=100, r242=40)(), (0, self.EFF), 0x801F0000, lenient=True)
+                self.case("e67", self.e67_build(flags=0x40)(), (0, self.EFF), 0x801F0000, lenient=True)
+        finally:
+            self.use_small = False
+
+    def test_no_primitive_room(self):
+        """No room left in the primitive area: Sprite3DEnd builds nothing and leaves v0 as the code had it (0 after the last loop); the draws return that."""
+        for kind in B37A_ENTRY:
+            for _ in range(6):
+                if kind == "attb":
+                    ram, racer, e = self.attb(3)
+                    args = (racer, e)
+                elif kind == "e64":
+                    ram = self.e64_build(d=2000, r226=100, r242=40)()
+                    args = (0, self.EFF)
+                else:
+                    ram = self.e67_build(flags=0x40)()
+                    args = (0, self.EFF)
+                ram.wr(0x80068AFC, 4, 0x80190000)
+                v = self.case(kind, ram, args, 0x801F0000, lenient=True)
+                if v is not None and self.last_n > 1200:
+                    self.assertEqual(v, 0, kind)
+# ---- B37A END ----
+
+# ---- B37B BEGIN ----
+B37B_ENTRY = {"e5": 0x800A4A60, "seg": 0x8008D2BC, "pk": 0x80099CDC}
+B37B_FRAME = {"e5": (184, 144, 40), "seg": (64, 48, 12), "pk": (64, 24, 40)}        # frame size, offset and length of the dead register saves (sp' = sp - frame)
+B37B_BELOW = {"e5": (88, 72), "seg": (0, 0), "pk": (256, 256)}                         # the dead frames of the callees below sp'
+B37B_CREDITS = {"e5": 327, "seg": 71, "pk": 26}
+# PickupsDraw 8009A404 / 8009A408: the INT_MIN / -1 test of the division at 8009A3E8 runs only when the divisor s5 - s0 is -1, but s0 / s5 are the constants 16000 / 16500 or 2000 / 2500 (80099FB0 .. 80099FC0): always 500.
+B37B_DEAD = {"e5": set(), "seg": set(), "pk": {0x8009A404, 0x8009A408}}
+B37B_TABLE = 0x80017CC0
+MMR_CLOCK_MASK_ADDR = 0x80069574
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch37b(_OriginalVsC, unittest.TestCase):
+    """Batch 37, group 37b: Effect5Draw (GAME.BIN 0x800A4A60), SegmentVsBox (0x8008D2BC) and PickupsDraw (0x80099CDC), mechanical lifts of the originals, against the original instructions (the R3000 interpreter above, callees included: FixMul, Sprite3D*,
+    MatrixMul, CameraMatrixSet, SphereVisible(World), SpriteDraw3D, ClockNow; adds that would trap raise). The oracle for the 6021 declines is a copy of the original whose FixMul notes the return address of a call whose first argument is 6021 (the site). The C must decline
+    exactly when the original traps / breaks / makes an unaligned or non-RAM access of its own, calls FixMul(6021, ...), or when `must_decline` says so; `lenient` allows a decline where the original runs through (log room, step limits, windows the C keeps clear). A taken call
+    has the same v0, memory (the dead register saves and the dead callee frames left out) and GTE words; a declined one must leave memory and GTE as they were."""
+
+    FIXMUL_SPY = 0x801FFE00
+    SPY_FLAG = 0x801FFF00
+    LIM = 900000
+    icnt = {}
+    cov = {}
+    sites = {}
+    SPS = [0x801F0000] * 6 + [0x801E8000, 0x801FF000 - 64, 0x80100100, 0xA01F0000, 0x001F0000, 0x1F800380]
+    EFF = 0x80138000
+    TAB = 0x80150000
+    POS, MOV, BOX, EXT = 0x80130000, 0x80130040, 0x80130080, 0x801300C0
+    ram_ok = staticmethod(DecompBatch36a.ram_ok)
+    gte_world = DecompBatch36a.gte_world
+    matrix = DecompBatch36a.matrix
+    noise = DecompBatch36a.noise
+    fresh = DecompBatch36a.fresh
+    open_gte = DecompBatch36a.open_gte
+    tab_idx = DecompBatch36a.tab_idx
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        names = {"e5": "mmr_effect5_draw", "seg": "mmr_segment_vs_box", "pk": "mmr_pickups_draw"}
+        for n in names.values():
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.cfn = {k: getattr(cls.core, n) for k, n in names.items()}
+        lib = os.path.join(cls.tmp, "core_small37b.so")                              # a copy with a 60 entry undo log: the room checks decline
+        subprocess.check_call([CC, "-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-O2", "-DMMR_B13_LOG_MAX=60u", "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+        so = ctypes.CDLL(lib)
+        for n in names.values():
+            getattr(so, n).restype = ctypes.c_int
+        cls.sfn = {k: getattr(so, n) for k, n in names.items()}
+        cls.use_small = False
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- helpers ----
+    def spy(self, ram):
+        """FixMul replaced by a spy that stores its return address in SPY_FLAG when the first argument is 6021, then runs the original FixMul."""
+        spy = [0x240A1785, 0x148A0004, 0, 0x3C0B801F, 0x356BFF00, 0xAD7F0000]
+        spy += [ram.rd(0x80019CC0 + 4 * k, 4) for k in range(7)]
+        ram.load(self.FIXMUL_SPY, b"".join(struct.pack("<I", w) for w in spy))
+        ram.load(0x80019CC0, struct.pack("<II", 0x08000000 | ((self.FIXMUL_SPY & 0x0FFFFFFF) >> 2), 0))
+        ram.wr(self.SPY_FLAG, 4, 0)
+
+    @staticmethod
+    def cargs(kind, args):
+        return {"e5": (args[1],) if len(args) > 1 else (), "seg": tuple(args), "pk": ()}[kind]
+
+    def run_c(self, kind, ram, sp, args):
+        out = ctypes.c_uint32(0xDEAD)
+        fn = (self.sfn if self.use_small else self.cfn)[kind]
+        took = fn(ctypes.byref(ram.guest()), sp, *self.cargs(kind, args), ctypes.byref(out))
+        return took, out.value
+
+    def case(self, kind, ram, args, sp, must_decline=None, lenient=False, limit=None):
+        """One call (args = a0 .. a3 of the original): the C on a copy and the original (with the 6021 spy, on a RAM that logs its accesses outside its own frame) on another. Returns v0 when the C took the call, None when it declined."""
+        fs, soff, slen = B37B_FRAME[kind]
+        cov = self.cov.setdefault(kind, set())
+        spied = B33ASpy((sp - fs, fs))
+        spied.m[:] = ram.m
+        spied.sp_mem[:] = ram.sp_mem
+        spied.gx = ram.gx.copy()
+        self.spy(spied)
+        gave, want, cnt = False, 0, []
+        try:
+            want = run_mips(spied, B37B_ENTRY[kind], tuple(args), sp=sp, trace=cov, counter=cnt, limit=limit or self.LIM, trap=True)
+        except Exception as ex:
+            gave = True
+            self.exc = repr(ex)[:100]
+        site = spied.rd(self.SPY_FLAG, 4)
+        hit = site != 0
+        bad = any(not (self.ram_ok(x) if n == 4 else (x & (n - 1)) == 0 and self.ram_ok(x & ~3)) for x, n in spied.log)
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, args)
+        should = bool(must_decline or hit or gave or bad)
+        self.last = (hit, gave, bad)
+        self.last_n = cnt[0] if cnt else 0
+        if hit:
+            self.sites.setdefault(kind, set()).add(site)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "declined but wrote %s sp=%x" % ([hex(x) for x in args], sp))
+            self.assertEqual((probe.gx.d, probe.gx.c), (ram.gx.d, ram.gx.c), "declined but set the GTE")
+            self.assertTrue(should or lenient, "declined where the original runs through: %s sp=%x %s" % ([hex(x) for x in args], sp, getattr(self, "dbg", "")))
+            return None
+        self.assertFalse(should, "took a call it had to decline (must=%s 6021=%s gave=%s bad=%s): %s sp=%x" % (must_decline, hit, gave, bad, [hex(x) for x in args], sp))
+        for lo, hi in ((0x80019CC0, 0x80019CC8), (self.FIXMUL_SPY, self.SPY_FLAG + 4)):       # undo the spy patch in the original's memory
+            spied.m[lo & 0x1FFFFF:hi & 0x1FFFFF] = ram.m[lo & 0x1FFFFF:hi & 0x1FFFFF]
+        self.icnt.setdefault(kind, []).append(cnt[0])
+        sp1 = sp - fs
+        bo, bl = B37B_BELOW[kind]
+        for lo, n in ((sp1 + soff, slen), (sp1 - bo, bl)):          # the dead saves; the dead frames of the callees and Sprite3DEnd's saves
+            for x in range(lo, lo + n):
+                probe.wr(x, 1, spied.rd(x, 1))
+        if not (probe.m == spied.m and probe.sp_mem == spied.sp_mem):
+            d = [i & ~3 for i in range(len(spied.m)) if spied.m[i] != probe.m[i]]
+            d = sorted(set(d))[:6]
+            self.fail("memory differs %s sp=%x at %s" % ([hex(x) for x in args], sp, [(hex(0x80000000 + i), hex(int.from_bytes(spied.m[i:i + 4], "little")), hex(int.from_bytes(probe.m[i:i + 4], "little"))) for i in d]))
+        self.assertEqual((probe.gx.d, probe.gx.c), (spied.gx.d, spied.gx.c), "GTE words differ %s" % [hex(x) for x in args])
+        self.assertEqual(out, want, "v0 for %s" % [hex(x) for x in args])
+        return out
+
+    def sp_pick(self):
+        return self.rng.choice(self.SPS)
+
+    # ---- the static helpers, called directly (their log limits are met by no whole ring at an exact count) ----
+    HARNESS = r"""
+#include "%(core)s"
+static uint32_t h_touched, h_byte, h_word, h_gte_ok;
+static uint32_t h_rw(uint32_t a) { (void)a; ++h_touched; return h_word; }
+static uint16_t h_rh(uint32_t a) { (void)a; ++h_touched; return 0; }
+static uint8_t h_rb(uint32_t a) { (void)a; ++h_touched; return (uint8_t)h_byte; }
+static void h_ww(uint32_t a, uint32_t v) { (void)a; (void)v; ++h_touched; }
+static void h_wh(uint32_t a, uint16_t v) { (void)a; (void)v; ++h_touched; }
+static void h_wb(uint32_t a, uint8_t v) { (void)a; (void)v; ++h_touched; }
+static void h_reg(uint32_t r, uint32_t v) { (void)r; (void)v; }
+static uint32_t h_mfc(uint32_t r) { (void)r; return 0u; }
+static void h_cop(uint32_t c) { (void)c; }
+static int h_ok(void) { ++h_touched; return (int)h_gte_ok; }
+static MmrGuest h_g;
+static B35BCtx h_c;
+static void h_setup(uint32_t kn, uint32_t logn, uint32_t fb, uint32_t flen, uint32_t sp)
+{
+    memset(&h_g, 0, sizeof h_g);
+    h_g.read_word = h_rw; h_g.read_half = h_rh; h_g.read_byte = h_rb;
+    h_g.write_word = h_ww; h_g.write_half = h_wh; h_g.write_byte = h_wb;
+    h_g.gte_ctc2 = h_reg; h_g.gte_mtc2 = h_reg; h_g.gte_mfc2 = h_mfc; h_g.gte_cop2 = h_cop; h_g.gte_ok = h_ok;
+    memset(&h_c, 0, sizeof h_c);
+    h_c.lg = &h_g; h_c.ng = &h_g; h_c.fb = fb; h_c.flen = flen; h_c.sp = sp;
+    g_b37b_kn = kn; g_b13_log_n = logn; h_touched = 0u;
+}
+void h_fix(uint32_t a, uint32_t b, uint32_t* o) { b37b_fix(a, b, &o[0], &o[1], &o[2]); }
+static void h_out(uint32_t* o, int r) { o[0] = (uint32_t)r; o[1] = g_b37b_kn; o[2] = g_b13_log_n; o[3] = h_touched; }
+void h_st(uint32_t kn, uint32_t logn, uint32_t* o) { h_setup(kn, logn, 0u, 0u, 0x801F0000u); h_out(o, b37b_st(&h_c, 0x80100000u, 4u, 1u)); }
+void h_commit(uint32_t kn, uint32_t logn, uint32_t room, uint32_t* o)
+{
+    uint32_t i;
+    int r;
+    h_setup(kn, logn, 0u, 0u, 0u);
+    for (i = 0u; i < logn && i < MMR_B13_LOG_MAX; ++i)
+        g_b13_log[i].addr = 1000u + i;
+    r = b37b_commit(room);
+    h_out(o, r);
+    o[4] = 1u;
+    for (i = 0u; r != 0 && i < logn; ++i)
+        if (g_b37b_keep[kn + i].addr != 1000u + i)
+            o[4] = 0u;
+}
+void h_callee(uint32_t which, uint32_t kn, uint32_t logn, uint32_t arg, uint32_t byte, uint32_t word, uint32_t ok, uint32_t fb, uint32_t* o)
+{
+    uint32_t v0 = 0x1234u;
+    int r;
+    h_byte = byte; h_word = word; h_gte_ok = ok;
+    h_setup(kn, logn, fb, fb != 0u ? 4u : 0u, which >= 2u ? arg : 0x801F0000u);
+    if (which == 0u)
+        r = b37b_begin(&h_c, 0u);
+    else if (which == 1u)
+        r = b37b_point(&h_c, 0x80100000u, 0x80100010u);
+    else if (which == 2u)
+        r = b37b_tri(&h_c, 0u, 1u, 2u);
+    else
+        r = b37b_end(&h_c, 0u, fb, &v0);
+    h_out(o, r);
+    o[4] = v0;
+}
+"""
+
+    def helpers(self, log_max=None):
+        src = os.path.join(self.tmp, "h37b%s.c" % (log_max or ""))
+        lib = src[:-2] + ".so"
+        core = os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")
+        with open(src, "w") as f:
+            f.write("#include <string.h>\n" + self.HARNESS % {"core": core})
+        subprocess.check_call([CC, "-std=c99", "-w", "-shared", "-fPIC", "-O0", "-I" + os.path.dirname(core)] + (["-DMMR_B13_LOG_MAX=%du" % log_max] if log_max else []) + ["-o", lib, src])
+        return ctypes.CDLL(lib)
+
+    def test_aa_helpers(self):
+        """b37b_fix / st / commit / begin / point / tri / end on their own: the exact log limits, what a declining callee leaves in the log, and FixMul's registers."""
+        h = self.helpers()
+        o = (ctypes.c_uint32 * 5)()
+
+        def call(fn, *a):
+            getattr(h, fn)(*[ctypes.c_uint32(x) for x in a], o)
+            return list(o)
+
+        rng = self.rng
+        for a, b in [(0x12345678, 0x0FEDCBA9), (0x80000000, 0x7FFFFFFF), (0xFFFFFFFF, 3)] + [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(40)]:
+            sa, sb = (x - (1 << 32) if x >> 31 else x for x in (a, b))
+            p = (sa * sb) & (2 ** 64 - 1)
+            t0, t1 = ((p >> 32) << 20) & 0xFFFFFFFF, (p & 0xFFFFFFFF) >> 12
+            self.assertEqual(call("h_fix", a, b)[:3], [t0 | t1, t0, t1])
+        MAX, KEEP = 33000, 16384
+        for kn, ln, want in ((0, MAX - 1, 1), (0, MAX, 0), (MAX - 1000, 999, 1), (MAX - 1000, 1000, 0), (MAX - 1, 1, 0), (MAX, 0, 0)):
+            self.assertEqual(call("h_st", kn, ln)[0], want, (kn, ln))
+        for kn, ln, room, want in ((0, 10, KEEP - 10, 1), (0, 10, KEEP - 9, 0), (100, 50, KEEP - 150, 1), (100, 50, KEEP - 149, 0), (7, 5, 0, 1), (KEEP, 0, 0, 1), (KEEP, 1, 0, 0)):
+            r = call("h_commit", kn, ln, room)
+            self.assertEqual((r[0], r[1], r[4]), (want, kn + ln if want else kn, 1), (kn, ln, room))
+        # begin / point / tri / end: (which, the room it asks for, arguments that make the callee decline)
+        ovf = 0x80000000                                        # an sp on which the callee's frame addition traps
+        for which, room, arg in ((0, 24, 0), (1, 24, 0), (2, 16, ovf), (3, 24 * 11 + 64, ovf)):
+            tris = 11 if which == 3 else 0
+            # the callee declines early (PGXP on / the point's break byte / the trapping addition): the committed entries must not stay in the log
+            r = call("h_callee", which, 100, 7, arg, 1, 0, 0, tris)
+            self.assertEqual(r[:3], [0, 107, 0], which)
+            # one entry less room than asked: declines before the callee is called (nothing of the guest touched); exactly the room: the callee is called
+            sp = 0x801F0000 if which >= 2 else 0
+            r = call("h_callee", which, KEEP - room + 1, 0, sp, 1, 0, 0, tris)
+            self.assertEqual((r[0], r[1], r[3]), (0, KEEP - room + 1, 0), which)
+            r = call("h_callee", which, KEEP - room, 0, sp, 1, 0, 0, tris)
+            self.assertGreater(r[3], 0, which)
+        # begin: the point word 0x80068D30 inside the window the function keeps clear
+        r = call("h_callee", 0, 0, 0, 0, 0, 0, 1, 0x80068D30)
+        self.assertEqual((r[0], r[3]), (0, 0))
+        # end: no packet room (the word at the primitive pointer leaves nothing): the callee returns 2 and v0 stays
+        r = call("h_callee", 3, 0, 0, 0x801F0000, 0, 0, 1, 11)
+        self.assertEqual((r[0], r[4]), (1, 0x1234))
+        h = self.helpers(100)
+        for kn, ln, room, want in ((0, 0, 100, 1), (0, 0, 101, 0), (60, 30, 10, 1), (60, 30, 11, 0)):
+            self.assertEqual(call("h_commit", kn, ln, room)[0], want, (kn, ln, room))
+
+    # ---- Effect5Draw ----
+    def e5_world(self, e, count=None, r1=None, r2=None, vis=True):
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        for off in range(0, 0x120, 4):
+            ram.wr(e + off, 4, rng.getrandbits(32))
+        self.matrix(ram, e + 40)
+        self.noise(ram)
+        ram.wr(e + 210, 2, rng.choice([0, 1, 40, 200, 0x7FFF, 0x8000, rng.getrandbits(16)]))
+        ram.wr(e + 226, 2, rng.choice([30, 100, 200, 400, 4096, 0, 0xFFC0, rng.getrandbits(16), rng.randrange(1, 300)]) if r1 is None else r1)
+        ram.wr(e + 242, 2, rng.choice([30, 100, 200, 400, 4096, 0, 0xFFC0, rng.getrandbits(16), rng.randrange(1, 300)]) if r2 is None else r2)
+        ram.wr(e + 252, 2, rng.choice([113, 114, 150, 0x100, 0, 0x1000, 0xFFFF, 0x8000, rng.getrandbits(16), 200, 300]))
+        ram.wr(e + 254, 2, rng.choice([0, 1, 2, 3, 4, 6, 8, 12, 16]) if count is None else count)
+        ram.wr(e + 256, 1, rng.choice([0, 1, 0x7F, 0xFF, rng.getrandbits(8)]))
+        if vis:
+            self.open_gte(ram)
+            self.visible(ram, e)
+        self.dbg = (vis, ram.rd(e + 254, 2), ram.rd(e + 226, 2), ram.rd(e + 242, 2), ram.rd(e + 252, 2), ram.rd(e + 256, 1))
+        return ram
+
+    def visible(self, ram, e):
+        """A world where SphereVisible always says yes (identity matrices, a wide frustum) and Sprite3DBegin accepts the depth."""
+        ident = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+        for base in ([0x800702A0] + ([e + 40] if e else [])):
+            for k in range(9):
+                ram.wr(base + 2 * k, 2, ident[k])
+            for k in range(3):
+                ram.wr(base + 20 + 4 * k, 4, 0)
+        for k, w in enumerate([0x7FFF8000, 0x40000000, 0x1000, 0x7FFF, 0x40000000, 0x1000, 0x7FFF]):
+            ram.wr(0x80076140 + 4 * k, 4, w)
+        for k, w in enumerate([0, 0, 8000]):
+            ram.wr(0x80068D30 + 4 * k, 4, w)
+
+    def e5_loop(self, n):
+        rng = self.rng
+        taken, seen = 0, set()
+        for _ in range(n):
+            e = rng.choice([self.EFF + 4 * rng.randrange(0, 0x400), self.EFF])
+            ram = self.e5_world(e, vis=rng.random() < 0.8)
+            if rng.random() < 0.15:
+                self.matrix(ram, e + 40)
+            pg = rng.random() < 0.04
+            ram.pgxp = pg
+            v = self.case("e5", ram, (0x80120000, e), self.sp_pick(), must_decline=pg, lenient=ram.rd(e + 254, 2) > 12)
+            seen.add(v is None)
+            taken += v is not None
+        return taken, seen
+
+    def test_effect5_random(self):
+        taken, seen = self.e5_loop(500)
+        self.assertGreater(taken, 100)
+        self.assertEqual(seen, {True, False})
+
+    def test_effect5_shapes(self):
+        """Every slice count (0 .. 24), the invisible sphere (v0 = 0, no store, PGXP on declines), the sphere test radius <= 0 (visible)."""
+        rng = self.rng
+        done = set()
+        for cnt in list(range(0, 25)) + [60, 130]:
+            for _ in range(2):
+                e = self.EFF
+                v = None
+                for _ in range(6):
+                    ram = self.e5_world(e, count=cnt)
+                    v = self.case("e5", ram, (0, e), 0x801F0000, lenient=cnt > 12)
+                    if v is not None:
+                        break
+                done.add((cnt, v is not None))
+        for cnt in (0, 1, 2, 3, 8, 12):
+            self.assertIn((cnt, True), done, cnt)
+        inv = 0
+        for _ in range(40):
+            ram = self.e5_world(self.EFF, count=3, r2=rng.choice([30, 100, 200]))
+            for k in range(7):
+                ram.wr(0x80076140 + 4 * k, 4, rng.choice([0, 0x7FFF0000, 1, 0x10000]))
+            v = self.case("e5", ram, (0, self.EFF), 0x801F0000, lenient=True)
+            inv += v == 0
+        self.assertGreater(inv, 3)
+
+    def test_effect5_gravity(self):
+        """A first FixMul argument of 6021 declines at every site: the radii (+226, +242) directly, and the differences of the stack halves through the table words (radius 4096: the point IS the table word) with the values that make a lerp difference 6021
+        (the oracle says which call of the original it was: `sites`)."""
+        rng = self.rng
+        for r1, r2 in ((6021, 100), (100, 6021), (6021, 6021), (6020, 6020)):
+            ram = self.e5_world(self.EFF, count=2, r1=r1, r2=r2)
+            v = self.case("e5", ram, (0, self.EFF), 0x801F0000, lenient=True)
+            self.assertEqual(v is None, r1 == 6021 or r2 == 6021, (r1, r2))
+        base = 6021
+        cands = sorted({base * 4096 // f + d for f in (4096, 3072, 2048, 1024, 204, 532, 737, 1228, 1843, 2048 - 1024, 3072 - 2048, 3072 - 1024, 532 + 204, 737 - 532, 1228 - 737, 1843 - 1228) for d in (-3, -2, -1, 0, 1, 2, 3)} | {base, 12042, 24084, 8028, 3010})
+        hits = 0
+        for k in range(420):
+            e = self.EFF
+            ram = self.e5_world(e, count=rng.choice([1, 2, 3]), r1=4096, r2=4096)
+            t0 = rng.choice([0, 0, 0, rng.randrange(-300, 300)]) & 0xFFFF
+            t2 = (rng.choice(cands) * rng.choice([1, 1, -1]) + t0) & 0xFFFF
+            step = rng.choice([0x100, 0x200, 0x400, 0x80])
+            ram.wr(e + 252, 2, step)
+            for i in range(3):                                      # the angle 256 and the angles of the slices: table words t0 / t2 for the sine and cosine
+                for which in (0, 1):
+                    ram.wr(B37B_TABLE + 2 * self.tab_idx(256 + step * i)[which], 2, t0 if i == 0 else rng.choice([t2, t2, t0, rng.getrandbits(16)]))
+            v = self.case("e5", ram, (0, e), 0x801F0000, lenient=True)
+            hits += self.last[0]
+            if self.last[0]:
+                self.assertIsNone(v)
+        self.assertGreater(hits, 8)
+        self.assertGreater(len(self.sites.get("e5", ())), 4)
+
+    # ---- SegmentVsBox ----
+    def seg_world(self, aligned=True, alias=0):
+        rng = self.rng
+        ram = self.fresh()
+        self.noise(ram)
+        box = [rng.randrange(-300, 300) for _ in range(3)]
+        hi = [b + rng.randrange(-200, 400) for b in box]
+        for k in range(3):
+            ram.wr(self.BOX + 2 * k, 2, box[k] & 0xFFFF)
+            ram.wr(self.BOX + 8 + 2 * k, 2, hi[k] & 0xFFFF)
+        ext = [rng.choice([0, 3, -3, rng.randrange(-60, 60), rng.randrange(-2000, 2000), rng.getrandbits(32)]) & 0xFFFFFFFF for _ in range(3)]
+        if rng.random() < 0.6:                                       # one dominant component
+            k = rng.randrange(3)
+            ext = [rng.randrange(-5, 6) & 0xFFFFFFFF for _ in range(3)]
+            ext[k] = rng.choice([-40, 40, -100, 100, -1000, 1000]) & 0xFFFFFFFF
+        mv = [rng.choice([rng.randrange(-100, 100), rng.randrange(-20, 20), rng.randrange(-5000, 5000), 0, 1, -1, rng.getrandbits(32)]) & 0xFFFFFFFF for _ in range(3)]
+        lo_ = [min(box[k], hi[k]) - abs(((ext[k] ^ 0x80000000) - 0x80000000)) for k in range(3)]
+        hi_ = [max(box[k], hi[k]) + abs(((ext[k] ^ 0x80000000) - 0x80000000)) for k in range(3)]
+        pos = []
+        for k in range(3):
+            end = rng.randrange(lo_[k] + 1, hi_[k]) if hi_[k] - lo_[k] > 2 and rng.random() < 0.9 else rng.randrange(-500, 500)
+            pos.append((end - ((mv[k] ^ 0x80000000) - 0x80000000)) & 0xFFFFFFFF)
+        for k in range(3):
+            ram.wr(self.POS + 4 * k, 4, pos[k])
+            ram.wr(self.MOV + 4 * k, 4, mv[k])
+            ram.wr(self.EXT + 4 * k, 4, ext[k])
+        return ram
+
+    def seg_args(self):
+        return (self.POS, self.MOV, self.BOX, self.EXT)
+
+    def test_segment_random(self):
+        rng = self.rng
+        taken, seen, rets = 0, set(), set()
+        for _ in range(1400):
+            ram = self.seg_world()
+            sp = self.sp_pick()
+            v = self.case("seg", ram, self.seg_args(), sp, lenient=False)
+            seen.add(v is None)
+            rets.add(v)
+        self.assertEqual(rets, {0, 1, 2})
+
+    def test_segment_aliasing(self):
+        """The four vectors overlapping each other and the locals of the frame: every word is read and written in the original's order (ext is read after the pos stores)."""
+        rng = self.rng
+        for _ in range(500):
+            ram = self.seg_world()
+            sp = 0x801F0000
+            a = [self.POS, self.MOV, self.BOX, self.EXT]
+            kind = rng.randrange(8)
+            if kind == 0: a[3] = a[0]
+            elif kind == 1: a[1] = a[0]
+            elif kind == 2: a[3] = a[0] + 4
+            elif kind == 3: a[3] = a[0] + 8
+            elif kind == 4: a[0] = a[1] + 4
+            elif kind == 5: a[2] = a[0] + 2 * rng.randrange(0, 8)
+            elif kind == 6: a[0] = sp - 64 + 16 + 4 * rng.randrange(0, 8)          # pos inside the locals of the frame
+            else: a[3] = sp - 64 + 16 + 4 * rng.randrange(-2, 8)
+            self.case("seg", ram, tuple(a), sp, lenient=kind >= 6)               # a vector reaching the dead saves of the frame declines
+
+    def test_segment_declines(self):
+        rng = self.rng
+        sps_bad = (0x801F0001, 0x801F0002, 0x801F0003, 0x80200040, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100)
+        for sp in sps_bad:
+            ram = self.seg_world()
+            self.assertIsNone(self.case("seg", ram, self.seg_args(), sp, must_decline=True), hex(sp))
+        for idx in range(4):                                         # unaligned or non-RAM vector pointers (the box is read by halves)
+            for bad in (1, 2, 3, -1, 0x80200000 - 4, 0x80200000 - 8, 0x80200000 - 12, 0x1F800400 - 4, 0x1F800400 - 12, 0x80300000, 0x00200000 - 12, 0xA0200000 - 4):
+                ram = self.seg_world()
+                a = list(self.seg_args())
+                a[idx] = (a[idx] + bad) & 0xFFFFFFFF if abs(bad) < 16 else bad
+                self.case("seg", ram, tuple(a), 0x801F0000, lenient=False)
+        for off in range(-8, 16, 4):                                 # pointers into the dead saves (sp' + 48 .. 59): declined where touched
+            for idx in range(4):
+                ram = self.seg_world()
+                a = list(self.seg_args())
+                a[idx] = 0x801F0000 - 64 + 48 + off
+                self.case("seg", ram, tuple(a), 0x801F0000, lenient=True)
+
+    def test_segment_gravity(self):
+        """|move| = 6021 on the entry axis declines (the oracle says when the FixMul is reached); 6020 and 6022 are taken."""
+        rng = self.rng
+        hits = 0
+        for val in (6021, -6021 & 0xFFFFFFFF, 6020, 6022):
+            for _ in range(160):
+                ram = self.seg_world()
+                k = rng.randrange(3)
+                ram.wr(self.MOV + 4 * k, 4, val)
+                if rng.random() < 0.7:                               # the end point inside: pos = end - move
+                    for j in range(3):
+                        mvj = (ram.rd(self.MOV + 4 * j, 4) ^ 0x80000000) - 0x80000000
+                        ram.wr(self.POS + 4 * j, 4, (rng.randrange(-100, 100) - mvj) & 0xFFFFFFFF)
+                        ram.wr(self.BOX + 2 * j, 2, (-300) & 0xFFFF)
+                        ram.wr(self.BOX + 8 + 2 * j, 2, 300)
+                v = self.case("seg", ram, self.seg_args(), 0x801F0000, lenient=False)
+                if val in (6021, -6021 & 0xFFFFFFFF):
+                    hits += self.last[0]
+                    if self.last[0]:
+                        self.assertIsNone(v)
+                else:
+                    self.assertFalse(self.last[0])
+        self.assertGreater(hits, 20)
+
+    def test_segment_faces(self):
+        """All six faces with the plain and the dominant-ext branch: each return value 1 and 2 on each axis."""
+        rng = self.rng
+        seen = set()
+        for _ in range(1500):
+            ram = self.seg_world()
+            v = self.case("seg", ram, self.seg_args(), 0x801F0000, lenient=False)
+            if v in (1, 2):
+                mv = [(ram.rd(self.MOV + 4 * k, 4) ^ 0x80000000) - 0x80000000 for k in range(3)]
+                seen.add((v, tuple(1 if x >= 0 else -1 for x in mv)))
+        self.assertGreater(len(seen), 8)
+
+    # ---- PickupsDraw ----
+    def pk_world(self, n=None, mode=None, kinds=None, window=True):
+        rng = self.rng
+        ram = self.fresh()
+        self.gte_world(ram)
+        self.noise(ram)
+        n = rng.choice([0, 1, 2, 3, 4, 5, 8]) if n is None else n
+        ram.wr(0x80065444, 4, self.TAB)
+        ram.wr(0x80065448, 4, n)
+        ram.wr(0x80065A10, 4, ((rng.choice([0, 1, 2, 4, 5, 6, 7, 3]) if mode is None else mode) << 6) | (rng.getrandbits(32) & ~0x1C0))
+        clock = rng.choice([50000, 123456, rng.randrange(0, 400000), (-rng.randrange(1, 400000)) & 0xFFFFFFFF, rng.getrandbits(32)])
+        ram.wr(0x80069558, 4, clock)
+        ram.wr(MMR_CLOCK_MASK_ADDR, 4, 0)
+        for r in range(max(n, 1) * 2):
+            base = self.TAB + 16 * r
+            for off in range(0, 16, 4):
+                ram.wr(base + off, 4, rng.getrandbits(32))
+            for k in range(3):
+                ram.wr(base + 2 * k, 2, rng.choice([0, 100, -100 & 0xFFFF, rng.randrange(-300, 300) & 0xFFFF, rng.getrandbits(16)]))
+            kind = rng.choice(kinds) if kinds else rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, rng.getrandbits(8)])
+            ram.wr(base + 6, 1, kind)
+            ram.wr(base + 7, 1, rng.choice([0, 1, 18, 19, 20, 40, 63, 0x7F, rng.getrandbits(7)]) | (0x80 if rng.random() < 0.3 else 0))
+            ram.wr(base + 8, 4, (clock - rng.choice([0, 100, 1000, 2000, 2001, 16000, 16001, 16500, 16501, 20000, rng.randrange(0, 30000), 3000, 5000, 15000])) & 0xFFFFFFFF if window else rng.getrandbits(32))
+            ram.wr(base + 12, 2, rng.getrandbits(16))
+        ram.wr(0x800BDDB4, 4, rng.choice([0x80160000, 0x80160000, 0x8015FF80]) + 4 * rng.randrange(0, 32))   # the last: the pointer + 56 / + 140 crosses a 64 KB boundary
+        ram.wr(0x800BDDB8, 4, 0x80161000 + 4 * rng.randrange(0, 64))       # a neighbour word that is not the texture pointer
+        for base in (0x80160000, 0x80161000):
+            for off in range(0, 0x200, 4):
+                ram.wr(base + off, 4, rng.getrandbits(32))
+        for a in (0x800761D4, 0x800761E4, 0x800761EC, 0x800761F0, 0x800BDDF0):    # what a narrower store would leave in the upper bytes
+            ram.wr(a, 4, rng.getrandbits(32))
+        self.matrix(ram, 0x80070260)
+        if rng.random() < 0.8:
+            self.open_gte(ram)
+            self.visible(ram, None)
+            self.matrix(ram, 0x80070260, noise=False)
+        return ram
+
+    def pk_loop(self, n, **kw):
+        rng = self.rng
+        taken, seen = 0, set()
+        for _ in range(n):
+            ram = self.pk_world(**kw)
+            pg = rng.random() < 0.03
+            ram.pgxp = pg
+            v = self.case("pk", ram, (), self.sp_pick(), must_decline=False, lenient=True)
+            seen.add(v is None)
+            taken += v is not None
+        return taken, seen
+
+    def test_pickups_random(self):
+        taken, seen = self.pk_loop(500)
+        self.assertGreater(taken, 100)
+        self.assertEqual(seen, {True, False})
+
+    def test_pickups_paths(self):
+        """Table null, time trial (mode bits 3: nothing even with PGXP on), count 0, every mode value and record kind."""
+        rng = self.rng
+        for pg in (False, True):
+            ram = self.pk_world(n=3, mode=3)
+            ram.pgxp = pg
+            self.assertIsNotNone(self.case("pk", ram, (), 0x801F0000, lenient=False))
+            ram = self.pk_world(n=3)
+            ram.wr(0x80065444, 4, 0)
+            ram.pgxp = pg
+            self.assertIsNotNone(self.case("pk", ram, (), 0x801F0000, lenient=False))
+            ram = self.pk_world(n=0, mode=0)
+            ram.pgxp = pg
+            self.case("pk", ram, (), 0x801F0000, lenient=False)
+        for mode in range(8):
+            for kind in list(range(0, 26)) + [0x30, 0xFF]:
+                for _ in range(2):
+                    ram = self.pk_world(n=2, mode=mode, kinds=[kind])
+                    self.case("pk", ram, (), 0x801F0000, lenient=True)
+
+    def test_pickups_gravity(self):
+        """FixMul(first, 6144) of the end of the loop and the three colour FixMuls: the colour bytes (0x800BDDE8 .. EA) of 6021 cannot happen (a byte), the pulse word is a sine value: poison the sine table words the C reads."""
+        rng = self.rng
+        hits = 0
+        for _ in range(120):
+            ram = self.pk_world(n=rng.choice([1, 2, 3]))
+            for i in range(4096):
+                if rng.random() < 0.01:
+                    ram.wr(B37B_TABLE + 2 * i, 2, 6021)
+            for k in range(3):
+                ram.wr(0x800BDDE4 + k, 1, rng.choice([0x85, 0x15, rng.getrandbits(8)]))
+            v = self.case("pk", ram, (), 0x801F0000, lenient=True)
+            hits += self.last[0]
+            if self.last[0]:
+                self.assertIsNone(v)
+
+    # ---- declines ----
+    def test_pickups_declines(self):
+        sps_bad = (0x801F0001, 0x801F0002, 0x801F0003, 0x80200040, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100)
+        for sp in sps_bad:
+            ram = self.pk_world(n=2)
+            self.assertIsNone(self.case("pk", ram, (), sp, must_decline=True), hex(sp))
+        for tab in (self.TAB + 1, self.TAB + 2, self.TAB + 3, 0x80200000 - 8, 0x1F800400 - 8, 0x80300000, 0x801F0000 - 64 - 0x1000, 0x801F0000 - 64 + 8, 0x801F0000 - 64 - 0x2000 - 16):
+            ram = self.pk_world(n=2)
+            ram.wr(0x80065444, 4, tab)
+            self.case("pk", ram, (), 0x801F0000, lenient=True)
+        for n in (399, 400):                                  # the last counts taken: inert records (mode 2, kind 0: skipped), compared with the original
+            ram = self.pk_world(n=n, mode=2, kinds=[0], window=False)
+            self.assertIsNotNone(self.case("pk", ram, (), 0x801F0000), n)
+        for n in (401, 1000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF):
+            ram = self.pk_world(n=2, mode=2, kinds=[0])
+            ram.wr(0x80065448, 4, n)                          # the C declines on the count alone: the original only needs to start
+            self.assertIsNone(self.case("pk", ram, (), 0x801F0000, must_decline=True, limit=2000), hex(n))
+
+    def test_effect5_declines(self):
+        sps_bad = (0x801F0001, 0x801F0002, 0x801F0003, 0x80200040, 0x1F800430, 0x1F801000, 0x80300000, 0xBFC00100)
+        for sp in sps_bad:
+            ram = self.e5_world(self.EFF, count=2)
+            self.assertIsNone(self.case("e5", ram, (0, self.EFF), sp, must_decline=True), hex(sp))
+        for bad in (1, 2, 3):
+            ram = self.e5_world(self.EFF + bad, count=2)
+            self.assertIsNone(self.case("e5", ram, (0, self.EFF + bad), 0x801F0000, must_decline=True))
+        for e in (0x801F0000 - 0x1000, 0x801F0000 - 184, 0x801F0000 - 0x2100 + 0x80, 0x801F0000 - 184 + 64, 0x801F0000 - 184 - 0x2000 - 270, 0x80200000 - 200, 0x1F800400 - 100, 0x80300000):
+            ram = self.e5_world(self.EFF, count=2)
+            self.case("e5", ram, (0, e), 0x801F0000, lenient=True)
+
+    def test_small_log(self):
+        """With an undo log of 60 entries the stores of a ring do not fit: the C declines with every store undone (or, when it fits, takes the call and matches the original)."""
+        rng = self.rng
+        self.use_small = True
+        try:
+            for _ in range(12):
+                self.case("e5", self.e5_world(self.EFF, count=rng.choice([1, 2, 3])), (0, self.EFF), 0x801F0000, lenient=True)
+                self.case("pk", self.pk_world(n=rng.choice([1, 2, 4])), (), 0x801F0000, lenient=True)
+                self.case("seg", self.seg_world(), self.seg_args(), 0x801F0000, lenient=True)
+        finally:
+            self.use_small = False
+
+    def test_stack_edges(self):
+        """The scratchpad stack: the batches need room below sp'; the exact edges are taken, a word less is declined (lenient: the C keeps a margin)."""
+        for kind in ("e5", "pk"):
+            for sp0 in range(0x1F800000 + B37B_FRAME[kind][0], 0x1F800000 + B37B_FRAME[kind][0] + 700, 4):
+                if kind == "e5":
+                    self.case(kind, self.e5_world(self.EFF, count=1), (0, self.EFF), sp0, lenient=True)
+                else:
+                    self.case(kind, self.pk_world(n=2), (), sp0, lenient=True)
+
+    def test_segment_small_values(self):
+        """Every word a small number: the equalities of the face tests (a zero move component, a distance equal to the extent)."""
+        rng = self.rng
+        for _ in range(3000):
+            ram = self.seg_world()
+            for k in range(3):
+                for base, w in ((self.POS, 4), (self.MOV, 4), (self.EXT, 4), (self.BOX, 2), (self.BOX + 8, 2)):
+                    ram.wr(base + w * k, w, rng.choice([-2, -1, 0, 0, 1, 2] + ([-0x80000000] if base == self.EXT else [])) & ((1 << 8 * w) - 1))
+            self.case("seg", ram, self.seg_args(), 0x801F0000, lenient=False)
+
+    def test_segment_flat_extent(self):
+        """The face of 8008D860 with a zero extent on its axis and INT_MIN on the other: `blez` leaves at once (a `bltz` would go on, -INT_MIN staying negative)."""
+        rng = self.rng
+        for _ in range(3000):
+            ram = self.seg_world()
+            ram.wr(self.EXT, 4, 0x80000000)
+            ram.wr(self.EXT + 4, 4, 0)
+            ram.wr(self.BOX, 2, -100 & 0xFFFF)                          # both ends negative: [box + 0x80000000] is a window of large positive words
+            ram.wr(self.BOX + 8, 2, -50 & 0xFFFF)
+            end = 0x80000000 - rng.randrange(52, 99)
+            ram.wr(self.POS, 4, (end - ram.rd(self.MOV, 4)) & 0xFFFFFFFF)
+            if rng.random() < 0.5:                                   # both horizontal extents INT_MIN: only then do the two branches part
+                ram.wr(self.EXT + 8, 4, 0x80000000)
+                ram.wr(self.BOX + 4, 2, -100 & 0xFFFF)
+                ram.wr(self.BOX + 12, 2, -50 & 0xFFFF)
+                ram.wr(self.POS + 8, 4, (0x80000000 - rng.randrange(52, 99) - ram.rd(self.MOV + 8, 4)) & 0xFFFFFFFF)
+            self.case("seg", ram, self.seg_args(), 0x801F0000, lenient=True)
+
+    def test_stack_ram_ends(self):
+        """The highest and the lowest stack pointer each function takes in the scratchpad (compared with the original), and four bytes beyond, declined."""
+        base = 0x1F800000
+
+        def declined(kind, ram, args, sp):
+            probe = ram.copy()
+            took, _ = self.run_c(kind, probe, sp, args)
+            self.assertEqual((took, probe.m == ram.m, probe.sp_mem == ram.sp_mem), (0, True, True), (kind, hex(sp)))
+
+        def e5_hidden():
+            ram = self.e5_world(self.EFF, count=2)
+            ram.wr(self.EFF + 40 + 28, 4, 0xFFF00000)                    # the centre far behind the camera: nothing is drawn
+            return ram
+
+        def pk_inert():
+            return self.pk_world(n=2, mode=2, kinds=[0], window=False)
+
+        for kind, world, args, lo, hi in (("e5", e5_hidden, (0, self.EFF), 272, 0x400), ("seg", self.seg_world, self.seg_args(), 48, 0x404), ("pk", pk_inert, (), 320, 0x400)):
+            for sp, inside in ((base + lo, True), (base + lo - 4, False), (base + hi, True), (base + hi + 4, False)):
+                ram = world()
+                if inside:
+                    self.assertIsNotNone(self.case(kind, ram, args, sp), (kind, hex(sp)))
+                else:
+                    declined(kind, ram, args, sp)
+
+    def test_near_windows(self):
+        """A record or table only partly inside the 8 KB + 256 window around the frame declines, at either end."""
+        sp = 0x801F0000
+        for e in (sp - 184 - 0x2000 - 140, sp - 184 + 0xF0):        # the second: only the start is inside, every word read is above the frame
+            ram = self.e5_world(e, count=2)
+            self.assertIsNone(self.case("e5", ram, (0, e), sp, must_decline=True), hex(e))
+        for tab in (sp - 64 - 0x2000 - 8, sp - 64 + 0x100 - 8):
+            ram = self.pk_world(n=2, mode=2, kinds=[0])
+            ram.wr(0x80065444, 4, tab)
+            self.assertIsNone(self.case("pk", ram, (), sp, must_decline=True), hex(tab))
+
+    def test_globals_under_the_saves(self):
+        """A stack so low in the data segment that a register save lands on a word the function reads (the camera matrix for Effect5Draw, the mode word for PickupsDraw): the original would read its own register back, the C declines."""
+        for sp in (0x800702A0 + 4, 0x800702BC + 40):
+            ram = self.e5_world(self.EFF, count=2)
+            probe = ram.copy()
+            self.assertEqual(self.run_c("e5", probe, sp, (0, self.EFF))[0], 0, hex(sp))
+            self.assertEqual(probe.m, ram.m)
+        for sp in (0x80065A10 + 4, 0x80065A10 + 40):
+            ram = self.pk_world(n=2, mode=2, kinds=[0])
+            probe = ram.copy()
+            self.assertEqual(self.run_c("pk", probe, sp, ())[0], 0, hex(sp))
+            self.assertEqual(probe.m, ram.m)
+
+    def test_zz_coverage(self):
+        """Every instruction of the three originals that can run was run by some case of this class (the other tests must have run)."""
+        if len(self.cov) < 3 or min(len(self.icnt.get(k, ())) for k in B37B_ENTRY) < 100:
+            self.skipTest("the other tests of the class have not run")
+        for kind in B37B_ENTRY:
+            missing = reachable(self.base, B37B_ENTRY[kind]) - self.cov[kind] - B37B_DEAD.get(kind, set())
+            self.assertEqual(sorted("%08X" % a for a in missing), [], "instructions never executed for %s" % kind)
+
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): the credits of the rows in mmr_decomp.c."""
+        got = {k: min(v) for k, v in self.icnt.items()}
+        if len(got) < 3:
+            self.skipTest("the other tests of the class have not run")
+        self.assertEqual(got, B37B_CREDITS)
+
+    def test_zz_rows(self):
+        """The plugin source: the three GAME.BIN rows with their guards (the first four words of each original), the adapters set v0 only and count."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for addr, label in ((0x800A4A60, "b37b_effect5_draw"), (0x8008D2BC, "b37b_segment_vs_box"), (0x80099CDC, "b37b_pickups_draw")):
+            m = re.search(r"\{0x%08Xu, \"%s\", ov_%s, (g_guard_%s), (\d+)\}," % (addr, label, label, label), src)
+            self.assertIsNotNone(m, label)
+            self.assertEqual(int(m.group(2)), B37B_CREDITS[{"b37b_effect5_draw": "e5", "b37b_segment_vs_box": "seg", "b37b_pickups_draw": "pk"}[label]])
+            m = re.search(r"%s\[4\] = \{([^}]*)\}" % m.group(1), src)
+            words = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1)))
+            self.assertEqual(words, struct.unpack_from("<IIII", game_bin(), addr - 0x80084B40))
+        self.assertIn("mmr_effect5_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0)", src)
+        self.assertIn("mmr_segment_vs_box(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0)", src)
+        self.assertIn("mmr_pickups_draw(&k_guest, cpu->gpr[29], &v0)", src)
+        for n in ("EFFECT5_DRAW", "SEGMENT_VS_BOX", "PICKUPS_DRAW"):
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b37b[B37B_%s];" % n, src)
+        self.assertIn("register_batch37b();", src)
+# ---- B37B END ----
 
 
 

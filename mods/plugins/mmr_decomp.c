@@ -291,6 +291,15 @@
  *   No j or lui pair reaches them and HI / LO are read by no one, so each adapter sets v0 only. RacersSortByDistanceFrom sorts the racers by squared distance to a point (FixMul of the three differences: a first argument of 6021 declines) and stores the sorted pointers in the racer's list, AttackTargets picks the targets
  *   of an attack from the racer's list and the field (Atan2, three bubble sorts; the original BREAKS on an attack index above 4: declined), ObjKind8Tick ticks the circuit object type 8 (angle ramps, texture parameter through ModelKeyBlendAt, the path through PathAdvance / PathYawGet, SwayApply with three FixMul of its tilt halves: 6021 declines,
  *   InstanceSetRotation / Scale / Position). The register saves are not written; an unaligned sp or access, a non-RAM access or one inside the saves declines with every store undone (the original runs): GAME.BIN 0x800B5F4C, 0x800B56BC, 0x800B8AD8.
+ * Batch 37 37a (GAME.BIN: AttackIndicatorBDraw 0x800A88DC, Effect64Draw 0x800A5F10, Effect67Draw 0x800A99E4; the frames are 144, 128 and 176 bytes, `sp` is the caller's). All three are effect draw callbacks entered by jalr through the draw tables (slots 0x800BE6B8 / 0x800BEC08, 0x800BE7A8 / 0x800BECF8,
+ *   0x800BE7B4 / 0x800BED04; EffectCallSlot12 0x800312C8 reads no register after its jalr); no jal, j, lui pair or other table word and no DOB / SA code module names them (tabscan37a.py): each adapter sets v0 only. They have overlay guards (four words). They are Sprite3D batches (MatrixMul, CameraMatrixSet,
+ *   SphereVisible, Sprite3DBegin / Point / Triangle (Attack B) or TriangleAdd (the other two) / End, and for Attack B Atan2-free ring markers; Effect67 also CharEntry28Ptr) through the C callees: PGXP on declines, no widescreen cull site lies in them. The register saves are not written; the home slot Attack B stores in the
+ *   caller's frame (a0 at sp' + 144) and the flag word Effect67 rewrites in a slot are. An unaligned sp or word, a non-RAM access, a record, slot array, node or texture pointer inside the saves or within 8 KB of the frame, a stack too short for the batch, the break of a sector count of 0, an Effect67 angle wrap that never ends (the original hangs), a batch count that outgrows the kept
+ *   undo entries and a FixMul first argument of 6021 (the gravity mod rescales FixMul(6021, ...); the sine / cosine table words of all three and the s16 +210 of Effect64) decline with every store undone and the GTE put back (the original runs): GAME.BIN 0x800A88DC AttackIndicatorBDraw, 0x800A5F10 Effect64Draw, 0x800A99E4 Effect67Draw.
+ * Batch 37 37b (GAME.BIN, lifted mechanically from the original instructions; see "Batch 37 37b" in mmr_decomp_core.c): Effect5Draw 0x800A4A60 (only by jalr through the effect draw tables 0x800BE6BC and 0x800BEC0C, read by
+ *   EffectCallSlot12, which reads nothing after its jalr), SegmentVsBox 0x8008D2BC (by jal from RacerVsVolumesRun 0x80088C84 / 0x80089E48 / 0x8008A034, which read v0 and nothing else the callee clobbers) and PickupsDraw 0x80099CDC (the entry only,
+ *   by jal from 0x80099CA8 and PauseScreenDraw 0x8009DBAC, nothing read after; the body half 0x80099CE4 is a non-function nothing jumps to). No j, lui pair or other table word names them, so each adapter sets v0 only. An access that is unaligned, outside RAM
+ *   or inside the dead saves, a FixMul first argument of 6021 (gravity mod), a trapping add, a loop of more than 1000 steps and every decline of the callees decline with every store undone (the original runs).
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5188,6 +5197,94 @@ static void register_batch36b(void)
     for (i = 0; i < B36B_COUNT; ++i)
         g_calls_b36b[i] = 0;
 }
+/* batch 37 37a: AttackIndicatorBDraw, Effect64Draw, Effect67Draw (GAME.BIN, jalr through the effect draw tables). Callers checked: see the header. Each adapter sets v0 only. */
+enum { B37A_ATTACK_INDICATOR_B_DRAW, B37A_EFFECT64_DRAW, B37A_EFFECT67_DRAW, B37A_COUNT };
+static uint64_t g_calls_b37a[B37A_COUNT];
+static const char* const k_b37a_names[B37A_COUNT] = {"attack_indicator_b_draw", "effect64_draw", "effect67_draw"};
+
+static int b37a_attack_indicator_b_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_attack_indicator_b_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37a[B37A_ATTACK_INDICATOR_B_DRAW];
+    return 1;
+}
+
+static int b37a_effect64_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_effect64_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37a[B37A_EFFECT64_DRAW];
+    return 1;
+}
+
+static int b37a_effect67_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_effect67_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37a[B37A_EFFECT67_DRAW];
+    return 1;
+}
+
+static void register_batch37a(void)
+{
+    int i;
+    for (i = 0; i < B37A_COUNT; ++i)
+        g_calls_b37a[i] = 0;
+}
+/* batch 37 37b: Effect5Draw (jalr), SegmentVsBox and PickupsDraw (jal), all GAME.BIN. Callers checked: see the header. Each adapter sets v0 only. */
+enum { B37B_EFFECT5_DRAW, B37B_SEGMENT_VS_BOX, B37B_PICKUPS_DRAW, B37B_COUNT };
+static uint64_t g_calls_b37b[B37B_COUNT];
+static const char* const k_b37b_names[B37B_COUNT] = {"effect5_draw", "segment_vs_box", "pickups_draw"};
+
+static int b37b_effect5_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_effect5_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37b[B37B_EFFECT5_DRAW];
+    return 1;
+}
+
+static int b37b_segment_vs_box(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_segment_vs_box(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37b[B37B_SEGMENT_VS_BOX];
+    return 1;
+}
+
+static int b37b_pickups_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_pickups_draw(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b37b[B37B_PICKUPS_DRAW];
+    return 1;
+}
+
+static void register_batch37b(void)
+{
+    int i;
+    for (i = 0; i < B37B_COUNT; ++i)
+        g_calls_b37b[i] = 0;
+}
 
 
 
@@ -5370,6 +5467,8 @@ static void decomp_activate(void)
     register_batch35b();
     register_batch36a();
     register_batch36b();
+    register_batch37a();
+    register_batch37b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5849,6 +5948,20 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B36B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b36b_names[i],
                                      (unsigned long long)g_calls_b36b[i]);
+    }
+    {                                                 /* batch 37 37a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B37A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b37a_names[i],
+                                     (unsigned long long)g_calls_b37a[i]);
+    }
+    {                                                 /* batch 37 37b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B37B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b37b_names[i],
+                                     (unsigned long long)g_calls_b37b[i]);
     }
     return 0;
 }
@@ -6438,6 +6551,12 @@ static int ov_b36a_attack_indicator_a_draw(struct CPUState* cpu) { return b36a_a
 static int ov_b36b_racers_sort_by_distance_from(struct CPUState* cpu) { return b36b_racers_sort_by_distance_from(cpu, 0u); }
 static int ov_b36b_attack_targets(struct CPUState* cpu) { return b36b_attack_targets(cpu, 0u); }
 static int ov_b36b_obj_kind8_tick(struct CPUState* cpu) { return b36b_obj_kind8_tick(cpu, 0u); }
+static int ov_b37a_attack_indicator_b_draw(struct CPUState* cpu) { return b37a_attack_indicator_b_draw(cpu, 0u); }
+static int ov_b37a_effect64_draw(struct CPUState* cpu) { return b37a_effect64_draw(cpu, 0u); }
+static int ov_b37a_effect67_draw(struct CPUState* cpu) { return b37a_effect67_draw(cpu, 0u); }
+static int ov_b37b_effect5_draw(struct CPUState* cpu) { return b37b_effect5_draw(cpu, 0u); }
+static int ov_b37b_segment_vs_box(struct CPUState* cpu) { return b37b_segment_vs_box(cpu, 0u); }
+static int ov_b37b_pickups_draw(struct CPUState* cpu) { return b37b_pickups_draw(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6634,6 +6753,13 @@ static const uint32_t g_guard_b36a_attack_indicator_a_draw[4] = {0x27BDFF70u, 0x
 static const uint32_t g_guard_b36b_racers_sort_by_distance_from[4] = {0x27BDFF90u, 0xAFB70064u, 0x0080B821u, 0xAFB5005Cu};
 static const uint32_t g_guard_b36b_attack_targets[4] = {0x27BDFFA0u, 0xAFB20040u, 0x00809021u, 0xAFBF005Cu};
 static const uint32_t g_guard_b36b_obj_kind8_tick[4] = {0x27BDFFA8u, 0xAFB20048u, 0x00809021u, 0xAFBF0050u};
+/* GAME.BIN AttackIndicatorBDraw (0x800A88DC), Effect64Draw (0x800A5F10), Effect67Draw (0x800A99E4): the first four words of the originals; another overlay in the slot holds other code there. */
+static const uint32_t g_guard_b37a_attack_indicator_b_draw[4] = {0x27BDFF70u, 0xAFBF008Cu, 0xAFBE0088u, 0xAFB70084u};
+static const uint32_t g_guard_b37a_effect64_draw[4] = {0x27BDFF80u, 0xAFBE0078u, 0x00A0F021u, 0x27A40010u};
+static const uint32_t g_guard_b37a_effect67_draw[4] = {0x27BDFF50u, 0xAFB700A4u, 0x00A0B821u, 0xAFB5009Cu};
+static const uint32_t g_guard_b37b_effect5_draw[4] = {0x27BDFF48u, 0xAFB500A4u, 0x00A0A821u, 0x27A40010u};
+static const uint32_t g_guard_b37b_segment_vs_box[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00A08021u, 0xAFBF0038u};
+static const uint32_t g_guard_b37b_pickups_draw[4] = {0x3C028006u, 0x8C425444u, 0x27BDFFC0u, 0xAFBF003Cu};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7281,6 +7407,14 @@ static const MmrOverride k_overrides[] = {
     {0x800B5F4Cu, "b36b_racers_sort_by_distance_from", ov_b36b_racers_sort_by_distance_from, g_guard_b36b_racers_sort_by_distance_from, 65},
     {0x800B56BCu, "b36b_attack_targets", ov_b36b_attack_targets, g_guard_b36b_attack_targets, 52},
     {0x800B8AD8u, "b36b_obj_kind8_tick", ov_b36b_obj_kind8_tick, g_guard_b36b_obj_kind8_tick, 128},
+    /* batch 37 37a: three GAME.BIN overlay functions (4-word guards). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch37a.test_zz_credits. */
+    {0x800A88DCu, "b37a_attack_indicator_b_draw", ov_b37a_attack_indicator_b_draw, g_guard_b37a_attack_indicator_b_draw, 346},
+    {0x800A5F10u, "b37a_effect64_draw", ov_b37a_effect64_draw, g_guard_b37a_effect64_draw, 467},
+    {0x800A99E4u, "b37a_effect67_draw", ov_b37a_effect67_draw, g_guard_b37a_effect67_draw, 210},
+    /* batch 37 37b: three GAME.BIN rows with 4-word guards. Credits: the instruction count of the original on the shortest path it handles (callees included), measured by DecompBatch37b (test_zz_credits). */
+    {0x800A4A60u, "b37b_effect5_draw", ov_b37b_effect5_draw, g_guard_b37b_effect5_draw, 327},
+    {0x8008D2BCu, "b37b_segment_vs_box", ov_b37b_segment_vs_box, g_guard_b37b_segment_vs_box, 71},
+    {0x80099CDCu, "b37b_pickups_draw", ov_b37b_pickups_draw, g_guard_b37b_pickups_draw, 26},
 
 };
 
