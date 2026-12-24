@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 574. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 580. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 446 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 452 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -320,6 +320,8 @@ memory-only functions.
 | 0x800B5F4C / 0x800B56BC / 0x800B8AD8 | `RacersSortByDistanceFrom` (sorts the racers by distance to a point), `AttackTargets` (picks the racers an attack locks on), `ObjKind8Tick` (the type 8 circuit object tick) | C; `DecompBatch36b` |
 | 0x800A88DC / 0x800A5F10 / 0x800A99E4 | `AttackIndicatorBDraw` (the locked-target ring), `Effect64Draw` (three passes of textured bands), `Effect67Draw` (the jet-ski wake) | C; `DecompBatch37a` |
 | 0x800A4A60 / 0x8008D2BC / 0x80099CDC | `Effect5Draw` (the stun area ring), `SegmentVsBox` (swept point against a box), `PickupsDraw` (the pickup sprites) | C; `DecompBatch37b` |
+| 0x80038A54 / 0x8003AD3C / 0x80033DF4 | `RacerMoveRel`, `PadMapsForMenu` (the pad maps of the pause menu), `TransitionDraw` (the screen transition) | C; `DecompBatch38a` |
+| 0x800B8840 / 0x800BCC10 / 0x800BCD1C | `CameraPathObjectPlace`, `ObjKind44Reset`, `ObjKind44Draw` | C; `DecompBatch38b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -871,3 +873,11 @@ original code there). Test classes `DecompBatch37a` (24 tests) and `DecompBatch3
 run, 175 caught (11 after new tests or a compiling variant), 24 equivalent, 8 safety margins (undo log room, distance to the frame) no
 test can observe; 37b 127 run, 108 caught, 19 equivalent. PickupsDraw runs live in the demo race (664 calls) and the 16:9 race (324);
 the other five did not come up in the races.
+
+Batch 38 (6 functions, the last ones ready without a new method): 38a `RacerMoveRel`, `PadMapsForMenu`, `TransitionDraw`; 38b
+`CameraPathObjectPlace`, `ObjKind44Reset`, `ObjKind44Draw`. Left out because a callee has no C version: `NodeLightMaskGet`,
+`MusicVolumeSet`, `TrackselTitleBannerDraw`, `ResultsUpdate`, `ResultsDraw`; `AttackLevelCap3` is a case of a jump table already in C;
+`PlayerCharacterOpen` stays with the package mmr.unlocks, which replaces it. The plugin registers 580 overrides (the official pin arms
+the first 128; the newest 452 rows run as original code there). Test classes `DecompBatch38a` (10 tests) and `DecompBatch38b` (21),
+1175 in the file. Mutations: 38a 25 run, 21 caught, 4 equivalent; 38b 36 run, 33 caught, 3 equivalent. Demo and 16:9 races:
+`TransitionDraw` ran (4904 / 3622 calls, no decline), the other five were not reached.

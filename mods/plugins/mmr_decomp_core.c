@@ -30480,3 +30480,240 @@ done:
     return 1;
 }
 
+/* ---- Batch 38 38a: EXE RacerMoveRel 0x80038A54, PadMapsForMenu 0x8003AD3C and TransitionDraw 0x80033DF4 (`sp` = the caller's stack pointer). The register saves of the originals are dead and not written.
+ * NodeLightMaskGet 0x80029890 is DROPPED (its callee 0x800495F4, the light sort, has no C version) and so is MusicVolumeSet 0x80046624 (its callee CdVolumeSet 0x8002C148 has none). ---- */
+
+/* EXE 0x80038A54 RacerMoveRel(racer, dx, dy, dz) (frame 40): RacerSetPosition(racer, position + d), the position being the x32 words +0x184 / +0x188 / +0x18C divided by 32 towards zero. *v0 = RacerSetPosition's v0. The three locals the original
+ * keeps at sp - 24 .. sp - 13 are dead and not written. DECLINES an unaligned sp or racer, a frame outside RAM, position words that are not RAM or lie in the frame, and where RacerSetPosition does (nothing is stored before it). */
+int mmr_racer_move_rel(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t dx, uint32_t dy, uint32_t dz, uint32_t* v0)
+{
+    uint32_t pos = racer + 0x184u, p[3], i;
+    if ((sp & 3u) != 0u || !b28c_ram(sp - 24u) || !b28c_ram(sp - 8u))     /* locals from sp - 24, saved ra at sp - 8 */
+        return 0;
+    for (i = 0u; i < 3u; ++i) {
+        if (!b28c_ram(pos + 4u * i) || b27_overlap(pos + 4u * i, 4u, sp - 40u, 40u))   /* b28c_ram also refuses an unaligned racer */
+            return 0;
+        p[i] = (uint32_t)((int32_t)g->read_word(pos + 4u * i) / 32);     /* 80038A60 .. 80038AAC: (v < 0 ? v + 31 : v) >> 5 */
+    }
+    return mmr_racer_set_position(g, sp - 40u, racer, dx + p[0], dy + p[1], dz + p[2], v0);
+}
+
+/* EXE 0x8003AD3C PadMapsForMenu(): as PadMapsForRace with the menu action maps: PadMapsReset(0), then for each human player i (bits 13-16 of the word 0x80065A10, read again after every PadMapAdd) PadMapAdd(map, port), map =
+ * 0x800684E8 when the player record word +0x3C is 1, 0x80068538 when it is 2, else 0x80068498, port = the s8 byte +0x4A & 0xFFFF. v0 = 0. Never declines. */
+uint32_t mmr_pad_maps_for_menu(const MmrGuest* g)
+{
+    uint32_t i = 0u, rec = MMR_PLAYER_RECORDS, ctl, map;
+    (void)mmr_pad_maps_reset(g, 0u);
+    if (((g->read_word(MMR_PAD_RACE_WORD) >> 13) & 0xFu) == 0u)
+        return 0u;
+    do {
+        ctl = g->read_word(rec + 60u);
+        map = ctl == 1u ? 0x800684E8u : (ctl == 2u ? 0x80068538u : 0x80068498u);
+        (void)mmr_pad_map_add(g, map, sext8(g->read_byte(rec + 74u)) & 0xFFFFu);
+        ++i;
+        rec += 48u;
+    } while ((int32_t)i < (int32_t)((g->read_word(MMR_PAD_RACE_WORD) >> 13) & 0xFu));
+    return 0u;
+}
+
+/* The words of TransitionDraw (all at fixed addresses). */
+#define MMR_TRANS_DURATION 0x8007664Cu  /* milliseconds in 20.12 */
+#define MMR_TRANS_RATIO    0x80076650u  /* 4.12 */
+#define MMR_TRANS_KIND     0x80076654u  /* 0 bars, 1 none, 2 grey fade */
+#define MMR_TRANS_START    0x80076658u  /* clock 0 at the first call, -1 before it */
+#define MMR_TRANS_ELAPSED  0x8007665Cu
+#define MMR_TRANS_COLOUR   0x80076660u
+#define MMR_TRANS_RESULT   0x800681B0u
+
+/* EXE 0x80033DF4 TransitionDraw() (frame 48: saves at sp - 16 .. sp - 5; a rectangle {x, y, w, h halves} at sp - 32 and a colour / temporary rectangle at sp - 24, both real memory). The start word equal to -1 is set from ClockNow(0);
+ * elapsed = ClockNow(0) - start is stored. While elapsed < duration >> 12 (signed): ratio = FixDiv(elapsed << 12, duration), 4096 - that when the result word is 1; kind 0 TransitionBarsDraw; kind 2 a full-screen RectFill, grey =
+ * ratio * 255 >> 12, colour mode 131; any other kind nothing. (The clamp of elapsed to the duration in the original cannot be reached.) Afterwards: when the result word is 0 and the kind is not 1, a full-screen RectFill with the stored
+ * colour; then the phase byte 0x800681B4, when not 0, goes down by 1. *v0 (TransitionStart hands it on): running, kind 0 the v0 of TransitionBarsDraw, kind 2 RectFill's, kind 1 or negative 1, above 2 the value 2; afterwards phase - 1.
+ * DECLINES an unaligned sp, a frame outside RAM, a fixed word of its own in the frame, a FixDiv by 0 and where TransitionBarsDraw does (every store undone). */
+int mmr_transition_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0)
+{
+    static const uint32_t k_cells[17] = {MMR_TRANS_DURATION, MMR_TRANS_RATIO, MMR_TRANS_KIND, MMR_TRANS_START, MMR_TRANS_ELAPSED, MMR_TRANS_COLOUR, MMR_TRANS_RESULT, MMR_TRANSITION_PHASE,
+                                         0x80079258u, MMR_PRIM_PTR, MMR_PRIM_COUNT, MMR_PRIM_LIMIT, 0x80079250u, MMR_CLOCK_BASE, MMR_CLOCK_MASK, MMR_CLOCK_START, MMR_CLOCK_FREE};
+    const MmrGuest* lg;
+    uint32_t rect = sp - 32u, colour = sp - 24u, now, elapsed, duration, ratio, kind, grey, w, h, phase, r = 0u, i;
+    if ((sp & 3u) != 0u || !b28c_ram(sp - 48u) || !b28c_ram(sp - 4u))
+        return 0;
+    for (i = 0u; i < 17u; ++i)
+        if (b27_overlap(k_cells[i], 4u, sp - 48u, 48u))
+            return 0;
+    lg = b15_logging_guest(g);
+    if (lg->read_word(MMR_TRANS_START) == 0xFFFFFFFFu) {
+        if (!mmr_clock_now(g, 0u, &now))
+            goto fail;
+        lg->write_word(MMR_TRANS_START, now);
+    }
+    if (!mmr_clock_now(g, 0u, &now))
+        goto fail;
+    elapsed = now - lg->read_word(MMR_TRANS_START);
+    duration = lg->read_word(MMR_TRANS_DURATION);
+    lg->write_word(MMR_TRANS_ELAPSED, elapsed);
+    if ((int32_t)elapsed < ((int32_t)duration >> 12)) {                  /* running */
+        if (!mmr_fix_div(elapsed << 12, duration, &ratio))
+            goto fail;
+        if (lg->read_word(MMR_TRANS_RESULT) == 1u)
+            ratio = 4096u - ratio;
+        lg->write_word(MMR_TRANS_RATIO, ratio);
+        kind = lg->read_word(MMR_TRANS_KIND);
+        if (kind == 0u) {
+            if (!mmr_transition_bars_draw(lg, sp - 48u, &r))
+                goto fail;
+        } else if (kind == 2u) {
+            lg->write_half(rect, 0u);
+            lg->write_half(rect + 2u, 0u);
+            w = lg->read_half(0x80079258u);
+            h = lg->read_half(0x8007925Au);
+            grey = lg->read_word(MMR_TRANS_RATIO);
+            lg->write_byte(colour + 3u, 131u);
+            grey = (uint32_t)((int32_t)((grey << 8) - grey) >> 12);
+            lg->write_half(rect + 4u, (uint16_t)w);
+            lg->write_half(rect + 6u, (uint16_t)h);
+            lg->write_byte(colour, (uint8_t)grey);
+            lg->write_byte(colour + 1u, (uint8_t)grey);
+            lg->write_byte(colour + 2u, (uint8_t)grey);
+            (void)mmr_rect_fill(lg, rect, colour, 0u, &r);               /* mode 131: always sets r */
+        } else {
+            r = (int32_t)kind < 2 ? 1u : 2u;                             /* the slti result / the constant left in v0 */
+        }
+        *v0 = r;
+        return 1;
+    }
+    if (lg->read_word(MMR_TRANS_RESULT) == 0u && lg->read_word(MMR_TRANS_KIND) != 1u) {
+        w = lg->read_half(0x80079258u);                                  /* built at sp - 24, then copied to sp - 32 */
+        h = lg->read_half(0x8007925Au);
+        lg->write_half(colour, 0u);
+        lg->write_half(colour + 2u, 0u);
+        lg->write_half(colour + 4u, (uint16_t)w);
+        lg->write_half(colour + 6u, (uint16_t)h);
+        lg->write_word(rect, lg->read_word(colour));
+        lg->write_word(rect + 4u, lg->read_word(colour + 4u));
+        (void)mmr_rect_fill(lg, rect, MMR_TRANS_COLOUR, 0u, &r);
+    }
+    phase = lg->read_byte(MMR_TRANSITION_PHASE);
+    if (phase != 0u)
+        lg->write_byte(MMR_TRANSITION_PHASE, (uint8_t)(phase - 1u));
+    *v0 = phase - 1u;
+    return 1;
+fail:
+    b13_undo(lg);
+    return 0;
+}
+
+
+/* ---- Batch 38 38b: GAME.BIN CameraPathObjectPlace 0x800B8840, ObjKind44Reset 0x800BCC10 and ObjKind44Draw 0x800BCD1C (`sp` = the caller's stack pointer; the frames are 72, none and 40 bytes). The register saves of
+ * the originals are dead and not written. Callers: CameraPathObjectPlace by jal (0x800B8610, 0x800B86A4), ObjKind44Reset by jal (0x800BCB4C, 0x800BCB94) and by the type table word 0x800C00AC, ObjKind44Draw by the
+ * table word 0x800C00B4 (ObjectsCallDraw). AttackLevelCap3, TrackselTitleBannerDraw, ResultsUpdate and ResultsDraw of this group are dropped (a jump-table case already in C; callees with no C). ---- */
+
+#define MMR_B38B_PLACE_STACK 120u            /* CameraPathObjectPlace and its callees' frames: [sp - 120, sp) */
+#define MMR_B38B_DRAW_STACK  0x140u          /* ObjKind44Draw and its callees' frames */
+#define MMR_B38B_PITCH_ANGLES 0x80068D3Cu    /* the three s16 camera angles handed to CameraPresetSetTarget */
+
+/* GAME.BIN 0x800B8840 CameraPathObjectPlace(obj): PathEvalPair(obj + 76) gives the camera point A and the look-at point B; CameraPresetSetTarget(7, 500, angles 0x80068D3C, B - A), then CameraPresetSetTargetPos(7, 500, B).
+ * *v0 = the latter's v0. 0 = declined (an unaligned sp or object, an odd path key pointer, path data or a frame outside RAM / scratchpad, path data inside the stack frames, or a callee's decline; every store undone). */
+int mmr_camera_path_object_place(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    uint32_t f = sp - 72u, state = obj + 76u, a = f + 16u, d = f + 32u, b = f + 48u, lo = sp - MMR_B38B_PLACE_STACK, keys, key, r, k;
+    if (((sp | obj) & 3u) != 0u || !b28c_ram(lo) || !b28c_ram(sp - 4u))
+        return 0;
+    if (!b28c_ram(state) || !b28c_ram(state + 12u) || !b33a_apart(state, 16u, lo, MMR_B38B_PLACE_STACK))
+        return 0;
+    keys = g->read_word(state + 12u);
+    if ((keys & 1u) != 0u)                                                                     /* the `lh` of the key traps */
+        return 0;
+    key = keys + (uint32_t)((int32_t)g->read_word(state) >> 12) * 68u;                         /* 68-byte keys: bytes +4 .. +69 are read */
+    if (!b28c_ram(key & ~3u) || !b28c_ram((key + 68u) & ~3u) || !b33a_apart(key, 72u, lo, MMR_B38B_PLACE_STACK))
+        return 0;
+    if (!mmr_path_eval_pair(g, f, state, a, b, &r))                                            /* 800B8858; resets the store log */
+        return 0;
+    for (k = 0u; k < 3u; ++k)
+        b13_st(g, d + 4u * k, 4u, g->read_word(b + 4u * k) - g->read_word(a + 4u * k));        /* B - A (subu) */
+    if (!mmr_camera_preset_set_target(g, f, 7u, 500u, MMR_B38B_PITCH_ANGLES, d, &r)) {         /* 800B88A0 */
+        b13_undo(g);
+        return 0;
+    }
+    *v0 = mmr_camera_preset_set_target_pos(g, 7u, 500u, b);                                    /* 800B88B0 */
+    return 1;
+}
+
+/* The slot count of a type 44 object: the s16 at the address held by obj + 76 (re-read by every iteration of both loops). 0 = the original would trap, or the word / half lies outside RAM or inside [lo, lo + len). */
+static int b38b_count(const MmrGuest* g, uint32_t obj, uint32_t lo, uint32_t len, int32_t* n)
+{
+    uint32_t p = g->read_word(obj + 76u);
+    if ((p & 1u) != 0u || !b28c_ram(p & ~3u) || !b33a_apart(p, 2u, lo, len))
+        return 0;
+    *n = (int32_t)sext16(g->read_half(p));
+    return 1;
+}
+
+/* GAME.BIN 0x800BCC10 ObjKind44Reset(obj): marks every slot free (word +28 of the 36-byte slot i at obj + 108 := -1) for i below the count. *v0 = the count when it is not positive, else 0 (the last `slt`).
+ * 0 = declined (an unaligned object, an odd count pointer, a count or slot word outside RAM / scratchpad; every store undone). The count is an s16, so at most 32767 stores: within the store log. */
+int mmr_obj_kind44_reset(const MmrGuest* g, uint32_t obj, uint32_t* v0)
+{
+    int32_t n, i = 0;
+    if ((obj & 3u) != 0u || !b28c_ram(obj + 76u) || !b38b_count(g, obj, 0u, 0u, &n))
+        return 0;
+    if (n <= 0) {
+        *v0 = (uint32_t)n;
+        return 1;
+    }
+    b13_log_reset();
+    do {
+        uint32_t state = obj + 108u + 36u * (uint32_t)i + 28u;
+        if (!b28c_ram(state))
+            goto fail;
+        b13_st(g, state, 4u, 0xFFFFFFFFu);
+        ++i;
+        if (!b38b_count(g, obj, 0u, 0u, &n))
+            goto fail;
+    } while (i < n);
+    *v0 = 0u;
+    return 1;
+fail:
+    b13_undo(g);
+    return 0;
+}
+
+/* GAME.BIN 0x800BCD1C ObjKind44Draw(obj): ObjKind44SlotDraw (C) of every live slot (word +28 not -1) below the count. *v0 = the count when it is not positive, else 0.
+ * 0 = declined (an unaligned sp or object, an odd count pointer, a word outside RAM / scratchpad or inside the stack frames, a full store log, a decline of a slot draw: every store of the earlier slots undone and the
+ * GTE words as they were). */
+int mmr_obj_kind44_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    uint32_t f = sp - 40u, lo = sp - MMR_B38B_DRAW_STACK, r;
+    const MmrGuest* lg;
+    MmrGuest ng;
+    int32_t n, i = 0;
+    if (((sp | obj) & 3u) != 0u || !b28c_ram(sp - 24u) || !b28c_ram(sp - 8u))                   /* the saves s0 .. s3, ra */
+        return 0;
+    if (!b28c_ram(obj + 76u) || !b33a_apart(obj + 76u, 4u, lo, MMR_B38B_DRAW_STACK) || !b38b_count(g, obj, lo, MMR_B38B_DRAW_STACK, &n))
+        return 0;
+    if (n <= 0) {
+        *v0 = (uint32_t)n;
+        return 1;
+    }
+    lg = b15_logging_guest(g);
+    b19b_nested_guest(lg, &ng);
+    gte_mark(g);
+    do {
+        uint32_t slot = obj + 108u + 36u * (uint32_t)i;
+        if (!b28c_ram(slot + 28u) || !b33a_apart(slot, 36u, lo, MMR_B38B_DRAW_STACK))
+            goto fail;
+        if (g->read_word(slot + 28u) != 0xFFFFFFFFu) {
+            if (g_b13_log_n + 256u > MMR_B13_LOG_MAX || !mmr_obj_kind44_slot_draw(&ng, f, slot, &r))     /* 800BCD64 */
+                goto fail;
+        }
+        ++i;
+        if (!b38b_count(g, obj, lo, MMR_B38B_DRAW_STACK, &n))
+            goto fail;
+    } while (i < n);
+    *v0 = 0u;
+    return 1;
+fail:
+    gte_undo(g);
+    b13_undo(lg);
+    return 0;
+}
+

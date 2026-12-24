@@ -36823,6 +36823,757 @@ void h_callee(uint32_t which, uint32_t kn, uint32_t logn, uint32_t arg, uint32_t
             self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b37b[B37B_%s];" % n, src)
         self.assertIn("register_batch37b();", src)
 # ---- B37B END ----
+# ---- B38A BEGIN ----
+B38A = {"mr": 0x80038A54, "pm": 0x8003AD3C, "td": 0x80033DF4}
+B38A_NAMES = {"mr": "racer_move_rel", "pm": "pad_maps_for_menu", "td": "transition_draw"}
+B38A_M = 0xFFFFFFFF
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch38a(_OriginalVsC, unittest.TestCase):
+    """Batch 38, group 38a: RacerMoveRel 0x80038A54, PadMapsForMenu 0x8003AD3C and TransitionDraw 0x80033DF4 (all EXE) against the original instructions (callees included). Compared: v0, RAM, scratchpad
+    and the GTE words; the dead windows (register saves, dead locals, callee frames) are left out, TransitionDraw's rectangle and colour are compared. A declined call must leave memory and GTE as they were."""
+
+    fill = DecompBatch8.fill
+    RACER10 = DecompBatch10.RACER10
+    rsp_racers = DecompBatch33b.rsp_racers
+    rsp_world = DecompBatch33b.rsp_world
+    pick16 = DecompBatch33b.pick16
+    mk = DecompBatch33b.mk
+    sp_choice = DecompBatch33b.sp_choice
+    SPS = DecompBatch33b.SPS
+    cred = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_racer_move_rel", "mmr_transition_draw"):
+            getattr(cls.core, n).restype = ctypes.c_int
+        cls.core.mmr_pad_maps_for_menu.restype = ctypes.c_uint32
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def cfun(self, kind, ram, args, sp):
+        u = ctypes.c_uint32
+        g = ctypes.byref(ram.guest())
+        a = [u(x & B38A_M) for x in args]
+        if kind == "pm":
+            return 1, self.core.mmr_pad_maps_for_menu(g)
+        out = u(0xDEAD)
+        if kind == "mr":
+            took = self.core.mmr_racer_move_rel(g, u(sp), *a, ctypes.byref(out))
+        else:
+            took = self.core.mmr_transition_draw(g, u(sp), ctypes.byref(out))
+        return took, out.value
+
+    def declines(self, kind, ram, args=(), sp=0x801F0000):
+        got = ram.copy()
+        took, _ = self.cfun(kind, got, args, sp)
+        what = "%s sp=%08X args=%s" % (kind, sp, [hex(a) for a in args])
+        self.assertEqual(took, 0, "not declined: " + what)
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + what)
+        self.assertEqual(got.gx.d, ram.gx.d, "a declined call changed the GTE: " + what)
+
+    def same(self, kind, ram, args=(), sp=0x801F0000, tag=None):
+        ref, got, cnt = ram.copy(), ram.copy(), []
+        want = run_mips(ref, B38A[kind], [a & B38A_M for a in args], sp=sp, counter=cnt, limit=400000, v0=0xCAFE0001,
+                        trace=self.covered.setdefault("b38a_" + kind, set()))
+        took, out = self.cfun(kind, got, args, sp)
+        what = "%s sp=%08X args=%s" % (kind, sp, [hex(a) for a in args])
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(out, want, "v0: " + what)
+        # dead windows: below the frame (callee frames), and the saves of the function itself
+        dead = {"mr": [(sp - 0x200, sp)], "pm": [(sp - 0x60, sp)], "td": [(sp - 0x200, sp - 48), (sp - 16, sp)]}[kind]
+        for lo, hi in dead:
+            for a in range(lo, hi):
+                got.wr(a, 1, ref.rd(a, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: %s at %s" % (what, [hex(0x80000000 + i) for i in range(len(ref.m)) if ref.m[i] != got.m[i]][:6]))
+        self.assertEqual(got.gx.d, ref.gx.d, "GTE words differ: " + what)
+        if tag:
+            self.cred[tag] = cnt[0]
+        return out
+
+    # ---- RacerMoveRel ----
+
+    def mr_world(self, pos=None, sp=None, loc7=None, flag=None):
+        rng = self.rng
+        ram, args, sp, _regs = self.rsp_world(loc7=loc7, flag=flag, sp=sp, outside=True)
+        racer = args[0]
+        if pos is None:
+            pos = [rng.choice([0, 1, -1, -31, -32, -33, 31, 32, 33, 63, -64, -65, rng.randrange(-90000, 90000), rng.randrange(-90000, 90000)]) for _ in range(3)]
+        for k in range(3):
+            ram.wr(racer + 388 + 4 * k, 4, pos[k] & B38A_M)
+        d = [rng.choice([0, 1, -1, 7, rng.randrange(-4000, 4000)]) & B38A_M for _ in range(3)]
+        return ram, [racer] + d, sp
+
+    def test_racer_move_rel(self):
+        rng = self.rng
+        n = 0
+        for k in range(350):
+            ram, args, sp = self.mr_world(sp=0x801F0000 if k % 3 else 0x1F800300)
+            if self.cfun("mr", ram.copy(), args, sp)[0]:
+                self.same("mr", ram, args, sp)
+                n += 1
+            else:
+                self.assertTrue(any(ram.rd(ram.rd(args[0] + 740, 4) + o, 2) == 6021 for o in (18, 20, 22)), "declined without 6021")
+        self.assertGreater(n, 260)
+
+    def test_racer_move_rel_wide(self):
+        """Positions past the racer walk (no racers), including INT_MIN: the division towards zero."""
+        rng = self.rng
+        for k in range(80):
+            ram, args, sp = self.mr_world(pos=[rng.choice([0x80000000, 0x80000001, 0x7FFFFFFF, 0x8000001F, rng.getrandbits(32)]) for _ in range(3)], sp=0x801F0000, loc7=False, flag=False)
+            ram.wr(0x80065A10, 4, ram.rd(0x80065A10, 4) & ~(0xF << 9))
+            self.same("mr", ram, args, sp)
+
+    def test_racer_move_rel_declines(self):
+        ram, args, sp = self.mr_world(pos=[100, 200, 300], sp=0x801F0000, loc7=False, flag=False)
+        racer = args[0]
+        for bad in (0x801F0001, 0x801F0002, 0x80000010, 0x80200010):
+            self.declines("mr", ram, args, bad)
+        for r in (racer + 1, racer + 2, 0x00300000, 0x80200000 - 388):
+            self.declines("mr", ram, [r] + args[1:], sp)
+        for s in (racer + 388 + 4, racer + 388 + 8, racer + 396 + 4, racer + 388 + 32):   # a position word inside the frame
+            self.declines("mr", ram, args, s)
+        got = ram.copy()
+        got.wr(ram.rd(racer + 740, 4) or 0x80100000, 4, 0)
+        ram2, args2, sp2 = self.mr_world(pos=[100, 200, 300], sp=0x801F0000, loc7=True, flag=False)
+        inst = ram2.rd(args2[0] + 740, 4)
+        if not inst:
+            inst = 0x80140400
+            ram2.wr(args2[0] + 740, 4, inst)
+            ram2.wr(inst + 4, 4, 0x80140800)
+        ram2.wr(args2[0] + 820, 1, 2)
+        ram2.wr(inst + 18, 2, 6021)
+        self.declines("mr", ram2, args2, sp2)
+
+    def test_racer_move_rel_stack_depth(self):
+        """RacerSetPosition is handed sp - 40: with the walk of RacerDistancesAll it needs 252 bytes below that, so the lowest scratchpad sp the C takes is 0x1F800000 + 292."""
+        ram, args, _sp = self.mr_world(pos=[100, 200, 300], sp=0x801F0000, loc7=False, flag=False)
+        ram.wr(args[0] + 740, 4, 0x80140400)
+        ram.wr(0x80140404, 4, 0x80140800)
+        ram.wr(0x80140438, 2, 0)
+        ram.wr(0x80065A10, 4, ram.rd(0x80065A10, 4) & ~(0xF << 9) | (3 << 9))
+        self.declines("mr", ram, args, 0x1F800000 + 288)
+        self.same("mr", ram, args, 0x1F800000 + 292)
+
+    # ---- PadMapsForMenu ----
+
+    def pm_world(self, n=None):
+        rng = self.rng
+        ram = self.fresh()
+        for a in range(0x80076480, 0x80076550, 4):
+            ram.wr(a, 4, rng.getrandbits(32))
+        w = ram.rd(0x80065A10, 4) & ~(0xF << 13)
+        n = rng.choice([0, 1, 2, 3, 4, 4, 8, 15, rng.randrange(16)]) if n is None else n
+        ram.wr(0x80065A10, 4, (w & ~0x1FE00) | (rng.getrandbits(17) & 0x11E00) | (n << 13))
+        for i in range(16):
+            rec = 0x80065A0C + 48 * i
+            ram.wr(rec + 60, 4, rng.choice([0, 1, 1, 2, 2, 3, 0x101, 0x10002, 0xFFFFFFFF]))
+            if i:
+                ram.wr(rec + 74, 1, rng.choice([0, 1, 2, 3, 4, 7, 0x7F, 0x80, 0xFF, rng.randrange(256)]))
+        ram.wr(0x80065A0C + 74, 1, rng.choice([0, 3, 0xFF, 0x80]))
+        return ram
+
+    def test_pad_maps_for_menu(self):
+        for _ in range(300):
+            self.assertEqual(self.same("pm", self.pm_world()), 0)
+        for n in range(16):
+            self.same("pm", self.pm_world(n))
+
+    # ---- TransitionDraw ----
+
+    def td_world(self, start=None, now=None, dur=None, result=None, kind=None, phase=None, a=None, mode=None):
+        rng = self.rng
+        ram = self.fresh()
+        ptr = 0x80150000 + 8 * rng.randrange(0, 40)
+        ram.wr(0x80068AFC, 4, ptr)
+        ram.wr(0x80079254, 4, rng.choice([ptr + 100, ptr + 200, ptr + 100, ptr + 23, ptr + 47, ptr]))
+        ram.wr(0x80068B00, 4, rng.choice([0, 1, 7, rng.getrandbits(32)]))
+        ram.wr(0x80079250, 4, 0x80120000)
+        ram.wr(0x80120000, 4, rng.getrandbits(32))
+        mode = rng.choice([0, 1, 64, 128, 129, 131, 255]) if mode is None else mode
+        ram.wr(0x80076660, 4, (mode << 24) | rng.getrandbits(24))
+        ram.wr(0x80076640, 4, rng.choice([0, 100, 240, 4096, rng.getrandbits(16)]) if a is None else a)
+        ram.wr(0x80076650, 4, rng.getrandbits(32))
+        ram.wr(0x80079258, 2, rng.choice([320, 256, 640, 0xFFFF, 0x8000, rng.getrandbits(16)]))
+        ram.wr(0x8007925A, 2, rng.choice([240, 256, 0xFFFF, 0x8000, rng.getrandbits(16)]))
+        # clock 0: stopped at its base, or running
+        t = rng.randrange(0, 100000) if now is None else now
+        running = rng.random() < 0.5
+        base, s0 = rng.randrange(0, 5000), rng.randrange(0, 5000)
+        ram.wr(0x80069574, 4, rng.getrandbits(32) & ~1 | running)
+        ram.wr(0x80069554, 4, (t if not running else base) & B38A_M)
+        ram.wr(0x80069564, 4, s0)
+        ram.wr(0x80069584, 4, (t - base + s0) & B38A_M)
+        d_ms = rng.choice([1, 2, 500, 1000, 5000]) if dur is None else None
+        dur = (d_ms << 12 | rng.choice([0, 0xFFF])) if dur is None else dur
+        ms = (dur >> 12) if dur < 0x80000000 else (dur - 0x100000000) >> 12
+        if start is None:
+            start = rng.choice([B38A_M, t - rng.choice([0, 1, ms // 2, ms - 1, ms, ms + 1, 2 * ms, 100000]), t - rng.randrange(0, max(ms, 1) * 2)]) & B38A_M
+        ram.wr(0x80076658, 4, start)
+        ram.wr(0x8007664C, 4, dur)
+        ram.wr(0x8007665C, 4, rng.getrandbits(32))
+        ram.wr(0x800681B0, 4, rng.choice([0, 0, 1, 1, 2, 0x101]) if result is None else result)
+        ram.wr(0x80076654, 4, rng.choice([0, 1, 2, 0, 2, 3, 4, B38A_M, 0x80000000, 0x10000]) if kind is None else kind)
+        ram.wr(0x800681B4, 1, rng.choice([0, 1, 2, 3, 0x80, 255]) if phase is None else phase)
+        return ram
+
+    def test_transition_draw(self):
+        rng = self.rng
+        for _ in range(700):
+            self.same("td", self.td_world(), sp=rng.choice([0x801F0000, 0x801F0000, 0x1F800300]))
+        self.assert_all_executed_b38a()
+
+    def assert_all_executed_b38a(self):
+        missed = [a for a in range(B38A["td"], 0x80033FF0, 4) if a not in self.covered["b38a_td"] and a not in (0x80033E58, )]
+        self.assertEqual([hex(a) for a in missed], [], "instructions never run (0x80033E58, the clamp of elapsed, cannot be reached)")
+
+    def test_transition_each_kind(self):
+        """Running and finished, each kind and result word, the edges elapsed = duration - 1 / duration."""
+        for el in (0, 1, 499, 999, 1000, 1001, -1):
+            for result in (0, 1, 2):
+                for kind in (0, 1, 2, 3, B38A_M):
+                    for phase in (0, 2):
+                        ram = self.td_world(start=50000 - el, now=50000, dur=1000 << 12, result=result, kind=kind, phase=phase, mode=self.rng.choice([0, 131]))
+                        self.same("td", ram)
+        for start in (B38A_M,):
+            for kind in (0, 2):
+                self.same("td", self.td_world(start=start, now=70000, dur=1000 << 12, kind=kind))
+
+    def test_transition_grey(self):
+        for el in (1, 7, 333, 500, 998):
+            for result in (0, 1):
+                self.same("td", self.td_world(start=9000 - el, now=9000, dur=999 << 12, result=result, kind=2))
+        # a ratio above 1.0 and a negative one (negative elapsed): the arithmetic shift of the grey
+        for el in (-5, -999):
+            self.same("td", self.td_world(start=9000 - el, now=9000, dur=999 << 12, result=0, kind=2))
+
+    def test_transition_declines(self):
+        for sp in (0x801F0001, 0x801F0002, 0x80000010, 0x80200010, 0x80200004, 0x1F800010):
+            self.declines("td", self.td_world(kind=2), sp=sp)
+        for cell in (0x8007664C, 0x80076650, 0x80076654, 0x80076658, 0x8007665C, 0x80076660, 0x800681B0, 0x800681B4, 0x80079258, 0x80068AFC, 0x80068B00, 0x80079254, 0x80079250, 0x80069554, 0x80069574, 0x80069564, 0x80069584):
+            word = cell & ~3
+            self.declines("td", self.td_world(kind=1), sp=word + 4)          # the last word of the frame
+            self.declines("td", self.td_world(kind=1), sp=word + 48)         # the first word of the frame
+        for start in (B38A_M, 100):                                          # FixDiv by 0 with elapsed < 0, the start word just set or not
+            ram = self.td_world(start=start, now=50, dur=0)
+            if start == 100:
+                self.declines("td", ram)
+        for kind in (0,):
+            for start in (B38A_M, 49500):                                    # FixMul(6021) in TransitionBarsDraw: every store undone
+                self.declines("td", self.td_world(start=start, now=50000, dur=1000 << 12, kind=kind, a=6021))
+
+    # ---- source and credits ----
+
+    def test_zz_credits(self):
+        ram = self.fresh()
+        ram.wr(0x80065A10, 4, 0)
+        self.same("pm", ram, tag="pm")
+        ram = self.fresh()
+        racer = 0x80150000
+        ram.wr(racer + 740, 4, 0)
+        for k in range(3):
+            ram.wr(racer + 388 + 4 * k, 4, 3200)
+        self.same("mr", ram, [racer, 1, 2, 3], tag="mr")
+        counts = []
+        for el, result, kind in ((10, 0, 1), (10, 0, 3), (2000, 1, 0), (2000, 0, 1)):
+            ram = self.td_world(start=50000 - el, now=50000, dur=1000 << 12, result=result, kind=kind, phase=0)
+            ram.wr(0x80069574, 4, 0)
+            ram.wr(0x80069554, 4, 50000)
+            self.same("td", ram, tag="x")
+            counts.append(self.cred["x"])
+        self.cred["td"] = min(counts)
+        print("B38A credits", {k: self.cred[k] for k in B38A_NAMES}, counts)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            src = f.read()
+        for k, name in B38A_NAMES.items():
+            self.assertIn('{0x%08Xu, "b38a_%s", ov_b38a_%s, NULL, %d},' % (B38A[k], name, name, self.cred[k]), src)
+        self.assertIn("register_batch38a();", src)
+# ---- B38A END ----
+# ---- B38B BEGIN ----
+B38B_ENTRY = {"place": 0x800B8840, "reset": 0x800BCC10, "draw": 0x800BCD1C}
+B38B_CREDITS = {"place": 577, "reset": 8, "draw": 20}
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch38b(_OriginalVsC, unittest.TestCase):
+    """Batch 38, group 38b: CameraPathObjectPlace (GAME.BIN 0x800B8840), ObjKind44Reset (0x800BCC10) and ObjKind44Draw (0x800BCD1C) against the original instructions (the R3000 interpreter above, callees included: PathEvalPair,
+    CameraPresetSetTarget / SetTargetPos, ObjKind44SlotDraw, SpriteDraw3D). A taken call must give the same v0, memory (register saves and dead callee frames left out) and GTE words; a declined one must leave memory and GTE as they
+    were. AttackLevelCap3, TrackselTitleBannerDraw, ResultsUpdate and ResultsDraw are dropped."""
+
+    SIN = B35A_SIN
+    AREA = 0x80140000
+    SP = 0x801F0000
+    SPS = [0x801F0000] * 5 + [0x801E8000, 0x80100400, 0xA01F0000, 0x1F800300, 0x9F800380]
+    OBJ = 0x80140000
+    CNT = 0x80141800
+    KEYS = 0x80142000
+    cov = {}
+    fill = DecompBatch8.fill
+    noise = DecompBatch11.noise
+    r16 = DecompBatch11.r16
+    v32 = DecompBatch11.v32
+    H16 = DecompBatch11.H16
+    c = DecompBatch5.c
+    proj_state = DecompBatch13.proj_state
+    packet_world = DecompBatch13.packet_world
+    frustum = DecompBatch14.frustum
+    quad_world = DecompBatch11.quad_world
+    sd3_world = DecompBatch15.sd3_world
+    COLOUR_WORDS = DecompBatch15.COLOUR_WORDS
+    sin_poison = DecompBatch19b.sin_poison
+    sprite_env = DecompBatch19b.sprite_env
+    mode_byte = DecompBatch19b.mode_byte
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for n in ("mmr_camera_path_object_place", "mmr_obj_kind44_reset", "mmr_obj_kind44_draw"):
+            getattr(cls.core, n).restype = ctypes.c_int
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def run_c(self, kind, ram, sp, obj, core=None):
+        core = core or self.core
+        out = ctypes.c_uint32(0xDEAD)
+        g = ctypes.byref(ram.guest())
+        if kind == "place":
+            took = core.mmr_camera_path_object_place(g, sp, obj, ctypes.byref(out))
+        elif kind == "reset":
+            took = core.mmr_obj_kind44_reset(g, obj, ctypes.byref(out))
+        else:
+            took = core.mmr_obj_kind44_draw(g, sp, obj, ctypes.byref(out))
+        return took, out.value
+
+    def dead(self, kind, sp):
+        if kind == "place":                                          # s0 / ra, then the callees' frames under the 72-byte frame
+            return [(sp - 8, 8), (sp - 72 - 80, 80)]
+        if kind == "draw":                                           # s0 .. s3 / ra; SlotDraw's s0 / ra; SpriteDraw3D's frame
+            return [(sp - 24, 20), (sp - 48, 8), (sp - 72 - 0x100, 0x100)]
+        return []
+
+    def case(self, kind, ram, obj, sp=SP, core=None):
+        """(v0, original's instruction count) when the C took the call, None when it declined (then nothing changed)."""
+        probe = ram.copy()
+        took, out = self.run_c(kind, probe, sp, obj, core)
+        if not took:
+            self.assertEqual((probe.m, probe.sp_mem), (ram.m, ram.sp_mem), "%s declined but wrote" % kind)
+            self.assertEqual(probe.gx.d, ram.gx.d, "%s declined but set the GTE" % kind)
+            return None
+        ref = ram.copy()
+        cnt = []
+        want = run_mips(ref, B38B_ENTRY[kind], (obj,), sp=sp, counter=cnt, trace=self.cov.setdefault(kind, set()), limit=600000, trap=True)
+        for a0, n in self.dead(kind, sp):
+            for a in range(a0, a0 + n):
+                probe.wr(a, 1, ref.rd(a, 1))
+        if not (probe.m == ref.m and probe.sp_mem == ref.sp_mem):
+            d = [hex(0x80000000 + i) for i in range(len(ref.m)) if ref.m[i] != probe.m[i]][:4]
+            self.fail("%s: memory differs obj=%x sp=%x at %s" % (kind, obj, sp, d))
+        self.assertEqual(probe.gx.d, ref.gx.d, "GTE words differ")
+        self.assertEqual(out, want, "v0 of %s, obj=%x sp=%x" % (kind, obj, sp))
+        return out, cnt[0]
+
+    def declines(self, kind, ram, obj, sp=SP):
+        self.assertIsNone(self.case(kind, ram, obj, sp), (kind, hex(obj), hex(sp)))
+
+    def original_traps(self, kind, ram, obj, sp):
+        """A decline on a random world is only right where the original takes an exception."""
+        try:
+            run_mips(ram.copy(), B38B_ENTRY[kind], (obj,), sp=sp, limit=600000, trap=True)
+        except Exception:
+            return
+        self.fail("%s declined where the original runs through, obj=%x sp=%x" % (kind, obj, sp))
+
+    # ---- CameraPathObjectPlace ----
+    def place_world(self, obj=OBJ, keys=KEYS, seg=None, frac=None, a=None, b=None):
+        """The object's path state at +76 (word seg << 12 | fraction, key table at +88), 68-byte keys (position curve +4, look-at curve +36), and the camera preset 7 record."""
+        rng = self.rng
+        ram = self.fresh()
+        self.fill(ram, self.AREA, 0x3000)
+        self.fill(ram, 0x80070000, 0x200)
+        seg = rng.randrange(0, 8) if seg is None else seg
+        frac = rng.choice([0, 1, 0x800, 0xFFF, rng.randrange(4096)]) if frac is None else frac
+        for k in range(4):                                         # the camera angles (and the padding up to the arctangent table)
+            ram.wr(0x80068D3C + 2 * k, 2, rng.getrandbits(16))
+        ram.wr(obj + 76, 4, ((seg << 12) | frac) & 0xFFFFFFFF)
+        ram.wr(obj + 88, 4, keys)
+        key = (keys + seg * 68) & 0xFFFFFFFF
+        if a is not None:
+            for k in range(3):
+                ram.wr(key + 4 + 2 * k, 2, a[k] & 0xFFFF)
+        if b is not None:
+            for k in range(3):
+                ram.wr(key + 36 + 2 * k, 2, b[k] & 0xFFFF)
+        slot = 0x800700B0 + 36 * 7
+        for off in (16, 20, 28):
+            if rng.random() < 0.3:
+                ram.wr(slot + off, 2 if off == 28 else 4, 0)
+        return ram
+
+    def test_place_random(self):
+        rng = self.rng
+        taken = 0
+        zs = set()
+        for _ in range(1200):
+            sp = rng.choice(self.SPS)
+            ram = self.place_world()
+            r = self.case("place", ram, self.OBJ, sp)
+            if r is not None:
+                taken += 1
+                zs.add(r[0] == 0x80070000)
+            else:
+                self.original_traps("place", ram, self.OBJ, sp)
+        self.assertGreater(taken, 700)
+        self.assertIn(False, zs)
+        missing = reachable(self.base, B38B_ENTRY["place"]) - self.cov["place"]
+        self.assertFalse([hex(a) for a in missing if 0x800B8840 <= a < 0x800B88C8])
+
+    def test_place_values(self):
+        """The arguments, from the symbol: with fraction 0 the curves give the first halves, A = key +4, B = key +36; the preset 7 record takes B - A (yaw, distance) and B as target position."""
+        ram = self.place_world(frac=0, seg=2, a=(100, 200, -300), b=(3100, 4200, 50))
+        got = ram.copy()
+        took, v = self.run_c("place", got, self.SP, self.OBJ)
+        self.assertEqual(took, 1)
+        f = self.SP - 72
+        self.assertEqual([s32(got.rd(f + 32 + 4 * k, 4)) for k in range(3)], [3000, 4000, 350])
+        rec = 0x800700B0 + 36 * 7
+        self.assertEqual([s32(got.rd(rec + 4 * k, 4)) for k in range(3)], [3100, 4200, 50])
+        self.assertAlmostEqual(got.rd(rec + 16, 4), 5000, delta=16)             # sqrt(3000^2 + 4000^2), 20.12 FixMul
+        self.assertEqual(got.rd(rec + 12, 4), 3000)
+        self.assertEqual(got.rd(0x80070000, 4), 500)
+
+    def test_place_blends_unchanged(self):
+        """A target already equal to B: SetTargetPos writes nothing and v0 = 0x80070000."""
+        ram = self.place_world(frac=0, seg=1, a=(1, 2, 3), b=(70, 80, 90))
+        rec = 0x800700B0 + 36 * 7
+        for k, v in enumerate((70, 80, 90)):
+            ram.wr(rec + 4 * k, 4, v)
+        self.assertEqual(self.case("place", ram, self.OBJ)[0], 0x80070000)
+
+    def test_place_negative_segment(self):
+        """The segment is the state word >> 12, arithmetic: a negative one reaches the key before the table."""
+        for seg in (-1, -2):
+            ram = self.place_world(seg=seg, keys=self.KEYS + 0x200, frac=0, a=(1, 2, 3), b=(4, 6, 8))
+            self.assertIsNotNone(self.case("place", ram, self.OBJ))
+
+    def test_place_late_declines(self):
+        """Declines of CameraPresetSetTarget after the path is evaluated: FixMul 6021 on a component of B - A, a jump word other than the EXE's; the path points and the difference are undone."""
+        for a, b in (((0, 0, 0), (6021, 5, 5)), ((0, 0, 0), (5, 6021, 5)), ((-21, 0, 0), (6000, 9, 9))):
+            self.declines("place", self.place_world(frac=0, seg=1, a=a, b=b), self.OBJ)
+        for a, b in (((0, 0, 0), (6020, 5, 5)), ((0, 0, 0), (5, 6022, 5)), ((0, 0, 0), (5, 5, 6021)), ((5, 6, 7), (5, 6, 9))):
+            self.assertIsNotNone(self.case("place", self.place_world(frac=0, seg=1, a=a, b=b), self.OBJ))
+        ram = self.place_world()
+        ram.wr(0x800633C8 + 28, 4, 0x80012340)
+        self.declines("place", ram, self.OBJ)
+
+    def test_place_alignment_and_range(self):
+        for bad in (1, 2, 3):
+            self.declines("place", self.place_world(obj=self.OBJ + 0x200 + bad), self.OBJ + 0x200 + bad)
+            self.declines("place", self.place_world(), self.OBJ, self.SP + bad)
+        self.declines("place", self.place_world(keys=self.KEYS + 1), self.OBJ)
+        self.declines("place", self.place_world(keys=self.KEYS + 3), self.OBJ)
+        self.assertIsNotNone(self.case("place", self.place_world(keys=self.KEYS + 2, frac=0, a=(1, 2, 3), b=(4, 6, 8)), self.OBJ))
+        for keys in (0x80200000, 0x1F801000, 0x80200000 - 40, 0x80300000, 0xBF800000, 0):
+            ram = self.place_world(seg=0)
+            ram.wr(self.OBJ + 88, 4, keys)
+            if keys == 0:
+                self.case("place", ram, self.OBJ)
+            else:
+                self.declines("place", ram, self.OBJ)
+        for obj in (0x80200000 - 80, 0x1F801000, 0x80300000, 0x80200000 - 88):
+            ram = self.place_world()
+            self.declines("place", ram, obj)
+        for sp in (0x80000070, 0x80000000, 0x1F800070, 0x80200000 + 4, 0x1F801000):
+            self.declines("place", self.place_world(), self.OBJ, sp)
+        self.assertIsNotNone(self.case("place", self.place_world(frac=0, a=(1, 2, 3), b=(4, 6, 8)), self.OBJ, 0x80200000))
+        ram = self.place_world(obj=0x80200000 - 92, frac=0, a=(1, 2, 3), b=(4, 6, 8))
+        self.assertIsNotNone(self.case("place", ram, 0x80200000 - 92))
+
+    def test_place_frame_overlap(self):
+        """The path state (obj + 76 .. + 91) or a key inside [sp - 120, sp) declines (the original's saves lie there); just outside it the call runs as the original."""
+        for delta, inside in ((-120 - 92, False), (-120 - 88, True), (-4 - 76, True), (0 - 76, False)):
+            sp = self.SP
+            obj = sp + delta
+            ram = self.place_world(obj=obj, frac=0, a=(1, 2, 3), b=(4, 6, 8), seg=1)
+            r = self.case("place", ram, obj, sp)
+            self.assertEqual(r is None, inside, delta)
+        for delta, inside in ((-120 - 72, False), (-120 - 68, True), (-4, True), (0, False)):
+            sp = self.SP
+            ram = self.place_world(seg=0, keys=(sp + delta) & 0xFFFFFFFF, frac=0, a=(1, 2, 3), b=(4, 6, 8))
+            r = self.case("place", ram, self.OBJ, sp)
+            self.assertEqual(r is None, inside, delta)
+
+    # ---- ObjKind44Reset ----
+    def reset_world(self, n, obj=OBJ, cnt=CNT):
+        ram = self.fresh()
+        self.fill(ram, self.AREA, 0x3000)
+        ram.wr(obj + 76, 4, cnt)
+        ram.wr(cnt, 2, n & 0xFFFF)
+        return ram
+
+    def test_reset_random(self):
+        rng = self.rng
+        for _ in range(500):
+            n = rng.choice([0, -1, -32768, 1, 2, 3, rng.randrange(1, 100), 100])
+            cnt = rng.choice([self.CNT, self.CNT + 2, 0x1F800100, 0x80141000 + 2 * rng.randrange(100)])
+            ram = self.reset_world(n, cnt=cnt)
+            r = self.case("reset", ram, self.OBJ)
+            self.assertIsNotNone(r)
+        self.assertFalse(reachable(self.base, B38B_ENTRY["reset"]) - self.cov["reset"])
+
+    def test_reset_count_read_again(self):
+        """The count is re-read after every store: a count inside a slot becomes -1 (or its low half) and ends the loop."""
+        for k in (0, 1, 3, 7):
+            for off in (0, 2):
+                cnt = self.OBJ + 136 + 36 * k + off
+                ram = self.reset_world(20, cnt=cnt)
+                r = self.case("reset", ram, self.OBJ)
+                self.assertIsNotNone(r)
+                got = ram.copy()
+                self.run_c("reset", got, self.SP, self.OBJ)
+                self.assertEqual(got.rd(self.OBJ + 136 + 36 * (k + 1), 4), ram.rd(self.OBJ + 136 + 36 * (k + 1), 4))
+
+    def test_reset_declines(self):
+        for bad in (1, 2, 3):
+            self.declines("reset", self.reset_world(3, obj=self.OBJ + bad), self.OBJ + bad)
+        self.declines("reset", self.reset_world(3, cnt=self.CNT + 1), self.OBJ)
+        for p in (0x80200000, 0x1F800400, 0x1F801000, 0x80300000, 0xBF800000):
+            ram = self.reset_world(3)
+            ram.wr(self.OBJ + 76, 4, p)
+            self.declines("reset", ram, self.OBJ)
+        for obj in (0x80200000 - 76, 0x1F801000, 0x80300000):
+            self.declines("reset", self.fresh(), obj)
+        for obj, n, taken in ((0x80200000 - 140, 1, True), (0x80200000 - 140, 2, False), (0x80200000 - 176, 2, True), (0x80200000 - 176, 3, False),
+                              (0x1F800400 - 176, 3, False)):
+            ram = self.reset_world(n, obj=obj)
+            self.assertEqual(self.case("reset", ram, obj) is not None, taken, (hex(obj), n))
+        # the count pointer read again and found wrong: a store turns a pointer-free count into one that traps is impossible; a count of 32767 over the end of RAM undoes all
+        ram = self.reset_world(32767, obj=0x801F0000)
+        self.declines("reset", ram, 0x801F0000)
+
+    # ---- ObjKind44Draw ----
+    def draw_world(self, n, sp=SP, obj=OBJ, live=None, life=None, cnt=CNT):
+        """n slots of 36 bytes (a sprite descriptor, age +28 with -1 = free, life +32) in an environment where SpriteDraw3D can draw."""
+        rng = self.rng
+        ram = self.fresh()
+        self.noise(ram)
+        self.fill(ram, self.AREA, 0x2000)
+        d = self.sprite_env(ram, sp - 40)
+        desc = [ram.rd(d + off, 4) for off in range(0, 28, 4)]
+        ram.wr(obj + 76, 4, cnt)
+        ram.wr(cnt, 2, n & 0xFFFF)
+        for i in range(max(0, n)):
+            s = obj + 108 + 36 * i
+            for k, w in enumerate(desc):
+                ram.wr(s + 4 * k, 4, w)
+            lf = rng.choice([100, 4096, 7, 1000, 0x2000]) if life is None else life
+            on = (rng.random() < 0.7) if live is None else live[i]
+            ram.wr(s + 28, 4, rng.randrange(0, lf * 4 + 1) if on else 0xFFFFFFFF)
+            ram.wr(s + 32, 4, lf)
+        ram.pgxp = False
+        ram.wr(0x80068AFC, 4, 0x80150000)
+        ram.wr(0x80079254, 4, 0x80300000)
+        return ram
+
+    def draw_ok(self, n, **kw):
+        """A draw world the C takes (the random sprite environment sometimes makes the original trap)."""
+        for _ in range(100):
+            ram = self.draw_world(n, **kw)
+            if self.run_c("draw", ram.copy(), self.SP, self.OBJ)[0] == 1:
+                return ram
+        self.fail("no drawable world")
+
+    def test_draw_random(self):
+        rng = self.rng
+        taken = drew = 0
+        for _ in range(200):
+            sp = rng.choice(self.SPS)
+            n = rng.choice([0, -1, 1, 2, 4, 8, rng.randrange(1, 12)])
+            ram = self.draw_world(n, sp=sp)
+            r = self.case("draw", ram, self.OBJ, sp)
+            if r is not None:
+                taken += 1
+                drew += n > 0 and r[1] > 300
+            else:
+                self.original_traps("draw", ram, self.OBJ, sp)
+        self.assertGreater(taken, 100)
+        self.assertGreater(drew, 50)
+        self.assertFalse(reachable(self.base, B38B_ENTRY["draw"]) - self.cov["draw"])
+
+    def test_draw_count_and_state(self):
+        """Only the word -1 is free (0 and -2 are live); a count of 0 or less gives v0 = the count, else 0."""
+        for n, want in ((0, 0), (-1, 0xFFFFFFFF), (-32768, 0xFFFF8000)):
+            self.assertEqual(self.case("draw", self.draw_world(n), self.OBJ)[0], want)
+        ram = self.draw_world(3, live=[False] * 3)
+        self.assertEqual(self.case("draw", ram, self.OBJ)[0], 0)
+        for state in (0, 0xFFFFFFFE, 0x0000FFFF, 0xFFFF0000):
+            ram = self.draw_ok(2, live=[False, True], life=100)
+            ram.wr(self.OBJ + 108 + 36 + 28, 4, 0xFFFFFFFF)
+            ram.wr(self.OBJ + 108 + 36 + 28, 4, state)
+            r = self.case("draw", ram, self.OBJ)
+            self.assertIsNotNone(r)
+            self.assertGreater(r[1], 100, hex(state))
+
+    def test_draw_count_read_again(self):
+        """The count is re-read after every slot: a count held where the sprites are written changes under the loop."""
+        differs = 0
+        for off in range(0, 52, 2):
+            ram = self.draw_ok(3, live=[True] * 3, life=100, cnt=0x80150000 + off)
+            self.case("draw", ram, self.OBJ)
+            got = ram.copy()
+            self.run_c("draw", got, self.SP, self.OBJ)
+            differs += got.rd(0x80150000 + off, 2) != 3
+        self.assertGreater(differs, 5)
+
+    def test_draw_late_declines(self):
+        """A later slot the draw refuses (life 6021 or 0) undoes the earlier sprites and the GTE words."""
+        n = 0
+        for bad in (6021, 0):
+            for k in (1, 2, 3):
+                ram = self.draw_ok(4, live=[True] * 4, life=100)
+                first = ram.copy()
+                self.assertEqual(self.run_c("draw", first, self.SP, self.OBJ)[0], 1)
+                n += first.m != ram.m
+                ram.wr(self.OBJ + 108 + 36 * k + 32, 4, bad)
+                probe = ram.copy()
+                self.assertEqual(self.run_c("draw", probe, self.SP, self.OBJ)[0], 0)
+                self.assertEqual((probe.m, probe.sp_mem, probe.gx.d, probe.gx.c), (ram.m, ram.sp_mem, ram.gx.d, ram.gx.c))
+        self.assertEqual(n, 6)
+
+    def test_draw_pgxp(self):
+        ram = self.draw_ok(3, live=[True] * 3)
+        ram.pgxp = True
+        self.declines("draw", ram, self.OBJ)
+
+    def test_draw_small_log(self):
+        """A build with a small store log: the draw declines (all undone) before the log can overflow."""
+        lib = os.path.join(self.tmp, "small38b.so")
+        subprocess.check_call([CC, "-std=c99", "-shared", "-fPIC", "-O1", "-DMMR_B13_LOG_MAX=258u", "-o", lib, os.path.join(REPO, "mods", "plugins", "mmr_decomp_core.c")])
+        small = ctypes.CDLL(lib)
+        small.mmr_obj_kind44_draw.restype = ctypes.c_int
+        ram = self.draw_ok(1, live=[True], life=100)
+        self.assertEqual(self.run_c("draw", ram.copy(), self.SP, self.OBJ, small)[0], 1)
+        ram = self.draw_ok(3, live=[True] * 3, life=100)
+        probe = ram.copy()
+        self.assertEqual(self.run_c("draw", probe, self.SP, self.OBJ, small)[0], 0)
+        self.assertEqual((probe.m, probe.sp_mem, probe.gx.d), (ram.m, ram.sp_mem, ram.gx.d))
+
+    def test_draw_declines(self):
+        for bad in (1, 2, 3):
+            self.declines("draw", self.draw_world(2, obj=self.OBJ + bad), self.OBJ + bad)
+            self.declines("draw", self.draw_world(2), self.OBJ, self.SP + bad)
+        self.declines("draw", self.draw_world(2, cnt=self.CNT + 1), self.OBJ)
+        for p in (0x80200000, 0x1F801000, 0xBF800000, 0x80300000):
+            ram = self.draw_world(2)
+            ram.wr(self.OBJ + 76, 4, p)
+            self.declines("draw", ram, self.OBJ)
+        for obj in (0x80200000 - 76, 0x1F801000):
+            self.declines("draw", self.fresh(), obj)
+        for sp in (0x80000000, 0x80000010, 0x1F800010, 0x80200008, 0x1F801000):
+            ram = self.draw_world(0)
+            self.declines("draw", ram, self.OBJ, sp)
+        self.assertIsNotNone(self.case("draw", self.draw_world(0), self.OBJ, 0x80200004))
+        obj = 0x80200000 - 140                                       # slot 0 just fits, slot 1 is past the end of RAM
+        for n, taken in ((1, True), (2, False)):
+            ram = self.fresh()
+            ram.wr(obj + 76, 4, self.CNT)
+            ram.wr(self.CNT, 2, n)
+            ram.wr(obj + 136, 4, 0xFFFFFFFF)
+            self.assertEqual(self.case("draw", ram, obj) is not None, taken, n)
+        ram = self.fresh()                                           # slot 1's state word past the end of RAM, its mirror saying "free": still a bus error
+        ram.wr(obj + 76, 4, self.CNT)
+        ram.wr(self.CNT, 2, 2)
+        ram.wr(obj + 136, 4, 0xFFFFFFFF)
+        ram.wr(obj + 172, 4, 0xFFFFFFFF)
+        self.declines("draw", ram, obj)
+
+    def test_draw_stack_overlaps(self):
+        """The count pointer word, the count half or a slot inside [sp - 0x140, sp) declines; just outside, the call runs as the original."""
+        sp = self.SP
+        for delta, inside in ((-0x140 - 4, False), (-0x140, True), (-4, True), (0, False)):
+            obj = sp + delta - 76                                      # the word obj + 76 at sp + delta
+            ram = self.draw_world(0, obj=obj, sp=sp)
+            self.assertEqual(self.case("draw", ram, obj, sp) is None, inside, delta)
+        for delta, inside in ((-0x140 - 2, False), (-0x140, True), (-2, True), (0, False)):
+            ram = self.draw_world(0, cnt=sp + delta, sp=sp)
+            self.assertEqual(self.case("draw", ram, self.OBJ, sp) is None, inside, delta)
+        for delta, inside in ((-0x140 - 36, False), (-0x140 - 32, True), (-4, True), (32, False)):
+            obj = sp + delta - 108                                     # slot 0 at sp + delta, free
+            ram = self.draw_world(0, obj=obj, sp=sp)
+            ram.wr(self.CNT, 2, 1)
+            ram.wr(sp + delta + 28, 4, 0xFFFFFFFF)
+            self.assertEqual(self.case("draw", ram, obj, sp) is None, inside, delta)
+
+    # ---- plugin ----
+    def test_zz_credits(self):
+        """The shortest path the C handles, in original instructions (callees counted): Reset and Draw with no slot; Place with a target already in place and the plain preset branch."""
+        got = {"reset": self.case("reset", self.reset_world(0), self.OBJ)[1], "draw": self.case("draw", self.draw_world(0), self.OBJ)[1]}
+        best = []
+        for _ in range(200):
+            ram = self.place_world(seg=1, frac=0, a=(0, 0, 0), b=(1, 0, 0))
+            rec = 0x800700B0 + 36 * 7
+            ram.wr(rec, 4, 1)
+            ram.wr(rec + 4, 4, 0)
+            ram.wr(rec + 8, 4, 0)
+            ram.wr(rec + 16, 4, 1)
+            ram.wr(rec + 20, 4, 0)
+            r = self.case("place", ram, self.OBJ)
+            best.append(r[1])
+        got["place"] = min(best)
+        print("CREDIT b38b", got)
+        self.assertEqual(got, B38B_CREDITS)
+
+    def test_zz_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        for kind, label in (("place", "camera_path_object_place"), ("reset", "obj_kind44_reset"), ("draw", "obj_kind44_draw")):
+            addr = B38B_ENTRY[kind]
+            m = re.search(r"\{0x%08Xu, \"b38b_%s\", ov_b38b_%s, g_guard_b38b_%s, (\d+)\}," % (addr, label, label, label), src)
+            self.assertIsNotNone(m, label)
+            self.assertEqual(int(m.group(1)), B38B_CREDITS[kind], label)
+            m = re.search(r"g_guard_b38b_%s\[4\] = \{([^}]*)\}" % label, src)
+            self.assertEqual(tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", m.group(1))), struct.unpack_from("<IIII", game_bin(), addr - 0x80084B40), label)
+            self.assertIn("cpu->gpr[2] = v0;\n    ++g_calls_b38b[B38B_%s];" % label.upper(), src)
+        for call in ("mmr_camera_path_object_place(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0)", "mmr_obj_kind44_reset(&k_guest, cpu->gpr[4], &v0)", "mmr_obj_kind44_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0)"):
+            self.assertIn(call, src)
+        self.assertIn("register_batch38b();", src)
+
+    def test_callers(self):
+        """What the adapters rely on: the jal sites and table words of the three functions, and no other reference in the EXE or an overlay."""
+        base, img = exe_image()
+        segs = [("EXE", base, img)] + [(n, b, overlay_bin(n)) for n, b in sorted(B30A_SLOTS.items())]
+        refs = {}
+        for seg, b, im in segs:
+            ws = struct.unpack("<%dI" % (len(im) // 4), im[:len(im) // 4 * 4])
+            for i, x in enumerate(ws):
+                for kind, ours in B38B_ENTRY.items():
+                    if x >> 26 in (2, 3) and ((b & 0xF0000000) | ((x & 0x3FFFFFF) << 2)) == ours:
+                        refs.setdefault(kind, []).append((seg, b + 4 * i, x >> 26))
+                    elif x == ours:
+                        refs.setdefault(kind, []).append((seg, b + 4 * i, "word"))
+        self.assertEqual(refs["place"], [("GAME.BIN", 0x800B8610, 3), ("GAME.BIN", 0x800B86A4, 3)])
+        self.assertEqual(refs["reset"], [("GAME.BIN", 0x800BCB4C, 3), ("GAME.BIN", 0x800BCB94, 3), ("GAME.BIN", 0x800C00AC, "word")])
+        self.assertEqual(refs["draw"], [("GAME.BIN", 0x800C00B4, "word")])
+# ---- B38B END ----
 
 
 

@@ -6156,10 +6156,10 @@ pc = 0x800B8840
 name = "CameraPathObjectPlace"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "PathEvalPair gives camera A and look-at B: CameraPresetSetTarget(7, 500, angles, B - A) and CameraPresetSetTargetPos(7, 500, B)"
+note = "PathEvalPair gives camera A and look-at B: CameraPresetSetTarget(7, 500, angles, B - A) and CameraPresetSetTargetPos(7, 500, B); [checked 2026-12-24] the path state is at obj +76; jal callers 0x800B8610 and 0x800B86A4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B88C8
@@ -7736,10 +7736,10 @@ pc = 0x800BCC10
 name = "ObjKind44Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 44 reset: marks all N slots free (state -1)"
+note = "type 44 reset: marks all N slots free (state -1); [checked 2026-12-24] 36-byte slots at obj +108, state word +28, the count is the s16 the word obj +76 points to; jal 0x800BCB4C, 0x800BCB94 and table word 0x800C00AC; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCC54
@@ -7756,10 +7756,10 @@ pc = 0x800BCD1C
 name = "ObjKind44Draw"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 44 draw: SpriteDraw3D of every live slot (0x800BCDA4), grey level from its life"
+note = "type 44 draw: SpriteDraw3D of every live slot (0x800BCDA4), grey level from its life; [checked 2026-12-24] entered through the table word 0x800C00B4; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB550
@@ -13256,10 +13256,10 @@ pc = 0x80038A54
 name = "RacerMoveRel"
 segment = "EXE"
 subsystem = "racer"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, dx, dy, dz) RacerSetPosition(racer, pos + d) with pos = x32 position +0x184 >> 5; caller ObjKind1Tick"
+note = "(racer, dx, dy, dz) RacerSetPosition(racer, pos + d) with pos = x32 position +0x184 >> 5; caller ObjKind1Tick; [checked 2026-12-24] the position words are divided by 32 towards zero; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80038960
@@ -14216,10 +14216,10 @@ pc = 0x8003AD3C
 name = "PadMapsForMenu"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "() PadMapsReset(0), then for every human player (count bits 13-16 of 0x80065A10) PadMapAdd with the map 0x800684E8 (record word +0x3C = 1), 0x80068538 (= 2) or 0x80068498 (other) and the pad of the player record (+0x4A): the action maps used while the pause menu is open; only caller PauseMenuClose 0x8009D644 when the byte 0x80068B1C is not 0 (else PadMapsForRace)"
+note = "() PadMapsReset(0), then for every human player (count bits 13-16 of 0x80065A10) PadMapAdd with the map 0x800684E8 (record word +0x3C = 1), 0x80068538 (= 2) or 0x80068498 (other) and the pad of the player record (+0x4A): the action maps used while the pause menu is open; only caller PauseMenuClose 0x8009D644 when the byte 0x80068B1C is not 0 (else PadMapsForRace); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B3638
@@ -16856,10 +16856,10 @@ pc = 0x80033DF4
 name = "TransitionDraw"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() per-frame step of the screen transition: elapsed ms from the start clock (set on first call) clamped to the duration, ratio 4.12 -> 0x80076650 (4096 - ratio when result word 0x800681B0 is 1); kind 0 TransitionBarsDraw, kind 1 nothing, kind 2 full-screen RectFill grey = ratio x 255 / 4096 with mode byte 131 (ABR 2); after the end with result 0 and kind != 1 a solid fill in the stored colour; phase byte 0x800681B4 counts down; callers TransitionStart and the per-frame pass 0x80047598"
+note = "() per-frame step of the screen transition: elapsed ms from the start clock (set on first call) (stored as it is: the clamp to the duration at 0x80033E58 cannot be reached), ratio 4.12 -> 0x80076650 (4096 - ratio when result word 0x800681B0 is 1); kind 0 TransitionBarsDraw, kind 1 nothing, kind 2 full-screen RectFill grey = ratio x 255 / 4096 with mode byte 131 (ABR 2); after the end with result 0 and kind != 1 a solid fill in the stored colour; phase byte 0x800681B4 counts down; callers TransitionStart and the per-frame pass 0x80047598; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixDiv by 0, declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), runs in game since 2026-12-12 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80033FF0

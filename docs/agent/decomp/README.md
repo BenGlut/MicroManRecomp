@@ -166,6 +166,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 109 | Thirty-fourth C batch: five more FixMul-only functions (`ArcFlightInit`, `ObjKind44SlotDraw`, `DustEffectStart`, `EffectDiscDraw`, `SplashEffectDraw`) | `workflows/decompilation.md` |
 | 110 | Thirty-fifth C batch: six more FixMul-only functions (`ReentryAuraEffectDraw`, `RacerGaugeRingDraw`, `AttackIndicatorADraw`, `RacersSortByDistanceFrom`, `AttackTargets`, `ObjKind8Tick`) | `workflows/decompilation.md` |
 | 111 | Thirty-sixth C batch: six larger FixMul-only functions (`AttackIndicatorBDraw`, `Effect64Draw`, `Effect67Draw`, `Effect5Draw`, `SegmentVsBox`, `PickupsDraw`) | `workflows/decompilation.md` |
+| 112 | Thirty-seventh C batch: the last six functions ready without a new method (`RacerMoveRel`, `PadMapsForMenu`, `TransitionDraw`, `CameraPathObjectPlace`, `ObjKind44Reset`, `ObjKind44Draw`) | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

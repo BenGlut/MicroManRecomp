@@ -1123,4 +1123,12 @@ int mmr_effect67_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t*
 int mmr_effect5_draw(const MmrGuest* g, uint32_t sp, uint32_t effect, uint32_t* v0);
 int mmr_segment_vs_box(const MmrGuest* g, uint32_t sp, uint32_t pos, uint32_t move, uint32_t box, uint32_t ext, uint32_t* v0);
 int mmr_pickups_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);
+/* Batch 38 38a */
+int mmr_racer_move_rel(const MmrGuest* g, uint32_t sp, uint32_t racer, uint32_t dx, uint32_t dy, uint32_t dz, uint32_t* v0);                        /* 0x80038A54 */
+uint32_t mmr_pad_maps_for_menu(const MmrGuest* g);                                                                                                  /* 0x8003AD3C */
+int mmr_transition_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);                                                                              /* 0x80033DF4 */
+/* ---- Batch 38 38b (GAME.BIN; `sp` = the caller's). 0 = declined, nothing left written. ---- */
+int mmr_camera_path_object_place(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                     /* 0x800B8840 */
+int mmr_obj_kind44_reset(const MmrGuest* g, uint32_t obj, uint32_t* v0);                                                                          /* 0x800BCC10 */
+int mmr_obj_kind44_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                              /* 0x800BCD1C */
 #endif

@@ -300,6 +300,12 @@
  *   EffectCallSlot12, which reads nothing after its jalr), SegmentVsBox 0x8008D2BC (by jal from RacerVsVolumesRun 0x80088C84 / 0x80089E48 / 0x8008A034, which read v0 and nothing else the callee clobbers) and PickupsDraw 0x80099CDC (the entry only,
  *   by jal from 0x80099CA8 and PauseScreenDraw 0x8009DBAC, nothing read after; the body half 0x80099CE4 is a non-function nothing jumps to). No j, lui pair or other table word names them, so each adapter sets v0 only. An access that is unaligned, outside RAM
  *   or inside the dead saves, a FixMul first argument of 6021 (gravity mod), a trapping add, a loop of more than 1000 steps and every decline of the callees decline with every store undone (the original runs).
+ * Batch 38 38a (three EXE functions, no guard; callers checked: jal, j, table words, lui pairs, and the registers read after each call): RacerMoveRel 0x80038A54 (one jal in GAME.BIN, ObjKind1Tick; RacerSetPosition C), PadMapsForMenu 0x8003AD3C
+ *   (one jal in GAME.BIN, PauseMenuClose, which reads no register of it), and TransitionDraw 0x80033DF4 (jal from TransitionStart, which hands v0 on, and from the per-frame pass, which
+ *   reads none). Each adapter sets v0 only. NodeLightMaskGet and MusicVolumeSet are not replaced (a callee has no C version), nor PlayerCharacterOpen 0x80042C24 (left to mmr.unlocks, see batch 28).
+ * Batch 38 38b (GAME.BIN): 0x800B8840 CameraPathObjectPlace (jal 0x800B8610 / 0x800B86A4; v0 alone is read, through the outer function), 0x800BCC10 ObjKind44Reset (jal 0x800BCB4C, v0 overwritten; jal 0x800BCB94 and the
+ *   type table word 0x800C00AC), 0x800BCD1C ObjKind44Draw (table word 0x800C00B4, ObjectsCallDraw reloads its registers). Each adapter sets v0 only. Dropped: 0x800B3CFC AttackLevelCap3 (a jump-table case of
+ *   RacerChargeLevelCap, C already), TrackselTitleBannerDraw, ResultsUpdate, ResultsDraw (callees with no C).
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5285,6 +5291,94 @@ static void register_batch37b(void)
     for (i = 0; i < B37B_COUNT; ++i)
         g_calls_b37b[i] = 0;
 }
+/* batch 38 38a: three EXE functions (see the header). */
+enum { B38A_RACER_MOVE_REL, B38A_PAD_MAPS_FOR_MENU, B38A_TRANSITION_DRAW, B38A_COUNT };
+static uint64_t g_calls_b38a[B38A_COUNT];
+static const char* const k_b38a_names[B38A_COUNT] = {"racer_move_rel", "pad_maps_for_menu", "transition_draw"};
+
+static int b38a_racer_move_rel(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_racer_move_rel(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b38a[B38A_RACER_MOVE_REL];
+    return 1;
+}
+
+static int b38a_pad_maps_for_menu(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    cpu->gpr[2] = mmr_pad_maps_for_menu(&k_guest);
+    ++g_calls_b38a[B38A_PAD_MAPS_FOR_MENU];
+    return 1;
+}
+
+static int b38a_transition_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_transition_draw(&k_guest, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b38a[B38A_TRANSITION_DRAW];
+    return 1;
+}
+
+static void register_batch38a(void)
+{
+    int i;
+    for (i = 0; i < B38A_COUNT; ++i)
+        g_calls_b38a[i] = 0;
+}
+/* batch 38 38b: CameraPathObjectPlace, ObjKind44Reset and ObjKind44Draw (GAME.BIN; callers: see the header). Each adapter sets v0 only. */
+enum { B38B_CAMERA_PATH_OBJECT_PLACE, B38B_OBJ_KIND44_RESET, B38B_OBJ_KIND44_DRAW, B38B_COUNT };
+static uint64_t g_calls_b38b[B38B_COUNT];
+static const char* const k_b38b_names[B38B_COUNT] = {"camera_path_object_place", "obj_kind44_reset", "obj_kind44_draw"};
+
+static int b38b_camera_path_object_place(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_camera_path_object_place(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b38b[B38B_CAMERA_PATH_OBJECT_PLACE];
+    return 1;
+}
+
+static int b38b_obj_kind44_reset(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    if (!mmr_obj_kind44_reset(&k_guest, cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b38b[B38B_OBJ_KIND44_RESET];
+    return 1;
+}
+
+static int b38b_obj_kind44_draw(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b10_cpu = cpu;
+    if (!mmr_obj_kind44_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b38b[B38B_OBJ_KIND44_DRAW];
+    return 1;
+}
+
+static void register_batch38b(void)
+{
+    int i;
+    for (i = 0; i < B38B_COUNT; ++i)
+        g_calls_b38b[i] = 0;
+}
 
 
 
@@ -5469,6 +5563,8 @@ static void decomp_activate(void)
     register_batch36b();
     register_batch37a();
     register_batch37b();
+    register_batch38a();
+    register_batch38b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -5962,6 +6058,20 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B37B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b37b_names[i],
                                      (unsigned long long)g_calls_b37b[i]);
+    }
+    {                                                 /* batch 38 38a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B38A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b38a_names[i],
+                                     (unsigned long long)g_calls_b38a[i]);
+    }
+    {                                                 /* batch 38 38b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B38B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b38b_names[i],
+                                     (unsigned long long)g_calls_b38b[i]);
     }
     return 0;
 }
@@ -6557,6 +6667,12 @@ static int ov_b37a_effect67_draw(struct CPUState* cpu) { return b37a_effect67_dr
 static int ov_b37b_effect5_draw(struct CPUState* cpu) { return b37b_effect5_draw(cpu, 0u); }
 static int ov_b37b_segment_vs_box(struct CPUState* cpu) { return b37b_segment_vs_box(cpu, 0u); }
 static int ov_b37b_pickups_draw(struct CPUState* cpu) { return b37b_pickups_draw(cpu, 0u); }
+static int ov_b38a_racer_move_rel(struct CPUState* cpu) { return b38a_racer_move_rel(cpu, 0u); }
+static int ov_b38a_pad_maps_for_menu(struct CPUState* cpu) { return b38a_pad_maps_for_menu(cpu, 0u); }
+static int ov_b38a_transition_draw(struct CPUState* cpu) { return b38a_transition_draw(cpu, 0u); }
+static int ov_b38b_camera_path_object_place(struct CPUState* cpu) { return b38b_camera_path_object_place(cpu, 0u); }
+static int ov_b38b_obj_kind44_reset(struct CPUState* cpu) { return b38b_obj_kind44_reset(cpu, 0u); }
+static int ov_b38b_obj_kind44_draw(struct CPUState* cpu) { return b38b_obj_kind44_draw(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6760,6 +6876,9 @@ static const uint32_t g_guard_b37a_effect67_draw[4] = {0x27BDFF50u, 0xAFB700A4u,
 static const uint32_t g_guard_b37b_effect5_draw[4] = {0x27BDFF48u, 0xAFB500A4u, 0x00A0A821u, 0x27A40010u};
 static const uint32_t g_guard_b37b_segment_vs_box[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00A08021u, 0xAFBF0038u};
 static const uint32_t g_guard_b37b_pickups_draw[4] = {0x3C028006u, 0x8C425444u, 0x27BDFFC0u, 0xAFBF003Cu};
+static const uint32_t g_guard_b38b_camera_path_object_place[4] = {0x27BDFFB8u, 0x2484004Cu, 0x27A50010u, 0xAFB00040u};
+static const uint32_t g_guard_b38b_obj_kind44_reset[4] = {0x8C82004Cu, 0x2485006Cu, 0x84420000u, 0x00000000u};
+static const uint32_t g_guard_b38b_obj_kind44_draw[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFBF0020u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7415,6 +7534,13 @@ static const MmrOverride k_overrides[] = {
     {0x800A4A60u, "b37b_effect5_draw", ov_b37b_effect5_draw, g_guard_b37b_effect5_draw, 327},
     {0x8008D2BCu, "b37b_segment_vs_box", ov_b37b_segment_vs_box, g_guard_b37b_segment_vs_box, 71},
     {0x80099CDCu, "b37b_pickups_draw", ov_b37b_pickups_draw, g_guard_b37b_pickups_draw, 26},
+    /* batch 38 38a: three EXE functions (no guard). Credit: the instruction count of the original on the shortest path it handles (callees counted), measured by DecompBatch38a.test_zz_credits. */
+    {0x80038A54u, "b38a_racer_move_rel", ov_b38a_racer_move_rel, NULL, 60},
+    {0x8003AD3Cu, "b38a_pad_maps_for_menu", ov_b38a_pad_maps_for_menu, NULL, 109},
+    {0x80033DF4u, "b38a_transition_draw", ov_b38a_transition_draw, NULL, 53},
+    {0x800B8840u, "b38b_camera_path_object_place", ov_b38b_camera_path_object_place, g_guard_b38b_camera_path_object_place, 577},
+    {0x800BCC10u, "b38b_obj_kind44_reset", ov_b38b_obj_kind44_reset, g_guard_b38b_obj_kind44_reset, 8},
+    {0x800BCD1Cu, "b38b_obj_kind44_draw", ov_b38b_obj_kind44_draw, g_guard_b38b_obj_kind44_draw, 20},
 
 };
 
