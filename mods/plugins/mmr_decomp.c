@@ -330,6 +330,16 @@
  *   what the original leaves there. Declines (the original runs): an unaligned or outside-RAM frame or pointer read before the first call (or
  *   one inside the frame); a rank sort of more than 8 racers; a zero or -1 divisor of RacerLoopSoundUpdate; an unknown fall effect jump table;
  *   a voice mute list longer than 64.
+ * Batch 43 43a (GAME.BIN, all through MmrCalls): 35 functions of racer physics, AI steering, start boost, wake trails, surfaces, finish /
+ *   ranks / teams, ghost and circuit object helpers. v0 is what the original leaves there. Declines (the original runs): an unaligned or
+ *   outside-RAM frame, racer, record or pointer read before the first call (or one inside the frame); a zero or INT_MIN / -1 divisor of
+ *   ObjKind14ColourBlend and ArcFlightEnd; a flight record overlapping the racer's velocity; an attack module table of more than 64 records.
+ * Batch 43 43b (EXE and GAME.BIN, all through MmrCalls): 31 functions: panel frame, HUD lap counter / time / panels (VS, TEAMS) / bonus round,
+ *   pause lines and owner panel, result time row, POINT WIN clip, credits text roll, backdrop jitter and corners, particle draw, sound voice
+ *   start / reap / pitch, time format, node tree walk, object pool, chunk lights, font chunk. v0 is what the original leaves there. Declines (the
+ *   original runs): an unaligned or outside-RAM frame or pointer read before the first call (or one inside the frame); GteSetZAverage while PGXP
+ *   is on; more than 0x8000 light records or 0x1000 fonts; a voice record over its descriptor or bank; HudVsTeams with more than 8 racers or a
+ *   team above 3.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -414,7 +424,9 @@ static void b11_gte_cop2(uint32_t command)
  * native wide projection options switch it on. */
 static int b11_gte_ok(void)
 {
-    return !(pgxp_enabled() || pgxp_active());
+    /* No CPU pointer yet: the writes above would be dropped without a word (GteSetZAverage, the first C function at boot, once left
+     * ZSF3 at 341 for the whole game that way), so the original runs. */
+    return g_b10_cpu && !(pgxp_enabled() || pgxp_active());
 }
 
 /* gte_mark / gte_undo: the GTE backing words and the command completion time, for a function that declines after it issued GTE
@@ -3744,6 +3756,7 @@ static int b25c_gte_set_screen_offset(struct CPUState* cpu, uint32_t address)
 {
     uint32_t at = 0u, a0 = 0u, a1 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_gte_set_screen_offset(&k_guest, cpu->gpr[4], cpu->gpr[5], &at, &a0, &a1))
         return 0;                                       /* PGXP on: the original runs */
     cpu->gpr[1] = at;
@@ -4569,6 +4582,7 @@ static int b29a_racer_probe_segments(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u, v1 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_racer_probe_segments(&k_guest, cpu->gpr[4], cpu->gpr[29], &v0, &v1))
         return 0;
     cpu->gpr[2] = v0;
@@ -5106,6 +5120,7 @@ static int b35b_dust_effect_start(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_dust_effect_start(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5117,6 +5132,7 @@ static int b35b_effect_disc_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_effect_disc_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5128,6 +5144,7 @@ static int b35b_splash_effect_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_splash_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5149,6 +5166,7 @@ static int b36a_reentry_aura_effect_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_reentry_aura_effect_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5160,6 +5178,7 @@ static int b36a_racer_gauge_ring_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_racer_gauge_ring_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5171,6 +5190,7 @@ static int b36a_attack_indicator_a_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_attack_indicator_a_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5237,6 +5257,7 @@ static int b37a_attack_indicator_b_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_attack_indicator_b_draw(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5248,6 +5269,7 @@ static int b37a_effect64_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_effect64_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5259,6 +5281,7 @@ static int b37a_effect67_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_effect67_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5281,6 +5304,7 @@ static int b37b_effect5_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_effect5_draw(&k_guest, cpu->gpr[29], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5292,6 +5316,7 @@ static int b37b_segment_vs_box(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_segment_vs_box(&k_guest, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5303,6 +5328,7 @@ static int b37b_pickups_draw(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
+    g_b10_cpu = cpu;
     if (!mmr_pickups_draw(&k_guest, cpu->gpr[29], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5430,7 +5456,7 @@ static int b39_rand_signed(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_rand_signed(&k_calls, cpu->gpr[29], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5442,7 +5468,7 @@ static int b39_racer_sound_at(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_racer_sound_at(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5454,7 +5480,7 @@ static int b39_racer_sound_at_low(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_racer_sound_at_low(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5466,7 +5492,7 @@ static int b39_racer_loop_sound_start(struct CPUState* cpu, uint32_t address)
 {
     uint32_t v0 = 0u;
     (void)address;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_racer_loop_sound_start(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5494,7 +5520,7 @@ static const char* const k_b39a_names[B39A_COUNT] = {
 static int b39a_run(struct CPUState* cpu, uint32_t state)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b39a_enter(&k_guest, &k_calls, state, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5516,7 +5542,7 @@ static const char* const k_b39b_names[B39B_COUNT] = {"particle_type1_start", "pa
 static int b39b_run(struct CPUState* cpu, int (*f)(const MmrGuest*, const MmrCalls*, uint32_t, uint32_t, uint32_t*), int counter)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!f(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5581,7 +5607,7 @@ static const char* const k_b40a_names[B40A_COUNT] = {
 static int b40a_run(struct CPUState* cpu, int i)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b40a(&k_guest, &k_calls, k_b40a_functions[i], cpu->gpr[29], cpu->gpr[4], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5604,7 +5630,7 @@ static const char* const k_b40b_names[MMR_B40B_COUNT] = {
 static int b40b_run(struct CPUState* cpu, uint32_t fn)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b40b_run(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5633,7 +5659,7 @@ static int b41a_run(struct CPUState* cpu, uint32_t hook)
 {
     uint32_t v0 = 0u;
     int done;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     done = mmr_b41a_run(&k_guest, &k_calls, hook, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0);
     if (done == 0)
         return 0;
@@ -5666,7 +5692,7 @@ static const char* const k_b41b_names[MMR_B41B_COUNT] = {
 static int b41b_run(struct CPUState* cpu, uint32_t fn)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b41b(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5696,7 +5722,7 @@ static const char* const k_b42a_names[MMR_B42A_COUNT] = {
 static int b42a_run(struct CPUState* cpu, uint32_t fn)
 {
     uint32_t v0 = 0u;
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b42a_run(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5730,7 +5756,7 @@ static int b42b_run(struct CPUState* cpu, uint32_t fn)
 {
     const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
     uint32_t v0 = cpu->gpr[2];
-    g_b39_cpu = cpu;
+    g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b42b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
         return 0;
     cpu->gpr[2] = v0;
@@ -5743,6 +5769,68 @@ static void register_batch42b(void)
     int i;
     for (i = 0; i < MMR_B42B_COUNT; ++i)
         g_calls_b42b[i] = 0;
+}
+/* batch 43 43a: GAME.BIN physics, AI, race flow and circuit object helpers (through b39_call), one adapter; the argument is the MMR_B43A_*
+ * function. a0..a3 go in, v0 comes out. */
+static uint64_t g_calls_b43a[MMR_B43A_COUNT];
+static const char* const k_b43a_names[MMR_B43A_COUNT] = {
+    "attack_modules_free", "contact_normal", "racer_vs_volumes_run", "ground_cell_probe", "ai_chase_pickup",
+    "ai_aim_racing_line", "ai_follow_floor", "ai_catch_up", "racer_stuck_check", "track_node_update",
+    "trail_emitter", "racer_jump", "surface_update", "start_boost", "boost_level",
+    "floor_update", "wake_attach_once", "wake_attach_or_feed", "wake_slots_clear", "splash_end",
+    "effect36_create_b", "item_events", "last_team", "racer_finish", "rank_update",
+    "effect_relocate", "bump_effect", "target_warnings", "pick_variant", "ghost_commit",
+    "ghost_lap_start", "camera_path_end", "colour_blend", "arc_step", "arc_end",
+};
+
+static int b43a_run(struct CPUState* cpu, uint32_t fn)
+{
+    uint32_t v0 = 0u;
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b43a(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b43a[fn];
+    return 1;
+}
+
+static void register_batch43a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B43A_COUNT; ++i)
+        g_calls_b43a[i] = 0;
+}
+/* batch 43 43b: HUD and result panels (GAME.BIN, guarded) and their EXE helpers, through b39_call, one adapter; the argument is the
+ * MMR_B43B_* function. v0 goes in as the caller left it (some paths never write it). */
+static uint64_t g_calls_b43b[MMR_B43B_COUNT];
+static const char* const k_b43b_names[MMR_B43B_COUNT] = {
+    "z_average", "lights_load", "lights_clear", "panel_frame",
+    "character_mask", "speed_factors", "jitter", "corners",
+    "font_chunk", "particle_draw", "voice_start", "voice_reap",
+    "pitch_flush", "format_time", "tree_walk", "pool_create",
+    "object_create", "bonus_round", "text_roll", "lap_counter",
+    "race_time", "panel_position", "sheet_unload", "text_shadow",
+    "draw_time", "pause_line", "pause_owner", "result_row",
+    "banner_clip", "hud_vs", "hud_vs_teams",
+};
+
+static int b43b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b43b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b43b[fn];
+    return 1;
+}
+
+static void register_batch43b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B43B_COUNT; ++i)
+        g_calls_b43b[i] = 0;
 }
 
 
@@ -5942,6 +6030,8 @@ static void decomp_activate(void)
     register_batch41b();
     register_batch42a();
     register_batch42b();
+    register_batch43a();
+    register_batch43b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -6505,6 +6595,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B42B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b42b_names[i], (unsigned long long)g_calls_b42b[i]);
+    }
+    {                                                 /* batch 43 43a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B43A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b43a_names[i], (unsigned long long)g_calls_b43a[i]);
+    }
+    {                                                 /* batch 43 43b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B43B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b43b_names[i], (unsigned long long)g_calls_b43b[i]);
     }
     
     return 0;
@@ -7386,6 +7488,72 @@ static int ov_b42b_blast_hit(struct CPUState* cpu) { return b42b_run(cpu, 33u); 
 static int ov_b42b_stun(struct CPUState* cpu) { return b42b_run(cpu, 34u); }
 static int ov_b42b_effect_attach(struct CPUState* cpu) { return b42b_run(cpu, 35u); }
 static int ov_b42b_item_end(struct CPUState* cpu) { return b42b_run(cpu, 36u); }
+static int ov_b43a_attack_modules_free(struct CPUState* cpu) { return b43a_run(cpu, 0u); }
+static int ov_b43a_contact_normal(struct CPUState* cpu) { return b43a_run(cpu, 1u); }
+static int ov_b43a_racer_vs_volumes_run(struct CPUState* cpu) { return b43a_run(cpu, 2u); }
+static int ov_b43a_ground_cell_probe(struct CPUState* cpu) { return b43a_run(cpu, 3u); }
+static int ov_b43a_ai_chase_pickup(struct CPUState* cpu) { return b43a_run(cpu, 4u); }
+static int ov_b43a_ai_aim_racing_line(struct CPUState* cpu) { return b43a_run(cpu, 5u); }
+static int ov_b43a_ai_follow_floor(struct CPUState* cpu) { return b43a_run(cpu, 6u); }
+static int ov_b43a_ai_catch_up(struct CPUState* cpu) { return b43a_run(cpu, 7u); }
+static int ov_b43a_racer_stuck_check(struct CPUState* cpu) { return b43a_run(cpu, 8u); }
+static int ov_b43a_track_node_update(struct CPUState* cpu) { return b43a_run(cpu, 9u); }
+static int ov_b43a_trail_emitter(struct CPUState* cpu) { return b43a_run(cpu, 10u); }
+static int ov_b43a_racer_jump(struct CPUState* cpu) { return b43a_run(cpu, 11u); }
+static int ov_b43a_surface_update(struct CPUState* cpu) { return b43a_run(cpu, 12u); }
+static int ov_b43a_start_boost(struct CPUState* cpu) { return b43a_run(cpu, 13u); }
+static int ov_b43a_boost_level(struct CPUState* cpu) { return b43a_run(cpu, 14u); }
+static int ov_b43a_floor_update(struct CPUState* cpu) { return b43a_run(cpu, 15u); }
+static int ov_b43a_wake_attach_once(struct CPUState* cpu) { return b43a_run(cpu, 16u); }
+static int ov_b43a_wake_attach_or_feed(struct CPUState* cpu) { return b43a_run(cpu, 17u); }
+static int ov_b43a_wake_slots_clear(struct CPUState* cpu) { return b43a_run(cpu, 18u); }
+static int ov_b43a_splash_end(struct CPUState* cpu) { return b43a_run(cpu, 19u); }
+static int ov_b43a_effect36_create_b(struct CPUState* cpu) { return b43a_run(cpu, 20u); }
+static int ov_b43a_item_events(struct CPUState* cpu) { return b43a_run(cpu, 21u); }
+static int ov_b43a_last_team(struct CPUState* cpu) { return b43a_run(cpu, 22u); }
+static int ov_b43a_racer_finish(struct CPUState* cpu) { return b43a_run(cpu, 23u); }
+static int ov_b43a_rank_update(struct CPUState* cpu) { return b43a_run(cpu, 24u); }
+static int ov_b43a_effect_relocate(struct CPUState* cpu) { return b43a_run(cpu, 25u); }
+static int ov_b43a_bump_effect(struct CPUState* cpu) { return b43a_run(cpu, 26u); }
+static int ov_b43a_target_warnings(struct CPUState* cpu) { return b43a_run(cpu, 27u); }
+static int ov_b43a_pick_variant(struct CPUState* cpu) { return b43a_run(cpu, 28u); }
+static int ov_b43a_ghost_commit(struct CPUState* cpu) { return b43a_run(cpu, 29u); }
+static int ov_b43a_ghost_lap_start(struct CPUState* cpu) { return b43a_run(cpu, 30u); }
+static int ov_b43a_camera_path_end(struct CPUState* cpu) { return b43a_run(cpu, 31u); }
+static int ov_b43a_colour_blend(struct CPUState* cpu) { return b43a_run(cpu, 32u); }
+static int ov_b43a_arc_step(struct CPUState* cpu) { return b43a_run(cpu, 33u); }
+static int ov_b43a_arc_end(struct CPUState* cpu) { return b43a_run(cpu, 34u); }
+static int ov_b43b_z_average(struct CPUState* cpu) { return b43b_run(cpu, 0u); }
+static int ov_b43b_lights_load(struct CPUState* cpu) { return b43b_run(cpu, 1u); }
+static int ov_b43b_lights_clear(struct CPUState* cpu) { return b43b_run(cpu, 2u); }
+static int ov_b43b_panel_frame(struct CPUState* cpu) { return b43b_run(cpu, 3u); }
+static int ov_b43b_character_mask(struct CPUState* cpu) { return b43b_run(cpu, 4u); }
+static int ov_b43b_speed_factors(struct CPUState* cpu) { return b43b_run(cpu, 5u); }
+static int ov_b43b_jitter(struct CPUState* cpu) { return b43b_run(cpu, 6u); }
+static int ov_b43b_corners(struct CPUState* cpu) { return b43b_run(cpu, 7u); }
+static int ov_b43b_font_chunk(struct CPUState* cpu) { return b43b_run(cpu, 8u); }
+static int ov_b43b_particle_draw(struct CPUState* cpu) { return b43b_run(cpu, 9u); }
+static int ov_b43b_voice_start(struct CPUState* cpu) { return b43b_run(cpu, 10u); }
+static int ov_b43b_voice_reap(struct CPUState* cpu) { return b43b_run(cpu, 11u); }
+static int ov_b43b_pitch_flush(struct CPUState* cpu) { return b43b_run(cpu, 12u); }
+static int ov_b43b_format_time(struct CPUState* cpu) { return b43b_run(cpu, 13u); }
+static int ov_b43b_tree_walk(struct CPUState* cpu) { return b43b_run(cpu, 14u); }
+static int ov_b43b_pool_create(struct CPUState* cpu) { return b43b_run(cpu, 15u); }
+static int ov_b43b_object_create(struct CPUState* cpu) { return b43b_run(cpu, 16u); }
+static int ov_b43b_bonus_round(struct CPUState* cpu) { return b43b_run(cpu, 17u); }
+static int ov_b43b_text_roll(struct CPUState* cpu) { return b43b_run(cpu, 18u); }
+static int ov_b43b_lap_counter(struct CPUState* cpu) { return b43b_run(cpu, 19u); }
+static int ov_b43b_race_time(struct CPUState* cpu) { return b43b_run(cpu, 20u); }
+static int ov_b43b_panel_position(struct CPUState* cpu) { return b43b_run(cpu, 21u); }
+static int ov_b43b_sheet_unload(struct CPUState* cpu) { return b43b_run(cpu, 22u); }
+static int ov_b43b_text_shadow(struct CPUState* cpu) { return b43b_run(cpu, 23u); }
+static int ov_b43b_draw_time(struct CPUState* cpu) { return b43b_run(cpu, 24u); }
+static int ov_b43b_pause_line(struct CPUState* cpu) { return b43b_run(cpu, 25u); }
+static int ov_b43b_pause_owner(struct CPUState* cpu) { return b43b_run(cpu, 26u); }
+static int ov_b43b_result_row(struct CPUState* cpu) { return b43b_run(cpu, 27u); }
+static int ov_b43b_banner_clip(struct CPUState* cpu) { return b43b_run(cpu, 28u); }
+static int ov_b43b_hud_vs(struct CPUState* cpu) { return b43b_run(cpu, 29u); }
+static int ov_b43b_hud_vs_teams(struct CPUState* cpu) { return b43b_run(cpu, 30u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -7745,6 +7913,56 @@ static const uint32_t g_guard_b42b_blast_hit[4] = {0x27BDFFD0u, 0xAFB00020u, 0x0
 static const uint32_t g_guard_b42b_stun[4] = {0x27BDFFD8u, 0xAFB10014u, 0x00808821u, 0xAFB3001Cu};
 static const uint32_t g_guard_b42b_effect_attach[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x2CA20044u, 0x10400006u};
 static const uint32_t g_guard_b42b_item_end[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0xAFB00010u};
+static const uint32_t g_guard_b43a_attack_modules_free[4] = {0x27BDFFE0u, 0x3C028006u, 0x8C425A10u, 0x24030003u};
+static const uint32_t g_guard_b43a_contact_normal[4] = {0x27BDFFA8u, 0xAFB3004Cu, 0x00809821u, 0x30E700FFu};
+static const uint32_t g_guard_b43a_racer_vs_volumes_run[4] = {0x27BDFFE8u, 0x00803021u, 0x3C048008u, 0x3C028006u};
+static const uint32_t g_guard_b43a_ground_cell_probe[4] = {0x27BDFF30u, 0xAFB200C8u, 0x00809021u, 0xAFB100C4u};
+static const uint32_t g_guard_b43a_ai_chase_pickup[4] = {0x27BDFFB8u, 0xAFB20038u, 0x00809021u, 0x24040001u};
+static const uint32_t g_guard_b43a_ai_aim_racing_line[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFBF0020u};
+static const uint32_t g_guard_b43a_ai_follow_floor[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00808021u, 0xAFB20038u};
+static const uint32_t g_guard_b43a_ai_catch_up[4] = {0x27BDFFE0u, 0x3C028006u, 0xAFB20018u, 0x24525A0Cu};
+static const uint32_t g_guard_b43a_racer_stuck_check[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFBF002Cu};
+static const uint32_t g_guard_b43a_track_node_update[4] = {0x27BDFFD0u, 0xAFB1001Cu, 0x00808821u, 0xAFBF0028u};
+static const uint32_t g_guard_b43a_trail_emitter[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB20018u};
+static const uint32_t g_guard_b43a_racer_jump[4] = {0x27BDFFD8u, 0xAFB00010u, 0x00808021u, 0xAFBF0020u};
+static const uint32_t g_guard_b43a_surface_update[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b43a_start_boost[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFBF002Cu};
+static const uint32_t g_guard_b43a_boost_level[4] = {0x27BDFFD8u, 0xAFBF0020u, 0xAFB3001Cu, 0xAFB20018u};
+static const uint32_t g_guard_b43a_floor_update[4] = {0x27BDFFC0u, 0xAFB00038u, 0x00808021u, 0xAFBF003Cu};
+static const uint32_t g_guard_b43a_wake_attach_once[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b43a_wake_attach_or_feed[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b43a_wake_slots_clear[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C83017Cu, 0x24020004u};
+static const uint32_t g_guard_b43a_splash_end[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00C37Cu, 0x24050043u};
+static const uint32_t g_guard_b43a_effect36_create_b[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB20018u};
+static const uint32_t g_guard_b43a_item_events[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00042080u};
+static const uint32_t g_guard_b43a_last_team[4] = {0x27BDFFD0u, 0xAFB3001Cu, 0x00009821u, 0xAFB40020u};
+static const uint32_t g_guard_b43a_racer_finish[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0x3C037FFFu};
+static const uint32_t g_guard_b43a_rank_update[4] = {0x27BDFFE0u, 0x24040001u, 0xAFBF0018u, 0xAFB10014u};
+static const uint32_t g_guard_b43a_effect_relocate[4] = {0x3C03800Cu, 0x2463E488u, 0x00041080u, 0x00431021u};
+static const uint32_t g_guard_b43a_bump_effect[4] = {0x27BDFFB8u, 0xAFB1003Cu, 0x00808821u, 0x00A03021u};
+static const uint32_t g_guard_b43a_target_warnings[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00008021u, 0x02003821u};
+static const uint32_t g_guard_b43a_pick_variant[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b43a_ghost_commit[4] = {0x27BDFFE0u, 0xAFB00010u, 0x3C10800Cu, 0xAFB10014u};
+static const uint32_t g_guard_b43a_ghost_lap_start[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0x3C038007u};
+static const uint32_t g_guard_b43a_camera_path_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b43a_colour_blend[4] = {0x8C820050u, 0x00063300u, 0x00C2001Au, 0x14400002u};
+static const uint32_t g_guard_b43a_arc_step[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b43a_arc_end[4] = {0x27BDFFE8u, 0x00803821u, 0x00052C00u, 0xAFBF0010u};
+/* Batch 43 43b (GAME.BIN): the first four words of the originals. */
+static const uint32_t g_guard_b43b_bonus_round[4] = {0x27BDFFD0u, 0xAFB00018u, 0x00A08021u, 0x24040002u};
+static const uint32_t g_guard_b43b_text_roll[4] = {0x27BDFFC0u, 0xAFB60030u, 0x00A0B021u, 0xAFB00018u};
+static const uint32_t g_guard_b43b_lap_counter[4] = {0x27BDFFD0u, 0xAFBF002Cu, 0xAFB40028u, 0xAFB30024u};
+static const uint32_t g_guard_b43b_race_time[4] = {0x27BDFFD0u, 0xAFB00018u, 0x00808021u, 0x3C02800Cu};
+static const uint32_t g_guard_b43b_panel_position[4] = {0x3C028006u, 0x8C425A10u, 0x00000000u, 0x00021182u};
+static const uint32_t g_guard_b43b_sheet_unload[4] = {0x27BDFFE8u, 0x3C04800Cu, 0xAFBF0010u, 0x0C00F201u};
+static const uint32_t g_guard_b43b_text_shadow[4] = {0x27BDFFD0u, 0xAFB1001Cu, 0x00808821u, 0xAFB20020u};
+static const uint32_t g_guard_b43b_draw_time[4] = {0x27BDFFC8u, 0xAFB60030u, 0x0080B021u, 0xAFB40028u};
+static const uint32_t g_guard_b43b_pause_line[4] = {0x27BDFFD0u, 0xAFB40028u, 0x0080A021u, 0xAFB20020u};
+static const uint32_t g_guard_b43b_pause_owner[4] = {0x27BDFFC0u, 0xAFB3002Cu, 0x00809821u, 0x3C028008u};
+static const uint32_t g_guard_b43b_result_row[4] = {0x27BDFFC0u, 0xAFB30034u, 0x00809821u, 0x00C02021u};
+static const uint32_t g_guard_b43b_banner_clip[4] = {0x27BDFFE0u, 0x00803021u, 0x28C20002u, 0x10400018u};
+static const uint32_t g_guard_b43b_hud_vs[4] = {0x27BDFFC0u, 0xAFB30034u, 0x00809821u, 0xAFBF003Cu};
+static const uint32_t g_guard_b43b_hud_vs_teams[4] = {0x27BDFFA8u, 0xAFB60048u, 0x0080B021u, 0xAFB50044u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -8690,6 +8908,72 @@ static const MmrOverride k_overrides[] = {
     {0x800A7FB4u, "b42b_stun", ov_b42b_stun, g_guard_b42b_stun, 28},
     {0x800AB908u, "b42b_effect_attach", ov_b42b_effect_attach, g_guard_b42b_effect_attach, 10},
     {0x800B497Cu, "b42b_item_end", ov_b42b_item_end, g_guard_b42b_item_end, 92},
+    {0x80085D0Cu, "b43a_attack_modules_free", ov_b43a_attack_modules_free, g_guard_b43a_attack_modules_free, 17},
+    {0x80087320u, "b43a_contact_normal", ov_b43a_contact_normal, g_guard_b43a_contact_normal, 25},
+    {0x8008DB34u, "b43a_racer_vs_volumes_run", ov_b43a_racer_vs_volumes_run, g_guard_b43a_racer_vs_volumes_run, 14},
+    {0x8008DB6Cu, "b43a_ground_cell_probe", ov_b43a_ground_cell_probe, g_guard_b43a_ground_cell_probe, 61},
+    {0x8008E1C0u, "b43a_ai_chase_pickup", ov_b43a_ai_chase_pickup, g_guard_b43a_ai_chase_pickup, 26},
+    {0x8008E340u, "b43a_ai_aim_racing_line", ov_b43a_ai_aim_racing_line, g_guard_b43a_ai_aim_racing_line, 22},
+    {0x8008E488u, "b43a_ai_follow_floor", ov_b43a_ai_follow_floor, g_guard_b43a_ai_follow_floor, 22},
+    {0x8008E864u, "b43a_ai_catch_up", ov_b43a_ai_catch_up, g_guard_b43a_ai_catch_up, 23},
+    {0x8008EDB0u, "b43a_racer_stuck_check", ov_b43a_racer_stuck_check, g_guard_b43a_racer_stuck_check, 47},
+    {0x8008FA38u, "b43a_track_node_update", ov_b43a_track_node_update, g_guard_b43a_track_node_update, 20},
+    {0x80092110u, "b43a_trail_emitter", ov_b43a_trail_emitter, g_guard_b43a_trail_emitter, 18},
+    {0x80092C78u, "b43a_racer_jump", ov_b43a_racer_jump, g_guard_b43a_racer_jump, 28},
+    {0x80093470u, "b43a_surface_update", ov_b43a_surface_update, g_guard_b43a_surface_update, 43},
+    {0x80093800u, "b43a_start_boost", ov_b43a_start_boost, g_guard_b43a_start_boost, 16},
+    {0x800939B4u, "b43a_boost_level", ov_b43a_boost_level, g_guard_b43a_boost_level, 26},
+    {0x80094010u, "b43a_floor_update", ov_b43a_floor_update, g_guard_b43a_floor_update, 43},
+    {0x800945F0u, "b43a_wake_attach_once", ov_b43a_wake_attach_once, g_guard_b43a_wake_attach_once, 12},
+    {0x80094670u, "b43a_wake_attach_or_feed", ov_b43a_wake_attach_or_feed, g_guard_b43a_wake_attach_or_feed, 12},
+    {0x80094700u, "b43a_wake_slots_clear", ov_b43a_wake_slots_clear, g_guard_b43a_wake_slots_clear, 10},
+    {0x80094768u, "b43a_splash_end", ov_b43a_splash_end, g_guard_b43a_splash_end, 10},
+    {0x800965E0u, "b43a_effect36_create_b", ov_b43a_effect36_create_b, g_guard_b43a_effect36_create_b, 22},
+    {0x800987ECu, "b43a_item_events", ov_b43a_item_events, g_guard_b43a_item_events, 14},
+    {0x800A0F60u, "b43a_last_team", ov_b43a_last_team, g_guard_b43a_last_team, 33},
+    {0x800A1790u, "b43a_racer_finish", ov_b43a_racer_finish, g_guard_b43a_racer_finish, 43},
+    {0x800A2E20u, "b43a_rank_update", ov_b43a_rank_update, g_guard_b43a_rank_update, 27},
+    {0x800A565Cu, "b43a_effect_relocate", ov_b43a_effect_relocate, g_guard_b43a_effect_relocate, 71},
+    {0x800AB9A4u, "b43a_bump_effect", ov_b43a_bump_effect, g_guard_b43a_bump_effect, 61},
+    {0x800B6530u, "b43a_target_warnings", ov_b43a_target_warnings, g_guard_b43a_target_warnings, 21},
+    {0x800B7068u, "b43a_pick_variant", ov_b43a_pick_variant, g_guard_b43a_pick_variant, 24},
+    {0x800B7748u, "b43a_ghost_commit", ov_b43a_ghost_commit, g_guard_b43a_ghost_commit, 47},
+    {0x800B7FA4u, "b43a_ghost_lap_start", ov_b43a_ghost_lap_start, g_guard_b43a_ghost_lap_start, 40},
+    {0x800B88C8u, "b43a_camera_path_end", ov_b43a_camera_path_end, g_guard_b43a_camera_path_end, 18},
+    {0x800B9E08u, "b43a_colour_blend", ov_b43a_colour_blend, g_guard_b43a_colour_blend, 50},
+    {0x800BBAA0u, "b43a_arc_step", ov_b43a_arc_step, g_guard_b43a_arc_step, 22},
+    {0x800BBBC4u, "b43a_arc_end", ov_b43a_arc_end, g_guard_b43a_arc_end, 50},
+    {0x8001ABD0u, "b43b_z_average", ov_b43b_z_average, NULL, 12},
+    {0x80029700u, "b43b_lights_load", ov_b43b_lights_load, NULL, 32},
+    {0x8002986Cu, "b43b_lights_clear", ov_b43b_lights_clear, NULL, 9},
+    {0x8002CAB4u, "b43b_panel_frame", ov_b43b_panel_frame, NULL, 110},
+    {0x8002EAD4u, "b43b_character_mask", ov_b43b_character_mask, NULL, 1729},
+    {0x800395A4u, "b43b_speed_factors", ov_b43b_speed_factors, NULL, 118},
+    {0x8003B390u, "b43b_jitter", ov_b43b_jitter, NULL, 60},
+    {0x8003B650u, "b43b_corners", ov_b43b_corners, NULL, 55},
+    {0x8003C8FCu, "b43b_font_chunk", ov_b43b_font_chunk, NULL, 24},
+    {0x8003CE24u, "b43b_particle_draw", ov_b43b_particle_draw, NULL, 9},
+    {0x80044DC0u, "b43b_voice_start", ov_b43b_voice_start, NULL, 113},
+    {0x80045B74u, "b43b_voice_reap", ov_b43b_voice_reap, NULL, 347},
+    {0x80045D30u, "b43b_pitch_flush", ov_b43b_pitch_flush, NULL, 342},
+    {0x8004681Cu, "b43b_format_time", ov_b43b_format_time, NULL, 27},
+    {0x8004A71Cu, "b43b_tree_walk", ov_b43b_tree_walk, NULL, 12},
+    {0x8005249Cu, "b43b_pool_create", ov_b43b_pool_create, NULL, 15},
+    {0x800524F4u, "b43b_object_create", ov_b43b_object_create, NULL, 22},
+    {0x80085EC8u, "b43b_bonus_round", ov_b43b_bonus_round, g_guard_b43b_bonus_round, 85},
+    {0x8008DCD8u, "b43b_text_roll", ov_b43b_text_roll, g_guard_b43b_text_roll, 55},
+    {0x800992D0u, "b43b_lap_counter", ov_b43b_lap_counter, g_guard_b43b_lap_counter, 21},
+    {0x80099440u, "b43b_race_time", ov_b43b_race_time, g_guard_b43b_race_time, 63},
+    {0x8009A638u, "b43b_panel_position", ov_b43b_panel_position, g_guard_b43b_panel_position, 14},
+    {0x8009A97Cu, "b43b_sheet_unload", ov_b43b_sheet_unload, g_guard_b43b_sheet_unload, 10},
+    {0x8009AA20u, "b43b_text_shadow", ov_b43b_text_shadow, g_guard_b43b_text_shadow, 34},
+    {0x8009ABD0u, "b43b_draw_time", ov_b43b_draw_time, g_guard_b43b_draw_time, 73},
+    {0x8009C750u, "b43b_pause_line", ov_b43b_pause_line, g_guard_b43b_pause_line, 46},
+    {0x8009CAC4u, "b43b_pause_owner", ov_b43b_pause_owner, g_guard_b43b_pause_owner, 103},
+    {0x8009E4E8u, "b43b_result_row", ov_b43b_result_row, g_guard_b43b_result_row, 91},
+    {0x8009FDCCu, "b43b_banner_clip", ov_b43b_banner_clip, g_guard_b43b_banner_clip, 24},
+    {0x800B8060u, "b43b_hud_vs", ov_b43b_hud_vs, g_guard_b43b_hud_vs, 26},
+    {0x800B82C8u, "b43b_hud_vs_teams", ov_b43b_hud_vs_teams, g_guard_b43b_hud_vs_teams, 28},
 
 };
 

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 858. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 924. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 730 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 796 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -348,6 +348,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x80086020 .. 0x800BD630 (GAME.BIN) | 26 player state Update / Exit / Enter handlers, `CameraPathObjectCreate` / `Rewind`, 9 circuit object ticks | C; `DecompBatch41b` |
 | 0x80023690 .. 0x80040264 | 39 object / model / node / effect / particle functions: object pass and clear, animation, levels of detail, node pool, effect and particle creation, AI hints, particle clusters | C; `DecompBatch42a` |
 | 0x8002A2C8 .. 0x800B497C (EXE and GAME.BIN) | 37 sound voice, vibration, racing line and race flow functions: voice allocation, volume, pitch and stop, fork choice, fall out, stun, GO and end of race, music | C; `DecompBatch42b` |
+| 0x80085D0C .. 0x800BBBC4 (GAME.BIN) | 35 racer physics, AI steering, start boost, wake trail, team, rank, ghost and circuit object functions | C; `DecompBatch43a` |
+| 0x8001ABD0 .. 0x800B82C8 (EXE and GAME.BIN) | 31 race HUD, panel, pause and result drawing functions with their helpers: window frame, sound voice start and reap, time text, tree walk, object pool, particle draw | C; `DecompBatch43b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -936,3 +938,15 @@ file. Mutations: 42a 75 run, 74 caught, 1 equivalent; 42b 84 run, 83 caught, 1 e
 (State2TargetPanel compares the whole word 0x80069910, the C read its low half): the test only filled the low half, so every batch is
 now also checked for reads whose width differs from the original. Live check: demo races in 4:3 and 16:9 normal, 55 of the 76
 functions reached, none of them declined a call.
+
+Batch 43 (66 functions, all with callees run through `MmrCalls`): 43a 35 GAME.BIN functions of the racer physics, AI, start boost,
+wake trails, race flow, ghosts and circuit objects; 43b 31 race HUD, panel and pause drawing functions with their EXE helpers. The
+plugin registers 924 overrides (the official pin arms the first 128; the newest 796 rows run as original code there). Test classes
+`DecompBatch43a` (10 tests) and `DecompBatch43b` (4), 1246 tests in the file. Mutations: 43a 74 run, 71 caught, 3 equivalent; 43b 78
+run, 76 caught, 2 equivalent. Five functions stay in MIPS because they wait for a frame: ObjCreateKind11, ResultsRowUpdate,
+ResultsRowDraw, State1Enter and State56Update; five others were put off (RacerProgressUpdate, GhostLapDone, PadMainModeSet,
+PlayerPadMainModeSet, MusicPlayForCircuit). VSync(-1), which the CD and GPU polling loops call, only reads a counter and is not such a
+wait. Offline tests do not see the plugin adapter: the first version of this batch passed them all and crashed the demo race. The GTE
+writes go through a CPU pointer that was still empty when GteSetZAverage, the first C function at boot, ran, so ZSF3 stayed at 341
+instead of 1365 and Sprite3DEnd linked near effects before the ordering table, over the primitive buffer pointers. Every adapter that
+reaches the GTE now sets the pointer first (test class DecompGteCpuPointer), and without it the original code runs.
