@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 709. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 782. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 581 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 654 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -344,6 +344,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8003D824 .. 0x80040A9C | 20 particle start hooks (`ParticleType1Start` .. `ParticleType32Start`) | C; `DecompBatch39b` |
 | 0x8003E4FC .. 0x800411E0 / 0x8009DE8C .. 0x8009DF64 / 0x800AF864 .. 0x800AFA9C / 0x800BABE4 .. 0x800BB504 | 19 particle update hooks, 4 pause menu sounds, `PowerUp0Use` .. `PowerUp4Use`, 11 race object hooks | C; `DecompBatch40a` |
 | 0x800B8940 .. 0x800BD848 (GAME.BIN) | `ObjectAlloc`, `ObjTypeCallC` and the create / reset / destroy functions of 20 circuit object kinds (33 functions) | C; `DecompBatch40b` |
+| 0x80096390 .. 0x800B0344 (GAME.BIN) | 36 racer effect hooks: falls, stun, re-entry, blast wave, burn, wake trail, shrink, confuse, float, flatten | C; `DecompBatch41a` |
+| 0x80086020 .. 0x800BD630 (GAME.BIN) | 26 player state Update / Exit / Enter handlers, `CameraPathObjectCreate` / `Rewind`, 9 circuit object ticks | C; `DecompBatch41b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -918,3 +920,9 @@ pin arms the first 128; the newest 581 rows run as original code there). Test cl
 (8), 1209 in the file. Mutations: 40a 82 run, all caught; 40b 78 run, 74 caught, 4 equivalent. In the two demo races all 709 rows are
 armed; particle update types 1 and 4 run 969 / 642 and 506 / 464 times, ObjectAlloc 6 / 6, ObjTypeCallC and the three functions of
 kind 50 also run, no decline; the other 67 were not reached.
+
+Batch 41 (73 functions, all with callees run through `MmrCalls`): 41a 36 racer effect hooks behind one table; 41b 26 player state
+handlers, the camera path object and 9 circuit object ticks. The plugin registers 782 overrides (the official pin arms the first 128;
+the newest 654 rows run as original code there). Test classes `DecompBatch41a` (6 tests) and `DecompBatch41b` (5), 1220 in the file.
+Mutations: 41a 75 run, 70 caught, 5 equivalent; 41b 64 run, 63 caught, 1 equivalent. In the two demo races all 782 rows are armed and
+13 of the 73 are reached (states 0, 2, 4 to 6 and 9, the stun effect, the camera path).

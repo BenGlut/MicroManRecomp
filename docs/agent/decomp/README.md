@@ -169,6 +169,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 112 | Thirty-seventh C batch: the last six functions ready without a new method (`RacerMoveRel`, `PadMapsForMenu`, `TransitionDraw`, `CameraPathObjectPlace`, `ObjKind44Reset`, `ObjKind44Draw`) | `workflows/decompilation.md` |
 | 113 | Thirty-eighth C batch: C that calls original code (`MmrCalls`), 55 functions: sound helpers, 31 player state Enter handlers, 20 particle start hooks | `workflows/decompilation.md` |
 | 114 | Thirty-ninth C batch, 74 functions: particle update hooks, pause menu sounds, power-up starts, race object hooks, the circuit object kinds | `workflows/decompilation.md` |
+| 115 | Fortieth C batch, 73 functions: racer effect hooks, player state handlers, camera path object, circuit object ticks | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

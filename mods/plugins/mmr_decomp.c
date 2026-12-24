@@ -315,6 +315,12 @@
  *   functions of the object type table, ObjectAlloc (23 jal sites) and ObjTypeCallC. Their callers read v0 only; each adapter sets v0 only.
  *   Declines (the original runs): an unaligned or outside-RAM frame, record or object (or one inside the frame), for ObjTypeCallC a callback
  *   word outside RAM or unaligned, for ObjCreateKind44 a frame over 0x800C1348.
+ * Batch 41 41a (GAME.BIN, through MmrCalls): 36 hooks of the racer effects (start / update / draw / end of the falls, stun, re-entry, blast wave,
+ *   burn, wake trail, shrink, confuse, float, flatten). Called by jalr through the effect tables, which read no register after them; v0 is still the
+ *   original's (untouched where it is). Declines (the original runs): an unaligned or outside-RAM frame, racer or effect record (or one inside
+ *   the frame).
+ * Batch 41 41b (GAME.BIN, all through MmrCalls): player state handlers 0x80086020 .. 0x800B8238 (State11/9/10/7_8, State2/3/4to6, State0,
+ * 16/17/18_19/20/23/34/50/52/56), CameraPathObjectCreate / Rewind and the ticks of object kinds 1, 29, 32, 42, 44 (slot), 53, 61, 64, 67.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5603,6 +5609,68 @@ static void register_batch40b(void)
     for (i = 0; i < MMR_B40B_COUNT; ++i)
         g_calls_b40b[i] = 0;
 }
+/* batch 41 41a: the GAME.BIN effect hooks (through b39_call), one adapter; the argument is the row of the table in mmr_decomp_core.c. */
+static uint64_t g_calls_b41a[MMR_B41A_HOOKS];
+static const char* const k_b41a_names[MMR_B41A_HOOKS] = {
+    "effect36_end", "effect36_timer", "state34_fx_start", "fall_effect9_start", "fall_effect9_update", "fall_effect8_start",
+    "stun_effect_start", "stun_effect_update", "stun_effect_draw", "blast_wave_effect_update", "fall_effect1_start", "fall_effect1_end",
+    "reentry_effect_start", "reentry_effect_end", "fall_effect9_end", "fall_effect11_update", "fall_effect11_end", "fall_burn_effect_update",
+    "fall_burn_effect_end", "fall_effect13_end", "fall_effect14_start", "flatten_effect_start", "flatten_effect_end", "stun_area_update",
+    "stun_effect_end", "blast_victim_tint_update", "blast_victim_tint_end", "effect64_update", "wake_trail_effect_start", "wake_trail_effect_end",
+    "shrink_effect_update", "shrink_effect_fade", "confuse_effect_draw", "float_effect_begin", "float_effect_end", "power_up2_effect_start",
+};
+
+static int b41a_run(struct CPUState* cpu, uint32_t hook)
+{
+    uint32_t v0 = 0u;
+    int done;
+    g_b39_cpu = cpu;
+    done = mmr_b41a_run(&k_guest, &k_calls, hook, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0);
+    if (done == 0)
+        return 0;
+    if (done == 1)
+        cpu->gpr[2] = v0;
+    ++g_calls_b41a[hook];
+    return 1;
+}
+
+static void register_batch41a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B41A_HOOKS; ++i)
+        g_calls_b41a[i] = 0;
+}
+/* batch 41 41b: GAME.BIN player state handlers (ctx, player) and object ticks (object), one body; the argument is the MMR_B41B_* row. v0 is
+ * what the original leaves there. b39_call runs the callees. */
+static uint64_t g_calls_b41b[MMR_B41B_COUNT];
+static const char* const k_b41b_names[MMR_B41B_COUNT] = {
+    "state11_enter", "state11_update", "state9_enter", "state9_update", "state9_exit",
+    "state3_enter", "state4to6_update", "state2_update", "state3_update", "state3_exit",
+    "state4to6_exit", "state52_update", "state50_update", "state0_exit", "state56_exit",
+    "state18_19_enter", "state20_exit", "state16_enter", "state23_enter", "state17_enter",
+    "state34_exit", "state10_enter", "state10_update", "state7_8_enter", "state7_8_update",
+    "state7_8_exit", "camera_path_create", "camera_path_rewind", "obj_kind32_tick", "obj_kind29_tick",
+    "obj_kind61_tick", "obj_kind1_tick", "obj_kind53_tick", "obj_kind44_slot_tick", "obj_kind42_tick",
+    "obj_kind64_tick", "obj_kind67_tick",
+};
+
+static int b41b_run(struct CPUState* cpu, uint32_t fn)
+{
+    uint32_t v0 = 0u;
+    g_b39_cpu = cpu;
+    if (!mmr_b41b(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b41b[fn];
+    return 1;
+}
+
+static void register_batch41b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B41B_COUNT; ++i)
+        g_calls_b41b[i] = 0;
+}
 
 
 
@@ -5797,6 +5865,8 @@ static void decomp_activate(void)
         g_calls_b40a[i] = 0;
 
     register_batch40b();
+    register_batch41a();
+    register_batch41b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -6336,6 +6406,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B40B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b40b_names[i], (unsigned long long)g_calls_b40b[i]);
+    }
+    {                                                 /* batch 41 41a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B41A_HOOKS && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b41a_names[i], (unsigned long long)g_calls_b41a[i]);
+    }
+    {                                                 /* batch 41 41b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B41B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b41b_names[i], (unsigned long long)g_calls_b41b[i]);
     }
     
     return 0;
@@ -7068,6 +7150,79 @@ static int ov_b40b_obj_create_kind67(struct CPUState* cpu) { return b40b_run(cpu
 static int ov_b40b_obj_kind67_destroy(struct CPUState* cpu) { return b40b_run(cpu, 32u); }
 static int ov_b40b_object_alloc(struct CPUState* cpu) { return b40b_run(cpu, 33u); }
 static int ov_b40b_obj_type_call_c(struct CPUState* cpu) { return b40b_run(cpu, 34u); }
+static int ov_b41a_effect36_end(struct CPUState* cpu) { return b41a_run(cpu, 0u); }
+static int ov_b41a_effect36_timer(struct CPUState* cpu) { return b41a_run(cpu, 1u); }
+static int ov_b41a_state34_fx_start(struct CPUState* cpu) { return b41a_run(cpu, 2u); }
+static int ov_b41a_fall_effect9_start(struct CPUState* cpu) { return b41a_run(cpu, 3u); }
+static int ov_b41a_fall_effect9_update(struct CPUState* cpu) { return b41a_run(cpu, 4u); }
+static int ov_b41a_fall_effect8_start(struct CPUState* cpu) { return b41a_run(cpu, 5u); }
+static int ov_b41a_stun_effect_start(struct CPUState* cpu) { return b41a_run(cpu, 6u); }
+static int ov_b41a_stun_effect_update(struct CPUState* cpu) { return b41a_run(cpu, 7u); }
+static int ov_b41a_stun_effect_draw(struct CPUState* cpu) { return b41a_run(cpu, 8u); }
+static int ov_b41a_blast_wave_effect_update(struct CPUState* cpu) { return b41a_run(cpu, 9u); }
+static int ov_b41a_fall_effect1_start(struct CPUState* cpu) { return b41a_run(cpu, 10u); }
+static int ov_b41a_fall_effect1_end(struct CPUState* cpu) { return b41a_run(cpu, 11u); }
+static int ov_b41a_reentry_effect_start(struct CPUState* cpu) { return b41a_run(cpu, 12u); }
+static int ov_b41a_reentry_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 13u); }
+static int ov_b41a_fall_effect9_end(struct CPUState* cpu) { return b41a_run(cpu, 14u); }
+static int ov_b41a_fall_effect11_update(struct CPUState* cpu) { return b41a_run(cpu, 15u); }
+static int ov_b41a_fall_effect11_end(struct CPUState* cpu) { return b41a_run(cpu, 16u); }
+static int ov_b41a_fall_burn_effect_update(struct CPUState* cpu) { return b41a_run(cpu, 17u); }
+static int ov_b41a_fall_burn_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 18u); }
+static int ov_b41a_fall_effect13_end(struct CPUState* cpu) { return b41a_run(cpu, 19u); }
+static int ov_b41a_fall_effect14_start(struct CPUState* cpu) { return b41a_run(cpu, 20u); }
+static int ov_b41a_flatten_effect_start(struct CPUState* cpu) { return b41a_run(cpu, 21u); }
+static int ov_b41a_flatten_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 22u); }
+static int ov_b41a_stun_area_update(struct CPUState* cpu) { return b41a_run(cpu, 23u); }
+static int ov_b41a_stun_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 24u); }
+static int ov_b41a_blast_victim_tint_update(struct CPUState* cpu) { return b41a_run(cpu, 25u); }
+static int ov_b41a_blast_victim_tint_end(struct CPUState* cpu) { return b41a_run(cpu, 26u); }
+static int ov_b41a_effect64_update(struct CPUState* cpu) { return b41a_run(cpu, 27u); }
+static int ov_b41a_wake_trail_effect_start(struct CPUState* cpu) { return b41a_run(cpu, 28u); }
+static int ov_b41a_wake_trail_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 29u); }
+static int ov_b41a_shrink_effect_update(struct CPUState* cpu) { return b41a_run(cpu, 30u); }
+static int ov_b41a_shrink_effect_fade(struct CPUState* cpu) { return b41a_run(cpu, 31u); }
+static int ov_b41a_confuse_effect_draw(struct CPUState* cpu) { return b41a_run(cpu, 32u); }
+static int ov_b41a_float_effect_begin(struct CPUState* cpu) { return b41a_run(cpu, 33u); }
+static int ov_b41a_float_effect_end(struct CPUState* cpu) { return b41a_run(cpu, 34u); }
+static int ov_b41a_power_up2_effect_start(struct CPUState* cpu) { return b41a_run(cpu, 35u); }
+static int ov_b41b_state11_enter(struct CPUState* cpu) { return b41b_run(cpu, 0u); }
+static int ov_b41b_state11_update(struct CPUState* cpu) { return b41b_run(cpu, 1u); }
+static int ov_b41b_state9_enter(struct CPUState* cpu) { return b41b_run(cpu, 2u); }
+static int ov_b41b_state9_update(struct CPUState* cpu) { return b41b_run(cpu, 3u); }
+static int ov_b41b_state9_exit(struct CPUState* cpu) { return b41b_run(cpu, 4u); }
+static int ov_b41b_state3_enter(struct CPUState* cpu) { return b41b_run(cpu, 5u); }
+static int ov_b41b_state4to6_update(struct CPUState* cpu) { return b41b_run(cpu, 6u); }
+static int ov_b41b_state2_update(struct CPUState* cpu) { return b41b_run(cpu, 7u); }
+static int ov_b41b_state3_update(struct CPUState* cpu) { return b41b_run(cpu, 8u); }
+static int ov_b41b_state3_exit(struct CPUState* cpu) { return b41b_run(cpu, 9u); }
+static int ov_b41b_state4to6_exit(struct CPUState* cpu) { return b41b_run(cpu, 10u); }
+static int ov_b41b_state52_update(struct CPUState* cpu) { return b41b_run(cpu, 11u); }
+static int ov_b41b_state50_update(struct CPUState* cpu) { return b41b_run(cpu, 12u); }
+static int ov_b41b_state0_exit(struct CPUState* cpu) { return b41b_run(cpu, 13u); }
+static int ov_b41b_state56_exit(struct CPUState* cpu) { return b41b_run(cpu, 14u); }
+static int ov_b41b_state18_19_enter(struct CPUState* cpu) { return b41b_run(cpu, 15u); }
+static int ov_b41b_state20_exit(struct CPUState* cpu) { return b41b_run(cpu, 16u); }
+static int ov_b41b_state16_enter(struct CPUState* cpu) { return b41b_run(cpu, 17u); }
+static int ov_b41b_state23_enter(struct CPUState* cpu) { return b41b_run(cpu, 18u); }
+static int ov_b41b_state17_enter(struct CPUState* cpu) { return b41b_run(cpu, 19u); }
+static int ov_b41b_state34_exit(struct CPUState* cpu) { return b41b_run(cpu, 20u); }
+static int ov_b41b_state10_enter(struct CPUState* cpu) { return b41b_run(cpu, 21u); }
+static int ov_b41b_state10_update(struct CPUState* cpu) { return b41b_run(cpu, 22u); }
+static int ov_b41b_state7_8_enter(struct CPUState* cpu) { return b41b_run(cpu, 23u); }
+static int ov_b41b_state7_8_update(struct CPUState* cpu) { return b41b_run(cpu, 24u); }
+static int ov_b41b_state7_8_exit(struct CPUState* cpu) { return b41b_run(cpu, 25u); }
+static int ov_b41b_camera_path_create(struct CPUState* cpu) { return b41b_run(cpu, 26u); }
+static int ov_b41b_camera_path_rewind(struct CPUState* cpu) { return b41b_run(cpu, 27u); }
+static int ov_b41b_obj_kind32_tick(struct CPUState* cpu) { return b41b_run(cpu, 28u); }
+static int ov_b41b_obj_kind29_tick(struct CPUState* cpu) { return b41b_run(cpu, 29u); }
+static int ov_b41b_obj_kind61_tick(struct CPUState* cpu) { return b41b_run(cpu, 30u); }
+static int ov_b41b_obj_kind1_tick(struct CPUState* cpu) { return b41b_run(cpu, 31u); }
+static int ov_b41b_obj_kind53_tick(struct CPUState* cpu) { return b41b_run(cpu, 32u); }
+static int ov_b41b_obj_kind44_slot_tick(struct CPUState* cpu) { return b41b_run(cpu, 33u); }
+static int ov_b41b_obj_kind42_tick(struct CPUState* cpu) { return b41b_run(cpu, 34u); }
+static int ov_b41b_obj_kind64_tick(struct CPUState* cpu) { return b41b_run(cpu, 35u); }
+static int ov_b41b_obj_kind67_tick(struct CPUState* cpu) { return b41b_run(cpu, 36u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -7337,6 +7492,80 @@ static const uint32_t g_guard_b40b_obj_create_kind67[4] = {0x27BDFFE0u, 0xAFB100
 static const uint32_t g_guard_b40b_obj_kind67_destroy[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
 static const uint32_t g_guard_b40b_object_alloc[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C009005u};
 static const uint32_t g_guard_b40b_obj_type_call_c[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C85000Cu, 0x00000000u};
+static const uint32_t g_guard_b41a_effect36_end[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00A08821u, 0xAFB00010u};
+static const uint32_t g_guard_b41a_effect36_timer[4] = {0x27BDFFC8u, 0xAFB1002Cu, 0x00808821u, 0xAFB00028u};
+static const uint32_t g_guard_b41a_state34_fx_start[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB00010u};
+static const uint32_t g_guard_b41a_fall_effect9_start[4] = {0x27BDFFB0u, 0xAFB1003Cu, 0x00808821u, 0xAFB20040u};
+static const uint32_t g_guard_b41a_fall_effect9_update[4] = {0x27BDFFC0u, 0xAFB10034u, 0x00808821u, 0xAFB20038u};
+static const uint32_t g_guard_b41a_fall_effect8_start[4] = {0x27BDFFA8u, 0xAFB00048u, 0x00808021u, 0xAFB1004Cu};
+static const uint32_t g_guard_b41a_stun_effect_start[4] = {0x27BDFFB8u, 0xAFB00030u, 0x00808021u, 0xAFB20038u};
+static const uint32_t g_guard_b41a_stun_effect_update[4] = {0x27BDFFD8u, 0xAFB10014u, 0x00808821u, 0xAFB3001Cu};
+static const uint32_t g_guard_b41a_stun_effect_draw[4] = {0x27BDFFB0u, 0x24A50104u, 0xAFBF0048u, 0xAFB30044u};
+static const uint32_t g_guard_b41a_blast_wave_effect_update[4] = {0x27BDFFC8u, 0xAFB7002Cu, 0x0080B821u, 0xAFB40020u};
+static const uint32_t g_guard_b41a_fall_effect1_start[4] = {0x27BDFFC0u, 0xAFB20038u, 0x00809021u, 0xAFB10034u};
+static const uint32_t g_guard_b41a_fall_effect1_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C00E48Bu};
+static const uint32_t g_guard_b41a_reentry_effect_start[4] = {0x27BDFFC0u, 0xAFB20038u, 0x00809021u, 0xAFB10034u};
+static const uint32_t g_guard_b41a_reentry_effect_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C00E48Bu};
+static const uint32_t g_guard_b41a_fall_effect9_end[4] = {0x27BDFFE8u, 0x10800003u, 0xAFBF0010u, 0x0C00E48Bu};
+static const uint32_t g_guard_b41a_fall_effect11_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b41a_fall_effect11_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000008u};
+static const uint32_t g_guard_b41a_fall_burn_effect_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b41a_fall_burn_effect_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000005u};
+static const uint32_t g_guard_b41a_fall_effect13_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b41a_fall_effect14_start[4] = {0x27BDFFE0u, 0xAFB00018u, 0xAFBF001Cu, 0x0C00E2B4u};
+static const uint32_t g_guard_b41a_flatten_effect_start[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C00E442u};
+static const uint32_t g_guard_b41a_flatten_effect_end[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00E48Bu, 0x00000000u};
+static const uint32_t g_guard_b41a_stun_area_update[4] = {0x27BDFFC8u, 0xAFB10024u, 0x00A08821u, 0xAFBF0034u};
+static const uint32_t g_guard_b41a_stun_effect_end[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b41a_blast_victim_tint_update[4] = {0x27BDFFD8u, 0xAFB10014u, 0x00A08821u, 0xAFB00010u};
+static const uint32_t g_guard_b41a_blast_victim_tint_end[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8CA40108u, 0x0C00E48Bu};
+static const uint32_t g_guard_b41a_effect64_update[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00A08021u, 0xAFBF0024u};
+static const uint32_t g_guard_b41a_wake_trail_effect_start[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0xAFB10014u};
+static const uint32_t g_guard_b41a_wake_trail_effect_end[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8CA40104u, 0x0C012B91u};
+static const uint32_t g_guard_b41a_shrink_effect_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b41a_shrink_effect_fade[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00808021u, 0xAFBF0034u};
+static const uint32_t g_guard_b41a_confuse_effect_draw[4] = {0x27BDFFB8u, 0xAFB00040u, 0x00A08021u, 0x10800031u};
+static const uint32_t g_guard_b41a_float_effect_begin[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000016u};
+static const uint32_t g_guard_b41a_float_effect_end[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000014u};
+static const uint32_t g_guard_b41a_power_up2_effect_start[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFB00020u};
+/* Batch 41 41b (GAME.BIN): the first four words of the originals. */
+static const uint32_t g_guard_b41b_state11_enter[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00809021u, 0xAFB3002Cu};
+static const uint32_t g_guard_b41b_state11_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b41b_state9_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b41b_state9_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b41b_state9_exit[4] = {0x27BDFFE8u, 0x3C09FFEFu, 0x3529FFFFu, 0x3C08FFDFu};
+static const uint32_t g_guard_b41b_state3_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB20018u};
+static const uint32_t g_guard_b41b_state4to6_update[4] = {0x27BDFFD0u, 0xAFB00020u, 0x00808021u, 0xAFB10024u};
+static const uint32_t g_guard_b41b_state2_update[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00A08821u, 0xAFBF0018u};
+static const uint32_t g_guard_b41b_state3_update[4] = {0x27BDFFE8u, 0xAFBF0014u, 0x0C014D5Cu, 0xAFB00010u};
+static const uint32_t g_guard_b41b_state3_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FF7Fu};
+static const uint32_t g_guard_b41b_state4to6_exit[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0xAFB10014u};
+static const uint32_t g_guard_b41b_state52_update[4] = {0x27BDFFE0u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b41b_state50_update[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFB3001Cu};
+static const uint32_t g_guard_b41b_state0_exit[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0x3C028006u};
+static const uint32_t g_guard_b41b_state56_exit[4] = {0x27BDFFE8u, 0x3C07FEFFu, 0x34E7FFFFu, 0x3C06FF7Fu};
+static const uint32_t g_guard_b41b_state18_19_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0xAFB20018u, 0x00A09021u};
+static const uint32_t g_guard_b41b_state20_exit[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0x3C04FEFFu};
+static const uint32_t g_guard_b41b_state16_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0xAFB20018u, 0x00A09021u};
+static const uint32_t g_guard_b41b_state23_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b41b_state17_enter[4] = {0x27BDFFD8u, 0xAFB20018u, 0xAFB3001Cu, 0x00A09821u};
+static const uint32_t g_guard_b41b_state34_exit[4] = {0x27BDFFE8u, 0x3C07FFF7u, 0x34E7FFFFu, 0x3C06FFDFu};
+static const uint32_t g_guard_b41b_state10_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b41b_state10_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b41b_state7_8_enter[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b41b_state7_8_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b41b_state7_8_exit[4] = {0x27BDFFE8u, 0x3C09FFEFu, 0x3529FFFFu, 0x3C08FFDFu};
+static const uint32_t g_guard_b41b_camera_path_create[4] = {0x27BDFFD8u, 0x00801021u, 0x2404000Du, 0xAFB20018u};
+static const uint32_t g_guard_b41b_camera_path_rewind[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b41b_obj_kind32_tick[4] = {0x27BDFFE0u, 0xAFB00018u, 0xAFBF001Cu, 0x84830078u};
+static const uint32_t g_guard_b41b_obj_kind29_tick[4] = {0x27BDFFC0u, 0xAFB10034u, 0x00808821u, 0xAFBF003Cu};
+static const uint32_t g_guard_b41b_obj_kind61_tick[4] = {0x27BDFFB0u, 0xAFBF0048u, 0xAFB50044u, 0xAFB40040u};
+static const uint32_t g_guard_b41b_obj_kind1_tick[4] = {0x27BDFFD0u, 0xAFB40020u, 0x0080A021u, 0x3C028006u};
+static const uint32_t g_guard_b41b_obj_kind53_tick[4] = {0x27BDFFE8u, 0x00803021u, 0xAFBF0010u, 0x8CC20088u};
+static const uint32_t g_guard_b41b_obj_kind44_slot_tick[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b41b_obj_kind42_tick[4] = {0x27BDFFC8u, 0xAFB00030u, 0x00808021u, 0x3C05003Eu};
+static const uint32_t g_guard_b41b_obj_kind64_tick[4] = {0x27BDFFD0u, 0x3C05003Eu, 0x34A58000u, 0xAFB3001Cu};
+static const uint32_t g_guard_b41b_obj_kind67_tick[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -8133,6 +8362,79 @@ static const MmrOverride k_overrides[] = {
     {0x800BD848u, "b40b_obj_kind67_destroy", ov_b40b_obj_kind67_destroy, g_guard_b40b_obj_kind67_destroy, 13},
     {0x800B92C0u, "b40b_object_alloc", ov_b40b_object_alloc, g_guard_b40b_object_alloc, 27},
     {0x800BADE0u, "b40b_obj_type_call_c", ov_b40b_obj_type_call_c, g_guard_b40b_obj_type_call_c, 14},
+    {0x80096390u, "b41a_effect36_end", ov_b41a_effect36_end, g_guard_b41a_effect36_end, 21},
+    {0x80096478u, "b41a_effect36_timer", ov_b41a_effect36_timer, g_guard_b41a_effect36_timer, 15},
+    {0x800A57C0u, "b41a_state34_fx_start", ov_b41a_state34_fx_start, g_guard_b41a_state34_fx_start, 30},
+    {0x800A6730u, "b41a_fall_effect9_start", ov_b41a_fall_effect9_start, g_guard_b41a_fall_effect9_start, 115},
+    {0x800A6960u, "b41a_fall_effect9_update", ov_b41a_fall_effect9_update, g_guard_b41a_fall_effect9_update, 21},
+    {0x800A6B94u, "b41a_fall_effect8_start", ov_b41a_fall_effect8_start, g_guard_b41a_fall_effect8_start, 83},
+    {0x800A7088u, "b41a_stun_effect_start", ov_b41a_stun_effect_start, g_guard_b41a_stun_effect_start, 61},
+    {0x800A724Cu, "b41a_stun_effect_update", ov_b41a_stun_effect_update, g_guard_b41a_stun_effect_update, 39},
+    {0x800A747Cu, "b41a_stun_effect_draw", ov_b41a_stun_effect_draw, g_guard_b41a_stun_effect_draw, 18},
+    {0x800A7918u, "b41a_blast_wave_effect_update", ov_b41a_blast_wave_effect_update, g_guard_b41a_blast_wave_effect_update, 58},
+    {0x800ABEDCu, "b41a_fall_effect1_start", ov_b41a_fall_effect1_start, g_guard_b41a_fall_effect1_start, 63},
+    {0x800AC034u, "b41a_fall_effect1_end", ov_b41a_fall_effect1_end, g_guard_b41a_fall_effect1_end, 19},
+    {0x800AC0ACu, "b41a_reentry_effect_start", ov_b41a_reentry_effect_start, g_guard_b41a_reentry_effect_start, 72},
+    {0x800AC1F8u, "b41a_reentry_effect_end", ov_b41a_reentry_effect_end, g_guard_b41a_reentry_effect_end, 27},
+    {0x800AC490u, "b41a_fall_effect9_end", ov_b41a_fall_effect9_end, g_guard_b41a_fall_effect9_end, 7},
+    {0x800AC878u, "b41a_fall_effect11_update", ov_b41a_fall_effect11_update, g_guard_b41a_fall_effect11_update, 16},
+    {0x800AC900u, "b41a_fall_effect11_end", ov_b41a_fall_effect11_end, g_guard_b41a_fall_effect11_end, 9},
+    {0x800ACA58u, "b41a_fall_burn_effect_update", ov_b41a_fall_burn_effect_update, g_guard_b41a_fall_burn_effect_update, 12},
+    {0x800ACB68u, "b41a_fall_burn_effect_end", ov_b41a_fall_burn_effect_end, g_guard_b41a_fall_burn_effect_end, 9},
+    {0x800ACB9Cu, "b41a_fall_effect13_end", ov_b41a_fall_effect13_end, g_guard_b41a_fall_effect13_end, 23},
+    {0x800ACC20u, "b41a_fall_effect14_start", ov_b41a_fall_effect14_start, g_guard_b41a_fall_effect14_start, 27},
+    {0x800ACD58u, "b41a_flatten_effect_start", ov_b41a_flatten_effect_start, g_guard_b41a_flatten_effect_start, 45},
+    {0x800ACEE4u, "b41a_flatten_effect_end", ov_b41a_flatten_effect_end, g_guard_b41a_flatten_effect_end, 8},
+    {0x800AD004u, "b41a_stun_area_update", ov_b41a_stun_area_update, g_guard_b41a_stun_area_update, 34},
+    {0x800AD1F8u, "b41a_stun_effect_end", ov_b41a_stun_effect_end, g_guard_b41a_stun_effect_end, 24},
+    {0x800AD348u, "b41a_blast_victim_tint_update", ov_b41a_blast_victim_tint_update, g_guard_b41a_blast_victim_tint_update, 27},
+    {0x800AD458u, "b41a_blast_victim_tint_end", ov_b41a_blast_victim_tint_end, g_guard_b41a_blast_victim_tint_end, 9},
+    {0x800AD628u, "b41a_effect64_update", ov_b41a_effect64_update, g_guard_b41a_effect64_update, 12},
+    {0x800AD6E0u, "b41a_wake_trail_effect_start", ov_b41a_wake_trail_effect_start, g_guard_b41a_wake_trail_effect_start, 284},
+    {0x800AD798u, "b41a_wake_trail_effect_end", ov_b41a_wake_trail_effect_end, g_guard_b41a_wake_trail_effect_end, 9},
+    {0x800AFB88u, "b41a_shrink_effect_update", ov_b41a_shrink_effect_update, g_guard_b41a_shrink_effect_update, 12},
+    {0x800AFCD4u, "b41a_shrink_effect_fade", ov_b41a_shrink_effect_fade, g_guard_b41a_shrink_effect_fade, 12},
+    {0x800AFDD8u, "b41a_confuse_effect_draw", ov_b41a_confuse_effect_draw, g_guard_b41a_confuse_effect_draw, 9},
+    {0x800AFF44u, "b41a_float_effect_begin", ov_b41a_float_effect_begin, g_guard_b41a_float_effect_begin, 9},
+    {0x800B0038u, "b41a_float_effect_end", ov_b41a_float_effect_end, g_guard_b41a_float_effect_end, 9},
+    {0x800B0344u, "b41a_power_up2_effect_start", ov_b41a_power_up2_effect_start, g_guard_b41a_power_up2_effect_start, 12},
+    {0x80086020u, "b41b_state11_enter", ov_b41b_state11_enter, g_guard_b41b_state11_enter, 59},
+    {0x80086240u, "b41b_state11_update", ov_b41b_state11_update, g_guard_b41b_state11_update, 11},
+    {0x800866BCu, "b41b_state9_enter", ov_b41b_state9_enter, g_guard_b41b_state9_enter, 26},
+    {0x80086764u, "b41b_state9_update", ov_b41b_state9_update, g_guard_b41b_state9_update, 11},
+    {0x80086798u, "b41b_state9_exit", ov_b41b_state9_exit, g_guard_b41b_state9_exit, 35},
+    {0x8009BA30u, "b41b_state3_enter", ov_b41b_state3_enter, g_guard_b41b_state3_enter, 27},
+    {0x8009C0B4u, "b41b_state4to6_update", ov_b41b_state4to6_update, g_guard_b41b_state4to6_update, 30},
+    {0x8009C2B8u, "b41b_state2_update", ov_b41b_state2_update, g_guard_b41b_state2_update, 14},
+    {0x8009C3D4u, "b41b_state3_update", ov_b41b_state3_update, g_guard_b41b_state3_update, 11},
+    {0x8009C454u, "b41b_state3_exit", ov_b41b_state3_exit, g_guard_b41b_state3_exit, 26},
+    {0x8009C4C4u, "b41b_state4to6_exit", ov_b41b_state4to6_exit, g_guard_b41b_state4to6_exit, 48},
+    {0x8009FBF8u, "b41b_state52_update", ov_b41b_state52_update, g_guard_b41b_state52_update, 39},
+    {0x800A0D2Cu, "b41b_state50_update", ov_b41b_state50_update, g_guard_b41b_state50_update, 42},
+    {0x800A4574u, "b41b_state0_exit", ov_b41b_state0_exit, g_guard_b41b_state0_exit, 23},
+    {0x800A468Cu, "b41b_state56_exit", ov_b41b_state56_exit, g_guard_b41b_state56_exit, 25},
+    {0x800B0458u, "b41b_state18_19_enter", ov_b41b_state18_19_enter, g_guard_b41b_state18_19_enter, 42},
+    {0x800B0A18u, "b41b_state20_exit", ov_b41b_state20_exit, g_guard_b41b_state20_exit, 41},
+    {0x800B0BD8u, "b41b_state16_enter", ov_b41b_state16_enter, g_guard_b41b_state16_enter, 32},
+    {0x800B0DB4u, "b41b_state23_enter", ov_b41b_state23_enter, g_guard_b41b_state23_enter, 34},
+    {0x800B1088u, "b41b_state17_enter", ov_b41b_state17_enter, g_guard_b41b_state17_enter, 29},
+    {0x800B2C70u, "b41b_state34_exit", ov_b41b_state34_exit, g_guard_b41b_state34_exit, 23},
+    {0x800B754Cu, "b41b_state10_enter", ov_b41b_state10_enter, g_guard_b41b_state10_enter, 24},
+    {0x800B75DCu, "b41b_state10_update", ov_b41b_state10_update, g_guard_b41b_state10_update, 11},
+    {0x800B815Cu, "b41b_state7_8_enter", ov_b41b_state7_8_enter, g_guard_b41b_state7_8_enter, 26},
+    {0x800B8204u, "b41b_state7_8_update", ov_b41b_state7_8_update, g_guard_b41b_state7_8_update, 11},
+    {0x800B8238u, "b41b_state7_8_exit", ov_b41b_state7_8_exit, g_guard_b41b_state7_8_exit, 35},
+    {0x800B86C4u, "b41b_camera_path_create", ov_b41b_camera_path_create, g_guard_b41b_camera_path_create, 52},
+    {0x800B8798u, "b41b_camera_path_rewind", ov_b41b_camera_path_rewind, g_guard_b41b_camera_path_rewind, 29},
+    {0x800BB6A8u, "b41b_obj_kind32_tick", ov_b41b_obj_kind32_tick, g_guard_b41b_obj_kind32_tick, 56},
+    {0x800BBDC8u, "b41b_obj_kind29_tick", ov_b41b_obj_kind29_tick, g_guard_b41b_obj_kind29_tick, 20},
+    {0x800BC1E4u, "b41b_obj_kind61_tick", ov_b41b_obj_kind61_tick, g_guard_b41b_obj_kind61_tick, 29},
+    {0x800BC63Cu, "b41b_obj_kind1_tick", ov_b41b_obj_kind1_tick, g_guard_b41b_obj_kind1_tick, 26},
+    {0x800BC7F4u, "b41b_obj_kind53_tick", ov_b41b_obj_kind53_tick, g_guard_b41b_obj_kind53_tick, 14},
+    {0x800BCE14u, "b41b_obj_kind44_slot_tick", ov_b41b_obj_kind44_slot_tick, g_guard_b41b_obj_kind44_slot_tick, 29},
+    {0x800BCE90u, "b41b_obj_kind42_tick", ov_b41b_obj_kind42_tick, g_guard_b41b_obj_kind42_tick, 74},
+    {0x800BD198u, "b41b_obj_kind64_tick", ov_b41b_obj_kind64_tick, g_guard_b41b_obj_kind64_tick, 78},
+    {0x800BD630u, "b41b_obj_kind67_tick", ov_b41b_obj_kind67_tick, g_guard_b41b_obj_kind67_tick, 21},
 
 };
 

@@ -38874,6 +38874,791 @@ class DecompBatch40b(_OriginalVsC, unittest.TestCase):
             guard = re.search(r"g_guard_b40b_%s\[4\] = \{([^}]*)\}" % n, src).group(1)
             self.assertEqual([int(w.strip().rstrip("u"), 16) for w in guard.split(",")], [self.base.rd(a + 4 * j, 4) for j in range(4)], n)
 # ---- B40B END ----
+# ---- B41A BEGIN ----
+# the 36 effect hooks in the order of mmr_b41a_run's `hook`, then which record each one needs: r = the racer in a0, E = the effect in a0, e = in a1
+B41A = [(n, a) for a, n in (l.split() for l in """
+80096390 Effect36End
+80096478 Effect36Timer
+800A57C0 State34FxStart
+800A6730 FallEffect9Start
+800A6960 FallEffect9Update
+800A6B94 FallEffect8Start
+800A7088 StunEffectStart
+800A724C StunEffectUpdate
+800A747C StunEffectDraw
+800A7918 BlastWaveEffectUpdate
+800ABEDC FallEffect1Start
+800AC034 FallEffect1End
+800AC0AC ReentryEffectStart
+800AC1F8 ReentryEffectEnd
+800AC490 FallEffect9End
+800AC878 FallEffect11Update
+800AC900 FallEffect11End
+800ACA58 FallBurnEffectUpdate
+800ACB68 FallBurnEffectEnd
+800ACB9C FallEffect13End
+800ACC20 FallEffect14Start
+800ACD58 FlattenEffectStart
+800ACEE4 FlattenEffectEnd
+800AD004 StunAreaUpdate
+800AD1F8 StunEffectEnd
+800AD348 BlastVictimTintUpdate
+800AD458 BlastVictimTintEnd
+800AD628 Effect64Update
+800AD6E0 WakeTrailEffectStart
+800AD798 WakeTrailEffectEnd
+800AFB88 ShrinkEffectUpdate
+800AFCD4 ShrinkEffectFade
+800AFDD8 ConfuseEffectDraw
+800AFF44 FloatEffectBegin
+800B0038 FloatEffectEnd
+800B0344 PowerUp2EffectStart
+""".strip().splitlines())]
+B41A = [(n, int(a[:8], 16)) for n, a in B41A]
+B41A_RECORDS = ["e", "E", "re", "re", "re", "re", "re", "re", "re", "e", "re", "r", "re", "r", "", "re", "r", "re", "", "e", "r", "r", "", "e",
+                "re", "e", "e", "e", "e", "e", "re", "E", "re", "r", "r", "re"]
+# every callee and the number of arguments it reads
+B41A_CALLEES = {0x80053360: 2, 0x80053388: 2, 0x80019CC0: 2, 0x80019CDC: 2, 0x8002FB10: 1, 0x800313C4: 2, 0x80031F64: 1, 0x80036BE8: 3,
+                0x80039108: 1, 0x800390B0: 3, 0x80039260: 2, 0x8003922C: 1, 0x80039568: 2, 0x80038E5C: 1, 0x80038DB4: 1, 0x80038AD0: 1,
+                0x80093C34: 1, 0x800B3B70: 2, 0x80024B78: 4, 0x80025288: 2, 0x80024D38: 1, 0x8002FF54: 2, 0x8003A7C0: 7, 0x8003AA98: 7,
+                0x8003AA38: 2, 0x8002A678: 1, 0x8004542C: 8, 0x800398D4: 4, 0x8004A09C: 0, 0x8004A5A0: 1, 0x8004AB74: 1, 0x8004AE44: 1,
+                0x80027034: 1, 0x800A448C: 2, 0x800AB944: 1, 0x80026984: 1, 0x800269A8: 1, 0x80039808: 2, 0x80039894: 1, 0x80094794: 3,
+                0x8003917C: 3, 0x800AA254: 2, 0x80030128: 4, 0x800A7E48: 2, 0x800A1150: 3, 0x800A7FB4: 2, 0x8001A78C: 1, 0x8001A9A0: 3,
+                0x8003D028: 0, 0x8001B2B4: 4, 0x800A53C8: 7}
+
+
+class DecompBatch41a(_OriginalVsC, unittest.TestCase):
+    """Batch 41 41a: the GAME.BIN effect hooks against their original instructions, with scripted callees that rewrite the racer, effect and
+    global fields at every call. Same calls (target, return address, sp, arguments), same memory at every call, same v0, same memory outside
+    the dead register saves. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 3 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    RACER, EFFECT, RACERS = 0x80140000, 0x80141000, (0x80140000, 0x80144000, 0x80145000, 0x80146000)
+    ANIM, INST, ANIM2, INST2, NODE, PART, SPRITE = 0x80150000, 0x80150100, 0x80150200, 0x80150300, 0x80150400, 0x80150500, 0x80150600
+    EXTRA, MATERIAL, OBJ, WORD, BLOCK, PARTICLE, TRAIL = 0x80153000, 0x80154000, 0x80156000, 0x80155000, 0x80157000, 0x80160000, 0x80170000
+    WATCH = ((0x80140000, 0x3C0), (0x80141000, 0x158), (0x80144000, 0x3C0), (0x80150000, 0x900), (0x80153000, 0x20), (0x80154000, 0x10),
+             (0x80155000, 0x40), (0x80156000, 0x40), (0x80160000, 0x100), (0x80170000, 2340), (0x800C1318, 0x20))
+    best = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.core.mmr_b41a_run.restype = ctypes.c_int
+
+    def save_offset(self, entry):
+        """The lowest frame offset where the original saves a register: the bytes below it (from +16) are what the callees can read."""
+        low, a = 9999, entry
+        while self.base.rd(a, 4) != 0x03E00008:
+            x = self.base.rd(a, 4)
+            if x >> 26 == 0x2B and (x >> 21) & 31 == 29 and ((x >> 16) & 31) in (16, 17, 18, 19, 20, 21, 22, 23, 30, 31):
+                low = min(low, x & 0xFFFF)
+            a += 4
+        return low, a + 8
+
+    def frame_of(self, entry):
+        return (-self.base.rd(entry, 4)) & 0xFFFF
+
+    def fill(self, ram, r, hook, over=True):
+        """Every field the hooks read, random among the values that matter."""
+        name = B41A[hook][0]
+        def put(a, n, *vals):
+            ram.wr(a, n, r.choice(vals) & (1 << 8 * n) - 1)
+        def noise(a, n):
+            for i in range(0, n, 4):
+                ram.wr(a + i, 4, r.getrandbits(32))
+        R, E = self.RACER, self.EFFECT
+        noise(R, 0x3BC)
+        noise(E, 0x158)
+        for a, n in self.WATCH[2:]:                       # the objects the hooks and callees reach, whole
+            ram.m[a & 0x1FFFFF:(a & 0x1FFFFF) + n] = r.randbytes(n)
+        put(R + 380, 4, 4, 4, 5, 0, r.getrandbits(32))
+        for off in (388, 392, 396):
+            put(R + off, 4, 0, 31, 32, -1, -31, -32, -33, 0x7FFFFFFF, -0x80000000, r.getrandbits(32))
+        put(R + 492, 4, 0, r.getrandbits(32))
+        put(R + 504, 4, 0, self.EXTRA, self.EXTRA + 1, self.EXTRA + 2)
+        put(R + 532, 1, 0, 1, 127, 128, 255)
+        put(R + 740, 4, self.ANIM, self.ANIM2)
+        ram.wr(self.ANIM + 4, 4, self.INST)
+        ram.wr(self.ANIM2 + 4, 4, self.INST2)
+        put(R + 744, 4, 0, self.ANIM, self.ANIM2)
+        put(R + 780, 4, self.SPRITE, self.SPRITE + 0x80)
+        put(R + 796, 4, 0, 4, 8, 12, r.getrandbits(32))
+        put(R + 800, 4, 0, 1 << 23, 1 << 22, 1 << 24, r.getrandbits(32))
+        ram.wr(self.PART + 8, 4, r.choice([0, self.SPRITE + 0x100, self.SPRITE + 0x180]))
+        ram.wr(self.EXTRA + 22, 1, r.choice([0, 15, 16, 17, 0x30, 0x31, 255, r.getrandbits(8)]))
+        put(self.MATERIAL + 4, 1, 255, 254, 0, 9, r.getrandbits(8))
+        for off in (4, 12):
+            put(E + off, 4, 0, R, r.getrandbits(32))
+        put(E + 76, 4, 0, 0, 1, 0x100, r.getrandbits(32))
+        put(E + 136, 4, 0, 1, 0x100)
+        put(E + 204, 4, 0, 0, 1, r.getrandbits(32))
+        put(E + 220, 4, 0, 1, 0x10000)
+        put(E + 236, 4, 0, 1, 0x100)
+        put(E + 278, 1, 0, 0, 1, 1, 2, 128, 255)
+        put(E + 264, 4, R, R, self.RACERS[1])
+        put(E + 340, 4, 0, self.WORD)
+        ram.wr(self.WORD, 4, r.choice([E, E + 4, 0, r.getrandbits(32)]))
+        for i in range(16):
+            ram.wr(0x800682C8 + 4 * i, 4, self.RACERS[i % 4])
+        for rc in self.RACERS[1:]:
+            noise(rc + 380, 32)
+        ram.wr(0x80065A10, 4, r.choice([0, 1, 1, 2, 3, 4, 9]) << 9 | r.choice([0, 0x1FF, 0x2000]))
+        for a in (0x800BDDB4, 0x800BDE60, 0x800BDE68, 0x80065288, 0x800BEF90 + 16):
+            ram.wr(a, 4, r.getrandbits(32))
+        for i in range(-8, 24):
+            if i != 4:
+                ram.wr(0x800BEF90 + 4 * i, 4, r.getrandbits(32))
+        for i in range(5):
+            ram.wr(0x800BEFB8 + 20 * i + 8, 4, r.choice([1, 2, 300, 1000, 4096, -1, -300]) & 0xFFFFFFFF)
+        if name == "Effect36End":
+            put(E + 264, 4, 0, R, R, R, self.RACERS[1])
+            put(E + 288, 2, 0, 1, r.getrandbits(16))
+            put(E + 290, 1, 2, 7, 7, 0, 1, 6, 8)
+            put(E + 291, 1, 0, 0x7F, 0x80, 0xFF)
+        elif name == "Effect36Timer":
+            put(E + 288, 2, 0, 1, 1, 2, 0x101, 0xFFFF)
+            put(E + 290, 1, 2, 7, 0, 1, 6, 8)
+            put(E + 291, 1, 0, 0x7F, 0x80, 0xFF)
+        elif name == "StunEffectUpdate":
+            put(E + 280, 2, 0, 0, 0, 0, 0, 0, 1, 2, 0xFFFF, 0x100)
+            put(E + 282, 2, 0, 1, 2, 3, 4, 4, 5, 6, 0xFFFF)
+            put(E + 284, 2, 0, 1, 2, 3, 4, 5, 255, 0xFFFF)
+            put(E + 292, 2, 0, 3, 5, 6, 100, 100, 100, 100, 0xFFFF)
+        elif name == "StunEffectEnd":
+            put(E + 280, 2, 0, 0, 1, 0x100, 0xFFFF)
+        elif name == "StunEffectDraw":
+            put(E + 280, 2, 0, 0, 0, 1, 0x100, 0xFFFF)
+            step = r.choice([0, 1, 4, 5, 0x8000, 0xFFFF])
+            ram.wr(E + 292, 2, step)
+            put(E + 282, 2, step - 1, step - 1, step - 1, step, step - 2)
+        elif name == "BlastWaveEffectUpdate":
+            put(E + 260, 4, self.OBJ)
+            put(E + 268, 4, 0, 0, 1, 2, 5, 0x100)
+            put(E + 284, 4, 0, 1, 2, 3, 4)
+            put(E + 288, 4, 0, 1, 500, r.getrandbits(32))
+        elif name == "BlastVictimTintUpdate":
+            put(E + 260, 4, 0, 1, 2, 3, 0x100, r.getrandbits(32))
+        elif name == "FallEffect13End":
+            put(E + 268, 4, 0, self.BLOCK)
+        elif name == "ShrinkEffectUpdate":
+            put(E + 268, 2, 0, 0, 1, 1, 2, 2, 3, 0xFFFF, 0x8000, 0x100)
+        elif name == "StunAreaUpdate":
+            put(E + 242, 2, 0, 1, 100, 0x7FFF, 0x8000, 0xFFFF)
+
+    def world(self, hook, seed=None):
+        ram = B28CScratchRam()
+        ram.m[:] = self.base.m
+        r = random.Random(self.rng.getrandbits(32) if seed is None else seed)
+        self.fill(ram, r, hook)
+        return ram
+
+    def answer(self, ram, r, target, name):
+        word = r.getrandbits(32)
+        small = (0, 1, 0x100, 0xFF, 0xFF00, 0x101, 0xFFFFFFFF, word)
+        if target == 0x80053360:
+            common = {"StunEffectUpdate": 49, "StunEffectEnd": 49, "Effect36End": 26, "FallBurnEffectUpdate": 17,
+                      "FallEffect9Update": 17, "BlastVictimTintUpdate": 17}.get(name)
+            return r.choice([17, 17, 26, 34, 49, 0, 0x111, word] + [common or 17] * 8)
+        if target == 0x80053388:
+            return r.choice([34, 34, 0, 33, word])
+        if target == 0x80039260:
+            return r.choice([0, self.PART, self.PART])
+        if target == 0x800313C4:
+            return r.choice([0, self.PARTICLE, self.PARTICLE])
+        if target == 0x8002A678:
+            return r.choice([0, self.MATERIAL, self.MATERIAL])
+        if target == 0x8004AB74:
+            return self.TRAIL
+        if target == 0x8001A78C:
+            t = (ram.rd(self.EFFECT + 32, 2) ^ 0x8000) - 0x8000
+            return r.choice([t, t - 1, t + 1, 0, -1, word]) & 0xFFFFFFFF
+        if target == 0x80019CDC:
+            return r.choice([2531, 2530, 2532, 6626, 6627, 6628, 0, word])
+        if target == 0x8004A09C:
+            return r.choice([0, 1, 7, 8, 319, 320, 499, 500, 32760, 0x7FFF, 0x8000, 0xFFFFFFFF, word])
+        return r.choice(small)
+
+    def script(self, hook, ram_seed, seen, frame_at, low):
+        def effect(ram, n, target, args):
+            seen.append([bytes(ram.m[a & 0x1FFFFF:(a & 0x1FFFFF) + m]) for a, m in self.WATCH])
+            seen.append([ram.rd(frame_at + i, 1) for i in range(16, low)])
+            r = random.Random(ram_seed * 64 + n)
+            self.fill(ram, r, hook)
+            value = self.answer(ram, r, target, B41A[hook][0])       # from the fields the function reads next
+            return value
+        return CalleeScript(B41A_CALLEES, effect)
+
+    def run_c(self, hook, ram, sp, a0, a1, script):
+        out, u = ctypes.c_uint32(0xDEAD), ctypes.c_uint32
+        k, g = script.table(ram), ram.guest()
+        took = self.core.mmr_b41a_run(ctypes.byref(g), ctypes.byref(k), u(hook), u(sp), u(a0), u(a1), ctypes.byref(out))
+        return took, out.value
+
+    def args(self, hook, a0=None, a1=None):
+        rec = B41A_RECORDS[hook]
+        first = self.EFFECT if "E" in rec else self.RACER
+        return (first if a0 is None else a0), (self.EFFECT if a1 is None else a1)
+
+    def same(self, hook, ram, sp=0x801F0000, a0=None, a1=None, trace=None):
+        name, entry = B41A[hook]
+        a0, a1 = self.args(hook, a0, a1)
+        frame = self.frame_of(entry)
+        low, _ = self.save_offset(entry)
+        seed = self.rng.getrandbits(32)
+        ref, got, seen_o, seen_c, count = ram.copy(), ram.copy(), [], [], []
+        so, sc = self.script(hook, seed, seen_o, sp - frame, low), self.script(hook, seed, seen_c, sp - frame, low)
+        want = run_mips(ref, entry, [a0, a1], sp=sp, v0=0xCAFE0001, counter=count, calls=so, trace=trace)
+        took, v0 = self.run_c(hook, got, sp, a0, a1, sc)
+        what = "%s sp=%08X a0=%08X a1=%08X seed=%d" % (name, sp, a0, a1, seed)
+        self.assertIn(took, (1, 2), "declined: " + what)
+        self.assertEqual(sc.log, so.log, "calls: " + what)
+        self.assertEqual(seen_c, seen_o, "memory at the calls: " + what)
+        self.assertEqual(v0 if took == 1 else 0xCAFE0001, want, "v0 (%d): %s" % (took, what))
+        for a in range(sp - frame + low, sp):                      # the register saves
+            got.wr(a, 1, ref.rd(a, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        self.best[name] = min(self.best.get(name, 1 << 30), count[0])
+        return so.log, took
+
+    def declines(self, hook, ram, sp=0x801F0000, a0=None, a1=None):
+        a0, a1 = self.args(hook, a0, a1)
+        got, sc = ram.copy(), CalleeScript(B41A_CALLEES, lambda *a: 0)
+        took, _ = self.run_c(hook, got, sp, a0, a1, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X a0=%08X a1=%08X" % (B41A[hook][0], sp, a0, a1))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def test_every_hook(self):
+        rng = self.rng
+        for hook, (name, entry) in enumerate(B41A):
+            trace = set()
+            for k in range(300 if name == "StunEffectUpdate" else 120):
+                sp = rng.choice(self.SPS)
+                a0, a1 = None, None
+                if name in ("FallEffect9End", "FallEffect11End", "FallBurnEffectEnd", "FallBurnEffectUpdate", "FallEffect11Update",
+                            "ShrinkEffectUpdate", "ConfuseEffectDraw", "FloatEffectBegin", "FloatEffectEnd", "PowerUp2EffectStart") and k % 5 == 0:
+                    a0 = 0
+                self.same(hook, self.world(hook), sp, a0, a1, trace=trace)
+            end = self.save_offset(entry)[1]
+            missed = [hex(a) for a in range(entry, end, 4) if a not in trace and self.base.rd(a, 4) & 0xFC00003F != 0x0000000D]
+            if name == "BlastWaveEffectUpdate":                   # the `break` of INT_MIN / -1: the skipped instructions of the div check
+                missed = [a for a in missed if self.base.rd(int(a, 16) - 4, 4) & 0xFC00003F != 0x0000000D]
+            self.assertEqual(missed, [], name)
+
+    def test_records_elsewhere(self):
+        """Racer and effect records at the ends of RAM and in the scratchpad, right below and above the frame."""
+        for hook, (name, entry) in enumerate(B41A):
+            rec, frame = B41A_RECORDS[hook], self.frame_of(entry)
+            sp = 0x801F0000
+            for racer in ((sp, sp - frame - 956, 0x80200000 - 956, 0x00140000, 0xA0140000) if "r" in rec else ()):
+                self.same(hook, self.moved(hook, self.RACER, racer, 956), sp, a0=racer)
+            for effect in ((sp, sp - frame - 344, 0x80200000 - 344) if "e" in rec.lower() else ()):
+                kw = {"a0": effect} if "E" in rec else {"a1": effect}
+                self.same(hook, self.moved(hook, self.EFFECT, effect, 344), sp, **kw)
+
+    def moved(self, hook, old, new, size):
+        ram = self.world(hook)
+        for i in range(0, size, 4):
+            ram.wr(new + i, 4, ram.rd(old + i, 4))
+        return ram
+
+    def test_null_racer_is_address_zero(self):
+        """The hooks that do not test the racer read a null one as address 0."""
+        for hook, (name, entry) in enumerate(B41A):
+            if "r" in B41A_RECORDS[hook]:
+                for _ in range(6):
+                    ram = self.moved(hook, self.RACER, 0x80000000, 956)
+                    self.same(hook, ram, a0=0)
+
+    def test_declines(self):
+        for hook, (name, entry) in enumerate(B41A):
+            rec, frame = B41A_RECORDS[hook], self.frame_of(entry)
+            ram = self.world(hook, seed=1)
+            for sp in (0x801F0001, 0x801F0002, 0x80000008, 0x80200000 + frame, 0x1F800008, 0x80200004):
+                self.declines(hook, ram, sp)
+            sp = 0x801F0000
+            for bad, size in (("r", 956), ("e", 344), ("E", 344)):
+                if bad not in rec:
+                    continue
+                for p in (0x80141001, 0x80141002, 0x80200000 - size + 4, 0x80200000, 0x00300000, sp - 4, sp - frame, sp - frame - size + 4):
+                    if bad == "r":
+                        self.declines(hook, ram, sp, a0=p)
+                    elif bad == "E":
+                        self.declines(hook, ram, sp, a0=p)
+                    else:
+                        self.declines(hook, ram, sp, a1=p)
+
+    def test_declines_pointers(self):
+        """The pointers a hook reads before its first call."""
+        sp, idx = 0x801F0000, {n: i for i, (n, a) in enumerate(B41A)}
+        def bad(name, at, values, **over):
+            for v in values:
+                ram = self.world(idx[name], seed=2)
+                for a, x in over.get("set", ()):
+                    ram.wr(a, 4, x)
+                ram.wr(at, 4, v)
+                self.declines(idx[name], ram, sp)
+        E = self.EFFECT
+        outside = [0x80140001, 0x80140002, 0x80200000 - 952, 0x00300000, sp - 8, sp - 956]
+        bad("Effect36End", E + 264, outside)
+        bad("BlastVictimTintUpdate", E + 264, outside)
+        bad("BlastWaveEffectUpdate", E + 260, [0x80156001, 0x80156002, 0x80200000, 0x00300000, sp - 8, sp - 56],
+            set=((E + 268, 1),))
+        bad("StunAreaUpdate", 0x800682C8, outside, set=((0x80065A10, 1 << 9),))
+        frame = self.frame_of(B41A[idx["StunEffectDraw"]][1])
+        for p in (0x00300000, 0x80200000 - 20, sp - frame - 22, sp - 23):
+            ram = self.world(idx["StunEffectDraw"], seed=3)
+            ram.wr(E + 280, 2, 0), ram.wr(E + 282, 2, 4), ram.wr(E + 292, 2, 5)
+            ram.wr(self.RACER + 504, 4, p)
+            self.declines(idx["StunEffectDraw"], ram, sp)
+        for p in (sp - frame - 23, sp - 22):                              # the byte just outside the frame is read
+            ram = self.world(idx["StunEffectDraw"], seed=3)
+            ram.wr(E + 280, 2, 0), ram.wr(E + 282, 2, 4), ram.wr(E + 292, 2, 5)
+            ram.wr(self.RACER + 504, 4, p)
+            self.same(idx["StunEffectDraw"], ram, sp)
+        self.assertEqual(self.run_c(len(B41A), self.world(0, seed=4), sp, self.RACER, E, CalleeScript({}, None))[0], 0)
+
+    def test_zz_credits(self):
+        """The rows' credit = the original's own instructions on the shortest path; no other row may exist for the group."""
+        import re
+        for hook, (name, entry) in enumerate(B41A):
+            for k in range(60):
+                self.same(hook, self.world(hook), a0=0 if "r" in B41A_RECORDS[hook] and k % 3 == 0 and hook in (15, 16, 17, 30, 32, 33, 34, 35) else None)
+            if B41A_RECORDS[hook] == "":
+                self.same(hook, self.world(hook), a0=0)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        snake = lambda n: re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", n).lower()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3)))
+                for m in re.finditer(r'\{0x([0-9A-F]{8})u, "b41a_(\w+)", ov_b41a_\2, g_guard_b41a_\2, (\d+)\}', src)}
+        self.assertEqual(rows, {snake(n): (a, self.best[n]) for n, a in B41A})
+# ---- B41A END ----
+# ---- B41B BEGIN ----
+# (name, address, frame) in the order of the MMR_B41B_* enum
+B41B = (
+    ("state11_enter", 0x80086020, 56), ("state11_update", 0x80086240, 24), ("state9_enter", 0x800866BC, 32),
+    ("state9_update", 0x80086764, 24), ("state9_exit", 0x80086798, 24), ("state3_enter", 0x8009BA30, 32),
+    ("state4to6_update", 0x8009C0B4, 48), ("state2_update", 0x8009C2B8, 32), ("state3_update", 0x8009C3D4, 24),
+    ("state3_exit", 0x8009C454, 24), ("state4to6_exit", 0x8009C4C4, 32), ("state52_update", 0x8009FBF8, 32),
+    ("state50_update", 0x800A0D2C, 40), ("state0_exit", 0x800A4574, 32), ("state56_exit", 0x800A468C, 24),
+    ("state18_19_enter", 0x800B0458, 32), ("state20_exit", 0x800B0A18, 48), ("state16_enter", 0x800B0BD8, 32),
+    ("state23_enter", 0x800B0DB4, 24), ("state17_enter", 0x800B1088, 40), ("state34_exit", 0x800B2C70, 24),
+    ("state10_enter", 0x800B754C, 32), ("state10_update", 0x800B75DC, 24), ("state7_8_enter", 0x800B815C, 32),
+    ("state7_8_update", 0x800B8204, 24), ("state7_8_exit", 0x800B8238, 24), ("camera_path_create", 0x800B86C4, 40),
+    ("camera_path_rewind", 0x800B8798, 24), ("obj_kind32_tick", 0x800BB6A8, 32), ("obj_kind29_tick", 0x800BBDC8, 64),
+    ("obj_kind61_tick", 0x800BC1E4, 80), ("obj_kind1_tick", 0x800BC63C, 48), ("obj_kind53_tick", 0x800BC7F4, 24),
+    ("obj_kind44_slot_tick", 0x800BCE14, 24), ("obj_kind42_tick", 0x800BCE90, 56), ("obj_kind64_tick", 0x800BD198, 48),
+    ("obj_kind67_tick", 0x800BD630, 24))
+# callee: number of arguments it takes (past the fourth: on the stack)
+B41B_CALLEES = {
+    0x8002333C: 0, 0x800A3AD4: 0, 0x800A3C30: 0, 0x800A47D4: 0, 0x8004A09C: 0,
+    0x8004A5A0: 1, 0x80053570: 1, 0x80053540: 1, 0x80053468: 1, 0x80053608: 1, 0x8004A424: 1, 0x8009AF30: 1, 0x8009AFC4: 1,
+    0x80025328: 1, 0x800A46F8: 1, 0x80052974: 1, 0x8009B814: 1, 0x8009B5AC: 1, 0x8003922C: 1, 0x800A0568: 1, 0x8009A9A4: 1,
+    0x8004A278: 1, 0x800B497C: 1, 0x80038D80: 1, 0x80038E5C: 1, 0x80039894: 1, 0x80093C34: 1, 0x8002A4B0: 1, 0x8002FB10: 1,
+    0x80038DB4: 1, 0x800A2214: 1, 0x800A2344: 1, 0x80039108: 1, 0x80034DBC: 1, 0x80094594: 1, 0x80093AF8: 1, 0x80038AD0: 1,
+    0x800B8798: 1, 0x800BC8AC: 1, 0x80023628: 1,
+    0x80053360: 2, 0x8002CF94: 2, 0x8002334C: 2, 0x80038F3C: 2, 0x8003A3E4: 2, 0x8009B040: 2, 0x80097134: 2, 0x8004A080: 2,
+    0x800A0754: 2, 0x80044A18: 2, 0x80053410: 2, 0x800B3DA4: 2, 0x8002E920: 2, 0x800B92C0: 2, 0x80019CDC: 2, 0x80019CC0: 2,
+    0x800313C4: 2,
+    0x80046448: 3, 0x80036BE8: 3, 0x8009E710: 3, 0x8009ECF8: 3, 0x80044864: 3, 0x800AB908: 3, 0x80094794: 3, 0x800253A4: 3,
+    0x800283D8: 3, 0x8004DF44: 3,
+    0x800532A0: 4, 0x80024B78: 4, 0x80038A54: 4, 0x800268F0: 4, 0x800268A8: 4, 0x80020FAC: 4,
+    0x80051ED0: 5, 0x80044F84: 7, 0x8004542C: 8}
+
+
+class DecompBatch41b(_OriginalVsC, unittest.TestCase):
+    """Batch 41 41b: GAME.BIN player state handlers, CameraPathObjectCreate / Rewind and object ticks against their original instructions
+    (break as a nop, as in the recompiled build), with scripted callees that rewrite the fields the functions read at every call. Same
+    calls (target, return address, sp, arguments), same memory at every call, same v0, same memory outside the register saves. A declined
+    call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    TABLE, RACERS, OBJ = 0x800682C8, (0x80140000, 0x80141000, 0x80142000, 0x80143000), 0x80160000
+    ANIMS, NODES, RECS = (0x80150000, 0x80150100), (0x80151000, 0x80151100), (0x80170000, 0x80170100)
+    MADE, EFFECTS, MODE = 0x80172000, (0x80171000, 0x80171100), 0x80065A10
+    INTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 18, 19, 39, 40, 44, 45, 100, 248, 255, 256, 409, 410, 999, 1000, 1001, 1024, 1025,
+            1229, 6145, 9999, 10000, 0x100, 0x108, 0xFFF, 0x1000, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000,
+            0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFF8)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b41b.restype = ctypes.c_int
+        cls.mips = staticmethod(_b40b_interpreter())
+        cls.saves, cls.code = [], []
+        for name, entry, frame in B41B:
+            a, far, saves, code = entry, entry, [], []
+            while True:
+                w = cls.base.rd(a, 4)
+                op = w >> 26
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2) if (w & 0x3FFFFFF) << 2 < (entry & 0x1FFFFFFF) + 0x800 else far
+                if op == 0x2B and (w >> 21) & 31 == 29 and (w >> 16) & 31 in (16, 17, 18, 19, 20, 21, 31):
+                    saves.append((w & 0xFFFF) - frame)
+                if not (op == 0 and w & 63 == 13):
+                    code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append(saves)
+            cls.code.append(code)
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- the guest world ----
+
+    def num(self, r):
+        return r.choice(self.INTS) if r.random() < 0.8 else r.getrandbits(32)
+
+    def fields(self, fn):
+        """(address, size, generator) of everything function `fn` reads; the world fills them and the callees rewrite them."""
+        name = B41B[fn][0]
+        num = self.num
+        out = []
+
+        def add(addr, size, gen=None):
+            out.append((addr, size, gen or num))
+
+        def of(*values):
+            return lambda r: r.choice(values)
+
+        add(self.MODE, 4, lambda r: r.getrandbits(32) & 0xFFF80000 & ~0x1FFC0 | r.choice([0, 1, 2, 3, 3, 3, 4, 5, 6, 7]) << 6
+            | r.choice([0, 1, 2, 3, 4]) << 9 | r.choice([0, 1, 1, 2, 3, 15]) << 13)
+        add(0x80065A14, 4, lambda r: r.getrandbits(32) if r.random() < 0.7 else num(r))
+        for a in (0x80065A18, 0x80065448, 0x80064F6C, 0x80079270):
+            add(a, 4)
+        add(0x80065A25, 1, of(0, 1, 5, 255))
+        add(0x80065448, 4, of(0, 1, 5, 255, 0x105))
+        add(0x800BD88C, 1, of(0, 1, 3, 10, 255))
+        for i in range(4):
+            add(0x800BD880 + 4 * i, 4, of(0, 1000, 9999, 10000, 10001, 30000, 60000, 0x7FFFFFFF, 0xFFFFFFFF))
+        for a in (0x800BDE60, 0x800BDDB4):
+            add(a, 4, of(0, 0, 1, self.RECS[0], 0x80180000))
+        add(0x800BDE64, 1, of(0, 0, 1, 2, 255))
+        add(0x800BDE68, 4)
+        add(0x80065288, 4)
+        add(0x800C11E0, 1)
+        add(0x80079258, 2)
+        for i in range(8):
+            add(0x8007D3E8 + i, 1, of(0, 32, 33, 34, 65, 127, 128, 255, 10))
+        add(0x8007D3F0, 1, of(0))
+        if name.startswith("state"):
+            add(self.OBJ, 4, of(0, 1, 2, 3, 0xFFF, 0x1001, 0x80001002))
+            for i, racer in enumerate(self.RACERS[:4]):
+                add(self.TABLE + 4 * i, 4, of(*self.RACERS))
+                for off in (288, 340, 344, 396, 412, 564, 648, 652, 672, 796, 804, 812, 868, 948, 1024):
+                    add(racer + off, 4)
+                add(racer + 380, 4, of(0, 1, 4, 5, 6, 0xFFFFFFFF))
+                add(racer + 396, 4, of(0, -32 & 0xFFFFFFFF, 6145 * 32, 6145 * 32 - 1, 1229 * 32, 1229 * 32 - 1, -1 & 0xFFFFFFFF,
+                                       -31 & 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, 39328))
+                add(racer + 868, 4, of(0, 1, 0xFFFFFFFF, 1228, 6144))
+                add(racer + 796, 4, lambda r: r.getrandbits(32) if r.random() < 0.6 else r.choice(
+                    [0, 1, 8, 8, 8, 8, 8, 8, 8, 0x40, 0x100, 0x108, 0x400, 0xFFFFFFFF, 0xFFFFFEF7, 0x401, 9]))
+                add(racer + 948, 4, of(0, 11, 12, 13))
+                add(racer + 600, 1)
+                add(racer + 800, 4, lambda r: r.getrandbits(32) if r.random() < 0.7 else num(r))
+                add(racer + 820, 4)
+                add(racer + 872, 1, of(0, 1, 2, 3))
+                add(racer + 884, 1, of(0, 1, 2, 3, 4, 255))
+                add(racer + 887, 1)
+                add(racer + 740, 4, of(*self.ANIMS))
+                add(racer + 780, 4, of(*self.NODES))
+            for anim in self.ANIMS:
+                add(anim + 68, 4)
+            for node in self.NODES:
+                add(node + 80, 2)
+            for rec in (self.RECS[0], 0x80180000):
+                add(rec + 2100, 4)
+                for t in range(3):
+                    add(rec + 2100 + 28 * t + 24, 4)
+        else:
+            o = self.OBJ
+            for off in (12, 24, 28, 32, 36, 84, 112, 116, 132, 136, 140, 144, 156, 160, 164, 168, 172):
+                add(o + off, 4)
+            add(o + 76, 4, of(*self.RECS))
+            for rec in self.RECS:
+                for off in range(0, 28, 2):
+                    add(rec + off, 2, of(0, 1, 2, 3, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 1000))
+            if name == "camera_path_create":
+                add(o, 2, of(0, 1, 2, 3, 7, 200))
+                add(o + 2, 2)
+                add(o + 4, 2)
+                for i in (0, 1, 2, 3, 7, 200):
+                    add(0x80076108 + 4 * i, 4, of(*self.RECS))
+                add(self.MADE + 36, 4)
+            elif name == "camera_path_rewind":
+                add(o + 12, 4, of(999, 1000, 1001, 0))
+                add(o + 172, 4, lambda r: r.getrandbits(32) & ~0xFC0 | r.choice([0, 11, 12, 13, 63]) << 6)
+            elif name == "obj_kind29_tick":
+                add(o + 80, 4, of(*self.NODES))
+                for node in self.NODES:
+                    add(node + 82, 2)
+                add(o + 84, 4, of(0, 1, 1, 2))
+                add(o + 88, 1, of(0, 1, 255))
+            elif name == "obj_kind61_tick":
+                add(o + 80, 2, of(0, 0, 1, 0x8000))
+                add(o + 82, 2, of(0, 98, 99, 100, 0x7FFF, 0xFFFF, 0xFF00))
+            elif name == "obj_kind67_tick":
+                add(o + 80, 4, of(0, 0, *self.EFFECTS))
+                for e in self.EFFECTS:
+                    add(e, 4)
+                    add(e + 4, 4)
+            else:
+                add(o + 80, 4, lambda r: r.choice([0, 1, 44, 45, 340, 341, 683, 684, 1024, 1025, 4095, 0x8000, 0xFFFF,
+                                                    r.getrandbits(32)]) | r.choice([0, 1, 0x80]) << 16)
+            if name in ("obj_kind32_tick",):
+                add(o + 120, 2, of(0, 1, 2, 0x101))
+                for off in (86, 88, 90, 104, 106):
+                    add(o + off, 2, of(0, 1, 2, 0x7FFF, 0x8000, 0xFFFF, 16))
+            if name in ("obj_kind1_tick", "obj_kind61_tick"):
+                for i, racer in enumerate(self.RACERS):
+                    add(self.TABLE + 4 * i, 4, of(0, racer, racer))
+                    add(racer + 796, 4, lambda r: r.getrandbits(32) & ~0x41 | r.choice([0x40, 0x40, 1, 0x41, 0]))
+                    add(racer + 884, 1, of(1, 1, 1, 2, 0, 255))
+                    add(racer + 512, 4)
+                    add(racer + 520, 4)
+            if name in ("obj_kind1_tick", "obj_kind61_tick"):
+                for rec in self.RECS:
+                    add(rec + 6, 2, of(1, 1, 1, 2, 0, 0xFF, 0xFFFF, 0x101))
+            if name == "obj_kind53_tick":
+                add(o + 136, 4, of(0, 1, 0xFFFFFFFF, 0x80000000, 5))
+                add(o + 140, 4, lambda r: r.choice([0, 1, 7, 8, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF, 0xFFFFFF80, r.getrandbits(32)]))
+                add(o + 144, 1, of(0, 39, 40, 247, 248, 249, 255, 30))
+            if name == "obj_kind64_tick":
+                for i in range(2):
+                    add(o + 132 + 28 * i, 4, of(0, 81, 409, 410, 0x7FFFFFFF, 0xFFFFFFFF, 300))
+        return out
+
+    def world(self, fn):
+        rng = self.rng
+        ram = B28CScratchRam()
+        ram.m[:] = self.base.m
+        for a in range(self.OBJ, self.OBJ + 0x200, 4):
+            ram.wr(a, 4, rng.getrandbits(32))
+        for addr, size, gen in self.fields(fn):
+            ram.wr(addr, size, gen(rng))
+        return ram
+
+    def effect(self, fn, seed, fix=None):
+        """With `fix` ({target: v0}) the callees write nothing and the listed ones answer that value."""
+        fields = self.fields(fn)
+
+        def effect(ram, n, target, args):
+            sp = effect.sp
+            frame = B41B[fn][2]
+            saved = {sp + frame + o + j for o in self.saves[fn] for j in range(4)}
+            seen = [ram.rd(a, s) for a, s, _ in fields]
+            seen += [ram.rd(a, 1) for a in range(sp + 16, sp + frame) if a not in saved]
+            seen += [ram.rd(self.OBJ + j, 4) for j in range(0, 0x200, 4)]
+            seen += [ram.rd(e + j, 4) for e in self.EFFECTS + (self.MADE,) for j in range(0, 0x100, 4)]
+            effect.seen.append(seen)
+            r = random.Random(seed * 131 + n)
+            if fix is not None and target in fix:
+                return fix[target]
+            for addr, size, gen in fields:
+                if fix is None and r.random() < 0.3:
+                    ram.wr(addr, size, gen(r))
+            if target == 0x800B92C0:
+                return self.MADE
+            if target == 0x800313C4:
+                return r.choice((0,) + self.EFFECTS + self.EFFECTS)
+            if target == 0x8004A5A0:
+                limit = ram.rd(0x800BD880 + ((ram.rd(0x80065A18, 4) >> 25) & 0xC), 4)
+                beep = (limit - 1000 * ram.rd(0x800BD88C, 1)) & 0xFFFFFFFF
+                return r.choice([limit, (limit - 1) & 0xFFFFFFFF, (limit + 1) & 0xFFFFFFFF, beep, (beep - 1) & 0xFFFFFFFF,
+                                 (beep + 1) & 0xFFFFFFFF, 9999, 10000, 499, 500, 501, 1499, 0xFFFFFFFF, self.num(r)])
+            if target in (0x80053570, 0x80053540):
+                return r.choice([0, 1, 1, 0x100, 0xFF, 0xFFFFFF00, 0xFFFFFFFF])
+            if target == 0x8004A09C:                                  # around the `% 100 < 92` of kind 29
+                return r.choice([0, 91, 92, 93, 99, 191, 192, 359, 360, 361, 0x7FFF, 0x8000, 0xFFFFFFA4, r.getrandbits(32)])
+            if target == 0x80053410:
+                return r.choice([0, 1, 2, 3, 0xFFF, 0xFFE, 0x1000])
+            if target == 0x8002CF94:
+                return r.choice([0, 6, 1, 7, 0xFFF9, 0x10000, self.num(r)])
+            if target == 0x800A2214:
+                return r.choice([0, 0, 1, 0x100, 0xFFFFFFFF])
+            if target == 0x80094594:
+                return r.choice([0, 0, 0, 1, 0x100])
+            if target == 0x800532A0:
+                return r.choice([0, 1, 0x100, 0xFF])
+            return r.choice([0, 1, 2, 4, 5, 6, 7, 19, 0xFF, 0x100, self.num(r)])
+        effect.seen, effect.sp = [], 0
+        return effect
+
+    def run_c(self, fn, ram, sp, a0, a1, script):
+        out = ctypes.c_uint32(0xDEAD)
+        k, g, u = script.table(ram), ram.guest(), ctypes.c_uint32
+        took = self.core.mmr_b41b(ctypes.byref(g), ctypes.byref(k), u(fn), u(sp), u(a0), u(a1), ctypes.byref(out))
+        return took, out.value
+
+    def same(self, fn, ram, sp=0x801F0000, a0=None, player=0, count=None, trace=None, fix=None):
+        name, entry, frame = B41B[fn]
+        a0 = self.OBJ if a0 is None else a0
+        seed = self.rng.getrandbits(32)
+        ref, got = ram.copy(), ram.copy()
+        effects = [self.effect(fn, seed, fix), self.effect(fn, seed, fix)]
+        for e in effects:
+            e.sp = sp - frame
+        callees = {t: n for t, n in B41B_CALLEES.items() if t != entry}   # (Rewind is also Create's callee)
+        so, sc = (CalleeScript(callees, e) for e in effects)
+        want = self.mips(ref, entry, [a0, player], sp=sp, v0=0xCAFE0001, counter=count, calls=so, trace=trace)
+        took, v0 = self.run_c(fn, got, sp, a0, player, sc)
+        what = "%s sp=%08X player=%X seed=%d" % (name, sp, player, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(sc.log, so.log, "calls: " + what)
+        self.assertEqual(effects[1].seen, effects[0].seen, "memory at the calls: " + what)
+        for off in self.saves[fn]:                              # the register saves
+            for j in range(4):
+                got.wr(sp + off + j, 1, ref.rd(sp + off + j, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            diff = [hex(i) for i in range(len(got.m)) if got.m[i] != ref.m[i]][:8]
+            self.fail("memory differs at %s: %s" % (diff, what))
+        self.assertEqual(v0, want, "v0: " + what)
+        return so.log, want
+
+    def declines(self, fn, ram, sp=0x801F0000, a0=None, player=0):
+        got, sc = ram.copy(), CalleeScript(B41B_CALLEES, lambda *a: 0)
+        took, _ = self.run_c(fn, got, sp, self.OBJ if a0 is None else a0, player, sc)
+        what = "%s sp=%08X a0=%s player=%X" % (B41B[fn][0], sp, a0, player)
+        self.assertEqual((took, sc.log), (0, []), what)
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + what)
+
+    def test_every_function(self):
+        for fn, (name, entry, frame) in enumerate(B41B):
+            trace, rng = set(), self.rng
+            busy = {"state3_enter": 900, "state18_19_enter": 600, "state17_enter": 450, "state11_enter": 450, "state16_enter": 800,
+                    "state52_update": 300, "state23_enter": 250, "obj_kind61_tick": 250, "obj_kind67_tick": 250}
+            for k in range(busy.get(name, 160)):
+                sp = rng.choice(self.SPS)
+                self.same(fn, self.world(fn), sp, player=rng.choice([0, 0, 1, 2, 3, 0x40000001]) if name.startswith("state") else 0,
+                          trace=trace)
+            # (State23's jump past case 3 cannot run: a 2-bit value of 3 or more is 3)
+            missed = [hex(a) for a in self.code[fn] if a not in trace and a not in (0x800B0EA8, 0x800B0EAC)]
+            self.assertEqual(missed, [], name)
+
+    def test_edges(self):
+        """The exact boundaries: heights, the elapsed time, a negative answer, mode bits and flag bits."""
+        fns = {n: i for i, (n, _, _) in enumerate(B41B)}
+        o, racer = self.OBJ, self.RACERS[0]
+
+        def check(name, words, fix, player=0):
+            fn = fns[name]
+            ram = self.world(fn)
+            ram.wr(self.TABLE, 4, racer)
+            for addr, size, value in words:
+                ram.wr(addr, size, value & 0xFFFFFFFF >> 32 - 8 * size)
+            self.same(fn, ram, player=player, fix=fix)
+
+        # State16: (height >> 5, towards zero) - [racer +868] around 1229 and 6145
+        for height, base in ((-31, -1229), (-32, -1229), (-63, -1228), (1228 * 32, 0), (1229 * 32, 0), (6144 * 32, 0),
+                             (6145 * 32, 0)):
+            check("state16_enter", [(racer + 796, 4, 8), (racer + 396, 4, height), (racer + 868, 4, base)],
+                  {0x80053540: 0, 0x80053468: 0, 0x800532A0: 1, 0x80094594: 0, 0x80039108: 0, 0x80034DBC: 0})
+        # State17: 1000 ms is not early any more; a negative answer of 800A2214 does not ask 800A2344
+        for elapsed in (999, 1000):
+            for answer in (0, 1, 0xFFFFFFFF):
+                check("state17_enter", [(self.MODE, 4, 0), (racer + 804, 4, 0)],
+                      {0x80053540: 0, 0x80053468: elapsed, 0x800A2214: answer})
+        for bits in (12, 44):
+            check("camera_path_rewind", [(o + 172, 4, bits << 6)], {0x8002333C: 7})
+        for low in (39, 40):
+            check("obj_kind53_tick", [(o + 136, 4, -1), (o + 140, 4, 0x80000000), (o + 144, 1, low)], {})
+        for answer in (799, 800, 801):
+            check("obj_kind44_slot_tick", [(o + 28, 4, 800), (0x80064F6C, 4, 0)], {0x80019CC0: answer})
+        for flags in (0x02000000, 0x07060000, 0xFFFFFFFF):
+            check("obj_kind67_tick", [(o + 80, 4, 0), (0x800BDDB4, 4, 1), (0x800BDE60, 4, 1), (self.EFFECTS[0], 4, flags)],
+                  {0x800313C4: self.EFFECTS[0]})
+
+    def test_declines(self):
+        racer_first = ("state11_enter", "state9_enter", "state9_exit", "state4to6_update", "state3_exit", "state4to6_exit",
+                       "state52_update", "state56_exit", "state18_19_enter", "state20_exit", "state16_enter", "state23_enter",
+                       "state17_enter", "state34_exit", "state10_enter", "state7_8_enter", "state7_8_exit")
+        # object bytes each function needs, and their alignment
+        objects = {"camera_path_create": (6, 2), "camera_path_rewind": (176, 4), "obj_kind32_tick": (124, 4), "obj_kind29_tick": (92, 4),
+                   "obj_kind61_tick": (88, 4), "obj_kind1_tick": (80, 4), "obj_kind53_tick": (148, 4), "obj_kind44_slot_tick": (36, 4),
+                   "obj_kind42_tick": (84, 4), "obj_kind64_tick": (172, 4), "obj_kind67_tick": (120, 4)}
+        for fn, (name, entry, frame) in enumerate(B41B):
+            ram = self.world(fn)
+            for sp in (0x801F0001, 0x801F0002, 0x80000000 + frame - 4, 0x80200004, 0x1F800000 + frame - 4, 0x1F800404):
+                self.declines(fn, ram, sp=sp)
+            if name in racer_first:
+                self.declines(fn, ram, player=0x00100000)                       # the table slot outside RAM
+                for sp in (self.TABLE + 4, self.TABLE + frame):                 # the slot inside the frame
+                    self.declines(fn, ram, sp=sp)
+                for sp in (self.RACERS[0] + 4, self.RACERS[0] + 0x41C + frame):  # the racer inside the frame
+                    ram.wr(self.TABLE, 4, self.RACERS[0])
+                    self.declines(fn, ram, sp=sp)
+                for racer in (self.RACERS[0] + 2, 0x00300000, 0x80200000 - 0x41C, 0x1F800000):
+                    ram.wr(self.TABLE, 4, racer)
+                    self.declines(fn, ram)
+            if name == "state18_19_enter":
+                ram.wr(self.TABLE, 4, self.RACERS[0])
+                for a0 in (self.OBJ + 2, 0x00300000):
+                    self.declines(fn, ram, a0=a0)
+                self.declines(fn, ram, sp=self.OBJ + 4, a0=self.OBJ)
+            if name in objects:
+                size, align = objects[name]
+                for a0 in (self.OBJ + align // 2, 0x00300000, 0x80200000 - size + align):
+                    self.declines(fn, ram, a0=a0)
+                for sp in (self.OBJ + 4, self.OBJ + size - 4 + frame):
+                    self.declines(fn, ram, sp=sp)
+
+    def test_record_declines(self):
+        fns = {n: i for i, (n, _, _) in enumerate(B41B)}
+        for name, offset, size in (("obj_kind29_tick", 76, 16), ("obj_kind29_tick", 80, 84), ("obj_kind61_tick", 76, 10),
+                                   ("obj_kind1_tick", 76, 8), ("obj_kind67_tick", 80, 100)):
+            fn = fns[name]
+            ram = self.world(fn)
+            ram.wr(self.MODE, 4, 2 << 9)
+            ram.wr(self.OBJ + 80, 4, self.NODES[0] if name == "obj_kind29_tick" else 0)
+            ram.wr(self.OBJ + 88, 1, 1)
+            for i in range(4):
+                ram.wr(self.TABLE + 4 * i, 4, self.RACERS[i])
+            bad = [0x00300000, 0x80200000 - size + 2, self.RECS[0] + 1]
+            for value in bad:
+                if name == "obj_kind67_tick":
+                    value = value + 1 if value == 0x80200000 - size + 2 else value
+                ram.wr(self.OBJ + offset, 4, value)
+                self.declines(fn, ram)
+            ram.wr(self.OBJ + offset, 4, 0x801EFFE0 - (82 if size == 84 else 0))   # inside the frame (the node: only +82)
+            self.declines(fn, ram, sp=0x801F0000)
+        for name in ("obj_kind61_tick", "obj_kind1_tick"):
+            fn = fns[name]
+            ram = self.world(fn)
+            ram.wr(self.OBJ + 80, 2, 0)
+            ram.wr(self.MODE, 4, 2 << 9)
+            ram.wr(self.TABLE, 4, 0)
+            for racer in (self.RACERS[1] + 2, 0x00300000, 0x80200000 - 0x41C):   # the second racer of the count
+                ram.wr(self.TABLE + 4, 4, racer)
+                self.declines(fn, ram)
+
+    def test_zz_credits(self):
+        """The rows: address, guard, and as credit the original's own instructions on the shortest path."""
+        import re
+        best = {}
+        for fn, (name, entry, frame) in enumerate(B41B):
+            low = 1 << 30
+            for k in range(200 if name == "state50_update" else 120):
+                c = []
+                self.same(fn, self.world(fn), count=c)
+                low = min(low, c[0])
+            best[name] = (entry, low)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3)))
+                for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b41b_(\w+)\", ov_b41b_\2, g_guard_b41b_\2, (\d+)\}", src)}
+        self.assertEqual(rows, best)
+        for fn, (name, entry, frame) in enumerate(B41B):
+            self.assertIn("static int ov_b41b_%s(struct CPUState* cpu) { return b41b_run(cpu, %du); }" % (name, fn), src)
+            guard = re.search(r"g_guard_b41b_%s\[4\] = \{([^}]*)\}" % name, src).group(1)
+            self.assertEqual([int(w.strip().rstrip("u"), 16) for w in guard.split(",")], [self.base.rd(entry + 4 * j, 4) for j in range(4)],
+                             name)
+# ---- B41B END ----
+
 
 
 

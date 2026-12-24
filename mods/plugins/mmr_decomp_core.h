@@ -1187,4 +1187,22 @@ enum {
     MMR_B40B_COUNT
 };
 int mmr_b40b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t* v0);
+/* ---- Batch 41 41a: the GAME.BIN effect hooks (through MmrCalls), `hook` = 0 .. 35 (the table in mmr_decomp_core.c). 0 = declined, 1 = done with *v0,
+ * 2 = done, v0 left as the caller had it. ---- */
+#define MMR_B41A_HOOKS 36
+int mmr_b41a_run(const MmrGuest* g, const MmrCalls* k, uint32_t hook, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t* v0);
+/* Batch 41 41b: GAME.BIN player state handlers (ctx, player) and object ticks (object); all call through MmrCalls. `fn` below. 1 = done,
+ * 0 = declined (nothing written, nothing called). */
+enum {
+    MMR_B41B_STATE11_ENTER, MMR_B41B_STATE11_UPDATE, MMR_B41B_STATE9_ENTER, MMR_B41B_STATE9_UPDATE, MMR_B41B_STATE9_EXIT, MMR_B41B_STATE3_ENTER,
+    MMR_B41B_STATE4TO6_UPDATE, MMR_B41B_STATE2_UPDATE, MMR_B41B_STATE3_UPDATE, MMR_B41B_STATE3_EXIT, MMR_B41B_STATE4TO6_EXIT, MMR_B41B_STATE52_UPDATE,
+    MMR_B41B_STATE50_UPDATE, MMR_B41B_STATE0_EXIT, MMR_B41B_STATE56_EXIT, MMR_B41B_STATE18_19_ENTER, MMR_B41B_STATE20_EXIT, MMR_B41B_STATE16_ENTER,
+    MMR_B41B_STATE23_ENTER, MMR_B41B_STATE17_ENTER, MMR_B41B_STATE34_EXIT, MMR_B41B_STATE10_ENTER, MMR_B41B_STATE10_UPDATE, MMR_B41B_STATE7_8_ENTER,
+    MMR_B41B_STATE7_8_UPDATE, MMR_B41B_STATE7_8_EXIT, MMR_B41B_CAMERA_PATH_CREATE, MMR_B41B_CAMERA_PATH_REWIND, MMR_B41B_OBJ_KIND32_TICK, MMR_B41B_OBJ_KIND29_TICK,
+    MMR_B41B_OBJ_KIND61_TICK, MMR_B41B_OBJ_KIND1_TICK, MMR_B41B_OBJ_KIND53_TICK, MMR_B41B_OBJ_KIND44_SLOT_TICK, MMR_B41B_OBJ_KIND42_TICK, MMR_B41B_OBJ_KIND64_TICK,
+    MMR_B41B_OBJ_KIND67_TICK,
+    MMR_B41B_COUNT
+};
+int mmr_b41b(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t* v0);
+
 #endif
