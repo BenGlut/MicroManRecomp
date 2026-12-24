@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 1171. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 1206. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 1043 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 1078 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -358,6 +358,10 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8002174C .. 0x800BAA0C (EXE and GAME.BIN) | 22 race object, effect, item, model, tween, camera path and banner functions | C; `DecompBatch46b` |
 | 0x8002ED3C .. 0x800B980C (EXE and GAME.BIN) | 19 state machine, finish state, race view, pause, result panel, pad, unlock and loading functions | C; `DecompBatch47a` |
 | 0x80025DB0 .. 0x800B6220 (EXE and GAME.BIN) | 20 heap, particle, tween, effect, attack, collision, camera zone, sound and video functions | C; `DecompBatch47b` |
+| 0x8002DC14 .. 0x800B78DC (EXE and GAME.BIN) | 12 race start, racer creation and update, AI, triggers, pads, ghost, elimination and state entry functions | C; `DecompBatch48a` |
+| 0x8001FFD8 .. 0x800B9390 (EXE and GAME.BIN) | 7 scene node, light, ring, wake trail, slow effect and trigger volume functions | C; `DecompBatch48b` |
+| 0x80021D88 .. 0x800B4E84 (EXE and GAME.BIN) | 9 particle type, wake trail, attack release, power-up, float effect and camera functions | C; `DecompBatch48c` |
+| 0x80022C2C .. 0x800A0754 (EXE and GAME.BIN) | 7 camera, race setup, text, palette, winner banner, racer orientation and turning functions | C; `DecompBatch48d` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1002,3 +1006,12 @@ waits for a frame: the exit handlers (row word +12) of every state table that St
 INTRO, PRERACE), the use functions of the five power-ups, the particle hooks 0x8006868C and the menu hooks of PauseMenuBuild. The
 attack hooks of the character modules, loaded at run time, were not listed. In game: 1171 armed, 527 live in the demo race and 445 in
 the 16:9 race; 19 functions of this batch ran, none declined.
+
+Batch 48 (35 functions of 165 to 520 instructions, all with callees run through `MmrCalls`): 48a 12 race start,
+racer creation and update, AI, triggers, pads, ghost, elimination and state entry functions; 48b 7 scene node, light, ring, wake
+trail, slow effect and trigger volume functions; 48c 9 particle type, wake trail, attack release, power-up, float effect and camera
+functions; 48d 7 camera, race setup, text, palette, winner banner, racer orientation and turning functions. The plugin registers 1206
+overrides (the official pin arms the first 128; the newest 1078 rows run as original code there). Test classes `DecompBatch48a`,
+`DecompBatch48b`, `DecompBatch48c`, `DecompBatch48d`, 1313 tests in the file. Mutations: 266 (72 + 56 + 66 + 72), 253 caught, 13
+equivalent. EffectUpdate 0x800308B8 stays in MIPS: it calls through per-set update tables that are partly inside the attack modules,
+and those handlers are not listed yet. In the demo and 16:9 races 22 of the 35 run, none declines a call.

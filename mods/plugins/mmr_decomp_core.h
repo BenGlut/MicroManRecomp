@@ -1360,4 +1360,22 @@ enum {
 };
 int mmr_b47b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 /* B47B-decl end */
+/* Batch 48 48a: race, racer and AI functions, all through MmrCalls. 1 = done, 0 = declined. */
+enum { MMR_B48A_PLACE_AT_MARKER, MMR_B48A_STATE20_ENTER, MMR_B48A_AI_CONTROL, MMR_B48A_TRIGGER_UPDATE, MMR_B48A_RACERS_CREATE, MMR_B48A_STATE4TO6_ENTER, MMR_B48A_PADS_UPDATE, MMR_B48A_GHOST_STEP, MMR_B48A_RACER_CREATE, MMR_B48A_WINDOW_ELIMINATION, MMR_B48A_HINT_REACT, MMR_B48A_RACER_UPDATE, MMR_B48A_COUNT };
+int mmr_b48a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- Batch 48 48b: effect, camera and drawing functions (GTE ones decline while PGXP is on) (all through MmrCalls). 1 = done, 0 = declined. ---- */
+enum {
+    MMR_B48B_RING_DRAW, MMR_B48B_NODE_LIGHTS, MMR_B48B_NODE_TRANSFORM, MMR_B48B_WAKE_APPEND, MMR_B48B_EFFECT36_UPDATE, MMR_B48B_KIND7_TEST, MMR_B48B_RANGE_TEST,
+    MMR_B48B_COUNT
+};
+int mmr_b48b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- Batch 48 48c: effect, particle, attack and camera functions (all through MmrCalls). 1 = done, 0 = declined. ---- */
+enum {
+    MMR_B48C_WAKE_UPDATE, MMR_B48C_TYPE13, MMR_B48C_TYPE14, MMR_B48C_PRESET, MMR_B48C_POWERUP0, MMR_B48C_FLOAT_DRAW, MMR_B48C_INDICATOR, MMR_B48C_EFFECT36_START, MMR_B48C_BLEND,
+    MMR_B48C_COUNT
+};
+int mmr_b48c_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 48 48d: camera, race set-up, palette and text functions, all through MmrCalls. 1 = done, 0 = declined. */
+enum { MMR_B48D_CAMERA_INIT, MMR_B48D_POINT_WIN_BANNER, MMR_B48D_RACE_SETUP, MMR_B48D_PALETTE_TINT, MMR_B48D_DRAW_TEXT, MMR_B48D_MODEL_ORIENT, MMR_B48D_RACER_TURN, MMR_B48D_COUNT };
+int mmr_b48d_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif
