@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 1132. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 1171. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 1004 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 1043 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -356,6 +356,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8001A374 .. 0x800BCC54 (EXE and GAME.BIN) | 66 object, effect, camera, model, race frame, attack, module and draw list functions | C; `DecompBatch45b` |
 | 0x80028D90 .. 0x800B72B8 (EXE and GAME.BIN) | 21 pad, menu, pause screen, progress, HUD, sound and loading functions | C; `DecompBatch46a` |
 | 0x8002174C .. 0x800BAA0C (EXE and GAME.BIN) | 22 race object, effect, item, model, tween, camera path and banner functions | C; `DecompBatch46b` |
+| 0x8002ED3C .. 0x800B980C (EXE and GAME.BIN) | 19 state machine, finish state, race view, pause, result panel, pad, unlock and loading functions | C; `DecompBatch47a` |
+| 0x80025DB0 .. 0x800B6220 (EXE and GAME.BIN) | 20 heap, particle, tween, effect, attack, collision, camera zone, sound and video functions | C; `DecompBatch47b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -990,3 +992,13 @@ waits for the card interrupt), MemCardOpen and MemCardGetDirentry (retry loops a
 (poll the pad state); E_8002C3F4 is a jump-table case of CdModeSet, not a function. The pointer calls the batch reaches were listed:
 the hooks of ObjCreateKind11 and the two chunk handlers of MngUnpack do not wait. In game: 1132 armed, 466 live in the demo race and
 472 in the 16:9 race; 15 functions of this batch ran, none declined.
+
+Batch 47 (39 functions of 116 to 254 instructions, all with callees run through `MmrCalls`): 47a 19 functions of the state machine,
+finish states, race view, pause, result panel, pads, unlocks and loading; 47b 20 functions of the heap, particles, tweens, effects,
+attacks, collision, camera zones, sound and video mode. The plugin registers 1171 overrides (the official pin arms the first 128; the
+newest 1043 rows run as original code there). Test classes `DecompBatch47a` and `DecompBatch47b`, 1291 tests in the file. Mutations:
+47a 70 run, 61 caught, 9 equivalent; 47b 72 run, 70 caught, 2 equivalent. The pointer calls the batch reaches were listed and none
+waits for a frame: the exit handlers (row word +12) of every state table that StateMachineApply is given (race, main loop, FRONTEND,
+INTRO, PRERACE), the use functions of the five power-ups, the particle hooks 0x8006868C and the menu hooks of PauseMenuBuild. The
+attack hooks of the character modules, loaded at run time, were not listed. In game: 1171 armed, 527 live in the demo race and 445 in
+the 16:9 race; 19 functions of this batch ran, none declined.

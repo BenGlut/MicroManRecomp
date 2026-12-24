@@ -1344,4 +1344,20 @@ enum {
     MMR_B46B_COUNT
 };
 int mmr_b46b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- b47a decl begin ---- */
+/* Batch 47 47a: state machine, race states, pause and race screens (see mmr_decomp_core.c). */
+enum {
+    MMR_B47A_MNG, MMR_B47A_APPLY, MMR_B47A_STATE51_UPDATE, MMR_B47A_RACE_VIEW, MMR_B47A_KIND7, MMR_B47A_PAUSE_SCREEN, MMR_B47A_STATE52, MMR_B47A_STATE51, MMR_B47A_STATE50, MMR_B47A_PORT_LABEL, MMR_B47A_PAUSE_UPDATE, MMR_B47A_LAP_DONE, MMR_B47A_VIBRATION, MMR_B47A_ASSIGN, MMR_B47A_NEW_UNLOCKS, MMR_B47A_KNOCK_OUT, MMR_B47A_RESULT_PANEL, MMR_B47A_RELOCATE, MMR_B47A_BACKDROP_INIT,
+    MMR_B47A_COUNT
+};
+int mmr_b47a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- b47a decl end ---- */
+/* B47B-decl begin */
+/* ---- Batch 47 47b: heap, particle, tween, attack, camera, effect and sound functions (all through MmrCalls). 1 = done, 0 = declined. ---- */
+enum {
+    MMR_B47B_HEAP_REALLOC, MMR_B47B_PARTICLE_UPDATE, MMR_B47B_ATTACK_START, MMR_B47B_COLOR_TWEEN, MMR_B47B_VEC16_TWEEN, MMR_B47B_NEARBY, MMR_B47B_OT_VIEWPORT, MMR_B47B_SOUND_PLAY_AT, MMR_B47B_FALL1_UPDATE, MMR_B47B_POWER2_END, MMR_B47B_LOCK_CONE, MMR_B47B_BLAST_START, MMR_B47B_WAKE_INIT, MMR_B47B_SPHERE_SEGMENT, MMR_B47B_TINT_OPS, MMR_B47B_INSTANCE_CREATE, MMR_B47B_VIDEO_MODE, MMR_B47B_AIM_BLEND, MMR_B47B_BLAST_DRAW, MMR_B47B_SHRINK_DRAW,
+    MMR_B47B_COUNT
+};
+int mmr_b47b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* B47B-decl end */
 #endif
