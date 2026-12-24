@@ -73,13 +73,13 @@ locomotion state +0x17C:
          velocity = wanted                                      // full grip
          skid level = 0
      else:                                                      // skidding
-         skid level (+0x320 bits 19-20) = 3 / 2 / 1 / 0 for |diff| / gripLimit > 3 / 2.25 / 1.5
+         skid level (+0x320 bits 19-20) = 3 / 2 / 1 / 0 for |diff| / gripLimit > 12 / 9 / 6
          speed moves towards 0 by P.skidLoss +0x150
          velocity += normalize(diff) * P.grip +0x144             // limited correction = drift
   1        floating: velocity xy moves 10% towards wanted, z bobs towards +0x1B0 - 2048 with a
            ripple from the position and a random term (water?) (?)
   2        velocity xy moves 20% towards wanted, x0.95 when faster than wanted
-  4        splash / particle rule when z speed > 738 (water entry?) (?)
+  4        jet-ski: splash (effect 65) on the ground from z speed 738 when material byte 15 < 255
   5        slide down the slope; trigger 49 enters it (model animation 48), leaving resets 0
   6        hop: velocity set to 819 along the heading, vertical speed -1536 - random
            (`RacerJump` 0x80092C78)
@@ -315,8 +315,8 @@ the floor plane (floor normal +0x200 on a floor grid, else the model's up axis) 
 **Grip and drift** (`RacerMotion` 0x80097404-0x80097610, constants in `locomotion.md` 2.1): while `|wanted - velocity| < gripLimit
 (+0x128)` and the racer was not bumped (+0x36E) the velocity snaps to wanted (full grip, skid level 0); otherwise the speed loses
 P.skidLoss (+0x150; it also moves towards 0 from a negative speed) and the velocity moves by exactly `+0x144` along
-`normalize(wanted - velocity)`; skid level (bits 19-20) = 3 / 2 / 1 for `|diff| / gripLimit` above 3.0 / 2.25 / ~1.5
-(0xC000, 0x9000, 24577). Material byte 6 = 255 disables skidding on that surface (0x800974B8-0x800974C0). Derived (?): the wanted
+`normalize(wanted - velocity)`; skid level (bits 19-20) = 3 / 2 / 1 for `|diff| / gripLimit` above 12 / 9 / 6
+(0xC000, 0x9000, 0x6000 in 4096ths). Material byte 6 = 255 disables skidding on that surface (0x800974B8-0x800974C0). Derived (?): the wanted
 velocity turns by `speed * 2*pi * maxTurn / 4096` per frame, so with turn rate 69 the skid starts when
 `speed * 0.106 > gripLimit`: at limit 183 about 1730 (the demo cruises at 1200-1400, below it).
 

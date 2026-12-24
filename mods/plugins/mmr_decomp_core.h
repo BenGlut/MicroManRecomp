@@ -1384,4 +1384,10 @@ int mmr_b49a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 49 49b: pad vibration, menu backdrop and item functions, all through MmrCalls. 1 = done, 0 = declined. */
 enum { MMR_B49B_VIBRATION_FRAME, MMR_B49B_MENU_BACKDROP_DRAW, MMR_B49B_RACER_ITEM_GIVE, MMR_B49B_COUNT };
 int mmr_b49b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 50 50a: racer motion and speed, PutDispEnv, all through MmrCalls. 1 = done, 0 = declined. */
+enum { MMR_B50A_MOTION, MMR_B50A_SPEED_UPDATE, MMR_B50A_PUT_DISP_ENV, MMR_B50A_COUNT };
+int mmr_b50a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 50 50b: emitter update and the updates / draw of effects 20 and 36, all through MmrCalls. 1 = done, 0 = declined. */
+enum { MMR_B50B_EMITTER, MMR_B50B_POWERUP2, MMR_B50B_EFFECT36_DRAW, MMR_B50B_COUNT };
+int mmr_b50b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

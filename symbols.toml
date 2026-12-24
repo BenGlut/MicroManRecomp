@@ -395,10 +395,10 @@ pc = 0x800971F0
 name = "RacerMotion"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "forces, locomotion state +0x17C; on the ground: full grip below +0x128, else skid: correction +0x144, speed loss +0x150, skid level (racer-physics.md)"
+note = "forces, locomotion state +0x17C; on the ground: full grip below +0x128, else skid: correction +0x144, speed loss +0x150, skid level 3 / 2 / 1 above 12 / 9 / 6 times the limit; one movement rule per state (0 / 3 / 9 ground, 1 and 8 floating, 2 drift, 4 jet-ski with a splash from z speed 738, 5 slide, 6 hop, 7 slowed) (racer-physics.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009250C
@@ -435,10 +435,10 @@ pc = 0x8008FC5C
 name = "RacerSpeedUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also sounds and effects"
+note = "speed +0x120 towards top speed FixMul(+0x114,+0x124), braking +0x14C, movement mode +0x368 (1-8); also landing, skid and step sounds, the skid emitter and the footprint effect 2; RacerFallOut is called from the airborne branch only; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A2044
@@ -2716,10 +2716,10 @@ pc = 0x800AE580
 name = "PowerUp2EffectUpdate"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 20 update: puff then radius 102 and parts 2-12 14-17 hidden; aim; throw a projectile that spawns effect 62 on landing"
+note = "effect 20 update: puff then radius 102 and parts 2-12 14-17 hidden; aim; throw a projectile that spawns effect 62 on landing; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AF530
@@ -6656,10 +6656,10 @@ pc = 0x800315F4
 name = "EmitterUpdate"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter per-frame: ages the emitter, follows its pointer, and when the interval has passed or it moved far enough creates count particles with ParticleCreate(type) giving each position, velocity, life, colour and sprite pointers from the emitter record"
+note = "emitter per-frame: ages the emitter, follows its pointer, and when the interval has passed or it moved far enough creates count particles with ParticleCreate(type) giving each position, velocity, life, colour and sprite pointers from the emitter record; then calls the hook of its kind (table 0x80068124, bits 0-5); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003C9C4
@@ -7326,10 +7326,10 @@ pc = 0x8004E268
 name = "PutDispEnv"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "Sony libgpu PutDispEnv(env): display start GP1(05), mode bits from isinter / isrgb24 / video mode; FrameFlip passes buf+92 (0x80048228)"
+note = "Sony libgpu PutDispEnv(env): display start GP1(05), mode bits from isinter / isrgb24 / video mode, then the screen ranges GP1(06) / GP1(07) when the screen rectangle or the mode changed, through the driver table 0x800696C4 (+16 writes GP1); keeps a copy of env at 0x80069738; FrameFlip passes buf+92 (0x80048228); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004E794
@@ -15026,10 +15026,10 @@ pc = 0x80095440
 name = "Effect36Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 36 draw (draw table slot 0x800BE738): lightning arc between two racer parts (9 kinds by byte +30, jump table 0x80085468, endpoints from RacerPartPositionGet or object words +8 / +12), builds a view matrix from the end to end vector (Sqrt, Atan2, 0x80095AC0), then Sprite3D strips (Sprite3DBegin / Point / Colour, 10 jitter points, 7 or 5 columns, end call arg 130) in the two colour sets +80 and +100; for kinds 2 and 7 with flag bit 31 also ProjectedRingDraw (radius 204, 13 segments, alpha 130)"
+note = "effect 36 draw (draw table slot 0x800BE738): lightning arc between two racer parts (9 kinds by byte +30, jump table 0x80085468, endpoints from RacerPartPositionGet or object words +8 / +12), builds a view matrix from the end to end vector (Sqrt, Atan2, MatrixMul), then Sprite3D strips (Sprite3DBegin / Point / Triangle, 10 jitter points of 7 or 4 points each joined by 3 columns, end call arg 130) in the two colour sets +80 and +100; for kinds 2 and 7 with flag bit 31 also ProjectedRingDraw (radius 204, 13 segments, alpha 130); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800949B0
