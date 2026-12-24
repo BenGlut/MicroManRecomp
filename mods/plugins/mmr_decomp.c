@@ -340,6 +340,11 @@
  *   original runs): an unaligned or outside-RAM frame or pointer read before the first call (or one inside the frame); GteSetZAverage while PGXP
  *   is on; more than 0x8000 light records or 0x1000 fonts; a voice record over its descriptor or bank; HudVsTeams with more than 8 racers or a
  *   team above 3.
+ * Batch 44 44b (EXE and GAME.BIN, all through MmrCalls): 21 functions: menu screen create / finish / destroy, pad, primitive buffer, video
+ *   mode and draw environment setup, draw areas, VRAM object ticks, racer palettes restore, ghost lap end, transition start,
+ *   race progress, menu row frame. v0 is what the original leaves there. Declines (the original runs): an unaligned or outside-RAM frame
+ *   or pointer read before the first call (or one inside the frame); DrawAreaSet with no primitive memory left; GhostLapDone without a ghost
+ *   or racer; an unaligned PutDrawEnv hook.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5832,6 +5837,66 @@ static void register_batch43b(void)
     for (i = 0; i < MMR_B43B_COUNT; ++i)
         g_calls_b43b[i] = 0;
 }
+/* batch 44 44a: CD / XA wrappers, MUNG loading, circuit unpack, path cache, sound and clock helpers (EXE; the last two GAME.BIN, guarded),
+ * through b39_call, one adapter; the argument is the MMR_B44A_* function. v0 goes in as the caller left it (ClockReset may not write it). */
+static uint64_t g_calls_b44a[MMR_B44A_COUNT];
+static const char* const k_b44a_names[MMR_B44A_COUNT] = {
+    "model_bank", "circuit_unpack", "circuit_unload", "unpack_with",
+    "chunk_string", "stall_retry", "pause_boot", "load_async",
+    "xa_play", "xa_is_playing", "xa_set_channel", "mng_unload",
+    "sound_init", "sound_frame", "path_add", "path_find",
+    "clock_reset", "spu_free", "card_start", "sheet_load",
+    "circuit_music",
+};
+
+static int b44a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b44a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b44a[fn];
+    return 1;
+}
+
+static void register_batch44a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B44A_COUNT; ++i)
+        g_calls_b44a[i] = 0;
+}
+/* batch 44 44b: menu, video setup, draw areas, VRAM ticks, race progress, through b39_call, one adapter; the argument is the
+ * MMR_B44B_* function. */
+static uint64_t g_calls_b44b[MMR_B44B_COUNT];
+static const char* const k_b44b_names[MMR_B44B_COUNT] = {
+    "screen_create", "menu_finish", "menu_destroy", "pads_init",
+    "prim_buffer_init", "racer_files_unload", "vram_tile_upload", "frame_area_prims",
+    "ot_area_set", "set_draw_area", "draw_area_set", "display_mode_set",
+    "put_draw_env", "obj_kind14_tick", "obj_kind17_tick", "obj_kind36_tick",
+    "palettes_restore", "ghost_lap_done", "transition_start",
+    "racer_progress", "menu_row_highlight",
+};
+
+static int b44b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b44b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b44b[fn];
+    return 1;
+}
+
+static void register_batch44b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B44B_COUNT; ++i)
+        g_calls_b44b[i] = 0;
+}
 
 
 
@@ -6032,6 +6097,8 @@ static void decomp_activate(void)
     register_batch42b();
     register_batch43a();
     register_batch43b();
+    register_batch44a();
+    register_batch44b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -6607,6 +6674,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B43B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b43b_names[i], (unsigned long long)g_calls_b43b[i]);
+    }
+    {                                                 /* batch 44 44a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B44A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b44a_names[i], (unsigned long long)g_calls_b44a[i]);
+    }
+    {                                                 /* batch 44 44b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B44B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b44b_names[i], (unsigned long long)g_calls_b44b[i]);
     }
     
     return 0;
@@ -7554,6 +7633,48 @@ static int ov_b43b_result_row(struct CPUState* cpu) { return b43b_run(cpu, 27u);
 static int ov_b43b_banner_clip(struct CPUState* cpu) { return b43b_run(cpu, 28u); }
 static int ov_b43b_hud_vs(struct CPUState* cpu) { return b43b_run(cpu, 29u); }
 static int ov_b43b_hud_vs_teams(struct CPUState* cpu) { return b43b_run(cpu, 30u); }
+static int ov_b44a_model_bank(struct CPUState* cpu) { return b44a_run(cpu, 0u); }
+static int ov_b44a_circuit_unpack(struct CPUState* cpu) { return b44a_run(cpu, 1u); }
+static int ov_b44a_circuit_unload(struct CPUState* cpu) { return b44a_run(cpu, 2u); }
+static int ov_b44a_unpack_with(struct CPUState* cpu) { return b44a_run(cpu, 3u); }
+static int ov_b44a_chunk_string(struct CPUState* cpu) { return b44a_run(cpu, 4u); }
+static int ov_b44a_stall_retry(struct CPUState* cpu) { return b44a_run(cpu, 5u); }
+static int ov_b44a_pause_boot(struct CPUState* cpu) { return b44a_run(cpu, 6u); }
+static int ov_b44a_load_async(struct CPUState* cpu) { return b44a_run(cpu, 7u); }
+static int ov_b44a_xa_play(struct CPUState* cpu) { return b44a_run(cpu, 8u); }
+static int ov_b44a_xa_is_playing(struct CPUState* cpu) { return b44a_run(cpu, 9u); }
+static int ov_b44a_xa_set_channel(struct CPUState* cpu) { return b44a_run(cpu, 10u); }
+static int ov_b44a_mng_unload(struct CPUState* cpu) { return b44a_run(cpu, 11u); }
+static int ov_b44a_sound_init(struct CPUState* cpu) { return b44a_run(cpu, 12u); }
+static int ov_b44a_sound_frame(struct CPUState* cpu) { return b44a_run(cpu, 13u); }
+static int ov_b44a_path_add(struct CPUState* cpu) { return b44a_run(cpu, 14u); }
+static int ov_b44a_path_find(struct CPUState* cpu) { return b44a_run(cpu, 15u); }
+static int ov_b44a_clock_reset(struct CPUState* cpu) { return b44a_run(cpu, 16u); }
+static int ov_b44a_spu_free(struct CPUState* cpu) { return b44a_run(cpu, 17u); }
+static int ov_b44a_card_start(struct CPUState* cpu) { return b44a_run(cpu, 18u); }
+static int ov_b44a_sheet_load(struct CPUState* cpu) { return b44a_run(cpu, 19u); }
+static int ov_b44a_circuit_music(struct CPUState* cpu) { return b44a_run(cpu, 20u); }
+static int ov_b44b_screen_create(struct CPUState* cpu) { return b44b_run(cpu, 0u); }
+static int ov_b44b_menu_finish(struct CPUState* cpu) { return b44b_run(cpu, 1u); }
+static int ov_b44b_menu_destroy(struct CPUState* cpu) { return b44b_run(cpu, 2u); }
+static int ov_b44b_pads_init(struct CPUState* cpu) { return b44b_run(cpu, 3u); }
+static int ov_b44b_prim_buffer_init(struct CPUState* cpu) { return b44b_run(cpu, 4u); }
+static int ov_b44b_racer_files_unload(struct CPUState* cpu) { return b44b_run(cpu, 5u); }
+static int ov_b44b_vram_tile_upload(struct CPUState* cpu) { return b44b_run(cpu, 6u); }
+static int ov_b44b_frame_area_prims(struct CPUState* cpu) { return b44b_run(cpu, 7u); }
+static int ov_b44b_ot_area_set(struct CPUState* cpu) { return b44b_run(cpu, 8u); }
+static int ov_b44b_set_draw_area(struct CPUState* cpu) { return b44b_run(cpu, 9u); }
+static int ov_b44b_draw_area_set(struct CPUState* cpu) { return b44b_run(cpu, 10u); }
+static int ov_b44b_display_mode_set(struct CPUState* cpu) { return b44b_run(cpu, 11u); }
+static int ov_b44b_put_draw_env(struct CPUState* cpu) { return b44b_run(cpu, 12u); }
+static int ov_b44b_obj_kind14_tick(struct CPUState* cpu) { return b44b_run(cpu, 13u); }
+static int ov_b44b_obj_kind17_tick(struct CPUState* cpu) { return b44b_run(cpu, 14u); }
+static int ov_b44b_obj_kind36_tick(struct CPUState* cpu) { return b44b_run(cpu, 15u); }
+static int ov_b44b_palettes_restore(struct CPUState* cpu) { return b44b_run(cpu, 16u); }
+static int ov_b44b_ghost_lap_done(struct CPUState* cpu) { return b44b_run(cpu, 17u); }
+static int ov_b44b_transition_start(struct CPUState* cpu) { return b44b_run(cpu, 18u); }
+static int ov_b44b_racer_progress(struct CPUState* cpu) { return b44b_run(cpu, 19u); }
+static int ov_b44b_menu_row_highlight(struct CPUState* cpu) { return b44b_run(cpu, 20u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -7963,6 +8084,14 @@ static const uint32_t g_guard_b43b_result_row[4] = {0x27BDFFC0u, 0xAFB30034u, 0x
 static const uint32_t g_guard_b43b_banner_clip[4] = {0x27BDFFE0u, 0x00803021u, 0x28C20002u, 0x10400018u};
 static const uint32_t g_guard_b43b_hud_vs[4] = {0x27BDFFC0u, 0xAFB30034u, 0x00809821u, 0xAFBF003Cu};
 static const uint32_t g_guard_b43b_hud_vs_teams[4] = {0x27BDFFA8u, 0xAFB60048u, 0x0080B021u, 0xAFB50044u};
+static const uint32_t g_guard_b44a_sheet_load[4] = {0x27BDFFE8u, 0x3C048007u, 0xAFB00010u, 0x3C10800Cu};
+static const uint32_t g_guard_b44a_circuit_music[4] = {0x27BDFFE0u, 0xAFB00010u, 0x3C10800Cu, 0x2610E45Cu};
+/* Batch 44 44b (GAME.BIN): the first four words of the originals. */
+static const uint32_t g_guard_b44b_obj_kind14_tick[4] = {0x27BDFFB0u, 0xAFB30044u, 0x00809821u, 0xAFBF0048u};
+static const uint32_t g_guard_b44b_obj_kind17_tick[4] = {0x27BDFFB0u, 0xAFB30044u, 0x00809821u, 0xAFB1003Cu};
+static const uint32_t g_guard_b44b_obj_kind36_tick[4] = {0x27BDFFC0u, 0xAFB00030u, 0x00808021u, 0x2604004Cu};
+static const uint32_t g_guard_b44b_ghost_lap_done[4] = {0x27BDFFE0u, 0x3C038007u, 0x3C028006u, 0x8C425A10u};
+static const uint32_t g_guard_b44b_racer_progress[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00809021u, 0xAFBF0030u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -8974,6 +9103,48 @@ static const MmrOverride k_overrides[] = {
     {0x8009FDCCu, "b43b_banner_clip", ov_b43b_banner_clip, g_guard_b43b_banner_clip, 24},
     {0x800B8060u, "b43b_hud_vs", ov_b43b_hud_vs, g_guard_b43b_hud_vs, 26},
     {0x800B82C8u, "b43b_hud_vs_teams", ov_b43b_hud_vs_teams, g_guard_b43b_hud_vs_teams, 28},
+    {0x80023870u, "b44a_model_bank", ov_b44a_model_bank, NULL, 37},
+    {0x80028C70u, "b44a_circuit_unpack", ov_b44a_circuit_unpack, NULL, 39},
+    {0x80028EF8u, "b44a_circuit_unload", ov_b44a_circuit_unload, NULL, 19},
+    {0x800290A8u, "b44a_unpack_with", ov_b44a_unpack_with, NULL, 12},
+    {0x80029130u, "b44a_chunk_string", ov_b44a_chunk_string, NULL, 24},
+    {0x8002AF70u, "b44a_stall_retry", ov_b44a_stall_retry, NULL, 17},
+    {0x8002BEF4u, "b44a_pause_boot", ov_b44a_pause_boot, NULL, 23},
+    {0x8002BF70u, "b44a_load_async", ov_b44a_load_async, NULL, 35},
+    {0x8002C1D4u, "b44a_xa_play", ov_b44a_xa_play, NULL, 28},
+    {0x8002C2D8u, "b44a_xa_is_playing", ov_b44a_xa_is_playing, NULL, 15},
+    {0x8002C334u, "b44a_xa_set_channel", ov_b44a_xa_set_channel, NULL, 26},
+    {0x8003C804u, "b44a_mng_unload", ov_b44a_mng_unload, NULL, 18},
+    {0x80044AB4u, "b44a_sound_init", ov_b44a_sound_init, NULL, 427},
+    {0x80046068u, "b44a_sound_frame", ov_b44a_sound_frame, NULL, 520},
+    {0x80046924u, "b44a_path_add", ov_b44a_path_add, NULL, 36},
+    {0x80046DCCu, "b44a_path_find", ov_b44a_path_find, NULL, 34},
+    {0x8004A4CCu, "b44a_clock_reset", ov_b44a_clock_reset, NULL, 19},
+    {0x800542FCu, "b44a_spu_free", ov_b44a_spu_free, NULL, 12},
+    {0x80055BCCu, "b44a_card_start", ov_b44a_card_start, NULL, 28},
+    {0x8009A93Cu, "b44a_sheet_load", ov_b44a_sheet_load, g_guard_b44a_sheet_load, 16},
+    {0x800A47F4u, "b44a_circuit_music", ov_b44a_circuit_music, g_guard_b44a_circuit_music, 22},
+    {0x800609A8u, "b44b_screen_create", ov_b44b_screen_create, NULL, 135},
+    {0x8006224Cu, "b44b_menu_finish", ov_b44b_menu_finish, NULL, 34},
+    {0x8006232Cu, "b44b_menu_destroy", ov_b44b_menu_destroy, NULL, 22},
+    {0x8002E3B8u, "b44b_pads_init", ov_b44b_pads_init, NULL, 1204},
+    {0x80048720u, "b44b_prim_buffer_init", ov_b44b_prim_buffer_init, NULL, 15},
+    {0x80038778u, "b44b_racer_files_unload", ov_b44b_racer_files_unload, NULL, 29},
+    {0x8003C794u, "b44b_vram_tile_upload", ov_b44b_vram_tile_upload, NULL, 24},
+    {0x80047B2Cu, "b44b_frame_area_prims", ov_b44b_frame_area_prims, NULL, 106},
+    {0x80048600u, "b44b_ot_area_set", ov_b44b_ot_area_set, NULL, 25},
+    {0x8004E794u, "b44b_set_draw_area", ov_b44b_set_draw_area, NULL, 32},
+    {0x80053E60u, "b44b_draw_area_set", ov_b44b_draw_area_set, NULL, 61},
+    {0x80048774u, "b44b_display_mode_set", ov_b44b_display_mode_set, NULL, 43},
+    {0x8004E174u, "b44b_put_draw_env", ov_b44b_put_draw_env, NULL, 41},
+    {0x800BA488u, "b44b_obj_kind14_tick", ov_b44b_obj_kind14_tick, g_guard_b44b_obj_kind14_tick, 18},
+    {0x800BA718u, "b44b_obj_kind17_tick", ov_b44b_obj_kind17_tick, g_guard_b44b_obj_kind17_tick, 41},
+    {0x800BC45Cu, "b44b_obj_kind36_tick", ov_b44b_obj_kind36_tick, g_guard_b44b_obj_kind36_tick, 23},
+    {0x80036A48u, "b44b_palettes_restore", ov_b44b_palettes_restore, NULL, 55},
+    {0x800B7D6Cu, "b44b_ghost_lap_done", ov_b44b_ghost_lap_done, g_guard_b44b_ghost_lap_done, 48},
+    {0x80033FF0u, "b44b_transition_start", ov_b44b_transition_start, NULL, 12},
+    {0x800A2044u, "b44b_racer_progress", ov_b44b_racer_progress, g_guard_b44b_racer_progress, 18},
+    {0x8002C824u, "b44b_menu_row_highlight", ov_b44b_menu_row_highlight, NULL, 164},
 
 };
 

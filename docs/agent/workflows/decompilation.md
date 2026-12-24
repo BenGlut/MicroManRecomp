@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 924. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 966. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 796 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 838 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -350,6 +350,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8002A2C8 .. 0x800B497C (EXE and GAME.BIN) | 37 sound voice, vibration, racing line and race flow functions: voice allocation, volume, pitch and stop, fork choice, fall out, stun, GO and end of race, music | C; `DecompBatch42b` |
 | 0x80085D0C .. 0x800BBBC4 (GAME.BIN) | 35 racer physics, AI steering, start boost, wake trail, team, rank, ghost and circuit object functions | C; `DecompBatch43a` |
 | 0x8001ABD0 .. 0x800B82C8 (EXE and GAME.BIN) | 31 race HUD, panel, pause and result drawing functions with their helpers: window frame, sound voice start and reap, time text, tree walk, object pool, particle draw | C; `DecompBatch43b` |
+| 0x80023870 .. 0x800A47F4 (EXE and GAME.BIN) | 21 loading, CD, XA, sound, SPU heap, path cache, clock and memory card start functions | C; `DecompBatch44a` |
+| 0x8002C824 .. 0x800BC45C (EXE and GAME.BIN) | 21 menu screen, video setup, draw area, VRAM palette, ghost lap, transition and race progress functions | C; `DecompBatch44b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -950,3 +952,15 @@ wait. Offline tests do not see the plugin adapter: the first version of this bat
 writes go through a CPU pointer that was still empty when GteSetZAverage, the first C function at boot, ran, so ZSF3 stayed at 341
 instead of 1365 and Sprite3DEnd linked near effects before the ordering table, over the primitive buffer pointers. Every adapter that
 reaches the GTE now sets the pointer first (test class DecompGteCpuPointer), and without it the original code runs.
+
+Batch 44 (42 functions, all with callees run through `MmrCalls`): 44a 21 functions of model and circuit loading, CD and XA commands,
+sound setup and per-frame panning, SPU heap, path cache, clocks and memory card start; 44b 21 functions of menu screens, video setup,
+draw areas, VRAM palettes, ghost lap end, transition start and race progress. The plugin registers 966 overrides (the official pin
+arms the first 128; the newest 838 rows run as original code there). Test classes `DecompBatch44a` and `DecompBatch44b`, 1254 tests in
+the file. Mutations: 44a 78 run, 77 caught, 1 equivalent; 44b 83 run, 80 caught, 3 equivalent. Twelve functions of the CD group stay
+in MIPS because the CD interrupt callback MungCdCompleteCallback reaches them: CdCommandStart, CdPositionCheck, MungStreamBegin,
+XaStart, CdTask4Start, MungTaskStart, XaStop, CdVolumeSet, HeapRealloc, SpuSetTransferStartAddr, CdGetSector and SpuWrite.
+StateMachineTick 0x80052D04 was written, tested and taken out: it calls the state handlers through the state table, and State1Enter
+waits for a frame (CdWaitIdle). A scan that follows only direct calls does not see such a wait, so the targets of every jalr are
+checked too. In the demo races 35 of the 42 run live; the end images are normal in 4:3 and 16:9. 34
+functions of earlier batches ran live for the first time in the same races.

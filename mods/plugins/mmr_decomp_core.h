@@ -1261,4 +1261,25 @@ enum {
     MMR_B43B_HUD_VS, MMR_B43B_HUD_VS_TEAMS, MMR_B43B_COUNT
 };
 int mmr_b43b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 44 44a: CD / XA wrappers, MUNG loading, circuit unpack, path cache, sound init / frame, heap and clock helpers (mmr_decomp_core.c).
+ * 1 = done, 0 = declined. */
+enum {
+    MMR_B44A_MODEL_BANK, MMR_B44A_CIRCUIT_UNPACK, MMR_B44A_CIRCUIT_UNLOAD, MMR_B44A_UNPACK_WITH, MMR_B44A_CHUNK_STRING,
+    MMR_B44A_STALL_RETRY, MMR_B44A_PAUSE_BOOT, MMR_B44A_LOAD_ASYNC, MMR_B44A_XA_PLAY, MMR_B44A_XA_IS_PLAYING,
+    MMR_B44A_XA_SET_CHANNEL, MMR_B44A_MNG_UNLOAD, MMR_B44A_SOUND_INIT, MMR_B44A_SOUND_FRAME, MMR_B44A_PATH_ADD,
+    MMR_B44A_PATH_FIND, MMR_B44A_CLOCK_RESET, MMR_B44A_SPU_FREE, MMR_B44A_CARD_START, MMR_B44A_SHEET_LOAD,
+    MMR_B44A_CIRCUIT_MUSIC,
+    MMR_B44A_COUNT
+};
+int mmr_b44a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- Batch 44 44b: menu screens, video setup, draw areas, VRAM ticks, race progress (all call through MmrCalls). One entry,
+ * `fn` = MMR_B44B_*; `sp` = the caller's stack pointer, `a` = a0..a3. 1 = done, 0 = declined (nothing written, nothing called). ---- */
+enum {
+    MMR_B44B_SCREEN_CREATE, MMR_B44B_MENU_FINISH, MMR_B44B_MENU_DESTROY, MMR_B44B_PADS_INIT, MMR_B44B_PRIM_BUFFER_INIT,
+    MMR_B44B_RACER_FILES_UNLOAD, MMR_B44B_VRAM_TILE_UPLOAD, MMR_B44B_FRAME_AREA_PRIMS, MMR_B44B_OT_AREA_SET, MMR_B44B_SET_DRAW_AREA,
+    MMR_B44B_DRAW_AREA_SET, MMR_B44B_DISPLAY_MODE_SET, MMR_B44B_PUT_DRAW_ENV, MMR_B44B_OBJ_KIND14_TICK, MMR_B44B_OBJ_KIND17_TICK,
+    MMR_B44B_OBJ_KIND36_TICK, MMR_B44B_PALETTES_RESTORE, MMR_B44B_GHOST_LAP_DONE, MMR_B44B_TRANSITION_START,
+    MMR_B44B_RACER_PROGRESS, MMR_B44B_MENU_ROW_HIGHLIGHT, MMR_B44B_COUNT
+};
+int mmr_b44b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

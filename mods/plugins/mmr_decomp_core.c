@@ -39547,3 +39547,1369 @@ int mmr_b43b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     return 0;
 }
 
+/* ---- Batch 44 44a: CD / XA wrappers, MUNG task queueing and unloading, circuit unpack / unload, the model bank and chunk 13 handlers, the CD
+ * path cache, sound init and frame update, SPU heap free, stopwatch reset, memory card start, the race sprite sheet and the circuit music (EXE;
+ * the last two GAME.BIN). One entry, mmr_b44a_run, `fn` = MMR_B44A_*; `sp` = the caller's stack pointer, `a` = a0..a3, *v0 goes in with the
+ * caller's v0 and stays it where the original never writes v0. Every callee goes through MmrCalls. All checks come before the first call; what is
+ * read after a call is read plainly, and read again where the original reads it again. Register saves are not written; stack locals are.
+ * Struct and accessors are those of Batch 42 42b. Functions reached from the CD interrupt callback are not here. ---- */
+#define B44A_CD_SYNC_RESET 0x80050668u        /* (0) */
+#define B44A_CD_CALLBACK_A 0x80050E18u        /* (0) */
+#define B44A_CD_CALLBACK_B 0x80050E38u        /* (0) */
+#define B44A_CD_CONTROL_B 0x800509E8u         /* (command, param, result) */
+#define B44A_CD_CONTROL 0x80050778u           /* (command, param, result) */
+#define B44A_CD_INT_TO_POS 0x800510ACu        /* (sector, position) */
+#define B44A_CLOCK_NOW 0x8004A5A0u            /* (clock) -> ms */
+#define B44A_CD_COMMAND_START 0x8002AA90u     /* (mode, position, command, callback) */
+#define B44A_CD_COMPLETE_CALLBACK 0x8002BB78u /* MungCdCompleteCallback */
+#define B44A_CD_STALL_RETRY 0x8002AF70u
+#define B44A_XA_IS_PLAYING 0x8002C2D8u
+#define B44A_XA_STOP 0x8002BCFCu
+#define B44A_XA_SET_CHANNEL 0x8002C334u       /* (channel) */
+#define B44A_XA_PLAY 0x8002C1D4u              /* (path, locator, channel, loop) */
+#define B44A_PATH_CACHE_FIND 0x80046DCCu      /* (out[2], path) */
+#define B44A_HEAP_ALLOC 0x8004AB74u           /* (size) */
+#define B44A_HEAP_FREE 0x8004AE44u            /* (block) */
+#define B44A_LIST_APPEND 0x8004C29Cu          /* (list, node) */
+#define B44A_MUNG_TASK_START 0x8002AE68u
+#define B44A_MNG_UNPACK 0x8003C570u           /* (descriptor, record) */
+#define B44A_MNG_UNLOAD 0x8003C804u           /* (record) */
+#define B44A_VRAM_TEXTURE_FREE 0x80053FECu    /* (texture) */
+#define B44A_SPU_FREE 0x800542FCu             /* (address) */
+#define B44A_SPU_MEM_GC 0x8005AE18u
+#define B44A_MODEL_PARTS_SIZE 0x80025D8Cu     /* (model, 0) */
+#define B44A_MODEL_LOAD_PARTS 0x80025B4Cu     /* (model, block, 0, 0, 0) -> next */
+#define B44A_MODEL_DATA_PARSE 0x80024E8Cu     /* (model, out) */
+#define B44A_STRLEN 0x8004D0CCu
+#define B44A_TOUPPER 0x8004D0BCu
+#define B44A_SPRINTF 0x8004C82Cu              /* (out, format, value) */
+#define B44A_CIRCUIT_CURRENT 0x8002FCA0u
+#define B44A_SPU_INIT 0x80054E98u
+#define B44A_SPU_INIT_MALLOC 0x800546CCu      /* (count, table) */
+#define B44A_SPU_SET_REVERB_MODE 0x80054D68u  /* (0), unnamed */
+#define B44A_SPU_SET_REVERB 0x80054DC8u       /* (0), unnamed */
+#define B44A_SPU_SET_COMMON 0x8005479Cu       /* (attributes), unnamed */
+#define B44A_SPU_VOICE_VOLUME 0x80054EB8u     /* (voice, left, right) */
+#define B44A_VOICE_REAP 0x80045B74u
+#define B44A_CAMERA_RELATIVE 0x80023384u      /* (out, position) */
+#define B44A_MATRIX_APPLY 0x8001A7C0u         /* (out, in, matrix) */
+#define B44A_DISTANCE_PAN 0x8004521Cu         /* (volume, rel, left*, right*) */
+#define B44A_ROOT_COUNTER 0x80057608u         /* (counter), unnamed */
+#define B44A_CARD_INIT 0x8005ED58u
+#define B44A_CARD_START 0x8005EF08u
+#define B44A_VSYNC_SLOT_SET 0x800555E8u       /* (slot, callback), unnamed */
+
+#define B44A_CD_STATE 0x80065660u             /* task block: +0 base sector, +8 state (3 = idle), +16 type, +32 sector, +48 XA filter,
+                                                 +52 clock stamp */
+#define B44A_CD_MODE 0x800656C8u
+#define B44A_CD_COMMAND 0x800656CCu
+#define B44A_CD_RESULT 0x800762F8u
+#define B44A_TASK_QUEUE 0x800656C0u
+#define B44A_RECORD_CIRCUIT 0x80065108u       /* MUNG record, its descriptor at +36 */
+#define B44A_DESC_CIRCUIT 0x8006512Cu
+#define B44A_DESC_RACERS 0x8006514Cu          /* 16 bytes each */
+#define B44A_RECORD_RACERS 0x800651A0u        /* 36 bytes each */
+#define B44A_DESC_COMMON 0x8006513Cu
+#define B44A_RECORD_COMMON 0x8006528Cu
+#define B44A_DESC_ATTACK 0x800761A4u
+#define B44A_RECORD_ATTACK 0x80065258u
+#define B44A_CIRCUIT_LOADED 0x80065134u
+#define B44A_RACERS_LOADED 0x8006519Cu
+#define B44A_RACE_WORD 0x80065A10u
+#define B44A_RACE_RACERS 0x80065A14u          /* bits 8..11: racer files */
+#define B44A_CHUNK_TEXT 0x800761B4u
+#define B44A_CTYPE 0x800695BDu                /* bit 1: lower case */
+#define B44A_PATH_CACHE 0x8006883Cu           /* -> u16 count, then 8 byte entries from +4 */
+#define B44A_HASH_WEIGHTS 0x80068848u         /* 8 bytes */
+#define B44A_OPTIONS 0x80078EF0u              /* music, effects, stereo */
+#define B44A_VOICES 0x80078EF8u               /* 24 records of 28 bytes */
+#define B44A_VIEW_MATRIX 0x800702A0u
+#define B44A_MODEL_SLOTS 0x800702E4u          /* 616 bytes each */
+#define B44A_MODEL_COUNT 0x80064DD0u
+#define B44A_CLOCK_VALUE 0x80069554u          /* per stopwatch 1..3 */
+#define B44A_CLOCK_STAMP 0x80069564u
+#define B44A_CLOCK_BITS 0x80069574u
+#define B44A_CLOCK_BASE 0x80069584u
+#define B44A_SPU_BLOCKS 0x8006FA8Cu           /* count; table pointer at +8 */
+#define B44A_CARD_TABLE 0x8007F790u
+#define B44A_VRAM_LAST 0x80068604u
+#define B44A_SHEET 0x800BDD90u
+#define B44A_MUSIC_NOW 0x800BE458u            /* stream, channel */
+#define B44A_MUSIC_TABLE 0x800BE45Cu          /* byte per circuit */
+
+#define B44A_MODELS_MAX 64u                   /* a larger count is not real data: decline */
+#define B44A_STRING_MAX 4096u
+#define B44A_SPU_BLOCKS_MAX 4096u
+
+/* A NUL-terminated string in RAM, outside the frame, at most B44A_STRING_MAX long. */
+static int b44a_string(const B42b* c, uint32_t p, uint32_t size)
+{
+    uint32_t i;
+    for (i = 0; i < B44A_STRING_MAX; ++i) {
+        if (!b42b_area(c, p + i, 1u, 1u, size))
+            return 0;
+        if (b42b_b(c, p + i) == 0u)
+            return 1;
+    }
+    return 0;
+}
+
+/* The three calls a CD retry loop (and a restart) makes; `ra` is the first return address, the others follow 8 bytes apart. */
+static void b44a_cd_reset(const B42b* c, uint32_t ra)
+{
+    (void)b42b_call1(c, B44A_CD_SYNC_RESET, ra, 0u);
+    (void)b42b_call1(c, B44A_CD_CALLBACK_A, ra + 8u, 0u);
+    (void)b42b_call1(c, B44A_CD_CALLBACK_B, ra + 16u, 0u);
+}
+
+/* A CD command, again until it is accepted. */
+static void b44a_cd_retry(const B42b* c, uint32_t target, uint32_t ra, uint32_t reset_ra, uint32_t command, uint32_t param, uint32_t result)
+{
+    while (b42b_call3(c, target, ra, command, param, result) == 0u)
+        b44a_cd_reset(c, reset_ra);
+}
+
+/* 0x80023870 ModelBankLoad(list, count, header): fills the 616 byte model slots from size-prefixed chunks; returns header + header[2]. */
+static int b44a_model_bank(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t list = a[0], count = a[1], header = a[2], p = list, total = 0u, slot, block, i;
+    if (!b42b_area(c, header, 12u, 4u, size) || (int32_t)count > (int32_t)B44A_MODELS_MAX)
+        return 0;
+    for (i = 0u; (int32_t)i < (int32_t)count; ++i) {
+        if (!b42b_area(c, p, 4u, 4u, size))
+            return 0;
+        p += 4u + b42b_w(c, p);
+    }
+    b42b_sw(c, B44A_MODEL_COUNT, count);
+    for (i = 0u, slot = B44A_MODEL_SLOTS; (int32_t)i < (int32_t)count; ++i, slot += 616u) {
+        uint32_t bytes = b42b_w(c, list);
+        list += 4u;
+        b42b_sw(c, slot, list);
+        total += b42b_call2(c, B44A_MODEL_PARTS_SIZE, 0x800238DCu, list, 0u);
+        list += bytes;
+    }
+    block = b42b_call1(c, B44A_HEAP_ALLOC, 0x800238FCu, total);
+    for (i = 0u, slot = B44A_MODEL_SLOTS; (int32_t)i < (int32_t)count; ++i, slot += 616u) {
+        b42b_sw(c, slot + 4u, block);
+        b42b_sw(c, c->sp + 16u, 0u);
+        block = b42b_call(c, B44A_MODEL_LOAD_PARTS, 0x80023938u, b42b_w(c, slot), block, 0u, 0u);
+        (void)b42b_call2(c, B44A_MODEL_DATA_PARSE, 0x80023950u, b42b_w(c, slot), slot + 8u);
+    }
+    *v0 = header + b42b_w(c, header + 8u);
+    return 1;
+}
+
+static uint32_t b44a_unpack(const B42b* c, uint32_t ra, uint32_t descriptor, uint32_t record)
+{
+    return b42b_call2(c, B44A_MNG_UNPACK, ra, descriptor, record);
+}
+
+static uint32_t b44a_racer_files(const B42b* c)
+{
+    return (b42b_w(c, B44A_RACE_RACERS) >> 8) & 15u;
+}
+
+/* 0x80028C70 CircuitUnpack: unpacks the circuit, the racer files and the common file, and the attack file in mode 3. */
+static void b44a_circuit_unpack(const B42b* c, uint32_t* v0)
+{
+    uint32_t i, mode, last = 0u;
+    b42b_sw(c, B44A_RECORD_CIRCUIT + 8u, 0x800650ACu);
+    b42b_sw(c, B44A_CHUNK_TEXT, b42b_w(c, 0x800650A8u));
+    (void)b44a_unpack(c, 0x80028CBCu, B44A_DESC_CIRCUIT, B44A_RECORD_CIRCUIT);
+    i = b42b_b(c, B44A_RACERS_LOADED);
+    b42b_sw(c, 0x80065288u, B44A_RECORD_CIRCUIT + 24u);
+    if (i != 0u) {
+        if (b44a_racer_files(c) != 0u) {
+            i = 0u;
+            do {
+                (void)b44a_unpack(c, 0x80028D14u, B44A_DESC_RACERS + 16u * i, B44A_RECORD_RACERS + 36u * i);
+                ++i;
+            } while (i < b44a_racer_files(c));
+        }
+        (void)b44a_unpack(c, 0x80028D48u, B44A_DESC_COMMON, B44A_RECORD_COMMON);
+    }
+    mode = (b42b_w(c, B44A_RACE_WORD) >> 6) & 7u;
+    if (mode == 3u)
+        last = b44a_unpack(c, 0x80028D74u, B44A_DESC_ATTACK, B44A_RECORD_ATTACK);
+    *v0 = mode == 3u ? last : mode;
+}
+
+/* 0x80028EF8 CircuitUnload: undoes CircuitLoad. */
+static void b44a_circuit_unload(const B42b* c, uint32_t* v0)
+{
+    static const uint32_t k_clear[14] = {
+        0x80027D50u, 0x80024630u, 0x8002986Cu, 0x80029414u, 0x80029244u, 0x8002A0E4u, 0x800294A8u,
+        0x8002A49Cu, 0x80023EDCu, 0x80028380u, 0x8002A664u, 0x800299F8u, 0x8002931Cu, 0x80029398u,
+    };
+    uint32_t i, mode, racers;
+    *v0 = b42b_w(c, B44A_CIRCUIT_LOADED);
+    if (*v0 == 0u)
+        return;
+    for (i = 0u; i < 14u; ++i)
+        (void)b42b_call0(c, k_clear[i], 0x80028F30u + 8u * i);
+    (void)b42b_call1(c, B44A_MNG_UNLOAD, 0x80028FA4u, B44A_RECORD_CIRCUIT);
+    racers = b42b_b(c, B44A_RACERS_LOADED);
+    b42b_sw(c, B44A_CIRCUIT_LOADED, 0u);
+    if (racers != 0u) {
+        if (b44a_racer_files(c) != 0u) {
+            i = 0u;
+            do {
+                (void)b42b_call1(c, B44A_MNG_UNLOAD, 0x80029000u, B44A_RECORD_RACERS + 36u * i);
+                b42b_sw(c, B44A_DESC_RACERS + 16u * i + 8u, 0u);
+                ++i;
+            } while (i < b44a_racer_files(c));
+        }
+        (void)b42b_call1(c, B44A_MNG_UNLOAD, 0x80029038u, B44A_RECORD_COMMON);
+        b42b_sw(c, B44A_DESC_COMMON + 8u, 0u);
+        b42b_sb(c, B44A_RACERS_LOADED, 0u);
+    }
+    mode = (b42b_w(c, B44A_RACE_WORD) >> 6) & 7u;
+    *v0 = mode;
+    if (mode != 3u)
+        return;
+    (void)b42b_call1(c, B44A_MNG_UNLOAD, 0x80029070u, B44A_RECORD_ATTACK);
+    b42b_sw(c, 0x800761ACu, 0u);
+    b42b_sw(c, 0x8006527Cu, 0u);
+    b42b_sw(c, 0x80065280u, 0u);
+    b42b_sw(c, 0x80065284u, 0u);
+    *v0 = 0x8006527Cu;
+}
+
+/* 0x80029130 ChunkStringUpper(payload, count): the chunk 13 handler; keeps the text pointer and upper-cases the text in place. */
+static int b44a_chunk_string(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t payload = a[0], p, end;
+    if (a[1] != 1u || !b44a_string(c, payload, size))    /* another count hits a `break` */
+        return 0;
+    b42b_sw(c, B44A_CHUNK_TEXT, payload);
+    end = b42b_call1(c, B44A_STRLEN, 0x8002915Cu, payload);
+    p = b42b_w(c, B44A_CHUNK_TEXT);
+    end = payload + end + 1u;
+    if (b42b_b(c, p) != 0u) {
+        do {
+            uint32_t ch = b42b_b(c, p);
+            if ((b42b_b(c, B44A_CTYPE + ch) & 2u) != 0u)
+                b42b_sb(c, p, b42b_call1(c, B44A_TOUPPER, 0x800291A8u, sext8(ch)));
+            ++p;
+        } while (b42b_b(c, p) != 0u);
+    }
+    *v0 = end;
+    return 1;
+}
+
+/* 0x8002AF70 CdStallRetry: restarts a read that has produced nothing for 2000 ticks (idle state, or state 1 unless the task is XA, type 5 / 6). */
+static void b44a_stall_retry(const B42b* c, uint32_t* v0)
+{
+    uint32_t now, state, type, sector;
+    now = b42b_call1(c, B44A_CLOCK_NOW, 0x8002AF84u, 0u);
+    *v0 = 1u;
+    if ((int32_t)now < (int32_t)(b42b_w(c, B44A_CD_STATE + 52u) + 2000u))
+        return;
+    state = b42b_w(c, B44A_CD_STATE + 8u);
+    if (state != 0u) {
+        if (state != 1u)
+            return;
+        type = b42b_w(c, B44A_CD_STATE + 16u);
+        if (type < 7u && type >= 5u) {
+            *v0 = 0u;
+            return;
+        }
+    }
+    sector = b42b_w(c, B44A_CD_STATE + 32u) + b42b_w(c, B44A_CD_STATE);
+    b44a_cd_reset(c, 0x8002AFECu);
+    (void)b42b_call2(c, B44A_CD_INT_TO_POS, 0x8002B008u, sector, c->sp + 16u);
+    state = b42b_b(c, B44A_CD_MODE);
+    type = b42b_b(c, B44A_CD_COMMAND);
+    *v0 = b42b_call(c, B44A_CD_COMMAND_START, 0x8002B028u, state, c->sp + 16u, type, B44A_CD_COMPLETE_CALLBACK);
+}
+
+/* 0x8002BEF4 CdPauseBoot: CD Pause, then the clock stamp. */
+static void b44a_pause_boot(const B42b* c, uint32_t* v0)
+{
+    b44a_cd_retry(c, B44A_CD_CONTROL_B, 0x8002BF24u, 0x8002BF34u, 9u, B44A_CD_MODE, B44A_CD_RESULT);
+    *v0 = b42b_call1(c, B44A_CLOCK_NOW, 0x8002BF54u, 0u);
+    b42b_sw(c, B44A_CD_STATE + 52u, *v0);
+}
+
+/* The locator MungLoadAsync and XaPlay keep at sp + 16: the one given, or the path cache's. Returns 0 when the path is not found. */
+static int b44a_locate(const B42b* c, uint32_t path, uint32_t locator, uint32_t find_ra, const uint32_t a[4])
+{
+    uint32_t at, word;
+    if (locator == 0u)
+        return (b42b_call(c, B44A_PATH_CACHE_FIND, find_ra, c->sp + 16u, path, a[2], a[3]) & 0xFFu) != 0u;
+    at = b42b_w(c, locator);
+    word = b42b_w(c, locator + 4u);
+    b42b_sw(c, c->sp + 16u, at);
+    b42b_sw(c, c->sp + 20u, word);
+    return 1;
+}
+
+/* 0x8002BF70 MungLoadAsync(path, locator or 0, descriptors or buffer, mask): queues a CD task (type 3 stream, 2 allocate, 1 into the buffer). */
+static int b44a_load_async(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t path = a[0], locator = a[1], buffer = a[2], mask = a[3], task, sectors, type, x, y;
+    if (locator != 0u && !b42b_area(c, locator, 8u, 4u, size))
+        return 0;
+    if ((b42b_call(c, B44A_XA_IS_PLAYING, 0x8002BF9Cu, path, locator, buffer, mask) & 0xFFu) != 0u)
+        (void)b42b_call0(c, B44A_XA_STOP, 0x8002BFB0u);
+    *v0 = 0u;                                   /* the `break` below is a no-op: it follows the calls */
+    if (!b44a_locate(c, path, locator, 0x8002BFC0u, a))
+        return 1;
+    task = b42b_call1(c, B44A_HEAP_ALLOC, 0x8002BFFCu, 24u);
+    sectors = (b42b_w(c, c->sp + 20u) + 2047u) >> 11;
+    if (mask != 0u) {
+        type = 3u;
+    } else if (buffer == 0u) {
+        buffer = b42b_call1(c, B44A_HEAP_ALLOC, 0x8002C02Cu, sectors << 11);
+        type = 2u;
+    } else {
+        type = 1u;
+    }
+    b42b_sw(c, task + 12u, type);
+    x = b42b_w(c, c->sp + 16u);
+    y = b42b_w(c, c->sp + 20u);
+    b42b_sw(c, task + 4u, x);
+    b42b_sw(c, task + 8u, y);
+    b42b_sw(c, task + 16u, buffer);
+    b42b_sw(c, task + 20u, mask);
+    (void)b42b_call2(c, B44A_LIST_APPEND, 0x8002C068u, B44A_TASK_QUEUE, task);
+    if (b42b_w(c, B44A_CD_STATE + 8u) == 3u)
+        (void)b42b_call0(c, B44A_MUNG_TASK_START, 0x8002C088u);
+    *v0 = buffer;
+    return 1;
+}
+
+/* 0x8002C1D4 XaPlay(path, locator or 0, channel, loop): queues an XA task (6 loops, 5 plays once); returns its length in sectors. */
+static int b44a_xa_play(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t path = a[0], locator = a[1], channel = a[2], loop = a[3], task, x, y;
+    if (locator != 0u && !b42b_area(c, locator, 8u, 4u, size))
+        return 0;
+    *v0 = 0u;                                   /* the `break` below is a no-op: it follows the calls */
+    if (!b44a_locate(c, path, locator, 0x8002C204u, a))
+        return 1;
+    task = b42b_call1(c, B44A_HEAP_ALLOC, 0x8002C240u, 24u);
+    x = b42b_w(c, c->sp + 16u);
+    y = b42b_w(c, c->sp + 20u);
+    b42b_sw(c, task + 4u, x);
+    b42b_sw(c, task + 8u, y);
+    b42b_sw(c, task + 12u, (loop & 0xFFu) != 0u ? 6u : 5u);
+    b42b_sb(c, task + 16u, 1u);
+    b42b_sb(c, task + 17u, channel);
+    (void)b42b_call2(c, B44A_LIST_APPEND, 0x8002C284u, B44A_TASK_QUEUE, task);
+    if (b42b_w(c, B44A_CD_STATE + 8u) == 3u)
+        (void)b42b_call0(c, B44A_MUNG_TASK_START, 0x8002C2A4u);
+    *v0 = (b42b_w(c, task + 8u) + 2047u) >> 11;
+    return 1;
+}
+
+/* 0x8002C2D8 XaIsPlaying. */
+static void b44a_is_playing(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    (void)b42b_call(c, B44A_CD_STALL_RETRY, 0x8002C2ECu, a[0], a[1], a[2], a[3]);
+    *v0 = b42b_w(c, B44A_CD_STATE + 8u) != 3u && b42b_w(c, B44A_CD_STATE + 16u) - 5u < 2u ? 1u : 0u;
+}
+
+/* 0x8002C334 XaSetChannel(channel): CD Setfilter. */
+static void b44a_set_channel(const B42b* c, uint32_t channel, uint32_t* v0)
+{
+    b42b_sb(c, B44A_CD_STATE + 49u, channel);
+    b44a_cd_retry(c, B44A_CD_CONTROL, 0x8002C36Cu, 0x8002C37Cu, 13u, B44A_CD_STATE + 48u, B44A_CD_RESULT);
+    b42b_sw(c, B44A_CD_STATE + 52u, b42b_call1(c, B44A_CLOCK_NOW, 0x8002C39Cu, 0u));
+    *v0 = 1u;
+}
+
+/* 0x8003C804 MngUnload(record): frees the textures, the data block and the SPU block of a loaded MUNG. */
+static int b44a_mng_unload(const B42b* c, uint32_t record, uint32_t size, uint32_t* v0)
+{
+    uint32_t i, block, spu;
+    if (!b42b_area(c, record, 36u, 4u, size))
+        return 0;
+    *v0 = 0u;
+    if (b42b_w(c, record + 12u) == 0u)
+        return 1;
+    block = b42b_w(c, record + 4u);
+    if (block != 0u && b42b_b(c, record + 1u) != 0u) {
+        if (!b42b_area(c, block, 4u * b42b_b(c, record + 1u), 4u, size))
+            return 0;
+        i = 0u;
+        do {
+            if (b42b_w(c, b42b_w(c, record + 4u) + 4u * i) == b42b_w(c, B44A_VRAM_LAST))
+                b42b_sw(c, B44A_VRAM_LAST, 0u);
+            (void)b42b_call1(c, B44A_VRAM_TEXTURE_FREE, 0x8003C890u, b42b_w(c, b42b_w(c, record + 4u) + 4u * i));
+            b42b_sw(c, b42b_w(c, record + 4u) + 4u * i, 0u);
+            ++i;
+        } while (i < b42b_b(c, record + 1u));
+    }
+    *v0 = b42b_call1(c, B44A_HEAP_FREE, 0x8003C8C0u, b42b_w(c, record + 12u));
+    spu = b42b_w(c, record + 32u);
+    if (spu != 0xFFFFFFFFu) {
+        *v0 = b42b_call1(c, B44A_SPU_FREE, 0x8003C8D8u, spu);
+        b42b_sw(c, record + 32u, 0xFFFFFFFFu);
+    }
+    b42b_sw(c, record + 12u, 0u);
+    return 1;
+}
+
+/* 0x80044AB4 SoundInit: SPU on, the 24 voice records cleared, default options, master volume. */
+static void b44a_sound_init(const B42b* c, uint32_t* v0)
+{
+    uint32_t i, p, attr = c->sp + 16u;
+    (void)b42b_call0(c, B44A_SPU_INIT, 0x80044AC4u);
+    (void)b42b_call2(c, B44A_SPU_INIT_MALLOC, 0x80044AD4u, 16u, 0x80078E68u);
+    (void)b42b_call1(c, B44A_SPU_SET_REVERB_MODE, 0x80044ADCu, 0u);
+    (void)b42b_call1(c, B44A_SPU_SET_REVERB, 0x80044AE4u, 0u);
+    for (i = 0u, p = B44A_VOICES; i < 24u; ++i, p += 28u) {
+        b42b_sb(c, p + 3u, 0u);
+        b42b_sw(c, p + 12u, 0u);
+        b42b_sh(c, p, 0u);
+        b42b_sh(c, p + 8u, 0u);
+        b42b_sh(c, p + 10u, 0u);
+        b42b_sb(c, p + 23u, 0u);
+        b42b_sw(c, p + 16u, 0u);
+        b42b_sh(c, p + 20u, 0u);
+        b42b_sb(c, p + 22u, 0u);
+        b42b_sw(c, p + 4u, 0u);
+        b42b_sb(c, p + 2u, 255u);
+        b42b_sw(c, p + 24u, 0u);
+    }
+    b42b_sb(c, B44A_OPTIONS + 1u, 10u);
+    b42b_sb(c, B44A_OPTIONS, 10u);
+    b42b_sb(c, B44A_OPTIONS + 2u, 1u);
+    b42b_sw(c, attr, 0x3FC3u);                  /* SpuCommonAttr: mask, master and CD volumes */
+    b42b_sh(c, attr + 4u, 16383u);
+    b42b_sh(c, attr + 6u, 16383u);
+    b42b_sh(c, attr + 16u, 32767u);
+    b42b_sh(c, attr + 18u, 32767u);
+    b42b_sw(c, attr + 20u, 0u);
+    b42b_sw(c, attr + 24u, 0u);
+    b42b_sh(c, attr + 28u, 0u);
+    b42b_sh(c, attr + 30u, 0u);
+    b42b_sw(c, attr + 32u, 0u);
+    b42b_sw(c, attr + 36u, 0u);
+    *v0 = b42b_call1(c, B44A_SPU_SET_COMMON, 0x80044B90u, attr);
+}
+
+/* One side of a positional voice: volume * effects option * voice volume / 2560. */
+static uint32_t b44a_scale(uint32_t side, uint32_t option, uint32_t voice_volume)
+{
+    return (uint32_t)((int32_t)(sext16(side) * option * voice_volume) / 2560);
+}
+
+/* 0x80046068 SoundFrameUpdate: reaps the voices, then pans every positional voice (flag 0x10) against the camera (0x20: silent). */
+static void b44a_sound_frame(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    uint32_t i, p, rel = c->sp + 16u, left = c->sp + 32u, right = c->sp + 34u;
+    (void)b42b_call(c, B44A_VOICE_REAP, 0x80046084u, a[0], a[1], a[2], a[3]);
+    for (i = 0u, p = B44A_VOICES; i < 24u; ++i, p += 28u) {
+        uint32_t position, l, r, flags;
+        if ((b42b_b(c, p + 23u) & 0x10u) == 0u)
+            continue;
+        position = b42b_w(c, p + 4u);
+        if (position == 0u)
+            continue;
+        (void)b42b_call2(c, B44A_CAMERA_RELATIVE, 0x800460CCu, rel, position);
+        (void)b42b_call3(c, B44A_MATRIX_APPLY, 0x800460E0u, rel, rel, B44A_VIEW_MATRIX);
+        (void)b42b_call(c, B44A_DISTANCE_PAN, 0x800460F4u, b42b_h(c, p), rel, left, right);
+        l = b42b_hu(c, left);
+        flags = b42b_b(c, p + 23u);
+        r = b42b_hu(c, right);
+        b42b_sh(c, p + 8u, l);
+        b42b_sh(c, p + 10u, r);
+        if ((flags & 0x20u) != 0u) {
+            b42b_sh(c, left, 0u);
+            b42b_sh(c, right, 0u);
+        } else {
+            b42b_sh(c, left, b44a_scale(l, b42b_b(c, B44A_OPTIONS + 1u), b42b_b(c, p + 2u)));
+            b42b_sh(c, right, b44a_scale(r, b42b_b(c, B44A_OPTIONS + 1u), b42b_b(c, p + 2u)));
+        }
+        (void)b42b_call3(c, B44A_SPU_VOICE_VOLUME, 0x800461B4u, i, b42b_h(c, left), b42b_h(c, right));
+    }
+    *v0 = 0u;
+}
+
+/* The two hash bytes of a path, kept at sp + 16 (xor) and sp + 17 (sum); `len` is what strlen answered. */
+static void b44a_path_hash(const B42b* c, uint32_t path, uint32_t len)
+{
+    uint32_t i, sum = len, mix = ~len;
+    for (i = 0u; (int32_t)i < (int32_t)len; ++i) {
+        uint32_t product = b42b_b(c, path + i) * b42b_b(c, B44A_HASH_WEIGHTS + (i & 7u));
+        uint32_t next = b42b_b(c, path + i + 1u) + b42b_b(c, B44A_HASH_WEIGHTS + ((i + 1u) & 7u));
+        sum += product;
+        mix ^= product + next;
+    }
+    b42b_sb(c, c->sp + 16u, mix);
+    b42b_sb(c, c->sp + 17u, sum);
+}
+
+/* 0x80046924 CdPathCacheAdd(path, ?, sector, size): appends the path to the cache unless it is there. */
+static int b44a_path_add(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t path = a[0], cache, count, entry, i, len, word0, word1;
+    if (!b44a_string(c, path, size))
+        return 0;
+    len = b42b_call(c, B44A_STRLEN, 0x8004694Cu, path, a[1], a[2], a[3]);
+    b44a_path_hash(c, path, len);
+    cache = b42b_w(c, B44A_PATH_CACHE);
+    *v0 = 0u;
+    if (b42b_hu(c, cache) >= 500u)              /* a full cache hits a `break`, a no-op after the call */
+        return 1;
+    count = b42b_hu(c, cache);
+    if (count != 0u) {
+        uint32_t first = b42b_b(c, c->sp + 16u);
+        for (i = 0u; (int32_t)i < (int32_t)count; ++i)
+            if (first == b42b_b(c, cache + 8u * i + 7u) && b42b_b(c, c->sp + 17u) == b42b_b(c, cache + 8u * i + 11u)) {
+                *v0 = 0x80070000u;              /* already there (a delay slot leaves this; the `break` is a no-op) */
+                return 1;
+            }
+    }
+    cache = b42b_w(c, B44A_PATH_CACHE);
+    count = b42b_hu(c, cache);
+    b42b_sh(c, cache, count + 1u);
+    entry = cache + 8u * count + 4u;
+    word0 = (b42b_w(c, entry) & 0xFF000000u) | (a[3] & 0x00FFFFFFu);
+    word1 = (b42b_w(c, entry + 4u) & 0xFF000000u) | (a[2] & 0x00FFFFFFu);
+    b42b_sw(c, entry, word0);
+    b42b_sw(c, entry + 4u, word1);
+    b42b_sb(c, entry + 3u, b42b_b(c, c->sp + 16u));
+    *v0 = b42b_b(c, c->sp + 17u);
+    b42b_sb(c, entry + 7u, *v0);
+    return 1;
+}
+
+/* 0x80046DCC CdPathCacheFind(out[2], path): out = {sector, size} of a cached path; returns 1, or 0 when absent. */
+static int b44a_path_find(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t out = a[0], path = a[1], cache, i, len, found = 0u;
+    if (!b42b_area(c, out, 8u, 4u, size) || !b44a_string(c, path, size))
+        return 0;
+    len = b42b_call(c, B44A_STRLEN, 0x80046DF0u, path, a[1], a[2], a[3]);
+    b44a_path_hash(c, path, len);
+    cache = b42b_w(c, B44A_PATH_CACHE);
+    if (b42b_hu(c, cache) != 0u) {
+        uint32_t first = b42b_b(c, c->sp + 16u);
+        i = 0u;
+        do {
+            if (first == b42b_b(c, cache + 8u * i + 7u) && b42b_b(c, c->sp + 17u) == b42b_b(c, cache + 8u * i + 11u)) {
+                found = cache + 8u * i + 4u;
+                break;
+            }
+            ++i;
+        } while ((int32_t)i < (int32_t)b42b_hu(c, b42b_w(c, B44A_PATH_CACHE)));
+    }
+    *v0 = 0u;
+    if (found != 0u) {
+        b42b_sw(c, out, b42b_w(c, found + 4u) & 0x00FFFFFFu);
+        b42b_sw(c, out + 4u, b42b_w(c, found) & 0x00FFFFFFu);
+        *v0 = 1u;
+    }
+    return 1;
+}
+
+/* 0x8004A4CC ClockReset(n, run): zeroes stopwatch n (1..3; anything else does nothing, v0 kept) and restarts it when run is non-zero. */
+static void b44a_clock_reset(const B42b* c, uint32_t n, uint32_t run, uint32_t* v0)
+{
+    uint32_t bit, bits;
+    if (n >= 4u || n == 0u)
+        return;
+    bit = 1u << n;
+    b42b_sw(c, B44A_CLOCK_VALUE + 4u * n, 0u);
+    bits = b42b_w(c, B44A_CLOCK_BITS);
+    b42b_sw(c, B44A_CLOCK_STAMP + 4u * n, 0u);
+    b42b_sw(c, B44A_CLOCK_BITS, bits & ~bit);
+    (void)b42b_call1(c, B44A_ROOT_COUNTER, 0x8004A548u, 0xF2000002u);
+    *v0 = run & 0xFFu;
+    if (*v0 == 0u)
+        return;
+    bits = b42b_w(c, B44A_CLOCK_BITS);
+    if ((bits & bit) != 0u) {
+        *v0 = 0x80070000u;
+        return;
+    }
+    {
+        uint32_t base = b42b_w(c, B44A_CLOCK_BASE);
+        *v0 = bits | bit;
+        b42b_sw(c, B44A_CLOCK_BITS, *v0);
+        b42b_sw(c, B44A_CLOCK_STAMP + 4u * n, base);
+    }
+}
+
+/* 0x800542FC SpuFree(address): marks the SPU heap block free (top bit) and merges. */
+static int b44a_spu_free(const B42b* c, const uint32_t a[4], uint32_t size, uint32_t* v0)
+{
+    uint32_t address = a[0], count = b42b_w(c, B44A_SPU_BLOCKS), table, i;
+    if ((int32_t)count > 0) {
+        table = b42b_w(c, B44A_SPU_BLOCKS + 8u);
+        if (count > B44A_SPU_BLOCKS_MAX || !b42b_area(c, table, 8u * count, 4u, size))
+            return 0;
+        for (i = 0u; i < count; ++i) {
+            uint32_t word = b42b_w(c, table + 8u * i);
+            if ((word & 0x40000000u) != 0u)
+                break;
+            if (word == address) {
+                b42b_sw(c, table + 8u * i, address | 0x80000000u);
+                break;
+            }
+        }
+    }
+    *v0 = b42b_call(c, B44A_SPU_MEM_GC, 0x80054368u, address, a[1], a[2], a[3]);
+    return 1;
+}
+
+/* 0x80055BCC MemCardStart: clears the card command table and registers the state machine. */
+static void b44a_card_start(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    uint32_t pending;
+    b42b_sw(c, B44A_CARD_TABLE + 12u, 0u);
+    b42b_sw(c, B44A_CARD_TABLE + 68u, 0u);
+    (void)b42b_call(c, B44A_CARD_INIT, 0x80055BECu, a[0], a[1], a[2], a[3]);
+    b42b_sw(c, B44A_CARD_TABLE, 0u);
+    b42b_sw(c, B44A_CARD_TABLE + 4u, 0u);
+    b42b_sw(c, B44A_CARD_TABLE + 8u, 0u);
+    b42b_sw(c, B44A_CARD_TABLE + 84u, 0u);
+    pending = b42b_w(c, B44A_CARD_TABLE + 84u);
+    b42b_sw(c, B44A_CARD_TABLE + 20u, 0xFFFFFFFFu);
+    b42b_sw(c, B44A_CARD_TABLE + 76u, 1u);
+    b42b_sw(c, B44A_CARD_TABLE + 72u, 1u);
+    b42b_sw(c, B44A_CARD_TABLE + 80u, pending);
+    (void)b42b_call0(c, B44A_CARD_START, 0x80055C1Cu);
+    *v0 = b42b_call2(c, B44A_VSYNC_SLOT_SET, 0x80055C2Cu, 7u, 0x80056EF8u);
+}
+
+/* 0x8009A93C RaceSpriteSheetLoad. */
+static void b44a_sheet_load(const B42b* c, uint32_t* v0)
+{
+    (void)b44a_unpack(c, 0x8009A960u, 0x80068A80u, B44A_SHEET);
+    b42b_sw(c, B44A_SHEET + 36u, b42b_w(c, B44A_SHEET + 16u));
+    *v0 = 0x800C0000u;
+}
+
+/* 0x800A47F4 MusicPlayForCircuit: the circuit's music byte is stream (bits 3..7, 0 or 1) and channel (bits 0..2). */
+static void b44a_circuit_music(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    uint32_t value, stream, channel;
+    value = b42b_call(c, B44A_CIRCUIT_CURRENT, 0x800A4814u, a[0], a[1], a[2], a[3]);
+    value = b42b_b(c, B44A_MUSIC_TABLE + value);
+    stream = value >> 3;
+    channel = value & 7u;
+    *v0 = 1u;
+    if (stream >= 2u)
+        return;
+    if ((b42b_call0(c, B44A_XA_IS_PLAYING, 0x800A4844u) & 0xFFu) != 0u) {
+        if (stream != b42b_b(c, B44A_MUSIC_NOW))
+            (void)b42b_call0(c, B44A_XA_STOP, 0x800A4888u);
+        else if (channel != b42b_b(c, B44A_MUSIC_NOW + 1u))
+            (void)b42b_call1(c, B44A_XA_SET_CHANNEL, 0x800A4878u, channel);
+    } else {
+        (void)b42b_call3(c, B44A_SPRINTF, 0x800A48ACu, 0x8007D3E8u, 0x80085680u, stream + 1u);
+        (void)b42b_call(c, B44A_XA_PLAY, 0x800A48C0u, 0x8007D3E8u, 0u, channel, 1u);
+    }
+    b42b_sb(c, B44A_MUSIC_NOW, stream);
+    b42b_sb(c, B44A_MUSIC_NOW + 1u, channel);
+    *v0 = 0x800C0000u;
+}
+
+static const uint8_t k_b44a_frame[MMR_B44A_COUNT] = {
+    64, 40, 40, 24, 32, 32, 32, 48, 40, 24, 32, 40, 64, 64, 48, 40, 40, 24, 24, 24, 32,
+};
+
+int mmr_b44a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B42b c;
+    uint32_t size;
+    if (fn >= MMR_B44A_COUNT)
+        return 0;
+    size = k_b44a_frame[fn];
+    c.g = g;
+    c.k = k;
+    c.sp = sp - size;
+    if (!b28c_ram(sp - size) || !b28c_ram(sp - 4u))
+        return 0;
+    switch (fn) {
+    case MMR_B44A_MODEL_BANK: return b44a_model_bank(&c, a, size, v0);
+    case MMR_B44A_CIRCUIT_UNPACK: b44a_circuit_unpack(&c, v0); return 1;
+    case MMR_B44A_CIRCUIT_UNLOAD: b44a_circuit_unload(&c, v0); return 1;
+    case MMR_B44A_UNPACK_WITH:
+        b42b_sw(&c, B44A_RECORD_CIRCUIT + 8u, a[0]);
+        *v0 = b42b_call(&c, B44A_MNG_UNPACK, 0x800290C8u, B44A_DESC_CIRCUIT, B44A_RECORD_CIRCUIT, a[2], a[3]);
+        return 1;
+    case MMR_B44A_CHUNK_STRING: return b44a_chunk_string(&c, a, size, v0);
+    case MMR_B44A_STALL_RETRY: b44a_stall_retry(&c, v0); return 1;
+    case MMR_B44A_PAUSE_BOOT: b44a_pause_boot(&c, v0); return 1;
+    case MMR_B44A_LOAD_ASYNC: return b44a_load_async(&c, a, size, v0);
+    case MMR_B44A_XA_PLAY: return b44a_xa_play(&c, a, size, v0);
+    case MMR_B44A_XA_IS_PLAYING: b44a_is_playing(&c, a, v0); return 1;
+    case MMR_B44A_XA_SET_CHANNEL: b44a_set_channel(&c, a[0], v0); return 1;
+    case MMR_B44A_MNG_UNLOAD: return b44a_mng_unload(&c, a[0], size, v0);
+    case MMR_B44A_SOUND_INIT: b44a_sound_init(&c, v0); return 1;
+    case MMR_B44A_SOUND_FRAME: b44a_sound_frame(&c, a, v0); return 1;
+    case MMR_B44A_PATH_ADD: return b44a_path_add(&c, a, size, v0);
+    case MMR_B44A_PATH_FIND: return b44a_path_find(&c, a, size, v0);
+    case MMR_B44A_CLOCK_RESET: b44a_clock_reset(&c, a[0], a[1], v0); return 1;
+    case MMR_B44A_SPU_FREE: return b44a_spu_free(&c, a, size, v0);
+    case MMR_B44A_CARD_START: b44a_card_start(&c, a, v0); return 1;
+    case MMR_B44A_SHEET_LOAD: b44a_sheet_load(&c, v0); return 1;
+    case MMR_B44A_CIRCUIT_MUSIC: b44a_circuit_music(&c, a, v0); return 1;
+    }
+    return 0;
+}
+
+
+/* ---- Batch 44 44b: menu screens, boot and video setup, draw areas, VRAM object ticks, racer palettes, ghost lap, transition start, race
+ * progress and the menu row frame. StateMachineTick 0x80052D04 is not here: the state handlers it calls include State1Enter, which waits for a frame. One entry, mmr_b44b_run, `fn` = MMR_B44B_*; `sp` = the caller's stack pointer, `a` = a0..a3,
+ * *v0 = what the original leaves in v0. Every callee goes through MmrCalls. All checks come before the first call: the frame and the pointers the
+ * function is given or loads first; what is read after a call is read plainly, and again where the original reads it again. Register saves are
+ * not written; stack locals are. Struct and frame-aware area check are those of Batch 42 42b. ---- */
+#define B44B_HEAP_ALLOC 0x8004AB74u
+#define B44B_HEAP_FREE 0x8004AE44u
+#define B44B_HEAP_REALLOC 0x8004AC74u
+#define B44B_TEXT_GET 0x80052974u
+#define B44B_POOL_HOOK_SET 0x80057440u      /* (function, 0), unnamed */
+#define B44B_LIST_APPEND 0x8004C258u        /* (list, node), unnamed */
+#define B44B_LIST_REMOVE 0x8004C324u        /* (list, node), unnamed */
+#define B44B_PAD_INIT 0x800521D0u           /* (buffer1, buffer2), unnamed */
+#define B44B_MNG_UNLOAD 0x8003C804u
+#define B44B_GPU_STATE_SAVE 0x80052AE8u     /* () -> state, unnamed */
+#define B44B_GPU_STATE_RESTORE 0x800502FCu  /* (state), unnamed */
+#define B44B_VRAM_LOAD_RECT 0x80050124u     /* (rect, data), unnamed */
+#define B44B_SET_DRAW_AREA 0x8004E794u
+#define B44B_SET_DRAW_OFFSET 0x8004E814u    /* (packet, offset), unnamed */
+#define B44B_GPU_E3 0x8004ECDCu             /* (x, y) -> draw area word, unnamed */
+#define B44B_GPU_E4 0x8004ED74u             /* (x, y) -> draw area word, unnamed */
+#define B44B_VIDEO_MODE_A 0x800571E0u       /* (1), unnamed */
+#define B44B_GPU_RESET 0x8004D9CCu          /* (0), unnamed */
+#define B44B_SET_VIDEO_MODE 0x80047C3Cu
+#define B44B_DR_ENV_BUILD 0x8004EA4Cu       /* (packet, env), unnamed */
+#define B44B_MEMCPY 0x8004A048u             /* (dst, src, n), unnamed */
+#define B44B_STORE_IMAGE 0x8004DEE4u        /* (rect, buffer), unnamed */
+#define B44B_LOAD_IMAGE 0x8004DE84u
+#define B44B_MOVE_IMAGE 0x8004DF44u         /* (rect, x, y), unnamed */
+#define B44B_DRAW_SYNC 0x8004DBD8u
+#define B44B_CLUT_RECT_GET 0x80048AE8u
+#define B44B_KIND14_PALETTE 0x800B9EE0u     /* (object, pixels), unnamed */
+#define B44B_KIND17_PALETTE 0x800BA810u     /* ObjKind17PaletteCycle */
+#define B44B_GHOST_IS_NEW_BEST 0x800B7804u
+#define B44B_GHOST_COMMIT 0x800B7748u
+#define B44B_MODEL_INSTANCE_COPY 0x800260E8u
+#define B44B_MODEL_SET_MESH_FLAGS 0x80027164u
+#define B44B_RACER_PALETTES_RESTORE 0x80036A48u
+#define B44B_TRANSITION_DRAW 0x80033DF4u
+#define B44B_RACER_IS_RACING 0x800A2D88u
+#define B44B_NODE_GET 0x800294C4u
+#define B44B_NODE_TRACK_DISTANCE 0x8002958Cu
+#define B44B_FIX_MUL 0x80019CC0u
+#define B44B_RACER_LAP_DONE 0x800A1928u
+#define B44B_GHOST_LAP_START 0x800B7FA4u
+#define B44B_QUAD_GOURAUD 0x80051738u       /* (rect, colours, blend, 0), unnamed */
+
+#define B44B_HEAP_CURSOR 0x80068AFCu        /* next free primitive */
+#define B44B_PRIM_COUNT 0x80068B00u
+#define B44B_FRAME 0x8007924Cu              /* frame buffer state: +4 env pointer, +8 primitive limit, +44 flags */
+#define B44B_SCREEN_LIST 0x8006FD8Cu
+
+/* The frame size of each function, in MMR_B44B_* order. */
+static const uint16_t k_b44b_frame[MMR_B44B_COUNT] = {40, 40, 32, 24, 32, 32, 40, 72, 40, 32, 40, 32, 32, 80, 80, 64, 64, 32, 32, 56, 104};
+
+static uint32_t b44b_rw(const B42b* c, uint32_t a) { return c->g->read_word(a); }
+static uint32_t b44b_rh(const B42b* c, uint32_t a) { return c->g->read_half(a); }
+static uint32_t b44b_rb(const B42b* c, uint32_t a) { return c->g->read_byte(a); }
+/* The B42b context plus the frame size, for the area check; `b` comes first, so a B42b pointer inside this batch is also a B44b one. */
+typedef struct {
+    B42b b;
+    uint32_t frame;
+} B44b;
+
+/* [p, p + len) is usable and outside this function's frame. */
+static int b44b_area(const B42b* c, uint32_t p, uint32_t len, uint32_t align)
+{
+    return b42b_area(c, p, len, align, ((const B44b*)c)->frame);
+}
+
+static int b44b_screen_create(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    const uint32_t owner = a[0], res = a[1], arg = a[2], parent = a[3];
+    uint32_t s, w, i;
+    s = b42b_call1(c, B44B_HEAP_ALLOC, 0x800609DCu, 1104u);
+    w = b44b_rw(c, s + 8u);
+    b42b_sw(c, s + 4u, owner);
+    b42b_sw(c, s + 8u, (w & 0xFFFFF000u) | (res & 0xFFFu));
+    b42b_sw(c, s + 32u, parent == 0xFFFFFFFFu ? 0u : parent);
+    w = b44b_rw(c, s + 8u);
+    b42b_sw(c, s + 76u, arg);
+    for (i = 12u; i <= 24u; i += 4u)
+        b42b_sw(c, s + i, 0u);
+    for (i = 52u; i <= 72u; i += 4u)
+        b42b_sw(c, s + i, 0u);
+    w = (w | 0x1000u) & 0xFC0FFFFFu;
+    b42b_sw(c, s + 8u, w);
+    w = (w | 0xFC000000u) & 0xFFFDFFFFu;
+    b42b_sw(c, s + 8u, w);
+    for (i = 28u; i <= 31u; ++i)
+        b42b_sb(c, s + i, 255u);
+    w |= 0x0001E000u;
+    b42b_sw(c, s + 8u, w);
+    w = (w | 0x00040000u) & 0xFFF7FFFFu;
+    w |= (parent == 0xFFFFFFFFu ? 1u : 0u) << 19;
+    b42b_sw(c, s + 8u, w);
+    for (i = 0u; i < 8u; ++i) {
+        b42b_sb(c, s + 44u + i, 0u);
+        b42b_sb(c, s + 36u + i, 0u);
+    }
+    if (b44b_rb(c, 0x8006FD94u) == 0u) {
+        b42b_call2(c, B44B_POOL_HOOK_SET, 0x80060B04u, 0x80062BDCu, 0u);
+        b42b_sb(c, 0x8006FD94u, 1u);
+    }
+    b42b_call2(c, B44B_LIST_APPEND, 0x80060B1Cu, B44B_SCREEN_LIST, s);
+    *v0 = s;
+    return 1;
+}
+
+static int b44b_menu_finish(const B42b* c, uint32_t screen, uint32_t* v0)
+{
+    uint32_t w, i, n, id;
+    if (!b44b_area(c, screen, 12u, 4u))
+        return 0;
+    w = b44b_rw(c, screen + 8u);
+    if (!b44b_area(c, screen, 80u + 32u * ((w >> 20) & 0x3Fu), 4u))
+        return 0;
+    if ((w & 0xFFFu) != 1023u)
+        b42b_sw(c, screen + 4u, b42b_call1(c, B44B_TEXT_GET, 0x8006228Cu, w & 0xFFFu));
+    n = (b44b_rw(c, screen + 8u) >> 20) & 0x3Fu;
+    for (i = 0u; n != 0u && i < n; ) {
+        const uint32_t item = screen + 80u + 32u * i;
+        id = (b44b_rw(c, item + 4u) >> 8) & 0x3FFu;
+        if (id != 1023u)
+            b42b_sw(c, item, b42b_call1(c, B44B_TEXT_GET, 0x800622D4u, id));
+        ++i;
+        n = (b44b_rw(c, screen + 8u) >> 20) & 0x3Fu;
+    }
+    *v0 = b42b_call2(c, B44B_HEAP_REALLOC, 0x8006230Cu, screen, ((b44b_rw(c, screen + 8u) >> 15) & 0x7E0u) + 80u);
+    return 1;
+}
+
+static int b44b_menu_destroy(const B42b* c, uint32_t screen, uint32_t* v0)
+{
+    b42b_call2(c, B44B_LIST_REMOVE, 0x80062354u, B44B_SCREEN_LIST, screen);
+    if (b44b_rw(c, B44B_SCREEN_LIST + 4u) == 0u) {
+        b42b_sw(c, 0x8006FD98u, 0u);
+        b42b_sw(c, 0x8006FD9Cu, 0u);
+    }
+    b42b_call1(c, B44B_HEAP_FREE, 0x80062378u, screen);
+    *v0 = 0u;
+    return 1;
+}
+
+static int b44b_pads_init(const B42b* c, uint32_t* v0)
+{
+    uint32_t i;
+    b42b_call2(c, B44B_PAD_INIT, 0x8002E3D0u, 0x80076498u, 0x800764BAu);
+    b42b_sb(c, 0x800765CAu, 0u);
+    for (i = 0u; i < 9u * 21u; ++i)
+        b42b_sb(c, 0x800763C8u + i, 0u);
+    *v0 = 0u;
+    return 1;
+}
+
+static int b44b_prim_buffer_init(const B42b* c, uint32_t size, uint32_t* v0)
+{
+    uint32_t r = b44b_rw(c, B44B_FRAME + 40u);
+    if (r == 0u) {
+        r = b42b_call1(c, B44B_HEAP_ALLOC, 0x80048750u, size << 1);
+        b42b_sw(c, B44B_FRAME + 212u, r);
+        r += size;
+        b42b_sw(c, B44B_FRAME + 8584u, r);
+        b42b_sw(c, B44B_FRAME + 40u, size);
+    }
+    *v0 = r;
+    return 1;
+}
+
+static int b44b_racer_files_unload(const B42b* c, uint32_t* v0)
+{
+    uint32_t i, r, p;
+    if (((b44b_rw(c, 0x80065A14u) >> 8) & 0xFu) != 0u) {
+        i = 0u;
+        do {
+            b42b_call1(c, B44B_MNG_UNLOAD, 0x800387C0u, 0x800681C8u + 36u * i);
+            ++i;
+        } while (i < ((b44b_rw(c, 0x80065A14u) >> 8) & 0xFu));
+    }
+    r = b44b_rw(c, 0x800682C4u);
+    if (r != 0u)
+        r = b42b_call1(c, B44B_MNG_UNLOAD, 0x800387F8u, 0x8006827Cu);
+    p = b44b_rw(c, 0x800682A0u);
+    if (p != 0u) {
+        r = b42b_call1(c, B44B_HEAP_FREE, 0x80038814u, p);
+        b42b_sw(c, 0x800682A0u, 0u);
+    }
+    *v0 = r;
+    return 1;
+}
+
+static int b44b_vram_tile_upload(const B42b* c, uint32_t data, uint32_t x, uint32_t y, uint32_t* v0)
+{
+    uint32_t state;
+    b42b_sh(c, c->sp + 20u, 32u);
+    b42b_sh(c, c->sp + 22u, 32u);
+    b42b_sh(c, c->sp + 16u, x << 5);
+    b42b_sh(c, c->sp + 18u, y << 5);
+    state = b42b_call0(c, B44B_GPU_STATE_SAVE, 0x8003C7C8u);
+    b42b_call2(c, B44B_VRAM_LOAD_RECT, 0x8003C7D8u, c->sp + 16u, data);
+    *v0 = 0xFFFFFFFFu;
+    if (state != 0u && state != 0xFFFFFFFFu)
+        *v0 = b42b_call1(c, B44B_GPU_STATE_RESTORE, 0x8003C7F0u, state);
+    return 1;
+}
+
+/* Two halfword pairs copied to sp + 24, then as two words to sp + 16 (lwl/lwr, swl/swr on aligned addresses). */
+static void b44b_local_rect(const B42b* c, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    b42b_sh(c, c->sp + 24u, x);
+    b42b_sh(c, c->sp + 26u, y);
+    b42b_sh(c, c->sp + 28u, w);
+    b42b_sh(c, c->sp + 30u, h);
+    x = b44b_rw(c, c->sp + 24u);
+    y = b44b_rw(c, c->sp + 28u);
+    b42b_sw(c, c->sp + 16u, x);
+    b42b_sw(c, c->sp + 20u, y);
+}
+
+static int b44b_frame_area_prims(const B42b* c, uint32_t rects, uint32_t* v0)
+{
+    const uint32_t first = 0x80079308u;     /* draw area packet of buffer 0 */
+    uint32_t i;
+    if (!b44b_area(c, rects, 12u, 2u))
+        return 0;
+    for (i = 0u; i < 2u; ++i) {
+        const uint32_t r = rects + 4u * i, at = 8372u * i;
+        const uint32_t x = b44b_rh(c, r), y = b44b_rh(c, r + 2u);
+        const uint32_t w = b44b_rh(c, rects + 8u);
+        b44b_local_rect(c, x, y, w, b44b_rh(c, rects + 10u));
+        b42b_call2(c, B44B_SET_DRAW_AREA, 0x80047BD0u, first + at, c->sp + 16u);
+        b42b_call2(c, B44B_SET_DRAW_AREA, 0x80047BE0u, first + 12u + at, c->sp + 16u);
+        b42b_call2(c, B44B_SET_DRAW_OFFSET, 0x80047BF0u, first - 24u + at, r);
+        b42b_call2(c, B44B_SET_DRAW_OFFSET, 0x80047BFCu, first - 12u + at, r);
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* Take 12 bytes of primitive memory: 0 when there is no room. The cursor and the count move either way. */
+static uint32_t b44b_prim_take(const B42b* c, uint32_t* count)
+{
+    const uint32_t cursor = b44b_rw(c, B44B_HEAP_CURSOR), next = cursor + 12u;
+    const uint32_t p = b44b_rw(c, B44B_FRAME + 8u) < next ? 0u : cursor;
+    *count = b44b_rw(c, B44B_PRIM_COUNT) + 1u;
+    b42b_sw(c, B44B_HEAP_CURSOR, next);
+    b42b_sw(c, B44B_PRIM_COUNT, *count);
+    return p;
+}
+
+static uint32_t b44b_prim_peek(const B42b* c)
+{
+    const uint32_t cursor = b44b_rw(c, B44B_HEAP_CURSOR);
+    return b44b_rw(c, B44B_FRAME + 8u) < cursor + 12u ? 0u : cursor;
+}
+
+static int b44b_ot_area_set(const B42b* c, uint32_t slot, uint32_t area, uint32_t* v0)
+{
+    uint32_t p = b44b_prim_peek(c), count, rect, env, link, old;
+    if (p != 0u) {
+        env = b44b_rw(c, B44B_FRAME + 4u);
+        if (!b44b_area(c, p, 12u, 4u) || !b44b_area(c, env + 4u * slot + 164u, 4u, 4u))
+            return 0;
+        if (area != 0u && (!b44b_area(c, area, 8u, 2u) || !b44b_area(c, env, 4u, 2u)))
+            return 0;
+    }
+    p = b44b_prim_take(c, &count);
+    if (p == 0u) {
+        *v0 = count;
+        return 1;
+    }
+    rect = b44b_rw(c, B44B_FRAME + 4u);
+    if (area != 0u) {
+        b42b_sh(c, c->sp + 16u, b44b_rh(c, rect) + b44b_rh(c, area));
+        b42b_sh(c, c->sp + 18u, b44b_rh(c, rect + 2u) + b44b_rh(c, area + 2u));
+        b42b_sh(c, c->sp + 20u, b44b_rh(c, area + 4u));
+        b42b_sh(c, c->sp + 22u, b44b_rh(c, area + 6u));
+        rect = c->sp + 16u;
+    }
+    b42b_call2(c, B44B_SET_DRAW_AREA, 0x800486B4u, p, rect);
+    old = b44b_rw(c, b44b_rw(c, B44B_FRAME + 4u) + 4u * slot + 164u);
+    b42b_sw(c, p, (b44b_rw(c, p) & 0xFF000000u) | (old & 0x00FFFFFFu));
+    link = b44b_rw(c, B44B_FRAME + 4u) + 4u * slot + 164u;
+    *v0 = (b44b_rw(c, link) & 0xFF000000u) | (p & 0x00FFFFFFu);
+    b42b_sw(c, link, *v0);
+    return 1;
+}
+
+static int b44b_set_draw_area(const B42b* c, uint32_t p, uint32_t rect, uint32_t* v0)
+{
+    uint32_t x, y;
+    if (!b44b_area(c, p, 12u, 4u) || !b44b_area(c, rect, 8u, 2u))
+        return 0;
+    b42b_sb(c, p + 3u, 2u);
+    x = (uint32_t)(int32_t)(int16_t)b44b_rh(c, rect);
+    y = (uint32_t)(int32_t)(int16_t)b44b_rh(c, rect + 2u);
+    b42b_sw(c, p + 4u, b42b_call2(c, B44B_GPU_E3, 0x8004E7C4u, x, y));
+    x = b44b_rh(c, rect) + b44b_rh(c, rect + 4u) - 1u;
+    y = b44b_rh(c, rect + 2u) + b44b_rh(c, rect + 6u) - 1u;
+    *v0 = b42b_call2(c, B44B_GPU_E4, 0x8004E7FCu, (uint32_t)(int32_t)(int16_t)x, (uint32_t)(int32_t)(int16_t)y);
+    b42b_sw(c, p + 8u, *v0);
+    return 1;
+}
+
+static int b44b_draw_area_set(const B42b* c, uint32_t area, uint32_t* v0)
+{
+    uint32_t p = b44b_prim_peek(c), env, count, buffer, rect, old;
+    env = b44b_rw(c, B44B_FRAME + 4u);
+    if (p == 0u || !b44b_area(c, p, 12u, 4u) || !b44b_area(c, env + 164u, 4u, 4u) || (area != 0u && !b44b_area(c, area, 8u, 2u)))
+        return 0;
+    p = b44b_prim_take(c, &count);
+    buffer = 8372u * ((b44b_rw(c, B44B_FRAME + 44u) >> 8) & 1u);
+    if (area == 0u) {
+        rect = B44B_FRAME + 52u + buffer;
+    } else {
+        const uint32_t clip = B44B_FRAME + buffer + 52u;
+        const uint32_t x = b44b_rh(c, area) + b44b_rh(c, clip);
+        const uint32_t y = b44b_rh(c, area + 2u) + b44b_rh(c, clip + 2u);
+        const uint32_t w = b44b_rh(c, area + 4u);
+        b44b_local_rect(c, x, y, w, b44b_rh(c, area + 6u));
+        rect = c->sp + 16u;
+    }
+    b42b_call2(c, B44B_SET_DRAW_AREA, 0x80053F90u, p, rect);
+    old = b44b_rw(c, b44b_rw(c, B44B_FRAME + 4u) + 164u);
+    b42b_sw(c, p, (b44b_rw(c, p) & 0xFF000000u) | (old & 0x00FFFFFFu));
+    env = b44b_rw(c, B44B_FRAME + 4u);
+    *v0 = (b44b_rw(c, env + 164u) & 0xFF000000u) | (p & 0x00FFFFFFu);
+    b42b_sw(c, env + 164u, *v0);
+    return 1;
+}
+
+static int b44b_display_mode_set(const B42b* c, uint32_t mode, uint32_t interlace, uint32_t* v0)
+{
+    uint32_t f;
+    if (b44b_rb(c, 0x80068AA0u) == 0u) {
+        b42b_call1(c, B44B_VIDEO_MODE_A, 0x800487A4u, 1u);
+        b42b_sh(c, B44B_FRAME + 20u, 5u);
+        b42b_sh(c, B44B_FRAME + 22u, 20u);
+        b42b_call1(c, B44B_GPU_RESET, 0x800487C4u, 0u);
+        b42b_sb(c, 0x80068AA0u, 1u);
+    }
+    f = b44b_rw(c, B44B_FRAME + 44u);
+    b42b_sw(c, B44B_FRAME + 28u, 0u);
+    b42b_sw(c, B44B_FRAME + 32u, 0u);
+    b42b_sh(c, B44B_FRAME + 36u, 0u);
+    f = (f & ~0x200u) | ((interlace & 1u) << 9);
+    f = (f & ~0x400u) | ((interlace << 9) & 0x400u);
+    f = (f & ~0xFu) | (mode & 0xFu);
+    f = (f & ~0xF0u) | 0x10u;
+    b42b_sw(c, B44B_FRAME + 44u, f);
+    b42b_call1(c, B44B_SET_VIDEO_MODE, 0x80048834u, mode);
+    *v0 = 1u;
+    return 1;
+}
+
+static int b44b_put_draw_env(const B42b* c, uint32_t env, uint32_t* v0)
+{
+    const uint32_t debug = 0x800696CEu;
+    uint32_t hook, queue, packet = env + 28u;
+    if (!b44b_area(c, env, 92u, 4u))
+        return 0;
+    hook = b44b_rw(c, 0x800696C8u);
+    queue = b44b_rw(c, 0x800696C4u);
+    if ((b44b_rb(c, debug) >= 2u && (hook == 0u || (hook & 3u) != 0u))
+        || !b44b_area(c, queue, 28u, 4u) || b44b_rw(c, queue + 8u) == 0u || (b44b_rw(c, queue + 8u) & 3u) != 0u)
+        return 0;
+    if (b44b_rb(c, debug) >= 2u)
+        b42b_call2(c, b44b_rw(c, 0x800696C8u), 0x8004E1C0u, 0x800644B4u, env);
+    b42b_call2(c, B44B_DR_ENV_BUILD, 0x8004E1D0u, packet, env);
+    b42b_sw(c, packet, b44b_rw(c, packet) | 0x00FFFFFFu);
+    queue = b44b_rw(c, 0x800696C4u);
+    b42b_call3(c, b44b_rw(c, queue + 8u), 0x8004E208u, b44b_rw(c, queue + 24u), packet, 64u);
+    b42b_call3(c, B44B_MEMCPY, 0x8004E218u, debug + 14u, env, 92u);
+    *v0 = env;
+    return 1;
+}
+
+/* Kinds 14 and 17: read the object's 16-colour CLUT back from VRAM, let `palette` change it, load it again. */
+static int b44b_palette_tick(const B42b* c, uint32_t obj, int kind17, uint32_t* v0)
+{
+    const uint32_t rect = c->sp + 48u, pixels = c->sp + 16u;
+    const uint32_t ra = kind17 ? 0x800BA750u : 0x800BA4CCu;
+    uint32_t desc, x, y, state;
+    if (!b44b_area(c, obj + 80u, 8u, 4u))
+        return 0;
+    if (!kind17 && b44b_rw(c, obj + 80u) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    desc = b44b_rw(c, obj + 84u);
+    if (!b44b_area(c, desc, 4u, 2u))
+        return 0;
+    x = b44b_rh(c, desc);
+    y = b44b_rh(c, desc + 2u);
+    state = b42b_call0(c, B44B_GPU_STATE_SAVE, ra);
+    b42b_call3(c, B44B_CLUT_RECT_GET, ra + 0x14u, rect, x, y);
+    b42b_call2(c, B44B_STORE_IMAGE, ra + 0x20u, rect, pixels);
+    b42b_call1(c, B44B_DRAW_SYNC, ra + 0x28u, 0u);
+    b42b_call2(c, kind17 ? B44B_KIND17_PALETTE : B44B_KIND14_PALETTE, ra + 0x34u, obj, pixels);
+    b42b_call2(c, B44B_LOAD_IMAGE, ra + 0x40u, rect, pixels);
+    b42b_call1(c, B44B_DRAW_SYNC, ra + 0x48u, 0u);
+    *v0 = 0xFFFFFFFFu;
+    if (state != 0u && state != 0xFFFFFFFFu)
+        *v0 = b42b_call1(c, B44B_GPU_STATE_RESTORE, ra + 0x60u, state);
+    return 1;
+}
+
+static int b44b_obj_kind36_tick(const B42b* c, uint32_t obj, uint32_t* v0)
+{
+    const uint32_t a = obj + 76u, b = obj + 84u, pixels = c->sp + 16u;
+    uint32_t x, y;
+    if (!b44b_area(c, a, 16u, 2u))
+        return 0;
+    b42b_call2(c, B44B_STORE_IMAGE, 0x800BC47Cu, a, pixels);
+    b42b_call1(c, B44B_DRAW_SYNC, 0x800BC484u, 0u);
+    x = (uint32_t)(int32_t)(int16_t)b44b_rh(c, obj + 76u);
+    y = (uint32_t)(int32_t)(int16_t)b44b_rh(c, obj + 78u);
+    b42b_call3(c, B44B_MOVE_IMAGE, 0x800BC498u, b, x, y);
+    *v0 = b42b_call2(c, B44B_LOAD_IMAGE, 0x800BC4A4u, b, pixels);
+    return 1;
+}
+
+static int b44b_palettes_restore(const B42b* c, uint32_t racer, uint32_t row, uint32_t* v0)
+{
+    uint32_t rec, id, state, i, count, model, words0, words1;
+    if (!b44b_area(c, racer + 740u, 84u, 4u))
+        return 0;
+    id = b44b_rb(c, racer + 820u);
+    rec = 0x80076664u + 616u * id;
+    count = b44b_rh(c, rec + 570u) & 0xFu;
+    if (count != 0u) {
+        model = b44b_rw(c, racer + 740u);
+        if (!b44b_area(c, model + 4u, 4u, 4u) || !b44b_area(c, b44b_rw(c, model + 4u) + 110u, 2u, 2u)
+            || !b44b_area(c, b44b_rw(c, rec + 572u), 2u * count, 2u))
+            return 0;
+    }
+    words0 = b44b_rw(c, 0x80063D58u);
+    words1 = b44b_rw(c, 0x80063D5Cu);
+    b42b_sw(c, c->sp + 16u, words0);
+    b42b_sw(c, c->sp + 20u, words1);
+    state = b42b_call0(c, B44B_GPU_STATE_SAVE, 0x80036AA8u);
+    if ((b44b_rh(c, rec + 570u) & 0xFu) != 0u) {
+        i = 0u;
+        do {
+            if ((((int32_t)(b44b_rw(c, rec + 568u) >> 20) >> (i & 31u)) & 1) == 0) {
+                const uint32_t offsets = b44b_rw(c, rec + 572u), data = b44b_rw(c, rec + 576u + 4u * i);
+                const uint32_t v = b44b_rh(c, offsets + 2u * i) + b44b_rh(c, rec + 568u);
+                const uint32_t mdl = b44b_rw(c, b44b_rw(c, racer + 740u) + 4u);
+                b42b_sh(c, c->sp + 16u, (v & 0x3Fu) << 4);
+                b42b_sh(c, c->sp + 18u, (b44b_rh(c, mdl + 110u) & 0x3Fu) + ((v & 0xFFFFu) >> 6));
+                b42b_call2(c, B44B_LOAD_IMAGE, 0x80036B84u, c->sp + 16u, data + (row << 5));
+            }
+            ++i;
+        } while (i < (b44b_rh(c, rec + 570u) & 0xFu));
+    }
+    b42b_call1(c, B44B_DRAW_SYNC, 0x80036BA4u, 0u);
+    *v0 = 0xFFFFFFFFu;
+    if (state != 0u && state != 0xFFFFFFFFu)
+        *v0 = b42b_call1(c, B44B_GPU_STATE_RESTORE, 0x80036BBCu, state);
+    return 1;
+}
+
+static void b44b_disarm(const B42b* c, uint32_t pointer)
+{
+    const uint32_t buffer = b44b_rw(c, pointer), w = b44b_rw(c, buffer + 4u);
+    if ((w >> 16) & 1u)
+        b42b_sw(c, buffer + 4u, w & 0xFFFEFFFFu);
+}
+
+static int b44b_ghost_lap_done(const B42b* c, uint32_t racer, uint32_t* v0)
+{
+    const uint32_t ghost = b44b_rw(c, 0x800682C8u + ((b44b_rw(c, 0x80065A10u) >> 7) & 0x3Cu));
+    uint32_t id, model;
+    /* The original also runs with no ghost or no racer (reading low memory); those states decline. */
+    if (racer == 0u || ghost == 0u || !b44b_area(c, ghost + 740u, 4u, 4u) || !b44b_area(c, racer + 568u, 256u, 4u)
+        || !b44b_area(c, b44b_rw(c, ghost + 740u) + 4u, 4u, 4u) || !b44b_area(c, b44b_rw(c, b44b_rw(c, ghost + 740u) + 4u) + 110u, 2u, 2u)
+        || !b44b_area(c, b44b_rw(c, 0x800BF9B4u) + 4u, 4u, 4u) || !b44b_area(c, b44b_rw(c, 0x800BF9B0u) + 4u, 4u, 4u))
+        return 0;
+    b44b_disarm(c, 0x800BF9B4u);
+    b44b_disarm(c, 0x800BF9B0u);
+    if ((b42b_call1(c, B44B_GHOST_IS_NEW_BEST, 0x800B7E18u, racer) & 0xFFu) != 0u) {
+        model = b44b_rw(c, b44b_rw(c, ghost + 740u) + 4u);
+        model = b44b_rh(c, model + 110u) & 0x3Fu;
+        b42b_call0(c, B44B_GHOST_COMMIT, 0x800B7E40u);
+        id = b44b_rw(c, ghost + 740u);
+        b42b_call2(c, B44B_MODEL_INSTANCE_COPY, 0x800B7E50u, id, b44b_rw(c, racer + 740u));
+        b42b_call2(c, B44B_MODEL_SET_MESH_FLAGS, 0x800B7E64u, b44b_rw(c, b44b_rw(c, ghost + 740u) + 4u), model);
+        id = b44b_rh(c, racer + 822u);
+        b42b_call2(c, B44B_RACER_PALETTES_RESTORE, 0x800B7E8Cu, ghost, b44b_rw(c, 0x80065A0Cu + 48u * id + 52u));
+    }
+    b42b_sw(c, racer + 568u, 0x7FFFFFFFu);
+    *v0 = 0x7FFFFFFFu;
+    return 1;
+}
+
+static int b44b_transition_start(const B42b* c, const uint32_t a[4], uint32_t* v0)
+{
+    uint32_t kind = a[0], colour = a[3], w, h;
+    if (kind == 0xFFFFFFFFu) {
+        kind = 0u;
+    } else if ((int32_t)kind < -1) {
+        *v0 = 1u;
+        return 1;
+    } else if ((int32_t)kind >= 3) {
+        *v0 = 0u;
+        return 1;
+    }
+    if (colour != 0u && !b44b_area(c, colour, 4u, 1u))
+        return 0;
+    b42b_sb(c, 0x800681B4u, 3u);
+    if (colour == 0u) {
+        w = b44b_rw(c, 0x80068B0Cu);
+    } else {                                    /* lwr / lwl: the four bytes may straddle two words */
+        const uint32_t shift = 8u * (colour & 3u);
+        w = b44b_rw(c, colour & ~3u) >> shift;
+        if (shift != 0u)
+            w |= b44b_rw(c, (colour + 3u) & ~3u) << (32u - shift);
+    }
+    b42b_sw(c, 0x80076660u, w);
+    b42b_sw(c, 0x8007664Cu, a[2] * 1000u);
+    b42b_sw(c, 0x80076654u, kind);
+    b42b_sw(c, 0x800681B0u, a[1]);
+    b42b_sw(c, 0x80076658u, 0xFFFFFFFFu);
+    w = b44b_rh(c, B44B_FRAME + 12u);
+    h = b44b_rh(c, B44B_FRAME + 14u);
+    w = (uint32_t)(int32_t)(int16_t)w << 12;
+    h = (uint32_t)(int32_t)(int16_t)h << 12;
+    b42b_sw(c, 0x80076634u, w);
+    b42b_sw(c, 0x80076638u, h);
+    b42b_sw(c, 0x8007663Cu, (uint32_t)((int32_t)w >> 1));
+    b42b_sw(c, 0x80076640u, (uint32_t)((int32_t)h >> 1));
+    w = (uint32_t)(int32_t)(int16_t)b44b_rh(c, B44B_FRAME + 12u) << 12;
+    if ((int32_t)w < 0)
+        w += 31u;
+    h = b44b_rh(c, B44B_FRAME + 14u);
+    b42b_sw(c, 0x80076644u, (uint32_t)((int32_t)w >> 5));
+    h = (uint32_t)(int32_t)(int16_t)h << 12;
+    if ((int32_t)h < 0)
+        h += 31u;
+    b42b_sw(c, 0x80076648u, (uint32_t)((int32_t)h >> 5));
+    *v0 = b42b_call0(c, B44B_TRANSITION_DRAW, 0x8003418Cu);
+    return 1;
+}
+
+static int b44b_racer_progress(const B42b* c, uint32_t racer, uint32_t* v0)
+{
+    uint32_t d, prev, len, r, flags, i;
+    if (!b44b_area(c, racer + 208u, 624u, 4u))
+        return 0;
+    if ((b42b_call1(c, B44B_RACER_IS_RACING, 0x800A2064u, racer) & 0xFFu) == 0u) {
+        *v0 = 0u;
+        return 1;
+    }
+    for (i = 0u; i < 3u; ++i)
+        b42b_sw(c, c->sp + 16u + 4u * i, b44b_rw(c, racer + 400u + 4u * i));
+    r = b42b_call1(c, B44B_NODE_GET, 0x800A20A0u, b44b_rw(c, racer + 208u));
+    d = b42b_call2(c, B44B_NODE_TRACK_DISTANCE, 0x800A20ACu, r, c->sp + 16u);
+    len = b44b_rw(c, 0x80065358u);
+    prev = b44b_rw(c, racer + 560u);
+    r = b42b_call2(c, B44B_FIX_MUL, 0x800A20C0u, len, 1228u);
+    len = b44b_rw(c, 0x80065358u);
+    if ((int32_t)(len - r) < (int32_t)prev
+        && (int32_t)d < (int32_t)b42b_call2(c, B44B_FIX_MUL, 0x800A20E0u, len, 1228u)) {
+        /* crossed the line forwards */
+        if (((b44b_rw(c, racer + 796u) >> 11) & 1u) != 0u)
+            b42b_call1(c, B44B_RACER_LAP_DONE, 0x800A211Cu, racer);
+        flags = b44b_rw(c, racer + 796u) | 0x800u;
+        b42b_sw(c, racer + 796u, flags);
+        if (((b44b_rw(c, 0x80065A10u) >> 6) & 7u) == 3u && b44b_rw(c, racer + 568u) == 0x7FFFFFFFu && ((flags >> 12) & 1u) == 0u)
+            b42b_call1(c, B44B_GHOST_LAP_START, 0x800A216Cu, racer);
+        b42b_sw(c, racer + 564u, d);
+    } else {
+        len = b44b_rw(c, 0x80065358u);
+        prev = b44b_rw(c, racer + 560u);
+        r = b42b_call2(c, B44B_FIX_MUL, 0x800A2184u, len, 1228u);
+        len = b44b_rw(c, 0x80065358u);
+        if ((int32_t)(len - r) < (int32_t)d
+            && (int32_t)prev < (int32_t)b42b_call2(c, B44B_FIX_MUL, 0x800A21A4u, len, 1228u)) {
+            /* crossed it backwards */
+            b42b_sw(c, racer + 560u, b44b_rw(c, 0x80065358u) - 1u);
+            b42b_sw(c, racer + 796u, b44b_rw(c, racer + 796u) & ~0x800u);
+        }
+    }
+    *v0 = (uint32_t)(int32_t)(int8_t)b44b_rb(c, racer + 611u);
+    if (*v0 == 0u)
+        b42b_sw(c, racer + 560u, d);
+    b42b_sb(c, racer + 611u, 0u);
+    return 1;
+}
+
+/* The selection frame of a menu row: four gouraud quads, one per quarter of the rectangle (x, y + 3, w + 48, 10). */
+static int b44b_menu_row_highlight(const B42b* c, uint32_t x, uint32_t y, uint32_t w, uint32_t* v0)
+{
+    static const uint32_t ra[4] = {0x8002C9CCu, 0x8002CA14u, 0x8002CA58u, 0x8002CAA0u};
+    const uint32_t rect = c->sp + 16u, quad = 0x80076300u;
+    uint32_t i, q;
+    b42b_sh(c, rect, x);
+    b42b_sh(c, rect + 4u, w + 48u);
+    b42b_sh(c, rect + 6u, 10u);
+    b42b_sh(c, rect + 2u, y + 3u);
+    for (i = 0u; i < 4u; ++i) {             /* colour sets: the table at 0x80063654 twice, then 0x80063664 twice */
+        const uint32_t table = i < 2u ? 0x80063654u : 0x80063664u;
+        uint32_t k;
+        for (k = 0u; k < 16u; k += 4u)
+            b42b_sw(c, c->sp + 24u + 16u * i + k, b44b_rw(c, table + k));
+    }
+    for (q = 0u; q < 4u; ++q) {
+        const uint32_t rx = b44b_rh(c, rect), ry = b44b_rh(c, rect + 2u);
+        const uint32_t hw = (uint32_t)((int32_t)(int16_t)b44b_rh(c, rect + 4u) >> 1);
+        const uint32_t hh = (uint32_t)((int32_t)(int16_t)b44b_rh(c, rect + 6u) >> 1);
+        b42b_sh(c, quad, q < 2u ? rx - hw : rx);
+        b42b_sh(c, quad + 2u, q == 0u || q == 3u ? ry + hh : ry);
+        b42b_sh(c, quad + 4u, hw);
+        b42b_sh(c, quad + 6u, hh);
+        *v0 = b42b_call(c, B44B_QUAD_GOURAUD, ra[q], quad, c->sp + 24u + 16u * q, 130u, 0u);
+    }
+    return 1;
+}
+
+int mmr_b44b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B44b w;
+    uint32_t size;
+    if (fn >= MMR_B44B_COUNT)
+        return 0;
+    size = k_b44b_frame[fn];
+    w.b.g = g;
+    w.b.k = k;
+    w.b.sp = sp - size;
+    w.frame = size;
+    if (!b28c_ram(sp - size) || !b28c_ram(sp - 4u))
+        return 0;
+    switch (fn) {
+    case MMR_B44B_SCREEN_CREATE: return b44b_screen_create(&w.b, a, v0);
+    case MMR_B44B_MENU_FINISH: return b44b_menu_finish(&w.b, a[0], v0);
+    case MMR_B44B_MENU_DESTROY: return b44b_menu_destroy(&w.b, a[0], v0);
+    case MMR_B44B_PADS_INIT: return b44b_pads_init(&w.b, v0);
+    case MMR_B44B_PRIM_BUFFER_INIT: return b44b_prim_buffer_init(&w.b, a[0], v0);
+    case MMR_B44B_RACER_FILES_UNLOAD: return b44b_racer_files_unload(&w.b, v0);
+    case MMR_B44B_VRAM_TILE_UPLOAD: return b44b_vram_tile_upload(&w.b, a[0], a[1], a[2], v0);
+    case MMR_B44B_FRAME_AREA_PRIMS: return b44b_frame_area_prims(&w.b, a[0], v0);
+    case MMR_B44B_OT_AREA_SET: return b44b_ot_area_set(&w.b, a[0], a[1], v0);
+    case MMR_B44B_SET_DRAW_AREA: return b44b_set_draw_area(&w.b, a[0], a[1], v0);
+    case MMR_B44B_DRAW_AREA_SET: return b44b_draw_area_set(&w.b, a[0], v0);
+    case MMR_B44B_DISPLAY_MODE_SET: return b44b_display_mode_set(&w.b, a[0], a[1], v0);
+    case MMR_B44B_PUT_DRAW_ENV: return b44b_put_draw_env(&w.b, a[0], v0);
+    case MMR_B44B_OBJ_KIND14_TICK: return b44b_palette_tick(&w.b, a[0], 0, v0);
+    case MMR_B44B_OBJ_KIND17_TICK: return b44b_palette_tick(&w.b, a[0], 1, v0);
+    case MMR_B44B_OBJ_KIND36_TICK: return b44b_obj_kind36_tick(&w.b, a[0], v0);
+    case MMR_B44B_PALETTES_RESTORE: return b44b_palettes_restore(&w.b, a[0], a[1], v0);
+    case MMR_B44B_GHOST_LAP_DONE: return b44b_ghost_lap_done(&w.b, a[0], v0);
+    case MMR_B44B_TRANSITION_START: return b44b_transition_start(&w.b, a, v0);
+    case MMR_B44B_RACER_PROGRESS: return b44b_racer_progress(&w.b, a[0], v0);
+    case MMR_B44B_MENU_ROW_HIGHLIGHT: return b44b_menu_row_highlight(&w.b, a[0], a[1], a[2], v0);
+    default: return 0;
+    }
+}
+
