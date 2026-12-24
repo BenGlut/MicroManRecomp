@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 966. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 1089. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 838 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 961 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -352,6 +352,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8001ABD0 .. 0x800B82C8 (EXE and GAME.BIN) | 31 race HUD, panel, pause and result drawing functions with their helpers: window frame, sound voice start and reap, time text, tree walk, object pool, particle draw | C; `DecompBatch43b` |
 | 0x80023870 .. 0x800A47F4 (EXE and GAME.BIN) | 21 loading, CD, XA, sound, SPU heap, path cache, clock and memory card start functions | C; `DecompBatch44a` |
 | 0x8002C824 .. 0x800BC45C (EXE and GAME.BIN) | 21 menu screen, video setup, draw area, VRAM palette, ghost lap, transition and race progress functions | C; `DecompBatch44b` |
+| 0x800290D8 .. 0x800A49A4 (EXE and GAME.BIN) | 57 pad, menu, memory card, progress, pause screen, sound voice and loading functions | C; `DecompBatch45a` |
+| 0x8001A374 .. 0x800BCC54 (EXE and GAME.BIN) | 66 object, effect, camera, model, race frame, attack, module and draw list functions | C; `DecompBatch45b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -964,3 +966,14 @@ StateMachineTick 0x80052D04 was written, tested and taken out: it calls the stat
 waits for a frame (CdWaitIdle). A scan that follows only direct calls does not see such a wait, so the targets of every jalr are
 checked too. In the demo races 35 of the 42 run live; the end images are normal in 4:3 and 16:9. 34
 functions of earlier batches ran live for the first time in the same races.
+
+Batch 45 (123 functions, all with callees run through `MmrCalls`): 45a 57 small functions of the pads, menus, memory card start,
+session progress, pause screens, sound voices and loading; 45b 66 small functions of the objects, effects, camera presets, models,
+race frame, attacks, code modules, physics helpers and draw list. The plugin registers 1089 overrides (the official pin arms the first
+128; the newest 961 rows run as original code there). Test classes `DecompBatch45a` and `DecompBatch45b`, 1269 tests in the file.
+Mutations: 45a 80 run, 78 caught, 2 equivalent; 45b 88 run, 82 caught, 6 equivalent. Five functions stay in MIPS: MemCardStop (its
+loop waits for the card interrupt), MemCardEventToResult and SpuSetTransferMode (also run from an interrupt callback), BiosRand (a
+jump into the BIOS) and GteScreenOffsetShift (reads GTE control registers, never called); AttackLevelCap3 is a jump-table case of
+RacerChargeLevelCap, not a function. The targets of every jalr that can be read from the images were scanned for frame waits; the
+callbacks of the attack modules loaded from the disc were not. In the demo races (4:3 and 16:9) 43 of the 123 ran live; the pause
+screens, the card data commands, the camera presets and the sound voice functions did not.

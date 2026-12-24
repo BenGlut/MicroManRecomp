@@ -40913,3 +40913,2334 @@ int mmr_b44b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     }
 }
 
+/* ---- Batch 45 45a: small EXE and GAME.BIN functions of the pads, menus, memory card, session progress, pause screens, sound voices and
+ * loading. One entry, mmr_b45a_run, `fn` = MMR_B45A_*; `sp` = the caller's stack pointer, `a` = a0..a3, *v0 goes in with the caller's v0 and
+ * stays it where the original never writes v0. Every callee goes through MmrCalls. All checks come before the first call; what is read after a
+ * call is read plainly, and read again where the original reads it again. Register saves are not written; stack locals are. Struct and
+ * accessors are those of Batch 42 42b. Not here: MemCardStop (waits for the card interrupt), MemCardEventToResult (run by the VSync card
+ * state machine) and SpuSetTransferMode (run by a CD sector handler). ---- */
+#define B45A_PAD_MAPS_RESET 0x8002E598u        /* (action map or 0) */
+#define B45A_BUTTONS_MAPPED 0x8002E0A4u        /* (slot, edge flag) */
+#define B45A_TEXT_GET 0x80052974u              /* (id) */
+#define B45A_STRCAT 0x8005437Cu
+#define B45A_SPRINTF 0x8004C82Cu
+#define B45A_PRINTF 0x8004D9A0u                /* (message, ...) */
+#define B45A_CARD_STEP_PUSH 0x8005ED68u        /* (step function, argument) */
+#define B45A_BIOS_CLOSE 0x8005F538u            /* (file) */
+#define B45A_BIOS_FORMAT 0x8005F828u           /* (slot) */
+#define B45A_BIOS_CREATE 0x8005FBF8u           /* (slot, name, blocks) */
+#define B45A_CARD_EVENT_TO_RESULT 0x80056EA4u  /* (event) */
+#define B45A_CARD_DEVICE_PATH 0x80056FA4u      /* (slot, out) */
+#define B45A_PAUSE_MENU_LINE 0x8009C750u       /* (text, highlighted) */
+#define B45A_MENU_VALUE_SET 0x80062820u        /* (screen, player, item, value) */
+#define B45A_MENU_CURSOR_GET 0x80062B2Cu       /* (screen, player) */
+#define B45A_UI_COLOUR_GET 0x8002CC6Cu         /* (index) */
+#define B45A_DRAW_TEXT 0x80053780u             /* (x, y, text, font, colour, flags) */
+#define B45A_CD_VOLUME_SET 0x8002C148u         /* (left, right, mono) */
+#define B45A_SPU_STATUS 0x80054CDCu            /* (out bytes) */
+#define B45A_SPU_VOLUME 0x80054EB8u            /* (voice, left, right) */
+#define B45A_XA_IS_PLAYING 0x8002C2D8u
+#define B45A_XA_SET_CHANNEL 0x8002C334u        /* (channel) */
+#define B45A_XA_STOP 0x8002BCFCu
+#define B45A_XA_PLAY 0x8002C1D4u               /* (path, locator, channel, loop) */
+#define B45A_PATH_CACHE_FIND 0x80046DCCu       /* (out[2], path) */
+#define B45A_HEAP_ALLOC 0x8004AB74u            /* (size) */
+#define B45A_LIST_APPEND 0x8004C29Cu           /* (list, node) */
+#define B45A_MUNG_TASK_START 0x8002AE68u
+#define B45A_FEATURE_ON 0x8002FB10u            /* (feature) */
+
+#define B45A_PLAYERS 0x80065A0Cu               /* 8 records of 48 bytes, port byte +0x4A; also the session state */
+#define B45A_STATE_WORD 0x80065A10u
+#define B45A_SCREEN_LIST 0x8006FD8Cu
+#define B45A_SCREEN_NEXT 0x8006FD98u
+#define B45A_SHEET 0x800787A0u
+#define B45A_CARD 0x8007F790u                  /* +0 command, +4, +8, +12 slot mask, +16 slot, +20 fd, +24, +28, +32, +68 callback */
+#define B45A_CARD_FILE 0x8007F7A4u
+#define B45A_VOICES 0x80078EF8u                /* 24 records of 28 bytes */
+#define B45A_SPU_BYTES 0x80079198u
+#define B45A_TEXT_BUFFER 0x8007D3E8u
+#define B45A_PAUSE_SCREEN 0x800BDEC4u
+#define B45A_PAUSE_OWNER 0x800BDED4u
+#define B45A_WORKING 0x800C1208u               /* working option bytes: screen 0-2, sound 3-6, vibration 7 */
+#define B45A_FONT 0x800C1200u
+#define B45A_MUSIC_NOW 0x800BE458u             /* stream, channel */
+#define B45A_CIRCUITS 0x8006581Cu              /* rows of 12 bytes: name, ?, flags */
+#define B45A_REMAP 0x80067FB8u                 /* 41 words */
+
+/* 0x8002E598 with no map (FrontendEnter, CharselInit / TrackselInit) or the intro map */
+static void b45a_pad_maps(const B42b* c, uint32_t map, uint32_t ra, uint32_t* v0)
+{
+    *v0 = b42b_call1(c, B45A_PAD_MAPS_RESET, ra, map);
+}
+
+static void b45a_port_player_count(const B42b* c, uint32_t port, uint32_t* v0)    /* 0x80042130 */
+{
+    uint32_t i, n = 0u;
+    for (i = 0u; i < 8u; ++i)
+        if (b42b_bs(c, B45A_PLAYERS + i * 48u + 74u) == sext16(port))
+            ++n;
+    *v0 = n;
+}
+
+static void b45a_buttons_any(const B42b* c, uint32_t edge, uint32_t* v0)          /* 0x8002E7E0 */
+{
+    uint32_t slot, held = 0u;
+    for (slot = 0u; slot < 8u; ++slot)
+        if (b42b_bs(c, B45A_PLAYERS + slot * 48u + 74u) != 0xFFFFFFFFu)
+            held |= b42b_call2(c, B45A_BUTTONS_MAPPED, 0x8002E83Cu, slot, edge & 0xFFu);
+    *v0 = held;
+}
+
+/* -- menus: a screen is {next, title, word 8: text id | item count << 20, ...}, items of 32 bytes from +80 -- */
+static uint32_t b45a_item_count(const B42b* c, uint32_t screen) { return (b42b_w(c, screen + 8u) >> 20) & 0x3Fu; }
+
+static int b45a_screen_ok(const B42b* c, uint32_t screen, uint32_t size)
+{
+    return b42b_area(c, screen, 80u, 4u, size) &&
+           (b45a_item_count(c, screen) == 0u || b42b_area(c, screen + 80u, 32u * b45a_item_count(c, screen), 4u, size));
+}
+
+static int b45a_set_cursor(const B42b* c, const uint32_t* a, uint32_t* v0)        /* 0x80062494 */
+{
+    if (a[1] >= 8u) {
+        *v0 = 0u;
+        return 1;
+    }
+    if ((int32_t)a[2] < 0) {
+        *v0 = 1u;
+        return 1;
+    }
+    if (!b42b_area(c, a[0], 80u, 4u, 0u))
+        return 0;
+    if ((int32_t)a[2] >= (int32_t)b45a_item_count(c, a[0])) {
+        *v0 = a[0] + a[1];                                                        /* the delay slot's add */
+        return 1;
+    }
+    b42b_sb(c, a[0] + a[1] + 44u, a[2]);
+    *v0 = a[0] + a[1];
+    return 1;
+}
+
+static int b45a_sheet_copy(const B42b* c, uint32_t src, uint32_t* v0)             /* 0x8003C530 */
+{
+    uint32_t off, i, w[4];
+    if (!b42b_area(c, src, 336u, 4u, 0u))
+        return 0;
+    for (off = 0u; off < 336u; off += 16u) {
+        for (i = 0u; i < 4u; ++i)
+            w[i] = b42b_w(c, src + off + 4u * i);
+        for (i = 0u; i < 4u; ++i)
+            b42b_sw(c, B45A_SHEET + off + 4u * i, w[i]);
+    }
+    *v0 = B45A_SHEET + 336u;
+    return 1;
+}
+
+/* The index of the item with this id byte, or the count. */
+static uint32_t b45a_item_index(const B42b* c, uint32_t screen, uint32_t id)
+{
+    uint32_t i, n = b45a_item_count(c, screen);
+    for (i = 0u; i < n; ++i)
+        if (b42b_b(c, screen + 80u + 32u * i + 4u) == (id & 0xFFu))
+            break;
+    return i;
+}
+
+static int b45a_find_item(const B42b* c, const uint32_t* a, uint32_t* v0)         /* 0x80062718 */
+{
+    uint32_t i;
+    if (!b45a_screen_ok(c, a[0], 0u))
+        return 0;
+    i = b45a_item_index(c, a[0], a[1]);
+    *v0 = i < b45a_item_count(c, a[0]) ? i : 0xFFFFFFFFu;
+    return 1;
+}
+
+static int b45a_item_enabled(const B42b* c, const uint32_t* a, uint32_t* v0)      /* 0x80062694 */
+{
+    uint32_t i, item = 0u;
+    if (!b45a_screen_ok(c, a[0], 0u))
+        return 0;
+    i = b45a_item_index(c, a[0], a[1]);
+    if (i < b45a_item_count(c, a[0])) {
+        item = a[0] + 80u + 32u * i;
+        b42b_sb(c, item + 13u, a[2]);
+    }
+    *v0 = item;
+    return 1;
+}
+
+static int b45a_input_flags(const B42b* c, const uint32_t* a, uint32_t* v0)       /* 0x80062514 (screen, b13, b14, b15, b16 on the stack) */
+{
+    uint32_t w;
+    if (!b42b_area(c, a[0], 12u, 4u, 0u) || !b28c_ram(c->sp + 16u))
+        return 0;
+    w = b42b_w(c, a[0] + 8u) & ~0x1E000u;
+    w |= (a[1] & 1u) << 13 | (a[2] & 1u) << 14 | (a[3] & 1u) << 15 | (b42b_b(c, c->sp + 16u) & 1u) << 16;
+    b42b_sw(c, a[0] + 8u, w);
+    *v0 = w;
+    return 1;
+}
+
+static int b45a_character_free(const B42b* c, uint32_t character, uint32_t* v0)   /* 0x80041A0C */
+{
+    uint32_t i, mine, rec, free = 1u, who = sext16(character);
+    if (((b42b_w(c, B45A_STATE_WORD) >> 6) & 7u) != 1u) {
+        *v0 = 1u;
+        return 1;
+    }
+    mine = B45A_PLAYERS + who * 48u;
+    if (!b28c_ram(mine + 36u) || !b28c_ram(mine + 44u))
+        return 0;
+    for (i = 0u; i < 8u; ++i) {
+        rec = B45A_PLAYERS + i * 48u;
+        if (b42b_bs(c, rec + 74u) != 0xFFFFFFFFu && i != who && b42b_w(c, rec + 56u) == 2u &&
+            b42b_w(c, rec + 36u) == b42b_w(c, mine + 36u) && b42b_w(c, rec + 44u) == b42b_w(c, mine + 44u))
+            free = 0u;
+    }
+    *v0 = free;
+    return 1;
+}
+
+static int b45a_refresh_texts(const B42b* c, uint32_t size, uint32_t* v0)         /* 0x80062920 */
+{
+    uint32_t screen = b42b_w(c, B45A_SCREEN_LIST), i, item, id, r;
+    if (screen == 0u) {
+        *v0 = 0x80070000u;
+        return 1;
+    }
+    if (!b45a_screen_ok(c, screen, size))
+        return 0;
+    do {
+        id = b42b_w(c, screen + 8u) & 0xFFFu;
+        if (id != 1023u) {
+            r = b42b_call1(c, B45A_TEXT_GET, 0x80062968u, b42b_w(c, screen + 8u) & 0xFFFu);
+            b42b_sw(c, screen + 4u, r);
+        }
+        for (i = 0u; i < b45a_item_count(c, screen); ++i) {
+            item = screen + 80u + 32u * i;
+            id = (b42b_w(c, item + 4u) >> 8) & 0x3FFu;
+            if (id != 1023u) {
+                r = b42b_call1(c, B45A_TEXT_GET, 0x800629ACu, id);
+                b42b_sw(c, item, r);
+            }
+        }
+        screen = b42b_w(c, screen);
+    } while (screen != 0u);
+    *v0 = 0u;
+    return 1;
+}
+
+static int b45a_menu_draw(const B42b* c, const uint32_t* a, uint32_t size, uint32_t* v0)   /* 0x800629FC (screen, player) */
+{
+    uint32_t screen = a[0], player = a[1], mask = 1u << (player & 31u), i, item, cb, cursor;
+    if (screen == 0u) {
+        *v0 = 1u;
+        return 1;
+    }
+    if (!b45a_screen_ok(c, screen, size))
+        return 0;
+    cb = b42b_w(c, screen + 60u);
+    if (cb != 0u)
+        b42b_call(c, cb, 0x80062A48u, a[0], a[1], a[2], a[3]);
+    for (i = 0u; i < b45a_item_count(c, screen); ++i) {
+        item = screen + 80u + 32u * i;
+        if ((b42b_b(c, item + 13u) & mask) != mask)
+            continue;
+        cb = b42b_w(c, item + 24u);
+        if (cb == 0u)
+            continue;
+        cursor = b42b_b(c, screen + player + 44u);
+        b42b_call(c, cb, 0x80062AA4u, screen, item, player, i == cursor ? 1u : 0u);
+    }
+    *v0 = 0u;
+    return 1;
+}
+
+/* -- memory card: the command word is shared with the card interrupt -- */
+static int b45a_device_path(const B42b* c, uint32_t slot, uint32_t out, uint32_t* v0)     /* 0x80056FA4: "buXY:" */
+{
+    uint32_t i, q, t[6];
+    if (!b42b_area(c, out, 6u, 1u, 0u))
+        return 0;
+    for (i = 0u; i < 6u; ++i)
+        t[i] = b42b_b(c, 0x8006483Cu + i);
+    for (i = 0u; i < 6u; ++i)
+        b42b_sb(c, out + i, t[i]);
+    q = (uint32_t)((int32_t)((int32_t)slot < 0 ? slot + 15u : slot) >> 4);
+    b42b_sb(c, out + 2u, q + 48u);
+    *v0 = slot - (q << 4) + 48u;
+    b42b_sb(c, out + 3u, *v0);
+    return 1;
+}
+
+static void b45a_card_close(const B42b* c, const uint32_t* a, uint32_t* v0)       /* 0x80056498: v0 untouched with no open file */
+{
+    uint32_t file = b42b_w(c, B45A_CARD_FILE);
+    if ((int32_t)file < 0)
+        return;
+    b42b_call(c, B45A_BIOS_CLOSE, 0x800564C4u, file, a[1], a[2], a[3]);
+    b42b_sw(c, B45A_CARD_FILE, 0xFFFFFFFFu);
+    *v0 = 0xFFFFFFFFu;
+}
+
+/* 0x80055C7C (command 1) and 0x80056000 (command 2): refused while a command runs */
+static void b45a_card_command(const B42b* c, const uint32_t* a, uint32_t command, uint32_t step, uint32_t ra_push, uint32_t ra_print,
+                              uint32_t* v0)
+{
+    if ((int32_t)b42b_w(c, B45A_CARD) > 0) {
+        b42b_call(c, B45A_PRINTF, ra_print, 0x80064678u, a[0], a[2], a[3]);
+        *v0 = 0u;
+        return;
+    }
+    b42b_sw(c, B45A_CARD, command);
+    b42b_sw(c, B45A_CARD + 4u, 0u);
+    b42b_sw(c, B45A_CARD + 8u, 0u);
+    b42b_sw(c, B45A_CARD + 16u, a[0]);
+    b42b_call2(c, B45A_CARD_STEP_PUSH, ra_push, step, a[0]);
+    *v0 = 1u;
+}
+
+static void b45a_card_format(const B42b* c, const uint32_t* a, uint32_t* v0)      /* 0x80056E30 */
+{
+    uint32_t r;
+    if (b42b_w(c, B45A_CARD) != 0u) {
+        b42b_call(c, B45A_PRINTF, 0x80056E5Cu, 0x8006481Cu, a[1], a[2], a[3]);
+        *v0 = 0xFFFFFFFFu;
+        return;
+    }
+    r = b42b_call(c, B45A_BIOS_FORMAT, 0x80056E6Cu, a[0], a[1], a[2], a[3]);
+    if (r == 0u)
+        *v0 = 0u;
+    else if (r == 4u)
+        *v0 = 2u;
+    else
+        *v0 = b42b_call1(c, B45A_CARD_EVENT_TO_RESULT, 0x80056E88u, r);
+}
+
+/* 0x800564DC (command 5) and 0x80056744 (command 6): (buffer, offset, size) on the open file */
+static void b45a_card_data(const B42b* c, const uint32_t* a, uint32_t command, uint32_t step, uint32_t ra_push, uint32_t ra_print,
+                           uint32_t* v0)
+{
+    uint32_t message;
+    if ((int32_t)b42b_w(c, B45A_CARD_FILE) < 0)
+        message = 0x8006479Cu;
+    else if ((int32_t)b42b_w(c, B45A_CARD) > 0)
+        message = 0x80064678u;
+    else if ((a[2] & 0x7Fu) != 0u)
+        message = 0x800647C0u;
+    else if ((a[1] & 0x7Fu) != 0u)
+        message = 0x800647ECu;
+    else {
+        b42b_sw(c, B45A_CARD, command);
+        b42b_sw(c, B45A_CARD + 4u, 0u);
+        b42b_sw(c, B45A_CARD + 8u, 0u);
+        b42b_sw(c, B45A_CARD + 24u, a[1]);
+        b42b_sw(c, B45A_CARD + 32u, a[0]);
+        b42b_sw(c, B45A_CARD + 28u, a[2]);
+        b42b_call2(c, B45A_CARD_STEP_PUSH, ra_push, step, a[1]);
+        *v0 = 1u;
+        return;
+    }
+    b42b_call(c, B45A_PRINTF, ra_print, message, a[1], a[2], B45A_CARD_FILE);
+    *v0 = 0u;
+}
+
+static void b45a_card_create(const B42b* c, const uint32_t* a, uint32_t* v0)      /* 0x80056D34 (slot, name, blocks) */
+{
+    uint32_t path = c->sp + 16u, r;
+    if (b42b_w(c, B45A_CARD) != 0u) {
+        b42b_call(c, B45A_PRINTF, 0x80056D78u, 0x8006481Cu, a[1], a[2], a[3]);
+        *v0 = 0xFFFFFFFFu;
+        return;
+    }
+    b42b_call2(c, B45A_CARD_DEVICE_PATH, 0x80056DA4u, a[0], path);
+    b42b_call2(c, B45A_STRCAT, 0x80056DB0u, path, a[1]);
+    b42b_sw(c, B45A_CARD + 12u, b42b_w(c, B45A_CARD + 12u) | 1u << (a[0] & 31u));
+    r = b42b_call3(c, B45A_BIOS_CREATE, 0x80056DD4u, a[0], a[1], a[2]);
+    if (r == 0u)
+        *v0 = 0u;
+    else if (r == 0xFFFFFFFFu)
+        *v0 = 7u;
+    else if (r == 0xFFFFFFFEu)
+        *v0 = 4u;
+    else if (r == 0xFFFFFFFDu)
+        *v0 = 6u;
+    else if (r == 4u)
+        *v0 = 2u;
+    else
+        *v0 = b42b_call1(c, B45A_CARD_EVENT_TO_RESULT, 0x80056E08u, r);
+}
+
+/* -- session progress -- */
+static void b45a_one_player(const B42b* c, uint32_t* v0)                          /* 0x80043948 */
+{
+    uint32_t w = b42b_w(c, B45A_STATE_WORD), one = ((w >> 13) & 0xFu) < 2u ? 1u : 0u;
+    if (((w >> 6) & 7u) == 3u && ((b42b_w(c, B45A_STATE_WORD + 4u) >> 21) & 1u) == 0u)
+        one = 0u;
+    *v0 = one;
+}
+
+static void b45a_failed_objective(const B42b* c, uint32_t* v0)                    /* 0x800432F0 */
+{
+    uint32_t w = b42b_w(c, B45A_STATE_WORD), mode = (w >> 6) & 7u, failed = 0u;
+    int32_t rank;
+    if (mode == 2u) {                                                             /* CHALLENGE: rank 1 passes, circuits 28-31 do not */
+        rank = (int32_t)b42b_bs(c, B45A_PLAYERS + 75u);
+        failed = (((w & 0x3Fu) - 28u) < 4u ? 0 : 1) < rank;
+    } else if (mode == 0u) {
+        failed = b42b_bs(c, B45A_PLAYERS + 75u) != 0u;
+    } else if (mode == 3u) {                                                      /* time trial */
+        failed = !((int32_t)b42b_w(c, B45A_PLAYERS + 68u) < (int32_t)b42b_w(c, B45A_PLAYERS + 32u));
+    }
+    if (((b42b_w(c, B45A_STATE_WORD + 4u) >> 30) & 1u) != 0u)
+        failed = 1u;
+    *v0 = failed;
+}
+
+static void b45a_session_records(const B42b* c, uint32_t* v0)                     /* 0x80043858 */
+{
+    uint32_t circuit, player, profile, record, time, best;
+    for (circuit = 0u; circuit < 37u; ++circuit) {
+        if (((b42b_w(c, B45A_STATE_WORD) >> 13) & 0xFu) == 0u)
+            continue;
+        record = B45A_PLAYERS + 8u * circuit + 424u;
+        player = 0u;
+        do {
+            profile = b42b_bs(c, B45A_PLAYERS + player * 48u + 74u);
+            time = b42b_w(c, B45A_PLAYERS + 8u * circuit + 1080u * profile + 1684u);
+            best = b42b_w(c, record);
+            if ((int32_t)time < (int32_t)best && time != 0u && time != 0x7FFFFFFFu)
+                b42b_sw(c, record, time);
+            ++player;
+        } while ((int32_t)player < (int32_t)((b42b_w(c, B45A_STATE_WORD) >> 13) & 0xFu));
+    }
+    *v0 = 0u;
+}
+
+/* -- pause screens -- */
+static void b45a_pause_flag(const B42b* c, uint32_t* v0)                          /* 0x8009DE70 */
+{
+    *v0 = b42b_b(c, B45A_PAUSE_OWNER) != 0xFFu ? 1u : 0u;
+    b42b_sb(c, B45A_PAUSE_OWNER + 2u, *v0);
+}
+
+static int b45a_line_ptr(const B42b* c, const uint32_t* a, uint32_t size, uint32_t* v0)   /* 0x8009DFB8 */
+{
+    if (!b42b_area(c, a[1], 4u, 4u, size))
+        return 0;
+    *v0 = b42b_call(c, B45A_PAUSE_MENU_LINE, 0x8009DFCCu, b42b_w(c, a[1]), a[3] & 0xFFu, a[2], a[3]);
+    return 1;
+}
+
+static uint32_t b45a_value_set(const B42b* c, uint32_t item, uint32_t value, uint32_t ra)
+{
+    return b42b_call(c, B45A_MENU_VALUE_SET, ra, b42b_w(c, B45A_PAUSE_SCREEN), b42b_b(c, B45A_PAUSE_OWNER), item, value);
+}
+
+/* The vibration bit of the pause owner's port (row 13). */
+static uint32_t b45a_vibration_value(const B42b* c, uint32_t owner, uint32_t bits)
+{
+    uint32_t port = b42b_bs(c, B45A_PLAYERS + owner * 48u + 74u);
+    return (bits & (1u << (port & 31u))) != 0u ? 1u : 0u;
+}
+
+static void b45a_vibration_enter(const B42b* c, uint32_t* v0)                     /* 0x8009E3FC */
+{
+    uint32_t owner = b42b_b(c, B45A_PAUSE_OWNER);
+    *v0 = b45a_value_set(c, 13u, b45a_vibration_value(c, owner, b42b_b(c, B45A_WORKING + 7u)), 0x8009E450u);
+}
+
+/* 0x8009DFDC / 0x8009E174 (toggle: ON / OFF text 53 / 54, one format) and 0x8009E054 / 0x8009E0E4 (value: text 54 with its format, or the
+ * other format with the option byte); identical bodies per pair, the call sites move with the address */
+static int b45a_pause_row(const B42b* c, const uint32_t* a, uint32_t size, uint32_t entry, int value, uint32_t* v0)
+{
+    uint32_t flag, text, format = 0x800855D0u;
+    if (!b42b_area(c, a[1], 4u, 4u, size) || !b42b_area(c, a[1] + a[2] + 14u, 1u, 1u, size))
+        return 0;
+    flag = b42b_b(c, a[1] + a[2] + 14u);
+    if (!value) {
+        text = b42b_call1(c, B45A_TEXT_GET, entry + 0x38u, flag != 0u ? 53u : 54u);
+    } else if (flag == 0u) {
+        text = b42b_call1(c, B45A_TEXT_GET, entry + 0x34u, 54u);
+    } else {
+        text = flag;
+        format = 0x800855C8u;
+    }
+    b42b_call(c, B45A_SPRINTF, entry + (value ? 0x6Cu : 0x54u), B45A_TEXT_BUFFER, format, b42b_w(c, a[1]), text);
+    *v0 = b42b_call2(c, B45A_PAUSE_MENU_LINE, entry + (value ? 0x78u : 0x60u), B45A_TEXT_BUFFER, a[3] & 0xFFu);
+    return 1;
+}
+
+static void b45a_sound_rows(const B42b* c, uint32_t ra10, uint32_t ra11, uint32_t ra12, uint32_t* v0)   /* rows 10-12, working bytes */
+{
+    uint32_t i, ra[3];
+    ra[0] = ra10;
+    ra[1] = ra11;
+    ra[2] = ra12;
+    for (i = 0u; i < 3u; ++i)
+        *v0 = b45a_value_set(c, 10u + i, b42b_b(c, B45A_WORKING + 3u + i), ra[i]);
+}
+
+static void b45a_vibration_leave(const B42b* c, uint32_t cancel, uint32_t* v0)    /* 0x8009E460 */
+{
+    uint32_t owner, bits;
+    if ((cancel & 0xFFu) == 0u) {
+        b42b_sb(c, B45A_PLAYERS + 927u, b42b_b(c, B45A_WORKING + 7u));
+        *v0 = 0x80060000u;
+        return;
+    }
+    owner = b42b_b(c, B45A_PAUSE_OWNER);
+    bits = b42b_b(c, B45A_PLAYERS + 927u);
+    b42b_sb(c, B45A_WORKING + 7u, bits);
+    *v0 = b45a_value_set(c, 13u, b45a_vibration_value(c, owner, bits), 0x8009E4C0u);
+}
+
+static void b45a_copy_bytes(const B42b* c, uint32_t dst, uint32_t src, uint32_t n)
+{
+    uint32_t i, t[4];
+    for (i = 0u; i < n; ++i)
+        t[i] = b42b_b(c, src + i);
+    for (i = 0u; i < n; ++i)
+        b42b_sb(c, dst + i, t[i]);
+}
+
+static void b45a_graphics_leave(const B42b* c, uint32_t cancel, uint32_t* v0)     /* 0x8009E224 */
+{
+    if ((cancel & 0xFFu) == 0u) {
+        b45a_copy_bytes(c, B45A_PLAYERS + 940u, B45A_WORKING, 3u);
+        *v0 = B45A_PLAYERS;
+        return;
+    }
+    b45a_copy_bytes(c, B45A_WORKING, B45A_PLAYERS + 940u, 3u);
+    *v0 = b45a_value_set(c, 9u, b42b_b(c, B45A_WORKING + 2u), 0x8009E27Cu);
+}
+
+static void b45a_sound_leave(const B42b* c, uint32_t cancel, uint32_t* v0)        /* 0x8009E334 */
+{
+    if ((cancel & 0xFFu) == 0u) {
+        b45a_copy_bytes(c, B45A_PLAYERS + 936u, B45A_WORKING + 3u, 4u);
+        *v0 = B45A_WORKING;
+        return;
+    }
+    b45a_copy_bytes(c, B45A_WORKING + 3u, B45A_PLAYERS + 936u, 4u);
+    b45a_sound_rows(c, 0x8009E390u, 0x8009E3A4u, 0x8009E3B8u, v0);
+}
+
+static int b45a_pause_title(const B42b* c, const uint32_t* a, uint32_t size, uint32_t* v0)   /* 0x8009C84C (screen) */
+{
+    uint32_t font = b42b_w(c, B45A_FONT), screen = a[0], title, line, y, colour, pos = 0x800C1210u;
+    int32_t left;
+    /* a null screen reads word 4 of kernel RAM on the console: left to the original */
+    if (screen == 0u || !b42b_area(c, screen, 8u, 4u, size) || !b42b_area(c, font + 265u, 1u, 1u, size))
+        return 0;
+    title = b42b_w(c, screen + 4u);
+    line = b42b_b(c, font + 265u) + 6u;
+    y = b42b_call(c, B45A_MENU_CURSOR_GET, 0x8009C898u, screen, b42b_b(c, B45A_PAUSE_OWNER), a[2], a[3]);
+    y = (y + 2u) * line;
+    b42b_sh(c, pos + 6u, y + 24u);
+    left = (int32_t)(b42b_h(c, 0x8007925Au) - y);
+    left = (int32_t)((uint32_t)left + ((uint32_t)left >> 31)) >> 1;
+    b42b_sh(c, pos + 2u, (uint32_t)left - 12u);
+    colour = b42b_call1(c, B45A_UI_COLOUR_GET, 0x8009C8E0u, 3u);
+    b42b_sw(c, c->sp + 16u, colour);
+    b42b_sw(c, c->sp + 20u, 18u);
+    colour = b42b_call(c, B45A_DRAW_TEXT, 0x8009C908u, (uint32_t)((int32_t)b42b_h(c, 0x80079258u) >> 1), (uint32_t)left, title,
+                       b42b_w(c, B45A_FONT));
+    b42b_sh(c, 0x800BDEC8u, line + colour);
+    y = b42b_hu(c, 0x80069910u);
+    b42b_sh(c, 0x800BDECAu, y);
+    b42b_sh(c, 0x800BDECCu, y);
+    *v0 = 0x800C0000u;
+    return 1;
+}
+
+/* -- sound -- */
+static int b45a_spu_malloc_init(const B42b* c, const uint32_t* a, uint32_t* v0)   /* 0x800546CC (count, table) */
+{
+    uint32_t shift;
+    if ((int32_t)a[0] <= 0) {
+        *v0 = 0u;
+        return 1;
+    }
+    if (!b42b_area(c, a[1], 8u, 4u, 0u))
+        return 0;
+    shift = b42b_w(c, 0x8006F6C4u);
+    b42b_sw(c, a[1], 0x40001010u);
+    b42b_sw(c, 0x8006FA94u, a[1]);
+    b42b_sw(c, 0x8006FA90u, 0u);
+    b42b_sw(c, 0x8006FA8Cu, a[0]);
+    b42b_sw(c, a[1] + 4u, (0x10000u << (shift & 31u)) - 4112u);
+    *v0 = a[0];
+    return 1;
+}
+
+static void b45a_music_volume(const B42b* c, uint32_t option, uint32_t* v0)       /* 0x80046624 */
+{
+    uint32_t x = (option << 15) - option, volume;
+    int32_t hi = (int32_t)(((int64_t)(int32_t)x * 0x66666667) >> 32);
+    volume = sext16((uint32_t)((hi >> 2) - ((int32_t)x >> 31)));
+    *v0 = b42b_call3(c, B45A_CD_VOLUME_SET, 0x8004666Cu, volume, volume, b42b_b(c, 0x80065DB6u) == 0u ? 1u : 0u);
+}
+
+static void b45a_voice_is_on(const B42b* c, const uint32_t* a, uint32_t* v0)      /* 0x800466D8 (voice) */
+{
+    if (a[0] >= 24u) {
+        *v0 = 0xFFFFFFFFu;
+        return;
+    }
+    b42b_call(c, B45A_SPU_STATUS, 0x8004670Cu, B45A_SPU_BYTES, a[1], a[2], a[3]);
+    *v0 = b42b_b(c, B45A_SPU_BYTES + a[0]) == 1u ? 1u : 0u;
+}
+
+static void b45a_voice_mute(const B42b* c, uint32_t owner, uint32_t voice, uint32_t* v0)  /* 0x800465B0 */
+{
+    uint32_t r, held;
+    if (voice >= 24u) {
+        *v0 = 0u;
+        return;
+    }
+    r = B45A_VOICES + voice * 28u;
+    held = b42b_w(c, r + 24u);
+    if (held != owner && owner != 0u) {
+        *v0 = held;
+        return;
+    }
+    b42b_call3(c, B45A_SPU_VOLUME, 0x80046604u, voice, 0u, 0u);
+    *v0 = b42b_b(c, r + 23u) | 0x20u;
+    b42b_sb(c, r + 23u, *v0);
+}
+
+static void b45a_voice_volume(const B42b* c, const uint32_t* a, uint32_t* v0)     /* 0x800463A0 (owner, voice, volume) */
+{
+    uint32_t r, flags, volume;
+    if (a[1] >= 24u || (a[0] != 0u && a[0] != b42b_w(c, B45A_VOICES + a[1] * 28u + 24u))) {
+        *v0 = 0xFFFFFFFFu;
+        return;
+    }
+    r = B45A_VOICES + a[1] * 28u;
+    volume = sext16(a[2]);
+    flags = b42b_b(c, r + 23u);
+    b42b_sh(c, r + 8u, a[2]);
+    b42b_sh(c, r + 10u, a[2]);
+    b42b_sw(c, r + 4u, 0u);
+    b42b_sh(c, r, 0u);
+    b42b_sb(c, r + 23u, flags & 0xEFu);
+    b42b_call3(c, B45A_SPU_VOLUME, 0x8004642Cu, a[1], volume, volume);
+    *v0 = a[1];
+}
+
+/* 0x800A48E8 (channel 1) / 0x800A49A4 (channel 0): MUSIC2.XA looped */
+static void b45a_music2(const B42b* c, uint32_t channel, uint32_t entry, uint32_t* v0)
+{
+    if ((b42b_call0(c, B45A_XA_IS_PLAYING, entry + 0x14u) & 0xFFu) != 0u) {
+        if (b42b_b(c, B45A_MUSIC_NOW) != 1u)
+            b42b_call0(c, B45A_XA_STOP, entry + 0x5Cu);
+        else if (b42b_b(c, B45A_MUSIC_NOW + 1u) != channel)
+            b42b_call1(c, B45A_XA_SET_CHANNEL, entry + 0x4Cu, channel);
+    } else {
+        b42b_call3(c, B45A_SPRINTF, entry + 0x80u, B45A_TEXT_BUFFER, 0x80085680u, 2u);
+        b42b_call(c, B45A_XA_PLAY, entry + 0x94u, B45A_TEXT_BUFFER, 0u, channel, 1u);
+    }
+    b42b_sb(c, B45A_MUSIC_NOW, 1u);
+    b42b_sb(c, B45A_MUSIC_NOW + 1u, channel);
+    *v0 = channel != 0u ? 0x800C0000u : 0u;
+}
+
+/* raw volume * effects option * the voice's distance volume, divided by 2560 as the compiler does it */
+static uint32_t b45a_scaled_volume(uint32_t raw, uint32_t option, uint32_t distance)
+{
+    uint32_t x = raw * option * distance;
+    int32_t hi = (int32_t)(((int64_t)(int32_t)x * 0x66666667) >> 32);
+    return sext16((uint32_t)((hi >> 10) - ((int32_t)x >> 31)));
+}
+
+static void b45a_voice_refresh(const B42b* c, uint32_t owner, uint32_t voice, uint32_t* v0)   /* 0x80045DE8 */
+{
+    uint32_t r, held, option, left, right, distance;
+    if (voice >= 24u) {
+        *v0 = 0u;
+        return;
+    }
+    r = B45A_VOICES + voice * 28u;
+    held = b42b_w(c, r + 24u);
+    if (held != owner && owner != 0u) {
+        *v0 = 0x80080000u;
+        return;
+    }
+    left = b42b_h(c, r + 8u);
+    option = b42b_b(c, 0x80078EF1u);
+    right = b42b_h(c, r + 10u);
+    distance = b42b_b(c, r + 2u);
+    b42b_call3(c, B45A_SPU_VOLUME, 0x80045EC4u, voice, b45a_scaled_volume(left, option, distance),
+               b45a_scaled_volume(right, option, distance));
+    *v0 = b42b_b(c, r + 23u) & 0xDFu;
+    b42b_sb(c, r + 23u, *v0);
+}
+
+/* -- loading -- */
+static int b45a_character_name(const B42b* c, uint32_t i, uint32_t* v0)           /* 0x8002FEF0 */
+{
+    uint32_t p = 0x80067F88u + 4u * i;
+    if (!b28c_ram(p))
+        return 0;
+    *v0 = b42b_w(c, p);
+    return 1;
+}
+
+static void b45a_file_record(const B42b* c, uint32_t character, uint32_t* v0)     /* 0x800290D8 */
+{
+    uint32_t i, record = 0x800651A0u;
+    for (i = 0u; i < 12u; ++i) {
+        if (i == character) {
+            *v0 = record;
+            return;
+        }
+        if ((b42b_w(c, B45A_PLAYERS + 420u) & (1u << i)) != 0u)
+            record += 36u;
+    }
+    *v0 = 0u;
+}
+
+/* The shared remap rule: a circuit of 41 or more is 12; with `remap`, modes 0-3 go through the table. */
+static uint32_t b45a_circuit_index(const B42b* c, uint32_t circuit, uint32_t remap)
+{
+    if (circuit >= 41u)
+        return 12u;
+    if (remap != 0u && ((b42b_w(c, B45A_STATE_WORD) >> 6) & 7u) < 4u)
+        return b42b_w(c, B45A_REMAP + 4u * circuit);
+    return circuit;
+}
+
+/* 0x8002FE54 (name 0: the character set path) and 0x8002FD28 (name 1: the display name) */
+static int b45a_circuit_text(const B42b* c, const uint32_t* a, int name, uint32_t* v0)
+{
+    uint32_t i = b45a_circuit_index(c, a[0], a[1] & 0xFFu), row = B45A_CIRCUITS + i * 12u;
+    if (name && i == 3u && b42b_w(c, 0x80065DB0u) == 1u) {
+        *v0 = 0x80063B44u;
+        return 1;
+    }
+    if (!b28c_ram(name ? row : row + 8u))
+        return 0;
+    *v0 = name ? b42b_w(c, row) : b42b_w(c, 0x8006804Cu + 4u * (b42b_w(c, row + 8u) & 0xFu));
+    return 1;
+}
+
+static int b45a_load_weights(const B42b* c, const uint32_t* a, uint32_t* v0)      /* 0x8002C4DC (count, s16 weights) */
+{
+    int32_t count = (int32_t)a[0], i;
+    uint32_t sum = 0u;
+    if (b42b_w(c, 0x80065668u) != 3u) {
+        *v0 = 3u;
+        return 1;
+    }
+    if (count > 0) {
+        if (count > 0x100000 || !b42b_area(c, a[1], 2u * a[0], 2u, 0u))
+            return 0;
+        for (i = 0; i < count; ++i)
+            sum += b42b_h(c, a[1] + 2u * (uint32_t)i);
+    }
+    /* outside 4096 +- count the original stops on a break */
+    if ((int32_t)sum < (int32_t)(4096u - a[0]) || (int32_t)(a[0] + 4096u) < (int32_t)sum)
+        return 0;
+    b42b_sw(c, 0x800656B4u, a[1]);
+    b42b_sh(c, 0x800656B8u, a[0]);
+    b42b_sh(c, 0x800656BAu, 0u);
+    b42b_sh(c, 0x800656BCu, 0u);
+    b42b_sh(c, 0x800656BEu, 0u);
+    *v0 = 0x800656B4u;
+    return 1;
+}
+
+static int b45a_queue_raw_file(const B42b* c, const uint32_t* a, uint32_t size, uint32_t* v0)   /* 0x8002C408 (path, {sector, size} or 0) */
+{
+    uint32_t pos = c->sp + 16u, task, w0, w1;
+    if (a[1] != 0u && !b42b_area(c, a[1], 8u, 4u, size))
+        return 0;
+    if (a[1] == 0u) {
+        if ((b42b_call2(c, B45A_PATH_CACHE_FIND, 0x8002C428u, pos, a[0]) & 0xFFu) == 0u) {
+            *v0 = 0u;                                                             /* a break in the original: a no-op in the build */
+            return 1;
+        }
+    } else {
+        w0 = b42b_w(c, a[1]);
+        w1 = b42b_w(c, a[1] + 4u);
+        b42b_sw(c, pos, w0);
+        b42b_sw(c, pos + 4u, w1);
+    }
+    task = b42b_call1(c, B45A_HEAP_ALLOC, 0x8002C464u, 24u);
+    w0 = b42b_w(c, pos);
+    w1 = b42b_w(c, pos + 4u);
+    b42b_sw(c, task + 4u, w0);
+    b42b_sw(c, task + 8u, w1);
+    b42b_sw(c, task + 12u, 4u);                                                   /* the movie stream */
+    b42b_call2(c, B45A_LIST_APPEND, 0x8002C490u, 0x800656C0u, task);
+    if (b42b_w(c, 0x80065668u) == 3u)
+        b42b_call0(c, B45A_MUNG_TASK_START, 0x8002C4B0u);
+    *v0 = (b42b_w(c, task + 8u) + 2047u) >> 11;
+    return 1;
+}
+
+static int b45a_vehicle_selector(const B42b* c, uint32_t* v0)                     /* 0x8002F774 */
+{
+    uint32_t w = b42b_w(c, B45A_STATE_WORD), remap = (b42b_w(c, B45A_STATE_WORD + 8u) >> 1) & 1u;
+    uint32_t row = B45A_CIRCUITS + 12u * b45a_circuit_index(c, w & 0x3Fu, remap), flags;
+    if (!b28c_ram(row + 8u))
+        return 0;
+    flags = b42b_b(c, row + 8u) >> 4;
+    if ((b42b_call1(c, B45A_FEATURE_ON, 0x8002F820u, 5u) & 0xFFu) != 0u)
+        *v0 = b42b_w(c, 0x80068078u);
+    else
+        *v0 = b42b_w(c, 0x8006805Cu + 4u * flags);
+    return 1;
+}
+
+static void b45a_event_force(const B42b* c, uint32_t kind, uint32_t* v0)          /* 0x800479DC */
+{
+    if (b42b_w(c, 0x80068A64u) != 255u) {
+        *v0 = 255u;
+        return;
+    }
+    *v0 = kind == 0u ? 14u : 15u;
+    if (kind <= 1u)
+        b42b_sw(c, 0x80068A64u, *v0);
+}
+
+static const uint32_t k_b45a_frame[MMR_B45A_COUNT] = {
+    24, 24, 24, 0, 40,                                                            /* pads */
+    0, 0, 0, 0, 0, 0, 0, 40, 48,                                                  /* menus */
+    0, 24, 0, 24, 24, 24, 24, 24, 72,                                             /* memory card */
+    0, 0, 0,                                                                      /* progress */
+    0, 24, 24, 24, 32, 32, 32, 24, 32, 32, 24, 32, 48,                            /* pause */
+    0, 0, 24, 32, 24, 24, 32, 32, 24,                                             /* sound */
+    0, 0, 0, 0, 0, 0, 32, 24, 0,                                                  /* loading */
+};
+
+int mmr_b45a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B42b c;
+    uint32_t size, i;
+    if (fn >= MMR_B45A_COUNT)
+        return 0;
+    size = k_b45a_frame[fn];
+    c.g = g;
+    c.k = k;
+    c.sp = sp - size;
+    if (size != 0u && (!b28c_ram(sp - size) || !b28c_ram(sp - 4u)))
+        return 0;
+    switch (fn) {
+    case MMR_B45A_MAPS_FRONTEND: b45a_pad_maps(&c, 0u, 0x8003AE38u, v0); return 1;
+    case MMR_B45A_MAPS_SELECT: b45a_pad_maps(&c, 0u, 0x8003AE58u, v0); return 1;
+    case MMR_B45A_MAPS_INTRO: b45a_pad_maps(&c, 0x80068358u, 0x8003AE18u, v0); return 1;
+    case MMR_B45A_PORT_PLAYER_COUNT: b45a_port_player_count(&c, a[0], v0); return 1;
+    case MMR_B45A_BUTTONS_ANY: b45a_buttons_any(&c, a[0], v0); return 1;
+    case MMR_B45A_MENU_GOTO:
+        b42b_sw(&c, B45A_SCREEN_NEXT, a[0]);
+        *v0 = 0x80070000u;
+        return 1;
+    case MMR_B45A_SET_CURSOR: return b45a_set_cursor(&c, a, v0);
+    case MMR_B45A_SHEET_COPY: return b45a_sheet_copy(&c, a[0], v0);
+    case MMR_B45A_FIND_ITEM: return b45a_find_item(&c, a, v0);
+    case MMR_B45A_INPUT_FLAGS: return b45a_input_flags(&c, a, v0);
+    case MMR_B45A_ITEM_ENABLED: return b45a_item_enabled(&c, a, v0);
+    case MMR_B45A_CHARACTER_FREE: return b45a_character_free(&c, a[0], v0);
+    case MMR_B45A_REFRESH_TEXTS: return b45a_refresh_texts(&c, size, v0);
+    case MMR_B45A_MENU_DRAW: return b45a_menu_draw(&c, a, size, v0);
+    case MMR_B45A_CARD_CALLBACK:
+        i = b42b_w(&c, B45A_CARD + 68u);
+        b42b_sw(&c, B45A_CARD + 68u, a[0]);
+        *v0 = i;
+        return 1;
+    case MMR_B45A_CARD_CLOSE: b45a_card_close(&c, a, v0); return 1;
+    case MMR_B45A_CARD_DEVICE_PATH: return b45a_device_path(&c, a[0], a[1], v0);
+    case MMR_B45A_CARD_EXIST: b45a_card_command(&c, a, 1u, 0x80055CE4u, 0x80055CBCu, 0x80055CD0u, v0); return 1;
+    case MMR_B45A_CARD_ACCEPT: b45a_card_command(&c, a, 2u, 0x80056068u, 0x80056040u, 0x80056054u, v0); return 1;
+    case MMR_B45A_CARD_FORMAT: b45a_card_format(&c, a, v0); return 1;
+    case MMR_B45A_CARD_READ: b45a_card_data(&c, a, 5u, 0x80056594u, 0x80056568u, 0x80056580u, v0); return 1;
+    case MMR_B45A_CARD_WRITE: b45a_card_data(&c, a, 6u, 0x800567FCu, 0x800567D0u, 0x800567E8u, v0); return 1;
+    case MMR_B45A_CARD_CREATE: b45a_card_create(&c, a, v0); return 1;
+    case MMR_B45A_ONE_PLAYER: b45a_one_player(&c, v0); return 1;
+    case MMR_B45A_FAILED_OBJECTIVE: b45a_failed_objective(&c, v0); return 1;
+    case MMR_B45A_SESSION_RECORDS: b45a_session_records(&c, v0); return 1;
+    case MMR_B45A_PAUSE_FLAG: b45a_pause_flag(&c, v0); return 1;
+    case MMR_B45A_LINE_PTR: return b45a_line_ptr(&c, a, size, v0);
+    case MMR_B45A_GRAPHICS_ENTER: *v0 = b45a_value_set(&c, 9u, b42b_b(&c, B45A_WORKING + 2u), 0x8009E214u); return 1;
+    case MMR_B45A_VIBRATION_ENTER: b45a_vibration_enter(&c, v0); return 1;
+    case MMR_B45A_TOGGLE_ROW: return b45a_pause_row(&c, a, size, 0x8009DFDCu, 0, v0);
+    case MMR_B45A_TOGGLE_ROW_B: return b45a_pause_row(&c, a, size, 0x8009E174u, 0, v0);
+    case MMR_B45A_SOUND_ENTER: b45a_sound_rows(&c, 0x8009E2F4u, 0x8009E308u, 0x8009E31Cu, v0); return 1;
+    case MMR_B45A_VIBRATION_LEAVE: b45a_vibration_leave(&c, a[1], v0); return 1;
+    case MMR_B45A_VALUE_ROW: return b45a_pause_row(&c, a, size, 0x8009E054u, 1, v0);
+    case MMR_B45A_VALUE_ROW_B: return b45a_pause_row(&c, a, size, 0x8009E0E4u, 1, v0);
+    case MMR_B45A_GRAPHICS_LEAVE: b45a_graphics_leave(&c, a[1], v0); return 1;
+    case MMR_B45A_SOUND_LEAVE: b45a_sound_leave(&c, a[1], v0); return 1;
+    case MMR_B45A_PAUSE_TITLE: return b45a_pause_title(&c, a, size, v0);
+    case MMR_B45A_VOICE_STATE: *v0 = B45A_VOICES + a[0] * 28u; return 1;
+    case MMR_B45A_SPU_MALLOC_INIT: return b45a_spu_malloc_init(&c, a, v0);
+    case MMR_B45A_MUSIC_VOLUME: b45a_music_volume(&c, a[0], v0); return 1;
+    case MMR_B45A_VOICE_IS_ON: b45a_voice_is_on(&c, a, v0); return 1;
+    case MMR_B45A_VOICE_MUTE: b45a_voice_mute(&c, a[0], a[1], v0); return 1;
+    case MMR_B45A_VOICE_VOLUME: b45a_voice_volume(&c, a, v0); return 1;
+    case MMR_B45A_MUSIC2_CH1: b45a_music2(&c, 1u, 0x800A48E8u, v0); return 1;
+    case MMR_B45A_MUSIC2_CH0: b45a_music2(&c, 0u, 0x800A49A4u, v0); return 1;
+    case MMR_B45A_VOICE_REFRESH: b45a_voice_refresh(&c, a[0], a[1], v0); return 1;
+    case MMR_B45A_CHARACTER_NAME: return b45a_character_name(&c, a[0], v0);
+    case MMR_B45A_FILE_RECORD: b45a_file_record(&c, a[0], v0); return 1;
+    case MMR_B45A_CIRCUIT_REMAP: *v0 = b45a_circuit_index(&c, a[0], a[1] & 0xFFu); return 1;
+    case MMR_B45A_LOAD_WEIGHTS: return b45a_load_weights(&c, a, v0);
+    case MMR_B45A_CHARACTER_SET: return b45a_circuit_text(&c, a, 0, v0);
+    case MMR_B45A_DISPLAY_NAME: return b45a_circuit_text(&c, a, 1, v0);
+    case MMR_B45A_QUEUE_RAW_FILE: return b45a_queue_raw_file(&c, a, size, v0);
+    case MMR_B45A_VEHICLE_SELECTOR: return b45a_vehicle_selector(&c, v0);
+    case MMR_B45A_EVENT_FORCE: b45a_event_force(&c, a[0], v0); return 1;
+    }
+    return 0;
+}
+
+
+/* ---- Batch 45 45b: small EXE and GAME.BIN functions of the race, objects, effects, camera, models, physics and drawing. One entry,
+ * mmr_b45b_run(function), with `sp` = the caller's stack pointer and a[] = a0..a3; every callee goes through MmrCalls. Each function
+ * checks the pointers it gets and its frame (RAM or scratchpad, aligned) before its first store or call and declines (0) otherwise;
+ * *v0 is left alone on the paths where the original does not write v0. The register saves are dead and not written. ---- */
+typedef struct {
+    const MmrGuest* g;
+    const MmrCalls* k;
+    uint32_t sp;                       /* the function's own stack pointer */
+    uint32_t frame;
+    const uint32_t* a;
+    uint32_t* v0;
+} B45b;
+
+/* `size` bytes at `a` are all in RAM or the scratchpad and `a` is aligned to `align` */
+static int b45b_mem(uint32_t a, uint32_t size, uint32_t align)
+{
+    uint32_t w;
+    if ((a & (align - 1u)) != 0u || size > 0x10000u)
+        return 0;
+    for (w = a & ~3u; w - (a & ~3u) < size + (a & 3u); w += 4u)
+        if (!b28c_ram(w))
+            return 0;
+    return 1;
+}
+
+/* a pointer argument: usable and clear of the frame */
+static int b45b_arg(const B45b* c, uint32_t a, uint32_t size, uint32_t align)
+{
+    return b45b_mem(a, size, align) && !(c->frame != 0u && b27_overlap(a, size, c->sp, c->frame));
+}
+
+static int b45b_open(B45b* c, uint32_t frame)
+{
+    c->frame = frame;
+    c->sp -= frame;
+    return b28c_ram(c->sp) && b28c_ram(c->sp + frame - 4u);
+}
+
+static uint32_t b45b_call(const B45b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    return c->k->call(target, ra, c->sp, a0, a1, a2, a3);
+}
+
+static uint32_t b45b_w(const B45b* c, uint32_t a) { return c->g->read_word(a); }
+static uint32_t b45b_hu(const B45b* c, uint32_t a) { return c->g->read_half(a); }
+static uint32_t b45b_h(const B45b* c, uint32_t a) { return (uint32_t)(int32_t)(int16_t)c->g->read_half(a); }
+static uint32_t b45b_bu(const B45b* c, uint32_t a) { return c->g->read_byte(a); }
+static void b45b_sw(const B45b* c, uint32_t a, uint32_t v) { c->g->write_word(a, v); }
+static void b45b_sh(const B45b* c, uint32_t a, uint32_t v) { c->g->write_half(a, (uint16_t)v); }
+static void b45b_sb(const B45b* c, uint32_t a, uint32_t v) { c->g->write_byte(a, (uint8_t)v); }
+static uint32_t b45b_sra(uint32_t v, uint32_t n) { return (uint32_t)((int32_t)v >> n); }
+static int b45b_lt(uint32_t a, uint32_t b) { return (int32_t)a < (int32_t)b; }
+
+/* A linked list (next at +0): every node is usable for `size` bytes and clear of the frame, and it ends within 4096 nodes. */
+static int b45b_list(const B45b* c, uint32_t n, uint32_t size)
+{
+    int i;
+    for (i = 0; i < 4096 && n != 0u; ++i) {
+        if (!b45b_arg(c, n, size, 4u))
+            return 0;
+        n = b45b_w(c, n);
+    }
+    return n == 0u;
+}
+
+/* -- tables of handlers -- */
+
+/* EmitterStart 0x80031F1C / ParticleStart 0x8003D068: the start hook of the descriptor at p + 32, indexed by the low 6 bits of `flags` */
+static int b45b_start_hook(B45b* c, uint32_t flags, uint32_t table, uint32_t ra)
+{
+    const uint32_t p = c->a[0] + 32u;
+    uint32_t hook;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, c->a[0] + flags, 4u, 4u))
+        return 0;
+    hook = b45b_w(c, table + 4u * (b45b_w(c, c->a[0] + flags) & 0x3Fu));
+    *c->v0 = hook != 0u ? b45b_call(c, hook, ra, p, c->a[1], c->a[2], c->a[3]) : 0u;
+    return 1;
+}
+
+/* ObjTypeCallA / B 0x800BAD40 / 0x800BAD90: the handler at +`slot` of the object's type record (16 bytes each, types below 100) */
+static int b45b_type_call(B45b* c, uint32_t slot, uint32_t ra)
+{
+    const uint32_t o = c->a[0];
+    uint32_t type, hook = 0u;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, o + 12u, 4u, 4u))
+        return 0;
+    type = b45b_w(c, o + 12u);
+    if (b45b_lt(type, 100u)) {
+        const uint32_t at = 0x800C0468u + 16u * type + slot;
+        if (!b45b_mem(at, 4u, 4u))
+            return 0;
+        hook = b45b_w(c, at);
+    }
+    *c->v0 = hook != 0u ? b45b_call(c, hook, ra, o, type, c->a[2], c->a[3]) : 0u;
+    return 1;
+}
+
+/* ObjectsCallDraw 0x80023E88 / ObjectsCallReset 0x80024368: the callback at +`slot` of every object of the list */
+static int b45b_objects_call(B45b* c, uint32_t slot, uint32_t ra)
+{
+    uint32_t o = b45b_w(c, 0x80064F5Cu), r = 0x80060000u;
+    if (!b45b_open(c, 24u) || !b45b_list(c, o, slot + 4u))
+        return 0;
+    while (o != 0u) {
+        r = b45b_w(c, o + slot);
+        if (r != 0u)
+            r = b45b_call(c, r, ra, o, c->a[1], c->a[2], c->a[3]);
+        o = b45b_w(c, o);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* EffectCallSlot16 0x8003112C: the timer callback of the effect (only while the flags +248 are 0x4000) */
+static int b45b_effect16(B45b* c)
+{
+    const uint32_t e = c->a[0];
+    uint32_t set, table, at, hook;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, e, 252u, 4u))
+        return 0;
+    *c->v0 = 0u;
+    if ((b45b_w(c, e + 248u) & 0xC000u) != 0x4000u)
+        return 1;
+    set = b45b_w(c, e);
+    if (!b45b_mem(set + 16u, 4u, 4u))
+        return 0;
+    table = b45b_w(c, set + 16u);
+    at = table + 4u * b45b_bu(c, e + 248u);
+    if (!b45b_mem(at, 4u, 4u))
+        return 0;
+    hook = b45b_w(c, at);
+    if (hook != 0u) {
+        b45b_call(c, hook, 0x80031174u, e, c->a[1], c->a[2], c->a[3]);
+        *c->v0 = 1u;
+    }
+    return 1;
+}
+
+/* EffectCallSlot4 / 12 0x80031230 / 0x800312C8: the end / draw callback of the effect in the object's record at +32 */
+static int b45b_effect_slot(B45b* c, int draw)
+{
+    const uint32_t o = c->a[0], e = o + 32u;
+    uint32_t set, at, hook, r;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, o, 284u, 4u))
+        return 0;
+    r = b45b_w(c, e + 248u) & 0xC000u;
+    if (draw) {
+        if (r == 0u || (c->a[1] & 0xFFu) == 0u) {
+            *c->v0 = c->a[1] & 0xFFu;
+            return 1;
+        }
+    } else if (r == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    set = b45b_w(c, o + 32u) + (draw ? 12u : 4u);
+    if (!b45b_mem(set, 4u, 4u))
+        return 0;
+    r = b45b_w(c, set);
+    at = r + 4u * b45b_bu(c, e + 248u);
+    if (!b45b_mem(at, 4u, 4u))
+        return 0;
+    hook = b45b_w(c, at);
+    if (hook != 0u)
+        r = draw ? b45b_call(c, hook, 0x80031320u, b45b_w(c, e + 12u), e, e, c->a[3])
+                 : b45b_call(c, hook, 0x80031280u, b45b_w(c, e + 12u), e, c->a[2], c->a[3]);
+    *c->v0 = r;
+    return 1;
+}
+
+/* -- objects -- */
+
+/* ObjectsCreateFromRecords 0x800B91F8: the circuit's records ({u16 type, u16 size}); the type's create callback (table 0x800BF9C8, 40
+ * bytes per type, +20) returns the next record. A bad record stays where it is (a trap in the original, a no-op here); a bad FIRST record
+ * declines. */
+static int b45b_objects_create(B45b* c)
+{
+    uint32_t rec = b45b_w(c, 0x80064F64u), count = b45b_w(c, 0x80064F68u), i = 0u, r = 0x80060000u, type;
+    if (!b45b_open(c, 32u))
+        return 0;
+    if ((int32_t)count > 0) {
+        if (count > 4096u || !b45b_arg(c, rec, 4u, 2u))
+            return 0;
+        type = b45b_hu(c, rec);
+        if (type - 1u >= 67u || b45b_w(c, 0x800BF9C8u + 40u * type + 20u) == 0u)
+            return 0;
+        do {
+            if (b45b_hu(c, rec) - 1u < 67u) {
+                const uint32_t create = b45b_w(c, 0x800BF9C8u + 40u * b45b_hu(c, rec) + 20u);
+                if (create != 0u)
+                    rec = b45b_call(c, create, 0x800B9290u, rec + 4u, c->a[1], c->a[2], c->a[3]);
+            }
+            ++i;
+        } while (b45b_lt(i, b45b_w(c, 0x80064F68u)));
+        r = 0u;
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* ObjKind44Tick 0x800BCB6C: with 0x80064F74 set the slots are reset, else every live slot (36 bytes from +108, state +28) ticks */
+static int b45b_kind44_tick(B45b* c)
+{
+    const uint32_t o = c->a[0];
+    uint32_t slot = o + 108u, i = 0u, record, count;
+    if (!b45b_open(c, 40u) || !b45b_arg(c, o + 76u, 4u, 4u))
+        return 0;
+    if (b45b_w(c, 0x80064F74u) != 0u) {
+        *c->v0 = b45b_call(c, 0x800BCC10u, 0x800BCB9Cu, o, c->a[1], c->a[2], c->a[3]);
+        return 1;
+    }
+    record = b45b_w(c, o + 76u);
+    if (!b45b_arg(c, record, 2u, 2u))
+        return 0;
+    count = b45b_h(c, record);
+    *c->v0 = count;
+    if ((int32_t)count <= 0)
+        return 1;
+    if (count > 1024u || !b45b_arg(c, slot, 36u * count, 4u))
+        return 0;
+    do {
+        if (b45b_w(c, slot + 28u) != 0xFFFFFFFFu)
+            b45b_call(c, 0x800BCE14u, 0x800BCBD8u, slot, 0u, 0u, 0u);
+        ++i;
+        slot += 36u;
+    } while (b45b_lt(i, b45b_h(c, b45b_w(c, o + 76u))));
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* ObjKind44Spawn 0x800BCC54(position*, life): fills the first free slot of the object at 0x800C1348 */
+static int b45b_kind44_spawn(B45b* c)
+{
+    const uint32_t pos = c->a[0], life = c->a[1], o = b45b_w(c, 0x800C1348u);
+    uint32_t record, count, i, slot, z;
+    if (o == 0u)
+        return 1;
+    if (!b45b_mem(o + 76u, 4u, 4u))
+        return 0;
+    record = b45b_w(c, o + 76u);
+    if (!b45b_mem(record, 2u, 2u))
+        return 0;
+    count = b45b_h(c, record);
+    if ((int32_t)count <= 0) {
+        *c->v0 = count;
+        return 1;
+    }
+    if (count > 1024u || !b45b_mem(o + 108u, 36u * count, 4u) || !b45b_mem(pos, 12u, 4u))
+        return 0;
+    for (i = 0u, slot = o + 108u;; slot += 36u) {
+        if (b45b_w(c, slot + 28u) == 0xFFFFFFFFu) {
+            b45b_sw(c, slot, b45b_w(c, 0x800C1348u) + 80u);
+            b45b_sh(c, slot + 16u, 1024u);
+            b45b_sh(c, slot + 18u, 0u);
+            b45b_sh(c, slot + 20u, 0u);
+            b45b_sw(c, slot + 4u, b45b_w(c, pos));
+            b45b_sw(c, slot + 8u, b45b_w(c, pos + 4u));
+            z = b45b_w(c, pos + 8u);
+            b45b_sb(c, slot + 22u, 0u);
+            b45b_sb(c, slot + 23u, 0u);
+            b45b_sw(c, slot + 32u, life);
+            b45b_sw(c, slot + 28u, life);
+            b45b_sw(c, slot + 12u, z);
+            *c->v0 = z;
+            return 1;
+        }
+        ++i;
+        if (!b45b_lt(i, b45b_h(c, b45b_w(c, b45b_w(c, 0x800C1348u) + 76u))) || i >= 1024u) {
+            *c->v0 = 0u;
+            return 1;
+        }
+    }
+}
+
+/* ObjKind17PaletteCycle 0x800BA810(object, palette): at the due time +80, the entries named by the nibble pairs from +88 (count +76)
+ * are rotated: high nibble <- low nibble, the first one's old value wraps to the end */
+static int b45b_palette_cycle(B45b* c)
+{
+    const uint32_t o = c->a[0], pal = c->a[1];
+    uint32_t record, saved, due, period, i, pair, count;
+    if (!b45b_open(c, 40u) || !b45b_arg(c, o, 92u, 4u) || !b45b_arg(c, pal, 32u, 2u))
+        return 0;
+    record = b45b_w(c, o + 84u);
+    count = b45b_w(c, o + 76u);
+    if (!b45b_arg(c, record + 8u, 2u, 2u) || ((int32_t)(count - 1u) > 0 && (count > 256u || !b45b_arg(c, o + 88u, count, 1u))))
+        return 0;
+    due = b45b_call(c, 0x8004A5A0u, 0x800BA838u, 1u, 0u, 0u, 0u);
+    if (!b45b_lt(b45b_w(c, o + 80u), due)) {
+        *c->v0 = due;
+        return 1;
+    }
+    record = b45b_w(c, o + 84u);
+    saved = b45b_hu(c, pal + 2u * (b45b_bu(c, o + 88u) & 0xFu));
+    due = b45b_call(c, 0x8004A5A0u, 0x800BA86Cu, 1u, 0u, 0u, 0u);
+    i = b45b_w(c, o + 76u) - 1u;
+    period = b45b_h(c, record + 8u);
+    b45b_sw(c, o + 80u, due + period);
+    for (; (int32_t)i > 0; --i) {
+        pair = b45b_bu(c, o + 88u + i);
+        b45b_sh(c, pal + 2u * (pair >> 4), b45b_hu(c, pal + 2u * (pair & 0xFu)));
+    }
+    *c->v0 = pal + 2u * (b45b_bu(c, o + 88u) >> 4);
+    b45b_sh(c, *c->v0, saved);
+    return 1;
+}
+
+/* ObjKind14SwapA / B 0x800BA0FC / 0x800BA258(object): leaves the palette flag +92 at `want` (0 / 1), swapping the RGB triples +13 and
+ * +16 of the four 7-byte entries of the record when it was not there yet, then draws the next wait from the record's range +8 .. +10 */
+static int b45b_kind14_swap(B45b* c, int b)
+{
+    const uint32_t o = c->a[0], want = (uint32_t)b, ra_rand = b ? 0x800BA320u : 0x800BA1BCu;
+    uint32_t record, rec2, speed, age, lo, hi, wait, now, i, j;
+    if (!b45b_open(c, 56u) || !b45b_arg(c, o, 96u, 4u))
+        return 0;
+    record = b45b_w(c, o + 84u);
+    if (!b45b_arg(c, record, 40u, 2u) || b27_overlap(o, 96u, record, 40u))
+        return 0;
+    if (b ? b45b_w(c, o + 92u) != 1u : b45b_w(c, o + 92u) != 0u) {
+        for (i = 0u; i < 4u; ++i) {
+            const uint32_t e = record + 7u * i;
+            for (j = 0u; j < 3u; ++j)
+                b45b_sb(c, c->sp + 16u + j, b45b_bu(c, e + 13u + j));
+            for (j = 0u; j < 3u; ++j)
+                b45b_sb(c, e + 13u + j, b45b_bu(c, e + 16u + j));
+            for (j = 0u; j < 3u; ++j)
+                b45b_sb(c, e + 16u + j, b45b_bu(c, c->sp + 16u + j));
+        }
+        b45b_sw(c, o + 92u, want);
+    }
+    rec2 = b45b_w(c, o + 84u);
+    speed = b45b_w(c, o + 80u);
+    hi = b45b_h(c, rec2 + 10u);
+    lo = b45b_h(c, rec2 + 8u);
+    age = b45b_w(c, o + 88u);
+    wait = lo;
+    if (hi != lo) {
+        const uint32_t r = b45b_call(c, 0x8004A09Cu, ra_rand, o, 0u, 0u, 0u);
+        wait = b45b_h(c, rec2 + 8u) + r % (hi - lo);
+    }
+    now = b45b_call(c, 0x8004A5A0u, b ? 0x800BA34Cu : 0x800BA1E8u, 1u, 0u, 0u, 0u);
+    i = b45b_w(c, o + 12u);
+    b45b_sw(c, o + 76u, now);
+    b45b_sw(c, o + 80u, wait);
+    b45b_sw(c, o + 88u, 0u);
+    if (i == 1u)
+        b45b_sw(c, o + 80u, 0u);
+    b45b_sw(c, o + 80u, b45b_h(c, record + 8u));
+    if (b45b_lt(age, 4096u)) {
+        const uint32_t v = b45b_h(c, record + 8u);
+        b45b_sw(c, o + 88u, 4096u - age);
+        b45b_sw(c, o + 80u, v - speed);
+        *c->v0 = 4096u - age;
+    } else {
+        *c->v0 = 4096u;
+    }
+    return 1;
+}
+
+/* ObjPathPointY*(_, object, out*): PathYawGet on the path state +84 into out, then adds (0, y, 0) rotated by the matrix at [+36] + 92 */
+static int b45b_path_point(B45b* c, uint32_t y, uint32_t ra_path)
+{
+    const uint32_t o = c->a[1], out = c->a[2], v = c->sp - 48u + 16u;
+    uint32_t i, r = 0u;
+    if (!b45b_open(c, 48u) || !b45b_arg(c, o + 36u, 4u, 4u) || !b45b_arg(c, out, 12u, 4u))
+        return 0;
+    b45b_call(c, 0x8002848Cu, ra_path, o + 84u, out, 0u, c->a[3]);
+    b45b_sw(c, v, 0u);
+    b45b_sw(c, v + 4u, y);
+    b45b_sw(c, v + 8u, 0u);
+    b45b_call(c, 0x8001A7C0u, ra_path + 36u, v, v, b45b_w(c, o + 36u) + 92u, 0u);
+    for (i = 0u; i < 12u; i += 4u) {
+        const uint32_t was = b45b_w(c, out + i);
+        r = was + b45b_w(c, v + i);
+        b45b_sw(c, out + i, r);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* ObjPathYawAhead 0x800941C0(racer, object, out*): the yaw (object +124 >> 12) * 12 further along the path state +76, then back. The
+ * racer's position / 32 goes to the frame and is never read. */
+static int b45b_yaw_ahead(B45b* c)
+{
+    const uint32_t racer = c->a[0], o = c->a[1], out = c->a[2], path = o + 76u;
+    uint32_t i, step;
+    if (!b45b_open(c, 64u) || !b45b_arg(c, racer + 388u, 12u, 4u) || !b45b_arg(c, path, 52u, 4u))
+        return 0;
+    for (i = 0u; i < 3u; ++i) {
+        uint32_t v = b45b_w(c, racer + 388u + 4u * i);
+        if ((int32_t)v < 0)
+            v += 31u;
+        b45b_sw(c, c->sp + 32u + 4u * i, b45b_sra(v, 5u));
+    }
+    b45b_call(c, 0x8002848Cu, 0x8009423Cu, path, c->sp + 16u, 0u, c->a[3]);
+    step = b45b_sra(b45b_w(c, o + 124u), 12u) * 12u;
+    b45b_call(c, 0x800280CCu, 0x80094264u, path, step, 0u, 0u);
+    b45b_call(c, 0x8002848Cu, 0x80094274u, path, out, 0u, 0u);
+    *c->v0 = b45b_call(c, 0x800280CCu, 0x80094288u, path, 0u - step, 0u, 0u);
+    return 1;
+}
+
+/* BlockGroupDeactivate / Activate 0x80027EEC / 0x80027F50(group): moves every block with +196 == group from one list to the other */
+static int b45b_block_group(B45b* c, uint32_t from, uint32_t to)
+{
+    uint32_t b = b45b_w(c, from), prev = 0u, r = 0x80060000u;
+    c->frame = 0u;
+    if (!b45b_list(c, b, 200u))
+        return 0;
+    while (b != 0u) {
+        const uint32_t next = b45b_w(c, b);
+        r = b45b_w(c, b + 196u);
+        if (r == c->a[0]) {
+            r = b45b_w(c, to);
+            b45b_sw(c, to, b);
+            b45b_sw(c, b, r);
+            b45b_sw(c, prev != 0u ? prev : from, next);
+        } else {
+            prev = b;
+        }
+        b = next;
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* -- effects -- */
+
+/* Effect36Create 0x80096558(point A, point B, life): a new effect 36 (RacerEffectAttach) between the two points */
+static int b45b_effect36(B45b* c)
+{
+    uint32_t e, w;
+    if (!b45b_open(c, 32u))
+        return 0;
+    e = b45b_call(c, 0x800AB908u, 0x80096588u, 0u, 36u, 0u, c->a[3]);
+    if (e != 0u) {
+        b45b_sb(c, e + 290u, 6u);
+        w = b45b_w(c, e + 288u);
+        b45b_sw(c, e + 4u, c->a[2]);
+        b45b_sw(c, e + 268u, c->a[0]);
+        b45b_sw(c, e + 272u, c->a[1]);
+        b45b_sw(c, e + 260u, 0u);
+        b45b_sw(c, e + 264u, 0u);
+        b45b_sw(c, e + 340u, 0u);
+        b45b_sw(c, e + 288u, w & 0xF8FFFFFFu);
+    }
+    *c->v0 = e;
+    return 1;
+}
+
+/* writes the three s32 columns at sp + off as the halves m[0], m[3], m[6] of the s16 matrix at `m`; returns the last half */
+static uint32_t b45b_column(const B45b* c, uint32_t m, uint32_t off)
+{
+    uint32_t i, v = 0u;
+    for (i = 0u; i < 3u; ++i) {
+        v = b45b_hu(c, c->sp + off + 4u * i);
+        b45b_sh(c, m + 6u * i, v);
+    }
+    return v;
+}
+
+static void b45b_vec(const B45b* c, uint32_t off, uint32_t x, uint32_t y, uint32_t z)
+{
+    b45b_sw(c, c->sp + off, x);
+    b45b_sw(c, c->sp + off + 4u, y);
+    b45b_sw(c, c->sp + off + 8u, z);
+}
+
+#define B45B_SIN 0x80017CC0u              /* s16 sine table, 4096 steps; cos = +1024 */
+
+/* EffectMatrixFromYaw 0x80030EA0(object, racer): s16 3x3 at object +40: columns right = up x heading, up (0x80063CA0), heading (from the
+ * racer instance yaw +16) */
+static int b45b_matrix_yaw(B45b* c)
+{
+    const uint32_t o = c->a[0], racer = c->a[1];
+    uint32_t inst, sine, cosine, up[3], i;
+    if (!b45b_open(c, 72u))
+        return 0;
+    if (racer == 0u)
+        return 1;
+    if (!b45b_arg(c, racer + 740u, 4u, 4u) || !b45b_arg(c, o + 40u, 18u, 2u))
+        return 0;
+    inst = b45b_w(c, racer + 740u);
+    if (!b45b_arg(c, inst + 16u, 2u, 2u))
+        return 0;
+    for (i = 0u; i < 3u; ++i)
+        up[i] = b45b_w(c, 0x80063CA0u + 4u * i);
+    b45b_vec(c, 16u, up[0], up[1], up[2]);
+    inst = b45b_w(c, racer + 740u);
+    sine = b45b_h(c, B45B_SIN + 2u * (b45b_hu(c, inst + 16u) & 0xFFFu));
+    b45b_sw(c, c->sp + 48u, sine);
+    inst = b45b_w(c, racer + 740u);
+    cosine = b45b_h(c, B45B_SIN + 2u * ((b45b_h(c, inst + 16u) + 1024u) & 0xFFFu));
+    b45b_sw(c, c->sp + 56u, 0u);
+    b45b_sw(c, c->sp + 52u, cosine);
+    b45b_vec(c, 32u, b45b_w(c, c->sp + 48u), b45b_w(c, c->sp + 52u), b45b_w(c, c->sp + 56u));
+    b45b_call(c, 0x8001A520u, 0x80030F48u, c->sp + 48u, c->sp + 16u, c->sp + 32u, 0u);
+    b45b_column(c, o + 40u, 48u);
+    b45b_column(c, o + 42u, 16u);
+    *c->v0 = b45b_column(c, o + 44u, 32u);
+    return 1;
+}
+
+/* EffectMatrixFromAxes 0x80030FC4(object, racer, useUp, useHeading): as above, up = instance +18 .. +22 or (0, 0, -4096), heading =
+ * (sin, cos, 0) of the yaw or (4096, 0, 0) */
+static int b45b_matrix_axes(B45b* c)
+{
+    const uint32_t o = c->a[0], racer = c->a[1];
+    uint32_t inst, i, sine, cosine;
+    if (!b45b_open(c, 72u))
+        return 0;
+    if (racer == 0u)
+        return 1;
+    if (!b45b_arg(c, racer + 740u, 4u, 4u) || !b45b_arg(c, o + 40u, 18u, 2u))
+        return 0;
+    inst = b45b_w(c, racer + 740u);
+    if (((c->a[2] | c->a[3]) & 0xFFu) != 0u && !b45b_arg(c, inst + 16u, 8u, 2u))
+        return 0;
+    if ((c->a[3] & 0xFFu) != 0u) {
+        inst = b45b_w(c, racer + 740u);
+        sine = b45b_h(c, B45B_SIN + 2u * (b45b_hu(c, inst + 16u) & 0xFFFu));
+        b45b_sw(c, c->sp + 16u, sine);
+        inst = b45b_w(c, racer + 740u);
+        cosine = b45b_h(c, B45B_SIN + 2u * ((b45b_h(c, inst + 16u) + 1024u) & 0xFFFu));
+        b45b_sw(c, c->sp + 24u, 0u);
+        b45b_sw(c, c->sp + 20u, cosine);
+    } else {
+        b45b_vec(c, 16u, 4096u, 0u, 0u);
+    }
+    if ((c->a[2] & 0xFFu) != 0u) {
+        for (i = 0u; i < 3u; ++i) {
+            inst = b45b_w(c, racer + 740u);
+            b45b_sw(c, c->sp + 48u + 4u * i, b45b_h(c, inst + 18u + 2u * i));
+        }
+    } else {
+        b45b_vec(c, 48u, 0u, 0u, 0xFFFFF000u);
+    }
+    b45b_call(c, 0x8001A520u, 0x800310B0u, c->sp + 32u, c->sp + 48u, c->sp + 16u, c->a[3]);
+    b45b_column(c, o + 40u, 32u);
+    b45b_column(c, o + 42u, 48u);
+    *c->v0 = b45b_column(c, o + 44u, 16u);
+    return 1;
+}
+
+/* RacerEffectsDraw 0x8003977C: unless the byte 0x80068A9C is set, RacerRingSpritesDraw for every racer */
+static int b45b_effects_draw(B45b* c)
+{
+    uint32_t r = b45b_bu(c, 0x80068A9Cu), i;
+    if (!b45b_open(c, 32u))
+        return 0;
+    if (r == 0u && ((b45b_w(c, 0x80065A10u) >> 9) & 0xFu) != 0u) {
+        for (i = 0u;;) {
+            b45b_call(c, 0x800382F4u, 0x800397D4u, b45b_w(c, 0x800682C8u + 4u * i), 0u, 0u, 0u);
+            ++i;
+            if (i >= ((b45b_w(c, 0x80065A10u) >> 9) & 0xFu))
+                break;
+        }
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* -- attacks and racers -- */
+
+/* AttackModuleGate 0x800B71A4(racer): the attack effect function +688; its answer is kept in +684 unless the attack kind is 4 */
+static int b45b_attack_gate(B45b* c)
+{
+    const uint32_t racer = c->a[0];
+    uint32_t hook, r = 0u;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, racer + 672u, 20u, 4u))
+        return 0;
+    hook = b45b_w(c, racer + 688u);
+    if (hook != 0u) {
+        const uint32_t answer = b45b_call(c, hook, 0x800B71CCu, racer, c->a[1], c->a[2], c->a[3]);
+        if (((b45b_w(c, racer + 672u) >> 21) & 7u) != 4u && answer != 0u)
+            b45b_sw(c, racer + 684u, answer);
+        r = answer != 0u;
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* RacerAttackRecord 0x800B6FA4(racer): the power-up record (bit 19 of the item word +672) or the charge attack record of the racer's
+ * character (+820), variant and level; 0 for a bad type, declines on a bad level (a trap) */
+static int b45b_attack_record(B45b* c)
+{
+    const uint32_t racer = c->a[0];
+    uint32_t item, character, level, kind;
+    c->frame = 0u;
+    if (!b45b_arg(c, racer + 672u, 4u, 4u) || !b45b_arg(c, racer + 820u, 1u, 1u))
+        return 0;
+    item = b45b_w(c, racer + 672u);
+    character = b45b_bu(c, racer + 820u);
+    if ((item >> 19) & 1u) {
+        kind = (item >> 13) & 0x3Fu;
+        *c->v0 = kind < 5u ? 0x800BF0F8u + 24u * kind : 0u;
+        return 1;
+    }
+    level = (item >> 8) & 7u;
+    if (level >= 5u)
+        return 0;
+    if (level != 0u)
+        --level;
+    *c->v0 = 0x800BF170u + 88u * ((item >> 11) & 3u) + 176u * character + 20u * level;
+    return 1;
+}
+
+/* RacersDestroy 0x80038960: removes the instances, unlinks the node and frees every racer of 0x800682C8; returns how many */
+static int b45b_racers_destroy(B45b* c)
+{
+    const uint32_t state = b45b_w(c, 0x80065A10u);
+    const uint32_t count = ((state >> 9) & 0xFu) + (((state >> 6) & 7u) == 3u);
+    uint32_t i, freed = 0u, r, p;
+    if (!b45b_open(c, 40u))
+        return 0;
+    for (i = 0u; i < count; ++i) {
+        r = b45b_w(c, 0x800682C8u + 4u * i);
+        if (r != 0u && !b45b_arg(c, r + 740u, 44u, 4u))
+            return 0;
+    }
+    for (i = 0u; i < count; ++i) {
+        r = b45b_w(c, 0x800682C8u + 4u * i);
+        if (r == 0u)
+            continue;
+        b45b_call(c, 0x800269CCu, 0x800389D0u, b45b_w(c, r + 740u), 0u, 0u, 0u);
+        p = b45b_w(c, r + 744u);
+        if (p != 0u)
+            b45b_call(c, 0x800269CCu, 0x800389E8u, p, 0u, 0u, 0u);
+        p = b45b_w(c, r + 780u);
+        if (p != 0u)
+            b45b_call(c, 0x80026E98u, 0x80038A00u, p, 0u, 0u, 0u);
+        b45b_call(c, 0x8004AE44u, 0x80038A08u, r, 0u, 0u, 0u);
+        b45b_sw(c, 0x800682C8u + 4u * i, 0u);
+        ++freed;
+    }
+    *c->v0 = freed;
+    return 1;
+}
+
+/* RacerHeadingJumpSet 0x8009414C(racer, heading, jump speed, scale): speed, heading, jump, then the wanted velocity is copied */
+static int b45b_heading_jump(B45b* c)
+{
+    const uint32_t racer = c->a[0];
+    uint32_t speed, x, y;
+    if (!b45b_open(c, 32u) || !b45b_arg(c, racer + 284u, 580u, 4u))
+        return 0;
+    speed = b45b_call(c, 0x80019CC0u, 0x80094178u, b45b_w(c, racer + 284u), c->a[3], c->a[2], c->a[3]);
+    b45b_sw(c, racer + 288u, speed);
+    b45b_sh(c, racer + 318u, c->a[1]);
+    b45b_sw(c, racer + 860u, c->a[2]);
+    b45b_call(c, 0x80092C78u, 0x80094190u, racer, c->a[2], 0u, 0u);
+    b45b_call(c, 0x8008DEF0u, 0x80094198u, racer, 0u, 0u, 0u);
+    x = b45b_w(c, racer + 480u);
+    y = b45b_w(c, racer + 484u);
+    b45b_sw(c, racer + 468u, x);
+    b45b_sw(c, racer + 472u, y);
+    *c->v0 = x;
+    return 1;
+}
+
+/* RacerSetPositionOffset 0x80038894(racer, x, y, z): RacerSetPosition with the ground contact at the target: the model up vector
+ * (instance +18 .. +22) times +492 is taken off when instance +56 bit 0 is set, else z += +492. 0 without an instance. */
+static int b45b_position_offset(B45b* c)
+{
+    const uint32_t racer = c->a[0];
+    uint32_t p[3] = {c->a[1], c->a[2], c->a[3]}, inst, height, i;
+    if (!b45b_open(c, 40u) || !b45b_arg(c, racer + 492u, 252u, 4u))
+        return 0;
+    inst = b45b_w(c, racer + 740u);
+    if (inst == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    if (!b45b_arg(c, inst + 18u, 40u, 2u))
+        return 0;
+    height = b45b_w(c, racer + 492u);
+    if (b45b_hu(c, inst + 56u) & 1u) {
+        static const uint32_t ra[3] = {0x800388ECu, 0x80038900u, 0x80038914u};
+        for (i = 0u; i < 3u; ++i) {
+            if (i != 0u)
+                inst = b45b_w(c, racer + 740u);
+            p[i] -= b45b_call(c, 0x80019CC0u, ra[i], b45b_h(c, inst + 18u + 2u * i), height, i ? p[1] : p[0], p[2]);
+        }
+    } else {
+        p[2] += height;
+    }
+    *c->v0 = b45b_call(c, 0x80034B88u, 0x80038934u, racer, p[0], p[1], p[2]);
+    return 1;
+}
+
+/* StartJitterRoll 0x8002A5A8: eight (x, z) start-grid offsets of +-8 .. 16 into 0x800761F0 */
+static int b45b_start_jitter(B45b* c)
+{
+    uint32_t i, j, v, pair[2];
+    if (!b45b_open(c, 32u))
+        return 0;
+    for (i = 0u; i < 8u; ++i) {
+        for (j = 0u; j < 2u; ++j) {
+            v = b45b_call(c, 0x8004A09Cu, j ? 0x8002A5F8u : 0x8002A5D0u, 0u, 0u, 0u, 0u);
+            v = b45b_call(c, 0x80019CC0u, j ? 0x8002A608u : 0x8002A5E0u, (v & 0x7FFFu) >> 3, 16u, 0u, 0u);
+            pair[j] = b45b_lt(v - 8u, 0u) ? v - 16u : v;
+        }
+        b45b_sh(c, 0x800761F0u + 4u * i, pair[0]);
+        b45b_sh(c, 0x800761F2u + 4u * i, pair[1]);
+    }
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* RaceTuningConvertCurrent 0x80029A0C: converts the 44 words of the settings [0x80065440] by the type bytes at 0x80065414 */
+static int b45b_tuning(B45b* c)
+{
+    static const uint32_t cases[5] = {0x80029AACu, 0x80029A58u, 0x80029A60u, 0x80029A94u, 0x80029A8Cu};
+    uint32_t at = b45b_w(c, 0x80065440u), i, v, type;
+    c->frame = 0u;
+    if (!b45b_mem(at, 176u, 4u))
+        return 0;
+    for (i = 0u; i < 5u; ++i)
+        if (b45b_w(c, 0x80063524u + 4u * i) != cases[i])
+            return 0;
+    for (i = 0u; i < 44u; ++i, at += 4u) {
+        type = b45b_bu(c, 0x80065414u + i);
+        v = b45b_w(c, at);
+        if (type == 1u)
+            v = b45b_sra(v << 5, 12u);
+        else if (type == 2u)
+            v = (uint32_t)(int32_t)(int16_t)(uint16_t)((int32_t)v / 360);
+        else if (type == 3u)
+            v = b45b_sra(v * 1000u, 12u);
+        else if (type == 4u)
+            v = b45b_sra(v, 12u);
+        b45b_sw(c, at, v);
+    }
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* -- camera -- */
+
+/* CameraPresetCycle 0x80021928: the next preset of 0x8006FFAC (7 and 10 are skipped), 1000 ms blend (none for preset 4) */
+static int b45b_preset_cycle(B45b* c)
+{
+    uint32_t p = b45b_w(c, 0x8006FFACu) + 1u, to, blend, i;
+    c->frame = 0u;
+    for (;;) {
+        if (p >= 12u)
+            p = 0u;
+        if (p != 7u && p != 10u)
+            break;
+        ++p;
+    }
+    to = b45b_w(c, 0x80063338u + 4u * p);
+    if (to != 0x80021990u && to != 0x80021998u)
+        return 0;
+    blend = to == 0x80021990u ? 1000u : 0u;
+    b45b_sw(c, 0x8006FFACu, p);
+    b45b_sb(c, 0x8006FFB1u, blend < 1u);
+    for (i = 1u; i <= 8u; ++i)
+        b45b_sw(c, 0x8006FFACu + 28u * i, blend);
+    *c->v0 = 0x8006FFACu;
+    return 1;
+}
+
+/* CameraPresetCopy 0x80022AF0(dst, src, blend): copies what differs (screen centre +32 / +34, target +0 .. +8, each restarting its tween)
+ * and hands the angles and vector of src to CameraPresetSetTarget */
+static int b45b_preset_copy(B45b* c)
+{
+    const uint32_t blend = c->a[2], s = 0x800700B0u + 36u * c->a[1], d = 0x800700B0u + 36u * c->a[0];
+    static const uint32_t at[2] = {0x8006FFC8u, 0x8006FFE4u}, to[3] = {0x80070000u, 0x8007001Cu, 0x80070038u};
+    uint32_t i, slow = blend;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, s, 36u, 4u) || !b45b_arg(c, d, 36u, 4u))
+        return 0;
+    for (i = 0u; i < 2u; ++i)
+        if (b45b_h(c, d + 32u + 2u * i) != b45b_h(c, s + 32u + 2u * i)) {
+            b45b_sw(c, at[i], blend);
+            b45b_sh(c, d + 32u + 2u * i, b45b_hu(c, s + 32u + 2u * i));
+        }
+    if (((b45b_w(c, 0x80065A10u) >> 6) & 7u) >= 2u && c->a[0] == 6u && blend == 0u)
+        slow = 300u;
+    for (i = 0u; i < 3u; ++i)
+        if (b45b_w(c, d + 4u * i) != b45b_w(c, s + 4u * i)) {
+            b45b_sw(c, to[i], i == 2u ? slow : blend);
+            b45b_sw(c, d + 4u * i, b45b_w(c, s + 4u * i));
+        }
+    *c->v0 = b45b_call(c, 0x800228F4u, 0x80022C1Cu, c->a[0], blend, s + 24u, s + 12u);
+    return 1;
+}
+
+/* -- drawing -- */
+
+/* WorldDraw 0x8002729C(_, list 1 window, list 2 window, circuit window): the circuit pass, the two model lists and the racer effects,
+ * each in its ordering-table window (default 0x8006504C) */
+static int b45b_world_draw(B45b* c)
+{
+    const uint32_t def = 0x8006504Cu;
+    const uint32_t w1 = c->a[1] ? c->a[1] : def, w2 = c->a[2] ? c->a[2] : def, w3 = c->a[3] ? c->a[3] : def;
+    if (!b45b_open(c, 32u) || !b45b_arg(c, w1, 4u, 2u) || !b45b_arg(c, w2, 4u, 2u) || !b45b_arg(c, w3, 4u, 2u))
+        return 0;
+    b45b_call(c, 0x8001FF80u, 0x800272E8u, b45b_hu(c, w3), b45b_hu(c, w3 + 2u), 0u, 0u);
+    b45b_call(c, 0x800243BCu, 0x800272F0u, 0u, 0u, 0u, 0u);
+    b45b_call(c, 0x80027A5Cu, 0x800272F8u, 0u, 0u, 0u, 0u);
+    b45b_call(c, 0x80028C48u, 0x80027300u, 0u, 0u, 0u, 0u);
+    b45b_call(c, 0x8001FF80u, 0x80027310u, b45b_hu(c, w2), b45b_hu(c, w2 + 2u), 0u, 0u);
+    b45b_call(c, 0x80026CD8u, 0x80027320u, b45b_w(c, 0x80065048u), 0u, 0u, 0u);
+    b45b_call(c, 0x8001FF80u, 0x80027330u, b45b_hu(c, w1), b45b_hu(c, w1 + 2u), 0u, 0u);
+    b45b_call(c, 0x80026CD8u, 0x80027340u, b45b_w(c, 0x80065044u), 0u, 0u, 0u);
+    b45b_call(c, 0x8003977Cu, 0x80027348u, 0u, 0u, 0u, 0u);
+    *c->v0 = b45b_call(c, 0x8001FF80u, 0x80027360u, b45b_hu(c, def), b45b_hu(c, def + 2u), 0u, 0u);
+    return 1;
+}
+
+/* libgpu: the debug print hook at level 2+, then the driver function at [[0x800696C4] + `slot`] */
+static int b45b_gpu_open(B45b* c, uint32_t frame)
+{
+    const uint32_t table = b45b_w(c, 0x800696C4u);
+    return b45b_open(c, frame) && b45b_mem(table, 64u, 4u);
+}
+
+static void b45b_gpu_log(const B45b* c, uint32_t ra, uint32_t text, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    if (b45b_bu(c, 0x800696CEu) >= 2u)
+        b45b_call(c, b45b_w(c, 0x800696C8u), ra, text, a1, a2, a3);
+}
+
+static uint32_t b45b_gpu_table(const B45b* c, uint32_t slot) { return b45b_w(c, b45b_w(c, 0x800696C4u) + slot); }
+
+/* DrawSync 0x8004DBD8(mode) */
+static int b45b_draw_sync(B45b* c)
+{
+    if (!b45b_gpu_open(c, 24u))
+        return 0;
+    b45b_gpu_log(c, 0x8004DC14u, 0x800643FCu, c->a[0], c->a[2], c->a[3]);
+    *c->v0 = b45b_call(c, b45b_gpu_table(c, 60u), 0x8004DC30u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* DrawOTag 0x8004E104(p) */
+static int b45b_draw_otag(B45b* c)
+{
+    uint32_t fn;
+    if (!b45b_gpu_open(c, 24u))
+        return 0;
+    b45b_gpu_log(c, 0x8004E140u, 0x800644A0u, c->a[0], c->a[2], c->a[3]);
+    fn = b45b_gpu_table(c, 8u);
+    *c->v0 = b45b_call(c, fn, 0x8004E164u, b45b_gpu_table(c, 24u), c->a[0], 0u, 0u);
+    return 1;
+}
+
+/* ClearOTagR 0x8004DFFC(ot, n): the driver links the table, then ot[0] points at the terminator primitive 0x8006978C */
+static int b45b_clear_otag(B45b* c)
+{
+    const uint32_t ot = c->a[0];
+    if (!b45b_gpu_open(c, 32u) || !b45b_arg(c, ot, 4u, 4u))
+        return 0;
+    b45b_gpu_log(c, 0x8004E044u, 0x80064488u, ot, c->a[1], c->a[3]);
+    b45b_call(c, b45b_gpu_table(c, 44u), 0x8004E060u, ot, c->a[1], c->a[2], c->a[3]);
+    b45b_sw(c, 0x8006978Cu, (0x80069778u & 0x00FFFFFFu) | 0x04000000u);
+    b45b_sw(c, ot, 0x8006978Cu & 0x00FFFFFFu);
+    *c->v0 = ot;
+    return 1;
+}
+
+/* HudChallenge 0x80086570(_, t): the mode 2 HUD: racer 0's lap counter and time, the rank list sliding with t, racer 0's panel */
+static int b45b_hud_challenge(B45b* c)
+{
+    const uint32_t width = b45b_h(c, 0x80079258u);
+    const uint32_t shift = b45b_sra(c->a[1] * width, 12u);
+    uint32_t r, carry = 26u, rank, i, found;
+    if (!b45b_open(c, 40u))
+        return 0;
+    r = b45b_call(c, 0x800992D0u, 0x800865B4u, b45b_w(c, 0x800682C8u), c->a[1], c->a[2], c->a[3]);
+    b45b_call(c, 0x80099440u, 0x800865C4u, b45b_w(c, 0x800682C8u), r, 17u, 0u);
+    if (((b45b_w(c, 0x80065A10u) >> 9) & 0xFu) != 0u) {
+        for (rank = 0u;;) {
+            found = 0u;
+            i = 0u;
+            if (((b45b_w(c, 0x80065A10u) >> 9) & 0xFu) != 0u) {
+                const uint32_t count = (b45b_w(c, 0x80065A10u) >> 9) & 0xFu;
+                do {
+                    const uint32_t racer = b45b_w(c, 0x800682C8u + 4u * i);
+                    if (b45b_bu(c, racer + 600u) == rank) {
+                        found = racer;
+                        break;
+                    }
+                    ++i;
+                } while (i < count);
+            }
+            if (found != 0u)
+                carry = b45b_call(c, 0x80086308u, 0x80086660u, found, shift + 424u, carry, i);
+            ++rank;
+            if (rank >= ((b45b_w(c, 0x80065A10u) >> 9) & 0xFu))
+                break;
+        }
+    }
+    *c->v0 = b45b_call(c, 0x80098E64u, 0x8008669Cu, b45b_w(c, 0x800682C8u), 14u - shift, 210u, 1u);
+    return 1;
+}
+
+/* PointWinBannerBand 0x800A0418(index, start, extent): a gouraud quad across half the frame [0x800C1250], `start` and `start + extent`
+ * in 4096ths of it; indices 0, 1 go down from [0x800C1280], 2, 3 up. Returns the s16 edge used to chain the next band. */
+static int b45b_banner_band(B45b* c)
+{
+    const uint32_t band = c->a[0];
+    uint32_t half, from, to, v, h, b, d, row, e, base, q;
+    if (!b45b_open(c, 48u) || !b45b_arg(c, 0x800BDF20u + 4u * band, 2u, 2u))
+        return 0;
+    half = b45b_w(c, 0x800C1250u);
+    half = b45b_sra(half + (half >> 31), 1u);
+    v = half * c->a[1];
+    b45b_sw(c, c->sp + 32u, 0x82808080u);
+    if ((int32_t)v < 0)
+        v += 4095u;
+    from = b45b_sra(v, 12u);
+    to = half * (c->a[1] + c->a[2]);
+    if ((int32_t)to < 0)
+        to += 4095u;
+    to = b45b_sra(to, 12u);
+    q = c->sp + 16u;                   /* four (x, y) corners */
+    h = b45b_hu(c, 0x800C1280u);
+    b = b45b_hu(c, 0x800C1218u);
+    d = b45b_hu(c, 0x800C1240u);
+    if (b45b_lt(band, 2u)) {
+        v = h - b;
+        b45b_sh(c, q + 14u, v);
+        b45b_sh(c, q + 10u, v);
+        b45b_sh(c, q + 6u, v - d);
+        b45b_sh(c, q + 2u, v - d);
+    } else {
+        from = 0u - from;
+        to = 0u - to;
+        v = h + b;
+        b45b_sh(c, q + 6u, v);
+        b45b_sh(c, q + 2u, v);
+        b45b_sh(c, q + 14u, v + d);
+        b45b_sh(c, q + 10u, v + d);
+    }
+    row = 0x800BDF20u + 4u * band;
+    base = b45b_hu(c, 0x800C1278u);
+    e = b45b_hu(c, row) + base + from;
+    b45b_sh(c, q + 8u, e);
+    b45b_sh(c, q, e);
+    e = b45b_hu(c, row) + base + to;
+    b45b_sh(c, q + 12u, e);
+    b45b_sh(c, q + 4u, e);
+    b45b_call(c, 0x8004B848u, 0x800A0538u, q, c->sp + 32u, 0u, c->a[3]);
+    *c->v0 = b45b_h(c, q + (band == 0u || band == 2u ? 0u : 4u));
+    return 1;
+}
+
+/* -- models -- */
+
+/* ModelSlotInstanceSize 0x80024260(slot): InstanceSizeGet of a descriptor built from the 616-byte model slot */
+static int b45b_slot_size(B45b* c)
+{
+    const uint32_t list = b45b_w(c, 0x80065048u), off = 616u * c->a[0], desc = c->sp - 64u + 16u;
+    if (!b45b_open(c, 64u) || !b45b_arg(c, off + 0x800702E8u, 4u, 4u))
+        return 0;
+    b45b_sw(c, desc, 8u);
+    b45b_sw(c, desc + 20u, 0u);
+    b45b_sh(c, desc + 24u, 0u);
+    b45b_sw(c, desc + 8u, list);
+    b45b_sw(c, desc + 12u, off + 0x800702ECu);
+    b45b_sw(c, desc + 4u, b45b_w(c, off + 0x800702E8u));
+    *c->v0 = b45b_call(c, 0x800269F4u, 0x800242C8u, desc, c->a[1], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* NodePartBindIndexed 0x8003930C(node, racer, index): binds the node to part record `index` (plus the three group counts +12 .. +16) of
+ * the racer's character model (slot 0x80076664 + 616 x byte +820); 0 when the index is out of the count +40 */
+static int b45b_part_bind(B45b* c)
+{
+    const uint32_t node = c->a[0], racer = c->a[1];
+    uint32_t index = c->a[2], slot, part, w, pal, inst, set, i;
+    c->frame = 0u;
+    if (!b45b_arg(c, racer + 820u, 4u, 4u))
+        return 0;
+    slot = 0x80076664u + 616u * b45b_bu(c, racer + 820u);
+    if ((int32_t)index < 0) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    if (!b45b_mem(slot, 8u, 4u))
+        return 0;
+    part = b45b_w(c, slot);
+    if (!b45b_mem(part + 12u, 30u, 2u))
+        return 0;
+    if (!b45b_lt(index, b45b_hu(c, part + 40u))) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    inst = 0x80065A0Cu + 48u * b45b_hu(c, racer + 822u) + 52u;
+    if (!b45b_arg(c, node + 96u, 20u, 4u) || !b45b_arg(c, racer + 740u, 4u, 4u) || !b45b_mem(inst, 2u, 2u))
+        return 0;
+    set = b45b_w(c, racer + 740u);
+    if (!b45b_mem(set + 4u, 4u, 4u))
+        return 0;
+    for (i = 0u; i < 3u; ++i)
+        index += b45b_hu(c, part + 12u + 2u * i);
+    b45b_sw(c, node + 112u, b45b_w(c, slot + 4u) + (index << 4));
+    w = b45b_w(c, node + 108u);
+    pal = b45b_hu(c, inst);
+    for (i = 0u; i < 8u; i += 2u)
+        b45b_sh(c, node + 96u + i, 0u);
+    b45b_sw(c, node + 108u, (w & 0xFFC0FFFFu) | ((pal & 0x3Fu) << 16));
+    set = b45b_w(c, b45b_w(c, racer + 740u) + 4u);
+    w = b45b_bu(c, set + 108u);
+    b45b_sb(c, node + 111u, 255u);
+    b45b_sb(c, node + 108u, w);
+    *c->v0 = 1u;
+    return 1;
+}
+
+/* RacerModelZAxis 0x80039054(racer, out*): unit vector of the model instance's +z axis (matrix at [+740]+4, +16) */
+static int b45b_z_axis(B45b* c)
+{
+    const uint32_t racer = c->a[0], out = c->a[1];
+    uint32_t inst, node, length;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, racer + 740u, 4u, 4u) || !b45b_arg(c, out, 12u, 4u))
+        return 0;
+    inst = b45b_w(c, racer + 740u);
+    if (!b45b_arg(c, inst + 4u, 4u, 4u))
+        return 0;
+    node = b45b_w(c, inst + 4u);
+    b45b_sw(c, out, 0u);
+    b45b_sw(c, out + 4u, 0u);
+    b45b_sw(c, out + 8u, 4096u);
+    b45b_call(c, 0x8001A7C0u, 0x80039088u, out, out, node + 16u, c->a[3]);
+    length = b45b_call(c, 0x8001A78Cu, 0x80039090u, out, 0u, 0u, 0u);
+    *c->v0 = b45b_call(c, 0x8001A684u, 0x800390A0u, out, out, length, 0u);
+    return 1;
+}
+
+/* ModelKeyBlendIndexed 0x80024678(model, t 4.12): stream (t >> 12) of the offset table at model + [+52], blended by the fraction */
+static int b45b_key_blend(B45b* c)
+{
+    const uint32_t model = c->a[0];
+    uint32_t t = c->a[1], n = b45b_sra(t << 4, 16u), table, count;
+    if (!b45b_open(c, 24u) || !b45b_arg(c, model + 52u, 4u, 4u))
+        return 0;
+    table = model + b45b_w(c, model + 52u);
+    if (!b45b_arg(c, table, 4u, 4u))
+        return 0;
+    count = b45b_w(c, table);
+    if (!b45b_lt(n, count)) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    if (!b45b_arg(c, table + 4u * (n + 1u), 4u, 4u))
+        return 0;
+    *c->v0 = b45b_call(c, 0x800246D0u, 0x800246C0u, table + b45b_w(c, table + 4u * (n + 1u)), t - (n << 12), n, table);
+    return 1;
+}
+
+/* NodeLightMaskGet 0x80029890(position*, group): the lights of the group (n bits of it, n = byte 0x8006535D) through 0x800495F4 */
+static int b45b_light_mask(B45b* c)
+{
+    const uint32_t n = b45b_bu(c, 0x8006535Du);
+    const uint32_t shift = c->a[1] * n;
+    if (!b45b_open(c, 24u))
+        return 0;
+    *c->v0 = (b45b_call(c, 0x800495F4u, 0x800298C8u, c->a[0], ((1u << (n & 31u)) - 1u) << (shift & 31u), 3u, c->a[3])
+              >> (shift & 31u)) & 0xFFu;
+    return 1;
+}
+
+/* -- modules and frame -- */
+
+/* clears the 16-byte record (two bytes, two words and a byte) */
+static void b45b_clear_record(const B45b* c, uint32_t table_at, uint32_t i)
+{
+    b45b_sb(c, (i << 4) + b45b_w(c, table_at), 0u);
+    b45b_sb(c, (i << 4) + b45b_w(c, table_at) + 1u, 0u);
+    b45b_sw(c, (i << 4) + b45b_w(c, table_at) + 4u, 0u);
+    b45b_sw(c, (i << 4) + b45b_w(c, table_at) + 8u, 0u);
+    b45b_sb(c, (i << 4) + b45b_w(c, table_at) + 12u, 0u);
+}
+
+/* a module table {count, _, records} at `at`: usable for stores */
+static int b45b_modules(const B45b* c, uint32_t at)
+{
+    const uint32_t count = b45b_w(c, at);
+    return count == 0u || (count <= 1024u && b45b_arg(c, b45b_w(c, at + 8u), 16u * count, 4u));
+}
+
+/* ObjectModulesLoad / AttackModulesLoad: clears the records, then queues the load when there is one */
+static void b45b_load_modules(B45b* c, uint32_t at, uint32_t path, uint32_t ra)
+{
+    uint32_t i = 0u, r = b45b_w(c, at);
+    if (r != 0u) {
+        do {
+            b45b_clear_record(c, at + 8u, i);
+            ++i;
+        } while (i < b45b_w(c, at) && i < 1024u);
+        r = b45b_w(c, at);
+    }
+    if (r != 0u)
+        r = b45b_call(c, 0x8002BF70u, ra, path, 0u, b45b_w(c, at + 8u), b45b_w(c, at + 4u));
+    *c->v0 = r;
+}
+
+/* ObjectModulesLoad 0x8002A79C */
+static int b45b_object_modules_load(B45b* c)
+{
+    if (!b45b_open(c, 24u) || !b45b_modules(c, 0x80065654u))
+        return 0;
+    b45b_call(c, 0x800290A8u, 0x8002A7B0u, 0x800655ECu, c->a[1], c->a[2], c->a[3]);
+    b45b_load_modules(c, 0x80065654u, 0x800635F0u, 0x8002A854u);
+    return 1;
+}
+
+/* AttackModulesLoad 0x8002A69C: no modules in mode 3, else the list of state +420 / count in +8 bits 8-11 */
+static int b45b_attack_modules_load(B45b* c)
+{
+    const uint32_t state = b45b_w(c, 0x80065A0Cu + 4u);
+    uint32_t list, count;
+    if (!b45b_open(c, 24u))
+        return 0;
+    if (((state >> 6) & 7u) == 3u) {
+        b45b_sw(c, 0x8006564Cu, 0u);
+        b45b_sw(c, 0x80065648u, 0u);
+        *c->v0 = 0x80065648u;
+        return 1;
+    }
+    list = b45b_w(c, 0x80065BB0u);
+    count = (b45b_w(c, 0x80065A14u) >> 8) & 0xFu;
+    if (count != 0u && !b45b_arg(c, b45b_w(c, 0x80065650u), 16u * count, 4u))
+        return 0;
+    b45b_sw(c, 0x8006564Cu, list);
+    b45b_sw(c, 0x80065648u, count);
+    b45b_load_modules(c, 0x80065648u, 0x800635B8u, 0x8002A78Cu);
+    return 1;
+}
+
+/* ObjectModulesFree 0x80085DF8: frees the block +8 of every record and clears it, then the count and mask */
+static int b45b_object_modules_free(B45b* c)
+{
+    const uint32_t at = 0x80065654u;
+    uint32_t i = 0u, r = 0x80060000u, block;
+    if (!b45b_open(c, 32u) || !b45b_modules(c, at))
+        return 0;
+    if (b45b_w(c, at) != 0u) {
+        do {
+            block = b45b_w(c, (i << 4) + b45b_w(c, at + 8u) + 8u);
+            if (block != 0u) {
+                b45b_call(c, 0x8004AE44u, 0x80085E44u, block, 0u, 0u, 0u);
+                b45b_clear_record(c, at + 8u, i);
+            }
+            ++i;
+        } while (i < b45b_w(c, at) && i < 1024u);
+        r = 0u;
+    }
+    b45b_sw(c, at + 4u, 0u);
+    b45b_sw(c, at, 0u);
+    *c->v0 = r;
+    return 1;
+}
+
+/* RaceFrameUpdate 0x80099930: the motion blur state, ranks while someone races, then the models unless a transition holds them */
+static int b45b_race_frame(B45b* c)
+{
+    uint32_t r;
+    if (!b45b_open(c, 24u))
+        return 0;
+    if (b45b_call(c, 0x80053360u, 0x80099948u, 0x800BE434u, 0u, 0u, 0u) != 56u) {
+        if ((b45b_call(c, 0x8002FB10u, 0x8009995Cu, 3u, 0u, 0u, 0u) & 0xFFu) == 0u)
+            b45b_sw(c, 0x800BDD58u, 0u);
+        else if (b45b_w(c, 0x800BDD58u) == 0u)
+            b45b_sw(c, 0x800BDD58u, 1u);
+    }
+    b45b_call(c, 0x80099614u, 0x80099990u, 0u, 0u, 0u, 0u);
+    if ((int32_t)b45b_call(c, 0x800A2214u, 0x80099998u, 0u, 0u, 0u, 0u) > 0)
+        b45b_call(c, 0x800A2E20u, 0x800999A8u, 0u, 0u, 0u, 0u);
+    if ((b45b_call(c, 0x8003419Cu, 0x800999B0u, 0u, 0u, 0u, 0u) & 0xFFu) != 0u
+        && b45b_call(c, 0x800341ACu, 0x800999C4u, 0u, 0u, 0u, 0u) != 1u) {
+        r = b45b_call(c, 0x80053360u, 0x800999DCu, 0x800BE434u, 0u, 0u, 0u);
+        if (r == 56u) {
+            *c->v0 = r;
+            return 1;
+        }
+    }
+    *c->v0 = b45b_call(c, 0x800271F0u, 0x800999F0u, 1u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* -- physics and world -- */
+
+/* BlockUnderPointFind 0x80027D6C(any, point*, out*, z limit): the highest circuit block (list 0x80065050) under the point and not above the
+ * limit; `any` also tries the blocks with +194 == 0. out* gets the point in the block's frame. */
+static int b45b_block_find(B45b* c)
+{
+    const uint32_t any = c->a[0] & 0xFFu, point = c->a[1], limit = c->a[3];
+    uint32_t b = b45b_w(c, 0x80065050u), best = 0u, out = c->a[2], v, i, p[3];
+    if (!b45b_open(c, 80u) || !b45b_list(c, b, 200u) || !b45b_arg(c, point, 12u, 4u) || (out != 0u && !b45b_arg(c, out, 12u, 4u)))
+        return 0;
+    if (out == 0u)
+        out = c->sp + 16u;
+    v = c->sp + 32u;
+    b45b_sw(c, out + 8u, 0xFD8F0000u);
+    for (; b != 0u; b = b45b_w(c, b)) {
+        if (b45b_h(c, b + 194u) == 0u && any == 0u)
+            continue;
+        b45b_call(c, 0x8001A7C0u, 0x80027DE4u, v, point, b + 60u, 0u);
+        for (i = 0u; i < 3u; ++i) {
+            const uint32_t scaled = b45b_h(c, b + 188u + 2u * i);
+            p[i] = b45b_w(c, v + 4u * i) + b45b_w(c, b + 80u + 4u * i) + scaled;
+            b45b_sw(c, v + 4u * i, p[i]);
+        }
+        if (b45b_lt(limit, p[2]) || (int32_t)p[0] < 0 || (int32_t)p[1] < 0)
+            continue;
+        if (!b45b_lt(p[0], b45b_hu(c, b + 176u) * b45b_hu(c, b + 180u))
+            || !b45b_lt(p[1], b45b_hu(c, b + 178u) * b45b_hu(c, b + 182u))
+            || !b45b_lt(b45b_w(c, out + 8u), p[2]))
+            continue;
+        best = b;
+        for (i = 0u; i < 3u; ++i)
+            b45b_sw(c, out + 4u * i, b45b_w(c, v + 4u * i));
+    }
+    *c->v0 = best;
+    return 1;
+}
+
+/* AngleStepToward 0x800944D8(current u16*, target u16*, step s16*) */
+static int b45b_angle_step(B45b* c)
+{
+    const uint32_t cur = c->a[0], tgt = c->a[1], step = c->a[2];
+    uint32_t to, from, s, su, a, b, moved;
+    if (!b45b_open(c, 32u) || !b45b_arg(c, cur, 2u, 2u) || !b45b_arg(c, tgt, 2u, 2u) || !b45b_arg(c, step, 2u, 2u))
+        return 0;
+    b45b_sh(c, cur, b45b_hu(c, cur) & 0xFFFu);
+    b45b_sh(c, tgt, b45b_hu(c, tgt) & 0xFFFu);
+    b45b_call(c, 0x80062CD0u, 0x8009451Cu, tgt, cur, 0u, 0u);
+    to = b45b_h(c, tgt);
+    from = b45b_h(c, cur);
+    a = b45b_hu(c, tgt);
+    b = b45b_hu(c, cur);
+    s = b45b_h(c, step);
+    su = b45b_hu(c, step);
+    if (b45b_lt(from, to)) {
+        moved = b + su;
+        b45b_sh(c, cur, b45b_lt(from + s, to) ? moved : a);
+    } else {
+        moved = b - su;
+        b45b_sh(c, cur, b45b_lt(to, from - s) ? moved : a);
+    }
+    *c->v0 = moved;
+    return 1;
+}
+
+/* WorldSphereProbe 0x8008BE7C(position*, velocity*): a sphere block at 0x80078664 run through RacerVsVolumes on the private stack;
+ * returns contact kind (+140) != 0 */
+static int b45b_sphere_probe(B45b* c)
+{
+    const uint32_t pos = c->a[0], vel = c->a[1], s = 0x80078664u;
+    uint32_t settings, size, radius, i, x[3];
+    if (!b45b_open(c, 32u) || !b45b_arg(c, pos, 12u, 4u))
+        return 0;
+    settings = b45b_w(c, 0x80065440u);
+    if (!b45b_arg(c, settings + 80u, 4u, 4u))
+        return 0;
+    b45b_sw(c, s, b45b_w(c, pos) << 5);
+    b45b_sw(c, s + 4u, b45b_w(c, pos + 4u) << 5);
+    b45b_sw(c, s + 8u, b45b_w(c, pos + 8u) << 5);
+    b45b_call(c, 0x8001A60Cu, 0x8008BECCu, s + 80u, vel, 0x19A41u, c->a[3]);
+    size = (b45b_call(c, 0x8002FB10u, 0x8008BED4u, 10u, 0u, 0u, 0u) & 0xFFu) != 0u ? 2560u : 5120u;
+    radius = b45b_call(c, 0x80019CC0u, 0x8008BEFCu, b45b_w(c, b45b_w(c, 0x80065440u) + 80u), size, 0u, 0u);
+    b45b_sw(c, s + 104u, radius);
+    for (i = 0u; i < 3u; ++i)
+        x[i] = b45b_w(c, pos + 4u * i);
+    x[2] -= radius;
+    for (i = 0u; i < 3u; ++i)
+        b45b_sw(c, s + 24u + 4u * i, x[i]);
+    for (i = 0u; i < 3u; ++i)
+        b45b_sw(c, s + 12u + 4u * i, b45b_w(c, s + 24u + 4u * i));
+    size = b45b_w(c, s + 148u);
+    for (i = 36u; i <= 68u; i += 4u)
+        b45b_sw(c, s + i, 0u);
+    b45b_sh(c, s + 72u, 0u);
+    b45b_sw(c, s + 76u, 0u);
+    b45b_sw(c, s + 148u, size & ~0x3Fu);
+    b45b_call(c, 0x80062C94u, 0x8008BFACu, 0x8008746Cu, b45b_w(c, 0x80063334u), s, 40u);
+    *c->v0 = b45b_w(c, s + 140u) != 0u;
+    return 1;
+}
+
+int mmr_b45b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B45b c = {g, k, sp, 0u, a, v0};
+    uint32_t i, p;
+    switch (fn) {
+    case MMR_B45B_AI_HINT_MOVE:
+        if (!b45b_arg(&c, a[0] + 4u, 12u, 4u) || !b45b_arg(&c, a[1], 12u, 4u))
+            return 0;
+        for (i = 0u; i < 12u; i += 4u) {
+            p = b45b_w(&c, a[1] + i);
+            b45b_sw(&c, a[0] + 4u + i, p);
+        }
+        *v0 = p;
+        return 1;
+    case MMR_B45B_ANIM_OFF:
+        if (!b45b_arg(&c, a[1] + 520u, 4u, 4u))
+            return 0;
+        b45b_sw(&c, a[1] + 520u, 0u);
+        *v0 = 0u;
+        return 1;
+    case MMR_B45B_ANIM_CURRENT:
+        if (!b45b_arg(&c, a[0] + 60u, 4u, 4u))
+            return 0;
+        *v0 = b45b_w(&c, a[0] + 60u);
+        return 1;
+    case MMR_B45B_ANIM_QUEUE: {
+        uint32_t res, anim = a[1], track = a[2];
+        if (!b45b_arg(&c, a[0] + 8u, 72u, 4u))
+            return 0;
+        res = b45b_w(&c, a[0] + 8u);
+        if (!b45b_arg(&c, res, 528u, 4u))
+            return 0;
+        if ((b45b_w(&c, res + 520u) & 2u) == 0u) {
+            *v0 = 0u;
+            return 1;
+        }
+        if (!(anim < b45b_w(&c, res + 524u)))
+            anim = 0u;
+        p = b45b_w(&c, res) + 4u * anim + 2u;
+        if (!b45b_mem(p, 1u, 1u))
+            return 0;
+        if (!b45b_lt(track & 0xFFFFu, (uint32_t)(int32_t)(int8_t)g->read_byte(p)))
+            track = 0u;
+        b45b_sw(&c, a[0] + 64u, anim);
+        b45b_sh(&c, a[0] + 76u, track);
+        *v0 = 1u;
+        return 1;
+    }
+    case MMR_B45B_ATTACK_GATE: return b45b_attack_gate(&c);
+    case MMR_B45B_PRESET_CYCLE: return b45b_preset_cycle(&c);
+    case MMR_B45B_PRESET_COPY: return b45b_preset_copy(&c);
+    case MMR_B45B_PALETTE_CYCLE: return b45b_palette_cycle(&c);
+    case MMR_B45B_SWAP_A: return b45b_kind14_swap(&c, 0);
+    case MMR_B45B_SWAP_B: return b45b_kind14_swap(&c, 1);
+    case MMR_B45B_WORLD_DRAW: return b45b_world_draw(&c);
+    case MMR_B45B_DISPLAY_POSITION:
+        b45b_sh(&c, 0x8007924Cu + 20u, a[0]);
+        b45b_sh(&c, 0x8007924Cu + 22u, a[1]);
+        *v0 = 0x8007924Cu;
+        return 1;
+    case MMR_B45B_DRAW_SYNC: return b45b_draw_sync(&c);
+    case MMR_B45B_DRAW_OTAG: return b45b_draw_otag(&c);
+    case MMR_B45B_EFFECTS_DRAW: return b45b_effects_draw(&c);
+    case MMR_B45B_CLEAR_OTAG: return b45b_clear_otag(&c);
+    case MMR_B45B_EMITTER_START: return b45b_start_hook(&c, 32u, 0x800680B8u, 0x80031F54u);
+    case MMR_B45B_PARTICLE_START: return b45b_start_hook(&c, 40u, 0x80068608u, 0x8003D0A4u);
+    case MMR_B45B_EFFECT36: return b45b_effect36(&c);
+    case MMR_B45B_MATRIX_YAW: return b45b_matrix_yaw(&c);
+    case MMR_B45B_MATRIX_AXES: return b45b_matrix_axes(&c);
+    case MMR_B45B_GROUP_OFF: return b45b_block_group(&c, 0x80065050u, 0x80065058u);
+    case MMR_B45B_GROUP_ON: return b45b_block_group(&c, 0x80065058u, 0x80065050u);
+    case MMR_B45B_BLOCK_FIND: return b45b_block_find(&c);
+    case MMR_B45B_ANGLE_STEP: return b45b_angle_step(&c);
+    case MMR_B45B_BANNER_INIT:
+        if (!b45b_arg(&c, a[0], 8u, 4u))
+            return 0;
+        p = b45b_h(&c, 0x80079258u);
+        b45b_sw(&c, a[0] + 4u, 0u);
+        b45b_sw(&c, a[0], p);
+        *v0 = p;
+        return 1;
+    case MMR_B45B_HUD_CHALLENGE: return b45b_hud_challenge(&c);
+    case MMR_B45B_ATTACK_RECORD: return b45b_attack_record(&c);
+    case MMR_B45B_VEC_ZERO:
+        if (!b45b_arg(&c, a[0], 12u, 4u))
+            return 0;
+        for (i = 0u; i < 12u; i += 4u)
+            b45b_sw(&c, a[0] + i, 0u);
+        return 1;
+    case MMR_B45B_BACK_COLOUR_LOAD:
+        if (g->gte_ok && !g->gte_ok())
+            return 0;
+        for (i = 0u; i < 3u; ++i)
+            g->gte_ctc2(5u + i, b45b_w(&c, 0x8001A7B4u + 4u * i));
+        return 1;
+    case MMR_B45B_BACK_COLOUR_GET:
+        if (!b45b_arg(&c, a[0], 3u, 1u))
+            return 0;
+        for (i = 0u; i < 3u; ++i)
+            b45b_sb(&c, a[0] + i, b45b_sra(b45b_h(&c, 0x80019E54u + 2u * i), 4u));
+        return 1;
+    case MMR_B45B_NODES_FREE:
+        p = b45b_w(&c, 0x80065040u);
+        if (p != 0u && !b45b_mem(p + 4u, 4u, 4u))
+            return 0;
+        *v0 = p != 0u ? 32u - b45b_w(&c, p + 4u) : 0xFFFFFFFFu;
+        return 1;
+    case MMR_B45B_LIGHT_MASK: return b45b_light_mask(&c);
+    case MMR_B45B_KEY_BLEND: return b45b_key_blend(&c);
+    case MMR_B45B_Z_AXIS: return b45b_z_axis(&c);
+    case MMR_B45B_SLOT_SIZE: return b45b_slot_size(&c);
+    case MMR_B45B_PART_BIND: return b45b_part_bind(&c);
+    case MMR_B45B_SCROLL_ON:
+        if (!b45b_arg(&c, a[0] + 120u, 2u, 2u))
+            return 0;
+        b45b_sh(&c, a[0] + 120u, 1u);
+        *v0 = 1u;
+        return 1;
+    case MMR_B45B_YAW_GET:
+        if (!b45b_open(&c, 24u))
+            return 0;
+        *v0 = b45b_call(&c, 0x8002848Cu, 0x800942B8u, a[1] + 76u, a[2], 0u, a[3]);
+        return 1;
+    case MMR_B45B_TYPE_A: return b45b_type_call(&c, 4u, 0x800BAD80u);
+    case MMR_B45B_TYPE_B: return b45b_type_call(&c, 8u, 0x800BADD0u);
+    case MMR_B45B_OBJECTS_DRAW: return b45b_objects_call(&c, 24u, 0x80023EBCu);
+    case MMR_B45B_OBJECTS_RESET: return b45b_objects_call(&c, 32u, 0x8002439Cu);
+    case MMR_B45B_EFFECT16: return b45b_effect16(&c);
+    case MMR_B45B_EFFECT4: return b45b_effect_slot(&c, 0);
+    case MMR_B45B_EFFECT12: return b45b_effect_slot(&c, 1);
+    case MMR_B45B_POINT_PLUS: return b45b_path_point(&c, 1200u, 0x800942F0u);
+    case MMR_B45B_POINT_MINUS14: return b45b_path_point(&c, 0u - 1400u, 0x8009438Cu);
+    case MMR_B45B_POINT_MINUS30: return b45b_path_point(&c, 0u - 3000u, 0x80094428u);
+    case MMR_B45B_KIND44_TICK: return b45b_kind44_tick(&c);
+    case MMR_B45B_OBJECTS_CREATE: return b45b_objects_create(&c);
+    case MMR_B45B_KIND44_SPAWN: return b45b_kind44_spawn(&c);
+    case MMR_B45B_YAW_AHEAD: return b45b_yaw_ahead(&c);
+    case MMR_B45B_SPHERE_PROBE: return b45b_sphere_probe(&c);
+    case MMR_B45B_MARKER_GET:
+        *v0 = a[0] < g->read_byte(0x80065574u) ? b45b_w(&c, 0x80065570u) + 20u * a[0] : 0u;
+        return 1;
+    case MMR_B45B_OBJECT_MODULES_LOAD: return b45b_object_modules_load(&c);
+    case MMR_B45B_RACE_FRAME: return b45b_race_frame(&c);
+    case MMR_B45B_RACERS_DESTROY: return b45b_racers_destroy(&c);
+    case MMR_B45B_ATTACK_MODULES_LOAD: return b45b_attack_modules_load(&c);
+    case MMR_B45B_BANNER_BAND: return b45b_banner_band(&c);
+    case MMR_B45B_OBJECT_MODULES_FREE: return b45b_object_modules_free(&c);
+    case MMR_B45B_HEADING_JUMP: return b45b_heading_jump(&c);
+    case MMR_B45B_POSITION_OFFSET: return b45b_position_offset(&c);
+    case MMR_B45B_PATH_TAG:
+        if (!b45b_arg(&c, a[0], 16u, 4u))
+            return 0;
+        p = b45b_w(&c, a[0] + 12u) + 36u * b45b_sra(b45b_w(&c, a[0]), 12u) + 36u;
+        if (!b45b_mem(p, 2u, 2u))
+            return 0;
+        *v0 = b45b_hu(&c, p);
+        return 1;
+    case MMR_B45B_START_JITTER: return b45b_start_jitter(&c);
+    case MMR_B45B_TUNING: return b45b_tuning(&c);
+    default: return 0;
+    }
+}
+

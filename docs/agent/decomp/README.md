@@ -173,6 +173,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 116 | Forty-first C batch, 76 functions: objects, models, nodes, effects, particles, sound voices, race flow | `workflows/decompilation.md` |
 | 117 | Forty-second C batch, 66 functions: racer physics, AI, start boost, ghosts, race HUD, panels and pause drawing | `workflows/decompilation.md` |
 | 118 | Forty-third C batch, 42 functions: loading, CD and XA commands, sound setup, menu screens, video setup, draw areas, ghost lap, race progress | `workflows/decompilation.md` |
+| 119 | Forty-fourth C batch, 123 functions: pads, menus, memory card, pause screens, sound voices, loading, objects, effects, camera presets, models, code modules | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go
