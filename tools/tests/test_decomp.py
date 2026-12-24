@@ -547,7 +547,7 @@ def s32(x):
     return x - (1 << 32) if x & 0x80000000 else x
 
 
-def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=False, sp=0x801F0000, regs=None, regs_out=None, mfc2_hook=None):
+def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=False, sp=0x801F0000, regs=None, regs_out=None, calls=None, mfc2_hook=None):
     """Run the ORIGINAL MIPS code found in `ram` from `pc` with a0..a3 = args until it
     returns to the sentinel; returns v0. A small R3000 interpreter (integer subset, branch
     delay slots, hi/lo, jal / jalr with the link in ra, so callees run their own original
@@ -556,7 +556,9 @@ def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=Fa
     callees included): a lower bound of the cycle cost, used for the override credits. `trace`, a set,
     receives every address executed (the tests check that each instruction of a function ran at least once). `v0` is the
     value of v0 on entry (a test that wants to know whether the function writes v0 at all starts it from a marker). `sp`: the stack pointer on entry; `regs`: {register number: value} for other registers on entry; `regs_out`, a list, receives all 32 registers at the return (batch 13: the 3D sprite macros keep their state below the caller's sp). `trap`: raise
-    (AssertionError) where `add` / `addi` / `sub` would overflow, which is an exception on real hardware (the recompiler wraps)."""
+    (AssertionError) where `add` / `addi` / `sub` would overflow, which is an exception on real hardware (the recompiler wraps).
+    `calls` (batch 39): a CalleeScript; a jump to one of its targets does not run the callee, the script answers it, and every register
+    a callee may change is filled with junk."""
     r = [0] * 32
     r[2] = v0
     for i, a in enumerate(args):
@@ -570,10 +572,17 @@ def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=Fa
     for n in range(limit):
         if pc == SENTINEL:
             if counter is not None:
-                counter.append(n)
+                counter.append(n - (len(calls.log) if calls is not None else 0))
             if regs_out is not None:
                 regs_out[:] = r
             return r[2]
+        if calls is not None and (pc & 0x1FFFFFFF) in calls.targets:
+            v = calls.answer(ram, pc, r[31], r[29], r[4:8])
+            for k in (1, *range(3, 16), 24, 25):
+                r[k] = 0xBAD00000 | k
+            r[2], hi, lo = v & 0xFFFFFFFF, 0xBAD000F1, 0xBAD000F0
+            pc, npc = r[31], r[31] + 4
+            continue
         if trace is not None:
             trace.add(pc)
         x = ram.rd(pc, 4)
@@ -671,6 +680,38 @@ def run_mips(ram, pc, args, limit=20000, counter=None, trace=None, v0=0, trap=Fa
             r[w[0]] = w[1] & 0xFFFFFFFF
         pc, npc = npc, (tgt if tgt is not None else npc + 4)   # a taken branch runs its delay slot first
     raise AssertionError("did not return")
+
+
+MMR_CALL = ctypes.CFUNCTYPE(*[ctypes.c_uint32] * 8)                   # MmrCalls.call(target, site_ra, sp, a0, a1, a2, a3) -> v0
+
+
+class Calls(ctypes.Structure):
+    _fields_ = [("call", MMR_CALL)]
+
+
+class CalleeScript:
+    """Batch 39: stands for the callees with no C version, the same way for the original (run_mips `calls`) and for the C (MmrCalls).
+    `targets`: {address: number of arguments the callee takes, those past the fourth on the stack}. Each call is logged as (target, return
+    address, sp, arguments), so two runs that log the same made the same calls in the same order; `effect(ram, n, target, args)` gives v0 of
+    call number n and may write memory (what the callee changes, which the caller has to read again)."""
+
+    def __init__(self, targets, effect):
+        self.targets = {a & 0x1FFFFFFF: n for a, n in targets.items()}
+        self.effect = effect
+        self.log = []
+
+    def answer(self, ram, target, ra, sp, regs):
+        n = self.targets[target & 0x1FFFFFFF]
+        args = list(regs[:min(n, 4)]) + [ram.rd(sp + 16 + 4 * i, 4) for i in range(n - 4)]
+        self.log.append((target, ra, sp, args))
+        return self.effect(ram, len(self.log) - 1, target, args)
+
+    def table(self, ram):
+        """The MmrCalls the C receives, on the guest memory `ram`."""
+        def call(target, ra, sp, a0, a1, a2, a3):
+            assert (target & 0x1FFFFFFF) in self.targets, "call to %08X" % target
+            return self.answer(ram, target, ra, sp, (a0, a1, a2, a3)) & 0xFFFFFFFF
+        return Calls(MMR_CALL(call))
 
 
 @unittest.skipUnless(CC, "no C compiler")
@@ -37574,6 +37615,487 @@ class DecompBatch38b(_OriginalVsC, unittest.TestCase):
         self.assertEqual(refs["reset"], [("GAME.BIN", 0x800BCB4C, 3), ("GAME.BIN", 0x800BCB94, 3), ("GAME.BIN", 0x800C00AC, "word")])
         self.assertEqual(refs["draw"], [("GAME.BIN", 0x800C00B4, "word")])
 # ---- B38B END ----
+
+# ---- B39 BEGIN ----
+B39 = {"rand_signed": 0x8003D028, "racer_sound_at": 0x800398D4, "racer_sound_at_low": 0x8003992C, "racer_loop_sound_start": 0x80039808}
+B39_END = {"rand_signed": 0x8003D068, "racer_sound_at": 0x8003992C, "racer_sound_at_low": 0x80039988, "racer_loop_sound_start": 0x80039894}
+B39_RAND, B39_SOUND = 0x8004A09C, 0x8004542C
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch39(_OriginalVsC, unittest.TestCase):
+    """Batch 39: the first C functions that call guest code with no C version (MmrCalls): RandSigned, RacerSoundAt, RacerSoundAtLow and
+    RacerLoopSoundStart (all EXE). The callees are scripted on both sides: same calls (target, return address, sp, arguments, stack
+    arguments), same v0, same memory outside the dead register saves. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    RACER = 0x80140000
+    cov = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        for n in B39:
+            getattr(self.core, "mmr_" + n).restype = ctypes.c_int
+
+    def fresh(self):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        return r
+
+    def run_c(self, name, ram, sp, args, script):
+        u, out = ctypes.c_uint32, ctypes.c_uint32(0xDEAD)
+        k, g = script.table(ram), ram.guest()
+        a = [u(x & 0xFFFFFFFF) for x in args]
+        head = [ctypes.byref(k)] if name == "rand_signed" else [ctypes.byref(g), ctypes.byref(k)]
+        took = getattr(self.core, "mmr_" + name)(*head, u(sp), *a, ctypes.byref(out))
+        return took, out.value
+
+    def script(self, effect):
+        return CalleeScript({B39_RAND: 0, B39_SOUND: 8}, effect)
+
+    def same(self, name, ram, args=(), sp=0x801F0000, effect=lambda ram, n, target, args: 0, count=None):
+        ref, got, so, sc = ram.copy(), ram.copy(), self.script(effect), self.script(effect)
+        want = run_mips(ref, B39[name], [a & 0xFFFFFFFF for a in args], sp=sp, v0=0xCAFE0001, counter=count, calls=so,
+                        trace=self.cov.setdefault(name, set()))
+        took, v0 = self.run_c(name, got, sp, args, sc)
+        what = "%s sp=%08X args=%s" % (name, sp, [hex(a & 0xFFFFFFFF) for a in args])
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(sc.log, so.log, "calls: " + what)
+        self.assertEqual(v0, want, "v0: " + what)
+        for a in range(sp - 8, sp):                                    # the register saves
+            got.wr(a, 1, ref.rd(a, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return so.log, want
+
+    def declines(self, name, ram, args=(), sp=0x801F0000):
+        got, sc = ram.copy(), self.script(lambda *a: 0)
+        took, _ = self.run_c(name, got, sp, args, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X" % (name, sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def executed(self, name):
+        self.assertEqual([hex(a) for a in range(B39[name], B39_END[name], 4) if a not in self.cov[name]], [], name)
+
+    def test_rand_signed(self):
+        rng, seen = self.rng, set()
+        for k in range(400):
+            r = [rng.choice([0, 1, 7, 8, 0x7FFF, 0x7FF8, 0x8000, 0xFFFFFFFF, rng.getrandbits(15), rng.getrandbits(32)]) for _ in range(2)]
+            log, v = self.same("rand_signed", self.fresh() if k % 50 == 0 else self.ram0, sp=rng.choice(self.SPS), effect=lambda ram, n, t, a: r[n]) \
+                if k else self.same("rand_signed", self.keep(), effect=lambda ram, n, t, a: r[n])
+            self.assertEqual(len(log), 2)
+            seen.add(s32(v) > 0)
+        self.assertEqual(seen, {True, False})
+        self.executed("rand_signed")
+
+    def keep(self):
+        self.ram0 = self.fresh()
+        return self.ram0
+
+    def sound_effect(self, voice):
+        """SoundPlayAt changes its voice table, its own argument words and the racer's words around the voice byte."""
+        def effect(ram, n, target, args):
+            ram.wr(0x80078EF8, 4, 0x11223344 + n)
+            ram.wr(self.RACER + 380, 4, 0x55667788)
+            ram.wr(self.RACER + 384, 4, 0x99AABBCC)
+            return voice
+        return effect
+
+    def test_racer_sound_at(self):
+        rng, ram = self.rng, self.fresh()
+        for name in ("racer_sound_at", "racer_sound_at_low"):
+            for _ in range(200):
+                sp = rng.choice(self.SPS)
+                ram.wr(sp + 16, 4, rng.getrandbits(32))                # the fifth argument of the low one: its low byte only
+                args = [self.RACER, rng.choice([0, 5, 127, 0xFFFFFFFF, rng.getrandbits(32)]),
+                        rng.choice([0, 0x7FFF, 0x8000, 0xFFFF, 0x18000, 0x3FFF, rng.getrandbits(32)]), rng.getrandbits(32)]
+                log, _ = self.same(name, ram, args, sp, self.sound_effect(rng.choice([0, 23, 0xFFFFFFFF, rng.getrandbits(32)])))
+                self.assertEqual(len(log), 1)
+            self.executed(name)
+
+    def loop_world(self, voice, character=0, sound=9):
+        ram = self.fresh()
+        ram.wr(self.RACER + 380, 4, character)
+        ram.wr(self.RACER + 384, 4, 0x01020300 | voice & 0xFF)
+        ram.wr(0x80068338 + character, 1, sound & 0xFF)
+        return ram
+
+    def test_racer_loop_sound_start(self):
+        rng, calls = self.rng, 0
+        for voice in (0xFF, 0x80, 0, 1, 0x7F):
+            for character in (0, 1, 7):
+                for sound in (0, 9, 0x7F, 0x80, 0xFF):
+                    log, _ = self.same("racer_loop_sound_start", self.loop_world(voice, character, sound), [self.RACER, rng.getrandbits(32)],
+                                       rng.choice(self.SPS), self.sound_effect(rng.choice([0, 23, 0xFFFFFFFF, 0x1FF])))
+                    self.assertEqual(len(log), int(voice >= 0x80 and sound < 0x80))
+                    calls += len(log)
+        self.assertGreater(calls, 10)
+        self.executed("racer_loop_sound_start")
+
+    def test_declines(self):
+        ram = self.loop_world(0xFF)
+        for sp in (0x801F0001, 0x801F0002, 0x80000010, 0x80200010, 0x1F800010):
+            for name, args in (("rand_signed", []), ("racer_sound_at", [self.RACER, 1, 2, 3]), ("racer_sound_at_low", [self.RACER, 1, 2, 3]),
+                               ("racer_loop_sound_start", [self.RACER, 1])):
+                self.declines(name, ram, args, sp)
+        self.declines("racer_sound_at_low", ram, [self.RACER, 1, 2, 3], 0x80200000 - 16)      # the fifth argument outside RAM
+        for racer in (self.RACER + 1, self.RACER + 2, 0x00300000, 0x80200000 - 380):
+            self.declines("racer_loop_sound_start", ram, [racer, 1])
+        for sp in (self.RACER + 384 + 4, self.RACER + 380 + 40):                               # the racer's words in the frame
+            self.declines("racer_loop_sound_start", ram, [self.RACER, 1], sp)
+        self.declines("racer_loop_sound_start", self.loop_world(0xFF), [self.RACER, 1], 0x80068338 + 4)   # the table in the frame
+        ram.wr(self.RACER + 380, 4, 0x00300000)                                               # the table entry outside RAM
+        self.declines("racer_loop_sound_start", ram, [self.RACER, 1])
+
+    def test_zz_credits(self):
+        """The rows' credit = the original's own instructions on the shortest path; no other row may exist for the group."""
+        import re
+        best = {}
+        def one(name, ram, args=(), effect=lambda *a: 0):
+            c = []
+            self.same(name, ram, args, effect=effect, count=c)
+            best[name] = min(best.get(name, 1 << 30), c[0])
+        for r in (0, 1):
+            one("rand_signed", self.fresh(), effect=lambda ram, n, t, a: r)
+        one("racer_sound_at", self.fresh(), [self.RACER, 1, 2, 3])
+        one("racer_sound_at_low", self.fresh(), [self.RACER, 1, 2, 3])
+        for voice, sound in ((0, 9), (0xFF, 9), (0xFF, 0xFF)):
+            one("racer_loop_sound_start", self.loop_world(voice, 0, sound), [self.RACER, 1])
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b39_(\w+)\", ov_b39_\2, NULL, (\d+)\}", src)}
+        self.assertEqual(rows, {n: (B39[n], best[n]) for n in B39})
+# ---- B39 END ----
+# ---- B39A BEGIN ----
+# the 31 player state Enter handlers, the order of mmr_b39a_enter's `state`
+B39A = [("state%d_enter" % n, a) for n, a in (
+    (12, 0x800B1260), (13, 0x800B12CC), (53, 0x800B1338), (21, 0x800B1410), (22, 0x800B1480), (24, 0x800B14F8), (25, 0x800B1590),
+    (26, 0x800B1618), (27, 0x800B16A4), (28, 0x800B171C), (29, 0x800B17A4), (30, 0x800B181C), (32, 0x800B1924), (34, 0x800B1B28),
+    (35, 0x800B1BA4), (31, 0x800B1C10), (36, 0x800B1D10), (38, 0x800B1DF8), (39, 0x800B1E68), (40, 0x800B1ED4), (41, 0x800B1F4C),
+    (42, 0x800B1FB8), (43, 0x800B2030), (44, 0x800B20A8), (45, 0x800B2114), (48, 0x800B2184), (49, 0x800B225C), (54, 0x800B22C8),
+    (55, 0x800B2314), (46, 0x800B2360), (47, 0x800B23D8))]
+B39A_WINDUP = (0x800B181C, 0x800B1924, 0x800B1C10)
+# the callees and the number of arguments each one reads
+B39A_JUST, B39A_ITEM, B39A_ELAPSED = 0x80053540, 0x800B497C, 0x80053468
+B39A_CALLEES = {B39A_JUST: 1, B39A_ITEM: 1, 0x80038AD0: 1, 0x80024B78: 4, 0x80039138: 4, 0x80036BE8: 3, 0x8004A5A0: 1, 0x80094794: 3,
+                B39A_ELAPSED: 1, 0x800250EC: 3, 0x800A448C: 2}
+
+
+class DecompBatch39a(_OriginalVsC, unittest.TestCase):
+    """Batch 39 39a: the GAME.BIN player state Enter handlers against their original instructions, with scripted callees that rewrite the
+    racer and animation fields at every call. Same calls (target, return address, sp, arguments), same v0, same memory outside the dead
+    register saves. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 3 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    TABLE, RACER, ANIMS = 0x800682C8, 0x80140000, (0x80150000, 0x80150100)
+    FIELDS = (796, 800, 804, 888, 892)
+    TIMES = (0, 2999, 3000, 3001, 3002, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000)
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.core.mmr_b39a_enter.restype = ctypes.c_int
+
+    def world(self, player=0, racer=None):
+        rng, racer = self.rng, self.RACER if racer is None else racer
+        ram = B28CScratchRam()
+        ram.m[:] = self.base.m
+        ram.wr(self.TABLE + 4 * player, 4, racer)
+        for off in self.FIELDS:
+            ram.wr(racer + off, 4, rng.getrandbits(32))
+        ram.wr(racer + 888, 4, rng.choice(self.TIMES))
+        ram.wr(racer + 740, 4, self.ANIMS[0])
+        for anim in self.ANIMS:
+            ram.wr(anim + 72, 4, rng.getrandbits(32) & 0xFFFF | rng.choice([1, 1, 0, 2, 0x101, 0x8001, 0xFFFF]) << 16)
+            ram.wr(anim + 60, 4, rng.choice([25, 27, 26, 0, 0x1001B, 0x10019, 0xFFFFFFFF]))
+        return ram
+
+    def effect(self, just, racer=None):
+        """StateJustEntered answers `just`; every callee rewrites the racer's and the animations' fields."""
+        rng, racer = random.Random(self.rng.getrandbits(32)), self.RACER if racer is None else racer
+        seeds = [rng.getrandbits(32) for _ in range(16)]
+
+        def effect(ram, n, target, args):
+            effect.seen.append([ram.rd(racer + off, 4) for off in self.FIELDS])   # what the function stored before this call
+            r = random.Random(seeds[n] ^ target)
+            for off in self.FIELDS:
+                ram.wr(racer + off, 4, r.getrandbits(32))
+            ram.wr(racer + 888, 4, r.choice(self.TIMES + (r.getrandbits(32),)))
+            ram.wr(racer + 740, 4, r.choice(self.ANIMS))
+            for anim in self.ANIMS:
+                ram.wr(anim + 74, 2, r.choice([1, 1, 1, 0, 2, 0x101, 0x8001, 0xFFFF]))
+                ram.wr(anim + 60, 4, r.choice([25, 27, 26, 0, 0x1001B, 0x10019, r.getrandbits(32)]))
+            if target == B39A_JUST:
+                return just
+            if target == B39A_ELAPSED:                        # around the timer it is compared with
+                t = ram.rd(racer + 888, 4)
+                return r.choice([t, (t - 1) & 0xFFFFFFFF, (t + 1) & 0xFFFFFFFF, 0, 0xFFFFFFFF, 0x80000000, 3000])
+            return r.choice([0, 1, 27, 999, 1000, 0x7FFFFFFF, 0xFFFFFFFF, r.getrandbits(32)])
+        effect.seen = []
+        return effect
+
+    def run_c(self, state, ram, sp, ctx, player, script):
+        out = ctypes.c_uint32(0xDEAD)
+        k, g, u = script.table(ram), ram.guest(), ctypes.c_uint32
+        took = self.core.mmr_b39a_enter(ctypes.byref(g), ctypes.byref(k), u(state), u(sp), u(ctx), u(player), ctypes.byref(out))
+        return took, out.value
+
+    def same(self, state, ram, player=0, sp=0x801F0000, ctx=0x80160000, just=1, count=None, trace=None, racer=None):
+        name, entry = B39A[state]
+        seed = self.rng.getrandbits(32)
+        state_of_rng = self.rng.getstate()
+        ref, got = ram.copy(), ram.copy()
+        effects = []
+        for _ in range(2):                                   # the same script for both sides, each with its own record
+            self.rng.seed(seed)
+            effects.append(self.effect(just, racer))
+        self.rng.setstate(state_of_rng)
+        so, sc = (CalleeScript(B39A_CALLEES, e) for e in effects)
+        want = run_mips(ref, entry, [ctx, player], sp=sp, v0=0xCAFE0001, counter=count, calls=so, trace=trace)
+        took, v0 = self.run_c(state, got, sp, ctx, player, sc)
+        what = "%s sp=%08X player=%X just=%X" % (name, sp, player, just)
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(sc.log, so.log, "calls: " + what)
+        self.assertEqual(effects[1].seen, effects[0].seen, "racer words at the calls: " + what)
+        self.assertEqual(v0, want, "v0: " + what)
+        for a in range(sp - (16 if entry in B39A_WINDUP else 8), sp):      # the register saves
+            got.wr(a, 1, ref.rd(a, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return so.log, want
+
+    def declines(self, state, ram, player=0, sp=0x801F0000):
+        got, sc = ram.copy(), CalleeScript(B39A_CALLEES, lambda *a: 0)
+        took, _ = self.run_c(state, got, sp, 0x80160000, player, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X player=%X" % (B39A[state][0], sp, player))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def end(self, entry):
+        a = entry
+        while self.base.rd(a, 4) != 0x03E00008:
+            a += 4
+        return a + 8
+
+    def test_every_state(self):
+        rng = self.rng
+        for state, (name, entry) in enumerate(B39A):
+            trace, calls = set(), set()
+            for k in range(120 if entry in B39A_WINDUP else 30):
+                player = rng.choice([0, 0, 1, 2, 3, 7])
+                just = (0, 1, 0x100, 0xFF, 0xFFFFFFFF, 0x80)[k % 6] if k % 3 else rng.getrandbits(32)
+                log, _ = self.same(state, self.world(player), player, rng.choice(self.SPS), rng.getrandbits(32), just, trace=trace)
+                calls.add(tuple(c[0] for c in log))
+            self.assertGreater(len(calls), 0 if entry == 0x800B2184 else 1, name)
+            self.assertEqual([hex(a) for a in range(entry, self.end(entry), 4) if a not in trace], [], name)
+
+    def test_racer_elsewhere(self):
+        """The racer pointer at the ends of RAM and in the scratchpad; a slot index that wraps in the shift."""
+        for state in (0, 4, 11, 16, 25):
+            for racer in (0x00140000, 0xA0140000, 0x80200000 - 896, 0x801EFC00):
+                for just in (0, 1):
+                    self.same(state, self.world(0, racer), just=just, racer=racer)
+            self.same(state, self.world(0), player=0x40000000, just=1)
+
+    def test_frame_boundaries(self):
+        """The fields +740 .. +895 right below or right above the frame are accepted."""
+        for state, (name, entry) in enumerate(B39A):
+            size = 32 if entry in B39A_WINDUP else 24
+            for sp in (self.RACER + 740, self.RACER + 896 + size):
+                for just in (0, 1):
+                    self.same(state, self.world(), sp=sp, just=just)
+
+    def test_declines(self):
+        for state, (name, entry) in enumerate(B39A):
+            size = 32 if entry in B39A_WINDUP else 24
+            ram = self.world()
+            for sp in (0x801F0001, 0x801F0002, 0x80000000 + size - 4, 0x80200004, 0x1F800000 + size - 4, 0x1F800404):
+                self.declines(state, ram, sp=sp)
+            self.declines(state, ram, player=0x00100000)                               # the table slot outside RAM
+            for sp in (self.TABLE + 4, self.TABLE + size):                             # the slot inside the frame
+                self.declines(state, ram, sp=sp)
+            for sp in (self.RACER + 744, self.RACER + 892 + size):                     # a racer field inside the frame
+                self.declines(state, ram, sp=sp)
+            for racer in (self.RACER + 1, self.RACER + 2, 0x00300000, 0x80200000 - 892, 0x80200000 - 740, 0x1F7FFFFC - 740, 0x1F800400 - 892):
+                ram.wr(self.TABLE, 4, racer)
+                self.declines(state, ram)
+
+    def test_zz_credits(self):
+        """The rows: address, guard, and as credit the original's own instructions on the shortest path."""
+        import re
+        best = []
+        for state, (name, entry) in enumerate(B39A):
+            low = 1 << 30
+            for k in range(300 if entry in B39A_WINDUP else 4):
+                c = []
+                self.same(state, self.world(), just=k & 1, count=c)
+                low = min(low, c[0])
+            best.append(low)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), m.group(3), int(m.group(4)))
+                for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b39a_(\w+)\", ov_b39a_\2, g_guard_b39a_(\w+), (\d+)\}", src)}
+        self.assertEqual(rows, {n: (a, "enter_windup" if a in B39A_WINDUP else "enter", best[i]) for i, (n, a) in enumerate(B39A)})
+        for i, (n, a) in enumerate(B39A):
+            self.assertIn("static int ov_b39a_%s(struct CPUState* cpu) { return b39a_run(cpu, %du); }" % (n, i), src)
+            guard = re.search(r"g_guard_b39a_%s\[4\] = \{([^}]*)\}" % rows[n][1], src).group(1)
+            self.assertEqual([int(w.strip().rstrip("u"), 16) for w in guard.split(",")], [self.base.rd(a + 4 * j, 4) for j in range(4)], n)
+# ---- B39A END ----
+# ---- B39B BEGIN ----
+B39B = {"particle_type%d_start" % t: a for t, a in (
+    (11, 0x8003D824), (12, 0x8003D98C), (1, 0x8003DAF0), (15, 0x8003DC00), (2, 0x8003DD38), (4, 0x8003DE5C), (24, 0x8003E28C),
+    (8, 0x8003E3A4), (10, 0x8003E708), (26, 0x8003E82C), (27, 0x8003E9A0), (28, 0x8003EB38), (16, 0x8003ED04), (29, 0x8003F044),
+    (30, 0x8003FD44), (20, 0x8003FEA8), (18, 0x800400E8), (17, 0x80040470), (32, 0x800405D0), (25, 0x80040A9C))}
+# name: (instructions of the original, frame size, offsets of the register saves in the frame)
+B39B_SHAPE = {
+    11: (0x168, 64, (48, 52, 56)), 12: (0x164, 64, (48, 52, 56)), 1: (0x110, 56, (48, 52)), 15: (0x138, 56, (48, 52)),
+    2: (0x124, 56, (48, 52)), 4: (0x1F0, 56, (48, 52)), 24: (0x118, 32, (24, 28)), 8: (0x158, 32, (16, 20, 24)),
+    10: (0x124, 56, (48, 52)), 26: (0x174, 56, (48, 52)), 27: (0x198, 64, (48, 52, 56)), 28: (0x1CC, 56, (48, 52)),
+    16: (0x1A4, 56, (40, 44, 48)), 29: (0x154, 56, (48, 52)), 30: (0x164, 64, (48, 52, 56)), 20: (0x240, 64, (48, 52, 56, 60)),
+    18: (0x17C, 56, (40, 44, 48)), 17: (0x160, 48, (32, 36, 40)), 32: (0x118, 32, (24, 28)), 25: (0xB4, 32, (24, 28))}
+B39B_SHAPE = {"particle_type%d_start" % t: v for t, v in B39B_SHAPE.items()}
+# callee: number of arguments it takes
+B39B_CALLEES = {0x8004A09C: 0, 0x80019CC0: 2, 0x8004A5A0: 1, 0x8003D028: 0, 0x8003D0B4: 1, 0x8003A784: 2, 0x8003A7C0: 7,
+                0x8003AA38: 2, 0x8003AA98: 7, 0x8003AB60: 2}
+
+
+class DecompBatch39b(_OriginalVsC, unittest.TestCase):
+    """Batch 39 39b: the start hooks of 20 particle types (EXE). The callees are scripted on both sides: same calls (target, return
+    address, sp, arguments), the same particle and the same colour triples at each call, the same v0 and memory outside the register
+    saves. Each callee writes random words over the particle, so a value kept across a call where the original reads it again fails."""
+
+    P = 0x80140000
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 19, 20, 31, 32, 63, 64, 99, 100, 119, 120, 249, 250, 299, 300, 499, 500, 0x3FF, 0x400,
+             0x7FF8, 0x7FFF, 0x8000, 0xFFFF, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFF9C]
+    cov = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        for n in B39B:
+            getattr(self.core, "mmr_" + n).restype = ctypes.c_int
+
+    def world(self, p=P, state=None):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        for o in range(0, 256, 4):
+            r.wr(p + o, 4, self.rng.getrandbits(32))
+        state = self.rng.getrandbits(32) if state is None else state
+        r.wr(p + 8, 4, state if state >> 19 & 7 else state | 0x80000 << self.rng.randrange(3))
+        return r
+
+    def script(self, seed, values, seen, p):
+        """`values`: v0 of the calls in order (None: random or an edge). After each call the particle is overwritten."""
+        def effect(ram, n, target, args):
+            rng = random.Random(seed * 977 + n)
+            rgb = [bytes(ram.rd(a + i, 1) for i in range(3)) for a in (args[1:3] if target == 0x8003AA98 else args[1:2])
+                   if target in (0x8003AA98, 0x8003AA38)]
+            seen.append((bytes(ram.rd(p + i, 1) for i in range(256)), rgb))
+            for o in range(0, 256, 4):
+                ram.wr(p + o, 4, rng.getrandbits(32))
+            kind = rng.choice([0, 1, 2, 3, rng.randrange(16)])
+            state = rng.getrandbits(32) & ~(0xF << 22) | kind << 22
+            ram.wr(p + 8, 4, state if state >> 19 & 7 else state | 7 << 19)      # type 4 divides by these bits
+            v = rng.choice([rng.choice(self.EDGES), rng.getrandbits(15), rng.getrandbits(32)])
+            return values[n] if n < len(values) and values[n] is not None else v
+        return CalleeScript(B39B_CALLEES, effect)
+
+    def run_c(self, name, ram, sp, p, script):
+        out, k, g = ctypes.c_uint32(0xDEAD), script.table(ram), ram.guest()
+        took = getattr(self.core, "mmr_" + name)(ctypes.byref(g), ctypes.byref(k), ctypes.c_uint32(sp), ctypes.c_uint32(p), ctypes.byref(out))
+        return took, out.value
+
+    def same(self, name, ram, sp=0x801F0000, p=P, values=(), seed=None, count=None):
+        seed = self.rng.getrandbits(30) if seed is None else seed
+        ref, got, so, sc = ram.copy(), ram.copy(), [], []
+        a, b = self.script(seed, values, so, p), self.script(seed, values, sc, p)
+        want = run_mips(ref, B39B[name], [p], sp=sp, v0=0xCAFE0001, counter=count, calls=a, trace=self.cov.setdefault(name, set()))
+        took, v0 = self.run_c(name, got, sp, p, b)
+        what = "%s sp=%08X p=%08X seed=%d values=%s" % (name, sp, p, seed, values)
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(b.log, a.log, "calls: " + what)
+        self.assertEqual(sc, so, "particle or colours at a call: " + what)
+        self.assertEqual(v0, want, "v0: " + what)
+        _, frame, saves = B39B_SHAPE[name]
+        for off in saves:
+            for i in range(4):
+                got.wr(sp - frame + off + i, 1, ref.rd(sp - frame + off + i, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return a.log
+
+    def declines(self, name, ram, sp=0x801F0000, p=P):
+        got, seen = ram.copy(), []
+        sc = self.script(1, (), seen, p)
+        took, _ = self.run_c(name, got, sp, p, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X p=%08X" % (name, sp, p))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def test_random(self):
+        for name in B39B:
+            for k in range(60):
+                self.same(name, self.world(), self.SPS[k % len(self.SPS)])
+
+    def test_edges(self):
+        """Every edge value as the result of every call (the remainders, the shifts, the branches on a random value)."""
+        for name in B39B:
+            ram = self.world()
+            for v in self.EDGES:
+                self.same(name, ram, values=[v] * 24, seed=5)
+    def test_state_kinds(self):
+        """The branches on the bits 22-25 of the state, at entry and as the last callee before the branch leaves them."""
+        for name in ("particle_type8_start", "particle_type18_start", "particle_type17_start", "particle_type15_start", "particle_type4_start"):
+            for kind in range(16):
+                for seed in range(6):
+                    self.same(name, self.world(state=self.rng.getrandbits(32) & ~(0xF << 22) | kind << 22), seed=seed * 101 + kind)
+    def test_declines(self):
+        for name in B39B:
+            frame = B39B_SHAPE[name][1]
+            ram = self.world()
+            for sp in (0x801F0001, 0x801F0002, 0x80000000 + frame - 4, 0x80200004, 0x1F800000 + frame - 4):
+                self.declines(name, ram, sp)
+            for p in (self.P + 1, self.P + 2, 0x00300000, 0x80200000 - 252, 0x801FFFFC, 0x7FFFFFFC):
+                self.declines(name, ram, p=p)
+            for p in (0x801F0000 - frame, 0x801F0000 - 4, 0x801F0000 - frame - 252):      # the particle over the frame
+                self.declines(name, ram, p=p)
+        for p in (0x801F0000, 0x801F0000 - B39B_SHAPE["particle_type4_start"][1] - 256, 0x80200000 - 256):   # just clear of it
+            self.same("particle_type4_start", self.world(p), p=p)
+        for name in B39B:
+            frame = B39B_SHAPE[name][1]
+            self.same(name, self.world(0x801F0000 - frame - 256), p=0x801F0000 - frame - 256)
+            self.same(name, self.world(0x801F0000), p=0x801F0000)
+        for state in (0, 0xFFFFFFFF & ~(7 << 19)):                                        # type 4 with no point: a break in the original
+            ram = self.world()
+            ram.wr(self.P + 8, 4, state)
+            self.declines("particle_type4_start", ram)
+
+    def test_zz_coverage(self):
+        """Every instruction ran, but the ones no input can reach: the rounding of a shift of a value that is never negative, and the
+        "else" of type 8 for a kind below 2 that is neither 0 nor 1, and in type 4 the `break` of a zero divisor (declined at entry) and the
+        overflow check of a divisor -1 (it is 1 .. 7)."""
+        dead = {0x8003D85C, 0x8003D9C4, 0x8003DFFC, 0x8003FD7C, 0x8003FEE4, 0x8003E490, 0x8003E494,
+                0x8003DF24, 0x8003DF34, 0x8003DF38, 0x8003DF3C}
+        for name in B39B:
+            if name not in self.cov:                                             # run alone
+                self.same(name, self.world())
+                continue
+            self.assertEqual([hex(a) for a in range(B39B[name], B39B[name] + B39B_SHAPE[name][0], 4) if a not in self.cov[name]
+                              and a not in dead], [], name)
+
+    def test_zz_credits(self):
+        """The rows' credit = the original's own instructions on the shortest path; no other row may exist for the group."""
+        import re
+        best = {}
+        for name in B39B:
+            for kind in (0, 1, 2, 3):
+                for v in (0, 1, 99, 0x80000000, 0xFFFFFFFF):
+                    c = []
+                    self.same(name, self.world(state=kind << 22 | 0x80000), values=[v] * 24, seed=kind, count=c)
+                    best[name] = min(best.get(name, 1 << 30), c[0])
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b39b_(\w+)\", ov_b39b_\2, NULL, (\d+)\}", src)}
+        self.assertEqual(rows, {n: (B39B[n], best[n]) for n in B39B}, best)
+# ---- B39B END ----
 
 
 

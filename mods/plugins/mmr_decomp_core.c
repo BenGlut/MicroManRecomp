@@ -30717,3 +30717,846 @@ fail:
     return 0;
 }
 
+/* ---- Batch 39: EXE RandSigned 0x8003D028, RacerSoundAt 0x800398D4, RacerSoundAtLow 0x8003992C and RacerLoopSoundStart 0x80039808 (`sp` = the
+ * caller's stack pointer). They call BiosRand and SoundPlayAt, which have no C version, through MmrCalls. The register saves are dead and not
+ * written; the stack arguments are. ---- */
+#define B39_BIOS_RAND 0x8004A09Cu        /* () -> 0 .. 32767 */
+#define B39_SOUND_PLAY_AT 0x8004542Cu    /* (bank, owner, sound, priority, voice hint, flags, volume, position) -> voice or -1 */
+#define B39_RACER_BANK 0x80068294u       /* the sound bank of the racers */
+
+/* EXE 0x8003D028 RandSigned() (frame 24): a random value -4095 .. 4095: 12 bits of a first BiosRand, the sign from bit 0 of a second one. */
+int mmr_rand_signed(const MmrCalls* k, uint32_t sp, uint32_t* v0)
+{
+    uint32_t value;
+    if (!b28c_ram(sp - 24u) || !b28c_ram(sp - 4u))
+        return 0;
+    value = (k->call(B39_BIOS_RAND, 0x8003D038u, sp - 24u, 0u, 0u, 0u, 0u) & 0x7FFFu) >> 3;
+    *v0 = (k->call(B39_BIOS_RAND, 0x8003D044u, sp - 24u, 0u, 0u, 0u, 0u) & 1u) != 0u ? 0u - value : value;
+    return 1;
+}
+
+/* SoundPlayAt(racer bank, racer, sound, priority, -1, flags, (s16)volume, position) from a frame of 40 bytes. */
+static uint32_t b39_racer_sound(const MmrGuest* g, const MmrCalls* k, uint32_t site_ra, uint32_t sp, uint32_t racer, uint32_t sound,
+                                uint32_t priority, uint32_t flags, uint32_t volume, uint32_t pos)
+{
+    uint32_t frame = sp - 40u;
+    g->write_word(frame + 16u, 0xFFFFFFFFu);
+    g->write_word(frame + 20u, flags);
+    g->write_word(frame + 24u, (uint32_t)(int32_t)(int16_t)volume);
+    g->write_word(frame + 28u, pos);
+    return k->call(B39_SOUND_PLAY_AT, site_ra, frame, B39_RACER_BANK, racer, sound, priority);
+}
+
+/* EXE 0x800398D4 RacerSoundAt(racer, sound, volume, position): priority 128, flags 0x10 (positional). */
+int mmr_racer_sound_at(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t sound, uint32_t volume, uint32_t pos, uint32_t* v0)
+{
+    if (!b28c_ram(sp - 40u) || !b28c_ram(sp - 4u))
+        return 0;
+    *v0 = b39_racer_sound(g, k, 0x8003991Cu, sp, racer, sound, 128u, 0x10u, volume, pos);
+    return 1;
+}
+
+/* EXE 0x8003992C RacerSoundAtLow(racer, sound, volume, position, u8 priority at sp + 16): flags 0x54. */
+int mmr_racer_sound_at_low(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t sound, uint32_t volume, uint32_t pos, uint32_t* v0)
+{
+    if (!b28c_ram(sp - 40u) || !b28c_ram(sp + 16u))
+        return 0;
+    *v0 = b39_racer_sound(g, k, 0x80039978u, sp, racer, sound, g->read_byte(sp + 16u), 0x54u, volume, pos);
+    return 1;
+}
+
+/* EXE 0x80039808 RacerLoopSoundStart(racer, volume): starts the loop sound of the racer's character (s8 at 0x80068338 + the word racer +380) at
+ * the racer's position (+412), flags 0x50, and keeps its voice in the s8 racer +384 (-1 when the character has none). Does nothing while a voice
+ * is kept. v0 is what the original leaves there (0x80070000 when nothing is done). */
+int mmr_racer_loop_sound_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t volume, uint32_t* v0)
+{
+    uint32_t voice = racer + 384u, entry, sound;
+    if (!b28c_ram(sp - 40u) || !b28c_ram(sp - 4u) || !b28c_ram(voice) || !b28c_ram(racer + 380u) || b27_overlap(racer + 380u, 5u, sp - 40u, 40u))
+        return 0;
+    if ((g->read_byte(voice) & 0x80u) == 0u) {
+        *v0 = 0x80070000u;
+        return 1;
+    }
+    entry = 0x80068338u + g->read_word(racer + 380u);
+    if (!b28c_ram(entry & ~3u) || b27_overlap(entry, 1u, sp - 40u, 40u))
+        return 0;
+    sound = g->read_byte(entry);
+    if ((sound & 0x80u) != 0u)
+        *v0 = 0xFFFFFFFFu;
+    else
+        *v0 = b39_racer_sound(g, k, 0x80039874u, sp, racer, sound, 128u, 0x50u, volume, racer + 412u);
+    g->write_byte(voice, (uint8_t)*v0);
+    return 1;
+}
+
+/* ---- Batch 39 39a: GAME.BIN player state "Enter" handlers (state id, player), one shared body and a table. Every one reads the racer of the
+ * player from the table at 0x800682C8, asks StateJustEntered, and when it is the first tick calls RacerItemEnd (some also RacerStopMotion),
+ * sets lock bits in the racer's flag words +796 / +800 / +804 and sometimes starts an animation, a spin, a tint or a sound. All callees go
+ * through MmrCalls; every decline is made before the first call. State30 / 31 / 32 (WINDUP) also run a tail on every tick: the wind-up timer
+ * of racer +888 (at most 3000 on entry) sets the second animation track, then the control state is lowered. The register saves are not
+ * written. ---- */
+#define B39A_STATE_JUST_ENTERED 0x80053540u   /* (state id) */
+#define B39A_RACER_ITEM_END 0x800B497Cu       /* (racer) */
+#define B39A_RACER_STOP_MOTION 0x80038AD0u    /* (racer) */
+#define B39A_ANIM_PLAY 0x80024B78u            /* (anim, index, force, fps) */
+#define B39A_RACER_SPIN_SET 0x80039138u       /* (racer, x, y, z) */
+#define B39A_RACER_PALETTE_TINT 0x80036BE8u   /* (racer, colour, strength) */
+#define B39A_CLOCK_NOW 0x8004A5A0u            /* (clock) */
+#define B39A_RACER_CHAR_SOUND 0x80094794u     /* (racer, sound, flag) */
+#define B39A_STATE_ELAPSED 0x80053468u        /* (state id) */
+#define B39A_ANIM_SET_TRACK 0x800250ECu       /* (anim, track, force) */
+#define B39A_CONTROL_STATE_LOW 0x800A448Cu    /* (racer, event) */
+#define B39A_RACERS 0x800682C8u
+
+enum { B39A_FLAGS, B39A_LOCK_FIRST, B39A_ANIM, B39A_ANIM_FIRST, B39A_SPIN, B39A_TINT, B39A_SOUND, B39A_WINDUP };
+
+typedef struct {
+    uint8_t kind, stop;          /* stop: RacerStopMotion after RacerItemEnd */
+    uint32_t flags;              /* bits set in racer +796 (0: the word is not touched) */
+    uint16_t off2;               /* second flag word (800 or 804), 0 when none */
+    uint32_t flags2, clear;      /* its bits; `clear` is then removed from +796 again */
+    uint8_t anim;                /* AnimPlay index (WINDUP: 0 = no animation) */
+    uint8_t keep;                /* WINDUP: the control state is lowered unless [anim +60] is this */
+    uint32_t ra[7];              /* the return address of each call, in the order of the original */
+} B39aState;
+
+static const B39aState b39a_states[MMR_B39A_STATES] = {
+    {B39A_FLAGS, 1, 0x01800000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1288u, 0x800B129Cu, 0x800B12A4u}}, /* 0x800B1260 State12Enter */
+    {B39A_FLAGS, 1, 0x01800000u, 0, 0x0u, 0x0u, 0, 0, {0x800B12F4u, 0x800B1308u, 0x800B1310u}}, /* 0x800B12CC State13Enter */
+    {B39A_FLAGS, 0, 0x01800000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1360u, 0x800B1374u}}, /* 0x800B1338 State53Enter */
+    {B39A_FLAGS, 0, 0x80800000u, 800, 0x140u, 0x0u, 0, 0, {0x800B1438u, 0x800B144Cu}}, /* 0x800B1410 State21Enter */
+    {B39A_FLAGS, 0, 0x80800000u, 800, 0x201C0u, 0x0u, 0, 0, {0x800B14A8u, 0x800B14BCu}}, /* 0x800B1480 State22Enter */
+    {B39A_SOUND, 0, 0x00680000u, 800, 0x1u, 0x0u, 0, 0, {0x800B1520u, 0x800B1534u, 0x800B1568u, 0x800B1580u}}, /* 0x800B14F8 State24Enter */
+    {B39A_ANIM, 1, 0x01880000u, 0, 0x0u, 0x0u, 36, 0, {0x800B15B8u, 0x800B15CCu, 0x800B15D4u, 0x800B1608u}}, /* 0x800B1590 State25Enter */
+    {B39A_ANIM, 0, 0x01880000u, 804, 0x8u, 0x0u, 40, 0, {0x800B1640u, 0x800B1654u, 0x800B1694u}}, /* 0x800B1618 State26Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 804, 0x8u, 0x0u, 0, 0, {0x800B16CCu, 0x800B16E0u}}, /* 0x800B16A4 State27Enter */
+    {B39A_SPIN, 1, 0x01880000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1744u, 0x800B1758u, 0x800B1760u, 0x800B1794u}}, /* 0x800B171C State28Enter */
+    {B39A_ANIM_FIRST, 0, 0x01800000u, 0, 0x0u, 0x0u, 24, 0, {0x800B17CCu, 0x800B17E0u, 0x800B17F4u}}, /* 0x800B17A4 State29Enter */
+    {B39A_WINDUP, 1, 0x01880000u, 0, 0x0u, 0x0u, 27, 27, {0x800B1848u, 0x800B185Cu, 0x800B1864u, 0x800B1898u, 0x800B18D0u, 0x800B18F0u, 0x800B1910u}}, /* 0x800B181C State30Enter */
+    {B39A_WINDUP, 1, 0x01880000u, 0, 0x0u, 0x0u, 0, 27, {0x800B1950u, 0x800B1964u, 0x800B196Cu, 0x800B19C0u, 0x800B19E0u, 0x800B1A00u}}, /* 0x800B1924 State32Enter */
+    {B39A_TINT, 0, 0x00680000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1B50u, 0x800B1B64u, 0x800B1B94u}}, /* 0x800B1B28 State34Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1BCCu, 0x800B1BE0u}}, /* 0x800B1BA4 State35Enter */
+    {B39A_WINDUP, 0, 0x01880000u, 0, 0x0u, 0x0u, 25, 25, {0x800B1C3Cu, 0x800B1C50u, 0x800B1C84u, 0x800B1CBCu, 0x800B1CDCu, 0x800B1CFCu}}, /* 0x800B1C10 State31Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 804, 0xAu, 0x8u, 0, 0, {0x800B1D38u, 0x800B1D4Cu}}, /* 0x800B1D10 State36Enter */
+    {B39A_FLAGS, 0, 0x01800000u, 804, 0x8u, 0x0u, 0, 0, {0x800B1E20u, 0x800B1E34u}}, /* 0x800B1DF8 State38Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1E90u, 0x800B1EA4u}}, /* 0x800B1E68 State39Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 804, 0x8u, 0x0u, 0, 0, {0x800B1EFCu, 0x800B1F10u}}, /* 0x800B1ED4 State40Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 0, 0x0u, 0x0u, 0, 0, {0x800B1F74u, 0x800B1F88u}}, /* 0x800B1F4C State41Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 800, 0x1u, 0x0u, 0, 0, {0x800B1FE0u, 0x800B1FF4u}}, /* 0x800B1FB8 State42Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 804, 0x8u, 0x0u, 0, 0, {0x800B2058u, 0x800B206Cu}}, /* 0x800B2030 State43Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 0, 0x0u, 0x0u, 0, 0, {0x800B20D0u, 0x800B20E4u}}, /* 0x800B20A8 State44Enter */
+    {B39A_FLAGS, 0, 0x01080000u, 804, 0x8u, 0x0u, 0, 0, {0x800B213Cu, 0x800B2150u}}, /* 0x800B2114 State45Enter */
+    {B39A_LOCK_FIRST, 0, 0x00080000u, 800, 0x40u, 0x0u, 0, 0, {0x800B21ACu, 0x800B21D8u}}, /* 0x800B2184 State48Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 0, 0x0u, 0x0u, 0, 0, {0x800B2284u, 0x800B2298u}}, /* 0x800B225C State49Enter */
+    {B39A_FLAGS, 0, 0x00000000u, 0, 0x0u, 0x0u, 0, 0, {0x800B22F0u, 0x800B2304u}}, /* 0x800B22C8 State54Enter */
+    {B39A_FLAGS, 0, 0x00000000u, 0, 0x0u, 0x0u, 0, 0, {0x800B233Cu, 0x800B2350u}}, /* 0x800B2314 State55Enter */
+    {B39A_FLAGS, 0, 0x01880000u, 804, 0x8u, 0x0u, 0, 0, {0x800B2388u, 0x800B239Cu}}, /* 0x800B2360 State46Enter */
+    {B39A_FLAGS, 0, 0x00680000u, 0, 0x0u, 0x0u, 0, 0, {0x800B2400u, 0x800B2414u}}, /* 0x800B23D8 State47Enter */
+};
+
+static uint32_t b39a_or(const MmrGuest* g, uint32_t addr, uint32_t bits)
+{
+    uint32_t word = g->read_word(addr) | bits;
+    g->write_word(addr, word);
+    return word;
+}
+
+/* The flag words of one state; returns the final +796 word (what the original leaves in v0). */
+static uint32_t b39a_lock(const MmrGuest* g, const B39aState* s, uint32_t racer)
+{
+    uint32_t word2 = s->off2 != 0u ? g->read_word(racer + s->off2) : 0u;
+    uint32_t word = b39a_or(g, racer + 796u, s->flags);
+    if (s->off2 != 0u)
+        g->write_word(racer + s->off2, word2 | s->flags2);
+    if (s->clear != 0u) {
+        word &= ~s->clear;
+        g->write_word(racer + 796u, word);
+    }
+    return word;
+}
+
+/* State `state` (an index of the table above) entered as (ctx, player). */
+int mmr_b39a_enter(const MmrGuest* g, const MmrCalls* k, uint32_t state, uint32_t sp, uint32_t ctx, uint32_t player, uint32_t* v0)
+{
+    const B39aState* s = &b39a_states[state];
+    const uint32_t size = s->kind == B39A_WINDUP ? 32u : 24u;
+    const uint32_t frame = sp - size;
+    const uint32_t slot = B39A_RACERS + (player << 2);
+    const uint32_t* ra = s->ra;
+    uint32_t racer, anim, result = 0u;
+    int entered;
+
+    if (!b28c_ram(frame) || !b28c_ram(sp - 4u) || !b28c_ram(slot) || b27_overlap(slot, 4u, frame, size))
+        return 0;
+    racer = g->read_word(slot);
+    if (!b28c_ram(racer + 740u) || !b28c_ram(racer + 892u) || b27_overlap(racer + 740u, 156u, frame, size))
+        return 0;
+
+    entered = (k->call(B39A_STATE_JUST_ENTERED, *ra++, frame, ctx, 0u, 0u, 0u) & 0xFFu) != 0u;
+    if (entered) {
+        if (s->kind == B39A_LOCK_FIRST) {              /* State48: the bits are set before RacerItemEnd */
+            b39a_lock(g, s, racer);
+            *v0 = k->call(B39A_RACER_ITEM_END, *ra, frame, racer, 0u, 0u, 0u);
+            return 1;
+        }
+        result = k->call(B39A_RACER_ITEM_END, *ra++, frame, racer, 0u, 0u, 0u);
+        if (s->stop != 0u)
+            k->call(B39A_RACER_STOP_MOTION, *ra++, frame, racer, 0u, 0u, 0u);
+        if (s->kind == B39A_ANIM_FIRST)
+            k->call(B39A_ANIM_PLAY, *ra++, frame, g->read_word(racer + 740u), s->anim, 1u, 25u);
+        if (s->flags != 0u)
+            result = b39a_lock(g, s, racer);
+        switch (s->kind) {
+        case B39A_ANIM:
+            result = k->call(B39A_ANIM_PLAY, *ra, frame, g->read_word(racer + 740u), s->anim, 1u, 25u);
+            break;
+        case B39A_SPIN:
+            result = k->call(B39A_RACER_SPIN_SET, *ra, frame, racer, 0u, 0u, 227u);
+            break;
+        case B39A_TINT:
+            result = k->call(B39A_RACER_PALETTE_TINT, *ra, frame, racer, 0x8C63u, 6u, 0u);
+            break;
+        case B39A_SOUND:
+            result = k->call(B39A_CLOCK_NOW, *ra++, frame, 1u, 0u, 0u, 0u);
+            g->write_word(racer + 892u, result - 1000u);
+            result = k->call(B39A_RACER_CHAR_SOUND, *ra, frame, racer, 4u, 1u, 0u);
+            break;
+        case B39A_WINDUP:
+            if (s->anim != 0u)
+                k->call(B39A_ANIM_PLAY, *ra++, frame, g->read_word(racer + 740u), s->anim, 1u, 25u);
+            if ((int32_t)g->read_word(racer + 888u) >= 3001)
+                g->write_word(racer + 888u, 3000u);
+            break;
+        default:
+            break;
+        }
+    }
+    if (s->kind == B39A_WINDUP) {                      /* the last three return addresses of the row */
+        ra = &s->ra[2u + s->stop + (s->anim != 0u ? 1u : 0u)];
+        anim = g->read_word(racer + 740u);
+        if (g->read_half(anim + 74u) == 1u) {
+            const uint32_t elapsed = k->call(B39A_STATE_ELAPSED, ra[0], frame, ctx, 0u, 0u, 0u);
+            if ((int32_t)elapsed >= (int32_t)g->read_word(racer + 888u))
+                k->call(B39A_ANIM_SET_TRACK, ra[1], frame, g->read_word(racer + 740u), 2u, 1u, 0u);
+        }
+        if (g->read_word(g->read_word(racer + 740u) + 60u) == s->keep)
+            result = s->keep;
+        else
+            result = k->call(B39A_CONTROL_STATE_LOW, ra[2], frame, racer, 6u, 0u, 0u);
+        *v0 = result;
+        return 1;
+    }
+    *v0 = entered ? result : 0u;
+    return 1;
+}
+
+
+/* ---- Batch 39 39b: the "start" hooks of 20 particle types (EXE, table 0x80068608; ParticleStart 0x8003D068 jumps to them with a particle in
+ * a0, so their v0 goes back to its caller: it is what the last callee returns). `sp` = the caller's stack pointer; each hook has its own frame
+ * (32, 48, 56 or 64 bytes). Every callee goes through MmrCalls, those with a C version too. The colour triples and the stack arguments are
+ * written in the frame as the original does; the register saves are dead and not written. All decline before the first call. ---- */
+#define B39B_CLOCK      0x8004A5A0u   /* (clock) -> ms */
+#define B39B_FIXMUL     0x80019CC0u   /* (a, b) -> a * b >> 12 */
+#define B39B_RAND_SIGN  0x8003D028u   /* () -> -4095 .. 4095 */
+#define B39B_CLUSTER    0x8003D0B4u   /* ParticleClusterInit(particle) */
+#define B39B_SET16      0x8003A784u   /* (s16 tween, value) */
+#define B39B_TWEEN16    0x8003A7C0u   /* (s16 tween, from, to, ms; curve, a, b) */
+#define B39B_RGB_SET    0x8003AA38u   /* (colour tween, rgb) */
+#define B39B_RGB_TWEEN  0x8003AA98u   /* (colour tween, from rgb, to rgb, ms; curve, a, b) */
+#define B39B_ALPHA_SET  0x8003AB60u   /* (32 bit tween, value) */
+
+/* fields of the particle */
+#define B39B_STATE      8u            /* bits 6-9 and 13, 17, 19-21, 22-25 are used here */
+#define B39B_POS        12u           /* the current position, copied from one of the points at +40 + 4 i */
+#define B39B_POINTS     40u
+#define B39B_SIZE_TW    116u          /* s16 tween */
+#define B39B_ANGLE_TW   148u          /* s16 tween */
+#define B39B_RGB_TW     180u          /* colour tween */
+#define B39B_ALPHA_TW   200u          /* 32 bit tween: the fourth colour byte */
+#define B39B_RADIUS0    232u          /* the two radii and the flags of the cluster */
+#define B39B_RADIUS1    234u
+#define B39B_CLUSTER_W  236u
+#define B39B_BORN       248u
+#define B39B_LIFE       252u
+#define B39B_SPAN       256u
+
+typedef struct {
+    const MmrGuest* g;
+    const MmrCalls* k;
+    uint32_t sp;                       /* the hook's own stack pointer */
+    uint32_t p;                        /* the particle (s0 / s1 of the original) */
+} B39b;
+
+static int b39b_open(B39b* c, const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t size, uint32_t p)
+{
+    c->g = g;
+    c->k = k;
+    c->sp = sp - size;
+    c->p = p;
+    return b28c_ram(sp - size) && b28c_ram(sp - 4u) && b28c_ram(p) && b28c_ram(p + B39B_SPAN - 4u) && !b27_overlap(p, B39B_SPAN, sp - size, size);
+}
+
+static uint32_t b39b_call(const B39b* c, uint32_t target, uint32_t site_ra, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    return c->k->call(target, site_ra, c->sp, a0, a1, a2, a3);
+}
+
+/* a callee with three stack arguments (at sp + 16, 20, 24) */
+static uint32_t b39b_call7(const B39b* c, uint32_t target, uint32_t site_ra, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
+                           uint32_t curve, uint32_t a, uint32_t b)
+{
+    c->g->write_word(c->sp + 16u, curve);
+    c->g->write_word(c->sp + 20u, a);
+    c->g->write_word(c->sp + 24u, b);
+    return b39b_call(c, target, site_ra, a0, a1, a2, a3);
+}
+
+static uint32_t b39b_get(const B39b* c, uint32_t off) { return c->g->read_word(c->p + off); }
+static void b39b_put(const B39b* c, uint32_t off, uint32_t v) { c->g->write_word(c->p + off, v); }
+static void b39b_half(const B39b* c, uint32_t off, uint32_t v) { c->g->write_half(c->p + off, (uint16_t)v); }
+
+/* three bytes of the frame at sp + off */
+static uint32_t b39b_rgb(const B39b* c, uint32_t off, uint32_t r, uint32_t green, uint32_t b)
+{
+    c->g->write_byte(c->sp + off, (uint8_t)r);
+    c->g->write_byte(c->sp + off + 1u, (uint8_t)green);
+    c->g->write_byte(c->sp + off + 2u, (uint8_t)b);
+    return c->sp + off;
+}
+
+/* BiosRand, and its 0 .. 4095 form (rand & 0x7FFF) >> 3 */
+static uint32_t b39b_rand(const B39b* c, uint32_t site_ra) { return b39b_call(c, B39_BIOS_RAND, site_ra, 0u, 0u, 0u, 0u); }
+
+/* rand() % n, signed like the original */
+static uint32_t b39b_rand_mod(const B39b* c, uint32_t site_ra, int32_t n) { return (uint32_t)((int32_t)b39b_rand(c, site_ra) % n); }
+
+/* a random value 0 .. range-1: FixMul(range, 12 random bits); `mul_ra` = the site of the FixMul */
+static uint32_t b39b_rand_fix(const B39b* c, uint32_t rand_ra, uint32_t mul_ra, uint32_t range)
+{
+    const uint32_t bits = (b39b_rand(c, rand_ra) & 0x7FFFu) >> 3;
+    return b39b_call(c, B39B_FIXMUL, mul_ra, range, bits, 0u, 0u);
+}
+
+static uint32_t b39b_s16(uint32_t v) { return (uint32_t)(int32_t)(int16_t)v; }
+
+static void b39b_radii(const B39b* c, uint32_t r0, uint32_t r1)
+{
+    b39b_half(c, B39B_RADIUS0, r0);
+    b39b_half(c, B39B_RADIUS1, r1);
+}
+
+/* the cluster flags: keeps the bits of `keep`, sets `set` */
+static void b39b_flags(const B39b* c, uint32_t keep, uint32_t set) { b39b_put(c, B39B_CLUSTER_W, (b39b_get(c, B39B_CLUSTER_W) & keep) | set); }
+
+/* born = clock 1 */
+static void b39b_born(const B39b* c, uint32_t site_ra) { b39b_put(c, B39B_BORN, b39b_call(c, B39B_CLOCK, site_ra, 1u, 0u, 0u, 0u)); }
+
+static void b39b_cluster(const B39b* c, uint32_t site_ra) { b39b_call(c, B39B_CLUSTER, site_ra, c->p, 0u, 0u, 0u); }
+
+/* position = point `i` (0 or 1) */
+static void b39b_place(const B39b* c, uint32_t i) { b39b_put(c, B39B_POS, b39b_get(c, B39B_POINTS + 4u * i)); }
+
+static uint32_t b39b_set16(const B39b* c, uint32_t site_ra, uint32_t tween, uint32_t value)
+{
+    return b39b_call(c, B39B_SET16, site_ra, c->p + tween, value, 0u, 0u);
+}
+
+static void b39b_tween16(const B39b* c, uint32_t site_ra, uint32_t from, uint32_t to, uint32_t ms, uint32_t a)
+{
+    b39b_call7(c, B39B_TWEEN16, site_ra, c->p + B39B_SIZE_TW, from, to, ms, 0u, a, 0u);
+}
+
+static void b39b_rgb_tween(const B39b* c, uint32_t site_ra, uint32_t from, uint32_t to, uint32_t ms)
+{
+    b39b_call7(c, B39B_RGB_TWEEN, site_ra, c->p + B39B_RGB_TW, from, to, ms, 0u, 0u, 0u);
+}
+
+static uint32_t b39b_alpha(const B39b* c, uint32_t site_ra, uint32_t value)
+{
+    return b39b_call(c, B39B_ALPHA_SET, site_ra, c->p + B39B_ALPHA_TW, value, 0u, 0u);
+}
+
+/* the fourth byte of types 18 and 17 by the field bits 22-25 of the state: 0 -> 130, 1 -> 131, else 128 */
+static uint32_t b39b_alpha_by_kind(const B39b* c, uint32_t ra)
+{
+    const uint32_t kind = (b39b_get(c, B39B_STATE) >> 22) & 0xFu;
+    return b39b_alpha(c, ra, kind == 0u ? 130u : kind == 1u ? 131u : 128u);
+}
+
+/* Types 1 and 15: radii 20 / 122, angle held at 1536. */
+static void b39b_head_1_15(const B39b* c, uint32_t clock_ra, uint32_t life, uint32_t cluster_ra, uint32_t angle_ra)
+{
+    b39b_radii(c, 20u, 122u);
+    b39b_flags(c, 0xFFFF0040u, 0x2C5u);
+    b39b_born(c, clock_ra);
+    b39b_put(c, B39B_LIFE, life);
+    b39b_cluster(c, cluster_ra);
+    b39b_place(c, 0u);
+    b39b_set16(c, angle_ra, B39B_ANGLE_TW, 1536u);
+}
+
+int mmr_particle_type1_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003DAF0 */
+{
+    B39b c;
+    uint32_t from, to;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_head_1_15(&c, 0x8003DB60u, 250u, 0x8003DB74u, 0x8003DB88u);
+    b39b_tween16(&c, 0x8003DBA8u, 61u, 20u, 1000u, 0u);
+    from = b39b_rgb(&c, 32u, 96u, 96u, 96u);
+    to = b39b_rgb(&c, 40u, 96u, 0u, 96u);
+    b39b_rgb_tween(&c, 0x8003DBE4u, from, to, 400u);
+    *v0 = b39b_alpha(&c, 0x8003DBF0u, 130u);
+    return 1;
+}
+
+int mmr_particle_type15_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003DC00 */
+{
+    B39b c;
+    uint32_t from, to;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_head_1_15(&c, 0x8003DC70u, 1000u, 0x8003DC84u, 0x8003DC98u);
+    b39b_tween16(&c, 0x8003DCB8u, 71u, 0u, 1000u, 0u);
+    from = b39b_rgb(&c, 32u, 64u, 64u, 64u);
+    to = ((b39b_get(&c, B39B_STATE) >> 22) & 0xFu) == 0u ? b39b_rgb(&c, 40u, 0u, 0u, 64u) : b39b_rgb(&c, 40u, 64u, 0u, 0u);
+    b39b_rgb_tween(&c, 0x8003DD1Cu, from, to, 500u);
+    *v0 = b39b_alpha(&c, 0x8003DD28u, 130u);
+    return 1;
+}
+
+int mmr_particle_type2_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003DD38 */
+{
+    B39b c;
+    uint32_t from, to, life;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_radii(&c, 40u, 122u);
+    b39b_flags(&c, 0xFFFF0000u, 0x285u);
+    b39b_born(&c, 0x8003DDACu);
+    b39b_put(&c, B39B_LIFE, b39b_get(&c, 4u));
+    b39b_cluster(&c, 0x8003DDC0u);
+    b39b_place(&c, 0u);
+    b39b_set16(&c, 0x8003DDD4u, B39B_ANGLE_TW, 1536u);
+    b39b_tween16(&c, 0x8003DDF4u, 40u, 40u, b39b_get(&c, 4u), 0u);
+    from = b39b_rgb(&c, 32u, 96u, 96u, 96u);
+    to = b39b_rgb(&c, 40u, 0u, 0u, 128u);
+    life = b39b_get(&c, 4u);
+    b39b_rgb_tween(&c, 0x8003DE40u, from, to, (uint32_t)((int32_t)(life + (life >> 31)) >> 1));
+    *v0 = b39b_alpha(&c, 0x8003DE4Cu, 130u);
+    return 1;
+}
+
+/* Type 4 picks one of the (bits 19-21 of the state) points: the original stops on a `break` when that count is 0, so this declines. */
+int mmr_particle_type4_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003DE5C */
+{
+    B39b c;
+    uint32_t n, count, pick, size, from, to, ms;
+    if (!b39b_open(&c, g, k, sp, 56u, p) || ((g->read_word(p + B39B_STATE) >> 19) & 7u) == 0u)
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 20u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003DE78u, 0x8003DE88u, 20u) + 40u);
+    n = (b39b_rand(&c, 0x8003DE94u) & 3u) + 1u;
+    b39b_flags(&c, 0xFFFF0040u, n | 0x2C0u);
+    b39b_born(&c, 0x8003DEECu);
+    b39b_put(&c, B39B_LIFE, 250u);
+    b39b_cluster(&c, 0x8003DF00u);
+    pick = b39b_rand(&c, 0x8003DF08u);
+    count = (b39b_get(&c, B39B_STATE) >> 19) & 7u;       /* not changed by the calls in the game */
+    pick = count != 0u ? (uint32_t)((int32_t)pick % (int32_t)count) : 0u;
+    b39b_put(&c, B39B_POS, b39b_get(&c, B39B_POINTS + (pick << 2)));
+    size = b39b_s16(b39b_rand_fix(&c, 0x8003DF5Cu, 0x8003DF6Cu, 20u) + 102u);
+    b39b_tween16(&c, 0x8003DF94u, 20u, size, 1000u, 0u);
+    g->write_byte(c.sp + 32u, 48u);
+    g->write_byte(c.sp + 33u, 48u);
+    g->write_byte(c.sp + 34u, 0u);
+    g->write_byte(c.sp + 40u, 32u);
+    g->write_byte(c.sp + 41u, (uint8_t)(32u - b39b_rand_mod(&c, 0x8003DFB0u, 8)));
+    g->write_byte(c.sp + 42u, 0u);
+    from = c.sp + 32u;
+    to = c.sp + 40u;
+    ms = (((b39b_rand(&c, 0x8003DFDCu) & 0x3FFu) * 200u) >> 10) + 600u;
+    b39b_call7(&c, B39B_RGB_TWEEN, 0x8003E024u, p + B39B_RGB_TW, from, to, ms, 0u, 4u, 0u);
+    b39b_alpha(&c, 0x8003E030u, 130u);
+    *v0 = b39b_set16(&c, 0x8003E03Cu, B39B_ANGLE_TW, 0u);
+    return 1;
+}
+
+/* Types 24 and 32: the same but the blue byte of the held colour. `ra` = the first call site; the others are at the same distances. */
+static uint32_t b39b_start_24_32(B39b* c, uint32_t ra, uint32_t blue)
+{
+    uint32_t n, size, rgb;
+    b39b_half(c, B39B_RADIUS0, 20u);
+    b39b_half(c, B39B_RADIUS1, b39b_rand_fix(c, ra, ra + 0x10u, 204u) + 409u);
+    n = (b39b_rand(c, ra + 0x1Cu) & 3u) + 1u;
+    b39b_flags(c, 0xFFFF0000u, n | 0x280u);
+    b39b_born(c, ra + 0x78u);
+    b39b_put(c, B39B_LIFE, 1000u);
+    b39b_cluster(c, ra + 0x8Cu);
+    b39b_place(c, 0u);
+    size = b39b_s16(b39b_rand_fix(c, ra + 0x98u, ra + 0xA8u, 20u) + 12u);
+    b39b_set16(c, ra + 0xBCu, B39B_SIZE_TW, size);
+    rgb = b39b_rgb(c, 16u, 32u, 48u, blue);
+    b39b_call(c, B39B_RGB_SET, ra + 0xE0u, c->p + B39B_RGB_TW, rgb, 0u, 0u);
+    return b39b_alpha(c, ra + 0xECu, 130u);
+}
+
+int mmr_particle_type24_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003E28C */
+{
+    B39b c;
+    if (!b39b_open(&c, g, k, sp, 32u, p))
+        return 0;
+    *v0 = b39b_start_24_32(&c, 0x8003E2A8u, 72u);
+    return 1;
+}
+
+int mmr_particle_type32_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x800405D0 */
+{
+    B39b c;
+    if (!b39b_open(&c, g, k, sp, 32u, p))
+        return 0;
+    *v0 = b39b_start_24_32(&c, 0x800405ECu, 96u);
+    return 1;
+}
+
+int mmr_particle_type8_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003E3A4 */
+{
+    B39b c;
+    uint32_t r1, kind, state;
+    if (!b39b_open(&c, g, k, sp, 32u, p))
+        return 0;
+    r1 = ((b39b_get(&c, B39B_STATE) >> 22) & 0xFu) == 2u ? 204u : 122u;
+    b39b_radii(&c, 20u, r1);
+    b39b_flags(&c, 0xFFFF0040u, 0x1842u);
+    b39b_born(&c, 0x8003E430u);
+    b39b_put(&c, B39B_LIFE, 1000u);
+    b39b_cluster(&c, 0x8003E444u);
+    state = b39b_get(&c, B39B_STATE) | 0x22000u;
+    b39b_put(&c, B39B_STATE, state);
+    b39b_half(&c, 228u, 1638u);
+    b39b_place(&c, 0u);
+    kind = (state >> 22) & 0xFu;
+    if (kind == 2u) {
+        b39b_alpha(&c, 0x8003E4C4u, 129u);
+        *v0 = b39b_set16(&c, 0x8003E4E8u, B39B_SIZE_TW, 30u);
+    } else {
+        b39b_alpha(&c, 0x8003E4D8u, kind == 0u ? 130u : kind == 1u ? 131u : 128u);
+        *v0 = b39b_set16(&c, 0x8003E4E8u, B39B_SIZE_TW, 20u);
+    }
+    return 1;
+}
+
+int mmr_particle_type10_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003E708 */
+{
+    B39b c;
+    uint32_t n, green;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_radii(&c, 0u, 122u);
+    b39b_put(&c, B39B_STATE, b39b_get(&c, B39B_STATE) | 0x2000u);
+    n = (b39b_rand(&c, 0x8003E734u) & 3u) + 3u;
+    b39b_flags(&c, 0xFFFF7F80u, n);
+    b39b_born(&c, 0x8003E77Cu);
+    b39b_put(&c, B39B_LIFE, 1000u);
+    b39b_cluster(&c, 0x8003E790u);
+    b39b_tween16(&c, 0x8003E7B0u, 16u, 49u, 800u, 0u);
+    b39b_place(&c, 0u);
+    g->write_byte(c.sp + 32u, 255u);
+    green = (((b39b_rand(&c, 0x8003E7C8u) & 0x7FFFu) >> 3) * 255u) >> 12;
+    g->write_byte(c.sp + 33u, (uint8_t)green);
+    g->write_byte(c.sp + 34u, 0u);
+    b39b_rgb(&c, 40u, 0u, 0u, 0u);
+    b39b_rgb_tween(&c, 0x8003E810u, c.sp + 32u, c.sp + 40u, 1000u);
+    *v0 = b39b_alpha(&c, 0x8003E81Cu, 130u);
+    return 1;
+}
+
+int mmr_particle_type26_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003E82C */
+{
+    B39b c;
+    uint32_t n, size;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 20u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003E848u, 0x8003E858u, 20u) + 40u);
+    n = (b39b_rand(&c, 0x8003E864u) & 3u) + 1u;
+    b39b_flags(&c, 0xFFFF7F80u, n);
+    b39b_born(&c, 0x8003E8ACu);
+    b39b_put(&c, B39B_LIFE, 1000u);
+    b39b_cluster(&c, 0x8003E8C0u);
+    b39b_place(&c, 0u);
+    size = b39b_s16(b39b_rand_fix(&c, 0x8003E8CCu, 0x8003E8DCu, 122u) + 61u);
+    b39b_tween16(&c, 0x8003E904u, 40u, size, 300u, 0u);
+    g->write_byte(c.sp + 32u, (uint8_t)(b39b_rand_mod(&c, 0x8003E90Cu, 32) + 32u));
+    g->write_byte(c.sp + 33u, (uint8_t)(b39b_rand_mod(&c, 0x8003E934u, 32) + 16u));
+    g->write_byte(c.sp + 34u, 0u);
+    b39b_rgb(&c, 40u, 0u, 0u, 0u);
+    b39b_rgb_tween(&c, 0x8003E984u, c.sp + 32u, c.sp + 40u, 300u);
+    *v0 = b39b_alpha(&c, 0x8003E990u, 130u);
+    return 1;
+}
+
+/* a random grey 50 .. 149 fading to black */
+static void b39b_grey_fade(const B39b* c, uint32_t rand_ra, uint32_t tween_ra, uint32_t ms)
+{
+    const uint32_t grey = b39b_rand_mod(c, rand_ra, 100) + 50u;
+    b39b_rgb(c, 40u, 0u, 0u, 0u);
+    b39b_rgb(c, 32u, grey, grey, grey);
+    b39b_rgb_tween(c, tween_ra, c->sp + 32u, c->sp + 40u, ms);
+}
+
+int mmr_particle_type27_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003E9A0 */
+{
+    B39b c;
+    uint32_t n, from, to;
+    if (!b39b_open(&c, g, k, sp, 64u, p))
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 20u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003E9C0u, 0x8003E9D0u, 20u) + 40u);
+    n = (b39b_rand(&c, 0x8003E9DCu) & 3u) + 1u;
+    b39b_flags(&c, 0xFFFF7F80u, n);
+    b39b_born(&c, 0x8003EA24u);
+    b39b_put(&c, B39B_LIFE, 500u);
+    b39b_cluster(&c, 0x8003EA38u);
+    b39b_place(&c, 0u);
+    from = b39b_s16(b39b_rand_fix(&c, 0x8003EA44u, 0x8003EA54u, 20u) + 40u);
+    to = b39b_s16(409u - b39b_rand_fix(&c, 0x8003EA64u, 0x8003EA74u, 204u));
+    b39b_tween16(&c, 0x8003EAA0u, from, to, 500u, 0u);
+    b39b_grey_fade(&c, 0x8003EAA8u, 0x8003EB18u, 500u);
+    *v0 = b39b_alpha(&c, 0x8003EB24u, 130u);
+    return 1;
+}
+
+int mmr_particle_type28_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003EB38 */
+{
+    B39b c;
+    uint32_t n, size;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 20u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003EB54u, 0x8003EB64u, 204u) + 409u);
+    n = (b39b_rand(&c, 0x8003EB70u) & 3u) + 1u;
+    b39b_flags(&c, 0xFFFF0000u, n | 0x280u);
+    b39b_put(&c, B39B_STATE, b39b_get(&c, B39B_STATE) | 0x20000u);
+    b39b_born(&c, 0x8003EBE4u);
+    b39b_put(&c, B39B_LIFE, b39b_rand_mod(&c, 0x8003EBECu, 500) + 500u);
+    b39b_cluster(&c, 0x8003EC30u);
+    b39b_place(&c, 0u);
+    size = b39b_s16(b39b_rand_fix(&c, 0x8003EC3Cu, 0x8003EC4Cu, 20u) + 20u);
+    b39b_set16(&c, 0x8003EC60u, B39B_SIZE_TW, size);
+    g->write_byte(c.sp + 32u, (uint8_t)(b39b_rand_mod(&c, 0x8003EC68u, 64) + 64u));
+    g->write_byte(c.sp + 33u, (uint8_t)(b39b_rand_mod(&c, 0x8003EC90u, 16) + 64u));
+    g->write_byte(c.sp + 40u, 255u);
+    g->write_byte(c.sp + 41u, 255u);
+    g->write_byte(c.sp + 34u, 0u);
+    g->write_byte(c.sp + 42u, 0u);
+    b39b_call7(&c, B39B_RGB_TWEEN, 0x8003ECE8u, p + B39B_RGB_TW, c.sp + 32u, c.sp + 40u, 200u, 1u, 0u, 0u);
+    *v0 = b39b_alpha(&c, 0x8003ECF4u, 130u);
+    return 1;
+}
+
+int mmr_particle_type16_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003ED04 */
+{
+    B39b c;
+    uint32_t n, size, life, point, state, rgb;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 20u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003ED24u, 0x8003ED34u, 204u) + 409u);
+    n = (b39b_rand(&c, 0x8003ED40u) & 3u) + 1u;
+    b39b_flags(&c, 0xFFFF0000u, n | 0x280u);
+    b39b_born(&c, 0x8003ED9Cu);
+    b39b_put(&c, B39B_LIFE, b39b_rand_mod(&c, 0x8003EDA4u, 500) + 500u);
+    b39b_cluster(&c, 0x8003EDE8u);
+    life = b39b_get(&c, 4u);
+    point = b39b_get(&c, B39B_POINTS);
+    g->write_byte(p + 230u, 0xF8u);
+    state = b39b_get(&c, B39B_STATE);
+    b39b_put(&c, 224u, life);
+    b39b_put(&c, B39B_POS, point);
+    b39b_put(&c, B39B_STATE, state & ~0x3C0u);
+    size = b39b_s16(b39b_rand_fix(&c, 0x8003EE14u, 0x8003EE24u, 20u) + 20u);
+    b39b_set16(&c, 0x8003EE3Cu, B39B_SIZE_TW, size);
+    g->write_byte(c.sp + 33u, 10u);
+    g->write_byte(c.sp + 32u, 0u);
+    g->write_byte(c.sp + 34u, 200u);
+    rgb = c.sp + 32u;
+    b39b_call(&c, B39B_RGB_SET, 0x8003EE5Cu, p + B39B_RGB_TW, rgb, 0u, 0u);
+    b39b_tween16(&c, 0x8003EE7Cu, 20u, 245u, 1000u, 0u);
+    b39b_alpha(&c, 0x8003EE88u, 130u);
+    *v0 = b39b_set16(&c, 0x8003EE94u, B39B_ANGLE_TW, 0u);
+    return 1;
+}
+
+int mmr_particle_type29_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003F044 */
+{
+    B39b c;
+    uint32_t n, size, state, point;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    b39b_half(&c, B39B_RADIUS0, 368u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003F060u, 0x8003F070u, 204u) + 409u);
+    n = (b39b_rand(&c, 0x8003F07Cu) & 4u) + 1u;
+    b39b_flags(&c, 0xFFFF0000u, n | 0x280u);
+    b39b_born(&c, 0x8003F0D8u);
+    b39b_put(&c, B39B_LIFE, 1000u);
+    b39b_cluster(&c, 0x8003F0ECu);
+    state = b39b_get(&c, B39B_STATE);
+    point = b39b_get(&c, B39B_POINTS);
+    b39b_put(&c, B39B_STATE, state | 0x2000u);
+    b39b_put(&c, B39B_POS, point);
+    size = b39b_s16(b39b_rand_fix(&c, 0x8003F104u, 0x8003F114u, 40u) + 81u);
+    b39b_tween16(&c, 0x8003F13Cu, 4u, size, 1000u, 0u);
+    b39b_rgb(&c, 32u, 16u, 16u, 16u);
+    b39b_rgb_tween(&c, 0x8003F17Cu, c.sp + 32u, c.sp + 40u, 1500u);     /* the "to" colour is never written */
+    *v0 = b39b_alpha(&c, 0x8003F188u, 130u);
+    return 1;
+}
+
+/* a random duration base .. base+199 */
+static uint32_t b39b_rand_ms(const B39b* c, uint32_t ra, uint32_t base) { return (((b39b_rand(c, ra) & 0x3FFu) * 200u) >> 10) + base; }
+
+/* Types 11, 12 and 30: a grey 72 puff fading to black over a random duration. `ra` = the first call site; the others are at the same
+ * distances. */
+static uint32_t b39b_puff(B39b* c, uint32_t ra, uint32_t ms_base, uint32_t flag_set, uint32_t r1_base, uint32_t from, uint32_t range,
+                          uint32_t to_base)
+{
+    const uint32_t x = (flag_set & 2u) != 0u ? 4u : 0u;    /* type 11 has one instruction more (the `ori` of its flag) */
+    uint32_t ms, to;
+    ms = b39b_rand_ms(c, ra, ms_base);
+    b39b_half(c, B39B_RADIUS0, 81u);
+    b39b_half(c, B39B_RADIUS1, b39b_rand_fix(c, ra + 0x34u, ra + 0x44u, 32u) + r1_base);
+    b39b_flags(c, 0xFFFF0000u, flag_set);
+    b39b_born(c, ra + 0x9Cu + x);
+    b39b_put(c, B39B_LIFE, ms);
+    b39b_cluster(c, ra + 0xACu + x);
+    b39b_place(c, 0u);
+    to = b39b_s16(b39b_rand_fix(c, ra + 0xB8u + x, ra + 0xC8u + x, range) + to_base);
+    b39b_tween16(c, ra + 0xF0u + x, from, to, ms, 0u);
+    b39b_rgb(c, 32u, 72u, 72u, 72u);
+    b39b_rgb(c, 40u, 0u, 0u, 0u);
+    b39b_rgb_tween(c, ra + 0x12Cu + x, c->sp + 32u, c->sp + 40u, ms);
+    return b39b_alpha(c, ra + 0x138u + x, 131u);
+}
+
+int mmr_particle_type11_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003D824 */
+{
+    B39b c;
+    if (!b39b_open(&c, g, k, sp, 64u, p))
+        return 0;
+    *v0 = b39b_puff(&c, 0x8003D83Cu, 600u, 0x282u, 819u, 327u, 81u, 491u);
+    return 1;
+}
+
+int mmr_particle_type12_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003D98C */
+{
+    B39b c;
+    if (!b39b_open(&c, g, k, sp, 64u, p))
+        return 0;
+    *v0 = b39b_puff(&c, 0x8003D9A4u, 500u, 0x280u, 368u, 286u, 81u, 614u);
+    return 1;
+}
+
+int mmr_particle_type30_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003FD44 */
+{
+    B39b c;
+    if (!b39b_open(&c, g, k, sp, 64u, p))
+        return 0;
+    *v0 = b39b_puff(&c, 0x8003FD5Cu, 500u, 0x280u, 368u, 40u, 204u, 204u);
+    return 1;
+}
+
+int mmr_particle_type20_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x8003FEA8 */
+{
+    B39b c;
+    uint32_t ms, n, from, to, value;
+    if (!b39b_open(&c, g, k, sp, 64u, p))
+        return 0;
+    ms = b39b_rand_ms(&c, 0x8003FEC4u, 500u);
+    b39b_half(&c, B39B_RADIUS0, 81u);
+    b39b_half(&c, B39B_RADIUS1, b39b_rand_fix(&c, 0x8003FEF8u, 0x8003FF08u, 32u) + 368u);
+    n = (b39b_rand(&c, 0x8003FF14u) & 2u) + 2u;
+    b39b_flags(&c, 0xFFFF0000u, n | 0x280u);
+    b39b_born(&c, 0x8003FF70u);
+    b39b_put(&c, B39B_LIFE, ms);
+    b39b_cluster(&c, 0x8003FF80u);
+    value = b39b_call(&c, B39B_RAND_SIGN, 0x8003FF88u, 0u, 0u, 0u, 0u);
+    b39b_half(&c, 158u, b39b_call(&c, B39B_FIXMUL, 0x8003FF94u, value, 4096u, 0u, 0u));
+    b39b_place(&c, (int32_t)b39b_rand_mod(&c, 0x8003FF9Cu, 100) < 20 ? 0u : 1u);
+    from = b39b_s16(b39b_rand_fix(&c, 0x8003FFF4u, 0x80040004u, 122u) + 40u);
+    to = b39b_s16(b39b_rand_fix(&c, 0x80040014u, 0x80040024u, 204u) + 327u);
+    b39b_tween16(&c, 0x8004004Cu, from, to, ms, 0u);
+    b39b_grey_fade(&c, 0x80040054u, 0x800400C4u, ms);
+    *v0 = b39b_alpha(&c, 0x800400D0u, 130u);
+    return 1;
+}
+
+int mmr_particle_type18_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x800400E8 */
+{
+    B39b c;
+    uint32_t ms, state, point;
+    if (!b39b_open(&c, g, k, sp, 56u, p))
+        return 0;
+    ms = b39b_rand_mod(&c, 0x80040100u, 250) + 750u;
+    b39b_radii(&c, 40u, 163u);
+    b39b_flags(&c, 0xFFFF0000u, 0x286u);
+    b39b_born(&c, 0x8004019Cu);
+    b39b_put(&c, B39B_LIFE, ms);
+    b39b_cluster(&c, 0x800401ACu);
+    b39b_half(&c, 228u, 1638u);
+    state = b39b_get(&c, B39B_STATE);
+    point = b39b_get(&c, B39B_POINTS);
+    b39b_put(&c, B39B_STATE, state & ~0x22000u);
+    b39b_put(&c, B39B_POS, point);
+    b39b_set16(&c, 0x800401E4u, B39B_SIZE_TW, 40u);
+    b39b_alpha_by_kind(&c, 0x80040224u);
+    b39b_rgb(&c, 32u, 0u, 0u, 0u);
+    *v0 = b39b_call7(&c, B39B_RGB_TWEEN, 0x80040250u, p + B39B_RGB_TW, p + 188u, c.sp + 32u, ms, 0u, 0u, 0u); /* from the current colour */
+    return 1;
+}
+
+int mmr_particle_type17_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x80040470 */
+{
+    B39b c;
+    uint32_t ms, state, point;
+    if (!b39b_open(&c, g, k, sp, 48u, p))
+        return 0;
+    ms = b39b_rand_mod(&c, 0x80040488u, 300) + 1500u;
+    b39b_radii(&c, 40u, 245u);
+    b39b_flags(&c, 0xFFFF0040u, 0x2C6u);
+    b39b_born(&c, 0x80040524u);
+    b39b_put(&c, B39B_LIFE, ms);
+    b39b_cluster(&c, 0x80040534u);
+    b39b_half(&c, 228u, 1638u);
+    state = b39b_get(&c, B39B_STATE);
+    point = b39b_get(&c, B39B_POINTS);
+    b39b_put(&c, B39B_STATE, state | 0x22000u);
+    b39b_put(&c, B39B_POS, point);
+    b39b_tween16(&c, 0x8004057Cu, 30u, 0u, ms, 4u);
+    *v0 = b39b_alpha_by_kind(&c, 0x800405BCu);
+    return 1;
+}
+
+int mmr_particle_type25_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t p, uint32_t* v0) /* 0x80040A9C */
+{
+    B39b c;
+    uint32_t value;
+    if (!b39b_open(&c, g, k, sp, 32u, p))
+        return 0;
+    if ((b39b_rand(&c, 0x80040AB0u) & 1u) == 0u) {
+        b39b_place(&c, 0u);
+        value = b39b_rand_fix(&c, 0x80040AC8u, 0x80040AD8u, 65u) + 81u;
+        b39b_set16(&c, 0x80040B18u, B39B_SIZE_TW, b39b_s16(value));
+    } else {
+        b39b_place(&c, 1u);
+        b39b_set16(&c, 0x80040AF4u, B39B_SIZE_TW, 139u);
+        value = b39b_call(&c, B39B_RAND_SIGN, 0x80040AFCu, 0u, 0u, 0u, 0u);
+        value = b39b_call(&c, B39B_FIXMUL, 0x80040B08u, value, 4096u, 0u, 0u);
+        b39b_set16(&c, 0x80040B18u, B39B_ANGLE_TW, b39b_s16(value));
+    }
+    b39b_rgb(&c, 16u, 32u, 32u, 32u);
+    b39b_call(&c, B39B_RGB_SET, 0x80040B34u, p + B39B_RGB_TW, c.sp + 16u, 0u, 0u);
+    *v0 = b39b_alpha(&c, 0x80040B40u, 130u);
+    return 1;
+}
+

@@ -43,6 +43,17 @@ typedef struct {
     int (*ws_cull)(void);
 } MmrGuest;
 
+/* Batch 39: calls to functions that have no C version. `call` runs the guest function `target` to its end, as the jal at `site_ra` - 8 of the
+ * original does: a0..a3 = the arguments, `sp` = the original's own frame at that call (the C writes the stack arguments at sp + 16 .. itself,
+ * before the call), and returns v0. In the game it is func_override_guest_call: the callee charges its own cycles, so the row's credit counts
+ * the replaced instructions only. In the tests it is a scripted callee (run_mips `calls`).
+ * RULE: a call cannot be undone, so a function makes every check that can decline BEFORE its first call. Memory read before a call must be
+ * read again after it where the original does. Never use it in a function that waits for a frame or holds a main loop: savestates wait while
+ * an override is running. */
+typedef struct {
+    uint32_t (*call)(uint32_t target, uint32_t site_ra, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+} MmrCalls;
+
 /* Registered 64-byte pattern tables of the floor grid: {pointer, u16 count}. */
 #define MMR_TRIGGER_TABLE  0x80065338u  /* chunk 20, read by 0x80029330 */
 #define MMR_MATERIAL_TABLE 0x80065340u  /* chunk 21, read by 0x800293AC */
@@ -1131,4 +1142,34 @@ int mmr_transition_draw(const MmrGuest* g, uint32_t sp, uint32_t* v0);          
 int mmr_camera_path_object_place(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                     /* 0x800B8840 */
 int mmr_obj_kind44_reset(const MmrGuest* g, uint32_t obj, uint32_t* v0);                                                                          /* 0x800BCC10 */
 int mmr_obj_kind44_draw(const MmrGuest* g, uint32_t sp, uint32_t obj, uint32_t* v0);                                                              /* 0x800BCD1C */
+/* ---- Batch 39: the first functions that call code with no C version (MmrCalls). 1 = done, 0 = declined (nothing written, nothing called). ---- */
+int mmr_rand_signed(const MmrCalls* k, uint32_t sp, uint32_t* v0);                                                                            /* 0x8003D028 */
+int mmr_racer_sound_at(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t sound, uint32_t volume, uint32_t pos, uint32_t* v0);     /* 0x800398D4 */
+int mmr_racer_sound_at_low(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t sound, uint32_t volume, uint32_t pos, uint32_t* v0); /* 0x8003992C */
+int mmr_racer_loop_sound_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t racer, uint32_t volume, uint32_t* v0);             /* 0x80039808 */
+
+/* Batch 39 39a: the 31 GAME.BIN player state Enter handlers, `state` = 0 .. 30 (the table in mmr_decomp_core.c). 1 = done, 0 = declined. */
+#define MMR_B39A_STATES 31
+int mmr_b39a_enter(const MmrGuest* g, const MmrCalls* k, uint32_t state, uint32_t sp, uint32_t ctx, uint32_t player, uint32_t* v0);
+/* ---- Batch 39 39b: the particle start hooks (all call through MmrCalls). 1 = done, 0 = declined. ---- */
+int mmr_particle_type1_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003DAF0 */
+int mmr_particle_type15_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003DC00 */
+int mmr_particle_type2_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003DD38 */
+int mmr_particle_type4_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003DE5C */
+int mmr_particle_type24_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003E28C */
+int mmr_particle_type32_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x800405D0 */
+int mmr_particle_type8_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003E3A4 */
+int mmr_particle_type10_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003E708 */
+int mmr_particle_type26_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003E82C */
+int mmr_particle_type27_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003E9A0 */
+int mmr_particle_type28_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003EB38 */
+int mmr_particle_type16_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003ED04 */
+int mmr_particle_type29_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003F044 */
+int mmr_particle_type11_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003D824 */
+int mmr_particle_type12_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003D98C */
+int mmr_particle_type30_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003FD44 */
+int mmr_particle_type20_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x8003FEA8 */
+int mmr_particle_type18_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x800400E8 */
+int mmr_particle_type17_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x80040470 */
+int mmr_particle_type25_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x80040A9C */
 #endif

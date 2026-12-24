@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 580. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 635. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 452 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 507 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -59,6 +59,23 @@ python3 psxrecomp/psxrecomp_cli.py rebuild --config game.toml --project-root . \
 Regeneration changes the generated code signature: old save states become unusable.
 Functions that use the GTE (matrix transforms) need exact GTE rounding in C; start with
 memory-only functions.
+
+### A callee with no C version (since batch 39)
+
+The C can run the original callee: `MmrCalls.call(target, site_ra, sp, a0, a1, a2, a3)` in `mmr_decomp_core.h`, in the game
+`func_override_guest_call` of the framework. Rules:
+
+1. **Every check that can decline comes before the first call.** A call cannot be undone; after it the function has to finish.
+2. `sp` is the original's own frame at the call, `site_ra` the address after the delay slot of its `jal`. The C writes the stack
+   arguments (`sp + 16` and up) itself. Register saves stay out, as everywhere.
+3. Memory read before a call is read again after it wherever the original does: the callee may have changed it.
+4. The credit counts the replaced instructions only; the callee charges its own cycles.
+5. Not for a function that waits for a frame or holds a main loop. Savestates, rewind and online snapshots all wait while an override
+   is running (`psx_irq_resume_context_snapshot_safe_at`), so such a function would block them.
+6. A callee that has a C version can be called either way before the first guest call; after it, only through `call`.
+
+Tests: `CalleeScript` answers the callee for both sides (`run_mips(..., calls=script)` and `script.table(ram)`), logs each call and may
+change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 
 ## Done
 
@@ -322,6 +339,9 @@ memory-only functions.
 | 0x800A4A60 / 0x8008D2BC / 0x80099CDC | `Effect5Draw` (the stun area ring), `SegmentVsBox` (swept point against a box), `PickupsDraw` (the pickup sprites) | C; `DecompBatch37b` |
 | 0x80038A54 / 0x8003AD3C / 0x80033DF4 | `RacerMoveRel`, `PadMapsForMenu` (the pad maps of the pause menu), `TransitionDraw` (the screen transition) | C; `DecompBatch38a` |
 | 0x800B8840 / 0x800BCC10 / 0x800BCD1C | `CameraPathObjectPlace`, `ObjKind44Reset`, `ObjKind44Draw` | C; `DecompBatch38b` |
+| 0x8003D028 / 0x800398D4 / 0x8003992C / 0x80039808 | `RandSigned`, `RacerSoundAt`, `RacerSoundAtLow`, `RacerLoopSoundStart`: the first functions that call code with no C version | C; `DecompBatch39` |
+| 0x800B1260 .. 0x800B23D8 (GAME.BIN) | 31 player state Enter handlers (`State12Enter` .. `State55Enter`): one body and a table | C; `DecompBatch39a` |
+| 0x8003D824 .. 0x80040A9C | 20 particle start hooks (`ParticleType1Start` .. `ParticleType32Start`) | C; `DecompBatch39b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -881,3 +901,11 @@ Batch 38 (6 functions, the last ones ready without a new method): 38a `RacerMove
 the first 128; the newest 452 rows run as original code there). Test classes `DecompBatch38a` (10 tests) and `DecompBatch38b` (21),
 1175 in the file. Mutations: 38a 25 run, 21 caught, 4 equivalent; 38b 36 run, 33 caught, 3 equivalent. Demo and 16:9 races:
 `TransitionDraw` ran (4904 / 3622 calls, no decline), the other five were not reached.
+
+Batch 39 (55 functions, the first whose C calls original code through `MmrCalls`): 4 example functions (`RandSigned`, `RacerSoundAt`,
+`RacerSoundAtLow`, `RacerLoopSoundStart`); 39a the 31 player state Enter handlers, one body and a table; 39b 20 particle start hooks.
+The plugin registers 635 overrides (the official pin arms the first 128; the newest 507 rows run as original code there). Test classes
+`DecompBatch39` (5 tests), `DecompBatch39a` (5) and `DecompBatch39b` (6), 1191 in the file. Mutations: 39 21 run, all caught; 39a 75
+run, 73 caught, 2 equivalent; 39b 69 run, 68 caught, 1 equivalent. In the two demo races all 635 rows are armed; RandSigned runs 1806
+/ 1668 times, RacerLoopSoundStart 9 / 9, particle types 1, 4, 15 and 18 and State27Enter also run, no decline; the other 48 were not
+reached.

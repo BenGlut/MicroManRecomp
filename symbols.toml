@@ -1676,30 +1676,30 @@ pc = 0x800B1260
 name = "State12Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 12 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
+note = "control state 12 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B12CC
 name = "State13Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 13 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
+note = "control state 13 enter: ends the power-up, stops the racer (RacerStopMotion), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1338
 name = "State53Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 53 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
+note = "control state 53 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B139C
@@ -1716,40 +1716,40 @@ pc = 0x800B1410
 name = "State21Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 21 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets no world collision"
+note = "control state 21 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets no world collision; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1480
 name = "State22Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 22 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets +0x320 bit 7 (no reader found), sets no world collision, sets pickups collected"
+note = "control state 22 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets no heading or progress update, sets +0x320 bit 6 (no reader found), sets +0x320 bit 7 (no reader found), sets no world collision, sets pickups collected; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1590
 name = "State25Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 25 enter: ends the power-up, stops the racer (RacerStopMotion), plays animation (a1=36,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting)"
+note = "control state 25 enter: ends the power-up, stops the racer (RacerStopMotion), plays animation (a1=36,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1BA4
 name = "State35Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 35 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
+note = "control state 35 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1D94
@@ -1766,10 +1766,10 @@ pc = 0x800B2184
 name = "State48Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 48 enter: ends the power-up, sets bit 19 (no reader found), sets +0x320 bit 6 (no reader found)"
+note = "control state 48 enter: ends the power-up, sets bit 19 (no reader found), sets +0x320 bit 6 (no reader found); the bits are set before RacerItemEnd; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B21E8
@@ -1786,30 +1786,30 @@ pc = 0x800B225C
 name = "State49Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 49 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply"
+note = "control state 49 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B22C8
 name = "State54Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 54 enter: ends the power-up"
+note = "control state 54 enter: ends the power-up; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2314
 name = "State55Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 55 enter: ends the power-up"
+note = "control state 55 enter: ends the power-up; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2444
@@ -3176,130 +3176,130 @@ pc = 0x800B1618
 name = "State26Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 26 enter: ends the power-up, plays animation (a1=40,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 20 from DYNAMO attacks 1 and 2 (effects 34, 35) and the circuit objects of type 18 (batch 33)."
+note = "control state 26 enter: ends the power-up, plays animation (a1=40,a2=1,a3=25), sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 20 from DYNAMO attacks 1 and 2 (effects 34, 35) and the circuit objects of type 18 (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B16A4
 name = "State27Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 27 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 21 from V4 attack 1 (effect 32 hit) (batch 33)."
+note = "control state 27 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 21 from V4 attack 1 (effect 32 hit) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B17A4
 name = "State29Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 29 enter: ends the power-up, plays animation (a1=24,a2=1,a3=25), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 23 from TWISTER attack 2 (effect 37, whirlwind) (batch 33)."
+note = "control state 29 enter: ends the power-up, plays animation (a1=24,a2=1,a3=25), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 23 from TWISTER attack 2 (effect 37, whirlwind) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1DF8
 name = "State38Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 38 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 29 from V4 attack 2 at level 1-2 (effect 30) (batch 33)."
+note = "control state 38 enter: ends the power-up, sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 29 from V4 attack 2 at level 1-2 (effect 30) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1E68
 name = "State39Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 39 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 30 from TWISTER attack 1 (effect 39, hit code 0x800C9880) (batch 33)."
+note = "control state 39 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 30 from TWISTER attack 1 (effect 39, hit code 0x800C9880) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1ED4
 name = "State40Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 40 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets +0x324 bit 3 (no reader found) Reached by event 31 from ROACH attack 2 (effect 41) (batch 33)."
+note = "control state 40 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets +0x324 bit 3 (no reader found) Reached by event 31 from ROACH attack 2 (effect 41) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1F4C
 name = "State41Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 41 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 32 from ROACH attack 1 (effect 42) (batch 33)."
+note = "control state 41 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 32 from ROACH attack 1 (effect 42) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1FB8
 name = "State42Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 42 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets steering swapped / wobbly Reached by event 33 from MAW MAW attack 1 (effect 43, the grab) (batch 33)."
+note = "control state 42 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply, sets steering swapped / wobbly Reached by event 33 from MAW MAW attack 1 (effect 43, the grab) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2030
 name = "State43Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 34 from WALDO attack 1 at level 1-2 (effect 46) (batch 33)."
+note = "control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 34 from WALDO attack 1 at level 1-2 (effect 46) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B20A8
 name = "State44Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 44 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 38 from BEATBOX attack 1 (effect 51) (batch 33)."
+note = "control state 44 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting) Reached by event 38 from BEATBOX attack 1 (effect 51) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2114
 name = "State45Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 39 from BEATBOX attack 2 at level 1-2 (effect 53) (batch 33)."
+note = "control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 39 from BEATBOX attack 2 at level 1-2 (effect 53) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2360
 name = "State46Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 46 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 40 from PROJECT X attacks 1 and 2 at level 1-2 (effects 27, 28) (batch 33)."
+note = "control state 46 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 40 from PROJECT X attacks 1 and 2 at level 1-2 (effects 27, 28) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B23D8
 name = "State47Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 47 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 41 from TOXIN attack 2 (effect 56) (batch 33)."
+note = "control state 47 enter: ends the power-up, sets bit 19 (no reader found), sets wall-hit reaction on, sets push zones apply Reached by event 41 from TOXIN attack 2 (effect 56) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2768
@@ -5216,10 +5216,10 @@ pc = 0x80039808
 name = "RacerLoopSoundStart"
 segment = "EXE"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "starts the racer looped sound (channel in racer +0x180) when the per-locomotion byte table 0x80068338 allows: bee, skateboard, wheeled, jet-ski, slowed, float"
+note = "starts the racer looped sound (channel in racer +0x180) when the per-locomotion byte table 0x80068338 allows: bee, skateboard, wheeled, jet-ski, slowed, float; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80039894
@@ -6746,10 +6746,10 @@ pc = 0x8003D028
 name = "RandSigned"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rand & 0x7FFF) >> 3 with a random sign: -4095..4095"
+note = "(rand & 0x7FFF) >> 3 with a random sign: -4095..4095; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003A89C
@@ -12436,20 +12436,20 @@ pc = 0x800B14F8
 name = "State24Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 24 enter (event 18 from MESME attack 1, effect 24): first tick RacerItemEnd, +0x31C |= 0x680000, +0x320 |= 1 (steering swapped for humans / wobbly for AI), +0x37C = ClockNow - 1000, RacerCharSound(4, 1) (0x800B152C-0x800B1578); pairs with State24Exit"
+note = "control state 24 enter (event 18 from MESME attack 1, effect 24): first tick RacerItemEnd, +0x31C |= 0x680000, +0x320 |= 1 (steering swapped for humans / wobbly for AI), +0x37C = ClockNow - 1000, RacerCharSound(4, 1) (0x800B152C-0x800B1578); pairs with State24Exit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B171C
 name = "State28Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 28 enter (event 22, no sender found): first tick RacerItemEnd, RacerStopMotion, +0x31C |= 0x1880000, spin started with E_80039138(racer, 0, 0, 227) (0x800B1750-0x800B1790); no animation of its own; exit 0x800B29EC stops the spin"
+note = "control state 28 enter (event 22, no sender found): first tick RacerItemEnd, RacerStopMotion, +0x31C |= 0x1880000, spin started with E_80039138(racer, 0, 0, 227) (0x800B1750-0x800B1790); no animation of its own; exit 0x800B29EC stops the spin; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B29EC
@@ -12466,30 +12466,30 @@ pc = 0x800B181C
 name = "State30Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 30 enter (event 24 from DYNAMO attack 2 at the centre, effect 35): first tick RacerItemEnd, RacerStopMotion, animation 27, +0x31C |= 0x1880000, hold time +0x378 capped at 3000; every tick after StateElapsed >= hold and the animation finished it sets track 2, and sends event 6 once the animation id is no longer 27 (0x800B1864-0x800B190C)"
+note = "control state 30 enter (event 24 from DYNAMO attack 2 at the centre, effect 35): first tick RacerItemEnd, RacerStopMotion, animation 27, +0x31C |= 0x1880000, hold time +0x378 capped at 3000; every tick after StateElapsed >= hold and the animation finished it sets track 2, and sends event 6 once the animation id is no longer 27 (0x800B1864-0x800B190C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1C10
 name = "State31Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 31 enter (event 25; only sender found is DOB module 18, circuit object type 47 BATHROOM drain (?)): RacerItemEnd, animation 25, +0x31C |= 0x1880000, hold +0x378 capped at 3000, track 2 after the hold, event 6 when the animation id is no longer 25 (0x800B1C4C-0x800B1CF8)"
+note = "control state 31 enter (event 25; only sender found is DOB module 18, circuit object type 47 BATHROOM drain (?)): RacerItemEnd, animation 25, +0x31C |= 0x1880000, hold +0x378 capped at 3000, track 2 after the hold, event 6 when the animation id is no longer 25 (0x800B1C4C-0x800B1CF8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1924
 name = "State32Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 32 enter (event 0 from state 27, rule 45 of 0x800BDF78: second phase of the V4 attack 1 hit): RacerItemEnd, RacerStopMotion, +0x31C |= 0x1880000, hold +0x378 capped at 3000; keeps the animation 27 started by state 27, sets track 2 after the hold, event 6 when the animation id leaves 27 (0x800B195C-0x800B19FC)"
+note = "control state 32 enter (event 0 from state 27, rule 45 of 0x800BDF78: second phase of the V4 attack 1 hit): RacerItemEnd, RacerStopMotion, +0x31C |= 0x1880000, hold +0x378 capped at 3000; keeps the animation 27 started by state 27, sets track 2 after the hold, event 6 when the animation id leaves 27 (0x800B195C-0x800B19FC); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B1A14
@@ -12516,10 +12516,10 @@ pc = 0x800B1B28
 name = "State34Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 34 enter (event 26, no sender found; companion effect 61 spawns its particles, power-ups.md): first tick RacerItemEnd, RacerPaletteTint(racer, 35939, 6) colour flash, +0x31C |= 0x680000; the exit restores the palette"
+note = "control state 34 enter (event 26, no sender found; companion effect 61 spawns its particles, power-ups.md): first tick RacerItemEnd, RacerPaletteTint(racer, 35939, 6) colour flash, +0x31C |= 0x680000; the exit restores the palette; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2C70
@@ -12536,10 +12536,10 @@ pc = 0x800B1D10
 name = "State36Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "control state 36 enter (event 28 from MESME attack 2, effect 25 holds the victim): first tick RacerItemEnd, +0x31C |= 0x1880000 with bit 3 cleared, +0x324 |= 0xA; the animation is driven by the holding effect, state 37 follows by event 0 (rule 50)"
+note = "control state 36 enter (event 28 from MESME attack 2, effect 25 holds the victim): first tick RacerItemEnd, +0x31C |= 0x1880000 with bit 3 cleared, +0x324 |= 0xA; the animation is driven by the holding effect, state 37 follows by event 0 (rule 50); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B2D9C
@@ -13556,20 +13556,20 @@ pc = 0x8003DAF0
 name = "ParticleType1Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 1 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 61 -> 20 in 1000 ms, colour (96,96,96) tween with a 400 ms first stage, angle x held at 1536"
+note = "start hook of particle type 1 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 61 -> 20 in 1000 ms, colour (96,96,96) tween with a 400 ms first stage, angle x held at 1536; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003DD38
 name = "ParticleType2Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 2 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 held, colour tween from (96,96,96), angle x held at 1536"
+note = "start hook of particle type 2 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 held, colour tween from (96,96,96), angle x held at 1536; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003E04C
@@ -13586,50 +13586,50 @@ pc = 0x8003DE5C
 name = "ParticleType4Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 4 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 20 -> random in 1000 ms, colour (48,48,0) tween (mode 4), fourth byte tween held at 130"
+note = "start hook of particle type 4 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 20 -> random in 1000 ms, colour (48,48,0) tween (mode 4), fourth byte tween held at 130; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003E3A4
 name = "ParticleType8Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 8 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, fourth colour byte held at 131, a 32-bit tween held at 30, size held at 20"
+note = "start hook of particle type 8 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, fourth colour byte by the state bits 22-25 (0: 130, 1: 131, 2: 129, else 128), size held at 20 (30 for kind 2); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003E708
 name = "ParticleType10Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 10 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 16 -> 49 in 800 ms, colour tween of 1000 ms"
+note = "start hook of particle type 10 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 16 -> 49 in 800 ms, colour tween of 1000 ms; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003D824
 name = "ParticleType11Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 11 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size from 327 (FixMul 81), colour tween from (72,72,72), fourth byte 0"
+note = "start hook of particle type 11 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size from 327 (FixMul 81), colour tween from (72,72,72), fourth byte 131; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003D98C
 name = "ParticleType12Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 12 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size from 286 (FixMul 81), colour tween from (72,72,72), fourth byte 0"
+note = "start hook of particle type 12 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size from 286 (FixMul 81), colour tween from (72,72,72), fourth byte 131; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003F198
@@ -13656,40 +13656,40 @@ pc = 0x8003DC00
 name = "ParticleType15Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 15 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 71 -> random in 1000 ms, colour (64,64,64) with a 500 ms first stage, angle x held at 1536"
+note = "start hook of particle type 15 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 71 -> 0 in 1000 ms, colour (64,64,64) with a 500 ms first stage, angle x held at 1536; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003ED04
 name = "ParticleType16Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 16 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, colour held at (0, 10, ?) (ColorTweenSet), size 20 -> 245 in 1000 ms, fourth byte held at 130; the blast-wave ring"
+note = "start hook of particle type 16 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, colour held at (0, 10, 200) (ColorTweenSet), size 20 -> 245 in 1000 ms, fourth byte held at 130; the blast-wave ring, angle zeroed; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040470
 name = "ParticleType17Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 17 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 30 -> random with mode 4, fourth byte held at 131"
+note = "start hook of particle type 17 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 30 -> 0 over the life with mode 4, fourth byte by the state bits 22-25 (0: 130, 1: 131, else 128); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800400E8
 name = "ParticleType18Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 18 (table 0x80068608, called through 0x8003D068): ParticleClusterInit with cluster radii 40 / 163, gravity word +0xE4 = 1638, flag bits 13 (stop at floor) and 17 (gravity) cleared, size held at 40, fourth byte held at 131, colour tween to black"
+note = "start hook of particle type 18 (table 0x80068608, called through 0x8003D068): ParticleClusterInit with cluster radii 40 / 163, gravity word +0xE4 = 1638, flag bits 13 (stop at floor) and 17 (gravity) cleared, size held at 40, fourth byte by the state bits 22-25 (0: 130, 1: 131, else 128), colour tween to black; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (16:9 demo race, package mmr.decomp)"
 
 [[func]]
 pc = 0x80040264
@@ -13706,10 +13706,10 @@ pc = 0x8003FEA8
 name = "ParticleType20Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 20 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size, random colour tween, fourth byte 0"
+note = "start hook of particle type 20 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size, random colour tween, fourth byte 130; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800410A4
@@ -13726,80 +13726,80 @@ pc = 0x8003E28C
 name = "ParticleType24Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 24 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size from the emitter, colour held at (32, 48, 72)"
+note = "start hook of particle type 24 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size 12-31, colour held at (32, 48, 72); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040A9C
 name = "ParticleType25Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 25 (table 0x80068608, called through 0x8003D068): random size from 65, fourth byte held at 139, colour held at (32, 32, ?)"
+note = "start hook of particle type 25 (table 0x80068608, called through 0x8003D068): one random bit picks size 81-145 at point 0, or size 139 with a random angle at point 1; fourth byte held at 130, colour held at (32, 32, 32); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003E82C
 name = "ParticleType26Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 26 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 -> random in 300 ms, colour to black in 300 ms"
+note = "start hook of particle type 26 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 -> random in 300 ms, colour to black in 300 ms; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003E9A0
 name = "ParticleType27Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 27 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size -> random in 500 ms, colour to black in 500 ms"
+note = "start hook of particle type 27 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size -> random in 500 ms, colour to black in 500 ms; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003EB38
 name = "ParticleType28Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 28 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, 200 ms colour tween ending with blue 0 (yellow), size held"
+note = "start hook of particle type 28 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, 200 ms colour tween ending with blue 0 (yellow), size held; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003F044
 name = "ParticleType29Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 29 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 4 -> random in 1000 ms, colour (16,16,16) tween of 1500 ms"
+note = "start hook of particle type 29 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 4 -> random in 1000 ms, colour (16,16,16) tween of 1500 ms; the end colour (sp + 40) is never written: it fades to whatever the stack holds; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003FD44
 name = "ParticleType30Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 30 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 -> random, colour (72,72,72) tween, fourth byte 0"
+note = "start hook of particle type 30 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size 40 -> random, colour (72,72,72) tween, fourth byte 131; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800405D0
 name = "ParticleType32Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start hook of particle type 32 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, size from the emitter, colour held at (32, 48, 96)"
+note = "start hook of particle type 32 (table 0x80068608, called through 0x8003D068): ParticleClusterInit, random size 12-31, colour held at (32, 48, 96); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040C28
@@ -16916,20 +16916,20 @@ pc = 0x800398D4
 name = "RacerSoundAt"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, index, volume s16, pos*) SoundPlayAt(bank 0x80068294, owner racer, index, priority 128, hint -1, flags 0x10, volume, pos); callers RacerSpeedUpdate, RacerJump, RacerMotion, PowerUp0 / PowerUp2 / Shrink effect updates"
+note = "(racer, index, volume s16, pos*) SoundPlayAt(bank 0x80068294, owner racer, index, priority 128, hint -1, flags 0x10, volume, pos); callers RacerSpeedUpdate, RacerJump, RacerMotion, PowerUp0 / PowerUp2 / Shrink effect updates; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003992C
 name = "RacerSoundAtLow"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, index, volume s16, pos*, priority on the stack) same call with the caller priority and flags 0x54 (positional | 0x40 | 0x04); the 84 in sound.md is these flags, not a priority; caller RacerMotion 0x80097698 (priority 0)"
+note = "(racer, index, volume s16, pos*, priority on the stack) same call with the caller priority and flags 0x54 (positional | 0x40 | 0x04); the 84 in sound.md is these flags, not a priority; caller RacerMotion 0x80097698 (priority 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80039A28

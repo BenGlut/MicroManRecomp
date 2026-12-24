@@ -306,6 +306,9 @@
  * Batch 38 38b (GAME.BIN): 0x800B8840 CameraPathObjectPlace (jal 0x800B8610 / 0x800B86A4; v0 alone is read, through the outer function), 0x800BCC10 ObjKind44Reset (jal 0x800BCB4C, v0 overwritten; jal 0x800BCB94 and the
  *   type table word 0x800C00AC), 0x800BCD1C ObjKind44Draw (table word 0x800C00B4, ObjectsCallDraw reloads its registers). Each adapter sets v0 only. Dropped: 0x800B3CFC AttackLevelCap3 (a jump-table case of
  *   RacerChargeLevelCap, C already), TrackselTitleBannerDraw, ResultsUpdate, ResultsDraw (callees with no C).
+ * Batch 39 39a (GAME.BIN, callees through MmrCalls): the 31 player state Enter handlers 0x800B1260 .. 0x800B23D8 (State12/13/21/22/24..32/34..36/38..49/53..55Enter), words of the state records in the table around 0x800BE15C only
+ *   (no jal names them); each adapter sets v0 only. A stack frame or racer pointer that is unaligned, outside RAM, or a racer word inside the frame declines before the first call.
+ * Batch 39 39b: the start hooks of 20 particle types (EXE, no guard; they call through MmrCalls).
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -315,6 +318,7 @@
 #include <string.h>
 
 #include "cpu_state.h"
+#include "func_override.h"
 #include "mod_plugins.h"
 #include "pgxp.h"
 #include "mmr_decomp_core.h"
@@ -5379,6 +5383,153 @@ static void register_batch38b(void)
     for (i = 0; i < B38B_COUNT; ++i)
         g_calls_b38b[i] = 0;
 }
+/* batch 39: functions that call guest code with no C version (MmrCalls). The frame is the one the original has at the call, so the callee finds
+ * its stack arguments; the callee restores s0..s7 and sp itself. */
+static struct CPUState* g_b39_cpu;
+static uint32_t b39_call(uint32_t target, uint32_t site_ra, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    struct CPUState* cpu = g_b39_cpu;
+    const uint32_t saved_sp = cpu->gpr[29];
+    cpu->gpr[4] = a0;
+    cpu->gpr[5] = a1;
+    cpu->gpr[6] = a2;
+    cpu->gpr[7] = a3;
+    cpu->gpr[29] = sp;
+    func_override_guest_call(cpu, target, site_ra);
+    cpu->gpr[29] = saved_sp;
+    return cpu->gpr[2];
+}
+static const MmrCalls k_calls = {b39_call};
+
+enum { B39_RAND_SIGNED, B39_RACER_SOUND_AT, B39_RACER_SOUND_AT_LOW, B39_RACER_LOOP_SOUND_START, B39_COUNT };
+static uint64_t g_calls_b39[B39_COUNT];
+static const char* const k_b39_names[B39_COUNT] = {"rand_signed", "racer_sound_at", "racer_sound_at_low", "racer_loop_sound_start"};
+
+static int b39_rand_signed(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b39_cpu = cpu;
+    if (!mmr_rand_signed(&k_calls, cpu->gpr[29], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39[B39_RAND_SIGNED];
+    return 1;
+}
+
+static int b39_racer_sound_at(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b39_cpu = cpu;
+    if (!mmr_racer_sound_at(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39[B39_RACER_SOUND_AT];
+    return 1;
+}
+
+static int b39_racer_sound_at_low(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b39_cpu = cpu;
+    if (!mmr_racer_sound_at_low(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39[B39_RACER_SOUND_AT_LOW];
+    return 1;
+}
+
+static int b39_racer_loop_sound_start(struct CPUState* cpu, uint32_t address)
+{
+    uint32_t v0 = 0u;
+    (void)address;
+    g_b39_cpu = cpu;
+    if (!mmr_racer_loop_sound_start(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39[B39_RACER_LOOP_SOUND_START];
+    return 1;
+}
+
+static void register_batch39(void)
+{
+    int i;
+    for (i = 0; i < B39_COUNT; ++i)
+        g_calls_b39[i] = 0;
+}
+/* batch 39 39a: the GAME.BIN player state Enter handlers, (state id, player). One body; the argument is the row of b39a_states. v0 is what the
+ * original leaves there. b39_call (above) runs the callees. */
+#define B39A_COUNT MMR_B39A_STATES
+static uint64_t g_calls_b39a[B39A_COUNT];
+static const char* const k_b39a_names[B39A_COUNT] = {
+    "state12_enter", "state13_enter", "state53_enter", "state21_enter", "state22_enter", "state24_enter", "state25_enter", "state26_enter",
+    "state27_enter", "state28_enter", "state29_enter", "state30_enter", "state32_enter", "state34_enter", "state35_enter", "state31_enter",
+    "state36_enter", "state38_enter", "state39_enter", "state40_enter", "state41_enter", "state42_enter", "state43_enter", "state44_enter",
+    "state45_enter", "state48_enter", "state49_enter", "state54_enter", "state55_enter", "state46_enter", "state47_enter",
+};
+
+static int b39a_run(struct CPUState* cpu, uint32_t state)
+{
+    uint32_t v0 = 0u;
+    g_b39_cpu = cpu;
+    if (!mmr_b39a_enter(&k_guest, &k_calls, state, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39a[state];
+    return 1;
+}
+
+static void register_batch39a(void)
+{
+    int i;
+    for (i = 0; i < B39A_COUNT; ++i)
+        g_calls_b39a[i] = 0;
+}
+/* batch 39 39b: the particle start hooks (through b39_call). */
+enum { B39B_PARTICLE_TYPE1_START, B39B_PARTICLE_TYPE15_START, B39B_PARTICLE_TYPE2_START, B39B_PARTICLE_TYPE4_START, B39B_PARTICLE_TYPE24_START, B39B_PARTICLE_TYPE32_START, B39B_PARTICLE_TYPE8_START, B39B_PARTICLE_TYPE10_START, B39B_PARTICLE_TYPE26_START, B39B_PARTICLE_TYPE27_START, B39B_PARTICLE_TYPE28_START, B39B_PARTICLE_TYPE16_START, B39B_PARTICLE_TYPE29_START, B39B_PARTICLE_TYPE11_START, B39B_PARTICLE_TYPE12_START, B39B_PARTICLE_TYPE30_START, B39B_PARTICLE_TYPE20_START, B39B_PARTICLE_TYPE18_START, B39B_PARTICLE_TYPE17_START, B39B_PARTICLE_TYPE25_START, B39B_COUNT };
+static uint64_t g_calls_b39b[B39B_COUNT];
+static const char* const k_b39b_names[B39B_COUNT] = {"particle_type1_start", "particle_type15_start", "particle_type2_start", "particle_type4_start", "particle_type24_start", "particle_type32_start", "particle_type8_start", "particle_type10_start", "particle_type26_start", "particle_type27_start", "particle_type28_start", "particle_type16_start", "particle_type29_start", "particle_type11_start", "particle_type12_start", "particle_type30_start", "particle_type20_start", "particle_type18_start", "particle_type17_start", "particle_type25_start"};
+
+static int b39b_run(struct CPUState* cpu, int (*f)(const MmrGuest*, const MmrCalls*, uint32_t, uint32_t, uint32_t*), int counter)
+{
+    uint32_t v0 = 0u;
+    g_b39_cpu = cpu;
+    if (!f(&k_guest, &k_calls, cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b39b[counter];
+    return 1;
+}
+static int b39b_particle_type1_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type1_start, B39B_PARTICLE_TYPE1_START); }
+static int b39b_particle_type15_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type15_start, B39B_PARTICLE_TYPE15_START); }
+static int b39b_particle_type2_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type2_start, B39B_PARTICLE_TYPE2_START); }
+static int b39b_particle_type4_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type4_start, B39B_PARTICLE_TYPE4_START); }
+static int b39b_particle_type24_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type24_start, B39B_PARTICLE_TYPE24_START); }
+static int b39b_particle_type32_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type32_start, B39B_PARTICLE_TYPE32_START); }
+static int b39b_particle_type8_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type8_start, B39B_PARTICLE_TYPE8_START); }
+static int b39b_particle_type10_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type10_start, B39B_PARTICLE_TYPE10_START); }
+static int b39b_particle_type26_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type26_start, B39B_PARTICLE_TYPE26_START); }
+static int b39b_particle_type27_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type27_start, B39B_PARTICLE_TYPE27_START); }
+static int b39b_particle_type28_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type28_start, B39B_PARTICLE_TYPE28_START); }
+static int b39b_particle_type16_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type16_start, B39B_PARTICLE_TYPE16_START); }
+static int b39b_particle_type29_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type29_start, B39B_PARTICLE_TYPE29_START); }
+static int b39b_particle_type11_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type11_start, B39B_PARTICLE_TYPE11_START); }
+static int b39b_particle_type12_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type12_start, B39B_PARTICLE_TYPE12_START); }
+static int b39b_particle_type30_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type30_start, B39B_PARTICLE_TYPE30_START); }
+static int b39b_particle_type20_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type20_start, B39B_PARTICLE_TYPE20_START); }
+static int b39b_particle_type18_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type18_start, B39B_PARTICLE_TYPE18_START); }
+static int b39b_particle_type17_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type17_start, B39B_PARTICLE_TYPE17_START); }
+static int b39b_particle_type25_start(struct CPUState* cpu, uint32_t address) { (void)address; return b39b_run(cpu, mmr_particle_type25_start, B39B_PARTICLE_TYPE25_START); }
+
+static void register_batch39b(void)
+{
+    int i;
+    for (i = 0; i < B39B_COUNT; ++i)
+        g_calls_b39b[i] = 0;
+}
+
 
 
 
@@ -5565,6 +5716,9 @@ static void decomp_activate(void)
     register_batch37b();
     register_batch38a();
     register_batch38b();
+    register_batch39();
+    register_batch39a();
+        register_batch39b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -6073,6 +6227,26 @@ static int decomp_stats(const char* args, char* reply, int cap)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b38b_names[i],
                                      (unsigned long long)g_calls_b38b[i]);
     }
+    {                                                 /* batch 39 counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B39_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b39_names[i], (unsigned long long)g_calls_b39[i]);
+    }
+    {                                                 /* batch 39 39a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B39A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b39a_names[i], (unsigned long long)g_calls_b39a[i]);
+    }
+    {                                                 /* batch 39 39b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B39B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b39b_names[i],
+                                     (unsigned long long)g_calls_b39b[i]);
+    }
+    
     return 0;
 }
 
@@ -6673,6 +6847,61 @@ static int ov_b38a_transition_draw(struct CPUState* cpu) { return b38a_transitio
 static int ov_b38b_camera_path_object_place(struct CPUState* cpu) { return b38b_camera_path_object_place(cpu, 0u); }
 static int ov_b38b_obj_kind44_reset(struct CPUState* cpu) { return b38b_obj_kind44_reset(cpu, 0u); }
 static int ov_b38b_obj_kind44_draw(struct CPUState* cpu) { return b38b_obj_kind44_draw(cpu, 0u); }
+static int ov_b39_rand_signed(struct CPUState* cpu) { return b39_rand_signed(cpu, 0u); }
+static int ov_b39_racer_sound_at(struct CPUState* cpu) { return b39_racer_sound_at(cpu, 0u); }
+static int ov_b39_racer_sound_at_low(struct CPUState* cpu) { return b39_racer_sound_at_low(cpu, 0u); }
+static int ov_b39_racer_loop_sound_start(struct CPUState* cpu) { return b39_racer_loop_sound_start(cpu, 0u); }
+static int ov_b39a_state12_enter(struct CPUState* cpu) { return b39a_run(cpu, 0u); }
+static int ov_b39a_state13_enter(struct CPUState* cpu) { return b39a_run(cpu, 1u); }
+static int ov_b39a_state53_enter(struct CPUState* cpu) { return b39a_run(cpu, 2u); }
+static int ov_b39a_state21_enter(struct CPUState* cpu) { return b39a_run(cpu, 3u); }
+static int ov_b39a_state22_enter(struct CPUState* cpu) { return b39a_run(cpu, 4u); }
+static int ov_b39a_state24_enter(struct CPUState* cpu) { return b39a_run(cpu, 5u); }
+static int ov_b39a_state25_enter(struct CPUState* cpu) { return b39a_run(cpu, 6u); }
+static int ov_b39a_state26_enter(struct CPUState* cpu) { return b39a_run(cpu, 7u); }
+static int ov_b39a_state27_enter(struct CPUState* cpu) { return b39a_run(cpu, 8u); }
+static int ov_b39a_state28_enter(struct CPUState* cpu) { return b39a_run(cpu, 9u); }
+static int ov_b39a_state29_enter(struct CPUState* cpu) { return b39a_run(cpu, 10u); }
+static int ov_b39a_state30_enter(struct CPUState* cpu) { return b39a_run(cpu, 11u); }
+static int ov_b39a_state32_enter(struct CPUState* cpu) { return b39a_run(cpu, 12u); }
+static int ov_b39a_state34_enter(struct CPUState* cpu) { return b39a_run(cpu, 13u); }
+static int ov_b39a_state35_enter(struct CPUState* cpu) { return b39a_run(cpu, 14u); }
+static int ov_b39a_state31_enter(struct CPUState* cpu) { return b39a_run(cpu, 15u); }
+static int ov_b39a_state36_enter(struct CPUState* cpu) { return b39a_run(cpu, 16u); }
+static int ov_b39a_state38_enter(struct CPUState* cpu) { return b39a_run(cpu, 17u); }
+static int ov_b39a_state39_enter(struct CPUState* cpu) { return b39a_run(cpu, 18u); }
+static int ov_b39a_state40_enter(struct CPUState* cpu) { return b39a_run(cpu, 19u); }
+static int ov_b39a_state41_enter(struct CPUState* cpu) { return b39a_run(cpu, 20u); }
+static int ov_b39a_state42_enter(struct CPUState* cpu) { return b39a_run(cpu, 21u); }
+static int ov_b39a_state43_enter(struct CPUState* cpu) { return b39a_run(cpu, 22u); }
+static int ov_b39a_state44_enter(struct CPUState* cpu) { return b39a_run(cpu, 23u); }
+static int ov_b39a_state45_enter(struct CPUState* cpu) { return b39a_run(cpu, 24u); }
+static int ov_b39a_state48_enter(struct CPUState* cpu) { return b39a_run(cpu, 25u); }
+static int ov_b39a_state49_enter(struct CPUState* cpu) { return b39a_run(cpu, 26u); }
+static int ov_b39a_state54_enter(struct CPUState* cpu) { return b39a_run(cpu, 27u); }
+static int ov_b39a_state55_enter(struct CPUState* cpu) { return b39a_run(cpu, 28u); }
+static int ov_b39a_state46_enter(struct CPUState* cpu) { return b39a_run(cpu, 29u); }
+static int ov_b39a_state47_enter(struct CPUState* cpu) { return b39a_run(cpu, 30u); }
+static int ov_b39b_particle_type1_start(struct CPUState* cpu) { return b39b_particle_type1_start(cpu, 0u); }
+static int ov_b39b_particle_type15_start(struct CPUState* cpu) { return b39b_particle_type15_start(cpu, 0u); }
+static int ov_b39b_particle_type2_start(struct CPUState* cpu) { return b39b_particle_type2_start(cpu, 0u); }
+static int ov_b39b_particle_type4_start(struct CPUState* cpu) { return b39b_particle_type4_start(cpu, 0u); }
+static int ov_b39b_particle_type24_start(struct CPUState* cpu) { return b39b_particle_type24_start(cpu, 0u); }
+static int ov_b39b_particle_type32_start(struct CPUState* cpu) { return b39b_particle_type32_start(cpu, 0u); }
+static int ov_b39b_particle_type8_start(struct CPUState* cpu) { return b39b_particle_type8_start(cpu, 0u); }
+static int ov_b39b_particle_type10_start(struct CPUState* cpu) { return b39b_particle_type10_start(cpu, 0u); }
+static int ov_b39b_particle_type26_start(struct CPUState* cpu) { return b39b_particle_type26_start(cpu, 0u); }
+static int ov_b39b_particle_type27_start(struct CPUState* cpu) { return b39b_particle_type27_start(cpu, 0u); }
+static int ov_b39b_particle_type28_start(struct CPUState* cpu) { return b39b_particle_type28_start(cpu, 0u); }
+static int ov_b39b_particle_type16_start(struct CPUState* cpu) { return b39b_particle_type16_start(cpu, 0u); }
+static int ov_b39b_particle_type29_start(struct CPUState* cpu) { return b39b_particle_type29_start(cpu, 0u); }
+static int ov_b39b_particle_type11_start(struct CPUState* cpu) { return b39b_particle_type11_start(cpu, 0u); }
+static int ov_b39b_particle_type12_start(struct CPUState* cpu) { return b39b_particle_type12_start(cpu, 0u); }
+static int ov_b39b_particle_type30_start(struct CPUState* cpu) { return b39b_particle_type30_start(cpu, 0u); }
+static int ov_b39b_particle_type20_start(struct CPUState* cpu) { return b39b_particle_type20_start(cpu, 0u); }
+static int ov_b39b_particle_type18_start(struct CPUState* cpu) { return b39b_particle_type18_start(cpu, 0u); }
+static int ov_b39b_particle_type17_start(struct CPUState* cpu) { return b39b_particle_type17_start(cpu, 0u); }
+static int ov_b39b_particle_type25_start(struct CPUState* cpu) { return b39b_particle_type25_start(cpu, 0u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -6879,6 +7108,9 @@ static const uint32_t g_guard_b37b_pickups_draw[4] = {0x3C028006u, 0x8C425444u, 
 static const uint32_t g_guard_b38b_camera_path_object_place[4] = {0x27BDFFB8u, 0x2484004Cu, 0x27A50010u, 0xAFB00040u};
 static const uint32_t g_guard_b38b_obj_kind44_reset[4] = {0x8C82004Cu, 0x2485006Cu, 0x84420000u, 0x00000000u};
 static const uint32_t g_guard_b38b_obj_kind44_draw[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFBF0020u};
+/* GAME.BIN player state Enter handlers (batch 39 39a): the first four words; frame 24 (28 states) and frame 32 (State30 / 31 / 32). */
+static const uint32_t g_guard_b39a_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
+static const uint32_t g_guard_b39a_enter_windup[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7541,6 +7773,65 @@ static const MmrOverride k_overrides[] = {
     {0x800B8840u, "b38b_camera_path_object_place", ov_b38b_camera_path_object_place, g_guard_b38b_camera_path_object_place, 577},
     {0x800BCC10u, "b38b_obj_kind44_reset", ov_b38b_obj_kind44_reset, g_guard_b38b_obj_kind44_reset, 8},
     {0x800BCD1Cu, "b38b_obj_kind44_draw", ov_b38b_obj_kind44_draw, g_guard_b38b_obj_kind44_draw, 20},
+    /* batch 39: EXE functions that call guest code (no guard). Credit: the original's OWN instructions on the shortest path it handles; the callees
+     * charge themselves (test_decomp.py DecompBatch39). */
+    {0x8003D028u, "b39_rand_signed", ov_b39_rand_signed, NULL, 14},
+    {0x800398D4u, "b39_racer_sound_at", ov_b39_racer_sound_at, NULL, 22},
+    {0x8003992Cu, "b39_racer_sound_at_low", ov_b39_racer_sound_at_low, NULL, 23},
+    {0x80039808u, "b39_racer_loop_sound_start", ov_b39_racer_loop_sound_start, NULL, 12},
+    /* batch 39 39a: GAME.BIN player state Enter handlers. Credit: the original's OWN instructions on the shortest path (DecompBatch39a). */
+    {0x800B1260u, "b39a_state12_enter", ov_b39a_state12_enter, g_guard_b39a_enter, 17},
+    {0x800B12CCu, "b39a_state13_enter", ov_b39a_state13_enter, g_guard_b39a_enter, 17},
+    {0x800B1338u, "b39a_state53_enter", ov_b39a_state53_enter, g_guard_b39a_enter, 17},
+    {0x800B1410u, "b39a_state21_enter", ov_b39a_state21_enter, g_guard_b39a_enter, 17},
+    {0x800B1480u, "b39a_state22_enter", ov_b39a_state22_enter, g_guard_b39a_enter, 17},
+    {0x800B14F8u, "b39a_state24_enter", ov_b39a_state24_enter, g_guard_b39a_enter, 17},
+    {0x800B1590u, "b39a_state25_enter", ov_b39a_state25_enter, g_guard_b39a_enter, 17},
+    {0x800B1618u, "b39a_state26_enter", ov_b39a_state26_enter, g_guard_b39a_enter, 17},
+    {0x800B16A4u, "b39a_state27_enter", ov_b39a_state27_enter, g_guard_b39a_enter, 17},
+    {0x800B171Cu, "b39a_state28_enter", ov_b39a_state28_enter, g_guard_b39a_enter, 17},
+    {0x800B17A4u, "b39a_state29_enter", ov_b39a_state29_enter, g_guard_b39a_enter, 17},
+    {0x800B181Cu, "b39a_state30_enter", ov_b39a_state30_enter, g_guard_b39a_enter_windup, 31},
+    {0x800B1924u, "b39a_state32_enter", ov_b39a_state32_enter, g_guard_b39a_enter_windup, 31},
+    {0x800B1B28u, "b39a_state34_enter", ov_b39a_state34_enter, g_guard_b39a_enter, 17},
+    {0x800B1BA4u, "b39a_state35_enter", ov_b39a_state35_enter, g_guard_b39a_enter, 17},
+    {0x800B1C10u, "b39a_state31_enter", ov_b39a_state31_enter, g_guard_b39a_enter_windup, 31},
+    {0x800B1D10u, "b39a_state36_enter", ov_b39a_state36_enter, g_guard_b39a_enter, 17},
+    {0x800B1DF8u, "b39a_state38_enter", ov_b39a_state38_enter, g_guard_b39a_enter, 17},
+    {0x800B1E68u, "b39a_state39_enter", ov_b39a_state39_enter, g_guard_b39a_enter, 17},
+    {0x800B1ED4u, "b39a_state40_enter", ov_b39a_state40_enter, g_guard_b39a_enter, 17},
+    {0x800B1F4Cu, "b39a_state41_enter", ov_b39a_state41_enter, g_guard_b39a_enter, 17},
+    {0x800B1FB8u, "b39a_state42_enter", ov_b39a_state42_enter, g_guard_b39a_enter, 17},
+    {0x800B2030u, "b39a_state43_enter", ov_b39a_state43_enter, g_guard_b39a_enter, 17},
+    {0x800B20A8u, "b39a_state44_enter", ov_b39a_state44_enter, g_guard_b39a_enter, 17},
+    {0x800B2114u, "b39a_state45_enter", ov_b39a_state45_enter, g_guard_b39a_enter, 17},
+    {0x800B2184u, "b39a_state48_enter", ov_b39a_state48_enter, g_guard_b39a_enter, 17},
+    {0x800B225Cu, "b39a_state49_enter", ov_b39a_state49_enter, g_guard_b39a_enter, 17},
+    {0x800B22C8u, "b39a_state54_enter", ov_b39a_state54_enter, g_guard_b39a_enter, 17},
+    {0x800B2314u, "b39a_state55_enter", ov_b39a_state55_enter, g_guard_b39a_enter, 17},
+    {0x800B2360u, "b39a_state46_enter", ov_b39a_state46_enter, g_guard_b39a_enter, 17},
+    {0x800B23D8u, "b39a_state47_enter", ov_b39a_state47_enter, g_guard_b39a_enter, 17},
+    /* batch 39 39b: EXE particle start hooks (no guard). Credit: the instruction count of the original on the shortest path (its callees left out), measured by DecompBatch39b.test_zz_credits. */
+    {0x8003DAF0u, "b39b_particle_type1_start", ov_b39b_particle_type1_start, NULL, 68},
+    {0x8003DC00u, "b39b_particle_type15_start", ov_b39b_particle_type15_start, NULL, 74},
+    {0x8003DD38u, "b39b_particle_type2_start", ov_b39b_particle_type2_start, NULL, 73},
+    {0x8003DE5Cu, "b39b_particle_type4_start", ov_b39b_particle_type4_start, NULL, 118},
+    {0x8003E28Cu, "b39b_particle_type24_start", ov_b39b_particle_type24_start, NULL, 70},
+    {0x800405D0u, "b39b_particle_type32_start", ov_b39b_particle_type32_start, NULL, 70},
+    {0x8003E3A4u, "b39b_particle_type8_start", ov_b39b_particle_type8_start, NULL, 71},
+    {0x8003E708u, "b39b_particle_type10_start", ov_b39b_particle_type10_start, NULL, 73},
+    {0x8003E82Cu, "b39b_particle_type26_start", ov_b39b_particle_type26_start, NULL, 90},
+    {0x8003E9A0u, "b39b_particle_type27_start", ov_b39b_particle_type27_start, NULL, 102},
+    {0x8003EB38u, "b39b_particle_type28_start", ov_b39b_particle_type28_start, NULL, 112},
+    {0x8003ED04u, "b39b_particle_type16_start", ov_b39b_particle_type16_start, NULL, 105},
+    {0x8003F044u, "b39b_particle_type29_start", ov_b39b_particle_type29_start, NULL, 85},
+    {0x8003D824u, "b39b_particle_type11_start", ov_b39b_particle_type11_start, NULL, 89},
+    {0x8003D98Cu, "b39b_particle_type12_start", ov_b39b_particle_type12_start, NULL, 88},
+    {0x8003FD44u, "b39b_particle_type30_start", ov_b39b_particle_type30_start, NULL, 88},
+    {0x8003FEA8u, "b39b_particle_type20_start", ov_b39b_particle_type20_start, NULL, 140},
+    {0x800400E8u, "b39b_particle_type18_start", ov_b39b_particle_type18_start, NULL, 91},
+    {0x80040470u, "b39b_particle_type17_start", ov_b39b_particle_type17_start, NULL, 84},
+    {0x80040A9Cu, "b39b_particle_type25_start", ov_b39b_particle_type25_start, NULL, 35},
 
 };
 
