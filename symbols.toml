@@ -275,10 +275,10 @@ pc = 0x80086990
 name = "BspWalk"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "2D BSP walk of a segment, hits to 0x800C0928"
+note = "2D BSP walk of a segment, hits to 0x800C0928; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087320
@@ -3486,20 +3486,20 @@ pc = 0x8008BFC8
 name = "RacerCollide"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-racer world collision: RacerVsVolumes, floor. On floor trigger code 3 (+0x374) with +0x31C bit 3: event 17 (state 23) at 0x8008C0DC and RacerItemEnd, event 6 when it ends (0x8008C074); inside the zone PadAction 5/7/8/6/2/4 add a sideways vector to the velocity and the velocity is scaled by 819/4096 (collisions.md)"
+note = "per-racer world collision: RacerVsVolumes, floor. On floor trigger code 3 (+0x374) with +0x31C bit 3: event 17 (state 23) at 0x8008C0DC and RacerItemEnd, event 6 when it ends (0x8008C074); inside the zone PadAction 5/7/8 add a sideways vector to the velocity (6/2/4 only choose +0x368 when halfword +0x3AC is set) and the velocity is scaled by 819/4096 (collisions.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008CA8C
 name = "RacersCollidePairs"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4; the racer whose meter >= 4096 acts: its +0x2D8 = 32/34/33 by relative heading (+0x2DC = now+200), the other gets 28/26/29 (now+300); 700 (1800 with FeatureOn(6)) is the knock push strength, not a threshold (collisions.md)"
+note = "called once by RaceUpdate: every racer pair within radius +0x160: swap normal speeds, push apart, bump meter +0x2D4; the racer whose meter >= 4096 acts: its +0x2D8 = 32/34/33 by relative heading (+0x2DC = now+200), the other gets 28/26/29 (now+300); 700 (1800 with FeatureOn(6)) is the knock push strength, not a threshold (collisions.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80092C78
@@ -4746,10 +4746,10 @@ pc = 0x800B3DA4
 name = "RacerItemGive"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item state machine; AI racers fire with 1/8 chance per tick when somebody is in the attack area, else a rising chance with time held, 300 ms minimum interval, then AttackStart clears the AI mode"
+note = "(racer, kind) takes an item of kind 12 and up, then one tick of the item state machine (bits 21-23 of +0x2A0). States 3 / 4: AI racers fire with 1/8 chance per tick when somebody is in the attack area, else 48/2048 with unlimited charges (63) or ((time held << 6) / duration) / 2048; a shot passes AttackModuleGate, takes one charge and sets the 300 ms minimum interval. State 5 is the only one that calls AttackStart (0x800B45F8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800855F8
@@ -5739,7 +5739,7 @@ subsystem = "menu"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(screen, player, pressed, held): moves the cursor, changes values, calls item confirm +28 then follows kind 1 (parent) / kind 2 (+8) / cancel (parent); returns the next screen or 0"
+note = "(screen, player, pressed, held): moves the cursor, changes values, calls item confirm +28 then follows kind 1 (parent) / kind 2 (+8) / cancel (parent); returns the next screen or 0; stays in MIPS: item confirm and screen callbacks of the menu overlays reach OverlayRequest or CdWaitIdle, which wait for frames"
 
 [[func]]
 pc = 0x800629FC
@@ -6576,10 +6576,10 @@ pc = 0x80034DBC
 name = "RacerModelTilt"
 segment = "EXE"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "roll += FixMul(FixMul(turn,speed)*settings[12] - roll, settings[13] growing or [14]); pitch += FixMul(FixMul(scale-speed,settings[15]) - pitch, settings[16] growing or [17]); pitch clamped +-3072 except states 1 and 3; jet-ski bow and skateboard slope as in locomotion.md"
+note = "roll += FixMul(FixMul(turn,speed)*settings[12] - roll, settings[13] growing or [14]); pitch += FixMul(FixMul(scale-speed,settings[15]) - pitch, settings[16] growing or [17]); pitch clamped +-3072 except states 1 and 3; jet-ski bow and skateboard slope as in locomotion.md; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80097134
@@ -7926,20 +7926,20 @@ pc = 0x80043EFC
 name = "VibrationFrame"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(mode) per-frame vibration scheduler: updates the 8 ports; with 3 or more motors on only two pads are served at a time, the pair rotating every 160 ms (80 ms when fewer than 2 ports); cuts a pulse older than 15000 ms; others get the actuator template (0x80078DB8-0x80078DC8)"
+note = "(mode) per-frame vibration scheduler: updates the 8 ports; 0 = reset; 1 = one step once clock 1 is past 0x80078DC0: with 3 or more in byte 0x80078DC6 the served pair rotates among the ports of mask 0x80078DC7 and the others get the 2-byte actuator template 0x800687CC, below 3 the first two ports are served; the next step comes 160 ms later (80 ms when the byte is below 2); a pulse ends when the time reaches record +8 or record +12 plus 15000 (scheduler state 0x80078DB8-0x80078DC8, records 0x80078DE8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003B7E0
 name = "MenuBackdropDraw"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "animated menu background: pool of 20 floating sprites (60-byte records at 0x80078900, 7 kinds, random respawn), re-seeded when state+0xC bit 0 is set; called by FRONTEND, CHARSEL, TOURNSEL, TRACKSEL draw and used as OverlayRequest load callback"
+note = "animated menu background: pool of 20 floating sprites (60-byte records at 0x80078900, 7 kinds, random respawn), re-seeded when state+0xC bit 0 is set; called by FRONTEND, CHARSEL, TOURNSEL, TRACKSEL draw and used as OverlayRequest load callback; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002D1D8
@@ -7959,7 +7959,7 @@ subsystem = "menu"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76)"
+note = "builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76); stays in MIPS: PlayerPadMainModeSet (0x8009CFF4) reaches the pad poll of PadMainModeSet"
 
 [[func]]
 pc = 0x800C38F8
@@ -10526,10 +10526,10 @@ pc = 0x800915C8
 name = "RacerAnimUpdate"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-frame rider animation chooser (old name RacerKnockAnimUpdate is misleading): jump table 0x80085240 by locomotion state; on foot speed bands 160 / 640 pick animation 1 / 2 / 3 (skid level 0); knock kind +0x2D8 (26, 28, 29, 32-34) is the animation number until +0x2DC; plays landing, slide (48/49), skateboard jump (RacerJump fires at 0x80091F3C when animation 77 reaches track 1 and +0x35C != 0); called by RacerHumanControl 0x800912B4 and RacerAiControl 0x8008ED6C"
+note = "per-frame rider animation chooser (old name RacerKnockAnimUpdate is misleading): jump table 0x80085240 by locomotion state; on foot speed bands 160 / 640 pick animation 1 / 2 / 3 (skid level 0); knock kind +0x2D8 (26, 28, 29, 32-34) is the animation number until +0x2DC; plays landing, slide (48/49), skateboard jump (RacerJump fires at 0x80091F3C when animation 77 reaches track 1 and +0x35C != 0); called by RacerHumanControl 0x800912B4 and RacerAiControl 0x8008ED6C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80092110
