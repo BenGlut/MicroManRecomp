@@ -1390,4 +1390,9 @@ int mmr_b50a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 50 50b: emitter update and the updates / draw of effects 20 and 36, all through MmrCalls. 1 = done, 0 = declined. */
 enum { MMR_B50B_EMITTER, MMR_B50B_POWERUP2, MMR_B50B_EFFECT36_DRAW, MMR_B50B_COUNT };
 int mmr_b50b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 51 51a: RacerVsVolumes (GAME.BIN), (block, ticks), through MmrCalls. 1 = done, 0 = declined. */
+int mmr_b51a_run(const MmrGuest* g, const MmrCalls* k, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 51 51b: the effect update and the SPU heap (SpuMalloc through MmrCalls, SpuMemGc). 1 = done, 0 = declined. */
+enum { MMR_B51B_EFFECT_UPDATE, MMR_B51B_SPU_MALLOC, MMR_B51B_SPU_GC, MMR_B51B_COUNT };
+int mmr_b51b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

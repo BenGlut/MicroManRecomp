@@ -383,6 +383,10 @@
  * read before the first call that is unaligned, outside RAM or over the frame.
  * Batch 50 50b (mmr_b50b_run, EXE and GAME.BIN, through MmrCalls): emitter, powerup2, effect36_draw. Declines: an unaligned or non-RAM frame, or a pointer
  * read before the first call that is unaligned, outside RAM or over the frame.
+ * Batch 51 51a (mmr_b51a_run, GAME.BIN, through MmrCalls): RacerVsVolumes. Declines: an unaligned or non-RAM frame, or a block
+ * that is unaligned, outside RAM or over the frame.
+ * Batch 51 51b (mmr_b51b_run, EXE): effect_update, spu_malloc, spu_gc. Declines: an unaligned or non-RAM frame, an object or SPU heap table that is
+ * unaligned, outside RAM or over the frame / heap globals, a heap whose last entry is free or a hole.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6296,6 +6300,42 @@ static void register_batch50b(void)
     for (i = 0; i < MMR_B50B_COUNT; ++i)
         g_calls_b50b[i] = 0;
 }
+/* batch 51 51a: RacerVsVolumes */
+static uint64_t g_calls_b51a;
+
+static int b51a_run(struct CPUState* cpu)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b51a_run(&k_guest, &k_calls, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b51a;
+    return 1;
+}
+/* batch 51 51b: one adapter; the argument is the MMR_B51B_* function. */
+static uint64_t g_calls_b51b[MMR_B51B_COUNT];
+static const char* const k_b51b_names[MMR_B51B_COUNT] = {"effect_update", "spu_malloc", "spu_gc"};
+
+static int b51b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b51b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b51b[fn];
+    return 1;
+}
+
+static void register_batch51b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B51B_COUNT; ++i)
+        g_calls_b51b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6516,6 +6556,8 @@ static void decomp_activate(void)
     register_batch49b();
     register_batch50a();
     register_batch50b();
+    g_calls_b51a = 0;
+    register_batch51b();
 /* B47B-register end */
 }
 
@@ -7191,6 +7233,17 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B50B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b50b_names[i], (unsigned long long)g_calls_b50b[i]);
+    }
+    {                                                 /* batch 51 51a counter, same reply */
+        const size_t used = strlen(reply);
+        if (used < (size_t)cap)
+            snprintf(reply + used, (size_t)cap - used, " vs_volumes=%llu", (unsigned long long)g_calls_b51a);
+    }
+    {                                                 /* batch 51 51b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B51B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b51b_names[i], (unsigned long long)g_calls_b51b[i]);
     }
 /* B47B-counter end */
     
@@ -8438,6 +8491,10 @@ static int ov_b50a_put_disp_env(struct CPUState* cpu) { return b50a_run(cpu, 2u)
 static int ov_b50b_emitter(struct CPUState* cpu) { return b50b_run(cpu, 0u); }
 static int ov_b50b_powerup2(struct CPUState* cpu) { return b50b_run(cpu, 1u); }
 static int ov_b50b_effect36_draw(struct CPUState* cpu) { return b50b_run(cpu, 2u); }
+static int ov_b51a_vs_volumes(struct CPUState* cpu) { return b51a_run(cpu); }
+static int ov_b51b_effect_update(struct CPUState* cpu) { return b51b_run(cpu, 0u); }
+static int ov_b51b_spu_malloc(struct CPUState* cpu) { return b51b_run(cpu, 1u); }
+static int ov_b51b_spu_gc(struct CPUState* cpu) { return b51b_run(cpu, 2u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -8951,6 +9008,7 @@ static const uint32_t g_guard_b50a_motion[4] = {0x27BDFF90u, 0xAFB20060u, 0x0080
 static const uint32_t g_guard_b50a_speed_update[4] = {0x27BDFF98u, 0xAFB20048u, 0x00809021u, 0xAFB7005Cu};
 static const uint32_t g_guard_b50b_powerup2[4] = {0x27BDFF90u, 0xAFB60060u, 0x00A0B021u, 0x24040001u};
 static const uint32_t g_guard_b50b_effect36_draw[4] = {0x27BDFF38u, 0xAFB700BCu, 0xAFA500CCu, 0x24B70104u};
+static const uint32_t g_guard_b51a_vs_volumes[4] = {0x27BDFE30u, 0xAFB501BCu, 0x0080A821u, 0x3C028006u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -10285,6 +10343,10 @@ static const MmrOverride k_overrides[] = {
     {0x800315F4u, "b50b_emitter", ov_b50b_emitter, NULL, 20},
     {0x800AE580u, "b50b_powerup2", ov_b50b_powerup2, g_guard_b50b_powerup2, 31},
     {0x80095440u, "b50b_effect36_draw", ov_b50b_effect36_draw, g_guard_b50b_effect36_draw, 30},
+    {0x8008746Cu, "b51a_vs_volumes", ov_b51a_vs_volumes, g_guard_b51a_vs_volumes, 155},
+    {0x800308B8u, "b51b_effect_update", ov_b51b_effect_update, NULL, 18},
+    {0x80050B38u, "b51b_spu_malloc", ov_b51b_spu_malloc, NULL, 50},
+    {0x8005AE18u, "b51b_spu_gc", ov_b51b_spu_gc, NULL, 25},
     /* B47B-row end */
 
 };

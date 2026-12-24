@@ -56587,3 +56587,1857 @@ int mmr_b50b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     B46b c = {g, k, sp, 0u, a, v0};
     return fn < MMR_B50B_COUNT && table[fn](&c);
 }
+
+/* ---- Batch 51 51a: RacerVsVolumes 0x8008746C (GAME.BIN), the collision of a racer block with the scenery. a0 = the block, a1 = ticks
+ * (s16, -1 = probe: only look for the nearest surface). Entry and floor clip, the moving objects, then the scenery blocks and their
+ * volumes (type 2 plane, 3 rectangle, 4 upright box, 5 turned box, 1 / 6 / 7 polygon tree). Every callee runs through MmrCalls.
+ * The working vectors stay in the original's frame (c->sp + offset) because the callees get pointers to them. v0 = the last shifted
+ * position word, as the original leaves it. Accessors and struct of Batch 46 46b (B46b). ---- */
+#define VV_MATRIX_APPLY 0x8001A7C0u                /* MatrixApply */
+#define VV_VEC_DOT 0x8001A6A0u
+#define VV_VEC_SCALE 0x8001A60Cu
+#define VV_VEC_DIV 0x8001A684u
+#define VV_VEC_CROSS 0x8001A520u
+#define VV_VEC_LENGTH 0x8001A78Cu
+#define VV_VEC_LENGTH_XY 0x8001A44Cu
+#define VV_NORMALIZE 0x80049D54u
+#define VV_MATRIX_INVERSE 0x800491B8u
+#define VV_CAMERA_Z_AXIS 0x80023430u
+#define VV_FIXMUL 0x80019CC0u
+#define VV_FIXDIV 0x80019CDCu
+#define VV_BSP_WALK 0x80086990u
+#define VV_BSP_PLANE_OFFSETS 0x8001AFA4u
+#define VV_CONTACT_NORMAL 0x80087320u
+#define VV_SEGMENT_VS_BOX 0x8008D2BCu
+#define VV_POLY_MATERIAL 0x80093DDCu
+#define VV_MATERIAL_GET 0x8002A678u
+
+#define VV_VOLUME_BLOCKS 0x80065050u               /* head of the list of scenery blocks */
+#define VV_OBJECTS 0x80064F5Cu                     /* head of the list of moving objects */
+#define VV_RAY 0x800C04F8u                         /* BspWalk segment: from, to, 0, 4096 */
+#define VV_HIT_NORMAL 0x800C0918u
+#define VV_HITS 0x800C0928u                        /* 56-byte hit records of BspWalk */
+#define VV_HIT_COUNT 0x800C1098u                   /* u16 */
+#define VV_POLY_LIST 0x800C10A8u
+#define VV_SIDE 0x800C10C0u
+#define VV_FROM 0x800C10D0u                        /* segment start, in the frame of the object */
+#define VV_POLY_BASE 0x800C10E0u
+#define VV_TO 0x800C10E8u                          /* segment end */
+
+/* frame offsets (the original's stack locals) */
+enum {
+    F_FEET = 16, F_FEET_END = 32, F_POS = 48, F_END = 64, F_MOVE = 80, F_PROBE_OUT = 96, F_BOXPOS = 112, F_INVERSE = 128,
+    F_BOXMOVE = 160, F_BOXEXT = 176, F_OBJPOS = 192, F_V0 = 208, F_V1 = 224, F_TICKS = 368, F_WORLD_HIT = 376, F_BLOCK = 380,
+    F_VOLUME = 384, F_RETRIES = 388, F_SCALE = 392, F_SPEED = 396, F_ON_OBJECT = 402, F_REDO = 403, F_NEAREST = 404,
+    F_PROBE = 408, F_OLD_FLOOR = 412, F_PINVERSE = 416, F_PROBE2 = 420,
+    F_BOXPOS_240 = 240, F_FACE_256 = 256, F_FACE_272 = 272, F_BOX4_POS = 272, F_BOX4_MOVE = 288, F_BOX4_EXT = 304,
+    F_FACE_320 = 320, F_FACE_336 = 336, F_FACE_352 = 352, F_STOOD = 400, F_PAST = 401
+};
+
+typedef struct {
+    B46b c;
+    uint32_t b;                                    /* the racer block (a0) */
+    uint32_t f;                                    /* the frame, c.sp */
+} VV;
+
+static uint32_t vv_r(const VV* v, uint32_t a) { return b46b_w(&v->c, a); }
+static void vv_w(const VV* v, uint32_t a, uint32_t x) { b46b_sw(&v->c, a, x); }
+static uint32_t vv_l(const VV* v, uint32_t off) { return vv_r(v, v->f + off); }          /* local */
+static void vv_sl(const VV* v, uint32_t off, uint32_t x) { vv_w(v, v->f + off, x); }
+static uint32_t vv_b(const VV* v, uint32_t off) { return vv_r(v, v->b + off); }          /* block word */
+static void vv_sb(const VV* v, uint32_t off, uint32_t x) { vv_w(v, v->b + off, x); }
+static uint32_t vv_half_toward_zero(uint32_t x) { return b46b_sra(x + (x >> 31), 1u); }
+static uint32_t vv_call(const VV* v, uint32_t t, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    return b46b_call(&v->c, t, ra, a0, a1, a2, a3);
+}
+static uint32_t vv_call2(const VV* v, uint32_t t, uint32_t ra, uint32_t a0, uint32_t a1) { return vv_call(v, t, ra, a0, a1, 0u, 0u); }
+static uint32_t vv_call3(const VV* v, uint32_t t, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2) { return vv_call(v, t, ra, a0, a1, a2, 0u); }
+
+/* three words of src copied to dst, loads and stores one by one */
+static void vv_copy3(const VV* v, uint32_t dst, uint32_t src)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, dst + k, vv_r(v, src + k));
+}
+
+static void vv_add3(const VV* v, uint32_t dst, uint32_t src)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, dst + k, vv_r(v, dst + k) + vv_r(v, src + k));
+}
+
+static void vv_sub3(const VV* v, uint32_t dst, uint32_t src)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, dst + k, vv_r(v, dst + k) - vv_r(v, src + k));
+}
+
+/* dst = a - b */
+static void vv_diff3(const VV* v, uint32_t dst, uint32_t a, uint32_t b)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, dst + k, vv_r(v, a + k) - vv_r(v, b + k));
+}
+
+/* take out of the block vector at `off` the part that goes into the floor normal +124 (keeps -40) */
+static void vv_clip_to_floor(const VV* v, uint32_t off, uint32_t tmp, uint32_t ra_norm, uint32_t ra_dot, uint32_t ra_scale)
+{
+    uint32_t d;
+    vv_call2(v, VV_NORMALIZE, ra_norm, v->f + tmp, v->b + 124u);
+    d = vv_call2(v, VV_VEC_DOT, ra_dot, v->f + tmp, v->b + off);
+    if (b46b_lt(d, 0u)) {
+        vv_call3(v, VV_VEC_SCALE, ra_scale, v->f + tmp, v->f + tmp, d - 40u);
+        vv_sub3(v, v->b + off, v->f + tmp);
+    }
+}
+
+static uint32_t vv_ticks(const VV* v) { return (uint32_t)(int32_t)(int16_t)v->c.g->read_half(v->f + F_TICKS); }
+
+/* ticks * 4096 / 1000 */
+static uint32_t vv_scale_of_ticks(const VV* v)
+{
+    return b46b_div(vv_ticks(v) << 12, 1000);
+}
+
+/* clamp the motion of this pass (length taken from `len_of`) to 245, then END/FEET_END = start + motion */
+static void vv_clamp_motion(const VV* v, uint32_t len_of, uint32_t ra_len, uint32_t ra_div, uint32_t ra_scale)
+{
+    const uint32_t f = v->f, len = vv_call(v, VV_VEC_LENGTH, ra_len, f + len_of, 0u, 0u, 0u);
+    uint32_t k, feet[3], end[3];
+    if (!b46b_lt(len, 246u)) {
+        const uint32_t q = vv_call2(v, VV_FIXDIV, ra_div, 245u, len);
+        vv_call3(v, VV_VEC_SCALE, ra_scale, f + F_END, f + F_END, q);
+    }
+    for (k = 0u; k < 3u; ++k) {
+        feet[k] = vv_l(v, F_FEET + 4u * k) + vv_l(v, F_END + 4u * k);
+        end[k] = vv_l(v, F_END + 4u * k) + vv_l(v, F_POS + 4u * k);
+    }
+    vv_sl(v, F_FEET_END, feet[0]);
+    vv_sl(v, F_FEET_END + 4u, feet[1]);
+    vv_sl(v, F_END, end[0]);
+    vv_sl(v, F_FEET_END + 8u, feet[2]);
+    vv_sl(v, F_END + 8u, end[2]);
+    vv_sl(v, F_END + 4u, end[1]);
+}
+
+/* ---- part 1: 0x8008746C-0x80087940 ---- */
+static void vv_entry(const VV* v, uint32_t ticks)
+{
+    const uint32_t b = v->b, f = v->f;
+    const B46b* c = &v->c;
+    uint32_t probe, k, x, clip;
+    vv_sl(v, F_NEAREST, 4096u);
+    vv_sl(v, F_BLOCK, vv_r(v, VV_VOLUME_BLOCKS));
+    vv_sb(v, 140u, 0u);
+    b46b_sh(c, f + F_TICKS, ticks);
+    probe = (uint32_t)((int16_t)ticks == -1);
+    b46b_sb(c, f + F_PROBE, probe);
+    if (probe)
+        vv_sl(v, F_NEAREST, 0x7FFFFFFFu);
+    for (k = 0u; k < 12u; k += 4u) {
+        x = vv_b(v, k);
+        if (b46b_lt(x, 0u))
+            x += 31u;
+        vv_sl(v, F_POS + k, b46b_sra(x, 5u));
+    }
+    vv_copy3(v, f + F_FEET, f + F_POS);
+    vv_sl(v, F_FEET + 8u, vv_l(v, F_FEET + 8u) - vv_b(v, 104u));
+    clip = (vv_b(v, 148u) >> 1) & 1u;
+    vv_sl(v, F_SPEED, 0u);
+    if (clip && !probe) {
+        vv_sl(v, F_SPEED, vv_call(v, VV_VEC_LENGTH_XY, 0x80087588u, b + 80u, 0u, 0u, 0u));
+        if (b46b_bu(c, b + 152u) != 3u) {
+            vv_clip_to_floor(v, 92u, F_BOXPOS, 0x800875ACu, 0x800875B8u, 0x800875CCu);
+            vv_clip_to_floor(v, 80u, F_BOXPOS, 0x80087614u, 0x80087620u, 0x80087634u);
+        }
+    }
+    if (b46b_bu(c, f + F_PROBE) != 0u) {
+        vv_sl(v, F_SCALE, 0u);
+        vv_copy3(v, f + F_FEET_END, f + F_FEET);
+        vv_copy3(v, f + F_END, f + F_POS);
+    } else {
+        uint32_t d[3], small = 1u;
+        for (k = 0u; k < 3u; ++k) {
+            d[k] = vv_b(v, 60u + 4u * k) - vv_b(v, 48u + 4u * k);
+            vv_sl(v, F_END + 4u * k, d[k]);
+            x = b46b_lt(d[k], 0u) ? 0u - d[k] : d[k];
+            if (!b46b_lt(x, 9u))
+                small = 0u;
+        }
+        if (!small) {
+            const int32_t t = (int32_t)vv_ticks(v);
+            const uint32_t q = t == 0 ? 0xFFFFFFFFu : (uint32_t)(0x3E8000 / t);
+            vv_sl(v, F_SCALE, q);
+            vv_call3(v, VV_VEC_SCALE, 0x80087788u, f + F_END, f + F_END, q);
+            vv_add3(v, b + 80u, f + F_END);
+        }
+        x = vv_scale_of_ticks(v);
+        vv_sl(v, F_SCALE, x);
+        vv_call3(v, VV_VEC_SCALE, 0x80087804u, f + F_END, b + 80u, x);
+        d[0] = vv_l(v, F_END);
+        d[1] = vv_l(v, F_END + 4u);
+        d[2] = vv_l(v, F_END + 8u);
+        vv_sl(v, F_MOVE, d[0]);
+        vv_sl(v, F_MOVE + 4u, d[1]);
+        vv_sl(v, F_MOVE + 8u, vv_half_toward_zero(d[2]));
+        vv_clamp_motion(v, F_MOVE, 0x80087830u, 0x80087848u, 0x80087858u);
+    }
+    if (b46b_bu(c, f + F_PROBE) != 0u)
+        vv_sb(v, 148u, vv_b(v, 148u) | 2u);
+    else
+        vv_sb(v, 148u, vv_b(v, 148u) & ~2u);
+    vv_sl(v, F_WORLD_HIT, 0u);
+    b46b_sb(c, f + F_ON_OBJECT, 0u);
+    x = vv_b(v, 148u);
+    b46b_sb(c, b + 136u, 0u);
+    b46b_sb(c, b + 137u, 0u);
+    vv_sb(v, 112u, 0u);
+    vv_sb(v, 116u, 0u);
+    vv_sb(v, 120u, 0u);
+    b46b_sb(c, b + 144u, 0u);
+    vv_sb(v, 148u, x & ~8u);
+    vv_call(v, VV_CAMERA_Z_AXIS, 0x80087914u, 0x800C08F8u, 0u, 0u, 0u);
+    vv_sb(v, 168u, 0x7FFFFFFFu);
+}
+
+/* ---- part 2: the moving objects, 0x80087930-0x80088E64 ---- */
+
+/* the segment VV_FROM -> VV_TO as BspWalk reads it */
+static void vv_set_ray(const VV* v)
+{
+    vv_copy3(v, VV_RAY, VV_FROM);
+    vv_copy3(v, VV_RAY + 12u, VV_TO);
+    vv_w(v, VV_RAY + 24u, 0u);
+    vv_w(v, VV_RAY + 28u, 4096u);
+}
+
+static uint32_t vv_count(const VV* v) { return b46b_hu(&v->c, VV_HIT_COUNT); }
+static uint32_t vv_hit(uint32_t i) { return VV_HITS + 56u * i; }
+
+/* end of the segment relative to the object; the block keeps it in the object frame (+36) */
+static void vv_stand_on(const VV* v, uint32_t obj, uint32_t mat, uint32_t dist_rec, uint32_t ra)
+{
+    const uint32_t b = v->b;
+    vv_sb(v, 36u, vv_r(v, VV_TO));
+    vv_sb(v, 40u, vv_r(v, VV_TO + 4u));
+    {
+        const uint32_t z = vv_r(v, VV_TO + 8u);
+        vv_sb(v, 44u, vv_r(v, dist_rec + 28u) - z);
+    }
+    vv_call3(v, VV_MATRIX_APPLY, ra, v->f + F_END, b + 36u, mat);
+    {
+        const uint32_t z = vv_b(v, 44u);
+        vv_sb(v, 76u, obj);
+        vv_sb(v, 44u, 0u - z);
+    }
+}
+
+/* one of the four side probes; keeps the deepest hit in F_PROBE_OUT / VV_HIT_NORMAL. 0 = too many hits (leave the node) */
+static int vv_side_probe(const VV* v, uint32_t node, uint32_t axis, uint32_t delta, int last, uint32_t ra, uint32_t* best,
+                         uint32_t* poly)
+{
+    uint32_t x[3], n, i, r, list;
+    for (i = 0u; i < 3u; ++i)
+        x[i] = vv_r(v, VV_TO + 4u * i);
+    x[axis] += delta;
+    for (i = 0u; i < 3u; ++i)
+        vv_w(v, VV_FROM + 4u * i, x[i]);
+    vv_set_ray(v);
+    list = vv_r(v, node + 60u);
+    b46b_sh(&v->c, VV_HIT_COUNT, 0u);
+    vv_w(v, VV_POLY_LIST, list);
+    vv_call2(v, VV_BSP_WALK, ra, list, VV_RAY);
+    n = vv_count(v);
+    if (n >= 34u)
+        return 0;
+    for (i = 0u; i < n; ++i)
+        if (b46b_hu(&v->c, vv_hit(i) + 52u) != 0xFFFFu)
+            break;
+    if (i >= n)
+        return 1;
+    r = vv_hit(i);
+    x[0] = vv_r(v, r + 32u);
+    if (b46b_lt(*best, x[0])) {
+        const uint32_t depth = x[0];
+        const uint32_t push = b46b_lt(delta, 0u) ? 0u - 4u : 4u;
+        vv_sl(v, F_PROBE_OUT, vv_r(v, r) + (axis == 0u ? push : 0u));
+        vv_sl(v, F_PROBE_OUT + 4u, vv_r(v, r + 4u) + (axis == 1u ? push : 0u));
+        vv_sl(v, F_PROBE_OUT + 8u, vv_r(v, r + 8u));
+        if (!last)
+            *best = depth;
+        vv_copy3(v, VV_HIT_NORMAL, r + 40u);
+        *poly = b46b_hu(&v->c, r + 52u);
+    }
+    return 1;
+}
+
+/* push the block velocity +80 out of the normal +124 after a hit on an object, stronger with the material's bounce byte +8 */
+static void vv_bounce_off(const VV* v)
+{
+    const uint32_t b = v->b, f = v->f;
+    uint32_t bounce = 2048u, d;
+    if (vv_b(v, 120u) != 0u) {
+        uint32_t m = vv_call(v, VV_POLY_MATERIAL, 0x80088A24u, vv_b(v, 120u), 0u, 0u, 0u);
+        m = vv_call(v, VV_MATERIAL_GET, 0x80088A2Cu, m, 0u, 0u, 0u);
+        if (m != 0u)
+            bounce = b46b_bu(&v->c, m + 8u) << 4;
+    }
+    d = vv_call2(v, VV_VEC_DOT, 0x80088A70u, b + 124u, b + 80u);
+    if (b46b_lt(0u, d) || !b46b_lt(0u, 0u - d))
+        return;
+    d = vv_call2(v, VV_FIXMUL, 0x80088AA0u, d, bounce + 4096u);
+    vv_call3(v, VV_VEC_SCALE, 0x80088AB0u, f + F_V0, b + 124u, d);
+    vv_sub3(v, b + 80u, f + F_V0);
+}
+
+/* the node has a polygon tree: walk it, then stand on it, or slide along its walls */
+static void vv_node_tree(const VV* v, uint32_t obj, uint32_t node, uint32_t mat, uint32_t tree)
+{
+    const uint32_t b = v->b, f = v->f;
+    const B46b* c = &v->c;
+    uint32_t n, r, x, i, list, last_below = 0u;
+    b46b_sh(c, VV_HIT_COUNT, 0u);
+    vv_w(v, VV_POLY_BASE, vv_r(v, vv_r(v, node + 112u)));
+    list = vv_r(v, tree + 60u);
+    if (list == 0u)
+        return;
+    vv_w(v, VV_POLY_LIST, list);
+    if (((vv_b(v, 148u) >> 2) & 1u) != 0u && obj == vv_b(v, 76u)) {
+        vv_diff3(v, VV_TO, f + F_END, f + F_POS);
+        vv_call3(v, VV_MATRIX_APPLY, 0x80087B6Cu, VV_TO, VV_TO, vv_l(v, F_PINVERSE));
+        vv_w(v, VV_TO + 8u, 0u - vv_r(v, VV_TO + 8u));
+        {
+            const uint32_t p0 = vv_b(v, 36u), p1 = vv_b(v, 40u), p2 = vv_b(v, 44u);
+            vv_w(v, VV_FROM, p0);
+            vv_w(v, VV_FROM + 4u, p1);
+            vv_w(v, VV_FROM + 8u, p2);
+        }
+        for (i = 0u; i < 12u; i += 4u)
+            vv_w(v, VV_TO + i, vv_r(v, VV_TO + i) + vv_b(v, 36u + i));
+        vv_sl(v, F_MOVE, vv_b(v, 36u));
+        vv_sl(v, F_MOVE + 4u, vv_b(v, 40u));
+        vv_sl(v, F_MOVE + 8u, 0u - vv_b(v, 44u));
+        vv_call3(v, VV_MATRIX_APPLY, 0x80087C10u, f + F_MOVE, f + F_MOVE, mat);
+        for (i = 0u; i < 12u; i += 4u) {
+            x = vv_r(v, mat + 20u + i) - vv_l(v, F_POS + i);
+            vv_sl(v, F_MOVE + i, vv_l(v, F_MOVE + i) + x);
+        }
+    } else {
+        vv_diff3(v, VV_TO, f + F_END, mat + 20u);
+        vv_call3(v, VV_MATRIX_APPLY, 0x80087CA4u, VV_TO, VV_TO, vv_l(v, F_PINVERSE));
+        vv_w(v, VV_TO + 8u, 0u - vv_r(v, VV_TO + 8u));
+        vv_diff3(v, VV_FROM, f + F_POS, mat + 20u);
+        vv_call3(v, VV_MATRIX_APPLY, 0x80087D00u, VV_FROM, VV_FROM, vv_l(v, F_PINVERSE));
+        vv_w(v, VV_FROM + 8u, 0u - vv_r(v, VV_FROM + 8u));
+    }
+    vv_set_ray(v);
+    vv_call2(v, VV_BSP_WALK, 0x80087D8Cu, vv_r(v, tree + 60u), VV_RAY);
+    n = vv_count(v);
+    if (n >= 34u)
+        return;
+    vv_call2(v, VV_BSP_PLANE_OFFSETS, 0x80087DB4u, VV_HITS, n);
+    r = vv_hit(n - 1u);
+    if (vv_r(v, r + 28u) != 0xFFFFu) {
+        x = vv_r(v, vv_hit(vv_count(v) - 1u) + 28u);
+        if (b46b_lt(x, vv_b(v, 168u)) && !b46b_lt(x, 0u - 80u)) {
+            const uint32_t h = b46b_hu(c, r + 52u);
+            const uint32_t rec = vv_hit(n - 1u);
+            if (h == 0xFFFFu)
+                vv_sb(v, 116u, 0u);
+            else
+                vv_sb(v, 116u, vv_r(v, VV_POLY_BASE) + (h << 2));
+            vv_sb(v, 168u, vv_r(v, rec + 28u));
+            vv_copy3(v, b + 156u, rec + 12u);
+            vv_sb(v, 164u, vv_r(v, rec + 28u) - vv_b(v, 164u));
+            vv_call3(v, VV_MATRIX_APPLY, 0x80087EA4u, b + 156u, b + 156u, mat);
+            vv_add3(v, b + 156u, mat + 20u);
+        }
+        r = vv_hit(n - 1u);
+        x = vv_r(v, r + 28u);
+        if (x != 0xFFFFu) {
+            int stand = x + 79u < 87u;
+            if (!stand && b46b_lt(x, 8u)) {
+                const uint32_t first = vv_r(v, VV_HITS + 24u);
+                stand = first != 0xFFFFu && !b46b_lt(first, 0u - 79u);
+            }
+            if (stand) {
+                uint32_t obj_info, normal = b + 124u;
+                vv_stand_on(v, obj, mat, r, 0x80087F78u);
+                vv_add3(v, f + F_END, mat + 20u);
+                vv_call(v, VV_CONTACT_NORMAL, 0x80087FD0u, b, vv_r(v, VV_POLY_BASE), b46b_hu(c, r + 52u), 0u);
+                vv_call3(v, VV_MATRIX_APPLY, 0x80087FE4u, normal, normal, mat);
+                vv_call2(v, VV_NORMALIZE, 0x80087FF0u, normal, normal);
+                vv_sb(v, 148u, vv_b(v, 148u) | 2u);
+                obj_info = vv_r(v, obj + 36u);
+                b46b_sb(c, f + F_ON_OBJECT, 1u);
+                if ((b46b_hu(c, obj_info + 56u) & 1u) == 0u)
+                    b46b_sh(c, b + 72u, b46b_hu(c, obj_info + 20u) & 0xFFFu);
+                else
+                    b46b_sh(c, b + 72u, 0u);
+                vv_sb(v, 168u, 0u);
+                vv_copy3(v, b + 156u, f + F_END);
+                return;
+            }
+        }
+    }
+    /* the second tree of the node: what is just under the end point */
+    list = vv_r(v, tree + 64u);
+    if (list != 0u) {
+        x = vv_r(v, vv_hit(n - 1u) + 28u);
+        if (x != 0xFFFFu && b46b_lt(x, 8u)) {
+            uint32_t m;
+            vv_set_ray(v);
+            x = vv_r(v, tree + 64u);
+            vv_w(v, VV_POLY_LIST, list);
+            vv_call2(v, VV_BSP_WALK, 0x80088110u, x, VV_RAY);
+            if (vv_count(v) >= 34u)
+                return;
+            vv_call2(v, VV_BSP_PLANE_OFFSETS, 0x8008814Cu, vv_hit(n), vv_count(v) - n);
+            m = vv_hit(vv_count(v) - 1u);
+            x = vv_r(v, m + 28u);
+            if (x == 0xFFFFu || !b46b_lt(0u, x) || b46b_lt(x, 80u)) {
+                if (x != 0xFFFFu && b46b_lt(0u, x)) {
+                    vv_stand_on(v, obj, mat, m, 0x800881C8u);
+                    vv_sl(v, F_END, vv_l(v, F_END) + vv_r(v, mat + 20u));
+                    vv_sl(v, F_END + 4u, vv_l(v, F_END + 4u) + vv_r(v, mat + 24u));
+                    x = vv_l(v, F_END + 8u) + vv_r(v, mat + 28u);
+                    b46b_sb(c, f + F_ON_OBJECT, 0u);
+                    vv_sl(v, F_END + 8u, x);
+                    vv_sb(v, 148u, vv_b(v, 148u) & ~2u);
+                }
+                last_below = (uint32_t)b46b_lt(vv_r(v, vv_hit(vv_count(v) - 1u) + 28u), 80u);
+            }
+        }
+    }
+    if (last_below == 0u) {
+        x = vv_r(v, vv_hit(n - 1u) + 28u);
+        if (x != 0xFFFFu && b46b_lt(x, 8u)) {
+            /* four probes to the sides of the end point: find the wall and slide on it */
+            uint32_t best = 0u, poly = 0u, a, d, e;
+            if (!vv_side_probe(v, tree, 0u, 0u - 512u, 0, 0x80088350u, &best, &poly)
+                || !vv_side_probe(v, tree, 0u, 512u, 0, 0x800884D0u, &best, &poly)
+                || !vv_side_probe(v, tree, 1u, 0u - 512u, 0, 0x80088650u, &best, &poly)
+                || !vv_side_probe(v, tree, 1u, 512u, 1, 0x800887D0u, &best, &poly))
+                return;
+            a = vv_l(v, F_PROBE_OUT);
+            d = vv_l(v, F_PROBE_OUT + 4u);
+            e = vv_l(v, F_PROBE_OUT + 8u);
+            b46b_sb(c, f + F_ON_OBJECT, 0u);
+            vv_sl(v, F_END, a);
+            vv_sl(v, F_END + 4u, d);
+            vv_sl(v, F_END + 8u, 0u - e);
+            vv_call3(v, VV_MATRIX_APPLY, 0x800888CCu, f + F_END, f + F_END, mat);
+            vv_sl(v, F_END, vv_l(v, F_END) + vv_r(v, mat + 20u));
+            vv_sl(v, F_END + 4u, vv_l(v, F_END + 4u) + vv_r(v, mat + 24u));
+            a = vv_r(v, mat + 28u);
+            vv_w(v, VV_SIDE, 0u);
+            vv_w(v, VV_SIDE + 4u, 0u);
+            d = vv_l(v, F_END + 8u);
+            vv_w(v, VV_SIDE + 8u, 4096u);
+            vv_sl(v, F_END + 8u, d + a);
+            vv_call2(v, VV_NORMALIZE, 0x80088924u, VV_HIT_NORMAL, VV_HIT_NORMAL);
+            vv_call3(v, VV_MATRIX_APPLY, 0x80088938u, VV_HIT_NORMAL, VV_HIT_NORMAL, mat);
+            vv_call3(v, VV_VEC_CROSS, 0x8008894Cu, VV_SIDE, VV_SIDE, VV_HIT_NORMAL);
+            a = vv_call(v, VV_VEC_LENGTH, 0x80088954u, VV_SIDE, 0u, 0u, 0u);
+            vv_call3(v, VV_VEC_DIV, 0x80088964u, VV_SIDE, VV_SIDE, a);
+            vv_call(v, VV_CONTACT_NORMAL, 0x8008897Cu, b, vv_r(v, VV_POLY_BASE), poly, 1u);
+            a = vv_r(v, VV_SIDE);
+            d = vv_r(v, VV_SIDE + 4u);
+            e = vv_r(v, VV_SIDE + 8u);
+            vv_sb(v, 124u, a);
+            vv_sb(v, 128u, d);
+            vv_sb(v, 132u, e);
+            vv_sl(v, F_V0, 0u - vv_b(v, 84u));
+            a = vv_b(v, 80u);
+            vv_sl(v, F_V0 + 8u, 0u);
+            vv_sl(v, F_V0 + 4u, a);
+            vv_call2(v, VV_NORMALIZE, 0x800889C0u, f + F_V0, f + F_V0);
+            vv_sl(v, F_V1, vv_b(v, 124u));
+            a = vv_b(v, 128u);
+            vv_sl(v, F_V1 + 8u, 0u);
+            vv_sl(v, F_V1 + 4u, a);
+            vv_call2(v, VV_NORMALIZE, 0x800889E0u, f + F_V1, f + F_V1);
+            d = vv_call2(v, VV_VEC_DOT, 0x800889ECu, f + F_V1, f + F_V0);
+            vv_sb(v, 140u, !b46b_lt(d, 3687u) ? 2u : !b46b_lt(d, 0u - 3686u) ? 1u : 3u);   /* as vv_face_kind */
+            vv_bounce_off(v);
+        }
+    }
+    /* still on the object the racer stood on: carried with it */
+    if (((vv_b(v, 148u) >> 2) & 1u) != 0u && obj == vv_b(v, 76u)) {
+        vv_copy3(v, b + 36u, VV_TO);
+        vv_sb(v, 44u, 0u - vv_b(v, 44u));
+        vv_call3(v, VV_MATRIX_APPLY, 0x80088B4Cu, f + F_END, b + 36u, mat);
+        vv_sb(v, 44u, 0u - vv_b(v, 44u));
+        vv_sl(v, F_END, vv_l(v, F_END) + vv_r(v, mat + 20u));
+        vv_sl(v, F_END + 4u, vv_l(v, F_END + 4u) + vv_r(v, mat + 24u));
+        x = vv_l(v, F_END + 8u) + vv_r(v, mat + 28u);
+        vv_sl(v, F_MOVE, 0u);
+        vv_sl(v, F_MOVE + 4u, 0u);
+        vv_sl(v, F_MOVE + 8u, 0u);
+        vv_sl(v, F_END + 8u, x);
+    }
+}
+
+/* the node has no tree: one box (SegmentVsBox) in the object frame */
+static void vv_node_box(const VV* v, uint32_t obj, uint32_t node, uint32_t mat)
+{
+    const uint32_t b = v->b, f = v->f;
+    const B46b* c = &v->c;
+    uint32_t p[3], e[3], box, hit, k, h, z, x;
+    p[0] = vv_l(v, F_POS);
+    box = vv_r(v, node + 104u);
+    p[1] = vv_l(v, F_POS + 4u);
+    e[0] = vv_l(v, F_END);
+    p[2] = vv_l(v, F_POS + 8u);
+    e[2] = vv_l(v, F_END + 8u);
+    vv_sl(v, F_BOXPOS, p[0]);
+    vv_sl(v, F_BOXPOS + 4u, p[1]);
+    h = vv_b(v, 104u);
+    vv_sl(v, F_BOXMOVE, e[0] - p[0]);
+    e[1] = vv_l(v, F_END + 4u);
+    vv_sl(v, F_BOXMOVE + 8u, e[2] - p[2]);
+    vv_sl(v, F_BOXEXT, 0u);
+    vv_sl(v, F_BOXEXT + 4u, 0u);
+    vv_sl(v, F_BOXMOVE + 4u, e[1] - p[1]);
+    z = p[2] - vv_half_toward_zero(h);
+    vv_sl(v, F_BOXPOS + 8u, z);
+    vv_sl(v, F_BOXEXT + 8u, 0u - vv_half_toward_zero(vv_b(v, 104u)));
+    vv_sl(v, F_BOXPOS, p[0] - vv_r(v, mat + 20u));
+    vv_sl(v, F_BOXPOS + 4u, p[1] - vv_r(v, mat + 24u));
+    x = vv_r(v, mat + 28u);
+    k = vv_l(v, F_PINVERSE);
+    vv_sl(v, F_BOXPOS + 8u, z - x);
+    vv_call3(v, VV_MATRIX_APPLY, 0x80088C50u, f + F_BOXPOS, f + F_BOXPOS, k);
+    vv_call3(v, VV_MATRIX_APPLY, 0x80088C64u, f + F_BOXMOVE, f + F_BOXMOVE, vv_l(v, F_PINVERSE));
+    vv_call3(v, VV_MATRIX_APPLY, 0x80088C78u, f + F_BOXEXT, f + F_BOXEXT, vv_l(v, F_PINVERSE));
+    hit = vv_call(v, VV_SEGMENT_VS_BOX, 0x80088C8Cu, f + F_BOXPOS, f + F_BOXMOVE, box, f + F_BOXEXT);
+    if (hit == 0u)
+        return;
+    vv_call3(v, VV_MATRIX_APPLY, 0x80088CA4u, f + F_BOXPOS, f + F_BOXPOS, mat);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_sl(v, F_END + k, vv_l(v, F_BOXPOS + k) + vv_r(v, mat + 20u + k));
+    vv_copy3(v, f + F_FEET_END, f + F_END);
+    {
+        const uint32_t half = vv_half_toward_zero(vv_b(v, 104u));
+        vv_sl(v, F_END + 8u, vv_l(v, F_END + 8u) + half);
+    }
+    {
+        const uint32_t half = vv_half_toward_zero(vv_b(v, 104u));
+        vv_sl(v, F_FEET_END + 8u, vv_l(v, F_FEET_END + 8u) - half);
+    }
+    vv_call3(v, VV_MATRIX_APPLY, 0x80088D3Cu, f + F_BOXMOVE, f + F_BOXMOVE, mat);
+    vv_call3(v, VV_VEC_DIV, 0x80088D4Cu, b + 80u, f + F_BOXMOVE, vv_l(v, F_SCALE));
+    if (hit == 2u) {                               /* from above: a floor */
+        x = vv_b(v, 148u);
+        vv_sb(v, 112u, 0u);
+        vv_sb(v, 124u, 0u);
+        vv_sb(v, 128u, 0u);
+        vv_sb(v, 132u, 0u - 4096u);
+        vv_sb(v, 148u, x | 2u);
+    } else {
+        vv_sb(v, 140u, 1u);                        /* a wall */
+    }
+    b46b_sb(c, b + 136u, b46b_bu(c, box + 14u));
+    x = b46b_hu(c, box + 14u) >> 8;
+    b46b_sb(c, b + 137u, x);
+    if (x != 0u)
+        vv_sb(v, 148u, vv_b(v, 148u) | 2u);
+    b46b_sb(c, obj + 17u, b46b_bu(c, obj + 17u) + 1u);
+}
+
+static void vv_objects(const VV* v)
+{
+    const uint32_t b = v->b, f = v->f;
+    const B46b* c = &v->c;
+    uint32_t obj = vv_r(v, VV_OBJECTS), k, on, x;
+    x = vv_b(v, 76u);
+    vv_sl(v, F_MOVE, 0u);
+    vv_sl(v, F_MOVE + 4u, 0u);
+    vv_sl(v, F_MOVE + 8u, 0u);
+    vv_sl(v, F_OLD_FLOOR, x);
+    if (obj != 0u)
+        vv_sl(v, F_PINVERSE, f + F_INVERSE);
+    for (; obj != 0u; obj = vv_r(v, obj)) {
+        uint32_t node, s0, s1, s2, r;
+        if (b46b_bu(c, obj + 16u) == 0u || vv_r(v, obj + 36u) == 0u)   /* the second test has a `break` in the original */
+            continue;
+        b46b_sb(c, obj + 17u, 0u);
+        for (k = 0u; k < 3u; ++k)
+            vv_sl(v, F_OBJPOS + 4u * k, b46b_h(c, vv_r(v, vv_r(v, obj + 36u) + 4u) + 96u + 2u * k));
+        vv_call3(v, VV_MATRIX_APPLY, 0x800879E8u, f + F_OBJPOS, f + F_OBJPOS, vv_r(v, vv_r(v, obj + 36u) + 4u) + 48u);
+        for (k = 0u; k < 3u; ++k) {
+            x = vv_r(v, vv_r(v, vv_r(v, obj + 36u) + 4u) + 68u + 4u * k) - vv_l(v, F_END + 4u * k);
+            vv_sl(v, F_OBJPOS + 4u * k, vv_l(v, F_OBJPOS + 4u * k) + x);
+        }
+        x = vv_l(v, F_OBJPOS);
+        s0 = vv_call2(v, VV_FIXMUL, 0x80087A58u, x, x);
+        x = vv_l(v, F_OBJPOS + 4u);
+        s1 = vv_call2(v, VV_FIXMUL, 0x80087A68u, x, x);
+        x = vv_l(v, F_OBJPOS + 8u);
+        s2 = vv_call2(v, VV_FIXMUL, 0x80087A78u, x, x);
+        x = b46b_h(c, vv_r(v, vv_r(v, obj + 36u) + 4u) + 102u) + 512u;
+        r = vv_call2(v, VV_FIXMUL, 0x80087A9Cu, x, x);
+        if (!b46b_lt(s0 + s1 + s2, r))
+            continue;
+        for (node = vv_r(v, vv_r(v, vv_r(v, obj + 36u) + 4u) + 8u); node != 0u; node = vv_r(v, node + 12u)) {
+            const uint32_t mat = node + 48u;
+            uint32_t tree;
+            vv_call2(v, VV_MATRIX_INVERSE, 0x80087AD4u, vv_l(v, F_PINVERSE), mat);
+            tree = vv_r(v, node + 116u);
+            if (tree != 0u)
+                vv_node_tree(v, obj, node, mat, tree);
+            else
+                vv_node_box(v, obj, node, mat);
+        }
+    }
+    on = b46b_bu(c, f + F_ON_OBJECT);
+    vv_sb(v, 148u, (vv_b(v, 148u) & ~4u) | (on << 2));
+    vv_copy3(v, b + 60u, b + 48u);
+    {
+        const uint32_t m0 = vv_l(v, F_MOVE), m1 = vv_l(v, F_MOVE + 4u), m2 = vv_l(v, F_MOVE + 8u);
+        vv_sb(v, 48u, m0);
+        vv_sb(v, 52u, m1);
+        vv_sb(v, 56u, m2);
+    }
+    if (on == 0u || vv_b(v, 76u) != vv_l(v, F_OLD_FLOOR))
+        b46b_sh(c, b + 72u, 0xFFFFu);
+}
+
+/* ---- part 3: the scenery blocks and their volumes, 0x80088E58-0x8008BD70 ---- */
+static int vv_in_block(const VV* v, uint32_t blk)
+{
+    static const uint16_t below[3] = {490u, 490u, 1960u}, above[3] = {490u, 490u, 980u};
+    uint32_t k;
+    for (k = 0u; k < 3u; ++k) {
+        uint32_t x = b46b_h(&v->c, blk + 92u + 2u * k);
+        if (b46b_lt(vv_l(v, F_END + 4u * k), x - below[k]))
+            return 0;
+        x = b46b_h(&v->c, blk + 148u + 2u * k);
+        if (b46b_lt(x + above[k], vv_l(v, F_END + 4u * k)))
+            return 0;
+    }
+    return 1;
+}
+
+/* ---- the volume handlers, 0x800891D8-0x8008BD58 ---- */
+#define VV_MATRIX_49490 0x80049490u                /* builds the inverse-side matrix at VV_MATRIX from a volume matrix */
+#define VV_VOLUME_REC 0x800C10A0u                  /* the volume being tested */
+#define VV_MATRIX 0x800C1108u
+#define VV_UP 0x80084BC4u                          /* constant normal of the type 3 volumes */
+
+/* the contact is always a wall: 1 = met head-on, 2 / 3 = grazed on one side / the other (flat normal within about 26 degrees of square to the motion) */
+static uint32_t vv_face_kind(uint32_t d)
+{
+    return !b46b_lt(d, 3687u) ? 2u : !b46b_lt(d, 0u - 3686u) ? 1u : 3u;
+}
+
+/* block +140 from the velocity against the normal `src` (both turned in the ground plane), +136 from the volume byte */
+static void vv_face(const VV* v, uint32_t vel, uint32_t nrm, uint32_t src, uint32_t ra_vel, uint32_t ra_nrm, uint32_t ra_dot,
+                    uint32_t mat_off)
+{
+    const uint32_t f = v->f;
+    uint32_t d;
+    vv_sl(v, vel, 0u - vv_b(v, 84u));
+    vv_sl(v, vel + 8u, 0u);
+    vv_sl(v, vel + 4u, vv_b(v, 80u));
+    vv_call2(v, VV_NORMALIZE, ra_vel, f + vel, f + vel);
+    vv_sl(v, nrm, vv_l(v, src));
+    vv_sl(v, nrm + 8u, 0u);
+    vv_sl(v, nrm + 4u, vv_l(v, src + 4u));
+    vv_call2(v, VV_NORMALIZE, ra_nrm, f + nrm, f + nrm);
+    d = vv_call2(v, VV_VEC_DOT, ra_dot, f + nrm, f + vel);
+    vv_sb(v, 140u, vv_face_kind(d));
+    b46b_sb(&v->c, v->b + 136u, b46b_bu(&v->c, vv_r(v, VV_VOLUME_REC) + mat_off));
+}
+
+/* take 1.5 times the part of the velocity that goes into `normal` out of it (not in the second probe mode) */
+static void vv_damp(const VV* v, uint32_t normal, uint32_t ra_dot, uint32_t ra_mul, uint32_t ra_scale)
+{
+    const uint32_t f = v->f, d = vv_call2(v, VV_VEC_DOT, ra_dot, f + normal, v->b + 80u);
+    if (!b46b_lt(0u, d) && b46b_lt(vv_l(v, F_PROBE2), 0u - d)) {
+        const uint32_t q = vv_call2(v, VV_FIXMUL, ra_mul, d, 6144u);
+        vv_call3(v, VV_VEC_SCALE, ra_scale, f + F_BOXPOS_240, f + normal, q);
+        vv_sub3(v, v->b + 80u, f + F_BOXPOS_240);
+    }
+}
+
+/* END and FEET_END moved by the frame vector at `off` (sign -1 = subtracted) */
+static void vv_move_end(const VV* v, uint32_t off, int sub)
+{
+    const uint32_t f = v->f;
+    if (sub) {
+        vv_sub3(v, f + F_END, f + off);
+        vv_sub3(v, f + F_FEET_END, f + off);
+    } else {
+        vv_add3(v, f + F_END, f + off);
+        vv_add3(v, f + F_FEET_END, f + off);
+    }
+}
+
+/* standing contact: normal from the frame vector at `normal`, depth 0 */
+static void vv_contact_flat(const VV* v, uint32_t normal)
+{
+    const uint32_t f = v->f;
+    uint32_t x, blk;
+    vv_copy3(v, v->b + 124u, f + normal);
+    x = vv_b(v, 148u);
+    blk = vv_l(v, F_BLOCK);
+    vv_sb(v, 168u, 0u);
+    vv_sb(v, 108u, blk);
+    vv_sb(v, 148u, x | 0xAu);
+    vv_copy3(v, v->b + 156u, f + F_END);
+}
+
+/* the near-miss record: +156 = END + sign * the frame vector at `off` */
+static void vv_contact_near(const VV* v, uint32_t off, int sub)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u) {
+        const uint32_t e = vv_l(v, F_END + k), o = vv_l(v, off + k);
+        vv_sb(v, 156u + k, sub ? e - o : e + o);
+    }
+}
+
+/* matrix for the volume, then the constant normal turned by it, then F_V0 = normal * scale */
+static void vv_type3_normal(const VV* v, uint32_t ra_m, uint32_t ra_apply)
+{
+    const uint32_t f = v->f, o = vv_r(v, VV_VOLUME_REC);
+    vv_call2(v, VV_MATRIX_49490, ra_m, VV_MATRIX, o + 16u);
+    vv_call3(v, VV_MATRIX_APPLY, ra_apply, f + F_V1, f + F_V1, VV_MATRIX);
+}
+
+/* type 3: a rectangle in its own frame */
+static void vv_type3(const VV* v, uint32_t vol)
+{
+    const uint32_t f = v->f, b = v->b;
+    const B46b* c = &v->c;
+    uint32_t o, k, x, z;
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089204u, VV_FROM, f + F_POS, vol + 16u);
+    o = vv_r(v, VV_VOLUME_REC);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, VV_FROM + k, vv_r(v, VV_FROM + k) + vv_r(v, o + 36u + k));
+    vv_call3(v, VV_MATRIX_APPLY, 0x8008925Cu, VV_TO, f + F_END, o + 16u);
+    o = vv_r(v, VV_VOLUME_REC);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, VV_TO + k, vv_r(v, VV_TO + k) + vv_r(v, o + 36u + k));
+    x = vv_r(v, VV_FROM);
+    if (!b46b_lt(0u, x) || !b46b_lt(x, b46b_h(c, o + 8u)))
+        return;
+    x = vv_r(v, VV_FROM + 4u);
+    if (!b46b_lt(0u, x) || !b46b_lt(x, b46b_h(c, o + 10u)))
+        return;
+    if (!b46b_lt(vv_r(v, VV_TO + 8u), 1024u))
+        return;
+    vv_copy3(v, f + F_V1, VV_UP);
+    if ((b46b_hu(c, o + 6u) & 0x80u) != 0u) {
+        if (vv_l(v, F_PROBE2) != 0u) {             /* probing: keep the nearest face */
+            z = vv_r(v, VV_TO + 8u);
+            if (!b46b_lt(b46b_lt(z, 0u) ? 0u - z : z, vv_l(v, F_NEAREST)))
+                return;
+            vv_sl(v, F_NEAREST, z);
+            if (b46b_lt(z, 0u))
+                vv_sl(v, F_NEAREST, 0u - z);
+            vv_type3_normal(v, 0x800893B0u, 0x800893C4u);
+            vv_copy3(v, b + 124u, f + F_V1);
+            vv_sb(v, 108u, vv_l(v, F_BLOCK));
+            vv_call3(v, VV_VEC_SCALE, 0x800893FCu, f + F_V0, f + F_V1, vv_r(v, VV_TO + 8u));
+            for (k = 0u; k < 12u; k += 4u)
+                vv_sl(v, F_PROBE_OUT + k, vv_l(v, F_END + k) + vv_l(v, F_V0 + k));
+            return;
+        }
+        z = vv_r(v, VV_TO + 8u);
+        if (!b46b_lt(z, 0u - 7u)) {
+            vv_type3_normal(v, 0x80089454u, 0x80089468u);
+            vv_call3(v, VV_VEC_SCALE, 0x80089480u, f + F_V0, f + F_V1, vv_r(v, VV_TO + 8u));
+            vv_move_end(v, F_V0, 0);
+            vv_contact_flat(v, F_V1);
+            return;
+        }
+        if (!b46b_lt(0u - z, vv_b(v, 168u)))
+            return;
+        if (((vv_b(v, 148u) >> 4) & 3u) == 3u)
+            vv_sb(v, 44u, 0u - z);
+        vv_sb(v, 168u, 0u - vv_r(v, VV_TO + 8u));
+        vv_call3(v, VV_VEC_SCALE, 0x80089574u, f + F_V0, f + F_V1, vv_r(v, VV_TO + 8u));
+        vv_contact_near(v, F_V0, 0);
+        return;
+    }
+    if (vv_l(v, F_PROBE2) != 0u)
+        return;
+    if (!b46b_lt(0u, vv_r(v, VV_FROM + 8u))) {     /* came from behind */
+        if (b46b_lt(vv_r(v, VV_TO + 8u), 0u - 7u))
+            return;
+        vv_type3_normal(v, 0x80089600u, 0x80089614u);
+        vv_call3(v, VV_VEC_SCALE, 0x80089630u, f + F_V0, f + F_V1, vv_r(v, VV_TO + 8u) + 8u);
+        vv_move_end(v, F_V0, 0);
+        vv_damp(v, F_V1, 0x80089694u, 0x800896BCu, 0x800896CCu);
+        vv_face(v, F_FACE_256, F_FACE_272, F_V1, 0x8008972Cu, 0x8008974Cu, 0x80089758u, 48u);
+        return;
+    }
+    if (!b46b_lt(vv_r(v, VV_TO + 8u), 8u))
+        return;
+    vv_type3_normal(v, 0x800897B0u, 0x800897C4u);
+    vv_call3(v, VV_VEC_SCALE, 0x800897E0u, f + F_V0, f + F_V1, vv_r(v, VV_TO + 8u) - 8u);
+    vv_move_end(v, F_V0, 0);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_sl(v, F_V1 + k, 0u - vv_l(v, F_V1 + k));
+    vv_damp(v, F_V1, 0x80089868u, 0x80089890u, 0x800898A0u);
+    vv_face(v, F_BOXPOS_240, F_FACE_256, F_V1, 0x80089900u, 0x80089920u, 0x8008992Cu, 48u);
+}
+
+/* type 2: a plane (normal as halfwords +0, distance +8) */
+static void vv_type2(const VV* v, uint32_t vol)
+{
+    const uint32_t f = v->f, b = v->b;
+    const B46b* c = &v->c;
+    uint32_t o, k, dist, solid;
+    for (k = 0u; k < 3u; ++k)
+        vv_sl(v, F_V0 + 4u * k, b46b_h(c, vol + 2u * k));
+    dist = vv_call2(v, VV_VEC_DOT, 0x80089994u, f + F_V0, f + F_END);
+    o = vv_r(v, VV_VOLUME_REC);
+    dist -= vv_r(v, o + 8u);
+    if (vv_l(v, F_PROBE2) != 0u) {
+        if ((b46b_hu(c, o + 6u) & 0x80u) == 0u)
+            return;
+        if (!b46b_lt(b46b_lt(dist, 0u) ? 0u - dist : dist, vv_l(v, F_NEAREST)))
+            return;
+        vv_sl(v, F_NEAREST, dist);
+        if (b46b_lt(dist, 0u))
+            vv_sl(v, F_NEAREST, 0u - dist);
+        vv_copy3(v, b + 124u, f + F_V0);
+        vv_sb(v, 108u, vv_l(v, F_BLOCK));
+        vv_call3(v, VV_VEC_SCALE, 0x80089A40u, f + F_V1, f + F_V0, dist);
+        for (k = 0u; k < 12u; k += 4u)
+            vv_sl(v, F_PROBE_OUT + k, vv_l(v, F_END + k) - vv_l(v, F_V1 + k));
+        return;
+    }
+    solid = b46b_hu(c, o + 6u) & 0x80u;
+    if (b46b_lt(dist, 8u)) {
+        if (solid != 0u) {
+            vv_call3(v, VV_VEC_SCALE, 0x80089A9Cu, f + F_V1, f + F_V0, dist);
+            vv_move_end(v, F_V1, 1);
+            vv_contact_flat(v, F_V0);
+            return;
+        }
+        vv_call3(v, VV_VEC_SCALE, 0x80089B4Cu, f + F_V1, f + F_V0, dist - 8u);
+        vv_move_end(v, F_V1, 1);
+        vv_damp(v, F_V0, 0x80089BB0u, 0x80089BD8u, 0x80089BE8u);
+        vv_face(v, F_BOXPOS_240, F_FACE_256, F_V0, 0x80089C48u, 0x80089C68u, 0x80089C74u, 12u);
+        return;
+    }
+    if (solid == 0u || !b46b_lt(dist, vv_b(v, 168u)))
+        return;
+    if (((vv_b(v, 148u) >> 4) & 3u) == 3u)
+        vv_sb(v, 44u, dist);
+    vv_sb(v, 168u, dist);
+    vv_call3(v, VV_VEC_SCALE, 0x80089CFCu, f + F_V1, f + F_V0, dist);
+    vv_contact_near(v, F_V1, 1);
+}
+
+/* what a box hit (SegmentVsBox result) does to the block: from above = a floor, else a wall */
+static void vv_box_hit(const VV* v, uint32_t hit)
+{
+    const uint32_t b = v->b;
+    const B46b* c = &v->c;
+    if (hit == 2u) {
+        const uint32_t x = vv_b(v, 148u);
+        vv_sb(v, 112u, 0u);
+        vv_sb(v, 124u, 0u);
+        vv_sb(v, 128u, 0u);
+        vv_sb(v, 132u, 0u - 4096u);
+        vv_sb(v, 148u, x | 2u);
+    } else {
+        const uint32_t o = vv_r(v, VV_VOLUME_REC);
+        vv_sb(v, 140u, 1u);
+        b46b_sb(c, b + 136u, b46b_bu(c, o + 14u));
+    }
+    b46b_sb(c, b + 137u, b46b_hu(c, vv_r(v, VV_VOLUME_REC) + 14u) >> 8);
+}
+
+/* END and FEET_END are the box hit point (given in END), lifted and lowered by half the block height */
+static void vv_box_ends(const VV* v)
+{
+    uint32_t half;
+    half = vv_half_toward_zero(vv_b(v, 104u));
+    vv_sl(v, F_END + 8u, vv_l(v, F_END + 8u) + half);
+    half = vv_half_toward_zero(vv_b(v, 104u));
+    vv_sl(v, F_FEET_END + 8u, vv_l(v, F_FEET_END + 8u) - half);
+}
+
+/* the box test's frame: start = POS with the feet offset, move = END - POS, extent = (0, 0, -h/2) */
+static void vv_box_setup(const VV* v, uint32_t start, uint32_t move, uint32_t ext)
+{
+    uint32_t k;
+    vv_sl(v, start, vv_l(v, F_POS));
+    vv_sl(v, start + 4u, vv_l(v, F_POS + 4u));
+    for (k = 0u; k < 12u; k += 4u)
+        vv_sl(v, move + k, vv_l(v, F_END + k) - vv_l(v, F_POS + k));
+    vv_sl(v, ext, 0u);
+    vv_sl(v, ext + 4u, 0u);
+    vv_sl(v, start + 8u, vv_l(v, F_POS + 8u) - vv_half_toward_zero(vv_b(v, 104u)));
+    vv_sl(v, ext + 8u, 0u - vv_half_toward_zero(vv_b(v, 104u)));
+}
+
+/* type 5: a turned box */
+static void vv_type5(const VV* v, uint32_t vol)
+{
+    const uint32_t f = v->f, b = v->b;
+    uint32_t o, k, hit;
+    vv_box_setup(v, F_V1, F_BOXPOS_240, F_FACE_256);
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089DD0u, f + F_V1, f + F_V1, vol + 16u);
+    o = vv_r(v, VV_VOLUME_REC);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_sl(v, F_V1 + k, vv_l(v, F_V1 + k) + vv_r(v, o + 36u + k));
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089E1Cu, f + F_BOXPOS_240, f + F_BOXPOS_240, o + 16u);
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089E38u, f + F_FACE_256, f + F_FACE_256, vv_r(v, VV_VOLUME_REC) + 16u);
+    hit = vv_call(v, VV_SEGMENT_VS_BOX, 0x80089E50u, f + F_V1, f + F_BOXPOS_240, vv_r(v, VV_VOLUME_REC), f + F_FACE_256);
+    if (hit == 0u)
+        return;
+    vv_call2(v, VV_MATRIX_49490, 0x80089E74u, VV_MATRIX, vv_r(v, VV_VOLUME_REC) + 16u);
+    o = vv_r(v, VV_VOLUME_REC);
+    for (k = 0u; k < 12u; k += 4u)
+        vv_sl(v, F_V1 + k, vv_l(v, F_V1 + k) - vv_r(v, o + 36u + k));
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089EC0u, f + F_END, f + F_V1, VV_MATRIX);
+    vv_copy3(v, f + F_FEET_END, f + F_END);
+    vv_box_ends(v);
+    vv_call3(v, VV_MATRIX_APPLY, 0x80089F24u, f + F_BOXPOS_240, f + F_BOXPOS_240, VV_MATRIX);
+    vv_call3(v, VV_VEC_DIV, 0x80089F34u, b + 80u, f + F_BOXPOS_240, vv_l(v, F_SCALE));
+    vv_box_hit(v, hit);
+}
+
+/* type 4: an upright box (min +0, max +8) */
+static void vv_type4(const VV* v)
+{
+    const uint32_t f = v->f, b = v->b;
+    const B46b* c = &v->c;
+    uint32_t hit, o, x, top, depth;
+    vv_box_setup(v, F_BOX4_POS, F_BOX4_MOVE, F_BOX4_EXT);
+    hit = vv_call(v, VV_SEGMENT_VS_BOX, 0x8008A03Cu, f + F_BOX4_POS, f + F_BOX4_MOVE, vv_r(v, VV_VOLUME_REC), f + F_BOX4_EXT);
+    if (hit != 0u) {
+        vv_copy3(v, f + F_END, f + F_BOX4_POS);
+        vv_copy3(v, f + F_FEET_END, f + F_BOX4_POS);
+        vv_box_ends(v);
+        vv_call3(v, VV_VEC_DIV, 0x8008A0BCu, b + 80u, f + F_BOX4_MOVE, vv_l(v, F_SCALE));
+        vv_box_hit(v, hit);
+    }
+    /* inside the box's footprint: remember the top as the floor */
+    o = vv_r(v, VV_VOLUME_REC);
+    x = vv_l(v, F_END);
+    if (b46b_lt(x, b46b_h(c, o)) || b46b_lt(b46b_h(c, o + 8u), x))
+        return;
+    x = vv_l(v, F_END + 4u);
+    if (b46b_lt(x, b46b_h(c, o + 2u)) || b46b_lt(b46b_h(c, o + 10u), x))
+        return;
+    top = b46b_h(c, o + 4u);
+    x = vv_l(v, F_END + 8u);
+    if (b46b_lt(top + 16u, x))
+        return;
+    depth = top - x;
+    if (!b46b_lt(depth, vv_b(v, 168u)))
+        return;
+    vv_sb(v, 168u, depth);
+    vv_copy3(v, b + 156u, f + F_END);
+    x = vv_b(v, 164u) + vv_b(v, 168u);
+    vv_sb(v, 164u, x);
+}
+
+/* ---- types 1, 6, 7: a polygon tree, 0x8008A1E0-0x8008BD58 ---- */
+#define VV_POLY_TRIGGER 0x80093DD0u                /* PolyTrigger */
+#define VV_W 0x800C10F8u                           /* working vector of the contact responses */
+#define VV_CAMERA_Z 0x800C08F8u                    /* CameraZAxis output */
+
+/* records of the wall responses: where the two flattened vectors live and where each call returns */
+typedef struct {
+    uint32_t vel, nrm;                             /* frame offsets */
+    uint32_t ra_vel, ra_nrm, ra_dot, ra_mat, ra_get, ra_dot2, ra_mul, ra_scale;
+} VvWall;
+
+/* +140 from the velocity against +124, then push the velocity out of +124 (harder with the material's bounce).
+ * material 0: fixed gain 8192 and no material calls. The push is skipped unless -dot > min. */
+static void vv_wall(const VV* v, const VvWall* w, int material, uint32_t min)
+{
+    const uint32_t b = v->b, f = v->f;
+    uint32_t d, bounce = 2048u;
+    vv_sl(v, w->vel, 0u - vv_b(v, 84u));
+    vv_sl(v, w->vel + 8u, 0u);
+    vv_sl(v, w->vel + 4u, vv_b(v, 80u));
+    vv_call2(v, VV_NORMALIZE, w->ra_vel, f + w->vel, f + w->vel);
+    vv_sl(v, w->nrm, vv_b(v, 124u));
+    vv_sl(v, w->nrm + 8u, 0u);
+    vv_sl(v, w->nrm + 4u, vv_b(v, 128u));
+    vv_call2(v, VV_NORMALIZE, w->ra_nrm, f + w->nrm, f + w->nrm);
+    d = vv_call2(v, VV_VEC_DOT, w->ra_dot, f + w->nrm, f + w->vel);
+    if (material) {
+        const uint32_t p = vv_b(v, 120u);
+        vv_sb(v, 140u, vv_face_kind(d));
+        if (p != 0u) {
+            uint32_t m = vv_call(v, VV_POLY_MATERIAL, w->ra_mat, p, 0u, 0u, 0u);
+            m = vv_call(v, VV_MATERIAL_GET, w->ra_get, m, 0u, 0u, 0u);
+            if (m != 0u)
+                bounce = b46b_bu(&v->c, m + 8u) << 4;
+        }
+    } else {
+        vv_sb(v, 140u, vv_face_kind(d));
+    }
+    d = vv_call2(v, VV_VEC_DOT, w->ra_dot2, b + 124u, b + 80u);
+    if (!b46b_lt(0u, d) && b46b_lt(min, 0u - d)) {
+        const uint32_t q = vv_call2(v, VV_FIXMUL, w->ra_mul, d, material ? bounce + 4096u : 8192u);
+        vv_call3(v, VV_VEC_SCALE, w->ra_scale, f + F_FACE_320, b + 124u, q);
+        vv_sub3(v, b + 80u, f + F_FACE_320);
+    }
+}
+
+/* +124 = unit(unit(rec `edge`) x (0, 0, 1)); record i gives the polygon of ContactNormal (mode 1) */
+static void vv_edge_normal(const VV* v, uint32_t edge, uint32_t i, uint32_t ra_norm, uint32_t ra_cross, uint32_t ra_len,
+                           uint32_t ra_div, uint32_t ra_contact)
+{
+    uint32_t len, base;
+    vv_w(v, VV_SIDE, 0u);
+    vv_w(v, VV_SIDE + 4u, 0u);
+    vv_w(v, VV_SIDE + 8u, 4096u);
+    vv_call2(v, VV_NORMALIZE, ra_norm, VV_HIT_NORMAL, edge);
+    vv_call3(v, VV_VEC_CROSS, ra_cross, VV_SIDE, VV_SIDE, VV_HIT_NORMAL);
+    len = vv_call(v, VV_VEC_LENGTH, ra_len, VV_SIDE, 0u, 0u, 0u);
+    vv_call3(v, VV_VEC_DIV, ra_div, VV_SIDE, VV_SIDE, len);
+    base = vv_r(v, VV_POLY_BASE);
+    vv_call(v, VV_CONTACT_NORMAL, ra_contact, v->b, base, b46b_hu(&v->c, vv_hit(i) + 52u), 1u);
+    vv_copy3(v, v->b + 124u, VV_SIDE);
+}
+
+/* redo the volume loop from the start of this pass */
+static void vv_restart(const VV* v, uint32_t redo)
+{
+    b46b_sb(&v->c, v->f + F_REDO, redo);
+    vv_copy3(v, v->f + F_END, v->f + F_POS);
+    vv_copy3(v, v->f + F_FEET_END, v->f + F_FEET);
+}
+
+/* W -= END, then END and FEET_END moved by W (so END = the old W) */
+static void vv_end_to_w(const VV* v)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u)
+        vv_w(v, VV_W + k, vv_r(v, VV_W + k) - vv_l(v, F_END + k));
+    for (k = 0u; k < 12u; k += 4u) {
+        vv_sl(v, F_END + k, vv_l(v, F_END + k) + vv_r(v, VV_W + k));
+        vv_sl(v, F_FEET_END + k, vv_l(v, F_FEET_END + k) + vv_r(v, VV_W + k));
+    }
+}
+
+/* END and FEET_END moved by W */
+static void vv_add_w(const VV* v)
+{
+    uint32_t k;
+    for (k = 0u; k < 12u; k += 4u) {
+        const uint32_t x = vv_r(v, VV_W + k);
+        vv_sl(v, F_END + k, vv_l(v, F_END + k) + x);
+        vv_sl(v, F_FEET_END + k, vv_l(v, F_FEET_END + k) + x);
+    }
+}
+
+/* b116 = address of the polygon of record r */
+static uint32_t vv_poly_of(const VV* v, uint32_t r) { return vv_r(v, VV_POLY_BASE) + (b46b_hu(&v->c, r + 52u) << 2); }
+
+/* the segment's box test against the volume's bounds (with the margins) */
+static int vv_near_volume(const VV* v, uint32_t o)
+{
+    static const uint8_t lo[3] = {0, 2, 4}, hi[3] = {8, 10, 12};
+    static const uint16_t below[3] = {245u, 245u, 1960u};
+    uint32_t k;
+    for (k = 0u; k < 3u; ++k) {
+        const uint32_t x = vv_l(v, F_END + 4u * k);
+        if (b46b_lt(x, b46b_h(&v->c, o + lo[k]) - below[k]) || b46b_lt(b46b_h(&v->c, o + hi[k]) + 245u, x))
+            return 0;
+    }
+    return 1;
+}
+
+/* volume flag bit 0: count at block +144 the side of the camera's axis the racer is on */
+static void vv_camera_side(const VV* v, uint32_t o)
+{
+    const B46b* c = &v->c;
+    const uint32_t mx = b46b_sra(b46b_h(c, o) + b46b_h(c, o + 8u), 1u);
+    uint32_t ax, ay, my, at_mid, at_pos;
+    ax = vv_r(v, VV_CAMERA_Z);
+    vv_w(v, VV_CAMERA_Z + 16u, mx);
+    my = b46b_sra(b46b_h(c, o + 2u) + b46b_h(c, o + 10u), 1u);
+    ay = vv_r(v, VV_CAMERA_Z + 4u);
+    vv_w(v, VV_CAMERA_Z + 20u, my);
+    at_mid = ax * mx + ay * my;
+    at_pos = ax * vv_l(v, F_POS) + ay * vv_l(v, F_POS + 4u);
+    b46b_sb(c, v->b + 144u, b46b_bu(c, v->b + 144u) + (b46b_lt(at_pos, at_mid) ? 0u - 1u : 1u));
+}
+
+/* FROM / TO = two frame points with z turned over */
+static void vv_segment(const VV* v, uint32_t from, uint32_t to)
+{
+    vv_w(v, VV_FROM, vv_l(v, from));
+    vv_w(v, VV_FROM + 4u, vv_l(v, from + 4u));
+    vv_w(v, VV_FROM + 8u, 0u - vv_l(v, from + 8u));
+    vv_w(v, VV_TO, vv_l(v, to));
+    vv_w(v, VV_TO + 4u, vv_l(v, to + 4u));
+    vv_w(v, VV_TO + 8u, 0u - vv_l(v, to + 8u));
+}
+
+static void vv_bsp(const VV* v, uint32_t type)
+{
+    static const VvWall step = {F_FACE_336, F_FACE_352, 0x8008ADD0u, 0x8008ADF0u, 0x8008ADFCu, 0x8008AE34u, 0x8008AE3Cu,
+                                0x8008AE80u, 0x8008AEB0u, 0x8008AEC0u};
+    static const VvWall behind = {F_FACE_320, F_FACE_336, 0x8008B080u, 0x8008B0A0u, 0x8008B0ACu, 0x8008B0E4u, 0x8008B0ECu,
+                                  0x8008B130u, 0x8008B160u, 0x8008B170u};
+    static const VvWall open_end = {F_FACE_320, F_FACE_336, 0x8008B4A4u, 0x8008B4C4u, 0x8008B4D0u, 0x8008B508u, 0x8008B510u,
+                                    0x8008B554u, 0x8008B584u, 0x8008B594u};
+    static const VvWall deep = {F_FACE_320, F_FACE_336, 0x8008B6A4u, 0x8008B6C4u, 0x8008B6D0u, 0x8008B708u, 0x8008B710u,
+                                0x8008B754u, 0x8008B784u, 0x8008B794u};
+    static const VvWall blank = {F_FACE_320, F_FACE_336, 0x8008B960u, 0x8008B980u, 0x8008B98Cu, 0x8008B9C4u, 0x8008B9CCu,
+                                 0x8008BA10u, 0x8008BA40u, 0x8008BA50u};
+    static const VvWall plain = {F_FACE_320, F_FACE_336, 0x8008BC04u, 0x8008BC24u, 0x8008BC30u, 0u, 0u,
+                                 0x8008BC68u, 0x8008BC8Cu, 0x8008BC9Cu};
+    const uint32_t b = v->b, f = v->f;
+    const B46b* c = &v->c;
+    uint32_t o = vv_r(v, VV_VOLUME_REC), x, s2, s3 = 0u, s4 = 0u, last, r, k;
+    if (!vv_near_volume(v, o))
+        return;
+    if ((b46b_hu(c, o + 14u) & 1u) != 0u)
+        vv_camera_side(v, o);
+    o = vv_r(v, VV_VOLUME_REC);
+    x = vv_r(v, o + 60u);
+    b46b_sh(c, VV_HIT_COUNT, 0u);
+    if (x != 0u) {
+        vv_w(v, VV_POLY_LIST, x);
+        vv_segment(v, type == 7u ? F_END : F_POS, F_END);
+        vv_copy3(v, VV_RAY, VV_FROM);
+        vv_copy3(v, VV_RAY + 12u, VV_TO);
+        vv_w(v, VV_RAY + 24u, 0u);
+        vv_w(v, VV_RAY + 28u, 4096u);
+        vv_call2(v, VV_BSP_WALK, 0x8008A454u, vv_r(v, vv_r(v, VV_VOLUME_REC) + 60u), VV_RAY);
+        s4 = vv_count(v);
+        if (s4 >= 34u)
+            return;
+        vv_call2(v, VV_BSP_PLANE_OFFSETS, 0x8008A478u, VV_HITS, s4);
+    }
+    if (vv_l(v, F_PROBE2) != 0u) {                 /* probing: only the nearest face */
+        if (s4 == 0u || b46b_hu(c, VV_HITS + 52u) == 0xFFFFu)
+            return;
+        x = vv_r(v, VV_HITS + 24u);
+        if (!b46b_lt(b46b_lt(x, 0u) ? 0u - x : x, vv_l(v, F_NEAREST)))
+            return;
+        x = vv_r(v, VV_HITS + 24u);
+        vv_sl(v, F_NEAREST, x);
+        if (b46b_lt(x, 0u))
+            vv_sl(v, F_NEAREST, 0u - x);
+        vv_copy3(v, f + F_PROBE_OUT, f + F_POS);
+        vv_sl(v, F_PROBE_OUT + 8u, vv_l(v, F_PROBE_OUT + 8u) + vv_r(v, VV_HITS + 24u));
+        vv_sb(v, 108u, vv_l(v, F_BLOCK));
+        x = vv_poly_of(v, VV_HITS);
+        vv_sb(v, 116u, x);
+        vv_sb(v, 112u, x);
+        return;
+    }
+    x = vv_r(v, vv_r(v, VV_VOLUME_REC) + 64u);
+    if (x != 0u && type != 7u) {                   /* second tree, from the feet */
+        uint32_t n;
+        vv_segment(v, F_FEET, F_FEET_END);
+        vv_copy3(v, VV_RAY, VV_FROM);
+        vv_copy3(v, VV_RAY + 12u, VV_TO);
+        vv_w(v, VV_RAY + 24u, 0u);
+        vv_w(v, VV_RAY + 28u, 4096u);
+        n = vv_r(v, vv_r(v, VV_VOLUME_REC) + 64u);
+        vv_w(v, VV_POLY_LIST, x);
+        vv_call2(v, VV_BSP_WALK, 0x8008A63Cu, n, VV_RAY);
+        if (vv_count(v) >= 34u)
+            return;
+        vv_call2(v, VV_BSP_PLANE_OFFSETS, 0x8008A674u, vv_hit(s4), vv_count(v) - s4);
+    }
+    b46b_sb(c, f + F_STOOD, 0u);
+    b46b_sb(c, f + F_PAST, 0u);
+    if (s4 != 0u) {
+        while (b46b_hu(c, vv_hit(s3) + 52u) == 0xFFFFu && b46b_lt(++s3, s4))
+            ;
+    }
+    if (s4 != 0u && b46b_lt(s3, s4)) {
+        uint32_t turned = 0u;
+        int flatten = type == 7u;
+        last = vv_hit(s4 - 1u);
+        r = vv_hit(s3);
+        /* the surface the move ends on */
+        if (vv_r(v, last + 28u) != 0xFFFFu) {
+            x = vv_r(v, r + 24u);
+            if (b46b_lt(x, vv_b(v, 168u)) && !b46b_lt(x, 0u - 80u)) {
+                int take = 1;
+                if (b46b_hu(c, last + 52u) == 0xFFFFu)
+                    vv_sb(v, 116u, 0u);
+                else
+                    vv_sb(v, 116u, vv_poly_of(v, last));
+                x = vv_b(v, 148u);
+                vv_sl(v, F_WORLD_HIT, vv_l(v, F_BLOCK));
+                if (((x >> 4) & 3u) == 3u) {
+                    vv_sb(v, 44u, vv_r(v, last + 28u));
+                    x = vv_b(v, 116u);
+                    if (x != 0u && vv_call(v, VV_POLY_MATERIAL, 0x8008A7ACu, x, 0u, 0u, 0u) == 0u)
+                        take = 0;
+                }
+                if (take) {
+                    vv_sb(v, 168u, vv_r(v, last + 28u));
+                    vv_copy3(v, b + 156u, last + 12u);
+                    x = vv_r(v, last + 28u);
+                    vv_sb(v, 164u, x - vv_b(v, 164u));
+                }
+            }
+        }
+        x = vv_r(v, r + 24u);
+        b46b_sb(c, f + F_PAST, s3 != 0u);
+        if (!b46b_lt(x, 0u - 80u)) {
+            b46b_sb(c, f + F_STOOD, 1u);
+            for (; b46b_lt(s3, s4); ++s3) {        /* the first polygon under the feet */
+                r = vv_hit(s3);
+                if (!b46b_lt(vv_r(v, r + 28u), 0u - 40u) || type == 6u)
+                    continue;
+                x = vv_r(v, VV_POLY_BASE);
+                vv_sb(v, 108u, vv_l(v, F_BLOCK));
+                vv_call(v, VV_CONTACT_NORMAL, 0x8008A888u, b, x, b46b_hu(c, r + 52u), 0u);
+                vv_sb(v, 148u, vv_b(v, 148u) | 2u);
+                if (type != 7u && vv_b(v, 120u) == 0u
+                    && vv_call(v, VV_POLY_TRIGGER, 0x8008A8C0u, vv_b(v, 112u), 0u, 0u, 0u) != 3u) {
+                    const uint32_t d = vv_call2(v, VV_VEC_DOT, 0x8008A8DCu, b + 124u, b + 80u);
+                    if (!b46b_lt(0u, d) && b46b_lt(40u, 0u - d)) {
+                        const uint32_t q = vv_call2(v, VV_FIXMUL, 0x8008A900u, d, 5120u);
+                        vv_call3(v, VV_VEC_SCALE, 0x8008A910u, f + F_FACE_320, b + 124u, q);
+                        vv_sub3(v, b + 80u, f + F_FACE_320);
+                    }
+                }
+                vv_copy3(v, f + F_END, f + F_POS);
+                vv_copy3(v, f + F_FEET_END, f + F_FEET);
+                if (vv_call(v, VV_POLY_TRIGGER, 0x8008A988u, vv_b(v, 112u), 0u, 0u, 0u) == 3u && b46b_bu(c, b + 152u) != 3u) {
+                    turned = 1u;
+                    b46b_sb(c, b + 152u, 3u);
+                }
+                break;
+            }
+            last = vv_hit(s4 - 1u);
+            x = vv_r(v, last + 28u);
+            if (x != 0xFFFFu) {
+                const int on3 = b46b_bu(c, b + 152u) == 3u;
+                if (b46b_lt(x, on3 ? 64u : 8u)) {
+                    int flat = 1;
+                    if (s3 != s4 && b46b_bu(c, b + 152u) != 3u) {
+                        const uint32_t ahead = vv_r(v, last + 20u) - vv_r(v, last + 28u);
+                        const uint32_t here = vv_r(v, vv_hit(s3) + 8u) - vv_r(v, vv_hit(s3) + 24u);
+                        flat = b46b_lt(ahead - here, 80u);
+                    }
+                    if (!flat) {                   /* a step: slide along its edge */
+                        vv_edge_normal(v, VV_HITS + 40u + (s3 != 0u ? 56u * (s3 - 1u) : 0u), s3,
+                                       0x8008AD2Cu, 0x8008AD44u, 0x8008AD4Cu, 0x8008AD5Cu, 0x8008AD8Cu);
+                        vv_wall(v, &step, 1, 0u);
+                        vv_restart(v, 1u);
+                    } else {
+                        int land = 1;
+                        if (b46b_bu(c, b + 152u) == 3u) {
+                            x = vv_r(v, VV_POLY_BASE) + (b46b_hu(c, vv_hit(s4 - 1u) + 52u) << 2);
+                            land = vv_call(v, VV_POLY_TRIGGER, 0x8008AACCu, x, 0u, 0u, 0u) == 3u;
+                        }
+                        if (land) {
+                            if (turned != 0u && b46b_lt(s3, s4)) {
+                                vv_copy3(v, VV_W, vv_hit(s3));
+                                vv_w(v, VV_W + 8u, 0u - vv_r(v, VV_W + 8u));
+                            } else {
+                                last = vv_hit(s4 - 1u);
+                                vv_copy3(v, VV_W, last + 12u);
+                                x = vv_r(v, last + 28u);
+                                vv_w(v, VV_W + 8u, x - vv_r(v, VV_W + 8u));
+                            }
+                            x = vv_r(v, VV_POLY_BASE);
+                            vv_end_to_w(v);
+                            {
+                                const uint32_t flags = vv_b(v, 148u);
+                                vv_sb(v, 108u, vv_l(v, F_BLOCK));
+                                vv_sb(v, 148u, flags | 2u);
+                            }
+                            vv_call(v, VV_CONTACT_NORMAL, 0x8008AC48u, b, x, b46b_hu(c, vv_hit(s4 - 1u) + 52u), 0u);
+                            vv_sb(v, 168u, 0u);
+                            vv_copy3(v, b + 156u, f + F_END);
+                            if (type == 6u && vv_l(v, F_PROBE2) == 0u) {   /* keep the ground speed */
+                                const uint32_t speed = vv_call2(v, VV_FIXMUL, 0x8008AC8Cu, vv_l(v, F_SPEED), 4177u);
+                                const uint32_t len = vv_call(v, VV_VEC_LENGTH_XY, 0x8008AC9Cu, b + 80u, 0u, 0u, 0u);
+                                if (len != 0u) {
+                                    const uint32_t q = vv_call2(v, VV_FIXDIV, 0x8008ACB0u, speed, len);
+                                    if (!b46b_lt(q, 4097u))
+                                        vv_call3(v, VV_VEC_SCALE, 0x8008ACCCu, b + 80u, b + 80u, q);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {                                   /* came from under the surface */
+            x = vv_r(v, vv_r(v, VV_VOLUME_REC) + 64u);
+            if (x == 0u || type == 7u) {
+                b46b_sb(c, f + F_STOOD, 1u);
+                if (b46b_hu(c, VV_HITS + 52u) == 0xFFFFu) {
+                    vv_edge_normal(v, VV_HITS + 40u + (s3 != 0u ? 56u * (s3 - 1u) : 0u), s3,
+                                   0x8008AFDCu, 0x8008AFF4u, 0x8008AFFCu, 0x8008B00Cu, 0x8008B03Cu);
+                    vv_wall(v, &behind, 1, 0u);
+                    vv_restart(v, 1u);
+                } else {
+                    last = vv_hit(s4 - 1u);
+                    if (b46b_hu(c, last + 52u) != 0xFFFFu) {
+                        x = vv_r(v, VV_POLY_BASE);
+                        vv_copy3(v, VV_W, last + 12u);
+                        vv_w(v, VV_W + 8u, vv_r(v, last + 28u) - vv_r(v, VV_W + 8u));
+                        vv_end_to_w(v);
+                        vv_sb(v, 108u, vv_l(v, F_BLOCK));
+                        vv_call(v, VV_CONTACT_NORMAL, 0x8008B2CCu, b, x, b46b_hu(c, last + 52u), 0u);
+                        x = vv_b(v, 148u);
+                        vv_sb(v, 168u, 0u);
+                        vv_sb(v, 148u, x | 2u);
+                        vv_copy3(v, b + 156u, f + F_END);
+                    }
+                }
+            }
+        }
+        if (flatten) {
+            vv_sb(v, 124u, 0u);
+            vv_sb(v, 128u, 0u);
+            vv_sb(v, 132u, 0u - 4096u);
+        }
+    }
+    if (b46b_bu(c, f + F_STOOD) != 0u)
+        return;
+    /* the second walk's hits: the walls */
+    s2 = s4;
+    x = vv_count(v);
+    if (b46b_lt(s4, x)) {
+        while (b46b_hu(c, vv_hit(s2) + 52u) == 0xFFFFu && b46b_lt(++s2, x))
+            ;
+    }
+    if (!b46b_lt(s4, x) || !b46b_lt(s2, vv_count(v))) {
+        if (vv_r(v, vv_r(v, VV_VOLUME_REC) + 60u) == 0u || b46b_bu(c, f + F_PAST) == 0u)
+            return;
+        vv_edge_normal(v, VV_HITS + 40u + (s3 != 0u ? 56u * (s3 - 1u) : 0u), s3,
+                       0x8008B400u, 0x8008B418u, 0x8008B420u, 0x8008B430u, 0x8008B460u);
+        vv_wall(v, &open_end, 1, 0u);
+        vv_restart(v, 1u);
+        return;
+    }
+    x = vv_r(v, vv_hit(s2) + 24u);
+    if (!b46b_lt(0u, x) || x == 0xFFFFu) {
+        for (;;) {                                 /* the first wall in front */
+            uint32_t depth;
+            r = vv_hit(s2);
+            depth = vv_r(v, r + 28u);
+            if (b46b_lt(0u, depth) && depth != 0xFFFFu) {
+                x = vv_r(v, VV_POLY_BASE);
+                vv_sb(v, 108u, vv_l(v, F_BLOCK));
+                vv_call(v, VV_CONTACT_NORMAL, 0x8008B680u, b, x, b46b_hu(c, r + 52u), 1u);
+                vv_wall(v, &deep, 1, 40u);
+                b46b_sb(c, f + F_REDO, 2u);
+                vv_call3(v, VV_VEC_SCALE, 0x8008B7E8u, VV_W, b + 124u, vv_r(v, r + 28u));
+                vv_add_w(v);
+                return;
+            }
+            ++s2;
+            if (!b46b_lt(s2, vv_count(v)))
+                return;
+        }
+    }
+    if (b46b_hu(c, vv_hit(s4) + 52u) == 0xFFFFu) {
+        vv_edge_normal(v, VV_HITS + 40u + (s2 == s4 ? 56u * s4 : 56u * (s2 - 1u)), s2,
+                       0x8008B8BCu, 0x8008B8D4u, 0x8008B8DCu, 0x8008B8ECu, 0x8008B91Cu);
+        vv_wall(v, &blank, 1, 0u);
+        vv_restart(v, 1u);
+        return;
+    }
+    if (vv_r(v, vv_r(v, VV_VOLUME_REC) + 60u) != 0u && b46b_lt(s3, s4)
+        && b46b_lt(0u - vv_r(v, vv_hit(s3) + 24u), vv_r(v, vv_hit(s2) + 24u))) {
+        uint32_t up, e1, e2;
+        last = vv_hit(s4 - 1u);
+        if (b46b_hu(c, last + 52u) == 0xFFFFu)
+            return;
+        vv_w(v, VV_W, 0u);
+        vv_w(v, VV_W + 4u, 0u);
+        up = 0u - vv_r(v, last + 28u);
+        vv_w(v, VV_W + 8u, up);
+        e1 = vv_l(v, F_END + 8u) - up;
+        e2 = vv_l(v, F_FEET_END + 8u) - up;
+        vv_sl(v, F_END + 8u, e1);
+        vv_sl(v, F_FEET_END + 8u, e2);
+        return;
+    }
+    r = vv_hit(s2);
+    k = b46b_hu(c, r + 52u);
+    if (k == 0xFFFFu || !b46b_lt(vv_r(v, r + 24u), 128u))
+        return;
+    vv_call(v, VV_CONTACT_NORMAL, 0x8008BBDCu, b, vv_r(v, VV_POLY_BASE), k, 1u);
+    vv_wall(v, &plain, 0, 0u);
+    vv_call3(v, VV_VEC_SCALE, 0x8008BD08u, VV_W, b + 124u, vv_r(v, r + 24u));
+    vv_add_w(v);
+}
+
+/* one volume of the block: n = its index */
+static void vv_volume(const VV* v, uint32_t n)
+{
+    const uint32_t list = vv_r(v, vv_l(v, F_BLOCK) + 172u), vol = vv_r(v, list + 4u * n);
+    uint32_t type;
+    vv_w(v, VV_VOLUME_REC, vol);
+    type = b46b_bu(&v->c, vol + 6u) & 0x7Fu;
+    if (type == 3u)
+        vv_type3(v, vol);
+    else if (type == 2u)
+        vv_type2(v, vol);
+    else if (type == 5u && vv_l(v, F_PROBE2) == 0u)
+        vv_type5(v, vol);
+    else if (type == 4u && vv_l(v, F_PROBE2) == 0u)
+        vv_type4(v);
+    else if (type == 1u || type == 6u || type == 7u)
+        vv_bsp(v, type);
+}
+
+static void vv_scenery(const VV* v)
+{
+    const uint32_t f = v->f;
+    const B46b* c = &v->c;
+    while (vv_l(v, F_BLOCK) != 0u) {
+        const uint32_t blk = vv_l(v, F_BLOCK);
+        if (vv_in_block(v, blk)) {
+            const uint32_t count = b46b_hu(c, blk + 158u);
+            vv_sl(v, F_VOLUME, count);
+            if (count != 0u) {
+                uint32_t p = vv_r(v, blk + 24u), x;
+                vv_w(v, VV_POLY_BASE, p);
+                if (!b46b_lt(vv_r(v, p), 0u)) {
+                    do {
+                        p = vv_r(v, VV_POLY_BASE);
+                        x = vv_r(v, p);
+                        vv_w(v, VV_POLY_BASE, x == 0u ? p + 4u : p + x);
+                    } while (!b46b_lt(vv_r(v, vv_r(v, VV_POLY_BASE)), 0u));
+                }
+                vv_w(v, VV_POLY_BASE, vv_r(v, vv_r(v, VV_POLY_BASE)));
+            }
+            {
+                const uint32_t probe = b46b_bu(c, f + F_PROBE);
+                vv_sl(v, F_RETRIES, 2u);
+                b46b_sb(c, f + F_REDO, 0u);
+                vv_sl(v, F_PROBE2, probe);
+            }
+            for (;;) {
+                const uint32_t redo = b46b_bu(c, f + F_REDO);
+                uint32_t n;
+                if (redo != 0u) {
+                    const uint32_t tries = vv_l(v, F_RETRIES);
+                    vv_sl(v, F_RETRIES, tries - 1u);
+                    if (b46b_lt(0u, tries)) {
+                        vv_sl(v, F_VOLUME, b46b_hu(c, vv_l(v, F_BLOCK) + 158u));
+                        if (redo == 1u) {
+                            uint32_t x;
+                            vv_clip_to_floor(v, 92u, F_V0, 0x80088FFCu, 0x80089008u, 0x8008901Cu);
+                            vv_clip_to_floor(v, 80u, F_V0, 0x80089068u, 0x80089074u, 0x8008908Cu);
+                            x = vv_scale_of_ticks(v);
+                            vv_copy3(v, f + F_END, v->b + 80u);
+                            vv_sl(v, F_SCALE, x);
+                            vv_call3(v, VV_VEC_SCALE, 0x80089120u, f + F_END, f + F_END, x);
+                            vv_clamp_motion(v, F_END, 0x80089128u, 0x80089140u, 0x80089150u);
+                        }
+                    }
+                }
+                n = vv_l(v, F_VOLUME) - 1u;
+                b46b_sb(c, f + F_REDO, 0u);
+                vv_sl(v, F_VOLUME, n);
+                if (b46b_lt(n, 0u))
+                    break;
+                vv_volume(v, n);
+            }
+        }
+        vv_sl(v, F_BLOCK, vv_r(v, vv_l(v, F_BLOCK)));
+    }
+}
+
+/* ---- exit, 0x8008BD78 ---- */
+static uint32_t vv_exit(const VV* v)
+{
+    const uint32_t f = v->f;
+    uint32_t x, hit, src, k, out = 0u;
+    if (vv_b(v, 116u) == 0u) {
+        x = vv_b(v, 112u);
+        if (x != 0u) {
+            vv_sl(v, F_WORLD_HIT, vv_b(v, 108u));
+            vv_sb(v, 116u, x);
+        }
+    }
+    hit = vv_l(v, F_WORLD_HIT);
+    if (hit != 0u) {
+        x = vv_b(v, 108u);
+        if (x != 0u && (b46b_hu(&v->c, x + 170u) & 2u) != 0u)
+            vv_sb(v, 108u, hit);
+    }
+    src = b46b_bu(&v->c, f + F_PROBE) != 0u ? F_PROBE_OUT : F_END;
+    for (k = 0u; k < 12u; k += 4u) {
+        out = vv_l(v, src + k) << 5;
+        vv_sb(v, k, out);
+    }
+    return out;
+}
+
+static int mmr_b51a_vv(B46b* c)
+{
+    VV v;
+    if (!b46b_open(c, 464u) || !b46b_arg(c, c->a[0], 172u, 4u))
+        return 0;
+    v.c = *c;
+    v.b = c->a[0];
+    v.f = c->sp;
+    vv_entry(&v, c->a[1]);
+    if (b46b_bu(c, v.f + F_PROBE) == 0u)
+        vv_objects(&v);
+    vv_scenery(&v);
+    *c->v0 = vv_exit(&v);
+    return 1;
+}
+
+int mmr_b51a_run(const MmrGuest* g, const MmrCalls* k, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B46b c = {g, k, sp, 0u, a, v0};
+    return mmr_b51a_vv(&c);
+}
+
+/* ---- Batch 51 51b: EffectUpdate (the update slot of the effect objects) and the SPU heap (SpuMalloc, SpuMemGc; Sony libspu's table of
+ * {address | flags, size} pairs, in RAM only). One entry, mmr_b51b_run(function), with `sp` = the caller's stack pointer and a[] =
+ * a0..a3. EffectUpdate and SpuMalloc run their callees through MmrCalls; SpuMemGc is pure memory. The pointers read before the first
+ * call are checked before the first store or call. Stack locals are written where the original writes them; register saves are dead
+ * and not written. ---- */
+#define B51B_CLOCK_IS_RUNNING 0x8004A630u
+#define B51B_CLOCK_NOW 0x8004A5A0u
+#define B51B_TWEEN_UPDATE16 0x80039AA8u
+#define B51B_COLOR_TWEEN_UPDATE 0x8003A0A0u
+#define B51B_VEC_CROSS 0x8001A520u
+#define B51B_EFFECT_FOLLOW_OWNER 0x8002FF54u
+#define B51B_OBJECT_END 0x80052598u
+#define B51B_SPU_MEM_GC 0x8005AE18u
+#define B51B_UP_AXIS 0x80063CA0u                  /* s32[3] in the EXE, the vertical axis of the owner-yaw orientation */
+#define B51B_SINE 0x80017CC0u                     /* s16[4096], 4096 = 1.0; cosine at +1024 */
+
+/* libspu heap globals */
+#define B51B_HEAP_MAX 0x8006FA8Cu                 /* number of table entries */
+#define B51B_HEAP_LAST 0x8006FA90u                /* index of the last entry in use */
+#define B51B_HEAP_TABLE 0x8006FA94u
+#define B51B_REVERB_ON 0x8006F634u                /* the reverb work area is reserved at the top of the SPU RAM */
+#define B51B_REVERB_START 0x8006F638u
+#define B51B_ADDR_SHIFT 0x8006F6C4u
+#define B51B_ADDR_MASK 0x8006F6CCu                /* allocation granularity - 1 */
+#define B51B_BLOCK_FREE 0x80000000u
+#define B51B_BLOCK_END 0x40000000u                /* the free rest of the heap, always the last entry */
+#define B51B_BLOCK_HOLE 0x2FFFFFFFu               /* an entry merged away, removed later */
+#define B51B_BLOCK_ADDR 0x0FFFFFFFu
+
+/* store the orientation vectors into the 3x3 matrix at effect +40 (halfword columns): col0, col1, col2 are stack offsets */
+static void b51b_matrix(const B46b* c, uint32_t e, uint32_t col0, uint32_t col1, uint32_t col2)
+{
+    uint32_t row;
+    for (row = 0u; row < 3u; ++row)
+        b46b_sh(c, e + 40u + 6u * row, b46b_hu(c, c->sp + col0 + 4u * row));
+    for (row = 0u; row < 3u; ++row)
+        b46b_sh(c, e + 42u + 6u * row, b46b_hu(c, c->sp + col1 + 4u * row));
+    for (row = 0u; row < 3u; ++row)
+        b46b_sh(c, e + 44u + 6u * row, b46b_hu(c, c->sp + col2 + 4u * row));
+}
+
+/* EffectUpdate(object, run): the effect record at object +32: set +0, life +4, last time +8, owner +12, id +248, flags +250 */
+static int b51b_effect_update(B46b* c)
+{
+    static const uint32_t tween16[6] = {152u, 168u, 184u, 216u, 232u, 200u};
+    static const uint32_t tween16_ra[6] = {0x80030944u, 0x80030950u, 0x8003095Cu, 0x80030968u, 0x80030974u, 0x80030980u};
+    static const uint32_t colour[4] = {72u, 92u, 112u, 132u};
+    static const uint32_t colour_ra[4] = {0x8003098Cu, 0x80030998u, 0x800309A4u, 0x800309B0u};
+    const uint32_t obj = c->a[0], e = obj + 32u, run = c->a[1] & 0xFFu;
+    uint32_t sp, now, last, v, mode, owner, model, x, y, z, handler, i;
+
+    if (!b46b_open(c, 80u) || !b46b_arg(c, obj, 284u, 4u))
+        return 0;
+    sp = c->sp;
+    if ((b46b_w(c, e + 248u) & 0xC000u) == 0u) {  /* not started */
+        *c->v0 = run;
+        return 1;
+    }
+    if (run == 0u || (b46b_call(c, B51B_CLOCK_IS_RUNNING, 0x800308F8u, 1u, 0u, 0u, 0u) & 0xFFu) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    now = b46b_call(c, B51B_CLOCK_NOW, 0x8003090Cu, 1u, 0u, 0u, 0u);
+    last = b46b_w(c, e + 8u);
+    if (last != 0u) {
+        v = b46b_w(c, e + 4u);
+        if (v != 0x7FFFFFFFu)                     /* endless */
+            b46b_sw(c, e + 4u, v - (now - last));
+        for (i = 0u; i < 6u; ++i)
+            b46b_call(c, B51B_TWEEN_UPDATE16, tween16_ra[i], e + tween16[i], now, 0u, 0u);
+        for (i = 0u; i < 4u; ++i)
+            b46b_call(c, B51B_COLOR_TWEEN_UPDATE, colour_ra[i], e + colour[i], now, 0u, 0u);
+
+        mode = b46b_hu(c, e + 250u) & 0x180u;     /* how the orientation follows the owner */
+        if (mode == 0x80u) {                      /* the owner's yaw, upright */
+            owner = b46b_w(c, e + 12u);
+            if (owner != 0u) {
+                x = b46b_w(c, B51B_UP_AXIS);
+                y = b46b_w(c, B51B_UP_AXIS + 4u);
+                z = b46b_w(c, B51B_UP_AXIS + 8u);
+                b46b_sw(c, sp + 16u, x);
+                b46b_sw(c, sp + 20u, y);
+                b46b_sw(c, sp + 24u, z);
+                model = b46b_w(c, owner + 740u);
+                b46b_sw(c, sp + 48u, b46b_h(c, B51B_SINE + 2u * (b46b_hu(c, model + 16u) & 0xFFFu)));
+                model = b46b_w(c, owner + 740u);
+                v = b46b_h(c, B51B_SINE + 2u * ((b46b_h(c, model + 16u) + 1024u) & 0xFFFu));
+                b46b_sw(c, sp + 56u, 0u);
+                b46b_sw(c, sp + 52u, v);
+                x = b46b_w(c, sp + 48u);
+                y = b46b_w(c, sp + 52u);
+                z = b46b_w(c, sp + 56u);
+                b46b_sw(c, sp + 32u, x);
+                b46b_sw(c, sp + 36u, y);
+                b46b_sw(c, sp + 40u, z);
+                b46b_call(c, B51B_VEC_CROSS, 0x80030A94u, sp + 48u, sp + 16u, sp + 32u, 0u);
+                b51b_matrix(c, e, 48u, 16u, 32u);
+            }
+        } else if (mode == 0x100u || mode == 0x180u) {
+            owner = b46b_w(c, e + 12u);
+            if (owner != 0u) {
+                b46b_sw(c, sp + 16u, 4096u);
+                if (mode == 0x100u) {             /* fixed axes */
+                    b46b_sw(c, sp + 20u, 0u);
+                    b46b_sw(c, sp + 24u, 0u);
+                    b46b_sw(c, sp + 48u, 0u);
+                    b46b_sw(c, sp + 52u, 0u);
+                    b46b_sw(c, sp + 56u, 0u - 4096u);
+                } else {                          /* the owner's direction */
+                    b46b_sw(c, sp + 20u, 0u);
+                    b46b_sw(c, sp + 24u, 0u);
+                    for (i = 0u; i < 3u; ++i) {
+                        model = b46b_w(c, owner + 740u);
+                        b46b_sw(c, sp + 48u + 4u * i, b46b_h(c, model + 18u + 2u * i));
+                    }
+                }
+                b46b_call(c, B51B_VEC_CROSS, 0x80030B94u, sp + 32u, sp + 48u, sp + 16u, 0u);
+                b51b_matrix(c, e, 32u, 48u, 16u);
+            }
+        }
+        if ((b46b_hu(c, e + 250u) & 0x70u) != 0u)
+            b46b_call(c, B51B_EFFECT_FOLLOW_OWNER, 0x80030C20u, e, b46b_w(c, e + 12u), 0u, 0u);
+    }
+
+    if (!b46b_lt(0u, b46b_w(c, e + 4u))) {        /* life over */
+        b46b_call(c, B51B_OBJECT_END, 0x80030C38u, obj, 0u, 0u, 0u);
+        v = b46b_w(c, obj + 4u) & 0xFEFFFFFFu;
+        b46b_sw(c, obj + 4u, v);
+    } else {                                      /* the update handler of the effect's set (table at set +8) */
+        v = b46b_w(c, b46b_w(c, e) + 8u);
+        handler = b46b_w(c, v + 4u * b46b_bu(c, e + 248u));
+        if (handler != 0u)
+            v = b46b_call(c, handler, 0x80030C80u, b46b_w(c, e + 12u), e, 0u, 0u);
+    }
+    b46b_sw(c, e + 8u, now);
+    *c->v0 = v;
+    return 1;
+}
+
+/* SpuMemGc(): merge neighbouring free blocks, drop empty ones, sort by address, give the free blocks at the top back to the end block.
+ * Declines a table outside RAM or over its globals, and an end entry the merge could run past. */
+static int b51b_spu_gc(B46b* c)
+{
+    const uint32_t start = b46b_w(c, B51B_HEAP_LAST);
+    uint32_t table, e, n, w, i, j, v;
+    int32_t last = (int32_t)start, k;
+
+    if (start == 0x80000000u)                     /* last - 1 wraps: the merge at the end would walk a huge index */
+        return 0;
+    if (last >= 0) {
+        table = b46b_w(c, B51B_HEAP_TABLE);
+        if (last >= 0x2000 || !b46b_mem(table, 8u * (uint32_t)(last + 1), 4u)
+            || b27_overlap(table, 8u * (uint32_t)(last + 1), B51B_HEAP_LAST, 8u))
+            return 0;
+        w = b46b_w(c, table + 8u * (uint32_t)last);
+        if ((w & B51B_BLOCK_FREE) != 0u || w == B51B_BLOCK_HOLE)
+            return 0;
+
+        /* merge a free block with the free block that follows it in memory */
+        for (k = 0; k <= last;) {
+            e = table + 8u * (uint32_t)k;
+            if ((b46b_w(c, e) & B51B_BLOCK_FREE) != 0u) {
+                for (j = (uint32_t)k + 1u; b46b_w(c, table + 8u * j) == B51B_BLOCK_HOLE; ++j)
+                    ;
+                n = table + 8u * j;
+                w = b46b_w(c, n);
+                if ((w & B51B_BLOCK_FREE) != 0u && (w & B51B_BLOCK_ADDR) == (b46b_w(c, e) & B51B_BLOCK_ADDR) + b46b_w(c, e + 4u)) {
+                    b46b_sw(c, n, B51B_BLOCK_HOLE);
+                    v = b46b_w(c, e + 4u);
+                    b46b_sw(c, e + 4u, v + b46b_w(c, n + 4u));
+                    continue;                     /* the same block again */
+                }
+            }
+            ++k;
+        }
+        /* empty blocks become holes */
+        for (k = 0; k <= last; ++k) {
+            e = table + 8u * (uint32_t)k;
+            if (b46b_w(c, e + 4u) == 0u)
+                b46b_sw(c, e, B51B_BLOCK_HOLE);
+        }
+        /* selection sort by address, up to the end block */
+        for (k = 0; k <= last; ++k) {
+            e = table + 8u * (uint32_t)k;
+            if ((b46b_w(c, e) & B51B_BLOCK_END) != 0u)
+                break;
+            for (i = (uint32_t)k + 1u; (int32_t)i <= last; ++i) {
+                uint32_t other, mine;
+                n = table + 8u * i;
+                other = b46b_w(c, n);
+                if ((other & B51B_BLOCK_END) != 0u)
+                    break;
+                mine = b46b_w(c, e);
+                if ((other & B51B_BLOCK_ADDR) < (mine & B51B_BLOCK_ADDR)) {
+                    b46b_sw(c, e, other);
+                    v = b46b_w(c, n + 4u);
+                    w = b46b_w(c, e + 4u);
+                    b46b_sw(c, e + 4u, v);
+                    b46b_sw(c, n, mine);
+                    b46b_sw(c, n + 4u, w);
+                }
+            }
+        }
+        /* the first hole ends the list: the last entry takes its place */
+        for (k = 0; k <= last; ++k) {
+            e = table + 8u * (uint32_t)k;
+            w = b46b_w(c, e);
+            if ((w & B51B_BLOCK_END) != 0u)
+                break;
+            if (w == B51B_BLOCK_HOLE) {
+                n = table + 8u * (uint32_t)last;
+                b46b_sw(c, e, b46b_w(c, n));
+                v = b46b_w(c, n + 4u);
+                b46b_sw(c, B51B_HEAP_LAST, (uint32_t)k);
+                b46b_sw(c, e + 4u, v);
+                break;
+            }
+        }
+    }
+
+    /* free blocks just below the end block join it */
+    last = (int32_t)b46b_w(c, B51B_HEAP_LAST);
+    k = (int32_t)((uint32_t)last - 1u);
+    if (k < 0) {
+        *c->v0 = (uint32_t)k << 3;
+        return 1;
+    }
+    table = b46b_w(c, B51B_HEAP_TABLE);
+    for (; k >= 0; --k) {
+        e = table + 8u * (uint32_t)k;
+        w = b46b_w(c, e);
+        if ((w & B51B_BLOCK_FREE) == 0u) {
+            *c->v0 = w & B51B_BLOCK_ADDR;
+            return 1;
+        }
+        n = table + 8u * b46b_w(c, B51B_HEAP_LAST);
+        b46b_sw(c, e, (w & B51B_BLOCK_ADDR) | B51B_BLOCK_END);
+        v = b46b_w(c, e + 4u);
+        b46b_sw(c, B51B_HEAP_LAST, (uint32_t)k);
+        v += b46b_w(c, n + 4u);
+        b46b_sw(c, e + 4u, v);
+    }
+    *c->v0 = v;
+    return 1;
+}
+
+/* SpuMalloc(size): first fit in the SPU heap; the SPU byte address, or -1. Declines a table that is not aligned RAM (two entries) or
+ * lies over the frame. */
+static int b51b_spu_malloc(B46b* c)
+{
+    uint32_t size = c->a[0], reserved = 0u, mask, shift, table, e, n, w, avail, v;
+    int32_t index = -1, i, max;
+
+    if (!b46b_open(c, 40u) || !b46b_arg(c, b46b_w(c, B51B_HEAP_TABLE), 16u, 4u))
+        return 0;
+    if (b46b_w(c, B51B_REVERB_ON) != 0u) {
+        w = b46b_w(c, B51B_REVERB_START);
+        reserved = (0x10000u - w) << (b46b_w(c, B51B_ADDR_SHIFT) & 31u);
+    }
+    mask = b46b_w(c, B51B_ADDR_MASK);
+    if ((size & ~mask) != 0u)
+        size += mask;
+    shift = b46b_w(c, B51B_ADDR_SHIFT) & 31u;
+    table = b46b_w(c, B51B_HEAP_TABLE);
+    size = b46b_sra(size, shift) << shift;
+
+    if ((b46b_w(c, table) & B51B_BLOCK_END) != 0u) {
+        index = 0;                                /* the heap is empty */
+    } else {
+        b46b_call(c, B51B_SPU_MEM_GC, 0x80050BE8u, 0u, 0u, 0u, 0u);
+        max = (int32_t)b46b_w(c, B51B_HEAP_MAX);
+        if (0 < max) {
+            table = b46b_w(c, B51B_HEAP_TABLE);
+            for (i = 0; i < max; ++i) {
+                e = table + 8u * (uint32_t)i;
+                w = b46b_w(c, e);
+                if ((w & B51B_BLOCK_END) != 0u || ((w & B51B_BLOCK_FREE) != 0u && !(b46b_w(c, e + 4u) < size))) {
+                    index = i;
+                    break;
+                }
+            }
+        }
+    }
+    if (index == -1) {
+        *c->v0 = 0xFFFFFFFFu;
+        return 1;
+    }
+
+    table = b46b_w(c, B51B_HEAP_TABLE);
+    e = table + 8u * (uint32_t)index;
+    w = b46b_w(c, e);
+    if ((w & B51B_BLOCK_END) != 0u) {             /* cut the block from the free rest */
+        if (!(index < (int32_t)b46b_w(c, B51B_HEAP_MAX)) || b46b_w(c, e + 4u) - reserved < size) {
+            *c->v0 = 0xFFFFFFFFu;
+            return 1;
+        }
+        n = table + 8u * ((uint32_t)index + 1u);
+        b46b_sw(c, n, ((b46b_w(c, e) & B51B_BLOCK_ADDR) + size) | B51B_BLOCK_END);
+        b46b_sw(c, n + 4u, b46b_w(c, e + 4u) - size);
+        v = b46b_w(c, e);
+        b46b_sw(c, B51B_HEAP_LAST, (uint32_t)index + 1u);
+        b46b_sw(c, e + 4u, size);
+        b46b_sw(c, e, v & B51B_BLOCK_ADDR);
+        b46b_call(c, B51B_SPU_MEM_GC, 0x80050D18u, 0u, 0u, 0u, 0u);
+    } else {                                      /* reuse a free block */
+        avail = b46b_w(c, e + 4u);
+        if (size < avail) {                       /* the rest stays free, in a new entry, if there is room for one */
+            const int32_t last = (int32_t)b46b_w(c, B51B_HEAP_LAST);
+            if (last < (int32_t)b46b_w(c, B51B_HEAP_MAX)) {
+                uint32_t end_addr, end_size;
+                n = table + 8u * (uint32_t)last;
+                end_addr = b46b_w(c, n);
+                end_size = b46b_w(c, n + 4u);
+                b46b_sw(c, n, (w + size) | B51B_BLOCK_FREE);
+                b46b_sw(c, n + 4u, avail - size);
+                b46b_sw(c, B51B_HEAP_LAST, (uint32_t)last + 1u);
+                b46b_sw(c, n + 8u, end_addr);
+                b46b_sw(c, n + 12u, end_size);
+            }
+        }
+        table = b46b_w(c, B51B_HEAP_TABLE);
+        e = table + 8u * (uint32_t)index;
+        v = b46b_w(c, e);
+        b46b_sw(c, e + 4u, size);
+        b46b_sw(c, e, v & B51B_BLOCK_ADDR);
+        b46b_call(c, B51B_SPU_MEM_GC, 0x80050DCCu, 0u, 0u, 0u, 0u);
+    }
+    *c->v0 = b46b_w(c, b46b_w(c, B51B_HEAP_TABLE) + 8u * (uint32_t)index);
+    return 1;
+}
+
+int mmr_b51b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B51B_COUNT])(B46b*) = {b51b_effect_update, b51b_spu_malloc, b51b_spu_gc};
+    B46b c = {g, k, sp, 0u, a, v0};
+    return fn < MMR_B51B_COUNT && table[fn](&c);
+}

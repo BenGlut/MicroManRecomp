@@ -65,7 +65,7 @@ turn, fixed point 4096 = 1.0 (`FixMul` 0x80019CC0 = a*b>>12, `FixDiv` 0x80019CDC
 | +0x1EC | s32 | racer height (half used for box tests) | C `RacerVsVolumes` |
 | +0x200..+0x208 | 3 x s32 | contact / floor normal (4096 = 1; z about -4096 on flat ground) | W `RacerVsVolumes`; C `RacerHeadingVector` |
 | +0x20C, +0x20D | u8 | material of the contact (volume record +0x30) | W `RacerVsVolumes` |
-| +0x210 | u32 | **contact kind** this frame: 0 none, 1 wall, 2 underside, 3 floor (from the face normal); 2 and 3 halve the bump-sound distance | W `RacerVsVolumes`; C `RacerUpdate` |
+| +0x210 | u32 | **contact kind** this frame: 0 none, 1 wall met head-on, 2 / 3 wall grazed on one side / the other (racer-physics.md section 8; a floor is bit 1 of +0x218); 2 and 3 halve the bump-sound distance | W `RacerVsVolumes`; C `RacerUpdate` |
 | +0x218 | u32 | contact flags: bit 1 standing on a floor, bit 3 set with it (?) | W `RacerVsVolumes`, `RacerCollide` |
 | +0x220..+0x22C | 4 x s32 | contact point and plane distance (?) | W `RacerVsVolumes` |
 | +0x230 | s32 | **track distance** along the racing line (0 .. lap length) | W `RacerProgressUpdate` |

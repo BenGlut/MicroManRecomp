@@ -143,20 +143,28 @@ start: contact kind +0x210 = 0; if the racer stood on a floor last frame (+0x218
        kind 3 there), remove the part of velocity +0x1D4 and wanted velocity +0x1E0 that goes
        into the floor normal +0x200 (keeps -40: the racer stays pressed on the ground)
 motion of this pass = velocity * frame factor, clamped to 245 units (long moves = sub-steps)
+before the volumes: the moving objects (list 0x80064F5C): the racer stands on one and is carried
+       with it, or side probes test its walls; a node without polygon tree is one box
+a wall found restarts the pass, twice at most
 for each volume of the current block (table +0xAC, count at the volume count):
-   type 3: oriented box -> contact kind from the face normal z:
-           < -3686 (about -0.9, z up negative) = 3 floor, > 3686 = 2 underside, else 1 wall;
-           material +0x20C from the record (+0x30)
+   type 3: turned rectangle (one face, constant normal 0x80084BC4 turned by the record's matrix);
+           flag 0x80 of the record's +6 = a floor, else a wall; material +0x20C from the record (+0x30)
    type 2: plane -> normal +0x200, contact volume +0x1F0
-   type 5: oriented box, type 4: axis-aligned box -> SegmentVsBox; hit from above = a floor;
+   type 5: turned box, type 4: upright box -> SegmentVsBox; hit from above = a floor;
            contact point and plane distance +0x220..+0x22C
    type 1, 6, 7: BspWalk over the probe segments, ContactNormal -> +0x200; polygon trigger
            and material: PolyTrigger 0x80093DD0 (poly +0x1E & 0x3F),
            PolyMaterial 0x80093DDC ((poly +0x1E >> 6) & 0x3F)
 results: position +0x184 corrected, floor block +0x1F0, contact volumes +0x1F4/+0x1F8,
-         contact flags +0x218 (bit 1 on a floor, bit 3 ...), kind +0x210 (1 wall, 2 underside,
-         3 floor), material +0x20C/+0x20D
+         contact flags +0x218 (bit 1 on a floor, bit 3 ...), kind +0x210 (walls only,
+         see below), material +0x20C/+0x20D
 ```
+
+Contact kind +0x210 (corrected in batch 51; it was read as wall / underside / floor before): it is set by **wall** contacts only.
+The code takes the dot of two unit vectors in the ground plane (both with z = 0): the wall normal (n.x, n.y) and the velocity turned
+by 90 degrees (-v.y, v.x). Between -3686 and 3686 = 1, the wall is met head-on; >= 3687 = 2 and <= -3687 = 3, the wall is grazed on
+one side or on the other (which one is left is not settled). A box side is always 1. This is why the bump vibration is halved for 2 and 3.
+A floor contact is bit 1 of the flags +0x218, not a kind.
 
 The demo racers hit a type-2 plane and the type 1/6/7 trees every logic frame (write trace:
 0x80089CFC, 0x8008A478, 0x8008AC48). Not read in detail: the slide along walls after a hit,
@@ -403,7 +411,7 @@ Rows of the batch (applied to `symbols.toml` after review; the EXE part is in `e
 | 0x8008F7D0 | `RacerHeadingSnapToLine` | U | 73.P4 |
 | 0x80086580 | body of `HudChallenge` | - | 73.P5 |
 
-### 73.P2 `SegmentVsBox(pos*, move*, box*, ext*)` (volume types 4 and 5 of `RacerVsVolumes`, callers 0x80088C84, 0x80089E48, 0x8008A034)
+### 73.P2 `SegmentVsBox(pos*, move*, box*, ext*)` (callers in `RacerVsVolumes`: 0x80088C84 the box of a moving object's node without polygon tree, 0x80089E48 volume type 5, 0x8008A034 volume type 4)
 
 * Box: s16 min at +0..+4 and max at +8..+12 in either order (the compares at 0x8008D2D8 / 0x8008D358 / 0x8008D3D4 swap them); each axis is grown by the absolute value of the 4th argument component (a signed vector). The end point q = pos + move must lie strictly
   inside the grown box on all three axes (0x8008D450-0x8008D4C8) else the function returns 0 and changes nothing.

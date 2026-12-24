@@ -295,10 +295,10 @@ pc = 0x8008746C
 name = "RacerVsVolumes"
 segment = "GAME.BIN"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "world collision: floor clip, motion capped 245 per pass, per volume type 2 plane / 3, 5 oriented box / 4 box / 1, 6, 7 BSP; contact kind +0x210 1 wall 2 underside 3 floor (racer-physics.md section 8)"
+note = "world collision: floor clip, motion capped 245 per pass, first the boxes and polygon trees of the moving objects (list 0x80064F5C: standing on one, or four side probes against its walls), then per scenery volume: type 2 plane / 3 turned rectangle (one face) / 5 turned box / 4 upright box / 1, 6, 7 polygon tree (6 keeps the ground speed, 7 walks from the end point and flattens the normal); a wall restarts the pass, twice at most; ticks -1 = probe, nearest floor only; contact kind +0x210 (walls only) 1 head-on 2 / 3 grazed on one side / the other (racer-physics.md section 8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093470
@@ -8316,10 +8316,10 @@ pc = 0x80050B38
 name = "SpuMalloc"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(size) first-fit allocation in the SPU RAM free list (16 entries at 0x80078E68), returns the plain SPU byte address or -1; the MUNG loader stores it in descriptor +4 (the bank SPU base)"
+note = "(size) first-fit allocation in the SPU RAM free list (16 entries at 0x80078E68), returns the plain SPU byte address or -1; rounds the size up to the granularity, keeps the reverb work area free, cuts the block from the end entry or from a free one, then runs SpuMemGc; the MUNG loader stores it in descriptor +4 (the bank SPU base); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800542FC
@@ -8336,10 +8336,10 @@ pc = 0x8005AE18
 name = "SpuMemGc"
 segment = "EXE"
 subsystem = "sound"
-level = "described"
+level = "live"
 emit = false
-status = "guessed"
-note = "walks the SPU heap list 0x80078E68 and merges adjacent free blocks (flag 0x80000000) after SpuFree"
+status = "confirmed"
+note = "() tidies the SPU heap table [0x8006FA94] of {address and flags, size}: merges adjacent free blocks (flag 0x80000000), drops empty ones (mark 0x2FFFFFFF), sorts by address, moves the last entry into the first hole, gives the free blocks at the top back to the end entry (flag 0x40000000); called by SpuMalloc and SpuFree; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800546CC
@@ -13096,10 +13096,10 @@ pc = 0x800308B8
 name = "EffectUpdate"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(effect object, run flag) update slot (+8) of the effect object type descriptor 0x80068088: subtracts the elapsed ms from the life word +4 (0x7FFFFFFF = endless), updates 6 s16 tweens (+0xB8, +0xC8, +0xD8, +0xE8, +0xF8, +0x108 of the object) and 4 colour tweens, rebuilds the orientation matrix from flags +0xFA (0x80 owner yaw, 0x100 fixed axes, 0x180 owner direction), follows the owner when flags 0x70 are set (EffectFollowOwner), ends the object when life <= 0 else calls the effect update callback of the model set (table at set +8, index = id byte +0xF8) with (owner, effect)"
+note = "(effect object, run flag) update slot (+8) of the effect object type descriptor 0x80068088: does nothing before the effect is started (bits 14-15 of the word +0xF8) or while the clock is stopped; on the first frame (last time +8 = 0) only the callback runs; subtracts the elapsed ms from the life word +4 (0x7FFFFFFF = endless), updates 6 s16 tweens (+0xB8, +0xC8, +0xD8, +0xE8, +0xF8, +0x108 of the object) and 4 colour tweens, rebuilds the orientation matrix from flags +0xFA (0x80 owner yaw, 0x100 fixed axes, 0x180 owner direction), follows the owner when flags 0x70 are set (EffectFollowOwner), ends the object when life <= 0 else calls the effect update callback of the model set (table at set +8, index = id byte +0xF8) with (owner, effect); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80031188
