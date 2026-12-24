@@ -309,6 +309,12 @@
  * Batch 39 39a (GAME.BIN, callees through MmrCalls): the 31 player state Enter handlers 0x800B1260 .. 0x800B23D8 (State12/13/21/22/24..32/34..36/38..49/53..55Enter), words of the state records in the table around 0x800BE15C only
  *   (no jal names them); each adapter sets v0 only. A stack frame or racer pointer that is unaligned, outside RAM, or a racer word inside the frame declines before the first call.
  * Batch 39 39b: the start hooks of 20 particle types (EXE, no guard; they call through MmrCalls).
+ * Batch 40 40a (through MmrCalls): 19 particle update hooks (EXE, no guard; table 0x8006868C, ParticleUpdate only), and from GAME.BIN the 4 pause
+ *   menu sounds, PowerUp0..4Use and 11 RaceObjType Draw / Slot / Destroy hooks. Each adapter sets v0 only (the original's on every path).
+ * Batch 40 40b (GAME.BIN object kinds, all through MmrCalls; ObjKind64Reset makes no call): the ObjCreateKindN / ObjKindNReset / ObjKindNDestroy
+ *   functions of the object type table, ObjectAlloc (23 jal sites) and ObjTypeCallC. Their callers read v0 only; each adapter sets v0 only.
+ *   Declines (the original runs): an unaligned or outside-RAM frame, record or object (or one inside the frame), for ObjTypeCallC a callback
+ *   word outside RAM or unaligned, for ObjCreateKind44 a frame over 0x800C1348.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -5530,6 +5536,74 @@ static void register_batch39b(void)
         g_calls_b39b[i] = 0;
 }
 
+/* batch 40 40a: particle update hooks, pause sounds, PowerUpNUse, race object hooks: one core entry (mmr_b40a), one row each. */
+#define B40A_COUNT 39
+static uint64_t g_calls_b40a[B40A_COUNT];
+static const uint32_t k_b40a_functions[B40A_COUNT] = {
+    0x8003E4FCu, 0x8003EEA8u, 0x80040704u, 0x800407C8u, 0x8004088Cu, 0x80040950u,
+    0x80040A38u, 0x80040A70u, 0x80040B64u, 0x80040CD0u, 0x80040D54u, 0x80040E84u,
+    0x80040EF4u, 0x80040F58u, 0x80040FB0u, 0x80041024u, 0x8004105Cu, 0x8004112Cu,
+    0x800411E0u, 0x8009DE8Cu, 0x8009DED4u, 0x8009DF1Cu, 0x8009DF64u, 0x800AF864u,
+    0x800AF90Cu, 0x800AF988u, 0x800AFA14u, 0x800AFA9Cu, 0x800BABE4u, 0x800BAE74u,
+    0x800BAF68u, 0x800BAFECu, 0x800BB010u, 0x800BB11Cu, 0x800BB1C8u, 0x800BB20Cu,
+    0x800BB370u, 0x800BB3ACu, 0x800BB504u,
+};
+static const char* const k_b40a_names[B40A_COUNT] = {
+    "particle_type8_update", "particle_type16_update", "particle_type1_update",
+    "particle_type2_update", "particle_type15_update", "particle_type4_update",
+    "particle_type3_update", "particle_type24_update", "particle_type26_update",
+    "particle_type10_update", "particle_type27_update", "particle_type29_update",
+    "particle_type12_update", "particle_type13_update", "particle_type17_update",
+    "particle_type18_update", "particle_type19_update", "particle_type21_update",
+    "particle_type32_update", "pause_menu_sfx_move", "pause_menu_sfx_value",
+    "pause_menu_sfx_select", "pause_menu_sfx_back", "powerup0_use",
+    "powerup1_use", "powerup2_use", "powerup3_use",
+    "powerup4_use", "race_obj_type5_draw", "race_obj_type1_draw",
+    "race_obj_type1_slot8", "race_obj_type1_destroy", "race_obj_type2_slot0",
+    "race_obj_type2_slot8", "race_obj_type2_destroy", "race_obj_type4_draw",
+    "race_obj_type5_destroy", "race_obj_type6_draw", "race_obj_type6_destroy",
+};
+static int b40a_run(struct CPUState* cpu, int i)
+{
+    uint32_t v0 = 0u;
+    g_b39_cpu = cpu;
+    if (!mmr_b40a(&k_guest, &k_calls, k_b40a_functions[i], cpu->gpr[29], cpu->gpr[4], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b40a[i];
+    return 1;
+}
+
+/* batch 40 40b: the GAME.BIN object kinds (see mmr_decomp_core.c). One adapter, the argument is the MMR_B40B_* function; a0 (and a1 for
+ * ObjectAlloc) go in, v0 comes out. b39_call runs the callees. */
+static uint64_t g_calls_b40b[MMR_B40B_COUNT];
+static const char* const k_b40b_names[MMR_B40B_COUNT] = {
+    "obj_create_kind22", "obj_create_kind8", "obj_kind8_reset", "obj_kind8_destroy", "obj_kind7_reset", "obj_create_kind14",
+    "obj_kind14_reset", "obj_create_kind17", "obj_create_kind50", "obj_kind50_reset", "obj_kind50_destroy", "obj_create_kind32",
+    "obj_kind32_reset", "obj_create_kind62", "obj_create_kind29", "obj_kind29_reset", "obj_create_kind61", "obj_create_kind36",
+    "obj_create_kind4", "obj_create_kind1", "obj_create_kind53", "obj_kind53_restart", "obj_create_kind54", "obj_kind54_reset",
+    "obj_create_kind44", "obj_create_kind42", "obj_kind42_reset", "obj_kind64_reset", "obj_create_kind64", "obj_create_kind65",
+    "obj_create_kind66", "obj_create_kind67", "obj_kind67_destroy", "object_alloc", "obj_type_call_c",
+};
+
+static int b40b_run(struct CPUState* cpu, uint32_t fn)
+{
+    uint32_t v0 = 0u;
+    g_b39_cpu = cpu;
+    if (!mmr_b40b_run(&k_guest, &k_calls, fn, cpu->gpr[29], cpu->gpr[4], cpu->gpr[5], &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b40b[fn];
+    return 1;
+}
+
+static void register_batch40b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B40B_COUNT; ++i)
+        g_calls_b40b[i] = 0;
+}
+
 
 
 
@@ -5719,6 +5793,10 @@ static void decomp_activate(void)
     register_batch39();
     register_batch39a();
         register_batch39b();
+    for (int i = 0; i < B40A_COUNT; ++i)
+        g_calls_b40a[i] = 0;
+
+    register_batch40b();
 }
 
 static int decomp_stats(const char* args, char* reply, int cap)
@@ -6245,6 +6323,19 @@ static int decomp_stats(const char* args, char* reply, int cap)
         for (i = 0; i < B39B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b39b_names[i],
                                      (unsigned long long)g_calls_b39b[i]);
+    }
+    {
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < B40A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b40a_names[i], (unsigned long long)g_calls_b40a[i]);
+    }
+
+    {                                                 /* batch 40 40b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B40B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b40b_names[i], (unsigned long long)g_calls_b40b[i]);
     }
     
     return 0;
@@ -6902,6 +6993,81 @@ static int ov_b39b_particle_type20_start(struct CPUState* cpu) { return b39b_par
 static int ov_b39b_particle_type18_start(struct CPUState* cpu) { return b39b_particle_type18_start(cpu, 0u); }
 static int ov_b39b_particle_type17_start(struct CPUState* cpu) { return b39b_particle_type17_start(cpu, 0u); }
 static int ov_b39b_particle_type25_start(struct CPUState* cpu) { return b39b_particle_type25_start(cpu, 0u); }
+static int ov_b40a_particle_type8_update(struct CPUState* cpu) { return b40a_run(cpu, 0); }
+static int ov_b40a_particle_type16_update(struct CPUState* cpu) { return b40a_run(cpu, 1); }
+static int ov_b40a_particle_type1_update(struct CPUState* cpu) { return b40a_run(cpu, 2); }
+static int ov_b40a_particle_type2_update(struct CPUState* cpu) { return b40a_run(cpu, 3); }
+static int ov_b40a_particle_type15_update(struct CPUState* cpu) { return b40a_run(cpu, 4); }
+static int ov_b40a_particle_type4_update(struct CPUState* cpu) { return b40a_run(cpu, 5); }
+static int ov_b40a_particle_type3_update(struct CPUState* cpu) { return b40a_run(cpu, 6); }
+static int ov_b40a_particle_type24_update(struct CPUState* cpu) { return b40a_run(cpu, 7); }
+static int ov_b40a_particle_type26_update(struct CPUState* cpu) { return b40a_run(cpu, 8); }
+static int ov_b40a_particle_type10_update(struct CPUState* cpu) { return b40a_run(cpu, 9); }
+static int ov_b40a_particle_type27_update(struct CPUState* cpu) { return b40a_run(cpu, 10); }
+static int ov_b40a_particle_type29_update(struct CPUState* cpu) { return b40a_run(cpu, 11); }
+static int ov_b40a_particle_type12_update(struct CPUState* cpu) { return b40a_run(cpu, 12); }
+static int ov_b40a_particle_type13_update(struct CPUState* cpu) { return b40a_run(cpu, 13); }
+static int ov_b40a_particle_type17_update(struct CPUState* cpu) { return b40a_run(cpu, 14); }
+static int ov_b40a_particle_type18_update(struct CPUState* cpu) { return b40a_run(cpu, 15); }
+static int ov_b40a_particle_type19_update(struct CPUState* cpu) { return b40a_run(cpu, 16); }
+static int ov_b40a_particle_type21_update(struct CPUState* cpu) { return b40a_run(cpu, 17); }
+static int ov_b40a_particle_type32_update(struct CPUState* cpu) { return b40a_run(cpu, 18); }
+static int ov_b40a_pause_menu_sfx_move(struct CPUState* cpu) { return b40a_run(cpu, 19); }
+static int ov_b40a_pause_menu_sfx_value(struct CPUState* cpu) { return b40a_run(cpu, 20); }
+static int ov_b40a_pause_menu_sfx_select(struct CPUState* cpu) { return b40a_run(cpu, 21); }
+static int ov_b40a_pause_menu_sfx_back(struct CPUState* cpu) { return b40a_run(cpu, 22); }
+static int ov_b40a_powerup0_use(struct CPUState* cpu) { return b40a_run(cpu, 23); }
+static int ov_b40a_powerup1_use(struct CPUState* cpu) { return b40a_run(cpu, 24); }
+static int ov_b40a_powerup2_use(struct CPUState* cpu) { return b40a_run(cpu, 25); }
+static int ov_b40a_powerup3_use(struct CPUState* cpu) { return b40a_run(cpu, 26); }
+static int ov_b40a_powerup4_use(struct CPUState* cpu) { return b40a_run(cpu, 27); }
+static int ov_b40a_race_obj_type5_draw(struct CPUState* cpu) { return b40a_run(cpu, 28); }
+static int ov_b40a_race_obj_type1_draw(struct CPUState* cpu) { return b40a_run(cpu, 29); }
+static int ov_b40a_race_obj_type1_slot8(struct CPUState* cpu) { return b40a_run(cpu, 30); }
+static int ov_b40a_race_obj_type1_destroy(struct CPUState* cpu) { return b40a_run(cpu, 31); }
+static int ov_b40a_race_obj_type2_slot0(struct CPUState* cpu) { return b40a_run(cpu, 32); }
+static int ov_b40a_race_obj_type2_slot8(struct CPUState* cpu) { return b40a_run(cpu, 33); }
+static int ov_b40a_race_obj_type2_destroy(struct CPUState* cpu) { return b40a_run(cpu, 34); }
+static int ov_b40a_race_obj_type4_draw(struct CPUState* cpu) { return b40a_run(cpu, 35); }
+static int ov_b40a_race_obj_type5_destroy(struct CPUState* cpu) { return b40a_run(cpu, 36); }
+static int ov_b40a_race_obj_type6_draw(struct CPUState* cpu) { return b40a_run(cpu, 37); }
+static int ov_b40a_race_obj_type6_destroy(struct CPUState* cpu) { return b40a_run(cpu, 38); }
+
+static int ov_b40b_obj_create_kind22(struct CPUState* cpu) { return b40b_run(cpu, 0u); }
+static int ov_b40b_obj_create_kind8(struct CPUState* cpu) { return b40b_run(cpu, 1u); }
+static int ov_b40b_obj_kind8_reset(struct CPUState* cpu) { return b40b_run(cpu, 2u); }
+static int ov_b40b_obj_kind8_destroy(struct CPUState* cpu) { return b40b_run(cpu, 3u); }
+static int ov_b40b_obj_kind7_reset(struct CPUState* cpu) { return b40b_run(cpu, 4u); }
+static int ov_b40b_obj_create_kind14(struct CPUState* cpu) { return b40b_run(cpu, 5u); }
+static int ov_b40b_obj_kind14_reset(struct CPUState* cpu) { return b40b_run(cpu, 6u); }
+static int ov_b40b_obj_create_kind17(struct CPUState* cpu) { return b40b_run(cpu, 7u); }
+static int ov_b40b_obj_create_kind50(struct CPUState* cpu) { return b40b_run(cpu, 8u); }
+static int ov_b40b_obj_kind50_reset(struct CPUState* cpu) { return b40b_run(cpu, 9u); }
+static int ov_b40b_obj_kind50_destroy(struct CPUState* cpu) { return b40b_run(cpu, 10u); }
+static int ov_b40b_obj_create_kind32(struct CPUState* cpu) { return b40b_run(cpu, 11u); }
+static int ov_b40b_obj_kind32_reset(struct CPUState* cpu) { return b40b_run(cpu, 12u); }
+static int ov_b40b_obj_create_kind62(struct CPUState* cpu) { return b40b_run(cpu, 13u); }
+static int ov_b40b_obj_create_kind29(struct CPUState* cpu) { return b40b_run(cpu, 14u); }
+static int ov_b40b_obj_kind29_reset(struct CPUState* cpu) { return b40b_run(cpu, 15u); }
+static int ov_b40b_obj_create_kind61(struct CPUState* cpu) { return b40b_run(cpu, 16u); }
+static int ov_b40b_obj_create_kind36(struct CPUState* cpu) { return b40b_run(cpu, 17u); }
+static int ov_b40b_obj_create_kind4(struct CPUState* cpu) { return b40b_run(cpu, 18u); }
+static int ov_b40b_obj_create_kind1(struct CPUState* cpu) { return b40b_run(cpu, 19u); }
+static int ov_b40b_obj_create_kind53(struct CPUState* cpu) { return b40b_run(cpu, 20u); }
+static int ov_b40b_obj_kind53_restart(struct CPUState* cpu) { return b40b_run(cpu, 21u); }
+static int ov_b40b_obj_create_kind54(struct CPUState* cpu) { return b40b_run(cpu, 22u); }
+static int ov_b40b_obj_kind54_reset(struct CPUState* cpu) { return b40b_run(cpu, 23u); }
+static int ov_b40b_obj_create_kind44(struct CPUState* cpu) { return b40b_run(cpu, 24u); }
+static int ov_b40b_obj_create_kind42(struct CPUState* cpu) { return b40b_run(cpu, 25u); }
+static int ov_b40b_obj_kind42_reset(struct CPUState* cpu) { return b40b_run(cpu, 26u); }
+static int ov_b40b_obj_kind64_reset(struct CPUState* cpu) { return b40b_run(cpu, 27u); }
+static int ov_b40b_obj_create_kind64(struct CPUState* cpu) { return b40b_run(cpu, 28u); }
+static int ov_b40b_obj_create_kind65(struct CPUState* cpu) { return b40b_run(cpu, 29u); }
+static int ov_b40b_obj_create_kind66(struct CPUState* cpu) { return b40b_run(cpu, 30u); }
+static int ov_b40b_obj_create_kind67(struct CPUState* cpu) { return b40b_run(cpu, 31u); }
+static int ov_b40b_obj_kind67_destroy(struct CPUState* cpu) { return b40b_run(cpu, 32u); }
+static int ov_b40b_object_alloc(struct CPUState* cpu) { return b40b_run(cpu, 33u); }
+static int ov_b40b_obj_type_call_c(struct CPUState* cpu) { return b40b_run(cpu, 34u); }
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
 static const uint32_t g_guard_b4_object_position_get[4] = {0x8CA20024u, 0x00000000u, 0x84420018u, 0x00000000u};
@@ -7111,6 +7277,66 @@ static const uint32_t g_guard_b38b_obj_kind44_draw[4] = {0x27BDFFD8u, 0xAFB20018
 /* GAME.BIN player state Enter handlers (batch 39 39a): the first four words; frame 24 (28 states) and frame 32 (State30 / 31 / 32). */
 static const uint32_t g_guard_b39a_enter[4] = {0x27BDFFE8u, 0x3C028007u, 0x244282C8u, 0x00052880u};
 static const uint32_t g_guard_b39a_enter_windup[4] = {0x27BDFFE0u, 0xAFB10014u, 0x3C028007u, 0x244282C8u};
+/* batch 40 40a: the first four words of the 20 GAME.BIN functions */
+static const uint32_t g_guard_b40a[20][4] = {
+    {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x24020004u},
+    {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x24020004u},
+    {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x24020004u},
+    {0x27BDFFD8u, 0xAFBF0020u, 0x8C820020u, 0x00000000u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x1200001Fu},
+    {0x27BDFFC8u, 0xAFBF0034u, 0x14800003u, 0xAFB00030u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x12000017u},
+    {0x27BDFFC8u, 0xAFBF0034u, 0x10800005u, 0xAFB00030u},
+    {0x27BDFFC8u, 0xAFBF0034u, 0x14800003u, 0xAFB00030u},
+    {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u},
+    {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u},
+    {0x27BDFFE8u, 0xAFBF0010u, 0x8C82004Cu, 0x0C0090CBu},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24040018u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u},
+    {0x27BDFFB8u, 0xAFB3003Cu, 0x00809821u, 0x3C028006u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u},
+    {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u},
+    {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u},
+};
+
+/* Batch 40 40b (GAME.BIN): the first four words of the originals. */
+static const uint32_t g_guard_b40b_obj_create_kind22[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24040016u};
+static const uint32_t g_guard_b40b_obj_create_kind8[4] = {0x27BDFFB0u, 0xAFB10044u, 0x00808821u, 0xAFBF0048u};
+static const uint32_t g_guard_b40b_obj_kind8_reset[4] = {0x27BDFFC8u, 0xAFB00020u, 0x00808021u, 0xAFB10024u};
+static const uint32_t g_guard_b40b_obj_kind8_destroy[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_obj_kind7_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24020333u};
+static const uint32_t g_guard_b40b_obj_create_kind14[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0x2404000Eu};
+static const uint32_t g_guard_b40b_obj_kind14_reset[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b40b_obj_create_kind17[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0x24040011u};
+static const uint32_t g_guard_b40b_obj_create_kind50[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24040032u};
+static const uint32_t g_guard_b40b_obj_kind50_reset[4] = {0x27BDFFC8u, 0x00803021u, 0xAFBF0030u, 0xAFB3002Cu};
+static const uint32_t g_guard_b40b_obj_kind50_destroy[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_obj_create_kind32[4] = {0x27BDFFD8u, 0xAFB00018u, 0x00808021u, 0x24040020u};
+static const uint32_t g_guard_b40b_obj_kind32_reset[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b40b_obj_create_kind62[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x2404003Eu};
+static const uint32_t g_guard_b40b_obj_create_kind29[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x2404001Du};
+static const uint32_t g_guard_b40b_obj_kind29_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_obj_create_kind61[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x2404003Du};
+static const uint32_t g_guard_b40b_obj_create_kind36[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0x24040024u};
+static const uint32_t g_guard_b40b_obj_create_kind4[4] = {0x27BDFFB0u, 0xAFB10044u, 0x00808821u, 0x27A40018u};
+static const uint32_t g_guard_b40b_obj_create_kind1[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24040001u};
+static const uint32_t g_guard_b40b_obj_create_kind53[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0x24040035u};
+static const uint32_t g_guard_b40b_obj_kind53_restart[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C012827u};
+static const uint32_t g_guard_b40b_obj_create_kind54[4] = {0x27BDFFB0u, 0xAFB00040u, 0x00808021u, 0xAFBF0048u};
+static const uint32_t g_guard_b40b_obj_kind54_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_obj_create_kind44[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFBF0018u};
+static const uint32_t g_guard_b40b_obj_create_kind42[4] = {0x27BDFFB0u, 0xAFB10044u, 0x00808821u, 0xAFBF0048u};
+static const uint32_t g_guard_b40b_obj_kind42_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_obj_kind64_reset[4] = {0x24070051u, 0x00003021u, 0x240A0400u, 0x240800C8u};
+static const uint32_t g_guard_b40b_obj_create_kind64[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00809021u, 0x24040040u};
+static const uint32_t g_guard_b40b_obj_create_kind65[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0x24040041u};
+static const uint32_t g_guard_b40b_obj_create_kind66[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x24040042u};
+static const uint32_t g_guard_b40b_obj_create_kind67[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0x24040043u};
+static const uint32_t g_guard_b40b_obj_kind67_destroy[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u};
+static const uint32_t g_guard_b40b_object_alloc[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C009005u};
+static const uint32_t g_guard_b40b_obj_type_call_c[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C85000Cu, 0x00000000u};
 static const MmrOverride k_overrides[] = {
     {0x80093FD4u, "b4_cell_speed_hint", ov_b4_cell_speed_hint, g_guard_b4_cell_speed_hint, 15},
     {0x8009449Cu, "b4_object_position_get", ov_b4_object_position_get, g_guard_b4_object_position_get, 15},
@@ -7832,6 +8058,81 @@ static const MmrOverride k_overrides[] = {
     {0x800400E8u, "b39b_particle_type18_start", ov_b39b_particle_type18_start, NULL, 91},
     {0x80040470u, "b39b_particle_type17_start", ov_b39b_particle_type17_start, NULL, 84},
     {0x80040A9Cu, "b39b_particle_type25_start", ov_b39b_particle_type25_start, NULL, 35},
+    {0x8003E4FCu, "b40a_particle_type8_update", ov_b40a_particle_type8_update, NULL, 21},
+    {0x8003EEA8u, "b40a_particle_type16_update", ov_b40a_particle_type16_update, NULL, 32},
+    {0x80040704u, "b40a_particle_type1_update", ov_b40a_particle_type1_update, NULL, 19},
+    {0x800407C8u, "b40a_particle_type2_update", ov_b40a_particle_type2_update, NULL, 19},
+    {0x8004088Cu, "b40a_particle_type15_update", ov_b40a_particle_type15_update, NULL, 19},
+    {0x80040950u, "b40a_particle_type4_update", ov_b40a_particle_type4_update, NULL, 19},
+    {0x80040A38u, "b40a_particle_type3_update", ov_b40a_particle_type3_update, NULL, 13},
+    {0x80040A70u, "b40a_particle_type24_update", ov_b40a_particle_type24_update, NULL, 11},
+    {0x80040B64u, "b40a_particle_type26_update", ov_b40a_particle_type26_update, NULL, 19},
+    {0x80040CD0u, "b40a_particle_type10_update", ov_b40a_particle_type10_update, NULL, 17},
+    {0x80040D54u, "b40a_particle_type27_update", ov_b40a_particle_type27_update, NULL, 19},
+    {0x80040E84u, "b40a_particle_type29_update", ov_b40a_particle_type29_update, NULL, 20},
+    {0x80040EF4u, "b40a_particle_type12_update", ov_b40a_particle_type12_update, NULL, 24},
+    {0x80040F58u, "b40a_particle_type13_update", ov_b40a_particle_type13_update, NULL, 13},
+    {0x80040FB0u, "b40a_particle_type17_update", ov_b40a_particle_type17_update, NULL, 19},
+    {0x80041024u, "b40a_particle_type18_update", ov_b40a_particle_type18_update, NULL, 13},
+    {0x8004105Cu, "b40a_particle_type19_update", ov_b40a_particle_type19_update, NULL, 13},
+    {0x8004112Cu, "b40a_particle_type21_update", ov_b40a_particle_type21_update, NULL, 14},
+    {0x800411E0u, "b40a_particle_type32_update", ov_b40a_particle_type32_update, NULL, 11},
+    {0x8009DE8Cu, "b40a_pause_menu_sfx_move", ov_b40a_pause_menu_sfx_move, g_guard_b40a[0], 18},
+    {0x8009DED4u, "b40a_pause_menu_sfx_value", ov_b40a_pause_menu_sfx_value, g_guard_b40a[1], 18},
+    {0x8009DF1Cu, "b40a_pause_menu_sfx_select", ov_b40a_pause_menu_sfx_select, g_guard_b40a[2], 18},
+    {0x8009DF64u, "b40a_pause_menu_sfx_back", ov_b40a_pause_menu_sfx_back, g_guard_b40a[3], 21},
+    {0x800AF864u, "b40a_powerup0_use", ov_b40a_powerup0_use, g_guard_b40a[4], 11},
+    {0x800AF90Cu, "b40a_powerup1_use", ov_b40a_powerup1_use, g_guard_b40a[5], 10},
+    {0x800AF988u, "b40a_powerup2_use", ov_b40a_powerup2_use, g_guard_b40a[6], 11},
+    {0x800AFA14u, "b40a_powerup3_use", ov_b40a_powerup3_use, g_guard_b40a[7], 10},
+    {0x800AFA9Cu, "b40a_powerup4_use", ov_b40a_powerup4_use, g_guard_b40a[8], 10},
+    {0x800BABE4u, "b40a_race_obj_type5_draw", ov_b40a_race_obj_type5_draw, g_guard_b40a[9], 23},
+    {0x800BAE74u, "b40a_race_obj_type1_draw", ov_b40a_race_obj_type1_draw, g_guard_b40a[10], 14},
+    {0x800BAF68u, "b40a_race_obj_type1_slot8", ov_b40a_race_obj_type1_slot8, g_guard_b40a[11], 21},
+    {0x800BAFECu, "b40a_race_obj_type1_destroy", ov_b40a_race_obj_type1_destroy, g_guard_b40a[12], 9},
+    {0x800BB010u, "b40a_race_obj_type2_slot0", ov_b40a_race_obj_type2_slot0, g_guard_b40a[13], 15},
+    {0x800BB11Cu, "b40a_race_obj_type2_slot8", ov_b40a_race_obj_type2_slot8, g_guard_b40a[14], 19},
+    {0x800BB1C8u, "b40a_race_obj_type2_destroy", ov_b40a_race_obj_type2_destroy, g_guard_b40a[15], 13},
+    {0x800BB20Cu, "b40a_race_obj_type4_draw", ov_b40a_race_obj_type4_draw, g_guard_b40a[16], 24},
+    {0x800BB370u, "b40a_race_obj_type5_destroy", ov_b40a_race_obj_type5_destroy, g_guard_b40a[17], 13},
+    {0x800BB3ACu, "b40a_race_obj_type6_draw", ov_b40a_race_obj_type6_draw, g_guard_b40a[18], 23},
+    {0x800BB504u, "b40a_race_obj_type6_destroy", ov_b40a_race_obj_type6_destroy, g_guard_b40a[19], 13},
+
+    {0x800B8940u, "b40b_obj_create_kind22", ov_b40b_obj_create_kind22, g_guard_b40b_obj_create_kind22, 34},
+    {0x800B8F10u, "b40b_obj_create_kind8", ov_b40b_obj_create_kind8, g_guard_b40b_obj_create_kind8, 79},
+    {0x800B9074u, "b40b_obj_kind8_reset", ov_b40b_obj_kind8_reset, g_guard_b40b_obj_kind8_reset, 49},
+    {0x800B91ACu, "b40b_obj_kind8_destroy", ov_b40b_obj_kind8_destroy, g_guard_b40b_obj_kind8_destroy, 19},
+    {0x800B9D60u, "b40b_obj_kind7_reset", ov_b40b_obj_kind7_reset, g_guard_b40b_obj_kind7_reset, 23},
+    {0x800BA3BCu, "b40b_obj_create_kind14", ov_b40b_obj_create_kind14, g_guard_b40b_obj_create_kind14, 40},
+    {0x800BA548u, "b40b_obj_kind14_reset", ov_b40b_obj_kind14_reset, g_guard_b40b_obj_kind14_reset, 29},
+    {0x800BA5E8u, "b40b_obj_create_kind17", ov_b40b_obj_create_kind17, g_guard_b40b_obj_create_kind17, 191},
+    {0x800BB550u, "b40b_obj_create_kind50", ov_b40b_obj_create_kind50, g_guard_b40b_obj_create_kind50, 25},
+    {0x800BB5B4u, "b40b_obj_kind50_reset", ov_b40b_obj_kind50_reset, g_guard_b40b_obj_kind50_reset, 45},
+    {0x800BB674u, "b40b_obj_kind50_destroy", ov_b40b_obj_kind50_destroy, g_guard_b40b_obj_kind50_destroy, 13},
+    {0x800BB7A0u, "b40b_obj_create_kind32", ov_b40b_obj_create_kind32, g_guard_b40b_obj_create_kind32, 38},
+    {0x800BB838u, "b40b_obj_kind32_reset", ov_b40b_obj_kind32_reset, g_guard_b40b_obj_kind32_reset, 39},
+    {0x800BBCC8u, "b40b_obj_create_kind62", ov_b40b_obj_create_kind62, g_guard_b40b_obj_create_kind62, 16},
+    {0x800BBF30u, "b40b_obj_create_kind29", ov_b40b_obj_create_kind29, g_guard_b40b_obj_create_kind29, 19},
+    {0x800BBF7Cu, "b40b_obj_kind29_reset", ov_b40b_obj_kind29_reset, g_guard_b40b_obj_kind29_reset, 18},
+    {0x800BC3B0u, "b40b_obj_create_kind61", ov_b40b_obj_create_kind61, g_guard_b40b_obj_create_kind61, 15},
+    {0x800BC3F8u, "b40b_obj_create_kind36", ov_b40b_obj_create_kind36, g_guard_b40b_obj_create_kind36, 25},
+    {0x800BC4C0u, "b40b_obj_create_kind4", ov_b40b_obj_create_kind4, g_guard_b40b_obj_create_kind4, 51},
+    {0x800BC600u, "b40b_obj_create_kind1", ov_b40b_obj_create_kind1, g_guard_b40b_obj_create_kind1, 15},
+    {0x800BC750u, "b40b_obj_create_kind53", ov_b40b_obj_create_kind53, g_guard_b40b_obj_create_kind53, 41},
+    {0x800BC8ACu, "b40b_obj_kind53_restart", ov_b40b_obj_kind53_restart, g_guard_b40b_obj_kind53_restart, 33},
+    {0x800BC988u, "b40b_obj_create_kind54", ov_b40b_obj_create_kind54, g_guard_b40b_obj_create_kind54, 31},
+    {0x800BCAA4u, "b40b_obj_kind54_reset", ov_b40b_obj_kind54_reset, g_guard_b40b_obj_kind54_reset, 23},
+    {0x800BCB00u, "b40b_obj_create_kind44", ov_b40b_obj_create_kind44, g_guard_b40b_obj_create_kind44, 27},
+    {0x800BD068u, "b40b_obj_create_kind42", ov_b40b_obj_create_kind42, g_guard_b40b_obj_create_kind42, 53},
+    {0x800BD13Cu, "b40b_obj_kind42_reset", ov_b40b_obj_kind42_reset, g_guard_b40b_obj_kind42_reset, 23},
+    {0x800BD2E0u, "b40b_obj_kind64_reset", ov_b40b_obj_kind64_reset, g_guard_b40b_obj_kind64_reset, 69},
+    {0x800BD37Cu, "b40b_obj_create_kind64", ov_b40b_obj_create_kind64, g_guard_b40b_obj_create_kind64, 34},
+    {0x800BD460u, "b40b_obj_create_kind65", ov_b40b_obj_create_kind65, g_guard_b40b_obj_create_kind65, 23},
+    {0x800BD5FCu, "b40b_obj_create_kind66", ov_b40b_obj_create_kind66, g_guard_b40b_obj_create_kind66, 13},
+    {0x800BD7DCu, "b40b_obj_create_kind67", ov_b40b_obj_create_kind67, g_guard_b40b_obj_create_kind67, 25},
+    {0x800BD848u, "b40b_obj_kind67_destroy", ov_b40b_obj_kind67_destroy, g_guard_b40b_obj_kind67_destroy, 13},
+    {0x800B92C0u, "b40b_object_alloc", ov_b40b_object_alloc, g_guard_b40b_object_alloc, 27},
+    {0x800BADE0u, "b40b_obj_type_call_c", ov_b40b_obj_type_call_c, g_guard_b40b_obj_type_call_c, 14},
 
 };
 

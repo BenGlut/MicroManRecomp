@@ -38096,6 +38096,785 @@ class DecompBatch39b(_OriginalVsC, unittest.TestCase):
         rows = {m.group(2): (int(m.group(1), 16), int(m.group(3))) for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b39b_(\w+)\", ov_b39b_\2, NULL, (\d+)\}", src)}
         self.assertEqual(rows, {n: (B39B[n], best[n]) for n in B39B}, best)
 # ---- B39B END ----
+# ---- B40A BEGIN ----
+B40A = {
+    "particle_type8_update": 0x8003E4FC,
+    "particle_type16_update": 0x8003EEA8,
+    "particle_type1_update": 0x80040704,
+    "particle_type2_update": 0x800407C8,
+    "particle_type15_update": 0x8004088C,
+    "particle_type4_update": 0x80040950,
+    "particle_type3_update": 0x80040A38,
+    "particle_type24_update": 0x80040A70,
+    "particle_type26_update": 0x80040B64,
+    "particle_type10_update": 0x80040CD0,
+    "particle_type27_update": 0x80040D54,
+    "particle_type29_update": 0x80040E84,
+    "particle_type12_update": 0x80040EF4,
+    "particle_type13_update": 0x80040F58,
+    "particle_type17_update": 0x80040FB0,
+    "particle_type18_update": 0x80041024,
+    "particle_type19_update": 0x8004105C,
+    "particle_type21_update": 0x8004112C,
+    "particle_type32_update": 0x800411E0,
+    "pause_menu_sfx_move": 0x8009DE8C,
+    "pause_menu_sfx_value": 0x8009DED4,
+    "pause_menu_sfx_select": 0x8009DF1C,
+    "pause_menu_sfx_back": 0x8009DF64,
+    "powerup0_use": 0x800AF864,
+    "powerup1_use": 0x800AF90C,
+    "powerup2_use": 0x800AF988,
+    "powerup3_use": 0x800AFA14,
+    "powerup4_use": 0x800AFA9C,
+    "race_obj_type5_draw": 0x800BABE4,
+    "race_obj_type1_draw": 0x800BAE74,
+    "race_obj_type1_slot8": 0x800BAF68,
+    "race_obj_type1_destroy": 0x800BAFEC,
+    "race_obj_type2_slot0": 0x800BB010,
+    "race_obj_type2_slot8": 0x800BB11C,
+    "race_obj_type2_destroy": 0x800BB1C8,
+    "race_obj_type4_draw": 0x800BB20C,
+    "race_obj_type5_destroy": 0x800BB370,
+    "race_obj_type6_draw": 0x800BB3AC,
+    "race_obj_type6_destroy": 0x800BB504,}
+B40A_SHAPE = {   # length, frame, register save offsets
+    "particle_type8_update": (0x20C, 48, (40, 44)),
+    "particle_type16_update": (0x19C, 64, (56, 60)),
+    "particle_type1_update": (0xC4, 48, (40, 44)),
+    "particle_type2_update": (0xC4, 48, (40, 44)),
+    "particle_type15_update": (0xC4, 48, (40, 44)),
+    "particle_type4_update": (0xE8, 48, (40, 44)),
+    "particle_type3_update": (0x38, 24, (16, 20)),
+    "particle_type24_update": (0x2C, 24, (16,)),
+    "particle_type26_update": (0xC4, 48, (40, 44)),
+    "particle_type10_update": (0x84, 24, (16, 20)),
+    "particle_type27_update": (0xC4, 48, (40, 44)),
+    "particle_type29_update": (0x70, 24, (16,)),
+    "particle_type12_update": (0x64, 24, (16, 20)),
+    "particle_type13_update": (0x38, 24, (16, 20)),
+    "particle_type17_update": (0x74, 24, (16, 20)),
+    "particle_type18_update": (0x38, 24, (16, 20)),
+    "particle_type19_update": (0x38, 24, (16, 20)),
+    "particle_type21_update": (0xB4, 24, (16, 20)),
+    "particle_type32_update": (0x2C, 24, (16,)),
+    "pause_menu_sfx_move": (0x48, 40, (32,)),
+    "pause_menu_sfx_value": (0x48, 40, (32,)),
+    "pause_menu_sfx_select": (0x48, 40, (32,)),
+    "pause_menu_sfx_back": (0x54, 40, (32,)),
+    "powerup0_use": (0xA8, 24, (16, 20)),
+    "powerup1_use": (0x7C, 56, (48, 52)),
+    "powerup2_use": (0x8C, 24, (16, 20)),
+    "powerup3_use": (0x88, 56, (48, 52)),
+    "powerup4_use": (0x80, 56, (48, 52)),
+    "race_obj_type5_draw": (0x15C, 32, (16, 20, 24)),
+    "race_obj_type1_draw": (0xF4, 32, (16, 20, 24)),
+    "race_obj_type1_slot8": (0x84, 24, (16, 20)),
+    "race_obj_type1_destroy": (0x24, 24, (16,)),
+    "race_obj_type2_slot0": (0x94, 24, (16, 20)),
+    "race_obj_type2_slot8": (0xAC, 24, (16, 20)),
+    "race_obj_type2_destroy": (0x34, 24, (16, 20)),
+    "race_obj_type4_draw": (0x154, 72, (48, 52, 56, 60, 64, 68)),
+    "race_obj_type5_destroy": (0x34, 24, (16, 20)),
+    "race_obj_type6_draw": (0x150, 32, (16, 20, 24)),
+    "race_obj_type6_destroy": (0x34, 24, (16, 20)),}
+B40A_CALLEES = {0x8003D2D4: 1, 0x8003FBAC: 1, 0x800AB908: 3, 0x80030DF0: 2, 0x8003AA98: 7, 0x80044F84: 7, 0x800313C4: 2, 0x80031F64: 1,
+                0x8002432C: 1, 0x80030E58: 2, 0x80023628: 1, 0x80020FAC: 4, 0x80049C04: 1, 0x8001A60C: 3, 0x8003D028: 0, 0x80019CC0: 2,
+                0x8003A7C0: 7, 0x8003A784: 2, 0x8004A5A0: 1}
+
+
+class DecompBatch40a(_OriginalVsC, unittest.TestCase):
+    """Batch 40 40a: 19 particle update hooks, 4 pause sounds, PowerUp0..4Use and 11 race object hooks. The callees are scripted on both
+    sides: same calls (target, return address, sp, arguments), the same objects at each call, the same v0 and memory outside the register
+    saves. Each callee rewrites the objects, the globals and the frame words, so a value kept across a call where the original reads it
+    again fails."""
+
+    OBJ, NODE, OWNER, EFF, RACER, RACERS = 0x80140000, 0x80150000, 0x80152000, 0x80154000, 0x80160000, 0x80170000
+    GLOBALS = (0x800BDE60, 0x800BDDB4, 0x800BDE68, 0x80065A10)
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100404, 0x1F800300, 0xA01F0000]
+    cov = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.core.mmr_b40a.restype = ctypes.c_int
+
+    @staticmethod
+    def kind(name):
+        return name.split("_")[0]
+
+    def a0_of(self, name):
+        return self.RACER if name.startswith("powerup") else self.OBJ
+
+    def scramble(self, ram, rng, sp):
+        """Random objects, with the pointers kept usable and the fields the code branches on near their boundaries."""
+        for base, n in ((self.OBJ, 272), (self.NODE, 272), (self.OWNER, 0x2C0), (self.EFF, 272), (self.RACER, 0x330)):
+            for o in range(0, n, 4):
+                ram.wr(base + o, 4, rng.getrandbits(32))
+        for o in (4, 120, 184):
+            ram.wr(self.OBJ + o, 4, rng.choice([0, 0, 1, rng.getrandbits(32)]))
+        state = rng.getrandbits(32) & ~(0xF << 6 | 0xF << 22)
+        ram.wr(self.OBJ + 8, 4, state | rng.choice([0, 1, 2, 3, 4, rng.randrange(16)]) << 6 | rng.choice([0, 1, 2, 3, rng.randrange(16)]) << 22)
+        ram.wr(self.OBJ + 112, 4, self.OWNER)
+        ram.wr(self.OBJ + 64, 2, rng.choice([0xFFFF, 19, 20, 19, 20, rng.getrandbits(16)]))
+        ram.wr(self.OBJ + 76, 4, rng.choice([0, self.NODE, self.NODE + 0x40]))
+        ram.wr(self.OBJ + 92, 4, rng.choice([0, 1, 2, rng.getrandbits(32)]))
+        ram.wr(self.OBJ + 88, 4, rng.choice([rng.getrandbits(32), rng.getrandbits(16), 0x7FFFFFF0, 0x8000000A]))
+        ram.wr(self.RACER + 744, 4, rng.choice([0, 1, rng.getrandbits(32)]))
+        ram.wr(self.EFF + 268, 2, rng.choice([0, 1, 2, 3, 0xFFFF, rng.getrandbits(16)]))
+        for i in range(16):
+            r = self.RACERS + 0x400 * i
+            ram.wr(0x800682C8 + 4 * i, 4, r)
+            for o in (388, 392, 396):
+                ram.wr(r + o, 4, rng.choice([rng.getrandbits(32), rng.getrandbits(12), 0xFFFFFFFF - rng.randrange(64), 31, 32]))
+        for a in self.GLOBALS:
+            ram.wr(a, 4, rng.choice([0, rng.getrandbits(32), rng.getrandbits(32)]))
+        ram.wr(0x80065A10, 4, rng.getrandbits(32) & ~(0xF << 9) | rng.choice([0, 1, 2, 3, 5]) << 9)
+
+    def world(self, sp=0x801F0000):
+        r = B28CScratchRam()
+        r.m[:] = self.base.m
+        self.scramble(r, self.rng, sp)
+        return r
+
+    def script(self, name, seed, values, seen, sp, force=None):
+        """`values`: v0 of the calls in order (None: chosen by the script). `force(ram, n, target)` runs after the rewrite."""
+        def effect(ram, n, target, args):
+            rng = random.Random(seed * 977 + n)
+            seen.append((tuple(bytes(ram.rd(a + i, 1) for i in range(size))
+                               for a, size in ((self.OBJ, 272), (self.NODE, 272), (self.EFF, 272), (self.RACER, 0x330))),
+                         [ram.rd(args[i] + j, 1) for i in (1, 2) for j in range(3)] if target == 0x8003AA98 else None,
+                         [ram.rd(args[0] + 4 * j, 4) for j in range(3)] if target == 0x80049C04 else None))
+            node = ram.rd(self.OBJ + 76, 4)
+            self.scramble(ram, rng, sp)
+            if self.kind(name) == "race" and node and not name.endswith("draw"):
+                ram.wr(self.OBJ + 76, 4, rng.choice([self.NODE, self.NODE + 0x40, 0]))
+            v = rng.choice([0, 1, 0x100, 0xFF, 204, 205, 0xFFFFFFFF, 0x80000000, rng.getrandbits(15), rng.getrandbits(32)])
+            if target in (0x800AB908, 0x80030DF0):
+                v = rng.choice([0, self.EFF, self.EFF, self.EFF])
+            elif target == 0x800313C4:
+                v = rng.choice([0, self.NODE + 0x80, self.NODE + 0x80, self.NODE + 0x80])
+            elif target == 0x80019CC0 and n < 4:
+                ram.wr(self.OBJ + 4, 4, ((v - (v >> 31 << 32)) >> 12) + rng.choice([-1, 0, 1]) & 0xFFFFFFFF)
+            elif target == 0x80049C04:
+                oz = ram.rd(self.OBJ + 88, 4)
+                ram.wr(sp - 72 + 40, 4, oz + rng.choice([-21, -20, -19, 0, 19, 20, 21]) & 0xFFFFFFFF)
+                v = rng.choice([0, 100, 204, 204, 205, 0xFFFFFFFF, rng.getrandbits(32)])
+            if force:
+                force(ram, n, target)
+            return values[n] if n < len(values) and values[n] is not None else v
+        return CalleeScript(B40A_CALLEES, effect)
+
+    def run_c(self, name, ram, sp, a0, script):
+        out, k, g = ctypes.c_uint32(0xDEAD), script.table(ram), ram.guest()
+        took = self.core.mmr_b40a(ctypes.byref(g), ctypes.byref(k), ctypes.c_uint32(B40A[name]), ctypes.c_uint32(sp), ctypes.c_uint32(a0),
+                                  ctypes.byref(out))
+        return took, out.value
+
+    def same(self, name, ram, sp=0x801F0000, a0=None, values=(), seed=None, count=None, force=None):
+        seed = self.rng.getrandbits(30) if seed is None else seed
+        a0 = self.a0_of(name) if a0 is None else a0
+        ref, got, so, sc = ram.copy(), ram.copy(), [], []
+        a, b = self.script(name, seed, values, so, sp, force), self.script(name, seed, values, sc, sp, force)
+        want = run_mips(ref, B40A[name], [a0], sp=sp, v0=0xCAFE0001, counter=count, calls=a, trace=self.cov.setdefault(name, set()))
+        took, v0 = self.run_c(name, got, sp, a0, b)
+        what = "%s sp=%08X a0=%08X seed=%d values=%s" % (name, sp, a0, seed, values)
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(b.log, a.log, "calls: " + what)
+        self.assertEqual(sc, so, "objects at a call: " + what)
+        self.assertEqual(v0, want, "v0: " + what)
+        _, frame, saves = B40A_SHAPE[name]
+        for off in saves:
+            for i in range(4):
+                got.wr(sp - frame + off + i, 1, ref.rd(sp - frame + off + i, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return a.log
+
+    def declines(self, name, ram, sp=0x801F0000, a0=None):
+        a0 = self.a0_of(name) if a0 is None else a0
+        got, seen = ram.copy(), []
+        sc = self.script(name, 1, (), seen, sp)
+        took, _ = self.run_c(name, got, sp, a0, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X a0=%08X" % (name, sp, a0))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def test_random(self):
+        for name in B40A:
+            for k in range(48):
+                sp = self.SPS[k % len(self.SPS)]
+                a0 = 0 if name.startswith("powerup") and k % 11 == 0 else None
+                self.same(name, self.world(sp), sp, a0=a0)
+
+    def test_states(self):
+        """Every phase and stage of the two particle state machines, and every request of the type 1 object."""
+        for name in ("particle_type8_update", "particle_type16_update"):
+            for phase in range(5):
+                for stage in range(4):
+                    for bits in (0, 0x4000, 0x80000, 0x100000, 0x200000):
+                        ram = self.world()
+                        ram.wr(self.OBJ + 8, 4, stage << 22 | phase << 6 | bits)
+                        def keep(r, n, target, s=stage << 22 | phase << 6 | bits):
+                            r.wr(self.OBJ + 8, 4, s)
+                        self.same(name, ram, force=keep if phase < 2 else None)
+        for request in (0xFFFF, 19, 20, 0, 18, 21):
+            for flag in (0, 1, 2):
+                for k in range(4):
+                    ram = self.world()
+                    ram.wr(self.OBJ + 64, 2, request)
+                    ram.wr(self.OBJ + 92, 4, flag)
+                    self.same("race_obj_type1_draw", ram)
+
+    def test_fixed_values(self):
+        """The same value from every call (signs, the visibility byte, the length bound, null objects)."""
+        for name in B40A:
+            for v in (0, 1, 0x100, 204, 205, 0xFFFFFFFF, 0x80000000):
+                if self.kind(name) in ("powerup", "race") and v > 0x1FF:
+                    continue
+                if name.startswith("powerup") or name.endswith(("slot0", "slot8")):
+                    values = [0] * 8 if v == 0 else [None] * 8
+                else:
+                    values = [v] * 8
+                self.same(name, self.world(), values=values)
+        for flags in range(8):                                               # the gates of the two prop draws
+            for name in ("race_obj_type5_draw", "race_obj_type6_draw"):
+                for k in range(4):
+                    ram = self.world()
+                    ram.wr(self.OBJ + 76, 4, self.NODE if flags & 1 else 0)
+                    ram.wr(0x800BDE60, 4, 0x800C1230 if flags & 2 else 0)
+                    ram.wr(0x800BDDB4, 4, 0x800C4560 if flags & 4 else 0)
+                    def gates(r, n, target, f=flags):
+                        r.wr(0x800BDE60, 4, 0x800C1230 if f & 2 else 0)
+                        r.wr(0x800BDDB4, 4, 0x800C4560 if f & 4 else 0)
+                    self.same(name, ram, force=gates)
+
+    def test_powerups(self):
+        for name in ("powerup0_use", "powerup2_use"):
+            for level in (0, 1, 2, 3, 0xFFFF, 0x8001):
+                for bit in (0, 8, 0xFFFFFFF7):
+                    ram = self.world()
+                    ram.wr(self.RACER + 744, 4, 1)
+                    def keep(r, n, target, level=level, bit=bit):
+                        r.wr(self.EFF + 268, 2, level)
+                        r.wr(self.RACER + 796, 4, bit)
+                    self.same(name, ram, values=[self.EFF], force=keep)
+
+    def test_type4_draw(self):
+        """The racer exactly at the height bounds and the distance bound, with a count that changes between calls."""
+        for dz in (-22, -21, -20, -19, 19, 20, 21, 22):
+            for oz in (0, 1000, 0x7FFFFFF8, 0x80000008):
+                for count in (1, 3):
+                    ram = self.world()
+                    ram.wr(0x80065A10, 4, count << 9)
+                    def keep(r, n, target, dz=dz, oz=oz, count=count):
+                        r.wr(self.OBJ + 88, 4, oz)
+                        r.wr(0x80065A10, 4, count << 9 | 0x81FF)
+                        if target == 0x80049C04:
+                            r.wr(0x801F0000 - 72 + 40, 4, oz + dz & 0xFFFFFFFF)
+                    self.same("race_obj_type4_draw", ram, values=[204, None, 204, None, 204, None], force=keep)
+
+    def test_exact_values(self):
+        """The phase wrapping from 15 while the colour fade starts, a parent menu whose low half is zero, and a props word of 1."""
+        for name in ("particle_type1_update", "particle_type4_update"):
+            ram = self.world()
+            ram.wr(self.OBJ + 8, 4, 0)
+            ram.wr(self.OBJ + 184, 4, 0)
+            def turn(r, n, target):
+                r.wr(self.OBJ + 184, 4, 0)
+                r.wr(self.OBJ + 8, 4, 0 if target != 0x8003AA98 else 15 << 6)
+            self.same(name, ram, force=turn)
+        for parent in (0x10000, 0x80000000, 1):
+            ram = self.world()
+            ram.wr(self.OBJ + 32, 4, parent)
+            self.same("pause_menu_sfx_back", ram)
+        for name in ("race_obj_type5_draw", "race_obj_type6_draw"):
+            ram = self.world()
+            ram.wr(self.OBJ + 76, 4, self.NODE)
+            ram.wr(0x800BDE60, 4, 1)
+            def one(r, n, target):
+                r.wr(0x800BDE60, 4, 1)
+            self.same(name, ram, force=one)
+
+    def test_declines(self):
+        for name in B40A:
+            frame = B40A_SHAPE[name][1]
+            ram = self.world()
+            ram.wr(self.RACER + 744, 4, 1)
+            for sp in (0x801F0001, 0x801F0002, 0x80000000 + frame - 4, 0x80200004, 0x1F800000 + frame - 4):
+                self.declines(name, ram, sp)
+            for sp in (0x80000000 + frame, 0x80200000):                       # the frame just inside RAM
+                self.same(name, self.world(sp), sp)
+        for name in B40A:
+            frame = B40A_SHAPE[name][1]
+            ram = self.world()
+            ram.wr(self.RACER + 744, 4, 1)
+            if name.startswith("particle"):
+                for p in (self.OBJ + 1, self.OBJ + 2, 0x00300000, 0x80200000 - 252, 0x801F0000 - frame, 0x801F0000 - 4,
+                          0x801F0000 - frame - 252):
+                    self.declines(name, ram, a0=p)
+            elif name.startswith("race"):
+                for p in (self.OBJ + 1, self.OBJ + 2, 0x80200000 - 100, 0x801F0000 - 68, 0x801F0000 - frame - 100):
+                    self.declines(name, ram, a0=p)
+            elif name in ("powerup0_use", "powerup2_use", "powerup3_use"):
+                for p in (self.RACER + 1, self.RACER + 2, 0x80200000 - 796, 0x801F0000 - 748, 0x801F0000 - frame - 796):
+                    self.declines(name, ram, a0=p)
+            elif name == "pause_menu_sfx_back":
+                for p in (self.OBJ + 1, self.OBJ + 2, 0x801FFFE0, 0x801F0000 - 36, 0x801F0000 - frame - 32):
+                    self.declines(name, ram, a0=p)
+
+    def test_pointer_declines(self):
+        for name in ("race_obj_type5_draw", "race_obj_type6_draw", "race_obj_type1_destroy", "race_obj_type1_slot8"):
+            frame = B40A_SHAPE[name][1]
+            bad = [0x00300000, 0x801F0000 - frame + 16]
+            if name != "race_obj_type1_slot8":
+                bad += [self.NODE + 1, self.NODE + 2, 0x80200000 - 4]
+            else:
+                bad = [0x80200000 - 248, 0x00300000]
+            for node in bad:
+                ram = self.world()
+                ram.wr(self.OBJ + 76, 4, node)
+                if name == "race_obj_type1_destroy" and node == 0x801F0000 - frame + 16:
+                    node -= 4
+                    ram.wr(self.OBJ + 76, 4, node)
+                self.declines(name, ram)
+        for node in (self.NODE + 1, self.NODE + 2, 0x80200000 - 252):           # a byte load: any address
+            ram = self.world()
+            ram.wr(self.OBJ + 76, 4, node)
+            self.same("race_obj_type1_slot8", ram, seed=3)
+        for i, bad in ((0, self.RACERS + 1), (2, self.RACERS + 2), (1, 0x00300000), (2, 0x801F0000 - 72 - 468), (0, 0x80200000 - 476)):
+            ram = self.world()
+            ram.wr(0x80065A10, 4, 3 << 9)
+            ram.wr(0x800682C8 + 4 * i, 4, bad)
+            self.declines("race_obj_type4_draw", ram)
+        ram = self.world()                                                      # entries past the count are not looked at
+        ram.wr(0x80065A10, 4, 1 << 9)
+        ram.wr(0x800682C8 + 4, 4, 1)
+        def one(r, n, target):
+            r.wr(0x80065A10, 4, 1 << 9)
+        self.same("race_obj_type4_draw", ram, force=one)
+
+    def test_zz_coverage(self):
+        """Every instruction ran, but the ones no input can reach: the "else" arms of the phase switches for a phase below 2 that is
+        neither 0 nor 1, and type 8's arm for a negative stage (four bits)."""
+        dead = {"particle_type8_update": {0x8003E538, 0x8003E53C, 0x8003E658, 0x8003E65C - 4},
+                "particle_type16_update": {0x8003EF0C, 0x8003EF10}}
+        for name in B40A:
+            if name not in self.cov:                                             # run alone
+                self.same(name, self.world())
+                continue
+            missing = [hex(a) for a in range(B40A[name], B40A[name] + B40A_SHAPE[name][0], 4) if a not in self.cov[name]
+                       and a not in dead.get(name, ())]
+            self.assertEqual(missing, [], name)
+
+    def test_zz_credits(self):
+        """The rows' credit = the original's own instructions on the shortest path seen; one row per function, with its guard."""
+        import re
+        best = {}
+        for name in B40A:
+            rng = random.Random(40)
+            for k in range(120 if self.kind(name) in ("race", "powerup") or "type8_" in name or "type16_" in name else 40):
+                ram, c = self.world(), []
+                a0 = 0 if name.startswith("powerup") and k % 9 == 0 else None
+                values = [0] * 8 if k % 4 == 0 else ()
+                self.same(name, ram, a0=a0, seed=rng.getrandbits(30), values=values, count=c)
+                best[name] = min(best.get(name, 1 << 30), c[0])
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {m.group(2): (int(m.group(1), 16), m.group(3), int(m.group(4)))
+                for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b40a_(\w+)\", ov_b40a_\2, (NULL|g_guard_b40a\[\d+\]), (\d+)\}", src)}
+        self.assertEqual({n: (a, v) for n, (a, _, v) in rows.items()}, {n: (B40A[n], best[n]) for n in B40A}, best)
+        guards = re.search(r"g_guard_b40a\[\d+\]\[4\] = \{\n(.*?)\n\};", src, re.S).group(1).split("\n")
+        for name, (address, guard, _) in rows.items():
+            if address < 0x80084B40:
+                self.assertEqual(guard, "NULL", name)
+                continue
+            words = [int(w, 16) for w in re.findall(r"0x[0-9A-F]+", guards[int(guard[13:-1])])]
+            self.assertEqual(words, [self.base.rd(address + 4 * i, 4) for i in range(4)], name)
+# ---- B40A END ----
+# ---- B40B BEGIN ----
+B40B_OBJ, B40B_REC, B40B_REC2, B40B_INST, B40B_EMIT, B40B_PATH, B40B_NEW = (
+    0x80140000, 0x80142000, 0x80142100, 0x80143000, 0x80144000, 0x80145000, 0x80146000)
+B40B_ALLOC, B40B_PI, B40B_RACE = 0x800B92C0, 0x800313C4, 0x80065A10
+# name, address, bytes of a0 checked before the first call, alignment, (offset, bytes, alignment) of a pointer in a0 checked too
+B40B = [
+    ("obj_create_kind22", 0x800B8940, 12, 2, None), ("obj_create_kind8", 0x800B8F10, 46, 2, None),
+    ("obj_kind8_reset", 0x800B9074, 172, 4, (168, 44, 2)), ("obj_kind8_destroy", 0x800B91AC, 156, 4, None),
+    ("obj_kind7_reset", 0x800B9D60, 1120, 4, None), ("obj_create_kind14", 0x800BA3BC, 42, 2, None),
+    ("obj_kind14_reset", 0x800BA548, 92, 4, (84, 12, 2)), ("obj_create_kind17", 0x800BA5E8, 12, 2, None),
+    ("obj_create_kind50", 0x800BB550, 6, 2, None), ("obj_kind50_reset", 0x800BB5B4, 96, 4, (76, 10, 2)),
+    ("obj_kind50_destroy", 0x800BB674, 96, 4, None), ("obj_create_kind32", 0x800BB7A0, 20, 2, None),
+    ("obj_kind32_reset", 0x800BB838, 122, 4, (76, 18, 2)), ("obj_create_kind62", 0x800BBCC8, 0, 1, None),
+    ("obj_create_kind29", 0x800BBF30, 14, 2, None), ("obj_kind29_reset", 0x800BBF7C, 92, 4, (76, 12, 4)),
+    ("obj_create_kind61", 0x800BC3B0, 0, 1, None), ("obj_create_kind36", 0x800BC3F8, 12, 2, None),
+    ("obj_create_kind4", 0x800BC4C0, 12, 2, None), ("obj_create_kind1", 0x800BC600, 0, 1, None),
+    ("obj_create_kind53", 0x800BC750, 14, 2, None), ("obj_kind53_restart", 0x800BC8AC, 148, 4, None),
+    ("obj_create_kind54", 0x800BC988, 2, 2, None), ("obj_kind54_reset", 0x800BCAA4, 93, 4, (76, 24, 2)),
+    ("obj_create_kind44", 0x800BCB00, 2, 2, None), ("obj_create_kind42", 0x800BD068, 2, 2, None),
+    ("obj_kind42_reset", 0x800BD13C, 83, 4, (76, 8, 2)), ("obj_kind64_reset", 0x800BD2E0, 172, 4, (76, 14, 2)),
+    ("obj_create_kind64", 0x800BD37C, 0, 1, None), ("obj_create_kind65", 0x800BD460, 3, 1, None),
+    ("obj_create_kind66", 0x800BD5FC, 0, 1, None), ("obj_create_kind67", 0x800BD7DC, 0, 1, None),
+    ("obj_kind67_destroy", 0x800BD848, 84, 4, None), ("object_alloc", 0x800B92C0, 0, 1, None),
+    ("obj_type_call_c", 0x800BADE0, 16, 4, None)]
+# the INT_MIN / -1 check of ObjCreateKind17's remainder: its divisor is a count in 1 .. 16
+B40B_DEAD = (0x800BA698, 0x800BA69C)
+# callee: number of arguments it takes
+B40B_CALLEES = {
+    0x800B92C0: 2, 0x80024014: 2, 0x80024140: 2, 0x80024238: 2, 0x80023C1C: 6, 0x8002432C: 1, 0x800269CC: 1, 0x80026840: 4,
+    0x800268A8: 4, 0x800268F0: 4, 0x80026910: 4, 0x80027138: 2, 0x800283D8: 3, 0x80031F64: 1, 0x800313C4: 2, 0x80045F9C: 2,
+    0x8004542C: 8, 0x80048864: 4, 0x80048A54: 6, 0x80048AE8: 3, 0x8004A09C: 0, 0x8004A5A0: 1, 0x8004AE44: 1, 0x8004DF44: 3,
+    0x800B932C: 2, 0x800B9074: 1, 0x80024B78: 4, 0x800BB5B4: 1, 0x800BB838: 1, 0x800BBDC0: 1, 0x800BBF7C: 1, 0x800BC3EC: 1,
+    0x800BC4B8: 1, 0x800BC744: 1, 0x800BC8AC: 1, 0x800BCAA4: 1, 0x800BCC10: 1, 0x800BD13C: 1, 0x800BD2E0: 1, 0x800BD514: 1,
+    0x800BD840: 1}
+
+
+def _b40b_interpreter():
+    """run_mips with `divu` (the record's random range is divided unsigned) and `break` as a nop, which is what the recompiled build runs
+    (ObjKind50Reset reaches one after its sound call)."""
+    import inspect
+    src = inspect.getsource(run_mips).replace("def run_mips(", "def run_mips_b40b(", 1)
+    old = "            elif fn == 0x1A:\n"
+    assert src.count(old) == 1
+    src = src.replace(old, "            elif fn == 0x1B:\n                lo, hi = (a // b, a % b) if b else (0xFFFFFFFF, a)\n            elif fn == 0x0D: pass\n" + old)
+    ns = dict(globals())
+    exec(src, ns)
+    return ns["run_mips_b40b"]
+
+
+class DecompBatch40b(_OriginalVsC, unittest.TestCase):
+    """Batch 40 40b: the GAME.BIN object kinds against their original instructions, with scripted callees that rewrite the object, the records
+    and the globals at every call and record them: same calls (target, return address, sp, arguments), same memory at every call, same v0,
+    same memory outside the dead register saves. A declined call writes nothing and calls nothing."""
+
+    EDGES = (0, 1, 2, 3, 4, 5, 16, 100, 0x7FFF, 0x8000, 0xFFFF, 0xFFFE, 819, 3000)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b40b_interpreter())
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.core.mmr_b40b_run.restype = ctypes.c_int
+        self.callees = dict(B40B_CALLEES)
+        for t in range(100):
+            fn = self.base.rd(0x800C0468 + 16 * t + 12, 4)
+            if fn and not fn & 3:
+                self.callees.setdefault(fn, 2)
+
+    def shape(self, entry):
+        """(end, frame size, offsets of the register saves)."""
+        a = entry
+        while self.base.rd(a, 4) != 0x03E00008:
+            a += 4
+        words = [self.base.rd(x, 4) for x in range(entry, a + 8, 4)]
+        frame = 0x10000 - (words[0] & 0xFFFF) if words[0] >> 16 == 0x27BD else 0
+        saves = [w & 0xFFFF for w in words if w >> 21 == (0x23 << 5 | 29) and (16 <= (w >> 16 & 31) < 24 or w >> 16 & 31 == 31)]
+        return a + 8, frame, saves
+
+    def noise(self, ram, rng, addr, n):
+        for off in range(0, n, 2):
+            ram.wr(addr + off, 2, rng.choice(self.EDGES) if rng.random() < 0.5 else rng.getrandbits(16))
+
+    def pointers(self, ram, rng, obj):
+        """The fields of `obj` that hold pointers or small counters."""
+        ram.wr(obj + 12, 4, rng.choice([0, 1, 2, 99, 100, rng.getrandbits(32)]))
+        ram.wr(obj + 36, 4, rng.choice([B40B_INST, B40B_INST + 0x100, B40B_INST]))
+        ram.wr(obj + 76, 4, rng.choice([B40B_REC, B40B_REC2]))
+        ram.wr(obj + 80, 4, rng.choice([0, B40B_EMIT, B40B_EMIT + 0x80]))
+        ram.wr(obj + 84, 4, rng.choice([B40B_REC, B40B_REC2]))
+        ram.wr(obj + 88, 4, rng.choice([0, B40B_PATH]))
+        ram.wr(obj + 92, 4, rng.choice([0xFFFFFFFF, 0, 5, rng.getrandbits(32)]))
+        ram.wr(obj + 168, 4, rng.choice([B40B_REC, B40B_REC2]))
+        ram.wr(obj + 154, 2, rng.choice([0xFFFF, 0xFFFF, 0, 7, 0x8000]))
+
+    def records(self, ram, rng):
+        for rec in (B40B_REC, B40B_REC2):
+            self.noise(ram, rng, rec, 64)
+            low = rng.choice([0, 100, 0x7FFF, 0x8000, 0xFFF0])
+            ram.wr(rec + 8, 2, low)
+            ram.wr(rec + 10, 2, rng.choice([low, low, (low + 1) & 0xFFFF, (low - 1) & 0xFFFF, rng.getrandbits(16)]))
+            ram.wr(rec + 14, 2, rng.choice([0xFFFF, 0xFFFF, 0, 3, 0xFFFE, 0x7FFF]))
+            ram.wr(rec + 22, 2, rng.choice([3, 4, 5, 0, 0xFFFF, 0x8000, 0x7FFF]))
+            ram.wr(rec + 40, 2, rng.choice([0xFFFF, 0, 1, 9, 0x8000, 0x7FFF]))
+
+    def world(self):
+        rng = self.rng
+        ram = B28CScratchRam()
+        ram.m[:] = self.base.m
+        for addr, n in ((0, 1200), (B40B_OBJ, 1200), (B40B_NEW, 1200), (B40B_EMIT, 256), (B40B_PATH, 32), (B40B_INST, 768)):
+            self.noise(ram, rng, addr, n)
+        self.records(ram, rng)
+        for obj in (B40B_OBJ, B40B_NEW, 0):
+            self.pointers(ram, rng, obj)
+        for inst in (B40B_INST, B40B_INST + 0x100):
+            ram.wr(inst + 4, 4, inst + 0x200)
+        ram.wr(B40B_INST + 0x208, 4, B40B_INST + 0x40)
+        ram.wr(B40B_INST + 0x308, 4, B40B_INST + 0x40)
+        ram.wr(B40B_INST + 0x4C, 4, B40B_INST + 0x80)
+        ram.wr(B40B_INST + 0xE8, 4, B40B_INST + 0x80)
+        ram.wr(B40B_RACE, 4, self.race(rng))
+        ram.wr(0x80065288, 4, rng.getrandbits(32))
+        ram.wr(0x800BDDB4, 4, rng.getrandbits(32))
+        return ram
+
+    def race(self, rng):
+        return rng.getrandbits(32) & ~0x1E00 | rng.choice([0, 0, 1, 2, 15, rng.randrange(16)]) << 9
+
+    def effect(self, seed, new, spawn=0):
+        """Every callee rewrites the objects' and the records' fields and the globals; ObjectAlloc / ObjectLinkNew answer `new`."""
+        def effect(ram, n, target, args):
+            effect.seen.append([bytes(ram.m[(a & 0x1FFFFF):(a & 0x1FFFFF) + s]) for a, s in (
+                (0, 1200), (B40B_OBJ, 1200), (B40B_NEW, 1200), (B40B_EMIT, 256), (B40B_INST, 256))] + [ram.rd(0x800C1348, 4)])
+            r = random.Random(seed ^ n * 0x1003F ^ target)
+            self.records(ram, r)
+            for obj in (B40B_OBJ, B40B_NEW, 0):
+                for off in (16, 40, 76, 104, 106, 112, 120, 130, 132, 144):
+                    ram.wr(obj + off, 2, r.getrandbits(16))
+                self.pointers(ram, r, obj)
+                ram.wr(obj + 76, 4, r.choice([B40B_REC, B40B_REC2]))
+            ram.wr(B40B_RACE, 4, self.race(r))
+            ram.wr(0x80065288, 4, r.getrandbits(32))
+            ram.wr(0x800BDDB4, 4, r.getrandbits(32))
+            if target in (B40B_ALLOC, 0x80024014):
+                return new
+            if target == 0x80023C1C:
+                ram.wr(args[0], 4, B40B_INST)
+            if target == B40B_PI:
+                if spawn:                                   # an emitter over the object: the sheet word lands on obj + 80
+                    ram.wr(0x800BDDB4, 4, B40B_EMIT)
+                    return spawn
+                return r.choice([0, B40B_EMIT, B40B_EMIT + 0x80])
+            if target == 0x8004A09C:
+                return r.choice([0, 1, 9, 10, 11, 0x7FFF, 0x7FF8, r.randrange(32768), 0x7FFFFFFF, 0xFFFFFFFF, 0xFFFFFFF5, 0x80000001])
+            return r.choice([0, 1, 0x100, 0xFF, 0xFFFFFFFF, r.getrandbits(32)])
+        effect.seen = []
+        return effect
+
+    def run_c(self, fn, ram, sp, a0, a1, script):
+        out = ctypes.c_uint32(0xDEAD)
+        k, g, u = script.table(ram), ram.guest(), ctypes.c_uint32
+        took = self.core.mmr_b40b_run(ctypes.byref(g), ctypes.byref(k), u(fn), u(sp), u(a0), u(a1), ctypes.byref(out))
+        return took, out.value
+
+    def same(self, fn, ram, a0, a1=0, sp=0x801F0000, new=B40B_NEW, count=None, trace=None, spawn=0):
+        name, entry = B40B[fn][:2]
+        seed = self.rng.getrandbits(32)
+        ref, got = ram.copy(), ram.copy()
+        effects = [self.effect(seed, new, spawn), self.effect(seed, new, spawn)]
+        callees = {a: n for a, n in self.callees.items() if a != entry}     # run_mips starts at `entry`
+        so, sc = (CalleeScript(callees, e) for e in effects)
+        want = self.mips(ref, entry, [a0, a1], sp=sp, v0=0xCAFE0001, counter=count, calls=so, trace=trace)
+        took, v0 = self.run_c(fn, got, sp, a0, a1, sc)
+        what = "%s sp=%08X a0=%08X a1=%X new=%X seed=%X" % (name, sp, a0, a1, new, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertEqual(sc.log, so.log, "calls: " + what)
+        self.assertEqual(effects[1].seen, effects[0].seen, "memory at the calls: " + what)
+        self.assertEqual(v0, want, "v0: " + what)
+        _, frame, saves = self.shape(entry)
+        for off in saves:
+            got.wr(sp - frame + off, 4, ref.rd(sp - frame + off, 4))
+        bad = [hex(i) for i in range(len(got.m)) if got.m[i] != ref.m[i]][:8] if got.m != ref.m else []
+        self.assertTrue(not bad and got.sp_mem == ref.sp_mem, "memory differs %s: %s" % (bad, what))
+        return so.log
+
+    def args(self, fn, ram):
+        """(a0, a1) of a normal call."""
+        name = B40B[fn][0]
+        rng = self.rng
+        if name == "object_alloc":
+            return rng.choice([rng.randrange(70), rng.randrange(70), 0, 69, 0xFFFFFFFF]), rng.getrandbits(32)
+        if "_create_" in name:
+            return rng.choice([B40B_REC, B40B_REC2]), rng.getrandbits(32)
+        if name == "obj_type_call_c":
+            t = rng.choice([rng.randrange(100), rng.randrange(100), 0, 99, 100, 101, 0x7FFFFFFF, 0xFFFFFFFF, 0x80000000, 0xFFFFFFFD])
+            ram.wr(B40B_OBJ + 12, 4, t)
+            if t == 99 and rng.random() < 0.5:
+                ram.wr(0x800C0468 + 16 * 99 + 12, 4, rng.choice([0, 0x800B9074]))
+        return B40B_OBJ, rng.getrandbits(32)
+
+    def test_every_function(self):
+        for fn, (name, entry, *_) in enumerate(B40B):
+            trace = set()
+            for k in range(60):
+                ram = self.world()
+                a0, a1 = self.args(fn, ram)
+                self.same(fn, ram, a0, a1, new=self.rng.choice([B40B_NEW, B40B_NEW, B40B_NEW, 0]), trace=trace,
+                          sp=self.rng.choice([0x801F0000, 0x801F0000, 0x801E8008, 0x1F800380, 0xA01F0000]))
+            end = self.shape(entry)[0]
+            self.assertEqual([hex(a) for a in range(entry, end, 4) if a not in trace and self.base.rd(a, 4) & 0xFC00003F != 0x0D and a not in B40B_DEAD], [], name)
+
+    def test_values(self):
+        """The signed divisions, the random ranges and the sound volume on their extremes."""
+        ids = {n: i for i, (n, *_) in enumerate(B40B)}
+        for name in ("obj_kind53_restart", "obj_create_kind14", "obj_kind14_reset"):
+            for _ in range(60):
+                ram = self.world()
+                self.same(ids[name], ram, B40B_OBJ if "reset" in name or "restart" in name else B40B_REC)
+        for name, off in (("obj_kind50_reset", 8), ("obj_kind8_reset", 42)):
+            for x in (0, 1, 99, 100, 101, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0xFF9C):
+                ram = self.world()
+                for rec in (B40B_REC, B40B_REC2):
+                    ram.wr(rec + off, 2, x)
+                    ram.wr(rec + 40, 2, 3)
+                for p in (76, 168):
+                    ram.wr(B40B_OBJ + p, 4, B40B_REC)
+                self.same(ids[name], ram, B40B_OBJ)
+        for x in (0, 999, 1000, 1001, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFC18):
+            ram = self.world()
+            ram.wr(B40B_REC + 8, 4, x)
+            ram.wr(B40B_OBJ + 76, 4, B40B_REC)
+            fn = ids["obj_kind29_reset"]
+            so = []
+            for _ in range(4):
+                so.append(self.same(fn, ram, B40B_OBJ))
+        for h in (0, 1, 0x7FFF, 0x8000, 0xFFFF):            # the kind 44 pool size and the kind 4 root offsets
+            ram = self.world()
+            ram.wr(B40B_REC, 2, h)
+            self.same(ids["obj_create_kind44"], ram, B40B_REC)
+
+    def test_null_and_aliases(self):
+        ids = {n: i for i, (n, *_) in enumerate(B40B)}
+        ram = self.world()
+        ram.wr(B40B_OBJ + 36, 4, 0)                        # no instance: nothing to remove
+        log = self.same(ids["obj_kind8_destroy"], ram, B40B_OBJ)
+        self.assertNotIn(0x800269CC, [c[0] for c in log])
+        for _ in range(8):                                 # the emitter pointer is read again after each store
+            self.same(ids["obj_kind29_reset"], self.world(), B40B_OBJ, spawn=B40B_OBJ - 12)
+
+    def declines(self, fn, ram, a0, a1=0, sp=0x801F0000):
+        got, sc = ram.copy(), CalleeScript(self.callees, lambda *a: 0)
+        took, _ = self.run_c(fn, got, sp, a0, a1, sc)
+        self.assertEqual((took, sc.log), (0, []), "%s sp=%08X a0=%08X" % (B40B[fn][0], sp, a0))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote")
+
+    def test_frames(self):
+        for fn, (name, entry, need, align, sub) in enumerate(B40B):
+            frame = self.shape(entry)[1]
+            if not frame:
+                continue
+            ram = self.world()
+            a0, a1 = self.args(fn, ram)
+            for sp in (0x801F0001, 0x801F0002, 0x80000000 + frame - 4, 0x80200004, 0x1F800000 + frame - 4, 0x1F800404):
+                self.declines(fn, ram, a0, a1, sp=sp)
+
+    def test_record_bounds(self):
+        """a0 right at the ends of RAM and of the frame is accepted; one step further declines."""
+        for fn, (name, entry, need, align, sub) in enumerate(B40B):
+            if not need:
+                continue
+            frame = self.shape(entry)[1]
+            top = (0x80200000 - need) & ~(align - 1)
+            sp = 0x801F0000
+            good = [top]
+            if frame:
+                good += [(sp - frame - need) & ~(align - 1), sp]
+            for a0 in good:
+                ram = self.world()
+                if "_create_" not in name:
+                    if a0 < sp + 4096 and a0 > sp - 4096:
+                        self.noise(ram, self.rng, a0, need)
+                    self.pointers_at(ram, a0, need)
+                if name == "obj_type_call_c":
+                    ram.wr(a0 + 12, 4, 200)
+                self.same(fn, ram, a0, sp=sp)
+            ram = self.world()
+            bad = [top + align, 0x00300000, 0x1F800400 - need + align]
+            if frame:
+                bad += [(sp - frame - need) + align, sp - align, sp - frame]
+                self.pointers_at(ram, sp - frame, need)
+            if align > 1:
+                bad += [B40B_OBJ + 1, B40B_REC + align // 2]
+            for a0 in bad:
+                if "_create_" not in name:
+                    self.pointers_at(ram, a0, need)
+                self.declines(fn, ram, a0, sp=sp)
+
+    def pointers_at(self, ram, obj, need):
+        """Valid pointer fields for an object placed at `obj` (only those inside its checked bytes and inside RAM)."""
+        for off, p in ((36, B40B_INST), (76, B40B_REC), (80, 0), (84, B40B_REC), (88, 0), (168, B40B_REC)):
+            if off + 4 <= need and 0 <= (obj + off & 0x1FFFFFFF) <= 0x1FFFFC:
+                ram.wr(obj + off & ~3, 4, p)
+
+    def test_pointer_bounds(self):
+        """The record an object points to, checked before the first call."""
+        for fn, (name, entry, need, align, sub) in enumerate(B40B):
+            if not sub:
+                continue
+            off, n, al = sub
+            frame = self.shape(entry)[1]
+            sp = 0x801F0000
+            top = (0x80200000 - n) & ~(al - 1)
+            good = [top] + ([(sp - frame - n) & ~(al - 1), sp] if frame else [])
+            for p in good:
+                ram = self.world()
+                ram.wr(B40B_OBJ + off, 4, p)
+                self.same(fn, ram, B40B_OBJ, sp=sp)
+            bad = [top + al, B40B_REC + al // 2, 0x00300000]
+            if frame:
+                bad += [(sp - frame - n) + al, sp - al, sp - frame]
+            for p in bad:
+                ram = self.world()
+                ram.wr(B40B_OBJ + off, 4, p)
+                self.declines(fn, ram, B40B_OBJ, sp=sp)
+
+    def test_alloc_and_type_declines(self):
+        ids = {n: i for i, (n, *_) in enumerate(B40B)}
+        fn, ram = ids["object_alloc"], self.world()
+        for kind in (0x01000000, 0x00100000):                          # the entry outside RAM
+            self.declines(fn, ram, kind)
+        table = 0x800BF9C8
+        for kind in (0, 3):
+            entry = table + 40 * kind
+            for sp in (entry + 28, entry + 24 + 24, entry + 40, entry + 24 + 16 + 20):   # the four words inside the frame
+                self.declines(fn, ram, kind, sp=sp)
+            for sp in (entry + 24, entry + 40 + 24):
+                self.same(fn, ram, kind, sp=sp)
+        fn = ids["obj_type_call_c"]
+        for t in (0, 5, 99):
+            slot = 0x800C0468 + 16 * t + 12
+            ram = self.world()
+            ram.wr(B40B_OBJ + 12, 4, t)
+            for sp in (slot + 4, slot + 24):
+                self.declines(fn, ram, B40B_OBJ, sp=sp)
+            for bad in (0x800B9075, 0x800B9076):
+                ram.wr(slot, 4, bad)
+                self.declines(fn, ram, B40B_OBJ)
+        for t in (0xFFF00000, 0xFF000000):                # the slot outside RAM
+            ram = self.world()
+            ram.wr(B40B_OBJ + 12, 4, t)
+            self.declines(fn, ram, B40B_OBJ)
+        ram = self.world()
+        ram.wr(B40B_OBJ + 12, 4, 0x01000000)                           # 100 and more: no table read
+        self.same(fn, ram, B40B_OBJ)
+        fn, ram = ids["obj_create_kind44"], self.world()
+        for sp in (0x800C1348 + 4, 0x800C1348 + 32):                  # the pool word inside the frame
+            self.declines(fn, ram, B40B_REC, sp=sp)
+        for sp in (0x800C1348, 0x800C1348 + 36):
+            self.same(fn, ram, B40B_REC, sp=sp)
+
+    def test_zz_credits(self):
+        """The rows: address, guard, and as credit the original's own instructions on the shortest path."""
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        best = {}
+        for fn, (name, entry, *_) in enumerate(B40B):
+            low = 1 << 30
+            for k in range(250 if name == "obj_kind8_reset" else 40):
+                ram = self.world()
+                a0, a1 = self.args(fn, ram)
+                c = []
+                self.same(fn, ram, a0, a1, count=c)
+                low = min(low, c[0])
+            best[name] = low
+        rows = {m.group(2): (int(m.group(1), 16), int(m.group(3)))
+                for m in re.finditer(r"\{0x([0-9A-F]{8})u, \"b40b_(\w+)\", ov_b40b_\2, g_guard_b40b_\2, (\d+)\}", src)}
+        self.assertEqual(rows, {n: (a, best[n]) for n, a, *_ in B40B}, "credits: %r" % best)
+        for i, (n, a, *_) in enumerate(B40B):
+            self.assertIn("static int ov_b40b_%s(struct CPUState* cpu) { return b40b_run(cpu, %du); }" % (n, i), src)
+            guard = re.search(r"g_guard_b40b_%s\[4\] = \{([^}]*)\}" % n, src).group(1)
+            self.assertEqual([int(w.strip().rstrip("u"), 16) for w in guard.split(",")], [self.base.rd(a + 4 * j, 4) for j in range(4)], n)
+# ---- B40B END ----
+
 
 
 

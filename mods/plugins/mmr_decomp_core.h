@@ -1172,4 +1172,19 @@ int mmr_particle_type20_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp,
 int mmr_particle_type18_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x800400E8 */
 int mmr_particle_type17_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x80040470 */
 int mmr_particle_type25_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t particle, uint32_t* v0); /* 0x80040A9C */
+int mmr_b40a(const MmrGuest* g, const MmrCalls* k, uint32_t function, uint32_t sp, uint32_t a0, uint32_t* v0); /* batch 40 40a */
+/* Batch 40 40b: GAME.BIN object kinds (all call through MmrCalls, ObjKind64Reset makes no call). `fn` below. 1 = done, 0 = declined. */
+enum {
+    MMR_B40B_CREATE22, MMR_B40B_CREATE8, MMR_B40B_RESET8, MMR_B40B_DESTROY8, MMR_B40B_RESET7, MMR_B40B_CREATE14,
+    MMR_B40B_RESET14, MMR_B40B_CREATE17, MMR_B40B_CREATE50, MMR_B40B_RESET50, MMR_B40B_DESTROY50, MMR_B40B_CREATE32,
+    MMR_B40B_RESET32, MMR_B40B_CREATE62, MMR_B40B_CREATE29, MMR_B40B_RESET29, MMR_B40B_CREATE61, MMR_B40B_CREATE36,
+    MMR_B40B_CREATE4, MMR_B40B_CREATE1, MMR_B40B_CREATE53, MMR_B40B_RESTART53, MMR_B40B_CREATE54, MMR_B40B_RESET54,
+    MMR_B40B_CREATE44, MMR_B40B_CREATE42, MMR_B40B_RESET42, MMR_B40B_RESET64, MMR_B40B_CREATE64, MMR_B40B_CREATE65,
+    MMR_B40B_CREATE66, MMR_B40B_CREATE67, MMR_B40B_DESTROY67,
+    MMR_B40B_FNS,
+    MMR_B40B_OBJECT_ALLOC = MMR_B40B_FNS,   /* a0 = kind, a1 = size */
+    MMR_B40B_TYPE_CALL_C,
+    MMR_B40B_COUNT
+};
+int mmr_b40b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t* v0);
 #endif

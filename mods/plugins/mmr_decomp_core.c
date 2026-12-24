@@ -31560,3 +31560,1369 @@ int mmr_particle_type25_start(const MmrGuest* g, const MmrCalls* k, uint32_t sp,
     return 1;
 }
 
+/* ---- Batch 40 40a: four small families that call guest code through MmrCalls. One entry, mmr_b40a(function address):
+ *  - 19 particle "update" hooks (EXE, table 0x8006868C; ParticleUpdate jalr's them with the particle in a0),
+ *  - 4 pause menu sounds, 5 PowerUpNUse, 11 race object Draw / Slot / Destroy hooks (GAME.BIN).
+ * `sp` = the caller's stack pointer, each function has its own frame. The stack arguments and colour triples are written as the original does,
+ * the register saves are dead. v0 is the original's on every path. All declines come before the first call. ---- */
+#define B40A_MORPH      0x8003D2D4u   /* ParticleClusterMorph(particle) */
+#define B40A_MOVE       0x8003FBACu   /* BlastWaveParticleHit(particle) */
+#define B40A_EFFECT_ADD 0x800AB908u   /* RacerEffectAttach(racer, id, 0) */
+#define B40A_EFFECT_GET 0x80030DF0u   /* (racer, id) */
+#define B40A_SOUND      0x80044F84u   /* (sound, 0, id, volume; -1, 4, 0x3FFF) */
+#define B40A_NODE_NEW   0x800313C4u   /* ParticleSpawn(a, type), returns the particle */
+#define B40A_NODE_FREE  0x80031F64u   /* ObjectExpire(particle) */
+#define B40A_OBJ_END    0x8002432Cu   /* ObjectDestroyDefault(object) */
+#define B40A_EFFECTS_END 0x80030E58u
+#define B40A_CAM        0x80023628u   /* CameraMatrixSet */
+#define B40A_VISIBLE    0x80020FACu   /* SphereVisible(x, y, z, radius) */
+#define B40A_LENGTH     0x80049C04u
+#define B40A_SCALE      0x8001A60Cu
+#define B40A_GFX        0x800BDE60u   /* GAME.BIN words: the race props' graphics, the pause sounds */
+#define B40A_PROP_GFX   0x800BDDB4u
+#define B40A_PAUSE_SFX  0x800BDE68u
+
+static int b40a_frame(uint32_t sp, uint32_t size) { return b28c_ram(sp - size) && b28c_ram(sp - 4u); }
+/* [p, p + len) is word aligned RAM, clear of the frame */
+static int b40a_range(uint32_t p, uint32_t len, uint32_t sp, uint32_t size)
+{
+    return b28c_ram(p) && b28c_ram(p + len - 4u) && !b27_overlap(p, len, sp - size, size);
+}
+
+/* -- particle hooks -- */
+typedef struct { uint32_t fn, ms, morph_ra, fade_ra; } B40aFade;
+static const B40aFade b40a_fades[] = {       /* ms 0: the particle's life word */
+    {0x80040704u, 600u, 0x80040718u, 0x80040778u}, {0x800407C8u, 0u, 0x800407DCu, 0x8004083Cu},
+    {0x8004088Cu, 500u, 0x800408A0u, 0x80040900u}, {0x80040950u, 200u, 0x80040964u, 0x800409E8u},
+    {0x80040B64u, 200u, 0x80040B78u, 0x80040BD8u}, {0x80040D54u, 200u, 0x80040D68u, 0x80040DC8u},
+};
+
+static uint32_t b40a_morph(const B39b* c, uint32_t ra) { return b39b_call(c, B40A_MORPH, ra, c->p, 0u, 0u, 0u); }
+
+/* kill the particle (life 0) when the alpha tween has stopped; v0 = the tween's word */
+static uint32_t b40a_end_when_faded(const B39b* c, uint32_t off)
+{
+    const uint32_t running = b39b_get(c, off);
+    if (running == 0u)
+        b39b_put(c, 4u, 0u);
+    return running;
+}
+
+/* phase (state bits 6-9) 0: once the alpha tween stopped, fade the colour to black; phase 1: die when that ends */
+static uint32_t b40a_fade(const B39b* c, const B40aFade* t)
+{
+    uint32_t phase, running, flags, next;
+    b40a_morph(c, t->morph_ra);
+    phase = (b39b_get(c, B39B_STATE) >> 6) & 0xFu;
+    if (phase == 1u)
+        return b40a_end_when_faded(c, 184u);
+    if (phase != 0u)
+        return 1u;
+    if (t->fn == 0x80040950u) {          /* type 4 also turns by a random angle */
+        uint32_t r = b39b_call(c, B39B_RAND_SIGN, 0x80040994u, 0u, 0u, 0u, 0u);
+        r = b39b_call(c, B39B_FIXMUL, 0x800409A0u, r, 4096u, 0u, 0u);
+        running = b39b_get(c, 184u);
+        b39b_half(c, 158u, (c->g->read_half(c->p + 158u) + r) & 0xFFFu);
+    } else {
+        running = b39b_get(c, 184u);
+    }
+    if (running != 0u)
+        return running;
+    b39b_rgb(c, 32u, 0u, 0u, 0u);
+    b39b_call7(c, B39B_RGB_TWEEN, t->fade_ra, c->p + B39B_RGB_TW, c->p + B39B_RGB_TW + 8u, c->sp + 32u,
+               t->ms ? t->ms : b39b_get(c, 4u), 0u, 0u, 0u);
+    flags = b39b_get(c, B39B_STATE);
+    next = (((flags >> 6) + 1u) & 0xFu) << 6;
+    b39b_put(c, B39B_STATE, (flags & ~0x3C0u) | next);
+    return next;
+}
+
+/* phase 0..3 in state bits 6-9, written as a whole word after the flags are read again */
+static uint32_t b40a_phase(const B39b* c, uint32_t phase)
+{
+    const uint32_t flags = (b39b_get(c, B39B_STATE) & ~0x3C0u) | phase << 6;
+    b39b_put(c, B39B_STATE, flags);
+    return flags;
+}
+
+static uint32_t b40a_type8(const B39b* c)
+{
+    const uint32_t flags = b39b_get(c, B39B_STATE), phase = (flags >> 6) & 0xFu;
+    uint32_t v, stage;
+    if (phase == 1u)
+        return b40a_end_when_faded(c, 184u);
+    if (phase == 3u)
+        return b40a_end_when_faded(c, 120u);
+    if (phase == 2u) {
+        v = b39b_get(c, 120u);
+        if (v != 0u)
+            return v;
+        b39b_call7(c, B39B_TWEEN16, 0x8003E6CCu, c->p + B39B_SIZE_TW, (uint32_t)(int32_t)(int16_t)c->g->read_half(c->p + 126u), 0u, 1500u,
+                   0u, 0u, 0u);
+        return b40a_phase(c, 3u);
+    }
+    if (phase != 0u)
+        return 3u;
+    v = (flags >> 14) & 1u;
+    if (v == 0u)
+        return b40a_morph(c, 0x8003E68Cu);
+    c->g->write_byte(c->p + 34u, 0u);
+    b39b_call(c, B39B_SET16, 0x8003E574u, c->p + 132u, 1024u, 0u, 0u);
+    b39b_call(c, B39B_SET16, 0x8003E580u, c->p + B39B_ANGLE_TW, 0u, 0u, 0u);
+    b39b_call(c, B39B_SET16, 0x8003E58Cu, c->p + 164u, 0u, 0u, 0u);
+    stage = (b39b_get(c, B39B_STATE) >> 22) & 0xFu;
+    if (stage < 2u) {
+        b39b_rgb(c, 32u, 0u, 0u, 0u);
+        b39b_call7(c, B39B_RGB_TWEEN, 0x8003E5E8u, c->p + B39B_RGB_TW, c->p + B39B_RGB_TW + 8u, c->sp + 32u, 1500u, 0u, 0u, 0u);
+        b39b_call7(c, B39B_TWEEN16, 0x8003E608u, c->p + B39B_SIZE_TW, 40u, 81u, 1500u, 0u, 0u, 0u);
+        b40a_phase(c, 1u);
+    } else if (stage == 2u) {
+        b39b_call7(c, B39B_TWEEN16, 0x8003E640u, c->p + B39B_SIZE_TW, 20u, 40u, 750u, 0u, 3u, 0u);
+        b40a_phase(c, 2u);
+    } else {
+        b39b_put(c, 4u, 0u);
+    }
+    if (((b39b_get(c, B39B_STATE) >> 19) & 7u) < 2u)
+        return 1u;
+    v = b39b_get(c, 44u);
+    b39b_put(c, B39B_POS, v);
+    return v;
+}
+
+static uint32_t b40a_type16(const B39b* c)
+{
+    uint32_t r, phase, owner_bits, v;
+    r = b39b_call(c, B39B_RAND_SIGN, 0x8003EEBCu, 0u, 0u, 0u, 0u);
+    r = b39b_call(c, B39B_FIXMUL, 0x8003EEC8u, r, 4096u, 0u, 0u);
+    b39b_half(c, 158u, (c->g->read_half(c->p + 158u) + r) & 0xFFFu);
+    b39b_call(c, B40A_MOVE, 0x8003EEE0u, c->p, 0u, 0u, 0u);
+    phase = (b39b_get(c, B39B_STATE) >> 6) & 0xFu;
+    if (phase == 0u) {
+        uint32_t owner = b39b_get(c, 112u), size = b39b_get(c, 224u) << 12;
+        owner_bits = (c->g->read_word(owner + 672u) >> 8) & 7u;
+        v = b39b_call(c, B39B_FIXMUL, 0x8003EF58u, size, owner_bits * 81u + 204u, 0u, 0u);
+        b39b_rgb(c, 32u, 50u, 50u, 230u);
+        b39b_rgb(c, 40u, 255u, 150u, 0u);
+        b39b_call7(c, B39B_RGB_TWEEN, 0x8003EFA0u, c->p + B39B_RGB_TW, c->sp + 32u, c->sp + 40u, (uint32_t)((int32_t)v >> 12), 0u, 0u, 0u);
+        return b40a_phase(c, 1u);
+    }
+    if (phase == 1u) {
+        v = (uint32_t)((int32_t)b39b_call(c, B39B_FIXMUL, 0x8003EFC4u, b39b_get(c, 224u) << 12, 819u, 0u, 0u) >> 12);
+        if ((int32_t)b39b_get(c, 4u) < (int32_t)v)
+            return v;
+        v = (b39b_get(c, B39B_STATE) & ~0x3C0u) | 0x80u;
+        r = b39b_get(c, 44u);
+        b39b_put(c, B39B_STATE, v);
+        b39b_put(c, B39B_POS, r);
+        return v;
+    }
+    if (phase == 2u) {
+        b39b_rgb(c, 48u, 0u, 0u, 0u);
+        b39b_call7(c, B39B_RGB_TWEEN, 0x8003F020u, c->p + B39B_RGB_TW, c->p + B39B_RGB_TW + 8u, c->sp + 48u, b39b_get(c, 4u), 0u, 0u, 0u);
+        return b40a_phase(c, 3u);
+    }
+    return 2u;
+}
+
+static uint32_t b40a_type10(const B39b* c)
+{
+    uint32_t speed = c->g->read_half(c->p + 102u) + 163u, r;
+    const uint32_t bounce = (b39b_get(c, B39B_STATE) >> 14) & 1u;
+    b39b_half(c, 102u, speed);
+    if (bounce != 0u) {
+        r = b39b_call(c, B39B_FIXMUL, 0x80040D0Cu, b39b_s16(speed), 1638u, 0u, 0u);
+        if ((int32_t)r < 0) {
+            r = b39b_call(c, B39B_FIXMUL, 0x80040D20u, b39b_s16(c->g->read_half(c->p + 102u)), 1638u, 0u, 0u);
+        } else {
+            r = b39b_call(c, B39B_FIXMUL, 0x80040D34u, b39b_s16(c->g->read_half(c->p + 102u)), 1638u, 0u, 0u);
+            r = 0u - r;
+        }
+        b39b_half(c, 102u, r);
+    }
+    return b40a_morph(c, 0x80040D44u);
+}
+
+static uint32_t b40a_type29(const B39b* c)
+{
+    uint32_t flags = b39b_get(c, B39B_STATE), speed;
+    if (((flags >> 14) & 1u) == 1u) {
+        speed = c->g->read_half(c->p + 102u) - 16u;
+        b39b_put(c, B39B_STATE, flags | 0x400u);
+        b39b_half(c, 102u, speed);
+        return b40a_morph(c, 0x80040EBCu);
+    }
+    flags = b39b_get(c, B39B_STATE);
+    b39b_put(c, 4u, 0u);
+    b39b_half(c, 98u, 0u);
+    b39b_half(c, 100u, 0u);
+    b39b_half(c, 102u, 0u);
+    b39b_put(c, B39B_LIFE, 0u);
+    flags &= ~0x400u;
+    b39b_put(c, B39B_STATE, flags);
+    return flags;
+}
+
+static uint32_t b40a_type12(const B39b* c)
+{
+    uint32_t i, v = 0u;
+    b40a_morph(c, 0x80040F08u);
+    for (i = 0u; i < 3u; ++i) {          /* the velocity loses a fifth, the z also falls */
+        v = b39b_call(c, B39B_FIXMUL, 0x80040F14u + 0x10u * i, b39b_s16(c->g->read_half(c->p + 98u + 2u * i)), 3276u, 0u, 0u);
+        if (i < 2u)
+            b39b_half(c, 98u + 2u * i, v);
+    }
+    v -= 81u;
+    b39b_half(c, 102u, v);
+    b40a_end_when_faded(c, 184u);
+    return v;
+}
+
+static uint32_t b40a_type17(const B39b* c)
+{
+    uint32_t flags, v;
+    b40a_morph(c, 0x80040FC4u);
+    b40a_end_when_faded(c, 120u);
+    flags = b39b_get(c, B39B_STATE);
+    v = (flags >> 14) & 1u;
+    if (v == 0u)
+        return 0u;
+    b39b_put(c, B39B_STATE, (flags & ~0x4000u) | 0x20400u);
+    v = b39b_call(c, B39B_FIXMUL, 0x80041010u, b39b_s16(c->g->read_half(c->p + 102u)), (uint32_t)-3072, 0u, 0u);
+    b39b_half(c, 102u, v);
+    return v;
+}
+
+/* type 21: on the bounce flag, die and stick an effect 65 on nobody */
+static uint32_t b40a_type21(const B39b* c)
+{
+    uint32_t e, x, y, z, i;
+    if (((b39b_get(c, B39B_STATE) >> 14) & 1u) == 0u)
+        return 0u;
+    b39b_put(c, 4u, 0u);
+    e = b39b_call(c, B40A_EFFECT_ADD, 0x80041164u, 0u, 65u, 0u, 0u);
+    if (e == 0u)
+        return 1u;
+    c->g->write_byte(b39b_get(c, 112u), 1u);
+    c->g->write_word(e + 4u, 750u);
+    c->g->write_half(e + 242u, 163u);
+    c->g->write_half(e + 226u, 81u);
+    x = b39b_s16(c->g->read_half(c->p + 70u));
+    c->g->write_word(e + 60u, x);
+    y = b39b_s16(c->g->read_half(c->p + 72u));
+    c->g->write_word(e + 64u, y);
+    z = b39b_s16(c->g->read_half(c->p + 74u));
+    for (i = 260u; i <= 268u; i += 4u)
+        c->g->write_word(e + i, 0u);
+    for (i = 80u; i <= 82u; ++i)
+        c->g->write_byte(e + i, 96u);
+    c->g->write_word(e + 68u, z);
+    return 96u;
+}
+
+static int b40a_particle(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t p, uint32_t* v0)
+{
+    B39b c;
+    uint32_t i, size = 24u;
+    for (i = 0; i < sizeof b40a_fades / sizeof *b40a_fades; ++i)
+        if (b40a_fades[i].fn == fn) {
+            if (!b39b_open(&c, g, k, sp, 48u, p))
+                return 0;
+            *v0 = b40a_fade(&c, &b40a_fades[i]);
+            return 1;
+        }
+    if (fn == 0x8003E4FCu)
+        size = 48u;
+    else if (fn == 0x8003EEA8u)
+        size = 64u;
+    if (!b39b_open(&c, g, k, sp, size, p))
+        return 0;
+    switch (fn) {
+    case 0x8003E4FCu: *v0 = b40a_type8(&c); return 1;
+    case 0x8003EEA8u: *v0 = b40a_type16(&c); return 1;
+    case 0x80040CD0u: *v0 = b40a_type10(&c); return 1;
+    case 0x80040E84u: *v0 = b40a_type29(&c); return 1;
+    case 0x80040EF4u: *v0 = b40a_type12(&c); return 1;
+    case 0x80040FB0u: *v0 = b40a_type17(&c); return 1;
+    case 0x8004112Cu: *v0 = b40a_type21(&c); return 1;
+    /* types 3, 13, 18, 19: morph, die when faded */
+    case 0x80040A38u: b40a_morph(&c, 0x80040A4Cu); break;
+    case 0x80040F58u: b40a_morph(&c, 0x80040F6Cu); break;
+    case 0x80041024u: b40a_morph(&c, 0x80041038u); break;
+    case 0x8004105Cu: b40a_morph(&c, 0x80041070u); break;
+    /* types 24, 32: rise, morph */
+    case 0x80040A70u:
+    case 0x800411E0u:
+        b39b_half(&c, 102u, c.g->read_half(p + 102u) + 368u);
+        *v0 = b40a_morph(&c, fn == 0x80040A70u ? 0x80040A8Cu : 0x800411FCu);
+        return 1;
+    default: return 0;
+    }
+    *v0 = b40a_end_when_faded(&c, 184u);
+    return 1;
+}
+
+/* -- pause menu sounds -- */
+static int b40a_sound(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t menu, uint32_t* v0)
+{
+    uint32_t id, ra;
+    if (!b40a_frame(sp, 40u))
+        return 0;
+    switch (fn) {
+    case 0x8009DE8Cu: id = 19u; ra = 0x8009DEC4u; break;
+    case 0x8009DED4u: id = 19u; ra = 0x8009DF0Cu; break;
+    case 0x8009DF1Cu: id = 20u; ra = 0x8009DF54u; break;
+    default:          /* back: silent in a menu with no parent (+32) */
+        if (!b40a_range(menu + 32u, 4u, sp, 40u))
+            return 0;
+        if (g->read_word(menu + 32u) == 0u) {
+            *v0 = 0xFFFFFFFFu;
+            return 1;
+        }
+        id = 21u;
+        ra = 0x8009DFA8u;
+        break;
+    }
+    sp -= 40u;
+    g->write_word(sp + 16u, 0xFFFFFFFFu);
+    g->write_word(sp + 20u, 4u);
+    g->write_word(sp + 24u, 0x3FFFu);
+    *v0 = k->call(B40A_SOUND, ra, sp, g->read_word(B40A_PAUSE_SFX), 0u, id, 128u);
+    return 1;
+}
+
+/* -- PowerUpNUse(racer) -- v0 = the effect, 0 when nothing happened */
+static void b40a_rgb_tween(const B39b* c, uint32_t ra, uint32_t tween, uint32_t ms, uint32_t curve)
+{
+    b39b_call7(c, B39B_RGB_TWEEN, ra, tween, c->sp + 32u, c->sp + 40u, ms, curve, 0u, 0u);
+}
+
+static int b40a_powerup(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t racer, uint32_t* v0)
+{
+    B39b c = {g, k, 0u, racer};
+    const uint32_t size = (fn == 0x800AF864u || fn == 0x800AF988u) ? 24u : 56u;
+    const uint32_t reads_racer = fn == 0x800AF864u || fn == 0x800AF988u || fn == 0x800AFA14u;
+    uint32_t e, id, ra;
+    if (!b40a_frame(sp, size) || (reads_racer && racer != 0u && !b40a_range(racer + 744u, 56u, sp, size)))
+        return 0;
+    c.sp = sp - size;
+    *v0 = 0u;
+    if (racer == 0u || (reads_racer && g->read_word(racer + 744u) == 0u))
+        return 1;
+    if (size == 24u) {          /* 0 and 2: a second use upgrades the effect the racer already has */
+        const int shrink = fn == 0x800AF864u;
+        id = shrink ? 19u : 20u;
+        e = b39b_call(&c, B40A_EFFECT_GET, shrink ? 0x800AF890u : 0x800AF9B4u, racer, id, 0u, 0u);
+        if (e == 0u) {
+            e = b39b_call(&c, B40A_EFFECT_ADD, shrink ? 0x800AF8ACu : 0x800AF9D0u, racer, id, 0u, 0u);
+            if (e != 0u)
+                g->write_half(e + 268u, 0u);
+            *v0 = e;
+            return 1;
+        }
+        if ((int16_t)g->read_half(e + 268u) != (shrink ? 1 : 2))
+            return 1;
+        if (shrink && ((g->read_word(racer + 796u) >> 3) & 1u) == 0u)
+            return 1;
+        g->write_half(e + 268u, shrink ? 2u : 3u);
+        *v0 = e;
+        return 1;
+    }
+    id = fn == 0x800AF90Cu ? 16u : fn == 0x800AFA14u ? 18u : 17u;
+    ra = fn == 0x800AF90Cu ? 0x800AF930u : fn == 0x800AFA14u ? 0x800AFA44u : 0x800AFAC0u;
+    e = b39b_call(&c, B40A_EFFECT_ADD, ra, racer, id, 0u, 0u);
+    *v0 = e;
+    if (e == 0u)
+        return 1;
+    if (fn == 0x800AF90Cu) {
+        b39b_rgb(&c, 32u, 0u, 0u, 0u);
+        b39b_rgb(&c, 40u, 24u, 24u, 24u);
+        b40a_rgb_tween(&c, 0x800AF974u, e + 72u, 500u, 0u);
+    } else if (fn == 0x800AFA14u) {
+        b39b_rgb(&c, 32u, 0u, 0u, 0u);
+        b39b_rgb(&c, 40u, 255u, 255u, 255u);
+        b40a_rgb_tween(&c, 0x800AFA88u, e + 72u, 1000u, 0u);
+    } else {
+        b39b_rgb(&c, 32u, 0u, 0u, 0u);
+        b39b_rgb(&c, 40u, 0u, 48u, 0u);
+        b40a_rgb_tween(&c, 0x800AFB08u, e + 72u, 500u, 2u);
+    }
+    return 1;
+}
+
+/* -- race objects: +64 request, +76 scene node, +80 position, +92 flag, +100 time -- */
+static uint32_t b40a_call1(const MmrCalls* k, uint32_t target, uint32_t ra, uint32_t sp, uint32_t a0) { return k->call(target, ra, sp, a0, 0u, 0u, 0u); }
+
+/* Type 5 and type 6 draw: make the node while its graphics exist, drop it when they are gone, show it when in view */
+static uint32_t b40a_prop_draw(const MmrGuest* g, const MmrCalls* k, int five, uint32_t sp, uint32_t obj)
+{
+    uint32_t node = g->read_word(obj + 76u), w, v, gate, x, y;
+    if (node == 0u) {
+        if (g->read_word(five ? B40A_GFX : B40A_PROP_GFX) != 0u) {
+            node = k->call(B40A_NODE_NEW, five ? 0x800BAC24u : 0x800BB3ECu, sp, five ? 22u : 16u, five ? 29u : 25u, 0u, 0u);
+            if (node != 0u && five) {
+                g->write_word(node + 12u, g->read_word(obj + 80u));
+                g->write_word(node + 16u, g->read_word(obj + 84u));
+                w = g->read_word(node);
+                x = g->read_word(obj + 88u);
+                w &= 0xFFF9FFFFu;
+                g->write_word(node, w);
+                g->write_word(node + 20u, x);
+                y = g->read_half(obj + 88u);
+                v = g->read_word(B40A_GFX);
+                g->write_word(node, (w & 0xF8FFFFFFu) | 0x01000000u);
+                g->write_word(node + 92u, v + 224u);
+                g->write_half(node + 82u, (uint16_t)(y - 819u));
+                g->write_word(obj + 76u, node);
+            } else if (node != 0u) {
+                w = g->read_word(node);
+                x = g->read_word(obj + 80u);
+                g->write_word(node + 12u, x);
+                x = g->read_word(obj + 84u);
+                v = g->read_word(B40A_PROP_GFX);
+                g->write_word(node + 16u, x);
+                y = g->read_word(obj + 88u);
+                g->write_word(node, (w & 0xF8F9FFFFu) | 0x01000000u);
+                g->write_word(node + 92u, v);
+                g->write_word(node + 20u, y);
+                g->write_half(node + 82u, g->read_half(obj + 88u));
+                g->write_word(obj + 76u, node);
+            }
+        }
+        if (g->read_word(obj + 76u) == 0u)
+            return 0u;
+    }
+    v = g->read_word(B40A_GFX);
+    if (v == 0u) {
+        v = g->read_word(obj + 76u);
+        g->write_word(v + 4u, 0u);
+        g->write_word(obj + 76u, 0u);
+    }
+    node = g->read_word(obj + 76u);
+    if (node == 0u)
+        return v;
+    gate = g->read_word(B40A_GFX);
+    if (gate == 0u)
+        return 0u;
+    b40a_call1(k, B40A_CAM, five ? 0x800BACE8u : 0x800BB4A4u, sp, 0u);
+    x = g->read_word(obj + 80u);
+    y = g->read_word(obj + 84u);
+    v = k->call(B40A_VISIBLE, five ? 0x800BACFCu : 0x800BB4B8u, sp, x, y, g->read_word(obj + 88u), five ? 819u : 409u) & 0xFFu;
+    w = g->read_word(node);
+    w = v != 0u ? w | 0x10000u : w & 0xFFFEFFFFu;
+    g->write_word(node, w);
+    return w;
+}
+
+static uint32_t b40a_type1_draw(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t obj)
+{
+    const uint32_t request = g->read_half(obj + 64u);
+    uint32_t e, z;
+    if (request == 0xFFFFu)
+        return 19u;
+    if (request == 19u) {
+        if (g->read_word(obj + 92u) == 0u) {
+            e = k->call(B40A_EFFECT_ADD, 0x800BAED0u, sp, 0u, 5u, 0u, 0u);
+            if (e != 0u) {
+                g->write_word(e + 60u, g->read_word(obj + 80u));
+                g->write_word(e + 64u, g->read_word(obj + 84u));
+                z = g->read_word(obj + 88u);
+                g->write_byte(e + 256u, 4u);
+                g->write_word(e + 4u, 0x00989298u);
+                g->write_word(e + 68u, z);
+                g->write_word(obj + 92u, 1u);
+                g->write_word(obj + 100u, b40a_call1(k, B39B_CLOCK, 0x800BAF14u, sp, 1u));
+                g->write_word(obj + 76u, e);
+            }
+        }
+    } else if (request == 20u) {
+        if (g->read_word(obj + 92u) == 1u) {
+            k->call(B40A_EFFECTS_END, 0x800BAF3Cu, sp, 5u, obj, 0u, 0u);
+            g->write_word(obj + 92u, 0u);
+            g->write_word(obj + 100u, b40a_call1(k, B39B_CLOCK, 0x800BAF48u, sp, 1u));
+        }
+    }
+    g->write_word(obj + 64u, 0xFFFFFFFFu);
+    return 0xFFFFFFFFu;
+}
+
+static uint32_t b40a_type1_slot8(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t obj)
+{
+    const uint32_t node = g->read_word(obj + 76u);
+    uint32_t e, z, made = 0u;
+    g->write_word(obj + 92u, 0u);
+    k->call(B40A_EFFECTS_END, 0x800BAF8Cu, sp, g->read_byte(node + 248u), 0u, 0u, 0u);
+    e = k->call(B40A_EFFECT_ADD, 0x800BAF9Cu, sp, 0u, 5u, 0u, 0u);
+    if (e != 0u) {
+        g->write_word(e + 60u, g->read_word(obj + 80u));
+        g->write_word(e + 64u, g->read_word(obj + 84u));
+        z = g->read_word(obj + 88u);
+        g->write_word(e + 4u, 0x00989298u);
+        g->write_word(e + 68u, z);
+        g->write_word(obj + 92u, 1u);
+        made = 1u;
+    }
+    g->write_word(obj + 100u, 0u);
+    return made;
+}
+
+/* Type 2 slots: a new node at the object's position (Slot8 frees the old one first) */
+static uint32_t b40a_type2_node(const MmrGuest* g, const MmrCalls* k, uint32_t ra, uint32_t sp, uint32_t obj)
+{
+    const uint32_t node = k->call(B40A_NODE_NEW, ra, sp, 24u, 20u, 0u, 0u);
+    uint32_t v = node, w, x, y, z, gfx;
+    if (node != 0u) {
+        g->write_word(node + 36u, 900u);
+        g->write_word(node + 84u, 8000u);
+        x = g->read_word(obj + 80u);
+        g->write_word(node + 12u, x);
+        w = g->read_word(node);
+        y = g->read_word(obj + 84u);
+        w = (w & 0xF8FFFFFFu) | 0x02000000u;
+        g->write_word(node + 16u, y);
+        z = g->read_word(obj + 88u);
+        gfx = g->read_word(B40A_PROP_GFX);
+        g->write_word(node, w);
+        v = gfx + 56u;
+        g->write_word(node + 92u, v);
+        g->write_word(node + 96u, gfx + 84u);
+        g->write_word(node + 20u, z);
+    }
+    g->write_word(obj + 76u, node);
+    return v;
+}
+
+static uint32_t b40a_div32(uint32_t v) { return (uint32_t)((int32_t)v / 32); }
+
+/* Type 4 draw: racers (positions in 1/32) passing within 205 and level with the object lose half their velocity (+468) */
+static uint32_t b40a_type4_draw(const MmrGuest* g, const MmrCalls* k, uint32_t sp, uint32_t obj)
+{
+    uint32_t i = 0u, count = (g->read_word(0x80065A10u) >> 9) & 0xFu;
+    while (i < count) {
+        const uint32_t racer = g->read_word(0x800682C8u + 4u * i);
+        const uint32_t x = b40a_div32(g->read_word(racer + 388u));
+        uint32_t y, z, d, oz, pz;
+        g->write_word(sp + 32u, x);
+        y = b40a_div32(g->read_word(racer + 392u));
+        g->write_word(sp + 36u, y);
+        z = b40a_div32(g->read_word(racer + 396u));
+        g->write_word(sp + 40u, z);
+        g->write_word(sp + 16u, x - g->read_word(obj + 80u));
+        g->write_word(sp + 20u, y - g->read_word(obj + 84u));
+        g->write_word(sp + 24u, z - g->read_word(obj + 88u));
+        d = b40a_call1(k, B40A_LENGTH, 0x800BB2E8u, sp, sp + 16u);
+        if ((int32_t)d < 205) {
+            oz = g->read_word(obj + 88u);
+            pz = g->read_word(sp + 40u);
+            if ((int32_t)pz >= (int32_t)(oz - 20u) && (int32_t)pz <= (int32_t)(oz + 20u))
+                k->call(B40A_SCALE, 0x800BB324u, sp, racer + 468u, racer + 468u, 2048u, 0u);
+        }
+        ++i;
+        count = (g->read_word(0x80065A10u) >> 9) & 0xFu;
+    }
+    return 0u;
+}
+
+static int b40a_object(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t obj, uint32_t* v0)
+{
+    const uint32_t size = fn == 0x800BB20Cu ? 72u : (fn == 0x800BABE4u || fn == 0x800BAE74u || fn == 0x800BB3ACu) ? 32u : 24u;
+    uint32_t node, i, count, r;
+    if (!b40a_frame(sp, size) || !b40a_range(obj + 64u, 40u, sp, size))
+        return 0;
+    sp -= size;
+    switch (fn) {
+    case 0x800BABE4u:
+    case 0x800BB3ACu:
+        node = g->read_word(obj + 76u);
+        if (node != 0u && !b40a_range(node, 8u, sp + size, size))
+            return 0;
+        *v0 = b40a_prop_draw(g, k, fn == 0x800BABE4u, sp, obj);
+        return 1;
+    case 0x800BAE74u: *v0 = b40a_type1_draw(g, k, sp, obj); return 1;
+    case 0x800BAF68u:
+        node = g->read_word(obj + 76u);
+        if (!b28c_ram((node + 248u) & ~3u))
+            return 0;
+        *v0 = b40a_type1_slot8(g, k, sp, obj);
+        return 1;
+    case 0x800BAFECu:
+        node = g->read_word(obj + 76u);
+        if (!b40a_range(node + 4u, 4u, sp + size, size))
+            return 0;
+        g->write_word(node + 4u, 0u);
+        *v0 = b40a_call1(k, B40A_OBJ_END, 0x800BB000u, sp, obj);
+        return 1;
+    case 0x800BB010u: *v0 = b40a_type2_node(g, k, 0x800BB02Cu, sp, obj); return 1;
+    case 0x800BB11Cu:
+        node = g->read_word(obj + 76u);
+        if (node != 0u)
+            b40a_call1(k, B40A_NODE_FREE, 0x800BB144u, sp, node);
+        *v0 = b40a_type2_node(g, k, 0x800BB150u, sp, obj);
+        return 1;
+    case 0x800BB1C8u:
+    case 0x800BB370u:
+    case 0x800BB504u:
+        r = fn == 0x800BB1C8u ? 0x800BB1E4u : fn == 0x800BB370u ? 0x800BB38Cu : 0x800BB520u;
+        b40a_call1(k, B40A_NODE_FREE, r, sp, g->read_word(obj + 76u));
+        *v0 = b40a_call1(k, B40A_OBJ_END, r + 8u, sp, obj);
+        return 1;
+    case 0x800BB20Cu:          /* every racer pointer of the table is checked before the first call */
+        count = (g->read_word(0x80065A10u) >> 9) & 0xFu;
+        for (i = 0u; i < count; ++i) {
+            r = g->read_word(0x800682C8u + 4u * i);
+            if (!b40a_range(r + 388u, 92u, sp + size, size))
+                return 0;
+        }
+        *v0 = b40a_type4_draw(g, k, sp, obj);
+        return 1;
+    default: return 0;
+    }
+}
+
+int mmr_b40a(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t a0, uint32_t* v0)
+{
+    if (fn >= 0x800BABE4u)
+        return b40a_object(g, k, fn, sp, a0, v0);
+    if (fn >= 0x800AF864u)
+        return b40a_powerup(g, k, fn, sp, a0, v0);
+    if (fn >= 0x8009DE8Cu)
+        return b40a_sound(g, k, fn, sp, a0, v0);
+    return b40a_particle(g, k, fn, sp, a0, v0);
+}
+
+
+/* ---- Batch 40 40b: GAME.BIN object kinds: ObjCreateKindN, ObjKindNReset / Destroy, ObjectAlloc and ObjTypeCallC (`sp` = the caller's stack
+ * pointer, `a0` = the record or the object). Every callee goes through MmrCalls, those with a C version too; the register saves are dead and not
+ * written, the stack arguments are. All checks come before the first call: the frame, and the record / object the function gets (aligned, in RAM
+ * or scratchpad, outside the frame). What is read through a callee's result (the new object, which may be 0: the original writes there all the
+ * same) or through a pointer re-read after a call is read and written plainly. The functions are entered by the type table (create, reset,
+ * destroy words) or by jal; their callers read v0 only. ---- */
+#define B40B_OBJECT_ALLOC 0x800B92C0u      /* (kind, size) -> object, 0 when the pool is full */
+#define B40B_LINK_NEW 0x80024014u          /* (kind, size) */
+#define B40B_DESC_BUILD 0x80024140u        /* (desc, slot) */
+#define B40B_BLOCK_SIZE 0x80024238u        /* (desc, extra) */
+#define B40B_INSTANCE_CREATE 0x80023C1Cu   /* (out, pos, angle, scale, slot, memory) */
+#define B40B_DESTROY_DEFAULT 0x8002432Cu   /* (object) */
+#define B40B_INSTANCE_REMOVE 0x800269CCu   /* (instance) */
+#define B40B_INSTANCE_POS 0x80026840u      /* (instance, x, y, z) */
+#define B40B_INSTANCE_ROT 0x800268A8u      /* (instance, x, y, z) */
+#define B40B_INSTANCE_UP 0x800268F0u       /* (instance, x, y, z) */
+#define B40B_INSTANCE_SCALE 0x80026910u    /* (instance, x, y, z) */
+#define B40B_ANIM_PLAY 0x80024B78u          /* (animator, anim, force, fps) */
+#define B40B_DEPTH_BIAS 0x80027138u        /* (model root, value) */
+#define B40B_PATH_INIT 0x800283D8u         /* (path, state, start) */
+#define B40B_EXPIRE 0x80031F64u            /* (object) */
+#define B40B_PARTICLE_SPAWN 0x800313C4u    /* (kind, type) -> emitter or 0 */
+#define B40B_SOUND_STOP 0x80045F9Cu        /* (owner, voice) */
+#define B40B_SOUND_PLAY 0x8004542Cu        /* (bank, owner, sound, priority, hint, flags, volume, position) */
+#define B40B_BACKGROUND 0x80048864u        /* (clear, r, g, b) */
+#define B40B_RECT_TO_VRAM 0x80048A54u      /* (rect, page, u, v, w, h) */
+#define B40B_CLUT_RECT 0x80048AE8u         /* (rect, page, clut) */
+#define B40B_BIOS_RAND 0x8004A09Cu         /* () */
+#define B40B_CLOCK 0x8004A5A0u             /* (clock) -> ms */
+#define B40B_HEAP_FREE 0x8004AE44u         /* (block) */
+#define B40B_FX_4DF44 0x8004DF44u          /* (rect, x, y) */
+#define B40B_SPRITE_RECT 0x800B932Cu       /* (sprite, record rect) */
+#define B40B_LEVEL_BANK 0x80065288u        /* the sound bank pointer of the circuit */
+#define B40B_RACE_WORD 0x80065A10u         /* bits 9-12: the racer count */
+#define B40B_KIND_TABLE 0x800BF9C8u        /* 40 bytes per object kind */
+#define B40B_TYPE_TABLE 0x800C0468u        /* 16 bytes per type, a callback at +12 */
+
+typedef struct {
+    const MmrGuest* g;
+    const MmrCalls* k;
+    uint32_t sp;                            /* the function's own stack pointer */
+} B40b;
+
+/* [p, p + len) is in RAM or scratchpad, p is a multiple of `align`, and no byte of it lies in the frame [sp - size, sp). */
+static int b40b_area(uint32_t p, uint32_t len, uint32_t align, uint32_t sp, uint32_t size)
+{
+    return (p & (align - 1u)) == 0u && b28c_ram(p & ~3u) && b28c_ram((p + len - 1u) & ~3u) && !b27_overlap(p, len, sp - size, size);
+}
+
+static uint32_t b40b_w(const B40b* c, uint32_t a) { return c->g->read_word(a); }
+static uint32_t b40b_h(const B40b* c, uint32_t a) { return sext16(c->g->read_half(a)); }     /* lh */
+static uint32_t b40b_hu(const B40b* c, uint32_t a) { return c->g->read_half(a); }            /* lhu */
+static uint32_t b40b_b(const B40b* c, uint32_t a) { return c->g->read_byte(a); }             /* lbu */
+static void b40b_sw(const B40b* c, uint32_t a, uint32_t v) { c->g->write_word(a, v); }
+static void b40b_sh(const B40b* c, uint32_t a, uint32_t v) { c->g->write_half(a, (uint16_t)v); }
+static void b40b_sb(const B40b* c, uint32_t a, uint32_t v) { c->g->write_byte(a, (uint8_t)v); }
+
+static uint32_t b40b_call(const B40b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    return c->k->call(target, ra, c->sp, a0, a1, a2, a3);
+}
+static uint32_t b40b_call1(const B40b* c, uint32_t target, uint32_t ra, uint32_t a0) { return b40b_call(c, target, ra, a0, 0u, 0u, 0u); }
+static uint32_t b40b_call2(const B40b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1) { return b40b_call(c, target, ra, a0, a1, 0u, 0u); }
+
+/* The new object of a create function. */
+static uint32_t b40b_new(const B40b* c, uint32_t ra, uint32_t kind, uint32_t size)
+{
+    return b40b_call2(c, B40B_OBJECT_ALLOC, ra, kind, size);
+}
+
+/* The quotient the compiler's multiply-high division gives (towards zero). */
+static uint32_t b40b_quot(uint32_t x, uint32_t magic, uint32_t shift)
+{
+    int32_t hi = (int32_t)((uint64_t)((int64_t)(int32_t)x * (int64_t)(int32_t)magic) >> 32);
+    return (uint32_t)(hi >> shift) - (uint32_t)((int32_t)x >> 31);
+}
+
+/* x % y as the R3000 `div` leaves it in HI (y is not 0). */
+static uint32_t b40b_rem(uint32_t x, uint32_t y)
+{
+    return y == 0xFFFFFFFFu ? 0u : (uint32_t)((int32_t)x % (int32_t)y);
+}
+
+/* ---- ObjectAlloc 0x800B92C0(kind, size): ObjectLinkNew, then the four callbacks of the kind from its 40-byte entry. v0 = the object. ---- */
+static int b40b_object_alloc(const B40b* c, uint32_t kind, uint32_t size, uint32_t* v0)
+{
+    uint32_t entry = B40B_KIND_TABLE + kind * 40u, object;
+    if (!b40b_area(entry + 24u, 16u, 4u, c->sp + 24u, 24u))
+        return 0;
+    object = b40b_call2(c, B40B_LINK_NEW, 0x800B92D4u, kind, size);
+    b40b_sw(c, object + 32u, b40b_w(c, entry + 24u));
+    b40b_sw(c, object + 20u, b40b_w(c, entry + 28u));
+    b40b_sw(c, object + 24u, b40b_w(c, entry + 32u));
+    b40b_sw(c, object + 28u, b40b_w(c, entry + 36u));
+    *v0 = object;
+    return 1;
+}
+
+/* ---- The create functions. Each returns the address of the next record. ---- */
+static uint32_t b40b_create22(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800B895Cu, 22u, 124u), x;
+    b40b_sw(c, o + 80u, b40b_h(c, rec));
+    b40b_sw(c, o + 84u, b40b_h(c, rec + 2u));
+    b40b_sw(c, o + 88u, b40b_h(c, rec + 4u));
+    x = b40b_b(c, rec + 6u);
+    b40b_sh(c, o + 78u, 0u);
+    b40b_sb(c, o + 76u, x);
+    b40b_sw(c, o + 104u, b40b_h(c, rec + 8u));
+    x = b40b_hu(c, rec + 10u);
+    b40b_sh(c, o + 114u, 0u);
+    b40b_sw(c, o + 92u, 0u);
+    b40b_sw(c, o + 96u, 0u);
+    b40b_sw(c, o + 100u, 0u);
+    b40b_sh(c, o + 118u, 0u);
+    b40b_sh(c, o + 112u, x);
+    return rec + 12u;
+}
+
+static uint32_t b40b_create8(const B40b* c, uint32_t rec)
+{
+    uint32_t desc = c->sp + 24u, o, x;
+    x = b40b_call2(c, B40B_DESC_BUILD, 0x800B8F30u, desc, b40b_h(c, rec + 12u));
+    o = b40b_new(c, 0x800B8F3Cu, 8u, x + 172u);
+    b40b_sw(c, c->sp + 20u, o + 172u);
+    b40b_sw(c, c->sp + 16u, b40b_h(c, rec + 12u));
+    b40b_call(c, B40B_INSTANCE_CREATE, 0x800B8F64u, o + 36u, rec, rec + 6u, rec + 26u);
+    b40b_sh(c, o + 124u, b40b_hu(c, rec + 16u));
+    b40b_sh(c, o + 126u, b40b_hu(c, rec + 18u));
+    b40b_sh(c, o + 128u, b40b_hu(c, rec + 20u));
+    b40b_sh(c, o + 144u, b40b_hu(c, rec + 26u));
+    b40b_sh(c, o + 146u, b40b_hu(c, rec + 28u));
+    b40b_sh(c, o + 148u, b40b_hu(c, rec + 30u));
+    b40b_sh(c, o + 130u, b40b_hu(c, rec + 6u));
+    b40b_sh(c, o + 132u, b40b_hu(c, rec + 8u));
+    x = b40b_hu(c, rec + 10u);
+    b40b_sh(c, o + 152u, 0u);
+    b40b_sw(c, o + 168u, rec);
+    b40b_sh(c, o + 134u, x);
+    x = b40b_h(c, rec + 14u);                                                  /* 0xFFFF: no sound */
+    if ((x & 0xFFFFu) != 0xFFFFu) {
+        b40b_sw(c, o + 88u, b40b_w(c, 0x8007611Cu + (x << 2)));
+        b40b_sw(c, o + 140u, b40b_h(c, rec + 24u));
+    } else {
+        b40b_sw(c, o + 88u, 0u);
+    }
+    b40b_sb(c, o + 16u, 1u);
+    b40b_sw(c, o + 136u, b40b_h(c, rec + 22u));
+    x = b40b_h(c, rec + 22u);
+    if ((int32_t)x >= 4)
+        b40b_sw(c, o + 12u, x);
+    b40b_sh(c, o + 154u, 0xFFFFFFFFu);
+    x = b40b_w(c, o + 36u);
+    b40b_call2(c, B40B_DEPTH_BIAS, 0x800B9054u, b40b_w(c, x + 4u), b40b_h(c, rec + 44u));
+    b40b_call1(c, 0x800B9074u, 0x800B905Cu, o);
+    return rec + 48u;
+}
+
+static uint32_t b40b_create17(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BA60Cu, 17u, 104u), i, count, t;
+    b40b_sw(c, o + 84u, rec);
+    b40b_sw(c, o + 76u, 0u);
+    for (i = 0u; i < 16u; ++i)                                                  /* the nibbles of the set bits of the record's mask */
+        if (((uint32_t)((int32_t)b40b_h(c, rec + 10u) >> i) & 1u) != 0u) {
+            uint32_t n = b40b_w(c, o + 76u);
+            b40b_sb(c, o + n + 88u, (b40b_b(c, o + n + 88u) & 0xF0u) | (i & 15u));
+            b40b_sw(c, o + 76u, n + 1u);
+        }
+    count = b40b_w(c, o + 76u);
+    for (i = 0u; (int32_t)i < (int32_t)count; ++i) {                           /* high nibble: the low nibble of the next entry */
+        uint32_t next = o + b40b_rem(i + 1u, count), x;
+        x = (b40b_b(c, next + 88u) & 15u) << 4;
+        b40b_sb(c, o + i + 88u, (b40b_b(c, o + i + 88u) & 15u) | x);
+        count = b40b_w(c, o + 76u);
+    }
+    i = b40b_w(c, o + 84u);                                                     /* the record again */
+    t = b40b_call1(c, B40B_CLOCK, 0x800BA6ECu, 1u);
+    b40b_sw(c, o + 80u, t + b40b_h(c, i + 8u));
+    return rec + 16u;
+}
+
+/* The random delay of the kind 14 objects (record s16 +8 .. +10) and its start time. */
+static void b40b_arm14(const B40b* c, uint32_t o, uint32_t rec, uint32_t ra_rand, uint32_t ra_clock)
+{
+    uint32_t low = b40b_h(c, rec + 8u), range = b40b_h(c, rec + 10u) - low, delay = low, t, state;
+    if (range != 0u) {
+        uint32_t r = b40b_call(c, B40B_BIOS_RAND, ra_rand, 0u, 0u, 0u, 0u);
+        delay = b40b_h(c, rec + 8u) + r % range;                                  /* divu */
+    }
+    t = b40b_call1(c, B40B_CLOCK, ra_clock, 1u);
+    state = b40b_w(c, o + 12u);
+    b40b_sw(c, o + 76u, t);
+    b40b_sw(c, o + 80u, delay);
+    b40b_sw(c, o + 88u, 0u);
+    if (state == 1u)
+        b40b_sw(c, o + 80u, 0u);
+}
+
+static uint32_t b40b_create14(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BA3E4u, 14u, 96u), x;
+    b40b_sw(c, o + 84u, rec);
+    x = b40b_h(c, rec + 40u);
+    b40b_sw(c, o + 92u, 0u);
+    b40b_sw(c, o + 12u, x);
+    b40b_arm14(c, o, b40b_w(c, o + 84u), 0x800BA420u, 0x800BA44Cu);
+    return rec + 44u;
+}
+
+/* GAME.BIN 0x800BA548 ObjKind14Reset(object). */
+static uint32_t b40b_reset14(const B40b* c, uint32_t o)
+{
+    b40b_arm14(c, o, b40b_w(c, o + 84u), 0x800BA588u, 0x800BA5B4u);
+    return 1u;
+}
+
+static uint32_t b40b_create50(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BB56Cu, 50u, 96u);
+    b40b_sw(c, o + 76u, rec);
+    b40b_sw(c, o + 92u, 0xFFFFFFFFu);
+    b40b_sw(c, o + 80u, b40b_h(c, rec));
+    b40b_sw(c, o + 84u, b40b_h(c, rec + 2u));
+    b40b_sw(c, o + 88u, b40b_h(c, rec + 4u));
+    b40b_call1(c, 0x800BB5B4u, 0x800BB5A0u, o);
+    return rec + 12u;
+}
+
+/* SoundPlayAt(circuit bank, owner, sound, 128, -1, 80, (s16)volume, position). */
+static uint32_t b40b_sound(const B40b* c, uint32_t ra, uint32_t owner, uint32_t sound, uint32_t volume, uint32_t position)
+{
+    uint32_t bank = b40b_w(c, B40B_LEVEL_BANK);
+    b40b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b40b_sw(c, c->sp + 20u, 80u);
+    b40b_sw(c, c->sp + 24u, sext16(volume));
+    b40b_sw(c, c->sp + 28u, position);
+    return b40b_call(c, B40B_SOUND_PLAY, ra, bank, owner, sound, 128u);
+}
+
+/* GAME.BIN 0x800BB5B4 ObjKind50Reset(object): restarts the sound. v0 = its voice. The original has a `break` when SoundPlayAt answers -1: it is
+ * after the call, so it cannot decline; the recompiled build runs it as a nop, and so does the C. */
+static uint32_t b40b_reset50(const B40b* c, uint32_t o)
+{
+    uint32_t rec = b40b_w(c, o + 76u), volume = b40b_quot(b40b_h(c, rec + 8u) * 16383u, 0x51EB851Fu, 5u);
+    uint32_t voice = b40b_w(c, o + 92u);
+    if (voice != 0xFFFFFFFFu)
+        b40b_call2(c, B40B_SOUND_STOP, 0x800BB614u, o, voice);
+    voice = b40b_sound(c, 0x800BB64Cu, o, b40b_h(c, rec + 6u), volume, o + 80u);
+    b40b_sw(c, o + 92u, voice);
+    return voice;
+}
+
+/* GAME.BIN 0x800BB674 ObjKind50Destroy(object). */
+static uint32_t b40b_destroy50(const B40b* c, uint32_t o)
+{
+    b40b_call2(c, B40B_SOUND_STOP, 0x800BB690u, o, b40b_w(c, o + 92u));
+    return b40b_call1(c, B40B_HEAP_FREE, 0x800BB698u, o);
+}
+
+static uint32_t b40b_create32(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BB7C0u, 32u, 124u), i;
+    b40b_sw(c, o + 76u, rec);
+    for (i = 0u; i < 2u; ++i) {                                               /* two rectangles of the record at +0 and +8 */
+        uint32_t r = rec + 8u * i;
+        b40b_sw(c, c->sp + 16u, b40b_b(c, r + 7u));
+        b40b_sw(c, c->sp + 20u, b40b_b(c, r + 6u));
+        b40b_call(c, B40B_RECT_TO_VRAM, i == 0u ? 0x800BB7ECu : 0x800BB810u, o + 80u + 8u * i, b40b_hu(c, r), b40b_b(c, r + 4u),
+                  b40b_b(c, r + 5u));
+    }
+    b40b_sw(c, o + 12u, b40b_h(c, rec + 18u));
+    b40b_call1(c, 0x800BB838u, 0x800BB820u, o);
+    return rec + 20u;
+}
+
+/* GAME.BIN 0x800BB838 ObjKind32Reset(object). */
+static uint32_t b40b_reset32(const B40b* c, uint32_t o)
+{
+    uint32_t rec, again, x;
+    b40b_sh(c, o + 120u, b40b_w(c, o + 12u) == 0u ? 1u : 0u);
+    rec = b40b_w(c, o + 76u);
+    again = b40b_w(c, o + 76u);
+    b40b_sw(c, o + 112u, 0u);
+    b40b_sw(c, o + 116u, b40b_h(c, rec + 16u));
+    x = b40b_hu(c, again);
+    b40b_call(c, B40B_CLUT_RECT, 0x800BB890u, o + 96u, x, b40b_hu(c, again + 2u), 0u);
+    rec = b40b_w(c, o + 76u);
+    x = b40b_hu(c, rec + 8u);
+    b40b_call(c, B40B_CLUT_RECT, 0x800BB8A8u, o + 104u, x, b40b_hu(c, rec + 10u), 0u);
+    x = b40b_h(c, o + 104u);
+    b40b_call(c, B40B_FX_4DF44, 0x800BB8B8u, o + 96u, x, b40b_h(c, o + 106u), 0u);
+    x = b40b_h(c, o + 88u);
+    return b40b_call(c, B40B_FX_4DF44, 0x800BB8C8u, o + 80u, x, b40b_h(c, o + 90u), 0u);
+}
+
+/* The creates that only store the record at +76 (and a few fields) and call their Reset. */
+static uint32_t b40b_create62(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BBCE4u, 62u, 80u);
+    b40b_sw(c, o + 76u, rec);
+    b40b_sw(c, o + 36u, 0u);
+    b40b_call1(c, 0x800BBDC0u, 0x800BBCF4u, o);
+    return rec + 4u;
+}
+
+static uint32_t b40b_create29(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BBF4Cu, 29u, 92u), x;
+    b40b_sw(c, o + 76u, rec);
+    x = b40b_h(c, rec + 12u);
+    b40b_sw(c, o + 80u, 0u);
+    b40b_sb(c, o + 88u, 0u);
+    b40b_sw(c, o + 84u, x);
+    b40b_call1(c, 0x800BBF7Cu, 0x800BBF68u, o);
+    return rec + 16u;
+}
+
+/* GAME.BIN 0x800BBF7C ObjKind29Reset(object): ends the old emitter and spawns a new one (kind 12, type 21). v0 = 0 when none is free. */
+static uint32_t b40b_reset29(const B40b* c, uint32_t o)
+{
+    uint32_t p = b40b_w(c, o + 80u), rec, x;
+    b40b_sb(c, o + 88u, 0u);
+    if (p != 0u) {
+        b40b_call1(c, B40B_EXPIRE, 0x800BBFA4u, p);
+        b40b_sw(c, o + 80u, 0u);
+    }
+    p = b40b_call2(c, B40B_PARTICLE_SPAWN, 0x800BBFB4u, 12u, 21u);
+    b40b_sw(c, o + 80u, p);
+    if (p == 0u)
+        return 0u;
+    b40b_sw(c, p + 36u, 2000u);
+    rec = b40b_w(c, o + 76u);
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p + 12u, b40b_h(c, rec));
+    rec = b40b_w(c, o + 76u);
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p + 16u, b40b_h(c, rec + 2u));
+    rec = b40b_w(c, o + 76u);
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p + 20u, b40b_h(c, rec + 4u));
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p, (b40b_w(c, p) & 0xF8FFFFFFu) | 0x01000000u);
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p + 92u, b40b_w(c, 0x800BDDB4u));
+    rec = b40b_w(c, o + 76u);
+    x = b40b_quot(b40b_w(c, rec + 8u), 0x10624DD3u, 6u);                       /* / 1000 */
+    p = b40b_w(c, o + 80u);
+    b40b_sh(c, p + 82u, x);
+    p = b40b_w(c, o + 80u);
+    b40b_sw(c, p + 88u, o + 88u);
+    p = b40b_w(c, o + 80u);
+    x = b40b_w(c, p) & 0xFF3FFFFFu;
+    b40b_sw(c, p, x);
+    return x;
+}
+
+static uint32_t b40b_create_simple(const B40b* c, uint32_t rec, uint32_t ra, uint32_t kind, uint32_t size, uint32_t reset, uint32_t reset_ra,
+                                   uint32_t record_bytes)
+{
+    uint32_t o = b40b_new(c, ra, kind, size);
+    b40b_sw(c, o + 76u, rec);
+    if (reset != 0u)
+        b40b_call1(c, reset, reset_ra, o);
+    return rec + record_bytes;
+}
+
+static uint32_t b40b_create36(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BC418u, 36u, 92u), x;
+    x = b40b_hu(c, rec + 8u);
+    b40b_call(c, B40B_CLUT_RECT, 0x800BC42Cu, o + 76u, x, b40b_hu(c, rec + 10u), 0u);
+    x = b40b_hu(c, rec);
+    b40b_call(c, B40B_CLUT_RECT, 0x800BC43Cu, o + 84u, x, b40b_hu(c, rec + 2u), 0u);
+    b40b_call1(c, 0x800BC4B8u, 0x800BC444u, o);
+    return rec + 16u;
+}
+
+static uint32_t b40b_create4(const B40b* c, uint32_t rec)
+{
+    uint32_t desc = c->sp + 24u, o, root, x;
+    b40b_call2(c, B40B_DESC_BUILD, 0x800BC4E0u, desc, 0u);
+    x = b40b_call2(c, B40B_BLOCK_SIZE, 0x800BC4ECu, desc, 76u);
+    o = b40b_new(c, 0x800BC4F8u, 4u, x);
+    b40b_sw(c, c->sp + 16u, 0u);
+    b40b_sw(c, c->sp + 20u, o + 76u);
+    b40b_call(c, B40B_INSTANCE_CREATE, 0x800BC51Cu, o + 36u, rec, rec + 6u, 0u);
+    root = b40b_w(c, o + 36u);
+    x = b40b_h(c, root + 24u);
+    root = b40b_w(c, o + 36u);
+    b40b_sw(c, o + 40u, x << 12);
+    b40b_sw(c, o + 44u, b40b_h(c, root + 26u) << 12);
+    b40b_sw(c, o + 48u, b40b_h(c, root + 28u) << 12);
+    b40b_sh(c, o + 52u, b40b_hu(c, rec + 6u));
+    b40b_sh(c, o + 54u, b40b_hu(c, rec + 8u));
+    b40b_sh(c, o + 56u, b40b_hu(c, rec + 10u));
+    return rec + 12u;
+}
+
+static uint32_t b40b_create53(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BC774u, 53u, 148u), sprite = o + 80u, x;
+    b40b_sw(c, o + 76u, rec);
+    b40b_call2(c, B40B_SPRITE_RECT, 0x800BC78Cu, sprite, rec);
+    b40b_sw(c, o + 108u, sprite);
+    b40b_sw(c, o + 112u, b40b_h(c, rec + 8u));
+    b40b_sw(c, o + 116u, b40b_h(c, rec + 10u));
+    x = b40b_h(c, rec + 12u);
+    b40b_sh(c, o + 126u, 3584u);
+    b40b_sb(c, o + 130u, 1u);
+    b40b_sh(c, o + 124u, 0u);
+    b40b_sh(c, o + 128u, 0u);
+    b40b_sb(c, o + 131u, 0u);
+    b40b_sw(c, o + 132u, 40u);
+    b40b_sw(c, o + 120u, x);
+    b40b_call1(c, 0x800BC8ACu, 0x800BC7D8u, o);
+    return rec + 32u;
+}
+
+/* GAME.BIN 0x800BC8AC ObjKind53Restart(object): a new random period. v0 = rand % 10. */
+static uint32_t b40b_restart53(const B40b* c, uint32_t o)
+{
+    uint32_t r = b40b_call(c, B40B_BIOS_RAND, 0x800BC8C0u, 0u, 0u, 0u, 0u), i, x;
+    b40b_sw(c, o + 140u, 8u);
+    for (i = 144u; i < 147u; ++i)
+        b40b_sb(c, o + i, 40u);
+    b40b_sb(c, o + 147u, 130u);
+    x = r - b40b_quot(r, 0x66666667u, 2u) * 10u;
+    b40b_sw(c, o + 136u, x * 20u + 25u);
+    return x;
+}
+
+static uint32_t b40b_create54(const B40b* c, uint32_t rec)
+{
+    uint32_t desc = c->sp + 24u, o, x;
+    x = b40b_call2(c, B40B_DESC_BUILD, 0x800BC9A8u, desc, b40b_h(c, rec));
+    o = b40b_new(c, 0x800BC9B4u, 54u, x + 96u);
+    b40b_sw(c, c->sp + 20u, o + 96u);
+    b40b_sw(c, c->sp + 16u, b40b_h(c, rec));
+    b40b_call(c, B40B_INSTANCE_CREATE, 0x800BC9DCu, o + 36u, rec + 2u, rec + 8u, rec + 20u);
+    b40b_sw(c, o + 76u, rec);
+    b40b_sb(c, o + 16u, 0u);
+    b40b_call1(c, 0x800BCAA4u, 0x800BC9ECu, o);
+    return rec + 28u;
+}
+
+/* GAME.BIN 0x800BCAA4 ObjKind54Reset(object): the instance's position and scale. */
+static uint32_t b40b_reset54(const B40b* c, uint32_t o)
+{
+    uint32_t rec = b40b_w(c, o + 76u), inst = b40b_w(c, o + 36u);
+    b40b_call(c, B40B_INSTANCE_POS, 0x800BCAD0u, inst, b40b_h(c, rec + 2u), b40b_h(c, rec + 4u), b40b_h(c, rec + 6u));
+    rec = b40b_w(c, o + 76u);
+    inst = b40b_w(c, o + 36u);
+    b40b_call(c, B40B_INSTANCE_SCALE, 0x800BCAE8u, inst, b40b_h(c, rec + 20u), b40b_h(c, rec + 22u), 0u);
+    b40b_sb(c, o + 92u, 1u);
+    return 1u;
+}
+
+static uint32_t b40b_create44(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BCB30u, 44u, b40b_h(c, rec) * 36u + 108u);
+    b40b_sw(c, 0x800C1348u, o);
+    b40b_sw(c, o + 76u, rec);
+    b40b_call2(c, B40B_SPRITE_RECT, 0x800BCB4Cu, o + 80u, rec + 4u);
+    b40b_call1(c, 0x800BCC10u, 0x800BCB54u, o);
+    return rec + 12u;
+}
+
+static uint32_t b40b_create42(const B40b* c, uint32_t rec)
+{
+    uint32_t desc = c->sp + 24u, o, x, y, node;
+    x = b40b_call2(c, B40B_DESC_BUILD, 0x800BD088u, desc, b40b_h(c, rec));
+    o = b40b_new(c, 0x800BD094u, 42u, x + 84u);
+    b40b_sw(c, c->sp + 20u, o + 84u);
+    b40b_sw(c, c->sp + 16u, b40b_h(c, rec));
+    b40b_call(c, B40B_INSTANCE_CREATE, 0x800BD0BCu, o + 36u, rec + 2u, rec + 8u, rec + 20u);
+    x = b40b_w(c, o + 36u);
+    y = 0u - b40b_h(c, 0x80017CC0u + 3094u);                                   /* two entries of the sine table */
+    b40b_call(c, B40B_INSTANCE_UP, 0x800BD0DCu, x, b40b_h(c, 0x80017CC0u + 1046u), 0u, y);
+    x = b40b_w(c, o + 36u);
+    b40b_sw(c, o + 76u, rec);
+    b40b_sb(c, o + 16u, 1u);
+    node = b40b_w(c, b40b_w(c, b40b_w(c, x + 4u) + 8u) + 12u);
+    node = b40b_w(c, node + 104u);
+    b40b_sh(c, node + 8u, 160u);
+    b40b_sh(c, node, 0u - 175u);
+    b40b_sh(c, node + 4u, 0u - 175u);
+    b40b_sh(c, node + 12u, 500u);
+    b40b_call1(c, 0x800BD13Cu, 0x800BD124u, o);
+    return rec + 32u;
+}
+
+/* GAME.BIN 0x800BD13C ObjKind42Reset(object): position and first animation. */
+static uint32_t b40b_reset42(const B40b* c, uint32_t o)
+{
+    uint32_t inst = b40b_w(c, o + 36u), rec = b40b_w(c, o + 76u);
+    b40b_sh(c, o + 80u, 0u);
+    b40b_sb(c, o + 82u, 1u);
+    b40b_call(c, B40B_INSTANCE_POS, 0x800BD174u, inst, b40b_h(c, rec + 2u), b40b_h(c, rec + 4u), b40b_h(c, rec + 6u));
+    return b40b_call(c, B40B_ANIM_PLAY, 0x800BD188u, b40b_w(c, o + 36u), 0u, 1u, 25u);
+}
+
+/* GAME.BIN 0x800BD2E0 ObjKind64Reset(object): the two 28-byte emitters from the record; no calls. v0 = 0. */
+static uint32_t b40b_reset64(const B40b* c, uint32_t o)
+{
+    uint32_t i;
+    for (i = 0u; i < 2u; ++i) {
+        uint32_t e = o + 28u * i, q = o + 4u * i, x;
+        b40b_sw(c, e + 112u, b40b_h(c, b40b_w(c, o + 76u) + 8u));
+        b40b_sw(c, e + 116u, b40b_h(c, b40b_w(c, o + 76u) + 10u));
+        x = b40b_h(c, b40b_w(c, o + 76u) + 12u);
+        b40b_sw(c, e + 132u, 81u + 163u * i);
+        b40b_sh(c, e + 124u, 1024u);
+        b40b_sh(c, e + 126u, 0u);
+        b40b_sh(c, e + 128u, 0u);
+        b40b_sb(c, e + 130u, 0u);
+        b40b_sb(c, e + 131u, 0u);
+        b40b_sw(c, e + 120u, x);
+        b40b_sb(c, q + 164u, 200u);
+        b40b_sb(c, q + 165u, 200u);
+        b40b_sb(c, q + 166u, 200u);
+        b40b_sb(c, q + 167u, 130u);
+    }
+    return 0u;
+}
+
+static uint32_t b40b_create64(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BD3A0u, 64u, 172u), sprite = o + 80u;
+    b40b_sw(c, o + 76u, rec);
+    b40b_call2(c, B40B_SPRITE_RECT, 0x800BD3B8u, sprite, rec);
+    b40b_sw(c, o + 136u, sprite);
+    b40b_sw(c, o + 108u, sprite);
+    b40b_call1(c, 0x800BD2E0u, 0x800BD3D8u, o);
+    return rec + 32u;
+}
+
+static uint32_t b40b_create65(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BD480u, 65u, 84u), r, g;
+    b40b_sw(c, o + 76u, rec);
+    r = b40b_b(c, rec);
+    g = b40b_b(c, rec + 1u);
+    b40b_call(c, B40B_BACKGROUND, 0x800BD49Cu, 1u, r, g, b40b_b(c, rec + 2u));
+    b40b_call1(c, 0x800BD514u, 0x800BD4A4u, o);
+    return rec + 4u;
+}
+
+static uint32_t b40b_create67(const B40b* c, uint32_t rec)
+{
+    uint32_t o = b40b_new(c, 0x800BD7FCu, 67u, 140u);
+    b40b_sw(c, o + 76u, rec);
+    b40b_sw(c, o + 80u, 0u);
+    b40b_call2(c, B40B_SPRITE_RECT, 0x800BD814u, o + 84u, rec + 8u);
+    b40b_call2(c, B40B_SPRITE_RECT, 0x800BD820u, o + 112u, rec + 16u);
+    b40b_call1(c, 0x800BD840u, 0x800BD828u, o);
+    return rec + 24u;
+}
+
+/* GAME.BIN 0x800BD848 ObjKind67Destroy(object). */
+static uint32_t b40b_destroy67(const B40b* c, uint32_t o)
+{
+    b40b_call1(c, B40B_EXPIRE, 0x800BD864u, b40b_w(c, o + 80u));
+    return b40b_call1(c, B40B_DESTROY_DEFAULT, 0x800BD86Cu, o);
+}
+
+/* GAME.BIN 0x800B9D60 ObjKind7Reset(object): a random phase and one cleared word per racer. v0 = the racer count. */
+static uint32_t b40b_reset7(const B40b* c, uint32_t o)
+{
+    uint32_t n, i;
+    b40b_sh(c, o + 96u, 819u);
+    n = b40b_call(c, B40B_BIOS_RAND, 0x800B9D7Cu, 0u, 0u, 0u, 0u);
+    b40b_sh(c, o + 94u, (uint32_t)((int32_t)(n & 0x7FFFu) >> 3));
+    n = (b40b_w(c, B40B_RACE_WORD) >> 9) & 15u;
+    b40b_sh(c, o + 98u, 0u);
+    if (n != 0u) {
+        i = 0u;
+        do {
+            b40b_sw(c, o + 68u * i + 164u, 0u);
+            n = (b40b_w(c, B40B_RACE_WORD) >> 9) & 15u;
+        } while (++i < n);
+    }
+    return n;
+}
+
+/* GAME.BIN 0x800B9074 ObjKind8Reset(object): the path state, the sound, the instance's rotation and animation. */
+static uint32_t b40b_reset8(const B40b* c, uint32_t o)
+{
+    uint32_t path = b40b_w(c, o + 88u), rec = b40b_w(c, o + 168u), voice, sound, x, inst, first, a1, a2, v0;
+    if (path != 0u) {
+        b40b_call(c, B40B_PATH_INIT, 0x800B90ACu, path, o + 76u, 0u, 0u);
+        b40b_sh(c, o + 150u, 0u);
+    }
+    voice = b40b_h(c, o + 154u);
+    if (voice != 0xFFFFFFFFu)
+        b40b_call2(c, B40B_SOUND_STOP, 0x800B90C8u, o, voice);
+    sound = b40b_h(c, rec + 40u);
+    if ((int32_t)sound >= 0) {
+        x = b40b_quot(b40b_h(c, rec + 42u) * 16383u, 0x51EB851Fu, 5u);
+        b40b_sh(c, o + 154u, b40b_sound(c, 0x800B9130u, o, sound, x, o + 156u));
+    }
+    x = b40b_w(c, o + 168u);
+    inst = b40b_w(c, o + 36u);
+    first = b40b_w(c, o + 168u);
+    b40b_sh(c, o + 130u, b40b_hu(c, x + 6u));                                   /* the record's three angles */
+    x = b40b_w(c, o + 168u);
+    a1 = b40b_h(c, o + 130u);
+    b40b_sh(c, o + 132u, b40b_hu(c, x + 8u));
+    x = b40b_hu(c, first + 10u);
+    a2 = b40b_h(c, o + 132u);
+    b40b_sh(c, o + 134u, x);
+    b40b_call(c, B40B_INSTANCE_ROT, 0x800B9178u, inst, a1, a2, sext16(x));
+    v0 = b40b_call(c, B40B_ANIM_PLAY, 0x800B918Cu, b40b_w(c, o + 36u), 0u, 1u, 25u);
+    b40b_sh(c, o + 152u, 0u);
+    return v0;
+}
+
+/* GAME.BIN 0x800B91AC ObjKind8Destroy(object). */
+static uint32_t b40b_destroy8(const B40b* c, uint32_t o)
+{
+    uint32_t inst = b40b_w(c, o + 36u);
+    if (inst != 0u)
+        b40b_call1(c, B40B_INSTANCE_REMOVE, 0x800B91D4u, inst);
+    b40b_call1(c, B40B_HEAP_FREE, 0x800B91DCu, o);
+    return b40b_call2(c, B40B_SOUND_STOP, 0x800B91E8u, o, b40b_h(c, o + 154u));
+}
+
+static uint32_t b40b_create1(const B40b* c, uint32_t rec) { return b40b_create_simple(c, rec, 0x800BC61Cu, 1u, 80u, 0x800BC744u, 0x800BC628u, 8u); }
+static uint32_t b40b_create61(const B40b* c, uint32_t rec) { return b40b_create_simple(c, rec, 0x800BC3CCu, 61u, 88u, 0x800BC3ECu, 0x800BC3D8u, 12u); }
+static uint32_t b40b_create66(const B40b* c, uint32_t rec) { return b40b_create_simple(c, rec, 0x800BD618u, 66u, 80u, 0u, 0u, 8u); }
+
+/* The one-argument functions: the frame, and the bytes of the record / object (a0) checked before the first call. */
+typedef struct {
+    uint32_t (*run)(const B40b* c, uint32_t a0);
+    uint8_t frame;
+    uint8_t align;
+    uint16_t need;                                     /* bytes at a0 the function touches, 0: a0 is not read */
+    uint16_t sub;                                      /* offset in a0 of a pointer read before the first call, its bytes and alignment */
+    uint8_t sub_need, sub_align;
+} B40bFn;
+
+static const B40bFn k_b40b_fns[MMR_B40B_FNS] = {
+    {b40b_create22, 24, 2, 12, 0, 0, 1},
+    {b40b_create8, 80, 2, 46, 0, 0, 1},
+    {b40b_reset8, 56, 4, 172, 168, 44, 2},
+    {b40b_destroy8, 24, 4, 156, 0, 0, 1},
+    {b40b_reset7, 24, 4, 1120, 0, 0, 1},
+    {b40b_create14, 40, 2, 42, 0, 0, 1},
+    {b40b_reset14, 32, 4, 92, 84, 12, 2},
+    {b40b_create17, 32, 2, 12, 0, 0, 1},
+    {b40b_create50, 24, 2, 6, 0, 0, 1},
+    {b40b_reset50, 56, 4, 96, 76, 10, 2},
+    {b40b_destroy50, 24, 4, 96, 0, 0, 1},
+    {b40b_create32, 40, 2, 20, 0, 0, 1},
+    {b40b_reset32, 32, 4, 122, 76, 18, 2},
+    {b40b_create62, 24, 1, 0, 0, 0, 1},
+    {b40b_create29, 24, 2, 14, 0, 0, 1},
+    {b40b_reset29, 24, 4, 92, 76, 12, 4},
+    {b40b_create61, 24, 1, 0, 0, 0, 1},
+    {b40b_create36, 32, 2, 12, 0, 0, 1},
+    {b40b_create4, 80, 2, 12, 0, 0, 1},
+    {b40b_create1, 24, 1, 0, 0, 0, 1},
+    {b40b_create53, 32, 2, 14, 0, 0, 1},
+    {b40b_restart53, 24, 4, 148, 0, 0, 1},
+    {b40b_create54, 80, 2, 2, 0, 0, 1},
+    {b40b_reset54, 24, 4, 93, 76, 24, 2},
+    {b40b_create44, 32, 2, 2, 0, 0, 1},
+    {b40b_create42, 80, 2, 2, 0, 0, 1},
+    {b40b_reset42, 24, 4, 83, 76, 8, 2},
+    {b40b_reset64, 0, 4, 172, 76, 14, 2},
+    {b40b_create64, 32, 1, 0, 0, 0, 1},
+    {b40b_create65, 32, 1, 3, 0, 0, 1},
+    {b40b_create66, 24, 1, 0, 0, 0, 1},
+    {b40b_create67, 32, 1, 0, 0, 0, 1},
+    {b40b_destroy67, 24, 4, 84, 0, 0, 1},
+};
+
+/* b40b_area where the function may have no frame. */
+static int b40b_apart_area(uint32_t p, uint32_t len, uint32_t align, uint32_t sp, uint32_t size)
+{
+    return size != 0u ? b40b_area(p, len, align, sp, size) : (p & (align - 1u)) == 0u && b28c_ram(p & ~3u) && b28c_ram((p + len - 1u) & ~3u);
+}
+
+/* GAME.BIN 0x800BADE0 ObjTypeCallC(object): the callback at +12 of the object's type (word +12, below 100), ObjectDestroyDefault otherwise. */
+static int b40b_type_call_c(const B40b* c, uint32_t o, uint32_t* v0)
+{
+    uint32_t type, slot, fn = 0u;
+    if (!b40b_area(o, 16u, 4u, c->sp + 24u, 24u))
+        return 0;
+    type = b40b_w(c, o + 12u);
+    if ((int32_t)type < 100) {
+        slot = B40B_TYPE_TABLE + (type << 4) + 12u;
+        if (!b40b_area(slot, 4u, 4u, c->sp + 24u, 24u))
+            return 0;
+        fn = b40b_w(c, slot);
+        if ((fn & 3u) != 0u)                                                    /* the jalr would raise an address error */
+            return 0;
+    }
+    if (fn != 0u)
+        *v0 = b40b_call2(c, fn, 0x800BAE24u, o, type);
+    else
+        *v0 = b40b_call2(c, B40B_DESTROY_DEFAULT, 0x800BAE38u, o, type);
+    return 1;
+}
+
+/* Function `fn` of the group (mmr_decomp_core.h) entered with sp, a0 and a1 (a1: ObjectAlloc's size). */
+int mmr_b40b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t* v0)
+{
+    const B40bFn* f;
+    B40b c;
+    uint32_t frame, p;
+    c.g = g;
+    c.k = k;
+    if (fn >= MMR_B40B_FNS) {                                                   /* the two with their own checks, frame 24 */
+        c.sp = sp - 24u;
+        if (!b28c_ram(c.sp) || !b28c_ram(sp - 4u))
+            return 0;
+        return fn == MMR_B40B_OBJECT_ALLOC ? b40b_object_alloc(&c, a0, a1, v0) : b40b_type_call_c(&c, a0, v0);
+    }
+    f = &k_b40b_fns[fn];
+    frame = f->frame;
+    c.sp = sp - frame;
+    if (frame != 0u && (!b28c_ram(sp - frame) || !b28c_ram(sp - 4u)))
+        return 0;
+    if (f->need != 0u && !b40b_apart_area(a0, f->need, f->align, sp, frame))
+        return 0;
+    if (f->sub_need != 0u) {
+        p = g->read_word(a0 + f->sub);
+        if (!b40b_apart_area(p, f->sub_need, f->sub_align, sp, frame))
+            return 0;
+    }
+    if (fn == MMR_B40B_CREATE44 && b27_overlap(0x800C1348u, 4u, c.sp, frame))
+        return 0;
+    *v0 = f->run(&c, a0);
+    return 1;
+}

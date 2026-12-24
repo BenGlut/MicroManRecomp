@@ -385,10 +385,10 @@ pc = 0x800BADE0
 name = "ObjTypeCallC"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same, fn+12; default 0x8002432C when no function"
+note = "same, fn+12; default 0x8002432C when no function; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800971F0
@@ -2056,10 +2056,10 @@ pc = 0x800B92C0
 name = "ObjectAlloc"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20)"
+note = "(kind, size) allocates a race object (0x80024014) and fills its header (+0x14..+0x20); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AB944
@@ -2646,20 +2646,20 @@ pc = 0x800AF864
 name = "PowerUp0Use"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 0 use function (record +0x14): first call attaches effect 19, later attack presses with effect state 1 on a floor grid set state 2 (stomp)"
+note = "type 0 use function (record +0x14): first call attaches effect 19, later attack presses with effect state 1 on a floor grid set state 2 (stomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AF988
 name = "PowerUp2Use"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 2 use function: first call attaches effect 20, later attack press with effect state 2 sets state 3 (throw)"
+note = "type 2 use function: first call attaches effect 20, later attack press with effect state 2 sets state 3 (throw); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B00A8
@@ -7066,10 +7066,10 @@ pc = 0x8004112C
 name = "ParticleType21Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 21: attaches the splash effect 65 (RacerEffectAttach 0, 65 at 0x8004115C) and ends the particle"
+note = "update hook of particle type 21: attaches the splash effect 65 (RacerEffectAttach 0, 65 at 0x8004115C) and ends the particle; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A5978
@@ -7616,10 +7616,10 @@ pc = 0x800B8F10
 name = "ObjCreateKind8"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 8 create: scenery model (model slot s16 +12, position, angles, scale, turn speeds +16..+20, path index +14 into the chunk 15 table 0x8007611C, path mode +22, speed +24, ramp mode +32, sway +36 / +38); returns record + 48"
+note = "type 8 create: scenery model (model slot s16 +12, position, angles, scale, turn speeds +16..+20, path index +14 into the chunk 15 table 0x8007611C, path mode +22, speed +24, ramp mode +32, sway +36 / +38); returns record + 48; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B8AD8
@@ -7646,10 +7646,10 @@ pc = 0x800BA3BC
 name = "ObjCreateKind14"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 14 create: palette blink object, random interval between s16 +8 and +10 ms, mode s16 +40; returns record + 44"
+note = "type 14 create: palette blink object, random interval between s16 +8 and +10 ms, mode s16 +40; returns record + 44; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BA488
@@ -7676,10 +7676,10 @@ pc = 0x800B8940
 name = "ObjCreateKind22"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 22 create: ObjectAlloc(22, 124), shape at obj +76: kind u8 +6, centre s16 +0..+4, strength s16 +8, radius u16 +10; racers are pushed by RacerObjectPushes (ShapePushOut kind 8 = vertical cylinder)"
+note = "type 22 create: ObjectAlloc(22, 124), shape at obj +76: kind u8 +6, centre s16 +0..+4, strength s16 +8, radius u16 +10; racers are pushed by RacerObjectPushes (ShapePushOut kind 8 = vertical cylinder); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B89C8
@@ -7696,10 +7696,10 @@ pc = 0x800BD068
 name = "ObjCreateKind42"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 42 create (RUNONCAR x2): instance from model slot s16 +0, position +2..+6, scale +20..+24, sound id s16 +26; returns record + 32"
+note = "type 42 create (RUNONCAR x2): instance from model slot s16 +0, position +2..+6, scale +20..+24, sound id s16 +26; returns record + 32; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCE90
@@ -7716,10 +7716,10 @@ pc = 0x800BCB00
 name = "ObjCreateKind44"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 44 create: sprite particle pool, ObjectAlloc(44, 36 * N + 108) with N = s16 +0, rect8 +4; stores the pool in 0x800C1348; returns record + 12"
+note = "type 44 create: sprite particle pool, ObjectAlloc(44, 36 * N + 108) with N = s16 +0, rect8 +4; stores the pool in 0x800C1348; returns record + 12; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCB6C
@@ -7766,30 +7766,30 @@ pc = 0x800BB550
 name = "ObjCreateKind50"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "type 50 create: positional sound emitter, ObjectAlloc(50, 96); record s16 position, u16 +6 sound id, u16 +8 volume percent; returns record + 12"
+note = "type 50 create: positional sound emitter, ObjectAlloc(50, 96); record s16 position, u16 +6 sound id, u16 +8 volume percent; returns record + 12; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800BB5B4
 name = "ObjKind50Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "type 50 reset: stops the old voice and plays sound id u16 +6 with SoundPlayAt at the object, volume = u16 +8 * 16383 / 100, voice in +92"
+note = "type 50 reset: stops the old voice and plays sound id u16 +6 with SoundPlayAt at the object, volume = u16 +8 * 16383 / 100, voice in +92; the original's break on voice -1 is a no-op in the recompiled build and in the C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800BB674
 name = "ObjKind50Destroy"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "type 50 destroy: stops the voice"
+note = "type 50 destroy: stops the voice +92 and frees the object's heap block (0x8004AE44); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800BB538
@@ -7806,10 +7806,10 @@ pc = 0x800BC750
 name = "ObjCreateKind53"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 53 create (FROZENPO x163): twinkling sprite, rect8 +0, position s16 +8..+12; returns record + 32"
+note = "type 53 create (FROZENPO x163): twinkling sprite, rect8 +0, position s16 +8..+12; returns record + 32; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC7F4
@@ -7826,10 +7826,10 @@ pc = 0x800BC8AC
 name = "ObjKind53Restart"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 53: new random wait 25 + 20 * (0-9) and grey level 40"
+note = "type 53: new random wait 25 + 20 * (0-9) and grey level 40; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC930
@@ -7846,10 +7846,10 @@ pc = 0x800BC988
 name = "ObjCreateKind54"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 54 create (JAP x1): model slot s16 +0, position +2..+6, scale +20..+24; returns record + 24"
+note = "type 54 create (JAP x1): model slot s16 +0, position +2..+6, scale +20..+24; returns record + 28; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCA04
@@ -7866,10 +7866,10 @@ pc = 0x800BD37C
 name = "ObjCreateKind64"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 64 create (FLYONBEE x1): two fading glow sprites, rect8 +0, position s16 +8..+12; returns record + 32"
+note = "type 64 create (FLYONBEE x1): two fading glow sprites, rect8 +0, position s16 +8..+12; returns record + 32; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD198
@@ -7886,10 +7886,10 @@ pc = 0x800BD2E0
 name = "ObjKind64Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 64 reset: copies the position, sets both sprites to 200 / 130 and staggered phases (81, 244)"
+note = "type 64 reset: copies the position, sets both sprites to 200 / 130 and staggered phases (81, 244); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD3F4
@@ -7906,10 +7906,10 @@ pc = 0x800BD460
 name = "ObjCreateKind65"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 65 create: BackgroundSet(1, r, g, b) with the record bytes 0-2 (screen clear colour of the circuit); returns record + 4"
+note = "type 65 create: BackgroundSet(1, r, g, b) with the record bytes 0-2 (screen clear colour of the circuit); returns record + 4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD4BC
@@ -11406,40 +11406,40 @@ pc = 0x800BAE74
 name = "RaceObjType1Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per frame: reads the message id u16 +64; 19 starts the stun area effect 5 (RacerEffectAttach(0, 5), position obj +80/+84/+88, life 0x989298, active flag +92 = 1, start time +100, effect pointer +76), 20 releases it (E_80030E58(5)); other ids are cleared to -1"
+note = "per frame: reads the message id u16 +64; 19 starts the stun area effect 5 (RacerEffectAttach(0, 5), position obj +80/+84/+88, life 0x989298, active flag +92 = 1, start time +100, effect pointer +76), 20 releases it (E_80030E58(5)); other ids are cleared to -1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BAF68
 name = "RaceObjType1Slot8"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "reset: releases the running stun area effect and attaches a fresh effect 5 at the object position (+92 = 1, +100 = 0)"
+note = "reset: releases the running stun area effect and attaches a fresh effect 5 at the object position (+92 = 1, +100 = 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BAFEC
 name = "RaceObjType1Destroy"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "sets the effect life (+4) to 0 so effect 5 expires, then the default destroy E_8002432C"
+note = "sets the effect life (+4) to 0 so effect 5 expires, then the default destroy E_8002432C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB010
 name = "RaceObjType2Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "create of waypoint id 2: ParticleSpawn(24, 20) at the object position, size 8000, life 900, flags (flags & 0xF8FFFFFF) | 0x02000000, sprite sheet pointers [0x800BDDB4] + 56 / + 84; emitter stored in +76"
+note = "create of waypoint id 2: ParticleSpawn(24, 20) at the object position, size 8000, life 900, flags (flags & 0xF8FFFFFF) | 0x02000000, sprite sheet pointers [0x800BDDB4] + 56 / + 84; emitter stored in +76; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB0A4
@@ -11456,20 +11456,20 @@ pc = 0x800BB11C
 name = "RaceObjType2Slot8"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "reset: ObjectExpire of the old emitter then the same ParticleSpawn(24, 20) as Slot0"
+note = "reset: ObjectExpire of the old emitter then the same ParticleSpawn(24, 20) as Slot0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB1C8
 name = "RaceObjType2Destroy"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "ObjectExpire of the emitter then the default destroy"
+note = "ObjectExpire of the emitter then the default destroy; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BAA0C
@@ -11496,10 +11496,10 @@ pc = 0x800BB20C
 name = "RaceObjType4Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per frame for every human racer within 205 (VecLength of the screen-space offset >> 5) and 20 in height of the object: its vector at racer +468 is scaled by 2048 / 4096 (VecScale), a slow-down zone"
+note = "per frame for every human racer within 205 (VecLength of the screen-space offset >> 5) and 20 in height of the object: its vector at racer +468 is scaled by 2048 / 4096 (VecScale), a slow-down zone; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB204
@@ -11536,20 +11536,20 @@ pc = 0x800BABE4
 name = "RaceObjType5Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per frame: lazily ParticleSpawn(22, 29) at the object position with sprite pointer [0x800BDDA0] + 224 (OSD sheet), then CameraMatrixSet + SphereVisible(position, 819) toggles emitter flag 0x10000"
+note = "per frame: lazily ParticleSpawn(22, 29) at the object position with sprite pointer [0x800BDDA0] + 224 (OSD sheet), then CameraMatrixSet + SphereVisible(position, 819) toggles emitter flag 0x10000; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB370
 name = "RaceObjType5Destroy"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "ObjectExpire of the emitter then the default destroy"
+note = "ObjectExpire of the emitter then the default destroy; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB3A4
@@ -11576,20 +11576,20 @@ pc = 0x800BB3AC
 name = "RaceObjType6Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per frame: lazily ParticleSpawn(16, 25) with the race sprite sheet [0x800BDDB4], then SphereVisible(position, 409) toggles the emitter visibility like type 5"
+note = "per frame: lazily ParticleSpawn(16, 25) with the race sprite sheet [0x800BDDB4], then SphereVisible(position, 409) toggles the emitter visibility like type 5; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB504
 name = "RaceObjType6Destroy"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "ObjectExpire of the emitter then the default destroy"
+note = "ObjectExpire of the emitter then the default destroy; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AC1F0
@@ -11806,30 +11806,30 @@ pc = 0x800AF90C
 name = "PowerUp1Use"
 segment = "GAME.BIN"
 subsystem = "attack"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start function of power-up type 1 (shrink, record +0x14): RacerEffectAttach(racer, 16) and a 500 ms colour tween (items-triggers.md)"
+note = "start function of power-up type 1 (shrink, record +0x14): RacerEffectAttach(racer, 16) and a 500 ms colour tween (items-triggers.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFA14
 name = "PowerUp3Use"
 segment = "GAME.BIN"
 subsystem = "attack"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start function of power-up type 3 (float): RacerEffectAttach(racer, 18) and a 1000 ms colour tween to white"
+note = "start function of power-up type 3 (float): RacerEffectAttach(racer, 18) and a 1000 ms colour tween to white; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AFA9C
 name = "PowerUp4Use"
 segment = "GAME.BIN"
 subsystem = "attack"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "start function of power-up type 4 (confusion): RacerEffectAttach(racer, 17) and a 500 ms colour tween"
+note = "start function of power-up type 4 (confusion): RacerEffectAttach(racer, 17) and a 500 ms colour tween; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8001A0A8
@@ -12696,40 +12696,40 @@ pc = 0x8009DE8C
 name = "PauseMenuSfxMove"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "style word 0 of the pause menu style table 0x800BDEB4 (set by MenuSetStyle at 0x8009CD78 for the 7 pause screens): sound 19 with the race sound set, played after every cursor move (frontend.md style words)"
+note = "style word 0 of the pause menu style table 0x800BDEB4 (set by MenuSetStyle at 0x8009CD78 for the 7 pause screens): sound 19 with the race sound set, played after every cursor move (frontend.md style words); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009DED4
 name = "PauseMenuSfxValue"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "style word 1 of 0x800BDEB4: same sound 19, played after a value change of a choice row"
+note = "style word 1 of 0x800BDEB4: same sound 19, played after a value change of a choice row; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009DF1C
 name = "PauseMenuSfxSelect"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "style word 2 of 0x800BDEB4: sound 20, played on a confirm that follows a link / button"
+note = "style word 2 of 0x800BDEB4: sound 20, played on a confirm that follows a link / button; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009DF64
 name = "PauseMenuSfxBack"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "style word 3 of 0x800BDEB4: sound 21 played when the screen has a parent (a0 +32 non-zero), i.e. on BACK"
+note = "style word 3 of 0x800BDEB4: sound 21 played when the screen has a parent (a0 +32 non-zero), i.e. on BACK; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009E1EC
@@ -13046,10 +13046,10 @@ pc = 0x800BD848
 name = "ObjKind67Destroy"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 67 destroy: ObjectExpire(object +80) then ObjectDestroyDefault (0x800BD858-0x800BD868); table word 0x800C0450"
+note = "type 67 destroy: ObjectExpire(object +80) then ObjectDestroyDefault (0x800BD858-0x800BD868); table word 0x800C0450; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80039AA8
@@ -13816,60 +13816,60 @@ pc = 0x80040704
 name = "ParticleType1Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 1 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a two-stage fade: when the colour tween (+0xB4) is idle the stage field (flags bits 6-9) 0 starts a 600 ms colour tween to black, stage 1 ends the particle (life := 0)"
+note = "update hook of particle type 1 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a two-stage fade: when the colour tween (+0xB4) is idle the stage field (flags bits 6-9) 0 starts a 600 ms colour tween to black, stage 1 ends the particle (life := 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800407C8
 name = "ParticleType2Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 2 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then the same two-stage colour fade to black as type 1"
+note = "update hook of particle type 2 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then the same two-stage colour fade to black as type 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8004088C
 name = "ParticleType15Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 15 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then the two-stage fade with a 500 ms colour tween to black"
+note = "update hook of particle type 15 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then the two-stage fade with a 500 ms colour tween to black; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040950
 name = "ParticleType4Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 4 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, random angle y step (RandSigned, FixMul 4096), then the two-stage fade with a 200 ms colour tween to black"
+note = "update hook of particle type 4 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, random angle y step (RandSigned, FixMul 4096), then the two-stage fade with a 200 ms colour tween to black; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80040A38
 name = "ParticleType3Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 3 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle (life := 0) when the colour tween is idle"
+note = "update hook of particle type 3 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle (life := 0) when the colour tween is idle; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040A70
 name = "ParticleType24Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 24 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only"
+note = "update hook of particle type 24 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): vertical speed +102 += 368, then ParticleClusterMorph; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040B50
@@ -13886,10 +13886,10 @@ pc = 0x80040B64
 name = "ParticleType26Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 26 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a 200 ms colour tween to black"
+note = "update hook of particle type 26 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a 200 ms colour tween to black; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040CBC
@@ -13906,20 +13906,20 @@ pc = 0x80040CD0
 name = "ParticleType10Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 10 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): adds 163 to the vertical speed per frame; after landing (flags bit 14) the vertical speed is rescaled with FixMul by 1638 / 4096 (bounce); then ParticleClusterMorph"
+note = "update hook of particle type 10 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): adds 163 to the vertical speed per frame; after landing (flags bit 14) the vertical speed is rescaled with FixMul by 1638 / 4096 (bounce); then ParticleClusterMorph; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040D54
 name = "ParticleType27Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 27 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a 200 ms colour tween to black"
+note = "update hook of particle type 27 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, then a 200 ms colour tween to black; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040E18
@@ -13936,30 +13936,30 @@ pc = 0x80040E84
 name = "ParticleType29Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 29 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only"
+note = "update hook of particle type 29 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): with flag bit 14 set: sets bit 10, vertical speed - 16, ParticleClusterMorph; without it: life and the three speeds := 0, bit 10 cleared; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040EF4
 name = "ParticleType12Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 12 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, the three velocity components (+0x62..+0x66) x 3276 / 4096 and the vertical one then -81, ends the particle when the colour tween is idle (the same hook serves type 30)"
+note = "update hook of particle type 12 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, the three velocity components (+0x62..+0x66) x 3276 / 4096 and the vertical one then -81, ends the particle when the colour tween is idle (the same hook serves type 30); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040F58
 name = "ParticleType13Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 13 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only (also type 14)"
+note = "update hook of particle type 13 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle (life := 0) when the colour tween is idle (also type 14); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80040F90
@@ -13976,40 +13976,40 @@ pc = 0x80040FB0
 name = "ParticleType17Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 17 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle when the size tween (+0x74) is idle; after landing (flags bit 14) it clears that bit, sets bits 10 and 17 (move, gravity) and bounces the vertical speed with FixMul by -3072 / 4096"
+note = "update hook of particle type 17 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle when the size tween (+0x74) is idle; after landing (flags bit 14) it clears that bit, sets bits 10 and 17 (move, gravity) and bounces the vertical speed with FixMul by -3072 / 4096; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80041024
 name = "ParticleType18Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 18 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only"
+note = "update hook of particle type 18 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle (life := 0) when the colour tween is idle; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8004105C
 name = "ParticleType19Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 19 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only"
+note = "update hook of particle type 19 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph, ends the particle (life := 0) when the colour tween is idle; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800411E0
 name = "ParticleType32Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 32 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): ParticleClusterMorph only"
+note = "update hook of particle type 32 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): vertical speed +102 += 368, then ParticleClusterMorph; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80041094
@@ -14036,10 +14036,10 @@ pc = 0x8003EEA8
 name = "ParticleType16Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 16 (blast wave ring): colour tweens to (50, 50, 230) with fourth byte 255, size-dependent FixMul by 819, and BlastWaveParticleHit every update"
+note = "update hook of particle type 16 (blast wave ring): BlastWaveParticleHit and a random angle y step every update; phase = flag bits 6-9: 0 colour (50, 50, 230) -> (255, 150, 0), 1 moves to point 1 if the life left is at least 819 / 4096 of the first life (+224), 2 colour to black over the life left; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8003FBAC
@@ -14706,20 +14706,20 @@ pc = 0x800B9074
 name = "ObjKind8Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 8 reset: PathStateInit when a path exists (+88), SoundStop of the old voice (+154), plays the record sound (+40 id, +42 pitch) at the object, restores the rotation from the record (s16 +6..+10), restarts the animation 0 (0x800B90A4-0x800B918C)"
+note = "type 8 reset: PathStateInit when a path exists (+88), SoundStop of the old voice (+154), plays the record sound (+40 id, +42 pitch) at the object, restores the rotation from the record (s16 +6..+10), restarts the animation 0 (0x800B90A4-0x800B918C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B91AC
 name = "ObjKind8Destroy"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 8 destroy: InstanceRemove of +36, default object destroy 0x8004AE44, SoundStop of the voice +154"
+note = "type 8 destroy: InstanceRemove of +36, frees the object's heap block (0x8004AE44), SoundStop of the voice +154; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B9390
@@ -14736,10 +14736,10 @@ pc = 0x800B9D60
 name = "ObjKind7Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 7 reset: +96 := 819, +94 := random phase (rand & 0x7FFF) >> 3, +98 := 0, clears word +164 of each of the 68-byte racer slots"
+note = "type 7 reset: +96 := 819, +94 := random phase (rand & 0x7FFF) >> 3, +98 := 0, clears word +164 of each of the 68-byte racer slots; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB8F8
@@ -14786,30 +14786,30 @@ pc = 0x800BB7A0
 name = "ObjCreateKind32"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 32 create: ObjectAlloc(32, 124), two rectangles at +80 / +88 from the record rect8 +0 / +8, speed s16 +16, mode +18; returns record + 20"
+note = "type 32 create: ObjectAlloc(32, 124), two rectangles at +80 / +88 from the record rect8 +0 / +8, speed s16 +16, mode +18; returns record + 20; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB838
 name = "ObjKind32Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 32 reset: scrolling enabled when mode == 0, offset 0, speed from the record, rebuilds the two RECTs and restores both slices"
+note = "type 32 reset: scrolling enabled when mode == 0, offset 0, speed from the record, rebuilds the two RECTs and restores both slices; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BBCC8
 name = "ObjCreateKind62"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 62 create: ObjectAlloc(62, 80), instance pointer +36 := 0, returns record + 4"
+note = "type 62 create: ObjectAlloc(62, 80), instance pointer +36 := 0, returns record + 4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BBD08
@@ -14836,20 +14836,20 @@ pc = 0x800BBF30
 name = "ObjCreateKind29"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 29 create: ObjectAlloc(29, 92), +84 := s16 record +12, returns record + 16"
+note = "type 29 create: ObjectAlloc(29, 92), +84 := s16 record +12, returns record + 16; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BBF7C
 name = "ObjKind29Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 29 reset: expires the old particle, ParticleSpawn(12, 21) at the record point, life 2000, flag bits, sheet 0x800BDE60, particle +82 := record word +8 / 1000, flag word pointer +88 = object +88 (0x800BBFA8-0x800C0084)"
+note = "type 29 reset: expires the old particle, ParticleSpawn(12, 21) at the record point, life 2000, flag bits, sheet 0x800BDE60, particle +82 := record word +8 / 1000, flag word pointer +88 = object +88 (0x800BBFA8-0x800C0084); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC098
@@ -14866,20 +14866,20 @@ pc = 0x800BC3B0
 name = "ObjCreateKind61"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 61 create: ObjectAlloc(61, 88), reset, returns record + 12"
+note = "type 61 create: ObjectAlloc(61, 88), reset, returns record + 12; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC3F8
 name = "ObjCreateKind36"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 36 create: ObjectAlloc(36, 92), two RECTs at +76 / +84 from record rect8 +8 / +0, returns record + 16"
+note = "type 36 create: ObjectAlloc(36, 92), two RECTs at +76 / +84 from record rect8 +8 / +0, returns record + 16; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC45C
@@ -14896,20 +14896,20 @@ pc = 0x800BC600
 name = "ObjCreateKind1"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 1 create: ObjectAlloc(1, 80), reset (empty), returns record + 8"
+note = "type 1 create: ObjectAlloc(1, 80), reset (empty), returns record + 8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCAA4
 name = "ObjKind54Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 54 reset: InstanceSetPosition and InstanceSetScale of +36 from the record (s16 +2..+6, +20 / +22), flag +92 := 1"
+note = "type 54 reset: InstanceSetPosition and InstanceSetScale of +36 from the record (s16 +2..+6, +20 / +22), flag +92 := 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BCDA4
@@ -14936,10 +14936,10 @@ pc = 0x800BD13C
 name = "ObjKind42Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 42 reset: angle +80 := 0, direction +82 := 1, instance position from the record and animation restarted (AnimPlay 0, 1, 25)"
+note = "type 42 reset: angle +80 := 0, direction +82 := 1, instance position from the record and animation restarted (AnimPlay 0, 1, 25); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD528
@@ -14956,10 +14956,10 @@ pc = 0x800BD5FC
 name = "ObjCreateKind66"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 66 create: ObjectAlloc(66, 80), record pointer +76, returns record + 8; no reset or tick"
+note = "type 66 create: ObjectAlloc(66, 80), record pointer +76, returns record + 8; no reset or tick; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BD630
@@ -14976,30 +14976,30 @@ pc = 0x800BD7DC
 name = "ObjCreateKind67"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 67 create: ObjectAlloc(67, 140), two SpriteRectCopy of record rect8 +8 and +16 to +84 / +112, returns record + 24"
+note = "type 67 create: ObjectAlloc(67, 140), two SpriteRectCopy of record rect8 +8 and +16 to +84 / +112, returns record + 24; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BA548
 name = "ObjKind14Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 14 reset: next swap time +80 := min interval s16 +8 + rand % (+10 - +8), start time +76 := ClockNow, state +88 := 0; mode 1 swaps at once (+80 := 0)"
+note = "type 14 reset: next swap time +80 := min interval s16 +8 + rand % (+10 - +8), start time +76 := ClockNow, state +88 := 0; mode 1 swaps at once (+80 := 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BA5E8
 name = "ObjCreateKind17"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 17 create: ObjectAlloc(17, 104), builds the chain of up to 16 palette entry indices from the bit mask s16 +10 into bytes +88.. (low nibble = entry, high nibble = next entry, 0x800BA61C-0x800BA6DC), next time +80 := ClockNow + period s16 +8"
+note = "type 17 create: ObjectAlloc(17, 104), builds the chain of up to 16 palette entry indices from the bit mask s16 +10 into bytes +88.. (low nibble = entry, high nibble = next entry, 0x800BA61C-0x800BA6DC), next time +80 := ClockNow + period s16 +8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BA718
@@ -16996,10 +16996,10 @@ pc = 0x8003E4FC
 name = "ParticleType8Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(particle) update hook of type 8 (0x8006868C[8]), phase = flag bits 6-9: 0 not landed -> cluster morph 0x8003D2D4, landed -> angles x 1024 / 0 / 0 and by emitter count bits 22-25 n: 0-1 colour to black 1500 ms + size 40 -> 81 (phase 1), 2 size 20 -> 40 in 750 ms (phase 2), >= 3 life := 0; 1 ends when the colour tween is idle, 2 shrinks size to 0 in 1500 ms (phase 3), 3 ends when idle"
+note = "(particle) update hook of type 8 (0x8006868C[8]), phase = flag bits 6-9: 0 not landed -> cluster morph 0x8003D2D4, landed -> angles x 1024 / 0 / 0 and by emitter count bits 22-25 n: 0-1 colour to black 1500 ms + size 40 -> 81 (phase 1), 2 size 20 -> 40 in 750 ms (phase 2), >= 3 life := 0; 1 ends when the colour tween is idle, 2 shrinks size to 0 in 1500 ms (phase 3), 3 ends when idle; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800464F8
@@ -18036,10 +18036,10 @@ pc = 0x800BC4C0
 name = "ObjCreateKind4"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(record) create of circuit object type 4 (table word 0x800BFA68): ModelSlotDescBuild + ModelSlotInstanceCreate from the record slot, ObjectAlloc(4, 76), origin from the model, angles from record +6/+8/+10; type 4 is in no circuit"
+note = "(record) create of circuit object type 4 (table word 0x800BFA68): ModelSlotDescBuild + ModelSlotInstanceCreate from the record slot, ObjectAlloc(4, 76), origin from the model, angles from record +6/+8/+10; type 4 is in no circuit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC58C
