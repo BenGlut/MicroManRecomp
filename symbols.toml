@@ -125,7 +125,7 @@ pc = 0x800293AC
 name = "FloorMaterialAt"
 segment = "EXE"
 subsystem = "floor"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
 note = "material of a sub-cell; C in mmr_decomp_core.c"
@@ -712,10 +712,10 @@ pc = 0x80028D90
 name = "CircuitLoad"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds //MANIACS//TRACK//%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps)"
+note = "builds //MANIACS//TRACK//%s.GT;1 from CircuitFileName and loads it (then the .TT ghost laps); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002FDD0
@@ -841,20 +841,20 @@ pc = 0x80042520
 name = "ProgressSet"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(circuit, profile, player): 2-bit flag = 1 (or 2 when player +0x4B is 1) for the current mode and the player's character, then ProgressNewUnlocks"
+note = "(circuit, profile, player): 2-bit flag = 1 when player +0x4B is 0, 2 when it is 1, else 0, for the current mode and the player's character, then ProgressNewUnlocks; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80042758
 name = "ProgressClear"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(circuit, profile, player): clears the bits ProgressSet would set"
+note = "(circuit, profile, player): clears the bits ProgressSet would set; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8004296C
@@ -1119,10 +1119,10 @@ pc = 0x800B56BC
 name = "AttackTargets"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS; [corrected 2026-12-20] attack record from racer +0x2A0: bit 19 set = table 0x800BF0F8 x 24 bytes, else 0x800BF170 + 176 * character (+0x334) + 88 * level (bits 11-12) + 20 * index (bits 8-10; above 4 the original breaks); sorts by word +0x338 + 4 * id, then pushes racers with +0x318 >= 308 behind; +0x29C bits 12-15 / 8-11 = the two counts, +0x2A0 bits 28-29 marked; only caller 0x800B4448; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines the index break and an Atan2 break, not reached in the demo race yet"
+note = "picks up to N locked targets among nearby racers (+0xA..+0xE), then every racer in the area (+4 radius, +6 height, +8 half-angle), other teams only in VS TEAMS; [corrected 2026-12-20] attack record from racer +0x2A0: bit 19 set = table 0x800BF0F8 x 24 bytes, else 0x800BF170 + 176 * character (+0x334) + 88 * level (bits 11-12) + 20 * index (bits 8-10; above 4 the original breaks); sorts by word +0x338 + 4 * id, then pushes racers with +0x318 >= 308 behind; +0x29C bits 12-15 / 8-11 = the two counts, +0x2A0 bits 28-29 marked; only caller 0x800B4448; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines the index break and an Atan2 break, runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 [[func]]
 pc = 0x80030C9C
 name = "EffectSpawn"
@@ -1637,10 +1637,10 @@ pc = 0x800ABEC0
 name = "RacerEffectUnlink2"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, effect) same as RacerEffectUnlink, another effect type; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, not reached in the demo race yet"
+note = "(racer, effect) same as RacerEffectUnlink, another effect type; effect callback in the GAME.BIN effect tables 0x800BE4CC / 0x800BEA1C, entered by jalr; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines an unaligned racer, runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 [[func]]
 pc = 0x800A0E1C
 name = "State50Exit"
@@ -2116,10 +2116,10 @@ pc = 0x80094594
 name = "TriggerFallReason"
 segment = "GAME.BIN"
 subsystem = "racer"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), not reached in the demo race yet"
+note = "(trigger code) fall-out reason: 51-52 -> 5, 53-54 -> 6, 11 and 63 -> 1, 15 -> 12, else 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80031F64
@@ -2299,7 +2299,7 @@ subsystem = "described"
 level = "described"
 emit = false
 status = "guessed"
-note = "5 instructions; writes 0x8006568C"
+note = "5 instructions; writes 0x8006568C; a jump-table case of CdModeSet, not a function"
 
 [[func]]
 pc = 0x8002CCA0
@@ -3096,20 +3096,20 @@ pc = 0x8004120C
 name = "PlayerJoin"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "takes the first empty record (8; 1 in mode 2), sets +0x4A = pad, zeroes +0x24/+0x34, state 1 in mode 1 else 0, returns slot+1 or 0 (0x80041218..0x80041498)"
+note = "takes the first empty record (8; 1 in mode 2), sets +0x4A = pad, zeroes +0x24/+0x34, state 1 in mode 1 else 0, returns slot+1 or 0 (0x80041218..0x80041498); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800414D8
 name = "PlayerBack"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 2 -> 1, 1 -> 0, otherwise removes record p and shifts the later ones down (0x800414F8..0x800416DC)"
+note = "state 2 -> 1, 1 -> 0, otherwise removes record p and shifts the later ones down (0x800414F8..0x800416DC); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80041A0C
@@ -3126,20 +3126,20 @@ pc = 0x80041AE8
 name = "TeamsValid"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "VS TEAMS: true when 2+ teams are used, one has 2+ players and none has 6+ (0x80041B88..0x80041BF4)"
+note = "VS TEAMS: true when 2+ teams are used, one has 2+ players and none has 6+ (0x80041B88..0x80041BF4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80041FF4
 name = "PlayerLevelsSet"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per human +0x50 = 4 if FeatureOn(2), else table 0x800687A8[char] with 2+ humans, else PlayerLevelSingle; meaning of the level in the race not read (?)"
+note = "per human +0x50 = 4 if feature 2 is on (tested inline on the words 0x80065DA0 and 0x80065DA4, bit 2), else table 0x800687A8[char] with 2+ humans (records 0 .. humans - 1), else PlayerLevelSingle; meaning of the level in the race not read (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8002EAD4
@@ -3696,20 +3696,20 @@ pc = 0x800B0BD8
 name = "State16Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 16 fall tick: animation 24; after 1000 ms runs VS knock-out scoring 0x800A2344 in VS-style races; on a floor sends event 0 (state 17), picks fall reason +0x3B4 (trigger or height 3/4) and FallEffectStart; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
+note = "state 16 fall tick: animation 24; after 1000 ms runs VS knock-out scoring 0x800A2344 in VS-style races; on a floor sends event 0 (state 17), picks fall reason +0x3B4 (trigger or height 3/4) and FallEffectStart; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B2BD8
 name = "State16Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 16 exit: clears bits 8, 24, 23; idle animation unless the next state is 17; racer state table entry; stops with v0 = 17 when StatePending(ctx, slot) == 17; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "state 16 exit: clears bits 8, 24, 23; idle animation unless the next state is 17; racer state table entry; stops with v0 = 17 when StatePending(ctx, slot) == 17; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B1088
@@ -3886,10 +3886,10 @@ pc = 0x8009EAA8
 name = "RaceLeave"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "TT: next player or event 4 restart; else stores ranks, best laps or finish times in player records, event 3 to all, end codes 0x800BE42C = 4, 0x800BE430 = 1"
+note = "TT: next player or event 4 restart; else stores ranks, best laps or finish times in player records, event 3 to all, end codes 0x800BE42C = 4, 0x800BE430 = 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800939B4
@@ -4026,10 +4026,10 @@ pc = 0x800B72B8
 name = "HudTimeTrial"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "mode 3 HUD: lap counter, running lap time, list of lap times, target and record rows"
+note = "mode 3 HUD: lap counter, running lap time, list of lap times, target and record rows; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80085EC8
@@ -4116,10 +4116,10 @@ pc = 0x80086308
 name = "HudRankRow"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "one row of the CHALLENGE rank list: backing strip, portrait, rank sprite, finish time when done; returns the next y"
+note = "one row of the CHALLENGE rank list: backing strip, portrait, rank sprite, finish time when done; returns the next y; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009B040
@@ -4696,10 +4696,10 @@ pc = 0x800361F4
 name = "AiOffsetsBuild"
 segment = "EXE"
 subsystem = "ai"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122); [2026-12-13] the entry only hoists into the body at 0x800361FC (about 100 instructions), which calls BiosRand once per AI past the first: not in C (a rand call cannot be undone)"
+note = "builds the per-AI slowdown table 0x80078760 (about i*1228/(n-1) plus random; CHALLENGE: settings[36..39]; ULTIMATE AI: 0, 40, 81, 122); [2026-12-13] the entry only hoists into the body at 0x800361FC (about 100 instructions), which calls BiosRand once per AI past the first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800395A4
@@ -4936,10 +4936,10 @@ pc = 0x80044F84
 name = "SoundPlay"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(bank, owner, index, priority, voice hint, flags, volume 0-16383) volume scaled by effects option/10; flags 0x10 positional 0x20 muted 0x08 retrigger; fills the 28-byte voice record 0x80078EF8"
+note = "(bank, owner, index, priority, voice hint, flags, volume 0-16383) volume scaled by effects option/10; flags 0x10 positional 0x20 muted 0x08 retrigger; fills the 28-byte voice record 0x80078EF8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004521C
@@ -5546,10 +5546,10 @@ pc = 0x80060D28
 name = "MenuAddChoiceKind5"
 segment = "EXE"
 subsystem = "menu"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "same as MenuAddChoice with item kind 5 (only CharselInit calls it)"
+note = "same as MenuAddChoice with item kind 5 (only CharselInit calls it); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800610EC
@@ -6259,7 +6259,7 @@ subsystem = "save"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(slot, name, mode) bu path + BIOS open B0:32, probe open then open with mode|0x8000; 0 = ok, 5 = no file"
+note = "(slot, name, mode) bu path + BIOS open B0:32, probe open then open with mode|0x8000; 0 = ok, 5 = no file; stays in MIPS: retry loop around MemCardSync"
 
 [[func]]
 pc = 0x80056498
@@ -6279,7 +6279,7 @@ subsystem = "save"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(mode, &cmd, &result) wait (0) or poll for the end of the card command and fetch cmd and result"
+note = "(mode, &cmd, &result) wait (0) or poll for the end of the card command and fetch cmd and result; stays in MIPS: its loop waits for the card interrupt"
 
 [[func]]
 pc = 0x80056C04
@@ -6299,7 +6299,7 @@ subsystem = "save"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(slot, pattern, dir, &count, offset, max) BIOS firstfile / nextfile, 40-byte entries; used to find the game file"
+note = "(slot, pattern, dir, &count, offset, max) BIOS firstfile / nextfile, 40-byte entries; used to find the game file; stays in MIPS: retry loop around MemCardSync"
 
 [[func]]
 pc = 0x80056D34
@@ -6566,10 +6566,10 @@ pc = 0x800433D0
 name = "CharacterEndingUnlocked"
 segment = "EXE"
 subsystem = "progress"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(c) 1 when, for some profile, circuits 28-31 show bit 0 of ProgressGet in mode 2, 0 or 3 with player 0 set to character c; restores the character; gates PLAY ENDING in MEMOIRS"
+note = "(c) 1 when, for some profile, circuits 28-31 show bit 0 of ProgressGet in mode 2, 0 or 3 with player 0 set to character c; restores the character; gates PLAY ENDING in MEMOIRS; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80034DBC
@@ -6876,10 +6876,10 @@ pc = 0x800321F0
 name = "EmitterKind7Preset"
 segment = "EXE"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "emitter kind 7 preset (table 0x800680B8[kind], called by EmitterStart): interval=50, spreadX=81, spreadY=81, spreadZ=40, vz=-143; emitter flags sets 0x8000000; count word sets 0x6 clears 0xF9; one table-driven C helper (mmr_emitter_preset) for all the presets; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80032244
@@ -7186,40 +7186,40 @@ pc = 0x800AB354
 name = "FallEffect10Start"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 10 start (fall reason 4): model tilt, tweens of 2000 / 2300 ms, floor material, sounds, particle (7, 0)"
+note = "effect 10 start (fall reason 4): model tilt, tweens of 2000 / 2300 ms, floor material, sounds, particle (7, 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC4B4
 name = "FallEffect10Update"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 10 update: ends when the control state leaves the fall states; in state 17 it blinks the racer (751 ms or more after +280: elapsed / 100 odd -> RacerHideAll, even -> RacerShowAll), runs the tween +200 (s16 +210 to 0, 250 ms) and lowers the root node z by s16 +210; ends when +220 is 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "effect 10 update: ends when the control state leaves the fall states; in state 17 it blinks the racer (751 ms or more after +280: elapsed / 100 odd -> RacerHideAll, even -> RacerShowAll), runs the tween +200 (s16 +210 to 0, 250 ms) and lowers the root node z by s16 +210; ends when +220 is 0; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AC608
 name = "FallEffect10Draw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does (one GTE mark for both sprites), not reached in the demo race yet"
+note = "effect 10 draw: two SpriteDraw3D sprites of the sheet at [0x800BDDB4]; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines while the PGXP engine is on, declines where SpriteDraw3D does (one GTE mark for both sprites), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A6DE8
 name = "FallEffect11Start"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 11 start (fall reason 6): animation 25, VecScale, particle (9, 18), sound"
+note = "effect 11 start (fall reason 6): animation 25, VecScale, particle (9, 18), sound; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800AC878
@@ -7236,10 +7236,10 @@ pc = 0x800A84DC
 name = "FallEffect13Start"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 13 start (fall reason 7): animation 25, rumble, sound, parts 1 and 13 handled, particle (7, 8)"
+note = "effect 13 start (fall reason 7): animation 25, rumble, sound, parts 1 and 13 handled, particle (7, 8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A8764
@@ -7586,10 +7586,10 @@ pc = 0x800B8440
 name = "CameraPathObjectUpdate"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "tick of circuit object type 13 (hook row 13 slot 2); messages 22-26 are posted by states 3 and 56 and by the objects of type 25 and 47"
+note = "tick of circuit object type 13 (hook row 13 slot 2); messages 22-26 are posted by states 3 and 56 and by the objects of type 25 and 47; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B932C
@@ -7636,10 +7636,10 @@ pc = 0x800BA8E8
 name = "ObjCreateKind11"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "type 11 create: waypoint marker with id s16 +6 (0-7 or 100 and up, 8-99 is a break) and position; found by ObjectFind(11, id) from the creature modules (GREENHOU 101-103, type 37 +14 = 101); ids 1-6 also call RaceObjType<id>"
+note = "type 11 create: waypoint marker with id s16 +6 (0-7 or 100 and up, 8-99 is a break) and position; found by ObjectFind(11, id) from the creature modules (GREENHOU 101-103, type 37 +14 = 101); ids 1-6 also call RaceObjType<id>; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800BA3BC
@@ -7666,10 +7666,10 @@ pc = 0x800B9EE0
 name = "ObjKind14PaletteUpdate"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "swaps colour triple A and B of up to 4 palette entries (7-byte records {s8 index, rgb A, rgb B}) when the interval is over and writes the 16-bit entries with the STP bit"
+note = "swaps colour triple A and B of up to 4 palette entries (7-byte records {s8 index, rgb A, rgb B}) when the interval is over and writes the 16-bit entries with the STP bit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B8940
@@ -11216,10 +11216,10 @@ pc = 0x80023C1C
 name = "ModelSlotInstanceCreate"
 segment = "EXE"
 subsystem = "models"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(out, pos, ang, scale, slot, mem) builds a descriptor from a slot, creates the instance, registers it in the 32-entry table 0x80064DD8, sets position, rotation, scale; returns the size"
+note = "(out, pos, ang, scale, slot, mem) builds a descriptor from a slot, creates the instance, registers it in the 32-entry table 0x80064DD8, sets position, rotation, scale; returns the size; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024140
@@ -11376,10 +11376,10 @@ pc = 0x8009B5AC
 name = "State2PlayerPanel"
 segment = "GAME.BIN"
 subsystem = "race-ui"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "pre-roll (state 2, from State2Update 0x8009C3B8): per human panel with text 223 and a framed text box (SpriteDraw2D, RectFill) for the multi human time trial"
+note = "pre-roll (state 2, from State2Update 0x8009C3B8): per human panel with text 223 and a framed text box (SpriteDraw2D, RectFill) for the multi human time trial; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A12C0
@@ -11476,10 +11476,10 @@ pc = 0x800BAA0C
 name = "RaceObjType3Draw"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "ENTRY (body 0x800BAA14): per frame for every human racer within 472 of the object (VecLength) and within 20 in height: RacerStun(racer, 1) unless its bit in the mask u16 +104 is set; the bit is cleared again once the racer is no longer in control state 34 (current or pending); stun zone"
+note = "ENTRY (body 0x800BAA14): per frame for every human racer within 472 of the object (VecLength) and within 20 in height: RacerStun(racer, 1) unless its bit in the mask u16 +104 is set; the bit is cleared again once the racer is no longer in control state 34 (current or pending); stun zone; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BB1FC
@@ -12066,10 +12066,10 @@ pc = 0x8003282C
 name = "ZonePushVisit"
 segment = "EXE"
 subsystem = "collision"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-object callback of the object walk 0x80052470 used by RacerZonePushes (racer-physics.md): for a push zone of kind 1 whose type byte matches 0x80076624 it runs ShapePushOut on the racer sphere (+0x190, radius +0x138); flag 0x100 keeps the strongest push (0x80076628 / 0x8007662C), otherwise the push is added to the racer external push through E_800332AC"
+note = "per-object callback of the object walk 0x80052470 used by RacerZonePushes (racer-physics.md): for a push zone of kind 1 whose type byte matches 0x80076624 it runs ShapePushOut on the racer sphere (+0x190, radius +0x138); flag 0x100 keeps the strongest push (0x80076628 / 0x8007662C), otherwise the push is added to the racer external push through E_800332AC; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80024014
@@ -12276,10 +12276,10 @@ pc = 0x80029AC8
 name = "PickupsSpawn"
 segment = "EXE"
 subsystem = "items"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "race-start item spawner (frontend.md 243, ai.md 4): for every chunk 6 pickup record (16 bytes at [0x80065444], count 0x80065448; skipped when option bit 10 (POWER UPS) is clear or mode 4) fixes the kind in the low byte of +6 per game mode (jump table 0x80063538 for kinds 12-21), resets +8 / +0xC, and registers an AI hint (AiHintSpawn type 3 with value -409 for kinds 1, 4, 6, 12, 14, 16, 18, 20, else type 4 with 614) pointing at the record; caller G_800A2FB8"
+note = "race-start item spawner (frontend.md 243, ai.md 4): for every chunk 6 pickup record (16 bytes at [0x80065444], count 0x80065448; cleared to 0 when option bit 10 (POWER UPS) is clear and the mode is not 4, or when FeatureOn(5)) turns the kinds 12-21 into 1 (even) or 2 (odd) in the low byte of +6 when the mode is 2 or more (jump table 0x80063538), resets +8 / +0xC, and registers an AI hint (AiHintSpawn type 3 with value -409 for kinds 1, 4, 6, 12, 14, 16, 18, 20, else type 4 with 614) pointing at the record; caller G_800A2FB8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800298E0
@@ -12386,10 +12386,10 @@ pc = 0x80041C14
 name = "CharacterLevelsBuild"
 segment = "EXE"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "fills the 12 halfwords at 0x800687A8 with a special-attack level 0-4 per character from the highest circuit won in the profiles (by groups of 8 circuits), read by PlayerLevelsSet for 2+ humans (charsel.md 188-195)"
+note = "fills the 12 halfwords at 0x800687A8 with a special-attack level 0-4 per character from the highest circuit won in the profiles (by groups of 8 circuits), read by PlayerLevelsSet for 2+ humans (charsel.md 188-195); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80041E58
@@ -12536,20 +12536,20 @@ pc = 0x800B1D10
 name = "State36Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 36 enter (event 28 from MESME attack 2, effect 25 holds the victim): first tick RacerItemEnd, +0x31C |= 0x1880000 with bit 3 cleared, +0x324 |= 0xA; the animation is driven by the holding effect, state 37 follows by event 0 (rule 50); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
+note = "control state 36 enter (event 28 from MESME attack 2, effect 25 holds the victim): first tick RacerItemEnd, +0x31C |= 0x1880000 with bit 3 cleared, +0x324 |= 0xA; the animation is driven by the holding effect, state 37 follows by event 0 (rule 50); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B2D9C
 name = "State36Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 36 exit: clears 0x1880000 and bit 3, +0x324 &= ~0xA; unless the pending state is 37 or 17 it plays the idle animation and calls RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2DE4-0x800B2E84); clears +0x31C bits 19/24 and +0x324 bits 1/3, stops at StatePending 37 or 17, else idle animation + move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "control state 36 exit: clears 0x1880000 and bit 3, +0x324 &= ~0xA; unless the pending state is 37 or 17 it plays the idle animation and calls RacerSetMoveMode(1) when +0x31C bit 0 (0x800B2DE4-0x800B2E84); clears +0x31C bits 19/24 and +0x324 bits 1/3, stops at StatePending 37 or 17, else idle animation + move mode; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800B33E8
@@ -13056,10 +13056,10 @@ pc = 0x80039AA8
 name = "TweenUpdate16"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, now ms) update of the s16 tween (from +8, current +0xA, to +0xC): t = (now - start) << 12 / duration, eased by the curve (top nibble of +0xF), current = from + FixMul(to - from, e); at the end mode (nibble of +0xF: 0 hold, 1 repeat, 2 ping-pong, 3 repeat n, 4 ping-pong n with counter +0xE, 5 never ends) is applied; duration 0 = idle; callers EffectUpdate x6, ParticleUpdate"
+note = "(tween, now ms) update of the s16 tween (from +8, current +0xA, to +0xC): t = (now - start) << 12 / duration, eased by the curve (top nibble of +0xF), current = from + FixMul(to - from, e); at the end mode (nibble of +0xF: 0 hold, 1 repeat, 2 ping-pong, 3 repeat n, 4 ping-pong n with counter +0xE, 5 never ends) is applied; duration 0 = idle; callers EffectUpdate x6, ParticleUpdate; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80039D48
@@ -13086,10 +13086,10 @@ pc = 0x8003A3E4
 name = "Tween32Update"
 segment = "EXE"
 subsystem = "tween"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(tween, now ms) update of the s32 tween: current +8, from +0xC, to +0x10, counter byte +0x14, mode = bits 8-11 and curve = bits 12-15 of the word +0x14; same easing and end modes; callers ParticleUpdate, GAME.BIN State1Enter / State4to6Update / RaceGoUpdate"
+note = "(tween, now ms) update of the s32 tween: current +8, from +0xC, to +0x10, counter byte +0x14, mode = bits 8-11 and curve = bits 12-15 of the word +0x14; same easing and end modes; callers ParticleUpdate, GAME.BIN State1Enter / State4to6Update / RaceGoUpdate; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800308B8
@@ -14219,17 +14219,17 @@ subsystem = "pad"
 level = "c"
 emit = false
 status = "confirmed"
-note = "() PadMapsReset(0), then for every human player (count bits 13-16 of 0x80065A10) PadMapAdd with the map 0x800684E8 (record word +0x3C = 1), 0x80068538 (= 2) or 0x80068498 (other) and the pad of the player record (+0x4A): the action maps used while the pause menu is open; only caller PauseMenuClose 0x8009D644 when the byte 0x80068B1C is not 0 (else PadMapsForRace); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "() PadMapsReset(0), then for every human player (count bits 13-16 of 0x80065A10) PadMapAdd with the map 0x800684E8 (record word +0x3C = 1), 0x80068538 (= 2) or 0x80068498 (other) and the pad of the player record (+0x4A): the action maps used while the pause menu is open; only caller PauseMenuClose 0x8009D644 when the byte 0x80068A9C is not 0 (else PadMapsForRace); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B3638
 name = "Effect42PairSeparate"
 segment = "GAME.BIN"
 subsystem = "attack"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "object-walker callback (key words 0x80076604..0C): effect object kind 3, effect id key[8], tag byte +326 = key[12], not the key object itself; when two radii (+32 s16) overlap it pushes both apart along the centre line and moves the velocity words +292..+300 by the overlap; passed from the ROACH module (effect 42 start, lui/addiu at 0x800CB020 with key 42 / tag 2)"
+note = "object-walker callback (key words 0x80076604..0C): effect object kind 3, effect id key[8], tag byte +326 = key[12], not the key object itself; when two radii (+32 s16) overlap it pushes both apart along the centre line and moves the velocity words +292..+300 by the overlap; passed from the ROACH module (effect 42 start, lui/addiu at 0x800CB020 with key 42 / tag 2); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800B4B1C
@@ -14316,20 +14316,20 @@ pc = 0x800ABD74
 name = "AttackIndicatorBStart"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 4 start: same as effect 3 start without the third tween and the sector step (rotation 0 -> 4096 in 1500 ms, size 122, two colour tweens); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "effect 4 start: same as effect 3 start without the third tween and the sector step (rotation 0 -> 4096 in 1500 ms, size 122, two colour tweens); C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800ABE00
 name = "AttackIndicatorBUpdate"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 4 update: like effect 3 but the fade starts at 1000 ms left and the size tween goes to 73; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "effect 4 update: like effect 3 but the fade starts at 1000 ms left and the size tween goes to 73; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A8F4C
@@ -14536,10 +14536,10 @@ pc = 0x800AA99C
 name = "ReentryEffectUpdate"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 0 update: three stages (+278): stretch (+200 -> 4915, +216 -> 3686 in 150 ms), then 4096 / 4096, tints the racer from the colour tween (RacerPaletteTintOps), scales the head node matrix (MatrixScaleByVec 0x800AAB3C) and sets racer scale +0x304 = 57 (114 with FeatureOn(10)), x 7372 / 4096 on locomotion 4"
+note = "effect 0 update: three stages (+278) of 150 ms: +200 -> 819, then stretch (+200 -> 4915, +216 -> 3686), then 4096 / 4096; tints the racer from the colour tween (RacerPaletteTintOps), scales the head node matrix (MatrixScaleByVec 0x800AAB3C) and sets racer scale +0x304 = 114 (57 with FeatureOn(10)), x 7372 / 4096 on locomotion 4, x the tween value +226; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AAF6C
@@ -15096,10 +15096,10 @@ pc = 0x8009A758
 name = "SlideBannerUpdate"
 segment = "GAME.BIN"
 subsystem = "hud"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per-tick update of the sliding banner started by SlideBannerInit: x (word +0) moves left by width / 10 per call (0x8009A7C4) until width / 2 - 88 (0x8009A7F4), then ticks (+4) count; sprite 32 drawn while tick % 10 < 7 or still moving (SpriteDraw2D 0x8009A87C), sound 10 pitch -12 on tick multiples of 10 at rest (SoundPlay 0x8009A904); no static caller (called by pointer (?))"
+note = "per-tick update of the sliding banner started by SlideBannerInit: x (word +0) moves left by width / 10 per call (0x8009A7C4) until width / 2 - 88 (0x8009A7F4), then ticks (+4) count; sprite 32 drawn while tick % 10 < 7 or still moving (SpriteDraw2D 0x8009A87C), sound 10 pitch -12 on tick multiples of 10 at rest (SoundPlay 0x8009A904); no static caller (called by pointer (?)); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009C84C
@@ -15116,10 +15116,10 @@ pc = 0x8009D63C
 name = "PauseMenuClose"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "entry of the pause menu close routine (body 0x8009D644: frees the 7 menus, restores the option bytes, HudFadeSet, sound 17); jal from PauseScreenDraw 0x8009DDAC"
+note = "entry of the pause menu close routine (body 0x8009D644: frees the 7 menus, restores the option bytes, HudFadeSet, sound 17); jal from PauseScreenDraw 0x8009DDAC; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009DAE4
@@ -15156,10 +15156,10 @@ pc = 0x800A0194
 name = "PointWinBannerWedge"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "polygon fan of an angular sector (angle a0, length a1) around the banner centre in 128-unit slices between two radii, colour 0x82808080; called 8 times from the banner body (0x800A0898-0x800A0A94); its role as a ray of the animation is read from the callers"
+note = "polygon fan of an angular sector (angle a0, length a1) around the banner centre in 128-unit slices between two radii, colour 0x82808080; called 8 times from the banner body (0x800A0898-0x800A0A94); its role as a ray of the animation is read from the callers; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet; only the first edge multiplies -cos by the y radius 0x800C1228, the loop does not"
 
 [[func]]
 pc = 0x800A0418
@@ -15196,10 +15196,10 @@ pc = 0x800A88DC
 name = "AttackIndicatorBDraw"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "effect 4 draw (table slot 0x800BE6B8; the locked-target indicator, AttackIndicatorCreate): a ring strip of 24 points (0x800A8ACC-0x800A8BF4), a second strip of marker quads (radius 73) per locked target and a third marker strip (0x800A8C6C-0x800A8EF8), lit by racer +0x29C bits 8-11; [checked 2026-12-24] (racer, effect): copies the racer position / 32 into effect +60 / +64 / +68, closed ring of 24 slices (48 points), then one marker batch per sector (u8 +279 sectors) with a second batch for the first (racer +669 & 15) locked ones; entered by jalr through the draw table copies 0x800BE6B8 / 0x800BEC08; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines a sector byte of 0 (the original's 4096 / 0 break), not reached in the demo race yet"
+note = "effect 4 draw (table slot 0x800BE6B8; the locked-target indicator, AttackIndicatorCreate): a ring strip of 24 points (0x800A8ACC-0x800A8BF4), a second strip of marker quads (radius 73) per locked target and a third marker strip (0x800A8C6C-0x800A8EF8), lit by racer +0x29C bits 8-11; [checked 2026-12-24] (racer, effect): copies the racer position / 32 into effect +60 / +64 / +68, closed ring of 24 slices (48 points), then one marker batch per sector (u8 +279 sectors) with a second batch for the first (racer +669 & 15) locked ones; entered by jalr through the draw table copies 0x800BE6B8 / 0x800BEC08; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), declines a FixMul first argument of 6021 taken from data (the gravity mod's hook), declines while the PGXP engine is on, declines a sector byte of 0 (the original's 4096 / 0 break), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800AB610
@@ -15296,10 +15296,10 @@ pc = 0x800B9AF8
 name = "ObjCreateKind7"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 7 create (hook table word 0x800BFAE0): model instance from slot s16 +12, shading off, capture box from the model bounding box (0x800B9BA4-0x800B9CF0)"
+note = "type 7 create (hook table word 0x800BFAE0): model instance from slot s16 +12, shading off, capture box from the model bounding box (0x800B9BA4-0x800B9CF0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800BC1E4
@@ -15406,10 +15406,10 @@ pc = 0x80038064
 name = "SparkPoolUpdate"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() per-frame update of the pool of 12 spark records (20 bytes at 0x80078574, init flag 0x80068234): x / y +-30 pull back to 0 by 4, z (+4) falls by FixMul(+0x10, dt), spin +6 += 91, colour bytes +8 / +9 fade by dt x 8 >> 12, life +0xC -= 3 dt; a spark that falls below -81 or whose life ends is re-randomised (0x800380BC-0x80038144, 0x80038170-0x800382CC); dt = frame time word 0x80079270 / 40 as 4.12; callers RaceUpdate 0x800A4018, PRERACE scenes; drawn by RacerRingSpritesDraw"
+note = "() per-frame update of the pool of 12 spark records (20 bytes at 0x80078574, init flag 0x80068334): x / y +-30 pull back to 0 by 4, z (+4) falls by FixMul(+0x10, dt), spin +6 += 91, colour bytes +8 / +9 fade by dt x 8 >> 12, life +0xC -= 3 dt; a spark that falls below -81 or whose life ends is re-randomised (0x800380BC-0x80038144, 0x80038170-0x800382CC); dt = frame time word 0x80079270 / 40 as 4.12; callers RaceUpdate 0x800A4018, PRERACE scenes; drawn by RacerRingSpritesDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800382F4
@@ -15646,10 +15646,10 @@ pc = 0x800461E0
 name = "SoundVoiceFadeSet"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(owner, voice < 24, fade) when the owner matches (0 = any): stores the fade multiplier in voice byte +2; a positional voice (flag 0x10) stops there, a muted voice (flag 0x20) gets volume 0, else the SPU volumes become +8 / +0xA x sound option byte 0x80078EF1 x fade / 2560 (0x80046210-0x800462F0, 0x80054EB8); returns the voice or -1"
+note = "(owner, voice < 24, fade) when the owner matches (0 = any): stores the fade multiplier in voice byte +2; a positional voice (flag 0x10) stops there, a muted voice (flag 0x20) gets volume 0, else the SPU volumes become +8 / +0xA x sound option byte 0x80078EF1 x fade / 2560 (0x80046210-0x800462F0, 0x80054EB8); returns the voice or -1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800463A0
@@ -15686,10 +15686,10 @@ pc = 0x80034418
 name = "CharacterModelsBuild"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() PRERACE state 0: for each distinct character of the race (12-bit mask word state +0x1A4 = 0x80065BB0, list built at 0x8007856C, count state +8 bits 8-11 checked against it with a trap) MngUnpack of its file record, ModelPartsSize accumulation and the character table entry (+0x230, +0x234 pointers; table 0x80076664 stride 616), HeapAlloc of the total, CharacterModelBuild per character, then the ride-on vehicle model (ModelLoadParts, ModelDataParse) unless selector 0x800682C4 is 0 or 128; returns 0x80076664 (0x80034428-0x346BC); caller PreraceState0 0x800C2478"
+note = "() PRERACE state 0: for each distinct character of the race (12-bit mask word state +0x1A4 = 0x80065BB0, list built at 0x8007856C, count state +8 bits 8-11 checked against it with a trap) MngUnpack of its file record, ModelPartsSize accumulation and the character table entry (+0x230, +0x234 pointers; table 0x80076664 stride 616), HeapAlloc of the total, CharacterModelBuild per character, then the ride-on vehicle model (ModelLoadParts, ModelDataParse) unless selector 0x800682C4 is 0 or 128; returns 0x80076664 (0x80034428-0x346BC); caller PreraceState0 0x800C2478; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x800341D0
@@ -15799,7 +15799,7 @@ subsystem = "pad"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(port) waits (PadGetState 0x80052100, ports above 3 passed as (port - 4) | 0x10) until the state is 6, returns 0 at once when it is 0 or 2, then PadSetMainMode(port, 2, 0) 0x80052000 and returns its low byte (0x8002E450-0x8002E4B4); caller E_8002E4D0"
+note = "(port) waits (PadGetState 0x80052100, ports above 3 passed as (port - 4) | 0x10) until the state is 6, returns 0 at once when it is 0 or 2, then PadSetMainMode(port, 2, 0) 0x80052000 and returns its low byte (0x8002E450-0x8002E4B4); caller E_8002E4D0; stays in MIPS: polls the pad state"
 
 [[func]]
 pc = 0x8002E4D0
@@ -15809,17 +15809,17 @@ subsystem = "pad"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(player) PadMainModeSet of the port in byte 0x80076488[player] (0x8002E4D4-0x8002E4E8); caller PauseMenuBuild 0x8009CFF4"
+note = "(player) PadMainModeSet of the port in byte 0x80076488[player] (0x8002E4D4-0x8002E4E8); caller PauseMenuBuild 0x8009CFF4; stays in MIPS: PadMainModeSet polls the pad state"
 
 [[func]]
 pc = 0x8002E6C0
 name = "PadMainModeSetIfReady"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(port) non-blocking form: when PadGetState is 6 returns PadSetMainMode(port, 2, 0) != 0, else 0 (0x8002E6DC-0x8002E70C); callers FrontendUpdate, FrontendDrawBody, MenuDrawPlayerPanel"
+note = "(port) non-blocking form: when PadGetState is 6 returns PadSetMainMode(port, 2, 0) != 0, else 0 (0x8002E6DC-0x8002E70C); callers FrontendUpdate, FrontendDrawBody, MenuDrawPlayerPanel; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80047294
@@ -15849,7 +15849,7 @@ subsystem = "results"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(a0, a1) draw word of the state row 0x80068948 (data word 0x80068950): ResultsDraw 0x800C1E14(a0), then RaceDraw 0x800A40E8(a0, a1)"
+note = "(a0, a1) draw word of the state row 0x80068948 (data word 0x80068950): ResultsDraw 0x800C1E14(a0), then RaceDraw 0x800A40E8(a0, a1); stays in MIPS: RaceDraw reaches StateMachineDrawAll, whose table word of state 56 waits in OverlayAdvance"
 
 [[func]]
 pc = 0x8002E980
@@ -16816,10 +16816,10 @@ pc = 0x80030EA0
 name = "EffectMatrixFromYaw"
 segment = "EXE"
 subsystem = "effects"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(obj, racer) effect orientation: s16 3x3 at obj +40..+56, columns right = up x heading, up = 0x80063CA0 (0, 0, -4096), heading = (sin yaw, cos yaw, 0) from racer instance +16; callers VORTEX (SA 1, 0x800C9924, 0x800CADA8) and MESME (SA 3, 0x800CB588, 0x800CC848); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
+note = "(obj, racer) effect orientation: s16 3x3 at obj +40..+56, columns right = up x heading, up = 0x80063CA0 (0, 0, -4096), heading = (sin yaw, cos yaw, 0) from racer instance +16; callers VORTEX (SA 1, 0x800C9924, 0x800CADA8) and MESME (SA 3, 0x800CB588, 0x800CC848); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-24 (demo races, package mmr.decomp)"
 
 [[func]]
 pc = 0x80030FC4
@@ -17116,10 +17116,10 @@ pc = 0x8008F7D0
 name = "RacerHeadingSnapToLine"
 segment = "GAME.BIN"
 subsystem = "physics"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer) needs +0x320 bit 16 (not steering), nodes +0xD0 and +0xD8 set, node +6 != 0 and racer within 512 units of the line: yaw of node(+0xD0) - node(+0xD8) into +0xEC; heading +0x13E := that yaw or its reverse when within 30 x the turn per frame (angles wrapped by 0x80062CD0); caller RacerTurn 0x8008F748"
+note = "(racer) needs +0x320 bit 16 (not steering), nodes +0xD0 and +0xD8 set, node +6 != 0 and racer within 512 units of the line: yaw of node(+0xD0) - node(+0xD8) into +0xEC; heading +0x13E := that yaw or its reverse when within 30 x the turn per frame (angles wrapped by 0x80062CD0); caller RacerTurn 0x8008F748; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800C3054
@@ -17346,10 +17346,10 @@ pc = 0x8002174C
 name = "LineSegmentsDraw"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(segs*, count, offset*, colour): each 12-byte entry is two s16 x y z points moved by the three s32 at offset*; projected with RTPS and drawn as an additive Gouraud line (command 0x52, colours colour >> 1 and colour, E1 draw mode 0x220 header); skipped when the two depths sum to <= 512; the chain is linked at the order table list [0x80079250] + 168; only caller the FLUME object draw (DOB 4, 0x800CA488) after a SphereVisible test with radius 588"
+note = "(segs*, count, offset*, colour): each 12-byte entry is two s16 x y z points moved by the three s32 at offset*; projected with RTPS and drawn as an additive Gouraud line (command 0x52, colours colour >> 1 and colour, E1 draw mode 0x220 header); skipped when the two depths sum to <= 512; the chain is linked at the order table list [0x80079250] + 168; only caller the FLUME object draw (DOB 4, 0x800CA488) after a SphereVisible test with radius 588; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x80023998
@@ -17906,20 +17906,20 @@ pc = 0x8009C5D8
 name = "PauseMenuItemAction"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "described"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu item callback (a1 item, +4 = id 3 to 6, a2 slot) registered with MenuItemSetup at 0x8009D110 (id 3, text 33 YES) and 0x8009D508 (id 6, CONTINUE text 76); writes the pause result word 0x800BDED0 (id 6 -> 1, id 4 -> 2, ids 3 and 5 -> 3; read by PauseMenuClose and PauseScreenDraw) and requests state event 3 priority 4 for ids 3 and 5; which id is QUIT or RESTART is not mapped; RaceAbort name is wrong for the id 6 branch"
+note = "menu item callback (a1 item, +4 = id 3 to 6, a2 slot) registered with MenuItemSetup at 0x8009D110 (id 3, text 33 YES) and 0x8009D508 (id 6, CONTINUE text 76); writes the pause result word 0x800BDED0 (id 6 -> 1, id 4 -> 2, ids 3 and 5 -> 3; read by PauseMenuClose and PauseScreenDraw) and requests state event 3 priority 4 for ids 3 and 5; which id is QUIT or RESTART is not mapped; RaceAbort name is wrong for the id 6 branch; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009C948
 name = "PauseMenuTitleAlt"
 segment = "GAME.BIN"
 subsystem = "pause"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "second heading builder like PauseMenuTitle (prefix from 0x800855C0 when 0x80065DB0 == 3, text, DrawText); no caller, no pointer, no lui/addiu"
+note = "second heading builder like PauseMenuTitle (prefix from 0x800855C0 when 0x80065DB0 == 3, text, DrawText); no caller, no pointer, no lui/addiu; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x8009CAC4
@@ -17936,10 +17936,10 @@ pc = 0x8009FEE0
 name = "PointWinBannerFan"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(blend 0-4096) one call at 0x800A0BC8 in the POINT WIN banner body; byte lerp of the frame colours against table 0x80085678, fan of 32 slices through Sprite3D calls, end call 0x8004AED8 with 258; look not seen (?)"
+note = "(blend 0-4096) one call at 0x800A0BC8 in the POINT WIN banner body; disc of 16 slices (radius below 48) or 32, one call 0x8004AED8 (with 258) per slice; colour = half the entry 0x800BDEFC + 4 x word 0x800C1258 plus the other half x blend, byte 3 = 130 (0x80085678 is only its initial word); look not seen (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
 
 [[func]]
 pc = 0x800A2F20

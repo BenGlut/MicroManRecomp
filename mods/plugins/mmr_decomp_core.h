@@ -1319,4 +1319,29 @@ enum {
     MMR_B45B_COUNT
 };
 int mmr_b45b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* ---- Batch 46 46a: pads, menus, pause screen, progress, HUD, sound and loading (all call through MmrCalls). One entry, `fn` =
+ * MMR_B46A_*; `sp` = the caller's stack pointer, `a` = a0..a3. 1 = done, 0 = declined (nothing written, nothing called). ---- */
+enum {
+    MMR_B46A_PAD_MODE_IF_READY, MMR_B46A_ENDING_UNLOCKED, MMR_B46A_TEAMS_VALID,
+    MMR_B46A_VOICE_FADE_SET, MMR_B46A_LEVELS_SET, MMR_B46A_CIRCUIT_LOAD, MMR_B46A_PAUSE_CLOSE,
+    MMR_B46A_PAUSE_ITEM_ACTION, MMR_B46A_PAUSE_TITLE_ALT, MMR_B46A_SLIDE_BANNER, MMR_B46A_MENU_ADD_CHOICE5,
+    MMR_B46A_PLAYER_BACK, MMR_B46A_PROGRESS_SET, MMR_B46A_PROGRESS_CLEAR, MMR_B46A_LEVELS_BUILD,
+    MMR_B46A_RACE_LEAVE, MMR_B46A_HUD_RANK_ROW, MMR_B46A_PLAYER_PANEL, MMR_B46A_HUD_TIME_TRIAL,
+    MMR_B46A_SOUND_PLAY, MMR_B46A_PLAYER_JOIN,
+    MMR_B46A_COUNT
+};
+int mmr_b46a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+
+/* ---- Batch 46 46b: race object, effect, item, model and drawing functions (all through MmrCalls but LineSegmentsDraw). 1 = done,
+ * 0 = declined (nothing written, nothing called). ---- */
+enum {
+    MMR_B46B_CREATE11, MMR_B46B_TYPE3_DRAW, MMR_B46B_LINES, MMR_B46B_ZONE_PUSH, MMR_B46B_AI_OFFSETS, MMR_B46B_PALETTE14,
+    MMR_B46B_EFFECT42, MMR_B46B_SNAP_LINE, MMR_B46B_CREATE7, MMR_B46B_INSTANCE_CREATE,
+    MMR_B46B_TWEEN16, MMR_B46B_TWEEN32, MMR_B46B_FALL13, MMR_B46B_FALL11, MMR_B46B_FALL10,
+    MMR_B46B_WEDGE, MMR_B46B_FAN,
+    MMR_B46B_PICKUPS, MMR_B46B_REENTRY, MMR_B46B_MODELS,
+    MMR_B46B_CAMPATH, MMR_B46B_SPARKS,
+    MMR_B46B_COUNT
+};
+int mmr_b46b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

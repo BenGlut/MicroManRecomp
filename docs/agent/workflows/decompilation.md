@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 1089. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 1132. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 961 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 1004 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -354,6 +354,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8002C824 .. 0x800BC45C (EXE and GAME.BIN) | 21 menu screen, video setup, draw area, VRAM palette, ghost lap, transition and race progress functions | C; `DecompBatch44b` |
 | 0x800290D8 .. 0x800A49A4 (EXE and GAME.BIN) | 57 pad, menu, memory card, progress, pause screen, sound voice and loading functions | C; `DecompBatch45a` |
 | 0x8001A374 .. 0x800BCC54 (EXE and GAME.BIN) | 66 object, effect, camera, model, race frame, attack, module and draw list functions | C; `DecompBatch45b` |
+| 0x80028D90 .. 0x800B72B8 (EXE and GAME.BIN) | 21 pad, menu, pause screen, progress, HUD, sound and loading functions | C; `DecompBatch46a` |
+| 0x8002174C .. 0x800BAA0C (EXE and GAME.BIN) | 22 race object, effect, item, model, tween, camera path and banner functions | C; `DecompBatch46b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -977,3 +979,14 @@ jump into the BIOS) and GteScreenOffsetShift (reads GTE control registers, never
 RacerChargeLevelCap, not a function. The targets of every jalr that can be read from the images were scanned for frame waits; the
 callbacks of the attack modules loaded from the disc were not. In the demo races (4:3 and 16:9) 43 of the 123 ran live; the pause
 screens, the card data commands, the camera presets and the sound voice functions did not.
+
+Batch 46 (43 functions of 24 to 179 instructions, all with callees run through `MmrCalls`): 46a 21 functions of the pads, menus, pause
+screens, progress, HUD, sound and loading; 46b 22 functions of the race objects, fall effects, item spawner, models, tweens, camera
+path, sparks and point-win banner. The plugin registers 1132 overrides (the official pin arms the first 128; the newest 1004 rows run
+as original code there). Test classes `DecompBatch46a` and `DecompBatch46b`, 1283 tests in the file. Mutations: 46a 70 run, 69 caught,
+1 equivalent; 46b 168 run, 161 caught, 6 equivalent, 1 decline limit (4096 item spots) not pinned. Six functions stay in MIPS:
+ResultsRowDraw (RaceDraw reaches StateMachineDrawAll, whose table word of state 56 waits in OverlayAdvance), MemCardSync (its loop
+waits for the card interrupt), MemCardOpen and MemCardGetDirentry (retry loops around it), PadMainModeSet and PlayerPadMainModeSet
+(poll the pad state); E_8002C3F4 is a jump-table case of CdModeSet, not a function. The pointer calls the batch reaches were listed:
+the hooks of ObjCreateKind11 and the two chunk handlers of MngUnpack do not wait. In game: 1132 armed, 466 live in the demo race and
+472 in the 16:9 race; 15 functions of this batch ran, none declined.
