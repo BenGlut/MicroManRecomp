@@ -47,6 +47,7 @@ static Scene* s_scene;
 static uint32_t s_areas, s_scenes;
 static uint16_t* s_vram;
 static uint32_t s_table[256];
+static char s_folder[1024];          /* the pack made from the disc; empty: the pack in use */
 static int s_loaded;                 /* 1 ready, -1 no usable file */
 static int s_wait, s_second;
 static uint32_t s_sent, s_looks, s_tiles;
@@ -176,7 +177,8 @@ static void areas_vblank(void)
         GpuHdTextureDiag diag;
         memset(&diag, 0, sizeof diag);
         gpu_hd_textures_get_diag(&diag);
-        s_loaded = diag.root && diag.root[0] && read_file(diag.root) ? 1 : -1;
+        const char* root = s_folder[0] ? s_folder : diag.root;
+        s_loaded = root && root[0] && read_file(root) ? 1 : -1;
         if (s_loaded < 0) return;
     }
     send_areas();
@@ -188,6 +190,13 @@ static int areas_stats(const char* args, char* reply, int cap)
     snprintf(reply, (size_t)cap, "state=%d scenes=%u areas=%u tiles=%u looks=%u sent=%u%s",
              s_loaded, s_scenes, s_areas, s_tiles, s_looks, s_sent, s_last);
     return 0;
+}
+
+/* Called by mmr_hd_textures.cpp: with a pack of the player in front, ours is not the pack in use. */
+void mmr_hd_areas_set_folder(const char* folder)
+{
+    snprintf(s_folder, sizeof s_folder, "%s", folder ? folder : "");
+    s_loaded = 0; tiles_changed();
 }
 
 static void areas_activate(void)

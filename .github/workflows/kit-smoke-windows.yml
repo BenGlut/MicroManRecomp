@@ -99,6 +99,13 @@ jobs:
         working-directory: kit
         run: python psxrecomp/psxrecomp_cli.py --help
 
+      - name: HD texture tool runs as the launcher starts it (made-up files, no game data)
+        working-directory: kit
+        timeout-minutes: 5
+        run: |
+          python tools/assets/selftest_hdpack.py
+          if ($LASTEXITCODE -ne 0) { throw "the HD texture tool failed ($LASTEXITCODE)" }
+
       - name: Portable toolchain installs
         working-directory: kit
         run: |

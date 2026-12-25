@@ -29,6 +29,7 @@ catalogue entries (`emit = false`).
 | Collision volumes and BSP trees | `formats/collision.md` |
 | Other circuit tables (camera, pickups, racing line, race settings) | `formats/tables.md` |
 | Characters: models and animations | `formats/characters.md` |
+| HD textures made from the disc: tool, plugins, rules | `workflows/hd-textures.md` |
 | Time-trial ghost files (.TT) | `formats/ghost.md` |
 | Main loop, states, overlays, race objects | `decomp/game-structure.md` |
 | Race states (countdown, racing, reactions, end) | `decomp/race-states.md` |

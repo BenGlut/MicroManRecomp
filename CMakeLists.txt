@@ -24,6 +24,10 @@ if(EXISTS "${PSXRECOMP_ROOT}/lib/recomp-net/CMakeLists.txt")
 endif()
 set(PSX_SETUP_WIZARD ON CACHE BOOL
     "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
+# The launcher shows a progress view while mods prepare their content. Our only
+# preparer, mmr_hd_textures.cpp, uses no UI, GL or main-thread service.
+set(PSX_LAUNCHER_MOD_COMMIT_WORKER_SAFE ON CACHE BOOL
+    "Run mod preparation on the launcher's worker, with progress" FORCE)
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
 # This project's own mod catalog. The FRAMEWORK stages it -- together with its
@@ -76,8 +80,14 @@ target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_camera.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_race.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_hd_areas.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_hd_textures.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp_core.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_decomp.c")
+# DualPass HD textures made from the player's disc: mmr_hd_textures.cpp runs
+# tools/assets/mmr_hdpack.py with the Python that builds the game.
+find_package(Python3 COMPONENTS Interpreter)
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/mods/plugins/mmr_hd_textures.cpp" PROPERTIES
+    COMPILE_DEFINITIONS "MMR_PYTHON=\"${Python3_EXECUTABLE}\";MMR_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.

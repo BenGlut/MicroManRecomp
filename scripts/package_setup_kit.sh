@@ -56,7 +56,9 @@ for f in CMakeLists.txt game.toml game_options.toml VERSION LICENSE codegen_setu
          assets/psxrecomp.png; do
   args+=(--project-file "$f")
 done
-for d in seeds aot; do args+=(--project-dir "$d"); done
+# tools/assets makes the HD texture pack from the player's disc (mmr_hdpack.py); it reads the files with the two modules above it.
+for d in seeds aot tools/assets; do args+=(--project-dir "$d"); done
+for f in tools/mung.py tools/mm_model.py; do args+=(--project-file "$f"); done
 MMR_RELEASE_VERSION="$(cat VERSION)" psxrecomp/tools/package_setup_host.sh \
   --build-dir build-ci --artifact "${ARTIFACT}" \
   --zip-prefix MicroManiacsRecomp --exe-name Micro_Maniacs__Recompiled \

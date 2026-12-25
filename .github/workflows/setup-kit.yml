@@ -89,6 +89,13 @@ jobs:
           fi
           grep -q '^Micro_Maniacs__Recompiled$' kit-files.txt
 
+      - name: HD texture tool runs from the kit (made-up files, no game data)
+        run: |
+          set -euo pipefail
+          unzip -q dist/*.zip -d kit-hd
+          python3 "$(find kit-hd -path '*tools/assets/selftest_hdpack.py' -print -quit)"
+          rm -rf kit-hd
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -253,6 +260,13 @@ jobs:
             exit 1
           fi
           grep -q '^Micro_Maniacs__Recompiled$' kit-files.txt
+
+      - name: HD texture tool runs from the kit (made-up files, no game data)
+        run: |
+          set -euo pipefail
+          unzip -q dist/*.zip -d kit-hd
+          python3 "$(find kit-hd -path '*tools/assets/selftest_hdpack.py' -print -quit)"
+          rm -rf kit-hd
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
