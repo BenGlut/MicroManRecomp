@@ -397,11 +397,11 @@ interface [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui), both by
 
 ## License
 
-The code in this repository is licensed under the
+The work added in this repository by BenGlut is licensed under the
 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)
 (see [LICENSE](LICENSE)), the same license as the [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp)
 framework it builds on. You may use, modify and share it for any noncommercial purpose; selling it
-or using it commercially is not allowed. The license covers only the code written for this project:
+or using it commercially is not allowed. The license covers only that work:
 it grants no rights to the original game, its assets or its trademarks. The parts that come from
 [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp) remain the work of Taktloss.
 
