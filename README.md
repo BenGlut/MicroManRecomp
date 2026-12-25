@@ -9,6 +9,20 @@
   <a href="https://github.com/BenGlut/MicroManRecomp/releases/latest"><img src="https://img.shields.io/github/v/release/BenGlut/MicroManRecomp?label=download&style=for-the-badge&color=2f6fd6" alt="Download the latest release"></a>
 </p>
 
+<p align="center">
+  <b>First time?</b> The step-by-step guide:
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/">English</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/fr/games/micro-maniacs/">Français</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/de/games/micro-maniacs/">Deutsch</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/es/games/micro-maniacs/">Español</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/it/games/micro-maniacs/">Italiano</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pt/games/micro-maniacs/">Português</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pl/games/micro-maniacs/">Polski</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ru/games/micro-maniacs/">Русский</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/zh/games/micro-maniacs/">中文</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ja/games/micro-maniacs/">日本語</a>
+</p>
+
 <div align="center">
 
 <!-- retcomm-readme-metrics -->
