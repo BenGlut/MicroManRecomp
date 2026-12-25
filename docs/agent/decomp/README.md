@@ -180,6 +180,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 123 | Forty-eighth C batch, 8 functions: collisions, tilt, rider animation, vibration, menu backdrop, items | `workflows/decompilation.md` |
 | 124 | Forty-ninth C batch, 6 functions: racer motion and speed, display setting, particle emitter, second bonus, lightning arc | `workflows/decompilation.md` |
 | 125 | Fiftieth C batch, 4 functions: racer against scenery and moving objects, effect update, SPU heap | `workflows/decompilation.md` |
+| 126 | Fifty-first C batch, 53 functions: main menu drawing and sounds, option rows and option screens | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

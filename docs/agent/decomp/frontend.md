@@ -283,3 +283,15 @@ wait screen "PRESS X" (`0x8008E294`): `CardMessageDraw` `0x8008BFA4` + `CardMess
 4. `0x80089284` (rows at y = 181 + 16 i) and `0x8008AA98` (card panel sprites): no registration found / sprites not read. `FrontendSlotRowDraw`: status 2 of `E_8002E720` still unproven.
 5. Effects of POWER UPS (bit 10) and AUTO JUMP (bit 9) in the race; `MenuSetScreenCallbacks` +0x44 users (none registered in the FRONTEND build except the cancel slots above).
 6. Caption of MAIN MENU item 3 ("%d - %d PLAYERS" starting at 3, `0x80088BA0`) versus the visibility rule of item 3 (2 pads): both read, not reconciled.
+
+## C versions (batch 52)
+
+53 functions of FRONTEND.BIN run in C (`mmr_b52a_run`, `mmr_b52b_run` in `mods/plugins/mmr_decomp_core.c`): the row, title banner, window,
+sparkle, fade bar and flag drawing, the four menu sounds, the option rows and the enter / leave callbacks of the option screens. Read
+while writing them:
+
+- `OptionScreenPosition` `0x8008A270` is the leave callback of POSITION SCREEN: with a1 non-zero (cancel) it puts the backup
+  `0x8008F492/4` back; the moves themselves are made by `PositionScreenUpdate`.
+- `OptionsToWidgets` reads the active feature word +0x398 only, not the earned one (+0x394), and also applies the position and language.
+- `MenuDrawRow` spaces the rows 16 pixels apart, 12 on SECRET OPTIONS; newly selected rows spawn 64 sparkles.
+- `FrontendFreeScreens` destroys 23 screens and stores each `MenuDestroy` result back in its handle.

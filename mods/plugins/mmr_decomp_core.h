@@ -1395,4 +1395,10 @@ int mmr_b51a_run(const MmrGuest* g, const MmrCalls* k, uint32_t sp, const uint32
 /* Batch 51 51b: the effect update and the SPU heap (SpuMalloc through MmrCalls, SpuMemGc). 1 = done, 0 = declined. */
 enum { MMR_B51B_EFFECT_UPDATE, MMR_B51B_SPU_MALLOC, MMR_B51B_SPU_GC, MMR_B51B_COUNT };
 int mmr_b51b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 52 52a: FRONTEND menu drawing and sounds. 1 = done, 0 = declined. */
+enum { MMR_B52A_DRAW_ROW, MMR_B52A_SFX_MOVE, MMR_B52A_SFX_VALUE, MMR_B52A_SFX_SELECT, MMR_B52A_SFX_BACK, MMR_B52A_TITLE_BANNER, MMR_B52A_WINDOW, MMR_B52A_SPARKLE_SPAWN, MMR_B52A_FADE_BAR, MMR_B52A_MAIN_MENU, MMR_B52A_ROW, MMR_B52A_SCREEN_FRAME, MMR_B52A_PROMPT_FRAME, MMR_B52A_TOGGLE_ROW, MMR_B52A_PLAYER_PANEL, MMR_B52A_TITLE, MMR_B52A_POSITION_DRAW, MMR_B52A_POSITION_UPDATE, MMR_B52A_VIBRATION_DRAW, MMR_B52A_VIBRATION_ITEM, MMR_B52A_LANGUAGE_FLAG, MMR_B52A_PROMPT_ROW, MMR_B52A_COUNT };
+int mmr_b52a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 52 52b: the option rows and option screens of FRONTEND.BIN (callees through MmrCalls). 1 = done, 0 = declined. */
+enum { MMR_B52B_COUNT = 31 };
+int mmr_b52b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

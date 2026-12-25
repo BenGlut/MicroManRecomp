@@ -387,6 +387,11 @@
  * that is unaligned, outside RAM or over the frame.
  * Batch 51 51b (mmr_b51b_run, EXE): effect_update, spu_malloc, spu_gc. Declines: an unaligned or non-RAM frame, an object or SPU heap table that is
  * unaligned, outside RAM or over the frame / heap globals, a heap whose last entry is free or a hole.
+ * Batch 52 52a (mmr_b52a_run, FRONTEND.BIN, menu drawing and sounds): draw_row, sfx_move, sfx_value, sfx_select, sfx_back, title_banner, window, sparkle_spawn, fade_bar, main_menu, row, screen_frame, prompt_frame, toggle_row, player_panel, title, position_draw, position_update, vibration_draw, vibration_item, language_flag, prompt_row.
+ * Declines: an unaligned or non-RAM frame; a screen, item, rect or sprite record the function dereferences that is unaligned,
+ * outside RAM or over the frame.
+ * Batch 52 52b (mmr_b52b_run, FRONTEND): 31 option row, option screen and backup / restore callbacks. Declines: an unaligned
+ * or non-RAM frame; a row item, screen or value byte that is unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6336,6 +6341,58 @@ static void register_batch51b(void)
     for (i = 0; i < MMR_B51B_COUNT; ++i)
         g_calls_b51b[i] = 0;
 }
+/* batch 52 52a: one adapter; the argument is the MMR_B52A_* function. */
+static uint64_t g_calls_b52a[MMR_B52A_COUNT];
+static const char* const k_b52a_names[MMR_B52A_COUNT] = {"draw_row", "sfx_move", "sfx_value", "sfx_select", "sfx_back", "title_banner", "window", "sparkle_spawn", "fade_bar", "main_menu", "row", "screen_frame", "prompt_frame", "toggle_row", "player_panel", "title", "position_draw", "position_update", "vibration_draw", "vibration_item", "language_flag", "prompt_row"};
+
+static int b52a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b52a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b52a[fn];
+    return 1;
+}
+
+static void register_batch52a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B52A_COUNT; ++i)
+        g_calls_b52a[i] = 0;
+}
+/* batch 52 52b: one adapter; the argument is the index of the function in k_b52b_names. */
+static uint64_t g_calls_b52b[MMR_B52B_COUNT];
+static const char* const k_b52b_names[MMR_B52B_COUNT] = {
+    "ProfilesReset", "OptionsToWidgets", "OptionEffectsVolume", "OptionMusicVolume",
+    "OptionStereo", "OptionLanguage", "OptionScreenPosition", "OptionMinRacers",
+    "OptionLaps", "SecretOptionsSyncEnter", "MenuCbGoParent", "FrontendLanguageConfirm",
+    "FrontendSlotSelect", "FrontendFreeScreens", "PositionScreenEnter", "OptionOnOffRow",
+    "OptionAutoJump", "OptionPowerUps", "SecretOptionsSyncFrame", "SecretOptionRow",
+    "MenuCbEmptyA", "MenuCbEmptyB", "ProfileListDrawStart", "MenuCbEmptyC",
+    "OptionsCancelRestore", "OptionsBackupSave", "LanguageBackupSave", "LanguageCancelRestore",
+    "SecretOptionsCancelRestore", "GraphicsBackupSave", "GraphicsCancelRestore"};
+
+static int b52b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b52b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b52b[fn];
+    return 1;
+}
+
+static void register_batch52b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B52B_COUNT; ++i)
+        g_calls_b52b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6558,6 +6615,8 @@ static void decomp_activate(void)
     register_batch50b();
     g_calls_b51a = 0;
     register_batch51b();
+    register_batch52a();
+    register_batch52b();
 /* B47B-register end */
 }
 
@@ -7244,6 +7303,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B51B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b51b_names[i], (unsigned long long)g_calls_b51b[i]);
+    }
+    {                                                 /* batch 52 52a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B52A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b52a_names[i], (unsigned long long)g_calls_b52a[i]);
+    }
+    {                                                 /* batch 52 52b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B52B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b52b_names[i], (unsigned long long)g_calls_b52b[i]);
     }
 /* B47B-counter end */
     
@@ -8495,6 +8566,59 @@ static int ov_b51a_vs_volumes(struct CPUState* cpu) { return b51a_run(cpu); }
 static int ov_b51b_effect_update(struct CPUState* cpu) { return b51b_run(cpu, 0u); }
 static int ov_b51b_spu_malloc(struct CPUState* cpu) { return b51b_run(cpu, 1u); }
 static int ov_b51b_spu_gc(struct CPUState* cpu) { return b51b_run(cpu, 2u); }
+static int ov_b52a_draw_row(struct CPUState* cpu) { return b52a_run(cpu, 0u); }
+static int ov_b52a_sfx_move(struct CPUState* cpu) { return b52a_run(cpu, 1u); }
+static int ov_b52a_sfx_value(struct CPUState* cpu) { return b52a_run(cpu, 2u); }
+static int ov_b52a_sfx_select(struct CPUState* cpu) { return b52a_run(cpu, 3u); }
+static int ov_b52a_sfx_back(struct CPUState* cpu) { return b52a_run(cpu, 4u); }
+static int ov_b52a_title_banner(struct CPUState* cpu) { return b52a_run(cpu, 5u); }
+static int ov_b52a_window(struct CPUState* cpu) { return b52a_run(cpu, 6u); }
+static int ov_b52a_sparkle_spawn(struct CPUState* cpu) { return b52a_run(cpu, 7u); }
+static int ov_b52a_fade_bar(struct CPUState* cpu) { return b52a_run(cpu, 8u); }
+static int ov_b52a_main_menu(struct CPUState* cpu) { return b52a_run(cpu, 9u); }
+static int ov_b52a_row(struct CPUState* cpu) { return b52a_run(cpu, 10u); }
+static int ov_b52a_screen_frame(struct CPUState* cpu) { return b52a_run(cpu, 11u); }
+static int ov_b52a_prompt_frame(struct CPUState* cpu) { return b52a_run(cpu, 12u); }
+static int ov_b52a_toggle_row(struct CPUState* cpu) { return b52a_run(cpu, 13u); }
+static int ov_b52a_player_panel(struct CPUState* cpu) { return b52a_run(cpu, 14u); }
+static int ov_b52a_title(struct CPUState* cpu) { return b52a_run(cpu, 15u); }
+static int ov_b52a_position_draw(struct CPUState* cpu) { return b52a_run(cpu, 16u); }
+static int ov_b52a_position_update(struct CPUState* cpu) { return b52a_run(cpu, 17u); }
+static int ov_b52a_vibration_draw(struct CPUState* cpu) { return b52a_run(cpu, 18u); }
+static int ov_b52a_vibration_item(struct CPUState* cpu) { return b52a_run(cpu, 19u); }
+static int ov_b52a_language_flag(struct CPUState* cpu) { return b52a_run(cpu, 20u); }
+static int ov_b52a_prompt_row(struct CPUState* cpu) { return b52a_run(cpu, 21u); }
+static int ov_b52b_ProfilesReset(struct CPUState* cpu) { return b52b_run(cpu, 0u); }
+static int ov_b52b_OptionsToWidgets(struct CPUState* cpu) { return b52b_run(cpu, 1u); }
+static int ov_b52b_OptionEffectsVolume(struct CPUState* cpu) { return b52b_run(cpu, 2u); }
+static int ov_b52b_OptionMusicVolume(struct CPUState* cpu) { return b52b_run(cpu, 3u); }
+static int ov_b52b_OptionStereo(struct CPUState* cpu) { return b52b_run(cpu, 4u); }
+static int ov_b52b_OptionLanguage(struct CPUState* cpu) { return b52b_run(cpu, 5u); }
+static int ov_b52b_OptionScreenPosition(struct CPUState* cpu) { return b52b_run(cpu, 6u); }
+static int ov_b52b_OptionMinRacers(struct CPUState* cpu) { return b52b_run(cpu, 7u); }
+static int ov_b52b_OptionLaps(struct CPUState* cpu) { return b52b_run(cpu, 8u); }
+static int ov_b52b_SecretOptionsSyncEnter(struct CPUState* cpu) { return b52b_run(cpu, 9u); }
+static int ov_b52b_MenuCbGoParent(struct CPUState* cpu) { return b52b_run(cpu, 10u); }
+static int ov_b52b_FrontendLanguageConfirm(struct CPUState* cpu) { return b52b_run(cpu, 11u); }
+static int ov_b52b_FrontendSlotSelect(struct CPUState* cpu) { return b52b_run(cpu, 12u); }
+static int ov_b52b_FrontendFreeScreens(struct CPUState* cpu) { return b52b_run(cpu, 13u); }
+static int ov_b52b_PositionScreenEnter(struct CPUState* cpu) { return b52b_run(cpu, 14u); }
+static int ov_b52b_OptionOnOffRow(struct CPUState* cpu) { return b52b_run(cpu, 15u); }
+static int ov_b52b_OptionAutoJump(struct CPUState* cpu) { return b52b_run(cpu, 16u); }
+static int ov_b52b_OptionPowerUps(struct CPUState* cpu) { return b52b_run(cpu, 17u); }
+static int ov_b52b_SecretOptionsSyncFrame(struct CPUState* cpu) { return b52b_run(cpu, 18u); }
+static int ov_b52b_SecretOptionRow(struct CPUState* cpu) { return b52b_run(cpu, 19u); }
+static int ov_b52b_MenuCbEmptyA(struct CPUState* cpu) { return b52b_run(cpu, 20u); }
+static int ov_b52b_MenuCbEmptyB(struct CPUState* cpu) { return b52b_run(cpu, 21u); }
+static int ov_b52b_ProfileListDrawStart(struct CPUState* cpu) { return b52b_run(cpu, 22u); }
+static int ov_b52b_MenuCbEmptyC(struct CPUState* cpu) { return b52b_run(cpu, 23u); }
+static int ov_b52b_OptionsCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 24u); }
+static int ov_b52b_OptionsBackupSave(struct CPUState* cpu) { return b52b_run(cpu, 25u); }
+static int ov_b52b_LanguageBackupSave(struct CPUState* cpu) { return b52b_run(cpu, 26u); }
+static int ov_b52b_LanguageCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 27u); }
+static int ov_b52b_SecretOptionsCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 28u); }
+static int ov_b52b_GraphicsBackupSave(struct CPUState* cpu) { return b52b_run(cpu, 29u); }
+static int ov_b52b_GraphicsCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 30u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9009,6 +9133,59 @@ static const uint32_t g_guard_b50a_speed_update[4] = {0x27BDFF98u, 0xAFB20048u, 
 static const uint32_t g_guard_b50b_powerup2[4] = {0x27BDFF90u, 0xAFB60060u, 0x00A0B021u, 0x24040001u};
 static const uint32_t g_guard_b50b_effect36_draw[4] = {0x27BDFF38u, 0xAFB700BCu, 0xAFA500CCu, 0x24B70104u};
 static const uint32_t g_guard_b51a_vs_volumes[4] = {0x27BDFE30u, 0xAFB501BCu, 0x0080A821u, 0x3C028006u};
+static const uint32_t g_guard_b52a_draw_row[4] = {0x27BDFFE0u, 0x3C028009u, 0x8C42E2C4u, 0x24030010u};
+static const uint32_t g_guard_b52a_sfx_move[4] = {0x3C028009u, 0x8C42E304u, 0x27BDFFD0u, 0xAFB00020u};
+static const uint32_t g_guard_b52a_sfx_value[4] = {0x3C028009u, 0x8C42E30Cu, 0x27BDFFD0u, 0xAFB10024u};
+static const uint32_t g_guard_b52a_sfx_select[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b52a_sfx_back[4] = {0x27BDFFD8u, 0xAFBF0020u, 0x8C820020u, 0x00000000u};
+static const uint32_t g_guard_b52a_title_banner[4] = {0x3C028008u, 0x94429258u, 0x27BDFFC0u, 0xAFB50034u};
+static const uint32_t g_guard_b52a_window[4] = {0x27BDFFC8u, 0xAFB00020u, 0x00808021u, 0xAFB20028u};
+static const uint32_t g_guard_b52a_sparkle_spawn[4] = {0x27BDFFD8u, 0xAFB10014u, 0x3C118009u, 0x8622E31Eu};
+static const uint32_t g_guard_b52a_fade_bar[4] = {0x27BDFF90u, 0xAFB10054u, 0x00A08821u, 0xAFB00050u};
+static const uint32_t g_guard_b52a_main_menu[4] = {0x27BDFFD8u, 0xAFB00018u, 0x00808021u, 0xAFBF0020u};
+static const uint32_t g_guard_b52a_row[4] = {0x27BDFFC8u, 0xAFB5002Cu, 0x00A0A821u, 0xAFB60030u};
+static const uint32_t g_guard_b52a_screen_frame[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0x00808821u, 0x3C028009u};
+static const uint32_t g_guard_b52a_prompt_frame[4] = {0x00802821u, 0x3C028009u, 0x3C048009u, 0xAC45E320u};
+static const uint32_t g_guard_b52a_toggle_row[4] = {0x27BDFFC8u, 0xAFB30024u, 0x00809821u, 0xAFB20020u};
+static const uint32_t g_guard_b52a_player_panel[4] = {0x27BDFFD0u, 0xAFB00018u, 0x00808021u, 0xAFB1001Cu};
+static const uint32_t g_guard_b52a_title[4] = {0x27BDFFE8u, 0x00052C00u, 0xAFBF0010u, 0x0C0220AAu};
+static const uint32_t g_guard_b52a_position_draw[4] = {0x27BDFFA0u, 0xAFBF0058u, 0xAFB30054u, 0xAFB20050u};
+static const uint32_t g_guard_b52a_position_update[4] = {0x27BDFFD8u, 0x24040009u, 0x00002821u, 0xAFBF0024u};
+static const uint32_t g_guard_b52a_vibration_draw[4] = {0x27BDFFD0u, 0xAFBF002Cu, 0xAFB20028u, 0xAFB10024u};
+static const uint32_t g_guard_b52a_vibration_item[4] = {0x27BDFFD0u, 0xAFB00018u, 0x00A08021u, 0xAFB20020u};
+static const uint32_t g_guard_b52a_language_flag[4] = {0x27BDFFB8u, 0xAFB5003Cu, 0x0080A821u, 0xAFB30034u};
+static const uint32_t g_guard_b52a_prompt_row[4] = {0x27BDFFE0u, 0x24A2FFB0u, 0x00441023u, 0x00021143u};
+static const uint32_t g_guard_b52b_ProfilesReset[4] = {0x27BDFFD0u, 0xAFB00010u, 0x3C108006u, 0x26105A0Cu};
+static const uint32_t g_guard_b52b_OptionsToWidgets[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00009021u, 0xAFB00010u};
+static const uint32_t g_guard_b52b_OptionEffectsVolume[4] = {0x27BDFFD8u, 0xAFB40020u, 0x0080A021u, 0xAFB10014u};
+static const uint32_t g_guard_b52b_OptionMusicVolume[4] = {0x27BDFFD8u, 0xAFB40020u, 0x0080A021u, 0xAFB3001Cu};
+static const uint32_t g_guard_b52b_OptionStereo[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB20018u};
+static const uint32_t g_guard_b52b_OptionLanguage[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB20018u};
+static const uint32_t g_guard_b52b_OptionScreenPosition[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A0000Eu, 0xAFBF0010u};
+static const uint32_t g_guard_b52b_OptionMinRacers[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB3001Cu};
+static const uint32_t g_guard_b52b_OptionLaps[4] = {0x27BDFFD0u, 0xAFB50024u, 0x0080A821u, 0xAFB3001Cu};
+static const uint32_t g_guard_b52b_SecretOptionsSyncEnter[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB00010u};
+static const uint32_t g_guard_b52b_MenuCbGoParent[4] = {0x8C830020u, 0x3C028009u, 0x03E00008u, 0xAC43F470u};
+static const uint32_t g_guard_b52b_FrontendLanguageConfirm[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b52b_FrontendSlotSelect[4] = {0x90A20004u, 0x3C038009u, 0x2442FFD4u, 0xA462F7F8u};
+static const uint32_t g_guard_b52b_FrontendFreeScreens[4] = {0x3C028009u, 0x9042E260u, 0x27BDFFE0u, 0xAFBF0018u};
+static const uint32_t g_guard_b52b_PositionScreenEnter[4] = {0x3C028006u, 0x24425A0Cu, 0x904303ACu, 0x904403ADu};
+static const uint32_t g_guard_b52b_OptionOnOffRow[4] = {0x27BDFFE0u, 0x3C028006u, 0x00A61821u, 0x24425A0Cu};
+static const uint32_t g_guard_b52b_OptionAutoJump[4] = {0x27BDFFE0u, 0x3C088006u, 0x25085A0Cu, 0x00A61821u};
+static const uint32_t g_guard_b52b_OptionPowerUps[4] = {0x27BDFFE0u, 0x3C088006u, 0x25085A0Cu, 0x00A61821u};
+static const uint32_t g_guard_b52b_SecretOptionsSyncFrame[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB00010u};
+static const uint32_t g_guard_b52b_SecretOptionRow[4] = {0x27BDFFE0u, 0x00A61021u, 0xAFBF0018u, 0x9042000Eu};
+static const uint32_t g_guard_b52b_MenuCbEmptyA[4] = {0x03E00008u, 0x00000000u, 0x27BDFFC8u, 0xAFB40028u};
+static const uint32_t g_guard_b52b_MenuCbEmptyB[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE8u, 0x3C028009u};
+static const uint32_t g_guard_b52b_ProfileListDrawStart[4] = {0x27BDFFE8u, 0x3C028009u, 0xAFBF0010u, 0x0C02243Du};
+static const uint32_t g_guard_b52b_MenuCbEmptyC[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE8u, 0x30A500FFu};
+static const uint32_t g_guard_b52b_OptionsCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0xAFBF0014u, 0x10A0001Eu};
+static const uint32_t g_guard_b52b_OptionsBackupSave[4] = {0x3C038009u, 0x3C028006u, 0x24425A0Cu, 0x2467EA38u};
+static const uint32_t g_guard_b52b_LanguageBackupSave[4] = {0x3C028006u, 0x8C435DB0u, 0x3C028009u, 0x03E00008u};
+static const uint32_t g_guard_b52b_LanguageCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b52b_SecretOptionsCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b52b_GraphicsBackupSave[4] = {0x3C028006u, 0x90435DBAu, 0x3C028009u, 0x03E00008u};
+static const uint32_t g_guard_b52b_GraphicsCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A00006u, 0xAFBF0010u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -10347,6 +10524,59 @@ static const MmrOverride k_overrides[] = {
     {0x800308B8u, "b51b_effect_update", ov_b51b_effect_update, NULL, 18},
     {0x80050B38u, "b51b_spu_malloc", ov_b51b_spu_malloc, NULL, 50},
     {0x8005AE18u, "b51b_spu_gc", ov_b51b_spu_gc, NULL, 25},
+    {0x8008922Cu, "b52a_draw_row", ov_b52a_draw_row, g_guard_b52a_draw_row, 21},
+    {0x80087F40u, "b52a_sfx_move", ov_b52a_sfx_move, g_guard_b52a_sfx_move, 23},
+    {0x80087FF0u, "b52a_sfx_value", ov_b52a_sfx_value, g_guard_b52a_sfx_value, 36},
+    {0x800880D8u, "b52a_sfx_select", ov_b52a_sfx_select, g_guard_b52a_sfx_select, 27},
+    {0x80088144u, "b52a_sfx_back", ov_b52a_sfx_back, g_guard_b52a_sfx_back, 10},
+    {0x800882A8u, "b52a_title_banner", ov_b52a_title_banner, g_guard_b52a_title_banner, 88},
+    {0x8008840Cu, "b52a_window", ov_b52a_window, g_guard_b52a_window, 153},
+    {0x80088670u, "b52a_sparkle_spawn", ov_b52a_sparkle_spawn, g_guard_b52a_sparkle_spawn, 51},
+    {0x80088868u, "b52a_fade_bar", ov_b52a_fade_bar, g_guard_b52a_fade_bar, 136},
+    {0x80088A88u, "b52a_main_menu", ov_b52a_main_menu, g_guard_b52a_main_menu, 40},
+    {0x80088D10u, "b52a_row", ov_b52a_row, g_guard_b52a_row, 78},
+    {0x800890F4u, "b52a_screen_frame", ov_b52a_screen_frame, g_guard_b52a_screen_frame, 41},
+    {0x800891A4u, "b52a_prompt_frame", ov_b52a_prompt_frame, g_guard_b52a_prompt_frame, 32},
+    {0x800892C4u, "b52a_toggle_row", ov_b52a_toggle_row, g_guard_b52a_toggle_row, 62},
+    {0x800893C4u, "b52a_player_panel", ov_b52a_player_panel, g_guard_b52a_player_panel, 65},
+    {0x800894FCu, "b52a_title", ov_b52a_title, g_guard_b52a_title, 9},
+    {0x80089520u, "b52a_position_draw", ov_b52a_position_draw, g_guard_b52a_position_draw, 182},
+    {0x8008975Cu, "b52a_position_update", ov_b52a_position_update, g_guard_b52a_position_update, 39},
+    {0x80089948u, "b52a_vibration_draw", ov_b52a_vibration_draw, g_guard_b52a_vibration_draw, 81},
+    {0x80089A8Cu, "b52a_vibration_item", ov_b52a_vibration_item, g_guard_b52a_vibration_item, 53},
+    {0x80089BA8u, "b52a_language_flag", ov_b52a_language_flag, g_guard_b52a_language_flag, 101},
+    {0x80089284u, "b52a_prompt_row", ov_b52a_prompt_row, g_guard_b52a_prompt_row, 16},
+    {0x80086B98u, "b52b_ProfilesReset", ov_b52b_ProfilesReset, g_guard_b52b_ProfilesReset, 2847},
+    {0x80084F40u, "b52b_OptionsToWidgets", ov_b52b_OptionsToWidgets, g_guard_b52b_OptionsToWidgets, 774},
+    {0x80089E74u, "b52b_OptionEffectsVolume", ov_b52b_OptionEffectsVolume, g_guard_b52b_OptionEffectsVolume, 49},
+    {0x80089F64u, "b52b_OptionMusicVolume", ov_b52b_OptionMusicVolume, g_guard_b52b_OptionMusicVolume, 63},
+    {0x8008A08Cu, "b52b_OptionStereo", ov_b52b_OptionStereo, g_guard_b52b_OptionStereo, 54},
+    {0x8008A168u, "b52b_OptionLanguage", ov_b52b_OptionLanguage, g_guard_b52b_OptionLanguage, 53},
+    {0x8008A270u, "b52b_OptionScreenPosition", ov_b52b_OptionScreenPosition, g_guard_b52b_OptionScreenPosition, 11},
+    {0x8008A30Cu, "b52b_OptionMinRacers", ov_b52b_OptionMinRacers, g_guard_b52b_OptionMinRacers, 49},
+    {0x8008A3D0u, "b52b_OptionLaps", ov_b52b_OptionLaps, g_guard_b52b_OptionLaps, 51},
+    {0x8008A54Cu, "b52b_SecretOptionsSyncEnter", ov_b52b_SecretOptionsSyncEnter, g_guard_b52b_SecretOptionsSyncEnter, 328},
+    {0x8008A9C4u, "b52b_MenuCbGoParent", ov_b52b_MenuCbGoParent, g_guard_b52b_MenuCbGoParent, 4},
+    {0x8008A858u, "b52b_FrontendLanguageConfirm", ov_b52b_FrontendLanguageConfirm, g_guard_b52b_FrontendLanguageConfirm, 35},
+    {0x8008A834u, "b52b_FrontendSlotSelect", ov_b52b_FrontendSlotSelect, g_guard_b52b_FrontendSlotSelect, 9},
+    {0x800870CCu, "b52b_FrontendFreeScreens", ov_b52b_FrontendFreeScreens, g_guard_b52b_FrontendFreeScreens, 12},
+    {0x8008A23Cu, "b52b_PositionScreenEnter", ov_b52b_PositionScreenEnter, g_guard_b52b_PositionScreenEnter, 13},
+    {0x8008A2D0u, "b52b_OptionOnOffRow", ov_b52b_OptionOnOffRow, g_guard_b52b_OptionOnOffRow, 15},
+    {0x8008A49Cu, "b52b_OptionAutoJump", ov_b52b_OptionAutoJump, g_guard_b52b_OptionAutoJump, 22},
+    {0x8008A4F4u, "b52b_OptionPowerUps", ov_b52b_OptionPowerUps, g_guard_b52b_OptionPowerUps, 22},
+    {0x8008A61Cu, "b52b_SecretOptionsSyncFrame", ov_b52b_SecretOptionsSyncFrame, g_guard_b52b_SecretOptionsSyncFrame, 324},
+    {0x8008A6DCu, "b52b_SecretOptionRow", ov_b52b_SecretOptionRow, g_guard_b52b_SecretOptionRow, 11},
+    {0x8008A708u, "b52b_MenuCbEmptyA", ov_b52b_MenuCbEmptyA, g_guard_b52b_MenuCbEmptyA, 2},
+    {0x8008A808u, "b52b_MenuCbEmptyB", ov_b52b_MenuCbEmptyB, g_guard_b52b_MenuCbEmptyB, 2},
+    {0x8008A810u, "b52b_ProfileListDrawStart", ov_b52b_ProfileListDrawStart, g_guard_b52b_ProfileListDrawStart, 9},
+    {0x8008A8E4u, "b52b_MenuCbEmptyC", ov_b52b_MenuCbEmptyC, g_guard_b52b_MenuCbEmptyC, 2},
+    {0x8008A8ECu, "b52b_OptionsCancelRestore", ov_b52b_OptionsCancelRestore, g_guard_b52b_OptionsCancelRestore, 9},
+    {0x8008A984u, "b52b_OptionsBackupSave", ov_b52b_OptionsBackupSave, g_guard_b52b_OptionsBackupSave, 16},
+    {0x8008A9D4u, "b52b_LanguageBackupSave", ov_b52b_LanguageBackupSave, g_guard_b52b_LanguageBackupSave, 5},
+    {0x8008A9E8u, "b52b_LanguageCancelRestore", ov_b52b_LanguageCancelRestore, g_guard_b52b_LanguageCancelRestore, 8},
+    {0x8008AA1Cu, "b52b_SecretOptionsCancelRestore", ov_b52b_SecretOptionsCancelRestore, g_guard_b52b_SecretOptionsCancelRestore, 8},
+    {0x8008AA50u, "b52b_GraphicsBackupSave", ov_b52b_GraphicsBackupSave, g_guard_b52b_GraphicsBackupSave, 5},
+    {0x8008AA64u, "b52b_GraphicsCancelRestore", ov_b52b_GraphicsCancelRestore, g_guard_b52b_GraphicsCancelRestore, 8},
     /* B47B-row end */
 
 };

@@ -28,11 +28,11 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The official table holds 128 overrides; `mmr.decomp` registers 1224. The framework's growable table (4096 entries, hashed
+The official table holds 128 overrides; `mmr.decomp` registers 1277. The framework's growable table (4096 entries, hashed
 lookup, `handled` counter) is RetroPortingToolKit/psxrecomp PR 1084; until it is merged and pinned, builds
 that need more than 128 use its branch. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against: on the official pin the
-newest 1096 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
+newest 1149 rows are skipped (a stderr line says so) and those functions run their original instructions. Check what is armed: `{"cmd":"func_override"}` on the
 debug server. Its `calls` count every dispatch, declined ones included; the plugin's own counters (`mmr_decomp_stats`) count only the calls the C handled, and they decide the `live` level. Until 2026-12-06 the C used `mod_function_entry_funcs` +
 `psx_mod_set_function_replacement` (64 at most, a regeneration per function, no cycles).
 
@@ -368,6 +368,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x800315F4 .. 0x800AE580 (EXE and GAME.BIN) | 3 particle emitter, second bonus and lightning arc functions | C; `DecompBatch50b` |
 | 0x8008746C .. 0x8008746C (GAME.BIN) | 1 racer against scenery and moving objects function | C; `DecompBatch51a` |
 | 0x800308B8 .. 0x8005AE18 (EXE) | 3 effect update and SPU heap functions | C; `DecompBatch51b` |
+| 0x80087F40 .. 0x80089BA8 (FRONTEND.BIN) | 22 main menu drawing and menu sound functions | C; `DecompBatch52a` |
+| 0x80084F40 .. 0x8008AA64 (FRONTEND.BIN) | 31 option row, option screen and backup / restore callbacks | C; `DecompBatch52b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1042,3 +1044,11 @@ overrides (the official pin arms the first 128; the newest 1096 rows run as orig
 `DecompBatch51b`, 1340 tests in the file. Mutations: 149 (51a 72, 51b 77), 146 caught, 3 equivalent. In the demo races (4:3 and 16:9)
 all four run in C, no call handed back to the original; the 51a function runs about 3000 times per race. Reading it corrected the
 meaning of the contact kind +0x210 (racer-physics.md section 8).
+
+Batch 52 (53 functions, the first of the main menu overlay FRONTEND.BIN; each row carries a four-word guard, so it only answers while
+that overlay is loaded; callees run through `MmrCalls`): 52a 22 main menu drawing and menu sound functions; 52b 31 option row, option
+screen and backup / restore callbacks. The plugin registers 1277 overrides (the official pin arms the first 128; the newest 1149 rows
+run as original code there). Test classes `DecompBatch52a`, `DecompBatch52b`, 1411 tests in the file. Mutations: 165 (52a 89, 52b 76),
+163 caught, 2 equivalent. In game, five scripted routes through the menus (options, player stats, load game and memoirs, time trial, a
+finished challenge race with results and save) ran 45 of the 53, and 114 functions of older batches that the two races never reach:
+788 live.
