@@ -1,0 +1,41 @@
+# Changelog
+
+What changed for players in each version of Micro Maniacs Recompiled, newest first.
+
+## 0.4.0 (2026-12-25)
+
+- **HD textures with one switch.** Turn on *DualPass HD textures (from your disc)* in the launcher's
+  **Mods** page. The launcher makes the pack on your computer, once, with a progress bar and a Cancel
+  button: a few minutes and about 410 MB. Every texture becomes 4 times larger. OpenGL renderer only.
+  - Two passes: a clean-up that rounds the outlines, then an AI that smooths them. The second pass
+    downloads Real-ESRGAN once (about 50 MB) and needs a graphics card with Vulkan or Metal. Without
+    one, the pack is made with the clean-up only.
+  - A pack of your own is never changed, and it comes first.
+  - No picture is included in the kit.
+- The launcher no longer shows **Smooth motion** and its method, which did nothing.
+- Old save states no longer load. Memory cards are kept: see
+  [Once it is installed](README.md#once-it-is-installed).
+- Tested in races on macOS. On Windows and Linux the kit's tools ran without a disc; the game itself was
+  not played.
+
+## 0.3.0 (2026-12-25)
+
+- **Up to 8 local players**, instead of 5. The two multitaps are on by default. A race with 6 to 8 people
+  was not tested.
+- New logo and icon, a step-by-step guide in the README, and the whole project in English.
+- For makers: a circuit editor in the repository, and 1277 game functions rewritten in C.
+- Old save states no longer load. Memory cards are kept.
+
+## 0.2.1 (2026-12-12)
+
+- The kits no longer contain two programs that nothing used.
+- For makers: 370 game functions rewritten in C.
+
+## 0.2.0 (2026-12-12)
+
+- First release from this repository, which continues
+  [Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp).
+- Self-compile kits for Linux x64, Windows x64 and macOS (Apple Silicon).
+- Built on the official [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) framework.
+- Mods page in the launcher, all off by default: Race Tuning, Gravity, Chase Camera, All Characters, All
+  Bonus Circuits, Infinite Lives, Unlock All Secret Options, Widescreen.

@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>The 2000 PlayStation party racer, running as a native game on your computer.</b><br>
-  Online multiplayer, high resolution, 16:9 widescreen. Built from <i>your own</i> disc.
+  Online multiplayer, HD textures, 16:9 widescreen. Built from <i>your own</i> disc.
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 
 | <img src="docs/readme/netplay.svg" width="36" height="36" alt=""> | <img src="docs/readme/players.svg" width="36" height="36" alt=""> | <img src="docs/readme/widescreen.svg" width="36" height="36" alt=""> | <img src="docs/readme/resolution.svg" width="36" height="36" alt=""> | <img src="docs/readme/mods.svg" width="36" height="36" alt=""> | <img src="docs/readme/cheats.svg" width="36" height="36" alt=""> |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **Online play** | **1 to 8 players** | **16:9** | **High resolution** | **Circuit editor** | **Cheats** |
+| **Online play** | **1 to 8 players** | **16:9** | **High resolution, HD textures** | **Circuit editor** | **Cheats** |
 
 </div>
 
@@ -69,6 +69,7 @@
 
 - [Play in four steps](#play-in-four-steps)
 - [Once it is installed](#once-it-is-installed)
+- [HD textures](#hd-textures)
 - [Troubleshooting](#troubleshooting)
 - [Features](#features)
 - [Reforged branch: decompilation and mods](#reforged-branch-decompilation-and-mods)
@@ -120,7 +121,7 @@ xcode-select --install
    - **PlayStation BIOS**: leave it as it is. The free OpenBIOS is included; no BIOS file needed.
    - **Disc image**: click **Browse** and choose your `.cue` file.
    - Click **Generate & rebuild…**. If the setup offers to download the toolchain, accept.
-3. Wait while the game is built: about **3 minutes** on an Apple M1 Mac, a few
+3. Wait while the game is built: **3 to 4 minutes** on an Apple M1 Mac, a few
    minutes elsewhere. The launcher then restarts by itself.
 4. Click **PLAY**. Have fun!
 
@@ -138,14 +139,42 @@ xcode-select --install
 - **Controllers**: player 1 starts on the keyboard. Pick your controller in the launcher's
   **PLAYER 1** tab, and the other players in their own tabs.
 - **Widescreen 16:9 and the other mods**: launcher → **Mods**. They are all off by default.
+- **HD textures**: launcher → **Mods** → *DualPass HD textures (from your disc)*. See
+  [HD textures](#hd-textures).
 - **Resolution and filtering**: launcher → **Settings**. Tick *Skip launcher on
   boot* to go straight into the game next time.
 - **Online play**: launcher → **NETPLAY**.
 - **Your saves** (`card1.mcd`, `card2.mcd`) are inside the kit's folder: in `saves`, or in
-  `build-release/saves` if you changed settings in the setup window.
+  `build-release/saves` if the setup window was opened before the install or a setting was
+  changed there.
 - **A new version**: unzip it into a new folder, run the setup again with your disc, start the game
   once and quit. Then copy your two old card files over the new ones, in the folder where the new
   version made them. Keep the old folder until you have seen your saves in the new version.
+
+## HD textures
+
+Turn on **DualPass HD textures (from your disc)** in the launcher's **Mods** page. The launcher makes
+the pack on your computer, from your own disc, with a progress bar and a Cancel button. This is done
+once and takes a few minutes: 6 and a half on an Apple M1 Mac. Then click **PLAY**.
+
+Every texture becomes 4 times larger, in two passes:
+
+1. A clean-up rounds the outlines (2 times larger).
+2. An AI smooths the clean picture (2 times larger again). It downloads
+   [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) once, about 50 MB, and needs a graphics card
+   with Vulkan or Metal.
+
+Without such a card, or with the *Pass 2* option off, the clean-up does the whole job: also 4 times
+larger, with harder edges.
+
+- **Disk space**: about 410 MB for the finished pack.
+- **Renderer**: OpenGL only.
+- **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
+  folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
+- **Known limit**: very faint patterns, such as the stitches on the barbecue tablecloth, are partly lost.
+- **Tested** in races on macOS. On Windows and Linux only the tool was checked, on made-up files.
+
+This project includes no texture. The pack made from your disc is for your own use: do not share it.
 
 ## Troubleshooting
 
@@ -192,6 +221,7 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
 - **Online multiplayer** (netplay) and local play for up to 8 players with two multitaps
   (6 to 8 players: not tested in a race yet).
 - **Enhancements**, all optional and chosen per player unless noted:
+  - [HD textures](#hd-textures), made on your computer from your own disc;
   - internal resolution and texture filtering;
   - dithering off, PGXP, CRT and post-processing effects;
   - widescreen 16:9 (mod `mmr.widescreen`; in netplay the host's choice applies to everyone);
@@ -237,6 +267,7 @@ read in the code, or a guess.
 | Unlocks | All Characters, All Bonus Circuits | | yes (all 12 characters, bonus circuit cells) |
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
 | Visual | Widescreen, experimental | aspect ratio | in use, not measured |
+| Visual | DualPass HD textures (from your disc) | second pass on/off | yes (demo races on macOS, full speed) |
 | Decompilation | Game functions in C, experimental | | yes (58 functions seen running in a one-minute demo race on the official framework) |
 
 The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
