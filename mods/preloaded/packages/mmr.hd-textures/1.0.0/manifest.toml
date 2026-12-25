@@ -1,0 +1,28 @@
+format_version = 11
+id = "mmr.hd-textures"
+version = "1.0.0"
+name = "HD Textures (from your disc)"
+author = "MicroManRecomp"
+description = "Shows the larger textures made from your own disc by tools/assets/mmr_hdpack.py. OpenGL only. No artwork is included."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLES-01921"
+
+[[feature]]
+id = "hd-textures"
+name = "HD Textures (from your disc)"
+description = "Needs the pack in mods/texture-packs/SLES-01921."
+group = "Visual"
+default_enabled = false
+
+[[plugin]]
+feature = "hd-textures"
+id = "mmr.hd-areas"
+
+[[requirement]]
+feature = "hd-textures"
+package = "psx.enhancement.hd-textures"
+requires_feature = "hd-textures"

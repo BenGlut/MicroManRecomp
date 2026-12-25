@@ -27,7 +27,11 @@ Offsets from the chunk payload (chunk start + 12):
 The game rewrites racer palettes at race time (player colours) from copies inside the data
 block: a recolour must patch the VRAM palettes and those copies (`make_mod clut-swap-rb`).
 
+Every part names a palette on row 0, 9, 18 ... 63 of its block; the 8 rows below each hold the same palette in
+the 8 player colours (node +0x6E bits 0-3 add the row, `decomp/drawing.md`). In the 48 blocks of the 4 .GC files
+every texture area and every palette lies in the block's own 8 tiles. The 4 files hold the same textures.
+A race puts the block of racer n 64 n halfwords to the right (24 saved races, 5 racers).
+
 ## Open
 
-New polygon counts (import from OBJ), new characters (character tables are in the code),
-one character's head texture lives in another file.
+New polygon counts (import from OBJ), new characters (character tables are in the code).

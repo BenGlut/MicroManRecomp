@@ -1,5 +1,23 @@
 # NOTES.md – Project log Micro Maniacs Recomp
 
+## Start here
+This file is a long log (150 KB): read this part, then search for the word you need instead of reading it whole.
+
+**State (2026-12-25).** Release 0.3.0 is public. The branch `official-psxrecomp` runs on the official framework.
+1,310 functions of the game are described in C, 814 of them run in the game.
+**In work:** HD textures made from the player's disc (`mods/plugins/mmr_hd_areas.c`), a true 16:9 picture,
+then 50 new pictures a second.
+
+**Traps**
+- The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.
+- Only the first 128 override rows are armed with the released framework pin.
+- One override row for each address; code in the GAME overlay (0x80084B40) needs its residency guard.
+- Textures arrive as tiles of 32 x 32 halfwords (`VramTileUpload` 0x8003C794); 45 % of the polygons cross tiles.
+- No game data in the repository: no disc image, save, extracted or enlarged texture.
+
+**Where to look:** `docs/agent/README.md` (index), `docs/agent/workflows/decompilation.md`,
+`docs/agent/formats/` (files of the disc), `TESTS.md`.
+
 ## Status
 | Phase | Topic                       | Status       | Date |
 |-------|-----------------------------|--------------|-------|

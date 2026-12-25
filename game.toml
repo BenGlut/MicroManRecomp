@@ -42,10 +42,10 @@ strict = true
 # Functions a trusted plugin may replace: the character / circuit lock tests
 # (mods/plugins/mmr_unlocks.c), FixMul for the gravity scale (mods/plugins/mmr_tuning.c),
 # CameraPresetSelect for the chase camera (mods/plugins/mmr_camera.c) and RacerApplyTuning
-# (mods/plugins/mmr_race.c). The hand-decompiled C of mods/plugins/mmr_decomp.c uses function
+# (mods/plugins/mmr_race.c). VramTileUpload is only watched (mods/plugins/mmr_hd_areas.c). The hand-decompiled C of mods/plugins/mmr_decomp.c uses function
 # overrides instead (runtime/include/func_override.h): no entry here, no regeneration.
 mod_function_entry_funcs = ["0x80042D5C", "0x80042C24", "0x800430E0", "0x80019CC0", "0x8002334C",
-                            "0x80038F3C"]
+                            "0x80038F3C", "0x8003C794"]
 # Start code right after $sp is set: heap and stack move into 8 MB RAM (mods/plugins/mmr_ram8.c)
 mod_instruction_sites = ["0x80050EEC"]
 

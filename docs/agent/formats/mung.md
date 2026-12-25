@@ -17,6 +17,14 @@ rebuilds byte-identical.
 - Sound: raw SPU-ADPCM; offsets and rates in data chunk -3.
 - Data: chain of chunks {i32 type, u32 count, u32 length incl. 12-byte header}, ended by
   type -1. Chunk payload = chunk start + 12.
+- Chunk -2 = 2-D sprites, `count` records of 28 bytes: u32 0, s16 x, y (halfword and row of the picture in VRAM),
+  s16 w, h (texels), s16 palette x, y, s16 palette colours, 512, u16 clut, u16 tpage, u8 u0, v0, u1, v1 (u1, v1 included).
+- Chunk 10 (.GT) = ground sheets: u32 length first; cells across at +104, down at +120; then from +128 one record of
+  12 bytes for each cell: {u8 r, g, b, GPU code}, {u8 u, v, u16 clut}, {u8 width - 1, height - 1, u16 tpage in bits 0-8
+  (the high bits turn or mirror the cell)}. Length = 128 + 12 x cells on every circuit.
+- Chunk 12 (.GT) = `count` object models: {u32 size, then `size` bytes in the layout of characters.md} (`ModelBankLoad` 0x80023870).
+- Read together with the circuit polygons, these explain nearly every texture tile of the 41 circuits (menus and
+  vehicles the same way; `VEHICLES.MNG` chunk 0 is a model). Open: 222 polygons of FLYONBEE use page (512, 0), which its file does not fill.
 - Non-zero padding ("slack") exists in some files; `build` keeps it to stay identical.
 
 ## Files
