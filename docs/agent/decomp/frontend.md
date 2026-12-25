@@ -295,3 +295,16 @@ while writing them:
 - `OptionsToWidgets` reads the active feature word +0x398 only, not the earned one (+0x394), and also applies the position and language.
 - `MenuDrawRow` spaces the rows 16 pixels apart, 12 on SECRET OPTIONS; newly selected rows spawn 64 sparkles.
 - `FrontendFreeScreens` destroys 23 screens and stores each `MenuDestroy` result back in its handle.
+
+## C versions (batch 53)
+
+33 more functions of FRONTEND.BIN run in C (`mmr_b53a_run`, `mmr_b53b_run` in `mods/plugins/mmr_decomp_core.c`): the builders of the main
+menu, TIME TRIAL RECORDS, 1P PROGRESS and CHARACTER STATS screens, the drawing of the memory card prompts, and the LOAD GAME and PLAYER
+STATS rows. Read while writing them:
+
+- The functions that wait for the memory card, or that its interrupt calls, stay original (`SaveLoad`, `SaveWrite`, the card workers,
+  `CardSlotSetStatus`, ...): the C version of a function must not loop until an interrupt.
+- `FrontendBootCardDraw` always draws; state 2 or 3 of `0x8008E284` only picks READING instead of CHECKING.
+- The page table of the time trial records is `0x8008E490`, four halfwords a page, -1 for an empty place; `0x8008E4F4` is the swap table
+  of `TimeTrialCodeText`.
+- `CardSavePromptNo` leaves the current screen alone: it moves the list index and puts the load worker in state 0xD2.

@@ -392,6 +392,11 @@
  * outside RAM or over the frame.
  * Batch 52 52b (mmr_b52b_run, FRONTEND): 31 option row, option screen and backup / restore callbacks. Declines: an unaligned
  * or non-RAM frame; a row item, screen or value byte that is unaligned, outside RAM or over the frame.
+ * Batch 53 53a (mmr_b53a_run, FRONTEND): 15 menu screen builders and menu callbacks. Declines: an unaligned or non-RAM frame;
+ * a screen or worker pointer that is unaligned or outside RAM.
+ * Batch 53 53b (mmr_b53b_run, FRONTEND.BIN, card, records, progress and stats drawing): card_result, sjis, card_message, card_format, save_prompt, card_panel, boot_card, load_screen, load_row, stats_row, backdrop_bars, code_text, record_panel, records_draw, records_update, progress_board, progress_row, portrait.
+ * Declines: an unaligned or non-RAM frame; a screen, item or sprite record the function dereferences before its first call that is
+ * unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6393,6 +6398,54 @@ static void register_batch52b(void)
     for (i = 0; i < MMR_B52B_COUNT; ++i)
         g_calls_b52b[i] = 0;
 }
+/* batch 53 53a: one adapter; the argument is the index of the function in k_b53a_names. */
+static uint64_t g_calls_b53a[MMR_B53A_COUNT];
+static const char* const k_b53a_names[MMR_B53A_COUNT] = {
+    "FrontendBuildScreens", "TimeTrialRecordsBuild", "ProgressScreenBuild", "CharStatsScreenBuild",
+    "CharStatsDrawStart", "ProgressScreenTitleDraw", "ProgressBackRowDraw", "TimeTrialRecordsEnter",
+    "LoadGameScreenEnter", "LoadAllRowDraw", "LoadGameBackRowDraw", "CardFormatYes",
+    "CardOverwriteYes", "CardSavePromptNo", "CardMessageContinue"};
+
+static int b53a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b53a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b53a[fn];
+    return 1;
+}
+
+static void register_batch53a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B53A_COUNT; ++i)
+        g_calls_b53a[i] = 0;
+}
+/* batch 53 53b: one adapter; the argument is the MMR_B53B_* function. */
+static uint64_t g_calls_b53b[MMR_B53B_COUNT];
+static const char* const k_b53b_names[MMR_B53B_COUNT] = {"card_result", "sjis", "card_message", "card_format", "save_prompt", "card_panel", "boot_card", "load_screen", "load_row", "stats_row", "backdrop_bars", "code_text", "record_panel", "records_draw", "records_update", "progress_board", "progress_row", "portrait"};
+
+static int b53b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b53b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b53b[fn];
+    return 1;
+}
+
+static void register_batch53b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B53B_COUNT; ++i)
+        g_calls_b53b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6617,6 +6670,8 @@ static void decomp_activate(void)
     register_batch51b();
     register_batch52a();
     register_batch52b();
+    register_batch53a();
+    register_batch53b();
 /* B47B-register end */
 }
 
@@ -7315,6 +7370,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B52B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b52b_names[i], (unsigned long long)g_calls_b52b[i]);
+    }
+    {                                                 /* batch 53 53a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B53A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b53a_names[i], (unsigned long long)g_calls_b53a[i]);
+    }
+    {                                                 /* batch 53 53b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B53B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b53b_names[i], (unsigned long long)g_calls_b53b[i]);
     }
 /* B47B-counter end */
     
@@ -8619,6 +8686,39 @@ static int ov_b52b_LanguageCancelRestore(struct CPUState* cpu) { return b52b_run
 static int ov_b52b_SecretOptionsCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 28u); }
 static int ov_b52b_GraphicsBackupSave(struct CPUState* cpu) { return b52b_run(cpu, 29u); }
 static int ov_b52b_GraphicsCancelRestore(struct CPUState* cpu) { return b52b_run(cpu, 30u); }
+static int ov_b53a_FrontendBuildScreens(struct CPUState* cpu) { return b53a_run(cpu, 0u); }
+static int ov_b53a_TimeTrialRecordsBuild(struct CPUState* cpu) { return b53a_run(cpu, 1u); }
+static int ov_b53a_ProgressScreenBuild(struct CPUState* cpu) { return b53a_run(cpu, 2u); }
+static int ov_b53a_CharStatsScreenBuild(struct CPUState* cpu) { return b53a_run(cpu, 3u); }
+static int ov_b53a_CharStatsDrawStart(struct CPUState* cpu) { return b53a_run(cpu, 4u); }
+static int ov_b53a_ProgressScreenTitleDraw(struct CPUState* cpu) { return b53a_run(cpu, 5u); }
+static int ov_b53a_ProgressBackRowDraw(struct CPUState* cpu) { return b53a_run(cpu, 6u); }
+static int ov_b53a_TimeTrialRecordsEnter(struct CPUState* cpu) { return b53a_run(cpu, 7u); }
+static int ov_b53a_LoadGameScreenEnter(struct CPUState* cpu) { return b53a_run(cpu, 8u); }
+static int ov_b53a_LoadAllRowDraw(struct CPUState* cpu) { return b53a_run(cpu, 9u); }
+static int ov_b53a_LoadGameBackRowDraw(struct CPUState* cpu) { return b53a_run(cpu, 10u); }
+static int ov_b53a_CardFormatYes(struct CPUState* cpu) { return b53a_run(cpu, 11u); }
+static int ov_b53a_CardOverwriteYes(struct CPUState* cpu) { return b53a_run(cpu, 12u); }
+static int ov_b53a_CardSavePromptNo(struct CPUState* cpu) { return b53a_run(cpu, 13u); }
+static int ov_b53a_CardMessageContinue(struct CPUState* cpu) { return b53a_run(cpu, 14u); }
+static int ov_b53b_card_result(struct CPUState* cpu) { return b53b_run(cpu, 0u); }
+static int ov_b53b_sjis(struct CPUState* cpu) { return b53b_run(cpu, 1u); }
+static int ov_b53b_card_message(struct CPUState* cpu) { return b53b_run(cpu, 2u); }
+static int ov_b53b_card_format(struct CPUState* cpu) { return b53b_run(cpu, 3u); }
+static int ov_b53b_save_prompt(struct CPUState* cpu) { return b53b_run(cpu, 4u); }
+static int ov_b53b_card_panel(struct CPUState* cpu) { return b53b_run(cpu, 5u); }
+static int ov_b53b_boot_card(struct CPUState* cpu) { return b53b_run(cpu, 6u); }
+static int ov_b53b_load_screen(struct CPUState* cpu) { return b53b_run(cpu, 7u); }
+static int ov_b53b_load_row(struct CPUState* cpu) { return b53b_run(cpu, 8u); }
+static int ov_b53b_stats_row(struct CPUState* cpu) { return b53b_run(cpu, 9u); }
+static int ov_b53b_backdrop_bars(struct CPUState* cpu) { return b53b_run(cpu, 10u); }
+static int ov_b53b_code_text(struct CPUState* cpu) { return b53b_run(cpu, 11u); }
+static int ov_b53b_record_panel(struct CPUState* cpu) { return b53b_run(cpu, 12u); }
+static int ov_b53b_records_draw(struct CPUState* cpu) { return b53b_run(cpu, 13u); }
+static int ov_b53b_records_update(struct CPUState* cpu) { return b53b_run(cpu, 14u); }
+static int ov_b53b_progress_board(struct CPUState* cpu) { return b53b_run(cpu, 15u); }
+static int ov_b53b_progress_row(struct CPUState* cpu) { return b53b_run(cpu, 16u); }
+static int ov_b53b_portrait(struct CPUState* cpu) { return b53b_run(cpu, 17u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9186,6 +9286,39 @@ static const uint32_t g_guard_b52b_LanguageCancelRestore[4] = {0x27BDFFE8u, 0x30
 static const uint32_t g_guard_b52b_SecretOptionsCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A00006u, 0xAFBF0010u};
 static const uint32_t g_guard_b52b_GraphicsBackupSave[4] = {0x3C028006u, 0x90435DBAu, 0x3C028009u, 0x03E00008u};
 static const uint32_t g_guard_b52b_GraphicsCancelRestore[4] = {0x27BDFFE8u, 0x30A500FFu, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b53a_FrontendBuildScreens[4] = {0x27BDFFB8u, 0x00002021u, 0x2405000Cu, 0x00803021u};
+static const uint32_t g_guard_b53a_TimeTrialRecordsBuild[4] = {0x27BDFFE0u, 0x00002021u, 0x24050018u, 0x00803021u};
+static const uint32_t g_guard_b53a_ProgressScreenBuild[4] = {0x27BDFFE0u, 0x00002021u, 0x24050019u, 0x00803021u};
+static const uint32_t g_guard_b53a_CharStatsScreenBuild[4] = {0x27BDFFD8u, 0x00002021u, 0x2405001Au, 0x00803021u};
+static const uint32_t g_guard_b53a_CharStatsDrawStart[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C02243Du, 0x00000000u};
+static const uint32_t g_guard_b53a_ProgressScreenTitleDraw[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x8C840004u, 0x0C02253Fu};
+static const uint32_t g_guard_b53a_ProgressBackRowDraw[4] = {0x27BDFFE0u, 0x3C028008u, 0x9442925Au, 0x30E700FFu};
+static const uint32_t g_guard_b53a_TimeTrialRecordsEnter[4] = {0x3C038009u, 0x24020009u, 0x03E00008u, 0xA462F830u};
+static const uint32_t g_guard_b53a_LoadGameScreenEnter[4] = {0x27BDFFE8u, 0x00001821u, 0x3C028009u, 0x2444E3ACu};
+static const uint32_t g_guard_b53a_LoadAllRowDraw[4] = {0x27BDFFE0u, 0x240200D7u, 0x30E700FFu, 0xAFBF0018u};
+static const uint32_t g_guard_b53a_LoadGameBackRowDraw[4] = {0x27BDFFE0u, 0x240200E1u, 0x30E700FFu, 0xAFBF0018u};
+static const uint32_t g_guard_b53a_CardFormatYes[4] = {0x3C028009u, 0x8C44E298u, 0x3C028009u, 0xAC44F470u};
+static const uint32_t g_guard_b53a_CardOverwriteYes[4] = {0x3C038009u, 0x24020001u, 0xA062F478u, 0x3C028009u};
+static const uint32_t g_guard_b53a_CardSavePromptNo[4] = {0x3C038009u, 0x9462F808u, 0x00000000u, 0x24420001u};
+static const uint32_t g_guard_b53a_CardMessageContinue[4] = {0x3C028009u, 0x8C830058u, 0x8C45E2B8u, 0x00000000u};
+static const uint32_t g_guard_b53b_card_result[4] = {0x27BDFFE8u, 0x3C028009u, 0x3C038009u, 0x8C45E294u};
+static const uint32_t g_guard_b53b_sjis[4] = {0x00001821u, 0x00602821u, 0x2482FFE0u, 0x304200FFu};
+static const uint32_t g_guard_b53b_card_message[4] = {0x27BDFFE0u, 0xAFBF0018u, 0x0C014A5Du, 0x2404001Cu};
+static const uint32_t g_guard_b53b_card_format[4] = {0x27BDFFE0u, 0xAFBF0018u, 0x0C014A5Du, 0x2404001Cu};
+static const uint32_t g_guard_b53b_save_prompt[4] = {0x27BDFFD0u, 0xAFB20020u, 0x00809021u, 0x2404001Cu};
+static const uint32_t g_guard_b53b_card_panel[4] = {0x27BDFFC8u, 0xAFB5002Cu, 0x3C158009u, 0xAFB40028u};
+static const uint32_t g_guard_b53b_boot_card[4] = {0x27BDFFD0u, 0xAFBF002Cu, 0xAFB00028u, 0x3C058008u};
+static const uint32_t g_guard_b53b_load_screen[4] = {0x27BDFFD0u, 0xAFB20020u, 0x00009021u, 0x24050010u};
+static const uint32_t g_guard_b53b_load_row[4] = {0x27BDFFC0u, 0xAFB40030u, 0x00A0A021u, 0xAFBF0038u};
+static const uint32_t g_guard_b53b_stats_row[4] = {0x27BDFFC8u, 0xAFB40028u, 0x0080A021u, 0xAFB20020u};
+static const uint32_t g_guard_b53b_backdrop_bars[4] = {0x3C028009u, 0x9042E262u, 0x27BDFFD0u, 0xAFBF0028u};
+static const uint32_t g_guard_b53b_code_text[4] = {0x27BDFFD8u, 0xAFB20018u, 0x00809021u, 0xAFB00010u};
+static const uint32_t g_guard_b53b_record_panel[4] = {0x27BDFFB0u, 0xAFB00030u, 0x00808021u, 0xAFBF004Cu};
+static const uint32_t g_guard_b53b_records_draw[4] = {0x27BDFFB8u, 0x24050010u, 0xAFBF0044u, 0xAFB20040u};
+static const uint32_t g_guard_b53b_records_update[4] = {0x27BDFFD8u, 0x24040009u, 0x3405FFFFu, 0xAFBF0024u};
+static const uint32_t g_guard_b53b_progress_board[4] = {0x27BDFFB8u, 0xAFB1002Cu, 0x00008821u, 0xAFBF0044u};
+static const uint32_t g_guard_b53b_progress_row[4] = {0x27BDFF90u, 0xAFB20050u, 0x00809021u, 0x3C028008u};
+static const uint32_t g_guard_b53b_portrait[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0x00A08821u, 0x30E700FFu};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -10577,6 +10710,39 @@ static const MmrOverride k_overrides[] = {
     {0x8008AA1Cu, "b52b_SecretOptionsCancelRestore", ov_b52b_SecretOptionsCancelRestore, g_guard_b52b_SecretOptionsCancelRestore, 8},
     {0x8008AA50u, "b52b_GraphicsBackupSave", ov_b52b_GraphicsBackupSave, g_guard_b52b_GraphicsBackupSave, 5},
     {0x8008AA64u, "b52b_GraphicsCancelRestore", ov_b52b_GraphicsCancelRestore, g_guard_b52b_GraphicsCancelRestore, 8},
+    {0x80085394u, "b53a_FrontendBuildScreens", ov_b53a_FrontendBuildScreens, g_guard_b53a_FrontendBuildScreens, 1767},
+    {0x8008D894u, "b53a_TimeTrialRecordsBuild", ov_b53a_TimeTrialRecordsBuild, g_guard_b53a_TimeTrialRecordsBuild, 54},
+    {0x8008DE64u, "b53a_ProgressScreenBuild", ov_b53a_ProgressScreenBuild, g_guard_b53a_ProgressScreenBuild, 66},
+    {0x8008DFC8u, "b53a_CharStatsScreenBuild", ov_b53a_CharStatsScreenBuild, g_guard_b53a_CharStatsScreenBuild, 262},
+    {0x8008E120u, "b53a_CharStatsDrawStart", ov_b53a_CharStatsDrawStart, g_guard_b53a_CharStatsDrawStart, 8},
+    {0x8008DF6Cu, "b53a_ProgressScreenTitleDraw", ov_b53a_ProgressScreenTitleDraw, g_guard_b53a_ProgressScreenTitleDraw, 9},
+    {0x8008DF90u, "b53a_ProgressBackRowDraw", ov_b53a_ProgressBackRowDraw, g_guard_b53a_ProgressBackRowDraw, 14},
+    {0x8008D96Cu, "b53a_TimeTrialRecordsEnter", ov_b53a_TimeTrialRecordsEnter, g_guard_b53a_TimeTrialRecordsEnter, 4},
+    {0x8008BC88u, "b53a_LoadGameScreenEnter", ov_b53a_LoadGameScreenEnter, g_guard_b53a_LoadGameScreenEnter, 113},
+    {0x8008C048u, "b53a_LoadAllRowDraw", ov_b53a_LoadAllRowDraw, g_guard_b53a_LoadAllRowDraw, 10},
+    {0x8008C070u, "b53a_LoadGameBackRowDraw", ov_b53a_LoadGameBackRowDraw, g_guard_b53a_LoadGameBackRowDraw, 10},
+    {0x8008C098u, "b53a_CardFormatYes", ov_b53a_CardFormatYes, g_guard_b53a_CardFormatYes, 10},
+    {0x8008D080u, "b53a_CardOverwriteYes", ov_b53a_CardOverwriteYes, g_guard_b53a_CardOverwriteYes, 13},
+    {0x8008BE84u, "b53a_CardSavePromptNo", ov_b53a_CardSavePromptNo, g_guard_b53a_CardSavePromptNo, 19},
+    {0x8008C0C0u, "b53a_CardMessageContinue", ov_b53a_CardMessageContinue, g_guard_b53a_CardMessageContinue, 21},
+    {0x8008C3E0u, "b53b_card_result", ov_b53b_card_result, g_guard_b53b_card_result, 35},
+    {0x8008C2D0u, "b53b_sjis", ov_b53b_sjis, g_guard_b53b_sjis, 21},
+    {0x8008BFA4u, "b53b_card_message", ov_b53b_card_message, g_guard_b53b_card_message, 41},
+    {0x8008C148u, "b53b_card_format", ov_b53b_card_format, g_guard_b53b_card_format, 49},
+    {0x8008B9C0u, "b53b_save_prompt", ov_b53b_save_prompt, g_guard_b53b_save_prompt, 77},
+    {0x8008AA98u, "b53b_card_panel", ov_b53b_card_panel, g_guard_b53b_card_panel, 64},
+    {0x800872B4u, "b53b_boot_card", ov_b53b_boot_card, g_guard_b53b_boot_card, 70},
+    {0x8008ABECu, "b53b_load_screen", ov_b53b_load_screen, g_guard_b53b_load_screen, 241},
+    {0x8008AD94u, "b53b_load_row", ov_b53b_load_row, g_guard_b53b_load_row, 64},
+    {0x8008A710u, "b53b_stats_row", ov_b53b_stats_row, g_guard_b53b_stats_row, 30},
+    {0x80087400u, "b53b_backdrop_bars", ov_b53b_backdrop_bars, g_guard_b53b_backdrop_bars, 23},
+    {0x8008D0B8u, "b53b_code_text", ov_b53b_code_text, g_guard_b53b_code_text, 226},
+    {0x8008D1FCu, "b53b_record_panel", ov_b53b_record_panel, g_guard_b53b_record_panel, 142},
+    {0x8008D504u, "b53b_records_draw", ov_b53b_records_draw, g_guard_b53b_records_draw, 151},
+    {0x8008D768u, "b53b_records_update", ov_b53b_records_update, g_guard_b53b_records_update, 19},
+    {0x8008D980u, "b53b_progress_board", ov_b53b_progress_board, g_guard_b53b_progress_board, 67},
+    {0x8008DB84u, "b53b_progress_row", ov_b53b_progress_row, g_guard_b53b_progress_row, 1852},
+    {0x8008E140u, "b53b_portrait", ov_b53b_portrait, g_guard_b53b_portrait, 32},
     /* B47B-row end */
 
 };

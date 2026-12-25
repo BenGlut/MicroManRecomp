@@ -1401,4 +1401,10 @@ int mmr_b52a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 52 52b: the option rows and option screens of FRONTEND.BIN (callees through MmrCalls). 1 = done, 0 = declined. */
 enum { MMR_B52B_COUNT = 31 };
 int mmr_b52b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 53 53a: the menu screen builders and menu callbacks of FRONTEND.BIN (callees through MmrCalls). 1 = done, 0 = declined. */
+enum { MMR_B53A_COUNT = 15 };
+int mmr_b53a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 53 53b: FRONTEND card, records, progress and stats drawing. 1 = done, 0 = declined. */
+enum { MMR_B53B_CARD_RESULT, MMR_B53B_SJIS, MMR_B53B_CARD_MESSAGE, MMR_B53B_CARD_FORMAT, MMR_B53B_SAVE_PROMPT, MMR_B53B_CARD_PANEL, MMR_B53B_BOOT_CARD, MMR_B53B_LOAD_SCREEN, MMR_B53B_LOAD_ROW, MMR_B53B_STATS_ROW, MMR_B53B_BACKDROP_BARS, MMR_B53B_CODE_TEXT, MMR_B53B_RECORD_PANEL, MMR_B53B_RECORDS_DRAW, MMR_B53B_RECORDS_UPDATE, MMR_B53B_PROGRESS_BOARD, MMR_B53B_PROGRESS_ROW, MMR_B53B_PORTRAIT, MMR_B53B_COUNT };
+int mmr_b53b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

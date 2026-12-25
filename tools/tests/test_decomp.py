@@ -53093,6 +53093,806 @@ for _b52b_name, _ in B52B:
     setattr(DecompBatch52b, "test_fn_" + _b52b_name, lambda self, n=_b52b_name: self.function_case(n))
 del _b52b_name
 # ---- B52B END ----
+# ---- B53A BEGIN ----
+BATCH_OVERLAY["b53a"] = "FRONTEND.BIN"
+B53A = (("FrontendBuildScreens", 0x80085394), ("TimeTrialRecordsBuild", 0x8008D894), ("ProgressScreenBuild", 0x8008DE64),
+        ("CharStatsScreenBuild", 0x8008DFC8), ("CharStatsDrawStart", 0x8008E120), ("ProgressScreenTitleDraw", 0x8008DF6C),
+        ("ProgressBackRowDraw", 0x8008DF90), ("TimeTrialRecordsEnter", 0x8008D96C), ("LoadGameScreenEnter", 0x8008BC88),
+        ("LoadAllRowDraw", 0x8008C048), ("LoadGameBackRowDraw", 0x8008C070), ("CardFormatYes", 0x8008C098),
+        ("CardOverwriteYes", 0x8008D080), ("CardSavePromptNo", 0x8008BE84), ("CardMessageContinue", 0x8008C0C0))
+# target: number of arguments compared (past four: on the stack)
+B53A_CALLEES = {0x8002DC14: 0, 0x8002E6A8: 1, 0x80052974: 1, 0x800609A8: 4, 0x80060B40: 6, 0x80060F10: 3, 0x800610EC: 4,
+                0x800612C0: 3, 0x80061410: 4, 0x8006224C: 1, 0x80062390: 4, 0x8006248C: 2, 0x80062494: 3, 0x800624D0: 2,
+                0x800624F4: 2, 0x80062514: 5, 0x800625F0: 2, 0x80062718: 2, 0x800628C8: 6, 0x80062AE4: 6, 0x80088D10: 5,
+                0x800890F4: 4, 0x800894FC: 2, 0x8008D894: 0, 0x8008DE64: 0, 0x8008DFC8: 0}
+B53A_SCREENS = [0x80141000 + 0x1000 * i for i in range(8)]
+B53A_HANDLES = [0x8008E264 + 4 * i for i in range(26)]        # the words that hold the menu screens
+B53A_LIST, B53A_INDEX = 0x8008E478, 0x8008F808
+# what is compared at every call
+B53A_WATCH = ((0x8008E260, 0x70), (0x8008E3A0, 0x20), (0x8008E470, 0x30), (0x8008F470, 4), (0x8008F478, 4), (0x8008F5E0, 8),
+              (0x8008F800, 0x40), (0x80141000, 0x8000))
+B53A_NOISE = B53A_WATCH + ((0x80065D90, 0x40), (0x80079250, 0x10))
+B53A_FRAMES = {"FrontendBuildScreens": 72, "TimeTrialRecordsBuild": 32, "ProgressScreenBuild": 32, "CharStatsScreenBuild": 40,
+               "CharStatsDrawStart": 24, "ProgressScreenTitleDraw": 24, "ProgressBackRowDraw": 32, "LoadGameScreenEnter": 24,
+               "LoadAllRowDraw": 32, "LoadGameBackRowDraw": 32}
+
+
+class DecompBatch53a(_OriginalVsC, unittest.TestCase):
+    """Batch 53 53a: the menu screen builders and menu callbacks of FRONTEND.BIN against their original instructions, with scripted
+    callees that move the screen handles and rewrite what the functions read. Same calls, memory and frame at every call, v0 and
+    memory outside the register saves; every instruction runs; the credit of a row is the shortest path seen. A declined call writes
+    nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8003C0]
+    COUNTS = {"FrontendBuildScreens": 24, "CardSavePromptNo": 120, "CardMessageContinue": 160, "CharStatsScreenBuild": 40}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b40b_interpreter())
+        cls.core.mmr_b52b_run.restype = ctypes.c_int
+        cls.tbase = B28CScratchRam()
+        cls.tbase.m[:] = cls.base.m
+        cls.tbase.load(0x80084B40, overlay_bin("FRONTEND.BIN"))
+        cls.saves, cls.code = [], []
+        for _, entry in B53A:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.tbase.rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 28, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B53A]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.tbase.copy()
+
+        def noise(base, length):
+            ram.m[base & 0x1FFFFF:(base & 0x1FFFFF) + length] = r.getrandbits(8 * length).to_bytes(length, "little")
+        for base, length in B53A_NOISE:
+            noise(base, length)
+        if sp >= 0x80000000:
+            noise(sp - 80, 112)
+        for at in B53A_HANDLES:
+            ram.wr(at, 4, r.choice(B53A_SCREENS) + 0x100)
+        ram.wr(0x80079258, 2, r.choice([0, 24, 25, 26, 49, 0x7FFF, 0x8000, 0xFFE7, 0xFFE8, 0xFFFF, r.getrandbits(16)]))
+        index = r.choice([0, 1, 2, 5, 0xFFFF, 0xFFFE, 2503, 2504, r.randrange(12)])
+        ram.wr(B53A_INDEX, 2, index)
+        for k in range(-3, 13):
+            ram.wr(B53A_LIST + 2 * k, 2, r.choice([0xFFFF, 0xFFFF, 0, 1, 0x7FFF, 0xFFFE, r.getrandbits(16)]))
+        a = [r.choice(B53A_SCREENS), r.choice(B53A_SCREENS) + 0x200, r.randrange(4), r.choice([0, 1, 0x100, 0x1FF, r.getrandbits(32)])]
+        if B53A[fn][0] == "CardMessageContinue":
+            ram.wr(a[0] + 88, 4, r.choice([ram.rd(0x8008E2B8, 4), ram.rd(0x8008E2B8, 4) ^ 0x10000, r.getrandbits(32)]))
+            ram.wr(0x8008E2B8, 4, r.choice([ram.rd(0x8008E2B8, 4), ram.rd(0x8008E2B8, 4), 0]))
+        return ram, a
+
+    def script(self, seed, sp):
+        few = random.Random(seed).choice([0.02, 0.2, 0.7])              # how often a pad is connected
+
+        def answer(ram, n, target, args):
+            r = random.Random(seed * 1009 + n)
+            for _ in range(r.choice([0, 1, 2, 4])):                    # the callee changes what the function reads
+                what = r.randrange(6)
+                if what < 3:
+                    ram.wr(r.choice(B53A_HANDLES), 4, r.choice(B53A_SCREENS) + 0x100)
+                elif what == 3:
+                    ram.wr(0x80065D98 + 4 * r.randrange(12), 4, r.getrandbits(32))
+                elif what == 4:
+                    ram.wr(0x80079258, 2, r.getrandbits(16))
+                else:
+                    ram.wr(r.choice([0x8008F470, 0x8008F478, 0x8008F808, 0x8008E3A8, 0x8008E3AC]), 4, r.getrandbits(32))
+            if target == 0x8002E6A8:
+                if r.random() < 0.02:                                     # the counter is read from the frame every time
+                    ram.wr(sp - 48, 2, r.choice([0, 1, 0x7FFF, 0xFFFF, 0x8000]))
+                return r.choice([1, 0xFFFF, 0x10001]) if r.random() < few else r.choice([0, 0x10000, 0xFFFF0000])
+            if target == 0x80062718:
+                return r.choice([-1, 0, 1, 2, 3, 9, 31]) & 0xFFFFFFFF
+            if target in (0x800609A8, 0x8006224C):
+                return r.choice(B53A_SCREENS) + r.choice([0x100, 0x140])
+            return r.choice([0, 1, 0x100, 0xFF, 0xFFFFFFFF, r.getrandbits(32), r.getrandbits(32)])
+        return answer
+
+    def watch(self, fn, ram, sp):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        state = [bytes(ram.m[b & 0x1FFFFF:(b & 0x1FFFFF) + n]) for b, n in B53A_WATCH]
+        state.append(tuple(ram.rd(a, 1) for a in range(sp - frame, sp) if a not in skip))
+        return state
+
+    def run_one(self, fn, ram, args, sp, seed, original):
+        script = self.script(seed, sp)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(self.watch(fn, m, sp))
+            return script(m, n, target, a)
+        sc = CalleeScript(B53A_CALLEES, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B53A[fn][1])
+            count = []
+            out = self.mips(ram, B53A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=600000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b53a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1):
+        name = B53A[fn][0]
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, list(a), sp, seed, False)
+        what = "%s sp=%08X seed=%d args=%s" % (name, sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for o in self.saves[fn][1]:
+            for i in range(4):
+                got.wr(sp + o + i, 1, ref.rd(sp + o + i, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    def function_case(self, name):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        import zlib
+        fn = [n for n, _ in B53A].index(name)
+        self.rng = random.Random(zlib.crc32(name.encode()))
+        best = 1 << 30
+        for i in range(self.COUNTS.get(name, 60)):
+            sp = self.rng.choice(self.SPS)
+            ram, args = self.world(fn, sp)
+            best = min(best, self.same(fn, ram, args, sp, self.rng.randrange(1 << 30)))
+        self.assertEqual([hex(a) for a in self.code[fn] if a not in self.cov[fn]], [], "not run: " + name)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = dict(re.findall(r'"b53a_(\w+)", ov_b53a_\w+, \w+, (\d+)\},', f.read()))
+        if os.environ.get("B53A_CREDITS"):
+            print("credit", name, best)
+            return
+        self.assertEqual(int(rows[name]), best, "the credit of the row")
+
+    def declines(self, name, ram, args, sp=0x801F0000):
+        fn = [n for n, _ in B53A].index(name)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, args, sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (name, sp, [hex(x) for x in args]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def fresh(self, name, sp=0x801F0000):
+        return self.world([n for n, _ in B53A].index(name), sp)
+
+    def test_declines(self):
+        """Every guard: a frame outside RAM or unaligned, then each pointer the functions refuse."""
+        sp, out = 0x801F0000, 0x90000000
+        for name, frame in B53A_FRAMES.items():
+            ram, a = self.fresh(name)
+            for bad in (sp + 1, sp + 2, out, 0x80000000 + frame - 4, 0x80200000 + 8):
+                self.declines(name, ram, a, bad)
+        ram, a = self.fresh("ProgressScreenTitleDraw")
+        for bad in (out, 0x80141002, 0x80200000 - 4, sp - 24):
+            self.declines("ProgressScreenTitleDraw", ram, [bad, a[1], a[2], a[3]])
+        for name, handle in (("CardFormatYes", 0x8008E298), ("CardOverwriteYes", 0x8008E298)):
+            for bad in (out, 0x80141002, 0x80200000 - 8):
+                ram, a = self.fresh(name)
+                ram.wr(handle, 4, bad)
+                self.declines(name, ram, a)
+        for name in ("CardSavePromptNo", "CardMessageContinue"):
+            for bad in (out, 0x80141002, 0x80200000 - 8):
+                ram, a = self.fresh(name)
+                ram.wr(0x8008E29C, 4, bad)
+                ram.wr(B53A_INDEX, 2, 3)
+                for k in (3, 4):
+                    ram.wr(B53A_LIST + 2 * k, 2, 7)
+                self.declines(name, ram, a)
+        ram, a = self.fresh("CardMessageContinue")
+        for bad in (out, 0x80141002, 0x80200000 - 88):
+            self.declines("CardMessageContinue", ram, [bad, a[1], a[2], a[3]])
+
+    def test_allowed(self):
+        """The limits of the guards: the same checks just on the accepted side; the list's end needs no worker."""
+        names = [n for n, _ in B53A]
+        ram, a = self.fresh("ProgressScreenTitleDraw")
+        self.same(names.index("ProgressScreenTitleDraw"), ram, [0x80200000 - 8, a[1], a[2], a[3]])
+        for name, handle in (("CardFormatYes", 0x8008E298), ("CardOverwriteYes", 0x8008E298), ("CardSavePromptNo", 0x8008E29C),
+                             ("CardMessageContinue", 0x8008E29C)):
+            for worker in (0x80200000 - 12, 0x8008F470 - 8, B53A_INDEX - 8):
+                ram, a = self.fresh(name)
+                ram.wr(handle, 4, worker)
+                ram.wr(B53A_INDEX, 2, 3)
+                for k in (3, 4):
+                    ram.wr(B53A_LIST + 2 * k, 2, 7)
+                self.same(names.index(name), ram, a)
+        for name in ("CardSavePromptNo", "CardMessageContinue"):
+            for index, entry in ((3, 0xFFFF), (2503, 0), (2504, 0)):
+                ram, a = self.fresh(name)
+                ram.wr(B53A_INDEX, 2, index)
+                for k in (3, 4):
+                    ram.wr(B53A_LIST + 2 * k, 2, entry)
+                if entry == 0xFFFF:
+                    ram.wr(0x8008E29C, 4, 0x90000000)
+                self.same(names.index(name), ram, a)
+        ram, a = self.fresh("CardMessageContinue")
+        self.same(names.index("CardMessageContinue"), ram, [0x80200000 - 92, a[1], a[2], a[3]])
+
+    def test_pads(self):
+        """VS TEAMS needs two pads: exactly 0, 1, 2 and 8 connected, and the counter as a signed halfword."""
+        fn = 0
+        for pads in (0, 1, 2, 8):
+            ram, a = self.fresh("FrontendBuildScreens")
+
+            def script(seed, sp, pads=pads):
+                def answer(m, n, target, args):
+                    if target == 0x8002E6A8:
+                        return 1 if args[0] < pads else 0
+                    if target in (0x800609A8, 0x8006224C):
+                        return B53A_SCREENS[n % 8] + 0x100
+                    return 2
+                return answer
+            self.script = script
+            try:
+                self.same(fn, ram, a)
+            finally:
+                del self.script
+
+    def test_guards_and_rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            text = f.read()
+        rows = re.findall(r'\{0x(\w+)u, "b53a_(\w+)", ov_b53a_(\w+), g_guard_b53a_(\w+), \d+\},', text)
+        self.assertEqual([(int(a, 16), n) for a, n, _, _ in rows], [(e, n) for n, e in B53A])
+        for i, (a, n, ov, guard) in enumerate(rows):
+            self.assertEqual((ov, guard), (n, n))
+            self.assertIn("static int ov_b53a_%s(struct CPUState* cpu) { return b53a_run(cpu, %du); }" % (n, i), text)
+            words = re.search(r"g_guard_b53a_%s\[4\] = \{([^}]*)\}" % n, text).group(1)
+            self.assertEqual([int(w.strip()[:-1], 16) for w in words.split(",")], [self.tbase.rd(int(a, 16) + 4 * j, 4) for j in range(4)], n)
+
+
+for _b53a_name, _ in B53A:
+    setattr(DecompBatch53a, "test_fn_" + _b53a_name, lambda self, n=_b53a_name: self.function_case(n))
+del _b53a_name
+# ---- B53A END ----
+# ---- B53B BEGIN ----
+B53B = (("card_result", 0x8008C3E0), ("sjis", 0x8008C2D0), ("card_message", 0x8008BFA4), ("card_format", 0x8008C148),
+        ("save_prompt", 0x8008B9C0), ("card_panel", 0x8008AA98), ("boot_card", 0x800872B4), ("load_screen", 0x8008ABEC),
+        ("load_row", 0x8008AD94), ("stats_row", 0x8008A710), ("backdrop_bars", 0x80087400), ("code_text", 0x8008D0B8),
+        ("record_panel", 0x8008D1FC), ("records_draw", 0x8008D504), ("records_update", 0x8008D768),
+        ("progress_board", 0x8008D980), ("progress_row", 0x8008DB84), ("portrait", 0x8008E140))
+# target: number of arguments compared, those past the fourth on the stack
+B53B_CALLEES = {0x80052974: 1, 0x800894FC: 2, 0x8008AA98: 0, 0x800541C8: 1, 0x80053780: 6, 0x8002F860: 2, 0x8004C82C: 4,
+                0x8004A080: 2, 0x8008840C: 1, 0x80051ED0: 5, 0x8002E720: 1, 0x8002CC6C: 1, 0x8002CCDC: 2, 0x8002C824: 3,
+                0x80088D10: 5, 0x8003B7E0: 0, 0x8005437C: 2, 0x8005146C: 3, 0x8002FD28: 2, 0x8004D0CC: 1, 0x8004681C: 2,
+                0x8008D0B8: 2, 0x8008D1FC: 2, 0x8004A5A0: 1, 0x8004B1E4: 4, 0x8002CF94: 2, 0x80044F84: 7, 0x80051F04: 6,
+                0x800519D4: 5, 0x80042B0C: 3, 0x8002FEF0: 1,
+                0x8008D980: 2}
+B53B_P = [0x80140000 + 0x3000 * i for i in range(6)]          # screen, item, spare, sprites, strings, message screen
+B53B_HALVES = (0, 1, 2, 3, 15, 16, 47, 48, 143, 144, 188, 240, 320, 384, 512, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0xFFFD, 0xFF00)
+
+
+def _b53b_half(q):
+    return q.choice(B53B_HALVES) if q.random() < 0.5 else q.getrandbits(16)
+
+
+def _b53b_two(q):
+    return _b53b_half(q) | _b53b_half(q) << 16
+
+
+def _b53b_small(*v):
+    return lambda q: q.choice(v) & 0xFFFFFFFF if q.random() < 0.85 else q.getrandbits(32)
+
+
+def _b53b_mixed(*v):                                      # a small value in the low half, the rest of the word random
+    return lambda q: (q.getrandbits(16) << 16 | q.choice(v) & 0xFFFF) if q.random() < 0.9 else q.getrandbits(32)
+
+
+def _b53b_word(q):
+    return q.getrandbits(32)
+
+
+class _B53bScript(CalleeScript):
+    def answer(self, ram, target, ra, sp, regs):
+        if len(self.log) > 3000:
+            raise AssertionError("runaway calls: %08X ra %08X" % (target, ra))
+        if (target & 0x1FFFFFFF) == 0x0004C82C and ra not in (0x8008C528, 0x8008A7A0):    # sprintf with 3 arguments
+            regs = [regs[0], regs[1], regs[2], 0]
+        return super().answer(ram, target, ra, sp, regs)
+
+
+class DecompBatch53b(_OriginalVsC, unittest.TestCase):
+    """Batch 53 53b: drawing of the FRONTEND card prompts, load / stats rows, time trial records, 1P progress and character stats (18
+    functions of FRONTEND.BIN) against their original instructions, with scripted callees that rewrite what the functions read. Same
+    calls, memory and frame at every call, v0 and memory outside the register saves; every instruction runs; the credit of a row is
+    the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8003C0]
+    COUNTS = {"card_result": 300, "sjis": 100, "load_screen": 250, "load_row": 500, "progress_row": 120, "progress_board": 250,
+              "record_panel": 250, "records_draw": 300, "code_text": 60, "backdrop_bars": 300}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b51b_interpreter())
+        cls.core.mmr_b53b_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("FRONTEND.BIN"))
+        cls.saves, cls.code = [], []
+        for _, entry in B53B:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.fbase.rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2)
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 28, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B53B]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.fixed = {}
+
+    # ---- worlds ----
+    def world(self, name, sp):
+        r = self.rng
+        screen, item, _, sprites, strings, message = B53B_P
+        ram = self.fbase.copy()
+        fields = []
+
+        def add(addr, size, gen):
+            fields.append((addr, size, gen))
+            ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+
+        for k in range(0, 0x500, 4):
+            if sp - 128 + k < 0x80200000 and (sp >= 0x80000000 or sp - 128 + k < 0x1F800400):
+                ram.wr(sp - 128 + k, 4, r.getrandbits(32))
+        for base in B53B_P:
+            for k in range(0, 0x3000 if base == sprites else 0x200, 4):
+                ram.wr(base + k, 4, r.getrandbits(32))
+        add(0x80079258, 4, _b53b_two)                                       # screen width, height
+        add(0x8008F480, 4, _b53b_word)
+        add(0x8008F484, 4, _b53b_word)
+        add(0x8008F470, 4, _b53b_word)
+        add(0x8008E2DC, 4, lambda q: sprites + 2 * q.randrange(0, 8))
+        add(0x8008E294, 4, lambda q: q.choice((message, message + 4, screen)))
+        for addr in (0x8008E284, 0x8008E288, 0x8008E298, 0x8008E2A0, 0x8008E2B8, 0x8008F800):
+            add(addr, 4, _b53b_word)
+        add(0x8008F808, 2, lambda q: q.choice((0, 1, 2, 3, 4, 7, 0xFFFF)))
+        add(0x8008E478, 4, _b53b_two)
+        add(0x8008F4A0, 4, _b53b_two)
+        add(0x8008F4A4, 4, _b53b_two)
+        for k in range(6):
+            add(0x8007D3E8 + 4 * k, 4, _b53b_word)
+        args = [r.getrandbits(32) for _ in range(4)]
+        self.fields, self.add, self.sp = fields, add, sp
+        getattr(self, "world_" + name, lambda ram, add, a: None)(ram, add, args)
+        return ram, fields, args
+
+    def world_card_result(self, ram, add, a):
+        a[0] = self.rng.choice((-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, a[0])) & 0xFFFFFFFF
+
+    def world_sjis(self, ram, add, a):
+        a[0] = self.rng.randrange(256) | self.rng.choice((0, 0x100, a[0] & 0xFFFFFF00))
+        for k in range(0x8008E410, 0x8008E460, 4):                    # the tables and what follows them
+            ram.wr(k, 4, self.rng.getrandbits(32) | 0x00010001)
+
+    def world_card_format(self, ram, add, a):
+        add(0x8008E3B4, 4, lambda q: q.choice((0, 1, 2, 0x7FFF, 0x8000, 0xFFFF, 60)) | q.getrandbits(16) << 16)
+
+    def world_save_prompt(self, ram, add, a):
+        a[0] = B53B_P[0]
+        add(a[0] + 8, 4, _b53b_mixed(108, 109, 110, 111, 209, 210, 211, 0x1000 | 210, 0x1000 | 109, 242))
+
+    def world_card_panel(self, ram, add, a):
+        for k in range(16):
+            add(B53B_P[4] + 4 * k, 4, lambda q: q.choice((0x2D2D2D, 0x412D31, q.getrandbits(32))))
+
+    def world_boot_card(self, ram, add, a):
+        add(0x8008E284, 4, _b53b_small(0, 1, 2, 3, 4, 0x102, -1))
+
+    def world_load_screen(self, ram, add, a):
+        r = self.rng
+        a[0] = B53B_P[0]
+        empty = r.random() < 0.3
+        for k in (0, 4):
+            add(0x8008E3AC + k, 4, lambda q: 0 if empty else sum(q.choice((0, 0, 1, 3, 0x80)) << 8 * i for i in range(4)))
+        add(0x8008F5E4, 4, _b53b_mixed(0, 1))
+        ram.wr(0x8008F5E6, 1, r.choice((0, 0, 1, 255)))
+
+    def world_load_row(self, ram, add, a):
+        r, item = self.rng, B53B_P[1]
+        a[1] = item + 32 * r.randrange(4)
+        a[3] = r.choice((0, 1, 1, 0x100, 0xFF, a[3]))
+        slot = r.choice((0, 1, 2, 3, 4, 5, 6, 7, 7, -1, 100))
+        ram.wr(a[1] + 4, 1, (44 + slot) & 0xFF)
+        status = lambda q: sum(q.choice((0, 1, 2, 3, 3, 4, 255)) << 8 * i for i in range(4))
+        add(0x8008E3AC + (slot & ~3), 4, status)
+        add(a[1] + 12, 4, _b53b_small(0, 0x100, 0, 1, 0xFF))
+        add(0x8008E3B8 + 8 * slot, 4, _b53b_two)
+
+    def world_stats_row(self, ram, add, a):
+        r, item = self.rng, B53B_P[1]
+        a[1] = item + 32 * r.randrange(4)
+        ram.wr(a[1] + 4, 1, r.choice((44, 45, 47, 51, 43, 0, 255)))
+        a[3] = r.choice((0, 1, 0x100, 0x101, 0xFF, a[3]))
+        add(0x8008F494, 4, lambda q: q.choice((0, 1, 7, 100, 0x7FF, 0x800, 0x7FFF, 0x8000, 0xFFFF)) << 16 | q.getrandbits(16))
+
+    def world_backdrop_bars(self, ram, add, a):
+        level = lambda q: sum(q.choice((0, 1, 7, 8, 9, 39, 40, 47, 48, 49, 249, 255)) << 8 * i for i in range(3)) | q.getrandbits(8) << 24
+        add(0x8008E300, 4, level)
+        add(0x8008E260, 4, lambda q: q.getrandbits(32) & 0xFF00FFFF | q.choice((0, 0, 1, 0x80)) << 16)
+        record = ram.rd(0x8008E2DC, 4)
+        for k in (1410, 1438):
+            add(record + k, 2, lambda q: q.choice(B53B_HALVES))
+
+    def world_code_text(self, ram, add, a):
+        r = self.rng
+        a[1] = r.choice((0, 1, 2, 3, 7, 31, -1, 0x8000, 0x10002, 0x2FFFF, 0x7FFF0001)) & 0xFFFFFFFF
+        for k in range(0, 24, 4):
+            add(0x8008F818 + k, 4, lambda q: q.getrandbits(32))
+        for k in range(0, 20, 4):
+            add(0x8008E4E0 + k, 4, lambda q: q.getrandbits(32))
+        for k in range(16):
+            ram.wr(0x8008E4F4 + 4 * k, 4, r.randrange(0, 18))
+
+    def records(self, add, entry, profile):
+        base = 0x80065A0C + 8 * entry + 1080 * profile
+        add(base + 1684, 4, lambda q: q.choice((0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFE, 0xFFFFFFFF, 0, 61234)))
+        add(base + 1688, 4, lambda q: q.getrandbits(32))
+
+    def world_record_panel(self, ram, add, a):
+        r = self.rng
+        entry = r.choice((0, 1, 2, 3, 31, -1, 0x100))
+        a[0] = (entry & 0xFFFF) | r.choice((0, 0x10000, 0xFFFF0000))
+        profile = r.choice((0, 1, 7))
+        add(0x8008F7F8, 2, lambda q: profile if q.random() < 0.7 else q.choice((0, 1, 3, 7)))
+        for p in (0, 1, 3, 7):
+            self.records(add, entry, p)
+
+    def world_records_draw(self, ram, add, a):
+        a[0] = B53B_P[0]
+        add(0x8008F830, 2, lambda q: q.choice((0, 0, 1, 2, 8, 9, 10, 0xFFFF)))
+        for page in (0, 1, 2, 8, 9, 10, -1):
+            for k in (0, 4):
+                add(0x8008E490 + 8 * page + k, 4, lambda q: q.choice((0xFFFF, 0, 1, 0x1F, 0x8000))
+                    | q.choice((0xFFFF, 2, 3, 0x100)) << 16)
+
+    def world_records_update(self, ram, add, a):
+        add(0x8008F830, 4, lambda q: q.choice((0, 1, 2, 8, 9, 10, 0x7FFF, 0x8000, 0xFFFF)) | q.getrandbits(16) << 16)
+        add(0x80065DB4, 4, lambda q: q.getrandbits(32))
+
+    def world_progress_board(self, ram, add, a):
+        r = self.rng
+        count = r.choice((0, 1, 2, 3, 6))
+        for i in range(count):
+            record = 0x8008E538 + 12 * i
+            add(record, 2, lambda q: q.choice((0xFFFF, 0xFFFD, 0, 5, 0x7FFF, 0x8000, q.randrange(0, 0xFFF0))))
+            add(record + 2, 4, _b53b_two)                                   # y, sprite
+            add(record + 8, 4, _b53b_small(0, 0, 1, 0x100, 0x10000, 0x80000000))
+        ram.wr(0x8008E538 + 12 * count, 2, 0xFFFE)
+
+    def world_progress_row(self, ram, add, a):
+        r, item = self.rng, B53B_P[1]
+        a[0], a[1], a[2] = B53B_P[0], item, r.choice((0, 1, 2, 3, 7))
+        a[3] = r.choice((0, 1, 0x100, 0x101, a[3]))
+        for k in (12, 16, 20):
+            add(item + k, 4, lambda q: sum(q.choice((0, 1, 2, 2, 3, 4)) << 8 * i for i in range(4)))
+        add(0x8008F7F8, 4, _b53b_two)
+        self.world_progress_board(ram, add, a)
+
+    def world_portrait(self, ram, add, a):
+        r, item = self.rng, B53B_P[1]
+        a[1] = item
+        a[3] = r.choice((0, 0, 1, 0x80, 0x100, a[3]))
+        add(item + 4, 1, lambda q: q.choice((0, 1, 5, 11, 255)))
+        add(0x8008F838, 4, _b53b_two)
+
+    # ---- scripted callees ----
+    def effect(self, seed, fields):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if target in self.fixed:                                  # a test that fixes what a callee answers
+                v0, writes = self.fixed[target]
+                for addr, size, value in writes:
+                    ram.wr(addr, size, value)
+                return v0 & 0xFFFFFFFF
+            if fields and r.random() < 0.7:
+                for _ in range(r.choice([1, 3, 8, 20])):
+                    addr, size, gen = r.choice(fields)
+                    ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+            if target in (0x8002F860, 0x8002CC6C):                    # pointers to a label / to 4 colour bytes
+                return B53B_P[4] + r.randrange(0, 64)
+            if target == 0x8002CF94:                                  # buttons
+                v = 0
+                for bit in (0x10, 0x20, 0x40, 0x80):
+                    if r.random() < 0.4:
+                        v |= bit
+                return v | r.choice((0, 0, 0x10000, 0xFFFF0000, 0x8000))
+            if target == 0x8002E720:
+                return r.choice((0, 1, 2, 2, 3, 0x101, 0x102))
+            if target == 0x8004A5A0:                                  # the clock
+                return r.choice((0, 399, 400, 599, 600, 999, 1000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, r.getrandbits(32),
+                                 600 * r.randrange(1000) + r.choice((0, 399, 400, 599))))
+            return r.choice((0, 0, 1, 2, 63, 0x100, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0xFFFFFFFF, r.getrandbits(15), r.getrandbits(32)))
+        return answer
+
+    # ---- the comparison ----
+    def watch(self, fn, ram, sp, fields):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        state = [ram.rd(a, 1) for a in range(sp - frame, sp) if a not in skip]
+        state += [ram.rd(a, n) for a, n, _ in fields]
+        return tuple(state)
+
+    def run_one(self, fn, ram, fields, args, sp, seed, original):
+        script = self.effect(seed, fields)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(self.watch(fn, m, sp, fields))
+            return script(m, n, target, a)
+        sc = _B53bScript(B53B_CALLEES, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B53B[fn][1])
+            count = []
+            out = self.mips(ram, B53B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=600000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b53b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, fields, a, sp=0x801F0000, seed=1):
+        name = B53B[fn][0]
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, fields, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, fields, list(a), sp, seed, False)
+        what = "%s sp=%08X seed=%d args=%s" % (name, sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, [hex(v) for v in (x[0], x[1], x[2], *x[3])], [hex(v) for v in (y[0], y[1], y[2], *y[3])]))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for o in self.saves[fn][1]:
+            for i in range(4):
+                got.wr(sp + o + i, 1, ref.rd(sp + o + i, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    def function_case(self, name):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        import zlib
+        fn = [n for n, _ in B53B].index(name)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = dict(re.findall(r'"b53b_(\w+)", ov_b53b_\w+, \w+, (\d+)\},', f.read()))
+        self.assertEqual(sorted(rows), sorted(n for n, _ in B53B))
+        self.rng = random.Random(zlib.crc32(name.encode()))
+        best = 1 << 30
+        for i in range(self.COUNTS.get(name, 150)):
+            sp = self.rng.choice(self.SPS)
+            ram, fields, args = self.world(name, sp)
+            best = min(best, self.same(fn, ram, fields, args, sp, self.rng.randrange(1 << 30)))
+        never = (0x8008DCE0, 0x8008DD20)                              # the loop index 0..31 is never negative
+        self.assertEqual([hex(a) for a in self.code[fn] if a not in self.cov[fn] and a not in never], [], "not run: " + name)
+        if os.environ.get("B53B_CREDITS"):
+            print("credit", name, best)
+            return
+        self.assertEqual(int(rows[name]), best, "the credit of the row")
+
+    def fixed_case(self, name, change, fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `change(ram, args)` sets the exact values, `fixed` what the callees answer."""
+        fn = [n for n, _ in B53B].index(name)
+        ram, fields, args = self.world(name, sp)
+        change(ram, args)
+        self.fixed = fixed or {}
+        self.same(fn, ram, fields, args, sp, seed)
+        self.fixed = {}
+
+    def test_fn_sjis_every_byte(self):
+        """All 256 input bytes."""
+        for ch in range(256):
+            self.fixed_case("sjis", lambda ram, a: a.__setitem__(0, ch | (ch * 0x100100 & 0xFFFFFF00)))
+
+    def test_edges(self):
+        """Exact boundaries and special values the random worlds may miss."""
+        screen, item = B53B_P[0], B53B_P[1]
+        for code in range(-9, 11):
+            self.fixed_case("card_result", lambda ram, a: a.__setitem__(0, code & 0xFFFFFFFF))
+        for left in (0, 1, 0x7FFF, 0x8000, 0xFFFF):
+            self.fixed_case("card_format", lambda ram, a: ram.wr(0x8008E3B4, 4, 0x12340000 | left), fixed={0x800541C8: (7, [])})
+        quiet = {t: (B53B_P[4], []) for t in (0x80052974, 0x800894FC, 0x8008AA98, 0x800541C8, 0x80053780, 0x8002F860, 0x8004C82C)}
+        for n in (108, 109, 110, 111, 209, 210, 211, 0x1000 | 210, 0x800 | 109):
+            self.fixed_case("save_prompt", lambda ram, a: ram.wr(screen + 8, 4, 0x55550000 | n), fixed=quiet)
+        for state in (0, 1, 2, 3, 4, 0x80000002):
+            self.fixed_case("boot_card", lambda ram, a: ram.wr(0x8008E284, 4, state))
+        for first in (44, 45, 46):
+            self.fixed_case("card_panel", lambda ram, a: ram.wr(B53B_P[4], 4, first * 0x01010101),
+                            fixed={0x8002F860: (B53B_P[4], [])})
+        for count in range(9):
+            for done in (0, 1):
+                def change(ram, a):
+                    for k in range(8):
+                        ram.wr(0x8008E3AC + k, 1, 1 if k >= 8 - count else 0)
+                    ram.wr(0x8008F5E6, 1, done)
+                self.fixed_case("load_screen", change)
+        for status in (0, 1, 2, 3, 4):
+            for slot in (-1, 0, 3, 4, 7):
+                for selected in (0, 1, 0x100):
+                    def change(ram, a):
+                        ram.wr(a[1] + 4, 1, (44 + slot) & 0xFF)
+                        ram.wr(0x8008E3AC + slot, 1, status)
+                        a[3] = selected
+                    self.fixed_case("load_row", change, fixed={0x8002E720: (status & 3, [])})
+        for kind in (0, 1, 2, 3, 0x102):
+            self.fixed_case("stats_row", lambda ram, a: None, fixed={0x8002E720: (kind, [])})
+        for hide in (0, 1):
+            for level in (0, 1, 7, 8, 9, 47, 48, 49, 255):
+                def change(ram, a):
+                    ram.wr(0x8008E262, 1, hide)
+                    ram.wr(0x8008E300, 4, level * 0x010101)
+                self.fixed_case("backdrop_bars", change)
+        for t in (0x7FFFFFFF, 0x7FFFFFFE, 0xFFFFFFFF):
+            def change(ram, a):
+                a[0] = 2
+                ram.wr(0x8008F7F8, 2, 1)
+                ram.wr(0x80065A0C + 16 + 1080 + 1684, 4, t)
+            self.fixed_case("record_panel", change, fixed={0x8004D0CC: (9, [])})
+        for now in (0, 399, 400, 599, 600, 0xFFFFFFFF, 0x80000000):
+            for page in (0, 1, 8, 9, 10, 0x8000):
+                self.fixed_case("records_draw", lambda ram, a: ram.wr(0x8008F830, 2, page),
+                                fixed={0x8004A5A0: (now, []), 0x8004B1E4: (5, [])})
+        for buttons in (0, 0x10, 0x40, 0x50, 0x20):
+            for page in (0, 1, 8, 9, 10, 0x8000, 0xFFFF):
+                self.fixed_case("records_update", lambda ram, a: ram.wr(0x8008F830, 2, page), fixed={0x8002CF94: (buttons, [])})
+        for player in (0, 7):
+            for choice in (0, 1, 2):
+                for found in (0, 1, 0x100):
+                    def change(ram, a):
+                        a[2] = player
+                        ram.wr(item + 14 + player, 1, choice)
+                    self.fixed_case("progress_row", change, fixed={0x80042B0C: (found, [])})
+
+    def declined(self, name, args, sp=0x801F0000, change=None):
+        fn = [n for n, _ in B53B].index(name)
+        ram, _, a = self.world(name, 0x801F0000)
+        for i, v in args.items():
+            a[i] = v & 0xFFFFFFFF
+        if change:
+            change(ram, a)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [], a, sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (name, sp, [hex(x) for x in a]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def test_declines(self):
+        """Every guard: a frame outside RAM or unaligned, then each pointer the functions refuse (nothing written or called)."""
+        out, P, sp, end = 0x90000000, B53B_P, 0x801F0000, 0x80200000
+        frames = [f for f, _ in self.saves]
+        for (name, _), frame in zip(B53B, frames):
+            if name == "sjis":
+                continue
+            self.declined(name, {}, sp=0x801F0001)
+            self.declined(name, {}, sp=0x801F0002)
+            self.declined(name, {}, sp=0x90000000)
+            self.declined(name, {}, sp=0x80000000 + frame - 8)        # the frame starts below RAM
+            self.declined(name, {}, sp=end + 8)                       # the frame ends above RAM
+        for bad in (out, P[5] + 2, end - 88, sp - 24 - 88, sp - 92):
+            self.declined("card_result", {}, change=lambda ram, a: ram.wr(0x8008E294, 4, bad))
+        for name, at, frame in (("save_prompt", 8, 48), ("load_screen", 4, 48), ("records_draw", 4, 72)):
+            for bad in (out, P[0] + 2, end - at, sp - frame - at, sp - at - 4):
+                self.declined(name, {0: bad})
+        for bad in (out, end - 12, sp - 64 - 12, sp - 5):             # bytes +4 .. +12
+            self.declined("load_row", {1: bad})
+        for bad in (out, P[1] + 2, end - 12, sp - 56 - 12, sp - 4):
+            self.declined("stats_row", {1: bad})
+        for bad in (out, P[3] + 1, end - 1438, sp - 48 - 1438, sp - 1412):
+            self.declined("backdrop_bars", {}, change=lambda ram, a: ram.wr(0x8008E2DC, 4, bad))
+        for bad in (out, P[1] + 2, end, sp - 112, sp - 4):
+            self.declined("progress_row", {1: bad})
+        for bad in (out, end - 14, sp - 20):                          # the byte item + player + 14
+            self.declined("progress_row", {1: bad, 2: 0})
+        self.declined("progress_row", {2: end - P[1] - 14})
+        self.declined("progress_row", {}, sp=end - 8)                 # the a2 home slot
+        for choice in (8, 255):                                       # past the frame's tables: the original reads its register saves
+            self.declined("progress_row", {}, change=lambda ram, a: ram.wr(P[1] + 14 + a[2], 1, choice))
+        for bad in (out, end - 4, sp - 40 - 4, sp - 5):
+            self.declined("portrait", {1: bad})
+
+    def test_fn_card_result(self):
+        self.function_case("card_result")
+
+    def test_fn_sjis(self):
+        self.function_case("sjis")
+
+    def test_fn_card_message(self):
+        self.function_case("card_message")
+
+    def test_fn_card_format(self):
+        self.function_case("card_format")
+
+    def test_fn_save_prompt(self):
+        self.function_case("save_prompt")
+
+    def test_fn_card_panel(self):
+        self.function_case("card_panel")
+
+    def test_fn_boot_card(self):
+        self.function_case("boot_card")
+
+    def test_fn_load_screen(self):
+        self.function_case("load_screen")
+
+    def test_fn_load_row(self):
+        self.function_case("load_row")
+
+    def test_fn_stats_row(self):
+        self.function_case("stats_row")
+
+    def test_fn_backdrop_bars(self):
+        self.function_case("backdrop_bars")
+
+    def test_fn_code_text(self):
+        self.function_case("code_text")
+
+    def test_fn_record_panel(self):
+        self.function_case("record_panel")
+
+    def test_fn_records_draw(self):
+        self.function_case("records_draw")
+
+    def test_fn_records_update(self):
+        self.function_case("records_update")
+
+    def test_fn_progress_board(self):
+        self.function_case("progress_board")
+
+    def test_fn_progress_row(self):
+        self.function_case("progress_row")
+
+    def test_fn_portrait(self):
+        self.function_case("portrait")
+
+
+BATCH_OVERLAY["b53b"] = "FRONTEND.BIN"
+# ---- B53B END ----
 # ---- B47B-test end ----
 
 

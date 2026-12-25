@@ -5776,10 +5776,10 @@ pc = 0x80085394
 name = "FrontendBuildScreens"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds 20 FRONTEND screens (3 more through FE_8008D894/DE64/DFC8) with the Menu* calls, sets the parents and the input masks (0x80086974..0x80086A7C)"
+note = "builds 20 FRONTEND screens (3 more through TimeTrialRecordsBuild, ProgressScreenBuild and CharStatsScreenBuild) with the Menu* calls, sets the parents and the input masks (0x80086974..0x80086A7C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086D4C
@@ -6456,10 +6456,10 @@ pc = 0x8008C3E0
 name = "CardShowResult"
 segment = "FRONTEND.BIN"
 subsystem = "save"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(code) jump table 0x80084BB0 by code+7 picks the message: 1 no card 103, 4 unformatted 104, 7 full 106, -1 loaded 143, -2 saved 144, -4 removed 166, -5 169, -6 170, -7 171, else damaged 240"
+note = "(code) jump table 0x80084BB0 by code+7 picks the message: 1 no card 103, 4 unformatted 104, 6 text 105, 7 full 106, -1 loaded 143, -2 saved 144, -4 removed 166, -5 169, -6 170, -7 171, else damaged 240; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008B390
@@ -6496,10 +6496,10 @@ pc = 0x8008D080
 name = "CardOverwriteYes"
 segment = "FRONTEND.BIN"
 subsystem = "save"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "YES of the overwrite prompt: sets byte 0x8008F478 = 1 and puts the save worker back in state 110"
+note = "YES of the overwrite prompt: sets byte 0x8008F478 = 1 and puts the save worker back in state 110; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008520C
@@ -8886,20 +8886,20 @@ pc = 0x800872B4
 name = "FrontendBootCardDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draws the boot-time card panel while 0x8008E284 < 3 (texts 109 READING MEMORY CARD, 207 CHECKING MEMORY CARD); called by FrontendDraw 0x80087E5C"
+note = "draws the boot-time card panel: text 109 READING MEMORY CARD when 0x8008E284 is 2 or 3, else text 207 CHECKING MEMORY CARD; no test on the state decides whether it draws; called by FrontendDraw 0x80087E5C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087400
 name = "FrontendBackdropBarsDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "entry (jal target) of the menu bars + backdrop draw; body 0x80087408"
+note = "entry (jal target) of the menu bars + backdrop draw; body 0x80087408; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087540
@@ -9346,20 +9346,20 @@ pc = 0x8008ABEC
 name = "LoadGameScreenDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "LOAD GAME draw-start: title, a box per slot with status != 0 (table 0x8008E3AC), text 225 NO MEMORY CARDS INSERTED once the scan is done and nothing is present"
+note = "LOAD GAME draw-start: title, a box per slot with status != 0 (table 0x8008E3AC), text 225 NO MEMORY CARDS INSERTED once the scan is done and nothing is present; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008AD94
 name = "LoadGameSlotRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of LOAD GAME ids 44-51: selectable only when slot status 3; texts 206 slot name, 207 checking, 208 no data, 209 data found"
+note = "item draw of LOAD GAME ids 44-51: selectable only when slot status 3; texts 206 slot name, 207 checking, 208 no data, 209 data found; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008B0AC
@@ -9376,10 +9376,10 @@ pc = 0x8008B9C0
 name = "SavePromptDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw-start of SAVE prompt (screen 242): title 28, CardPanelDraw, text 242 with the slot name, text 224 DO NOT REMOVE THE MEMORY CARD"
+note = "draw-start of SAVE prompt (screen 242): title 28, CardPanelDraw, text 242 with the slot name, text 224 DO NOT REMOVE THE MEMORY CARD; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BB44
@@ -9396,10 +9396,10 @@ pc = 0x8008BC88
 name = "LoadGameScreenEnter"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "LOAD GAME enter: clears 8 slot statuses, index and flags, hides LOAD ALL, title text 232"
+note = "LOAD GAME enter: clears 8 slot statuses, index and flags, hides LOAD ALL, title text 232; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BD34
@@ -9416,80 +9416,80 @@ pc = 0x8008BE84
 name = "CardSavePromptNo"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "NO on the save prompt: next list entry, or MAIN MENU at list end (memcard.md)"
+note = "NO on the save prompt: index 0x8008F808 to the next list entry and state 0xD2 into the load worker 0x8008E29C (the current screen does not change), or MAIN MENU at list end (memcard.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008BFA4
 name = "CardMessageDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw-start of the PRESS X BUTTON wait screen (0x8008E294): title 28, CardPanelDraw, message buffer 0x8007D3E8 from CardShowResult"
+note = "draw-start of the PRESS X BUTTON wait screen (0x8008E294): title 28, CardPanelDraw, message buffer 0x8007D3E8 from CardShowResult; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C048
 name = "LoadAllRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of LOAD ALL (id 52): MenuRowDraw at fixed y 215"
+note = "item draw of LOAD ALL (id 52): MenuRowDraw at fixed y 215; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C070
 name = "LoadGameBackRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of the MAIN MENU back row (id 62) of LOAD GAME: MenuRowDraw at y 225"
+note = "item draw of the MAIN MENU back row (id 62) of LOAD GAME: MenuRowDraw at y 225; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C098
 name = "CardFormatYes"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "YES on the UNFORMATTED prompt (0x8008E290): current screen = save worker 0x8008E298 and its state = 0x6F (format)"
+note = "YES on the UNFORMATTED prompt (0x8008E290): current screen = save worker 0x8008E298 and its state = 0x6F (format); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008C0C0
 name = "CardMessageContinue"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "confirm of PRESS X screen: next list entry (index 0x8008F808); at list end MAIN MENU, else save prompt + worker state 0xD2 (tail 0x8008C124)"
+note = "confirm of PRESS X screen: next list entry (index 0x8008F808); at list end MAIN MENU, else save prompt + worker state 0xD2 (tail 0x8008C124); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C148
 name = "CardFormatProgressDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw-start of the FORMAT OK screen: text 243, countdown 0x8008E3B4, then back to the save worker 0x8008E298"
+note = "draw-start of the FORMAT OK screen: text 243, countdown 0x8008E3B4, then back to the save worker 0x8008E298; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008C2D0
 name = "CardTitleCharToSjis"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "ASCII class test + table lookup (0x8008E410 / 0x8008E41C) giving the Shift-JIS halfword for one title character; callers SaveWriteNew 0x8008CA08, SaveWrite 0x8008CD98"
+note = "ASCII class test + table lookup (0x8008E410 / 0x8008E41C) giving the Shift-JIS halfword for one title character; callers SaveWriteNew 0x8008CA08, SaveWrite 0x8008CD98; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D018
@@ -9506,130 +9506,130 @@ pc = 0x8008D0B8
 name = "TimeTrialCodeText"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(time text, entry index) -> code string shown by text 190 CODE : %s: copies the text, then n permutation rounds of a 16-byte block (table 0x8008E4F4) and adds an 18-byte table (0x8008E4E0); sole caller 0x8008D49C"
+note = "(time text, entry index) -> code string shown by text 190 CODE : %s: copies the text, then n permutation rounds of a 16-byte block (table 0x8008E4F4) and adds an 18-byte table (0x8008E4E0); sole caller 0x8008D49C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008D1FC
 name = "TimeTrialRecordPanelDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "one record panel (entry, y): window, text 79 TIME, time via FormatTime, text 190 CODE; entries with 0x7FFFFFFF show no time"
+note = "one record panel (entry, y): window, text 79 TIME, time via FormatTime, text 190 CODE; entries with 0x7FFFFFFF show no time; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D504
 name = "TimeTrialRecordsDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "TIME TRIAL RECORDS draw-start: title, up to 4 panels from the page table 0x8008E4F0, scroll arrows blinking on ClockNow"
+note = "TIME TRIAL RECORDS draw-start: title, up to 4 panels from the page table 0x8008E490 (four halfwords a page, -1 = no panel), scroll arrows blinking on ClockNow; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D768
 name = "TimeTrialRecordsUpdate"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-frame pager: Up/Down on pad 9 changes page 0x8008F830 (0..9) with sound 7"
+note = "per-frame pager: Up/Down on pad 9 changes page 0x8008F830 (0..9) with sound 7; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D894
 name = "TimeTrialRecordsBuild"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds screen res 24 TIME TRIAL RECORDS (callbacks 0x8008D96C, 0x8008D768, 0x8008D504), handle 0x8008E2B4"
+note = "builds screen res 24 TIME TRIAL RECORDS (callbacks 0x8008D96C, 0x8008D768, 0x8008D504), handle 0x8008E2B4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D96C
 name = "TimeTrialRecordsEnter"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "enter: page 0x8008F830 = 9 (why 9 is the first page shown: open (?))"
+note = "enter: page 0x8008F830 = 9 (why 9 is the first page shown: open (?)); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DB84
 name = "ProgressRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of 1P PROGRESS: MODE : %s (VS / CHALLENGE / TIME-TRIAL, ids 2 / 4 / 5 table 0x80084C2C), marks for 32 circuits with ProgressAnyCharacter(profile, circuit, mode), mode argument from table 0x80084C20 {2, 0, 3}"
+note = "item draw of 1P PROGRESS: MODE : %s (VS / CHALLENGE / TIME-TRIAL, ids 2 / 4 / 5 table 0x80084C2C), marks for 32 circuits with ProgressAnyCharacter(profile, circuit, mode), mode argument from table 0x80084C20 {2, 0, 3}; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DE64
 name = "ProgressScreenBuild"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds screen res 25 1P PROGRESS (choice of 3, back row), handle 0x8008E2A4"
+note = "builds screen res 25 1P PROGRESS (choice of 3, back row), handle 0x8008E2A4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DF6C
 name = "ProgressScreenTitleDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw-start of 1P PROGRESS: MenuTitleDraw(title, 16)"
+note = "draw-start of 1P PROGRESS: MenuTitleDraw(title, 16); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DF90
 name = "ProgressBackRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of the back row (id 1) of 1P PROGRESS: MenuRowDraw"
+note = "item draw of the back row (id 1) of 1P PROGRESS: MenuRowDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008DFC8
 name = "CharStatsScreenBuild"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds screen res 26 CHARACTER STATS: 12 horizontal items (ids 0-11) with draw 0x8008E140, back row 12; handle 0x8008E2A8"
+note = "builds screen res 26 CHARACTER STATS: back row 12 first, then 12 horizontal items (ids 0-11) with draw 0x8008E140; portrait step (screen width / 25) into 0x8008F838; handle 0x8008E2A8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008E120
 name = "CharStatsDrawStart"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw-start of CHARACTER STATS: MenuScreenFrameDraw"
+note = "draw-start of CHARACTER STATS: MenuScreenFrameDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008E140
 name = "CharStatsPortraitDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "item draw: character portrait sprite at x = (2 id + 1) x step 0x8008F838, y 76; selected one shows CharacterName(id) centred"
+note = "item draw: character portrait sprite at x = (2 id + 1) x step 0x8008F838, y 76; selected one shows CharacterName(id) centred; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C1BA8
@@ -17196,30 +17196,30 @@ pc = 0x8008A710
 name = "FrontendSlotRowDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menus"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, item, player, selected) draw callback of items 44-51 of the PLAYER STATS list (MenuItemSetup ids 44-51 at 0x80085B84-0x80085C14): slot = item - 44, hidden (+0x0C = 0) when PadPortType(slot) is 2 (neither digital nor analog pad, so no usable pad (?)), else the label text 239 plus the port label from PadPortLabelByPort at y = 56 + 16 x visible rows (counter 0x8008F496)"
+note = "(screen, item, player, selected) draw callback of items 44-51 of the PLAYER STATS list (MenuItemSetup ids 44-51 at 0x80085B84-0x80085C14): slot = item - 44, hidden (+0x0C = 0) when PadPortType(slot) is 2 (neither digital nor analog pad, so no usable pad (?)), else the label text 239 plus the port label from PadPortLabelByPort at y = 56 + 16 x visible rows (counter 0x8008F496); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008AA98
 name = "CardPanelDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "common panel of the four memory-card prompt screens (callers SavePromptDraw 0x8008B9F4, OverwritePromptDraw 0x8008BBBC, CardMessageDraw 0x8008BFC0, CardFormatProgressDraw 0x8008C164): sets the window rect (94, 19, width - 188, 194) at 0x8008F4A0, MenuWindowDraw, then two sprites (sheet +1148 and +1092) beside the port label unless it is the no-port label, then shrinks the rect by 8 / 16 for the caller text; what the two sprites show is not read (?)"
+note = "common panel of the four memory-card prompt screens (callers SavePromptDraw 0x8008B9F4, OverwritePromptDraw 0x8008BBBC, CardMessageDraw 0x8008BFC0, CardFormatProgressDraw 0x8008C164): sets the window rect (94, 19, width - 188, 194) at 0x8008F4A0, MenuWindowDraw, then two sprites (sheet +1148 and +1092) beside the port label unless it is the no-port label, then shrinks the rect by 8 / 16 for the caller text; what the two sprites show is not read (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D980
 name = "ProgressBoardDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y) board behind the 32 circuit marks of 1P PROGRESS: draws the 12-byte sprite table at 0x8008E538 (x, y, sprite, flag; -1 skipped, -2 ends; flag set uses the alternate draw 0x80051F04), the fixed sprite +1960 at (x + 67, y + 140) and the stretched sprite +1736 over the rect (x + 5, y + 4, 134, 150); sole caller ProgressRowDraw at 0x8008DC98 with x = centre - 72, y = 48"
+note = "(x, y) board behind the 32 circuit marks of 1P PROGRESS: draws the 12-byte sprite table at 0x8008E538 (x, y, sprite, flag; -1 skipped, -2 ends; flag set uses the alternate draw 0x80051F04), the fixed sprite +1960 at (x + 67, y + 140) and the stretched sprite +1736 over the rect (x + 5, y + 4, 134, 150); sole caller ProgressRowDraw at 0x8008DC98 with x = centre - 72, y = 48; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-25 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086D1C
