@@ -89,8 +89,8 @@ and use the screenshots from docs/reference/.
       again ~4 min Vs desync 0)
 - [ ] Options can be changed in the launcher and are saved
 
-- [ ] The launcher shows no Smooth motion row (the framework retired it: the option does
-      nothing); a race draws 25 new pictures a second
+- [ ] The launcher shows no Smooth motion, Frame interpolation or Presentation target row
+      (the framework retired them: they do nothing); a race draws 25 new pictures a second
 
 ## F – Performance
 - [ ] Full frame rate in the race (50 Hz PAL or 60 Hz NTSC)

@@ -57,10 +57,9 @@ overlay_cache = true
 [video]
 renderer = "opengl"
 aspect_ratio = "4:3"
-# Experimental 60+ fps: the launcher's "Smooth motion" (with Render thread)
-# draws in-between frames from the recorded draw lists, presentation only;
-# game timing is untouched (25 Hz flips in races, checked 2026-11-08).
-offer_frame_generation = true
+# The framework retired its generic in-between pictures: do not offer the two rows that
+# would set them ("Frame interpolation" and "Presentation target").
+offer_frame_interpolation = false
 
 # Only read while the mmr.widescreen mod selects a wider aspect; 4:3 is stock.
 [widescreen]
