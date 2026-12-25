@@ -15,7 +15,7 @@ game_id = "SLES-01921"
 [[feature]]
 id = "hd-textures"
 name = "DualPass HD textures (from your disc)"
-description = "Turn on: the pack is made once, with a progress bar. Then press Play. If you also turn on HD Texture Packs with a pack of your own, that pack comes first and this one fills in the rest."
+description = "The pack is made once, with a progress bar; then press Play. A pack of your own (HD Texture Packs) comes first."
 group = "Visual"
 default_enabled = false
 # Written by tools/assets/mmr_hdpack.py when the pack is ready.
