@@ -108,7 +108,7 @@ xcode-select --install
 - **Controllers**: player 1 starts on the keyboard. Pick your controller in the launcher's
   **PLAYER 1** tab, and the other players in their own tabs.
 - **Widescreen 16:9 and the other mods**: launcher → **Mods**. They are all off by default.
-- **Resolution, filtering, Smooth motion**: launcher → **Settings**. Tick *Skip launcher on
+- **Resolution and filtering**: launcher → **Settings**. Tick *Skip launcher on
   boot* to go straight into the game next time.
 - **Online play**: launcher → **NETPLAY**.
 - **Your saves** live in the `saves` folder next to the game (`card1.mcd`, `card2.mcd`).
@@ -160,26 +160,18 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
 - **Online multiplayer** (netplay) and local play for up to 8 players with two multitaps
   (6 to 8 players: not tested in a race yet).
 - **Enhancements**, all optional and chosen per player unless noted:
-  - internal resolution, texture filtering, FSR 1 upscaling;
+  - internal resolution and texture filtering;
   - dithering off, PGXP, CRT and post-processing effects;
   - widescreen 16:9 (mod `mmr.widescreen`; in netplay the host's choice applies to everyone);
-  - cheats (mod `mmr.cheats`; in netplay the host's choice applies to everyone);
-  - Smooth motion (experimental, see below).
+  - cheats (mod `mmr.cheats`; in netplay the host's choice applies to everyone).
 - **Circuit editor** for modders: change an existing circuit in Blender and play it as a mod, also
   larger than the original. It runs from this repository, not from the release kits
   ([guide](docs/track-editor.md)).
 
-### Smooth motion (experimental)
+### Speed and pictures per second
 
-Settings → Render thread + Smooth motion draws in-between frames up to your
-display's refresh rate (races run at 25 game frames per second on PAL) from the
-game's own draw lists.
-
-- Presentation only: game speed and logic are untouched, so each netplay player
-  may choose it freely.
-- Adds up to one game frame of latency.
-- Turns itself off for a few seconds when the PC falls behind.
-- OpenGL only.
+The game runs at full speed (50 Hz, PAL). A race draws 25 new pictures a second, as on the
+PlayStation. No option changes this yet.
 
 ## Reforged branch: decompilation and mods
 

@@ -24,7 +24,7 @@ there, this branch runs without it.
 | Fork commit | What is missing here |
 |---|---|
 | `de784845` Add FSR 1 upscaling and `[widescreen.cull] sxy_read_sites` | `[widescreen.cull]` in `game.toml` is ignored (no error): the widescreen mod does not fill the revealed edges of the track; no FSR 1 filter |
-| `531e47b3` `[video] offer_frame_generation` | the key is ignored: the launcher has no Smooth motion row |
+| `531e47b3` `[video] offer_frame_generation` | the framework retired its frame generation: the option does nothing. 0.3.0 still shows the Smooth motion row in the launcher; the next release hides it |
 | `b70c538b` cdrom: distance-based seek time (Beetle CalcSeekTime) | relocated ReadN/ReadS seek in a fixed time |
 | `5fbfb0ac` netplay: enforce identical BIOS boot plan | no boot-plan check between peers |
 | `de869762` sio: DualShock config replies match Beetle | `master` has its own config-mode replies; to compare |

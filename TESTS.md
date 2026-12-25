@@ -89,11 +89,8 @@ and use the screenshots from docs/reference/.
       again ~4 min Vs desync 0)
 - [ ] Options can be changed in the launcher and are saved
 
-- [ ] Smooth motion (experimental, Render thread + Smooth motion in the
-      launcher): in-between frames up to the display rate, game speed unchanged
-      (race 25 flips/s), no breaker trips (`frame_gen` trips 0)
-- [ ] Smooth motion + widescreen 16:9: no artefacts at the edge
-- [ ] Netplay: only one player with Smooth motion → no desync
+- [ ] The launcher shows no Smooth motion row (the framework retired it: the option does
+      nothing); a race draws 25 new pictures a second
 
 ## F – Performance
 - [ ] Full frame rate in the race (50 Hz PAL or 60 Hz NTSC)
