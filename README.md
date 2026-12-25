@@ -6,21 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BenGlut/MicroManRecomp/releases/latest"><img src="https://img.shields.io/github/v/release/BenGlut/MicroManRecomp?label=download&style=for-the-badge&color=2f6fd6" alt="Download the latest release"></a>
-</p>
-
-<p align="center">
-  <b>First time?</b> The step-by-step guide:
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/">English</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/fr/games/micro-maniacs/">Français</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/de/games/micro-maniacs/">Deutsch</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/es/games/micro-maniacs/">Español</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/it/games/micro-maniacs/">Italiano</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pt/games/micro-maniacs/">Português</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pl/games/micro-maniacs/">Polski</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ru/games/micro-maniacs/">Русский</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/zh/games/micro-maniacs/">中文</a> ·
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ja/games/micro-maniacs/">日本語</a>
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/macos/"><img src="docs/readme/macos.svg" height="44" alt="Install on macOS"></a>
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/windows/"><img src="docs/readme/windows.svg" height="44" alt="Install on Windows"></a>
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/linux/"><img src="docs/readme/linux.svg" height="44" alt="Install on Linux"></a>
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/"><img src="docs/readme/guide.svg" height="44" alt="The step-by-step guide"></a>
+  <a href="https://discord.gg/Ad9BwSzctP"><img src="docs/readme/discord.svg" height="44" alt="Join the Discord"></a>
 </p>
 
 <div align="center">
@@ -34,20 +24,43 @@
 </div>
 
 <p align="center">
-  <img src="docs/gameplay.gif" alt="A demo race in 16:9 widescreen, recompiled natively" width="560">
+  <img src="docs/readme/hero.webp" alt="A race on a table. A line moves across the picture: the resolution of the console on its left, the recompiled game on its right" width="760">
+</p>
+
+<p align="center"><sub>Recorded from this port. Left of the line: the resolution of the console. Right: the recompiled game.</sub></p>
+
+<div align="center">
+
+| <img src="docs/readme/netplay.svg" width="36" height="36" alt=""> | <img src="docs/readme/players.svg" width="36" height="36" alt=""> | <img src="docs/readme/widescreen.svg" width="36" height="36" alt=""> | <img src="docs/readme/resolution.svg" width="36" height="36" alt=""> | <img src="docs/readme/mods.svg" width="36" height="36" alt=""> | <img src="docs/readme/cheats.svg" width="36" height="36" alt=""> |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Online play** | **1 to 8 players** | **16:9** | **High resolution** | **Circuit editor** | **Cheats** |
+
+</div>
+
+<p align="center">
+  The guide in your language:
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/">English</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/fr/games/micro-maniacs/">Français</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/de/games/micro-maniacs/">Deutsch</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/es/games/micro-maniacs/">Español</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/it/games/micro-maniacs/">Italiano</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pt/games/micro-maniacs/">Português</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/pl/games/micro-maniacs/">Polski</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ru/games/micro-maniacs/">Русский</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/zh/games/micro-maniacs/">中文</a> ·
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/ja/games/micro-maniacs/">日本語</a>
 </p>
 
 > [!IMPORTANT]
 > **You need your own copy of the game.** This project contains no game code or data. On the
 > first start, the game is built on your computer from your disc image.
 
-| | |
-|---|---|
-| Game | Micro Maniacs, Codemasters, 2000 |
-| Disc | Europe (PAL), SLES-01921 |
-| Players | 1–8 (two multitaps, online netplay) |
-| Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
-| Framework | [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) (official `master`; until its open pull requests are merged, pinned to [BenGlut/psxrecomp `micro-maniacs-official`](https://github.com/BenGlut/psxrecomp/tree/micro-maniacs-official), see `patches/psxrecomp/README.md`) and [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) |
+| | | |
+|---|---|---|
+| <img src="docs/readme/i-disc.svg" width="24" height="24" alt=""> | Game | Micro Maniacs, Codemasters, 2000 |
+| <img src="docs/readme/i-region.svg" width="24" height="24" alt=""> | Disc | Europe (PAL), SLES-01921 |
+| <img src="docs/readme/i-players.svg" width="24" height="24" alt=""> | Players | 1–8 (two multitaps, online netplay) |
+| <img src="docs/readme/i-systems.svg" width="24" height="24" alt=""> | Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
 
 ## Contents
 
