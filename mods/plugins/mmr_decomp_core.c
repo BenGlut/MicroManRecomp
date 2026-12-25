@@ -24043,7 +24043,7 @@ int mmr_sheets_draw(const MmrGuest* g, uint32_t sp0, uint32_t ofx, uint32_t ofy,
     MmrGuest ng;
     uint32_t sp, fb, flen = 28u, s0, a1, t0, t1, w, i, steps, sxy, sz, r = 0u, r1 = 0u;
     int started = 0;
-    if ((sp0 & 3u) != 0u)
+    if ((sp0 & 3u) != 0u || (g->ws_cull && g->ws_cull()))   /* wide picture: mmr_widescreen.c completes the visible list inside the original */
         return 0;
     sp = sp0 - 48u;                                    /* addiu sp,sp,-48: no overflow trap */
     fb = sp + 16u;                                     /* the two locals (sp + 16 / + 20) and the five register saves (sp + 24 .. + 40) */
@@ -24152,7 +24152,7 @@ int mmr_circuit_draw_visible(const MmrGuest* g, uint32_t sp0)
     MmrGuest ng;
     uint32_t sp, fb, flen = 76u, s0, s1, s2, s4, i, steps, w, x, y, z, ox, oy, q, n, r = 0u, r1 = 0u;
     int started = 0;
-    if ((sp0 & 3u) != 0u || !gte_usable(g))
+    if ((sp0 & 3u) != 0u || (g->ws_cull && g->ws_cull()) || !gte_usable(g))   /* as mmr_sheets_draw */
         return 0;
     sp = sp0 - 96u;                                    /* addiu sp,sp,-96: no overflow trap */
     fb = sp + 16u;                                     /* the matrix (sp + 16 .. + 47), the vector (sp + 48 .. + 59), the seven register saves (sp + 64 .. + 91) */
