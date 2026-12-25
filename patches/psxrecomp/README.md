@@ -11,7 +11,7 @@ the official repository.
 | Register the audited region cache and debug transport tool tests with ctest | `master` does not configure without it (`check_test_registration.cmake`) | RetroPortingToolKit/psxrecomp#1068 |
 | cdrom: answer a command only after the controller's latency | the controller answered a command at the register write; Beetle keeps it busy ~22k cycles (Micro Machines V3 loaded its front end one sector late) | RetroPortingToolKit/psxrecomp#1070 |
 | package_setup_host: stage default title files, keep vendored generated/ headers | the self-compile kit failed: the packager refused references into `generated/` (written by the player's first start) and dropped vendored `generated/` headers | RetroPortingToolKit/psxrecomp#1086 |
-| launcher: hide Smooth motion | the option does nothing since the framework retired its frame generation | this branch only |
+| launcher: hide Smooth motion, and remove its method row | the options do nothing since the framework retired its frame generation | this branch; `master` has both changes |
 | runtime: a fallback HD texture pack behind the player's own | the DualPass HD pack made on the player's computer must not replace a pack that the player chose | this branch only, shared with MicroMachinesV3Recomp |
 | runtime: numeric texture names in replacements/ load, and an empty pack says so | goes with the commit above | this branch only, shared with MicroMachinesV3Recomp |
 
