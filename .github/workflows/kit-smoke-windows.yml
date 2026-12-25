@@ -1,0 +1,111 @@
+# Smoke test of a Windows kit (published, or from a Setup kit run) on a clean Windows runner, without a disc.
+# It checks what can run before the player's own disc is needed: the zip unpacks,
+# the setup host starts (its DLLs load), the emitters and the CLI run, the portable
+# toolchain installs, and generate stops cleanly at the missing disc. It cannot
+# generate or build the game, or play it: that needs the player's disc.
+name: Kit smoke test (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose Windows kit to test"
+        required: false
+        default: ""
+      run:
+        description: "Or: a Setup kit run id, to test its Windows kit before it is published"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download and unpack the kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ inputs.run }}
+        run: |
+          if ($env:RUN) { gh run download $env:RUN --repo $env:REPO --pattern "*windows-x64*" --dir dl }
+          else { gh release download $env:TAG --repo $env:REPO --pattern "*windows-x64.zip" --dir dl }
+          if ($LASTEXITCODE -ne 0) { throw "kit download failed ($LASTEXITCODE)" }
+          $zip = Get-ChildItem dl -Recurse -Filter *.zip | Select-Object -First 1
+          "kit: $($zip.Name) $($zip.Length) bytes"
+          Expand-Archive $zip.FullName -DestinationPath kit
+          Get-ChildItem kit | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Setup host starts (DLLs load, mod catalog audit)
+        working-directory: kit
+        run: |
+          $p = Start-Process -FilePath .\Micro_Maniacs__Recompiled.exe -ArgumentList "--audit-mod-plugins","mods" `
+               -NoNewWindow -PassThru -RedirectStandardOutput audit.txt -RedirectStandardError audit-err.txt
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "setup host did not exit within 120 s" }
+          Get-Content audit.txt, audit-err.txt
+          "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "setup host exited with $($p.ExitCode)" }
+
+      - name: Emitters run (the ones generate and rebuild use)
+        working-directory: kit
+        run: |
+          foreach ($e in "psxrecomp-game", "psxrecomp-bios") {
+            $exe = "psxrecomp\recompiler\build\$e.exe"
+            if (-not (Test-Path $exe)) { throw "$exe missing from the kit" }
+            $p = Start-Process -FilePath $exe -ArgumentList "--help" -NoNewWindow -PassThru `
+                 -RedirectStandardOutput "$e.txt" -RedirectStandardError "$e-err.txt"
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$e did not exit within 60 s" }
+            Get-Content "$e.txt", "$e-err.txt" -TotalCount 6
+            "${e}: exit code $($p.ExitCode)"
+            # 0xC0000135 missing DLL, 0xC0000139 entry point not found, 0xC000007B bad image
+            if (@(-1073741515, -1073741511, -1073741701) -contains $p.ExitCode) { throw "$e cannot start ($($p.ExitCode))" }
+          }
+
+      - name: Overlay toolchain stages and its emitter starts (as rebuild does)
+        working-directory: kit
+        run: |
+          $py = @'
+          import sys, os
+          sys.path.insert(0, "psxrecomp/tools")
+          import release_stage
+          tk = release_stage.stage_toolchain("stage-test", "psxrecomp/recompiler/build", "psxrecomp/tools",
+                                             "psxrecomp/runtime/include", ".cache/overlay-toolchain",
+                                             mingw_bin=None, log=print)
+          print("staged:", tk)
+          '@
+          $py | python -
+          if ($LASTEXITCODE -ne 0) { throw "stage_toolchain failed ($LASTEXITCODE)" }
+          $exe = Get-ChildItem -Recurse -Filter psxrecomp-game.exe stage-test | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--help" -NoNewWindow -PassThru `
+               -RedirectStandardOutput tk.txt -RedirectStandardError tk-err.txt
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "staged emitter did not exit within 60 s" }
+          "staged psxrecomp-game: exit code $($p.ExitCode)"
+          if (@(-1073741515, -1073741511, -1073741701) -contains $p.ExitCode) { throw "staged emitter cannot start ($($p.ExitCode))" }
+
+      - name: CLI runs
+        working-directory: kit
+        run: python psxrecomp/psxrecomp_cli.py --help
+
+      - name: Portable toolchain installs
+        working-directory: kit
+        run: |
+          python psxrecomp/psxrecomp_cli.py ensure-toolchain
+          if ($LASTEXITCODE -ne 0) { throw "ensure-toolchain failed ($LASTEXITCODE)" }
+
+      - name: Generate stops cleanly at the missing disc
+        working-directory: kit
+        run: |
+          python psxrecomp/psxrecomp_cli.py generate --config game.toml --project-root . --disc missing.cue 2>&1 | Tee-Object generate.txt
+          $rc = $LASTEXITCODE
+          "exit code: $rc"
+          if ($rc -eq 0) { throw "generate succeeded without a disc" }
+          if (Select-String -Path generate.txt -Pattern "Traceback" -Quiet) { throw "generate crashed instead of reporting the missing disc" }
+          if (-not (Select-String -Path generate.txt -Pattern "source not found" -Quiet)) { throw "generate did not report the missing disc" }
+          exit 0

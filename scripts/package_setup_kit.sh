@@ -50,7 +50,7 @@ if [[ "$(uname -s)" == Darwin ]]; then
   fi
 fi
 args=()
-for f in CMakeLists.txt game.toml game_options.toml VERSION codegen_setup.c \
+for f in CMakeLists.txt game.toml game_options.toml VERSION LICENSE codegen_setup.c \
          codegen_setup.h psx_symbols.h symbols.toml catalog_identity.json \
          disc_probe.json README.md .recomp.json assets/psxrecomp.ico \
          assets/psxrecomp.png; do

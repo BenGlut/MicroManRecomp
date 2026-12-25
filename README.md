@@ -45,7 +45,7 @@
 - [Retro Launcher](#retro-launcher)
 - For developers: [building from source](#building-from-source), [releasing](#releasing),
   [repository layout](#repository-layout)
-- [Credits](#credits) and [legal](#legal)
+- [Credits](#credits), [license](#license) and [legal](#legal)
 
 <a id="playing"></a>
 
@@ -164,6 +164,9 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
   - widescreen 16:9 (mod `mmr.widescreen`; in netplay the host's choice applies to everyone);
   - cheats (mod `mmr.cheats`; in netplay the host's choice applies to everyone);
   - Smooth motion (experimental, see below).
+- **Circuit editor** for modders: change an existing circuit in Blender and play it as a mod, also
+  larger than the original. It runs from this repository, not from the release kits
+  ([guide](docs/track-editor.md)).
 
 ### Smooth motion (experimental)
 
@@ -391,6 +394,16 @@ continues that work. Thank you, Taktloss, for the original port.
 
 The framework is [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) and the launcher
 interface [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui), both by RetroPortingToolKit.
+
+## License
+
+The code in this repository is licensed under the
+[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)
+(see [LICENSE](LICENSE)), the same license as the [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp)
+framework it builds on. You may use, modify and share it for any noncommercial purpose; selling it
+or using it commercially is not allowed. The license covers only the code written for this project:
+it grants no rights to the original game, its assets or its trademarks. The parts that come from
+[Taktloss/MicroManRecomp](https://github.com/Taktloss/MicroManRecomp) remain the work of Taktloss.
 
 ## Legal
 
