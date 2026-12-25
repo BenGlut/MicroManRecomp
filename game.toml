@@ -49,7 +49,12 @@ mod_function_entry_funcs = ["0x80042D5C", "0x80042C24", "0x800430E0", "0x80019CC
 # Start code right after $sp is set: heap and stack move into 8 MB RAM (mods/plugins/mmr_ram8.c)
 # and, for mods/plugins/mmr_widescreen.c, the draw call at the end of a frame and the end of the two
 # visibility passes of the circuit draw (sheets, blocks)
-mod_instruction_sites = ["0x80050EEC", "0x80048240", "0x80024560", "0x80027CA4"]
+# The other sites are the polygon tests of the same plugin: 0x8001B7E8 to 0x8001EE3C.
+mod_instruction_sites = ["0x80050EEC", "0x80048240", "0x80024560", "0x80027CA4",
+                         "0x8001B7E8", "0x8001B8EC", "0x8001BA00", "0x8001BA28", "0x8001BB14", "0x8001BB40", "0x8001BC44",
+                         "0x8001BD4C", "0x8001BD98", "0x8001BE84", "0x8001BF9C", "0x8001BFB8", "0x8001C19C", "0x8001C1C4",
+                         "0x8001C288", "0x8001D714", "0x8001D73C", "0x8001DA14", "0x8001DA3C", "0x8001DD14", "0x8001DD3C",
+                         "0x8001E2C4", "0x8001E2DC", "0x8001E5C4", "0x8001E5DC", "0x8001E8C4", "0x8001E8DC", "0x8001EE3C"]
 
 [runtime]
 window_title = "Micro Maniacs Recompiled"
@@ -68,74 +73,9 @@ offer_frame_generation = true
 [widescreen]
 gte_game_mode = true
 
-# Floor/track renderers (0x8001b6xx..0x8001eexx) reject a primitive when the
-# AND of its SXY words hits mask 0xF3008600 (all X < 0 or all X >= 512, or
-# all Y off screen). These mfc2 reads feed only that fold; while widened, an X
-# in the revealed band reads as the screen edge, so the band gets its polygons.
-[widescreen.cull]
-clip_edge_width = 512
-sxy_read_sites = [
-  "0x8001B7DC",
-  "0x8001B7E0",
-  "0x8001B7E4",
-  "0x8001B8E0",
-  "0x8001B8E4",
-  "0x8001B8E8",
-  "0x8001B9F4",
-  "0x8001B9F8",
-  "0x8001B9FC",
-  "0x8001BA20",
-  "0x8001BB08",
-  "0x8001BB0C",
-  "0x8001BB10",
-  "0x8001BB38",
-  "0x8001BC38",
-  "0x8001BC3C",
-  "0x8001BC40",
-  "0x8001BD3C",
-  "0x8001BD40",
-  "0x8001BD44",
-  "0x8001BD90",
-  "0x8001BE78",
-  "0x8001BE7C",
-  "0x8001BE80",
-  "0x8001BF78",
-  "0x8001BF8C",
-  "0x8001BF98",
-  "0x8001BFB0",
-  "0x8001C190",
-  "0x8001C194",
-  "0x8001C198",
-  "0x8001C1BC",
-  "0x8001C280",
-  "0x8001D704",
-  "0x8001D70C",
-  "0x8001D710",
-  "0x8001D734",
-  "0x8001DA04",
-  "0x8001DA0C",
-  "0x8001DA10",
-  "0x8001DA34",
-  "0x8001DD04",
-  "0x8001DD0C",
-  "0x8001DD10",
-  "0x8001DD34",
-  "0x8001E2B4",
-  "0x8001E2BC",
-  "0x8001E2C0",
-  "0x8001E2D4",
-  "0x8001E5B4",
-  "0x8001E5BC",
-  "0x8001E5C0",
-  "0x8001E5D4",
-  "0x8001E8B4",
-  "0x8001E8BC",
-  "0x8001E8C0",
-  "0x8001E8D4",
-  "0x8001EE30",
-  "0x8001EE34",
-  "0x8001EE38",
-]
+# The circuit and sheet renderers (0x8001b6xx..0x8001eexx) drop a polygon when the AND of its SXY words
+# hits the mask 0xF3008600 (all X < 0 or all X >= 512, or all Y off screen). mods/plugins/mmr_widescreen.c
+# corrects the X words for the wide picture at the polygon tests of [recompiler] mod_instruction_sites.
 
 [controller]
 default_mode = "digital"

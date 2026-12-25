@@ -4,8 +4,10 @@
  * display aspect; the framework's native-wide path renders the wider view.
  * The game's own object test already covers more than a 16:9 picture
  * (ProjectionSetup 0x80028790 multiplies the half width by the x scale where
- * the view divides by it), and game.toml [widescreen.cull] keeps the circuit
- * polygons of the side bands.
+ * the view divides by it).
+ *
+ * Polygons: the circuit renderers drop each polygon that lies wholly beside the
+ * 4:3 picture. The plugin corrects the x they test, see keep_wide_polygons.
  *
  * Circuit blocks: ProjectionSetup also builds 8 corner rays (4 near, 4 far)
  * that decide which blocks of the circuit are drawn, for the width of a 4:3
@@ -61,6 +63,7 @@ enum {
     ALL_SHEETS = 0x80064FA8u, VISIBLE_SHEETS = 0x80074FE4u, SHEET_COUNT = 0x80074FE8u,
     ALL_BLOCKS = 0x80065050u, VISIBLE_BLOCKS = 0x800760D4u, BLOCK_COUNT = 0x8006505Cu,
     MAX_LIST = 1024,
+    PICTURE_WIDTH = 512,          /* of the polygon tests: the race picture */
     EDGE_SLACK = 8,               /* pixels: a part that just touches the edge is kept */
     BLOCK_MARGIN = 2337,          /* the game's own margin around the view */
     MAX_RECTS = 512,
@@ -204,6 +207,63 @@ static void add_wide_blocks(struct CPUState* cpu, uint32_t address)
     }
 }
 
+/* The polygon tests of the circuit and sheet renderers. Each one ANDs the packed
+ * screen words (y high, x low) of the corners with 0xF3008600, so a polygon
+ * goes when all its x are below 0, or all are 512 or more. `reg` are the
+ * registers that hold corner words when `at` is reached; only the test reads
+ * them, the drawing has its own copy. */
+static const struct { uint32_t at, word; uint8_t reg[3]; } k_polygon_test[] = {
+    { 0x8001B7E8u, 0x00531024u, { 2u, 19u, 20u } },
+    { 0x8001B8ECu, 0x02749824u, { 19u, 20u, 21u } },
+    { 0x8001BA00u, 0x00531024u, { 2u, 19u, 21u } },
+    { 0x8001BA28u, 0x00531024u, { 19u } },
+    { 0x8001BB14u, 0x00541024u, { 2u, 20u, 21u } },
+    { 0x8001BB40u, 0x00531024u, { 19u } },
+    { 0x8001BC44u, 0x00531024u, { 2u, 19u, 24u } },
+    { 0x8001BD4Cu, 0x0314C024u, { 24u, 20u, 21u } },
+    { 0x8001BD98u, 0x0313C024u, { 19u } },
+    { 0x8001BE84u, 0x02749824u, { 19u, 20u, 21u } },
+    { 0x8001BF9Cu, 0x00541024u, { 2u, 20u, 21u } },
+    { 0x8001BFB8u, 0x00531024u, { 19u } },
+    { 0x8001C19Cu, 0x00531024u, { 2u, 19u, 21u } },
+    { 0x8001C1C4u, 0x00531024u, { 19u } },
+    { 0x8001C288u, 0x0313C024u, { 19u } },
+    { 0x8001D714u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001D73Cu, 0x0336C824u, { 22u } },
+    { 0x8001DA14u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001DA3Cu, 0x0336C824u, { 22u } },
+    { 0x8001DD14u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001DD3Cu, 0x0336C824u, { 22u } },
+    { 0x8001E2C4u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001E2DCu, 0x0336C824u, { 22u } },
+    { 0x8001E5C4u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001E5DCu, 0x0336C824u, { 22u } },
+    { 0x8001E8C4u, 0x0336C824u, { 25u, 22u, 12u } },
+    { 0x8001E8DCu, 0x0336C824u, { 22u } },
+    { 0x8001EE3Cu, 0x00541024u, { 2u, 20u, 21u } },
+};
+enum { POLYGON_TESTS = sizeof k_polygon_test / sizeof k_polygon_test[0] };
+
+/* An x in the part that only the wide picture shows reads as the 4:3 edge, so
+ * the game's own test keeps the polygon. */
+static void keep_wide_polygons(struct CPUState* cpu, uint32_t address)
+{
+    const int margin = psx_mod_widescreen_view_x_margin();
+    if (margin <= 0) return;
+    int lo = 0, hi = POLYGON_TESTS - 1;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (k_polygon_test[mid].at < address) lo = mid + 1; else hi = mid;
+    }
+    if (k_polygon_test[lo].at != address) return;
+    for (int i = 0; i < 3 && k_polygon_test[lo].reg[i]; ++i) {
+        uint32_t* word = &cpu->gpr[k_polygon_test[lo].reg[i]];
+        const int x = (int16_t)(*word & 0xFFFFu);
+        if (x < 0 && x >= -margin) *word &= 0xFFFF0000u;
+        else if (x >= PICTURE_WIDTH && x < PICTURE_WIDTH + margin) *word = (*word & 0xFFFF0000u) | (PICTURE_WIDTH - 1u);
+    }
+}
+
 static void anchor_race_display(struct CPUState* cpu, uint32_t address)
 {
     (void)cpu; (void)address;
@@ -280,5 +340,7 @@ PSX_MOD_CONSTRUCTOR(mmr_widescreen_register)
     psx_mod_register_instruction_plugin("mmr.widescreen", SITE_DRAW, WORD_DRAW, anchor_race_display);
     psx_mod_register_instruction_plugin("mmr.widescreen", SITE_SHEETS, WORD_SHEETS, add_wide_sheets);
     psx_mod_register_instruction_plugin("mmr.widescreen", SITE_BLOCKS, WORD_BLOCKS, add_wide_blocks);
+    for (int i = 0; i < POLYGON_TESTS; ++i)
+        psx_mod_register_instruction_plugin("mmr.widescreen", k_polygon_test[i].at, k_polygon_test[i].word, keep_wide_polygons);
     psx_mod_register_command("mmr_widescreen_stats", widescreen_stats);
 }
