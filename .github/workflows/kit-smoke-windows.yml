@@ -51,7 +51,13 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "setup host did not exit within 120 s" }
           Get-Content audit.txt, audit-err.txt
           "exit code: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { throw "setup host exited with $($p.ExitCode)" }
+          # The 41 circuit slots (mmr.track.<name>) have no manifest in the kit: the circuit editor writes one per
+          # circuit. The audit exits 1 for them, so allow exactly that and nothing else.
+          $out = Get-Content audit.txt
+          if (-not ($out -match "^mod plugin audit: \d+ manifest")) { throw "the audit did not run ($($p.ExitCode))" }
+          $other = @($out | Where-Object { $_ -match "manifest error|UNDECLARED" -and $_ -notmatch "UNDECLARED \(can never run\): mmr\.track\.[a-z0-9]+$" })
+          if ($other.Count -gt 0) { throw "mod audit: $($other -join '; ')" }
+          if (@(0, 1) -notcontains $p.ExitCode) { throw "setup host exited with $($p.ExitCode)" }
 
       - name: Emitters run (the ones generate and rebuild use)
         working-directory: kit
