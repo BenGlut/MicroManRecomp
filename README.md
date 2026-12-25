@@ -6,10 +6,13 @@
 </p>
 
 <p align="center">
+  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/"><img src="docs/readme/site.svg" width="460" alt="Visit the game page: videos, features and install guide"></a>
+</p>
+
+<p align="center">
   <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/macos/"><img src="docs/readme/macos.svg" height="44" alt="Install on macOS"></a>
   <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/windows/"><img src="docs/readme/windows.svg" height="44" alt="Install on Windows"></a>
   <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/install/linux/"><img src="docs/readme/linux.svg" height="44" alt="Install on Linux"></a>
-  <a href="https://benglut.github.io/Recomp-Playstation-Games-PSX/games/micro-maniacs/"><img src="docs/readme/guide.svg" height="44" alt="The step-by-step guide"></a>
   <a href="https://discord.gg/Ad9BwSzctP"><img src="docs/readme/discord.svg" height="44" alt="Join the Discord"></a>
 </p>
 
