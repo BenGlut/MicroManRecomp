@@ -90,7 +90,7 @@ xcode-select --install
    - **PlayStation BIOS**: leave it as it is. The free OpenBIOS is included; no BIOS file needed.
    - **Disc image**: click **Browse** and choose your `.cue` file.
    - Click **Generate & rebuild…**. If the setup offers to download the toolchain, accept.
-3. Wait while the game is built: under **2 minutes** on a recent Apple Silicon Mac, a few
+3. Wait while the game is built: about **3 minutes** on an Apple M1 Mac, a few
    minutes elsewhere. The launcher then restarts by itself.
 4. Click **PLAY**. Have fun!
 
@@ -157,7 +157,8 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
 ## Features
 
 - **Native recompilation**: the game runs as native code, not under an emulator.
-- **Online multiplayer** (netplay) and local play for up to 8 players with two multitaps.
+- **Online multiplayer** (netplay) and local play for up to 8 players with two multitaps
+  (6 to 8 players: not tested in a race yet).
 - **Enhancements**, all optional and chosen per player unless noted:
   - internal resolution, texture filtering, FSR 1 upscaling;
   - dithering off, PGXP, CRT and post-processing effects;
