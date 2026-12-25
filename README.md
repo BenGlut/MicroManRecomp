@@ -141,9 +141,11 @@ xcode-select --install
 - **Resolution and filtering**: launcher → **Settings**. Tick *Skip launcher on
   boot* to go straight into the game next time.
 - **Online play**: launcher → **NETPLAY**.
-- **Your saves** live in the `saves` folder next to the game (`card1.mcd`, `card2.mcd`).
-- **A new version**: unzip it into a new folder, copy your `saves` folder over, and run the
-  setup again with your disc.
+- **Your saves** (`card1.mcd`, `card2.mcd`) are inside the kit's folder: in `saves`, or in
+  `build-release/saves` if you changed settings in the setup window.
+- **A new version**: unzip it into a new folder, run the setup again with your disc, start the game
+  once and quit. Then copy your two old card files over the new ones, in the folder where the new
+  version made them. Keep the old folder until you have seen your saves in the new version.
 
 ## Troubleshooting
 
