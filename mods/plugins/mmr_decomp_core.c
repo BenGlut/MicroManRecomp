@@ -61336,3 +61336,945 @@ int mmr_b53b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     B46b c = {g, k, sp, 0u, a, v0};
     return fn < MMR_B53B_COUNT && table[fn](&c);
 }
+
+/* ---- Batch 54 54a: the small state functions of the intro screens (INTRO.BIN) and of the ending screens (SCRIPT.BIN) and the leaf
+ * helpers of the film player. One entry, mmr_b54a_run(function), with `sp` = the caller's stack pointer and a[] = a0..a3; every callee
+ * goes through MmrCalls. SCRIPT.BIN holds the same player as INTRO.BIN at other addresses: the shared functions take a module record.
+ * Left out: StrTick / StrOpen of both modules and StrPlay (they wait for the CD or the MDEC output interrupt). ---- */
+typedef struct {
+    uint32_t stream_ptr;    /* word holding the current stream state */
+    uint32_t buffers;       /* the three buffer pointers StrPlay allocated */
+    uint32_t ctl_ptr;       /* word holding the decoder control block */
+    uint32_t dct_reset, dct_out_callback, dct_in_callback, dct_vlc;
+} B54aModule;
+
+static const B54aModule k_b54a_intro = {0x80086210u, 0x80099450u, 0x80086214u, 0x80085D28u, 0x80085E1Cu, 0x80085DF8u, 0x800859D8u};
+static const B54aModule k_b54a_script = {0x80088D18u, 0x8009A0B8u, 0x80088D1Cu, 0x80088830u, 0x80088924u, 0x80088900u, 0x800884E0u};
+
+#define B54A_PAD_MAPS_RESET_INTRO 0x8003AE04u
+#define B54A_STATE_MACHINE_REQUEST 0x800532A0u
+#define B54A_STATE_JUST_ENTERED 0x80053540u
+#define B54A_CD_STREAM_STOP 0x8002BDACu
+#define B54A_ST_UNSET_RING 0x80062DE8u     /* libcd StUnSetRing: removes the stream's CD callbacks (no symbol yet) */
+#define B54A_HEAP_FREE 0x8004AE44u         /* unlinks a HeapAlloc block (no symbol yet) */
+#define B54A_ST_SET_MASK 0x80060988u       /* libcd StSetMask(mask, start frame, end frame); leaves v0 alone (no symbol yet) */
+#define B54A_DISPLAY_MODE_SET 0x80048774u
+#define B54A_MNG_UNPACK 0x8003C570u
+#define B54A_BACKGROUND_SET 0x80048864u
+#define B54A_XA_PLAY 0x8002C1D4u
+#define B54A_XA_STOP 0x8002BCFCu
+#define B54A_TRANSITION_START 0x80033FF0u
+#define B54A_TRANSITION_ACTIVE 0x8003419Cu
+#define B54A_DRAW_TEXT 0x80053780u
+
+#define B54A_SCRIPT_MUSIC_PATH 0x80084B48u
+#define B54A_SCRIPT_MNG_QUEUE 0x80068A80u
+#define B54A_SCRIPT_MNG_RECORD 0x80088D88u
+#define B54A_VIDEO_INDEX 0x80068A98u       /* 0 = show reel, else character + 1 */
+#define B54A_LANGUAGE 0x80065DB0u
+#define B54A_ENDING_TEXTS 0x80088DACu      /* 12 string pointers per language */
+#define B54A_SCREEN_W 0x80079258u
+#define B54A_SCREEN_H 0x8007925Au
+#define B54A_FONT_PTR 0x8009A124u
+#define B54A_TEXT_COLOUR 0x80068B28u
+#define B54A_DRAW_COUNT 0x80088E9Cu        /* halfword: times the ending text was drawn */
+#define B54A_WRAP 40
+
+/* state 0 of INTRO: reset the pad maps, then event 0 priority 4 */
+static int b54a_intro_state0(B46b* c)
+{
+    if (!b46b_open(c, 32u))
+        return 0;
+    b46b_call(c, B54A_PAD_MAPS_RESET_INTRO, 0x8008565Cu, c->a[0], c->a[1], c->a[2], c->a[3]);
+    *c->v0 = b46b_call(c, B54A_STATE_MACHINE_REQUEST, 0x80085670u, c->a[0], c->a[1], 0u, 4u);
+    return 1;
+}
+
+/* state 1 of INTRO: empty state, event 0 priority 2 */
+static int b54a_intro_state1(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b46b_call(c, B54A_STATE_MACHINE_REQUEST, 0x80085698u, c->a[0], c->a[1], 0u, 2u);
+    return 1;
+}
+
+/* exit of a film state: stop the CD stream and the decoder, free the three buffers, restore the display mode */
+static int b54a_str_stop(B46b* c, const B54aModule* m, uint32_t entry)
+{
+    uint32_t ctl, i;
+    if (!b46b_open(c, 24u))
+        return 0;
+    b46b_call(c, B54A_CD_STREAM_STOP, entry + 0x10u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    ctl = b46b_w(c, m->ctl_ptr);
+    b46b_sw(c, ctl + 4u, 2u);                  /* film state 2 = over */
+    b46b_sw(c, ctl + 8u, 2u);
+    b46b_call(c, m->dct_reset, entry + 0x30u, 1u, 0u, 0u, 0u);
+    b46b_sw(c, b46b_w(c, m->stream_ptr) + 12u, 0u);
+    b46b_call(c, m->dct_out_callback, entry + 0x48u, 0u, 0u, 0u, 0u);
+    b46b_call(c, m->dct_in_callback, entry + 0x50u, 0u, 0u, 0u, 0u);
+    b46b_call(c, B54A_ST_UNSET_RING, entry + 0x58u, 0u, 0u, 0u, 0u);
+    for (i = 0; i < 3u; ++i)
+        b46b_call(c, B54A_HEAP_FREE, entry + 0x68u + 16u * i, b46b_w(c, m->buffers + 4u * i), 0u, 0u, 0u);
+    *c->v0 = b46b_call(c, B54A_DISPLAY_MODE_SET, entry + 0x94u, 3u, 1u, 0u, 0u);
+    return 1;
+}
+
+/* (stream, mode): mode 3 = 24-bit */
+static int b54a_str_set_depth(B46b* c)
+{
+    if (!b46b_mem(c->a[0] + 44u, 4u, 4u))
+        return 0;
+    b46b_sw(c, c->a[0] + 44u, c->a[1]);
+    return 1;
+}
+
+/* installs the stream state the DMA callbacks read; returns the old one */
+static int b54a_str_set_current(B46b* c, const B54aModule* m)
+{
+    *c->v0 = b46b_w(c, m->stream_ptr);
+    b46b_sw(c, m->stream_ptr, c->a[0]);
+    return 1;
+}
+
+/* (bitstream, output): decodes one frame, resuming the decoder while it says it has more */
+static int b54a_str_vlc_all(B46b* c, const B54aModule* m, uint32_t entry)
+{
+    uint32_t more;
+    if (!b46b_open(c, 24u))
+        return 0;
+    more = b46b_call(c, m->dct_vlc, entry + 0x10u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    while (more == 1u)
+        more = b46b_call(c, m->dct_vlc, entry + 0x28u, 0u, 0u, 0u, 0u);
+    *c->v0 = more;
+    return 1;
+}
+
+/* (first, last) frame of the film, kept in the decoder control block */
+static int b54a_str_set_frame_range(B46b* c, const B54aModule* m, uint32_t entry)
+{
+    uint32_t ctl;
+    if (!b46b_open(c, 24u))
+        return 0;
+    ctl = b46b_w(c, m->ctl_ptr);
+    if (!b46b_arg(c, ctl + 12u, 4u, 2u))
+        return 0;
+    b46b_sh(c, ctl + 14u, c->a[1]);
+    b46b_sh(c, ctl + 12u, c->a[0]);
+    b46b_call(c, B54A_ST_SET_MASK, entry + 0x2Cu, 1u, c->a[0], 0xFFFFFFFFu, c->a[3]);
+    *c->v0 = c->a[0];                          /* the callee leaves v0 = first */
+    return 1;
+}
+
+/* state 0 of SCRIPT: unpack SCRIPT.MNG; the show reel goes to state 2 (event 3), an ending to state 1 (event 0) */
+static int b54a_script_state0(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    b46b_call(c, B54A_MNG_UNPACK, 0x800882E0u, B54A_SCRIPT_MNG_QUEUE, B54A_SCRIPT_MNG_RECORD, c->a[2], c->a[3]);
+    b46b_call(c, B54A_BACKGROUND_SET, 0x800882F4u, 1u, 0u, 0u, 0u);
+    *c->v0 = b46b_call(c, B54A_STATE_MACHINE_REQUEST, 0x80088324u, c->a[0], 0xFFFFFFFFu,
+                       b46b_w(c, B54A_VIDEO_INDEX) == 0u ? 3u : 0u, 4u);
+    return 1;
+}
+
+/* state 1 tick of SCRIPT: the first tick starts the ending music */
+static int b54a_script_state1(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b46b_call(c, B54A_STATE_JUST_ENTERED, 0x80088344u, c->a[0], c->a[1], c->a[2], c->a[3]) & 0xFFu;
+    if (*c->v0 != 0u)
+        *c->v0 = b46b_call(c, B54A_XA_PLAY, 0x80088364u, B54A_SCRIPT_MUSIC_PATH, 0u, 0u, 0u);
+    return 1;
+}
+
+static int b54a_script_state1_exit(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b46b_call(c, B54A_XA_STOP, 0x80088384u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* one line of the ending text, centred, `row` - 3 line heights below the middle of the screen */
+static void b54a_text_line(const B46b* c, uint32_t ra, uint32_t text, uint32_t row)
+{
+    const int32_t h = (int32_t)b46b_h(c, B54A_SCREEN_H);
+    const uint32_t font = b46b_w(c, B54A_FONT_PTR);
+    const uint32_t line = (uint32_t)(int32_t)(int16_t)(h / 15);
+    const uint32_t y = (uint32_t)(h / 2) + (uint32_t)((int32_t)(int16_t)row - 3) * line;
+    const int32_t w = (int32_t)b46b_h(c, B54A_SCREEN_W);
+    c->g->write_word(c->sp + 16u, B54A_TEXT_COLOUR);
+    c->g->write_word(c->sp + 20u, 18u);        /* flags: centred */
+    b46b_call(c, B54A_DRAW_TEXT, ra, (uint32_t)(w / 2), y, text, font);
+}
+
+/* state 1 draw of SCRIPT: the character's ending text wrapped at 40 columns; after 450 draws the screen fades and event 0 leads to the
+ * show reel */
+static int b54a_ending_text(B46b* c)
+{
+    uint32_t text, out, line, column = 0u, row = 0u, count, character;
+    if (!b46b_open(c, 96u))
+        return 0;
+    if ((b46b_call(c, B54A_STATE_JUST_ENTERED, 0x80087BA0u, c->a[0], c->a[1], c->a[2], c->a[3]) & 0xFFu) != 0u)
+        b46b_call(c, B54A_TRANSITION_START, 0x80087BBCu, 2u, 1u, 0x800u, 0u);
+    line = c->sp + 24u;                        /* the line buffer on the guest stack */
+    out = line;
+    character = b46b_w(c, B54A_VIDEO_INDEX) - 1u;
+    text = b46b_w(c, B54A_ENDING_TEXTS + 48u * b46b_w(c, B54A_LANGUAGE) + 4u * character);
+    while (b46b_bu(c, text) != 0u) {
+        b46b_sb(c, out, b46b_bu(c, text));
+        ++out;
+        ++text;
+        column = column + 1u;
+        if ((int16_t)column != B54A_WRAP)
+            continue;
+        if (b46b_b(c, text) != 32u) {          /* go back to the last space */
+            do {
+                --text;
+                --out;
+            } while (b46b_b(c, text) != 32u);
+        }
+        b46b_sb(c, out, 0u);
+        ++text;
+        b54a_text_line(c, 0x80087CF8u, line, row);
+        ++row;
+        out = line;
+        column = 0u;
+    }
+    b46b_sb(c, out, b46b_bu(c, text));
+    b54a_text_line(c, 0x80087DB0u, line, row);
+
+    count = b46b_hu(c, B54A_DRAW_COUNT) + 1u;
+    b46b_sh(c, B54A_DRAW_COUNT, count);
+    if ((int16_t)count == 450)
+        b46b_call(c, B54A_TRANSITION_START, 0x80087DE4u, 2u, 0u, 0x1000u, 0u);
+    if ((int32_t)b46b_h(c, B54A_DRAW_COUNT) < 451) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    *c->v0 = b46b_call(c, B54A_TRANSITION_ACTIVE, 0x80087E00u, 0u, 0u, 0u, 0u) & 0xFFu;
+    if (*c->v0 == 0u)
+        *c->v0 = b46b_call(c, B54A_STATE_MACHINE_REQUEST, 0x80087E1Cu, c->a[0], c->a[1], 0u, 4u);
+    return 1;
+}
+
+int mmr_b54a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B46b c = {g, k, sp, 0u, a, v0};
+    const B54aModule* const in = &k_b54a_intro;
+    const B54aModule* const sc = &k_b54a_script;
+    switch (fn) {
+    case MMR_B54A_INTRO_STATE0: return b54a_intro_state0(&c);
+    case MMR_B54A_INTRO_STATE1: return b54a_intro_state1(&c);
+    case MMR_B54A_INTRO_STOP2: return b54a_str_stop(&c, in, 0x80085754u);
+    case MMR_B54A_INTRO_STOP3: return b54a_str_stop(&c, in, 0x800858A4u);
+    case MMR_B54A_INTRO_SET_DEPTH: return b54a_str_set_depth(&c);
+    case MMR_B54A_INTRO_SET_CURRENT: return b54a_str_set_current(&c, in);
+    case MMR_B54A_INTRO_VLC_ALL: return b54a_str_vlc_all(&c, in, 0x800855C4u);
+    case MMR_B54A_INTRO_FRAME_RANGE: return b54a_str_set_frame_range(&c, in, 0x80085604u);
+    case MMR_B54A_SCRIPT_STATE0: return b54a_script_state0(&c);
+    case MMR_B54A_SCRIPT_STATE1: return b54a_script_state1(&c);
+    case MMR_B54A_SCRIPT_STATE1_EXIT: return b54a_script_state1_exit(&c);
+    case MMR_B54A_SCRIPT_ENDING_TEXT: return b54a_ending_text(&c);
+    case MMR_B54A_SCRIPT_STOP: return b54a_str_stop(&c, sc, 0x80088394u);
+    case MMR_B54A_SCRIPT_SET_DEPTH: return b54a_str_set_depth(&c);
+    case MMR_B54A_SCRIPT_SET_CURRENT: return b54a_str_set_current(&c, sc);
+    case MMR_B54A_SCRIPT_VLC_ALL: return b54a_str_vlc_all(&c, sc, 0x80088240u);
+    case MMR_B54A_SCRIPT_FRAME_RANGE: return b54a_str_set_frame_range(&c, sc, 0x80088280u);
+    }
+    return 0;
+}
+
+/* ---- Batch 54 54b: MEMOIRS.BIN, the memoirs screen (the journal letter, the character data sheets and pictures, the menu's build,
+ * input and draw). One entry, mmr_b54b_run(function), struct and accessors of Batch 46 46b (B46b): every callee goes through
+ * MmrCalls. Each function checks its frame and the pointers it dereferences before its first store or call and declines (0)
+ * otherwise. Stack locals are written where the original writes them (callees read them); register saves are not written. No
+ * function writes GTE registers or a GPU packet itself. ---- */
+#define B54B_WORD_WRAP_LINE 0x800905A4u
+#define B54B_MEMOIRS_PAGE_COUNT 0x800906C8u
+#define B54B_MEMOIRS_BUTTON_ICON 0x8008F030u
+#define B54B_MEMOIRS_LETTER_PAGE 0x8008F2F8u
+#define B54B_MEMOIRS_ENTRY_PANEL 0x8008F608u
+#define B54B_MEMOIRS_PORTRAIT_DRAW 0x8008FAB0u
+#define B54B_MEMOIRS_DRAW 0x80090104u
+#define B54B_MEMOIRS_INPUT 0x800902B8u
+#define B54B_MEMOIRS_EXIT 0x80090B6Cu
+#define B54B_MNG_UNPACK 0x8003C570u
+#define B54B_MENU_SCREEN_CREATE 0x800609A8u
+#define B54B_MENU_SET_STYLE 0x8006248Cu
+#define B54B_MENU_SET_VERTICAL 0x800624F4u
+#define B54B_MENU_SET_SCREEN_CALLBACKS 0x800628C8u
+#define B54B_MENU_SET_WRAP 0x800624D0u
+#define B54B_MENU_SET_INPUT_FLAGS 0x80062514u
+#define B54B_MENU_ADD_TOGGLE 0x800610ECu
+#define B54B_MENU_ITEM_SETUP 0x80062390u
+#define B54B_MENU_SET_CURSOR 0x80062494u
+#define B54B_MENU_FINISH 0x8006224Cu
+#define B54B_TRANSITION_START 0x80033FF0u
+#define B54B_SOUND_PLAY 0x80044F84u
+#define B54B_SPRITE_DRAW_2D 0x80051ED0u
+#define B54B_FN_80051F04 0x80051F04u              /* no symbol: sprite draw with a flag word */
+#define B54B_RECT_FILL 0x8005146Cu
+#define B54B_DRAW_TEXT 0x80053780u
+#define B54B_TEXT_GET 0x80052974u
+#define B54B_SPRINTF 0x8004C82Cu
+#define B54B_CHARACTER_NAME 0x8002FEF0u
+#define B54B_CHARACTER_OPEN 0x80042D5Cu
+#define B54B_CHARACTER_ENDING_UNLOCKED 0x800433D0u
+
+/* EXE data */
+#define B54B_SCREEN_W 0x80079258u                 /* halfwords */
+#define B54B_SCREEN_H 0x8007925Au
+#define B54B_TIME 0x80079268u
+#define B54B_LANGUAGE 0x80065DB0u
+#define B54B_VOLUME_A 0x80065DB4u                 /* bytes */
+#define B54B_VOLUME_B 0x80065DB5u
+#define B54B_WHITE 0x80068B04u                    /* sprite colour words */
+#define B54B_TINT 0x80068B28u
+#define B54B_INK 0x80068B2Cu
+#define B54B_CHUNK 0x80068A80u                    /* the MNG chunk handed to MngUnpack */
+/* MEMOIRS.BIN data */
+#define B54B_LETTER_INK 0x8008EF7Cu
+#define B54B_FMT_TITLE 0x8008EF80u
+#define B54B_FMT_STRING 0x8008EF88u
+#define B54B_FMT_NUMBER 0x8008EF90u
+#define B54B_BODY_TEXTS 0x80090E9Cu               /* 5 languages per entry */
+#define B54B_STATS 0x80090F8Cu                    /* 3 halves per entry */
+#define B54B_ENTRY 0x80090C10u                    /* halfwords: entry shown, page, highest page reached */
+#define B54B_PAGE 0x80090C12u
+#define B54B_PAGES 0x80090C14u
+#define B54B_FADE_STATE 0x80090C16u               /* bytes: 0 none, 2 covering, 1 uncovering; alpha */
+#define B54B_FADE_ALPHA 0x80090C17u
+#define B54B_NEXT_ENTRY 0x80090C18u               /* halfwords */
+#define B54B_NEXT_PAGE 0x80090C1Au
+#define B54B_STYLE 0x80090FDCu
+#define B54B_MENU 0x80090FD8u
+#define B54B_MNG 0x80090FF4u                      /* +16: sprite records of 28 bytes; +24: the sound bank */
+#define B54B_SPRITES 0x80091004u
+#define B54B_SOUNDS 0x8009100Cu
+#define B54B_CHUNKS 0x80091018u
+#define B54B_FONT 0x80091050u
+#define B54B_FONT_PROMPT 0x80091054u
+
+/* the volume byte scaled to SoundPlay's range: v * 16383 / 10 */
+static uint32_t b54b_volume(const B46b* c, uint32_t byte)
+{
+    const uint32_t v = b46b_bu(c, byte);
+    return b52a_s16(b46b_div((v << 14) - v, 10));
+}
+
+static uint32_t b54b_sound(const B46b* c, uint32_t ra, uint32_t byte, uint32_t sound, uint32_t pos)
+{
+    const uint32_t volume = b54b_volume(c, byte);
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, volume);
+    return b46b_call(c, B54B_SOUND_PLAY, ra, B54B_SOUNDS, 0u, sound, pos);
+}
+
+static uint32_t b54b_text_get(const B46b* c, uint32_t ra, uint32_t id) { return b52a_call1(c, B54B_TEXT_GET, ra, id); }
+/* DrawText(x, y, text, font; colour, height); the font word is read at each call */
+static uint32_t b54b_draw_text(const B46b* c, uint32_t ra, uint32_t x, uint32_t y, uint32_t text, uint32_t font_at, uint32_t ink,
+                               uint32_t height)
+{
+    const uint32_t font = b46b_w(c, font_at);
+    b52a_text_args(c, ink, height);
+    return b46b_call(c, B54B_DRAW_TEXT, ra, x, y, text, font);
+}
+/* SpriteDraw2D(record, x, y, colour; ot) */
+static uint32_t b54b_sprite(const B46b* c, uint32_t ra, uint32_t record, uint32_t x, uint32_t y, uint32_t colour, uint32_t ot)
+{
+    b52a_arg16(c, ot);
+    return b46b_call(c, B54B_SPRITE_DRAW_2D, ra, record, x, y, colour);
+}
+
+/* WordWrapLine(text, out, max): skips leading spaces and copies one line of at most max characters, cut at a line feed or at
+ * the last space. Returns the rest of the text, or 0 at its end. A leaf. */
+static int b54b_word_wrap(B46b* c)
+{
+    uint32_t text = c->a[0], n = 0u, ch;
+    const uint32_t out = c->a[1];
+    const int32_t max = (int32_t)c->a[2];
+    if (!b46b_mem(out, max > 0 ? (uint32_t)max + 1u : 1u, 1u) || !b46b_mem(text, 1u, 1u))
+        return 0;
+    b46b_sb(c, out, 0u);
+    if (b46b_b(c, text) == ' ') {
+        do
+            ++text;
+        while (b46b_b(c, text) == ' ');
+    }
+    while ((int32_t)n < max) {
+        ch = b46b_bu(c, text + n);
+        if (ch == 0u) {
+            *c->v0 = 0u;
+            return 1;
+        }
+        if (ch == '\n') {
+            *c->v0 = text + n + 1u;
+            return 1;
+        }
+        b46b_sb(c, out + n, ch);
+        ++n;
+        b46b_sb(c, out + n, 0u);
+    }
+    /* the line is full: step back to a space unless the cut already falls on one */
+    if (b46b_bu(c, text + n - 1u) != ' ' && b46b_bu(c, text + n - 1u) != 0u) {
+        ch = b46b_bu(c, text + n);
+        if (ch == 0u) {
+            *c->v0 = 0u;
+            return 1;
+        }
+        if (ch != ' ') {
+            --n;
+            ch = b46b_bu(c, text + n);
+            if (ch != ' ' && ch != 0u) {
+                while ((int32_t)n > 0) {
+                    b46b_sb(c, out + n, 0u);
+                    --n;
+                    ch = b46b_bu(c, text + n);
+                    if (ch == ' ' || ch == 0u)
+                        break;
+                }
+            }
+            ++n;
+        }
+    }
+    *c->v0 = b46b_bu(c, text + n) != 0u ? text + n : 0u;
+    return 1;
+}
+
+/* MemoirsPageCount(entry): the page number of the last line of the entry's text, 14 lines a page; 2 for the letter */
+static int b54b_page_count(B46b* c)
+{
+    const uint32_t entry = b52a_s16(c->a[0]);
+    uint32_t text, at, lines = 0u, pages = 0u;
+    if (!b46b_open(c, 80u))
+        return 0;
+    if (entry == 0u) {
+        *c->v0 = 2u;
+        return 1;
+    }
+    at = B54B_BODY_TEXTS + (((entry - 1u) * 5u + b46b_w(c, B54B_LANGUAGE)) << 2);
+    if (!b46b_arg(c, at, 4u, 4u))
+        return 0;
+    text = b46b_w(c, at);
+    do {
+        text = b46b_call(c, B54B_WORD_WRAP_LINE, 0x8009072Cu, text, c->sp + 16u, 37u, 0u);
+        ++lines;
+        if (text != 0u && !b46b_lt(lines, 14u)) {
+            ++pages;
+            lines = 0u;
+        }
+    } while (text != 0u);
+    *c->v0 = b52a_s16(pages);
+    return 1;
+}
+
+/* item draw hook of the five buttons: the icon of the item's id, lit when selected (arguments: menu, item, -, selected) */
+static int b54b_button_icon(B46b* c)
+{
+    static const struct { uint16_t x, sprite; uint8_t flag, second; } icons[5] = {
+        {400u, 56u, 1u, 0u}, {372u, 84u, 1u, 0u}, {420u, 112u, 0u, 0u}, {464u, 56u, 0u, 0u}, {484u, 84u, 0u, 0u}};
+    const uint32_t item = c->a[1];
+    uint32_t shade, id, sprites;
+    if (!b46b_open(c, 40u) || !b46b_arg(c, item + 4u, 1u, 1u))
+        return 0;
+    if ((c->a[3] & 0xFFu) != 0u)
+        shade = 250u;
+    else
+        shade = b46b_h(c, B54B_ENTRY) != 0u ? 140u : 80u;
+    b46b_sb(c, c->sp + 24u, shade);
+    b46b_sb(c, c->sp + 27u, 130u);
+    b46b_sb(c, c->sp + 25u, shade);
+    b46b_sb(c, c->sp + 26u, shade);
+    id = b46b_bu(c, item + 4u);
+    if (id >= 5u) {
+        *c->v0 = 0x80090000u;
+        return 1;
+    }
+    sprites = b46b_w(c, B54B_SPRITES);
+    b46b_sw(c, c->sp + 16u, icons[id].flag);
+    b46b_sw(c, c->sp + 20u, icons[id].second);
+    *c->v0 = b46b_call(c, B54B_FN_80051F04, 0x8008F150u, sprites + icons[id].sprite, icons[id].x, 196u, c->sp + 24u);
+    return 1;
+}
+
+/* MNG handler of chunk type 1 (payload, size in words, chunk): stores each payload pointer and returns the chunk end. A leaf. */
+static int b54b_mng_index(B46b* c)
+{
+    uint32_t payload = c->a[0], count = c->a[1], i = 0u;
+    const uint32_t chunk = c->a[2];
+    if (count != 0u && (count > 0x10000u || !b46b_mem(chunk + 8u, 4u, 4u)))
+        return 0;
+    while (count != 0u) {
+        const uint32_t next = chunk + b46b_w(c, chunk + 8u);
+        b46b_sw(c, B54B_CHUNKS + (b52a_s16(i) << 2), payload);
+        payload = next;
+        ++i;
+        --count;
+    }
+    *c->v0 = payload;
+    return 1;
+}
+
+static int b54b_cursor_sound(B46b* c)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    *c->v0 = b54b_sound(c, 0x80090B5Cu, B54B_VOLUME_B, 7u, 128u);
+    return 1;
+}
+
+/* the animated background of the letter and the page of the journal: lines up to a "|", "^" is a blank line */
+static int b54b_letter_page(B46b* c)
+{
+    static const uint32_t tables[5] = {0x80090C1Cu, 0x80090D20u, 0x80090DA0u, 0x80090C9Cu, 0x80090E1Cu};
+    uint32_t frame_no, a_sprite, b_sprite, lang, table, line, y, page, pages = 0u, index = 0u, i;
+    if (!b46b_open(c, 72u))
+        return 0;
+    frame_no = (b46b_w(c, B54B_TIME) / 3u) % 15u;
+    y = (uint32_t)((int32_t)b52a_s16(b46b_hu(c, B54B_SCREEN_H)) / 6);
+    b46b_sw(c, c->sp + 24u, b46b_w(c, B54B_LETTER_INK));
+    a_sprite = frame_no * 28u + 644u;
+    b_sprite = frame_no * 28u + 1064u;
+    for (i = 0u; i < 4u; ++i) {
+        const uint32_t x = i * 128u;
+        b54b_sprite(c, 0x8008F3F0u, b46b_w(c, B54B_SPRITES) + a_sprite, x, 0u, B54B_WHITE, 1u);
+        b54b_sprite(c, 0x8008F40Cu, b46b_w(c, B54B_SPRITES) + b_sprite, x, 64u, B54B_WHITE, 1u);
+        b54b_sprite(c, 0x8008F428u, b46b_w(c, B54B_SPRITES) + a_sprite, x, 128u, B54B_WHITE, 1u);
+        b54b_sprite(c, 0x8008F444u, b46b_w(c, B54B_SPRITES) + b_sprite, x, 192u, B54B_WHITE, 1u);
+    }
+    lang = b46b_w(c, B54B_LANGUAGE);
+    table = tables[lang < 5u ? lang : 0u];
+    line = b46b_w(c, table);
+    if (line == 0u) {
+        *c->v0 = 0x80090000u;
+        return 1;
+    }
+    page = b46b_h(c, B54B_PAGE);
+    /* skip the lines of the earlier pages */
+    while (b52a_s16(pages) != page) {
+        if (b46b_bu(c, line) == '|')
+            ++pages;
+        ++index;
+        line = b46b_w(c, table + (b52a_s16(index) << 2));
+        if (line == 0u)
+            break;
+    }
+    if (line == 0u) {
+        *c->v0 = 0x80080000u;
+        return 1;
+    }
+    for (;;) {
+        const uint32_t ch = b46b_bu(c, line);
+        if (ch == '|')
+            break;
+        if (ch != '^') {
+            const uint32_t x = b52a_half(b52a_s16(b46b_hu(c, B54B_SCREEN_W)));
+            b54b_draw_text(c, 0x8008F58Cu, x, b52a_s16(y), line, B54B_FONT, c->sp + 24u, 18u);
+        }
+        y += 10u;
+        ++index;
+        line = b46b_w(c, table + (b52a_s16(index) << 2));
+        if (line == 0u) {
+            *c->v0 = table + (b52a_s16(index) << 2);
+            return 1;
+        }
+    }
+    {
+        const uint32_t highest = b46b_h(c, B54B_PAGES), now = b46b_h(c, B54B_PAGE);
+        const uint32_t next = b46b_hu(c, B54B_PAGE) + 1u;
+        if (!b46b_lt(now, highest))
+            b46b_sh(c, B54B_PAGES, next);
+        *c->v0 = next;
+    }
+    return 1;
+}
+
+/* one "label: value" row of the data sheet; the value's format comes from TextGet and goes in the buffer after ": " */
+static void b54b_measure(const B46b* c, uint32_t ra_get, uint32_t text, uint32_t stat, uint32_t ra_print, uint32_t ra_draw, uint32_t y)
+{
+    const uint32_t buf = c->sp + 24u;
+    uint32_t format, at, value;
+    b46b_sb(c, buf, ':');
+    b46b_sb(c, buf + 1u, ' ');
+    format = b54b_text_get(c, ra_get, text);
+    at = B54B_STATS + (b46b_h(c, B54B_ENTRY) - 1u) * 6u;
+    value = b46b_h(c, at + stat);
+    b46b_call(c, B54B_SPRINTF, ra_print, buf + 2u, format, value, 0u);
+    b54b_draw_text(c, ra_draw, 100u, y, buf, B54B_FONT, B54B_INK, 17u);
+}
+
+static void b54b_label(const B46b* c, uint32_t ra_get, uint32_t text, uint32_t ra_draw, uint32_t y)
+{
+    const uint32_t s = b54b_text_get(c, ra_get, text);
+    b54b_draw_text(c, ra_draw, 24u, y, s, B54B_FONT, B54B_INK, 17u);
+}
+
+/* the data sheet of entry n: subject, name, age / weight / height, the wrapped story (14 lines a page), "play ending" */
+static int b54b_entry_panel(B46b* c)
+{
+    uint32_t buf, s, name, age, text, lines = 0u, skip, y = 98u;
+    if (!b46b_open(c, 120u))
+        return 0;
+    buf = c->sp + 24u;
+    s = b54b_text_get(c, 0x8008F63Cu, 235u);
+    b46b_call(c, B54B_SPRINTF, 0x8008F658u, buf, B54B_FMT_TITLE, s, b46b_h(c, B54B_ENTRY));
+    b54b_draw_text(c, 0x8008F684u, 24u, 24u, buf, B54B_FONT, B54B_INK, 17u);
+    b54b_label(c, 0x8008F68Cu, 176u, 0x8008F6A8u, 44u);
+    name = b52a_call1(c, B54B_CHARACTER_NAME, 0x8008F6B4u, b46b_h(c, B54B_ENTRY) - 1u);
+    b46b_call(c, B54B_SPRINTF, 0x8008F6CCu, buf, B54B_FMT_STRING, name, 0u);
+    b54b_draw_text(c, 0x8008F6E8u, 100u, 44u, buf, B54B_FONT, B54B_INK, 17u);
+    b54b_label(c, 0x8008F6F0u, 177u, 0x8008F70Cu, 54u);
+    age = b46b_h(c, B54B_STATS + (b46b_h(c, B54B_ENTRY) - 1u) * 6u);
+    if ((int32_t)age < 0) {
+        const uint32_t unknown = b54b_text_get(c, 0x8008F754u, 182u);
+        b46b_call(c, B54B_SPRINTF, 0x8008F768u, buf, B54B_FMT_STRING, unknown, 0u);
+    } else {
+        b46b_call(c, B54B_SPRINTF, 0x8008F768u, buf, B54B_FMT_NUMBER, age, 0u);
+    }
+    b54b_draw_text(c, 0x8008F7A0u, 100u, 54u, buf, B54B_FONT, B54B_INK, 17u);
+    b54b_label(c, 0x8008F7A8u, 178u, 0x8008F7D8u, 64u);
+    b54b_measure(c, 0x8008F7F0u, 180u, 2u, 0x8008F828u, 0x8008F850u, 64u);
+    b54b_label(c, 0x8008F858u, 179u, 0x8008F88Cu, 74u);
+    b54b_measure(c, 0x8008F8A0u, 181u, 4u, 0x8008F8C8u, 0x8008F8F0u, 74u);
+
+    text = b46b_w(c, B54B_BODY_TEXTS + (((b46b_h(c, B54B_ENTRY) - 1u) * 5u + b46b_w(c, B54B_LANGUAGE)) << 2));
+    skip = b46b_h(c, B54B_PAGE) * 14u;
+    while (text != 0u) {
+        text = b46b_call(c, B54B_WORD_WRAP_LINE, 0x8008F954u, text, buf, 37u, 0u);
+        if (!b46b_lt(lines, skip)) {
+            if (b46b_bu(c, buf) != 0u)
+                b54b_draw_text(c, 0x8008F994u, 24u, b52a_s16(y), buf, B54B_FONT, B54B_INK, 17u);
+            y += 10u;
+            if (!b46b_lt(b52a_s16(y), 238u))
+                break;
+        }
+        ++lines;
+    }
+    if (text != 0u) {                                  /* more text: the next page may be opened */
+        const uint32_t highest = b46b_h(c, B54B_PAGES), now = b46b_h(c, B54B_PAGE);
+        if (!b46b_lt(now, highest))
+            b46b_sh(c, B54B_PAGES, b46b_hu(c, B54B_PAGE) + 1u);
+    }
+    *c->v0 = b52a_call1(c, B54B_CHARACTER_ENDING_UNLOCKED, 0x8008FA04u, b52a_s16(b46b_hu(c, B54B_ENTRY) - 1u)) & 0xFFu;
+    if (*c->v0 != 1u)
+        return 1;
+    s = b54b_text_get(c, 0x8008FA1Cu, 236u);
+    b54b_draw_text(c, 0x8008FA48u, 390u, 220u, s, B54B_FONT_PROMPT, B54B_WHITE, 17u);
+    b46b_sb(c, c->sp + 72u, 200u);
+    b46b_sb(c, c->sp + 73u, 200u);
+    b46b_sb(c, c->sp + 74u, 200u);
+    b46b_sb(c, c->sp + 75u, 128u);
+    *c->v0 = b54b_sprite(c, 0x8008FA80u, b46b_w(c, B54B_SPRITES) + 140u, 372u, 218u, c->sp + 72u, 0u);
+    return 1;
+}
+
+static void b54b_copy(const B46b* c, uint32_t dst, uint32_t src, uint32_t words)
+{
+    uint32_t i;
+    for (i = 0u; i < words; ++i)
+        b46b_sw(c, dst + 4u * i, b46b_w(c, src + 4u * i));
+}
+
+/* the entry shown minus one, read again after every call */
+static uint32_t b54b_slot(const B46b* c) { return b46b_h(c, B54B_ENTRY) - 1u; }
+/* a halfword pair (x, y) of a per-entry position table on the stack */
+static uint32_t b54b_x(const B46b* c, uint32_t table, uint32_t i) { return b46b_h(c, table + (i << 2)); }
+static uint32_t b54b_y(const B46b* c, uint32_t table, uint32_t i) { return b46b_h(c, table + (i << 2) + 2u); }
+/* sprite record `index` (a signed byte of a per-entry table on the stack) past `offset` */
+static uint32_t b54b_record(const B46b* c, uint32_t table, uint32_t slot, uint32_t offset)
+{
+    const uint32_t index = b46b_b(c, table + slot);
+    return b46b_w(c, B54B_SPRITES) + index * 28u + offset;
+}
+
+/* one flagged draw of the large portrait (flag word, then 1) */
+static uint32_t b54b_flagged(const B46b* c, uint32_t ra, uint32_t record, uint32_t x, uint32_t y, uint32_t colour, uint32_t flag)
+{
+    b46b_sw(c, c->sp + 16u, flag);
+    b46b_sw(c, c->sp + 20u, 1u);
+    return b46b_call(c, B54B_FN_80051F04, ra, record, x, y, colour);
+}
+
+/* the right hand column: portrait, frame strips, decorations and the dividing rectangle */
+static int b54b_portrait(B46b* c)
+{
+    uint32_t sp, place, small_at, frame_a, frame_b, corner, slot, i, record, x, y, small_colour, big_colour;
+    if (!b46b_open(c, 240u))
+        return 0;
+    sp = c->sp;
+    /* rectangle {0, 32, 361, screen height - 33} and its colour */
+    b46b_sh(c, sp + 34u, 32u);
+    {
+        const uint32_t h = b46b_hu(c, B54B_SCREEN_H);
+        b46b_sh(c, sp + 32u, 0u);
+        b46b_sh(c, sp + 36u, 361u);
+        b46b_sh(c, sp + 38u, h - 33u);
+    }
+    b54b_copy(c, sp + 24u, sp + 32u, 2u);
+    b54b_copy(c, sp + 32u, 0x8008EF98u, 1u);
+    small_at = sp + 40u;                               /* 12 positions of the small portrait */
+    b54b_copy(c, small_at, 0x8008EF9Cu, 12u);
+    small_colour = sp + 88u;
+    b54b_copy(c, small_colour, 0x8008EFCCu, 1u);
+    big_colour = sp + 96u;
+    b54b_copy(c, big_colour, 0x8008EFD0u, 1u);
+    place = sp + 104u;                                 /* 12 positions of the main picture */
+    b54b_copy(c, place, 0x8008EFD4u, 12u);
+    frame_a = sp + 152u;                               /* per entry: flag byte of the two decorations */
+    b54b_copy(c, frame_a, 0x8008F004u, 3u);
+    frame_b = sp + 168u;                               /* per entry: their sprite */
+    b54b_copy(c, frame_b, 0x8008F010u, 3u);
+    corner = sp + 184u;                                /* per entry: corner sprite set */
+    b54b_copy(c, corner, 0x8008F01Cu, 3u);
+
+    slot = b54b_slot(c);
+    record = b46b_w(c, B54B_SPRITES) + (slot + 1u) * 28u + 1456u;
+    b54b_sprite(c, 0x8008FDACu, record, b54b_x(c, place, slot), b54b_y(c, place, slot), B54B_WHITE, 1u);
+    for (i = 0u; i < 2u; ++i) {
+        uint32_t flag;
+        slot = b54b_slot(c);
+        x = b54b_x(c, place, slot);
+        y = b54b_y(c, place, slot) + 79u * i;
+        flag = b46b_b(c, frame_a + slot);
+        record = b54b_record(c, frame_b, slot, 532u + 28u * i);
+        b54b_flagged(c, i == 0u ? 0x8008FE14u : 0x8008FE74u, record, x, y, B54B_TINT, flag);
+    }
+    b54b_sprite(c, 0x8008FE94u, b46b_w(c, B54B_SPRITES) + 448u, 0u, 0u, big_colour, 1u);
+    b54b_sprite(c, 0x8008FEB0u, b46b_w(c, B54B_SPRITES) + 476u, 256u, 0u, big_colour, 1u);
+    for (i = 0u; i < 4u; ++i) {
+        static const uint32_t ra[4] = {0x8008FECCu, 0x8008FEE8u, 0x8008FF04u, 0x8008FF20u};
+        b54b_sprite(c, ra[i], b46b_w(c, B54B_SPRITES) + 504u, 360u, 64u * i, big_colour, 1u);
+    }
+    slot = b54b_slot(c);
+    b54b_sprite(c, 0x8008FF5Cu, b46b_w(c, B54B_SPRITES) + 420u, b54b_x(c, small_at, slot), b54b_y(c, small_at, slot),
+                small_colour, 1u);
+    slot = b54b_slot(c);
+    b54b_flagged(c, 0x8008FF98u, b46b_w(c, B54B_SPRITES) + 420u, b54b_x(c, small_at, slot) - 255u,
+                 b54b_y(c, small_at, slot), small_colour, 1u);
+    slot = b54b_slot(c);
+    b54b_flagged(c, 0x8008FFD8u, b46b_w(c, B54B_SPRITES) + 420u, b54b_x(c, small_at, slot),
+                 b54b_y(c, small_at, slot) - 167u, small_colour, 2u);
+    slot = b54b_slot(c);
+    b54b_flagged(c, 0x8009001Cu, b46b_w(c, B54B_SPRITES) + 420u, b54b_x(c, small_at, slot) - 255u,
+                 b54b_y(c, small_at, slot) - 167u, small_colour, 3u);
+    for (i = 0u; i < 3u; ++i) {
+        static const uint32_t ra[3] = {0x80090058u, 0x80090090u, 0x800900C8u};
+        static const uint32_t xs[3] = {0u, 256u, 360u};
+        slot = b54b_slot(c);
+        record = b54b_record(c, corner, slot, 168u + 84u * i);
+        b54b_sprite(c, ra[i], record, xs[i], 0u, B54B_WHITE, 1u);
+    }
+    *c->v0 = b46b_call(c, B54B_RECT_FILL, 0x800900D8u, sp + 24u, sp + 32u, 1u, 0u);
+    return 1;
+}
+
+/* the fade rectangle, full screen */
+static void b54b_fade_rect(const B46b* c, uint32_t ra)
+{
+    const uint32_t colour = c->sp + 32u;
+    const uint32_t alpha = b46b_bu(c, B54B_FADE_ALPHA);
+    b46b_sb(c, colour + 3u, 131u);
+    b46b_sb(c, colour, alpha);
+    b46b_sb(c, colour + 1u, alpha);
+    b46b_sb(c, colour + 2u, alpha);
+    b46b_call(c, B54B_RECT_FILL, ra, c->sp + 16u, colour, 0u, 0u);
+}
+
+/* screen draw callback: page change fade, then the letter (entry 0) or the data sheet and pictures */
+static int b54b_draw(B46b* c)
+{
+    uint32_t w, h, state;
+    if (!b46b_open(c, 56u))
+        return 0;
+    w = b46b_hu(c, B54B_SCREEN_W);
+    h = b46b_hu(c, B54B_SCREEN_H);
+    b46b_sh(c, c->sp + 28u, w);
+    state = b46b_b(c, B54B_FADE_STATE);
+    b46b_sh(c, c->sp + 24u, 0u);
+    b46b_sh(c, c->sp + 26u, 0u);
+    b46b_sh(c, c->sp + 30u, h);
+    b54b_copy(c, c->sp + 16u, c->sp + 24u, 2u);        /* the screen rectangle */
+    b54b_copy(c, c->sp + 24u, 0x8008F028u, 1u);
+    if (state == 2u) {                                 /* cover, then switch to the next page */
+        uint32_t alpha;
+        b54b_fade_rect(c, 0x800901BCu);
+        alpha = b46b_bu(c, B54B_FADE_ALPHA);
+        if (alpha < 231u) {
+            b46b_sb(c, B54B_FADE_ALPHA, alpha + 24u);
+        } else {
+            uint32_t next;
+            b46b_sb(c, B54B_FADE_ALPHA, 255u);
+            next = b46b_hu(c, B54B_NEXT_ENTRY);
+            b46b_sb(c, B54B_FADE_STATE, 1u);
+            b46b_sh(c, B54B_ENTRY, next);
+            next = b46b_hu(c, B54B_NEXT_PAGE);
+            b46b_sh(c, B54B_PAGE, next);
+            b46b_sh(c, B54B_PAGES, next);
+        }
+    } else if (state == 1u) {                          /* uncover */
+        uint32_t alpha;
+        b54b_fade_rect(c, 0x80090238u);
+        alpha = b46b_bu(c, B54B_FADE_ALPHA);
+        if (alpha >= 25u) {
+            b46b_sb(c, B54B_FADE_ALPHA, alpha - 24u);
+        } else {
+            b46b_sb(c, B54B_FADE_ALPHA, 0u);
+            b46b_sb(c, B54B_FADE_STATE, 0u);
+        }
+    }
+    if ((int32_t)b46b_h(c, B54B_ENTRY) > 0) {
+        b52a_call(c, B54B_MEMOIRS_ENTRY_PANEL, 0x80090278u);
+        b52a_call(c, B54B_MEMOIRS_PORTRAIT_DRAW, 0x80090280u);
+    } else {
+        b52a_call(c, B54B_MEMOIRS_LETTER_PAGE, 0x80090290u);
+    }
+    *c->v0 = b46b_call(c, B54B_RECT_FILL, 0x800902A0u, c->sp + 16u, c->sp + 24u, 1u, 0u);
+    return 1;
+}
+
+/* step the next entry to the previous (-1) or following (+1) one whose character is open, 0 (the letter) included */
+static void b54b_seek(const B46b* c, int up, uint32_t ra)
+{
+    uint32_t next = b46b_hu(c, B54B_ENTRY);
+    b46b_sh(c, B54B_NEXT_ENTRY, next);
+    for (;;) {
+        next = b46b_hu(c, B54B_NEXT_ENTRY);
+        if (up) {
+            b46b_sh(c, B54B_NEXT_ENTRY, next + 1u);
+            if (!b46b_lt(b52a_s16(next + 1u), 13u))
+                b46b_sh(c, B54B_NEXT_ENTRY, 0u);
+        } else {
+            b46b_sh(c, B54B_NEXT_ENTRY, next - 1u);
+            if ((int32_t)b52a_s16(next - 1u) < 0)
+                b46b_sh(c, B54B_NEXT_ENTRY, 12u);
+        }
+        if ((int32_t)b46b_h(c, B54B_NEXT_ENTRY) <= 0)
+            break;
+        if ((b52a_call1(c, B54B_CHARACTER_OPEN, ra, b52a_s16(b46b_hu(c, B54B_NEXT_ENTRY) - 1u)) & 0xFFu) != 0u)
+            break;
+    }
+}
+
+/* start the page change fade */
+static void b54b_start_fade(const B46b* c)
+{
+    b46b_sb(c, B54B_FADE_STATE, 2u);
+    b46b_sb(c, B54B_FADE_ALPHA, 0u);
+    *c->v0 = 0x80090000u;
+}
+
+/* item callback (menu, item): 0 page back, 1 previous entry, 3 page forward, 4 next entry; ignored during a fade */
+static int b54b_input(B46b* c)
+{
+    const uint32_t item = c->a[1];
+    uint32_t state, id;
+    if (!b46b_open(c, 48u))
+        return 0;
+    state = b46b_b(c, B54B_FADE_STATE);
+    if (state != 0u) {
+        *c->v0 = state;
+        return 1;
+    }
+    if (!b46b_arg(c, item + 4u, 1u, 1u))
+        return 0;
+    b54b_sound(c, 0x80090338u, B54B_VOLUME_B, 6u, 128u);
+    id = b46b_bu(c, item + 4u);
+    switch (id) {
+    case 1u:
+        b54b_seek(c, 0, 0x800903D4u);
+        b46b_sh(c, B54B_NEXT_PAGE, 0u);
+        b54b_start_fade(c);
+        break;
+    case 4u:
+        b54b_seek(c, 1, 0x80090440u);
+        b46b_sh(c, B54B_NEXT_PAGE, 0u);
+        b54b_start_fade(c);
+        break;
+    case 0u:
+        if ((int32_t)b46b_h(c, B54B_PAGE) > 0) {
+            const uint32_t page = b46b_hu(c, B54B_PAGE) - 1u;
+            b46b_sh(c, B54B_PAGE, page);
+            *c->v0 = page;
+        } else {                                       /* back onto the last page of the previous entry */
+            uint32_t pages;
+            b54b_seek(c, 0, 0x800904C0u);
+            pages = b52a_call1(c, B54B_MEMOIRS_PAGE_COUNT, 0x800904D8u, b46b_h(c, B54B_NEXT_ENTRY));
+            b46b_sh(c, B54B_NEXT_PAGE, pages);
+            b54b_start_fade(c);
+        }
+        break;
+    case 3u:
+        if (b46b_lt(b46b_h(c, B54B_PAGE), b46b_h(c, B54B_PAGES))) {
+            const uint32_t page = b46b_hu(c, B54B_PAGE) + 1u;
+            b46b_sh(c, B54B_PAGE, page);
+            *c->v0 = page;
+        } else {
+            b54b_seek(c, 1, 0x8009056Cu);
+            b46b_sh(c, B54B_NEXT_PAGE, 0u);
+            b54b_start_fade(c);
+        }
+        break;
+    default:
+        *c->v0 = 0x80090000u;
+        break;
+    }
+    return 1;
+}
+
+static uint32_t b54b_menu(const B46b* c) { return b46b_w(c, B54B_MENU); }
+
+/* builds the screen: the MNG file, a menu of five items (ids 1, 0, 2 = exit, 3, 4) with the cursor on the fourth, sound, fade */
+static int b54b_setup(B46b* c)
+{
+    static const struct { uint32_t ra_add, ra_setup, input, id; } items[5] = {
+        {0x80090838u, 0x8009085Cu, B54B_MEMOIRS_INPUT, 1u}, {0x80090870u, 0x80090884u, B54B_MEMOIRS_INPUT, 0u},
+        {0x80090898u, 0x800908B0u, B54B_MEMOIRS_EXIT, 2u},  {0x800908C4u, 0x800908D8u, B54B_MEMOIRS_INPUT, 3u},
+        {0x800908ECu, 0x80090900u, B54B_MEMOIRS_INPUT, 4u}};
+    uint32_t menu, i;
+    if (!b46b_open(c, 56u))
+        return 0;
+    b52a_call2(c, B54B_MNG_UNPACK, 0x800907A0u, B54B_CHUNK, B54B_MNG);
+    menu = b46b_call(c, B54B_MENU_SCREEN_CREATE, 0x800907B4u, 0u, 1023u, 0u, 0u);
+    b46b_sw(c, B54B_MENU, menu);
+    b52a_call2(c, B54B_MENU_SET_STYLE, 0x800907CCu, menu, B54B_STYLE);
+    b52a_call2(c, B54B_MENU_SET_VERTICAL, 0x800907D8u, b54b_menu(c), 0u);
+    menu = b54b_menu(c);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B54B_MENU_SET_SCREEN_CALLBACKS, 0x800907FCu, menu, 0u, 0x8008F160u, B54B_MEMOIRS_DRAW);
+    b52a_call2(c, B54B_MENU_SET_WRAP, 0x80090808u, b54b_menu(c), 0u);
+    menu = b54b_menu(c);
+    b52a_arg16(c, 1u);
+    b46b_call(c, B54B_MENU_SET_INPUT_FLAGS, 0x80090824u, menu, 1u, 1u, 1u);
+    for (i = 0u; i < 5u; ++i) {
+        b46b_call(c, B54B_MENU_ADD_TOGGLE, items[i].ra_add, b54b_menu(c), 0u, 1023u, 0u);
+        b46b_call(c, B54B_MENU_ITEM_SETUP, items[i].ra_setup, b54b_menu(c), B54B_MEMOIRS_BUTTON_ICON, items[i].input, items[i].id);
+    }
+    b46b_call(c, B54B_MENU_SET_CURSOR, 0x80090910u, b54b_menu(c), 0u, 3u, 0u);
+    menu = b52a_call1(c, B54B_MENU_FINISH, 0x8009091Cu, b54b_menu(c));
+    b46b_sw(c, B54B_MENU, menu);
+    b54b_sound(c, 0x8009097Cu, B54B_VOLUME_A, 3u, 0u);
+    *c->v0 = b46b_call(c, B54B_TRANSITION_START, 0x80090990u, 2u, 1u, 4096u, 0u);
+    return 1;
+}
+
+int mmr_b54b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B54B_COUNT])(B46b*) = {
+        b54b_word_wrap, b54b_page_count, b54b_button_icon, b54b_mng_index, b54b_cursor_sound, b54b_letter_page,
+        b54b_entry_panel, b54b_portrait, b54b_draw, b54b_input, b54b_setup};
+    B46b c;
+    if (fn >= MMR_B54B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}

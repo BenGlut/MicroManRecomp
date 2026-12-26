@@ -3821,6 +3821,7 @@ int gpu_render_projective_enabled(void) { return 0; }
 void gpu_ws_note_gte_sxy(void) {}
 int gpu_ws_precise_nclip_enabled(void) { return 0; }
 int gpu_ws_present_native_43(void) { return 0; }
+int gpu_ws_projective_clipping_supported(void) { return 0; }
 int pgxp_culling(void) { return 0; }
 int pgxp_get_gte_projection(void) { return 0; }
 int pgxp_get_gte_sxy_checked(void) { return 0; }
@@ -3841,6 +3842,7 @@ uint32_t psx_nd_sibling_ot_hint(void) { return 0; }
 uint32_t psx_nd_wood_batch_ot(void) { return 0; }
 int psx_netplay_active(void) { return 0; }
 int psx_overlay_shadow_diff_active(void) { return 0; }
+uint32_t psx_host_read_word(uint32_t a) { (void)a; return 0; }
 void psx_ws_note_gte_project(int n) { (void)n; }
 '''
 
@@ -25396,6 +25398,7 @@ class DecompBatch30a(_OriginalVsC, unittest.TestCase):
                 seen[name] = words
                 if words == guard:
                     same.append(name)
+        seen.pop("SCRIPT.BIN", None)    # added to B30A_SLOTS by batch 54a; `same` above still proves its words differ
         self.assertEqual(sorted(seen), ["CHARSEL.BIN", "FRONTEND.BIN", "GAME.BIN", "INTRO.BIN", "MEMOIRS.BIN", "TOURNSEL.BIN", "TRACKSEL.BIN"])
         self.assertEqual(same, ["TOURNSEL.BIN"])
         self.assertEqual(seen["GAME.BIN"][:2], (0x800B3CD0, 0x800B3CD0))                    # a jump table: data
@@ -53893,6 +53896,771 @@ class DecompBatch53b(_OriginalVsC, unittest.TestCase):
 
 BATCH_OVERLAY["b53b"] = "FRONTEND.BIN"
 # ---- B53B END ----
+# ---- 54A BEGIN ----
+# (row group, name, address, MMR_B54A_* name); group b54a = INTRO.BIN, b54c = SCRIPT.BIN
+B54A = (("b54a", "state0", 0x80085640, "INTRO_STATE0"), ("b54a", "state1", 0x80085684, "INTRO_STATE1"),
+        ("b54a", "stop2", 0x80085754, "INTRO_STOP2"), ("b54a", "stop3", 0x800858A4, "INTRO_STOP3"),
+        ("b54a", "set_depth", 0x800855AC, "INTRO_SET_DEPTH"), ("b54a", "set_current", 0x800855B4, "INTRO_SET_CURRENT"),
+        ("b54a", "vlc_all", 0x800855C4, "INTRO_VLC_ALL"), ("b54a", "frame_range", 0x80085604, "INTRO_FRAME_RANGE"),
+        ("b54c", "state0", 0x800882BC, "SCRIPT_STATE0"), ("b54c", "state1", 0x80088334, "SCRIPT_STATE1"),
+        ("b54c", "state1_exit", 0x80088374, "SCRIPT_STATE1_EXIT"), ("b54c", "ending_text", 0x80087B6C, "SCRIPT_ENDING_TEXT"),
+        ("b54c", "stop", 0x80088394, "SCRIPT_STOP"), ("b54c", "set_depth", 0x80088228, "SCRIPT_SET_DEPTH"),
+        ("b54c", "set_current", 0x80088230, "SCRIPT_SET_CURRENT"), ("b54c", "vlc_all", 0x80088240, "SCRIPT_VLC_ALL"),
+        ("b54c", "frame_range", 0x80088280, "SCRIPT_FRAME_RANGE"))
+B54A_VLC = (0x800859D8, 0x800884E0)
+# target: number of arguments compared, those past the fourth on the stack
+B54A_CALLEES = {0x8003AE04: 0, 0x800532A0: 4, 0x80053540: 0, 0x8002BDAC: 0, 0x80062DE8: 0, 0x8004AE44: 1, 0x80060988: 3,
+                0x80048774: 2, 0x8003C570: 2, 0x80048864: 4, 0x8002C1D4: 4, 0x8002BCFC: 0, 0x80033FF0: 4, 0x8003419C: 0,
+                0x80053780: 6, 0x80085D28: 1, 0x80085E1C: 1, 0x80085DF8: 1, 0x800859D8: 2, 0x80088830: 1, 0x80088924: 1,
+                0x80088900: 1, 0x800884E0: 2}
+B54A_P = 0x80140000                                           # stream states, control blocks, ending strings
+B54A_STREAMS = (B54A_P, B54A_P + 0x100)
+B54A_CTLS = (B54A_P + 0x200, B54A_P + 0x300)
+B54A_TEXTS = tuple(B54A_P + 0x1000 + 0x400 * i for i in range(4))
+
+
+def _b54a_text(r):
+    """Words of at most 39 characters (a longer one has no space to wrap at), with the exact 40-column cases often."""
+    words = []
+    for _ in range(r.choice((0, 1, 3, 8, 20, 40))):
+        n = r.choice((1, 2, 3, 5, 9, 19, 20, 38, 39, r.randrange(1, 40)))
+        words.append(bytes(r.choice((65, 66, 97, 46, 33, 1, 127, 128, 160, 255)) for _ in range(n)))
+    text = b"".join(w + b" " * r.choice((1, 1, 1, 2)) for w in words)
+    if r.random() < 0.5:
+        text = text.rstrip(b" ")
+    return text[:0x3F0]
+
+
+class DecompBatch54a(_OriginalVsC, unittest.TestCase):
+    """Batch 54 54a: the state functions of the intro and ending screens and the leaf helpers of the film player (INTRO.BIN and
+    SCRIPT.BIN) against their original instructions, with scripted callees that rewrite what the functions read. Same calls, memory
+    and frame at every call, v0 and memory outside the register saves; every instruction runs; the credit of a row is the shortest
+    path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8003C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b51b_interpreter())
+        cls.core.mmr_b54a_run.restype = ctypes.c_int
+        cls.images = {}
+        for group, name in (("b54a", "INTRO.BIN"), ("b54c", "SCRIPT.BIN")):
+            ram = B28CScratchRam()
+            ram.m[:] = cls.base.m
+            ram.load(0x80084B40, overlay_bin(name))
+            cls.images[group] = ram
+        cls.saves, cls.code = [], []
+        for group, _, entry, _ in B54A:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.images[group].rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2)
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 28, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B54A]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.fixed = {}
+
+    # ---- worlds ----
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.images[B54A[fn][0]].copy()
+        fields = []
+
+        def add(addr, size, gen):
+            fields.append((addr, size, gen))
+            ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+
+        for k in range(0, 0x200, 4):
+            if sp - 128 + k < 0x80200000 and (sp >= 0x80000000 or sp - 128 + k < 0x1F800400):
+                ram.wr(sp - 128 + k, 4, r.getrandbits(32))
+        for k in range(0, 0x400, 4):
+            ram.wr(B54A_P + k, 4, r.getrandbits(32))
+        for at, text in zip(B54A_TEXTS, [_b54a_text(r) for _ in B54A_TEXTS]):
+            for k, ch in enumerate(text + b"\0\x55\x55\x55"):
+                ram.wr(at + k, 1, ch)
+        for stream_ptr, ctl_ptr, buffers in ((0x80086210, 0x80086214, 0x80099450), (0x80088D18, 0x80088D1C, 0x8009A0B8)):
+            if (stream_ptr == 0x80086210) != (B54A[fn][0] == "b54a"):
+                continue
+            add(stream_ptr, 4, lambda q: q.choice(B54A_STREAMS))
+            add(ctl_ptr, 4, lambda q: q.choice(B54A_CTLS))
+            for i in range(3):
+                add(buffers + 4 * i, 4, lambda q: q.getrandbits(32))
+        if B54A[fn][0] == "b54c":
+            add(0x80068A98, 4, lambda q: q.choice((0, 1, 2, 3, 4, 0x100, 0x10000, q.getrandbits(32))))
+        if B54A[fn][1] == "ending_text":
+            fields.pop()
+            add(0x80068A98, 4, lambda q: q.randrange(1, 9))
+            add(0x80065DB0, 4, lambda q: q.randrange(0, 5))
+            for k in range(60):
+                add(0x80088DAC + 4 * k, 4, lambda q: q.choice(B54A_TEXTS))
+            add(0x80079258, 4, lambda q: sum(q.choice((320, 384, 240, 256, 0, 1, 14, 15, 16, 29, 0xFFF1, 0xFFFF, 0x7FFF, 0x8000,
+                                                       q.getrandbits(16))) << 16 * i for i in range(2)))
+            add(0x8009A124, 4, lambda q: q.getrandbits(32))
+            add(0x80088E9C, 4, lambda q: q.getrandbits(16) << 16 | q.choice((0, 1, 448, 449, 449, 450, 450, 451, 0x7FFF, 0x8000,
+                                                                              0xFFFF, q.getrandbits(16))))
+        args = [r.getrandbits(32) for _ in range(4)]
+        if B54A[fn][1] == "set_depth":
+            args[0] = r.choice(B54A_STREAMS) + 4 * r.randrange(8)
+        return ram, fields, args
+
+    # ---- scripted callees ----
+    def effect(self, seed, fields):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if len(self.log_now) > 200:
+                raise AssertionError("runaway calls: %08X" % target)
+            if fields and r.random() < 0.7:
+                for _ in range(r.choice([1, 3, 8])):
+                    addr, size, gen = r.choice(fields)
+                    ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+            if target in self.fixed:                                  # a test that fixes what a callee answers
+                return self.fixed[target](ram, n) & 0xFFFFFFFF
+            if target == 0x80060988:                                  # StSetMask leaves v0 alone: the first frame
+                return a[1]
+            if target in B54A_VLC:
+                return 0 if n > 6 else r.choice((0, 1, 1, 1, 2, 0x101, 0xFFFFFFFF))
+            return r.choice((0, 0, 1, 0x100, 0x101, 0xFF, 0xFFFFFF00, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    # ---- the comparison ----
+    def watch(self, fn, ram, sp, fields):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        state = [ram.rd(a, 1) for a in range(sp - frame, sp) if a not in skip]
+        state += [ram.rd(a, n) for a, n, _ in fields]
+        state += [ram.rd(a, 4) for a in range(B54A_P, B54A_P + 0x400, 4)]
+        return tuple(state)
+
+    def run_one(self, fn, ram, fields, args, sp, seed, original):
+        script = self.effect(seed, fields)
+        seen = []
+        self.log_now = seen
+
+        def recording(m, n, target, a):
+            seen.append(self.watch(fn, m, sp, fields))
+            return script(m, n, target, a)
+        sc = CalleeScript(B54A_CALLEES, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B54A[fn][2])
+            count = []
+            out = self.mips(ram, B54A[fn][2], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=200000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b54a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, fields, a, sp=0x801F0000, seed=1):
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, fields, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, fields, list(a), sp, seed, False)
+        what = "%s %s sp=%08X seed=%d args=%s" % (B54A[fn][0], B54A[fn][1], sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, [hex(v) for v in (x[0], x[1], x[2], *x[3])], [hex(v) for v in (y[0], y[1], y[2], *y[3])]))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for o in self.saves[fn][1]:
+            for i in range(4):
+                got.wr(sp + o + i, 1, ref.rd(sp + o + i, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    def family_case(self, fn):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        import zlib
+        group, name = B54A[fn][0], B54A[fn][1]
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = {(g, n): c for g, n, c in re.findall(r'"(b54[ac])_(\w+)", ov_b54[ac]_\w+, \w+, (\d+)\},', f.read())}
+        self.assertEqual(sorted(rows), sorted((g, n) for g, n, _, _ in B54A))
+        self.rng = random.Random(zlib.crc32((group + name).encode()))
+        best = 1 << 30
+        for _ in range(250 if name == "ending_text" else 80):
+            sp = self.rng.choice(self.SPS)
+            ram, fields, args = self.world(fn, sp)
+            best = min(best, self.same(fn, ram, fields, args, sp, self.rng.randrange(1 << 30)))
+        self.assertEqual([hex(a) for a in self.code[fn] if a not in self.cov[fn]], [], "not run: " + name)
+        if os.environ.get("B54A_CREDITS"):
+            print("credit", group + "_" + name, best)
+            return
+        self.assertEqual(int(rows[(group, name)]), best, "the credit of the row")
+
+    def test_family(self):
+        for fn in range(len(B54A)):
+            with self.subTest(B54A[fn][0] + "_" + B54A[fn][1]):
+                self.family_case(fn)
+
+    def fixed_case(self, fn, change, fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `change(ram, args)` sets the exact values, `fixed` what the callees answer."""
+        ram, fields, args = self.world(fn, sp)
+        change(ram, args)
+        self.fixed = fixed or {}
+        self.same(fn, ram, fields, args, sp, seed)
+        self.fixed = {}
+
+    def fn_index(self, group, name):
+        return [(g, n) for g, n, _, _ in B54A].index((group, name))
+
+    def test_edges(self):
+        """Exact boundaries the random worlds may miss."""
+        fn = self.fn_index("b54c", "ending_text")
+
+        def put(ram, at, text):
+            for k, ch in enumerate(text + b"\0"):
+                ram.wr(at + k, 1, ch)
+        # 39, 40, 41 columns around the wrap; a space exactly after column 40; the last column a space; a second wrap
+        texts = [b"a" * n for n in (0, 1, 39, 40)]
+        texts += [b"a" * 39 + b" b", b"a" * 38 + b" bb", b"a" * 30 + b" " + b"b" * 30, (b"a" * 39 + b" ") * 3 + b"z",
+                  b"a" * 20 + b" " + b"b" * 19 + b" c", b"a" * 19 + b"\x80" * 19 + b" \xff" * 5]
+        for text in texts:
+            if len(text) == 40:
+                text = text + b" tail"
+            def change(ram, a):
+                for at in B54A_TEXTS:
+                    put(ram, at, text)
+            self.fixed_case(fn, change)
+        for count in (448, 449, 450, 451, 0x7FFF, 0x8000, 0xFFFF):
+            for entered in (0, 1, 0x100):
+                for active in (0, 1, 0x100):
+                    self.fixed_case(fn, lambda ram, a: ram.wr(0x80088E9C, 4, 0x12340000 | count),
+                                    fixed={0x80053540: lambda ram, n: entered, 0x8003419C: lambda ram, n: active})
+        for h in (0, 1, 14, 15, 29, 30, 240, 0xFFF1, 0xFFFF, 0x8000, 0x7FFF):
+            self.fixed_case(fn, lambda ram, a: ram.wr(0x80079258, 4, h << 16 | (h ^ 0x101)))
+        for entered in (0, 1, 0x100, 0xFF):
+            self.fixed_case(self.fn_index("b54c", "state1"), lambda ram, a: None, fixed={0x80053540: lambda ram, n: entered})
+        for index in (0, 1, 0x100, 0x10000, 0x80000000):
+            self.fixed_case(self.fn_index("b54c", "state0"), lambda ram, a: ram.wr(0x80068A98, 4, index), fixed={
+                0x8003C570: lambda ram, n: 0, 0x80048864: lambda ram, n: 0})
+        for group, vlc in (("b54a", 0x800859D8), ("b54c", 0x800884E0)):
+            for answers in ((0,), (2,), (1, 0), (1, 1, 1, 5), (1, 0x101)):
+                self.fixed_case(self.fn_index(group, "vlc_all"), lambda ram, a: None,
+                                fixed={vlc: lambda ram, n: answers[min(n, len(answers) - 1)]})
+
+    def declined(self, fn, args, sp=0x801F0000, change=None):
+        ram, _, a = self.world(fn, 0x801F0000)
+        for i, v in args.items():
+            a[i] = v & 0xFFFFFFFF
+        if change:
+            change(ram, a)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [], a, sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (B54A[fn][1], sp, [hex(x) for x in a]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + B54A[fn][1])
+
+    def test_declines(self):
+        """Every guard: a frame outside RAM or unaligned, then each pointer refused (nothing written or called)."""
+        end = 0x80200000
+        for fn, (frame, _) in enumerate(self.saves):
+            if frame:
+                for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, end + 8):
+                    self.declined(fn, {}, sp=sp)
+        for group, ptr in (("b54a", 0x80086214), ("b54c", 0x80088D1C)):
+            for bad in (0x90000000, end - 44, B54A_P + 2, B54A_P + 1):
+                self.declined(self.fn_index(group, "set_depth"), {0: bad})
+            for bad in (0x90000000, end - 12, B54A_P + 1, 0x801F0000 - 24 - 12, 0x801F0000 - 16):
+                self.declined(self.fn_index(group, "frame_range"), {}, change=lambda ram, a: ram.wr(ptr, 4, bad))
+
+
+BATCH_OVERLAY["b54a"] = "INTRO.BIN"
+BATCH_OVERLAY["b54c"] = "SCRIPT.BIN"
+B30A_SLOTS.setdefault("SCRIPT.BIN", 0x80084B40)                  # first rows of this overlay: the guard check has to read it
+# ---- 54A END ----
+# ---- 54B BEGIN ----
+B54B = (("word_wrap", 0x800905A4), ("page_count", 0x800906C8), ("button_icon", 0x8008F030), ("mng_index", 0x80090AB8),
+        ("cursor_sound", 0x80090AF4), ("letter_page", 0x8008F2F8), ("entry_panel", 0x8008F608), ("portrait", 0x8008FAB0),
+        ("draw", 0x80090104), ("input", 0x800902B8), ("setup", 0x80090770))
+# target: number of arguments compared, those past the fourth on the stack
+B54B_CALLEES = {0x800905A4: 3, 0x80044F84: 7, 0x80051ED0: 5, 0x80051F04: 6, 0x8005146C: 3, 0x80053780: 6, 0x80052974: 1,
+                0x8004C82C: 4, 0x8002FEF0: 1, 0x80042D5C: 1, 0x800433D0: 1, 0x800906C8: 1, 0x8008F608: 0, 0x8008FAB0: 0,
+                0x8008F2F8: 0, 0x8003C570: 2, 0x800609A8: 4, 0x8006248C: 2, 0x800624F4: 2, 0x800628C8: 6, 0x800624D0: 2,
+                0x80062514: 5, 0x800610EC: 4, 0x80062390: 4, 0x80062494: 3, 0x8006224C: 1, 0x80033FF0: 4}
+B54B_ITEM, B54B_TEXT, B54B_OUT, B54B_CHUNK = 0x80140000, 0x80142000, 0x80144000, 0x80146000
+B54B_SPRITES = 0x80150000
+B54B_LETTER_TABLES = (0x80090C1C, 0x80090D20, 0x80090DA0, 0x80090C9C, 0x80090E1C)
+
+
+def _b54b_half(q):
+    return q.choice((0, 1, 2, 3, 12, 13, 14, 236, 237, 238, 0x7FFF, 0x8000, 0xFFFF, 0xFFFE, q.getrandbits(16)))
+
+
+def _b54b_bytes(*v):
+    return lambda q: sum((q.choice(v) & 0xFF) << 8 * i for i in range(4)) if q.random() < 0.9 else q.getrandbits(32)
+
+
+class _B54bScript(CalleeScript):
+    def answer(self, ram, target, ra, sp, regs):
+        if len(self.log) > 3000:
+            raise AssertionError("runaway calls: %08X ra %08X" % (target, ra))
+        if (target & 0x1FFFFFFF) == 0x0004C82C and ra != 0x8008F658:             # sprintf with 3 arguments
+            regs = [regs[0], regs[1], regs[2], 0]
+        return super().answer(ram, target, ra, sp, regs)
+
+
+class DecompBatch54b(_OriginalVsC, unittest.TestCase):
+    """Batch 54 54b: the memoirs screen (11 functions of MEMOIRS.BIN) against their original instructions, with scripted callees that
+    rewrite what the functions read. Same calls, memory and frame at every call, v0 and memory outside the register saves; every
+    instruction runs; the credit of a row is the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400]
+    COUNTS = {"word_wrap": 600, "page_count": 120, "button_icon": 200, "mng_index": 200, "cursor_sound": 40, "letter_page": 200,
+              "entry_panel": 200, "portrait": 60, "draw": 250, "input": 500, "setup": 40}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b51b_interpreter())
+        cls.core.mmr_b54b_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("MEMOIRS.BIN"))
+        cls.saves, cls.code = [], []
+        for _, entry in B54B:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.fbase.rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2)
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 28, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far and a >= 0x800902C0 - 4 * (entry != 0x800902B8) * 0x1000:
+                    code.append(a + 4)
+                    break
+                a += 4
+            # ButtonIcon's cases are reached through a jump table; every other function ends at its only jr ra
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B54B]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.fixed = {}
+
+    # ---- worlds ----
+    def text(self, r, n, alphabet=b"abcde fg  h\n|^"):
+        return bytes(r.choice(alphabet) for _ in range(n)) + b"\0"
+
+    def world(self, name, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        fields = []
+
+        def add(addr, size, gen):
+            fields.append((addr, size, gen))
+            ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+
+        for k in range(-256, 0x200, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for base in (B54B_ITEM, B54B_OUT, B54B_CHUNK):
+            for k in range(0, 0x100, 4):
+                ram.wr(base + k, 4, r.getrandbits(32))
+        texts = []
+        at = B54B_TEXT
+        for i in range(48):
+            s = self.text(r, r.choice((0, 1, 2, 3, 8, 30, 45, 90)))
+            for j, c in enumerate(s):
+                ram.wr(at + j, 1, c)
+            texts.append(at)
+            at += len(s) + 1
+        self.texts = texts
+        line = lambda q: q.choice(texts)
+        add(0x80079258, 4, lambda q: _b54b_half(q) | _b54b_half(q) << 16)
+        add(0x80079268, 4, lambda q: q.choice((0, 2, 3, 44, 45, 0xFFFFFFFF, 0x80000000, q.getrandbits(32))))
+        add(0x80065DB0, 4, lambda q: q.choice((0, 1, 2, 3, 4, 4, 5, 6, 2)))
+        add(0x80065DB4, 4, lambda q: q.getrandbits(32))
+        add(0x80090C10, 2, lambda q: q.choice((0, 0, 1, 2, 5, 11, 12, 13, 0xFFFF, 0x8000)))
+        add(0x80090C12, 2, lambda q: q.choice((0, 0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000)))
+        add(0x80090C14, 2, lambda q: q.choice((0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000)))
+        add(0x80090C16, 1, lambda q: q.choice((0, 0, 1, 2, 3, 0x81)))
+        add(0x80090C17, 1, lambda q: q.choice((0, 23, 24, 25, 26, 230, 231, 232, 255, q.getrandbits(8))))
+        add(0x80090C18, 4, lambda q: q.getrandbits(32))
+        add(0x80090FD8, 4, lambda q: q.getrandbits(32))
+        add(0x80091004, 4, lambda q: B54B_SPRITES + 4 * q.randrange(64))
+        add(0x80091050, 4, lambda q: q.getrandbits(32))
+        add(0x80091054, 4, lambda q: q.getrandbits(32))
+        args = [r.getrandbits(32) for _ in range(4)]
+        self.fields, self.sp = fields, sp
+        getattr(self, "world_" + name, lambda ram, add, a: None)(ram, add, args)
+        return ram, fields, args
+
+    def put(self, ram, addr, data):
+        for j, c in enumerate(data):
+            ram.wr(addr + j, 1, c)
+
+    def world_word_wrap(self, ram, add, a):
+        r = self.rng
+        n = r.choice((0, 1, 2, 3, 5, 9, 14, 40))
+        self.put(ram, B54B_TEXT + 0x1000, self.text(r, n, r.choice((b"a  \n", b"abc d", b"a \n\xe9\x8a", b" \n", b"abcdefgh"))))
+        ram.wr(B54B_TEXT + 0xFFF, 1, r.choice((0, 32, 65)))
+        a[0] = B54B_TEXT + 0x1000
+        a[1] = r.choice((B54B_OUT, B54B_OUT + 1, a[0] + 0x20, a[0], a[0] + 1))
+        a[2] = r.choice((0, 1, 2, 3, 4, 5, 8, 37, -1, -0x80000000)) & 0xFFFFFFFF
+
+    def bodies(self, ram):
+        r = self.rng
+        for k in range(0x80090E9C, 0x80090F8C, 4):
+            ram.wr(k, 4, r.choice(self.texts + [self.texts[1]] * 4 + [0]))
+
+    def stats(self, add):
+        for k in range(0x80090F8C, 0x80090FD4, 4):
+            add(k, 4, lambda q: _b54b_half(q) | _b54b_half(q) << 16)
+
+    def world_page_count(self, ram, add, a):
+        r = self.rng
+        a[0] = r.choice((0, 0, 1, 2, 12, 5)) | r.choice((0, 0x10000, 0xFFFF0000))
+        self.bodies(ram)
+
+    def world_button_icon(self, ram, add, a):
+        a[1] = B54B_ITEM
+        add(B54B_ITEM + 4, 1, lambda q: q.choice((0, 1, 2, 3, 4, 5, 6, 255)))
+        a[3] = self.rng.choice((0, 0, 1, 0x100, 0xFF, 0x80, a[3]))
+
+    def world_mng_index(self, ram, add, a):
+        r = self.rng
+        a[1] = r.choice((0, 1, 2, 3, 8))
+        a[2] = B54B_CHUNK
+        ram.wr(B54B_CHUNK + 8, 4, r.choice((0, 4, 8, 16, 0x1234, 0xFFFFFFF8)))
+
+    def letters(self, ram):
+        r = self.rng
+        for t in B54B_LETTER_TABLES:
+            n = r.choice((0, 1, 3, 8, 20))
+            for i in range(n):
+                s = r.choice((b"|x", b"^", b"^y", b"ab", b"", b"line", b"|"))
+                at = B54B_TEXT + 0x2000 + 8 * i
+                self.put(ram, at, r.choice((b"ab", b"cd", b"^z", b"|q", b"")) + b"\0" if s == b"ab" else s + b"\0")
+                ram.wr(t + 4 * i, 4, at)
+            ram.wr(t + 4 * n, 4, 0)
+
+    def world_letter_page(self, ram, add, a):
+        self.letters(ram)
+
+    def world_entry_panel(self, ram, add, a):
+        r, sp = self.rng, self.sp
+        self.bodies(ram)
+        self.stats(add)
+        add(sp - 96, 1, lambda q: q.choice((0, 65, 66)))
+
+    def world_portrait(self, ram, add, a):
+        sp = self.sp
+        for k in range(0x8008EF98, 0x8008F028, 4):
+            ram.wr(k, 4, self.rng.getrandbits(32))
+        for k in list(range(40, 88, 4)) + list(range(104, 152, 4)) + [24, 28, 32, 36, 88, 96]:
+            add(sp - 240 + k, 4, lambda q: q.getrandbits(32))
+        for k in (152, 156, 160, 168, 172, 176, 184, 188, 192):
+            add(sp - 240 + k, 4, _b54b_bytes(0, 1, 2, 0x7F, 0x80, 0xFF))
+
+    def world_draw(self, ram, add, a):
+        ram.wr(0x8008F028, 4, self.rng.getrandbits(32))
+
+    def world_input(self, ram, add, a):
+        a[1] = B54B_ITEM
+        add(B54B_ITEM + 4, 1, lambda q: q.choice((0, 0, 1, 2, 3, 3, 4, 5, 255)))
+        if self.rng.random() < 0.7:
+            ram.wr(0x80090C16, 1, 0)
+
+    # ---- scripted callees ----
+    def effect(self, seed, fields):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if target in self.fixed:                                  # a test that fixes what a callee answers
+                v0 = self.fixed[target]
+                return (v0(n) if callable(v0) else v0) & 0xFFFFFFFF
+            if fields and r.random() < 0.7:
+                for _ in range(r.choice([1, 3, 8, 20])):
+                    addr, size, gen = r.choice(fields)
+                    ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+            if target == 0x800905A4:
+                return 0 if r.random() < 0.08 else r.choice(self.texts)
+            if target == 0x80042D5C:
+                return r.choice((0, 0, 0, 1, 0x100, 0xFF00, 0x101, 0xFF))
+            if target == 0x800433D0:
+                return r.choice((0, 1, 1, 0x101, 2, 0x100, 0xFFFFFF01))
+            return r.choice((0, 1, 2, 0x100, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0xFFFFFFFF, r.getrandbits(32), r.getrandbits(32)))
+        return answer
+
+    # ---- the comparison ----
+    def watch(self, fn, ram, sp, fields):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        state = [ram.rd(a, 1) for a in range(sp - frame, sp) if a not in skip]
+        state += [ram.rd(a, n) for a, n, _ in fields]
+        state += [ram.rd(B54B_OUT + 4 * i, 4) for i in range(12)]
+        return tuple(state)
+
+    def run_one(self, fn, ram, fields, args, sp, seed, original):
+        script = self.effect(seed, fields)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(self.watch(fn, m, sp, fields))
+            return script(m, n, target, a)
+        sc = _B54bScript(B54B_CALLEES, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B54B[fn][1])
+            count = []
+            out = self.mips(ram, B54B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=600000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b54b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, fields, a, sp=0x801F0000, seed=1):
+        name = B54B[fn][0]
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, fields, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, fields, list(a), sp, seed, False)
+        what = "%s sp=%08X seed=%d args=%s" % (name, sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, [hex(v) for v in (x[0], x[1], x[2], *x[3])], [hex(v) for v in (y[0], y[1], y[2], *y[3])]))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for o in self.saves[fn][1]:
+            for i in range(4):
+                got.wr(sp + o + i, 1, ref.rd(sp + o + i, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    def function_case(self, name):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        import zlib
+        fn = [n for n, _ in B54B].index(name)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = dict(re.findall(r'"b54b_(\w+)", ov_b54b_\w+, \w+, (\d+)\},', f.read()))
+        self.assertEqual(sorted(rows), sorted(n for n, _ in B54B))
+        self.rng = random.Random(zlib.crc32(name.encode()))
+        best = 1 << 30
+        for i in range(self.COUNTS[name]):
+            sp = self.rng.choice(self.SPS)
+            ram, fields, args = self.world(name, sp)
+            best = min(best, self.same(fn, ram, fields, args, sp, self.rng.randrange(1 << 30)))
+        # never reachable: the unaligned arms of the copies of aligned constants; a switch arm for a byte both below 2 and not 0 or 1
+        never = set(range(0x8008FB4C, 0x8008FBA4, 4)) | set(range(0x8008FC24, 0x8008FC78, 4)) | {0x80090358, 0x8009035C}
+        self.assertEqual([hex(a) for a in self.code[fn] if a not in self.cov[fn] and a not in never], [], "not run: " + name)
+        if os.environ.get("B54B_CREDITS"):
+            print("credit", name, best)
+            return
+        self.assertEqual(int(rows[name]), best, "the credit of the row")
+
+    def fixed_case(self, name, change, fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `change(ram, args)` sets the exact values, `fixed` what the callees answer."""
+        fn = [n for n, _ in B54B].index(name)
+        ram, fields, args = self.world(name, sp)
+        change(ram, args)
+        self.fixed = fixed or {}
+        self.same(fn, ram, fields, args, sp, seed)
+        self.fixed = {}
+
+    def test_fn_word_wrap_short_texts(self):
+        """Every text of up to five of 'a', space, line feed and end, with every width up to four, in place and apart."""
+        import itertools
+        fn = 0
+        for n in range(6):
+            for s in itertools.product(b"a \n", repeat=n):
+                ram = self.fbase.copy()
+                self.put(ram, B54B_TEXT, bytes(s) + b"\0\0\0\0\0\0\0")
+                for width in range(5):
+                    self.same(fn, ram, [], [B54B_TEXT, B54B_OUT, width, 0])
+                    self.same(fn, ram, [], [B54B_TEXT, B54B_TEXT - 2, width, 0])   # the line's ends land in the text being read
+
+    def test_edges(self):
+        """Exact boundaries and special values the random worlds may miss."""
+        for entry in (1, 2, 12):
+            for lines in (0, 1, 12, 13, 14, 15, 27, 28, 29, 43):
+                self.fixed_case("page_count", lambda ram, a: a.__setitem__(0, entry),
+                                fixed={0x800905A4: lambda n, k=lines: self.texts[1] if n < k else 0})
+        for entry in (0, 1, 0x8000, 0xFFFF):
+            for selected in (0, 1, 0x100, 0x101):
+                for ident in range(7):
+                    def change(ram, a):
+                        ram.wr(0x80090C10, 2, entry)
+                        ram.wr(B54B_ITEM + 4, 1, ident)
+                        a[3] = selected
+                    self.fixed_case("button_icon", change)
+        for count in (0x7FFF, 0x8001, 0x8003):
+            def change(ram, a):
+                a[0], a[1], a[2] = 0x1000, count, B54B_CHUNK
+                ram.wr(B54B_CHUNK + 8, 4, 4)
+            self.fixed_case("mng_index", change)
+        for volume in (0, 1, 10, 127, 128, 255):
+            self.fixed_case("cursor_sound", lambda ram, a: ram.wr(0x80065DB4, 4, volume * 0x01010101))
+        for time in (0, 3, 42, 45, 48, 0x7FFFFFFF, 0xFFFFFFFD):
+            for height in (0, 5, 6, 0xFFF9, 0x7FFF, 0x8000):
+                def change(ram, a):
+                    ram.wr(0x80079268, 4, time)
+                    ram.wr(0x8007925A, 2, height)
+                    ram.wr(0x80079258, 2, height)
+                self.fixed_case("letter_page", change)
+        for lang in (0, 1, 2, 3, 4, 5, 0xFFFFFFFF):
+            for page, highest in ((0, 0), (0, 1), (1, 1), (1, 0x8000), (2, 1), (0xFFFF, 0)):
+                def change(ram, a):
+                    ram.wr(0x80065DB0, 4, lang)
+                    ram.wr(0x80090C12, 2, page)
+                    ram.wr(0x80090C14, 2, highest)
+                    for k, t in enumerate(B54B_LETTER_TABLES):
+                        for i, s in enumerate((b"a", b"^", b"|", b"b", b"|", b"c", b"d")):
+                            at = B54B_TEXT + 0x2000 + 64 * k + 8 * i
+                            self.put(ram, at, s + b"\0")
+                            ram.wr(t + 4 * i, 4, at)
+                        ram.wr(t + 28, 4, 0)
+                self.fixed_case("letter_page", change)
+        for lines in (0, 1, 13, 14, 15, 27, 28, 29, 40):
+            for page, highest in ((0, 0), (0, 1), (1, 1), (1, 0x8000), (2, 0), (0xFFFF, 0)):
+                def change(ram, a):
+                    ram.wr(0x80090C10, 2, 2)
+                    ram.wr(0x80090C12, 2, page)
+                    ram.wr(0x80090C14, 2, highest)
+                    ram.wr(0x801F0000 - 96, 1, 65)
+                    for k in range(0x80090E9C, 0x80090F8C, 4):
+                        ram.wr(k, 4, self.texts[1])
+                seen = {0x80052974: 0x80142000, 0x8004C82C: 0, 0x80053780: 0, 0x8002FEF0: 0, 0x800433D0: 1, 0x80051ED0: 0}
+                count = {}
+
+                def wrap(n, k=lines):
+                    count.setdefault(n, len(count))
+                    return self.texts[1] if count[n] % max(k + 1, 1) < k else 0
+                seen[0x800905A4] = wrap
+                self.fixed_case("entry_panel", change, fixed=seen)
+        for age in (0, 1, 0x7FFF, 0x8000, 0xFFFF):
+            def change(ram, a):
+                ram.wr(0x80090C10, 2, 1)
+                ram.wr(0x80090F8C, 2, age)
+            self.fixed_case("entry_panel", change)
+        for height in (0, 32, 33, 240, 0x8000):
+            self.fixed_case("portrait", lambda ram, a: ram.wr(0x8007925A, 2, height))
+        for state in (0, 1, 2, 3, 0x81):
+            for alpha in (0, 23, 24, 25, 26, 230, 231, 232, 255):
+                for entry in (0, 1, 0xFFFF, 0x8000):
+                    def change(ram, a):
+                        ram.wr(0x80090C16, 1, state)
+                        ram.wr(0x80090C17, 1, alpha)
+                        ram.wr(0x80090C10, 2, entry)
+                    self.fixed_case("draw", change)
+        for ident in range(6):
+            for entry in (0, 1, 2, 11, 12, 13, 0x7FFF, 0x8000, 0xFFFF):
+                for page, highest in ((0, 0), (1, 1), (0, 1), (2, 1), (0xFFFF, 0), (0x7FFF, 0x8000)):
+                    for open_ in (0, 1):
+                        if not open_ and entry in (0x7FFF, 0x8000):     # the search would walk 32767 entries
+                            continue
+                        def change(ram, a):
+                            ram.wr(B54B_ITEM + 4, 1, ident)
+                            ram.wr(0x80090C10, 2, entry)
+                            ram.wr(0x80090C12, 2, page)
+                            ram.wr(0x80090C14, 2, highest)
+                            ram.wr(0x80090C16, 1, 0)
+                        self.fixed_case("input", change, fixed={0x80042D5C: open_})
+
+    def declined(self, name, args, sp=0x801F0000, change=None):
+        fn = [n for n, _ in B54B].index(name)
+        ram, _, a = self.world(name, 0x801F0000)
+        for i, v in args.items():
+            a[i] = v & 0xFFFFFFFF
+        if change:
+            change(ram, a)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [], a, sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (name, sp, [hex(x) for x in a]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def test_declines(self):
+        """Every guard: a frame outside RAM or unaligned, then each pointer the functions refuse (nothing written or called)."""
+        out, sp, end = 0x90000000, 0x801F0000, 0x80200000
+        for (name, _), (frame, _) in zip(B54B, self.saves):
+            if name in ("word_wrap", "mng_index"):
+                continue
+            self.declined(name, {}, sp=0x801F0001)
+            self.declined(name, {}, sp=0x801F0002)
+            self.declined(name, {}, sp=0x90000000)
+            self.declined(name, {}, sp=0x80000000 + frame - 8)        # the frame starts below RAM
+            self.declined(name, {}, sp=end + 8)                       # the frame ends above RAM
+        self.declined("word_wrap", {0: out})
+        self.declined("word_wrap", {1: out})
+        self.declined("word_wrap", {1: end - 37, 2: 37})              # the terminator one past the end
+        self.declined("word_wrap", {1: end - 8, 2: 0x10000})
+        self.declined("word_wrap", {2: 0x10000})
+        for bad in (out, end - 8, B54B_CHUNK + 2):
+            self.declined("mng_index", {1: 1, 2: bad})
+        self.declined("mng_index", {1: 0x10001})
+        self.declined("mng_index", {1: 0xFFFFFFFF})
+        for lang in (0x04000000, 0x00100000):
+            self.declined("page_count", {0: 1}, change=lambda ram, a: ram.wr(0x80065DB0, 4, lang))
+        for name in ("button_icon", "input"):
+            frame = 40 if name == "button_icon" else 48
+            for bad in (out, end - 4, sp - 4 - 4, sp - frame - 4):
+                self.declined(name, {1: bad}, change=lambda ram, a: ram.wr(0x80090C16, 1, 0))
+
+    def test_fn_word_wrap(self):
+        self.function_case("word_wrap")
+
+    def test_fn_page_count(self):
+        self.function_case("page_count")
+
+    def test_fn_button_icon(self):
+        self.function_case("button_icon")
+
+    def test_fn_mng_index(self):
+        self.function_case("mng_index")
+
+    def test_fn_cursor_sound(self):
+        self.function_case("cursor_sound")
+
+    def test_fn_letter_page(self):
+        self.function_case("letter_page")
+
+    def test_fn_entry_panel(self):
+        self.function_case("entry_panel")
+
+    def test_fn_portrait(self):
+        self.function_case("portrait")
+
+    def test_fn_draw(self):
+        self.function_case("draw")
+
+    def test_fn_input(self):
+        self.function_case("input")
+
+    def test_fn_setup(self):
+        self.function_case("setup")
+
+
+BATCH_OVERLAY["b54b"] = "MEMOIRS.BIN"
+# ---- 54B END ----
 # ---- B47B-test end ----
 
 

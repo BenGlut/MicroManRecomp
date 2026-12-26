@@ -1407,4 +1407,29 @@ int mmr_b53a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 53 53b: FRONTEND card, records, progress and stats drawing. 1 = done, 0 = declined. */
 enum { MMR_B53B_CARD_RESULT, MMR_B53B_SJIS, MMR_B53B_CARD_MESSAGE, MMR_B53B_CARD_FORMAT, MMR_B53B_SAVE_PROMPT, MMR_B53B_CARD_PANEL, MMR_B53B_BOOT_CARD, MMR_B53B_LOAD_SCREEN, MMR_B53B_LOAD_ROW, MMR_B53B_STATS_ROW, MMR_B53B_BACKDROP_BARS, MMR_B53B_CODE_TEXT, MMR_B53B_RECORD_PANEL, MMR_B53B_RECORDS_DRAW, MMR_B53B_RECORDS_UPDATE, MMR_B53B_PROGRESS_BOARD, MMR_B53B_PROGRESS_ROW, MMR_B53B_PORTRAIT, MMR_B53B_COUNT };
 int mmr_b53b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 54 54a: intro / ending state functions and film player helpers. 1 = done, 0 = declined. */
+enum {
+    MMR_B54A_INTRO_STATE0,
+    MMR_B54A_INTRO_STATE1,
+    MMR_B54A_INTRO_STOP2,
+    MMR_B54A_INTRO_STOP3,
+    MMR_B54A_INTRO_SET_DEPTH,
+    MMR_B54A_INTRO_SET_CURRENT,
+    MMR_B54A_INTRO_VLC_ALL,
+    MMR_B54A_INTRO_FRAME_RANGE,
+    MMR_B54A_SCRIPT_STATE0,
+    MMR_B54A_SCRIPT_STATE1,
+    MMR_B54A_SCRIPT_STATE1_EXIT,
+    MMR_B54A_SCRIPT_ENDING_TEXT,
+    MMR_B54A_SCRIPT_STOP,
+    MMR_B54A_SCRIPT_SET_DEPTH,
+    MMR_B54A_SCRIPT_SET_CURRENT,
+    MMR_B54A_SCRIPT_VLC_ALL,
+    MMR_B54A_SCRIPT_FRAME_RANGE,
+    MMR_B54A_COUNT
+};
+int mmr_b54a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 54 54b: MEMOIRS screen. 1 = done, 0 = declined. */
+enum { MMR_B54B_WORD_WRAP, MMR_B54B_PAGE_COUNT, MMR_B54B_BUTTON_ICON, MMR_B54B_MNG_INDEX, MMR_B54B_CURSOR_SOUND, MMR_B54B_LETTER_PAGE, MMR_B54B_ENTRY_PANEL, MMR_B54B_PORTRAIT, MMR_B54B_DRAW, MMR_B54B_INPUT, MMR_B54B_SETUP, MMR_B54B_COUNT };
+int mmr_b54b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

@@ -397,6 +397,11 @@
  * Batch 53 53b (mmr_b53b_run, FRONTEND.BIN, card, records, progress and stats drawing): card_result, sjis, card_message, card_format, save_prompt, card_panel, boot_card, load_screen, load_row, stats_row, backdrop_bars, code_text, record_panel, records_draw, records_update, progress_board, progress_row, portrait.
  * Declines: an unaligned or non-RAM frame; a screen, item or sprite record the function dereferences before its first call that is
  * unaligned, outside RAM or over the frame.
+ * Batch 54 54a (mmr_b54a_run, INTRO.BIN and SCRIPT.BIN): the state functions of the intro and ending screens and the leaf helpers
+ * of the film player. Declines: an unaligned or non-RAM frame; a stream state pointer that is unaligned, outside RAM or over the frame.
+ * Batch 54 54b (mmr_b54b_run, MEMOIRS.BIN, memoirs screen): word_wrap, page_count, button_icon, mng_index, cursor_sound, letter_page, entry_panel, portrait, draw, input, setup.
+ * Declines: an unaligned or non-RAM frame; an item, table or chunk word the function dereferences before its first call that is
+ * unaligned, outside RAM or over the frame; a line or text buffer outside RAM; a chunk count above 0x10000.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6446,6 +6451,67 @@ static void register_batch53b(void)
     for (i = 0; i < MMR_B53B_COUNT; ++i)
         g_calls_b53b[i] = 0;
 }
+/* batch 54 54a: one adapter; the argument is the MMR_B54A_* function. */
+static uint64_t g_calls_b54a[MMR_B54A_COUNT];
+static const char* const k_b54a_names[MMR_B54A_COUNT] = {
+    "b54a_state0",
+    "b54a_state1",
+    "b54a_stop2",
+    "b54a_stop3",
+    "b54a_set_depth",
+    "b54a_set_current",
+    "b54a_vlc_all",
+    "b54a_frame_range",
+    "b54c_state0",
+    "b54c_state1",
+    "b54c_state1_exit",
+    "b54c_ending_text",
+    "b54c_stop",
+    "b54c_set_depth",
+    "b54c_set_current",
+    "b54c_vlc_all",
+    "b54c_frame_range"};
+
+static int b54a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b54a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b54a[fn];
+    return 1;
+}
+
+static void register_batch54a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B54A_COUNT; ++i)
+        g_calls_b54a[i] = 0;
+}
+/* batch 54 54b: one adapter; the argument is the MMR_B54B_* function. */
+static uint64_t g_calls_b54b[MMR_B54B_COUNT];
+static const char* const k_b54b_names[MMR_B54B_COUNT] = {"word_wrap", "page_count", "button_icon", "mng_index", "cursor_sound", "letter_page", "entry_panel", "portrait", "draw", "input", "setup"};
+
+static int b54b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b54b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b54b[fn];
+    return 1;
+}
+
+static void register_batch54b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B54B_COUNT; ++i)
+        g_calls_b54b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6672,6 +6738,8 @@ static void decomp_activate(void)
     register_batch52b();
     register_batch53a();
     register_batch53b();
+    register_batch54a();
+    register_batch54b();
 /* B47B-register end */
 }
 
@@ -7382,6 +7450,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B53B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b53b_names[i], (unsigned long long)g_calls_b53b[i]);
+    }
+    {                                                 /* batch 54 54a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B54A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b54a_names[i], (unsigned long long)g_calls_b54a[i]);
+    }
+    {                                                 /* batch 54 54b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B54B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b54b_names[i], (unsigned long long)g_calls_b54b[i]);
     }
 /* B47B-counter end */
     
@@ -8719,6 +8799,34 @@ static int ov_b53b_records_update(struct CPUState* cpu) { return b53b_run(cpu, 1
 static int ov_b53b_progress_board(struct CPUState* cpu) { return b53b_run(cpu, 15u); }
 static int ov_b53b_progress_row(struct CPUState* cpu) { return b53b_run(cpu, 16u); }
 static int ov_b53b_portrait(struct CPUState* cpu) { return b53b_run(cpu, 17u); }
+static int ov_b54a_state0(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_STATE0); }
+static int ov_b54a_state1(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_STATE1); }
+static int ov_b54a_stop2(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_STOP2); }
+static int ov_b54a_stop3(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_STOP3); }
+static int ov_b54a_set_depth(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_SET_DEPTH); }
+static int ov_b54a_set_current(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_SET_CURRENT); }
+static int ov_b54a_vlc_all(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_VLC_ALL); }
+static int ov_b54a_frame_range(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_INTRO_FRAME_RANGE); }
+static int ov_b54c_state0(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_STATE0); }
+static int ov_b54c_state1(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_STATE1); }
+static int ov_b54c_state1_exit(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_STATE1_EXIT); }
+static int ov_b54c_ending_text(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_ENDING_TEXT); }
+static int ov_b54c_stop(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_STOP); }
+static int ov_b54c_set_depth(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_SET_DEPTH); }
+static int ov_b54c_set_current(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_SET_CURRENT); }
+static int ov_b54c_vlc_all(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_VLC_ALL); }
+static int ov_b54c_frame_range(struct CPUState* cpu) { return b54a_run(cpu, MMR_B54A_SCRIPT_FRAME_RANGE); }
+static int ov_b54b_word_wrap(struct CPUState* cpu) { return b54b_run(cpu, 0u); }
+static int ov_b54b_page_count(struct CPUState* cpu) { return b54b_run(cpu, 1u); }
+static int ov_b54b_button_icon(struct CPUState* cpu) { return b54b_run(cpu, 2u); }
+static int ov_b54b_mng_index(struct CPUState* cpu) { return b54b_run(cpu, 3u); }
+static int ov_b54b_cursor_sound(struct CPUState* cpu) { return b54b_run(cpu, 4u); }
+static int ov_b54b_letter_page(struct CPUState* cpu) { return b54b_run(cpu, 5u); }
+static int ov_b54b_entry_panel(struct CPUState* cpu) { return b54b_run(cpu, 6u); }
+static int ov_b54b_portrait(struct CPUState* cpu) { return b54b_run(cpu, 7u); }
+static int ov_b54b_draw(struct CPUState* cpu) { return b54b_run(cpu, 8u); }
+static int ov_b54b_input(struct CPUState* cpu) { return b54b_run(cpu, 9u); }
+static int ov_b54b_setup(struct CPUState* cpu) { return b54b_run(cpu, 10u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9319,6 +9427,34 @@ static const uint32_t g_guard_b53b_records_update[4] = {0x27BDFFD8u, 0x24040009u
 static const uint32_t g_guard_b53b_progress_board[4] = {0x27BDFFB8u, 0xAFB1002Cu, 0x00008821u, 0xAFBF0044u};
 static const uint32_t g_guard_b53b_progress_row[4] = {0x27BDFF90u, 0xAFB20050u, 0x00809021u, 0x3C028008u};
 static const uint32_t g_guard_b53b_portrait[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0x00A08821u, 0x30E700FFu};
+static const uint32_t g_guard_b54a_state0[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b54a_state1[4] = {0x27BDFFE8u, 0x00003021u, 0xAFBF0010u, 0x0C014CA8u};
+static const uint32_t g_guard_b54a_stop2[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00AF6Bu, 0x00000000u};
+static const uint32_t g_guard_b54a_stop3[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00AF6Bu, 0x00000000u};
+static const uint32_t g_guard_b54a_set_depth[4] = {0x03E00008u, 0xAC85002Cu, 0x3C038008u, 0x8C626210u};
+static const uint32_t g_guard_b54a_set_current[4] = {0x3C038008u, 0x8C626210u, 0x03E00008u, 0xAC646210u};
+static const uint32_t g_guard_b54a_vlc_all[4] = {0x27BDFFE8u, 0xAFBF0014u, 0x0C021676u, 0xAFB00010u};
+static const uint32_t g_guard_b54a_frame_range[4] = {0x27BDFFE8u, 0x00801021u, 0x3C038008u, 0x24040001u};
+static const uint32_t g_guard_b54c_state0[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x3C048007u};
+static const uint32_t g_guard_b54c_state1[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b54c_state1_exit[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00AF3Fu, 0x00000000u};
+static const uint32_t g_guard_b54c_ending_text[4] = {0x27BDFFA0u, 0xAFB50054u, 0x0080A821u, 0xAFB60058u};
+static const uint32_t g_guard_b54c_stop[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C00AF6Bu, 0x00000000u};
+static const uint32_t g_guard_b54c_set_depth[4] = {0x03E00008u, 0xAC85002Cu, 0x3C038009u, 0x8C628D18u};
+static const uint32_t g_guard_b54c_set_current[4] = {0x3C038009u, 0x8C628D18u, 0x03E00008u, 0xAC648D18u};
+static const uint32_t g_guard_b54c_vlc_all[4] = {0x27BDFFE8u, 0xAFBF0014u, 0x0C022138u, 0xAFB00010u};
+static const uint32_t g_guard_b54c_frame_range[4] = {0x27BDFFE8u, 0x00801021u, 0x3C038009u, 0x24040001u};
+static const uint32_t g_guard_b54b_word_wrap[4] = {0xA0A00000u, 0x80830000u, 0x24020020u, 0x14620008u};
+static const uint32_t g_guard_b54b_page_count[4] = {0x27BDFFB0u, 0x00042400u, 0x00041C03u, 0xAFBF0048u};
+static const uint32_t g_guard_b54b_button_icon[4] = {0x27BDFFD8u, 0xAFBF0020u, 0x30E700FFu, 0x10E00003u};
+static const uint32_t g_guard_b54b_mng_index[4] = {0x10A0000Cu, 0x00003821u, 0x3C028009u, 0x24481018u};
+static const uint32_t g_guard_b54b_cursor_sound[4] = {0x27BDFFD8u, 0x3C046666u, 0x3C028006u, 0x90425DB5u};
+static const uint32_t g_guard_b54b_letter_page[4] = {0x27BDFFB8u, 0x3C038008u, 0x2463924Cu, 0xAFBF0040u};
+static const uint32_t g_guard_b54b_entry_panel[4] = {0x27BDFF88u, 0x240400EBu, 0xAFBF0074u, 0xAFBE0070u};
+static const uint32_t g_guard_b54b_portrait[4] = {0x27BDFF10u, 0xAFBF00E8u, 0xAFB700E4u, 0xAFB600E0u};
+static const uint32_t g_guard_b54b_draw[4] = {0x27BDFFC8u, 0x3C028008u, 0x2442924Cu, 0xAFBF0034u};
+static const uint32_t g_guard_b54b_input[4] = {0x3C028009u, 0x80420C16u, 0x27BDFFD0u, 0xAFB10024u};
+static const uint32_t g_guard_b54b_setup[4] = {0x27BDFFC8u, 0x3C048007u, 0x24848A80u, 0xAFB3002Cu};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -10743,6 +10879,34 @@ static const MmrOverride k_overrides[] = {
     {0x8008D980u, "b53b_progress_board", ov_b53b_progress_board, g_guard_b53b_progress_board, 67},
     {0x8008DB84u, "b53b_progress_row", ov_b53b_progress_row, g_guard_b53b_progress_row, 1852},
     {0x8008E140u, "b53b_portrait", ov_b53b_portrait, g_guard_b53b_portrait, 32},
+    {0x80085640u, "b54a_state0", ov_b54a_state0, g_guard_b54a_state0, 17},
+    {0x80085684u, "b54a_state1", ov_b54a_state1, g_guard_b54a_state1, 9},
+    {0x80085754u, "b54a_stop2", ov_b54a_stop2, g_guard_b54a_stop2, 41},
+    {0x800858A4u, "b54a_stop3", ov_b54a_stop3, g_guard_b54a_stop3, 41},
+    {0x800855ACu, "b54a_set_depth", ov_b54a_set_depth, g_guard_b54a_set_depth, 2},
+    {0x800855B4u, "b54a_set_current", ov_b54a_set_current, g_guard_b54a_set_current, 4},
+    {0x800855C4u, "b54a_vlc_all", ov_b54a_vlc_all, g_guard_b54a_vlc_all, 11},
+    {0x80085604u, "b54a_frame_range", ov_b54a_frame_range, g_guard_b54a_frame_range, 15},
+    {0x800882BCu, "b54c_state0", ov_b54c_state0, g_guard_b54c_state0, 27},
+    {0x80088334u, "b54c_state1", ov_b54c_state1, g_guard_b54c_state1, 11},
+    {0x80088374u, "b54c_state1_exit", ov_b54c_state1_exit, g_guard_b54c_state1_exit, 8},
+    {0x80087B6Cu, "b54c_ending_text", ov_b54c_ending_text, g_guard_b54c_ending_text, 100},
+    {0x80088394u, "b54c_stop", ov_b54c_stop, g_guard_b54c_stop, 41},
+    {0x80088228u, "b54c_set_depth", ov_b54c_set_depth, g_guard_b54c_set_depth, 2},
+    {0x80088230u, "b54c_set_current", ov_b54c_set_current, g_guard_b54c_set_current, 4},
+    {0x80088240u, "b54c_vlc_all", ov_b54c_vlc_all, g_guard_b54c_vlc_all, 11},
+    {0x80088280u, "b54c_frame_range", ov_b54c_frame_range, g_guard_b54c_frame_range, 15},
+    {0x800905A4u, "b54b_word_wrap", ov_b54b_word_wrap, g_guard_b54b_word_wrap, 16},
+    {0x800906C8u, "b54b_page_count", ov_b54b_page_count, g_guard_b54b_page_count, 14},
+    {0x8008F030u, "b54b_button_icon", ov_b54b_button_icon, g_guard_b54b_button_icon, 22},
+    {0x80090AB8u, "b54b_mng_index", ov_b54b_mng_index, g_guard_b54b_mng_index, 4},
+    {0x80090AF4u, "b54b_cursor_sound", ov_b54b_cursor_sound, g_guard_b54b_cursor_sound, 30},
+    {0x8008F2F8u, "b54b_letter_page", ov_b54b_letter_page, g_guard_b54b_letter_page, 224},
+    {0x8008F608u, "b54b_entry_panel", ov_b54b_entry_panel, g_guard_b54b_entry_panel, 222},
+    {0x8008FAB0u, "b54b_portrait", ov_b54b_portrait, g_guard_b54b_portrait, 406},
+    {0x80090104u, "b54b_draw", ov_b54b_draw, g_guard_b54b_draw, 52},
+    {0x800902B8u, "b54b_input", ov_b54b_input, g_guard_b54b_input, 13},
+    {0x80090770u, "b54b_setup", ov_b54b_setup, g_guard_b54b_setup, 143},
     /* B47B-row end */
 
 };
