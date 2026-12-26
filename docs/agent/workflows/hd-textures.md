@@ -24,13 +24,20 @@ Two kinds of area do not belong to a scene and stand on `picture` lines:
 - **The round shadow** of the menu files at (960,336). Its sprite record says 32 x 21 texels, but the game draws 21 x 32, over the
   edge of the sprites below. It stays in video memory for the races.
 
+## Pictures that no polygon or sprite record of a file names
+Both were found by counting in the game, then searching the words of each texture drawn without HD in all files of the disc.
+- **The objects of a circuit** (chunk 1 of a `.GT` file). 15 of the object types carry records {u16 page, u16 palette, u8 u, v, width,
+  height} at fixed places: `OBJECT_PICTURES` in `mmr_textures.py`. Examples: the plants of FLYONBEE (type 56), the stars of FROZENPO (53).
+- **The vehicles** reach over the edge of their own two tiles into those of `WORLD.MNG`, which is always loaded with them, so the tool lays
+  `VEHICLES.MNG` over it. An effect of the second vehicle has a 16 x 16 sprite, but the game draws 64 x 32 texels from the same corner.
+
 ## Parts of the files that the tool does not read
 The tool prints them by type. None holds a picture: samples of each type were looked at, and the count in the running game shows what is missing.
 
 | File | Chunk types | What they are |
 |---|---|---|
 | all | -3 | sounds |
-| `.GT` | 1, 4, 5, 6, 9, 11, 14, 18 to 21 | objects, floor, cameras, racing line, materials, pickups, settings (`formats/tables.md`) |
+| `.GT` | 4, 5, 6, 9, 11, 14, 18 to 21 | floor, cameras, racing line, materials, pickups, settings (`formats/tables.md`) |
 | `.GT` | 2, 13, 15, 22 | records of 84 bytes with lights and colours (2), the file's name and date (13), small number records (15, 22; meaning open) |
 | `.MNG` | 0, 1 | fonts (the table of glyphs, the pixels are sprites) and texts, outlines of the circuits |
 

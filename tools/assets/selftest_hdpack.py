@@ -47,6 +47,14 @@ def mung_file(k):
     sprite = struct.pack('<I8h2H4B', 0, 0, 0, 64, 48, 0, 63, 16, 512, 63 << 6, 0, 0, 0, 63, 47)
     data = struct.pack('<iII', -2, 1, 12 + len(sprite)) + sprite + struct.pack('<i', -1); block = bytes(tile + other)
     return textures.mung.build([1, 0], [[block, b'', data]], [0, 1 << 8]), block[:64 * 48]
+# The objects of a circuit: two pictures of a type 32 object, none of the unknown type 13 between them. And a file laid over another one.
+objects = struct.pack('<2H2H4B2H4B4x', 32, 24, 24, 0x2760, 128, 0, 64, 64, 24, 0x2720, 128, 64, 64, 64) + struct.pack('<2H8x', 13, 12) + struct.pack('<2H2H4B', 53, 12, 12, 0x2760, 192, 128, 64, 64)
+got = textures.entry_uses('X.GT', struct.pack('<iII', 1, 3, 12 + len(objects)) + objects + struct.pack('<i', -1))
+want = {textures.Use(0, 512, 256, 128, 0, 191, 63, 0x2760), textures.Use(0, 512, 256, 128, 64, 191, 127, 0x2720), textures.Use(0, 768, 0, 192, 128, 255, 191, 0x2760)}
+assert got == want, 'the pictures of the circuit objects are not found: %r' % got
+file = textures.mung.parse(mung_file(1)[0], 'T.MNG'); over = textures.entry_vram(file, 0, b'\7' * (1 << 20)); alone = textures.entry_vram(file, 0)
+assert textures.words(over, 0, 0, 32, 32) == textures.words(alone, 0, 0, 32, 32) and textures.words(over, 32, 0, 1, 1) == b'\7\7', 'a file laid over another one'
+
 # A made-up track screen: two compressed pictures of 128 x 64 in one flat colour each, and the 16 bit sprite they are drawn with.
 def still(level):                                       # level * 4 * 2 (first quantizer) / 8 = level above mid grey (128), then 5 bits
     bits = ''

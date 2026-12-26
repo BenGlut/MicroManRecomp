@@ -12,6 +12,11 @@ MESH = {2: (3, 1, 1), 18: (3, 1, 1), 3: (4, 1, 1), 19: (4, 1, 1), 6: (3, 1, 3), 
 # The round shadow of the menu files (sprite record: 32 x 21 texels) is drawn 21 wide and 32 high, over the edge of its neighbours, and stays
 # in video memory for the races. This is what the program reads.
 LOOSE = Use(0, 960, 256, 0, 80, 20, 111, 257 * 64 + 960 // 16)
+# An effect of the second vehicle: its sprite is 16 x 16 texels, but the game draws 64 x 32 from the same corner, over what lies beside it.
+EFFECT = Use(0, 832, 0, 80, 48, 143, 79, 2 * 64 + 832 // 16)
+# The objects of a circuit (chunk 1 of a .GT file) that carry pictures of their own: where their records {page, palette, u, v, width, height} are.
+OBJECT_PICTURES = {3: range(36, 172, 8), 6: range(12, 76, 8), 14: (4,), 17: (4,), 32: (4, 12), 36: (4, 12), 44: (8,), 48: (12, 20), 53: (4,),
+                   56: (4, 12), 57: (*range(4, 60, 8), 72), 58: (16, 24, 32, 44, 52), 60: (28,), 64: (4,), 67: (12, 20)}
 
 class DiscError(Exception): pass
 
@@ -88,6 +93,14 @@ def sprite_uses(d, p, count):
         clut, tp, u0, v0, u1, v1 = struct.unpack_from('<HH4B', d, r + 20)
         if u1 >= u0 and v1 >= v0: yield use([(u0, v0), (u1, v1)], clut, tp)
 
+def object_uses(d, p, count):
+    for _ in range(count):
+        kind, size = struct.unpack_from('<HH', d, p)
+        for q in OBJECT_PICTURES.get(kind, ()):
+            tp, clut, u, v, w, h = struct.unpack_from('<HH4B', d, p + q)
+            if w and h: yield use([(u, v), (min(255, u + w - 1), min(255, v + h - 1))], clut, tp)
+        p += size
+
 def entry_uses(name, d, stills=None, left=None):
     """what one block of a file draws. stills: collects (sprite record, colours) of the compressed pictures. left: counts the chunks
     that were not read, by file type and chunk type"""
@@ -100,6 +113,7 @@ def entry_uses(name, d, stills=None, left=None):
             elif t == 2 and name.endswith('.GC'):                # the 8 player colours lie under the palette that the model names
                 for u in model_uses(d, p): out.update(u._replace(clut=u.clut + 64 * k) for k in range(9))
             elif t == 0 and name.endswith('.GT'): out.update(use(uv, clut, tp) for _, uv, clut, tp, _ in mm.track_polygons(d) if uv)
+            elif t == 1 and name.endswith('.GT'): out.update(object_uses(d, p, c))
             elif t == 0 and name.endswith('VEHICLES.MNG'): out.update(model_uses(d, p))
             elif t == 10: out.update(sheet_uses(d, p, c))
             elif t == 12:
@@ -114,9 +128,9 @@ def entry_uses(name, d, stills=None, left=None):
 # --- areas and pictures ------------------------------------------------------------------------------------------------------
 def per_word(mode): return 4 >> mode if mode < 2 else 1
 
-def entry_vram(m, i):
-    """the 1024 x 512 halfwords of video memory with the tiles of entry i in place"""
-    vram = bytearray(1 << 20); block = m['blocks'][i][0]; at = sum(e[0] // 2048 for e in m['entries'][:i])
+def entry_vram(m, i, under=None):
+    """the 1024 x 512 halfwords of video memory with the tiles of entry i in place, over those of another file when it is given"""
+    vram = bytearray(under or 1 << 20); block = m['blocks'][i][0]; at = sum(e[0] // 2048 for e in m['entries'][:i])
     for k in range(len(block) // 2048):
         x, y = m['tiles'][at + k] & 255, m['tiles'][at + k] >> 8
         for r in range(32): o = ((y * 32 + r) * 1024 + x * 32) * 2; vram[o:o + 64] = block[k * 2048 + r * 64:k * 2048 + r * 64 + 64]
@@ -145,16 +159,19 @@ def collect(disc, tick=lambda name: None):
     """(jobs, scenes, pictures, left). A job is one area: crc, w, h, px, pals (the palette that covers most of it first). scenes: areas ->
     (name, moves). pictures: areas that come and go by themselves. left: the chunks without a texture, counted by (file type, chunk type)"""
     jobs, scenes, pictures, left = {}, {}, {}, collections.Counter()
+    world = next((n for n in disc.files if n.endswith('/WORLD.MNG')), None)       # always loaded with the vehicles, whose drawings reach into it
+    world = entry_vram(mung.parse(disc.load(world), 'WORLD.MNG'), 0) if world else None
     for name in sorted(disc.files):
         if not name.endswith(('.GC', '.GT', '.MNG')) or '/BIN/' in name: continue
-        short = name.split('/')[-1]; tick(short)
+        short = name.split('/')[-1]; tick(short); vehicles = short == 'VEHICLES.MNG'
         try: m = mung.parse(disc.load(name), short)
         except (mung.InputError, struct.error): continue
         for i, block in enumerate(m['blocks']):
             stills = []; uses = entry_uses(name, block[2], stills, left)
             if not uses: continue
             if any((u.px, u.py, u.v0, u.clut) == (LOOSE.px, LOOSE.py, LOOSE.v0, LOOSE.clut) for u in uses): uses.add(LOOSE)
-            vram = entry_vram(m, i)
+            if vehicles and i == 1: uses.add(EFFECT)
+            vram = entry_vram(m, i, world if vehicles else None)
             for u, px in stills:
                 b = struct.pack('<%dH' % len(px), *px); w = u.u1 + 1; h = len(px) // w; crc = zlib.crc32(b); pictures[u.px, u.py + u.v0, w, h, crc] = 1
                 jobs.setdefault(crc, dict(crc=crc, mode=2, w=w, h=h, px=tuple(px), n=collections.Counter()))
