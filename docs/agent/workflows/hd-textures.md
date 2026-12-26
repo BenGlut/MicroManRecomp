@@ -31,6 +31,10 @@ Both were found by counting in the game, then searching the words of each textur
 - **The vehicles** reach over the edge of their own two tiles into those of `WORLD.MNG`, which is always loaded with them, so the tool lays
   `VEHICLES.MNG` over it. An effect of the second vehicle has a 16 x 16 sprite, but the game draws 64 x 32 texels from the same corner.
   This was nearly all that JET SET GO! missed before: 131,693 of 132,507 draws.
+- **Two areas that overlap cannot both stay.** An upload drops every older one that it touches (`hashed_texture_pack_invalidate`), and the
+  plugin sends `WORLD.MNG` and `VEHICLES.MNG` one after the other. Three places overlap: the effect above, and the figures of block 0 with one
+  row of `WORLD.MNG` (APIARY JAPERY). `join` makes each group one area, and the list names it as a `picture`, which is sent last. Before that
+  the effect was in the pack and still missing in the game, so prove a repair by a count in the running game, never by the pack alone.
 
 ## Parts of the files that the tool does not read
 The tool prints them by type. Until 0.5.1 this list also named chunk 1 of the `.GT` files as "no picture". That was wrong: only samples

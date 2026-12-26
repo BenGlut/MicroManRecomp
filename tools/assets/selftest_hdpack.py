@@ -119,4 +119,8 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run([sys.executable, TOOL, disc_files, '--out', out, '--jobs', '2'], check=True, stdout=subprocess.DEVNULL)
     kept = [d for d in os.listdir(out) if d.startswith('your-pictures-')]
     assert len(kept) == 1 and open(os.path.join(out, kept[0], name), 'rb').read().endswith(b'mine'), 'the changed picture was not kept aside'
+# Two files whose areas overlap: an upload drops the older ones it touches, so what overlaps, also through a third area, is one area.
+from mmr_textures import Use, join, regions
+mine = {Use(0, 832, 0, 80, 48, 143, 79, 0)}; near = [Use(0, 832, 0, 64, 64, 127, 127, 0), Use(0, 832, 0, 100, 120, 200, 140, 0)]; far = Use(0, 832, 0, 0, 200, 9, 209, 0)
+assert join(mine, {*near, far}) == set(near) and len(regions(mine | set(near))) == 1 and not join(mine, {far}), 'overlapping areas are not joined'
 print('mmr_hdpack self test: OK')

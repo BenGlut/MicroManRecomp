@@ -101,6 +101,17 @@ def object_uses(d, p, count):
             if w and h: yield use([(u, v), (min(255, u + w - 1), min(255, v + h - 1))], clut, tp)
         p += size
 
+def box(u): return u.px + u.u0 // per_word(u.mode), u.py + u.v0, u.px + u.u1 // per_word(u.mode) + 1, u.py + u.v1 + 1
+
+def join(uses, others):
+    """the uses of another file that share an area with these. An upload drops every older one that it touches, so two areas that overlap
+    can only stay together as one area, sent after both files (a picture of the list)."""
+    got = set(); old = None
+    while old != got:
+        old = set(got); rects = regions(uses | got)
+        got = {o for o in others if any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for a in (box(o),) for b in rects)}
+    return got
+
 def entry_uses(name, d, stills=None, left=None):
     """what one block of a file draws. stills: collects (sprite record, colours) of the compressed pictures. left: counts the chunks
     that were not read, by file type and chunk type"""
@@ -140,7 +151,7 @@ def words(vram, x, y, w, h): return b''.join(bytes(vram[((y + r) * 1024 + x) * 2
 
 def regions(uses):
     """rectangles (x0, y0, x1, y1 in halfwords and rows) that never overlap: every use lies inside exactly one"""
-    rects = sorted({(u.px + u.u0 // per_word(u.mode), u.py + u.v0, u.px + u.u1 // per_word(u.mode) + 1, u.py + u.v1 + 1) for u in uses}); again = True
+    rects = sorted({box(u) for u in uses}); again = True
     while again:
         again = False; out = []
         for r in sorted(rects):
@@ -160,7 +171,7 @@ def collect(disc, tick=lambda name: None):
     (name, moves). pictures: areas that come and go by themselves. left: the chunks without a texture, counted by (file type, chunk type)"""
     jobs, scenes, pictures, left = {}, {}, {}, collections.Counter()
     world = next((n for n in disc.files if n.endswith('/WORLD.MNG')), None)       # always loaded with the vehicles, whose drawings reach into it
-    world = entry_vram(mung.parse(disc.load(world), 'WORLD.MNG'), 0) if world else None
+    if world: m = mung.parse(disc.load(world), 'WORLD.MNG'); shared = entry_uses(world, m['blocks'][0][2], []); world = entry_vram(m, 0)
     for name in sorted(disc.files):
         if not name.endswith(('.GC', '.GT', '.MNG')) or '/BIN/' in name: continue
         short = name.split('/')[-1]; tick(short); vehicles = short == 'VEHICLES.MNG'
@@ -171,6 +182,7 @@ def collect(disc, tick=lambda name: None):
             if not uses: continue
             if any((u.px, u.py, u.v0, u.clut) == (LOOSE.px, LOOSE.py, LOOSE.v0, LOOSE.clut) for u in uses): uses.add(LOOSE)
             if vehicles and i == 1: uses.add(EFFECT)
+            joined = join(uses, shared) if vehicles and world else set(); uses |= joined
             vram = entry_vram(m, i, world if vehicles else None)
             for u, px in stills:
                 b = struct.pack('<%dH' % len(px), *px); w = u.u1 + 1; h = len(px) // w; crc = zlib.crc32(b); pictures[u.px, u.py + u.v0, w, h, crc] = 1
@@ -180,7 +192,7 @@ def collect(disc, tick=lambda name: None):
             for u in sorted(uses):
                 x, y = u.px + u.u0 // per_word(u.mode), u.py + u.v0; r = next(r for r in rects if r[0] <= x < r[2] and r[1] <= y < r[3])
                 crc = zlib.crc32(data[r]); j = jobs.get(crc)
-                if u is LOOSE: pictures[r[0], r[1], r[2] - r[0], r[3] - r[1], crc] = 1
+                if u is LOOSE or u in joined: pictures[r[0], r[1], r[2] - r[0], r[3] - r[1], crc] = 1
                 if not j: px = texels(data[r], u.mode); h = r[3] - r[1]; j = jobs[crc] = dict(crc=crc, mode=u.mode, w=len(px) // h, h=h, px=px, n=collections.Counter())
                 if u.mode > 1 or j['mode'] != u.mode: continue
                 cx, cy = (u.clut & 63) * 16, u.clut >> 6; p = words(vram, cx, cy, min(16 if u.mode == 0 else 256, 1024 - cx), 1)
