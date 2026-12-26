@@ -1468,4 +1468,10 @@ int mmr_b60a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 60 60b: small logic of the track screen. 1 = done, 0 = declined. */
 enum { MMR_B60B_NOOP, MMR_B60B_STYLE_SOUND0, MMR_B60B_STYLE_SOUND1, MMR_B60B_STYLE_SOUND2, MMR_B60B_STYLE_SOUND3, MMR_B60B_OPEN_TOURNAMENT, MMR_B60B_OUTLINE_LIST_SET, MMR_B60B_PICTURE_LIST_SET, MMR_B60B_CIRCUIT_PICTURE_LOAD, MMR_B60B_BOX_RECT_SET, MMR_B60B_PANELS_SETTLED, MMR_B60B_SELECT_PANEL_PLAYER, MMR_B60B_DESTROY_SCREENS, MMR_B60B_CURSOR_TO_CIRCUIT, MMR_B60B_INIT_PANELS, MMR_B60B_CHARACTER_ALLOWED, MMR_B60B_PANEL_SLIDE, MMR_B60B_RECT_TWEEN, MMR_B60B_COUNT };
 int mmr_b60b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 61 61a: the grid of the track screen. 1 = done, 0 = declined. */
+enum { MMR_B61A_TOURNAMENT_ENTRY, MMR_B61A_TOURNAMENT_LIST, MMR_B61A_SCREEN_LINKS, MMR_B61A_TOURNAMENT_CELL, MMR_B61A_CELL_BADGE_ZOOM, MMR_B61A_PANEL_FRAME, MMR_B61A_COMPLETION_GLOW, MMR_B61A_CIRCUIT_INFO, MMR_B61A_DRAW_CELL, MMR_B61A_COUNT };
+int mmr_b61a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 61 61b: panels, digits and pictures of the track screen. 1 = done, 0 = declined. */
+enum { MMR_B61B_UNLOCK_PICTURE_LOAD, MMR_B61B_PICTURE_DECODE, MMR_B61B_PRIZE_HEADER_DRAW, MMR_B61B_WINS_DIGITS_DRAW, MMR_B61B_PANEL_SCREEN_DRAW, MMR_B61B_PANEL_BOXES_DRAW, MMR_B61B_RESULT_FRAME_DRAW, MMR_B61B_CHANGE_CHARACTER, MMR_B61B_PANEL_ITEM_DRAW, MMR_B61B_TIME_DIGITS_DRAW, MMR_B61B_COUNT };
+int mmr_b61b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

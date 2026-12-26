@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1489. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1508. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -392,6 +392,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x80089E60 .. 0x8008B1C0 (CHARSEL.BIN) | 5 character screen: step back, quit, split and time trial prompts | C; `DecompBatch59b` |
 | 0x80084CD0 .. 0x8008B230 (TRACKSEL.BIN) | 14 track screen: bars, icons, small cells | C; `DecompBatch60a` |
 | 0x800886C8 .. 0x8008ED70 (TRACKSEL.BIN) | 18 track screen: cursor, panels, ids and sounds | C; `DecompBatch60b` |
+| 0x80084D8C .. 0x80087E94 (TRACKSEL.BIN) | 9 track screen: grid cells, tournament cells, glow | C; `DecompBatch61a` |
+| 0x80088904 .. 0x8008F6A8 (TRACKSEL.BIN) | 10 track screen: panels, digits, pictures | C; `DecompBatch61b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1123,11 +1125,17 @@ the file. Mutations: 134 tried, 129 caught at once, 3 change nothing, 2 caught b
 the 32 run on the recorded menu routes; two sounds, the empty function, the character check and the way into the tournament screen
 have not been reached yet.
 
+Batch 61 (19 functions of TRACKSEL.BIN; callees run through `MmrCalls`): 61a grid cells, tournament cells, links and glow of the track
+screen, 61b its panels, digits and pictures. The picture decoder is C, its step that waits for the MDEC interrupt stays original. The
+plugin registers 1508 overrides. Test classes `DecompBatch61a`, `DecompBatch61b`, 1672 tests in the file. Mutations: 158 tried, 148
+caught, 10 change nothing. In the game: 11 of the 19 run on the recorded menu routes; the tournament entry and list, the unlock
+picture and header, the digits and frame of the results, and the change of character have not been reached yet.
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1489 rows in all. 1413 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1508 rows in all. 1432 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

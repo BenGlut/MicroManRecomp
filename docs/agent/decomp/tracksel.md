@@ -215,7 +215,7 @@ Correction to `sound.md` line 218: the `ENDMUSIC` channel-1 `XaPlay` at `0x8008E
 ### 58.5 Circuit panel, preview picture and outline
 
 - Right-hand panels are drawn by `TrackselPanelsDraw` (`0x800884DC`): completion glow, `TrackselCircuitInfoDraw` (`0x8008643C`: SELECT A TRACK (27),
-  circuit name, record time or NO TIME (155), colours cross-fading toward the circuit theme colours at `0x80068B04` / `0x80068B0C`),
+  the names of the current and the previous circuit cross-fading (`0x800905E8` / `0x800905EA`), no record time; theme colours at `0x80068B04` / `0x80068B0C`),
   `TrackselRoundInfoDraw` (`0x80086990`: PREPARE FOR ROUND %d 226 / PREPARE FOR TRAINING ROUND 227 / FINAL RACE! COME 1ST TO WIN! 241 / RECORD 126) and an icon list.
 - **The preview is not a 3D model with textures of the circuit**: `TrackselCircuitPictureLoad` (`0x8008BD10`) picks, for the circuit index from `E_8002FC28`, a
   model block (list at `0x80090788`) and a 41-picture list (`0x8009079C`); `TrackselPictureDecode` (`0x8008BE70`) decodes the picture with the **Sony MDEC
@@ -321,7 +321,7 @@ id 9 players are removed (`PlayerBack`, humans and racers -1), then panels rebui
 
 ### 72.7 Still `described`
 
-- `TrackselPanelItemDraw` (`0x800892A4`): the PLEASE WAIT / widget split is proven (72.4), but the other branches (mode 3 with `+0x51 == 1`, the `PlayerButtonsMapped` test at `0x800893F8`, the highlight bar and text) were not decoded.
+- `TrackselPanelItemDraw` (`0x800892A4`): the PLEASE WAIT / widget split is proven (72.4), and since batch 61 the function is in C: in mode 3, Up (`0x1000`, `PlayerButtonsMapped`) hands the panel back to an earlier player of the same pad (`0x800893C8..0x800894C8`).
 - What the five markers of `TrackselInfoPanelFrameDraw` show, and what sprites 116 / 282 / 283 look like (no image was rendered).
 - That the outline shape equals the 3D circuit centre line (the data is a closed planar loop; not compared).
 - `TrackselSelectPanelPlayer` is promoted with a "(?)": that two players with equal `+0x4A` share one pad is read from `charsel.md`, not re-proved here.
