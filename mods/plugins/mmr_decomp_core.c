@@ -65552,3 +65552,1219 @@ int mmr_b56b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.v0 = v0;
     return table[fn](&c);
 }
+
+/* ---- Batch 57 57a: PRERACE.BIN, the racers of the pre-race scene (lean, pose, input, control, the per-frame hold). One entry,
+ * mmr_b57a_run(function), struct and accessors of Batch 46 46b (B46b): every callee goes through MmrCalls. Each function checks
+ * its frame and the pointers it is given before its first store or call and declines (0) otherwise. Stack locals are written
+ * where the original writes them (callees read them); register saves are not written. ---- */
+#define B57A_FIX_MUL 0x80019CC0u
+#define B57A_FIX_DIV 0x80019CDCu
+#define B57A_VEC_CROSS 0x8001A520u
+#define B57A_VEC_SCALE 0x8001A60Cu
+#define B57A_FN_80049D54 0x80049D54u                /* no symbol: (out, in) vector, the normalise of the lean */
+#define B57A_ANIM_PLAY 0x80024B78u
+#define B57A_ANIM_TRACK_NEXT 0x80024D38u
+#define B57A_ANIM_RELEASE_HOLD 0x800251D8u
+#define B57A_FRAME_MODELS_UPDATE 0x800271F0u
+#define B57A_PAD_ACTION 0x8002E500u
+#define B57A_PAD_PORT_TYPE 0x8002E720u
+#define B57A_PAD_CONFIG 0x8002E8F4u
+#define B57A_RACER_SET_POSITION 0x80034B88u
+#define B57A_RACER_STICK_HEADING_BUILD 0x800366BCu
+#define B57A_RACER_MODEL_ORIENT 0x80037920u
+#define B57A_SPARK_POOL_UPDATE 0x80038064u
+#define B57A_RACER_SET_ROTATION 0x80038830u
+#define B57A_PAD_DIGITAL_STEER_GET 0x80039650u
+#define B57A_RACER_LOOP_SOUND_STOP 0x80039894u
+#define B57A_SOUND_PLAY 0x80044F84u
+#define B57A_BIOS_RAND 0x8004A09Cu
+#define B57A_CLOCK_NOW 0x8004A5A0u
+#define B57A_STATE_FLAGS_OF_SLOT 0x800533DCu
+/* PRERACE.BIN */
+#define B57A_VOICE1 0x800C2E44u                     /* PreraceVoice1 */
+#define B57A_FOOTSTEP 0x800C2CB8u
+#define B57A_VOICE3 0x800C2FA4u
+#define B57A_RACER_POSE 0x800C3100u
+#define B57A_RACER_TILT 0x800C3624u
+#define B57A_RACER_INPUT 0x800C38F8u
+#define B57A_RACER_CONTROL 0x800C3E34u
+#define B57A_AI_HURRY 0x800C4980u
+/* data */
+#define B57A_SINE 0x80017CC0u                       /* s16[4096] */
+#define B57A_FRAME_TIME 0x80079270u
+#define B57A_SETTINGS_PTR 0x80065440u               /* race settings words */
+#define B57A_STATE 0x80065A0Cu                      /* player records of 48 bytes; word +4 of the block: mode and counts */
+#define B57A_SELECTOR 0x800682C4u                   /* vehicle bits: 1 bee, 2 jet-ski, 0x10 wheeled, 0x40 skateboard */
+#define B57A_RACERS 0x800682C8u                     /* racer pointers */
+#define B57A_SOUND_VOLUME 0x80065DB5u
+#define B57A_SOUND_BANK 0x800C86B0u
+#define B57A_STATE_CONTEXT 0x800C86BCu
+#define B57A_LEAN_BASE 0x800C1BE4u                  /* the vector the lean starts from */
+#define B57A_READY_MASK 0x800C8774u
+#define B57A_PROMPT_PLAYER 0x800C8788u              /* 1-based player that needs the controller prompt, 0 = none */
+#define B57A_PULSE 0x800C8ED8u
+#define B57A_STAGE 0x800C88D0u                      /* 8 stage records of 192 bytes */
+#define B57A_PORT_PLAYER 0x800C9070u                /* byte per pad port (mode 3) */
+
+/* stage record (192 bytes): */
+#define B57A_STEER_LEFT 24u                         /* u8, PadAction 7 */
+#define B57A_STEER_RIGHT 25u                        /* u8, PadAction 8 */
+#define B57A_ACCELERATE 26u                         /* u8, PadAction 2 */
+#define B57A_BRAKE 27u                              /* u8, PadAction 4 */
+#define B57A_HOP 28u                                /* u8, PadAction 9 | 10 */
+#define B57A_STICK_Y 29u                            /* s8, PadAction 3 */
+#define B57A_IN_AIR 30u
+#define B57A_HOP_HELD 31u
+#define B57A_READY 32u
+#define B57A_TINTED 33u
+#define B57A_DEADLINE 36u                           /* computer racers: ready at this time */
+#define B57A_SLIDE_X 40u
+#define B57A_SLIDE_Y 44u
+#define B57A_TURN_TIMER 48u                         /* computer racers: frames to the next steer change */
+#define B57A_PEDAL_TIMER 52u                        /* and to the next pedal change */
+#define B57A_STICK_X 56u                            /* s32, PadAction 5 */
+#define B57A_YAW 60u
+#define B57A_YAW_WANTED 64u
+#define B57A_ROLL 72u
+#define B57A_PITCH 76u
+#define B57A_TURN_STEP 80u
+#define B57A_SPEED 84u
+#define B57A_OLD_VELOCITY 88u
+#define B57A_VELOCITY 100u                          /* x, y, z */
+#define B57A_VELOCITY_Z 108u
+#define B57A_ACCEL 112u                             /* x, y, z */
+#define B57A_GRAVITY 120u
+#define B57A_SLOWING 184u
+
+static uint32_t b57a_abs(uint32_t v) { return (int32_t)v < 0 ? 0u - v : v; }
+static uint32_t b57a_toward0(uint32_t v) { return b46b_sra((int32_t)v < 0 ? v + 31u : v, 5u); }   /* v / 32 */
+static uint32_t b57a_call0(const B46b* c, uint32_t t, uint32_t ra) { return b46b_call(c, t, ra, 0u, 0u, 0u, 0u); }
+static uint32_t b57a_call1(const B46b* c, uint32_t t, uint32_t ra, uint32_t a) { return b46b_call(c, t, ra, a, 0u, 0u, 0u); }
+static uint32_t b57a_call2(const B46b* c, uint32_t t, uint32_t ra, uint32_t a, uint32_t b) { return b46b_call(c, t, ra, a, b, 0u, 0u); }
+static uint32_t b57a_pad(const B46b* c, uint32_t ra, uint32_t player, uint32_t action, uint32_t edge)
+{
+    return b46b_call(c, B57A_PAD_ACTION, ra, player, action, edge, 0u);
+}
+static uint32_t b57a_player(uint32_t i) { return B57A_STATE + 48u * i; }
+
+/* SoundPlay(PRERACE bank, racer, index, priority, -1, 0, volume of the byte `volume_at`) */
+static void b57a_sound(const B46b* c, uint32_t ra, uint32_t volume_at, uint32_t racer, uint32_t index, uint32_t priority)
+{
+    const uint32_t level = (b46b_bu(c, volume_at) * 683u) >> 10;
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_sw(c, c->sp + 24u, b46b_sra((level * 819u) << 17, 16u));
+    b46b_call(c, B57A_SOUND_PLAY, ra, B57A_SOUND_BANK, racer, index, priority);
+}
+
+/* The record and the racer of a slot that just became ready: face the camera, forget every input, stop the loop sound. */
+static void b57a_stand(const B46b* c, uint32_t ra, uint32_t rec, uint32_t racer)
+{
+    static const uint32_t flags[5] = {B57A_BRAKE, B57A_HOP, B57A_ACCELERATE, B57A_STEER_LEFT, B57A_STEER_RIGHT};
+    uint32_t i;
+    b46b_sb(c, rec + B57A_READY, 1u);
+    b46b_sw(c, rec + B57A_YAW_WANTED, 1536u);
+    b46b_sw(c, rec + B57A_YAW, 1536u);
+    b46b_sw(c, rec + B57A_SPEED, 0u);
+    for (i = 0; i < 5u; ++i)
+        b46b_sb(c, rec + flags[i], 0u);
+    b46b_sw(c, rec + B57A_ROLL, 0u);
+    b46b_sw(c, rec + B57A_PITCH, 0u);
+    b46b_sh(c, racer + 940u, 0u);
+    b46b_sh(c, racer + 946u, 0u);
+    b46b_sw(c, B57A_PULSE, 0u);
+    b57a_call1(c, B57A_RACER_LOOP_SOUND_STOP, ra, racer);
+}
+
+static void b57a_mark_ready(const B46b* c, uint32_t slot)
+{
+    b46b_sb(c, B57A_READY_MASK, b46b_bu(c, B57A_READY_MASK) | 1u << (slot & 31u));
+}
+
+/* smoothed lean angle: one step toward the target, rate by whether the angle grows */
+static void b57a_follow(const B46b* c, uint32_t ra, uint32_t at, uint32_t target, uint32_t rates)
+{
+    const uint32_t now = b46b_w(c, at);
+    const uint32_t grows = b46b_lt(b57a_abs(now), b57a_abs(target)) ? rates : rates + 4u;
+    const uint32_t rate = b46b_w(c, b46b_w(c, B57A_SETTINGS_PTR) + grows);
+    const uint32_t step = b46b_fixmul(c, ra, target - now, rate);
+    b46b_sw(c, at, b46b_w(c, at) + step);
+}
+
+/* PreraceRacerTilt(racer, record): the lean of the model from the turn step and the speed */
+static int b57a_tilt(B46b* c)
+{
+    const uint32_t racer = c->a[0], rec = c->a[1];
+    uint32_t sp, base, heading, right, v[3], selector, angle, i, pitch = 0u, roll = 0u;
+    if (!b46b_open(c, 104u) || !b46b_arg(c, racer, 744u, 4u) || !b46b_arg(c, rec, 192u, 4u))
+        return 0;
+    sp = c->sp;
+    right = sp + 16u;
+    base = sp + 32u;
+    heading = sp + 48u;
+    for (i = 0; i < 3u; ++i)
+        v[i] = b46b_w(c, B57A_LEAN_BASE + 4u * i);
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, base + 4u * i, v[i]);
+    angle = b46b_w(c, rec + B57A_YAW);
+    b46b_sw(c, sp + 64u, b46b_h(c, B57A_SINE + 2u * (angle & 0xFFFu)));
+    selector = b46b_w(c, B57A_SELECTOR);
+    b46b_sw(c, sp + 72u, 0u);
+    b46b_sw(c, sp + 68u, b46b_h(c, B57A_SINE + 2u * ((angle + 1024u) & 0xFFFu)));
+    for (i = 0; i < 3u; ++i)
+        v[i] = b46b_w(c, sp + 64u + 4u * i);
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, heading + 4u * i, v[i]);
+    b46b_call(c, B57A_VEC_CROSS, 0x800C36ECu, right, base, heading, 0u);
+    if ((selector & 0x40u) == 0u) {                 /* no roll on the skateboard */
+        roll = b46b_fixmul(c, 0x800C3708u, b46b_w(c, rec + B57A_TURN_STEP), b46b_w(c, rec + B57A_SPEED));
+        roll = b46b_fixmul(c, 0x800C3720u, roll, 0x8000u);
+    }
+    if ((selector & 0x51u) == 0u)                   /* no pitch on the bee, wheels and skateboard */
+        pitch = b46b_fixmul(c, 0x800C3744u, b46b_w(c, rec + B57A_SPEED), 1228u);
+    b57a_follow(c, 0x800C3798u, rec + B57A_ROLL, roll, 52u);
+    b57a_follow(c, 0x800C37F8u, rec + B57A_PITCH, pitch, 64u);
+    b46b_call(c, B57A_VEC_SCALE, 0x800C3818u, right, right, b46b_w(c, rec + B57A_ROLL), 0u);
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, base + 4u * i, b46b_w(c, base + 4u * i) + b46b_w(c, right + 4u * i));
+    if ((b46b_w(c, B57A_SELECTOR) & 2u) != 0u)      /* jet-ski: pitch the other way */
+        pitch = 0u - pitch;
+    b46b_call(c, B57A_VEC_SCALE, 0x800C386Cu, heading, heading, pitch, 0u);  /* the target, not the smoothed +76 */
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, base + 4u * i, b46b_w(c, base + 4u * i) + b46b_w(c, heading + 4u * i));
+    b57a_call2(c, B57A_FN_80049D54, 0x800C38A8u, base, base);
+    for (i = 0; i < 3u; ++i) {
+        *c->v0 = b46b_hu(c, base + 4u * i);
+        b46b_sh(c, b46b_w(c, racer + 740u) + 18u + 2u * i, *c->v0);
+    }
+    return 1;
+}
+
+/* the animation of a standing racer that does not hop: 75 holds still, 80 slows down, the others follow the speed */
+static uint32_t b57a_speed_anim(const B46b* c, uint32_t rec, int skate)
+{
+    const uint32_t speed = b46b_w(c, rec + B57A_SPEED);
+    if (skate && speed == 4096u)
+        return 75u;
+    if (!b46b_lt(speed, 1u))
+        return skate ? (b46b_w(c, rec + B57A_SLOWING) != 0u ? 75u : 80u) : !b46b_lt(speed, 1639u) ? 3u : !b46b_lt(speed, 1025u) ? 2u : 1u;
+    return skate ? 75u : 0u;
+}
+
+/* PreraceRacerPose(racer, record): move the racer by the record's velocity and pick and play the animation */
+static int b57a_pose(B46b* c)
+{
+    const uint32_t racer = c->a[0], rec = c->a[1];
+    uint32_t model, sp, i, x, y, z, anim = 3u, fps = 25u, selector;
+    int skate, release;
+    if (!b46b_open(c, 72u) || !b46b_arg(c, racer, 948u, 4u) || !b46b_arg(c, rec, 192u, 4u) || b27_overlap(rec, 192u, racer, 948u))
+        return 0;
+    model = b46b_w(c, racer + 740u);
+    if (!b46b_arg(c, model, 76u, 4u))
+        return 0;
+    sp = c->sp;
+    x = b46b_w(c, rec + B57A_VELOCITY);
+    y = b46b_w(c, rec + B57A_VELOCITY + 4u);
+    z = b46b_w(c, rec + B57A_VELOCITY_Z);
+    b46b_sw(c, rec + B57A_OLD_VELOCITY, x);
+    b46b_sw(c, rec + B57A_OLD_VELOCITY + 4u, y);
+    b46b_sw(c, rec + B57A_OLD_VELOCITY + 8u, z);
+    x = b46b_w(c, rec + B57A_VELOCITY) + b46b_w(c, rec + B57A_ACCEL);
+    z = b46b_w(c, rec + B57A_VELOCITY_Z) + b46b_w(c, rec + B57A_GRAVITY);
+    b46b_sw(c, rec + B57A_VELOCITY, x);
+    y = b46b_w(c, rec + B57A_VELOCITY + 4u) + b46b_w(c, rec + B57A_ACCEL + 4u);
+    b46b_sw(c, rec + B57A_VELOCITY_Z, z);
+    b46b_sw(c, rec + B57A_VELOCITY + 4u, y);
+    if (!b46b_lt(z, 5243u))
+        b46b_sw(c, rec + B57A_VELOCITY_Z, 5242u);
+    else if (b46b_lt(z, 0u - 5242u))
+        b46b_sw(c, rec + B57A_VELOCITY_Z, 0u - 5242u);
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, sp + 32u + 4u * i, b57a_toward0(b46b_w(c, racer + 388u + 4u * i)));
+    for (i = 0; i < 3u; ++i) {
+        z = b46b_w(c, sp + 32u + 4u * i) + b57a_toward0(b46b_w(c, rec + B57A_VELOCITY + 4u * i));
+        b46b_sw(c, sp + 32u + 4u * i, z);
+    }
+    model = b46b_w(c, racer + 740u);
+    if (b46b_w(c, model + 60u) == 77u && b46b_hu(c, model + 74u) == 4u && !b46b_lt(z, 0u - 409u))
+        b57a_call1(c, B57A_ANIM_TRACK_NEXT, 0x800C3278u, model);
+    if ((b57a_call2(c, B57A_STATE_FLAGS_OF_SLOT, 0x800C3288u, B57A_STATE_CONTEXT, 0u) & 1u) != 0u
+        && b46b_lt(0u, b46b_w(c, sp + 40u))) {      /* the floor of the scene: land */
+        uint32_t held;
+        b46b_sb(c, rec + B57A_TINTED, 0u);
+        b46b_sb(c, rec + B57A_IN_AIR, 0u);
+        b46b_sw(c, sp + 40u, 0u);
+        held = b46b_w(c, rec + B57A_SPEED);
+        b46b_sw(c, rec + B57A_VELOCITY_Z, 0u);
+        b46b_sw(c, rec + B57A_GRAVITY, 0u);
+        if (held == 0u)
+            b57a_call1(c, B57A_ANIM_TRACK_NEXT, 0x800C32CCu, b46b_w(c, racer + 740u));
+        if ((b46b_w(c, B57A_SELECTOR) & 0x12u) == 0u)
+            b57a_sound(c, 0x800C3360u, B57A_SOUND_VOLUME, racer, 3u, 1u);
+    } else if (b46b_bu(c, rec + B57A_IN_AIR) != 0u) {
+        if (!b46b_lt(0u, b46b_w(c, rec + B57A_OLD_VELOCITY + 8u)) && b46b_lt(0u, b46b_w(c, rec + B57A_VELOCITY_Z)))
+            b57a_call1(c, B57A_ANIM_TRACK_NEXT, 0x800C33A4u, b46b_w(c, racer + 740u));  /* top of the hop */
+    } else {
+        selector = b46b_w(c, B57A_SELECTOR);
+        skate = (selector & 0x40u) != 0u;
+        if ((selector & 0x13u) != 0u) {             /* bee, jet-ski, wheels */
+            anim = 65u;
+        } else if (b46b_bu(c, rec + B57A_READY) != 0u) {
+            const uint32_t flags = b57a_call2(c, B57A_STATE_FLAGS_OF_SLOT, skate ? 0x800C33F4u : 0x800C3414u, B57A_STATE_CONTEXT, 0u);
+            if (skate)
+                anim = 75u;
+            if ((flags & 1u) != 0u) {
+                fps = 0u;
+            } else if (!skate) {
+                anim = 43u;
+                fps = 8u;
+            }
+        } else if (b46b_bu(c, rec + B57A_BRAKE) != 0u || b46b_lt(0u, b46b_b(c, rec + B57A_STICK_Y))) {
+            const uint32_t speed = b46b_w(c, rec + B57A_SPEED);
+            if (!b46b_lt(speed, 820u))
+                anim = skate ? 76u : 6u;
+            else
+                anim = skate ? 75u : b46b_lt(0u, speed) ? 7u : 0u;
+        } else {
+            anim = b57a_speed_anim(c, rec, skate);
+        }
+        if (skate) {                                /* on the skateboard, the push (80) and the brake (76) finish by themselves */
+            release = anim != 80u && b46b_w(c, b46b_w(c, racer + 740u) + 60u) == 80u;
+            if (!release)
+                release = anim != 76u && b46b_w(c, b46b_w(c, racer + 740u) + 60u) == 76u;
+        } else {
+            release = 0;
+        }
+        model = b46b_w(c, racer + 740u);
+        if (release) {
+            if (b46b_hu(c, model + 74u) == 1u)
+                b57a_call1(c, B57A_ANIM_RELEASE_HOLD, 0x800C3594u, model);
+        } else if (!(skate && b46b_w(c, model + 60u) == 77u && b46b_hu(c, model + 74u) < 5u)) {
+            b46b_call(c, B57A_ANIM_PLAY, 0x800C35E4u, model, anim, 0u, fps);
+        }
+    }
+    b57a_call2(c, B57A_FOOTSTEP, 0x800C35F0u, racer, rec);
+    x = b46b_w(c, sp + 32u);
+    y = b46b_w(c, sp + 36u);
+    z = b46b_w(c, sp + 40u);
+    *c->v0 = b46b_call(c, B57A_RACER_SET_POSITION, 0x800C3604u, racer, x, y, z);
+    return 1;
+}
+
+/* a new steer choice when the turn timer runs out, or at once for a braking racer that steers straight; returns v0 */
+static uint32_t b57a_turn(const B46b* c, uint32_t rec, uint32_t timer)
+{
+    uint32_t r, left = 0u, right = 0u, value;
+    if ((int32_t)timer >= 0) {
+        if (b46b_bu(c, rec + B57A_BRAKE) == 0u)
+            return 0u;
+        value = b46b_hu(c, rec + B57A_STEER_LEFT);     /* left and right together */
+        if (value != 0u)
+            return value;
+    }
+    r = b57a_call0(c, B57A_BIOS_RAND, 0x800C3B44u);
+    if ((r & 1u) != 0u || b46b_bu(c, rec + B57A_BRAKE) != 0u) {
+        if ((r & 2u) != 0u)
+            left = 1u;
+        else
+            right = 1u;
+    }
+    b46b_sb(c, rec + B57A_STEER_LEFT, left);
+    b46b_sb(c, rec + B57A_STEER_RIGHT, right);
+    if (left != 0u || right != 0u)
+        value = b57a_call0(c, B57A_BIOS_RAND, 0x800C3B94u) & 0xFu;
+    else
+        value = b57a_call0(c, B57A_BIOS_RAND, 0x800C3BA4u) & 0x3Fu;
+    b46b_sw(c, rec + B57A_TURN_TIMER, value);
+    return value;
+}
+
+/* a computer racer: ready at its deadline, else random steering and pedals */
+static void b57a_computer(B46b* c, uint32_t racer, uint32_t slot, uint32_t rec)
+{
+    uint32_t r, value;
+    if (b46b_lt(0u, b46b_w(c, rec + B57A_DEADLINE))) {
+        const uint32_t now = b57a_call1(c, B57A_CLOCK_NOW, 0x800C3960u, 1u);
+        if (b46b_lt(b46b_w(c, rec + B57A_DEADLINE), now)) {
+            if (b46b_bu(c, rec + B57A_READY) == 0u)
+                b57a_sound(c, 0x800C39F8u, B57A_SOUND_VOLUME, racer, 8u, 1u);
+            b57a_stand(c, 0x800C3A44u, rec, racer);
+            b57a_mark_ready(c, slot);
+            *c->v0 = 1u << (slot & 31u);
+            b46b_sh(c, racer + 940u, 0u);
+            return;
+        }
+    }
+    value = b46b_w(c, rec + B57A_PEDAL_TIMER) - 1u;
+    b46b_sw(c, rec + B57A_PEDAL_TIMER, value);
+    if ((int32_t)value < 0) {
+        b46b_sb(c, rec + B57A_BRAKE, 0u);
+        b46b_sb(c, rec + B57A_HOP, 0u);
+        b46b_sb(c, rec + B57A_ACCELERATE, 1u);
+        r = b57a_call0(c, B57A_BIOS_RAND, 0x800C3A84u);
+        if ((r & 7u) == 0u && (b46b_w(c, B57A_SELECTOR) & 1u) == 0u) {
+            b46b_sb(c, rec + B57A_HOP, 1u);
+            value = b57a_call0(c, B57A_BIOS_RAND, 0x800C3AB4u) & 7u;
+        } else if ((r & 0x38u) != 0u && b46b_lt(b46b_w(c, rec + B57A_SPEED), 2049u) == 0) {
+            b46b_sb(c, rec + B57A_BRAKE, 1u);
+            b46b_sb(c, rec + B57A_ACCELERATE, 0u);
+            value = b57a_call0(c, B57A_BIOS_RAND, 0x800C3AE8u) & 7u;
+        } else {
+            value = (b57a_call0(c, B57A_BIOS_RAND, 0x800C3AF8u) & 0x3Fu) + 128u;
+        }
+        b46b_sw(c, rec + B57A_PEDAL_TIMER, value);
+    }
+    value = b46b_w(c, rec + B57A_TURN_TIMER) - 1u;
+    b46b_sw(c, rec + B57A_TURN_TIMER, value);
+    *c->v0 = b57a_turn(c, rec, value);
+    b46b_sh(c, racer + 940u, 0u);
+}
+
+/* PreraceRacerInput(racer, slot, record) */
+static int b57a_input(B46b* c)
+{
+    const uint32_t racer = c->a[0], slot = c->a[1], rec = c->a[2];
+    uint32_t value, type, state, share, stick;
+    if (!b46b_open(c, 56u) || !b46b_arg(c, racer, 948u, 4u) || !b46b_arg(c, rec, 192u, 4u) || slot > 7u
+        || b46b_hu(c, racer + 822u) > 7u)
+        return 0;
+    if (((b46b_bu(c, B57A_READY_MASK) >> (slot & 31u)) & 1u) != 0u) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    if ((b46b_w(c, racer + 796u) & 1u) != 0u) {
+        b57a_computer(c, racer, slot, rec);
+        return 1;
+    }
+    if ((b46b_w(c, B57A_SELECTOR) & 1u) == 0u) {    /* the bee cannot hop */
+        const uint32_t edge = b46b_bu(c, rec + B57A_HOP) == 0u || b46b_lt(0u, b46b_w(c, rec + B57A_VELOCITY_Z));
+        value = b57a_pad(c, 0x800C3C00u, slot, 9u, edge);
+        value |= b57a_pad(c, 0x800C3C14u, slot, 10u, edge);
+        b46b_sb(c, rec + B57A_HOP, value);
+    } else {
+        b46b_sb(c, rec + B57A_HOP, 0u);
+    }
+    value = b57a_pad(c, 0x800C3C34u, slot, 7u, 0u);
+    b46b_sb(c, rec + B57A_STEER_LEFT, value);
+    value = b57a_pad(c, 0x800C3C48u, slot, 8u, 0u);
+    b46b_sb(c, rec + B57A_STEER_RIGHT, value);
+    value = b57a_pad(c, 0x800C3C5Cu, slot, 4u, 0u);
+    b46b_sb(c, rec + B57A_BRAKE, value);
+    state = b57a_player(b46b_hu(c, racer + 822u));
+    b46b_sh(c, racer + 940u, 0u);
+    type = b57a_call1(c, B57A_PAD_PORT_TYPE, 0x800C3C8Cu, b46b_b(c, state + 74u));
+    if (type == 1u) {                               /* analog pad */
+        const uint32_t idx = b46b_hu(c, racer + 822u);
+        const uint32_t digital = b46b_bu(c, B57A_STATE + 928u);
+        if (((digital >> (b46b_b(c, b57a_player(idx) + 74u) & 31u)) & 1u) == 0u) {
+            value = b57a_pad(c, 0x800C3CD8u, slot, 5u, 0u);
+            b46b_sw(c, rec + B57A_STICK_X, (uint32_t)(int32_t)(int8_t)value);
+            value = b57a_pad(c, 0x800C3CF4u, slot, 3u, 0u);
+            b46b_sb(c, rec + B57A_STICK_Y, value);
+        } else if (b57a_call1(c, B57A_PAD_DIGITAL_STEER_GET, 0x800C3D04u, idx) != 0u) {
+            b46b_sh(c, racer + 940u, 0u);
+            b46b_sh(c, racer + 946u, 0u);
+        } else {
+            b57a_call1(c, B57A_RACER_STICK_HEADING_BUILD, 0x800C3D20u, racer);
+            b46b_sh(c, racer + 940u, type);
+            b46b_sw(c, rec + B57A_STICK_X, 0u);
+            b46b_sb(c, rec + B57A_STICK_Y, 0u);
+            if ((b57a_pad(c, 0x800C3D3Cu, slot, 2u, 0u) & 0xFFu) != 0u)
+                b46b_sh(c, racer + 946u, 4096u);
+        }
+    }
+    state = b57a_player(slot);
+    stick = b46b_b(c, rec + B57A_STICK_Y);
+    share = b46b_w(c, state + 60u);                 /* pad sharing: 0 none, 1 or 2 the two halves */
+    if (b46b_lt(0u, stick))
+        b46b_sb(c, rec + B57A_BRAKE, 1u);
+    if (b46b_bu(c, rec + B57A_BRAKE) != 0u) {
+        b46b_sb(c, rec + B57A_ACCELERATE, 0u);
+        b46b_sb(c, rec + B57A_STICK_Y, 0u);
+        b46b_sh(c, racer + 946u, 0u);
+    } else if (!b46b_lt(0u, b46b_b(c, rec + B57A_STICK_Y))) {
+        if (share - 1u < 2u && b57a_call1(c, B57A_PAD_PORT_TYPE, 0x800C3DB0u, b46b_b(c, state + 74u)) != 1u)
+            b46b_sb(c, rec + B57A_ACCELERATE, 1u);  /* half a digital pad: always accelerating */
+        else
+            b46b_sb(c, rec + B57A_ACCELERATE, b57a_pad(c, 0x800C3DD0u, slot, 2u, 0u));
+    }
+    value = b57a_pad(c, 0x800C3E00u, b46b_hu(c, racer + 822u), share != 0u ? 14u : 16u, 1u) << 24;
+    if (value != 0u)
+        value = b57a_call2(c, B57A_VOICE3, 0x800C3E14u, racer, rec);
+    *c->v0 = value;
+    return 1;
+}
+
+/* the ready press of a human (PadAction 18); with a shared pad the partner on the same port is made ready too */
+static void b57a_press(B46b* c, uint32_t racer, uint32_t rec, uint32_t slot)
+{
+    const uint32_t state = b57a_player(slot);
+    uint32_t share, i, at, port;
+    if (b46b_w(c, state + 60u) == 1u)               /* the first half of a shared pad cannot press */
+        return;
+    if (b46b_bu(c, rec + B57A_READY) == 0u)
+        b57a_sound(c, 0x800C41A0u, B57A_STATE + 937u, racer, 8u, 1u);
+    b57a_stand(c, 0x800C41E8u, rec, racer);
+    i = b46b_hu(c, racer + 822u);
+    share = b46b_w(c, state + 60u);
+    b57a_mark_ready(c, i);
+    if (share == 0u)
+        return;
+    port = b46b_b(c, b57a_player(b46b_hu(c, racer + 822u)) + 74u);
+    if (((b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu) == 0u)
+        return;
+    i = 0u;
+    do {
+        if (i != b46b_hu(c, racer + 822u)) {
+            const uint32_t other = b46b_w(c, B57A_RACERS + 4u * i);
+            if ((b46b_w(c, other + 796u) & 1u) == 0u && b46b_b(c, b57a_player(i) + 74u) == port) {
+                at = B57A_STAGE + 192u * i;
+                if (b46b_bu(c, at + B57A_READY) == 0u)
+                    b57a_sound(c, 0x800C4310u, B57A_STATE + 937u, other, 8u, 1u);
+                b57a_stand(c, 0x800C435Cu, at, other);
+                b57a_mark_ready(c, i);
+                return;
+            }
+        }
+        ++i;
+    } while (b46b_lt(i, (b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu));
+}
+
+/* mode 3: a human who is not the one the table lists for their port is ready without a press */
+static void b57a_port_owner(B46b* c, uint32_t racer, uint32_t rec)
+{
+    uint32_t idx;
+    if (((b46b_w(c, B57A_STATE + 4u) >> 6) & 7u) != 3u)
+        return;
+    idx = b46b_hu(c, racer + 822u);
+    if (b46b_b(c, B57A_PORT_PLAYER + b46b_b(c, b57a_player(idx) + 74u)) == idx
+        || ((b46b_bu(c, B57A_READY_MASK) >> (idx & 31u)) & 1u) != 0u)
+        return;
+    if (b46b_bu(c, rec + B57A_READY) == 0u)
+        b57a_sound(c, 0x800C448Cu, B57A_STATE + 937u, racer, 8u, 1u);
+    b57a_stand(c, 0x800C44D8u, rec, racer);
+    b57a_mark_ready(c, b46b_hu(c, racer + 822u));
+}
+
+/* jump of the pre-race racer, or the ready press */
+static void b57a_action(B46b* c, uint32_t racer, uint32_t rec, uint32_t slot)
+{
+    const uint32_t model = b46b_w(c, racer + 740u);
+    uint32_t hop = 0u;
+    if (b46b_w(c, model + 60u) == 77u) {
+        if (b46b_hu(c, model + 74u) != 1u)
+            return;
+        hop = 1u;
+    } else if (b46b_bu(c, rec + B57A_HOP) != 0u) {
+        if ((b46b_w(c, B57A_SELECTOR) & 0x40u) != 0u) {
+            b46b_call(c, B57A_ANIM_PLAY, 0x800C408Cu, model, 77u, 0u, 25u);
+            return;
+        }
+        b46b_call(c, B57A_ANIM_PLAY, 0x800C40A4u, model, 5u, 0u, 25u);
+        hop = 1u;
+    }
+    if (hop) {
+        b46b_sb(c, rec + B57A_IN_AIR, 1u);
+        b46b_sb(c, rec + B57A_HOP_HELD, 1u);
+        b46b_sw(c, rec + B57A_VELOCITY_Z, 0u - 1966u);
+        b57a_call2(c, B57A_VOICE1, 0x800C40C4u, racer, rec);
+        return;
+    }
+    if ((b46b_w(c, racer + 796u) & 1u) != 0u)
+        return;
+    if ((b57a_pad(c, 0x800C40F0u, b46b_hu(c, racer + 822u), 18u, 1u) & 0xFFu) != 0u)
+        b57a_press(c, racer, rec, slot);
+    b57a_port_owner(c, racer, rec);
+}
+
+/* speed +84: brake, or ease toward the accelerator */
+static void b57a_speed(B46b* c, uint32_t racer, uint32_t rec)
+{
+    const uint32_t accelerate = b46b_bu(c, rec + B57A_ACCELERATE);
+    const uint32_t brake = b46b_bu(c, rec + B57A_BRAKE);
+    uint32_t speed = b46b_w(c, rec + B57A_SPEED);
+    const uint32_t stick = b46b_b(c, rec + B57A_STICK_Y);
+    if (b46b_lt(0u, speed) && b46b_bu(c, rec + B57A_IN_AIR) == 0u && (brake != 0u || b46b_lt(0u, stick))) {
+        const uint32_t selector = b46b_w(c, B57A_SELECTOR);
+        speed -= 245u;
+        b46b_sw(c, rec + B57A_SPEED, speed);
+        if ((selector & 3u) == 0u && !b46b_lt(speed, 2049u))     /* the skid */
+            b57a_sound(c, 0x800C45C4u, B57A_SOUND_VOLUME, racer, 1u, 1u);
+    } else {
+        uint32_t target = 0u, type, analog = 0u;
+        type = b57a_call1(c, B57A_PAD_PORT_TYPE, 0x800C45F4u, b46b_b(c, b57a_player(b46b_hu(c, racer + 822u)) + 74u));
+        if (type == 1u) {
+            const uint32_t idx = b46b_hu(c, racer + 822u);
+            const uint32_t digital = b46b_bu(c, B57A_STATE + 928u);
+            if (((digital >> (b46b_b(c, b57a_player(idx) + 74u) & 31u)) & 1u) != 0u
+                && b46b_lt(0u, b46b_h(c, racer + 946u))) {
+                target = b46b_h(c, racer + 946u);
+                analog = 1u;
+            }
+        }
+        if (!analog && (accelerate != 0u || (int32_t)stick < 0))
+            target = 4096u;
+        speed = b46b_w(c, rec + B57A_SPEED);
+        if (b46b_lt(speed, target)) {
+            speed += 204u;
+            b46b_sw(c, rec + B57A_SPEED, speed);
+            b46b_sw(c, rec + B57A_SLOWING, 0u);
+            if (b46b_lt(target, speed))
+                b46b_sw(c, rec + B57A_SPEED, target);
+        } else {
+            speed -= 143u;
+            b46b_sw(c, rec + B57A_SPEED, speed);
+            b46b_sw(c, rec + B57A_SLOWING, 1u);
+            if (b46b_lt(speed, target))
+                b46b_sw(c, rec + B57A_SPEED, target);
+        }
+    }
+    speed = b46b_w(c, rec + B57A_SPEED);
+    if ((int32_t)speed < 0)
+        b46b_sw(c, rec + B57A_SPEED, 0u);
+    else if (!b46b_lt(speed, 4097u))
+        b46b_sw(c, rec + B57A_SPEED, 4096u);
+}
+
+/* PreraceRacerControl(racer, record) */
+static int b57a_control(B46b* c)
+{
+    const uint32_t racer = c->a[0], rec = c->a[1];
+    uint32_t slot, step, stick, turn, yaw, sine, cosine, scaled, x, y;
+    if (!b46b_open(c, 64u) || !b46b_arg(c, racer, 948u, 4u) || !b46b_arg(c, rec, 192u, 4u) || b46b_hu(c, racer + 822u) > 7u)
+        return 0;
+    slot = b46b_hu(c, racer + 822u);
+    b46b_call(c, B57A_RACER_INPUT, 0x800C3E6Cu, racer, slot, rec, 0u);
+    /* 1. the facing wanted by the input */
+    step = b46b_hu(c, B57A_FRAME_TIME) << 1;
+    stick = b46b_w(c, rec + B57A_STICK_X);
+    if (stick != 0u) {
+        const uint32_t d = b46b_fixmul(c, 0x800C3E90u, stick << 5, step);
+        b46b_sw(c, rec + B57A_YAW_WANTED, (b46b_w(c, rec + B57A_YAW) - d) & 0xFFFu);
+    } else if (b46b_h(c, racer + 940u) != 0u) {
+        b46b_sw(c, rec + B57A_YAW_WANTED, b46b_h(c, racer + 944u));
+    } else if (b46b_bu(c, rec + B57A_STEER_LEFT) != 0u) {
+        b46b_sw(c, rec + B57A_YAW_WANTED, (b46b_w(c, rec + B57A_YAW) + step) & 0xFFFu);
+    } else if (b46b_bu(c, rec + B57A_STEER_RIGHT) != 0u) {
+        b46b_sw(c, rec + B57A_YAW_WANTED, (b46b_w(c, rec + B57A_YAW) - step) & 0xFFFu);
+    }
+    /* 2. turn toward it, the short way, at most `step`; a wide turn cuts the pedals */
+    turn = b46b_w(c, rec + B57A_YAW_WANTED) - b46b_w(c, rec + B57A_YAW);
+    if (b46b_lt(turn, 0u - 2048u))
+        turn += 4096u;
+    if (!b46b_lt(turn, 2049u))
+        turn -= 4096u;
+    if (!b46b_lt(b57a_abs(turn), 114u)) {
+        b46b_sb(c, rec + B57A_ACCELERATE, 0u);
+        b46b_sb(c, rec + B57A_STICK_Y, 0u);
+        b46b_sh(c, racer + 946u, 0u);
+        if (!b46b_lt(b57a_abs(turn), 911u))
+            b46b_sb(c, rec + B57A_BRAKE, 1u);
+    }
+    if (!b46b_lt(step, turn) && !b46b_lt(turn, 0u - step)) {
+        yaw = b46b_w(c, rec + B57A_YAW_WANTED);
+    } else {
+        if ((int32_t)turn < 0)
+            turn = 0u - step;
+        else if (turn != 0u)
+            turn = step;
+        yaw = b46b_w(c, rec + B57A_YAW) + turn;
+    }
+    b46b_sw(c, rec + B57A_YAW, yaw);
+    b46b_call(c, B57A_RACER_SET_ROTATION, 0x800C3FC8u, racer, 0u, 0u, b46b_h(c, rec + B57A_YAW));
+    b46b_sw(c, rec + B57A_TURN_STEP, turn);
+    /* 3. in the air: lower gravity while the hop button is held; else hop or the ready press */
+    if (b46b_bu(c, rec + B57A_IN_AIR) != 0u) {
+        uint32_t held = b46b_bu(c, rec + B57A_HOP_HELD);
+        if (held != 0u && b46b_bu(c, rec + B57A_HOP) == 0u)
+            b46b_sb(c, rec + B57A_HOP_HELD, 0u);
+        held = b46b_bu(c, rec + B57A_HOP_HELD);
+        b46b_sw(c, rec + B57A_GRAVITY, held != 0u ? 195u : 327u);
+    } else {
+        b57a_action(c, racer, rec, slot);
+    }
+    /* 4. speed, lean, and the slide of the ground under the racer */
+    b57a_speed(c, racer, rec);
+    b46b_sh(c, racer + 386u, b46b_hu(c, rec + B57A_SPEED));
+    b57a_call2(c, B57A_RACER_TILT, 0x800C46E0u, racer, rec);
+    yaw = b46b_w(c, rec + B57A_YAW);
+    scaled = b46b_w(c, rec + B57A_SPEED);
+    sine = 0u - b46b_h(c, B57A_SINE + 2u * (yaw & 0xFFFu));
+    cosine = 0u - b46b_h(c, B57A_SINE + 2u * ((yaw + 1024u) & 0xFFFu));
+    scaled = b46b_fixmul(c, 0x800C4724u, scaled, 50u);
+    x = b46b_fixmul(c, 0x800C4734u, sine, scaled);
+    b46b_sw(c, rec + B57A_SLIDE_X, b46b_w(c, rec + B57A_SLIDE_X) + x);
+    y = b46b_fixmul(c, 0x800C474Cu, cosine, scaled);
+    b46b_sw(c, rec + B57A_SLIDE_Y, b46b_w(c, rec + B57A_SLIDE_Y) + y);
+    *c->v0 = y;
+    return 1;
+}
+
+/* PreraceSceneHold(just_entered): one frame of the interactive wait; v0 = every slot is ready */
+static int b57a_hold(B46b* c)
+{
+    const uint32_t entered = c->a[0] & 0xFFu;
+    uint32_t i, count, sp;
+    if (!b46b_open(c, 64u))
+        return 0;
+    sp = c->sp;
+    count = (b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu;
+    for (i = 0; i < count; ++i)
+        if (!b46b_arg(c, b46b_w(c, B57A_RACERS + 4u * i), 948u, 4u))
+            return 0;
+    /* a human whose pad needs the controller prompt freezes the scene */
+    for (i = 0; count != 0u;) {
+        if ((b46b_w(c, b46b_w(c, B57A_RACERS + 4u * i) + 796u) & 0x401u) == 0u
+            && (b57a_call1(c, B57A_PAD_CONFIG, 0x800C6524u, i) & 0xFFFFu) == 2u) {
+            b46b_sw(c, B57A_PROMPT_PLAYER, i + 1u);
+            goto done;
+        }
+        ++i;
+        if (!b46b_lt(i, (b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu))
+            break;
+    }
+    b46b_sw(c, B57A_PROMPT_PLAYER, 0u);
+    if (entered != 0u && ((b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu) != 0u) {
+        i = 0u;
+        do {
+            const uint32_t racer = b46b_w(c, B57A_RACERS + 4u * i);
+            b46b_call(c, B57A_RACER_SET_POSITION, 0x800C65B8u, racer, 0u, 0u, 0u - 819u);
+            if ((b46b_w(c, B57A_SELECTOR) & 0x40u) != 0u) {
+                b46b_call(c, B57A_ANIM_PLAY, 0x800C65E0u, b46b_w(c, racer + 740u), 75u, 0u, 25u);
+            } else {
+                b46b_call(c, B57A_ANIM_PLAY, 0x800C65FCu, b46b_w(c, racer + 740u), 5u, 0u, 25u);
+                b57a_call1(c, B57A_ANIM_TRACK_NEXT, 0x800C6608u, b46b_w(c, racer + 740u));
+            }
+            ++i;
+        } while (b46b_lt(i, (b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu));
+    }
+    if (((b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu) != 0u) {
+        i = 0u;
+        do {
+            const uint32_t rec = B57A_STAGE + 192u * i;
+            const uint32_t tinted = b46b_bu(c, rec + B57A_TINTED);
+            const uint32_t racer = b46b_w(c, B57A_RACERS + 4u * i);
+            if (tinted != 0u) {                     /* darker the higher above the floor */
+                uint32_t height, k, shade;
+                b46b_sw(c, sp + 16u, b57a_toward0(b46b_w(c, racer + 388u)));
+                b46b_sw(c, sp + 20u, b57a_toward0(b46b_w(c, racer + 392u)));
+                height = b57a_toward0(b46b_w(c, racer + 396u));
+                b46b_sw(c, sp + 24u, height);
+                k = b57a_call2(c, B57A_FIX_DIV, 0x800C66C4u, 0u - 819u - height, 0u - 819u);
+                shade = b46b_fixmul(c, 0x800C66D0u, 96u, k);
+                b46b_sb(c, racer + 778u, shade);
+                b46b_sb(c, racer + 777u, shade);
+                b46b_sb(c, racer + 776u, shade);
+            } else {
+                b57a_call2(c, B57A_RACER_CONTROL, 0x800C66E8u, racer, rec);
+            }
+            b57a_call2(c, B57A_RACER_POSE, 0x800C66F4u, racer, rec);
+            b57a_call1(c, B57A_RACER_MODEL_ORIENT, 0x800C66FCu, racer);
+            if (b46b_bu(c, racer + 820u) == 5u && b46b_bu(c, rec + B57A_READY) == 0u)
+                b57a_call0(c, B57A_SPARK_POOL_UPDATE, 0x800C6724u);
+            ++i;
+        } while (b46b_lt(i, (b46b_w(c, B57A_STATE + 4u) >> 9) & 0xFu));
+    }
+    b57a_call1(c, B57A_FRAME_MODELS_UPDATE, 0x800C6750u, 1u);
+    b57a_call0(c, B57A_AI_HURRY, 0x800C6758u);
+done:
+    *c->v0 = b46b_bu(c, B57A_READY_MASK) == 0xFFu;
+    return 1;
+}
+
+int mmr_b57a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B57A_COUNT])(B46b*) = {b57a_tilt, b57a_pose, b57a_input, b57a_hold, b57a_control};
+    B46b c;
+    if (fn >= MMR_B57A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 57 57b: PRERACE.BIN, the three camera flights of the pre-race scene, one call per frame each (PreraceSceneWalkIn,
+ * PreraceSceneWalkInEnd, PreraceSceneFinal). One entry, mmr_b57b_run(function), struct and accessors of Batch 46 46b (B46b):
+ * every callee goes through MmrCalls, also FixMul / FixDiv. All checks (frame; racer pointers) come before the first call.
+ * Stack locals are written where the original writes them (callees read some); register saves are not written. None of the three
+ * writes GTE registers or a GPU packet itself. ---- */
+#define B57B_STATE_JUST_ENTERED 0x80053540u
+#define B57B_CIRCUIT_UNPACK_WITH 0x800290A8u
+#define B57B_PRERACE_RACER_PLACE 0x800C5AD0u
+#define B57B_PRERACE_RACER_POSE 0x800C3100u
+#define B57B_ANIM_PLAY 0x80024B78u
+#define B57B_ANIM_TRACK_NEXT 0x80024D38u
+#define B57B_ZONE_FORMATION_POINT 0x8002A0F8u
+#define B57B_ANGLE_FOLD 0x80062CD0u               /* (angle*, angle*): both to 12 bits, the first within half a turn */
+#define B57B_VECTOR_NORMAL 0x8006307Cu            /* no symbol: (in s32[3], out s32[3]): unit vector x 4096, v0 = squared length */
+#define B57B_SQUARE_ROOT 0x80062FD8u              /* no symbol: (n): integer square root by table */
+#define B57B_VEC_SCALE 0x8001A60Cu
+#define B57B_RACER_MODEL_ORIENT 0x80037920u
+#define B57B_RACER_SET_ROTATION 0x80038830u
+#define B57B_RACER_SET_POSITION 0x80034B88u
+#define B57B_RACER_HIDE_ALL 0x80038E5Cu
+#define B57B_FRAME_MODELS_UPDATE 0x800271F0u
+#define B57B_STATE_MACHINE_REQUEST 0x800532A0u
+#define B57B_CLOCK_NOW 0x8004A5A0u
+#define B57B_BIOS_RAND 0x8004A09Cu
+#define B57B_FEATURE_ON 0x8002FB10u
+#define B57B_SOUND_PLAY 0x80044F84u
+#define B57B_SOUND_VOICE_FIND_PLAYING 0x80046734u
+#define B57B_SOUND_VOICE_SET_PITCH_RAW 0x80046448u
+#define B57B_FIX_MUL 0x80019CC0u
+#define B57B_FIX_DIV 0x80019CDCu
+#define B57B_CAMERA_PRESET_SET_TARGET_POS 0x8002315Cu
+#define B57B_CAMERA_PRESET_SELECT 0x8002334Cu
+#define B57B_CAMERA_SCREEN_CENTRE_SET 0x80023598u
+/* data */
+#define B57B_CONTEXT 0x800C86BCu                  /* the state machine of the scene */
+#define B57B_CHUNK_HANDLERS 0x800C8700u
+#define B57B_STATE 0x80065A0Cu                    /* +4: circuit, mode (bits 6-8), racers (bits 9-12), humans */
+#define B57B_SELECTOR 0x800682C4u
+#define B57B_RACERS 0x800682C8u                   /* 8 racer pointers */
+#define B57B_STAGE 0x800C88D0u                    /* 8 lineup records of 192 bytes */
+#define B57B_FRAME_TIME 0x80079270u               /* u16 */
+#define B57B_DRAW_WIDTH 0x80079258u               /* s16 width, s16 height */
+#define B57B_DRAW_HEIGHT 0x8007925Au
+#define B57B_MARKER 0x800C8770u
+#define B57B_BANK 0x800C86B0u                     /* the sound bank of the scene (its address is the argument) */
+#define B57B_FINISH_REQUEST 0x800C893Cu
+#define B57B_CAMERA_STARTED 0x800C8890u
+#define B57B_HOPPING 0x800C8894u
+#define B57B_HOP_COUNTS 0x800C88A0u               /* one word per racer */
+#define B57B_DONE_FRAMES 0x800C88C0u
+#define B57B_SLIDE 0x800C8778u
+#define B57B_SLIDE_SCALE 0x800C8ED0u
+#define B57B_SLIDE_TRAVEL 0x800C8EDCu
+#define B57B_HOP_AT 0x800C8EE0u
+#define B57B_DRIFT_WRAP_AT 0x800C8EE4u
+#define B57B_FINAL_CAMERA_TARGET 0x80068D30u
+
+static uint32_t b57b_racer_count(const B46b* c) { return (b46b_w(c, B57B_STATE + 4u) >> 9) & 15u; }
+static uint32_t b57b_call0(const B46b* c, uint32_t t, uint32_t ra) { return b46b_call(c, t, ra, 0u, 0u, 0u, 0u); }
+static uint32_t b57b_call1(const B46b* c, uint32_t t, uint32_t ra, uint32_t a) { return b46b_call(c, t, ra, a, 0u, 0u, 0u); }
+static uint32_t b57b_call2(const B46b* c, uint32_t t, uint32_t ra, uint32_t a, uint32_t b) { return b46b_call(c, t, ra, a, b, 0u, 0u); }
+static uint32_t b57b_call3(const B46b* c, uint32_t t, uint32_t ra, uint32_t a, uint32_t b, uint32_t d) { return b46b_call(c, t, ra, a, b, d, 0u); }
+static int b57b_entered(const B46b* c, uint32_t ra) { return (b57b_call1(c, B57B_STATE_JUST_ENTERED, ra, B57B_CONTEXT) & 0xFFu) != 0u; }
+
+/* frame and the racer pointers the function reads: the first n, and racer 0 when `first` */
+static int b57b_open(B46b* c, uint32_t frame, int first)
+{
+    uint32_t i, n;
+    if (!b46b_open(c, frame))
+        return 0;
+    n = b57b_racer_count(c);
+    if (n > 8u)
+        return 0;
+    if (first && n == 0u)
+        n = 1u;
+    for (i = 0; i < n; ++i)
+        if (!b46b_arg(c, b46b_w(c, B57B_RACERS + 4u * i), 884u, 4u))
+            return 0;
+    return 1;
+}
+
+/* out[axis] = the racer's x32 position (+0x184..+0x18C) / 32, toward zero; returns the value */
+static uint32_t b57b_axis(const B46b* c, uint32_t racer, uint32_t axis)
+{
+    return b46b_div(b46b_w(c, racer + 388u + 4u * axis), 32);
+}
+static void b57b_position(const B46b* c, uint32_t racer, uint32_t out, uint32_t v[3])
+{
+    uint32_t i;
+    for (i = 0; i < 3u; ++i) {
+        v[i] = b57b_axis(c, racer, i);
+        b46b_sw(c, out + 4u * i, v[i]);
+    }
+}
+/* the same, reading the racer pointer of slot i again for each axis */
+static void b57b_position_of(const B46b* c, uint32_t i, uint32_t out, uint32_t axes)
+{
+    uint32_t k;
+    for (k = 0; k < axes; ++k)
+        b46b_sw(c, out + 4u * k, b57b_axis(c, b46b_w(c, B57B_RACERS + 4u * i), k));
+}
+
+/* turn the record's yaw (+164) toward the wanted one (+166) by at most 2 x frame time, and give it to the model */
+static void b57b_turn(const B46b* c, uint32_t racer, uint32_t rec, uint32_t ra)
+{
+    const uint32_t want = b46b_hu(c, rec + 166u);
+    uint32_t diff = want - b46b_hu(c, rec + 164u), yaw;
+    int32_t step, d;
+    if ((int16_t)diff > 2048)
+        diff -= 4096u;
+    if ((int16_t)diff < -2048)
+        diff += 4096u;
+    step = (int32_t)(b46b_hu(c, B57B_FRAME_TIME) << 1);
+    d = (int16_t)diff;
+    if (step < d || d < -step) {
+        if (d < 0)
+            diff = (uint32_t)-step;
+        else if (d > 0)
+            diff = (uint32_t)step;
+        yaw = b46b_hu(c, rec + 164u) + diff;
+    } else {
+        yaw = want;
+    }
+    b46b_sh(c, rec + 164u, yaw);
+    b46b_call(c, B57B_RACER_SET_ROTATION, ra, racer, 0u, 0u, (uint32_t)(int32_t)(int16_t)yaw);
+}
+
+/* the velocity (+100, +104) toward the target (+124, +128) from `at` (the racer's position / 32): the offset x 32 when
+ * closer than 32, else the unit vector scaled to a quarter of the distance; then the circuit vehicle model follows */
+static void b57b_glide(const B46b* c, uint32_t racer, uint32_t rec, const uint32_t at[3], uint32_t delta, uint32_t unit,
+                       uint32_t ra_normal, uint32_t ra_scale)
+{
+    uint32_t len2, dist, vy;
+    b46b_sw(c, delta, b46b_w(c, rec + 124u) - at[0]);
+    {
+        const uint32_t ty = b46b_w(c, rec + 128u);
+        b46b_sw(c, delta + 8u, 0u);
+        b46b_sw(c, delta + 4u, ty - at[1]);
+    }
+    len2 = b57b_call2(c, B57B_VECTOR_NORMAL, ra_normal, delta, unit);
+    dist = b57b_call1(c, B57B_SQUARE_ROOT, ra_normal + 8u, len2);
+    if ((int32_t)dist < 32) {
+        b46b_sw(c, rec + 100u, b46b_w(c, delta) << 5);
+        vy = b46b_w(c, delta + 4u) << 5;
+    } else {
+        b57b_call3(c, B57B_VEC_SCALE, ra_scale, delta, unit, (dist >> 2) << 5);
+        b46b_sw(c, rec + 100u, b46b_w(c, delta));
+        vy = b46b_w(c, delta + 4u);
+    }
+    b46b_sw(c, rec + 104u, vy);
+}
+
+/* the sound volume 0-16383 from the byte at state +0x3A9, before the arithmetic shift of the hop sounds */
+static uint32_t b57b_volume(const B46b* c, uint32_t scale)
+{
+    return ((b46b_bu(c, B57B_STATE + 937u) * 683u) >> 10) * scale;
+}
+
+/* one voice of a racer (kind 4 = walking in, 6 = landing), unless the one stored at +188 is still playing; the pitch is
+ * random: rand % 4 - 1, or rand % 4 + 7 with feature 10. `ra` = the call sites (find, play, rand, feature, pitch) */
+static void b57b_voice(const B46b* c, uint32_t racer, uint32_t rec, uint32_t kind, const uint32_t ra[5])
+{
+    uint32_t handle, rnd, pitch;
+    if (b46b_h(c, rec + 188u) != 0xFFFFFFFFu) {
+        if (b46b_call(c, B57B_SOUND_VOICE_FIND_PLAYING, ra[0], b46b_w(c, racer + 880u), racer, b46b_h(c, rec + 190u),
+                      b46b_h(c, rec + 188u)) != 1u)
+            b46b_sh(c, rec + 188u, 0xFFFFu);
+        if (b46b_h(c, rec + 188u) != 0xFFFFFFFFu)
+            return;
+    }
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_sw(c, c->sp + 24u, (uint32_t)(int32_t)(int16_t)b57b_volume(c, 1638u));
+    handle = b46b_call(c, B57B_SOUND_PLAY, ra[1], b46b_w(c, racer + 880u), racer, kind, 2u);
+    if (handle == 0xFFFFFFFFu)
+        return;
+    rnd = (uint32_t)((int32_t)b57b_call0(c, B57B_BIOS_RAND, ra[2]) % 4);
+    pitch = rnd - 1u;
+    if ((b57b_call1(c, B57B_FEATURE_ON, ra[3], 10u) & 0xFFu) != 0u)
+        pitch = rnd + 7u;
+    if (pitch != 0u)
+        b57b_call3(c, B57B_SOUND_VOICE_SET_PITCH_RAW, ra[4], racer, handle, pitch);
+    b46b_sh(c, rec + 188u, handle);
+    b46b_sh(c, rec + 190u, kind);
+}
+
+/* PreraceSceneWalkIn (state 4): on the first run each racer is put at its place, gets its formation point, target yaw and
+ * voice; each frame it turns, its pose is integrated and it glides to the point. Always returns 0; asks for event 0 itself
+ * once the word 0x800C893C is positive. */
+static int b57b_walk_in(B46b* c)
+{
+    static const uint32_t voice_ra[5] = {0x800C6A20u, 0x800C6AB0u, 0x800C6AC4u, 0x800C6AECu, 0x800C6B10u};
+    uint32_t i, sp;
+    if (!b57b_open(c, 152u, 0))
+        return 0;
+    sp = c->sp;
+    if (b57b_entered(c, 0x800C67C4u))
+        b57b_call1(c, B57B_CIRCUIT_UNPACK_WITH, 0x800C67D8u, B57B_CHUNK_HANDLERS);
+    if (b57b_racer_count(c) != 0u) {
+        i = 0u;
+        do {
+            const uint32_t racer = b46b_w(c, B57B_RACERS + 4u * i), rec = B57B_STAGE + 192u * i;
+            uint32_t at[3];
+            if (b57b_entered(c, 0x800C682Cu)) {
+                uint32_t slot, heading, mode, depth, now;
+                b57b_call2(c, B57B_PRERACE_RACER_PLACE, 0x800C6840u, racer, rec);
+                if ((b46b_w(c, B57B_SELECTOR) & 0x40u) != 0u) {
+                    b46b_call(c, B57B_ANIM_PLAY, 0x800C686Cu, b46b_w(c, racer + 740u), 77u, 0u, 25u);
+                    b57b_call1(c, B57B_ANIM_TRACK_NEXT, 0x800C6878u, b46b_w(c, racer + 740u));
+                } else {
+                    b46b_call(c, B57B_ANIM_PLAY, 0x800C6894u, b46b_w(c, racer + 740u), 5u, 0u, 25u);
+                }
+                b57b_position(c, racer, sp + 32u, at);
+                b46b_sh(c, rec + 164u, b46b_hu(c, rec + 60u));
+                slot = b46b_hu(c, racer + 822u);
+                heading = b46b_call(c, B57B_ZONE_FORMATION_POINT, 0x800C6924u, sp + 48u, b46b_w(c, B57B_MARKER), 0u,
+                                    b46b_b(c, B57B_STATE + 76u + 48u * slot));
+                b46b_sh(c, rec + 166u, heading);
+                b57b_call2(c, B57B_ANGLE_FOLD, 0x800C6934u, rec + 164u, rec + 166u);
+                mode = (b46b_w(c, B57B_STATE + 4u) >> 6) & 7u;
+                depth = (uint32_t)-3932;
+                if (mode == 3u && (int32_t)i > 0)
+                    depth = (uint32_t)-31456;
+                b46b_sw(c, rec + 108u, depth);
+                b46b_sw(c, rec + 84u, 0u);
+                b46b_sw(c, rec + 120u, 3932u / 9u);
+                now = b57b_call1(c, B57B_CLOCK_NOW, 0x800C69A4u, 1u);
+                b46b_sw(c, rec + 36u, now + 399u);
+                if (b46b_w(c, rec + 140u) == 0u)
+                    b46b_sw(c, rec + 108u, b46b_w(c, rec + 108u) - 6752u / 9u);
+                b46b_sw(c, rec + 124u, b46b_w(c, sp + 48u));
+                b46b_sw(c, rec + 128u, b46b_w(c, sp + 52u));
+                b57b_voice(c, racer, rec, 4u, voice_ra);
+            }
+            b57b_turn(c, racer, rec, 0x800C6BECu);
+            b57b_call2(c, B57B_PRERACE_RACER_POSE, 0x800C6BF8u, racer, rec);
+            b57b_position(c, racer, sp + 96u, at);
+            b57b_glide(c, racer, rec, at, sp + 64u, sp + 80u, 0x800C6C74u, 0x800C6CC8u);
+            b57b_call1(c, B57B_RACER_MODEL_ORIENT, 0x800C6CE8u, racer);
+            ++i;
+        } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+    }
+    b57b_call1(c, B57B_FRAME_MODELS_UPDATE, 0x800C6D14u, 1u);
+    if ((int32_t)b46b_w(c, B57B_FINISH_REQUEST) > 0)
+        b46b_call(c, B57B_STATE_MACHINE_REQUEST, 0x800C6D3Cu, B57B_CONTEXT, 0xFFFFFFFFu, 0u, 3u);
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* PreraceSceneWalkInEnd (state 5): the same walk, a 500 ms time per racer on the first run; asks for event 0 once racer 0's
+ * z / 32 is positive. Always returns 0. */
+static int b57b_walk_in_end(B46b* c)
+{
+    uint32_t i, sp;
+    if (!b57b_open(c, 96u, 1))
+        return 0;
+    sp = c->sp;
+    if (b57b_racer_count(c) != 0u) {
+        i = 0u;
+        do {
+            const uint32_t racer = b46b_w(c, B57B_RACERS + 4u * i), rec = B57B_STAGE + 192u * i;
+            uint32_t at[3];
+            if (b57b_entered(c, 0x800C6DDCu))
+                b46b_sw(c, rec + 36u, b57b_call1(c, B57B_CLOCK_NOW, 0x800C6DF0u, 1u) + 500u);
+            b57b_turn(c, racer, rec, 0x800C6ECCu);
+            b57b_call2(c, B57B_PRERACE_RACER_POSE, 0x800C6ED8u, racer, rec);
+            b57b_position(c, racer, sp + 48u, at);
+            b57b_glide(c, racer, rec, at, sp + 16u, sp + 32u, 0x800C6F54u, 0x800C6FACu);
+            b57b_call1(c, B57B_RACER_MODEL_ORIENT, 0x800C6FCCu, racer);
+            ++i;
+        } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+    }
+    b57b_call1(c, B57B_FRAME_MODELS_UPDATE, 0x800C6FF4u, 1u);
+    {
+        uint32_t at[3];
+        b57b_position(c, b46b_w(c, B57B_RACERS), sp + 16u, at);
+        if ((int32_t)at[2] > 0)
+            b46b_call(c, B57B_STATE_MACHINE_REQUEST, 0x800C7070u, B57B_CONTEXT, 0xFFFFFFFFu, 0u, 3u);
+    }
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* PreraceSceneFinal (state 6): camera preset 6 once the panel has left the screen; the racers walk (first part), then hop in
+ * turn with voices; returns 1 when every racer has made 3 hops for 4 frames in a row (0x800C88C0 = 4). */
+static int b57b_final(B46b* c)
+{
+    static const uint32_t voice_ra[5] = {0x800C7828u, 0x800C78B4u, 0x800C78C8u, 0x800C78F0u, 0x800C7914u};
+    uint32_t i, sp, step, last = 0u, finished = 0u;
+    if (!b57b_open(c, 144u, 1))
+        return 0;
+    sp = c->sp;
+    step = b57b_call2(c, B57B_FIX_DIV, 0x800C70E0u, b46b_hu(c, B57B_FRAME_TIME) << 12, 0x28000u);
+
+    if (b57b_entered(c, 0x800C70F0u)) {
+        b46b_sw(c, B57B_CAMERA_STARTED, 0u);
+        b46b_sw(c, B57B_HOPPING, 0u);
+        if (b57b_racer_count(c) != 0u) {
+            i = 0u;
+            do {
+                uint32_t at[3], k;
+                for (k = 0; k < 3u; ++k) {
+                    at[k] = b57b_axis(c, b46b_w(c, B57B_RACERS + 4u * i), k);
+                    b46b_sw(c, sp + 32u + 4u * k, at[k]);
+                }
+                if (i == 0u)
+                    b46b_sw(c, B57B_SLIDE_TRAVEL, at[2]);
+                b46b_call(c, B57B_RACER_SET_POSITION, 0x800C71B4u, b46b_w(c, B57B_RACERS + 4u * i), at[0], at[1], at[2]);
+                if (((b46b_w(c, B57B_STATE + 4u) >> 6) & 7u) == 3u && (int32_t)i > 0)
+                    b57b_call1(c, B57B_RACER_HIDE_ALL, 0x800C71E0u, b46b_w(c, B57B_RACERS + 4u * i));
+                ++i;
+            } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+        }
+    }
+
+    if ((int32_t)b46b_h(c, B57B_DRAW_HEIGHT) < (int32_t)b46b_w(c, B57B_SLIDE) && b46b_w(c, B57B_CAMERA_STARTED) == 0u) {
+        uint32_t x, y;
+        b57b_call3(c, B57B_CAMERA_PRESET_SET_TARGET_POS, 0x800C7244u, 6u, 750u, B57B_FINAL_CAMERA_TARGET);
+        b57b_call2(c, B57B_CAMERA_PRESET_SELECT, 0x800C7250u, 6u, 750u);
+        x = (uint32_t)((int32_t)b46b_h(c, B57B_DRAW_WIDTH) / 2);
+        y = (uint32_t)((int32_t)b46b_h(c, B57B_DRAW_HEIGHT) / 2);
+        b57b_call2(c, B57B_CAMERA_SCREEN_CENTRE_SET, 0x800C7288u, x, y);
+        b46b_sw(c, B57B_CAMERA_STARTED, 1u);
+        x = b57b_call1(c, B57B_CLOCK_NOW, 0x800C7298u, 1u);
+        b46b_sw(c, B57B_HOP_AT, x + 1750u);
+        x = b57b_call1(c, B57B_CLOCK_NOW, 0x800C72ACu, 1u);
+        b46b_sw(c, B57B_DRIFT_WRAP_AT, x + 750u);
+    }
+
+    {   /* the slide offset of the next frame: travel x (0x200000 / scale) >> 12, rounded toward zero */
+        const uint32_t racer = b46b_w(c, B57B_RACERS);
+        int32_t scale, q;
+        uint32_t prod, at[3];
+        b57b_position(c, racer, sp + 32u, at);
+        scale = (int32_t)b46b_w(c, B57B_SLIDE_SCALE);
+        q = scale != 0 ? 0x200000 / scale : -1;
+        prod = b46b_w(c, B57B_SLIDE_TRAVEL) * (uint32_t)q;
+        if ((int32_t)prod < 0)
+            prod += 4095u;
+        b46b_sw(c, B57B_SLIDE, b46b_sra(prod, 12u));
+    }
+
+    if (b46b_w(c, B57B_HOPPING) == 0u) {
+        if (b57b_racer_count(c) != 0u) {                              /* walking to the points */
+            i = 0u;
+            do {
+                const uint32_t racer = b46b_w(c, B57B_RACERS + 4u * i), rec = B57B_STAGE + 192u * i;
+                uint32_t at[3], lift;
+                last = racer;
+                if (b57b_entered(c, 0x800C73C8u)) {
+                    /* (the original first stores a per-character value from the table 0x800C8808, then overwrites it) */
+                    if ((b46b_w(c, B57B_SELECTOR) & 1u) != 0u)
+                        b46b_sw(c, rec + 108u, 0u);
+                    else
+                        b46b_sw(c, rec + 108u, 0u - b46b_hu(c, racer + 822u));
+                }
+                b57b_turn(c, racer, rec, 0x800C74F4u);
+                b57b_position(c, racer, sp + 80u, at);
+                b57b_glide(c, racer, rec, at, sp + 48u, sp + 64u, 0x800C7570u, 0x800C75C4u);
+                b57b_call1(c, B57B_RACER_MODEL_ORIENT, 0x800C75E4u, racer);
+                b57b_position_of(c, i, sp + 32u, 3u);
+                lift = b57b_call2(c, B57B_FIX_MUL, 0x800C765Cu, step, b46b_w(c, rec + 108u));
+                {
+                    const uint32_t x = b46b_w(c, sp + 32u), y = b46b_w(c, sp + 36u), z = b46b_w(c, sp + 40u) + lift;
+                    b46b_sw(c, sp + 40u, z);
+                    b46b_call(c, B57B_RACER_SET_POSITION, 0x800C7678u, racer, x, y, z);
+                }
+                if (i == 0u)
+                    b46b_sw(c, B57B_SLIDE_TRAVEL, b46b_w(c, B57B_SLIDE_TRAVEL) + 61u);
+                ++i;
+            } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+        }
+    } else if (b57b_racer_count(c) != 0u) {                           /* hopping */
+        b46b_sw(c, sp + 96u, 0u);
+        i = 0u;
+        do {
+            const uint32_t racer = b46b_w(c, B57B_RACERS + 4u * i), rec = B57B_STAGE + 192u * i;
+            const uint32_t count = B57B_HOP_COUNTS + 4u * i;
+            uint32_t z;
+            last = racer;
+            b57b_position_of(c, i, sp + 32u, 3u);
+            z = b46b_w(c, sp + 40u) + b46b_w(c, rec + 108u);
+            b46b_sw(c, sp + 40u, z);
+            if ((int32_t)b46b_w(c, count) < 3)
+                b46b_sw(c, rec + 108u, b46b_w(c, rec + 108u) + 20u);
+            if ((int32_t)b46b_w(c, sp + 40u) > 0) {                   /* landed */
+                b46b_sw(c, sp + 40u, 0u);
+                if (b46b_w(c, count) == 0u) {
+                    const uint32_t r = (b57b_call0(c, B57B_BIOS_RAND, 0x800C77D0u) & 0x7FFFu) >> 3;
+                    b46b_sw(c, rec + 108u, 0u - (((r * 5u) >> 10) + 30u));
+                    if (((b46b_w(c, racer + 796u) >> 5) & 1u) != 0u)
+                        b57b_voice(c, racer, rec, 6u, voice_ra);
+                } else {
+                    b46b_sw(c, rec + 108u, b46b_div(0u - b46b_w(c, rec + 108u), 4));
+                    if (((b46b_w(c, racer + 796u) >> 5) & 1u) != 0u) {
+                        const uint32_t flags = b46b_w(c, B57B_SELECTOR), hops = b46b_w(c, count);
+                        if ((flags & 0x12u) == 0u) {
+                            const uint32_t vol = b46b_sra(b57b_volume(c, 1638u), hops & 31u);
+                            b46b_sw(c, sp + 16u, 0xFFFFFFFFu);
+                            b46b_sw(c, sp + 20u, 0u);
+                            b46b_sw(c, sp + 24u, (uint32_t)(int32_t)(int16_t)vol);
+                            b46b_call(c, B57B_SOUND_PLAY, 0x800C79F0u, B57B_BANK, racer, 3u, 1u);
+                        }
+                    }
+                }
+                b46b_sw(c, count, b46b_w(c, count) + 1u);
+            }
+            b46b_sw(c, sp + 96u, 4u * (i + 1u));
+            {
+                const uint32_t x = b46b_w(c, sp + 32u), y = b46b_w(c, sp + 36u);
+                b46b_call(c, B57B_RACER_SET_POSITION, 0x800C7A28u, racer, x, y, b46b_w(c, sp + 40u));
+            }
+            b57b_call1(c, B57B_RACER_MODEL_ORIENT, 0x800C7A30u, racer);
+            ++i;
+        } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+    }
+    b57b_call1(c, B57B_FRAME_MODELS_UPDATE, 0x800C7A5Cu, 1u);
+
+    if (b46b_w(c, B57B_HOPPING) == 0u && b46b_w(c, B57B_CAMERA_STARTED) != 0u) {
+        const uint32_t now = b57b_call1(c, B57B_CLOCK_NOW, 0x800C7A88u, 1u);
+        if (b46b_lt(b46b_w(c, B57B_HOP_AT), now)) {                   /* the hops start */
+            b46b_sw(c, B57B_HOPPING, 1u);
+            if (b57b_racer_count(c) != 0u) {
+                i = 0u;
+                do {
+                    b46b_sw(c, B57B_HOP_COUNTS + 4u * i, (b46b_w(c, B57B_SELECTOR) & 1u) != 0u ? 3u : 0u);
+                    /* original bug: every turn of this loop works on the last racer of the loop above, not on racer i */
+                    if (b46b_w(c, b46b_w(c, last + 740u) + 60u) == 43u) {
+                        uint32_t k;
+                        b46b_call(c, B57B_ANIM_PLAY, 0x800C7B14u, b46b_w(c, last + 740u), 5u, 0u, 25u);
+                        for (k = 0; k < 3u; ++k)
+                            b57b_call1(c, B57B_ANIM_TRACK_NEXT, 0x800C7B20u + 12u * k, b46b_w(c, last + 740u));
+                    }
+                    ++i;
+                } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+            }
+        }
+    }
+
+    i = 0u;
+    if (b57b_racer_count(c) != 0u) {                                  /* racers done: back on the ground, idle */
+        do {
+            if ((int32_t)b46b_w(c, B57B_HOP_COUNTS + 4u * i) >= 3) {
+                const uint32_t rec = B57B_STAGE + 192u * i;
+                uint32_t x, y, flags, anim;
+                ++finished;
+                b57b_position_of(c, i, sp + 32u, 2u);
+                x = b46b_w(c, sp + 32u);
+                y = b46b_w(c, sp + 36u);
+                b46b_sw(c, sp + 40u, 0u);
+                b46b_call(c, B57B_RACER_SET_POSITION, 0x800C7BF8u, b46b_w(c, B57B_RACERS + 4u * i), x, y, 0u);
+                flags = b46b_w(c, B57B_SELECTOR);
+                b46b_sw(c, rec + 108u, 0u);
+                anim = (flags & 0x13u) != 0u ? 65u : (flags & 0x40u) != 0u ? 75u : 0u;
+                b46b_call(c, B57B_ANIM_PLAY, 0x800C7C3Cu, b46b_w(c, b46b_w(c, B57B_RACERS + 4u * i) + 740u), anim, 1u, 25u);
+            }
+            ++i;
+        } while ((int32_t)i < (int32_t)b57b_racer_count(c));
+    }
+    if (finished == b57b_racer_count(c))
+        b46b_sw(c, B57B_DONE_FRAMES, b46b_w(c, B57B_DONE_FRAMES) + 1u);
+    else
+        b46b_sw(c, B57B_DONE_FRAMES, 0u);
+    *c->v0 = b46b_w(c, B57B_DONE_FRAMES) == 4u ? 1u : 0u;
+    return 1;
+}
+
+int mmr_b57b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B57B_COUNT])(B46b*) = {b57b_walk_in_end, b57b_walk_in, b57b_final};
+    B46b c;
+    if (fn >= MMR_B57B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}

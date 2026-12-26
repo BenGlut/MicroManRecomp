@@ -7966,30 +7966,30 @@ pc = 0x800C38F8
 name = "PreraceRacerInput"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, slot, record) input of one pre-race racer: computer racers become ready at the record deadline and wander randomly; humans read PadAction 7/8 steer, 4 forward, 9/10 brake, 5/3 analog, 14 or 16 voice"
+note = "(racer, slot, record) input of one pre-race racer: computer racers become ready at the record deadline and wander randomly; humans read PadAction 7/8 steer, 2 accelerate, 4 brake, 9/10 hop, 5/3 analog stick, voice on 14 (shared pad) or 16 (else); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C3E34
 name = "PreraceRacerControl"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) turns the pose (+60 to +64 facing) from the input, picks animation 77 or 5, handles the ready press (PadAction 18: ready bit in 0x800C8774, team mates too in team mode), eases the speed +84 and slides the pose"
+note = "(racer, record) turns the pose (+60 to +64 facing) from the input, picks animation 77 or 5, handles the ready press (PadAction 18: ready bit in 0x800C8774; a shared pad (player record +60 != 0) also readies the other human with the same +74 byte, and a press with +60 = 1 is ignored; in mode 3 a human whose index is not the byte of table 0x800C9070 for its +74 is readied without a press), eases the speed +84 and slides the pose; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C3100
 name = "PreraceRacerPose"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) integrates the pose position and velocity (z clamped +-5242), picks the animation from speed, ready and vehicle bit 6 of 0x800682C4, plays it and calls RacerSetPosition"
+note = "(racer, record) integrates the pose position and velocity (z clamped +-5242), picks the animation from speed, ready and vehicle bit 6 of 0x800682C4, plays it and calls RacerSetPosition; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C57F0
@@ -8006,30 +8006,30 @@ pc = 0x800C64A8
 name = "PreraceSceneHold"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "states 1-3: interactive hold, runs PreraceRacerControl and PreraceRacerPose per racer; returns 1 when the ready mask byte 0x800C8774 equals 0xFF (earlier note said 0x800C8794, wrong)"
+note = "states 1-3: interactive hold, runs PreraceRacerControl and PreraceRacerPose per racer; returns 1 when the ready mask byte 0x800C8774 equals 0xFF (earlier note said 0x800C8794, wrong); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C678C
 name = "PreraceSceneWalkIn"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 4: racers walk to their formation points (ZoneFormationPoint) with yaw turn, pose integration and a voice; renamed from PreraceScenePose, the routine is a walk-in"
+note = "state 4: racers walk to their formation points (ZoneFormationPoint) with yaw turn, pose integration and a voice; renamed from PreraceScenePose, the routine is a walk-in; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C7098
 name = "PreraceSceneFinal"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 6: camera preset 6 with 750 ms blend, racers walk and hop in turn with voices, then animation 65/75/5; returns 1 when the counter 0x800C88C0 reaches 4 (hand over to the race)"
+note = "state 6: camera preset 6 with 750 ms blend, racers walk and hop in turn with voices, then animation 65/75/0 (animation 5 only replaces animation 43 when the hops start); returns 1 when the counter 0x800C88C0 reaches 4 (hand over to the race); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C1E70
@@ -9666,10 +9666,10 @@ pc = 0x800C6D70
 name = "PreraceSceneWalkInEnd"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext"
+note = "state 5: same walk with a 500 ms timer, then StateMachineRequest(-1, 3) once racer 0 is past z 0; renamed from PreraceSceneNext; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2A10
@@ -17166,10 +17166,10 @@ pc = 0x800C3624
 name = "PreraceRacerTilt"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) PRERACE counterpart of RacerModelTilt: record +72 roll and +76 pitch follow their targets (roll = speed +80 x blend +84 x 8 unless selector bit 6, pitch = blend x 1228 unless selector bits 0x51) by FixMul with race settings 13 / 14 and 16 / 17 (0x800C3748-0x800C3804), then the lean vector (0, 0, -4096) plus right x roll plus heading x pitch is normalised into the model node +18 / +20 / +22 of racer +740 (0x800C3808-0x800C38D4); jal at 0x800C46D8"
+note = "(racer, record) PRERACE counterpart of RacerModelTilt: record +72 roll and +76 pitch follow their targets (roll = turn step +80 x speed +84 x 8 unless selector bit 6, pitch = speed +84 x 1228 unless selector bits 0x51) by FixMul with race settings 13 / 14 and 16 / 17 (0x800C3748-0x800C3804), then the lean vector (0, 0, -4096) plus right x roll (+72) plus heading x the pitch target (not the smoothed +76; negated on the jet-ski) is normalised into the model node +18 / +20 / +22 of racer +740 (0x800C3808-0x800C38D4); jal at 0x800C46D8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C5AD0

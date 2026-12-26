@@ -210,7 +210,7 @@ The state records of section 4 are 192 bytes each, one per racer slot, at **0x80
 | +16 / +20 | 1026 + 128 x i (z order (?)) / 128 | `0x800C59F8-0x800C5A08` |
 | +24, +25 | steer-left / steer-right held (u8) | `0x800C3C3C-0x800C3C58` (`PadAction` 7, 8) |
 | +26, +27 | idle-wander flags (AI) / forward held (action 4, `0x800C3C58`) | `0x800C3A70-0x800C3A80`, `0x800C3C5C` |
-| +28 | "brake held" (actions 9 | 10), starts animation 77 or 5 | `0x800C3BC8-0x800C3C1C`, `0x800C405C-0x800C40C4` |
+| +28 | hop held (actions 9 | 10), starts animation 77 or 5 | `0x800C3BC8-0x800C3C1C`, `0x800C405C-0x800C40C4` |
 | +29 (s8) | analog forward (action 3 value) | `0x800C3CF4` |
 | +30, +31 | animation started / running flags (anim 77 or 5) | `0x800C3FCC-0x800C4018` |
 | +32 | **ready** (the racer's "start" press or the AI timer ended) | `0x800C3974-0x800C3A00`, `0x800C4120-0x800C41B4` |

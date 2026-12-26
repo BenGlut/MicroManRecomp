@@ -1444,4 +1444,10 @@ int mmr_b56a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 56 56b: pre-race scene geometry. 1 = done, 0 = declined. */
 enum { MMR_B56B_QUAD_G4, MMR_B56B_DRIFT_INIT, MMR_B56B_DRIFT_DRAW, MMR_B56B_CELL_PANEL, MMR_B56B_CELL_RING, MMR_B56B_LAYOUT, MMR_B56B_BACKDROP, MMR_B56B_WORLD_PASS, MMR_B56B_SCENE_DRAW, MMR_B56B_COUNT };
 int mmr_b56b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 57 57a: pre-race racers. 1 = done, 0 = declined. */
+enum { MMR_B57A_TILT, MMR_B57A_POSE, MMR_B57A_INPUT, MMR_B57A_HOLD, MMR_B57A_CONTROL, MMR_B57A_COUNT };
+int mmr_b57a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 57 57b: pre-race scene camera flights. 1 = done, 0 = declined. */
+enum { MMR_B57B_WALK_IN_END, MMR_B57B_WALK_IN, MMR_B57B_FINAL, MMR_B57B_COUNT };
+int mmr_b57b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

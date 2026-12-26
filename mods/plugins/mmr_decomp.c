@@ -418,6 +418,11 @@
  * Declines: an unaligned or non-RAM frame; PGXP on (drift_draw, backdrop, scene_draw when posed); a cell record, vertex or
  * colour list, racer record, primitive or slot read before the first call that is unaligned, outside RAM or over the frame; more than
  * 32 cells (layout) or 8 racers (scene_draw).
+ * Batch 57 57a (mmr_b57a_run, PRERACE.BIN, racers of the pre-race scene): tilt, pose, input, hold, control.
+ * Declines: an unaligned or non-RAM frame; a racer, stage record or model given or read before the first call that is
+ * unaligned, outside RAM or over the frame; a slot or player index above 7; pose: a record over the racer.
+ * Batch 57 57b (mmr_b57b_run, PRERACE.BIN, pre-race scene camera flights): walk_in_end, walk_in, final.
+ * Declines: an unaligned or non-RAM frame; more than 8 racers; a racer pointer that is unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6616,6 +6621,50 @@ static void register_batch56b(void)
     for (i = 0; i < MMR_B56B_COUNT; ++i)
         g_calls_b56b[i] = 0;
 }
+/* batch 57 57a: one adapter; the argument is the MMR_B57A_* function. */
+static uint64_t g_calls_b57a[MMR_B57A_COUNT];
+static const char* const k_b57a_names[MMR_B57A_COUNT] = {"tilt", "pose", "input", "hold", "control"};
+
+static int b57a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b57a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b57a[fn];
+    return 1;
+}
+
+static void register_batch57a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B57A_COUNT; ++i)
+        g_calls_b57a[i] = 0;
+}
+/* batch 57 57b: one adapter; the argument is the MMR_B57B_* function. */
+static uint64_t g_calls_b57b[MMR_B57B_COUNT];
+static const char* const k_b57b_names[MMR_B57B_COUNT] = {"walk_in_end", "walk_in", "final"};
+
+static int b57b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b57b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b57b[fn];
+    return 1;
+}
+
+static void register_batch57b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B57B_COUNT; ++i)
+        g_calls_b57b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6848,6 +6897,8 @@ static void decomp_activate(void)
     register_batch55b();
     register_batch56a();
     register_batch56b();
+    register_batch57a();
+    register_batch57b();
 /* B47B-register end */
 }
 
@@ -7594,6 +7645,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B56B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b56b_names[i], (unsigned long long)g_calls_b56b[i]);
+    }
+    {                                                 /* batch 57 57a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B57A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b57a_names[i], (unsigned long long)g_calls_b57a[i]);
+    }
+    {                                                 /* batch 57 57b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B57B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b57b_names[i], (unsigned long long)g_calls_b57b[i]);
     }
 /* B47B-counter end */
     
@@ -9031,6 +9094,14 @@ static int ov_b56b_layout(struct CPUState* cpu) { return b56b_run(cpu, 5u); }
 static int ov_b56b_backdrop(struct CPUState* cpu) { return b56b_run(cpu, 6u); }
 static int ov_b56b_world_pass(struct CPUState* cpu) { return b56b_run(cpu, 7u); }
 static int ov_b56b_scene_draw(struct CPUState* cpu) { return b56b_run(cpu, 8u); }
+static int ov_b57a_tilt(struct CPUState* cpu) { return b57a_run(cpu, 0u); }
+static int ov_b57a_pose(struct CPUState* cpu) { return b57a_run(cpu, 1u); }
+static int ov_b57a_input(struct CPUState* cpu) { return b57a_run(cpu, 2u); }
+static int ov_b57a_hold(struct CPUState* cpu) { return b57a_run(cpu, 3u); }
+static int ov_b57a_control(struct CPUState* cpu) { return b57a_run(cpu, 4u); }
+static int ov_b57b_walk_in_end(struct CPUState* cpu) { return b57b_run(cpu, 0u); }
+static int ov_b57b_walk_in(struct CPUState* cpu) { return b57b_run(cpu, 1u); }
+static int ov_b57b_final(struct CPUState* cpu) { return b57b_run(cpu, 2u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9731,6 +9802,14 @@ static const uint32_t g_guard_b56b_layout[4] = {0x27BDFFC8u, 0xAFBE0030u, 0x0080
 static const uint32_t g_guard_b56b_backdrop[4] = {0x27BDFE58u, 0xAFB7019Cu, 0x0080B821u, 0xAFB3018Cu};
 static const uint32_t g_guard_b56b_world_pass[4] = {0x3C028007u, 0x8C4382C8u, 0x27BDFFB8u, 0xAFBF0040u};
 static const uint32_t g_guard_b56b_scene_draw[4] = {0x27BDFF40u, 0xAFBE00B8u, 0x00A0F021u, 0xAFB700B4u};
+static const uint32_t g_guard_b57a_tilt[4] = {0x27BDFF98u, 0xAFB40060u, 0x0080A021u, 0xAFB10054u};
+static const uint32_t g_guard_b57a_pose[4] = {0x27BDFFB8u, 0xAFB40040u, 0x0080A021u, 0xAFB20038u};
+static const uint32_t g_guard_b57a_input[4] = {0x27BDFFC8u, 0xAFB00020u, 0x3C10800Du, 0x92028774u};
+static const uint32_t g_guard_b57a_hold[4] = {0x27BDFFC0u, 0xAFB50034u, 0x0080A821u, 0x3C028006u};
+static const uint32_t g_guard_b57a_control[4] = {0x27BDFFC0u, 0xAFB50034u, 0x0080A821u, 0xAFB20028u};
+static const uint32_t g_guard_b57b_walk_in_end[4] = {0x3C028006u, 0x8C425A10u, 0x27BDFFA0u, 0xAFB20048u};
+static const uint32_t g_guard_b57b_walk_in[4] = {0x27BDFF68u, 0x3C04800Du, 0x248486BCu, 0xAFBF0094u};
+static const uint32_t g_guard_b57b_final[4] = {0x27BDFF70u, 0xAFB40078u, 0x0000A021u, 0x3C050002u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -11255,6 +11334,14 @@ static const MmrOverride k_overrides[] = {
     {0x800C5150u, "b56b_backdrop", ov_b56b_backdrop, g_guard_b56b_backdrop, 120},
     {0x800C6264u, "b56b_world_pass", ov_b56b_world_pass, g_guard_b56b_world_pass, 96},
     {0x800C5C8Cu, "b56b_scene_draw", ov_b56b_scene_draw, g_guard_b56b_scene_draw, 41},
+    {0x800C3624u, "b57a_tilt", ov_b57a_tilt, g_guard_b57a_tilt, 152},
+    {0x800C3100u, "b57a_pose", ov_b57a_pose, g_guard_b57a_pose, 104},
+    {0x800C38F8u, "b57a_input", ov_b57a_input, g_guard_b57a_input, 23},
+    {0x800C64A8u, "b57a_hold", ov_b57a_hold, g_guard_b57a_hold, 49},
+    {0x800C3E34u, "b57a_control", ov_b57a_control, g_guard_b57a_control, 137},
+    {0x800C6D70u, "b57b_walk_in_end", ov_b57b_walk_in_end, g_guard_b57b_walk_in_end, 48},
+    {0x800C678Cu, "b57b_walk_in", ov_b57b_walk_in, g_guard_b57b_walk_in, 45},
+    {0x800C7098u, "b57b_final", ov_b57b_final, g_guard_b57b_final, 127},
     /* B47B-row end */
 
 };
