@@ -2,13 +2,14 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-26)
 
 - **The 16:9 picture is repaired.** With *Widescreen* on, versions 0.2.0 to 0.4.0 left holes at the left
   and right: pieces of the circuit beside the original 4:3 picture were missing. The game had the right
   setting, but the framework of those versions ignored it without a message.
 - In 16:9 the lap, the times and the rank list now sit at the edges of the picture.
 - For makers: *Game functions in C* now runs all 1310 functions. Before, only the first 128 were used.
+  Still experimental and off by default: the race clock runs about 7 % slow with it.
 - Newer framework and launcher, the same as our other games.
 - **Save states of earlier versions no longer load. Save on the memory card before you update.**
   Memory cards are kept: see [Once it is installed](README.md#once-it-is-installed).

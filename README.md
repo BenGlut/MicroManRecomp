@@ -69,6 +69,7 @@
 
 - [Play in four steps](#play-in-four-steps)
 - [Once it is installed](#once-it-is-installed)
+- [Controls](#controls)
 - [HD textures](#hd-textures)
 - [Troubleshooting](#troubleshooting)
 - [Features](#features)
@@ -151,6 +152,22 @@ xcode-select --install
   once and quit. Then copy your two old card files over the new ones, in the folder where the new
   version made them. Keep the old folder until you have seen your saves in the new version.
 
+## Controls
+
+The game's own default controls, on a PlayStation pad:
+
+| Button | What it does |
+|---|---|
+| D-pad | Steer; move in the menus |
+| Left stick | Steer |
+| Cross | Run; choose in the menus |
+| Square | Brake and go back |
+| Triangle or R1 | Jump; Triangle goes back in the menus |
+| L1, L2, R2 or Circle | Use the power you picked up |
+| Start | Pause; skip a film |
+
+Player 1 starts on the keyboard: choose your controller in the launcher's **PLAYER 1** tab.
+
 ## HD textures
 
 Turn on **DualPass HD textures (from your disc)** in the launcher's **Mods** page. The launcher makes
@@ -184,6 +201,13 @@ This project includes no texture. The pack made from your disc is for your own u
 Step 3 is not done yet, or a tool is not found. On macOS run `xcode-select --install`, then
 check the tools again from the setup. On Linux check that `cmake`, `ninja`, `python3` and a
 C/C++ compiler work in a terminal, or let the setup download its portable toolchain.
+</details>
+
+<details>
+<summary><b>macOS: "No module named 'tomli'" (or 'tomllib')</b></summary>
+
+The setup found an older Python on your Mac; the game needs Python 3.11 or newer. In Terminal, run
+`brew install python`, open a new Terminal window, and start `Micro_Maniacs__Recompiled` from it.
 </details>
 
 <details>

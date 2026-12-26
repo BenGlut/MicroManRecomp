@@ -1,0 +1,150 @@
+schema = 1
+id = "micro-maniacs"
+name = "Micro Maniacs Recompiled"
+original = "Micro Maniacs"
+year = 2000
+serial = "SLES-01921"
+region = "Europe (PAL)"
+languages = ["en", "fr", "de", "es", "it"]
+summary = "The party racer on foot, with online play and widescreen."
+saves = "saves` / `build-release/saves"
+after_build = ["PLAY"]
+
+[image]
+cue = 1
+bin = 1
+chd = false
+note = "The image holds two tracks."
+
+[exe]
+macos = "Micro_Maniacs__Recompiled"
+windows = "Micro_Maniacs__Recompiled.exe"
+linux = "Micro_Maniacs__Recompiled"
+
+[tools]
+macos = ["xcode-select --install"]
+windows = []
+linux = ["cmake", "ninja", "python3 (3.11 or newer)", "gcc/g++ or clang"]
+
+[build]
+time = "3 to 4 minutes"
+memory = ""
+measured_on = "Apple M1 Mac"
+
+[systems]
+macos = "played"
+windows = "built"
+linux = "built"
+
+[hd]
+method = "switch"
+switch = "DualPass HD textures (from your disc)"
+command = "python3 tools/assets/mmr_hdpack.py \"path/to/your disc.cue\" --out build-release/mods/texture-packs/SLES-01921-dualpass --ai"
+ai_pass = true
+time = "6 to 8 minutes"
+size = "about 410 MB"
+needs = ["OpenGL", "a graphics card with Vulkan or Metal for the second pass"]
+
+[[adds]]
+id = "netplay"
+text = "Online play, and up to 8 players on one computer"
+
+[[adds]]
+id = "widescreen"
+text = "Widescreen 16:9"
+
+[[adds]]
+id = "hd-textures"
+text = "HD textures made from your own disc"
+
+[[adds]]
+id = "cheats"
+text = "Optional cheats"
+
+[[controls]]
+pad = "D-pad"
+action = "Steer; move in the menus"
+
+[[controls]]
+pad = "Left stick"
+action = "Steer"
+
+[[controls]]
+pad = "Cross"
+action = "Run; choose in the menus"
+
+[[controls]]
+pad = "Square"
+action = "Brake and go back"
+
+[[controls]]
+pad = "Triangle or R1"
+action = "Jump; Triangle goes back in the menus"
+
+[[controls]]
+pad = "L1, L2, R2 or Circle"
+action = "Use the power you picked up"
+
+[[controls]]
+pad = "Start"
+action = "Pause; skip a film"
+
+[[mods]]
+id = "mmr.hd-textures"
+name = "DualPass HD textures (from your disc)"
+text = "Makes HD textures from your own disc, once, then uses them"
+since = "0.4.0"
+tested = "macOS"
+experimental = false
+offline_only = false
+
+[[mods]]
+id = "mmr.widescreen"
+name = "Widescreen"
+text = "16:9 picture, whole since 0.5.0; online, the host's choice applies to everyone"
+since = "0.2.0"
+tested = "macOS"
+experimental = false
+offline_only = false
+
+[[mods]]
+id = "mmr.cheats"
+name = "Cheats"
+text = "Optional cheats; online, the host's choice applies to everyone"
+since = "0.2.0"
+tested = ""
+experimental = false
+offline_only = false
+
+[[status]]
+area = "HD textures"
+state = "Races on macOS. On Windows and Linux only the tool was checked, on made-up files"
+
+[[status]]
+area = "Boot, menus, races, Vs, movies, sound"
+state = "Works"
+
+[[status]]
+area = "Widescreen 16:9"
+state = "All 41 circuits looked at on macOS, two pictures each: no hole at the sides"
+
+[[status]]
+area = "Memory card: save and load"
+state = "Works"
+
+[[status]]
+area = "Netplay"
+state = "Two copies on one Mac"
+
+[[status]]
+area = "Eight players"
+state = "One button of each of the eight seats reaches the game, in the installed macOS kit; a race with 6 to 8 players is not tested"
+
+[[known_issues]]
+text = "On macOS and Linux, a Python older than 3.11 stops the setup with \"No module named 'tomli'\"."
+
+[[known_issues]]
+text = "Player 1 starts on the keyboard. Choose your controller in the launcher's PLAYER 1 tab."
+
+[[known_issues]]
+text = "Save states of an earlier version do not load in a new one. Save on the memory card before you update."

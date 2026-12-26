@@ -280,6 +280,11 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.tag != '' }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Check out the release notes
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
       - name: Download kits
         uses: actions/download-artifact@v4
         with:
@@ -296,6 +301,6 @@ jobs:
           if ! gh release view "${RELEASE_TAG}" --repo "${REPO}" >/dev/null 2>&1; then
             gh release create "${RELEASE_TAG}" --repo "${REPO}" \
               --title "Micro Maniacs Recompiled ${RELEASE_TAG#v}" \
-              --notes "Self-compiling kit (Linux x64, Windows x64, macOS Apple Silicon): no game code, no disc. Choose your own disc on first start; the game code is generated and built locally. See README."
+              --notes-file packaging/release/RELEASE_NOTES.md
           fi
           gh release upload "${RELEASE_TAG}" kits/*.zip --clobber --repo "${REPO}"

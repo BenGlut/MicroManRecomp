@@ -59,6 +59,12 @@ Regeneration changes the generated code signature: old save states become unusab
 Functions that use the GTE (matrix transforms) need exact GTE rounding in C; start with
 memory-only functions.
 
+### Race test before a function counts as finished (since 2026-12-26)
+A function that passes its offline test can still change the race: it can make the game miss timer interrupts. From one saved
+race, with the C functions on and off, compare two things: the millisecond counter 0x80069584 against the game's own vertical
+blanks (20 for each blank; the original gives 986 to 990 of 1000), and that the game still answers after 1,000 frames. A function
+that loops for more than a millisecond loses ticks: leave it out or let it stop at the original's block edges. See `NOTES.md`, Traps.
+
 ### A callee with no C version (since batch 39)
 
 The C can run the original callee: `MmrCalls.call(target, site_ra, sp, a0, a1, a2, a3)` in `mmr_decomp_core.h`, in the game
