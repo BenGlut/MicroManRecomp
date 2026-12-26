@@ -21,8 +21,8 @@ Nothing else in the game changes.
 
 ### Updating
 
-- Save on the memory card before you update. The engine is the one of 0.5.0, so save states of 0.5.0 should
-  still load, but that was not tried. Those of older versions do not load.
+- Save on the memory card before you update. The engine is the one of 0.5.0: three save states of 0.5.0
+  were loaded in 0.5.1 (on macOS) and the races went on. Those of older versions do not load.
 - Unzip into a new folder, run the setup again, start the game once and quit. Then copy your two old
   cards (`card1.mcd`, `card2.mcd`) over the new ones. See
   [where they are](https://github.com/BenGlut/MicroManRecomp#once-it-is-installed).
