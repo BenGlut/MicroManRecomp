@@ -2,6 +2,13 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.5.1 (not released)
+
+- **DualPass HD textures: the missing pictures are added.** The 41 circuit pictures of the track screen are compressed on
+  the disc and stayed in their original form, as did a round shadow that the menus and races share.
+- A pack that you already have is completed the next time you press *Play*: a short run, your pictures stay.
+- For makers: `tools/assets/mmr_hdpack.py` lists the parts of the files that it does not read.
+
 ## 0.5.0 (2026-12-26)
 
 - **The 16:9 picture is repaired.** With *Widescreen* on, versions 0.2.0 to 0.4.0 left holes at the left

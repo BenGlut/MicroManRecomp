@@ -6,6 +6,7 @@ is ever committed, put in a kit or posted.
 | Part | File |
 |---|---|
 | Reads the disc, finds every texture area | `tools/assets/mmr_textures.py` |
+| Decodes the 41 circuit pictures of the track screen | `tools/assets/mmr_stills.py` |
 | Makes the pictures and `areas.txt` | `tools/assets/mmr_hdpack.py` |
 | Test on made-up files, as the command line and as the launcher | `tools/assets/selftest_hdpack.py` |
 | Runs the tool before the game starts, loads the pack | `mods/plugins/mmr_hd_textures.cpp` |
@@ -16,8 +17,27 @@ The game sends its textures as tiles of 32 x 32 halfwords (`VramTileUpload` 0x80
 CRC-32 of one upload, and 45 % of the polygons use a texture that lies across several tiles. So the plugin sends every known area
 again as one rectangle, with the words that are already in video memory. The CRC-32 of each area is checked first.
 
+Two kinds of area do not belong to a scene and stand on `picture` lines:
+- **The circuit pictures** (128 x 64, 16 bits, at (512,0)). `TRACKSEL.MNG` and `TOURNSEL.MNG` hold them compressed; the game decodes one
+  when the player moves to a circuit and sends it in strips of 16 pixels. The plugin watches the counter of the picture decoder and
+  sends the whole picture three frames after the last strip. `mmr_stills.py` decodes them bit for bit as the console does: the CRC must match.
+- **The round shadow** of the menu files at (960,336). Its sprite record says 32 x 21 texels, but the game draws 21 x 32, over the
+  edge of the sprites below. It stays in video memory for the races.
+
+## Parts of the files that the tool does not read
+The tool prints them by type. None holds a picture: samples of each type were looked at, and the count in the running game shows what is missing.
+
+| File | Chunk types | What they are |
+|---|---|---|
+| all | -3 | sounds |
+| `.GT` | 1, 4, 5, 6, 9, 11, 14, 18 to 21 | objects, floor, cameras, racing line, materials, pickups, settings (`formats/tables.md`) |
+| `.GT` | 2, 13, 15, 22 | records of 84 bytes with lights and colours (2), the file's name and date (13), small number records (15, 22; meaning open) |
+| `.MNG` | 0, 1 | fonts (the table of glyphs, the pixels are sprites) and texts, outlines of the circuits |
+
 ## Rules
-- Change what the pictures look like: raise `VERSION` in the tool **and** `kToolVersion` in the plugin. The launcher then makes the pack again.
+- Add pictures: raise `VERSION` in the tool **and** `kToolVersion` in the plugin. The launcher then runs the tool once more, which keeps
+  the pictures of the pack and makes the missing ones. Change how the pictures look: raise `PICTURES` too, and all are made again.
+- After a change, count the draws with HD in the running game, scene by scene: `docs/hd-coverage.json`.
 - The pack has its own folder, `mods/texture-packs/SLES-01921-dualpass`. A pack of the player in `SLES-01921` comes first.
 - Test the tool as the launcher starts it, with stdin held open. Run `python3 tools/assets/selftest_hdpack.py`.
 - Compare original and HD from the same saved state: two runs of a race drift apart.
@@ -26,4 +46,7 @@ again as one rectangle, with the words that are already in video memory. The CRC
 - OpenGL only.
 - Very faint patterns, such as the stitches of the barbecue tablecloth, are partly lost in pass 2.
 - An area drawn with two palettes gets one picture for each; each is made for the whole area.
-- 222 polygons of FLYONBEE and the picture CODIES.TIM keep their original texture.
+- 222 polygons of FLYONBEE keep their original texture.
+- Not textures, so never in a pack: the first screen `CODIES.TIM` (the game copies it to the display, nothing draws it) and the memory card
+  icon in the program at 0x80015BFC (only the console's own card menu shows it).
+- The race behind the results is a copy of the screen, made by the game each time.

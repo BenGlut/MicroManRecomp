@@ -4,10 +4,14 @@ The game loads its textures as tiles of 32 x 32 halfwords, and a texture often l
 what draws them: the sprites, ground sheets, models and circuits of each file (docs/agent/formats/). Contains no game data."""
 import collections, os, re, struct, sys, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-import mung, mm_model as mm
+import mung, mm_model as mm, mmr_stills
 Use = collections.namedtuple('Use', 'mode px py u0 v0 u1 v1 clut')   # u1, v1 inclusive
 # textured mesh kinds: vertices, normals, colours
 MESH = {2: (3, 1, 1), 18: (3, 1, 1), 3: (4, 1, 1), 19: (4, 1, 1), 6: (3, 1, 3), 22: (3, 3, 3), 7: (4, 1, 4), 23: (4, 4, 4)}
+
+# The round shadow of the menu files (sprite record: 32 x 21 texels) is drawn 21 wide and 32 high, over the edge of its neighbours, and stays
+# in video memory for the races. This is what the program reads.
+LOOSE = Use(0, 960, 256, 0, 80, 20, 111, 257 * 64 + 960 // 16)
 
 class DiscError(Exception): pass
 
@@ -84,12 +88,15 @@ def sprite_uses(d, p, count):
         clut, tp, u0, v0, u1, v1 = struct.unpack_from('<HH4B', d, r + 20)
         if u1 >= u0 and v1 >= v0: yield use([(u0, v0), (u1, v1)], clut, tp)
 
-def entry_uses(name, d):
-    out = set()
-    for t, c, o, _ in mung.data_chunks(d) if d else []:
-        p = o + 12
+def entry_uses(name, d, stills=None, left=None):
+    """what one block of a file draws. stills: collects (sprite record, colours) of the compressed pictures. left: counts the chunks
+    that were not read, by file type and chunk type"""
+    out = set(); slot = None
+    for t, c, o, n in mung.data_chunks(d) if d else []:
+        p = o + 12; skipped = False
         try:
-            if t == -2: out.update(sprite_uses(d, p, c))
+            if t == -2:
+                found = set(sprite_uses(d, p, c)); out.update(found); slot = next((u for u in found if u.mode == 2 and (u.u1, u.v1) == (127, 63)), None)
             elif t == 2 and name.endswith('.GC'):                # the 8 player colours lie under the palette that the model names
                 for u in model_uses(d, p): out.update(u._replace(clut=u.clut + 64 * k) for k in range(9))
             elif t == 0 and name.endswith('.GT'): out.update(use(uv, clut, tp) for _, uv, clut, tp, _ in mm.track_polygons(d) if uv)
@@ -97,7 +104,11 @@ def entry_uses(name, d):
             elif t == 10: out.update(sheet_uses(d, p, c))
             elif t == 12:
                 for _ in range(c): out.update(model_uses(d, p + 4)); p += struct.unpack_from('<I', d, p)[0] + 4
-        except (struct.error, IndexError, mm.InputError): pass    # a chunk in a layout we do not know draws nothing here
+            elif slot and mmr_stills.is_stills(d, p, o + n):
+                if stills is not None: stills.extend((slot, s) for s in mmr_stills.stills(d, p, o + n))
+            else: skipped = True
+        except (struct.error, IndexError, ValueError, mm.InputError): skipped = True     # a layout we do not know draws nothing here
+        if skipped and left is not None: left[name.rsplit('.', 1)[-1], t] += 1
     return out
 
 # --- areas and pictures ------------------------------------------------------------------------------------------------------
@@ -131,30 +142,38 @@ def texels(b, mode):
     return b if mode == 1 else struct.unpack('<%dH' % (len(b) // 2), b)
 
 def collect(disc, tick=lambda name: None):
-    """(jobs, scenes). A job is one area: crc, w, h, px, pals (the palette that covers most of it first). scenes: areas -> (name, moves)"""
-    jobs, scenes = {}, {}
+    """(jobs, scenes, pictures, left). A job is one area: crc, w, h, px, pals (the palette that covers most of it first). scenes: areas ->
+    (name, moves). pictures: areas that come and go by themselves. left: the chunks without a texture, counted by (file type, chunk type)"""
+    jobs, scenes, pictures, left = {}, {}, {}, collections.Counter()
     for name in sorted(disc.files):
         if not name.endswith(('.GC', '.GT', '.MNG')) or '/BIN/' in name: continue
         short = name.split('/')[-1]; tick(short)
         try: m = mung.parse(disc.load(name), short)
         except (mung.InputError, struct.error): continue
         for i, block in enumerate(m['blocks']):
-            uses = entry_uses(name, block[2])
+            stills = []; uses = entry_uses(name, block[2], stills, left)
             if not uses: continue
-            vram = entry_vram(m, i); rects = regions(uses); data = {r: words(vram, r[0], r[1], r[2] - r[0], r[3] - r[1]) for r in rects}
+            if any((u.px, u.py, u.v0, u.clut) == (LOOSE.px, LOOSE.py, LOOSE.v0, LOOSE.clut) for u in uses): uses.add(LOOSE)
+            vram = entry_vram(m, i)
+            for u, px in stills:
+                b = struct.pack('<%dH' % len(px), *px); w = u.u1 + 1; h = len(px) // w; crc = zlib.crc32(b); pictures[u.px, u.py + u.v0, w, h, crc] = 1
+                jobs.setdefault(crc, dict(crc=crc, mode=2, w=w, h=h, px=tuple(px), n=collections.Counter()))
+            rects = regions(uses); data = {r: words(vram, r[0], r[1], r[2] - r[0], r[3] - r[1]) for r in rects}
             scenes.setdefault(tuple((r[0], r[1], r[2] - r[0], r[3] - r[1], zlib.crc32(data[r])) for r in sorted(rects)), ('%s.%d' % (short, i), int(short.endswith('.GC'))))
             for u in sorted(uses):
                 x, y = u.px + u.u0 // per_word(u.mode), u.py + u.v0; r = next(r for r in rects if r[0] <= x < r[2] and r[1] <= y < r[3])
                 crc = zlib.crc32(data[r]); j = jobs.get(crc)
+                if u is LOOSE: pictures[r[0], r[1], r[2] - r[0], r[3] - r[1], crc] = 1
                 if not j: px = texels(data[r], u.mode); h = r[3] - r[1]; j = jobs[crc] = dict(crc=crc, mode=u.mode, w=len(px) // h, h=h, px=px, n=collections.Counter())
                 if u.mode > 1 or j['mode'] != u.mode: continue
                 cx, cy = (u.clut & 63) * 16, u.clut >> 6; p = words(vram, cx, cy, min(16 if u.mode == 0 else 256, 1024 - cx), 1)
                 if len(p) >= 32: j['n'][struct.unpack('<%dH' % (len(p) // 2), p)] += (u.u1 - u.u0 + 1) * (u.v1 - u.v0 + 1)
     for j in jobs.values(): j['pals'] = [p for p, _ in j.pop('n').most_common()]
-    return sorted(jobs.values(), key=lambda j: -len(j['px'])), scenes
+    return sorted(jobs.values(), key=lambda j: -len(j['px'])), scenes, list(pictures), left
 
-def write_areas(path, scenes):
+def write_areas(path, scenes, pictures=()):
     """the list that mods/plugins/mmr_hd_areas.c reads"""
     with open(path, 'w', newline='\n') as f:
         for areas, (name, moves) in scenes.items():
             f.write('scene %s %d\n' % (name[:23], moves)); f.writelines('%d %d %d %d %08x\n' % a for a in areas)
+        f.writelines('picture %d %d %d %d %08x\n' % a for a in pictures)

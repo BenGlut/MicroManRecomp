@@ -4,7 +4,7 @@ packs. With --ai it also downloads Real-ESRGAN and runs pass 2; a computer witho
 import os, random, re, struct, subprocess, sys, tempfile, time, zlib
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); sys.dont_write_bytecode = True
 import mmr_hdpack as tool, mmr_textures as textures
-TOOL = os.path.join(here, 'mmr_hdpack.py'); FILES = 40
+TOOL = os.path.join(here, 'mmr_hdpack.py'); FILES = 40; ALL = FILES + 3     # the made-up files, and three pictures of the track screen
 
 cpp = os.path.join(here, '..', '..', 'mods', 'plugins', 'mmr_hd_textures.cpp')                       # the launcher's copy of the version
 if os.path.isfile(cpp):
@@ -47,6 +47,17 @@ def mung_file(k):
     sprite = struct.pack('<I8h2H4B', 0, 0, 0, 64, 48, 0, 63, 16, 512, 63 << 6, 0, 0, 0, 63, 47)
     data = struct.pack('<iII', -2, 1, 12 + len(sprite)) + sprite + struct.pack('<i', -1); block = bytes(tile + other)
     return textures.mung.build([1, 0], [[block, b'', data]], [0, 1 << 8]), block[:64 * 48]
+# A made-up track screen: two compressed pictures of 128 x 64 in one flat colour each, and the 16 bit sprite they are drawn with.
+def still(level):                                       # level * 4 * 2 (first quantizer) / 8 = level above mid grey (128), then 5 bits
+    bits = ''
+    for mb in range(32):
+        bits += '0010' * 2                                                                           # Cr, Cb: no change, end of block
+        for y in range(4): bits += ('1110' + format(level, '05b') if mb + y == 0 else '100') + '10'  # Y: the first block sets the level
+    bits += '0' * (-len(bits) % 32); return struct.pack('<4H', 0, 0x3800, 1, 3) + b''.join(struct.pack('<H', int(bits[i:i + 16], 2)) for i in range(0, len(bits), 16))
+def stills_file():
+    sprite = struct.pack('<I8h2H4B', 0, 512, 0, 128, 64, 0, 0, 0, 2, 0, 0x108, 0, 0, 127, 63); body = b''.join(struct.pack('<I', len(s)) + s for s in (still(20), still(31)))
+    data = struct.pack('<iII', -2, 1, 12 + len(sprite)) + sprite + struct.pack('<iII', 2, 1, 12 + len(body)) + body + struct.pack('<iII', 7, 1, 16) + bytes(4) + struct.pack('<i', -1)
+    return textures.mung.build([1, 0], [[bytes(range(256)) * 16, b'', data]], [16, 16 | 1 << 8])
 def picture(vram): return b''.join(vram[r * 64:r * 64 + 32] for r in range(48))                      # 64 texels = 16 halfwords of every row
 
 def launcher(source, out):
@@ -60,12 +71,15 @@ with tempfile.TemporaryDirectory() as t:
     for k in range(FILES):
         raw, vram = mung_file(k); want.add(zlib.crc32(picture(vram)))
         open(os.path.join(disc_files, 'MANIACS', 'MISC', 'T%02d.MNG' % k), 'wb').write(raw)
+    open(os.path.join(disc_files, 'MANIACS', 'MISC', 'TRACK.MNG'), 'wb').write(stills_file())
+    _, _, flat, left = textures.collect(textures.Disc(disc_files)); assert left == {('MNG', 7): 1}, 'a chunk that is not read must be counted: %r' % left
+    flat = [a[4] for a in flat]; assert flat == [zlib.crc32(struct.pack('<H', v * 0x421) * 8192) for v in (19, 20)], 'the compressed pictures are wrong'
     out = os.path.join(t, 'pack')
     subprocess.run([sys.executable, TOOL, disc_files, '--out', out, '--jobs', '2'] + sys.argv[1:], check=True)
-    made = pictures(out); assert {'%08x-index.png' % c for c in want} <= set(made), 'a picture is missing'
+    made = pictures(out); assert {'%08x-index.png' % c for c in want} | {'%08x-00000000.png' % c for c in flat} <= set(made), 'a picture is missing'
     size = struct.unpack('>II', made['%08x-index.png' % min(want)][16:24]); assert size == (256, 192), 'the pictures are not 4 times larger: %r' % (size,)
-    text = open(os.path.join(out, 'areas.txt')).read(); assert text.count('scene ') == FILES and all('0 0 16 48 %08x' % c in text for c in want), 'areas.txt is not complete'
-    assert tool.info(out) == (tool.VERSION, 2 if any('index' not in n for n in made) else 1) and tool.untouched(out)
+    text = open(os.path.join(out, 'areas.txt')).read(); assert text.count('scene ') == FILES + 1 and all('picture 512 0 128 64 %08x\n' % c in text for c in flat) and all('0 0 16 48 %08x' % c in text for c in want), 'areas.txt is not complete'
+    assert tool.info(out) == (tool.VERSION, 2 if any(not n.endswith(('index.png', '00000000.png')) for n in made) else 1) and tool.untouched(out)
     status = open(os.path.join(out, 'status.txt')).read().strip(); print(status)
     if '--ai' in sys.argv: assert 'pass 2 (AI)' in status or 'Real-ESRGAN failed' in status, 'Real-ESRGAN was not downloaded'
 
@@ -73,7 +87,7 @@ with tempfile.TemporaryDirectory() as t:
     timer = __import__('threading').Timer(60, p.kill); timer.start()
     for last in p.stdout: pass
     assert p.wait() == 0 and last.startswith(b'@1.000 '), 'the launcher run did not finish: %r' % last
-    timer.cancel(); plain = {n: b for n, b in made.items() if 'index' in n}; assert pictures(os.path.join(t, 'pack-2')) == plain, 'launcher and command line differ'
+    timer.cancel(); plain = pictures(os.path.join(t, 'pack-2')); assert all(made[n] == b for n, b in plain.items() if 'index' in n) and len(plain) == ALL, 'launcher and command line differ'
     print('as the launcher: %d pictures in %.1f s' % (len(plain), time.time() - t0))
 
     third = os.path.join(t, 'pack-3'); p = launcher(disc_files, third)
@@ -81,6 +95,14 @@ with tempfile.TemporaryDirectory() as t:
         if b'Pass 1' in line: break
     t0 = time.time(); p.stdin.close(); assert p.wait(20) != 0 and not os.listdir(third), 'a cancel leaves files: %r' % os.listdir(third)
     print('cancel: %.1f s, nothing left' % (time.time() - t0))
+
+    # A pack of an older version is completed: its pictures stay, also a changed one, and the missing ones are added.
+    second = os.path.join(t, 'pack-2'); ini = os.path.join(second, 'Hashes.ini'); text = open(ini).read(); open(ini, 'w').write(text.replace('version=%d' % tool.VERSION, 'version=1'))
+    images = os.path.join(second, tool.IMAGES); [os.remove(os.path.join(images, '%08x-00000000.png' % c)) for c in flat]; mark = os.path.join(images, '%08x-index.png' % min(want))
+    stamp = os.stat(mark).st_mtime; open(mark, 'ab').write(b'kept'); os.utime(mark, (stamp, stamp))
+    p = launcher(disc_files, second); text = p.stdout.read(); assert p.wait() == 0 and b'Completing the pack: 2 of %d ' % ALL in text, text[-300:]
+    after = pictures(second); assert after.pop(os.path.basename(mark)).endswith(b'kept') and all(plain[n] == b for n, b in after.items()) and len(after) == ALL - 1, 'the pack was not completed'
+    assert tool.info(second) == (tool.VERSION, 1); print('an older pack: 2 pictures added, %d kept' % (ALL - 2))
 
     theirs = os.path.join(t, 'theirs'); os.makedirs(os.path.join(theirs, tool.IMAGES)); mine = os.path.join(theirs, tool.IMAGES, 'mine.png'); open(mine, 'wb').write(b'x')
     r = subprocess.run([sys.executable, TOOL, disc_files, '--out', theirs, '--jobs', '2'], capture_output=True)
