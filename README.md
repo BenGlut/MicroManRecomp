@@ -27,10 +27,10 @@
 </div>
 
 <p align="center">
-  <img src="docs/readme/hero.webp" alt="A race on a table. A line moves across the picture: the resolution of the console on its left, the recompiled game on its right" width="760">
+  <img src="docs/readme/hero.webp" alt="A race on a birthday table. A line moves across the picture: original textures on its left, HD textures on its right" width="880">
 </p>
 
-<p align="center"><sub>Recorded from this port. Left of the line: the resolution of the console. Right: the recompiled game.</sub></p>
+<p align="center"><sub>Recorded from this port, widescreen on. Left of the line: the original textures. Right: <b>DualPass HD</b>, made from your own disc.</sub></p>
 
 <div align="center">
 
