@@ -189,7 +189,7 @@ larger, with harder edges.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
 - **Known limits**: some objects on the circuits keep their original pictures in 0.5.0. On circuit 1, the
-  most affected, that is about one drawing in six; the next version corrects it. Very faint patterns, such
+  most affected, that is at least one drawing in six; the next version corrects it. Very faint patterns, such
   as the stitches on the barbecue tablecloth, are partly lost.
 - **Tested** in races on macOS. On Windows and Linux only the tool was checked, on made-up files.
 
