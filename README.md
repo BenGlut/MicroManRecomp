@@ -267,7 +267,8 @@ of the port. It contains no game code or data either: every tool reads your own 
 **Decompilation.** 1871 function starts across the executable and its overlays, of which
 1686 are real functions (the rest are body halves, fragments and data, listed in
 `tools/re/nonfunc.toml`): all 1686 are described and 1683 (99.8%) are understood (two
-counters, explained in `docs/agent/decomp/described/README.md`). 1310 are rewritten in C,
+counters, explained in `docs/agent/decomp/described/README.md`). 1234 are rewritten in C (plus 76
+in the library part of the program, which this count leaves out: 1310 in all),
 814 of them seen running in game instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
 physics and locomotion, AI, collisions, camera, HUD, power-ups, menus, memory card,
