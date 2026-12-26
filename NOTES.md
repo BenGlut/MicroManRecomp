@@ -3,14 +3,13 @@
 ## Start here
 This file is a long log (150 KB): read this part, then search for the word you need instead of reading it whole.
 
-**State (2026-12-25).** Release 0.3.0 is public. The branch `official-psxrecomp` runs on the official framework.
+**State (2026-12-26).** Release 0.4.0 is public. Since 0.5.0 the framework is `kit-common`, the same for all our games.
 1,310 functions of the game are described in C, 814 of them run in the game.
-**In work:** HD textures made from the player's disc (`mods/plugins/mmr_hd_areas.c`), a true 16:9 picture,
-then 50 new pictures a second.
+**In work:** 0.5.0 (16:9 repaired, all C functions can run), the rest of the C functions, then 50 new pictures a second.
 
 **Traps**
 - The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.
-- Only the first 128 override rows are armed with the released framework pin.
+- Up to and including 0.4.0 only the first 128 override rows were armed; since 0.5.0 all are (4,096 places).
 - One override row for each address; code in the GAME overlay (0x80084B40) needs its residency guard.
 - Textures arrive as tiles of 32 x 32 halfwords (`VramTileUpload` 0x8003C794); 45 % of the polygons cross tiles.
 - No game data in the repository: no disc image, save, extracted or enlarged texture.
@@ -1745,6 +1744,17 @@ differs too.
 |-----|--------------|---------|--------|
 
 ## Session log
+- 2026-12-26 – 0.5.0: move to `BenGlut/psxrecomp` `kit-common` 64bb62cd (upstream 5756c2ed plus the common kit commits).
+  - 16:9: the frameworks of 0.2.0 to 0.4.0 did not know `[widescreen.cull] sxy_read_sites` and said nothing, so polygons
+    beside the 4:3 picture were missing. `kit-common` knows the key. The 28 instruction hooks written meanwhile are dropped.
+  - Is the plugin's wider circuit view (corner rays, sheets) still needed? States saved in the demo of all 41 circuits,
+    184 moments, 102 of them just after a sheet was added; each replayed for 8 frames with and without it. In 183 the scenery is the
+    same (only the glow of a bonus moves). Circuit 30, 802 frames in: without it a row of triangles of the ground is
+    missing at the left edge. Kept. Longer replays cannot be compared: more scenery costs guest time and the races part.
+  - Multitap: with upstream 162963d67 no player had any input (the game sends 43h once and never clears REQ, so the tap
+    stayed in its short answer). Cured in 64bb62cd, sent upstream as RetroPortingToolKit/psxrecomp#1202. One button of each
+    of the eight seats read back in the game's words at 0x80076548 (u16 each), alone and together.
+  - Save states of earlier versions are refused (no build record). Memory cards are not touched by the move.
 <!-- Short per session, newest on top. Summarise older entries from time to
      time so that the file stays clear. -->
 - 2026-12-20 – Track editor part 9 (decor): spike (back sides are missing → double; large

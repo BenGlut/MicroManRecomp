@@ -7391,7 +7391,7 @@ static int decomp_stats(const char* args, char* reply, int cap)
 /* Function overrides (runtime/include/func_override.h, package-gated through
  * psx_mod_register_function_override): armed only while the package plan selects the
  * plugin "mmr.decomp.floor". They need no game.toml entry and no regeneration, and the
- * table holds up to 128 overrides (the old mod_function_entry_funcs path stops at 64).
+ * table holds up to 4096 overrides (the old mod_function_entry_funcs path stops at 64).
  * GAME.BIN entries carry the first four instruction words of the original as a residency
  * guard, so nothing fires while another overlay sits at that address.
  * credit = guest cycles charged per handled call: the original's straight-line length up
@@ -10748,10 +10748,10 @@ static const MmrOverride k_overrides[] = {
 };
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity
- * stops the package (and the game) at activation. The official framework pin holds 128
- * (FO_MAX_OVERRIDES, func_override.h); the growable table (psxrecomp PR 1084) holds 4096.
- * Register only what the framework this plugin is built against can hold: the rows past it
- * (the newest batches) are skipped and those functions run their original instructions. */
+ * stops the package (and the game) at activation. The pinned framework holds 4096
+ * (FO_MAX_OVERRIDES, func_override.h; 128 before 0.5.0). Register only what the framework this
+ * plugin is built against can hold: rows past it (the newest batches) are skipped and those
+ * functions run their original instructions. */
 static void register_overrides(void)
 {
     char id[64];

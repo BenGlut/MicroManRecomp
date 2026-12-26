@@ -112,7 +112,7 @@ are static readings (nothing run), except where noted.
 | Textures / palettes | each textured packet carries its own tpage and CLUT; VRAM image loaded with the circuit / character; racer palettes rewritten at race time | read VRAM at draw time, not from the file | code | `drawing.md` sect. 5, `formats/characters.md` |
 | Frame time for interpolation | `ms` u16 0x80079270 | 25 Hz flips, variable step | code | `drawing.md` notes after sect. 6 |
 | Limits the stock path has (native path has none) | 3000 primitives, 1024 lists | | code | `drawing.md` notes after sect. 6 |
-| View frustum used for culling | `ProjectionSetup(size*, H)` EXE 0x80028790 builds 12 corner rays; used by `CircuitDrawVisible` and the block code | far distance 0x5000 | code | `camera.md` Batch 49 |
+| View frustum used for culling | `ProjectionSetup(size*, H)` EXE 0x80028790 builds 8 corner rays; used by `CircuitDrawVisible` and the block code | far distance 0x5000 | code | `camera.md` Batch 49 |
 | First decompiled function running in game | package `mmr.decomp`, `mod_function_entry_funcs`, counters via `mod_cmd mmr_decomp_stats`; trigger code of a floor sub-cell 0x80029330 (160 calls in the first seconds of the demo race) | | game | `STATUS.md` #12, `workflows/decompilation.md` |
 
 ---

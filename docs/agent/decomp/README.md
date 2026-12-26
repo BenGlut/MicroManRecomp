@@ -196,7 +196,7 @@ deeper where only roles are known (`RacerVsVolumes` wall slide, `PolysTransform`
 3. Document the data it touches (formats/ or `racer-struct.md`).
 4. Rewrite in C when it is worth changing or when it clarifies the logic; test offline; put
    it live through `mmr_decomp.c` (runtime limit: 64 replacements; the framework's
-   `func_override_add` allows 128 and can be raised in our psxrecomp copy).
+   `func_override_add` allows 4096 since the framework of 0.5.0).
 
 ## Rate and honesty
 

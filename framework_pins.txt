@@ -1,4 +1,4 @@
-psxrecomp=d3d64ca6 (d3d64ca6fb52a86982abadf3174ef572518697af)
-recomp-ui=4ef33ae (4ef33ae48817db042e18a702ae9ae4b3cb08b46f)
+psxrecomp=64bb62cd (64bb62cd7b6247ccc143595329cdb4831541c71f) BenGlut/psxrecomp kit-common = RetroPortingToolKit/psxrecomp 5756c2ed + the same few commits for every game: setup host for self-compile kits, one place for a kit's memory cards, portable toolchain fallback, a fallback HD texture pack behind the player's own, one game's HD menu code behind [video] hd_menu_profile (off by default), and the multitap fix (sio: a read command brings full reports back).
+recomp-ui=c40e9d5 (c40e9d59d172b690ccc05fec3c3f59acc91ba279) BenGlut/recomp-ui micro-machines-v3-kit = upstream 298a4c5 + 1 commit
 recomp-net=c28e239 (c28e2391e2f2cb639c08b2ff24bb030248b8cd4f)
 retcomm-rbengine=28a2a47 (28a2a472986a7d692d0378a22e756b0936413507)

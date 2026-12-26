@@ -46,8 +46,10 @@ strict = true
 # overrides instead (runtime/include/func_override.h): no entry here, no regeneration.
 mod_function_entry_funcs = ["0x80042D5C", "0x80042C24", "0x800430E0", "0x80019CC0", "0x8002334C",
                             "0x80038F3C", "0x8003C794"]
-# Start code right after $sp is set: heap and stack move into 8 MB RAM (mods/plugins/mmr_ram8.c)
-mod_instruction_sites = ["0x80050EEC"]
+# Start code right after $sp is set: heap and stack move into 8 MB RAM (mods/plugins/mmr_ram8.c);
+# then, for mods/plugins/mmr_widescreen.c, the draw call at the end of a frame and the end of the
+# visibility pass of the circuit's sheets
+mod_instruction_sites = ["0x80050EEC", "0x80048240", "0x80024560"]
 
 [runtime]
 window_title = "Micro Maniacs Recompiled"

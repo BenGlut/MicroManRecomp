@@ -242,7 +242,7 @@ of the port. It contains no game code or data either: every tool reads your own 
 
 **Decompilation.** 1871 function starts across the executable and its overlays, of which
 1686 are real functions (the rest are body halves, fragments and data, listed in
-`tools/re/nonfunc.toml`): all 1686 are described and 1673 (99.2%) are understood (two
+`tools/re/nonfunc.toml`): all 1686 are described and 1683 (99.8%) are understood (two
 counters, explained in `docs/agent/decomp/described/README.md`). 1310 are rewritten in C,
 814 of them seen running in game instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
@@ -266,7 +266,7 @@ read in the code, or a guess.
 | Camera | Chase Camera (one player), experimental | distance, height | one circuit (HEART BYPASS) |
 | Unlocks | All Characters, All Bonus Circuits | | yes (all 12 characters, bonus circuit cells) |
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
-| Visual | Widescreen, experimental | aspect ratio | in use, not measured |
+| Visual | Widescreen, experimental | aspect ratio | yes (edges of the picture compared on all 41 circuits, macOS) |
 | Visual | DualPass HD textures (from your disc) | second pass on/off | yes (demo races on macOS, full speed) |
 | Decompilation | Game functions in C, experimental | | yes (58 functions seen running in a one-minute demo race on the official framework) |
 

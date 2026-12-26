@@ -298,7 +298,7 @@ message post (filter 1000, id 22 = start), and its open question 4 (cues 0x03E80
   mode word load hoisted above the prologue, and all 6 callers pass a size pointer and H):
   `GteSetProjection(w / 2, h / 2, H)`, then builds, from (w / 2, h / 2, H), the scale vector
   and a margin (56 in the modes 0 and 1 = the VS modes, else 0, 0x800287C0..0x800287D4), the
-  view-frustum angles and 12 corner rays (tables at 0x80076164 and 0x80076184, with a guard
+  view-frustum angles and 8 corner rays, 4 near and 4 far (tables at 0x80076164 and 0x80076184, with a guard
   band of 2337 / 2048 pixels and a far distance 0x5000 read from 0x80065098) divided by the
   scale vector (0x80028BDC..0x80028C1C): this is the **culling frustum** used by
   `CircuitDrawVisible` and the block code. Purpose of each table entry: (?).
