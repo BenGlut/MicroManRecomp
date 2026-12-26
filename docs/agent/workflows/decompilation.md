@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1410. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1446. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -384,6 +384,10 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x800858CC .. 0x80087954 (TOURNSEL.BIN) | 15 tournament screen: title, buttons, players, wins, winner, sounds | C; `DecompBatch55b` |
 | 0x800C1C00 .. 0x800C8514 (PRERACE.BIN) | 28 pre-race states, texts, voices, loading bar, title bar, racer placing | C; `DecompBatch56a` |
 | 0x800C4AF0 .. 0x800C7FA4 (PRERACE.BIN) | 9 pre-race scenery: layout, cells, drifting shapes, backdrop, world pass | C; `DecompBatch56b` |
+| 0x800C3100 .. 0x800C64A8 (PRERACE.BIN) | 5 pre-race racers: lean, pose, input, ready press, hold scene | C; `DecompBatch57a` |
+| 0x800C678C .. 0x800C7098 (PRERACE.BIN) | 3 pre-race camera flights: two walk-ins and the last scene | C; `DecompBatch57b` |
+| 0x80084E64 .. 0x80088220 (CHARSEL.BIN) | 15 character screen: scenery, grid, frames, hints, titles | C; `DecompBatch58a` |
+| 0x80086B68 .. 0x8008A464 (CHARSEL.BIN) | 13 character screen: banners, badges, cursors, prompt box and panel | C; `DecompBatch58b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1094,6 +1098,20 @@ stops the whole package when it is switched on. The plugin registers 1410 overri
 1549 tests in the file. Mutations: 170, 167 caught, 3 equivalent. In the game: demo race, 16:9 race and five menu routes without a
 crash; 32 of the 37 ran.
 
-What the numbers mean: 1410 rows in all. 1334 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+Batch 57 (8 functions of PRERACE.BIN; callees run through `MmrCalls`): 57a racers, 57b camera flights. The plugin registers 1418
+overrides. Test classes `DecompBatch57a`, `DecompBatch57b`, 1565 tests in the file. Mutations: 176, 173 caught, 3 equivalent. In the
+game: demo race, 16:9 race and five menu routes without a crash; all 8 ran.
+
+Batch 58 (28 functions of CHARSEL.BIN; callees run through `MmrCalls`): 58a scenery and grid, 58b banners, badges, cursors and
+prompts. The plugin registers 1446 overrides. Test classes `DecompBatch58a`, `DecompBatch58b`, 1597 tests in the file. Mutations: 143,
+139 caught, 2 did not compile, 2 make no difference for the 8 players there are. In the game: demo race, 16:9 race and five menu
+routes without a crash; 24 of the 28 ran there, the four of the team screen in the team route below.
+
+Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
+for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
+flight. They reached 350 functions that had only been tested against the original code; 184 are left
+(`docs/agent/decomp/tested-only.md`).
+
+What the numbers mean: 1446 rows in all. 1370 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

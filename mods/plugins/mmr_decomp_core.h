@@ -1450,4 +1450,10 @@ int mmr_b57a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 57 57b: pre-race scene camera flights. 1 = done, 0 = declined. */
 enum { MMR_B57B_WALK_IN_END, MMR_B57B_WALK_IN, MMR_B57B_FINAL, MMR_B57B_COUNT };
 int mmr_b57b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 58 58a: character screen scenery. 1 = done, 0 = declined. */
+enum { MMR_B58A_RECT_STEP, MMR_B58A_SPARKS_DRAW, MMR_B58A_PANEL_WOBBLE, MMR_B58A_PANEL_FRAME, MMR_B58A_DRAW_CELL, MMR_B58A_MODE_TITLE, MMR_B58A_HINT_CONFIRM, MMR_B58A_HINT_QUIT, MMR_B58A_DRAW_HINT, MMR_B58A_HINT_APPLIES, MMR_B58A_HINT_CYCLE, MMR_B58A_TEAM_SCREEN, MMR_B58A_BUILD_AVAILABLE, MMR_B58A_DRAW_GRID, MMR_B58A_DRAW_FRAME, MMR_B58A_COUNT };
+int mmr_b58a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 58 58b: character screen. 1 = done, 0 = declined. */
+enum { MMR_B58B_SET_PANEL_RECTS, MMR_B58B_TEAM_CONFIRM, MMR_B58B_COUNT_HUMANS, MMR_B58B_LEVEL_BADGE, MMR_B58B_CHAR_BANNER, MMR_B58B_PAD_ICON, MMR_B58B_PLAYER_FRAME, MMR_B58B_PORT_LABEL, MMR_B58B_PROMPT_BOX, MMR_B58B_PROMPT_PANEL, MMR_B58B_TEAM_CURSOR, MMR_B58B_CURSOR, MMR_B58B_PROMPT_COMMON, MMR_B58B_COUNT };
+int mmr_b58b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

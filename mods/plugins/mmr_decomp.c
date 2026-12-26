@@ -423,6 +423,13 @@
  * unaligned, outside RAM or over the frame; a slot or player index above 7; pose: a record over the racer.
  * Batch 57 57b (mmr_b57b_run, PRERACE.BIN, pre-race scene camera flights): walk_in_end, walk_in, final.
  * Declines: an unaligned or non-RAM frame; more than 8 racers; a racer pointer that is unaligned, outside RAM or over the frame.
+ * Batch 58 58a (mmr_b58a_run, CHARSEL.BIN, scenery of the character screen): rect_step, sparks_draw, panel_wobble, panel_frame, draw_cell, mode_title, hint_confirm, hint_quit, draw_hint, hint_applies, hint_cycle, team_screen, build_available, draw_grid, draw_frame.
+ * Declines: an unaligned or non-RAM frame; a rect, record, sheet or table address the function dereferences before its first
+ * store or call that is unaligned or outside RAM (RectStep: also 0 frames while the rect has to move; DrawPanelFrame: a slot
+ * outside 0..7; BuildAvailable: a human whose character is 12 or more).
+ * Batch 58 58b (mmr_b58b_run, CHARSEL.BIN, character screen): set_panel_rects, team_confirm, count_humans, level_badge, char_banner, pad_icon, player_frame, port_label, prompt_box, prompt_panel, team_cursor, cursor, prompt_common.
+ * Declines: an unaligned or non-RAM frame; an argument or record the function dereferences before its first call that is
+ * unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6665,6 +6672,50 @@ static void register_batch57b(void)
     for (i = 0; i < MMR_B57B_COUNT; ++i)
         g_calls_b57b[i] = 0;
 }
+/* batch 58 58a: one adapter; the argument is the MMR_B58A_* function. */
+static uint64_t g_calls_b58a[MMR_B58A_COUNT];
+static const char* const k_b58a_names[MMR_B58A_COUNT] = {"rect_step", "sparks_draw", "panel_wobble", "panel_frame", "draw_cell", "mode_title", "hint_confirm", "hint_quit", "draw_hint", "hint_applies", "hint_cycle", "team_screen", "build_available", "draw_grid", "draw_frame"};
+
+static int b58a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b58a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b58a[fn];
+    return 1;
+}
+
+static void register_batch58a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B58A_COUNT; ++i)
+        g_calls_b58a[i] = 0;
+}
+/* batch 58 58b: one adapter; the argument is the MMR_B58B_* function. */
+static uint64_t g_calls_b58b[MMR_B58B_COUNT];
+static const char* const k_b58b_names[MMR_B58B_COUNT] = {"set_panel_rects", "team_confirm", "count_humans", "level_badge", "char_banner", "pad_icon", "player_frame", "port_label", "prompt_box", "prompt_panel", "team_cursor", "cursor", "prompt_common"};
+
+static int b58b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b58b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b58b[fn];
+    return 1;
+}
+
+static void register_batch58b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B58B_COUNT; ++i)
+        g_calls_b58b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6899,6 +6950,8 @@ static void decomp_activate(void)
     register_batch56b();
     register_batch57a();
     register_batch57b();
+    register_batch58a();
+    register_batch58b();
 /* B47B-register end */
 }
 
@@ -7657,6 +7710,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B57B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b57b_names[i], (unsigned long long)g_calls_b57b[i]);
+    }
+    {                                                 /* batch 58 58a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B58A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b58a_names[i], (unsigned long long)g_calls_b58a[i]);
+    }
+    {                                                 /* batch 58 58b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B58B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b58b_names[i], (unsigned long long)g_calls_b58b[i]);
     }
 /* B47B-counter end */
     
@@ -9102,6 +9167,34 @@ static int ov_b57a_control(struct CPUState* cpu) { return b57a_run(cpu, 4u); }
 static int ov_b57b_walk_in_end(struct CPUState* cpu) { return b57b_run(cpu, 0u); }
 static int ov_b57b_walk_in(struct CPUState* cpu) { return b57b_run(cpu, 1u); }
 static int ov_b57b_final(struct CPUState* cpu) { return b57b_run(cpu, 2u); }
+static int ov_b58a_rect_step(struct CPUState* cpu) { return b58a_run(cpu, 0u); }
+static int ov_b58a_sparks_draw(struct CPUState* cpu) { return b58a_run(cpu, 1u); }
+static int ov_b58a_panel_wobble(struct CPUState* cpu) { return b58a_run(cpu, 2u); }
+static int ov_b58a_panel_frame(struct CPUState* cpu) { return b58a_run(cpu, 3u); }
+static int ov_b58a_draw_cell(struct CPUState* cpu) { return b58a_run(cpu, 4u); }
+static int ov_b58a_mode_title(struct CPUState* cpu) { return b58a_run(cpu, 5u); }
+static int ov_b58a_hint_confirm(struct CPUState* cpu) { return b58a_run(cpu, 6u); }
+static int ov_b58a_hint_quit(struct CPUState* cpu) { return b58a_run(cpu, 7u); }
+static int ov_b58a_draw_hint(struct CPUState* cpu) { return b58a_run(cpu, 8u); }
+static int ov_b58a_hint_applies(struct CPUState* cpu) { return b58a_run(cpu, 9u); }
+static int ov_b58a_hint_cycle(struct CPUState* cpu) { return b58a_run(cpu, 10u); }
+static int ov_b58a_team_screen(struct CPUState* cpu) { return b58a_run(cpu, 11u); }
+static int ov_b58a_build_available(struct CPUState* cpu) { return b58a_run(cpu, 12u); }
+static int ov_b58a_draw_grid(struct CPUState* cpu) { return b58a_run(cpu, 13u); }
+static int ov_b58a_draw_frame(struct CPUState* cpu) { return b58a_run(cpu, 14u); }
+static int ov_b58b_set_panel_rects(struct CPUState* cpu) { return b58b_run(cpu, 0u); }
+static int ov_b58b_team_confirm(struct CPUState* cpu) { return b58b_run(cpu, 1u); }
+static int ov_b58b_count_humans(struct CPUState* cpu) { return b58b_run(cpu, 2u); }
+static int ov_b58b_level_badge(struct CPUState* cpu) { return b58b_run(cpu, 3u); }
+static int ov_b58b_char_banner(struct CPUState* cpu) { return b58b_run(cpu, 4u); }
+static int ov_b58b_pad_icon(struct CPUState* cpu) { return b58b_run(cpu, 5u); }
+static int ov_b58b_player_frame(struct CPUState* cpu) { return b58b_run(cpu, 6u); }
+static int ov_b58b_port_label(struct CPUState* cpu) { return b58b_run(cpu, 7u); }
+static int ov_b58b_prompt_box(struct CPUState* cpu) { return b58b_run(cpu, 8u); }
+static int ov_b58b_prompt_panel(struct CPUState* cpu) { return b58b_run(cpu, 9u); }
+static int ov_b58b_team_cursor(struct CPUState* cpu) { return b58b_run(cpu, 10u); }
+static int ov_b58b_cursor(struct CPUState* cpu) { return b58b_run(cpu, 11u); }
+static int ov_b58b_prompt_common(struct CPUState* cpu) { return b58b_run(cpu, 12u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9810,6 +9903,34 @@ static const uint32_t g_guard_b57a_control[4] = {0x27BDFFC0u, 0xAFB50034u, 0x008
 static const uint32_t g_guard_b57b_walk_in_end[4] = {0x3C028006u, 0x8C425A10u, 0x27BDFFA0u, 0xAFB20048u};
 static const uint32_t g_guard_b57b_walk_in[4] = {0x27BDFF68u, 0x3C04800Du, 0x248486BCu, 0xAFBF0094u};
 static const uint32_t g_guard_b57b_final[4] = {0x27BDFF70u, 0xAFB40078u, 0x0000A021u, 0x3C050002u};
+static const uint32_t g_guard_b58a_rect_step[4] = {0x00804821u, 0x95220000u, 0x95230002u, 0x00000000u};
+static const uint32_t g_guard_b58a_sparks_draw[4] = {0x27BDFFD0u, 0x3C038009u, 0x3C028009u, 0xAFB20020u};
+static const uint32_t g_guard_b58a_panel_wobble[4] = {0x00801821u, 0x30620001u, 0x10400010u, 0x00602821u};
+static const uint32_t g_guard_b58a_panel_frame[4] = {0x27BDFFA8u, 0x00A06021u, 0x00C06821u, 0xAFBF0054u};
+static const uint32_t g_guard_b58a_draw_cell[4] = {0x27BDFFB0u, 0x00804821u, 0x00005021u, 0x3C028009u};
+static const uint32_t g_guard_b58a_mode_title[4] = {0x27BDFFC0u, 0xAFB50034u, 0x0080A821u, 0xAFB40030u};
+static const uint32_t g_guard_b58a_hint_confirm[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
+static const uint32_t g_guard_b58a_hint_quit[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
+static const uint32_t g_guard_b58a_draw_hint[4] = {0x27BDFFD0u, 0xAFB1001Cu, 0x00808821u, 0xAFB20020u};
+static const uint32_t g_guard_b58a_hint_applies[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00008021u, 0x00042400u};
+static const uint32_t g_guard_b58a_hint_cycle[4] = {0x27BDFFD8u, 0xAFB3001Cu, 0x00809821u, 0xAFB40020u};
+static const uint32_t g_guard_b58a_team_screen[4] = {0x27BDFFC8u, 0xAFB20020u, 0x00009021u, 0xAFB40028u};
+static const uint32_t g_guard_b58a_build_available[4] = {0x27BDFFC8u, 0xAFB00028u, 0x00008021u, 0x3C028009u};
+static const uint32_t g_guard_b58a_draw_grid[4] = {0x27BDFFC0u, 0xAFBF003Cu, 0xAFBE0038u, 0xAFB70034u};
+static const uint32_t g_guard_b58a_draw_frame[4] = {0x27BDFFC0u, 0x3C028009u, 0x8443C398u, 0x24020001u};
+static const uint32_t g_guard_b58b_set_panel_rects[4] = {0x3C068009u, 0x24C6C3A0u, 0x00042400u, 0x00042403u};
+static const uint32_t g_guard_b58b_team_confirm[4] = {0x27BDFFD8u, 0x3C028006u, 0x24445A0Cu, 0x00061040u};
+static const uint32_t g_guard_b58b_count_humans[4] = {0x27BDFFE0u, 0x3C028006u, 0x24475A0Cu, 0x3C028009u};
+static const uint32_t g_guard_b58b_level_badge[4] = {0x27BDFFC8u, 0x3C028006u, 0x24485A0Cu, 0xAFBF0030u};
+static const uint32_t g_guard_b58b_char_banner[4] = {0x27BDFFE0u, 0x3C028009u, 0x8442C398u, 0x00803821u};
+static const uint32_t g_guard_b58b_pad_icon[4] = {0x27BDFFC8u, 0x00802821u, 0xAFB00018u, 0x00008021u};
+static const uint32_t g_guard_b58b_player_frame[4] = {0x27BDFFD0u, 0xAFB20028u, 0x00809021u, 0x3C028006u};
+static const uint32_t g_guard_b58b_port_label[4] = {0x27BDFFC0u, 0x00801021u, 0xAFB00020u, 0x00028400u};
+static const uint32_t g_guard_b58b_prompt_box[4] = {0x27BDFFC8u, 0xAFB00020u, 0x00808021u, 0xAFB20028u};
+static const uint32_t g_guard_b58b_prompt_panel[4] = {0x27BDFFD0u, 0xAFB3001Cu, 0x00809821u, 0xAFB20018u};
+static const uint32_t g_guard_b58b_team_cursor[4] = {0x27BDFFB8u, 0xAFB40038u, 0x00C0A021u, 0x3C028006u};
+static const uint32_t g_guard_b58b_cursor[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00C09021u, 0x3C038006u};
+static const uint32_t g_guard_b58b_prompt_common[4] = {0x27BDFFB8u, 0xAFB40038u, 0x0080A021u, 0xAFB5003Cu};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -11342,6 +11463,34 @@ static const MmrOverride k_overrides[] = {
     {0x800C6D70u, "b57b_walk_in_end", ov_b57b_walk_in_end, g_guard_b57b_walk_in_end, 48},
     {0x800C678Cu, "b57b_walk_in", ov_b57b_walk_in, g_guard_b57b_walk_in, 45},
     {0x800C7098u, "b57b_final", ov_b57b_final, g_guard_b57b_final, 127},
+    {0x80084E64u, "b58a_rect_step", ov_b58a_rect_step, g_guard_b58a_rect_step, 19},
+    {0x800852E0u, "b58a_sparks_draw", ov_b58a_sparks_draw, g_guard_b58a_sparks_draw, 5926},
+    {0x80085408u, "b58a_panel_wobble", ov_b58a_panel_wobble, g_guard_b58a_panel_wobble, 37},
+    {0x800854D8u, "b58a_panel_frame", ov_b58a_panel_frame, g_guard_b58a_panel_frame, 140},
+    {0x80085718u, "b58a_draw_cell", ov_b58a_draw_cell, g_guard_b58a_draw_cell, 126},
+    {0x800859DCu, "b58a_mode_title", ov_b58a_mode_title, g_guard_b58a_mode_title, 92},
+    {0x80085B4Cu, "b58a_hint_confirm", ov_b58a_hint_confirm, g_guard_b58a_hint_confirm, 35},
+    {0x80085CE4u, "b58a_hint_quit", ov_b58a_hint_quit, g_guard_b58a_hint_quit, 35},
+    {0x80085E7Cu, "b58a_draw_hint", ov_b58a_draw_hint, g_guard_b58a_draw_hint, 27},
+    {0x8008605Cu, "b58a_hint_applies", ov_b58a_hint_applies, g_guard_b58a_hint_applies, 19},
+    {0x800861A8u, "b58a_hint_cycle", ov_b58a_hint_cycle, g_guard_b58a_hint_cycle, 54},
+    {0x80088220u, "b58a_team_screen", ov_b58a_team_screen, g_guard_b58a_team_screen, 218},
+    {0x8008502Cu, "b58a_build_available", ov_b58a_build_available, g_guard_b58a_build_available, 66},
+    {0x80086774u, "b58a_draw_grid", ov_b58a_draw_grid, g_guard_b58a_draw_grid, 2183},
+    {0x80086344u, "b58a_draw_frame", ov_b58a_draw_frame, g_guard_b58a_draw_frame, 202},
+    {0x800899B8u, "b58b_set_panel_rects", ov_b58b_set_panel_rects, g_guard_b58b_set_panel_rects, 38},
+    {0x80089920u, "b58b_team_confirm", ov_b58b_team_confirm, g_guard_b58b_team_confirm, 17},
+    {0x80089A50u, "b58b_count_humans", ov_b58b_count_humans, g_guard_b58b_count_humans, 276},
+    {0x80086D1Cu, "b58b_level_badge", ov_b58b_level_badge, g_guard_b58b_level_badge, 31},
+    {0x80086B68u, "b58b_char_banner", ov_b58b_char_banner, g_guard_b58b_char_banner, 72},
+    {0x80086E80u, "b58b_pad_icon", ov_b58b_pad_icon, g_guard_b58b_pad_icon, 104},
+    {0x800872CCu, "b58b_player_frame", ov_b58b_player_frame, g_guard_b58b_player_frame, 89},
+    {0x80087048u, "b58b_port_label", ov_b58b_port_label, g_guard_b58b_port_label, 70},
+    {0x8008A040u, "b58b_prompt_box", ov_b58b_prompt_box, g_guard_b58b_prompt_box, 144},
+    {0x8008A280u, "b58b_prompt_panel", ov_b58b_prompt_panel, g_guard_b58b_prompt_panel, 84},
+    {0x800883DCu, "b58b_team_cursor", ov_b58b_team_cursor, g_guard_b58b_team_cursor, 30},
+    {0x800874DCu, "b58b_cursor", ov_b58b_cursor, g_guard_b58b_cursor, 24},
+    {0x8008A464u, "b58b_prompt_common", ov_b58b_prompt_common, g_guard_b58b_prompt_common, 29},
     /* B47B-row end */
 
 };
