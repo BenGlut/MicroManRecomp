@@ -174,7 +174,7 @@ Turn on **DualPass HD textures (from your disc)** in the launcher's **Mods** pag
 the pack on your computer, from your own disc, with a progress bar and a Cancel button. This is done
 once and takes a few minutes: 6 and a half on an Apple M1 Mac. Then click **PLAY**.
 
-Every texture becomes 4 times larger, in two passes:
+Each picture of the pack is 4 times larger than on the disc, made in two passes:
 
 1. A clean-up rounds the outlines (2 times larger).
 2. An AI smooths the clean picture (2 times larger again). It downloads
@@ -188,7 +188,9 @@ larger, with harder edges.
 - **Renderer**: OpenGL only.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
-- **Known limit**: very faint patterns, such as the stitches on the barbecue tablecloth, are partly lost.
+- **Known limits**: some objects on the circuits keep their original pictures in 0.5.0. On circuit 1, the
+  most affected, that is at least one drawing in six; the next version corrects it. Very faint patterns, such
+  as the stitches on the barbecue tablecloth, are partly lost.
 - **Tested** in races on macOS. On Windows and Linux only the tool was checked, on made-up files.
 
 This project includes no texture. The pack made from your disc is for your own use: do not share it.
@@ -267,7 +269,8 @@ of the port. It contains no game code or data either: every tool reads your own 
 **Decompilation.** 1871 function starts across the executable and its overlays, of which
 1686 are real functions (the rest are body halves, fragments and data, listed in
 `tools/re/nonfunc.toml`): all 1686 are described and 1683 (99.8%) are understood (two
-counters, explained in `docs/agent/decomp/described/README.md`). 1310 are rewritten in C,
+counters, explained in `docs/agent/decomp/described/README.md`). 1234 are rewritten in C (plus 76
+in the library part of the program, which this count leaves out: 1310 in all),
 814 of them seen running in game instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
 physics and locomotion, AI, collisions, camera, HUD, power-ups, menus, memory card,
