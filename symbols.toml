@@ -2946,10 +2946,10 @@ pc = 0x80084DB4
 name = "CharselTeamToId"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "VS TEAMS: record +0x2C team 0,1,2,3 -> +0x34 team id 1,2,3,4 (0x80084DFC..0x80084E3C)"
+note = "VS TEAMS: record +0x2C team 0,1,2,3 -> +0x34 team id 1,2,3,4 (0x80084DFC..0x80084E3C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008502C
@@ -2976,40 +2976,40 @@ pc = 0x800877A0
 name = "CharselJoinOnStart"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "pad Start (bit 0x8) calls PlayerJoin(slot,0) when mode 0, 1 on team screen or 3, under 8 humans, no prompt open (0x80087878)"
+note = "pad Start (bit 0x8) calls PlayerJoin(slot,0) when mode 0, 1 on team screen or 3, under 8 humans, no prompt open (0x80087878); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087978
 name = "CharselSplitOnSelect"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "pad bit 0x1 (Select) -> state 6 split prompt in mode 0 or mode 1 team screen with under 8 humans, else deny sound (0x800879F4..0x80087AA0)"
+note = "pad bit 0x1 (Select) -> state 6 split prompt in mode 0 or mode 1 team screen with under 8 humans, else deny sound; does nothing while any human is already in state 6 (0x800879F4..0x80087AA0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087B08
 name = "CharselUpdateCharPlayer"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-player state machine on scene A: state 0 confirm (0x4000) -> 2 (or 4 in Time-Trial), cancel (0x1000) -> 3, counts ready when state 2 (0x80087FE8)"
+note = "per-player state machine on scene A: state 0 confirm (0x4000) -> 2 (in Time-Trial with under 8 humans -> 4, or no change while another player is in state 4, 0x80087D20), cancel (0x1000) -> 3, counts ready when state 2 (0x80087FE8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008800C
 name = "CharselUpdateTeamPlayer"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "per-player update on team scene B: cancel -> state 3, counts ready when state 0 (0x800881F0)"
+note = "per-player update on team scene B: cancel -> state 3, counts ready when state 0 (0x800881F0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800883DC
@@ -9696,10 +9696,10 @@ pc = 0x80084C20
 name = "CharselAssignIds"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "gives every human without one a unique id 1..8 in record +0x34 (colour index of the cursor frame, table 0x8008B36C); one human: 1 in VS else 0 (0x80084C44..0x80084C74, 0x80084D18..0x80084D7C)"
+note = "gives every human without one a unique id 1..8 in record +0x34 (colour index of the cursor frame, table 0x8008B36C); one human: 1 in VS else 0 (0x80084C44..0x80084C74, 0x80084D18..0x80084D7C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80084E64
@@ -9759,7 +9759,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "(xcentre, y): banner with the mode name TextGet(2 + mode) = VS, VS TEAMS, CHALLENGE, TIME-TRIAL: stretched plate (0x800519D4, sprites 186 and 188) sized text width + 20, then DrawText (0x80085A1C..0x80085B20); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "(xcentre, y): banner with the mode name TextGet(2 + mode) = VS, VS TEAMS, CHALLENGE, TIME-TRIAL: stretched plate (0x800519D4, sprite 187) between end caps (0x80051ED0, sprites 186 and 188) sized text width + 20, then DrawText (0x80085A1C..0x80085B20); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085B4C
@@ -9829,7 +9829,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "draws, for the player current character (+0x24), one of two 12-sprite series (128 x 16 from sprite 153, or 80 x 10 from sprite 165 with 3+ humans) at the panel (0x80086B68..0x80086D18); that they are name banners is not checked (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "draws, for the player current character (+0x24), one of two 12-sprite series (80 x 10 from sprite 165 with 3+ humans once the panel halfword +48 equals +40, else 128 x 16 from sprite 153) at the panel (0x80086B68..0x80086D18); that they are name banners is not checked (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086E80
@@ -9839,7 +9839,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "two sprites at the panel for the controller; offsets chosen by E_8002E720(pad) == 1 (shift -11) and by pad-share value +0x3C (0 / 1 / 2 -> 137 / 135 / 136) (0x80086EC8..0x80087044); which glyph they show not seen (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "two sprites at the panel for the controller; the first is sprite 137 / 135 / 136 by the pad-share value +0x3C (0 / 1 / 2), minus 11 when E_8002E720(pad) == 1; the second is 130, or 132 when +0x3C is 2 (0x80086EC8..0x80087044); which glyph they show not seen (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087048
@@ -9849,7 +9849,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "draws the controller port label of the player (string of PadLabel 0x800416E0: 1-A .. 2-D) as glyph sprites 144.. through a jump table, then an underline RectFill (0x8008707C..0x800872C8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "draws the controller port label of the player (string of PadLabel 0x800416E0: 1-A .. 2-D) as glyph sprites 144.. through a jump table, then a bar behind it (RectFill 7 high, 8 * length + 3 wide, top at the label's y) (0x8008707C..0x800872C8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800874DC
@@ -9896,10 +9896,10 @@ pc = 0x80089E60
 name = "CharselStepBack"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "QUIT of a locked-out player: sound 6, PlayerBack (0x800414D8), clears the ready count 0x8008C848, re-places the cursor of every remaining slot (MenuSetCursor) (0x80089ED0..0x8008A01C)"
+note = "QUIT of a locked-out player: sound 6, the nearest earlier record on the same pad stops sharing it (+0x38 = 0, +0x4E = 0), PlayerBack (0x800414D8), clears the ready count 0x8008C848, re-places the cursor of every remaining slot (MenuSetCursor) (0x80089ED0..0x8008A01C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008A040
@@ -9909,7 +9909,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "(rect*): draws the pop-up box: 4 corner sprites, 4 edge strips (0x800519D4), translucent fill (E_8002CC6C) and two 0x80051738 bars (0x8008A040..0x8008A27C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "(rect*): draws the pop-up box: 4 corner sprites, 4 edge strips (0x800519D4), then makes the rect 8 higher (stored in the caller's rect) and fills it twice (0x80051738, colour UiColourGet(2)) (0x8008A040..0x8008A27C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008A280
@@ -9919,7 +9919,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "sizes the pop-up from the widest of up to 3 lines + 16, 48 high, places it above the owner panel (or screen centre) and calls CharselDrawPromptBox; renamed from CharselDrawPromptText, it draws no text (0x8008A2AC..0x8008A438); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "sizes the pop-up from the widest of up to 3 lines + 16, 48 high, with no prompt owner (0x8008B3A4 = -1) centres it on the given player's panel, else on the screen, and calls CharselDrawPromptBox; renamed from CharselDrawPromptText, it draws no text (0x8008A2AC..0x8008A438); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008A464
@@ -9929,47 +9929,47 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "shared body of the 4 prompt item callbacks: Up / Down (pressed 0x10 / 0x40) move the cursor with sound 8, lays out the box (CharselDrawPromptPanel), draws the title line (screen +4) and the item text (item +0) with DrawText and a mark (0x8002C824) for the selected item (0x8008A4B0..0x8008A950); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "shared body of the 4 prompt item callbacks: an item whose byte +4 is not 0 reads Up / Down (pressed 0x10 / 0x40), which set cursor row 0 / 1 with sound 8; nothing is drawn on a frame where the box position differs from the one kept at 0x8008B500 / 0x8008B510, lays out the box (CharselDrawPromptPanel), draws the title line (screen +4) and the item text (item +0) with DrawText and a mark (0x8002C824) for the selected item (0x8008A4B0..0x8008A950); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008A958
 name = "CharselQuitMenuCallback"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "QUIT / CONTINUE item callback: Cross (0x4000) plays 7; item 0 = QUIT -> CharselStepBack, item 1 = CONTINUE -> state 1 on scene B else 0; empty slot arms the CANCELLED timer clock + 1000 (0x8008A9BC..0x8008AAD4)"
+note = "QUIT / CONTINUE item callback: Cross (0x4000) plays 7; item 0 = QUIT -> CharselStepBack, item 1 = CONTINUE -> state 1 on scene B else 0; empty slot arms the CANCELLED timer 0x8008C2B0 = clock + 1000 and moves the first 24 bytes of the later panels down one slot (0x8008A9BC..0x8008AAD4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008ABCC
 name = "CharselAnotherPlayerPrompt"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "text 188 with the pad label: YES adds a player on the same pad (PlayerJoin, new record +0x4E = 2, old = 1, humans + 1, panel re-seeded), NO state 5 with one human else 2 (0x8008AC8C..0x8008AE70)"
+note = "text 188 with the pad label: YES adds a player on the same pad (PlayerJoin, new record +0x4E = 2, old = 1, humans + 1, panel re-seeded), NO state 5 with one human, else state 2 and prompt owner reset to -1 (0x8008AC8C..0x8008AE70); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008AEA4
 name = "CharselSplitPrompt"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "text 189 SPLIT CONTROLLER: YES creates the second player on the pad (PlayerJoin(pad, 1), pad share 1 / 2), NO returns; prompt owner reset to -1 (0x8008AEA4..0x8008B1BC)"
+note = "text 189 SPLIT CONTROLLER: YES creates the second player on the pad (PlayerJoin(pad, 1); its panel starts from the rect of the first record on that pad, state 1 in mode 1), NO goes back to state 1 on scene B, else 0; prompt owner reset to -1 (0x8008AEA4..0x8008B1BC); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008B1C0
 name = "CharselTimeTrialPrompt"
 segment = "CHARSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "one-human Time-Trial yes / no: Cross plays 7, YES sets bit 21 of state +8, NO clears it, then the player goes to state 2 and the prompt owner is reset (0x8008B1FC..0x8008B2C4)"
+note = "one-human Time-Trial yes / no: Cross plays 7, the second row sets bit 21 of state +8, the first row clears it, then the player goes to state 2 and the prompt owner is reset (0x8008B1FC..0x8008B2C4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80084D70
@@ -17239,7 +17239,7 @@ subsystem = "menu"
 level = "live"
 emit = false
 status = "confirmed"
-note = "(player) selection frame of a player: builds the corners of the displayed cell rect (+16..+22 of the player cell record) and draws it as a textured quad with SpriteQuadBuild (0x800874BC); a character whose availability byte (table 0x8008B5E0) is 0 gets the extra sprite +6356 and the other tint (0x800873D4-0x80087414); jal 0x80087748 after the panels; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
+note = "(player) selection frame of a player: builds the corners of the displayed cell rect (+16..+22 of the player cell record) and draws it as a textured quad with SpriteQuadBuild (0x800874BC); the sprite is record 12 + 9 * character + team (+0x34); a character whose availability byte (table 0x8008B5E0) is 0 gets one more sprite first (+6356, colour from 0x80084BF8); if the first byte at *0x8008C290 is 0 the quad takes sprite +6132 and colour 0x80068B28; even players are mirrored when humans != 1 and that byte is not 0 (0x800873D4-0x80087414); jal 0x80087748 after the panels; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A508

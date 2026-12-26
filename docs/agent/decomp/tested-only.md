@@ -1,8 +1,12 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1262 functions run in C and were seen running in the game (level `live`); the 184 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1268 functions run in C and were seen running in the game (level `live`); the 189 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
+
+## CHARSEL.BIN (5)
+
+`CharselTeamToId` 0x80084DB4, `CharselUpdateTeamPlayer` 0x8008800C, `CharselStepBack` 0x80089E60, `CharselQuitMenuCallback` 0x8008A958, `CharselSplitPrompt` 0x8008AEA4
 
 ## EXE (91)
 

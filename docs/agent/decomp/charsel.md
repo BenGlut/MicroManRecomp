@@ -43,7 +43,7 @@ The overlay shows one of two **scenes** (menu-script objects made in `0x8008868C
 | `0x8008C848` | number of ready players, zeroed at `0x800890D4`, incremented by the per-player callbacks |
 | `0x8008C298` | pad "pressed" bits of the current player = `E_8002E0A4(p, 1)` (`0x80089214`); `a3` of the engine call = held bits `E_8002E0A4(p, 0)` |
 | `0x8008B5C0` | 12 halfwords, one per character, bit p = player p is on it (written `0x80087780`, cleared `0x80086A60`) (?) |
-| `0x8008B3A8` | prompt text-position record; `0x8008B3C0` sound bank block |
+| `0x8008B3A8` | sound owner record passed to SoundPlay, its +0x10 (0x8008B3B8) = the sprite records; `0x8008B3C0` sound bank block |
 
 Per frame (update `0x8008906C`): first frame -> `0x8008868C` (init); then for each of the 8 slots the
 update feeds the pad to the menu-script engine, `EXE 0x8006170C(scene, p, pressed, held)`
@@ -157,7 +157,7 @@ So a locked character is stopped twice: cursor snap-back by `CharacterOpen` (sec
   `SessionRecordsFromProfiles` (`0x800893CC`). `CS_80089818` is the same exit as a helper: flag != 0
   -> state 1 (FRONTEND) else the TRACKSEL path (`0x80089880..0x80089904`); its caller was not found
   (pointer call (?)). On scene B with valid teams: scene A (above). With 0 humans (everyone quit):
-  text 101 "CANCELLED" blinks and after a timer (`0x8008AAC4`: clock + 1000 into `0x8008C3B0`,
+  text 101 "CANCELLED" blinks and after a timer (`0x8008AAC4`: clock + 1000 into `0x8008C2B0`,
   checked at `0x800893F4`) the overlay returns to state 1 FRONTEND (`0x80089520`) (?).
 - **RaceSetup `E_8002F180`** (also called by TRACKSEL `0x8008C6D8`, `0x8008C738`, FRONTEND
   `0x80084EA4`, TOURNSEL `0x800856E4`, PRERACE `0x800C1F28`) sets racers (state bits 9-12) and AI
@@ -273,7 +273,7 @@ start `{x,y,w,h}` (+0), target (+8), displayed (+16), counter (+24) (`CharselRec
 | Address | Role | Proof |
 |---|---|---|
 | `0x80084C20` `CharselAssignIds` | gives each human with record +0x34 == 0 the first free id from 1 up (9-byte scratch bitmap); one human: id 1 in VS (mode 0) else 0. The id is the **colour index of the cursor frame** (see `CharselDrawCell`); called every frame by `0x80087B54` | `0x80084C44..0x80084C74`, `0x80084D18..0x80084D7C` |
-| `0x80084E64` `CharselRectStep` | linear ease of a rect over n frames: displayed = target + (start - target) * counter / n; first call (rect all zero) snaps start and displayed to the target | `0x80084E78..0x80084EBC`, divisions `0x80084F44..0x80084FEC` |
+| `0x80084E64` `CharselRectStep` | linear ease of a rect over n frames: displayed = target + (start - target) * counter / n; a start x and y of zero (the first call) snaps start and displayed to the target | `0x80084E78..0x80084EBC`, divisions `0x80084F44..0x80084FEC` |
 | `0x800852E0` `CharselSparksDraw` | 256 records of 10 bytes at `0x8008B890`: life +8 (0 = free, else -4 per frame), x += dx, dy -1 per frame, sprite 190 tinted by life. **Nothing in the overlay writes the table** (only reference is this function), so it draws nothing (leftover, or filled from outside (?)) | `0x80085310..0x800853E4`; address scan of the whole overlay |
 | `0x80085408` `CharselPanelWobble` (was `CharselPanelSlide`) | `(slot)`: +91 for an odd slot, -91 for an even one, on both phases (the caller draws a `BiosRand` `0x8004A09C` at `0x80089138` and never uses it) +140 / +142, then `& 0xFFF`; the frame routine feeds the phases to the sine table `0x80017CC0` | `0x80085410..0x854D4`; caller `0x80089144` |
 | `0x800854D8` `CharselDrawPanelFrame` | `(player, x, y, w)`: glow frame, sprites 192 and 193 (`+5376`, `+5404`) offset by sine(phase) around the panel, tinted from `0x8008B36C[+0x34]` (colour clamped to +80 then halved for the outer one) | `0x80085580..0x80085710`; callers `0x800859A8` (w 32), `0x800882C4` (w 72) |
@@ -289,16 +289,16 @@ start `{x,y,w,h}` (+0), target (+8), displayed (+16), counter (+24) (`CharselRec
 | `0x80086E80` `CharselDrawPadIcon` | two sprites at the panel for the controller; shift -11 when `E_8002E720(pad) == 1`; the pad-share value +0x3C picks 137 / 135 / 136 | `0x80086EC8..0x80086F34`, draws `0x80086FC8`, `0x8008701C` |
 | `0x80087048` `CharselDrawPortLabel` | `PadLabel(player)` (EXE `0x800416E0`: strings `1-A`..`2-D` at EXE `0x80063F14`, `XXX` for an unknown pad, record +0x4A) drawn char by char as sprites 144.. through a 38-entry jump table (characters 45..82), 8 pixels apart, then a 1-pixel `RectFill` | `0x8008707C`, `0x80087150..0x80087214`, `0x8008729C` |
 | `0x800872CC` `CharselDrawPlayerFrame` | the displayed rect (+16..+22) of the player as a stretched quad (`0x80048D48`), tint from the player colour; when `table[0x8008B5E0][char] == 0` (not available now) sprite 227 is added and the other tint is used (?) | `0x800873D4..0x80087414`, `0x800874BC` |
-| `0x80088220` `CharselDrawTeamScreen` | scene B: for t = 0..3, each human whose team +0x2C == t gets `CharselDrawPanelFrame(player, x, y, 72)` at the t-th slot of the table `0x8008B2E8 + 4`; then the 4 team banners (sprites 221 + 28 * t, `6188 + ...`) | `0x80088254..0x800882CC`, `0x80088324..0x800883AC` |
+| `0x80088220` `CharselDrawTeamScreen` | scene B: for t = 0..3, each human whose team +0x2C == t gets `CharselDrawPanelFrame(player, x, y, 72)` at the t-th slot of the table `0x8008B2E8 + 4`; then the 4 team banners (sprites 221 + t, record offset `6188 + 28 * t`, each drawn twice) | `0x80088254..0x800882CC`, `0x80088324..0x800883AC` |
 | `0x80089920` `CharselTeamConfirm` | 2nd callback of the team cells: when state +0x38 == 1, sound 7 then state 0 | `0x80089944..0x800899A0` |
 | `0x800899B8` `CharselSetPanelRects` | `(player, k)` sets the three rect targets from the tables above | `0x800899EC..0x80089A4C`, caller `0x80089BDC` |
-| `0x80089E60` `CharselStepBack` | sound 6, `PlayerBack`, then every remaining slot gets its cursor re-placed (`MenuSetCursor` with char / 4) and its row choice (char & 3) (`0x80089FD8..0x8008A01C`); resets the ready count `0x8008C848` | `0x80089E78`, `0x80089F8C`, `0x80089F98` |
+| `0x80089E60` `CharselStepBack` | sound 6, the nearest earlier record on the same pad stops sharing it (+0x38 = 0, +0x4E = 0), `PlayerBack`, then every remaining slot gets its cursor re-placed (`MenuSetCursor` with char / 4) and its row choice (char & 3) (`0x80089FD8..0x8008A01C`); resets the ready count `0x8008C848` | `0x80089E78`, `0x80089F8C`, `0x80089F98` |
 | `0x8008A040` `CharselDrawPromptBox` | the pop-up rectangle: 4 corner sprites, 4 edges (`0x800519D4`), translucent fill (`0x8002CC6C`) | calls in the describe page; caller `0x8008A438` |
 | `0x8008A280` `CharselDrawPromptPanel` (was `CharselDrawPromptText`) | sizes the box from the widest of three lines + 16 (`0x800540D0` text widths, `0x8008A2AC..0x8008A2FC`), height 48, places it above the owner's panel (rects `+16..+22`, `-24`) or centred on the screen record `0x8007924C` (w / h at +12 / +14), then draws it. **It draws no text**; the name was wrong | `0x8008A318..0x8008A438` |
 | `0x8008A464` `CharselPromptCommon` | shared body of the four prompt callbacks: Up (pressed 0x10) / Down (0x40) move the prompt cursor, sound 8 (`0x8008A4CC..0x8008A590`); layout; draws the title (screen +4, colour 34) and the item text (item +0, colour 18), mark `0x8002C824` for the selected one | `0x8008A724..0x8008A8A0`, `0x8008A8B0..0x8008A928` |
-| `0x8008A958` `CharselQuitMenuCallback` | Cross (pressed 0x4000): sound 7; item 0 QUIT -> `CharselStepBack`; item 1 CONTINUE -> state 1 on scene B else 0; if the slot is now empty arm the CANCELLED timer `0x8008C3B0 = clock + 1000` | `0x8008A9B8..0x8008AAD4` |
-| `0x8008ABCC` `CharselAnotherPlayerPrompt` | text 188 formatted with the pad label; YES: this record state 2, +0x4E = 1, `PlayerJoin(pad)`, sound 5, humans + 1, new panel seeded (+0x4E = 2); NO: state 5 with one human else 2; prompt owner reset to -1 | `0x8008ACD8..0x8008AE70` |
-| `0x8008AEA4` `CharselSplitPrompt` | text 189 SPLIT CONTROLLER, `PlayerJoin(pad, 1)` on YES | call list of the describe page |
+| `0x8008A958` `CharselQuitMenuCallback` | Cross (pressed 0x4000): sound 7; item 0 QUIT -> `CharselStepBack`; item 1 CONTINUE -> state 1 on scene B else 0; if the slot is now empty arm the CANCELLED timer `0x8008C2B0 = clock + 1000` and move the first 24 bytes of the later panels down one slot | `0x8008A9B8..0x8008AAD4` |
+| `0x8008ABCC` `CharselAnotherPlayerPrompt` | text 188 formatted with the pad label; YES: this record state 2, +0x4E = 1, `PlayerJoin(pad)`, sound 5, humans + 1, new panel seeded (+0x4E = 2); NO: state 5 with one human, else state 2 and prompt owner reset to -1 | `0x8008ACD8..0x8008AE70` |
+| `0x8008AEA4` `CharselSplitPrompt` | text 189 SPLIT CONTROLLER; YES: `PlayerJoin(pad, 1)`, its panel starts from the rect of the first record on that pad (state 1 in mode 1); NO: state 1 on scene B, else 0 | call list of the describe page |
 | `0x8008B1C0` `CharselTimeTrialPrompt` | Cross: sound 7; item id != 0 and the selected flag a3 -> state +8 bit 21 set, else cleared; player state 2; owner -1 | `0x8008B1FC..0x8008B2C4` |
 | `0x800874DC` (name kept) | corrected role: item draw callback, see 62.1 | `0x80088A54` |
 

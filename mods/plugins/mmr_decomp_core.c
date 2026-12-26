@@ -68167,3 +68167,629 @@ int mmr_b58b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.v0 = v0;
     return table[fn](&c);
 }
+
+/* ---- Batch 59 59a: CHARSEL.BIN, the logic of the character screen (team ids, colour ids, join, split, the two per-player state
+ * machines). One entry, mmr_b59a_run(function), struct and accessors of Batch 46 46b (B46b): every callee goes through MmrCalls,
+ * also the family's own. Each function checks its frame and the records it dereferences before its first store or call and declines
+ * (0) otherwise; after a call memory is read again where the original reads it again. Register saves are not written. ---- */
+#define B59A_CHARSEL_TEAM_TO_ID 0x80084DB4u
+#define B59A_CHARSEL_ASSIGN_IDS 0x80084C20u
+#define B59A_CHARSEL_JOIN_ON_START 0x800877A0u
+#define B59A_CHARSEL_SPLIT_ON_SELECT 0x80087978u
+#define B59A_CHARSEL_COUNT_HUMANS 0x80089A50u
+#define B59A_PLAYER_LEVELS_SET 0x80041FF4u
+#define B59A_PLAYER_JOIN 0x8004120Cu
+#define B59A_CHARACTER_FREE_FOR_TEAM 0x80041A0Cu
+#define B59A_TRANSITION_ACTIVE 0x8003419Cu
+#define B59A_PAD_BUTTONS_GET 0x8002CF94u
+#define B59A_SOUND_PLAY 0x80044F84u
+#define B59A_MENU_SET_CURSOR 0x80062494u
+#define B59A_MENU_DRAW 0x800629FCu
+#define B59A_MEMSET 0x8004A068u                   /* no symbol: (dst, byte, size) */
+
+#define B59A_STATE 0x80065A0Cu                    /* +4 flags (mode bits 6-8); player records of 48 */
+#define B59A_PAN 0x80065DB5u                      /* byte scaled into SoundPlay's last argument */
+#define B59A_SCREEN_W 0x80079258u
+#define B59A_PROMPT_QUIT 0x8008B358u              /* prompt menus: state 3 */
+#define B59A_PROMPT_TIME_TRIAL 0x8008B35Cu        /* state 5 */
+#define B59A_PROMPT_ANOTHER 0x8008B360u           /* state 4 */
+#define B59A_PROMPT_SPLIT 0x8008B364u             /* state 6 */
+#define B59A_SLIDE 0x8008B368u                    /* halfword */
+#define B59A_SCENE_SHOWN 0x8008B398u
+#define B59A_SCENE_TEAMS 0x8008B39Cu
+#define B59A_PROMPT_OWNER 0x8008B3A4u             /* halfword, -1 = no prompt */
+#define B59A_SOUND_A1 0x8008B3A8u
+#define B59A_SOUND_A0 0x8008B3C0u
+#define B59A_CURRENT_PLAYER 0x8008B5B2u           /* halfword */
+#define B59A_AVAILABLE 0x8008B5E0u                /* a byte per character */
+#define B59A_PRESSED 0x8008C298u                  /* pad bits of the current player, this frame */
+#define B59A_CURSOR_ITEMS 0x8008C2B8u             /* 28 bytes per player */
+#define B59A_PANELS 0x8008C3A0u                   /* 148 bytes per player */
+#define B59A_HUMANS 0x8008C398u                   /* halfword */
+#define B59A_READY 0x8008C848u                    /* halfword: players done this frame */
+
+static uint32_t b59a_record(uint32_t i) { return B59A_STATE + b52a_s16(i) * 48u; }
+static uint32_t b59a_humans(const B46b* c) { return b46b_h(c, B59A_HUMANS); }
+static uint32_t b59a_mode(const B46b* c) { return (b46b_w(c, B59A_STATE + 4u) >> 6) & 7u; }
+static void b59a_cursor_item(const B46b* c, uint32_t player) { b46b_sw(c, B59A_CURSOR_ITEMS + player * 28u + 24u, 16u); }
+
+/* SoundPlay(bank, position, sound, 0; -1, 4, pan) */
+static uint32_t b59a_sound(const B46b* c, uint32_t ra, uint32_t sound)
+{
+    const uint32_t scaled = b46b_bu(c, B59A_PAN) * 819u;
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, b46b_sra(scaled << 17, 16u));
+    return b46b_call(c, B59A_SOUND_PLAY, ra, B59A_SOUND_A0, B59A_SOUND_A1, sound, 0u);
+}
+
+/* VS TEAMS: team 0..3 of every human (+44) becomes the team id 1..4 (+52). A leaf. */
+static int b59a_team_to_id(B46b* c)
+{
+    const uint32_t humans = b59a_humans(c);
+    uint32_t i = 0u;
+    if (!b46b_lt(0u, humans)) {
+        *c->v0 = 0x80090000u;
+        return 1;
+    }
+    do {
+        const uint32_t record = b59a_record(i), team = b46b_w(c, record + 44u);
+        if (team < 4u)
+            b46b_sw(c, record + 52u, team + 1u);
+        ++i;
+    } while (b46b_lt(b52a_s16(i), humans));
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* Every human without a colour id (+52 == 0) gets the lowest free one; one human: 1 in mode 0, else 0. */
+static int b59a_assign_ids(B46b* c)
+{
+    uint32_t used, humans, i;
+    if (!b46b_open(c, 40u))
+        return 0;
+    used = c->sp + 16u;                              /* a flag per id, on the stack */
+    humans = b59a_humans(c);
+    if (b46b_lt(1u, humans)) {
+        if (b46b_lt(8u, humans))
+            return 0;                                /* more records than there are */
+        for (i = 0u; i < humans; ++i)
+            if (b46b_w(c, b59a_record(i) + 52u) > 8u)
+                return 0;                            /* the flag would be stored outside the table */
+    }
+    b46b_call(c, B59A_MEMSET, 0x80084C38u, used, 0u, 9u, 0u);
+    humans = b59a_humans(c);
+    if (humans == 1u) {
+        const uint32_t mode = b59a_mode(c);
+        b46b_sw(c, B59A_STATE + 52u, mode == 0u ? 1u : 0u);
+        *c->v0 = mode;
+        return 1;
+    }
+    if (!b46b_lt(0u, humans)) {
+        *c->v0 = humans;
+        return 1;
+    }
+    i = 0u;
+    do {
+        b46b_sb(c, used + b46b_w(c, b59a_record(i) + 52u), 1u);
+        ++i;
+    } while (b46b_lt(b52a_s16(i), b59a_humans(c)));
+    i = 0u;
+    do {
+        const uint32_t record = b59a_record(i);
+        if (b46b_w(c, record + 52u) == 0u) {
+            uint32_t id = 0u;
+            while (b46b_bu(c, used + b52a_s16(id)) != 0u)
+                ++id;
+            b46b_sw(c, record + 52u, b52a_s16(id));
+            b46b_sb(c, used + b52a_s16(id), 1u);
+        }
+        ++i;
+    } while (b46b_lt(b52a_s16(i), b59a_humans(c)));
+    *c->v0 = i << 16;
+    return 1;
+}
+
+/* Select (bit 0x1) asks to split the pad: state 6 and the prompt, or the deny sound. Nothing while a record is in state 6. */
+static int b59a_split_on_select(B46b* c)
+{
+    const uint32_t player = b52a_s16(c->a[0]), record = b59a_record(player);
+    uint32_t humans, mode, i = 0u;
+    if (!b46b_open(c, 40u) || !b46b_mem(record + 56u, 4u, 4u))
+        return 0;
+    humans = b59a_humans(c);
+    if (b46b_lt(0u, humans))
+        do {
+            if (b46b_w(c, b59a_record(i) + 56u) == 6u) {
+                *c->v0 = i + 1u;
+                return 1;
+            }
+            ++i;
+        } while (b46b_lt(b52a_s16(i), humans));
+    if ((b46b_hu(c, B59A_PRESSED) & 1u) == 0u) {
+        *c->v0 = 0x80060000u;
+        return 1;
+    }
+    mode = b59a_mode(c);
+    if ((mode == 0u || (mode == 1u && b46b_w(c, B59A_SCENE_SHOWN) == b46b_w(c, B59A_SCENE_TEAMS)))
+        && b46b_lt(b59a_humans(c), 8u)) {
+        b46b_call(c, B59A_MENU_SET_CURSOR, 0x80087A80u, b46b_w(c, B59A_PROMPT_SPLIT), player, 1u, 0u);
+        b46b_sw(c, record + 56u, 6u);
+        *c->v0 = record;
+        return 1;
+    }
+    *c->v0 = b59a_sound(c, 0x80087AF8u, 3u);
+    return 1;
+}
+
+/* Start (bit 0x8) on a pad joins a new human and sets up its panel. */
+static int b59a_join_on_start(B46b* c)
+{
+    const uint32_t player = b52a_s16(c->a[0]);
+    uint32_t mode, slide, id, panel;
+    if (!b46b_open(c, 48u))
+        return 0;
+    mode = b59a_mode(c);
+    if (!((mode == 0u || mode == 3u || (mode == 1u && b46b_w(c, B59A_SCENE_SHOWN) == b46b_w(c, B59A_SCENE_TEAMS)))
+          && b46b_h(c, B59A_PROMPT_OWNER) == 0xFFFFFFFFu && b46b_lt(b59a_humans(c), 8u)
+          && (b52a_call(c, B59A_TRANSITION_ACTIVE, 0x80087830u) & 0xFFu) == 0u)) {
+        *c->v0 = c->a[0] << 16;
+        return 1;
+    }
+    if ((b52a_call2(c, B59A_PAD_BUTTONS_GET, 0x8008785Cu, player, 0xFFFFu) & 8u) == 0u) {
+        *c->v0 = 0x80090000u;
+        return 1;
+    }
+    slide = b46b_h(c, B59A_SLIDE);
+    if (slide != 0u) {
+        *c->v0 = slide;
+        return 1;
+    }
+    id = b52a_s16(b52a_call2(c, B59A_PLAYER_JOIN, 0x80087880u, player, 0u));     /* slot + 1, 0 = full */
+    if (id == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    b59a_sound(c, 0x800878E0u, 5u);
+    b52a_call(c, B59A_CHARSEL_COUNT_HUMANS, 0x800878E8u);
+    panel = B59A_PANELS + (id - 1u) * 148u;
+    b58a_copy8(c, panel, panel + 8u);
+    b46b_sh(c, panel, b46b_hu(c, B59A_SCREEN_W));                                /* enters from the right edge */
+    b58a_copy8(c, panel + 16u, panel);
+    b46b_sw(c, panel + 24u, 16u);
+    *c->v0 = panel;
+    return 1;
+}
+
+/* +74 == -1: empty record. A player in `done_state` counts as ready this frame. */
+static void b59a_count_ready(const B46b* c, uint32_t record, uint32_t done_state)
+{
+    uint32_t state, ready;
+    if (b46b_b(c, record + 74u) == 0xFFFFFFFFu) {
+        *c->v0 = 0xFFFFFFFFu;
+        return;
+    }
+    state = b46b_w(c, record + 56u);
+    if (state != done_state) {
+        *c->v0 = state;
+        return;
+    }
+    ready = b46b_hu(c, B59A_READY) + 1u;
+    b46b_sh(c, B59A_READY, ready);
+    *c->v0 = ready;
+}
+
+/* one player on the team scene: state 0 = team chosen */
+static int b59a_update_team_player(B46b* c)
+{
+    uint32_t player, record, state;
+    if (!b46b_open(c, 48u) || !b46b_arg(c, b59a_record(b46b_hu(c, B59A_CURRENT_PLAYER)), 80u, 4u))
+        return 0;
+    b52a_call(c, B59A_CHARSEL_COUNT_HUMANS, 0x80088024u);
+    b52a_call1(c, B59A_PLAYER_LEVELS_SET, 0x80088034u, b46b_h(c, B59A_CURRENT_PLAYER));
+    b52a_call(c, B59A_CHARSEL_TEAM_TO_ID, 0x8008803Cu);
+    b52a_call1(c, B59A_CHARSEL_JOIN_ON_START, 0x80088048u, b46b_h(c, B59A_CURRENT_PLAYER));
+    player = b46b_h(c, B59A_CURRENT_PLAYER);
+    record = b59a_record(player);
+    if (b46b_b(c, record + 74u) == 0xFFFFFFFFu) {
+        *c->v0 = 3u;
+        return 1;
+    }
+    state = b46b_w(c, record + 56u);
+    if (state == 3u)
+        b52a_call2(c, B59A_MENU_DRAW, 0x800880BCu, b46b_w(c, B59A_PROMPT_QUIT), player);
+    else if (state == 6u) {
+        const uint32_t menu = b46b_w(c, B59A_PROMPT_SPLIT);
+        b46b_sh(c, B59A_PROMPT_OWNER, player);
+        b52a_call2(c, B59A_MENU_DRAW, 0x800880BCu, menu, player);
+    }
+    b52a_call1(c, B59A_CHARSEL_SPLIT_ON_SELECT, 0x800880CCu, b46b_h(c, B59A_CURRENT_PLAYER));
+    if ((b46b_hu(c, B59A_PRESSED) & 0x1000u) != 0u) {
+        b46b_sh(c, B59A_PROMPT_OWNER, 0xFFFFu);
+        player = b46b_h(c, B59A_CURRENT_PLAYER);
+        if (b46b_w(c, b59a_record(player) + 56u) != 3u) {
+            b59a_sound(c, 0x80088164u, 7u);
+            b46b_call(c, B59A_MENU_SET_CURSOR, 0x80088178u, b46b_w(c, B59A_PROMPT_QUIT), b46b_h(c, B59A_CURRENT_PLAYER), 1u, 0u);
+            player = b46b_h(c, B59A_CURRENT_PLAYER);
+            b59a_cursor_item(c, player);
+        }
+        b46b_sw(c, b59a_record(player) + 56u, 3u);
+    }
+    b59a_count_ready(c, b59a_record(b46b_h(c, B59A_CURRENT_PLAYER)), 0u);
+    return 1;
+}
+
+/* state 0 of the character scene: confirm (bit 0x4000) locks the character in */
+static void b59a_confirm(const B46b* c, uint32_t player)
+{
+    const uint32_t record = b59a_record(player);
+    uint32_t humans, waiting = 0u, i = 0u;
+    if ((b46b_hu(c, B59A_PRESSED) & 0x4000u) == 0u)
+        return;
+    if (b46b_bu(c, B59A_AVAILABLE + b46b_w(c, record + 36u)) == 0u
+        || (b52a_call2(c, B59A_CHARACTER_FREE_FOR_TEAM, 0x80087C3Cu, player, 0u) & 0xFFFFu) == 0u) {
+        b59a_sound(c, 0x80087E00u, 3u);
+        return;
+    }
+    b59a_sound(c, 0x80087C94u, 7u);
+    if (b59a_mode(c) != 3u || !b46b_lt(humans = b59a_humans(c), 8u)) {
+        b46b_sw(c, record + 56u, 2u);
+        return;
+    }
+    if (b46b_lt(0u, humans))                          /* time trial: one "another player?" prompt at a time */
+        do {
+            if (b46b_w(c, b59a_record(i) + 56u) == 4u)
+                ++waiting;
+            ++i;
+        } while (b46b_lt(b52a_s16(i), humans));
+    if ((waiting & 0xFFFFu) != 0u)
+        return;
+    b46b_sw(c, record + 56u, 4u);
+    b46b_call(c, B59A_MENU_SET_CURSOR, 0x80087D64u, b46b_w(c, B59A_PROMPT_ANOTHER), player, 1u, 0u);
+    b59a_cursor_item(c, player);
+}
+
+/* one player on the character scene: state 2 = locked in */
+static int b59a_update_char_player(B46b* c)
+{
+    uint32_t slot, player, record;
+    if (!b46b_open(c, 56u))
+        return 0;
+    slot = b46b_hu(c, B59A_CURRENT_PLAYER);          /* kept by the original for the whole call */
+    player = b52a_s16(slot);
+    record = b59a_record(player);
+    if (!b46b_arg(c, record, 80u, 4u))
+        return 0;
+    b52a_call(c, B59A_CHARSEL_COUNT_HUMANS, 0x80087B2Cu);
+    b52a_call1(c, B59A_PLAYER_LEVELS_SET, 0x80087B38u, player);
+    if (b59a_mode(c) == 1u)
+        b52a_call(c, B59A_CHARSEL_TEAM_TO_ID, 0x80087B6Cu);
+    else
+        b52a_call(c, B59A_CHARSEL_ASSIGN_IDS, 0x80087B5Cu);
+    b52a_call1(c, B59A_CHARSEL_JOIN_ON_START, 0x80087B78u, player);
+    if (b46b_b(c, record + 74u) != 0xFFFFFFFFu && b46b_bu(c, record + 78u) == 0u) {
+        const uint32_t state = b46b_w(c, record + 56u);
+        uint32_t menu = 0u;                           /* address of the prompt to draw and own */
+        switch (state) {
+        case 0u:
+            b59a_confirm(c, player);
+            break;
+        case 3u:
+            b52a_call2(c, B59A_MENU_DRAW, 0x80087EB0u, b46b_w(c, B59A_PROMPT_QUIT), player);
+            break;
+        case 4u:
+            if (b59a_humans(c) == 8u)
+                b46b_sw(c, record + 56u, 0u);
+            else
+                menu = B59A_PROMPT_ANOTHER;
+            break;
+        case 5u:
+            if (b46b_lt(b59a_humans(c), 2u))
+                menu = B59A_PROMPT_TIME_TRIAL;
+            else
+                b46b_sw(c, record + 56u, 0u);
+            break;
+        case 6u:
+            menu = B59A_PROMPT_SPLIT;
+            break;
+        default:
+            break;
+        }
+        if (menu != 0u) {
+            const uint32_t screen = b46b_w(c, menu);
+            b46b_sh(c, B59A_PROMPT_OWNER, slot);
+            b52a_call2(c, B59A_MENU_DRAW, 0x80087EB0u, screen, player);
+        }
+        b52a_call1(c, B59A_CHARSEL_SPLIT_ON_SELECT, 0x80087EC0u, player);
+        if ((b46b_hu(c, B59A_PRESSED) & 0x1000u) != 0u) {
+            b46b_sh(c, B59A_PROMPT_OWNER, 0xFFFFu);
+            if (b46b_w(c, record + 56u) != 3u) {
+                b59a_sound(c, 0x80087F54u, 7u);
+                b46b_call(c, B59A_MENU_SET_CURSOR, 0x80087F68u, b46b_w(c, B59A_PROMPT_QUIT), player, 1u, 0u);
+                b59a_cursor_item(c, player);
+            }
+            b46b_sw(c, record + 56u, 3u);
+        }
+    }
+    if (b46b_bu(c, record + 78u) == 2u)
+        b46b_sb(c, record + 78u, 0u);
+    b59a_count_ready(c, record, 2u);
+    return 1;
+}
+
+int mmr_b59a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B59A_COUNT])(B46b*) = {b59a_team_to_id, b59a_split_on_select, b59a_assign_ids, b59a_join_on_start,
+                                                        b59a_update_team_player, b59a_update_char_player};
+    B46b c = {g, k, sp, 0u, a, v0};
+    if (fn >= MMR_B59A_COUNT)
+        return 0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 59 59b: CHARSEL.BIN, the pop-up prompts of the character screen and the QUIT step back. One entry,
+ * mmr_b59b_run(function), struct and accessors of Batch 46 46b (B46b); the menu sound is b58b_sound. Every callee goes through
+ * MmrCalls (CharselPromptCommon at its guest address). Each function checks its frame and every record it dereferences before
+ * its first store or call and declines (0) otherwise; pointers that only exist after a call are read plainly. ---- */
+#define B59B_PLAYER_JOIN 0x8004120Cu
+#define B59B_PLAYER_BACK 0x800414D8u
+#define B59B_CLOCK_NOW 0x8004A5A0u
+#define B59B_SPRINTF 0x8004C82Cu
+#define B59B_TEXT_GET 0x80052974u
+#define B59B_PAD_PORT_LABEL_BY_PORT 0x8002F860u
+#define B59B_MENU_SET_CURSOR 0x80062494u
+#define B59B_COUNT_HUMANS 0x80089A50u            /* CharselCountHumans */
+#define B59B_STEP_BACK 0x80089E60u               /* CharselStepBack */
+#define B59B_PROMPT_COMMON 0x8008A464u           /* CharselPromptCommon */
+
+#define B59B_STATE 0x80065A0Cu                   /* +4 mode (bits 6-8), +8 option bits; player records of 48 from +0 */
+#define B59B_SCREEN_W 0x80079258u                /* halfword */
+#define B59B_PROMPT_TEXT 0x8007D3E8u             /* sprintf buffer of the formatted prompt title */
+#define B59B_SCENE_A 0x8008B394u
+#define B59B_SCENE_SHOWN 0x8008B398u
+#define B59B_SCENE_B 0x8008B39Cu
+#define B59B_PROMPT_OWNER 0x8008B3A4u            /* halfword, -1 = none */
+#define B59B_PRESSED 0x8008C298u                 /* halfword, 0x4000 = Cross */
+#define B59B_CANCEL_TIME 0x8008C2B0u
+#define B59B_HUMANS 0x8008C398u                  /* halfword */
+#define B59B_PANELS 0x8008C3A0u                  /* 148 bytes per player */
+#define B59B_READY 0x8008C848u                   /* halfword */
+
+/* player record fields */
+#define B59B_CURSOR 36u
+#define B59B_PSTATE 56u
+#define B59B_PAD 74u                             /* signed byte, -1 = empty */
+#define B59B_SHARE 78u                           /* byte */
+
+static uint32_t b59b_record(uint32_t player) { return B59B_STATE + player * 48u; }
+static uint32_t b59b_panel(uint32_t player) { return B59B_PANELS + player * 148u; }
+static uint32_t b59b_pad(const B46b* c, uint32_t player) { return b46b_b(c, b59b_record(player) + B59B_PAD); }
+static int b59b_cross(const B46b* c) { return (b46b_hu(c, B59B_PRESSED) & 0x4000u) != 0u; }
+static void b59b_copy_pair(const B46b* c, uint32_t dst, uint32_t src)
+{
+    const uint32_t lo = b46b_w(c, src), hi = b46b_w(c, src + 4u);
+    b46b_sw(c, dst, lo);
+    b46b_sw(c, dst + 4u, hi);
+}
+
+static int b59b_step_back(B46b* c)                                             /* 0x80089E60 (player) */
+{
+    const uint32_t player = c->a[0], own = b52a_s16(player);
+    const int has_earlier = (int32_t)b52a_s16(player - 1u) >= 0;
+    uint32_t i, pad, w, offset = 0u;
+    if (!b46b_open(c, 56u))
+        return 0;
+    if (has_earlier && (!b46b_mem(b59b_record(own) + B59B_PAD, 1u, 1u)
+                        || b27_overlap(B59B_STATE + B59B_PSTATE, b52a_s16(player - 1u) * 48u + 23u, c->sp, c->frame)))
+        return 0;
+    b58b_sound(c, 0x80089ED8u, 6u);
+    if (has_earlier) {                                  /* the nearest earlier record on the same pad stops sharing it */
+        pad = b59b_pad(c, own);
+        i = player - 1u;
+        do {
+            if (b59b_pad(c, b52a_s16(i)) == pad)
+                break;
+            --i;
+        } while ((int32_t)b52a_s16(i) >= 0);
+        i = b52a_s16(i);
+        if ((int32_t)i >= 0 && b59b_pad(c, i) == pad && b46b_bu(c, b59b_record(i) + B59B_SHARE) != 0u) {
+            b46b_sw(c, b59b_record(i) + B59B_PSTATE, 0u);
+            b46b_sb(c, b59b_record(i) + B59B_SHARE, 0u);
+        }
+    }
+    b46b_call(c, B59B_PLAYER_BACK, 0x80089F94u, own, 0u, 0u, 0u);
+    b46b_sh(c, B59B_READY, 0u);
+    for (i = 0u; i < 8u; ++i) {                         /* cursors back on the cells, up to the first empty record */
+        if (b59b_pad(c, i) == 0xFFFFFFFFu) {
+            *c->v0 = 0xFFFFFFFFu;
+            return 1;
+        }
+        b46b_call(c, B59B_MENU_SET_CURSOR, 0x80089FE8u, b46b_w(c, B59B_SCENE_A), i, b46b_w(c, b59b_record(i) + B59B_CURSOR) >> 2, 0u);
+        w = b46b_w(c, b59b_record(i) + B59B_CURSOR);
+        offset = (w >> 2) * 32u + i;                    /* one byte per player in the cell's mark row */
+        b46b_sb(c, b46b_w(c, B59B_SCENE_A) + offset + 94u, w & 3u);
+    }
+    *c->v0 = offset;
+    return 1;
+}
+
+static int b59b_time_trial(B46b* c)                                            /* 0x8008B1C0 (screen, item, player, selected) */
+{
+    const uint32_t item = c->a[1], player = c->a[2], selected = c->a[3] & 0xFFu;
+    if (!b46b_open(c, 56u) || !b46b_arg(c, item + 4u, 1u, 1u) || !b46b_arg(c, b59b_record(player) + B59B_PSTATE, 4u, 4u))
+        return 0;
+    b46b_call(c, B59B_PROMPT_COMMON, 0x8008B1F0u, c->a[0], item, player, selected);
+    *c->v0 = 0u;
+    if (!b59b_cross(c))
+        return 1;
+    b58b_sound(c, 0x8008B25Cu, 7u);
+    b46b_sh(c, B59B_PROMPT_OWNER, 0xFFFFu);
+    if (b46b_bu(c, item + 4u) != 0u && selected != 0u)
+        b46b_sw(c, B59B_STATE + 8u, b46b_w(c, B59B_STATE + 8u) | 0x00200000u);
+    else
+        b46b_sw(c, B59B_STATE + 8u, b46b_w(c, B59B_STATE + 8u) & 0xFFDFFFFFu);
+    b46b_sw(c, b59b_record(player) + B59B_PSTATE, 2u);
+    *c->v0 = 2u;
+    return 1;
+}
+
+/* NO / CONTINUE: back to choosing, state 1 while the second scene (teams) is shown, else 0 */
+static uint32_t b59b_resume(const B46b* c, uint32_t player)
+{
+    const uint32_t state = b46b_w(c, B59B_SCENE_SHOWN) == b46b_w(c, B59B_SCENE_B) ? 1u : 0u;
+    b46b_sw(c, b59b_record(player) + B59B_PSTATE, state);
+    return state;
+}
+
+static int b59b_quit_menu(B46b* c)                                             /* 0x8008A958 (screen, item, player, selected) */
+{
+    const uint32_t item = c->a[1], player = c->a[2], selected = c->a[3] & 0xFFu, record = b59b_record(player);
+    const uint32_t first = b52a_s16(player);
+    uint32_t i, k;
+    if (!b46b_open(c, 56u) || !b46b_arg(c, item + 4u, 1u, 1u) || !b46b_arg(c, record + B59B_PSTATE, 19u, 4u))
+        return 0;
+    if ((int32_t)first < 7 && !b46b_arg(c, b59b_panel(first), (7u - first) * 148u + 24u, 4u))
+        return 0;
+    if (b59b_pad(c, player) != 0xFFFFFFFFu)
+        b46b_call(c, B59B_PROMPT_COMMON, 0x8008A9ACu, c->a[0], item, player, selected);
+    *c->v0 = 0u;
+    if (!b59b_cross(c))
+        return 1;
+    b58b_sound(c, 0x8008AA0Cu, 7u);
+    if (b46b_bu(c, item + 4u) == 0u && selected != 0u)
+        b46b_call(c, B59B_STEP_BACK, 0x8008AA2Cu, first, 0u, 0u, 0u);
+    else if (b46b_bu(c, item + 4u) == 1u && selected != 0u)
+        b59b_resume(c, player);
+    *c->v0 = 0xFFFFFFFFu;
+    if (b59b_pad(c, player) != 0xFFFFFFFFu)
+        return 1;
+    /* the slot is empty now: arm the CANCELLED timer and move the later panels' rects down */
+    b46b_sw(c, B59B_CANCEL_TIME, b46b_call(c, B59B_CLOCK_NOW, 0x8008AACCu, 0u, 0u, 0u, 0u) + 1000u);
+    *c->v0 = 0u;
+    if ((int32_t)first >= 7)
+        return 1;
+    i = player;
+    do {
+        k = b52a_s16(i);
+        b59b_copy_pair(c, b59b_panel(k), b59b_panel(k + 1u));
+        b59b_copy_pair(c, b59b_panel(k) + 16u, b59b_panel(k + 1u) + 16u);
+        b59b_copy_pair(c, b59b_panel(k) + 8u, b59b_panel(k + 1u) + 8u);
+        ++i;
+    } while ((int32_t)b52a_s16(i) < 7);
+    *c->v0 = b59b_panel(k + 1u);
+    return 1;
+}
+
+/* the title "... %s?": text `id` with the controller port name of the player's pad, into the shared buffer */
+static void b59b_title(const B46b* c, uint32_t id, uint32_t player, uint32_t ra_text, uint32_t ra_label, uint32_t ra_format)
+{
+    const uint32_t text = b46b_call(c, B59B_TEXT_GET, ra_text, id, 0u, 0u, 0u);
+    const uint32_t label = b46b_call(c, B59B_PAD_PORT_LABEL_BY_PORT, ra_label, b59b_pad(c, player), 0u, 0u, 0u);
+    b46b_call(c, B59B_SPRINTF, ra_format, B59B_PROMPT_TEXT, text, label, 0u);
+}
+
+static int b59b_another_player(B46b* c)                                        /* 0x8008ABCC (screen, item, player, selected) */
+{
+    const uint32_t screen = c->a[0], item = c->a[1], player = c->a[2], selected = c->a[3] & 0xFFu;
+    const uint32_t record = b59b_record(player);
+    uint32_t slot, joined, panel, humans;
+    if (!b46b_open(c, 72u) || !b28c_ram(c->sp + 76u))
+        return 0;
+    slot = c->sp + 76u;                                 /* the item argument, kept in the caller's argument area */
+    c->frame = 80u;
+    if (!b46b_arg(c, screen + 4u, 4u, 4u) || !b46b_arg(c, item + 4u, 1u, 1u) || !b46b_arg(c, record + B59B_PSTATE, 23u, 4u))
+        return 0;
+    b46b_sw(c, slot, item);
+    b59b_title(c, 188u, player, 0x8008AC10u, 0x8008AC38u, 0x8008AC50u);
+    b46b_sw(c, screen + 4u, B59B_PROMPT_TEXT);
+    b46b_call(c, B59B_PROMPT_COMMON, 0x8008AC6Cu, screen, b46b_w(c, slot), player, selected);
+    *c->v0 = 0x80090000u;                               /* left by the branch delay slot */
+    if (!b59b_cross(c))
+        return 1;
+    b58b_sound(c, 0x8008ACD8u, 7u);
+    if (selected != 0u && b46b_bu(c, b46b_w(c, slot) + 4u) == 0u) {              /* YES: a second player on this pad */
+        const uint32_t pad = b59b_pad(c, player);
+        b46b_sw(c, record + B59B_PSTATE, 2u);
+        b46b_sb(c, record + B59B_SHARE, 1u);
+        joined = b52a_s16(b46b_call(c, B59B_PLAYER_JOIN, 0x8008AD14u, pad, 0u, 0u, 0u));
+        if (joined == 0u) {
+            *c->v0 = 0u;
+            b46b_sb(c, record + B59B_SHARE, 0u);
+            return 1;
+        }
+        b58b_sound(c, 0x8008AD64u, 5u);
+        b46b_sh(c, B59B_HUMANS, b46b_hu(c, B59B_HUMANS) + 1u);
+        b46b_call(c, B59B_COUNT_HUMANS, 0x8008AD7Cu, 0u, 0u, 0u, 0u);
+        panel = b59b_panel(joined - 1u);                /* the new player's panel */
+        b59b_copy_pair(c, panel, panel + 8u);
+        humans = b46b_h(c, B59B_HUMANS);
+        b46b_sh(c, panel, b46b_hu(c, B59B_SCREEN_W));
+        b59b_copy_pair(c, panel + 16u, panel);
+        b46b_sw(c, panel + 24u, 16u);
+        b46b_sb(c, b59b_record(humans) + B59B_SHARE, 2u);
+        *c->v0 = b59b_record(humans);
+        return 1;
+    }
+    if (b46b_h(c, B59B_HUMANS) == 1u) {                 /* NO with one human: the Time Trial question */
+        b46b_sw(c, record + B59B_PSTATE, 5u);
+        *c->v0 = 5u;
+    } else {
+        b46b_sw(c, record + B59B_PSTATE, 2u);
+        b46b_sh(c, B59B_PROMPT_OWNER, 0xFFFFu);
+        *c->v0 = 0xFFFFFFFFu;
+    }
+    return 1;
+}
+
+static int b59b_split(B46b* c)                                                 /* 0x8008AEA4 (screen, item, player, selected) */
+{
+    const uint32_t screen = c->a[0], item = c->a[1], player = c->a[2], selected = c->a[3] & 0xFFu;
+    const uint32_t record = b59b_record(player);
+    uint32_t joined, pad, i, added, panel, mode;
+    /* players 0..32767: the search for the pad's first record then ends at the player's own one */
+    if (!b46b_open(c, 72u) || player >= 0x8000u || !b46b_arg(c, screen + 4u, 4u, 4u) || !b46b_arg(c, item + 4u, 1u, 1u)
+        || !b46b_arg(c, record + B59B_PSTATE, 19u, 4u))
+        return 0;
+    b59b_title(c, 189u, player, 0x8008AEE8u, 0x8008AF10u, 0x8008AF28u);
+    b46b_sw(c, screen + 4u, B59B_PROMPT_TEXT);
+    b46b_call(c, B59B_PROMPT_COMMON, 0x8008AF44u, screen, item, player, selected);
+    *c->v0 = 0x80090000u;                               /* left by the branch delay slot */
+    if (!b59b_cross(c))
+        return 1;
+    b58b_sound(c, 0x8008AFB0u, 7u);
+    b46b_sh(c, B59B_PROMPT_OWNER, 0xFFFFu);
+    if (b46b_bu(c, item + 4u) != 0u || selected == 0u) {                         /* NO */
+        const uint32_t state = b59b_resume(c, player);
+        *c->v0 = state != 0u ? 1u : record;
+        return 1;
+    }
+    joined = b46b_call(c, B59B_PLAYER_JOIN, 0x8008AFDCu, b59b_pad(c, player), 1u, 0u, 0u);
+    *c->v0 = 0u;
+    if (b52a_s16(joined) == 0u)
+        return 1;
+    b58b_sound(c, 0x8008B02Cu, 5u);
+    pad = b59b_pad(c, player);
+    for (i = 0u; b59b_pad(c, b52a_s16(i)) != pad; ++i)  /* the first record on this pad */
+        ;
+    added = b52a_s16(joined) - 1u;
+    panel = b59b_panel(added);
+    b59b_copy_pair(c, panel, b59b_panel(b52a_s16(i)) + 16u);
+    b59b_copy_pair(c, panel + 16u, b59b_panel(b52a_s16(i)) + 16u);
+    b46b_sw(c, panel + 24u, 16u);
+    mode = (b46b_w(c, B59B_STATE + 4u) >> 6) & 7u;
+    if (mode == 1u) {
+        b46b_sw(c, b59b_record(added) + B59B_PSTATE, mode);
+        *c->v0 = b59b_record(added);
+    } else {
+        *c->v0 = added << 1;
+    }
+    return 1;
+}
+
+int mmr_b59b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B59B_COUNT])(B46b*) = {
+        b59b_step_back, b59b_time_trial, b59b_quit_menu, b59b_another_player, b59b_split};
+    B46b c = {g, k, sp, 0u, a, v0};
+    return fn < MMR_B59B_COUNT && table[fn](&c);
+}

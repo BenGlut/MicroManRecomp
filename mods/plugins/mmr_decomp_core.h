@@ -1456,4 +1456,10 @@ int mmr_b58a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 58 58b: character screen. 1 = done, 0 = declined. */
 enum { MMR_B58B_SET_PANEL_RECTS, MMR_B58B_TEAM_CONFIRM, MMR_B58B_COUNT_HUMANS, MMR_B58B_LEVEL_BADGE, MMR_B58B_CHAR_BANNER, MMR_B58B_PAD_ICON, MMR_B58B_PLAYER_FRAME, MMR_B58B_PORT_LABEL, MMR_B58B_PROMPT_BOX, MMR_B58B_PROMPT_PANEL, MMR_B58B_TEAM_CURSOR, MMR_B58B_CURSOR, MMR_B58B_PROMPT_COMMON, MMR_B58B_COUNT };
 int mmr_b58b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 59 59a: logic of the character screen. 1 = done, 0 = declined. */
+enum { MMR_B59A_TEAM_TO_ID, MMR_B59A_SPLIT_ON_SELECT, MMR_B59A_ASSIGN_IDS, MMR_B59A_JOIN_ON_START, MMR_B59A_UPDATE_TEAM, MMR_B59A_UPDATE_CHAR, MMR_B59A_COUNT };
+int mmr_b59a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 59 59b: character screen prompts. 1 = done, 0 = declined. */
+enum { MMR_B59B_STEP_BACK, MMR_B59B_TIME_TRIAL, MMR_B59B_QUIT_MENU, MMR_B59B_ANOTHER_PLAYER, MMR_B59B_SPLIT, MMR_B59B_COUNT };
+int mmr_b59b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

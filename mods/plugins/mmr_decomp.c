@@ -430,6 +430,12 @@
  * Batch 58 58b (mmr_b58b_run, CHARSEL.BIN, character screen): set_panel_rects, team_confirm, count_humans, level_badge, char_banner, pad_icon, player_frame, port_label, prompt_box, prompt_panel, team_cursor, cursor, prompt_common.
  * Declines: an unaligned or non-RAM frame; an argument or record the function dereferences before its first call that is
  * unaligned, outside RAM or over the frame.
+ * Batch 59 59a (mmr_b59a_run, CHARSEL.BIN, logic of the character screen): team_to_id, split_on_select, assign_ids, join_on_start, update_team, update_char.
+ * Declines: an unaligned or non-RAM frame; a current-player record that is unaligned or outside RAM (SplitOnSelect: the
+ * record of its argument); AssignIds with two or more humans: more than 8 of them, or a colour id above 8.
+ * Batch 59 59b (mmr_b59b_run, CHARSEL.BIN, prompts): step_back, time_trial, quit_menu, another_player, split.
+ * Declines: an unaligned or non-RAM frame; an argument or record the function dereferences before its first call that is
+ * unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6716,6 +6722,50 @@ static void register_batch58b(void)
     for (i = 0; i < MMR_B58B_COUNT; ++i)
         g_calls_b58b[i] = 0;
 }
+/* batch 59 59a: one adapter; the argument is the MMR_B59A_* function. */
+static uint64_t g_calls_b59a[MMR_B59A_COUNT];
+static const char* const k_b59a_names[MMR_B59A_COUNT] = {"team_to_id", "split_on_select", "assign_ids", "join_on_start", "update_team", "update_char"};
+
+static int b59a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b59a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b59a[fn];
+    return 1;
+}
+
+static void register_batch59a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B59A_COUNT; ++i)
+        g_calls_b59a[i] = 0;
+}
+/* batch 59 59b: one adapter; the argument is the MMR_B59B_* function. */
+static uint64_t g_calls_b59b[MMR_B59B_COUNT];
+static const char* const k_b59b_names[MMR_B59B_COUNT] = {"step_back", "time_trial", "quit_menu", "another_player", "split"};
+
+static int b59b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b59b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b59b[fn];
+    return 1;
+}
+
+static void register_batch59b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B59B_COUNT; ++i)
+        g_calls_b59b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -6952,6 +7002,8 @@ static void decomp_activate(void)
     register_batch57b();
     register_batch58a();
     register_batch58b();
+    register_batch59a();
+    register_batch59b();
 /* B47B-register end */
 }
 
@@ -7722,6 +7774,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B58B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b58b_names[i], (unsigned long long)g_calls_b58b[i]);
+    }
+    {                                                 /* batch 59 59a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B59A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b59a_names[i], (unsigned long long)g_calls_b59a[i]);
+    }
+    {                                                 /* batch 59 59b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B59B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b59b_names[i], (unsigned long long)g_calls_b59b[i]);
     }
 /* B47B-counter end */
     
@@ -9195,6 +9259,17 @@ static int ov_b58b_prompt_panel(struct CPUState* cpu) { return b58b_run(cpu, 9u)
 static int ov_b58b_team_cursor(struct CPUState* cpu) { return b58b_run(cpu, 10u); }
 static int ov_b58b_cursor(struct CPUState* cpu) { return b58b_run(cpu, 11u); }
 static int ov_b58b_prompt_common(struct CPUState* cpu) { return b58b_run(cpu, 12u); }
+static int ov_b59a_team_to_id(struct CPUState* cpu) { return b59a_run(cpu, 0u); }
+static int ov_b59a_split_on_select(struct CPUState* cpu) { return b59a_run(cpu, 1u); }
+static int ov_b59a_assign_ids(struct CPUState* cpu) { return b59a_run(cpu, 2u); }
+static int ov_b59a_join_on_start(struct CPUState* cpu) { return b59a_run(cpu, 3u); }
+static int ov_b59a_update_team(struct CPUState* cpu) { return b59a_run(cpu, 4u); }
+static int ov_b59a_update_char(struct CPUState* cpu) { return b59a_run(cpu, 5u); }
+static int ov_b59b_step_back(struct CPUState* cpu) { return b59b_run(cpu, 0u); }
+static int ov_b59b_time_trial(struct CPUState* cpu) { return b59b_run(cpu, 1u); }
+static int ov_b59b_quit_menu(struct CPUState* cpu) { return b59b_run(cpu, 2u); }
+static int ov_b59b_another_player(struct CPUState* cpu) { return b59b_run(cpu, 3u); }
+static int ov_b59b_split(struct CPUState* cpu) { return b59b_run(cpu, 4u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -9931,6 +10006,17 @@ static const uint32_t g_guard_b58b_prompt_panel[4] = {0x27BDFFD0u, 0xAFB3001Cu, 
 static const uint32_t g_guard_b58b_team_cursor[4] = {0x27BDFFB8u, 0xAFB40038u, 0x00C0A021u, 0x3C028006u};
 static const uint32_t g_guard_b58b_cursor[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00C09021u, 0x3C038006u};
 static const uint32_t g_guard_b58b_prompt_common[4] = {0x27BDFFB8u, 0xAFB40038u, 0x0080A021u, 0xAFB5003Cu};
+static const uint32_t g_guard_b59a_team_to_id[4] = {0x3C028009u, 0x8443C398u, 0x00000000u, 0x18600026u};
+static const uint32_t g_guard_b59a_split_on_select[4] = {0x27BDFFD8u, 0xAFB00020u, 0x00808021u, 0x3C028009u};
+static const uint32_t g_guard_b59a_assign_ids[4] = {0x27BDFFD8u, 0x27A40010u, 0x00002821u, 0xAFBF0020u};
+static const uint32_t g_guard_b59a_join_on_start[4] = {0x3C028006u, 0x8C425A10u, 0x27BDFFD0u, 0xAFB10024u};
+static const uint32_t g_guard_b59a_update_team[4] = {0x27BDFFD0u, 0xAFBF002Cu, 0xAFB20028u, 0xAFB10024u};
+static const uint32_t g_guard_b59a_update_char[4] = {0x27BDFFC8u, 0x3C028009u, 0xAFB10024u, 0x9451B5B2u};
+static const uint32_t g_guard_b59b_step_back[4] = {0x27BDFFC8u, 0xAFB00020u, 0x00808021u, 0x3C048009u};
+static const uint32_t g_guard_b59b_time_trial[4] = {0x27BDFFC8u, 0xAFB40030u, 0x00A0A021u, 0xAFB3002Cu};
+static const uint32_t g_guard_b59b_quit_menu[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00A09021u, 0xAFB00020u};
+static const uint32_t g_guard_b59b_another_player[4] = {0x27BDFFB8u, 0xAFB3002Cu, 0x00809821u, 0xAFB50034u};
+static const uint32_t g_guard_b59b_split[4] = {0x27BDFFB8u, 0xAFB3002Cu, 0x00809821u, 0xAFBE0040u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -11491,6 +11577,17 @@ static const MmrOverride k_overrides[] = {
     {0x800883DCu, "b58b_team_cursor", ov_b58b_team_cursor, g_guard_b58b_team_cursor, 30},
     {0x800874DCu, "b58b_cursor", ov_b58b_cursor, g_guard_b58b_cursor, 24},
     {0x8008A464u, "b58b_prompt_common", ov_b58b_prompt_common, g_guard_b58b_prompt_common, 29},
+    {0x80084DB4u, "b59a_team_to_id", ov_b59a_team_to_id, g_guard_b59a_team_to_id, 7},
+    {0x80087978u, "b59a_split_on_select", ov_b59a_split_on_select, g_guard_b59a_split_on_select, 18},
+    {0x80084C20u, "b59a_assign_ids", ov_b59a_assign_ids, g_guard_b59a_assign_ids, 22},
+    {0x800877A0u, "b59a_join_on_start", ov_b59a_join_on_start, g_guard_b59a_join_on_start, 23},
+    {0x8008800Cu, "b59a_update_team", ov_b59a_update_team, g_guard_b59a_update_team, 33},
+    {0x80087B08u, "b59a_update_char", ov_b59a_update_char, g_guard_b59a_update_char, 57},
+    {0x80089E60u, "b59b_step_back", ov_b59b_step_back, g_guard_b59b_step_back, 62},
+    {0x8008B1C0u, "b59b_time_trial", ov_b59b_time_trial, g_guard_b59b_time_trial, 26},
+    {0x8008A958u, "b59b_quit_menu", ov_b59b_quit_menu, g_guard_b59b_quit_menu, 33},
+    {0x8008ABCCu, "b59b_another_player", ov_b59b_another_player, g_guard_b59b_another_player, 58},
+    {0x8008AEA4u, "b59b_split", ov_b59b_split, g_guard_b59b_split, 58},
     /* B47B-row end */
 
 };
