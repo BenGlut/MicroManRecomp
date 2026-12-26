@@ -4216,10 +4216,10 @@ pc = 0x80088CF0
 name = "TrackselCharacterAllowed"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "false when the humans would hold 6 or more distinct characters, or in VS TEAMS a team-mate has the same character (0x80088DB0, 0x80088E2C)"
+note = "false when the humans would hold 6 or more distinct characters, or in VS TEAMS a team-mate has the same character (0x80088DB0, 0x80088E2C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008C538
@@ -4236,10 +4236,10 @@ pc = 0x8008C780
 name = "TrackselCursorToCircuit"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "puts the grid cursor on state circuit c (c >= 37 -> 32): row (31-c)>>2, column c&3, special cells 32-36 by jump table"
+note = "puts the grid cursor on state circuit c (c >= 37 -> 32, also written into state +4 bits 0-5): row (31-c)>>2, column c&3, special cells 32-36 by jump table; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C8D0
@@ -8446,40 +8446,40 @@ pc = 0x8008C478
 name = "TrackselDestroyScreens"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MenuDestroy of all 11 screens, XaStop, frees the MNG (0x8003C804)"
+note = "MenuDestroy of all 11 screens, XaStop, frees the MNG (0x8003C804); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BFC0
 name = "TrackselPanelSlide"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per frame: sets the target flag (+4) of the slide records for the current screen, then moves each record x by an accelerating +-2 per frame"
+note = "per frame: sets the target flag (+4) of the slide records for the current screen, then moves each record x by an accelerating +-2 per frame; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C300
 name = "TrackselInitPanels"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "makes the CONTINUE / CHANGE CHARACTER / QUIT screen current (0x800907FC = 0x80090800), flags first player of each pad, hides item 8 unless exactly 1 human"
+note = "makes the CONTINUE / CHANGE CHARACTER / QUIT screen current (0x800907FC = 0x80090800), sets state +0xC bit 0, sets the input flag +0x51 of every player of a pad up to and including the first whose +0x3C is 0 (the store sits in a delay slot), hides item 8 unless exactly 1 human, shows item 7 when byte 0x800907D8 is not 0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008ED70
 name = "TrackselOpenTournamentScreen"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "confirm of the extra column item: plays sound 5 and makes the tournament list screen 0x800907F8 current"
+note = "confirm of the extra column item: plays sound 5, sets state +0xC bit 0 and makes the tournament list screen 0x800907F8 current; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800861DC
@@ -8496,50 +8496,50 @@ pc = 0x80085490
 name = "TrackselTitleBannerDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "framed title at the top: text = TextGet(mode + 2) (VS / VS TEAMS / CHALLENGE / TIME-TRIAL)"
+note = "(text, slide record) framed title at the top; the caller gives TextGet(mode + 2) (VS / VS TEAMS / CHALLENGE / TIME-TRIAL); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085C60
 name = "TrackselHintBarDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "hint bar: START - JOIN GAME (218), SELECT - SPLIT CONTROLLER (220), CONFIRM (233), QUIT (150), CHANGE CHARACTER (156)"
+note = "hint bar: START - JOIN GAME (218), SELECT - SPLIT CONTROLLER (220), CONFIRM (233), QUIT (150), CHANGE CHARACTER (156, never drawn: its branch 0x80085DE8 tests the address of OnePlayerRules, not its answer); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085EA0
 name = "TrackselHintBarAnimate"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "toggles every 3000 ms (ClockNow, 0x800907DC) which hint pair is shown, fades colours by 15 per frame, calls TrackselHintBarDraw twice"
+note = "every 3000 ms (ClockNow, 0x800907DC) goes to the next hint kind of 0..3 (kind 1 never, kind 0 only with under 8 humans, outside modes 1 and 2 and not after a race: 0x800A3098 bit 1), fades the new hint in and the old one out by 15 per frame with two calls of TrackselHintBarDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008607C
 name = "TrackselBottomBarDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "bottom bar: on the post-race screen the CONTINUE (149) button, otherwise the animated hint bar"
+note = "bottom bar: on the post-race screen the CONTINUE (149) button, otherwise the animated hint bar; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800884DC
 name = "TrackselPanelsDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "right-hand panels: completion glow (one-player rules), circuit info panel, round info panel, and the icon list at (340, 38)"
+note = "right-hand panels: completion glow (one-player rules), circuit info panel, round info panel, and the icon list at (340, 38); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008643C
@@ -8566,10 +8566,10 @@ pc = 0x80088568
 name = "TrackselGridCellDrawEntry"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "4-instruction prologue of the grid item draw (loads row counter 0x800907D0 and column counter 0x800907CC), falls into TrackselGridCellDraw"
+note = "4-instruction prologue of the grid item draw (loads row counter 0x800907D0 and column counter 0x800907CC), falls into TrackselGridCellDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088578
@@ -8586,10 +8586,10 @@ pc = 0x800885FC
 name = "TrackselMiceEasyCellDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "item draw of circuit 32 (MICE N EASY) at (403, 175) through TrackselDrawCell"
+note = "item draw of circuit 32 (MICE N EASY) at (403, 175) through TrackselDrawCell; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008AFAC
@@ -15936,10 +15936,10 @@ pc = 0x80084CD0
 name = "TrackselRowTintSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(circuit) returns the colour word 0x800900E4 used by TrackselDrawCell for passed cells: row = (circuit + 4) / 4 (circuit 32 = row 1), byte table 0x800900B4 (9 entries 0, 20 .. 160 at load, 255 beyond row 8) | 0x80 into three bytes; TrackselPanelsDraw lowers each entry by 8 per frame with byte wrap, so the rows pulse as a staggered wave (the old note quoted 0x80090198, the table is 0x800900B4)"
+note = "(circuit) returns the colour word 0x800900E4 used by TrackselDrawCell for passed cells: row = (circuit + 4) / 4 (circuit 32 = row 0), byte table 0x800900B4 (9 entries 0, 20 .. 160 at load, 255 beyond row 8) | 0x80 into three bytes; TrackselPanelsDraw lowers each entry by 8 per frame with byte wrap, so the rows pulse as a staggered wave (the old note quoted 0x80090198, the table is 0x800900B4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80084D8C
@@ -15956,10 +15956,10 @@ pc = 0x80085294
 name = "TrackselInfoPanelFrameDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y) draws the background of the right-hand circuit panel (called with 340, 38 by TrackselPanelsDraw): a 134 x 165 rectangle at (x + slide + 5, y + 4) filled by the stretched sprite 112 through 0x800519D4, then the static decoration table 0x800900EC (12-byte records x, y, sprite, flag; -1 skips, -2 ends): a bar of sprites 124 / 123 / 125 (flag 1 = mirrored cap) and five small marker sprites 121 / 126. Renamed from TrackselIconListDraw: it is not a list of icons chosen at run time, the table is constant data. What the five markers stand for is unknown"
+note = "(x, y) draws the right-hand circuit panel, the decorations first and the background last (packet order) (called with 340, 38 by TrackselPanelsDraw): a 134 x 165 rectangle at (x + slide + 5, y + 4) filled by the stretched sprite 112 through 0x800519D4, then the static decoration table 0x800900EC (12-byte records x, y, sprite, flag; -1 skips, -2 ends): a bar of sprites 124 / 123 / 125 (flag 1 = mirrored cap) and five small marker sprites 121 / 126. Renamed from TrackselIconListDraw: it is not a list of icons chosen at run time, the table is constant data. What the five markers stand for is unknown; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085600
@@ -15976,20 +15976,20 @@ pc = 0x80085918
 name = "TrackselConfirmIconsDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y, colour) pad-class glyphs left of the CONFIRM / CONTINUE / OK hint: scans the humans (state +4 bits 13-16), classifies the pad-share value +0x3C (0 normal, 1 first of a split pad, 2 second, as charsel.md CharselHintIconsConfirm) and draws sprite 281 (value 0), 284 (1), 285 (2) for the classes present, 34 pixels apart going left. Renamed from TrackselButtonFrameDraw: it draws no button background; callers TrackselHintBarDraw, TrackselBottomBarDraw, TrackselGameOverDraw"
+note = "(x, y, colour) pad-class glyphs left of the CONFIRM / CONTINUE / OK hint: scans the humans (state +4 bits 13-16), classifies the pad-share value +0x3C (0 normal, 1 first of a split pad, 2 second, as charsel.md CharselHintIconsConfirm) and draws sprite 281 (value 0), 284 (1), 285 (2) for the classes present, 34 pixels apart going left. Renamed from TrackselButtonFrameDraw: it draws no button background; callers TrackselHintBarDraw, TrackselBottomBarDraw, TrackselGameOverDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085ABC
 name = "TrackselQuitIconsDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same pad-class scan as TrackselConfirmIconsDraw for the QUIT / CHANGE CHARACTER hint (sprites at sheet offsets 4424 and following, 158 + class); called by TrackselHintBarDraw kind 3. Renamed from TrackselButtonFrameDraw2"
+note = "same pad-class scan as TrackselConfirmIconsDraw for the QUIT / CHANGE CHARACTER hint (sprites 158 for value 0, 286 for 1, 287 for 2); called by TrackselHintBarDraw kind 3. Renamed from TrackselButtonFrameDraw2; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086990
@@ -16006,10 +16006,10 @@ pc = 0x80086C7C
 name = "TrackselSpinSpriteDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(colour, x, y) one-shot flip animation of sprite 282 on the cell of the circuit just passed (TrackselDrawCell, first 3 s after entry, passed flag bit 2): counter 0x800905F4 (initial value in the overlay data, never written elsewhere) loses 409 per call; above 1024 (and not the same cell as last time) builds a matrix scaled by a sine-table value (0x80017CC0 table, +2048 = cosine) and draws the sprite through 0x80051818 then returns 0 (the caller skips its normal sprite); at 1024 or less returns 1"
+note = "(colour, x, y) one-shot flip animation of sprite 282 on the cell of the circuit just passed (TrackselDrawCell, first 3 s after entry, passed flag bit 2): counter 0x800905F4 (initial value in the overlay data, never written elsewhere) loses 409 per call; above 1024 (and not the same cell as last time) builds the identity matrix (sine table 0x80017CC0 at angle 0, +2048 = cosine), scales it by the 3-word vector 0x800905F4 (each word loses 409 per call) and draws the sprite through 0x80051818 then returns 0 (the caller skips its normal sprite); at 1024 or less returns 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086D9C
@@ -16046,20 +16046,20 @@ pc = 0x80088648
 name = "TrackselTournamentScreenDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "+0x3C draw hook of the tournament list screen (MenuSetScreenCallbacks a3 at 0x8008DCE8): draws text 43 TOURNAMENTS at y 61, x = three quarters of the display width (0x80079258) plus slide record 3, colour UiColourGet(3)"
+note = "+0x3C draw hook of the tournament list screen (MenuSetScreenCallbacks a3 at 0x8008DCE8): draws text 43 TOURNAMENTS at y 61, x = three quarters of the display width (0x80079258) plus slide record 3, colour UiColourGet(3); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800886C8
 name = "TrackselBoxRectSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(box, sprite, x, y, w, h, colour*) stores the TARGET of box number a0 for the panel player (0x800907D4): slot base 0x800A28A0 + 252 * player + 36 * box; +16..+22 target rect (x, y, w, h), +24 four colour bytes copied from the pointer, +28 halfword = sprite index drawn in the box (TrackselPanelBoxesDraw multiplies it by 28). The second argument is a sprite index, not an id"
+note = "(box, sprite, x, y, w, h, colour*) stores the TARGET of box number a0 for the panel player (0x800907D4): slot base 0x800A28A0 + 252 * player + 36 * box; +16..+22 target rect (x, y, w, h), +24 four colour bytes copied from the pointer, +28 halfword = sprite index drawn in the box (TrackselPanelBoxesDraw multiplies it by 28). The second argument is a sprite index, not an id; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088740
@@ -16126,20 +16126,20 @@ pc = 0x8008B228
 name = "TrackselNoop"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra). TrackselPanelConfirm calls it when the player value +0x51 is 2, i.e. while the CHANGE CHARACTER widget is active: the widget handles Cross itself (sets +0x28 = +0x24 and +0x51 = 1, tracksel.md section 6), so the confirm press is ignored"
+note = "empty function (jr ra). TrackselPanelConfirm calls it when the player value +0x51 is 2, i.e. while the CHANGE CHARACTER widget is active: the widget handles Cross itself (sets +0x28 = +0x24 and +0x51 = 1, tracksel.md section 6), so the confirm press is ignored; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008B230
 name = "TrackselSlideRectFrameDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rect*, slide index) subtracts the x of the slide record from the rect, calls RectFrameDraw (1-pixel outline), adds it back: outline that follows a sliding panel; callers TrackselCircuitInfoDraw, TrackselUnlockAnnounceDraw. Renamed from TrackselSlideOffsetApply"
+note = "(rect*, slide index) subtracts the x of the slide record from the rect, calls RectFrameDraw (1-pixel outline), adds it back: outline that follows a sliding panel; callers TrackselCircuitInfoDraw, TrackselUnlockAnnounceDraw. Renamed from TrackselSlideOffsetApply; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008B2A0
@@ -16156,30 +16156,30 @@ pc = 0x8008BCA0
 name = "TrackselOutlineListSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MngUnpack chunk handler for chunk type 1 (table 0x800907BC, record byte 3 = size, record +8 = table pointer at 0x80090870, MngUnpack called at TrackselInit 0x8008E104): (payload, count) stores pointer and count (0x80090788 / 0x8009078C), clears 0x80090790 / 0x80090794, skips count blocks (16 + 8 * vertices each) and returns the end. The chunk holds 41 circuit outline blocks, not 3D models; renamed from TrackselModelListSet"
+note = "MngUnpack chunk handler for chunk type 1 (table 0x800907BC, record byte 3 = size, record +8 = table pointer at 0x80090870, MngUnpack called at TrackselInit 0x8008E104): (payload, count) stores pointer and count (0x80090788 / 0x8009078C), clears 0x80090790 / 0x80090794, skips count blocks (16 + 8 * vertices each) and returns the end. The chunk holds 41 circuit outline blocks, not 3D models; renamed from TrackselModelListSet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BCE8
 name = "TrackselPictureListSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MngUnpack chunk handler for chunk type 2 (second word of the same table 0x800907BC): stores the pointer of the 41 length-prefixed MDEC pictures at 0x8009079C and skips them (41 times: length word + 4); returns the end"
+note = "MngUnpack chunk handler for chunk type 2 (second word of the same table 0x800907BC): stores the pointer of the 41 length-prefixed MDEC pictures at 0x8009079C and skips them (41 times: length word + 4); returns the end; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BD10
 name = "TrackselCircuitPictureLoad"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(a0, remap) index = CircuitIndexRemap(circuit, remap); walks that many blocks of the outline list and that many pictures of the picture list, sets 0x80090790 = block, 0x80090794 = vertices (block +16), progress 0x80090798 = 0, and decodes the picture with TrackselPictureDecode into the sprite slot at sheet +6388 (sprite 228); caller TrackselCircuitInfoDraw"
+note = "(a0, remap) index = CircuitIndexRemap(circuit, remap); walks that many blocks of the outline list and that many pictures of the picture list, sets 0x80090790 = block, 0x80090794 = vertices (block +16), progress 0x80090798 = 0, and decodes the picture with TrackselPictureDecode into the sprite slot at sheet +6388 (sprite 228); caller TrackselCircuitInfoDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BDC0
@@ -16206,20 +16206,20 @@ pc = 0x8008C1A0
 name = "TrackselPanelsSettled"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "returns 1 when TransitionActive is 0 and each of the 8 slide records (6 bytes at 0x800A30A0) is at rest: record flag +4 = 0 is settled when x >= the halfword at 0x80079258 (display width), a record with the flag set is settled when x <= 0; TrackselUpdate runs nothing until it returns 1"
+note = "returns 1 when TransitionActive is 0 and each of the 8 slide records (6 bytes at 0x800A30A0) is at rest: record flag +4 = 0 is settled when x >= the halfword at 0x80079258 (display width), a record with the flag set is settled when x <= 0; TrackselUpdate runs nothing until it returns 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C25C
 name = "TrackselSelectPanelPlayer"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(player) clears +0x51 of that player, then looks at the following players for one whose +0x4A equals it (second player of a split pad (?)), sets that one +0x51 = 1 and the word 0x800907D4 to the human count; TrackselUpdate runs MenuInput only for players whose +0x51 is set, so this hands the panel input to the next player of the same pad (?: that equal +0x4A means a shared pad). Only caller TrackselPanelConfirm"
+note = "(player) clears +0x51 of that player, then looks at the following players for one whose +0x4A equals it (second player of a split pad (?)), sets that one +0x51 = 1 and the halfword 0x800907D4 to the human count; TrackselUpdate runs MenuInput only for players whose +0x51 is set, so this hands the panel input to the next player of the same pad (?: that equal +0x4A means a shared pad). Only caller TrackselPanelConfirm; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C9F8
@@ -16236,10 +16236,10 @@ pc = 0x8008D4F8
 name = "TrackselRectTween"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rect record, steps) eases a rectangle toward a new target: record +0..7 start, +8..15 displayed, +16..23 target (halfwords x, y, w, h), +30 step counter: first use copies the target to start and displayed; when displayed differs from target it reloads the counter (= steps, 16 at all callers) and sets displayed = target + (start - target) * counter / steps each frame. Renamed from TrackselBoxColourSet: it holds no colours; 0x8008D744 is its early-return tail, not a function"
+note = "(rect record, steps) eases a rectangle toward a new target: record +0..7 start, +8..15 displayed, +16..23 target (halfwords x, y, w, h), +30 step counter: first use copies the target to start and displayed; when displayed differs from target the counter counts down, or, when it is 0, start takes the displayed values and the counter = steps (16 at all callers); then it sets displayed = target + (start - target) * counter / steps each frame. Renamed from TrackselBoxColourSet: it holds no colours; 0x8008D744 is its early-return tail, not a function; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D74C
@@ -16266,40 +16266,40 @@ pc = 0x8008EBC0
 name = "TrackselStyleSound0"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "menu style word 0 of the table 0x800907AC (MenuSetStyle, TrackselBuildScreens 0x8008D984): cursor-move sound, SoundPlay id 6 at the effects volume from state +0x3A9; same engine roles as FRONTEND MenuSfxMove (frontend.md section 2)"
+note = "menu style word 0 of the table 0x800907AC (MenuSetStyle, TrackselBuildScreens 0x8008D984): cursor-move sound, SoundPlay id 6 at the effects volume from state +0x3A9; same engine roles as FRONTEND MenuSfxMove (frontend.md section 2); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008EC2C
 name = "TrackselStyleSound1"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 1: sound after a value change or confirm on a choice item, SoundPlay id 6 (same code as word 0)"
+note = "menu style word 1: sound after a value change or confirm on a choice item, SoundPlay id 6 (same code as word 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008EC98
 name = "TrackselStyleSound2"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "menu style word 2: link / forward transition sound, SoundPlay id 5"
+note = "menu style word 2: link / forward transition sound, SoundPlay id 5; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008ED04
 name = "TrackselStyleSound3"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 3: back / parent transition sound, SoundPlay id 3"
+note = "menu style word 3: back / parent transition sound, SoundPlay id 3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008F55C

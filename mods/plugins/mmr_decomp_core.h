@@ -1462,4 +1462,10 @@ int mmr_b59a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 59 59b: character screen prompts. 1 = done, 0 = declined. */
 enum { MMR_B59B_STEP_BACK, MMR_B59B_TIME_TRIAL, MMR_B59B_QUIT_MENU, MMR_B59B_ANOTHER_PLAYER, MMR_B59B_SPLIT, MMR_B59B_COUNT };
 int mmr_b59b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 60 60a: bars, icons and small cells of the track screen. 1 = done, 0 = declined. */
+enum { MMR_B60A_ROW_TINT, MMR_B60A_GRID_CELL, MMR_B60A_MICE_EASY_CELL, MMR_B60A_TOURNAMENT_DRAW, MMR_B60A_PANELS_DRAW, MMR_B60A_SLIDE_RECT_FRAME, MMR_B60A_SPIN_SPRITE, MMR_B60A_CONFIRM_ICONS, MMR_B60A_QUIT_ICONS, MMR_B60A_HINT_BAR, MMR_B60A_HINT_ANIMATE, MMR_B60A_BOTTOM_BAR, MMR_B60A_TITLE_BANNER, MMR_B60A_INFO_FRAME, MMR_B60A_COUNT };
+int mmr_b60a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 60 60b: small logic of the track screen. 1 = done, 0 = declined. */
+enum { MMR_B60B_NOOP, MMR_B60B_STYLE_SOUND0, MMR_B60B_STYLE_SOUND1, MMR_B60B_STYLE_SOUND2, MMR_B60B_STYLE_SOUND3, MMR_B60B_OPEN_TOURNAMENT, MMR_B60B_OUTLINE_LIST_SET, MMR_B60B_PICTURE_LIST_SET, MMR_B60B_CIRCUIT_PICTURE_LOAD, MMR_B60B_BOX_RECT_SET, MMR_B60B_PANELS_SETTLED, MMR_B60B_SELECT_PANEL_PLAYER, MMR_B60B_DESTROY_SCREENS, MMR_B60B_CURSOR_TO_CIRCUIT, MMR_B60B_INIT_PANELS, MMR_B60B_CHARACTER_ALLOWED, MMR_B60B_PANEL_SLIDE, MMR_B60B_RECT_TWEEN, MMR_B60B_COUNT };
+int mmr_b60b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

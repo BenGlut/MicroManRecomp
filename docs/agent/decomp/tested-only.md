@@ -1,6 +1,6 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1268 functions run in C and were seen running in the game (level `live`); the 189 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1295 functions run in C and were seen running in the game (level `live`); the 194 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 
@@ -35,3 +35,7 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 ## TOURNSEL.BIN (2)
 
 `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
+
+## TRACKSEL.BIN (5)
+
+`TrackselCharacterAllowed` 0x80088CF0, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselOpenTournamentScreen` 0x8008ED70

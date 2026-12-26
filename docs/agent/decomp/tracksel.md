@@ -274,7 +274,7 @@ by block) and the last vertex lies within one step of the first: a **closed plan
 
 `TrackselButtonFrameDraw` (`0x80085918`) and `...2` (`0x80085ABC`) draw no button background. They loop over the humans (state +4 bits 13-16), classify the pad-share value of each player record +0x3C
 (0 normal, 1 first of a split pad, 2 second, `charsel.md` `CharselHintIconsConfirm / Quit`) and draw one icon per class present (confirm: sprites 281, 284, 285; quit: 158 + class), stepping left from x.
-`TrackselHintBarDraw` calls the first for kind 2 (CONFIRM, text 233) and the second for kind 3 (QUIT 150 / CHANGE CHARACTER 156); `TrackselBottomBarDraw` and `TrackselGameOverDraw` (OK, text 212) call the first.
+`TrackselHintBarDraw` calls the first for kind 2 (CONFIRM, text 233) and the second for kind 3 (QUIT 150; CHANGE CHARACTER 156 is never drawn, because the branch at `0x80085DE8` tests the address of `OnePlayerRules`, not its answer); `TrackselBottomBarDraw` and `TrackselGameOverDraw` (OK, text 212) call the first.
 Renamed `TrackselConfirmIconsDraw` / `TrackselQuitIconsDraw`; the TOURNSEL pair is the same code (94 percent identical after relocation).
 
 ### 72.4 Player value 2 in `TrackselPanelConfirm` (answer)

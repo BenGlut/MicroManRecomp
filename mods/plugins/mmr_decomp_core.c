@@ -68793,3 +68793,932 @@ int mmr_b59b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     B46b c = {g, k, sp, 0u, a, v0};
     return fn < MMR_B59B_COUNT && table[fn](&c);
 }
+
+/* ---- Batch 60 60a: TRACKSEL.BIN, the bars, icons and small cells of the track screen. One entry, mmr_b60a_run(function), struct
+ * and accessors of Batch 46 46b (B46b): every callee goes through MmrCalls. A function with a frame declines on an unaligned or
+ * non-RAM frame, and on a pointer it dereferences before its first call that is unaligned, outside RAM or inside the frame.
+ * Stack locals are written where the original writes them (callees read them); register saves are not written. No function
+ * writes a GTE register or a GPU packet itself. ---- */
+#define B60A_STATE 0x80065A0Cu                    /* +4: humans in bits 13-16, mode in bits 6-8; records of 48 */
+#define B60A_SCREEN_W 0x80079258u                 /* halfword */
+#define B60A_TEXT_BUFFER 0x8007D3E8u
+#define B60A_WHITE 0x80068B04u                    /* sprite colour words */
+#define B60A_TINT 0x80068B28u
+#define B60A_SLIDES 0x800A30A0u                   /* slide records of 6 bytes, the x first */
+#define B60A_FLAGS 0x800A3098u                    /* halfword; bit 1 = after a race */
+#define B60A_FONT 0x800A30D0u
+#define B60A_SINE_TABLE 0x80017CC0u
+/* TRACKSEL.BIN data */
+#define B60A_FULL_UV 0x80084B48u                  /* source rect 0, 0, 1, 1 */
+#define B60A_FMT_START 0x80084B50u
+#define B60A_FMT_SELECT 0x80084B5Cu
+#define B60A_TINT_WAVE 0x800900B4u                /* 9 bytes, one per grid row */
+#define B60A_PANEL_AREA 0x800900C0u               /* +8 x, +10 y, +12 width, +14 height */
+#define B60A_ROW_TINT 0x800900E4u                 /* 3 bytes: the colour TrackselRowTintSet returns */
+#define B60A_DECORATIONS 0x800900ECu              /* records of 12: s16 x, y, sprite; word flag; x -1 skips, -2 ends */
+#define B60A_HINT_IN 0x800905D8u                  /* 3 bytes, fading up */
+#define B60A_HINT_OUT 0x800905DCu                 /* 3 bytes, fading down */
+#define B60A_HINT_KIND 0x800905E0u
+#define B60A_HINT_PREVIOUS 0x800905E4u
+#define B60A_SPIN_SCALE 0x800905F4u               /* 3 words, a scale vector */
+#define B60A_SPIN_CELL 0x80090600u                /* halfword */
+#define B60A_GRID_COLUMN 0x800907CCu
+#define B60A_GRID_ROW 0x800907D0u
+#define B60A_SPIN_WANTED 0x800907D6u              /* halfword */
+#define B60A_HINT_TIME 0x800907DCu
+#define B60A_SPRITES 0x80090878u                  /* pointer to the 28-byte sprite records */
+
+#define B60A_TEXT_GET 0x80052974u
+#define B60A_UI_COLOUR_GET 0x8002CC6Cu
+#define B60A_DRAW_TEXT 0x80053780u
+#define B60A_TEXT_WIDTH 0x800540D0u               /* no symbol: (string, font) */
+#define B60A_SPRINTF 0x8004C82Cu
+#define B60A_STRING_COPY 0x8004A080u              /* no symbol: (destination, source) */
+#define B60A_CLOCK_NOW 0x8004A5A0u
+#define B60A_SPRITE_DRAW_2D 0x80051ED0u
+#define B60A_SPRITE_DRAW_FLIP 0x80051F04u         /* no symbol: (record, x, y, colour; flag, ot) */
+#define B60A_SPRITE_DRAW_MATRIX 0x80051818u       /* no symbol: (record, 0, matrix, colour; 0) */
+#define B60A_STRIP_DRAW 0x800519D4u               /* no symbol: (record, source rect or 0, rect, colour; ot) */
+#define B60A_RECT_FRAME_DRAW 0x8002CCDCu
+#define B60A_MATRIX_SCALE_BY_VEC 0x8001A9A0u
+#define B60A_ONE_PLAYER_RULES 0x80043948u
+#define B60A_COMPLETION_GLOW_DRAW 0x80084D8Cu
+#define B60A_CIRCUIT_INFO_DRAW 0x8008643Cu
+#define B60A_ROUND_INFO_DRAW 0x80086990u
+#define B60A_INFO_PANEL_FRAME_DRAW 0x80085294u
+#define B60A_DRAW_CELL 0x8008708Cu
+#define B60A_CONFIRM_ICONS_DRAW 0x80085918u
+#define B60A_QUIT_ICONS_DRAW 0x80085ABCu
+#define B60A_HINT_BAR_DRAW 0x80085C60u
+#define B60A_HINT_BAR_ANIMATE 0x80085EA0u
+
+static uint32_t b60a_humans(const B46b* c) { return (b46b_w(c, B60A_STATE + 4u) >> 13) & 15u; }
+static uint32_t b60a_sheet(const B46b* c, uint32_t offset) { return b46b_w(c, B60A_SPRITES) + offset; }
+static void b60a_copy8(const B46b* c, uint32_t to, uint32_t from)
+{
+    const uint32_t lo = b46b_w(c, from), hi = b46b_w(c, from + 4u);
+    b46b_sw(c, to, lo);
+    b46b_sw(c, to + 4u, hi);
+}
+/* SpriteDraw2D(record, x, y, colour; ot 1) */
+static uint32_t b60a_sprite(const B46b* c, uint32_t ra, uint32_t record, uint32_t x, uint32_t y, uint32_t colour)
+{
+    b52a_arg16(c, 1u);
+    return b46b_call(c, B60A_SPRITE_DRAW_2D, ra, record, x, y, colour);
+}
+/* a sprite stretched over a rect (ot 1) */
+static uint32_t b60a_strip(const B46b* c, uint32_t ra, uint32_t record, uint32_t src, uint32_t dst, uint32_t colour)
+{
+    b52a_arg16(c, 1u);
+    return b46b_call(c, B60A_STRIP_DRAW, ra, record, src, dst, colour);
+}
+
+/* RowTintSet(circuit): the wave byte of the circuit's row (circuit 32 counts as row 0), bit 7 set, into three colour bytes. */
+static int b60a_row_tint_set(B46b* c)
+{
+    const uint32_t circuit = b52a_s16(c->a[0]);
+    const uint32_t n = b52a_s16(circuit == 32u ? 0u : c->a[0] + 4u);
+    const uint32_t row = b52a_quarter(n);
+    uint32_t i, x, y;
+    if ((row & 0xFFFFu) < 9u) {
+        for (i = 0u; i < 3u; ++i)
+            b46b_sb(c, B60A_ROW_TINT + i, b46b_bu(c, B60A_TINT_WAVE + row));
+    } else {
+        for (i = 0u; i < 3u; ++i)
+            b46b_sb(c, B60A_ROW_TINT + i, 255u);
+    }
+    b46b_sb(c, B60A_ROW_TINT, b46b_bu(c, B60A_ROW_TINT) | 0x80u);
+    x = b46b_bu(c, B60A_ROW_TINT + 1u);
+    y = b46b_bu(c, B60A_ROW_TINT + 2u);
+    b46b_sb(c, B60A_ROW_TINT + 1u, x | 0x80u);
+    b46b_sb(c, B60A_ROW_TINT + 2u, y | 0x80u);
+    *c->v0 = B60A_ROW_TINT;
+    return 1;
+}
+
+/* the grid item draw, from its entry 0x80088568: the next row's cell of this column */
+static int b60a_grid_cell_draw(B46b* c)
+{
+    uint32_t row, column;
+    if (!b46b_open(c, 40u))
+        return 0;
+    row = b46b_w(c, B60A_GRID_ROW);
+    column = b46b_w(c, B60A_GRID_COLUMN);
+    b46b_sw(c, c->sp + 24u, 0u);
+    b46b_sw(c, B60A_GRID_ROW, row + 1u);
+    b46b_sw(c, c->sp + 16u, b52a_s16(column * 22u + 370u));
+    b46b_sw(c, c->sp + 20u, b52a_s16(row * 15u + 56u));
+    *c->v0 = b46b_call(c, B60A_DRAW_CELL, 0x800885ECu, c->a[0], c->a[1], c->a[3] & 0xFFu,
+                       b52a_s16(b46b_hu(c, B60A_GRID_COLUMN) + (7u - row) * 4u));
+    return 1;
+}
+
+/* circuit 32, MICE N EASY, at (403, 175) */
+static int b60a_mice_easy_cell_draw(B46b* c)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    b46b_sw(c, c->sp + 16u, 403u);
+    b46b_sw(c, c->sp + 20u, 175u);
+    b46b_sw(c, c->sp + 24u, 1u);
+    b46b_sw(c, B60A_GRID_ROW, b46b_w(c, B60A_GRID_ROW) + 1u);
+    *c->v0 = b46b_call(c, B60A_DRAW_CELL, 0x80088638u, c->a[0], c->a[1], c->a[3] & 0xFFu, 32u);
+    return 1;
+}
+
+/* the title of the tournament list: text 43 at three quarters of the screen, sliding with record 3 */
+static int b60a_tournament_screen_draw(B46b* c)
+{
+    uint32_t text, colour, x;
+    if (!b46b_open(c, 32u))
+        return 0;
+    text = b52a_call1(c, B60A_TEXT_GET, 0x8008865Cu, 43u);
+    colour = b52a_call1(c, B60A_UI_COLOUR_GET, 0x80088668u, 3u);
+    x = b52a_quarter(b46b_h(c, B60A_SCREEN_W)) * 3u + b46b_h(c, B60A_SLIDES + 18u);
+    b52a_text_args(c, colour, 34u);
+    *c->v0 = b46b_call(c, B60A_DRAW_TEXT, 0x800886B8u, x, 61u, text, b46b_w(c, B60A_FONT));
+    return 1;
+}
+
+/* the right-hand panels; the row tint wave steps down by 8 */
+static int b60a_panels_draw(B46b* c)
+{
+    uint32_t i;
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((b52a_call(c, B60A_ONE_PLAYER_RULES, 0x800884ECu) & 0xFFu) != 0u)
+        b52a_call(c, B60A_COMPLETION_GLOW_DRAW, 0x80088500u);
+    for (i = 0u; i < 9u; ++i)
+        b46b_sb(c, B60A_TINT_WAVE + i, b46b_bu(c, B60A_TINT_WAVE + i) - 8u);
+    b52a_call(c, B60A_CIRCUIT_INFO_DRAW, 0x80088544u);
+    b52a_call(c, B60A_ROUND_INFO_DRAW, 0x8008854Cu);
+    *c->v0 = b52a_call2(c, B60A_INFO_PANEL_FRAME_DRAW, 0x80088558u, 340u, 38u);
+    return 1;
+}
+
+/* SlideRectFrameDraw(rect, slide): the outline drawn `slide x` to the left; the rect is put back */
+static int b60a_slide_rect_frame_draw(B46b* c)
+{
+    const uint32_t rect = c->a[0], record = B60A_SLIDES + c->a[1] * 6u;
+    uint32_t sum;
+    if (!b46b_open(c, 32u) || !b46b_arg(c, rect, 2u, 2u) || !b46b_mem(record, 2u, 2u))
+        return 0;
+    b46b_sh(c, rect, b46b_hu(c, rect) - b46b_hu(c, record));
+    b52a_call2(c, B60A_RECT_FRAME_DRAW, 0x8008B274u, rect, 1u);
+    sum = b46b_hu(c, rect);
+    sum += b46b_hu(c, record);
+    b46b_sh(c, rect, sum);
+    *c->v0 = sum;
+    return 1;
+}
+
+/* SpinSpriteDraw(colour, x, y): 1 once the scale has run out (the caller draws its own sprite), else 0; a new cell draws the
+ * spinning sprite 282 through a matrix on the stack at sp+24 (translation at sp+44). */
+static int b60a_spin_sprite_draw(B46b* c)
+{
+    const uint32_t colour = c->a[0], x = c->a[1], y = c->a[2];
+    uint32_t scale, cell, cosine, sine, m;
+    if (!b46b_open(c, 72u))
+        return 0;
+    scale = b46b_w(c, B60A_SPIN_SCALE);
+    if (b46b_lt(scale, 1025u)) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    if (b46b_h(c, B60A_SPIN_WANTED) == b46b_h(c, B60A_SPIN_CELL)) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    m = c->sp + 24u;
+    cell = b46b_hu(c, B60A_SPIN_WANTED);
+    b46b_sh(c, B60A_SPIN_CELL, cell);
+    b46b_sw(c, B60A_SPIN_SCALE, scale - 409u);
+    b46b_sh(c, m + 4u, 0u);
+    b46b_sh(c, m + 10u, 0u);
+    b46b_sh(c, m + 12u, 0u);
+    b46b_sh(c, m + 14u, 0u);
+    scale = b46b_w(c, B60A_SPIN_SCALE + 4u);
+    b46b_sh(c, m + 16u, 4096u);
+    b46b_sw(c, B60A_SPIN_SCALE + 4u, scale - 409u);
+    scale = b46b_w(c, B60A_SPIN_SCALE + 8u);
+    cosine = b46b_hu(c, B60A_SINE_TABLE + 2048u);
+    sine = b46b_hu(c, B60A_SINE_TABLE);
+    b46b_sw(c, B60A_SPIN_SCALE + 8u, scale - 409u);
+    b46b_sh(c, m + 2u, sine);
+    b46b_sh(c, m, cosine);
+    b46b_sh(c, m + 6u, 0u - sine);
+    b46b_sh(c, m + 8u, cosine);
+    b46b_call(c, B60A_MATRIX_SCALE_BY_VEC, 0x80086D40u, m, m, B60A_SPIN_SCALE, 0u);
+    b46b_sw(c, m + 20u, b52a_s16(x));
+    b46b_sw(c, m + 24u, b52a_s16(y));
+    b46b_sw(c, m + 28u, 0u);
+    b52a_arg16(c, 0u);
+    b46b_call(c, B60A_SPRITE_DRAW_MATRIX, 0x80086D7Cu, b60a_sheet(c, 7896u), 0u, m, colour);
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* the pad glyphs left of a hint (x, y, colour): one per pad-share kind among the humans (+0x3C: 0, 2, 1 from right to left),
+ * 34 apart; v0 is the last sprite's result, or 0 without a kind 1 */
+static int b60a_icons(B46b* c, const uint32_t sprite[3], const uint32_t ra[3])
+{
+    uint32_t x = c->a[0], kind, i, humans, result = 0u;
+    uint32_t pad0 = 0u, pad1 = 0u, pad2 = 0u;
+    const uint32_t y = c->a[1], colour = c->a[2];
+    if (!b46b_open(c, 48u))
+        return 0;
+    humans = b60a_humans(c);
+    for (i = 0u; i < humans; ++i) {
+        kind = b46b_w(c, B60A_STATE + i * 48u + 60u);
+        if (kind == 1u)
+            pad1 = 1u;
+        else if (kind == 0u)
+            pad0 = 1u;
+        else if (kind == 2u)
+            pad2 = 1u;
+    }
+    if (pad0) {
+        b60a_sprite(c, ra[0], b60a_sheet(c, sprite[0]), b52a_s16(x), b52a_s16(y), colour);
+        x -= 34u;
+    } else
+        x -= 16u;
+    if (pad2) {
+        b60a_sprite(c, ra[1], b60a_sheet(c, sprite[1]), b52a_s16(x), b52a_s16(y), colour);
+        x -= 34u;
+    }
+    if (pad1)
+        result = b60a_sprite(c, ra[2], b60a_sheet(c, sprite[2]), b52a_s16(x), b52a_s16(y), colour);
+    *c->v0 = result;
+    return 1;
+}
+
+static int b60a_confirm_icons_draw(B46b* c)
+{
+    static const uint32_t sprite[3] = {7868u, 7980u, 7952u}, ra[3] = {0x80085A24u, 0x80085A68u, 0x80085A9Cu};
+    return b60a_icons(c, sprite, ra);
+}
+
+static int b60a_quit_icons_draw(B46b* c)
+{
+    static const uint32_t sprite[3] = {4424u, 8036u, 8008u}, ra[3] = {0x80085BC8u, 0x80085C0Cu, 0x80085C40u};
+    return b60a_icons(c, sprite, ra);
+}
+
+/* HintBarDraw(x, y, kind, colour): 0 START - JOIN GAME, 1 SELECT - SPLIT CONTROLLER, 2 CONFIRM, 3 QUIT */
+static int b60a_hint_bar_draw(B46b* c)
+{
+    const uint32_t x = c->a[0], y = c->a[1], kind = b52a_s16(c->a[2]), colour = c->a[3];
+    uint32_t text, width, at = b52a_s16(x);
+    if (!b46b_open(c, 48u))
+        return 0;
+    if (kind == 0u || kind == 1u) {
+        text = b52a_call1(c, B60A_TEXT_GET, kind == 0u ? 0x80085CD8u : 0x80085D1Cu, kind == 0u ? 218u : 220u);
+        b46b_call(c, B60A_SPRINTF, kind == 0u ? 0x80085CF4u : 0x80085D38u, B60A_TEXT_BUFFER,
+                  kind == 0u ? B60A_FMT_START : B60A_FMT_SELECT, text, 0u);
+        text = B60A_TEXT_BUFFER;
+    } else if (kind == 2u) {
+        text = b52a_call1(c, B60A_TEXT_GET, 0x80085D60u, 233u);
+        width = b52a_call2(c, B60A_TEXT_WIDTH, 0x80085D70u, text, b46b_w(c, B60A_FONT));
+        b46b_call(c, B60A_CONFIRM_ICONS_DRAW, 0x80085DA0u, b52a_s16(x - b52a_half(width) - 10u), b52a_s16(y - 3u), colour, 0u);
+        text = b52a_call1(c, B60A_TEXT_GET, 0x80085DA8u, 233u);
+        at += 10u;
+    } else if (kind == 3u) {
+        /* the original's CHANGE CHARACTER branch (text 156) tests the address of OnePlayerRules and never runs */
+        text = b52a_call1(c, B60A_TEXT_GET, 0x80085DCCu, 150u);
+        b52a_call2(c, B60A_STRING_COPY, 0x80085DE0u, B60A_TEXT_BUFFER, text);
+        width = b52a_call2(c, B60A_TEXT_WIDTH, 0x80085E24u, B60A_TEXT_BUFFER, b46b_w(c, B60A_FONT));
+        b46b_call(c, B60A_QUIT_ICONS_DRAW, 0x80085E54u, b52a_s16(x - b52a_half(width) - 10u), b52a_s16(y - 3u), colour, 0u);
+        text = B60A_TEXT_BUFFER;
+        at += 10u;
+    } else {
+        *c->v0 = b46b_lt(kind, 2u) ? 1u : 3u;
+        return 1;
+    }
+    b52a_text_args(c, colour, 18u);
+    *c->v0 = b46b_call(c, B60A_DRAW_TEXT, 0x80085E80u, at, b52a_s16(y), text, b46b_w(c, B60A_FONT));
+    return 1;
+}
+
+/* HintBarAnimate(x, y): every 3000 ms the next useful hint; the new one fades in and the old one out by 15 a frame */
+static int b60a_hint_bar_animate(B46b* c)
+{
+    const uint32_t x = b52a_s16(c->a[0]), y = b52a_s16(c->a[1]);
+    uint32_t now, together, kind, humans, mode, ok, i, v[3];
+    if (!b46b_open(c, 32u))
+        return 0;
+    now = b52a_call1(c, B60A_CLOCK_NOW, 0x80085EC4u, 0u);
+    if (!b46b_lt(now - b46b_w(c, B60A_HINT_TIME), 3001u)) {
+        b46b_sw(c, B60A_HINT_TIME, now);
+        together = (b46b_hu(c, B60A_FLAGS) & 2u) == 0u;       /* not after a race */
+        b46b_sw(c, B60A_HINT_PREVIOUS, b46b_w(c, B60A_HINT_KIND));
+        do {
+            kind = b46b_w(c, B60A_HINT_KIND) + 1u;
+            b46b_sw(c, B60A_HINT_KIND, kind);
+            if (kind >= 4u)
+                b46b_sw(c, B60A_HINT_KIND, 0u);
+            kind = b46b_h(c, B60A_HINT_KIND);
+            if (kind == 0u) {                                  /* START - JOIN GAME: room for a player, VS or CHALLENGE... */
+                humans = b60a_humans(c);
+                mode = (b46b_w(c, B60A_STATE + 4u) >> 6) & 7u;
+                ok = humans < 8u && mode != 2u && mode != 1u && together;
+            } else
+                ok = kind != 1u;                               /* SELECT - SPLIT CONTROLLER never comes up here */
+        } while (!ok);
+        for (i = 0u; i < 3u; ++i)
+            b46b_sb(c, B60A_HINT_IN + i, 0u);
+        for (i = 0u; i < 3u; ++i)
+            b46b_sb(c, B60A_HINT_OUT + i, 240u);
+    }
+    v[0] = b46b_bu(c, B60A_HINT_IN);
+    if (v[0] < 240u) {
+        b46b_sb(c, B60A_HINT_IN, v[0] + 15u);
+        v[1] = b46b_bu(c, B60A_HINT_IN + 1u);
+        v[2] = b46b_bu(c, B60A_HINT_IN + 2u);
+        b46b_sb(c, B60A_HINT_IN + 1u, v[1] + 15u);
+        b46b_sb(c, B60A_HINT_IN + 2u, v[2] + 15u);
+    }
+    v[0] = b46b_bu(c, B60A_HINT_OUT);
+    if (v[0] != 0u) {
+        b46b_sb(c, B60A_HINT_OUT, v[0] - 15u);
+        v[1] = b46b_bu(c, B60A_HINT_OUT + 1u);
+        v[2] = b46b_bu(c, B60A_HINT_OUT + 2u);
+        b46b_sb(c, B60A_HINT_OUT + 1u, v[1] - 15u);
+        b46b_sb(c, B60A_HINT_OUT + 2u, v[2] - 15u);
+    }
+    b46b_call(c, B60A_HINT_BAR_DRAW, 0x8008604Cu, x, y, b46b_h(c, B60A_HINT_KIND), B60A_HINT_IN);
+    *c->v0 = b46b_call(c, B60A_HINT_BAR_DRAW, 0x80086064u, x, y, b46b_h(c, B60A_HINT_PREVIOUS), B60A_HINT_OUT);
+    return 1;
+}
+
+/* BottomBarDraw(): after a race the CONTINUE button, else the hint bar */
+static int b60a_bottom_bar_draw(B46b* c)
+{
+    uint32_t x, text, width;
+    if (!b46b_open(c, 48u))
+        return 0;
+    b60a_copy8(c, c->sp + 24u, B60A_PANEL_AREA + 8u);                 /* an unused local rect, inset by 8 */
+    b46b_sh(c, c->sp + 24u, b46b_hu(c, c->sp + 24u) + 8u);
+    b46b_sh(c, c->sp + 28u, b46b_hu(c, c->sp + 28u) - 16u);
+    x = b46b_hu(c, B60A_PANEL_AREA + 8u) + b52a_half(b46b_h(c, B60A_PANEL_AREA + 12u)) - b46b_hu(c, B60A_SLIDES + 24u);
+    if (b46b_w(c, 0x800907FCu) == b46b_w(c, 0x80090804u) && (b46b_hu(c, B60A_FLAGS) & 2u) != 0u) {
+        text = b52a_call1(c, B60A_TEXT_GET, 0x8008613Cu, 149u);
+        width = b52a_call2(c, B60A_TEXT_WIDTH, 0x8008614Cu, text, b46b_w(c, B60A_FONT));
+        b46b_call(c, B60A_CONFIRM_ICONS_DRAW, 0x8008617Cu, b52a_s16(x - b52a_half(width) - 10u), 214u, B60A_TINT, 0u);
+        text = b52a_call1(c, B60A_TEXT_GET, 0x80086184u, 149u);
+        b52a_text_args(c, B60A_TINT, 18u);
+        *c->v0 = b46b_call(c, B60A_DRAW_TEXT, 0x800861ACu, b52a_s16(x) + 10u, 217u, text, b46b_w(c, B60A_FONT));
+    } else
+        *c->v0 = b52a_call2(c, B60A_HINT_BAR_ANIMATE, 0x800861C4u, b52a_s16(x), 217u);
+    return 1;
+}
+
+/* TitleBannerDraw(text, slide): the framed title at the top of the panel area */
+static int b60a_title_banner_draw(B46b* c)
+{
+    const uint32_t title = c->a[0], record = B60A_SLIDES + c->a[1] * 6u;
+    uint32_t centre, width, r;
+    if (!b46b_open(c, 64u) || !b46b_mem(record, 2u, 2u))
+        return 0;
+    r = c->sp + 24u;
+    centre = b46b_hu(c, B60A_PANEL_AREA + 8u) + b52a_half(b46b_h(c, B60A_PANEL_AREA + 12u)) - b46b_hu(c, record);
+    width = b52a_call2(c, B60A_TEXT_WIDTH, 0x80085508u, title, b46b_w(c, B60A_FONT));
+    b46b_sh(c, r, centre - b52a_half(b52a_s16(width)) - 10u);
+    b46b_sh(c, r + 4u, width + 20u);
+    b46b_sh(c, r + 2u, 25u);
+    b46b_sh(c, r + 6u, 15u);
+    b60a_strip(c, 0x80085570u, b60a_sheet(c, 6300u), 0u, r, B60A_TINT);
+    b60a_sprite(c, 0x80085590u, b60a_sheet(c, 6272u), b46b_h(c, r) - 12u, 25u, B60A_TINT);
+    b60a_sprite(c, 0x800855B8u, b60a_sheet(c, 6328u), b46b_h(c, r) + b46b_h(c, r + 4u) - 1u, 25u, B60A_TINT);
+    b52a_text_args(c, B60A_TINT, 18u);
+    *c->v0 = b46b_call(c, B60A_DRAW_TEXT, 0x800855DCu, b52a_s16(centre), 29u, title, b46b_w(c, B60A_FONT));
+    return 1;
+}
+
+/* InfoPanelFrameDraw(x, y): the decorations of the table, then the panel behind them (sprite 112 stretched) */
+static int b60a_info_panel_frame_draw(B46b* c)
+{
+    const uint32_t x = c->a[0], y = c->a[1];
+    uint32_t i, e, dx, dy, sprite, flag;
+    if (!b46b_open(c, 64u))
+        return 0;
+    b46b_sh(c, c->sp + 34u, y + 4u);
+    b46b_sh(c, c->sp + 36u, 134u);
+    b46b_sh(c, c->sp + 38u, 165u);
+    b46b_sh(c, c->sp + 32u, x + b46b_hu(c, B60A_SLIDES) + 5u);
+    b60a_copy8(c, c->sp + 24u, c->sp + 32u);                          /* the panel rect */
+    b60a_copy8(c, c->sp + 32u, B60A_FULL_UV);
+    if (b46b_h(c, B60A_DECORATIONS) != 0xFFFFFFFEu) {
+        i = 0u;
+        do {
+            e = B60A_DECORATIONS + b52a_s16(i) * 12u;
+            dx = b46b_h(c, e);
+            if (dx != 0xFFFFFFFFu) {
+                flag = b46b_w(c, e + 8u);
+                sprite = b46b_h(c, e + 4u) * 28u;
+                dy = b46b_h(c, e + 2u);
+                if (flag == 0u) {
+                    b60a_sprite(c, 0x800853CCu, b60a_sheet(c, sprite), b52a_s16(x) + dx + b46b_h(c, B60A_SLIDES),
+                                b52a_s16(y) + dy, B60A_WHITE);
+                } else {                                               /* mirrored */
+                    b46b_sw(c, c->sp + 16u, flag);
+                    b46b_sw(c, c->sp + 20u, 1u);
+                    b46b_call(c, B60A_SPRITE_DRAW_FLIP, 0x80085418u, b60a_sheet(c, sprite),
+                              b52a_s16(x) + dx + b46b_h(c, B60A_SLIDES), b52a_s16(y) + dy, B60A_WHITE);
+                }
+            }
+            ++i;
+        } while (b46b_h(c, B60A_DECORATIONS + b52a_s16(i) * 12u) != 0xFFFFFFFEu);
+    }
+    *c->v0 = b60a_strip(c, 0x80085470u, b60a_sheet(c, 3136u), c->sp + 32u, c->sp + 24u, B60A_WHITE);
+    return 1;
+}
+
+int mmr_b60a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B60A_COUNT])(B46b*) = {
+        b60a_row_tint_set, b60a_grid_cell_draw, b60a_mice_easy_cell_draw, b60a_tournament_screen_draw, b60a_panels_draw,
+        b60a_slide_rect_frame_draw, b60a_spin_sprite_draw, b60a_confirm_icons_draw, b60a_quit_icons_draw, b60a_hint_bar_draw,
+        b60a_hint_bar_animate, b60a_bottom_bar_draw, b60a_title_banner_draw, b60a_info_panel_frame_draw};
+    B46b c;
+    if (fn >= MMR_B60A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 60 60b: TRACKSEL.BIN, the small logic of the track screen (style sounds, MNG chunk handlers, circuit picture, panel
+ * rectangles and slides, grid cursor, the CONTINUE screen, character rule, screen teardown). One entry, mmr_b60b_run(function), struct
+ * and accessors of Batch 46 46b (B46b): every callee goes through MmrCalls. Each function checks its frame and what it dereferences
+ * before its first store or call and declines (0) otherwise; after a call memory is read again where the original reads it again.
+ * Register saves are not written. ---- */
+#define B60B_SOUND_PLAY 0x80044F84u
+#define B60B_TRANSITION_ACTIVE 0x8003419Cu
+#define B60B_CIRCUIT_INDEX_REMAP 0x8002FC28u
+#define B60B_TRACKSEL_PICTURE_DECODE 0x8008BE70u
+#define B60B_MENU_DESTROY 0x8006232Cu
+#define B60B_FN_80054B1C 0x80054B1Cu              /* no symbol: SPU voices (on, mask) */
+#define B60B_XA_STOP 0x8002BCFCu
+#define B60B_MNG_UNLOAD 0x8003C804u
+#define B60B_MENU_SET_CURSOR 0x80062494u
+#define B60B_MENU_FIND_ITEM 0x80062718u
+#define B60B_MEMSET 0x8004A068u                   /* no symbol: (dst, byte, size) */
+
+#define B60B_STATE 0x80065A0Cu                    /* +4 circuit (bits 0-5), mode (6-8), humans (13-16); player records of 48 */
+#define B60B_PAN 0x80065DB5u                      /* byte scaled into SoundPlay's last argument */
+#define B60B_SCREEN_W 0x80079258u
+#define B60B_OUTLINE_LIST 0x80090788u             /* +4 count, +8 current block, +0xC its vertices, +0x10 line progress */
+#define B60B_PICTURE_LIST 0x8009079Cu
+#define B60B_PANEL_PLAYER 0x800907D4u             /* halfword */
+#define B60B_ITEM7_SHOWN 0x800907D8u              /* byte */
+#define B60B_SCREENS 0x800907E0u                  /* 6 grid / column screens */
+#define B60B_GRID_TOP 0x800907F0u
+#define B60B_GRID_MID 0x800907F4u
+#define B60B_TOURNAMENT_SCREEN 0x800907F8u
+#define B60B_CURRENT_SCREEN 0x800907FCu
+#define B60B_CONTINUE_SCREEN 0x80090800u
+#define B60B_POSTRACE_SCREEN 0x80090804u
+#define B60B_UNLOCK_SCREEN 0x80090808u
+#define B60B_GAMEOVER_SCREEN 0x8009080Cu
+#define B60B_MNG_RECORD 0x80090868u
+#define B60B_SHEET 0x80090878u
+#define B60B_SOUND_A0 0x80090880u
+#define B60B_BOXES 0x800A28A0u                    /* 252 bytes per panel player, 36 per box */
+#define B60B_SLIDES 0x800A30A0u                   /* 8 records of 6: x, velocity, target flag (+4) */
+
+/* SoundPlay(bank, position, sound, 0; -1, 4, pan) */
+static uint32_t b60b_sound(const B46b* c, uint32_t ra, uint32_t sound)
+{
+    const uint32_t scaled = b46b_bu(c, B60B_PAN) * 819u;
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, b46b_sra(scaled << 17, 16u));
+    return b46b_call(c, B60B_SOUND_PLAY, ra, B60B_SOUND_A0, B60B_MNG_RECORD, sound, 0u);
+}
+
+static int b60b_style_sound(B46b* c, uint32_t ra, uint32_t sound)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    *c->v0 = b60b_sound(c, ra, sound);
+    return 1;
+}
+
+static int b60b_noop(B46b* c) { (void)c; return 1; }
+static int b60b_style_sound0(B46b* c) { return b60b_style_sound(c, 0x8008EC1Cu, 6u); }
+static int b60b_style_sound1(B46b* c) { return b60b_style_sound(c, 0x8008EC88u, 6u); }
+static int b60b_style_sound2(B46b* c) { return b60b_style_sound(c, 0x8008ECF4u, 5u); }
+static int b60b_style_sound3(B46b* c) { return b60b_style_sound(c, 0x8008ED60u, 3u); }
+
+/* confirm of the tournament column item: the tournament list becomes the current screen */
+static int b60b_open_tournament(B46b* c)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    b46b_sw(c, B60B_STATE + 12u, b46b_w(c, B60B_STATE + 12u) | 1u);
+    b46b_sw(c, B60B_CURRENT_SCREEN, b46b_w(c, B60B_TOURNAMENT_SCREEN));
+    *c->v0 = b60b_sound(c, 0x8008EDECu, 5u);
+    return 1;
+}
+
+/* an MNG block of the outline list: vertex count at +8, header size at +12, 8 bytes per vertex */
+static uint32_t b60b_block_end(const B46b* c, uint32_t block)
+{
+    const uint32_t vertices = b46b_w(c, block + 8u);
+    return block + (vertices << 3) + b46b_w(c, block + 12u);
+}
+
+/* (payload, count) -> end of the chunk. A leaf. */
+static int b60b_outline_list_set(B46b* c)
+{
+    uint32_t p = c->a[0], count = c->a[1], i;
+    if ((int32_t)count > 0) {
+        uint32_t q = p;
+        if (count > 1024u)
+            return 0;
+        for (i = 0u; i < count; ++i) {               /* every block readable, none of them the globals stored below */
+            if (!b46b_mem(q, 16u, 4u) || (q + 16u > B60B_OUTLINE_LIST && q < B60B_OUTLINE_LIST + 16u))
+                return 0;
+            q = b60b_block_end(c, q);
+        }
+    }
+    b46b_sw(c, B60B_OUTLINE_LIST, p);
+    b46b_sw(c, B60B_OUTLINE_LIST + 4u, count);
+    b46b_sw(c, B60B_OUTLINE_LIST + 8u, 0u);
+    b46b_sw(c, B60B_OUTLINE_LIST + 12u, 0u);
+    if ((int32_t)count > 0)
+        do {
+            --count;
+            p = b60b_block_end(c, p);
+        } while ((int32_t)count > 0);
+    *c->v0 = p;
+    return 1;
+}
+
+/* 41 pictures, each a length word and its data -> end of the chunk. A leaf. */
+static int b60b_picture_list_set(B46b* c)
+{
+    uint32_t p = c->a[0], q = p, i;
+    for (i = 0u; i < 41u; ++i) {
+        if (!b46b_mem(q, 4u, 4u) || q == B60B_PICTURE_LIST)
+            return 0;
+        q += b46b_w(c, q) + 4u;
+    }
+    b46b_sw(c, B60B_PICTURE_LIST, p);
+    for (i = 0u; i < 41u; ++i)
+        p += b46b_w(c, p) + 4u;
+    *c->v0 = p;
+    return 1;
+}
+
+/* (circuit, remap): selects the outline block of the circuit and decodes its picture into the sheet */
+static int b60b_circuit_picture_load(B46b* c)
+{
+    uint32_t block, picture, index, i = 0u, vertices;
+    if (!b46b_open(c, 32u))
+        return 0;
+    block = b46b_w(c, B60B_OUTLINE_LIST);
+    picture = b46b_w(c, B60B_PICTURE_LIST);
+    if (!b46b_arg(c, block, 16u, 4u) || !b46b_arg(c, picture, 4u, 4u))
+        return 0;
+    index = b46b_call(c, B60B_CIRCUIT_INDEX_REMAP, 0x8008BD38u, c->a[0], c->a[1] & 0xFFu, 0u, 0u);
+    if (index != 0u)
+        do {                                          /* walk to the block and the picture of that index */
+            ++i;
+            block = b60b_block_end(c, block);
+            picture += b46b_w(c, picture) + 4u;
+        } while (i < index);
+    b46b_sw(c, B60B_OUTLINE_LIST + 8u, block);
+    b46b_sw(c, B60B_OUTLINE_LIST + 16u, 0u);
+    vertices = block + b46b_w(c, block + 12u);
+    {
+        const uint32_t slot = b46b_w(c, B60B_SHEET) + 6388u;          /* sprite 228 */
+        b46b_sw(c, B60B_OUTLINE_LIST + 12u, vertices);
+        *c->v0 = b46b_call(c, B60B_TRACKSEL_PICTURE_DECODE, 0x8008BDACu, 0u, picture + 4u, slot, 0x80090000u);
+    }
+    return 1;
+}
+
+/* (box, sprite, x, y, w, h, colour*): the target of a box of the panel player. A leaf; w, h and colour are on the caller's stack. */
+static int b60b_box_rect_set(B46b* c)
+{
+    const uint32_t box = b52a_s16(c->a[0]);
+    uint32_t slot, w, h, colour, k, v[4];
+    if (!b46b_mem(c->sp + 16u, 12u, 4u))
+        return 0;
+    slot = B60B_BOXES + 4u * (b46b_h(c, B60B_PANEL_PLAYER) * 63u + box * 9u);
+    colour = b46b_w(c, c->sp + 24u);
+    if (!b46b_mem(slot + 16u, 14u, 2u) || !b46b_mem(slot + 24u, 4u, 4u) || !b46b_mem(colour, 4u, 1u))
+        return 0;
+    b46b_sh(c, slot + 28u, c->a[1]);
+    w = b46b_w(c, c->sp + 16u);
+    h = b46b_w(c, c->sp + 20u);
+    colour = b46b_w(c, c->sp + 24u);
+    b46b_sh(c, slot + 16u, c->a[2]);
+    b46b_sh(c, slot + 18u, c->a[3]);
+    b46b_sh(c, slot + 20u, w);
+    b46b_sh(c, slot + 22u, h);
+    for (k = 0u; k < 4u; ++k)                         /* lwl / lwr: any alignment */
+        v[k] = b46b_bu(c, colour + k);
+    b46b_sw(c, slot + 24u, v[0] | v[1] << 8 | v[2] << 16 | v[3] << 24);
+    *c->v0 = slot + 16u;
+    return 1;
+}
+
+/* 1 when no transition runs and all 8 slide records are at rest */
+static int b60b_panels_settled(B46b* c)
+{
+    uint32_t settled = 1u, i;
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((b52a_call(c, B60B_TRANSITION_ACTIVE, 0x8008C1B4u) & 0xFFu) != 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    for (i = 0u; i < 8u; ++i) {
+        const uint32_t rec = B60B_SLIDES + 6u * i;
+        if (b46b_bu(c, rec + 4u) == 0u) {
+            if (b46b_lt(b46b_h(c, rec), b46b_h(c, B60B_SCREEN_W)))
+                settled = 0u;
+        } else if (b46b_lt(0u, b46b_h(c, rec)))
+            settled = 0u;
+    }
+    *c->v0 = settled;
+    return 1;
+}
+
+/* (player): takes its input flag (+0x51) away and gives it to the next player with the same pad byte (+0x4A). A leaf. */
+static int b60b_select_panel_player(B46b* c)
+{
+    const uint32_t record = B60B_STATE + b52a_s16(c->a[0]) * 48u;
+    uint32_t pad, next = c->a[0], i;
+    if (b52a_s16(c->a[0]) == 0x7FFFu || !b46b_mem(record + 72u, 12u, 4u))
+        return 0;                                     /* at 0x7FFF the next index wraps to -32768, outside RAM */
+    pad = b46b_b(c, record + 74u);
+    b46b_sb(c, record + 81u, 0u);
+    for (;;) {
+        uint32_t other;
+        ++next;
+        i = b52a_s16(next);
+        if (!b46b_lt(i, (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u)) {
+            *c->v0 = i << 1;
+            return 1;
+        }
+        other = B60B_STATE + i * 48u;
+        if (b46b_b(c, other + 74u) == pad) {
+            uint32_t humans;
+            b46b_sb(c, other + 81u, 1u);
+            humans = (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u;
+            b46b_sh(c, B60B_PANEL_PLAYER, humans);
+            *c->v0 = humans;
+            return 1;
+        }
+    }
+}
+
+/* MenuDestroy of the 11 screens, the voices and the XA stopped, the MNG freed */
+static int b60b_destroy_screens(B46b* c)
+{
+    uint32_t i, at, screen;
+    static const uint32_t ra[5] = {0x8008C4C0u, 0x8008C4CCu, 0x8008C4DCu, 0x8008C4ECu, 0x8008C4FCu};
+    if (!b46b_open(c, 32u))
+        return 0;
+    for (i = 0u; i < 6u; ++i) {
+        at = B60B_SCREENS + 4u * i;
+        screen = b46b_call(c, B60B_MENU_DESTROY, 0x8008C4A0u, b46b_w(c, at), 0u, 0u, 0u);
+        b46b_sw(c, at, screen);
+    }
+    screen = b46b_call(c, B60B_MENU_DESTROY, ra[0], b46b_w(c, B60B_TOURNAMENT_SCREEN), 0u, 0u, 0u);
+    for (i = 1u; i < 5u; ++i) {                       /* the next argument is read before the previous result is stored */
+        const uint32_t next = b46b_w(c, B60B_CONTINUE_SCREEN + 4u * (i - 1u));
+        b46b_sw(c, i == 1u ? B60B_TOURNAMENT_SCREEN : B60B_CONTINUE_SCREEN + 4u * (i - 2u), screen);
+        screen = b46b_call(c, B60B_MENU_DESTROY, ra[i], next, 0u, 0u, 0u);
+    }
+    b46b_sw(c, B60B_GAMEOVER_SCREEN, screen);
+    b46b_call(c, B60B_FN_80054B1C, 0x8008C510u, 0u, 0x00FFFFFFu, 0u, 0u);
+    b52a_call(c, B60B_XA_STOP, 0x8008C518u);
+    *c->v0 = b52a_call1(c, B60B_MNG_UNLOAD, 0x8008C524u, B60B_MNG_RECORD);
+    return 1;
+}
+
+/* (circuit): the grid cursor goes to the cell of a state circuit; 32..36 are the special cells, 37 and up become 32 */
+static int b60b_cursor_to_circuit(B46b* c)
+{
+    static const struct { uint32_t screen, item; } k_special[5] = {
+        {B60B_SCREENS, 8u}, {B60B_GRID_MID, 5u}, {B60B_GRID_TOP, 3u}, {B60B_GRID_MID, 1u}, {B60B_GRID_TOP, 7u}};
+    uint32_t circuit = c->a[0], menu, item, special;
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((circuit & 0xFFFFu) >= 37u) {
+        circuit = 32u;
+        b46b_sw(c, B60B_STATE + 4u, (b46b_w(c, B60B_STATE + 4u) & ~63u) | 32u);
+    }
+    special = b52a_s16(circuit - 32u);
+    if (special < 5u) {
+        menu = b46b_w(c, k_special[special].screen);
+        item = k_special[special].item;
+    } else {
+        item = 31u - b52a_s16(circuit);              /* row, 4 cells per screen */
+        menu = b46b_w(c, B60B_SCREENS + 4u * (circuit & 3u));
+        if ((int32_t)item < 0)
+            item += 3u;
+        item = b46b_sra(item, 2u);
+    }
+    b46b_sw(c, B60B_CURRENT_SCREEN, menu);
+    *c->v0 = b46b_call(c, B60B_MENU_SET_CURSOR, 0x8008C8C0u, menu, 0u, item, 0u);
+    return 1;
+}
+
+/* the CONTINUE / CHANGE CHARACTER / QUIT screen: of each pad, the players up to the first one whose +0x3C is 0 get the input flag */
+static int b60b_init_panels(B46b* c)
+{
+    uint32_t flags, menu, humans, i;
+    if (!b46b_open(c, 32u))
+        return 0;
+    flags = c->sp + 16u;                              /* a byte per pad, on the stack */
+    humans = (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u;
+    for (i = 0u; i < humans; ++i)                     /* a pad of 8 or more would hit the saved registers */
+        if (b46b_lt(7u, b46b_b(c, B60B_STATE + 48u * i + 74u)))
+            return 0;
+    b46b_call(c, B60B_MEMSET, 0x8008C31Cu, flags, 0u, 8u, 0u);
+    b46b_sw(c, B60B_STATE + 12u, b46b_w(c, B60B_STATE + 12u) | 1u);
+    menu = b46b_w(c, B60B_CONTINUE_SCREEN);
+    humans = (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u;
+    b46b_sw(c, B60B_CURRENT_SCREEN, menu);
+    if (humans != 0u) {
+        i = 0u;
+        do {
+            const uint32_t record = B60B_STATE + b52a_s16(i) * 48u;
+            const uint32_t pad = b46b_b(c, record + 74u);
+            b46b_sb(c, record + 81u, 0u);
+            if (b46b_bu(c, flags + pad) == 0u) {
+                const uint32_t busy = b46b_w(c, record + 60u);
+                b46b_sb(c, record + 81u, 1u);         /* stored even when +0x3C is set (delay slot) */
+                if (busy == 0u)                       /* only then is the pad taken */
+                    b46b_sb(c, flags + b46b_b(c, record + 74u), 1u);
+            }
+            ++i;
+        } while (b46b_lt(b52a_s16(i), (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u));
+    }
+    /* item 8 only with exactly one human */
+    if (((b46b_w(c, B60B_STATE + 4u) >> 13) & 15u) == 1u) {
+        const uint32_t item = b52a_call2(c, B60B_MENU_FIND_ITEM, 0x8008C404u, b46b_w(c, B60B_CONTINUE_SCREEN), 8u);
+        b46b_sb(c, b46b_w(c, B60B_CONTINUE_SCREEN) + (item << 5) + 92u, 0u);
+    } else {
+        const uint32_t item = b52a_call2(c, B60B_MENU_FIND_ITEM, 0x8008C424u, b46b_w(c, B60B_CONTINUE_SCREEN), 8u);
+        b46b_sb(c, b46b_w(c, B60B_CONTINUE_SCREEN) + (item << 5) + 92u, 0xFFu);
+    }
+    if (b46b_bu(c, B60B_ITEM7_SHOWN) != 0u) {
+        const uint32_t item = b52a_call2(c, B60B_MENU_FIND_ITEM, 0x8008C458u, b46b_w(c, B60B_CONTINUE_SCREEN), 7u);
+        b46b_sb(c, b46b_w(c, B60B_CONTINUE_SCREEN) + (item << 5) + 92u, 0u);
+        *c->v0 = item << 5;
+    } else
+        *c->v0 = 0u;
+    return 1;
+}
+
+/* (player): 0 when the humans hold 6 or more different characters, or in VS TEAMS when a team-mate has the player's character */
+static int b60b_character_allowed(B46b* c)
+{
+    const uint32_t player = b52a_s16(c->a[0]), mine = B60B_STATE + player * 48u;
+    uint32_t used, humans, i, distinct = 0u, allowed = 1u;
+    if (!b46b_open(c, 48u) || !b46b_arg(c, mine + 36u, 12u, 4u))
+        return 0;
+    used = c->sp + 16u;                               /* a byte per character, on the stack */
+    humans = (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u;
+    for (i = 0u; i < humans; ++i)
+        if (b46b_w(c, B60B_STATE + 48u * i + 36u) >= 12u)
+            return 0;                                 /* outside the table */
+    b46b_call(c, B60B_MEMSET, 0x80088D18u, used, 0u, 12u, 0u);
+    if (((b46b_w(c, B60B_STATE + 4u) >> 13) & 15u) != 0u) {
+        i = 0u;
+        do {
+            const uint32_t at = used + b46b_w(c, B60B_STATE + b52a_s16(i) * 48u + 36u);
+            if (b46b_bu(c, at) == 0u) {
+                b46b_sb(c, at, 1u);
+                ++distinct;
+            }
+            ++i;
+        } while (b46b_lt(b52a_s16(i), (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u));
+    }
+    if (!b46b_lt(b52a_s16(distinct), 6u))
+        allowed = 0u;
+    humans = (b46b_w(c, B60B_STATE + 4u) >> 13) & 15u;
+    if (((b46b_w(c, B60B_STATE + 4u) >> 6) & 7u) == 1u && humans != 0u) {
+        const uint32_t team = b46b_w(c, mine + 44u);
+        i = 0u;
+        do {
+            const uint32_t other = B60B_STATE + b52a_s16(i) * 48u;
+            if (b46b_w(c, other + 44u) == team && b46b_w(c, mine + 36u) == b46b_w(c, other + 36u) && player != b52a_s16(i))
+                allowed = 0u;
+            ++i;
+        } while (b46b_lt(b52a_s16(i), humans));
+    }
+    *c->v0 = allowed;
+    return 1;
+}
+
+/* per frame: the target flag of each slide record for the current screen, then each x moves by a velocity that changes by 2. A leaf. */
+static int b60b_panel_slide(B46b* c)
+{
+    uint32_t screen, i;
+    for (i = 0u; i < 8u; ++i)
+        b46b_sb(c, B60B_SLIDES + 6u * i + 4u, 0u);
+    screen = b46b_w(c, B60B_CURRENT_SCREEN);
+#define B60B_ON(record) b46b_sb(c, B60B_SLIDES + 6u * (record) + 4u, 1u)
+    if (screen == b46b_w(c, B60B_TOURNAMENT_SCREEN)) {
+        B60B_ON(5u), B60B_ON(3u), B60B_ON(4u);
+    } else if (screen == b46b_w(c, B60B_CONTINUE_SCREEN)) {
+        B60B_ON(2u), B60B_ON(4u);
+    } else if (screen == b46b_w(c, B60B_POSTRACE_SCREEN)) {
+        B60B_ON(2u), B60B_ON(0u), B60B_ON(4u);
+    } else if (screen == b46b_w(c, B60B_UNLOCK_SCREEN)) {
+        B60B_ON(6u);
+    } else if (screen == b46b_w(c, B60B_GAMEOVER_SCREEN)) {
+        B60B_ON(7u);
+    } else if (screen != 0u) {
+        B60B_ON(5u), B60B_ON(0u), B60B_ON(1u), B60B_ON(4u);
+    }
+#undef B60B_ON
+    for (i = 0u; i < 8u; ++i) {
+        const uint32_t rec = B60B_SLIDES + 6u * i;
+        if (b46b_bu(c, rec + 4u) == 0u) {             /* towards the display width, accelerating */
+            if (b46b_lt(b46b_h(c, rec), b46b_h(c, B60B_SCREEN_W))) {
+                const uint32_t velocity = b46b_hu(c, rec + 2u) + 2u, x = b46b_hu(c, rec) + velocity;
+                b46b_sh(c, rec + 2u, velocity);
+                b46b_sh(c, rec, x);
+            }
+        } else if (b46b_lt(0u, b46b_h(c, rec))) {     /* back to 0, braking */
+            const uint32_t velocity = b46b_hu(c, rec + 2u), x = b46b_hu(c, rec);
+            b46b_sh(c, rec, x - velocity);
+            b46b_sh(c, rec + 2u, velocity - 2u);
+        }
+    }
+    *c->v0 = 8u << 16;
+    return 1;
+}
+
+/* (record, steps): record = start[4] +0, displayed[4] +8, target[4] +16 (halves x, y, w, h), counter +30. A leaf. */
+static int b60b_rect_tween(B46b* c)
+{
+    const uint32_t t = c->a[0], steps = c->a[1];
+    uint32_t start[4], shown[4], target[4], k, counter = 0u;
+    int first, moving = 0;
+    if (!b46b_mem(t, 32u, 2u))
+        return 0;
+    first = (b46b_hu(c, t) | b46b_hu(c, t + 2u)) == 0u;  /* never used: everything starts on the target */
+    for (k = 0u; k < 4u; ++k) {
+        target[k] = b46b_hu(c, t + 16u + 2u * k);
+        start[k] = first ? target[k] : b46b_hu(c, t + 2u * k);
+        shown[k] = first ? target[k] : b46b_hu(c, t + 8u + 2u * k);
+        moving |= shown[k] != target[k];
+    }
+    if (moving && b52a_s16(steps) == 0u)
+        return 0;                                     /* the original divides by zero */
+    if (first) {
+        for (k = 0u; k < 4u; ++k)
+            b46b_sh(c, t + 2u * k, target[k]);
+        for (k = 0u; k < 4u; ++k)
+            b46b_sh(c, t + 8u + 2u * k, target[k]);
+    }
+    if (!moving) {
+        b46b_sh(c, t + 30u, 0u);
+        *c->v0 = b52a_s16(target[3]);
+        return 1;
+    }
+    counter = b46b_hu(c, t + 30u);
+    if (counter == 0u) {                              /* a new move starts from what is shown */
+        for (k = 0u; k < 4u; ++k) {
+            start[k] = shown[k];
+            b46b_sh(c, t + 2u * k, shown[k]);
+        }
+        b46b_sh(c, t + 30u, steps);
+    } else
+        b46b_sh(c, t + 30u, counter - 1u);
+    counter = b46b_h(c, t + 30u);
+    for (k = 0u; k < 4u; ++k) {                       /* target + (start - target) * counter / steps */
+        const int32_t far = ((int32_t)b52a_s16(start[k]) - (int32_t)b52a_s16(target[k])) * (int32_t)counter;
+        shown[k] = target[k] + (uint32_t)(far / (int32_t)b52a_s16(steps));
+    }
+    for (k = 0u; k < 4u; ++k)
+        b46b_sh(c, t + 8u + 2u * k, shown[k]);
+    *c->v0 = shown[2];
+    return 1;
+}
+
+int mmr_b60b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B60B_COUNT])(B46b*) = {
+        b60b_noop, b60b_style_sound0, b60b_style_sound1, b60b_style_sound2, b60b_style_sound3, b60b_open_tournament,
+        b60b_outline_list_set, b60b_picture_list_set, b60b_circuit_picture_load, b60b_box_rect_set, b60b_panels_settled,
+        b60b_select_panel_player, b60b_destroy_screens, b60b_cursor_to_circuit, b60b_init_panels, b60b_character_allowed,
+        b60b_panel_slide, b60b_rect_tween};
+    B46b c = {g, k, sp, 0u, a, v0};
+    if (fn >= MMR_B60B_COUNT)
+        return 0;
+    return table[fn](&c);
+}

@@ -436,6 +436,13 @@
  * Batch 59 59b (mmr_b59b_run, CHARSEL.BIN, prompts): step_back, time_trial, quit_menu, another_player, split.
  * Declines: an unaligned or non-RAM frame; an argument or record the function dereferences before its first call that is
  * unaligned, outside RAM or over the frame.
+ * Batch 60 60a (mmr_b60a_run, TRACKSEL.BIN, bars, icons and small cells of the track screen): row_tint, grid_cell, mice_easy_cell, tournament_draw, panels_draw, slide_rect_frame, spin_sprite, confirm_icons, quit_icons, hint_bar, hint_animate, bottom_bar, title_banner, info_frame.
+ * Declines: an unaligned or non-RAM frame; SlideRectFrameDraw also a rect or slide record that is unaligned or outside RAM
+ * (or a rect inside its frame); TitleBannerDraw a slide record unaligned or outside RAM. RowTintSet never declines.
+ * Batch 60 60b (mmr_b60b_run, TRACKSEL.BIN, small logic of the track screen): noop, style_sound0, style_sound1, style_sound2, style_sound3, open_tournament, outline_list_set, picture_list_set, circuit_picture_load, box_rect_set, panels_settled, select_panel_player, destroy_screens, cursor_to_circuit, init_panels, character_allowed, panel_slide, rect_tween.
+ * Declines: an unaligned or non-RAM frame; a list, record, box slot, colour or player record that is unaligned or outside RAM
+ * (OutlineListSet also: more than 1024 blocks, a block on its own globals); SelectPanelPlayer: player 0x7FFF; a character
+ * above 11 or a pad above 7 (outside the stack tables); RectTween: a move with steps 0.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6766,6 +6773,50 @@ static void register_batch59b(void)
     for (i = 0; i < MMR_B59B_COUNT; ++i)
         g_calls_b59b[i] = 0;
 }
+/* batch 60 60a: one adapter; the argument is the MMR_B60A_* function. */
+static uint64_t g_calls_b60a[MMR_B60A_COUNT];
+static const char* const k_b60a_names[MMR_B60A_COUNT] = {"row_tint", "grid_cell", "mice_easy_cell", "tournament_draw", "panels_draw", "slide_rect_frame", "spin_sprite", "confirm_icons", "quit_icons", "hint_bar", "hint_animate", "bottom_bar", "title_banner", "info_frame"};
+
+static int b60a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b60a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b60a[fn];
+    return 1;
+}
+
+static void register_batch60a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B60A_COUNT; ++i)
+        g_calls_b60a[i] = 0;
+}
+/* batch 60 60b: one adapter; the argument is the MMR_B60B_* function. */
+static uint64_t g_calls_b60b[MMR_B60B_COUNT];
+static const char* const k_b60b_names[MMR_B60B_COUNT] = {"noop", "style_sound0", "style_sound1", "style_sound2", "style_sound3", "open_tournament", "outline_list_set", "picture_list_set", "circuit_picture_load", "box_rect_set", "panels_settled", "select_panel_player", "destroy_screens", "cursor_to_circuit", "init_panels", "character_allowed", "panel_slide", "rect_tween"};
+
+static int b60b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b60b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b60b[fn];
+    return 1;
+}
+
+static void register_batch60b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B60B_COUNT; ++i)
+        g_calls_b60b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7004,6 +7055,8 @@ static void decomp_activate(void)
     register_batch58b();
     register_batch59a();
     register_batch59b();
+    register_batch60a();
+    register_batch60b();
 /* B47B-register end */
 }
 
@@ -7786,6 +7839,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B59B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b59b_names[i], (unsigned long long)g_calls_b59b[i]);
+    }
+    {                                                 /* batch 60 60a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B60A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b60a_names[i], (unsigned long long)g_calls_b60a[i]);
+    }
+    {                                                 /* batch 60 60b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B60B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b60b_names[i], (unsigned long long)g_calls_b60b[i]);
     }
 /* B47B-counter end */
     
@@ -9270,6 +9335,38 @@ static int ov_b59b_time_trial(struct CPUState* cpu) { return b59b_run(cpu, 1u); 
 static int ov_b59b_quit_menu(struct CPUState* cpu) { return b59b_run(cpu, 2u); }
 static int ov_b59b_another_player(struct CPUState* cpu) { return b59b_run(cpu, 3u); }
 static int ov_b59b_split(struct CPUState* cpu) { return b59b_run(cpu, 4u); }
+static int ov_b60a_row_tint(struct CPUState* cpu) { return b60a_run(cpu, 0u); }
+static int ov_b60a_grid_cell(struct CPUState* cpu) { return b60a_run(cpu, 1u); }
+static int ov_b60a_mice_easy_cell(struct CPUState* cpu) { return b60a_run(cpu, 2u); }
+static int ov_b60a_tournament_draw(struct CPUState* cpu) { return b60a_run(cpu, 3u); }
+static int ov_b60a_panels_draw(struct CPUState* cpu) { return b60a_run(cpu, 4u); }
+static int ov_b60a_slide_rect_frame(struct CPUState* cpu) { return b60a_run(cpu, 5u); }
+static int ov_b60a_spin_sprite(struct CPUState* cpu) { return b60a_run(cpu, 6u); }
+static int ov_b60a_confirm_icons(struct CPUState* cpu) { return b60a_run(cpu, 7u); }
+static int ov_b60a_quit_icons(struct CPUState* cpu) { return b60a_run(cpu, 8u); }
+static int ov_b60a_hint_bar(struct CPUState* cpu) { return b60a_run(cpu, 9u); }
+static int ov_b60a_hint_animate(struct CPUState* cpu) { return b60a_run(cpu, 10u); }
+static int ov_b60a_bottom_bar(struct CPUState* cpu) { return b60a_run(cpu, 11u); }
+static int ov_b60a_title_banner(struct CPUState* cpu) { return b60a_run(cpu, 12u); }
+static int ov_b60a_info_frame(struct CPUState* cpu) { return b60a_run(cpu, 13u); }
+static int ov_b60b_noop(struct CPUState* cpu) { return b60b_run(cpu, 0u); }
+static int ov_b60b_style_sound0(struct CPUState* cpu) { return b60b_run(cpu, 1u); }
+static int ov_b60b_style_sound1(struct CPUState* cpu) { return b60b_run(cpu, 2u); }
+static int ov_b60b_style_sound2(struct CPUState* cpu) { return b60b_run(cpu, 3u); }
+static int ov_b60b_style_sound3(struct CPUState* cpu) { return b60b_run(cpu, 4u); }
+static int ov_b60b_open_tournament(struct CPUState* cpu) { return b60b_run(cpu, 5u); }
+static int ov_b60b_outline_list_set(struct CPUState* cpu) { return b60b_run(cpu, 6u); }
+static int ov_b60b_picture_list_set(struct CPUState* cpu) { return b60b_run(cpu, 7u); }
+static int ov_b60b_circuit_picture_load(struct CPUState* cpu) { return b60b_run(cpu, 8u); }
+static int ov_b60b_box_rect_set(struct CPUState* cpu) { return b60b_run(cpu, 9u); }
+static int ov_b60b_panels_settled(struct CPUState* cpu) { return b60b_run(cpu, 10u); }
+static int ov_b60b_select_panel_player(struct CPUState* cpu) { return b60b_run(cpu, 11u); }
+static int ov_b60b_destroy_screens(struct CPUState* cpu) { return b60b_run(cpu, 12u); }
+static int ov_b60b_cursor_to_circuit(struct CPUState* cpu) { return b60b_run(cpu, 13u); }
+static int ov_b60b_init_panels(struct CPUState* cpu) { return b60b_run(cpu, 14u); }
+static int ov_b60b_character_allowed(struct CPUState* cpu) { return b60b_run(cpu, 15u); }
+static int ov_b60b_panel_slide(struct CPUState* cpu) { return b60b_run(cpu, 16u); }
+static int ov_b60b_rect_tween(struct CPUState* cpu) { return b60b_run(cpu, 17u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10017,6 +10114,38 @@ static const uint32_t g_guard_b59b_time_trial[4] = {0x27BDFFC8u, 0xAFB40030u, 0x
 static const uint32_t g_guard_b59b_quit_menu[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00A09021u, 0xAFB00020u};
 static const uint32_t g_guard_b59b_another_player[4] = {0x27BDFFB8u, 0xAFB3002Cu, 0x00809821u, 0xAFB50034u};
 static const uint32_t g_guard_b59b_split[4] = {0x27BDFFB8u, 0xAFB3002Cu, 0x00809821u, 0xAFBE0040u};
+static const uint32_t g_guard_b60a_row_tint[4] = {0x00041400u, 0x00021403u, 0x24030020u, 0x14430002u};
+static const uint32_t g_guard_b60a_grid_cell[4] = {0x3C068009u, 0x3C098009u, 0x8CC807D0u, 0x8D2307CCu};
+static const uint32_t g_guard_b60a_mice_easy_cell[4] = {0x27BDFFD8u, 0x24020193u, 0xAFA20010u, 0x240200AFu};
+static const uint32_t g_guard_b60a_tournament_draw[4] = {0x27BDFFE0u, 0x2404002Bu, 0xAFBF001Cu, 0x0C014A5Du};
+static const uint32_t g_guard_b60a_panels_draw[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C010E52u, 0x00000000u};
+static const uint32_t g_guard_b60a_slide_rect_frame[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0x3C02800Au};
+static const uint32_t g_guard_b60a_spin_sprite[4] = {0x27BDFFB8u, 0xAFB20040u, 0x00809021u, 0xAFB00038u};
+static const uint32_t g_guard_b60a_confirm_icons[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
+static const uint32_t g_guard_b60a_quit_icons[4] = {0x27BDFFD0u, 0xAFB40028u, 0x00C0A021u, 0xAFB00018u};
+static const uint32_t g_guard_b60a_hint_bar[4] = {0x27BDFFD0u, 0xAFB1001Cu, 0x00808821u, 0xAFB30024u};
+static const uint32_t g_guard_b60a_hint_animate[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b60a_bottom_bar[4] = {0x27BDFFD0u, 0x3C058009u, 0x24A500C0u, 0xAFBF002Cu};
+static const uint32_t g_guard_b60a_title_banner[4] = {0x27BDFFC0u, 0xAFB50034u, 0x0080A821u, 0x3C078009u};
+static const uint32_t g_guard_b60a_info_frame[4] = {0x27BDFFC0u, 0xAFB1002Cu, 0xAFBF003Cu, 0xAFB40038u};
+static const uint32_t g_guard_b60b_noop[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE0u, 0xAFB10014u};
+static const uint32_t g_guard_b60b_style_sound0[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b60b_style_sound1[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b60b_style_sound2[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b60b_style_sound3[4] = {0x27BDFFD8u, 0x2402FFFFu, 0xAFA20010u, 0x3C028006u};
+static const uint32_t g_guard_b60b_open_tournament[4] = {0x27BDFFD8u, 0x2402FFFFu, 0x3C048006u, 0x24845A0Cu};
+static const uint32_t g_guard_b60b_outline_list_set[4] = {0x3C028009u, 0xAC440788u, 0x3C028009u, 0xAC45078Cu};
+static const uint32_t g_guard_b60b_picture_list_set[4] = {0x3C028009u, 0xAC44079Cu, 0x24030028u, 0x8C820000u};
+static const uint32_t g_guard_b60b_circuit_picture_load[4] = {0x27BDFFE0u, 0x3C028009u, 0xAFB10014u, 0x8C510788u};
+static const uint32_t g_guard_b60b_box_rect_set[4] = {0x3C09800Au, 0x252928A0u, 0x00042400u, 0x00042403u};
+static const uint32_t g_guard_b60b_panels_settled[4] = {0x27BDFFE8u, 0xAFB00010u, 0xAFBF0014u, 0x0C00D067u};
+static const uint32_t g_guard_b60b_select_panel_player[4] = {0x00803021u, 0x3C028006u, 0x24425A0Cu, 0x00402821u};
+static const uint32_t g_guard_b60b_destroy_screens[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00008821u, 0x3C028009u};
+static const uint32_t g_guard_b60b_cursor_to_circuit[4] = {0x27BDFFE8u, 0x00802821u, 0x30A2FFFFu, 0x2C420025u};
+static const uint32_t g_guard_b60b_init_panels[4] = {0x27BDFFE0u, 0x27A40010u, 0x00002821u, 0x24060008u};
+static const uint32_t g_guard_b60b_character_allowed[4] = {0x27BDFFD0u, 0xAFB10024u, 0x00808821u, 0xAFB00020u};
+static const uint32_t g_guard_b60b_panel_slide[4] = {0x00003021u, 0x3C02800Au, 0x244430A0u, 0x00061400u};
+static const uint32_t g_guard_b60b_rect_tween[4] = {0x00804821u, 0x95220000u, 0x95230002u, 0x00000000u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -11588,6 +11717,38 @@ static const MmrOverride k_overrides[] = {
     {0x8008A958u, "b59b_quit_menu", ov_b59b_quit_menu, g_guard_b59b_quit_menu, 33},
     {0x8008ABCCu, "b59b_another_player", ov_b59b_another_player, g_guard_b59b_another_player, 58},
     {0x8008AEA4u, "b59b_split", ov_b59b_split, g_guard_b59b_split, 58},
+    {0x80084CD0u, "b60a_row_tint", ov_b60a_row_tint, g_guard_b60a_row_tint, 33},
+    {0x80088568u, "b60a_grid_cell", ov_b60a_grid_cell, g_guard_b60a_grid_cell, 37},
+    {0x800885FCu, "b60a_mice_easy_cell", ov_b60a_mice_easy_cell, g_guard_b60a_mice_easy_cell, 19},
+    {0x80088648u, "b60a_tournament_draw", ov_b60a_tournament_draw, g_guard_b60a_tournament_draw, 31},
+    {0x800884DCu, "b60a_panels_draw", ov_b60a_panels_draw, g_guard_b60a_panels_draw, 128},
+    {0x8008B230u, "b60a_slide_rect_frame", ov_b60a_slide_rect_frame, g_guard_b60a_slide_rect_frame, 27},
+    {0x80086C7Cu, "b60a_spin_sprite", ov_b60a_spin_sprite, g_guard_b60a_spin_sprite, 21},
+    {0x80085918u, "b60a_confirm_icons", ov_b60a_confirm_icons, g_guard_b60a_confirm_icons, 39},
+    {0x80085ABCu, "b60a_quit_icons", ov_b60a_quit_icons, g_guard_b60a_quit_icons, 39},
+    {0x80085C60u, "b60a_hint_bar", ov_b60a_hint_bar, g_guard_b60a_hint_bar, 29},
+    {0x80085EA0u, "b60a_hint_animate", ov_b60a_hint_animate, g_guard_b60a_hint_animate, 48},
+    {0x8008607Cu, "b60a_bottom_bar", ov_b60a_bottom_bar, g_guard_b60a_bottom_bar, 50},
+    {0x80085490u, "b60a_title_banner", ov_b60a_title_banner, g_guard_b60a_title_banner, 92},
+    {0x80085294u, "b60a_info_frame", ov_b60a_info_frame, g_guard_b60a_info_frame, 59},
+    {0x8008B228u, "b60b_noop", ov_b60b_noop, g_guard_b60b_noop, 2},
+    {0x8008EBC0u, "b60b_style_sound0", ov_b60b_style_sound0, g_guard_b60b_style_sound0, 27},
+    {0x8008EC2Cu, "b60b_style_sound1", ov_b60b_style_sound1, g_guard_b60b_style_sound1, 27},
+    {0x8008EC98u, "b60b_style_sound2", ov_b60b_style_sound2, g_guard_b60b_style_sound2, 27},
+    {0x8008ED04u, "b60b_style_sound3", ov_b60b_style_sound3, g_guard_b60b_style_sound3, 27},
+    {0x8008ED70u, "b60b_open_tournament", ov_b60b_open_tournament, g_guard_b60b_open_tournament, 35},
+    {0x8008BCA0u, "b60b_outline_list_set", ov_b60b_outline_list_set, g_guard_b60b_outline_list_set, 11},
+    {0x8008BCE8u, "b60b_picture_list_set", ov_b60b_picture_list_set, g_guard_b60b_picture_list_set, 210},
+    {0x8008BD10u, "b60b_circuit_picture_load", ov_b60b_circuit_picture_load, g_guard_b60b_circuit_picture_load, 32},
+    {0x800886C8u, "b60b_box_rect_set", ov_b60b_box_rect_set, g_guard_b60b_box_rect_set, 30},
+    {0x8008C1A0u, "b60b_panels_settled", ov_b60b_panels_settled, g_guard_b60b_panels_settled, 12},
+    {0x8008C25Cu, "b60b_select_panel_player", ov_b60b_select_panel_player, g_guard_b60b_select_panel_player, 28},
+    {0x8008C478u, "b60b_destroy_screens", ov_b60b_destroy_screens, g_guard_b60b_destroy_screens, 83},
+    {0x8008C780u, "b60b_cursor_to_circuit", ov_b60b_cursor_to_circuit, g_guard_b60b_cursor_to_circuit, 32},
+    {0x8008C300u, "b60b_init_panels", ov_b60b_init_panels, g_guard_b60b_init_panels, 45},
+    {0x80088CF0u, "b60b_character_allowed", ov_b60b_character_allowed, g_guard_b60b_character_allowed, 37},
+    {0x8008BFC0u, "b60b_panel_slide", ov_b60b_panel_slide, g_guard_b60b_panel_slide, 291},
+    {0x8008D4F8u, "b60b_rect_tween", ov_b60b_rect_tween, g_guard_b60b_rect_tween, 29},
     /* B47B-row end */
 
 };
