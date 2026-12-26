@@ -38,7 +38,7 @@
 ## Decompilation progress
 
 `python3 tools/re/funcs.py status`: 1871 game functions (Sony SDK set aside), 1337 named,
-1686 real functions (1871 starts minus 185 non-functions listed in `tools/re/nonfunc.toml`): 1686 described (100%), 1683 understood or better (99.8%, `tools/re/funcs.py status`), 1338 in C, 829 live (2026-12-26; the five State* queries of 0x80053360-0x80053540 sit in the range funcs.py counts as SDK; two counters: `decomp/described/README.md`). Plan: `decomp/README.md`; game
+1686 real functions (1871 starts minus 185 non-functions listed in `tools/re/nonfunc.toml`): 1686 described (100%), 1683 understood or better (99.8%, `tools/re/funcs.py status`), 1334 in C, 806 live, plus 76 in C and 70 live in the library part that this count leaves out (1410 rows in all; 2026-12-26; the five State* queries of 0x80053360-0x80053540 sit in the range funcs.py counts as SDK; two counters: `decomp/described/README.md`). Plan: `decomp/README.md`; game
 structure (main loop, states, overlays, race tree): `decomp/game-structure.md`; driving
 model (steering, grip, skid, bumps) and where to change the handling: `decomp/racer-physics.md`.
 

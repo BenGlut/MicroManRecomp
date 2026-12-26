@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1338. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1410. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -380,6 +380,10 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x800855AC .. 0x800858A4 (INTRO.BIN) | 8 intro state ticks and the helpers of the film player | C; `DecompBatch54a` |
 | 0x80087B6C .. 0x80088394 (SCRIPT.BIN) | 9 ending state ticks and the same film helpers | C; `DecompBatch54a` |
 | 0x8008F030 .. 0x80090AF4 (MEMOIRS.BIN) | 11 memoirs screen: word wrap, pages, letters, portraits, input and setup | C; `DecompBatch54b` |
+| 0x800C1E70 .. 0x800C4D84 (RESULTS.BIN) | 20 results screen: table, rows, medals, lives, menu and its sounds, the decision after the race | C; `DecompBatch55a` |
+| 0x800858CC .. 0x80087954 (TOURNSEL.BIN) | 15 tournament screen: title, buttons, players, wins, winner, sounds | C; `DecompBatch55b` |
+| 0x800C1C00 .. 0x800C8514 (PRERACE.BIN) | 28 pre-race states, texts, voices, loading bar, title bar, racer placing | C; `DecompBatch56a` |
+| 0x800C4AF0 .. 0x800C7FA4 (PRERACE.BIN) | 9 pre-race scenery: layout, cells, drifting shapes, backdrop, world pass | C; `DecompBatch56b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1076,3 +1080,20 @@ helpers; MEMOIRS.BIN 11 memoirs screen: word wrap, pages, letters, portraits, in
 Test classes `DecompBatch54a`, `DecompBatch54b`, 1468 tests in the file. Mutations: 162 mutants, 161 caught, one equivalent. In the
 game: demo race, 16:9 race and five menu routes without a crash; 15 of the 28 ran, the other 13 (ending text and films, memoir
 entries) are listed in `decomp/tested-only.md`.
+
+
+Batch 55 (35 functions of two overlays; callees run through `MmrCalls`): RESULTS.BIN 20 results screen; TOURNSEL.BIN 15 tournament
+screen. The plugin registers 1373 overrides. Test classes `DecompBatch55a`, `DecompBatch55b`, 1507 tests in the file. Mutations: 152,
+149 caught, 3 equivalent. In the game (run with batch 56): 11 of the 20 results functions ran in the challenge route; the tournament
+screen is on no recorded route yet, so its 15 are only tested (`decomp/tested-only.md`).
+
+Batch 56 (38 functions of PRERACE.BIN, 37 of them registered; callees run through `MmrCalls`): 56a states, texts, voices and placing;
+56b scenery. The framework holds one C function per guest address and RESULTS.BIN is loaded at the same place: `PreraceVoice1`
+(0x800C2E44) has the address of `ResultsTeamRowDraw`, so its C is written and tested but not registered. A second row at one address
+stops the whole package when it is switched on. The plugin registers 1410 overrides. Test classes `DecompBatch56a`, `DecompBatch56b`,
+1549 tests in the file. Mutations: 170, 167 caught, 3 equivalent. In the game: demo race, 16:9 race and five menu routes without a
+crash; 32 of the 37 ran.
+
+What the numbers mean: 1410 rows in all. 1334 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
+leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

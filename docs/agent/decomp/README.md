@@ -183,6 +183,8 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 126 | Fifty-first C batch, 53 functions: main menu drawing and sounds, option rows and option screens | `workflows/decompilation.md` |
 | 127 | Fifty-second C batch, 33 functions: main menu screen builders, card prompts, time trial records, 1P progress and character stats | `workflows/decompilation.md` |
 | 128 | Fifty-third C batch, 28 functions: intro and ending states, film player helpers, memoirs screen | `workflows/decompilation.md` |
+| 129 | Fifty-fourth C batch, 35 functions: results screen, tournament screen | `workflows/decompilation.md` |
+| 130 | Fifty-fifth C batch, 38 functions: pre-race states, texts and scenery | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

@@ -3256,10 +3256,10 @@ pc = 0x800B2030
 name = "State43Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 34 from WALDO attack 1 at level 1-2 (effect 46) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
+note = "control state 43 enter: ends the power-up, sets bit 19 (no reader found), sets reaction animation (no idle animation, not knockable), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 34 from WALDO attack 1 at level 1-2 (effect 46) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py); runs in game since 2026-12-26 (menu routes)"
 
 [[func]]
 pc = 0x800B20A8
@@ -3276,10 +3276,10 @@ pc = 0x800B2114
 name = "State45Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 39 from BEATBOX attack 2 at level 1-2 (effect 53) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached in the demo race yet"
+note = "control state 45 enter: ends the power-up, sets bit 19 (no reader found), sets control locked (no steering, coasting), sets +0x324 bit 3 (no reader found) Reached by event 39 from BEATBOX attack 2 at level 1-2 (effect 53) (batch 33).; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py); runs in game since 2026-12-26 (menu routes)"
 
 [[func]]
 pc = 0x800B2360
@@ -3406,10 +3406,10 @@ pc = 0x800B3184
 name = "State43Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 47's end (batch 33).; one shared C body; v0 = 4096 or 0 from the final bit-0 test; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "control state 43 exit: plays animation (a2=1,a3=25), restores the move mode, clears bit 19 (no reader found), clears reaction animation (no idle animation, not knockable), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 47's end (batch 33).; one shared C body; v0 = 4096 or 0 from the final bit-0 test; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py); runs in game since 2026-12-26 (menu routes)"
 
 [[func]]
 pc = 0x800B3220
@@ -3426,10 +3426,10 @@ pc = 0x800B32AC
 name = "State45Exit"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "c"
+level = "live"
 emit = false
 status = "confirmed"
-note = "control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 53's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py), not reached in the demo race yet"
+note = "control state 45 exit: restores the move mode, clears bit 19 (no reader found), clears control locked (no steering, coasting), clears +0x324 bit 3 (no reader found) Left by event 6 sent by effect 53's end (batch 33).; C in mods/plugins/mmr_decomp_core.c (offline test against the original instructions, callees included, test_decomp.py); runs in game since 2026-12-26 (menu routes)"
 
 [[func]]
 pc = 0x800B3558
@@ -4546,20 +4546,20 @@ pc = 0x800C3FF8
 name = "ResultsDecide"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters"
+note = "ranks, success or failure of the run, end jingle, challenge grid flags, ProgressSet, race and bonus counters; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C3A24
 name = "ResultsStoreRecords"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "stores each profile best lap at profile+0x2E4+8*circuit, sets the save flags, turns +0x4B into the time rank"
+note = "stores each profile best lap at profile+0x2E4+8*circuit, sets the save flags, turns +0x4B into the time rank; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C3634
@@ -4766,10 +4766,10 @@ pc = 0x8008787C
 name = "TournselStart"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "confirm on the wins screen: track counter (state +8 low nibble) = 1 and race circuit = list[0] (state +0x33A)"
+note = "confirm on the wins screen: track counter (state +8 low nibble) = 1 and race circuit = list[0] (state +0x33A); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087A30
@@ -4806,10 +4806,10 @@ pc = 0x800C4930
 name = "BonusRoundCheck"
 segment = "RESULTS.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4"
+note = "when the bonus counter state +0x14 reaches 3 after a one-player pass: reset, keep mode in +0xC bits 21-23, mode 4, circuit 37 + rand()%4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80043A74
@@ -6616,10 +6616,10 @@ pc = 0x800C4D84
 name = "ResultsLivesPanel"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "CHALLENGE LIVES panel: frame sprites, text 50, lives sprite via 0x800C4BC8, tokens picked (state+0x19) and circuit pickup count (0x80065448) as digit sprites 672+28*d"
+note = "CHALLENGE LIVES panel: frame sprites, text 50, lives sprite via 0x800C4BC8, tokens picked (state+0x19) and circuit pickup count (0x80065448) as digit sprites 672+28*d; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800A4A60
@@ -7996,10 +7996,10 @@ pc = 0x800C57F0
 name = "PreraceLayout"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(n, yOffset) lays out n racer cells on screen (columns and rows from table 0x800C87B4, spacing 0x80064C5C scaled by 700) and fills the 192-byte stage records at 0x800C88D0"
+note = "(n, yOffset) lays out n racer cells on screen (cells in the two rows from the pair table 0x800C87CC; cell size from 0x800C879C for n < 4, else 0x800C87B4, times minus the scale words 0x80064C5C and 0x80064C60; 700 is stored at 0x800C8ED0) and fills the 192-byte stage records at 0x800C88D0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C64A8
@@ -8036,140 +8036,140 @@ pc = 0x800C1E70
 name = "ResultsWinsPlayerDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "WINS cell of a player row: text 57 formatted %s : %d with wins byte +0x4D at x+128,y+15; winner shows count-1 for 2 s then ticks up and blinks until 4 s"
+note = "WINS cell of a player row: text 57 formatted %s : %d with wins byte +0x4D at x+128,y+15; winner shows count-1 for 2 s then ticks up and blinks until 4 s; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C21C8
 name = "ResultsRankMedalDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "rank medal of a player row from rank byte +0x4B: sprite 25+rank at x+3 plus a suffix sprite 34+(rank+1 or 0); ordinal glyph meaning inferred"
+note = "rank medal of a player row from rank byte +0x4B: sprite 25+rank at x+3 plus a suffix sprite 34+(rank+1 or 0); ordinal glyph meaning inferred; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C22FC
 name = "ResultsWinsTeamDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "WINS cell of a team row (VS TEAMS): same text and tick-up/blink as the player cell, wins of the first player of the team"
+note = "WINS cell of a team row (VS TEAMS): same text and tick-up/blink as the player cell, wins of the first player of the team; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C26A8
 name = "ResultsTeamRankMedalDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "rank medal of a team row: rank from team byte table 0x800C52C8, same sprites as the player medal"
+note = "rank medal of a team row: medal sprite 25 + the record's rank byte +0x4B; the ordinal suffix sprite comes from the team byte table 0x800C52C8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C27F4
 name = "ResultsPortraitDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "portrait cell 40x26 of a row: sprite 38+9*character+frame(+0x34) at x+36, sprite 1+character, translucent dark rect that blinks for the profile player in a 1P race; sprite roles inferred"
+note = "portrait cell 40x26 of a row: sprite 38+9*character+frame(+0x34) at x+36, sprite 1+character, translucent dark rect that blinks for the profile player in a 1P race; sprite roles inferred; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2B70
 name = "ResultsTitleBarDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "centred heading text (RACE RESULTS, text 85) at panel y+8 with a three-sprite bar behind it (sprites 21 22 23)"
+note = "centred heading text (RACE RESULTS, text 85) at panel y+12 with a three-sprite bar behind it at panel y+8 (sprites 21 22 23); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2CD0
 name = "ResultsPlayerRowDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "player row: portrait cell, framed box 180x27 at the slot position minus the slide offset, 1 Hz blinking highlight for the profile player of a 1P race"
+note = "player row: portrait cell, framed box 180x27 at the slot position minus the slide offset, blinking highlight (1 s on, 1 s off) for the profile player of a 1P race; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2E44
 name = "ResultsTeamRowDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "team row (VS TEAMS): team badge sprite 154+team, framed box, blink, team rank medal and team WINS"
+note = "team row (VS TEAMS): team badge sprite 154+team, framed box, blink, team rank medal and team WINS; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C3244
 name = "ResultsTableDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen draw hook of both menus: slide-in (offset 462 speed 44 minus 2 per 20 ms = 21 steps), panel, title, then rows per mode (VS wins, TEAMS rows, CHALLENGE best lap, TT wins/lap alternating, bonus lives panel)"
+note = "screen draw hook of both menus: slide-in (offset 462 speed 44 minus 2 per 20 ms = 21 steps), panel, title, then rows per mode (VS wins, TEAMS rows, CHALLENGE best lap, TT wins/lap alternating, bonus lives panel); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4678
 name = "ResultsMenuBuild"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the two menus: B = CONTINUE 149, optional item 80 (free multiplayer match), QUIT 150 link; A = confirmation YES 33 / NO 34 (cursor on NO); sets draw hook, sounds, masks, calls ResultsDecide"
+note = "builds the two menus: B = CONTINUE 149, optional item 80 (free multiplayer match), QUIT 150 link; A = confirmation YES 33 / NO 34 (cursor on NO); sets draw hook, sounds, masks, calls ResultsDecide; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4A0C
 name = "ResultsMenuSoundMove"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "menu style word 0 (after each cursor move): SoundPlay sound 2 at effects volume state+0x3A9 * 1662"
+note = "menu style word 0 (after each cursor move): SoundPlay sound 2 at effects volume state+0x3A9 * 1638; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4A78
 name = "ResultsMenuSoundValue"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word +4 (after a choice value change): sound 2; never fired here, the results menus have no choice items"
+note = "menu style word +4 (after a choice value change): sound 2; never fired here, the results menus have no choice items; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C4AE4
 name = "ResultsMenuSoundConfirm"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "menu style word +8 (confirm on a button or link): sound 1"
+note = "menu style word +8 (confirm on a button or link): sound 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4B50
 name = "ResultsMenuSoundBack"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word +12 (back to the parent screen): sound 3"
+note = "menu style word +12 (back to the parent screen): sound 3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C4BBC
@@ -8186,10 +8186,10 @@ pc = 0x800C4BC8
 name = "ResultsLivesIconZoom"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "lives number sprite (25+state+0x16) zoomed from scale 0x6000 down to 4096 by 819 per 20 ms, centred on x,y; earlier doc said it rises, the code subtracts"
+note = "lives number sprite (25+state+0x16) zoomed from scale 0x6000 down to 4096 by 819 per 20 ms, centre at x + 2 * sprite record +8, y + half of record +10; earlier doc said it rises, the code subtracts; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8002BF70
@@ -8399,17 +8399,17 @@ subsystem = "sound"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift when feature 10 is on; stores handle and kind in record +188 / +190"
+note = "(racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift (rand % 4 - 1, or rand % 4 + 7 when feature 10 is on), not replayed while the stored voice still plays; stores handle and kind in record +188 / +190; C written and tested in mods/plugins/mmr_decomp_core.c, not registered: its address belongs to ResultsTeamRowDraw"
 
 [[func]]
 pc = 0x800C2FA4
 name = "PreraceVoice3"
 segment = "PRERACE.BIN"
 subsystem = "sound"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(racer, record) lineup: pad action 14 or 16 -> SoundPlay(racer bank +0x370, index 3, priority 2) with a random pitch shift when feature 10 is on"
+note = "(racer, record) lineup: pad action 14 or 16 -> SoundPlay(racer bank +0x370, index 3, priority 2) with a random pitch shift (rand % 4 - 1, or rand % 4 + 7 when feature 10 is on), not replayed while the stored voice still plays; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008E028
@@ -8726,70 +8726,70 @@ pc = 0x80087570
 name = "TournselDrawEntry"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw callback: MenuBackdropDraw, MenuDraw of the current screen; when 0x800884B8 is set destroys both screens and frees the MNG"
+note = "draw callback: MenuBackdropDraw, MenuDraw of the current screen; when 0x800884B8 is set destroys both screens and frees the MNG; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80085DA4
 name = "TournselTitleBannerDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "rename: draws a title string centred with a framed box (3 sprites); it is not the init (that is 0x800870A0); callers pass text 58 and the screen title"
+note = "rename: draws a title string centred with a framed box (3 sprites); it is not the init (that is 0x800870A0); callers pass text 58 and the screen title; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80085A70
 name = "TournselButtonDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "button of the bottom bar: id 0 CONFIRM (233), id 1 QUIT (150) plus CHANGE CHARACTER (156), with their backgrounds"
+note = "button of the bottom bar: id 0 CONFIRM (233), id 1 QUIT (150) plus CHANGE CHARACTER (156), with the pad glyphs of their controller class; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80085BF4
 name = "TournselButtonBarDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "bottom bar: every 3000 ms (ClockNow) the second button alternates, colours fade by 15 per frame, draws two TournselButtonDraw"
+note = "bottom bar: every 3000 ms (ClockNow) its one button changes between id 0 and id 1 (only id 0 once byte 0x800884BA is set); two TournselButtonDraw at the same place cross-fade the current and the previous id, 15 per frame; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80086138
 name = "TournselWinsRow"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "row of the wins screen: state +4 bits 28-31 = row value + 2 and draws FIRST TO %d WINS (56) with arrows"
+note = "row of the wins screen: state +4 bits 28-31 = row value + 2 and draws FIRST TO %d WINS (56) with arrows; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800864A0
 name = "TournselWinnerDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "winner view when a human has +0x4D = needed wins: WINNER! (121) drawn 5 times (shadow offsets), sprites 154 / 55, NAME (176) and the profile name"
+note = "winner view when a human has +0x4D = needed wins: WINNER! (121) drawn 5 times (shadow offsets), sprite 279 + character at y 154, sprite 171 + 9 * character + colour at y 55, and at y 176 the winning character's line (table 0x80088520, 12 per language); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800868E8
 name = "TournselWinsPipsDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draws a player wins as +0x4D pips (0x80051738, widths table 0x80088610 by wins needed); sets 0x800884BA when +0x4D equals the wins needed"
+note = "draws a player wins as +0x4D pips (0x80051738, widths table 0x80088610 by wins needed); sets 0x800884BA when +0x4D equals the wins needed; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80086CC8
@@ -8806,10 +8806,10 @@ pc = 0x80087954
 name = "TournselWinsScreenDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "screen callback of the wins screen: panel frame, title, button bar"
+note = "screen callback of the wins screen: panel frame, title, button bar; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087D3C
@@ -10626,30 +10626,30 @@ pc = 0x800C1C00
 name = "PreraceLoadWeights"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds up to 8 load-step weights (20 vehicles file, 1000 largest, 114 only circuit 12, 25 only mode 3, 100 x n, 15 x n), normalises to 4096 and hands them to E_8002C4DC for the LOADING bar"
+note = "builds up to 8 load-step weights (20 vehicles file, 1000 largest, 114 only circuit 12, 25 only mode 3, 100 x n, 15 x n), normalises to 4096 and hands them to E_8002C4DC for the LOADING bar; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C226C
 name = "PreraceExit"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "exit hook: when set up frees the three drawing lists, calls 0x80054B1C(0, 0xFFFFFF) and MngUnload on the PRERACE.MNG record, clears the init flag 0x800C85F0"
+note = "exit hook: when set up frees the three drawing lists, calls 0x80054B1C(0, 0xFFFFFF) and MngUnload on the PRERACE.MNG record, clears the init flag 0x800C85F0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C22E4
 name = "PreraceLoadingBar"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(rect, doneColour, restColour) draws the LOADING progress bar: E_8002A9A8 progress 0-4096 scaled to 98 px, filled part then the rest as two RectFill"
+note = "(rect, doneColour, restColour) draws the LOADING progress bar: E_8002A9A8 progress 0-4096 scaled to 98 px, filled part then the rest as two RectFill; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2394
@@ -10676,20 +10676,20 @@ pc = 0x800C2550
 name = "PreraceStateDraw0"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 1: PreraceDrawScene(0), empty cells with the LOADING bar"
+note = "draw of table row 1: PreraceDrawScene(0), empty cells with the LOADING bar; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C25F0
 name = "PreraceStateDraw1"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 2: PreraceDrawScene(1), racers posed in their cells"
+note = "draw of table row 2: PreraceDrawScene(1), racers posed in their cells; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2610
@@ -10706,240 +10706,240 @@ pc = 0x800C267C
 name = "PreraceStateDraw2"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 3: PreraceDrawScene(1)"
+note = "draw of table row 3: PreraceDrawScene(1); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C269C
 name = "PreraceState3"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "table row 4: PreraceSceneHold until every slot is ready then event 0; the only row showing PRESS START"
+note = "table row 4: PreraceSceneHold until every slot is ready then event 0; the only row showing PRESS START; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C26F4
 name = "PreraceStateDraw3"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 4: PreraceDrawScene(1)"
+note = "draw of table row 4: PreraceDrawScene(1); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2714
 name = "PreraceState4"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "table row 5: PreraceSceneWalkIn, event 0 when it returns non-zero; draw flag 2 (world pass)"
+note = "table row 5: PreraceSceneWalkIn, event 0 when it returns non-zero; draw flag 2 (world pass); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2768
 name = "PreraceStateDraw4"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 5: PreraceDrawScene(0)"
+note = "draw of table row 5: PreraceDrawScene(0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2788
 name = "PreraceState5"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "table row 6: calls PreraceSceneWalkInEnd (entry 0x800C6D70), event 0 when it returns non-zero"
+note = "table row 6: calls PreraceSceneWalkInEnd (entry 0x800C6D70), event 0 when it returns non-zero; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C27DC
 name = "PreraceStateDraw5"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 6: PreraceDrawScene(0)"
+note = "draw of table row 6: PreraceDrawScene(0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2838
 name = "PreraceStateDraw6"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw of table row 7: PreraceDrawScene(0)"
+note = "draw of table row 7: PreraceDrawScene(0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2858
 name = "PreraceTitleBar"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(offset) mode text : circuit name (text 161 for mode 4); rows 0-3 LOADING text 193 plus progress bar, row 4 PRESS START text 174 pulsing when humans exist and no controller prompt"
+note = "(offset) mode text : circuit name (text 161 for mode 4); rows 0-3 LOADING text 193 plus progress bar, row 4 PRESS START text 174 pulsing when humans exist and no controller prompt; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2BC8
 name = "PreraceControllerPrompt"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "boxed message for the first human racer index in 0x800C8788: PLAYER %d line then text 125 with the port label, then the frame (PreraceMsgFrame)"
+note = "boxed message for the first human racer index in 0x800C8788: PLAYER %d line then text 125 with the port label, then the frame (PreraceMsgFrame); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C2CB8
 name = "PreraceFootstep"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) real entry 0x800C2CB8: on foot only (selector and 0x53 is 0) plays PRERACE bank sound 4-7 at an interval of 50-250 ms from the pose speed, alternating pitch"
+note = "(racer, record) real entry 0x800C2CB8: on foot only (selector and 0x53 is 0) plays PRERACE bank sound 4-7 at an interval of 50-250 ms from the pose speed, alternating pitch; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4780
 name = "PreraceStageReset"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "resets the 8 stage records and the ready mask 0x800C8774, scene fade 0x800C8878 to 0 with start 2000 ms later, drift points, camera preset 5, mode 3 team table 0x800C9070"
+note = "resets the 8 stage records and the ready mask 0x800C8774, scene fade 0x800C8878 to 0 with start 2000 ms later, drift points, camera preset 5, mode 3 team table 0x800C9070; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4980
 name = "PreraceAiHurry"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "when every human racer is ready, each AI deadline later than now + 250 ms is pulled to now + 0-250 ms (earlier note that it draws the ready prompt was wrong)"
+note = "when every human racer is ready, each AI deadline later than now + 250 ms is pulled to now + 0-250 ms (earlier note that it draws the ready prompt was wrong); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4AF0
 name = "PreraceQuadG4"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(verts, colours, mode, depth) writes a code 0x38 Gouraud quad with an E1 mode word into the primitive buffer and links it into the ordering table slot"
+note = "(verts, colours, mode, depth) writes a code 0x38 Gouraud quad with an E1 mode word into the primitive buffer and links it into the ordering table slot; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C5C8C
 name = "PreraceSceneDraw"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(posed, n) per cell: camera preset 5 on the racer, cell centre and OT window, racer models when posed, backdrop, panel, ring, then the character plate; grows the scene fade 0x800C8878 after 2 s"
+note = "(posed, n) per cell: camera preset 5 on the racer, cell centre and OT window, racer models when posed, backdrop, panel, ring, then the character plate; grows the scene fade 0x800C8878 after 2 s; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C6264
 name = "PreraceWorldPass"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(n) real entry 0x800C6264: full-screen pass for table rows 5-7 (draw flag 2): camera preset 5 on racer 0, models of every racer, drift points, RacerEffectsDraw"
+note = "(n) real entry 0x800C6264: full-screen pass for table rows 5-7 (draw flag 2): camera preset 5 on racer 0, models of every racer, drift points, RacerEffectsDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C7CDC
 name = "PreraceDrawScene"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(flag) draw of every row: controller prompt, pulse envelope 0x800C8ED4, PreraceLayout, PreraceTitleBar, PreraceSceneDraw, and PreraceWorldPass when the row flag has bit 1"
+note = "(flag) draw of every row: controller prompt, pulse envelope 0x800C8ED4, PreraceLayout, PreraceTitleBar, PreraceSceneDraw, and PreraceWorldPass when the row flag has bit 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C826C
 name = "PreraceMsgFrame"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(rect) draws the controller prompt box: caps sheet 644 and 700, stretched strip 672 over text width + 20, frame 756 via 0x8002CAB4"
+note = "(rect) draws the controller prompt box: caps sheet 644 and 700, stretched strip 672 over text width + 1, frame 756 via 0x8002CAB4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C8384
 name = "PreraceAiDeadlines"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "sets record +36 of the 8 slots to now + 0-3906 ms: the time after which computer racers become ready"
+note = "sets record +36 of the 8 slots to now + 0-3999 ms: the time after which computer racers become ready; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C8404
 name = "PreraceSceneUpdate"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "calls E_800271F0(1) (camera preset update, model instances) and returns 1; gate of table row 1"
+note = "calls E_800271F0(1) (camera preset update, model instances) and returns 1; gate of table row 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C8424
 name = "PreraceMarkersChunk"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(base, count) PRERACE handler for circuit chunk 11 (20-byte track markers): stores base in 0x800C8770 and returns base + 20 x count; table entry 0x800C872C"
+note = "(base, count) PRERACE handler for circuit chunk 11 (20-byte track markers): stores base in 0x800C8770 and returns base + 20 x count; table entry 0x800C872C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C8440
 name = "PreraceCameraZonesChunk"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(base, count) PRERACE handler for circuit chunk 5 (8-byte camera zones): CameraZoneSetCurrent on the last record, returns base + 8 x count; table entry 0x800C8714"
+note = "(base, count) PRERACE handler for circuit chunk 5 (8-byte camera zones): CameraZoneSetCurrent on the last record, returns base + 8 x count; table entry 0x800C8714; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C847C
 name = "PreraceMsgLine"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(text, small) next centred text line of the controller prompt box at cursor 0x800C8784, keeps the widest width in 0x800C878C"
+note = "(text, small) next centred text line of the controller prompt box at cursor 0x800C8784, keeps the widest width in 0x800C878C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C8514
 name = "PreraceMsgFirstLine"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(unused, text) first centred line of the prompt box in font 3: sizes the 3-line box record 0x800C8EE8 and starts the cursor 0x800C8784"
+note = "(unused, text) first centred line of the prompt box in font 3: sizes the 3-line box record 0x800C8EE8 and starts the cursor 0x800C8784; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80024D38
@@ -16446,30 +16446,30 @@ pc = 0x800858CC
 name = "TournselQuitIconsDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "pad-class glyphs of the QUIT / CHANGE CHARACTER button (same scan as TrackselQuitIconsDraw); caller TournselButtonDraw id 1. Renamed from TournselButtonFrameDraw2"
+note = "pad-class glyphs of the QUIT / CHANGE CHARACTER button (same scan as TrackselQuitIconsDraw); caller TournselButtonDraw id 1. Renamed from TournselButtonFrameDraw2; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80085EFC
 name = "TournselPanelFrameDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "frame of the progress and winner panels: 4 corner sprites (SpriteDraw2D), 4 stretched edge strips (0x800519D4) and a filled interior (0x80051738, args 131 and 2050); callers TournselWinnerDraw and TournselWinsScreenDraw"
+note = "frame of the progress and winner panels: 4 corner sprites (SpriteDraw2D), 4 stretched edge strips (0x800519D4) and a filled interior (0x80051738, args 131 and 2050); callers TournselWinnerDraw and TournselWinsScreenDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80086A98
 name = "TournselPlayerRowsDraw"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(player, race number) one row of the progress table for a player with a profile (+0x4A not -1): two columns of 4 rows (x 79 / 269, y 113 + 33 * (player / 2), moved up by 64 when 7 or more racers or the winner flag 0x800884BA is set), outline 178 x 30, rank icon sprite 158 + rank byte +0x4B when the race number (1 + total wins, from TournselDraw) is 2 or more, character portrait sprite from +0x24 / +0x34, name plate sprite 142 + character, then TournselWinsPipsDraw"
+note = "(player, race number) one row of the progress table for a player with a profile (+0x4A not -1): two columns of 4 rows (x 79 / 269, y 113 + 33 * (player / 2), moved up by 64 when 7 or more racers or the winner flag 0x800884BA is set), outline 178 x 30, rank icon sprite 158 + rank byte +0x4B when the race number (1 + total wins, from TournselDraw) is 2 or more, character portrait sprite from +0x24 / +0x34, name plate sprite 142 + character, then TournselWinsPipsDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008760C
@@ -16486,10 +16486,10 @@ pc = 0x800875E4
 name = "TournselPictureListSet"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "MngUnpack chunk handler type 1 (table 0x800884C4 = {0x8003C8FC, this}, record 0x800884CC with size byte 2, table pointer at 0x800884D4, MngUnpack at TournselInit 0x800870C4): stores the 41 length-prefixed pictures pointer at 0x800884C0 and skips them; TOURNSEL.MNG chunk 1 has count 1 and length 78172, the same size as TRACKSEL chunk 2"
+note = "MngUnpack chunk handler type 1 (table 0x800884C4 = {0x8003C8FC, this}, record 0x800884CC with size byte 2, table pointer at 0x800884D4, MngUnpack at TournselInit 0x800870C4): stores the 41 length-prefixed pictures pointer at 0x800884C0 and skips them; TOURNSEL.MNG chunk 1 has count 1 and length 78172, the same size as TRACKSEL chunk 2; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800876CC
@@ -16516,20 +16516,20 @@ pc = 0x800877A4
 name = "TournselStyleSound2"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 2: link / forward sound, SoundPlay id 1"
+note = "menu style word 2: link / forward sound, SoundPlay id 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087810
 name = "TournselStyleSound3"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 3: back / parent sound, SoundPlay id 3"
+note = "menu style word 3: back / parent sound, SoundPlay id 3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087B58
@@ -17126,10 +17126,10 @@ pc = 0x800C3054
 name = "ResultsMenuItemDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(screen, item, player, selected) item draw callback of the RESULTS menus (registered with MenuItemSetup at 0x800C4738 and 0x800C48A4): nothing while the slide offset 0x800C52CC is non-zero, row = (item - (screen + 0x50)) >> 5 (+1 on screen A), selected item = colour 0 text plus MenuRowHighlightDraw and the screen title in colour 3, unselected item with its +0x0C byte set = colour 1"
+note = "(screen, item, player, selected) item draw callback of the RESULTS menus (registered with MenuItemSetup at 0x800C4738 and 0x800C48A4): nothing while the slide offset 0x800C52CC is non-zero, row = (item - (screen + 0x50)) >> 5 (+1 on screen A), selected item = colour 0 text plus MenuRowHighlightDraw and the screen title in colour 3, unselected item with its +0x0C byte set = colour 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C3794
@@ -17176,10 +17176,10 @@ pc = 0x800C5AD0
 name = "PreraceRacerPlace"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) inverse of the cell projection: from the saved projected foot point +168 / +170 and depth +172 / +176 computes a world position with FixDiv and calls RacerSetPosition, so the racer keeps its place when the walk-in starts (jal at 0x800C6838); the aim of avoiding a jump is inferred (?)"
+note = "(racer, record) inverse of the cell projection: from the saved projected foot point +168 / +170 and depth +172 / +176 computes a world position with FixDiv and calls RacerSetPosition, so the racer keeps its place when the walk-in starts (jal at 0x800C6838); the aim of avoiding a jump is inferred (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80089284
@@ -18256,50 +18256,50 @@ pc = 0x800C4C28
 name = "PreraceCellRing"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "jal at 0x800C60DC in PreraceSceneDraw; 32-segment ring around the cell centre (loop slti 32 at 0x800C4F74), gouraud and flat quads, radius from the fade word 0x800C8878; the look of it is not seen (?)"
+note = "jal at 0x800C60DC in PreraceSceneDraw; 32-segment ring around the cell centre (loop slti 32 at 0x800C4F74), gouraud and flat quads, radius from the fade word 0x800C8878; the look of it is not seen (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4FB0
 name = "PreraceCellPanel"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "jal at 0x800C60D0; flat background quad of a cell, colour (143, 136, 183) towards 192 by the pulse word 0x800C8ED4, packet code 40"
+note = "jal at 0x800C60D0; flat background quad of a cell, colour (143, 136, 183) towards 192 by the pulse word 0x800C8ED4, packet code 40; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C5150
 name = "PreraceBackdrop"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "jal at 0x800C60C4; depth-cued tiled backdrop of a cell: GTE far colour ctc2 0x800C5488-0x800C5490, DPCS, RTPT at 0x800C5608, quads through PreraceQuadG4; look not seen (?)"
+note = "jal at 0x800C60C4; depth-cued tiled backdrop of a cell: GTE far colour ctc2 0x800C5488-0x800C5490, DPCS, RTPT at 0x800C5608, quads through PreraceQuadG4; look not seen (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C7EB0
 name = "PreraceDriftInit"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "jal at 0x800C48B0 in PreraceStageReset; fills 32 random 12-byte points at 0x800C8EF0 (loop slti 32 at 0x800C7F74)"
+note = "jal at 0x800C48B0 in PreraceStageReset; fills 32 random 12-byte points at 0x800C8EF0 (loop slti 32 at 0x800C7F74); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C7FA4
 name = "PreraceDriftDraw"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(recycle) jal at 0x800C6474 in PreraceWorldPass; moves, fades, projects (RTPT 0x800C80E8) and draws the 32 points, recycling a point beyond bounds 4000 / -5000; ambient point field (?)"
+note = "(recycle) jal at 0x800C6474 in PreraceWorldPass; moves, fades, projects (RTPT 0x800C80E8) and draws the 32 points, recycling a point beyond bounds 4000 / -5000; ambient point field (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C1BB0
