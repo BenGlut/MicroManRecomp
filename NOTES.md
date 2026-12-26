@@ -3,9 +3,9 @@
 ## Start here
 This file is a long log (150 KB): read this part, then search for the word you need instead of reading it whole.
 
-**State (2026-12-26).** Release 0.5.0 is public. Since 0.5.0 the framework is `kit-common`, the same for all our games.
+**State (2026-12-26).** Release 0.5.1 is public. Since 0.5.0 the framework is `kit-common`, the same for all our games.
 1,310 functions of the game are described in C, 814 of them run in the game.
-**In work:** 0.5.1 (the HD textures that were missing, `docs/agent/workflows/hd-textures.md`), the rest of the C functions, then 50 new pictures a second.
+**In work:** the rest of the C functions, then 50 new pictures a second.
 
 **Traps**
 - The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.

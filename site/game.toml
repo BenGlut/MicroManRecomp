@@ -118,7 +118,7 @@ offline_only = false
 
 [[status]]
 area = "HD textures"
-state = "Races on macOS. On Windows and Linux only the tool was checked, on made-up files"
+state = "At least 99.76 % of the textured pieces on each of the 41 circuits, counted on macOS. On Windows and Linux only the tool was checked, on made-up files"
 
 [[status]]
 area = "Boot, menus, races, Vs, movies, sound"

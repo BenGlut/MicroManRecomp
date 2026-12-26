@@ -1,0 +1,687 @@
+{
+ "version": "0.5.1",
+ "where": "macOS, OpenGL, pack made by the tool of this version from the disc (pass 1: the second pass changes the look of a picture, not which ones are found)",
+ "scenes": {
+  "bonus1, FRONTEND:LANGUAGE": [
+   18080,
+   18080
+  ],
+  "bonus1, FRONTEND:MAIN": [
+   24176,
+   24176
+  ],
+  "bonus1, TRACKSEL": [
+   76732,
+   76732
+  ],
+  "bonus1, PRERACE": [
+   95641,
+   95641
+  ],
+  "bonus1, GAME": [
+   1533797,
+   1533797
+  ],
+  "bonus1, RESULTS": [
+   144970,
+   145578
+  ],
+  "loading between circuits": [
+   705265,
+   709955
+  ],
+  "circuit 01 JET SET GO!": [
+   696928,
+   698040
+  ],
+  "circuit 05 APIARY JAPERY": [
+   759305,
+   761082
+  ],
+  "circuit 00 SOAP DODGERS": [
+   793492,
+   794348
+  ],
+  "circuit 02 PHOTO FINISH": [
+   853993,
+   854841
+  ],
+  "circuit 03 STRAIGHT N MARROW": [
+   725105,
+   725911
+  ],
+  "circuit 04 BEDSIT BLUES": [
+   684977,
+   685841
+  ],
+  "circuit 06 HANDYMAN HURDLES": [
+   683233,
+   684073
+  ],
+  "circuit 07 HOOPS-A-DAISY": [
+   709776,
+   710638
+  ],
+  "circuit 08 BLADE RUNNERS": [
+   786913,
+   787799
+  ],
+  "circuit 09 ALL OVER THE SHOP": [
+   785303,
+   786089
+  ],
+  "circuit 10 PARTY POOPERS": [
+   727272,
+   728142
+  ],
+  "circuit 11 BLUEPRINT SPRINT": [
+   716049,
+   716885
+  ],
+  "circuit 12 RETRO BOOST": [
+   701199,
+   701977
+  ],
+  "circuit 14 CAR N EDGE": [
+   799761,
+   800603
+  ],
+  "circuit 15 DOMESTIC BLISTERS": [
+   777541,
+   778399
+  ],
+  "circuit 16 HEART BYPASS": [
+   754021,
+   754831
+  ],
+  "circuit 17 ICE TO SEE YOU": [
+   669795,
+   670645
+  ],
+  "circuit 19 RUSH N FLUSH": [
+   756679,
+   757493
+  ],
+  "circuit 20 WITH SNAIL AND PIE": [
+   765259,
+   766097
+  ],
+  "circuit 21 PRISM RIOT": [
+   732354,
+   733234
+  ],
+  "circuit 22 FULL STEAM AHEAD": [
+   675868,
+   676724
+  ],
+  "circuit 24 PLANKS A LOT": [
+   769654,
+   770472
+  ],
+  "circuit 25 PROBLEM ATTIC": [
+   985583,
+   986431
+  ],
+  "circuit 26 ON THE WARPATH": [
+   725692,
+   726584
+  ],
+  "circuit 27 SPAGHETTI JUNCTION": [
+   770985,
+   771873
+  ],
+  "circuit 28 CRECHE COURSE": [
+   657416,
+   658258
+  ],
+  "circuit 29 BUNK BED BURNOUT": [
+   763480,
+   764364
+  ],
+  "circuit 30 CONSTRUCTION DERBY": [
+   753057,
+   753923
+  ],
+  "circuit 31 THE STEAKS ARE HIGH": [
+   799529,
+   800379
+  ],
+  "circuit 32 MICE N EASY": [
+   675915,
+   676811
+  ],
+  "circuit 33 BANZAI BRIDGE": [
+   677648,
+   678492
+  ],
+  "circuit 35 DISORIENT EXPRESS": [
+   728605,
+   729407
+  ],
+  "circuit 36 A-MAZE-ING RACE": [
+   679439,
+   680241
+  ],
+  "circuit 37 RED BONUS TRACK": [
+   627080,
+   627952
+  ],
+  "circuit 38 GREEN BONUS TRACK": [
+   686410,
+   687270
+  ],
+  "circuit 39 BLUE BONUS TRACK": [
+   736475,
+   737351
+  ],
+  "circuit 40 YELLOW BONUS TRACK": [
+   731441,
+   732335
+  ],
+  "circuit 13 HALF PIPE DREAM": [
+   659411,
+   660225
+  ],
+  "circuit 18 GREASY GARAGE": [
+   758349,
+   759213
+  ],
+  "circuit 23 TOTALLY GUTTERED": [
+   736814,
+   737670
+  ],
+  "circuit 34 HYGIENE HIGHWAY": [
+   797487,
+   798257
+  ],
+  "challenge, FRONTEND:LANGUAGE": [
+   18082,
+   18082
+  ],
+  "challenge, FRONTEND:MAIN": [
+   58022,
+   58022
+  ],
+  "challenge, TRACKSEL": [
+   225003,
+   225363
+  ],
+  "challenge, PRERACE": [
+   66305,
+   66305
+  ],
+  "challenge, GAME": [
+   665645,
+   665645
+  ],
+  "challenge, RESULTS": [
+   146369,
+   147377
+  ],
+  "challenge, FRONTEND:CARD242": [
+   26824,
+   26824
+  ],
+  "challenge, FRONTEND:801204C8": [
+   2536,
+   2536
+  ],
+  "endings1, FRONTEND:LANGUAGE": [
+   17972,
+   17972
+  ],
+  "endings1, FRONTEND:MAIN": [
+   45758,
+   45758
+  ],
+  "endings1, MEMOIRS": [
+   1345970,
+   1345970
+  ],
+  "endings1, SCRIPT": [
+   155234,
+   155242
+  ],
+  "extras, FRONTEND:LANGUAGE": [
+   17968,
+   17968
+  ],
+  "extras, FRONTEND:MAIN": [
+   104586,
+   104586
+  ],
+  "extras, FRONTEND:LOADGAME": [
+   23294,
+   23294
+  ],
+  "extras, MEMOIRS": [
+   205292,
+   205292
+  ],
+  "langs, FRONTEND:LANGUAGE": [
+   18308,
+   18308
+  ],
+  "langs, FRONTEND:MAIN": [
+   20028,
+   20028
+  ],
+  "langs, en FRONTEND:MAIN": [
+   77850,
+   77850
+  ],
+  "langs, en FRONTEND:OPTIONS": [
+   192560,
+   192560
+  ],
+  "langs, en FRONTEND:GRAPHICS": [
+   17772,
+   17772
+  ],
+  "langs, en FRONTEND:SOUND": [
+   19912,
+   19912
+  ],
+  "langs, en FRONTEND:GAMEOPT": [
+   24822,
+   24822
+  ],
+  "langs, en FRONTEND:SECRET": [
+   12664,
+   12664
+  ],
+  "langs, en FRONTEND:STATSLIST": [
+   15818,
+   15818
+  ],
+  "langs, en FRONTEND:STATSHUB": [
+   12720,
+   12720
+  ],
+  "langs, en CHARSEL": [
+   25740,
+   25740
+  ],
+  "langs, en TRACKSEL": [
+   225928,
+   226308
+  ],
+  "langs, en PRERACE": [
+   44949,
+   44949
+  ],
+  "langs, en GAME": [
+   776067,
+   776067
+  ],
+  "langs, en RESULTS": [
+   154012,
+   154652
+  ],
+  "langs, fr FRONTEND:MAIN": [
+   141564,
+   141564
+  ],
+  "langs, fr FRONTEND:OPTIONS": [
+   365848,
+   365848
+  ],
+  "langs, fr FRONTEND:GRAPHICS": [
+   19600,
+   19600
+  ],
+  "langs, fr FRONTEND:SOUND": [
+   20250,
+   20250
+  ],
+  "langs, fr FRONTEND:GAMEOPT": [
+   29252,
+   29252
+  ],
+  "langs, fr FRONTEND:SECRET": [
+   13402,
+   13402
+  ],
+  "langs, fr FRONTEND:STATSLIST": [
+   17678,
+   17678
+  ],
+  "langs, fr FRONTEND:STATSHUB": [
+   15820,
+   15820
+  ],
+  "langs, fr CHARSEL": [
+   27876,
+   27876
+  ],
+  "langs, fr TRACKSEL": [
+   239600,
+   239926
+  ],
+  "langs, fr PRERACE": [
+   54583,
+   54583
+  ],
+  "langs, fr GAME": [
+   743198,
+   743198
+  ],
+  "langs, fr RESULTS": [
+   137187,
+   137811
+  ],
+  "langs, de FRONTEND:MAIN": [
+   123742,
+   123742
+  ],
+  "langs, de FRONTEND:OPTIONS": [
+   358144,
+   358144
+  ],
+  "langs, de FRONTEND:GRAPHICS": [
+   17780,
+   17780
+  ],
+  "langs, de FRONTEND:SOUND": [
+   20058,
+   20058
+  ],
+  "langs, de FRONTEND:GAMEOPT": [
+   29358,
+   29358
+  ],
+  "langs, de FRONTEND:SECRET": [
+   12936,
+   12936
+  ],
+  "langs, de FRONTEND:STATSLIST": [
+   18168,
+   18168
+  ],
+  "langs, de FRONTEND:STATSHUB": [
+   16768,
+   16768
+  ],
+  "langs, de CHARSEL": [
+   29976,
+   29976
+  ],
+  "langs, de TRACKSEL": [
+   243571,
+   243888
+  ],
+  "langs, de PRERACE": [
+   49009,
+   49009
+  ],
+  "langs, de GAME": [
+   735342,
+   735342
+  ],
+  "langs, de RESULTS": [
+   140821,
+   141429
+  ],
+  "langs, es FRONTEND:MAIN": [
+   130414,
+   130414
+  ],
+  "langs, es FRONTEND:OPTIONS": [
+   395448,
+   395448
+  ],
+  "langs, es FRONTEND:GRAPHICS": [
+   19772,
+   19772
+  ],
+  "langs, es FRONTEND:SOUND": [
+   21880,
+   21880
+  ],
+  "langs, es FRONTEND:GAMEOPT": [
+   30520,
+   30520
+  ],
+  "langs, es FRONTEND:SECRET": [
+   14614,
+   14614
+  ],
+  "langs, es FRONTEND:STATSLIST": [
+   18566,
+   18566
+  ],
+  "langs, es FRONTEND:STATSHUB": [
+   18226,
+   18226
+  ],
+  "langs, es CHARSEL": [
+   26964,
+   26964
+  ],
+  "langs, es TRACKSEL": [
+   242620,
+   242970
+  ],
+  "langs, es PRERACE": [
+   56271,
+   56271
+  ],
+  "langs, es GAME": [
+   766122,
+   766122
+  ],
+  "langs, es RESULTS": [
+   135670,
+   136294
+  ],
+  "langs, it FRONTEND:MAIN": [
+   115154,
+   115154
+  ],
+  "langs, it FRONTEND:OPTIONS": [
+   373068,
+   373068
+  ],
+  "langs, it FRONTEND:GRAPHICS": [
+   17692,
+   17692
+  ],
+  "langs, it FRONTEND:SOUND": [
+   19628,
+   19628
+  ],
+  "langs, it FRONTEND:GAMEOPT": [
+   31124,
+   31124
+  ],
+  "langs, it FRONTEND:SECRET": [
+   13676,
+   13676
+  ],
+  "langs, it FRONTEND:STATSLIST": [
+   18460,
+   18460
+  ],
+  "langs, it FRONTEND:STATSHUB": [
+   16270,
+   16270
+  ],
+  "langs, it CHARSEL": [
+   25056,
+   25056
+  ],
+  "langs, it TRACKSEL": [
+   228680,
+   229026
+  ],
+  "langs, it PRERACE": [
+   49943,
+   49943
+  ],
+  "langs, it GAME": [
+   786137,
+   786137
+  ],
+  "langs, it RESULTS": [
+   141339,
+   141963
+  ],
+  "options, FRONTEND:LANGUAGE": [
+   18080,
+   18080
+  ],
+  "options, FRONTEND:MAIN": [
+   35998,
+   35998
+  ],
+  "options, FRONTEND:OPTIONS": [
+   142578,
+   142578
+  ],
+  "options, FRONTEND:GRAPHICS": [
+   45774,
+   45774
+  ],
+  "options, FRONTEND:POSITION": [
+   33028,
+   33028
+  ],
+  "options, FRONTEND:SOUND": [
+   54046,
+   54046
+  ],
+  "options, FRONTEND:GAMEOPT": [
+   77986,
+   77986
+  ],
+  "options, FRONTEND:SECRET": [
+   10356,
+   10356
+  ],
+  "pause1, FRONTEND:LANGUAGE": [
+   18648,
+   18648
+  ],
+  "pause1, FRONTEND:MAIN": [
+   29492,
+   29492
+  ],
+  "pause1, CHARSEL": [
+   20896,
+   20896
+  ],
+  "pause1, TRACKSEL": [
+   177944,
+   178226
+  ],
+  "pause1, PRERACE": [
+   53552,
+   53552
+  ],
+  "pause1, GAME": [
+   1280943,
+   1280943
+  ],
+  "pause1, RESULTS": [
+   39320,
+   39640
+  ],
+  "stats, FRONTEND:LANGUAGE": [
+   18082,
+   18082
+  ],
+  "stats, FRONTEND:MAIN": [
+   36508,
+   36508
+  ],
+  "stats, FRONTEND:OPTIONS": [
+   173948,
+   173948
+  ],
+  "stats, FRONTEND:STATSLIST": [
+   24212,
+   24212
+  ],
+  "stats, FRONTEND:STATSHUB": [
+   50792,
+   50792
+  ],
+  "stats, FRONTEND:8011E644": [
+   38328,
+   38328
+  ],
+  "stats, FRONTEND:8011E5C8": [
+   16446,
+   16446
+  ],
+  "trial, FRONTEND:LANGUAGE": [
+   17970,
+   17970
+  ],
+  "trial, FRONTEND:MAIN": [
+   66823,
+   66881
+  ],
+  "trial, CHARSEL": [
+   72594,
+   72594
+  ],
+  "trial, TRACKSEL": [
+   222364,
+   222370
+  ],
+  "trial, PRERACE": [
+   55489,
+   55489
+  ],
+  "trial, GAME": [
+   109487,
+   109487
+  ],
+  "versus1, FRONTEND:LANGUAGE": [
+   18424,
+   18424
+  ],
+  "versus1, FRONTEND:MAIN": [
+   36086,
+   36086
+  ],
+  "versus1, CHARSEL": [
+   69600,
+   69600
+  ],
+  "versus1, TRACKSEL": [
+   131554,
+   131554
+  ],
+  "versus1, TOURNSEL": [
+   53276,
+   53276
+  ],
+  "versus1, PRERACE": [
+   136348,
+   136570
+  ],
+  "versus1, GAME": [
+   604164,
+   604164
+  ],
+  "versus1, RESULTS": [
+   190209,
+   190817
+  ]
+ },
+ "files": {
+  "looked_at": 128,
+  "with_pictures": 58,
+  "read_by_the_tool": 58
+ },
+ "left_out": [
+  "CODIES.TIM, the first screen: the game copies it to the display, nothing draws it as a texture",
+  "the memory card icon in the program: only the card menu of the console shows it",
+  "the race behind the results and the pause menu: a copy of the screen, made by the game each time",
+  "pieces that are wholly see-through: nothing to enlarge",
+  "the first frames after a file is loaded: the pack is applied a few frames later",
+  "222 polygons of APIARY JAPERY: they name a place in video memory that their file does not fill"
+ ]
+}

@@ -2,13 +2,15 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
-## 0.5.1 (not released)
+## 0.5.1 (2026-12-26)
 
 - **DualPass HD textures: the missing pictures are added.** The 41 circuit pictures of the track screen are compressed on
   the disc and stayed in their original form, as did a round shadow that the menus and races share.
 - **Textures that 0.5.0 left in their original form on some circuits.** JET SET GO! was hit most: about one
   textured piece in six, almost always an effect of the vehicles. On APIARY JAPERY it was about one in 27, mostly the
   flying dandelion seeds. On ICE TO SEE YOU the twinkling stars were missing, on other circuits a few moving objects.
+  Now at least 99.76 % is HD on each of the 41 circuits, counted in the running game
+  ([all figures](docs/hd-coverage.json)).
 - A pack that you already have is completed the next time you press *Play*: a short run, your pictures stay.
 - For makers: `tools/assets/mmr_hdpack.py` lists the parts of the files that it does not read.
 

@@ -188,11 +188,12 @@ larger, with harder edges.
 - **Renderer**: OpenGL only.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
-- **Known limits**: a few pictures stay original in 0.5.0: some vehicle effects, most of all on the circuit
-  Jet Set Go! (at least one drawing in six), and some moving objects, such as the dandelion seeds of Apiary
-  Japery. The next version corrects it. Very faint patterns, such as the stitches on the barbecue
+- **How much is HD**: at least 99.76 % of the textured pieces on each of the 41 circuits, counted in the running
+  game on macOS for 18 seconds each ([all figures](docs/hd-coverage.json)).
+- **Known limits**: the logo screen at the start stays original, and so does the race behind the results: it is
+  a copy of the screen, made by the game each time. Very faint patterns, such as the stitches on the barbecue
   tablecloth, are partly lost.
-- **Tested** in races on macOS. On Windows and Linux only the tool was checked, on made-up files.
+- **Tested** on macOS. On Windows and Linux only the tool was checked, on made-up files.
 
 This project includes no texture. The pack made from your disc is for your own use: do not share it.
 
@@ -295,7 +296,7 @@ read in the code, or a guess.
 | Unlocks | All Characters, All Bonus Circuits | | yes (all 12 characters, bonus circuit cells) |
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
 | Visual | Widescreen, experimental | aspect ratio | yes (edges of the picture compared on all 41 circuits, macOS) |
-| Visual | DualPass HD textures (from your disc) | second pass on/off | yes (demo races on macOS, full speed) |
+| Visual | DualPass HD textures (from your disc) | second pass on/off | yes (all 41 circuits counted on macOS; demo races at full speed) |
 | Decompilation | Game functions in C, experimental | | yes (58 functions seen running in a one-minute demo race on the official framework) |
 
 The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
