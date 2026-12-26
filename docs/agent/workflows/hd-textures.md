@@ -27,12 +27,16 @@ Two kinds of area do not belong to a scene and stand on `picture` lines:
 ## Pictures that no polygon or sprite record of a file names
 Both were found by counting in the game, then searching the words of each texture drawn without HD in all files of the disc.
 - **The objects of a circuit** (chunk 1 of a `.GT` file). 15 of the object types carry records {u16 page, u16 palette, u8 u, v, width,
-  height} at fixed places: `OBJECT_PICTURES` in `mmr_textures.py`. Examples: the plants of FLYONBEE (type 56), the stars of FROZENPO (53).
+  height} at fixed places: `OBJECT_PICTURES` in `mmr_textures.py`. Examples: the dandelion seeds of FLYONBEE (type 56), the stars of FROZENPO (53).
 - **The vehicles** reach over the edge of their own two tiles into those of `WORLD.MNG`, which is always loaded with them, so the tool lays
   `VEHICLES.MNG` over it. An effect of the second vehicle has a 16 x 16 sprite, but the game draws 64 x 32 texels from the same corner.
+  This was nearly all that JET SET GO! missed before: 131,693 of 132,507 draws.
 
 ## Parts of the files that the tool does not read
-The tool prints them by type. None holds a picture: samples of each type were looked at, and the count in the running game shows what is missing.
+The tool prints them by type. Until 0.5.1 this list also named chunk 1 of the `.GT` files as "no picture". That was wrong: only samples
+had been looked at. So on 2026-12-26 every part below was searched whole for a palette of the file next to a page of the file, also for
+palettes that no known picture uses. With the table of the object records taken out, the same search finds all 15 types again. In the
+parts below it found only chance hits, in packed pixels, dates and coordinates. The count in the running game has the last word.
 
 | File | Chunk types | What they are |
 |---|---|---|
