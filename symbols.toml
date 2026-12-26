@@ -5326,20 +5326,20 @@ pc = 0x80085640
 name = "IntroState0Tick"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 0: input state reset E_8003AE04 (?) then event 0 prio 4 -> state 1"
+note = "state 0: input state reset E_8003AE04 (?) then event 0 prio 4 -> state 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085684
 name = "IntroState1Tick"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 1: empty, event 0 prio 2 -> state 2"
+note = "state 1: empty, event 0 prio 2 -> state 2; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800856A8
@@ -5356,10 +5356,10 @@ pc = 0x80085754
 name = "IntroStrStop2"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 2 exit: releases the 3 StrPlay buffers (0x80099450/54/58) and restores the display mode"
+note = "state 2 exit: releases the 3 StrPlay buffers (0x80099450/54/58) and restores the display mode; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800857F8
@@ -5376,10 +5376,10 @@ pc = 0x800858A4
 name = "IntroStrStop3"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 3 exit: same body as the state 2 exit"
+note = "state 3 exit: same body as the state 2 exit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085948
@@ -5446,40 +5446,40 @@ pc = 0x800882BC
 name = "ScriptState0Tick"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 0: unpacks SCRIPT.MNG, then event 3 -> state 2 when the video index 0x80068A98 is 0 (SHOWREEL) else event 0 -> state 1 (ending text)"
+note = "state 0: unpacks SCRIPT.MNG, then event 3 -> state 2 when the video index 0x80068A98 is 0 (SHOWREEL) else event 0 -> state 1 (ending text); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088334
 name = "ScriptState1Tick"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 1 tick: first tick XaPlay(ENDMUSIC.XA, 0, 0, 0)"
+note = "state 1 tick: first tick XaPlay(ENDMUSIC.XA, 0, 0, 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088374
 name = "ScriptState1Exit"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 1 exit: XaStop"
+note = "state 1 exit: XaStop; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087B6C
 name = "ScriptState1EndingText"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 1 draw: ending text of character X-1 in the current language (table 0x80088DAC, 12 per language), 40-column wrap, 450 draws then fade, then event 0 prio 4 -> state 2"
+note = "state 1 draw: ending text of character X-1 in the current language (table 0x80088DAC, 12 per language), 40-column wrap, 450 draws then fade, then event 0 prio 4 -> state 2; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087E44
@@ -5496,10 +5496,10 @@ pc = 0x80088394
 name = "ScriptStrStop"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "state 2 exit: releases the STR buffers (0x8009A0B8/BC/C0)"
+note = "state 2 exit: releases the STR buffers (0x8009A0B8/BC/C0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088438
@@ -6516,50 +6516,50 @@ pc = 0x8008F608
 name = "MemoirsEntryPanel"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draws entry n data sheet: SUBJECT n, NAME, AGE/WEIGHT/HEIGHT from 12 x 3 s16 at 0x80090F8C, body text 0x80090E9C[(n-1)*5+lang] wrapped at 37 chars, 14 lines per page, PLAY ENDING when 0x800433D0 is 1"
+note = "draws entry n data sheet: SUBJECT n, NAME, AGE/WEIGHT/HEIGHT from 12 x 3 s16 at 0x80090F8C, body text 0x80090E9C[(n-1)*5+lang] wrapped at 37 chars, 14 lines per page, PLAY ENDING when 0x800433D0 is 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008F2F8
 name = "MemoirsLetterPage"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "entry 0: draws the Dr. Minimizer journal page from one of 5 language pointer tables (0x80090C1C..0x80090E1C); | ends a page, ^ is a blank line; sets highest page word 0x80090C14"
+note = "entry 0: draws the Dr. Minimizer journal page from one of 5 language pointer tables (0x80090C1C..0x80090E1C); | ends a page, ^ is a blank line; sets the highest page, halfword 0x80090C14; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090104
 name = "MemoirsDraw"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen draw callback: cover rectangle fade for page changes (state 0x80090C16, +-24 per frame), then letter (entry 0) or panel + portrait (entry > 0)"
+note = "screen draw callback: cover rectangle fade for page changes (state 0x80090C16, +-24 per frame), then letter (entry 0) or panel + portrait (entry > 0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800905A4
 name = "WordWrapLine"
 segment = "MEMOIRS.BIN"
 subsystem = "text"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(text, out, max): skips leading spaces, copies up to max chars to a line feed or the last space, returns the rest pointer or 0 at the end"
+note = "(text, out, max): skips leading spaces, copies up to max chars to a line feed or the last space, returns the rest pointer or 0 at the end; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800906C8
 name = "MemoirsPageCount"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(entry) number of 14-line pages minus one, found by wrapping the text; 2 for the letter; may be one too many when lines are a multiple of 14 (?)"
+note = "(entry) number of 14-line pages minus one, found by wrapping the text; 2 for the letter; a page is only added when text remains after the 14th line, so a multiple of 14 lines gives no empty page; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800433D0
@@ -9656,10 +9656,10 @@ pc = 0x800902B8
 name = "MemoirsInput"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6"
+note = "pad event [a1+4]: 1/4 previous/next unlocked entry (CharacterOpen), 0/3 page up/down crossing entries; starts the fade; sound 6; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C6D70
@@ -10006,40 +10006,40 @@ pc = 0x800855AC
 name = "StrSetDepth"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(stream, mode): stores mode at stream +44; 3 = 24-bit (StrPlay passes 3 at 0x80085368), checked in StrOpen"
+note = "(stream, mode): stores mode at stream +44; 3 = 24-bit (StrPlay passes 3 at 0x80085368), checked in StrOpen; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800855B4
 name = "StrSetCurrent"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "stores the stream state pointer into 0x80086210, read by both DMA callbacks; returns the old pointer"
+note = "stores the stream state pointer into 0x80086210, read by both DMA callbacks; returns the old pointer; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800855C4
 name = "StrVlcAll"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "runs DecDCTvlc on (bs, buf) and keeps resuming it (0, 0) while it returns 1: decodes one whole frame; called by StrOpen 0x800850F4 and StrTick 0x80085228"
+note = "runs DecDCTvlc on (bs, buf) and keeps resuming it (0, 0) while it returns 1: decodes one whole frame; called by StrOpen 0x800850F4 and StrTick 0x80085228; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085604
 name = "StrSetFrameRange"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(first, last): stores them at stream +12 / +14 and calls 0x80060988(1, first, -1); the last value is the frame limit of the movie table"
+note = "(first, last): stores them at stream +12 / +14 and calls 0x80060988(1, first, -1); the last value is the frame limit of the movie table; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800859A8
@@ -10216,40 +10216,40 @@ pc = 0x80088228
 name = "ScriptStrSetDepth"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to StrSetDepth (INTRO 0x800855AC)"
+note = "identical to StrSetDepth (INTRO 0x800855AC); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088230
 name = "ScriptStrSetCurrent"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to StrSetCurrent (INTRO 0x800855B4); pointer word 0x80088D18"
+note = "identical to StrSetCurrent (INTRO 0x800855B4); pointer word 0x80088D18; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088240
 name = "ScriptStrVlcAll"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to StrVlcAll (INTRO 0x800855C4)"
+note = "identical to StrVlcAll (INTRO 0x800855C4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088280
 name = "ScriptStrSetFrameRange"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to StrSetFrameRange (INTRO 0x80085604)"
+note = "identical to StrSetFrameRange (INTRO 0x80085604); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800884B0
@@ -10396,10 +10396,10 @@ pc = 0x8008F030
 name = "MemoirsButtonIcon"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw callback of the 5 items: sprite chosen by item id 0-4 through a jump table (x 372 / 400 / 420 / 464 / 484, y 196), brightness 250 selected, else 140 (entry > 0) or 80 (letter) (0x8008F050..0x8008F150)"
+note = "draw callback of the 5 items: sprite chosen by item id 0-4 through a jump table (x 372 / 400 / 420 / 464 / 484, y 196), brightness 250 selected, else 140 (entry not 0) or 80 (letter) (0x8008F050..0x8008F150); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008F160
@@ -10416,20 +10416,20 @@ pc = 0x8008FAB0
 name = "MemoirsPortraitDraw"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "right-hand picture column: four 64-pixel strips at x = 360, the portrait of the entry (sprite sheet + 1456 + 28 x entry), four mirrored decoration sprites at per-entry positions and a RectFill (0x8008FD6C..0x800900D0); geometry values not decoded"
+note = "right-hand picture column: four 64-pixel strips at x = 360, the portrait of the entry (sprite sheet + 1456 + 28 x entry), sprites +532, +560 (flagged), +448 and +476, the decoration sprite +420 four times, three corner sprites (+168 / +252 / +336) and a RectFill (0x8008FD6C..0x800900D0); geometry values not decoded; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80090770
 name = "MemoirsSetup"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the screen: loads MEMOIRS.MNG (MNG unpack 0x8003C570), MenuScreenCreate, style 0x80090FDC, callbacks (0x8008F160, 0x80090104), 5 toggle items ids 1, 0, 2, 3, 4 (id 2 = exit 0x80090B6C, others MemoirsInput 0x800902B8), cursor on item 3, sound 3, fade in (0x80090788..0x80090988)"
+note = "builds the screen: loads MEMOIRS.MNG (MNG unpack 0x8003C570), MenuScreenCreate, style 0x80090FDC, callbacks (0x8008F160, 0x80090104), 5 toggle items ids 1, 0, 2, 3, 4 (id 2 = exit 0x80090B6C, others MemoirsInput 0x800902B8), cursor on item 3, sound 3, fade in (0x80090788..0x80090988); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800909AC
@@ -10456,10 +10456,10 @@ pc = 0x80090AF4
 name = "MemoirsCursorSound"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "style callback (words 0x80090FDC / 0x80090FE0): SoundPlay 7 on cursor movement"
+note = "style callback (words 0x80090FDC / 0x80090FE0): SoundPlay 7 on cursor movement; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090B6C
@@ -18396,7 +18396,7 @@ pc = 0x80090AB8
 name = "MemoirsMngIndex"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MngUnpack handler of chunk type 1: stores the payload pointer in slot 0 of table 0x80091018 and returns the chunk end; registered by table 0x80090FEC = {0x8003C8FC, 0x80090AB8}; nobody reads the table 0x80091018 (address scan of MEMOIRS and EXE), so the text chunk may be unused"
+note = "MngUnpack handler of chunk type 1: stores a1 payload pointers in slots 0..a1-1 of table 0x80091018 (each step = the chunk's word +8) and returns the end; registered by table 0x80090FEC = {0x8003C8FC, 0x80090AB8}; nobody reads the table 0x80091018 (address scan of MEMOIRS and EXE), so the text chunk may be unused; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-26 (races and menu routes, package mmr.decomp)"

@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1310. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1338. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -377,6 +377,9 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x80084F40 .. 0x8008AA64 (FRONTEND.BIN) | 31 option row, option screen and backup / restore callbacks | C; `DecompBatch52b` |
 | 0x80085394 .. 0x8008E120 (FRONTEND.BIN) | 15 main menu screen builders and card / record screen callbacks | C; `DecompBatch53a` |
 | 0x800872B4 .. 0x8008E140 (FRONTEND.BIN) | 18 drawing of the card prompts, load and stats rows, time trial records and 1P progress | C; `DecompBatch53b` |
+| 0x800855AC .. 0x800858A4 (INTRO.BIN) | 8 intro state ticks and the helpers of the film player | C; `DecompBatch54a` |
+| 0x80087B6C .. 0x80088394 (SCRIPT.BIN) | 9 ending state ticks and the same film helpers | C; `DecompBatch54a` |
+| 0x8008F030 .. 0x80090AF4 (MEMOIRS.BIN) | 11 memoirs screen: word wrap, pages, letters, portraits, input and setup | C; `DecompBatch54b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1066,3 +1069,10 @@ of the card prompts, load and stats rows, time trial records and 1P progress. Th
 arms the first 128; the newest 1182 rows run as original code there). Test classes `DecompBatch53a`, `DecompBatch53b`, 1451 tests in
 the file. Mutations: 53a 61, 59 caught, 2 equivalent; 53b 107, 105 caught, 1 hangs the test (counted as caught), 1 equivalent. In
 game: demo race 4:3 and 16:9 and five menu routes on 2026-12-25, no crash, 26 of the 33 ran.
+
+Batch 54 (28 functions of three small overlays; callees run through `MmrCalls`; the functions that wait for the film decoder or the CD
+stay original): INTRO.BIN 8 intro state ticks and the helpers of the film player; SCRIPT.BIN 9 ending state ticks and the same film
+helpers; MEMOIRS.BIN 11 memoirs screen: word wrap, pages, letters, portraits, input and setup. The plugin registers 1338 overrides.
+Test classes `DecompBatch54a`, `DecompBatch54b`, 1468 tests in the file. Mutations: 162 mutants, 161 caught, one equivalent. In the
+game: demo race, 16:9 race and five menu routes without a crash; 15 of the 28 ran, the other 13 (ending text and films, memoir
+entries) are listed in `decomp/tested-only.md`.

@@ -448,3 +448,15 @@ down (`MemoirsInput` events, batch 53), 2 = leave; the pad events reach `Memoirs
 - Which MNG chunk type `MemoirsMngIndex` indexes (sounds or sprite records), and the geometry tables of
   `MemoirsPortraitDraw` (data at `0x8008EF98..0x8008EFC8`).
 - Whether the pad bits `0x2000` / `0x1000` in `MemoirsSelect` are Circle / Triangle (raw masks assumed).
+
+## C versions (batch 54)
+
+28 functions of INTRO.BIN, SCRIPT.BIN and MEMOIRS.BIN run in C (`mmr_b54a_run`, `mmr_b54b_run` in `mods/plugins/mmr_decomp_core.c`).
+Read while writing them:
+
+- Both overlays hold the same film player at different addresses: one C function serves the two, with a table of addresses.
+- `StrTick` / `ScriptStrTick` wait for the picture decoder's interrupt, `StrOpen` / `ScriptStrOpen` for a sector of the CD, `StrPlay`
+  calls the latter, and `MemoirsUpdate` can reach a frame wait through a menu item: these six stay original.
+- `StrSetFrameRange` writes the control block of the decoder (`0x80086214`, SCRIPT `0x80088D1C`), not the current stream.
+- `MemoirsMngIndex` stores one pointer per picture set in the table `0x80091018` and returns the end of the last one.
+- A letter page holds 14 lines; a page is added only when text remains, so 14 or 28 lines give no empty page.
