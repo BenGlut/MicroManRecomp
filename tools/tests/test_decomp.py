@@ -60899,6 +60899,668 @@ class DecompBatch61b(_OriginalVsC, unittest.TestCase):
 
 BATCH_OVERLAY["b61b"] = "TRACKSEL.BIN"
 # ---- 61B END ----
+# ---- 62A BEGIN ----
+B62A = (("result_screen", 0x8008AFAC), ("challenge_result", 0x8008A948), ("level_up_banner", 0x8008A1B8))
+# target: number of arguments compared, those past the fourth on the stack
+B62A_CALLEES = {0x80043948: 0, 0x800432F0: 0, 0x8002E720: 1, 0x8002FB10: 1, 0x8002FEF0: 1, 0x80042520: 3, 0x80041FF4: 1,
+                0x80042758: 3, 0x80044F84: 7, 0x8004A5A0: 1, 0x8004A080: 2, 0x8004C82C: 5, 0x8002CCDC: 2, 0x80051ED0: 5,
+                0x800519D4: 5, 0x80052974: 1, 0x80053780: 6, 0x800541C8: 1, 0x800886C8: 7, 0x80088740: 3, 0x80088904: 0,
+                0x8008972C: 0, 0x80089DB8: 0, 0x80089F80: 0, 0x8008A1B8: 0, 0x8008A948: 0}
+B62A_STATE, B62A_SHEET = 0x80065A0C, 0x80150000
+# what the functions write outside their frame and the callees could see
+B62A_WATCH = ((0x80090000, 0xA00), (0x800A2890, 4), (B62A_STATE, 0x100))
+B62A_TINT = 0x80068B28
+
+
+def _b62a_half(q):
+    return q.choice((0, 1, 2, 3, 7, 8, 12, 156, 185, 0x7FFF, 0x8000, 0xFFFF, 0xFFF0, q.getrandbits(16)))
+
+
+def _b62a_halves(q):
+    return _b62a_half(q) | _b62a_half(q) << 16
+
+
+def _b62a_word(q):
+    return q.getrandbits(32)
+
+
+class _B62aScript(CalleeScript):
+    """Past 5000 calls (a runaway loop in the C, which an exception in a ctypes callback cannot stop) it answers the call number, which
+    ends the random-row loop, and the comparison then fails."""
+    runaway = False
+
+    def answer(self, ram, target, ra, sp, regs):
+        if len(self.log) > 5000:
+            self.runaway = True
+            self.log.append((target, ra, sp, []))
+            return len(self.log)
+        return super().answer(ram, target, ra, sp, regs)
+
+
+class DecompBatch62a(_OriginalVsC, unittest.TestCase):
+    """Batch 62 62a: the screens after a race (3 functions of TRACKSEL.BIN) against their original instructions, with scripted
+    callees that rewrite what the functions read. Same calls, memory and frame at every call, v0 and memory outside the register
+    saves; every instruction runs; the credit of a row is the shortest path seen. A declined call writes nothing."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b51b_interpreter())
+        cls.core.mmr_b62a_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("TRACKSEL.BIN"))
+        cls.saves, cls.code = [], []
+        for _, entry in B62A:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.fbase.rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2)
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 28, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B62A]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.fixed = {}
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F800300]
+    COUNTS = {"result_screen": 300, "challenge_result": 900, "level_up_banner": 1500}
+    # the dead `addi v1=v1,3` of the signed division of a value masked to 0 .. 63
+    DEAD = {0x8008AF10}
+
+    # ---- worlds ----
+    def world(self, name, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        fields = []
+
+        def add(addr, size, gen):
+            fields.append((addr, size, gen))
+            ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+
+        for k in range(-256, 0x240, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        word = _b62a_word
+        circuits = lambda q: (q.getrandbits(32) & ~0x1FFE00) | q.choice((0, 3, 4, 27, 31, 32, 33, 40, 63, q.randrange(64))) << 9 \
+            | q.choice((0, 3, 4, 27, 31, 32, 33, 40, 63, q.randrange(64))) << 15
+        add(B62A_STATE + 4, 4, lambda q: (q.getrandbits(32) & ~0x1C0) | q.choice((0, 2, 3, 3, 3, 7)) << 6)
+        add(B62A_STATE + 8, 4, lambda q: (q.getrandbits(32) & ~0x40000000) | q.choice((0, 0, 0, 1)) << 30)
+        add(B62A_STATE + 12, 4, circuits)
+        add(B62A_STATE + 22, 1, lambda q: q.choice((0, 1, 2, 9, 254, 255)))
+        for i in range(-1, 4):
+            add(B62A_STATE + 48 * i + 36, 4, lambda q: q.choice((0, 1, 2, 11, q.getrandbits(32))))
+            add(B62A_STATE + 48 * i + 52, 4, word)
+            add(B62A_STATE + 48 * i + 74, 1, lambda q: q.getrandbits(8))
+            add(B62A_STATE + 48 * i + 80, 1, lambda q: q.choice((0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 127, 128, 255)))
+            add(0x800A28A0 + 252 * i + 30, 2, lambda q: q.choice((0, 0, 0, 1, 0x100, 0x8000)))
+            add(0x800906B0 + 4 * i, 4, _b62a_halves)
+        add(0x800907D4, 4, lambda q: q.choice((0, 0, 1, 2, 3, 0xFFFF)) | q.getrandbits(16) << 16)
+        add(0x800A30AC, 4, _b62a_halves)
+        add(0x800A30D0, 4, word)
+        add(0x800A30D8, 4, word)
+        add(0x80090878, 4, lambda q: B62A_SHEET + 4 * q.randrange(64))
+        add(0x800907DC, 4, lambda q: q.choice((0, 1000, 5000, 0x7FFFFFFF, q.getrandbits(32))))
+        screen = lambda q: q.choice((0x80120000, 0x80120000, 0x80120000, 0x80121000))
+        add(0x800907FC, 4, screen)
+        add(0x80090804, 4, screen)
+        add(0x80090758, 4, lambda q: q.choice((0xFFFF, 0xFFFF, 0, 0, 1, 2, 0x8000, 0x100))
+            | q.choice((0, 1, 2, 3, 4, 0xFFFF)) << 16)
+        for a in range(0x8009075C, 0x80090774, 4):
+            add(a, 4, _b62a_halves)
+        for a in (0x80090774, 0x80090778, 0x800A2890):
+            add(a, 4, lambda q: q.choice((B62A_TINT, B62A_TINT, 0x80068B04, q.getrandbits(32))))
+        add(0x8009077C, 4, lambda q: q.choice((0, 2, 18, 19, 20, 39, 40, 198, 199, 200, 201, 0xFFFFFFEC, 0xFFFFFFFF, 0x80000000,
+                                               q.getrandbits(32))))
+        add(0x80090780, 4, lambda q: q.choice((0, 0, 1, 8, 232, 239, 240, 248, 0x100, 0x7FFF, 0x8000, 0xFFFF))
+            | q.getrandbits(16) << 16)
+        add(0x80065DB4, 4, word)
+        add(0x800900C8, 4, _b62a_halves)
+        add(0x800900CC, 4, _b62a_halves)
+        for a in (0x80068B10, 0x80068B28):
+            add(a, 4, word)
+        args = [r.getrandbits(32) for _ in range(4)]
+        self.fields = fields
+        return ram, fields, args
+
+    # ---- scripted callees ----
+    def effect(self, seed, fields):
+        def answer(ram, n, target, a, k):
+            r = random.Random(seed * 1009 + n)
+            if target in self.fixed:
+                v0 = self.fixed[target]
+                return (v0(ram, k) if callable(v0) else v0) & 0xFFFFFFFF   # k = earlier calls of this target in this run
+            if fields and r.random() < 0.6:
+                for _ in range(r.choice([1, 3, 8, 30])):
+                    addr, size, gen = r.choice(fields)
+                    ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+            if target == 0x8004A5A0:
+                return (ram.rd(0x800907DC, 4) + r.choice((0, 499, 500, 1999, 2000, 2000, 2500, 3000, 3999, 4000, 6999, 7000,
+                                                          2000 + r.randrange(5000), r.getrandbits(32)))) & 0xFFFFFFFF
+            return r.choice((0, 0, 1, 1, 2, 0x100, 0xFF, 0x101, 0xFFFFFF00, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    # ---- the comparison ----
+    def watch(self, fn, ram, sp):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        state = [ram.rd(a, 1) for a in range(sp - frame, sp + 28) if a not in skip]
+        state += [bytes(ram.m[a & 0x1FFFFF:(a & 0x1FFFFF) + n]) for a, n in B62A_WATCH]
+        return tuple(state)
+
+    def run_one(self, fn, ram, fields, args, sp, seed, original):
+        script = self.effect(seed, fields)
+        seen = []
+
+        hits = {}
+
+        def recording(m, n, target, a):
+            seen.append(self.watch(fn, m, sp))
+            k = hits.get(target, 0)
+            hits[target] = k + 1
+            return script(m, n, target, a, k)
+        sc = _B62aScript(B62A_CALLEES if fn == 2 else {**B62A_CALLEES, 0x8004C82C: 3}, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B62A[fn][1])
+            count = []
+            out = self.mips(ram, B62A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=600000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b62a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        self.runaway = sc.runaway
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, fields, a, sp=0x801F0000, seed=1):
+        name = B62A[fn][0]
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, fields, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, fields, list(a), sp, seed, False)
+        what = "%s sp=%08X seed=%d args=%s" % (name, sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        self.assertFalse(self.runaway, "more than 5000 calls (runaway loop): " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, [hex(v) for v in (x[0], x[1], x[2], *x[3])], [hex(v) for v in (y[0], y[1], y[2], *y[3])]))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for o in self.saves[fn][1]:
+            for i in range(4):
+                got.wr(sp + o + i, 1, ref.rd(sp + o + i, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    def function_case(self, name):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        import zlib
+        fn = [n for n, _ in B62A].index(name)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = dict(re.findall(r'"b62a_(\w+)", ov_b62a_\w+, \w+, (\d+)\},', f.read()))
+        self.assertEqual(sorted(rows), sorted(n for n, _ in B62A))
+        self.rng = random.Random(zlib.crc32(name.encode()))
+        best = 1 << 30
+        for i in range(self.COUNTS[name]):
+            sp = self.rng.choice(self.SPS)
+            ram, fields, args = self.world(name, sp)
+            self.fixed = {0x80043948: 1} if name == "result_screen" and i < 3 else {}          # one-player: the shortest path
+            best = min(best, self.same(fn, ram, fields, args, sp, self.rng.randrange(1 << 30)))
+            self.fixed = {}
+        self.assertEqual([hex(a) for a in self.code[fn] if a not in self.cov[fn] and a not in self.DEAD], [], "not run: " + name)
+        if os.environ.get("B62A_CREDITS"):
+            print("credit", name, best)
+            return
+        self.assertEqual(int(rows[name]), best, "the credit of the row")
+
+    def fixed_case(self, name, change, fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `change(ram, args)` sets the exact values, `fixed` what the callees answer (no random writes)."""
+        fn = [n for n, _ in B62A].index(name)
+        ram, _, args = self.world(name, sp)
+        change(ram, args)
+        self.fixed = fixed or {}
+        self.same(fn, ram, [], args, sp, seed)
+        self.fixed = {}
+
+    def declined(self, name, args, sp=0x801F0000):
+        fn = [n for n, _ in B62A].index(name)
+        ram, _, a = self.world(name, 0x801F0000)
+        for i, v in args.items():
+            a[i] = v & 0xFFFFFFFF
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [], a, sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (name, sp, [hex(x) for x in a]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def fixed_case(self, name, words, fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `words` = (address, size, value) set exactly, `fixed` = what callees answer (no random writes)."""
+        fn = [n for n, _ in B62A].index(name)
+        ram, _, args = self.world(name, sp)
+        for a, n, v in words:
+            ram.wr(a, n, v & ((1 << 8 * n) - 1))
+        self.fixed = fixed or {}
+        self.same(fn, ram, [], args, sp, seed)
+        self.fixed = {}
+
+    def test_edges_result_screen(self):
+        for mode, now in itertools.product((2, 3, 7), (0, 1999, 2000, 3999, 4000, 6000, 0xFFFFFFFF, 0xFFFFF060, 0x80000000)):
+            self.fixed_case("result_screen", ((0x800907D4, 2, 1), (0x800A28A0 + 252 + 30, 2, 0), (B62A_STATE + 4, 4, mode << 6)),
+                            fixed={0x80043948: 0, 0x8004A5A0: now})
+        for one, hide in itertools.product((0, 1, 0x100, 0x1FF), (0, 1, 0x100, 0x8000)):
+            self.fixed_case("result_screen", ((0x800907D4, 2, 2), (0x800A28A0 + 504 + 30, 2, hide), (0x800906B8, 4, 0x7FFF7FF0),
+                                              (B62A_STATE + 96 + 36, 4, 0x12347FFF), (B62A_STATE + 96 + 52, 2, 0x7FFF)),
+                            fixed={0x80043948: one})
+
+    def test_edges_challenge_result(self):
+        fail = {0x800432F0: 1, 0x8002FB10: 0}
+        for timer, grey in itertools.product((0, 19, 20, 39, 40, 199, 200, 0xFFFFFFEC, 0xFFFFFFED, 0x80000000),
+                                             (0, 1, 8, 239, 240, 0x7FFF, 0x8000, 0xFFFF)):
+            self.fixed_case("challenge_result", ((0x8009077C, 4, timer), (0x80090780, 2, grey), (B62A_STATE + 22, 1, 255),
+                                                 (0x800A30AC, 2, 0x8000)), fixed=fail)
+        for failed, bit30, first, second in itertools.product((0, 1, 0x100, 0xFF), (0, 1), (3, 4, 31, 32, 63), (3, 32)):
+            self.fixed_case("challenge_result", ((B62A_STATE + 8, 4, bit30 << 30 | 0x80000000), (B62A_STATE + 12, 4,
+                            first << 9 | second << 15), (0x8009077C, 4, 0), (0x800907FC, 4, 0), (0x80090804, 4, 1)),
+                            fixed={0x800432F0: failed, 0x8002FB10: 0})
+        for pad, feature in itertools.product((0, 1, 2, 0x101, 0xFFFFFFFF), (0, 1, 0x100, 0xFF)):
+            self.fixed_case("challenge_result", ((0x800907D4, 2, 1), (B62A_STATE + 48 + 74, 1, 0x80), (0x800907FC, 4, 7),
+                            (0x80090804, 4, 7)), fixed={0x8002E720: pad, 0x8002FB10: feature, 0x800432F0: 0})
+
+    def test_edges_level_up(self):
+        t = 0x801F0000 - 96
+        start = 0x10000
+        same = ((0x800907FC, 4, 5), (0x80090804, 4, 5), (0x800907DC, 4, start))
+        for banner, delta in itertools.product((0xFFFF, 0, 1, 0x100), (-1, 0, 1999, 2000, 6999, 7000, 0x7FFFFFFF, 0x80000000)):
+            self.fixed_case("level_up_banner", same + ((0x80090758, 2, banner),), fixed={0x8004A5A0: start + delta})
+        # blink phase (the raw clock), every level and both pointer states
+        for level, phase, already in itertools.product((0, 1, 2, 3, 4, 5, 255), (0, 499, 500, 999), (0, 1)):
+            self.fixed_case("level_up_banner", same + ((0x80090758, 2, 1), (0x800907D4, 2, 1), (B62A_STATE + 80, 1, level),
+                            (B62A_STATE + 128, 1, level), (0x800A2890, 4, B62A_TINT if already else 0x80068B04),
+                            (0x80065DB5, 1, 0xFF), (0x800907DC, 4, 0)), fixed={0x8004A5A0: 3000 + phase})
+        for phase in (-1, -499, -500, 0x80000000):        # a negative clock: the remainder keeps the sign
+            self.fixed_case("level_up_banner", same + ((0x80090758, 2, 1), (0x800907DC, 4, phase - 3000),
+                            (0x800A2890, 4, 0)), fixed={0x8004A5A0: phase})
+        for setting in (0, 1, 40, 41, 80, 81, 128, 255):
+            self.fixed_case("level_up_banner", same + ((0x80090758, 2, 0), (0x80065DB5, 1, setting)), fixed={0x8004A5A0: start + 2000})
+        for old, new in itertools.product((0, 1, 2, 3, 255), (0, 1, 2, 3, 255)):
+            def levels(ram, k, new=new):
+                ram.wr(B62A_STATE + 80, 1, new)
+                return 0
+            self.fixed_case("level_up_banner", same + ((0x80090758, 2, 0xFFFF), (B62A_STATE + 80, 1, old)),
+                            fixed={0x8004A5A0: start + 2000, 0x80041FF4: levels})
+        for first, second in itertools.product((B62A_TINT, B62A_TINT + 4), repeat=2):
+            self.fixed_case("level_up_banner", ((0x80090758, 2, 5), (0x800907D4, 2, 0xFFFF), (0x800907FC, 4, 0),
+                            (0x80090804, 4, 1), (0x800A30AC, 2, 0x7FFF), (0x800900C8, 4, 0x80007FF8), (0x800900CC, 4, 0x1F)),
+                            fixed={0x8004A5A0: 0})
+
+            def keep(ram, k, first=first, second=second):
+                ram.wr(0x80090774, 4, first)
+                ram.wr(0x80090778, 4, second)
+                return 0
+            self.fixed_case("level_up_banner", ((0x80090758, 2, 5), (0x800A30AC, 2, 0x8000)), fixed={0x800541C8: keep, 0x8004A5A0: 0})
+
+    def test_declines(self):
+        """A frame outside RAM or unaligned: nothing written or called."""
+        for fn, ((name, _), (frame, _)) in enumerate(zip(B62A, self.saves)):
+            for bad in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200000 + 8):
+                ram, _, a = self.world(name, 0x801F0000)
+                got = ram.copy()
+                _, log, _, took = self.run_one(fn, got, [], a, bad, 1, False)
+                self.assertEqual((took, log), (0, []), "%s sp=%08X" % (name, bad))
+                self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def test_fn_result_screen(self):
+        self.function_case("result_screen")
+
+    def test_fn_challenge_result(self):
+        self.function_case("challenge_result")
+
+    def test_fn_level_up_banner(self):
+        self.function_case("level_up_banner")
+
+BATCH_OVERLAY["b62a"] = "TRACKSEL.BIN"
+# ---- 62A END ----
+# ---- 62B BEGIN ----
+B62B = (("build_screens", 0x8008D8F4), ("unlock_announce_draw", 0x8008EE00), ("circuit_outline_draw", 0x8008B2A0))
+# target: number of arguments compared (those past the fourth on the stack)
+B62B_CALLEES = {0x8006232C: 1, 0x800609A8: 4, 0x80062514: 5, 0x8006248C: 2, 0x800624F4: 2, 0x800628C8: 6, 0x800625F0: 2,
+                0x800624D0: 2, 0x80060F10: 3, 0x80062390: 4, 0x8006224C: 1, 0x80062AE4: 6, 0x80052974: 1, 0x800540D0: 2,
+                0x80054178: 2, 0x80053780: 6, 0x80051ED0: 5, 0x8005146C: 3, 0x8002FD28: 2, 0x8008F6A8: 2, 0x8008F55C: 2,
+                0x8008B230: 2, 0x8001AA6C: 3, 0x8001A9E8: 3, 0x8001A7C0: 3, 0x8001A78C: 1, 0x8001A684: 3, 0x8004BB5C: 4,
+                0x80019CC0: 2}
+B62B_STATE = 0x80065A0C
+B62B_VERTICES, B62B_BLOCK, B62B_PICTURE = 0x80150000, 0x80158000, 0x80140000
+# the words a callee may change and the ones the functions write
+B62B_WATCH = ((0x80065A10, 0x60), (0x80079258, 4), (0x80090780, 0x100), (0x800A30A0, 0x40), (0x80140000, 0x20),
+              (0x80068B04, 0x28))
+# the compiler's spill slots of the outline, from its stack pointer: the C keeps these values in locals
+B62B_SPILLS = {"circuit_outline_draw": (224, 264)}
+
+# the fall-through jumps of the three inner switches: each block is entered with one of its own four bits only
+B62B_UNREACHABLE = {"unlock_announce_draw": (0x8008F068, 0x8008F06C, 0x8008F084, 0x8008F088, 0x8008F1D0, 0x8008F1D4,
+                                             0x8008F1EC, 0x8008F1F0, 0x8008F3FC, 0x8008F400)}
+
+
+class DecompBatch62b(_OriginalVsC, unittest.TestCase):
+    """Batch 62 62b: the three large functions of TRACKSEL.BIN (build the menu screens, unlock announcement, circuit outline)
+    against their original instructions, with scripted callees that rewrite what the functions read. Same calls, memory and
+    frame at every call, v0 and memory outside the register saves; every instruction runs; the credit of a row is the shortest
+    path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+    COUNTS = {"build_screens": 120, "unlock_announce_draw": 600, "circuit_outline_draw": 300}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mips = staticmethod(_b51b_interpreter())
+        cls.core.mmr_b62b_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("TRACKSEL.BIN"))
+        cls.saves, cls.code = [], []
+        for _, entry in B62B:
+            a, far, sw, lw, code, frame = entry, entry, set(), set(), [], 0
+            while True:
+                w = cls.fbase.rd(a, 4)
+                op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+                if w >> 16 == 0x27BD and w & 0x8000 and not frame:
+                    frame = 0x10000 - (w & 0xFFFF)
+                if op in (1, 4, 5, 6, 7):
+                    far = max(far, a + 4 + 4 * ((w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)))
+                if op == 2:
+                    far = max(far, 0x80000000 | (w & 0x3FFFFFF) << 2)
+                if op in (0x2B, 0x23) and rs == 29 and rt in (16, 17, 18, 19, 20, 21, 22, 23, 30, 31):
+                    (sw if op == 0x2B else lw).add((rt, (w & 0xFFFF) - frame))
+                code.append(a)
+                if w == 0x03E00008 and a + 4 >= far:
+                    code.append(a + 4)
+                    break
+                a += 4
+            cls.saves.append((frame, sorted(o for _, o in sw & lw)))
+            cls.code.append(code)
+        cls.cov = [set() for _ in B62B]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.fixed = {}
+
+    # ---- the world ----
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        fields = []
+        name = B62B[fn][0]
+        frame = self.saves[fn][0]
+        low = sp - frame
+
+        def add(addr, size, gen):
+            fields.append((addr, size, gen))
+            ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+
+        pick = lambda *v: (lambda q: q.choice(v))
+        any_word = lambda q: q.getrandbits(32)
+        half = lambda q: q.choice((0, 1, 2, 3, 16, 250, 320, 511, 0x7FFF, 0x8000, 0xFFFF, 0xFFF0, q.getrandbits(16), q.getrandbits(9)))
+        for k in range(-320, 0x180, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B62B_WATCH:
+            for k in range(0, n, 4):
+                ram.wr(at + k, 4, r.getrandbits(32))
+        for k in range(8):
+            add(0x800907E0 + 4 * k, 4, lambda q: q.choice((0, 0, 0x80160000 + 4 * q.randrange(64))))
+        for k in range(4):
+            add(0x80090800 + 4 * k, 4, lambda q: 0x80160000 + 4 * q.randrange(64))
+        add(B62B_STATE + 4, 4, lambda q: (q.getrandbits(32) & ~0x1E1C0) | q.choice((0, 1, 1, 2, 3, 7, 5)) << 6
+            | q.choice((0, 1, 2, 2, 3, 4, 8, 15)) << 13)
+        add(B62B_STATE + 74, 1, pick(0, 1, 2, 3, 0x7F, 0x80, 0xFF))
+        for b in (0, 1, 2, 3, 127, -128, -1):
+            add(B62B_STATE + 2020 + 1080 * b, 4, any_word)
+        add(0x80079258, 2, half)
+        add(0x8007925A, 2, half)
+        add(0x800A30C4, 2, half)
+        add(0x800A30D0, 4, any_word)
+        add(0x800A30D4, 4, any_word)
+        for a in (0x80084C70, 0x80084C74, 0x80084C78, 0x80084C7C):   # the rect templates
+            add(a, 4, any_word)
+        add(B62B_PICTURE + 8, 2, half)
+        add(B62B_PICTURE + 10, 2, half)
+        add(0x80068B04, 4, any_word)
+        add(0x80068B0C, 4, any_word)
+        add(0x80068B28, 4, any_word)
+        sheet = r.choice((0x80170000, 0x80171000, 0x80172002))
+        add(0x80090878, 4, lambda q: sheet if fn != 2 else q.choice((0x80170000, 0x80171000)))
+        ram.wr(0x80090878, 4, sheet)
+        for base in (0x80170000, 0x80171000, 0x80172002):
+            add(base + 6384 + 8, 2, half)
+            add(base + 6384 + 10, 2, half)
+        # the outline: vertices, block, counters
+        self.vertices = B62B_VERTICES + 2 * r.randrange(4)
+        ram.wr(0x80090794, 4, self.vertices)
+        for k in range(0, 0x140, 2):
+            ram.wr(B62B_VERTICES + k, 2, half(r))
+        add(0x80090790, 4, pick(B62B_BLOCK, B62B_BLOCK + 16))
+        for base in (B62B_BLOCK, B62B_BLOCK + 16):
+            add(base + 8, 4, pick(1, 2, 3, 4, 4, 5, 6, 8, 11, 16))
+        add(0x80090798, 4, lambda q: q.choice((0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF,
+                                               q.getrandbits(32), q.randrange(40))))
+        add(0x800907A0, 2, half)
+        add(0x800907A2, 1, pick(0, 1, 2, 3, 0xFF))
+        if name != "build_screens":                              # stack words a callee may rewrite
+            spill = B62B_SPILLS.get(name)
+            end = 56 if name == "unlock_announce_draw" else frame - 40
+            for k in range(16, end, 4):
+                if spill and spill[0] <= k < spill[1]:
+                    continue
+                add(low + k, 4, any_word)
+            if name == "circuit_outline_draw":
+                add(sp, 4, half)
+                add(sp + 4, 4, half)
+        return ram, fields
+
+    # ---- scripted callees ----
+    def effect(self, seed, fields):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if target in self.fixed:
+                v0 = self.fixed[target]
+                return (v0(ram, n) if callable(v0) else v0) & 0xFFFFFFFF
+            if r.random() < 0.8:
+                for _ in range(r.choice([1, 3, 8, 30, 80])):
+                    addr, size, gen = r.choice(fields)
+                    ram.wr(addr, size, gen(r) & ((1 << 8 * size) - 1))
+            if target == 0x8008F6A8:
+                return B62B_PICTURE
+            return r.choice((0, 1, 8, 9, 20, 0x100, 0xFF, 0x10000, 0x8000, 0xFFFF, 0xFFFFFFFF, r.getrandbits(32), r.getrandbits(32)))
+        return answer
+
+    # ---- the comparison ----
+    def watch(self, fn, ram, sp):
+        frame, saves = self.saves[fn]
+        skip = {sp + o + i for o in saves for i in range(4)}
+        lo, hi = B62B_SPILLS.get(B62B[fn][0], (0, 0))
+        skip |= set(range(sp - frame + lo, sp - frame + hi))
+        state = [ram.rd(a, 1) for a in range(sp - frame, sp + 8) if a not in skip]
+        state += [bytes(ram.m[a & 0x1FFFFF:(a & 0x1FFFFF) + n]) for a, n in B62B_WATCH]
+        return tuple(state)
+
+    def run_one(self, fn, ram, fields, args, sp, seed, original):
+        script = self.effect(seed, fields)
+        seen = []
+
+        def recording(m, n, target, a):
+            if n > 5000:
+                raise AssertionError("runaway calls")
+            seen.append(self.watch(fn, m, sp))
+            return script(m, n, target, a)
+        sc = _B55bScript(B62B_CALLEES, recording)
+        if original:
+            sc.targets = _B43bSkipEntry(sc.targets, B62B[fn][1])
+            count = []
+            out = self.mips(ram, B62B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn], limit=2000000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*[a & 0xFFFFFFFF for a in args])
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b62b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, fields, a, sp=0x801F0000, seed=1):
+        name = B62B[fn][0]
+        ref, got = ram.copy(), ram.copy()
+        want, log, seen, count = self.run_one(fn, ref, fields, list(a), sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, fields, list(a), sp, seed, False)
+        what = "%s sp=%08X seed=%d args=%s" % (name, sp, seed, [hex(x) for x in a])
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, [hex(v) for v in (x[0], x[1], x[2], *x[3])], [hex(v) for v in (y[0], y[1], y[2], *y[3])]))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        for n_call, (x, y) in enumerate(zip(cseen, seen)):
+            self.assertTrue(x == y, "memory at a call: %s call %d: %s" % (what, n_call, [(i, a, b) if not isinstance(a, bytes) else
+                (i, [(j, a[j], b[j]) for j in range(len(a)) if a[j] != b[j]][:6]) for i, (a, b) in enumerate(zip(x, y)) if a != b][:8]))
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        lo, hi = B62B_SPILLS.get(name, (0, 0))
+        frame, saves = self.saves[fn]
+        for a_ in [sp + o + i for o in saves for i in range(4)] + list(range(sp - frame + lo, sp - frame + hi)):
+            got.wr(a_, 1, ref.rd(a_, 1))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            self.fail("memory differs: " + what + " " + ", ".join(
+                hex(0x80000000 + i) for i in range(0, len(got.m), 4) if got.m[i:i + 4] != ref.m[i:i + 4])[:200])
+        return count
+
+    MASKS = (0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 256, 511, 512, 513, 1023, 1024, 1025,
+             2047, 2048, 2049, 4095, 4096, 4097, 0x7FFF, 0x8000, 0xFFFF, 0x10001, 0x18000, 0xABCD0004, 0xFFFFFFFF)
+
+    def args(self, name):
+        r = self.rng
+        a = [r.getrandbits(32) for _ in range(4)]
+        if name == "unlock_announce_draw":
+            a[0] = r.choice(self.MASKS + (1, 2, 4, 8, 16, 32, 64, 128, 512, 1024, 2048, 4096))
+        return a
+
+    def function_case(self, name):
+        """Every instruction runs, the C equals the original, and the row's credit is the shortest path seen."""
+        import re
+        fn = [n for n, _ in B62B].index(name)
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            rows = dict(re.findall(r'"b62b_(\w+)", ov_b62b_\w+, \w+, (\d+)\},', f.read()))
+        self.assertEqual(sorted(rows), sorted(n for n, _ in B62B))
+        best = 1 << 30
+        for i in range(self.COUNTS[name]):
+            sp = self.rng.choice(self.SPS)
+            ram, fields = self.world(fn, sp)
+            args = self.args(name)
+            best = min(best, self.same(fn, ram, fields, args, sp, self.rng.randrange(1 << 30)))
+        missed = [hex(a) for a in self.code[fn] if a not in self.cov[fn] and a not in B62B_UNREACHABLE.get(name, ())]
+        print("missed", name, missed) if os.environ.get("B62B_CREDITS") else self.assertEqual(missed, [], "not run: " + name)
+        if os.environ.get("B62B_CREDITS"):
+            print("credit", name, best)
+            return
+        self.assertEqual(int(rows[name]), best, "the credit of the row")
+
+    def fixed_case(self, name, pokes, args=(), fixed=None, sp=0x801F0000, seed=3):
+        """One hand-made world: `pokes` (address, size, value) set the exact values; the callees change nothing."""
+        fn = [n for n, _ in B62B].index(name)
+        ram, fields = self.world(fn, sp)
+        for addr, size, value in pokes:
+            ram.wr(addr, size, value & ((1 << 8 * size) - 1))
+        self.fixed = {t: 0 for t in B62B_CALLEES}
+        self.fixed[0x8008F6A8] = B62B_PICTURE
+        self.fixed.update(fixed or {})
+        self.same(fn, ram, fields, (list(args) + [0, 0, 0, 0])[:4], sp, seed)
+        self.fixed = {}
+
+    def test_edges(self):
+        """Exact boundaries and widths the random worlds may miss."""
+        state4 = lambda humans, mode=0: (B62B_STATE + 4, 4, humans << 13 | mode << 6)
+        for humans, mode in itertools.product((0, 1, 2, 3, 8, 9, 15), (0, 1, 2, 5, 7)):
+            self.fixed_case("build_screens", [state4(humans, mode)])
+        for mask in self.MASKS:
+            self.fixed_case("unlock_announce_draw", [(B62B_STATE + 74, 1, 0x81)], args=[mask])
+        # halves of odd and negative sizes; text wider, equal and narrower than the picture
+        for size, width, mask in itertools.product((0, 1, 319, 320, 0x7FFF, 0x8000, 0xFFFF), (0, 5, 40, 41, 0x8000, 0xFFFFFFFF),
+                                                   (4, 32, 1024)):
+            self.fixed_case("unlock_announce_draw",
+                            [(0x80079258, 2, size), (0x8007925A, 2, size), (0x800A30C4, 2, 0x8001), (B62B_PICTURE + 8, 2, 40),
+                             (B62B_PICTURE + 10, 2, size)], args=[mask], fixed={0x800540D0: width, 0x80054178: 0x7FF0})
+        self.fixed_case("unlock_announce_draw", [(B62B_PICTURE + 8, 2, 0xFFF0), (B62B_PICTURE + 10, 2, 0x8000)], args=[64],
+                        fixed={0x800540D0: 0xFFFFFFF8})
+        # the outline: every vertex count and the progress counter around each segment; negative heights and sizes
+        block = [(0x80090790, 4, B62B_BLOCK)]
+        for count, progress in itertools.product((1, 2, 3, 4, 5, 7), (0, 1, 2, 3, 4, 5, 6, 9, 10, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF)):
+            self.fixed_case("circuit_outline_draw", block + [(B62B_BLOCK + 8, 4, count), (0x80090798, 4, progress)],
+                            args=[100, 50])
+        for y, x, angle, toggle in ((0x12345678, 0x40000001, 0x7FFF, 0), (0xFFFFFFF0, 0x80000001, 0x8000, 1),
+                                    (0xFF000000, 0x20000005, 0xFFF5, 2), (33, 0xFFFFFFF9, 0x0FF5, 0xFF)):
+            def put(ram, n, y=y, x=x):
+                for i in range(3):
+                    for j, v in enumerate((x, y, x ^ 0x1235)):
+                        ram.wr(0x801F0000 - 304 + 24 + 12 * i + 4 * j, 4, v & 0xFFFFFFFF)
+                for i in range(2):
+                    ram.wr(0x801F0000 - 304 + 64 + 12 * i, 4, x)
+                    ram.wr(0x801F0000 - 304 + 68 + 12 * i, 4, y)
+                return 0
+            for big in (0x7FFF, 0x8001, 0x12345):
+                self.fixed_case("circuit_outline_draw", block + [(B62B_BLOCK + 8, 4, 8), (0x800907A0, 2, angle),
+                                (0x800907A2, 1, toggle), (0x80090878, 4, 0x80170000), (0x80170000 + 6392, 2, big),
+                                (0x80170000 + 6394, 2, big)], args=[big, 0x8000],
+                                fixed={0x8001A7C0: put, 0x8001A684: put, 0x80019CC0: big * 4097})
+        # the count shrinks to 2 during an iteration: the divisor is 0
+        def shrink(ram, n):
+            ram.wr(B62B_BLOCK + 8, 4, 2)
+            return 0
+        self.fixed_case("circuit_outline_draw", block + [(B62B_BLOCK + 8, 4, 9), (0x80090798, 4, 1)], fixed={0x8001A684: shrink})
+
+    def declined(self, name, args, sp=0x801F0000, pokes=()):
+        fn = [n for n, _ in B62B].index(name)
+        ram, _ = self.world(fn, 0x801F0000)
+        for addr, size, value in pokes:
+            ram.wr(addr, size, value & ((1 << 8 * size) - 1))
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [], (list(args) + [0, 0, 0, 0])[:4], sp, 1, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X args=%s" % (name, sp, [hex(x) for x in args]))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + name)
+
+    def test_declines(self):
+        """Every guard: a frame outside RAM or unaligned, pointers outside RAM, unaligned or over the frame."""
+        good = [(0x80090794, 4, B62B_VERTICES), (0x80090878, 4, 0x80170000)]
+        for (name, _), (frame, _) in zip(B62B, self.saves):
+            for bad in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200008):
+                self.declined(name, [], sp=bad, pokes=good)
+        # the outline also writes a0 and a1 into the caller's frame
+        for sp in (0x80200000, 0x801FFFFC):
+            self.declined("circuit_outline_draw", [], sp=sp, pokes=good)
+        for bad in (B62B_VERTICES + 1, 0x80200000, 0x801FFFF8, 0x801EFF00, 0x801EFFF8):
+            self.declined("circuit_outline_draw", [], pokes=good + [(0x80090794, 4, bad)])
+        for bad in (0x80170001, 0x80200000, 0x801EFF00 - 6384, 0x80200000 - 6394):
+            self.declined("circuit_outline_draw", [], pokes=good + [(0x80090878, 4, bad)])
+
+    def test_fn_build_screens(self):
+        self.function_case("build_screens")
+
+    def test_fn_unlock_announce_draw(self):
+        self.function_case("unlock_announce_draw")
+
+    def test_fn_circuit_outline_draw(self):
+        self.function_case("circuit_outline_draw")
+
+BATCH_OVERLAY["b62b"] = "TRACKSEL.BIN"
+# ---- 62B END ----
 # ---- B47B-test end ----
 
 

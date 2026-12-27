@@ -258,7 +258,7 @@ Consumers: `CameraSetAspect` callers `PreraceInit` `0x800C2194` and GAME `0x800A
 
 Item / screen roles proven in the build and the code: LOAD GAME (res 232): enter `LoadGameScreenEnter` `0x8008BC88`, per-frame `CardSlotPoll` `0x8008B19C`, draw-start `LoadGameScreenDraw` `0x8008ABEC`,
 leave `LoadGameScreenLeave` `0x8008BD34`; rows ids 44-51 `LoadGameSlotRowDraw` `0x8008AD94` (selectable only on slot status 3, texts 206-209), 52 LOAD ALL (`LoadAllRowDraw` `0x8008C048`, `CardLoadAllStart`), 62 back
-(`LoadGameBackRowDraw` `0x8008C070`). `LoadGameScanAdvance` `0x8008B0B4` (called from `CardSlotSetStatus`): after all 8 slots are polled sets `0x8008F5E6` and shows LOAD ALL only when a slot holds the game file.
+(`LoadGameBackRowDraw` `0x8008C070`). `LoadGameScanAdvance` `0x8008B0AC` (body `0x8008B0B4`; called from `CardSlotSetStatus` and `0x8008B2E4`): after all 8 slots are polled sets `0x8008F5E6`; LOAD ALL is hidden on every call with no slot at status 3.
 Save prompt (242): draw `SavePromptDraw` `0x8008B9C0`; overwrite (105): `OverwritePromptDraw` `0x8008BB44` (card removed -> `CardShowResult(-4)`); format-YES (104): `CardFormatYes` `0x8008C098` (worker `0x8008E298` state 0x6F);
 wait screen "PRESS X" (`0x8008E294`): `CardMessageDraw` `0x8008BFA4` + `CardMessageContinue` `0x8008C0C0` (next list entry or MAIN MENU); format progress: `CardFormatProgressDraw` `0x8008C148` (text 243 FORMAT OK, countdown
 `0x8008E3B4`, then back to the save worker). `CardTitleCharToSjis` `0x8008C2D0` (callers `0x8008CA08`, `0x8008CD98`), `CardSyncResult` `0x8008D018`.

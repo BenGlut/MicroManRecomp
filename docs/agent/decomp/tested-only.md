@@ -1,6 +1,6 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1306 functions run in C and were seen running in the game (level `live`); the 202 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1311 functions run in C and were seen running in the game (level `live`); the 203 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 
@@ -36,6 +36,6 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 
 `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
 
-## TRACKSEL.BIN (13)
+## TRACKSEL.BIN (14)
 
-`TrackselTournamentListDraw` 0x800879CC, `TrackselTournamentEntryDrawEntry` 0x80087E94, `TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselOpenTournamentScreen` 0x8008ED70, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8
+`TrackselTournamentListDraw` 0x800879CC, `TrackselTournamentEntryDrawEntry` 0x80087E94, `TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselOpenTournamentScreen` 0x8008ED70, `TrackselUnlockAnnounceDraw` 0x8008EE00, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8

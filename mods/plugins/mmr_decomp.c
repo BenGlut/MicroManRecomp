@@ -450,6 +450,11 @@
  * Declines: an unaligned or non-RAM frame; a player record, box block, button item, rect, slide record or picture list that is
  * unaligned, outside RAM or over the frame; PanelItemDraw also a player argument above 255. TrackselMdecDecodeStep stays
  * original (it spins on a byte set by an interrupt callback).
+ * Batch 62 62a (mmr_b62a_run, TRACKSEL.BIN, the screens after a race): result_screen, challenge_result, level_up_banner.
+ * Declines: an unaligned or non-RAM frame.
+ * Batch 62 62b (mmr_b62b_run, TRACKSEL.BIN, the large screen functions): build_screens, unlock_announce_draw, circuit_outline_draw.
+ * Declines: an unaligned or non-RAM frame; CircuitOutlineDraw also home slots of a0 / a1 outside RAM and a vertex list or
+ * sheet sprite that is unaligned, outside RAM or over the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -6868,6 +6873,50 @@ static void register_batch61b(void)
     for (i = 0; i < MMR_B61B_COUNT; ++i)
         g_calls_b61b[i] = 0;
 }
+/* batch 62 62a: one adapter; the argument is the MMR_B62A_* function. */
+static uint64_t g_calls_b62a[MMR_B62A_COUNT];
+static const char* const k_b62a_names[MMR_B62A_COUNT] = {"result_screen", "challenge_result", "level_up_banner"};
+
+static int b62a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b62a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b62a[fn];
+    return 1;
+}
+
+static void register_batch62a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B62A_COUNT; ++i)
+        g_calls_b62a[i] = 0;
+}
+/* batch 62 62b: one adapter; the argument is the MMR_B62B_* function. */
+static uint64_t g_calls_b62b[MMR_B62B_COUNT];
+static const char* const k_b62b_names[MMR_B62B_COUNT] = {"build_screens", "unlock_announce_draw", "circuit_outline_draw"};
+
+static int b62b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b62b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b62b[fn];
+    return 1;
+}
+
+static void register_batch62b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B62B_COUNT; ++i)
+        g_calls_b62b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7110,6 +7159,8 @@ static void decomp_activate(void)
     register_batch60b();
     register_batch61a();
     register_batch61b();
+    register_batch62a();
+    register_batch62b();
 /* B47B-register end */
 }
 
@@ -7916,6 +7967,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B61B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b61b_names[i], (unsigned long long)g_calls_b61b[i]);
+    }
+    {                                                 /* batch 62 62a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B62A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b62a_names[i], (unsigned long long)g_calls_b62a[i]);
+    }
+    {                                                 /* batch 62 62b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B62B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b62b_names[i], (unsigned long long)g_calls_b62b[i]);
     }
 /* B47B-counter end */
     
@@ -9451,6 +9514,12 @@ static int ov_b61b_result_frame_draw(struct CPUState* cpu) { return b61b_run(cpu
 static int ov_b61b_change_character(struct CPUState* cpu) { return b61b_run(cpu, 7u); }
 static int ov_b61b_panel_item_draw(struct CPUState* cpu) { return b61b_run(cpu, 8u); }
 static int ov_b61b_time_digits_draw(struct CPUState* cpu) { return b61b_run(cpu, 9u); }
+static int ov_b62a_result_screen(struct CPUState* cpu) { return b62a_run(cpu, 0u); }
+static int ov_b62a_challenge_result(struct CPUState* cpu) { return b62a_run(cpu, 1u); }
+static int ov_b62a_level_up_banner(struct CPUState* cpu) { return b62a_run(cpu, 2u); }
+static int ov_b62b_build_screens(struct CPUState* cpu) { return b62b_run(cpu, 0u); }
+static int ov_b62b_unlock_announce_draw(struct CPUState* cpu) { return b62b_run(cpu, 1u); }
+static int ov_b62b_circuit_outline_draw(struct CPUState* cpu) { return b62b_run(cpu, 2u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10249,6 +10318,12 @@ static const uint32_t g_guard_b61b_result_frame_draw[4] = {0x27BDFFC0u, 0x3C0280
 static const uint32_t g_guard_b61b_change_character[4] = {0x27BDFFB8u, 0xAFB50034u, 0xAFB20028u, 0x3C128009u};
 static const uint32_t g_guard_b61b_panel_item_draw[4] = {0x27BDFFC0u, 0xAFB40030u, 0x00A0A021u, 0xAFB20028u};
 static const uint32_t g_guard_b61b_time_digits_draw[4] = {0x27BDFFD8u, 0x3C038006u, 0x3C028009u, 0x844407D4u};
+static const uint32_t g_guard_b62a_result_screen[4] = {0x27BDFFC0u, 0xAFBF0038u, 0xAFB30034u, 0xAFB20030u};
+static const uint32_t g_guard_b62a_challenge_result[4] = {0x27BDFFB0u, 0x27A40020u, 0x3C028008u, 0xAFBF0048u};
+static const uint32_t g_guard_b62a_level_up_banner[4] = {0x27BDFFA0u, 0xAFB30054u, 0x3C138009u, 0xAFB1004Cu};
+static const uint32_t g_guard_b62b_build_screens[4] = {0x27BDFFC8u, 0xAFB30024u, 0x00009821u, 0x3C028009u};
+static const uint32_t g_guard_b62b_unlock_announce_draw[4] = {0x27BDFFA0u, 0xAFB40048u, 0x0080A021u, 0x240400E9u};
+static const uint32_t g_guard_b62b_circuit_outline_draw[4] = {0x27BDFED0u, 0x3C078001u, 0x3C028009u, 0x844307A0u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -11871,6 +11946,12 @@ static const MmrOverride k_overrides[] = {
     {0x80088E84u, "b61b_change_character", ov_b61b_change_character, g_guard_b61b_change_character, 192},
     {0x800892A4u, "b61b_panel_item_draw", ov_b61b_panel_item_draw, g_guard_b61b_panel_item_draw, 35},
     {0x8008972Cu, "b61b_time_digits_draw", ov_b61b_time_digits_draw, g_guard_b61b_time_digits_draw, 340},
+    {0x8008AFACu, "b62a_result_screen", ov_b62a_result_screen, g_guard_b62a_result_screen, 21},
+    {0x8008A948u, "b62a_challenge_result", ov_b62a_challenge_result, g_guard_b62a_challenge_result, 206},
+    {0x8008A1B8u, "b62a_level_up_banner", ov_b62a_level_up_banner, g_guard_b62a_level_up_banner, 124},
+    {0x8008D8F4u, "b62b_build_screens", ov_b62b_build_screens, g_guard_b62b_build_screens, 1510},
+    {0x8008EE00u, "b62b_unlock_announce_draw", ov_b62b_unlock_announce_draw, g_guard_b62b_unlock_announce_draw, 101},
+    {0x8008B2A0u, "b62b_circuit_outline_draw", ov_b62b_circuit_outline_draw, g_guard_b62b_circuit_outline_draw, 253},
     /* B47B-row end */
 
 };

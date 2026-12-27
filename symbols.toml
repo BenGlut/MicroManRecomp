@@ -6429,7 +6429,7 @@ subsystem = "save"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "(slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot"
+note = "(slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot; advances only if the status after the write is not 1 or 2; stays original: reached from the frame interrupt through CardEventCallback"
 
 [[func]]
 pc = 0x8008C21C
@@ -6439,7 +6439,7 @@ subsystem = "save"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus"
+note = "completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus; always clears halfword 0x8008E3A8; command 1: result 3 -> 1, result 0 with status 0 -> 2, else CardSlotSetStatus; command 2: result 0 or 2 -> 2, else CardSlotSetStatus; called by the frame interrupt handler 0x80056EF8 (jalr 0x80056F64), so it stays original"
 
 [[func]]
 pc = 0x8008C84C
@@ -8436,10 +8436,10 @@ pc = 0x8008D8F4
 name = "TrackselBuildScreens"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "creates the 11 MenuScreens: 4 grid columns (8 cell items + MICE N EASY + optional tournament entry), left and right side-circuit screens, tournament lists, per-player panel, post-race, unlock, GAME OVER"
+note = "creates the 11 MenuScreens: 4 grid columns (8 cell items + MICE N EASY + optional tournament entry), left and right side-circuit screens, tournament lists, per-player panel, post-race, unlock, GAME OVER; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C478
@@ -8596,20 +8596,20 @@ pc = 0x8008AFAC
 name = "TrackselResultScreenDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen callback of the post-race screen: one-player rules -> TrackselChallengeResultDraw, else the VS / TT result frame, alternating time digits and wins digits, then 3 labelled boxes"
+note = "screen callback of the post-race screen: one-player rules -> TrackselChallengeResultDraw, else the VS / TT result frame, time digits (mode 3, 2 s of every 4 s) or wins digits, neither when the panel record halfword +30 is set, then the targets of boxes 2, 6, 1 and 0 (TrackselBoxRectSet) and TrackselPanelBoxesDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008A948
 name = "TrackselChallengeResultDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "CHALLENGE result: LIVES (50) with an animated counter (0x8009077C / 0x80090780), ROUND %d CLEARED / FAILED (230 / 231), TRAINING ROUND CLEARED / FAILED (228 / 229) for circuit 32, then the level-up banner"
+note = "CHALLENGE result: LIVES (50) with an animated counter (timer 0x8009077C, +2; grey level halfword 0x80090780, +8 up to 240), ROUND %d CLEARED / FAILED (230 / 231), TRAINING ROUND CLEARED / FAILED (228 / 229) for circuit 32, then the level-up banner; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80089DB8
@@ -8636,10 +8636,10 @@ pc = 0x8008EE00
 name = "TrackselUnlockAnnounceDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "draw of the unlock screen from mask 0x800907C8: 1/2/4/8 SECRET CHARACTER (201, characters 8-11), 0x10-0x80 HIDDEN TRACK (202, circuits 33-36), 0x200-0x1000 NOW TRY THE FOLLOWING CHEAT (244 + text 97..100); mask 0x100 draws nothing"
+note = "draw of the unlock screen from mask 0x800907C8: 1/2/4/8 SECRET CHARACTER (201, characters 8-11), 0x10-0x80 HIDDEN TRACK (202, circuits 33-36), 0x200-0x1000 NOW TRY THE FOLLOWING CHEAT (244 + text 97..100); mask 0x100 draws nothing; also ORs the mask into the flags word 0x800661F0 + 1080 x signed byte 0x80065A56; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008F92C
@@ -9369,7 +9369,7 @@ subsystem = "menu"
 level = "understood"
 emit = false
 status = "confirmed"
-note = "entry; body 0x8008B0B4"
+note = "entry; body 0x8008B0B4; also called from 0x8008B2E4; stays original: reached from the frame interrupt"
 
 [[func]]
 pc = 0x8008B9C0
@@ -16116,10 +16116,10 @@ pc = 0x8008A1B8
 name = "TrackselLevelUpBannerDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state word 0x80090758 starts at -1; 2 s after entry (ClockNow minus 0x800907DC) it runs ProgressSet for the last raced circuit, PlayerLevelsSet(0), ProgressClear, and keeps the banner only if the new human level (state +0x50) is greater than the one read before (slt at 0x8008A274). Banner: text 234 with CharacterName(state +0x24), the attack number from a halfword table and the level, between 2 s and 7 s after entry, sounds 7 and 8, over a plate built from sprite 185 pieces; trigger = level increase, proven"
+note = "state halfword 0x80090758 starts at -1 (old level in halfword 0x8009075A); 2 s after entry (ClockNow minus 0x800907DC) it runs ProgressSet for the last raced circuit, PlayerLevelsSet(0), ProgressClear, and keeps the banner only if the new human level (state +0x50) is greater than the one read before (slt at 0x8008A274). Banner: text 234 with CharacterName(state +0x24), the attack number and level from two halfword tables (0x80084C24, 0x80084C2C, index level - 1), from 2 s after entry on (it only blinks, with sounds 7 and 8, until 7 s), over a plate built from sprite 185 pieces; trigger = level increase, proven; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008B228
@@ -16146,10 +16146,10 @@ pc = 0x8008B2A0
 name = "TrackselCircuitOutlineDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y) draws the selected circuit as a rotating ribbon: vertex block from TrackselCircuitPictureLoad (0x80090790, count at block +8, 8-byte vertices from block +16), rotation matrix from angle 0x800907A0 and tilt, FixMul scales -21 / 16, one quad per segment built from the normalised direction, segment colour switches at the progress counter 0x80090798 (the line grows). Data check on the disc file: 41 blocks (one per circuit), 63..212 vertices, third short always 0, nearly constant spacing, last vertex one step from the first = a closed planar loop = the circuit layout"
+note = "(x, y) draws the selected circuit as a rotating ribbon: vertex block from TrackselCircuitPictureLoad (count at +8 of the block at 0x80090790, 8-byte vertices from the pointer 0x80090794), rotation matrix from angle 0x800907A0 and tilt, FixMul scales -21 / 16, two quads (the two halves of the ribbon, 0x8004BB5C) per segment built from the normalised direction, segment colour switches at the progress counter 0x80090798 (the line grows). Data check on the disc file: 41 blocks (one per circuit), 63..212 vertices, third short always 0, nearly constant spacing, last vertex one step from the first = a closed planar loop = the circuit layout; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BCA0

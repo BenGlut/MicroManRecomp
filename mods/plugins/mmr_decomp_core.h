@@ -1474,4 +1474,10 @@ int mmr_b61a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 61 61b: panels, digits and pictures of the track screen. 1 = done, 0 = declined. */
 enum { MMR_B61B_UNLOCK_PICTURE_LOAD, MMR_B61B_PICTURE_DECODE, MMR_B61B_PRIZE_HEADER_DRAW, MMR_B61B_WINS_DIGITS_DRAW, MMR_B61B_PANEL_SCREEN_DRAW, MMR_B61B_PANEL_BOXES_DRAW, MMR_B61B_RESULT_FRAME_DRAW, MMR_B61B_CHANGE_CHARACTER, MMR_B61B_PANEL_ITEM_DRAW, MMR_B61B_TIME_DIGITS_DRAW, MMR_B61B_COUNT };
 int mmr_b61b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 62 62a: the screens after a race. 1 = done, 0 = declined. */
+enum { MMR_B62A_RESULT_SCREEN, MMR_B62A_CHALLENGE_RESULT, MMR_B62A_LEVEL_UP_BANNER, MMR_B62A_COUNT };
+int mmr_b62a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 62 62b: the large screen functions of TRACKSEL.BIN. 1 = done, 0 = declined. */
+enum { MMR_B62B_BUILD_SCREENS, MMR_B62B_UNLOCK_ANNOUNCE_DRAW, MMR_B62B_CIRCUIT_OUTLINE_DRAW, MMR_B62B_COUNT };
+int mmr_b62b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif
