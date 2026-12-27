@@ -189,7 +189,7 @@ Without such a card, or with the *Pass 2* option off, the clean-up does the whol
 larger, with harder edges.
 
 - **Disk space**: about 410 MB for the finished pack.
-- **Memory**: the game took up to 1.23 GB, measured on an Apple Silicon Mac over 14 circuits in one session.
+- **Memory**: the game took up to 1.43 GB, measured on an Apple Silicon Mac over 40 circuits in one session.
 - **Renderer**: OpenGL only.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
