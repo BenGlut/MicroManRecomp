@@ -196,6 +196,7 @@ Only "understood" and above count as done (`done%`); `descr%` counts "described"
 | 139 | Sixty-fourth C batch, 6 functions: racer reset, race camera, human control, menu sparkles, stream stop, screen shift | `workflows/decompilation.md` |
 | 140 | Sixty-fifth C batch, 6 functions, the first that wait: frame period, disc wait, pad mode, main menu entry | `workflows/decompilation.md` |
 | 141 | Sixty-sixth C batch, 16 functions that wait: memory card (check, load, save, format) and the screen before the race | `workflows/decompilation.md` |
+| 142 | Sixty-seventh C batch, 15 functions: the frame of the main menu and the rest of its memory card screens | `workflows/decompilation.md` |
 | - | `reforged-hooks.md`: one index of every address a Reforged build or a mod needs (display, renderer hooks, camera, tuning, unlocks and cheats, content, save), each with its status and source doc | |
 
 Thirty-four batches are done (2026-12-03). Next, by value for "Reforged": go

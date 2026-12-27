@@ -120,7 +120,7 @@ offline_only = false
 [[mods]]
 id = "mmr.decomp"
 name = "Game functions in C"
-text = "Runs the 1514 game functions that are rewritten in C instead of the original code. No visible change; for modders. Not tested online"
+text = "Runs the 1529 game functions that are rewritten in C instead of the original code. No visible change; for modders. Not tested online"
 since = "0.2.0"
 tested = "macOS"
 experimental = true

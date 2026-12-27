@@ -1,6 +1,6 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1378 functions run in C and were seen running in the game (level `live`); the 212 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1393 functions run in C and were seen running in the game (level `live`); the 212 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 

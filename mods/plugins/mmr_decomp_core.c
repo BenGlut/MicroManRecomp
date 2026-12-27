@@ -74277,3 +74277,720 @@ int mmr_b67b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.v0 = v0;
     return f[fn](&c);
 }
+
+/* ---- Batch 68 68a: the rest of the memory card screens of the main menu (FRONTEND.BIN): the save prompt's YES, the two load
+ * buttons, the leave hook of LOAD GAME, the draw hook of the overwrite prompt and the save and load workers. One entry,
+ * mmr_b68a_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls, so the card waits stay in the original
+ * MemCardSync. Card callees, card data and screen words are the ones of Batches 53 and 67 67a. The frame and the pointers
+ * given are checked before the first call or store. Register saves are dead and not written. ---- */
+#define B68A_CARD_SYNC_RESULT 0x8008D018u
+#define B68A_CARD_FORMAT_SLOT 0x8008D044u
+#define B68A_SAVE_LOAD 0x8008C668u
+#define B68A_SAVE_WRITE 0x8008CC9Cu
+#define B68A_SAVE_WRITE_NEW 0x8008C918u
+#define B68A_CARD_PANEL_DRAW 0x8008AA98u
+#define B68A_MENU_TITLE_DRAW 0x800894FCu
+#define B68A_MENU_FIND_ITEM 0x80062718u
+#define B68A_TEXT_GET 0x80052974u
+#define B68A_DRAW_TEXT 0x80053780u
+#define B68A_PAD_PORT_LABEL_BY_PORT 0x8002F860u
+#define B68A_CLIP_SET 0x800541C8u               /* no symbol: clip to the given rectangle, 0 = no clip */
+/* data */
+#define B68A_SCREEN_W 0x80079258u               /* halfword; the height at +2 */
+#define B68A_TEXT_BUFFER 0x8007D3E8u
+#define B68A_TEXT_COLOUR 0x80068B28u
+#define B68A_MENU_FONT 0x8008F480u
+#define B68A_MODE_HALF 0x8008F5E2u              /* halfword: the mode the card screens were opened in (?) */
+#define B68A_PROFILE_INDEX 0x8008F5E4u          /* halfword: profile of the slot being worked on */
+#define B68A_SCREEN_FROM 0x8008F800u
+#define B68A_SAVE_TICK 0x8008E3FAu              /* halfword: frames until the save worker acts */
+#define B68A_LOAD_TICK 0x8008E3FCu              /* halfword: the same for the load worker */
+#define B68A_PROFILE_BYTES 1080u
+#define B68A_FORMAT_TIMER 100u                  /* value of the format progress timer */
+/* a worker screen's state: low 12 bits of the screen word +8 */
+#define B68A_STATE_LOAD 109u
+#define B68A_STATE_WRITE 110u
+#define B68A_STATE_FORMAT 111u
+#define B68A_STATE_CHECK 210u
+
+static int b68a_open(B46b* c, uint32_t frame)
+{
+    return b46b_open(c, frame) && !b27_overlap(B53A_MAIN_MENU - 4u, B67A_SLOT_PORT + 2u - (B53A_MAIN_MENU - 4u), c->sp, c->frame)
+           && !b27_overlap(B67A_PROFILE0 - 0x3B0u, 0x3B0u + 8u * B68A_PROFILE_BYTES, c->sp, c->frame)
+           && !b27_overlap(B68A_SCREEN_W, 4u, c->sp, c->frame);
+}
+
+static void b68a_set_state(const B46b* c, uint32_t screen, uint32_t state)
+{
+    b46b_sw(c, screen + 8u, (b46b_w(c, screen + 8u) & ~0xFFFu) | state);
+}
+
+/* the menu goes to `screen`, which is put in `state`; returns its new word +8 */
+static uint32_t b68a_goto(const B46b* c, uint32_t screen_word, uint32_t state)
+{
+    const uint32_t screen = b46b_w(c, screen_word);
+    b46b_sw(c, B67A_SCREEN_NOW, screen);
+    b68a_set_state(c, screen, state);
+    return b46b_w(c, screen + 8u);
+}
+
+/* (screen, item, index): YES of the save prompt */
+static int b68a_save_prompt_yes(B46b* c)
+{
+    if (!b68a_open(c, 24u))
+        return 0;
+    b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008BE08u, 0u, 0u, 0u, 0u);
+    if (b46b_h(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX)) != 0xFFFFFFFFu) {
+        b46b_sb(c, B67A_PROMPT_SHOWN, 0u);
+        b46b_sh(c, B68A_MODE_HALF, c->a[2]);
+        *c->v0 = b68a_goto(c, B53A_SAVE_WORKER, B68A_STATE_CHECK);
+    } else {
+        b46b_sw(c, B67A_SCREEN_NOW, b46b_w(c, B53A_MAIN_MENU));
+        *c->v0 = 0x80090000u;                   /* left in v0 by the address load */
+    }
+    return 1;
+}
+
+/* (screen, item, index): the button of one slot, item ids 44-51 */
+static int b68a_load_one_start(B46b* c)
+{
+    uint32_t id;
+    if (!b68a_open(c, 32u) || !b46b_arg(c, c->a[1] + 4u, 1u, 1u))
+        return 0;
+    b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008BF0Cu, 0u, 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_CALLBACK, 0x8008BF14u, 0u, 0u, 0u, 0u);
+    b46b_sh(c, B53A_CARD_INDEX, 0u);
+    id = b46b_bu(c, c->a[1] + 4u);
+    b46b_sh(c, B53A_CARD_LIST, (int32_t)(id - 44u) < 4 ? id - 44u : (id - 48u) | 0x10u);
+    b46b_sh(c, B53A_CARD_LIST + 2u, 0xFFFFu);
+    b46b_sh(c, B68A_MODE_HALF, c->a[2]);
+    *c->v0 = b68a_goto(c, B53A_LOAD_WORKER, B68A_STATE_CHECK);
+    return 1;
+}
+
+/* (screen, item, index): LOAD ALL. Lists the slots with a game file (status 3); with none, LOAD GAME starts its scan again. */
+static int b68a_load_all_start(B46b* c)
+{
+    uint32_t i, screen, item;
+    if (!b68a_open(c, 24u))
+        return 0;
+    b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008B3A4u, 0u, 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_CALLBACK, 0x8008B3ACu, 0u, 0u, 0u, 0u);
+    b46b_sh(c, B53A_CARD_INDEX, 0u);
+    for (i = 0u; i < 8u; ++i) {
+        const uint32_t at = B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX);
+        if (b46b_bu(c, B67A_SLOT_STATUS + i) == 3u) {
+            b46b_sh(c, at, b67a_port(i));
+            b46b_sh(c, B53A_CARD_INDEX, b46b_hu(c, B53A_CARD_INDEX) + 1u);
+        } else {
+            b46b_sh(c, at, 0xFFFFu);
+        }
+    }
+    if (b46b_h(c, B53A_CARD_LIST) != 0xFFFFFFFFu) {
+        b46b_sh(c, B53A_CARD_INDEX, 0u);
+        b46b_sh(c, B68A_MODE_HALF, c->a[2]);
+        *c->v0 = b68a_goto(c, B53A_LOAD_WORKER, B68A_STATE_CHECK);
+        return 1;
+    }
+    for (i = 0u; i < 8u; ++i)
+        b46b_sb(c, B67A_SLOT_STATUS + i, 0u);
+    b46b_sh(c, B67A_POLL_BUSY, 0u);
+    b46b_sh(c, B67A_POLL_SLOT, 0u);
+    b46b_sh(c, B67A_SLOT_PORT, 0xFFFFu);
+    screen = b46b_w(c, B53A_LOAD_GAME);
+    b46b_sb(c, B53B_SCAN_DONE, 0u);
+    item = b46b_call(c, B68A_MENU_FIND_ITEM, 0x8008B510u, screen, 52u, 0u, 0u);
+    b46b_sb(c, b46b_w(c, B53A_LOAD_GAME) + (item << 5) + 92u, 0u);
+    *c->v0 = b46b_call(c, B68A_TEXT_GET, 0x8008B528u, 232u, 0u, 0u, 0u);
+    b46b_sw(c, b46b_w(c, B53A_LOAD_GAME) + 4u, *c->v0);
+    return 1;
+}
+
+/* (screen, flag): LOAD GAME is left */
+static int b68a_load_game_leave(B46b* c)
+{
+    if (!b68a_open(c, 24u))
+        return 0;
+    b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008BD44u, 0u, 0u, 0u, 0u);
+    *c->v0 = b46b_call(c, B67A_MEM_CARD_CALLBACK, 0x8008BD4Cu, 0u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* (screen): draw-start of the overwrite and format prompts: a card that is gone ends the prompt, else title, panel and text */
+static int b68a_overwrite_prompt_draw(B46b* c)
+{
+    const uint32_t screen = c->a[0];
+    uint32_t text, label, v, x, y;
+    if (!b68a_open(c, 40u) || !b46b_arg(c, screen + 8u, 4u, 4u))
+        return 0;
+    b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008BB60u, 0u, 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_EXIST, 0x8008BB84u, b46b_h(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX)), 0u, 0u, 0u);
+    if ((b46b_call(c, B68A_CARD_SYNC_RESULT, 0x8008BB8Cu, 0u, 0u, 0u, 0u) & 0xFFFFu) != 0u) {
+        *c->v0 = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008BBA0u, 0xFFFFFFFCu, 0u, 0u, 0u);
+        return 1;
+    }
+    v = b46b_call(c, B68A_TEXT_GET, 0x8008BBB0u, 28u, 0u, 0u, 0u);
+    b46b_call(c, B68A_MENU_TITLE_DRAW, 0x8008BBBCu, v, 0u, 0u, 0u);
+    v = b46b_call(c, B68A_CARD_PANEL_DRAW, 0x8008BBC4u, 0u, 0u, 0u, 0u);
+    b46b_call(c, B68A_CLIP_SET, 0x8008BBCCu, v, 0u, 0u, 0u);
+    text = b46b_call(c, B68A_TEXT_GET, 0x8008BBD8u, b46b_w(c, screen + 8u) & 0xFFFu, 0u, 0u, 0u);
+    label = b46b_call(c, B68A_PAD_PORT_LABEL_BY_PORT, 0x8008BBF4u,
+                      b46b_h(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX)), 0u, 0u, 0u);
+    b46b_call(c, B67A_SPRINTF, 0x8008BC0Cu, B68A_TEXT_BUFFER, text, label, 0u);
+    b46b_sw(c, c->sp + 16u, B68A_TEXT_COLOUR);
+    b46b_sw(c, c->sp + 20u, 50u);
+    x = b46b_div(b46b_h(c, B68A_SCREEN_W), 2);
+    y = b46b_div(b46b_h(c, B68A_SCREEN_W + 2u), 2);
+    b46b_call(c, B68A_DRAW_TEXT, 0x8008BC68u, x, y, B68A_TEXT_BUFFER, b46b_w(c, B68A_MENU_FONT));
+    *c->v0 = b46b_call(c, B68A_CLIP_SET, 0x8008BC70u, 0u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* the profile index of a slot code: the second multitap's 0x10-0x13 are 4-7 */
+static void b68a_profile_from_slot(const B46b* c, uint32_t at)
+{
+    const uint32_t slot = b46b_hu(c, at);
+    b46b_sh(c, B68A_PROFILE_INDEX, slot);
+    if ((int16_t)slot >= 16)
+        b46b_sh(c, B68A_PROFILE_INDEX, slot - 12u);
+}
+
+static uint32_t b68a_profile(const B46b* c)
+{
+    return B67A_PROFILE0 + B68A_PROFILE_BYTES * b46b_h(c, B68A_PROFILE_INDEX);
+}
+
+/* next entry of the slot list; returns it (sign extended) */
+static uint32_t b68a_next_slot(const B46b* c)
+{
+    b46b_sh(c, B53A_CARD_INDEX, b46b_hu(c, B53A_CARD_INDEX) + 1u);
+    return b46b_h(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX));
+}
+
+/* (screen): per frame of the save screen, acts every eighth frame */
+static int b68a_save_worker(B46b* c)
+{
+    const uint32_t screen = c->a[0];
+    if (!b68a_open(c, 48u) || !b46b_arg(c, screen + 8u, 4u, 4u))
+        return 0;
+    b46b_sw(c, B68A_SCREEN_FROM, b46b_w(c, B53A_SAVE_PROMPT));
+    if (b46b_hu(c, B68A_SAVE_TICK) == 0u) {
+        uint32_t state;
+        b46b_sh(c, B68A_SAVE_TICK, 8u);
+        state = b46b_w(c, screen + 8u) & 0xFFFu;
+        b46b_sh(c, B67A_SLOT, b46b_hu(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX)));
+        if (state == B68A_STATE_CHECK) {
+            b46b_call(c, B67A_CARD_CHECK, 0x8008B5F0u, 0u, 0u, 0u, 0u);
+            if (b46b_w(c, B67A_SCREEN_NOW) == b46b_w(c, B53A_SAVE_WORKER)) {
+                b68a_set_state(c, screen, B68A_STATE_WRITE);
+                b68a_profile_from_slot(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX));
+                b46b_call(c, B68A_SAVE_WRITE_NEW, 0x8008B67Cu, b68a_profile(c), B68A_PROFILE_BYTES, 0u, 0u);
+            }
+        } else if (state == B68A_STATE_WRITE) {
+            uint32_t i;
+            b46b_call(c, B67A_CARD_CHECK, 0x8008B68Cu, 0u, 0u, 0u, 0u);
+            b68a_profile_from_slot(c, B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX));
+            for (i = 0u; i < 20u; i += 4u)      /* the options go to the start of profile 0 */
+                b46b_sw(c, B67A_PROFILE0 + i, b46b_w(c, B67A_PROFILE0 - 20u + i));
+            b46b_call(c, B68A_SAVE_WRITE, 0x8008B71Cu, b68a_profile(c), B68A_PROFILE_BYTES, 0u, 0u);
+            if (b46b_w(c, B67A_SCREEN_NOW) == b46b_w(c, B53A_SAVE_WORKER)) {
+                /* saved: the profile is no longer dirty (byte +0x42C) */
+                b46b_sb(c, b68a_profile(c) + 0x42Cu, 0u);
+                if (b68a_next_slot(c) == 0xFFFFFFFFu) {
+                    b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008B790u, 0xFFFFFFFEu, 0u, 0u, 0u);
+                } else {
+                    b46b_sb(c, B67A_PROMPT_SHOWN, 0u);
+                    b68a_set_state(c, screen, B68A_STATE_CHECK);
+                    b46b_sw(c, B67A_SCREEN_NOW, b46b_w(c, B53A_SAVE_PROMPT));
+                }
+            }
+        } else if (state == B68A_STATE_FORMAT) {
+            b46b_call(c, B68A_CARD_FORMAT_SLOT, 0x8008B7C4u, 0u, 0u, 0u, 0u);
+            b46b_sh(c, B53B_COUNTDOWN, B68A_FORMAT_TIMER);
+            b68a_set_state(c, screen, B68A_STATE_CHECK);
+            b46b_sw(c, B67A_SCREEN_NOW, b46b_w(c, B53A_CARD_BUSY));
+        }
+    }
+    *c->v0 = b46b_hu(c, B68A_SAVE_TICK) - 1u;
+    b46b_sh(c, B68A_SAVE_TICK, *c->v0);
+    return 1;
+}
+
+/* (screen): per frame of the load screen, acts every eighth frame */
+static int b68a_load_worker(B46b* c)
+{
+    const uint32_t screen = c->a[0];
+    if (!b68a_open(c, 32u) || !b46b_arg(c, screen + 8u, 4u, 4u))
+        return 0;
+    b46b_sw(c, B68A_SCREEN_FROM, b46b_w(c, B53A_LOAD_GAME));
+    if (b46b_hu(c, B68A_LOAD_TICK) == 0u) {
+        uint32_t state, at;
+        b46b_sh(c, B68A_LOAD_TICK, 8u);
+        at = B53A_CARD_LIST + 2u * b46b_h(c, B53A_CARD_INDEX);
+        state = b46b_w(c, screen + 8u) & 0xFFFu;
+        b46b_sh(c, B67A_SLOT, b46b_hu(c, at));
+        if (state == B68A_STATE_CHECK) {
+            b46b_call(c, B67A_CARD_CHECK, 0x8008B8ACu, 0u, 0u, 0u, 0u);
+            if (b46b_w(c, B67A_SCREEN_NOW) == b46b_w(c, B53A_LOAD_WORKER))
+                b68a_set_state(c, screen, B68A_STATE_LOAD);
+        } else if (state == B68A_STATE_LOAD) {
+            b68a_profile_from_slot(c, at);
+            b46b_call(c, B68A_SAVE_LOAD, 0x8008B92Cu, b68a_profile(c), B68A_PROFILE_BYTES, 0u, 0u);
+            if (b46b_w(c, B67A_SCREEN_NOW) == b46b_w(c, B53A_LOAD_WORKER)) {
+                if (b68a_next_slot(c) == 0xFFFFFFFFu)
+                    b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008B97Cu, 0xFFFFFFFFu, 0u, 0u, 0u);
+                else
+                    b68a_set_state(c, screen, B68A_STATE_CHECK);
+            }
+        }
+    }
+    *c->v0 = b46b_hu(c, B68A_LOAD_TICK) - 1u;
+    b46b_sh(c, B68A_LOAD_TICK, *c->v0);
+    return 1;
+}
+
+int mmr_b68a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B68A_COUNT])(B46b*) = {
+        b68a_save_prompt_yes, b68a_load_one_start, b68a_load_all_start, b68a_load_game_leave, b68a_overwrite_prompt_draw,
+        b68a_save_worker, b68a_load_worker};
+    B46b c;
+    if (fn >= MMR_B68A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 68 68b: the frame of the main menu (FRONTEND.BIN): FrontendOpenMemoirs, FrontendPlayShowreel, FrontendState0Draw,
+ * FrontendDraw, FrontendOverlayTick, FrontendOverlayApply, FrontendStartMode, FrontendUpdate. One entry, mmr_b68b_run(fn),
+ * accessors of Batch 46 46b; every callee goes through MmrCalls, also the ones of this group. The waits (frame, disc, card) stay
+ * inside the original callees. FrontendDraw and FrontendOverlayTick start with two instructions ahead of their frame set-up; they
+ * are written here with their body. All checks before the first store or call: the frame (clear of the data used) and the menu
+ * item FrontendStartMode gets. Register saves are dead and not written. ---- */
+#define B68B_STATE 0x80065A0Cu               /* game state: +4 mode bits 6-8, +8 / +12 flag words, 48-byte pads, 1080-byte players */
+#define B68B_SAME_SCREEN 0x800657CCu         /* byte: screen now == screen 0x8008E2C4 */
+#define B68B_LOAD_FN 0x8003B7E0u             /* third argument of OverlayRequest */
+#define B68B_MENU_SELECT 0x8006FDB8u         /* byte passed on after MenuInput */
+#define B68B_SCROLL_LIMIT 0x80079258u        /* halfword */
+/* FRONTEND.BIN data */
+#define B68B_FE_ENTERED 0x8008E260u          /* byte: the set-up of FrontendEnter was done */
+#define B68B_FE_BYTE_261 0x8008E261u
+#define B68B_FE_BYTE_262 0x8008E262u         /* non zero: no buttons this visit */
+#define B68B_FE_SCREEN_FIRST 0x8008E264u     /* screen with the item of id 12 */
+#define B68B_FE_SCREEN_VIBRATION 0x8008E274u
+#define B68B_FE_SCREEN_LANGUAGE 0x8008E278u
+#define B68B_FE_SCREEN_CARD 0x8008E284u      /* boot card load step, a word */
+#define B68B_FE_SCREEN_MAIN 0x8008E288u
+#define B68B_FE_SCREEN_TEAMS_A 0x8008E28Cu
+#define B68B_FE_SCREEN_TEAMS_B 0x8008E290u
+#define B68B_FE_SCREEN_LOAD 0x8008E2C0u      /* memory card load prompt */
+#define B68B_FE_SCREEN_2C4 0x8008E2C4u
+#define B68B_FE_SCREEN_AGAIN 0x8008E2B8u
+#define B68B_FE_SOUND_BANK 0x8008E2E4u
+#define B68B_FE_SOUND_OWNER 0x8008E2CCu
+#define B68B_FE_DEMO_BLOCK 0x8008E2F0u
+#define B68B_FE_SCROLL 0x8008E318u           /* halfwords: position, speed, blocked */
+#define B68B_FE_ORDER 0x8008E478u            /* halfwords: team-coded player ids */
+#define B68B_FE_PADS_CONNECTED 0x8008EA18u   /* word: pads counted this frame */
+#define B68B_FE_IDLE_LIMIT 0x8008EA34u       /* clock value that starts the idle action */
+#define B68B_FE_SCREEN_NOW 0x8008F470u
+#define B68B_FE_ORDER_COUNT 0x8008F808u      /* halfword */
+/* callees */
+#define B68B_STATE_MACHINE_CTX 0x8008E250u
+#define B68B_TOP_CTX 0x80068A70u
+#define B68B_OVERLAY_REQUEST 0x800478A4u
+#define B68B_TRANSITION_START 0x80033FF0u
+#define B68B_SOUND_PLAY 0x80044F84u
+#define B68B_SCRIPT_REQUEST 0x80047788u
+#define B68B_FRONTEND_DRAW 0x80087E18u
+#define B68B_FRONTEND_BACKDROP_BARS_DRAW 0x80087400u
+#define B68B_FRONTEND_BOOT_CARD_DRAW 0x800872B4u
+#define B68B_MENU_DRAW 0x800629FCu
+#define B68B_VIBRATION_SCREEN_DRAW_START 0x80089948u
+#define B68B_PAD_MAIN_MODE_SET_IF_READY 0x8002E6C0u
+#define B68B_TRANSITION_ACTIVE 0x8003419Cu
+#define B68B_OVERLAY_ADVANCE 0x800473B0u
+#define B68B_FRONTEND_FREE_SCREENS 0x800870CCu
+#define B68B_STATE_MACHINE_INIT 0x8005313Cu
+#define B68B_STATE_MACHINE_TICK 0x80052D04u
+#define B68B_STATE_MACHINE_DRAW_ALL 0x800536D4u
+#define B68B_STATE_MACHINE_APPLY 0x80052EA8u
+#define B68B_STATE_PENDING 0x80053388u
+#define B68B_PAD_BUTTONS_GET 0x8002CF94u
+#define B68B_CD_WAIT_IDLE 0x8002C0B4u
+#define B68B_RACE_SETUP 0x8002F180u
+#define B68B_CARD_BOOT_PROBE 0x8008520Cu
+#define B68B_SAVE_LOAD 0x8008C668u
+#define B68B_BIOS_RAND 0x8004A09Cu
+#define B68B_CLOCK_NOW 0x8004A5A0u
+#define B68B_FRONTEND_LANGUAGE_CONFIRM 0x8008A858u
+#define B68B_MENU_GO_TO 0x80062B20u
+#define B68B_CALL_8004DD5C 0x8004DD5Cu       /* no symbol */
+#define B68B_MENU_FIND_ITEM 0x80062718u
+#define B68B_PAD_IS_CONNECTED 0x8002E6A8u
+#define B68B_MENU_INPUT 0x8006170Cu
+#define B68B_CALL_8006157C 0x8006157Cu       /* no symbol */
+#define B68B_FRONTEND_START_MODE 0x80084C48u
+#define B68B_TRANSITION_RESULT 0x800341ACu
+
+/* the frame must be usable and clear of the fixed data the function reads and writes */
+static int b68b_open(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi)
+{
+    return b46b_open(c, frame) && !(hi > lo && b27_overlap(lo, hi - lo, c->sp, c->frame));
+}
+
+/* the same, for a second data range */
+static int b68b_clear(const B46b* c, uint32_t lo, uint32_t hi) { return !b27_overlap(lo, hi - lo, c->sp, c->frame); }
+
+/* the menu sound, at the effects volume of the options (byte +937 of the state) */
+static void b68b_menu_sound(const B46b* c, uint32_t ra, uint32_t index)
+{
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, b46b_sra((b46b_bu(c, B68B_STATE + 937u) * 819u) << 17, 16u));
+    b46b_call(c, B68B_SOUND_PLAY, ra, B68B_FE_SOUND_BANK, B68B_FE_SOUND_OWNER, index, 0u);
+}
+
+/* MAIN MENU item MEMOIRS */
+static int b68b_open_memoirs(B46b* c)
+{
+    if (!b68b_open(c, 24u, 0u, 0u))
+        return 0;
+    b46b_call(c, B68B_OVERLAY_REQUEST, 0x800881DCu, 9u, 1u, B68B_LOAD_FN, 1u);
+    *c->v0 = b46b_call(c, B68B_TRANSITION_START, 0x800881F0u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+    return 1;
+}
+
+/* OPTIONS item PLAY SHOWREEL */
+static int b68b_play_showreel(B46b* c)
+{
+    if (!b68b_open(c, 40u, B68B_STATE, B68B_STATE + 938u))
+        return 0;
+    b46b_sw(c, B68B_STATE + 12u, b46b_w(c, B68B_STATE + 12u) | 0x10u);
+    b68b_menu_sound(c, 0x8008826Cu, 5u);
+    b46b_call(c, B68B_SCRIPT_REQUEST, 0x80088280u, 0u, 0u, 1u, 1u);
+    *c->v0 = b46b_call(c, B68B_TRANSITION_START, 0x80088294u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+    return 1;
+}
+
+/* draw hook of machine state 0 */
+static int b68b_state0_draw(B46b* c)
+{
+    if (!b68b_open(c, 24u, 0u, 0u))
+        return 0;
+    *c->v0 = b46b_call(c, B68B_FRONTEND_DRAW, 0x80087E08u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* a player number as a pad port: 4-7 are the second multitap, 0x10-0x13 */
+static uint32_t b68b_port(uint32_t i) { return i < 4u ? i : (i - 4u) | 0x10u; }
+
+/* draw hook: bars and backdrop, the boot card panel or the current screen, then the leave of the overlay */
+static int b68b_draw(B46b* c)
+{
+    uint32_t i, screen, r;
+    if (!b68b_open(c, 32u, B68B_STATE + 8u, B68B_STATE + 12u) || !b68b_clear(c, B68B_FE_ENTERED, B68B_FE_ORDER_COUNT + 2u))
+        return 0;
+    if ((b46b_w(c, B68B_STATE + 8u) & 0x400000u) == 0u) {
+        b46b_call(c, B68B_FRONTEND_BACKDROP_BARS_DRAW, 0x80087E44u, 0u, 0u, 0u, 0u);
+        if (b46b_w(c, B68B_FE_SCREEN_CARD) < 3u) {            /* unsigned */
+            *c->v0 = b46b_call(c, B68B_FRONTEND_BOOT_CARD_DRAW, 0x80087E64u, 0u, 0u, 0u, 0u);
+            return 1;
+        }
+        screen = b46b_w(c, B68B_FE_SCREEN_NOW);
+        if (screen != b46b_w(c, B68B_FE_SCREEN_VIBRATION)) {
+            b46b_call(c, B68B_MENU_DRAW, 0x80087E8Cu, screen, 0u, 0u, 0u);
+        } else {
+            b46b_call(c, B68B_VIBRATION_SCREEN_DRAW_START, 0x80087E9Cu, screen, 0u, 0u, 0u);
+            for (i = 0u; i < 8u; ++i)
+                if (b46b_call(c, B68B_PAD_MAIN_MODE_SET_IF_READY, 0x80087EC4u, b68b_port(i), 0u, 0u, 0u) & 0xFFu)
+                    b46b_call(c, B68B_MENU_DRAW, 0x80087EE0u, b46b_w(c, B68B_FE_SCREEN_NOW), i, 0u, 0u);
+        }
+    }
+    r = b46b_call(c, B68B_TRANSITION_ACTIVE, 0x80087F04u, 0u, 0u, 0u, 0u) & 0xFFu;
+    if (r == 0u) {
+        r = b46b_call(c, B68B_OVERLAY_ADVANCE, 0x80087F18u, 0u, 0u, 0u, 0u) & 0xFFu;
+        if (r != 0u)
+            r = b46b_call(c, B68B_FRONTEND_FREE_SCREENS, 0x80087F2Cu, 0u, 0u, 0u, 0u);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* overlay hook A */
+static int b68b_overlay_tick(B46b* c)
+{
+    if (!b68b_open(c, 24u, B68B_FE_ENTERED, B68B_FE_ENTERED + 1u))
+        return 0;
+    if (b46b_bu(c, B68B_FE_ENTERED) == 0u)
+        b46b_call(c, B68B_STATE_MACHINE_INIT, 0x80087D3Cu, B68B_STATE_MACHINE_CTX, 1u, 0u, 0u);
+    *c->v0 = b46b_call(c, B68B_STATE_MACHINE_TICK, 0x80087D48u, B68B_STATE_MACHINE_CTX, 0u, 0u, 0u);
+    return 1;
+}
+
+/* overlay hook B: draw and apply the machine; free the screens when the top machine is about to enter state 4 */
+static int b68b_overlay_apply(B46b* c)
+{
+    uint32_t r;
+    if (!b68b_open(c, 24u, 0u, 0u))
+        return 0;
+    b46b_call(c, B68B_STATE_MACHINE_DRAW_ALL, 0x80087D74u, B68B_STATE_MACHINE_CTX, 0u, 0u, 0u);
+    b46b_call(c, B68B_STATE_MACHINE_APPLY, 0x80087D7Cu, B68B_STATE_MACHINE_CTX, 0u, 0u, 0u);
+    r = b46b_call(c, B68B_STATE_PENDING, 0x80087D8Cu, B68B_TOP_CTX, 0u, 0u, 0u);
+    if (r == 4u)
+        r = b46b_call(c, B68B_FRONTEND_FREE_SCREENS, 0x80087DA0u, 0u, 0u, 0u, 0u);
+    *c->v0 = r;
+    return 1;
+}
+
+/* (screen, item): the main menu items 2-5 start a game mode (item id at byte +4), then CHARSEL (or the race) is requested */
+static int b68b_start_mode(B46b* c)
+{
+    const uint32_t item = c->a[1];
+    uint32_t i, id, flags, flags2;
+    if (!b68b_open(c, 56u, B68B_STATE, B68B_STATE + 2012u + 7u * 1080u + 1u) || !b68b_clear(c, B68B_FE_BYTE_261, B68B_FE_BYTE_262 + 1u)
+        || !b46b_arg(c, item + 4u, 1u, 1u))
+        return 0;
+    b68b_menu_sound(c, 0x80084CC4u, 5u);
+    for (i = 0u; i < 8u; ++i) {
+        b46b_sb(c, B68B_STATE + 2012u + 1080u * i, 0u);
+        /* pads that hold Cross */
+        b46b_sb(c, B68B_STATE + 48u * i + 79u,
+                (b46b_call(c, B68B_PAD_BUTTONS_GET, 0x80084CF4u, i, 0u, 0u, 0u) & 0x4000u) != 0u ? 1u : 0u);
+    }
+    for (i = 0u; i < 37u; ++i)
+        b46b_sh(c, B68B_STATE + 752u + 2u * i, 0u);           /* circuit flags */
+    id = b46b_bu(c, item + 4u);
+    if (id >= 2u && id <= 5u)                                 /* mode 0-3 */
+        b46b_sw(c, B68B_STATE + 4u, (b46b_w(c, B68B_STATE + 4u) & ~0x1C0u) | ((id - 2u) << 6));
+    id = b46b_bu(c, item + 4u);
+    flags = b46b_w(c, B68B_STATE + 8u);
+    b46b_sh(c, B68B_STATE + 18u, 2u);
+    flags2 = b46b_w(c, B68B_STATE + 12u);
+    b46b_sh(c, B68B_STATE + 20u, 0u);
+    b46b_sb(c, B68B_STATE + 24u, id);
+    b46b_sw(c, B68B_STATE + 8u, (flags & 0xFFEFFFFFu) | 0xFu);
+    b46b_sw(c, B68B_STATE + 12u, flags2 & 0xE7FFFFFFu);
+    b46b_call(c, B68B_CD_WAIT_IDLE, 0x80084E7Cu, 0u, 0u, 0u, 0u);
+    if ((b46b_w(c, B68B_STATE + 8u) & 0x400000u) != 0u || b46b_bu(c, B68B_FE_BYTE_261) != 0u) {
+        b46b_call(c, B68B_RACE_SETUP, 0x80084EACu, 0u, 0u, 0u, 0u);
+        b46b_call(c, B68B_OVERLAY_REQUEST, 0x80084EC4u, 3u, 1u, B68B_LOAD_FN, 1u);
+    } else {
+        b46b_call(c, B68B_OVERLAY_REQUEST, 0x80084EE0u, 5u, 1u, B68B_LOAD_FN, 1u);
+        b46b_call(c, B68B_TRANSITION_START, 0x80084EF4u, 1u, 0u, 4096u, 0u);
+    }
+    flags2 = b46b_w(c, B68B_STATE + 12u) | 0x001FFE00u;
+    b46b_sw(c, B68B_STATE + 12u, flags2);
+    b46b_sw(c, B68B_STATE + 12u, flags2 | 1u);
+    b46b_sb(c, B68B_FE_BYTE_262, 1u);
+    *c->v0 = flags2 | 1u;
+    return 1;
+}
+
+/* MenuInput of the screen now; the screen it returns becomes the screen now */
+static void b68b_menu_input(const B46b* c, uint32_t ra_input, uint32_t ra_next, uint32_t screen, uint32_t player, uint32_t pad)
+{
+    const uint32_t next = b46b_call(c, B68B_MENU_INPUT, ra_input, screen, player, pad, pad);
+    if (next != 0u) {
+        const uint32_t select = b46b_bu(c, B68B_MENU_SELECT);
+        b46b_sw(c, B68B_FE_SCREEN_NOW, next);
+        b46b_call(c, B68B_CALL_8006157C, ra_next, next, select, 0u, 0u);
+    }
+}
+
+/* the address of an item of the screen held at `at` */
+static uint32_t b68b_item(const B46b* c, uint32_t at, uint32_t index) { return b46b_w(c, at) + 32u * index; }
+
+/* visibility byte (+92 from the screen) of the item of an id */
+static void b68b_item_show(const B46b* c, uint32_t ra, uint32_t at, uint32_t id, uint32_t show)
+{
+    const uint32_t index = b46b_call(c, B68B_MENU_FIND_ITEM, ra, b46b_w(c, at), id, 0u, 0u);
+    b46b_sb(c, b68b_item(c, at, index) + 92u, show);
+}
+
+static void b68b_idle_restart(const B46b* c, uint32_t ra)
+{
+    b46b_sw(c, B68B_FE_IDLE_LIMIT, b46b_call(c, B68B_CLOCK_NOW, ra, 0u, 0u, 0u, 0u) + 30000u);
+}
+
+/* nothing was pressed for too long: confirm the language, go to the main menu, or start the demo from the main menu */
+static void b68b_idle_action(const B46b* c)
+{
+    uint32_t screen = b46b_w(c, B68B_FE_SCREEN_NOW), i, index, flags;
+    if (screen == b46b_w(c, B68B_FE_SCREEN_LANGUAGE)) {
+        b46b_call(c, B68B_FRONTEND_LANGUAGE_CONFIRM, 0x800876CCu, screen,
+                  screen + (b46b_bu(c, screen + 44u) << 5) + 80u, 0u, 0u);
+        b68b_idle_restart(c, 0x800876F8u);
+    } else if (screen == b46b_w(c, B68B_FE_SCREEN_LOAD)) {
+        b46b_call(c, B68B_MENU_GO_TO, 0x800876F0u, b46b_w(c, B68B_FE_SCREEN_MAIN), 0u, 0u, 0u);
+        b68b_idle_restart(c, 0x800876F8u);
+    } else if (b46b_w(c, B68B_FE_SCREEN_NOW) == b46b_w(c, B68B_FE_SCREEN_MAIN)) {
+        b46b_call(c, B68B_CALL_8004DD5C, 0x80087730u, B68B_FE_DEMO_BLOCK, 0u, 0u, 0u);
+        for (i = 0u; i < 8u; ++i)
+            b46b_sw(c, B68B_STATE + 48u * i + 36u, i);
+        flags = b46b_w(c, B68B_STATE + 8u);
+        screen = b46b_w(c, B68B_FE_SCREEN_MAIN);
+        b46b_sw(c, B68B_STATE + 8u, flags | 0x400000u);       /* demo */
+        index = b46b_call(c, B68B_MENU_FIND_ITEM, 0x80087798u, screen, 2u, 0u, 0u);
+        screen = b46b_w(c, B68B_FE_SCREEN_MAIN);
+        b46b_call(c, B68B_FRONTEND_START_MODE, 0x800877B0u, screen, screen + (index << 5) + 80u, 0u, 0u);
+        b46b_call(c, B68B_TRANSITION_START, 0x800877C4u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+    }
+}
+
+/* the pads that drive the menu on this screen */
+static void b68b_input(const B46b* c, uint32_t pressed)
+{
+    const uint32_t screen = b46b_w(c, B68B_FE_SCREEN_NOW);
+    uint32_t i, held, at, entry;
+    if (screen == b46b_w(c, B68B_FE_SCREEN_VIBRATION)) {
+        for (i = 0u; i < 8u; ++i) {
+            held = b46b_call(c, B68B_PAD_BUTTONS_GET, 0x8008793Cu, i, 0xFFFFu, 0u, 0u);
+            if (held & 0x4000u) {                             /* Cross: leave the screen */
+                b68b_menu_sound(c, 0x80087AB8u, 6u);
+                b46b_sw(c, B68B_FE_SCREEN_NOW, b46b_w(c, B68B_FE_SCREEN_FIRST));
+                return;
+            }
+            if ((b46b_call(c, B68B_PAD_MAIN_MODE_SET_IF_READY, 0x8008796Cu, b68b_port(i), 0u, 0u, 0u) & 0xFFu) == 0u)
+                held &= 0x1000u;
+            held = (uint32_t)(int32_t)(int16_t)held;
+            b68b_menu_input(c, 0x80087998u, 0x800879B4u, b46b_w(c, B68B_FE_SCREEN_NOW), i, held);
+        }
+    } else if (screen == b46b_w(c, B68B_FE_SCREEN_TEAMS_A) || screen == b46b_w(c, B68B_FE_SCREEN_TEAMS_B)
+               || screen == b46b_w(c, B68B_FE_SCREEN_AGAIN)) {
+        /* one player only: the next of the order list, halfword, teams coded in the low four bits */
+        at = B68B_FE_ORDER + 2u * b46b_h(c, B68B_FE_ORDER_COUNT);
+        entry = b46b_hu(c, at);
+        if (!b46b_lt(b46b_h(c, at), 4u))
+            entry = (entry & 0xFu) + 4u;
+        held = b46b_call(c, B68B_PAD_BUTTONS_GET, 0x80087A4Cu, (uint32_t)(int32_t)(int16_t)entry, 0xFFFFu, 0u, 0u);
+        b68b_menu_input(c, 0x80087AF8u, 0x80087B10u, b46b_w(c, B68B_FE_SCREEN_NOW), 0u, (uint32_t)(int32_t)(int16_t)held);
+    } else {
+        if (b46b_call(c, B68B_PAD_BUTTONS_GET, 0x80087AD4u, 9u, 0u, 0u, 0u) & 1u)
+            pressed = 0u;
+        b68b_menu_input(c, 0x80087AF8u, 0x80087B10u, b46b_w(c, B68B_FE_SCREEN_NOW), 0u, pressed & 0xFFFFu);
+    }
+}
+
+/* the menu runs while no transition does: idle action, pads, item visibility, input, time spent in the menus */
+static void b68b_menu_frame(const B46b* c)
+{
+    uint32_t pads, pressed, i, any = 0u, flags, total, now;
+    pads = b46b_call(c, B68B_PAD_BUTTONS_GET, 0x80087608u, 9u, 0xFFFFu, 0u, 0u);
+    pressed = (b46b_call(c, B68B_TRANSITION_ACTIVE, 0x80087610u, 0u, 0u, 0u, 0u) & 0xFFu) == 0u ? pads : 0u;
+    if (b46b_bu(c, B68B_FE_BYTE_262) != 0u)
+        pressed = 0u;
+    b46b_call(c, B68B_BIOS_RAND, 0x80087640u, 0u, 0u, 0u, 0u);  /* the result is not used */
+    if ((pads & 0xFFFFu) != 0u) {
+        b68b_idle_restart(c, 0x80087654u);
+    } else if ((b46b_w(c, B68B_STATE + 8u) & 0x400000u) == 0u) {
+        now = b46b_call(c, B68B_CLOCK_NOW, 0x80087688u, 0u, 0u, 0u, 0u);
+        if (b46b_lt(b46b_w(c, B68B_FE_IDLE_LIMIT), now))
+            b68b_idle_action(c);
+    }
+    b46b_sw(c, B68B_FE_PADS_CONNECTED, 0u);
+    for (i = 0u; i < 8u; ++i) {
+        if (b46b_call(c, B68B_PAD_IS_CONNECTED, 0x800877E4u, i, 0u, 0u, 0u) & 0xFFFFu)
+            b46b_sw(c, B68B_FE_PADS_CONNECTED, b46b_w(c, B68B_FE_PADS_CONNECTED) + 1u);
+        if (b46b_call(c, B68B_PAD_MAIN_MODE_SET_IF_READY, 0x80087824u, b68b_port(i), 0u, 0u, 0u) & 0xFFu)
+            any = 1u;
+    }
+    b68b_item_show(c, any ? 0x80087884u : 0x80087864u, B68B_FE_SCREEN_FIRST, 12u, any);            /* VIBRATION */
+    any = b46b_lt(b46b_w(c, B68B_FE_PADS_CONNECTED), 2u) ? 0u : 1u;
+    b68b_item_show(c, any ? 0x800878DCu : 0x800878BCu, B68B_FE_SCREEN_MAIN, 3u, any);              /* VS TEAMS */
+    if (b46b_h(c, B68B_FE_SCROLL + 4u) == 0u)
+        b68b_input(c, pressed);
+    flags = b46b_w(c, B68B_STATE + 8u);
+    if ((flags & 0x800000u) == 0u) {
+        if (b46b_lt(0x001B773Fu, b46b_w(c, B68B_STATE + 2016u))) {
+            b46b_sw(c, B68B_STATE + 8u, flags | 0x800000u);
+        } else {
+            now = b46b_call(c, B68B_CLOCK_NOW, 0x80087B58u, 0u, 0u, 0u, 0u);
+            total = b46b_w(c, B68B_STATE + 2016u) + now - b46b_w(c, B68B_STATE + 848u);
+            b46b_sw(c, B68B_STATE + 2016u, total);
+            b46b_sw(c, B68B_STATE + 848u, b46b_call(c, B68B_CLOCK_NOW, 0x80087B74u, 0u, 0u, 0u, 0u));
+        }
+    }
+}
+
+/* machine state 1 Update: the boot card load, then the menu frame; scroll of the bars, state bit 2 of +12 */
+static int b68b_update(B46b* c)
+{
+    static const uint32_t screens[10] = {B68B_FE_SCREEN_LOAD, B68B_FE_SCREEN_TEAMS_A, B68B_FE_SCREEN_TEAMS_B, 0x8008E294u,
+                                         0x8008E298u, 0x8008E29Cu, 0x8008E2A0u, B68B_FE_SCREEN_LANGUAGE,
+                                         B68B_FE_SCREEN_AGAIN, 0x8008E2C8u};
+    uint32_t card, i, screen, pos, speed, set, flags;
+    if (!b68b_open(c, 64u, B68B_STATE, B68B_STATE + 2020u) || !b68b_clear(c, B68B_FE_ENTERED, B68B_FE_ORDER_COUNT + 2u)
+        || !b68b_clear(c, B68B_SAME_SCREEN, B68B_SAME_SCREEN + 1u) || !b68b_clear(c, B68B_SCROLL_LIMIT, B68B_SCROLL_LIMIT + 2u))
+        return 0;
+    b46b_sb(c, B68B_SAME_SCREEN, b46b_w(c, B68B_FE_SCREEN_NOW) == b46b_w(c, B68B_FE_SCREEN_2C4) ? 1u : 0u);
+    if (b46b_call(c, B68B_TRANSITION_ACTIVE, 0x80087584u, 0u, 0u, 0u, 0u) & 0xFFu) {
+        b68b_idle_restart(c, 0x80087B84u);
+    } else {
+        card = b46b_w(c, B68B_FE_SCREEN_CARD);
+        if (card == 0u) {
+            *c->v0 = b46b_call(c, B68B_CARD_BOOT_PROBE, 0x800875ACu, 0u, 0u, 0u, 0u);
+            return 1;
+        }
+        if (card == 1u || card == 2u) {
+            b46b_sw(c, B68B_FE_SCREEN_CARD, card == 1u ? 0u : 3u);
+            *c->v0 = card == 1u ? 2u : 3u;
+            return 1;
+        }
+        if (card == 3u) {
+            b46b_sw(c, B68B_FE_SCREEN_CARD, 0u);
+            b46b_call(c, B68B_SAVE_LOAD, 0x800875F4u, 0x80065DBCu, 1080u, 0u, 0u);
+            b46b_sw(c, B68B_FE_SCREEN_CARD, 4u);
+            *c->v0 = 4u;
+            return 1;
+        }
+        b68b_menu_frame(c);
+    }
+    if (b46b_call(c, B68B_TRANSITION_RESULT, 0x80087B98u, 0u, 0u, 0u, 0u) == 0u) {
+        pos = b46b_hu(c, B68B_FE_SCROLL);
+        if (b46b_lt(b46b_h(c, B68B_FE_SCROLL), b46b_h(c, B68B_SCROLL_LIMIT))) {
+            speed = b46b_hu(c, B68B_FE_SCROLL + 2u) + 2u;
+            b46b_sh(c, B68B_FE_SCROLL + 2u, speed);
+            b46b_sh(c, B68B_FE_SCROLL, pos + speed);
+        }
+    } else {
+        pos = b46b_hu(c, B68B_FE_SCROLL);
+        if (b46b_h(c, B68B_FE_SCROLL) != 0u) {
+            speed = b46b_hu(c, B68B_FE_SCROLL + 2u) - 2u;
+            b46b_sh(c, B68B_FE_SCROLL + 2u, speed);
+            b46b_sh(c, B68B_FE_SCROLL, pos - speed);
+        }
+    }
+    screen = b46b_w(c, B68B_FE_SCREEN_NOW);
+    set = 0u;
+    for (i = 0u; i < 10u && !set; ++i)
+        set = screen == b46b_w(c, screens[i]) ? 1u : 0u;
+    if (!set)
+        set = b46b_w(c, B68B_FE_SCREEN_CARD) < 4u ? 1u : 0u;   /* unsigned */
+    flags = b46b_w(c, B68B_STATE + 12u);
+    b46b_sw(c, B68B_STATE + 12u, set ? flags | 4u : flags & ~4u);
+    *c->v0 = set ? flags | 4u : B68B_STATE;
+    return 1;
+}
+
+int mmr_b68b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B68B_COUNT])(B46b*) = {
+        b68b_open_memoirs, b68b_play_showreel, b68b_state0_draw, b68b_draw, b68b_overlay_tick, b68b_overlay_apply,
+        b68b_start_mode, b68b_update};
+    B46b c;
+    if (fn >= MMR_B68B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}

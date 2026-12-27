@@ -1549,4 +1549,10 @@ int mmr_b67a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 67 67b: the screen between the menus and the race (PRERACE.BIN). 1 = done, 0 = declined. */
 enum { MMR_B67B_PRERACE_LOAD_CHARACTER_SET, MMR_B67B_PRERACE_INIT, MMR_B67B_PRERACE_STATE0, MMR_B67B_PRERACE_STATE1, MMR_B67B_PRERACE_STATE2, MMR_B67B_PRERACE_STATE6, MMR_B67B_PRERACE_UPDATE, MMR_B67B_PRERACE_DRAW, MMR_B67B_COUNT };
 int mmr_b67b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 68 68a: the rest of the memory card screens of the main menu (FRONTEND.BIN). 1 = done, 0 = declined. */
+enum { MMR_B68A_CARD_SAVE_PROMPT_YES, MMR_B68A_CARD_LOAD_ONE_START, MMR_B68A_CARD_LOAD_ALL_START, MMR_B68A_LOAD_GAME_SCREEN_LEAVE, MMR_B68A_OVERWRITE_PROMPT_DRAW, MMR_B68A_CARD_SAVE_WORKER, MMR_B68A_CARD_LOAD_WORKER, MMR_B68A_COUNT };
+int mmr_b68a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 68 68b: the frame of the main menu (FRONTEND.BIN). 1 = done, 0 = declined. */
+enum { MMR_B68B_FRONTEND_OPEN_MEMOIRS, MMR_B68B_FRONTEND_PLAY_SHOWREEL, MMR_B68B_FRONTEND_STATE0_DRAW, MMR_B68B_FRONTEND_DRAW, MMR_B68B_FRONTEND_OVERLAY_TICK, MMR_B68B_FRONTEND_OVERLAY_APPLY, MMR_B68B_FRONTEND_START_MODE, MMR_B68B_FRONTEND_UPDATE, MMR_B68B_COUNT };
+int mmr_b68b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

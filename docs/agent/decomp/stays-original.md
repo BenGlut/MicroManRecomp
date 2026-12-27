@@ -112,21 +112,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x8008E028 TrackselInit | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x8008E248 TrackselUpdate | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x8008E90C TrackselDraw | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x80084C48 FrontendStartMode | FRONTEND | W | CdWaitIdle |
-| 0x80087540 FrontendUpdate | FRONTEND | W | FrontendStartMode > CdWaitIdle |
-| 0x80087D10 FrontendOverlayTick | FRONTEND | W | StateMachineTick (state table: State1Enter waits) |
-| 0x80087D58 FrontendOverlayApply | FRONTEND | W | StateMachineDrawAll (state table word +8: State56Update waits in OverlayAdvance) |
-| 0x80087DF8 FrontendState0Draw | FRONTEND | W | FrontendDraw > OverlayAdvance |
-| 0x80087E18 FrontendDraw | FRONTEND | W | OverlayAdvance |
-| 0x800881BC FrontendOpenMemoirs | FRONTEND | W | OverlayRequest > VSync |
-| 0x80088200 FrontendPlayShowreel | FRONTEND | W | ScriptRequest > VSync |
-| 0x8008B390 CardLoadAllStart | FRONTEND | W | CardSyncResult > MemCardSync(0) |
-| 0x8008B544 CardSaveWorker | FRONTEND | W | CardFormatSlot > MemCardFormat |
-| 0x8008B828 CardLoadWorker | FRONTEND | W | SaveLoad > MemCardSync(0) |
-| 0x8008BB44 OverwritePromptDraw | FRONTEND | W | CardSyncResult > MemCardSync(0) |
-| 0x8008BD34 LoadGameScreenLeave | FRONTEND | W | CardSyncResult > MemCardSync(0) |
-| 0x8008BDF4 CardSavePromptYes | FRONTEND | W | CardSyncResult > MemCardSync(0) |
-| 0x8008BEF0 CardLoadOneStart | FRONTEND | W | CardSyncResult > MemCardSync(0) |
 | 0x8008760C TournselMdecDecodeStep | TOURNSEL | W | spins on its done byte until the MDEC output interrupt (twin of TrackselMdecDecodeStep) |
 | 0x8008C21C CardEventCallback | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) |
 | 0x8008BD5C CardSlotSetStatus | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) > CardEventCallback |
