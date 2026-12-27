@@ -112,10 +112,19 @@ only once.
 |---|---|
 | **macOS** | Open **Terminal** and run the line below. It opens an Apple installer: click *Install*. That is all: the setup downloads CMake, Ninja and Python for you. |
 | **Windows** | Nothing: on the first start, the setup downloads a portable toolchain (CMake, Clang, Python) for you. |
-| **Linux** | Install `cmake`, `ninja`, `python3` and `g++` (or `clang`) from your package manager, for example `sudo dnf install cmake ninja-build python3 gcc-c++` or `sudo apt install cmake ninja-build python3 g++`. With only Python 3 installed, the setup offers to download the portable toolchain instead. |
+| **Linux** | A compiler, CMake, Ninja, Python 3.11 or newer, and the development files of zlib, OpenGL, X11, Wayland and the sound system. The command for Ubuntu 24.04 is below. |
 
 ```bash
 xcode-select --install
+```
+
+**Ubuntu 24.04** (tried on a fresh one with the kit of another of our games, Micro Machines V3: the setup window opens and its first step passes; the whole build is not proven yet):
+
+```bash
+sudo apt install build-essential cmake ninja-build pkg-config python3 zlib1g-dev \
+  libgl1-mesa-dev libopengl0 libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+  libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+  wayland-protocols libdecor-0-dev libasound2-dev libpulse-dev libudev-dev
 ```
 
 ### 4. Start the game and let it build itself
