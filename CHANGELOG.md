@@ -2,6 +2,12 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.6.0 (not released yet)
+
+- For makers: **the race clock is right with *Game functions in C***. In 0.5.0 and 0.5.1 it ran about 7 % slow with that option.
+  Measured in the menu and on seven circuits, it is now within 1 % of the original code. The option takes 1.3 to 1.9 ms more
+  processor time for each picture, of the 20 ms there are; it stays experimental and off by default.
+
 ## 0.5.1 (2026-12-26)
 
 - **DualPass HD textures: the missing pictures are added.** The 41 circuit pictures of the track screen are compressed on

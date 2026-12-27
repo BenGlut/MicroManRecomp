@@ -465,6 +465,7 @@
 
 #include "cpu_state.h"
 #include "func_override.h"
+#include "interrupts.h"
 #include "mod_plugins.h"
 #include "pgxp.h"
 #include "mmr_decomp_core.h"
@@ -525,10 +526,24 @@ static uint32_t b11_gte_mfc2(uint32_t reg)
     return g_b10_cpu->gte_data[reg & 31u];
 }
 
+/* The game counts its milliseconds in the handler of a timer interrupt that fires 1000 times a second. The recompiled code takes pending
+ * interrupts at every block edge; a C function has no edges, so two timer pulses that fell inside one became one tick and the race clock
+ * ran about 7 % slow. Every call to guest code and every GTE command of the C is therefore an edge too. Delivery leaves the resume address
+ * in cpu->pc, and the caller of a replaced function takes a pc that is not 0 for a jump into the original code (the race then ended by
+ * itself), so pc is put back. */
+static void mmr_take_interrupts(struct CPUState* cpu, uint32_t resume)
+{
+    const uint32_t pc = cpu->pc;
+    psx_check_interrupts_at(cpu, resume);
+    cpu->pc = pc;
+}
+
 static void b11_gte_cop2(uint32_t command)
 {
-    if (g_b10_cpu)
-        gte_execute(g_b10_cpu, command);
+    if (!g_b10_cpu)
+        return;
+    gte_execute(g_b10_cpu, command);
+    mmr_take_interrupts(g_b10_cpu, g_b10_cpu->gpr[31]);
 }
 
 /* The PGXP engine keeps host-only precision shadows per instruction (the PGXP_* hooks of the generated code, in the pgxp build
@@ -5558,6 +5573,7 @@ static uint32_t b39_call(uint32_t target, uint32_t site_ra, uint32_t sp, uint32_
     cpu->gpr[7] = a3;
     cpu->gpr[29] = sp;
     func_override_guest_call(cpu, target, site_ra);
+    mmr_take_interrupts(cpu, site_ra);
     cpu->gpr[29] = saved_sp;
     return cpu->gpr[2];
 }

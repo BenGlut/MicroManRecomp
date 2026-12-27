@@ -11,12 +11,13 @@ This file is a long log (150 KB): read this part, then search for the word you n
 - The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.
 - Up to and including 0.4.0 only the first 128 override rows were armed; since 0.5.0 all are (4,096 places).
 - One override row for each address; code in the GAME overlay (0x80084B40) needs its residency guard.
-- *Game functions in C* makes the race clock lose about 7 % (measured 2026-12-26). The game's millisecond counter
-  0x80069584 counts interrupts of root counter 2 (handler 0x8004A6C4); they are delivered only at the block edges of the
-  recompiled code, so several pulses become one while C calls C (`b39_call`) or while one C function runs long.
-  Delivering after each `b39_call` leaves only `b17_polys_transform` 0x8001B6A0 and `b17_circuit_flush` 0x80028C48 slow,
-  but with those two left as original code the game then ends by itself after about 460 frames (PC = 0). Not solved:
-  look first at a nested interrupt that resumes inside a C caller.
+- The game's millisecond counter 0x80069584 counts interrupts of root counter 2 (handler 0x8004A6C4). The recompiled code
+  takes them at its block edges; C has none, so pulses were lost and the race clock ran about 7 % slow with *Game functions
+  in C* (0.5.0). `mmr_take_interrupts` now takes them after every call to guest code and every GTE command. It must put
+  `cpu->pc` back: delivery leaves the resume address there, and the caller of a replaced function jumps to a pc that is not 0
+  (the race then ended by itself after about 460 frames). A new way for C to call guest code needs the same step.
+- What *Game functions in C* costs (two rounds on circuits 5 and 28, 2026-12-26 and 27, this repair included): 1.3 to 1.9 ms of
+  processor time more for each frame (8.3 to 9.2 ms without, 9.5 to 11.1 ms with it; a frame has 20 ms), always 50 frames a second.
 - Textures arrive as tiles of 32 x 32 halfwords (`VramTileUpload` 0x8003C794); 45 % of the polygons cross tiles.
 - No game data in the repository: no disc image, save, extracted or enlarged texture.
 
