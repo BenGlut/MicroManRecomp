@@ -6,8 +6,11 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
 
 - **Play works right after the HD textures are made.** In 0.6.0 the launcher refused the first *Play* after making the pack
   ("Mod catalog or saved selections changed after loading") until it was closed and opened again.
-- **The game is built without the engine's recorders for developers.** Every version made from a kit had them on: they read the
-  picture back from the graphics chip at each step and filled the memory little by little while the game ran.
+- **The game is built without the engine's recorders for developers.** The kits had them on: they read the picture back from the
+  graphics chip at each step and kept what they saw in memory. Measured on an Apple Silicon Mac against 0.6.0: 1.23 GB of memory
+  instead of 1.77 GB after 14 circuits with HD textures, and about 1.3 ms less processor time for each picture on the two
+  circuits measured (8.0 and 7.6 ms instead of 9.3 and 8.9).
+- With *Game functions in C* on, a picture now takes 9.1 and 8.8 ms on these two circuits (0.6.0: 10.5 and 10.2).
 
 ## 0.6.0 (2026-12-27)
 

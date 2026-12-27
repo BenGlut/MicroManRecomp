@@ -43,7 +43,7 @@ command = "python3 tools/assets/mmr_hdpack.py \"path/to/your disc.cue\" --out bu
 ai_pass = true
 time = "6 to 8 minutes"
 size = "about 410 MB"
-memory = "up to 1.8 GB, measured on an Apple Silicon Mac over 14 circuits in one session"
+memory = "up to 1.23 GB, measured on an Apple Silicon Mac over 14 circuits in one session"
 needs = ["OpenGL", "a graphics card with Vulkan or Metal for the second pass"]
 
 [[adds]]

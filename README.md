@@ -185,7 +185,7 @@ Without such a card, or with the *Pass 2* option off, the clean-up does the whol
 larger, with harder edges.
 
 - **Disk space**: about 410 MB for the finished pack.
-- **Memory**: the game took up to 1.8 GB, measured on an Apple Silicon Mac over 14 circuits in one session.
+- **Memory**: the game took up to 1.23 GB, measured on an Apple Silicon Mac over 14 circuits in one session.
 - **Renderer**: OpenGL only.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
@@ -278,7 +278,7 @@ seen running in the game; the others are in [this list](docs/agent/decomp/tested
 
 The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
 default). You see no difference in the game: it is there for people who want to read or change how it works. It takes about
-1.3 ms more processor time for each picture on an Apple Silicon Mac, of the 20 ms there are.
+1.2 ms more processor time for each picture on an Apple Silicon Mac, of the 20 ms there are.
 
 The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
