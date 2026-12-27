@@ -40,6 +40,8 @@
 
 **Languages in the game:** 🇬🇧 English · 🇫🇷 French · 🇩🇪 German · 🇪🇸 Spanish · 🇮🇹 Italian
 
+**The disc you need:** `Micro Maniacs (Europe) (En,Fr,De,Es,It)`, reference SLES-01921. The reference is printed on the disc and on its box.
+
 </div>
 
 <p align="center">
