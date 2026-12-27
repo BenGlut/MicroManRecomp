@@ -5786,20 +5786,20 @@ pc = 0x80086D4C
 name = "FrontendEnter"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 0 of FRONTEND: builds screens once, picks the first screen, clears state +8 bit 22 (demo) and +0xC bit 3, unpacks FE.MNG (0x80086FD4..0x80087014)"
+note = "state 0 of FRONTEND: builds screens once, picks the first screen, clears state +8 bit 22 (demo) and +0xC bit 3, unpacks FE.MNG (0x80086FD4..0x80087014); clears +8 bit 20 when the players stay; a second entry (byte 0x8008E260 set) only keys off the voices and plays the entry sound; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087DB0
 name = "FrontendState0Tick"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "FRONTEND machine state 0 (0x8008E250): first tick FrontendEnter + fade, then event 0 -> state 1 (FrontendUpdate)"
+note = "FRONTEND machine state 0 (0x8008E250): calls FrontendEnter and starts the fade (TransitionStart); the state machine then goes to state 1 (FrontendUpdate); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088200
@@ -7386,10 +7386,10 @@ pc = 0x800488D4
 name = "FramePeriodSet"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(vblanks, nowait): FS+0x2C bits 4-7 = vblanks per update, bit 12 = skip the extra VSync(0); resets the VSync target 0x80068AA4; race passes 2 (25 Hz), menus 1"
+note = "(vblanks, nowait): FS+0x2C bits 4-7 = vblanks per update, bit 12 = skip the extra VSync(0); resets the VSync target 0x80068AA4; race passes 2 (25 Hz), menus 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80048864
@@ -12176,10 +12176,10 @@ pc = 0x8002C0B4
 name = "CdWaitIdle"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(poll) poll != 0 runs CdStallRetry once; else loops DrawSync / VSync / CdStallRetry until the task state 0x80065668 is 3 (idle); callers OverlayAdvance 0x80047414, 0x80046BC0, 0x80047064, 0x80047260"
+note = "(poll) poll != 0 runs CdStallRetry once; else loops DrawSync / VSync / CdStallRetry until the task state 0x80065668, read again after each CdStallRetry, is 3 (idle); callers OverlayAdvance 0x80047414, 0x80046BC0, 0x80047064, 0x80047260, 0x800476C4, 0x80047700, GAME 0x8009B298, FRONTEND 0x80084E74, PRERACE 0x800C1EF8, 0x800C2454, 0x800C2588, 0x800C2628; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C4DC
@@ -15796,20 +15796,20 @@ pc = 0x8002E428
 name = "PadMainModeSet"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(port) waits (PadGetState 0x80052100, ports above 3 passed as (port - 4) | 0x10) until the state is 6, returns 0 at once when it is 0 or 2, then PadSetMainMode(port, 2, 0) 0x80052000 and returns its low byte (0x8002E450-0x8002E4B4); caller E_8002E4D0; stays in MIPS: polls the pad state"
+note = "(port) waits (PadGetState 0x80052100, ports above 3 passed as (port - 4) | 0x10) until the state is 6, returns 0 at once when it is 0 or 2, then PadSetMainMode(port, 2, 0) 0x80052000 and returns its low byte (0x8002E450-0x8002E4B4); caller PlayerPadMainModeSet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E4D0
 name = "PlayerPadMainModeSet"
 segment = "EXE"
 subsystem = "pad"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(player) PadMainModeSet of the port in byte 0x80076488[player] (0x8002E4D4-0x8002E4E8); caller PauseMenuBuild 0x8009CFF4; stays in MIPS: PadMainModeSet polls the pad state"
+note = "(player) PadMainModeSet of the port in byte 0x80076488[player] (0x8002E4D4-0x8002E4E8); caller PauseMenuBuild 0x8009CFF4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E6C0

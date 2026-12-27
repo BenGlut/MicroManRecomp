@@ -1540,4 +1540,7 @@ int mmr_gte_screen_offset_shift(const MmrGuest* g, uint32_t x, uint32_t y, uint3
 /* Batch 65 65b: per-racer reset, view camera and human racer control. 1 = done, 0 = declined. */
 enum { MMR_B65B_RACER_RESET, MMR_B65B_RACE_VIEW_CAMERA, MMR_B65B_RACER_HUMAN_CONTROL, MMR_B65B_COUNT };
 int mmr_b65b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 66 66a: frame period, disc wait and pad mode (EXE), entry of the front end (FRONTEND.BIN). 1 = done, 0 = declined. */
+enum { MMR_B66A_FRAME_PERIOD_SET, MMR_B66A_CD_WAIT_IDLE, MMR_B66A_PAD_MAIN_MODE_SET, MMR_B66A_PLAYER_PAD_MAIN_MODE_SET, MMR_B66A_FRONTEND_ENTER, MMR_B66A_FRONTEND_STATE0_TICK, MMR_B66A_COUNT };
+int mmr_b66a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

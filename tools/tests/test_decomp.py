@@ -63094,6 +63094,285 @@ class DecompBatch65b(_OriginalVsC, unittest.TestCase):
                 self.declined(fn, [bad])
         self.declined(1, [B65B_R[0]], pgxp=True)
 # ---- 65B END ----
+# ---- 66A BEGIN ----
+B66A = (("frame_period_set", 0x800488D4, 27), ("cd_wait_idle", 0x8002C0B4, 34), ("pad_main_mode_set", 0x8002E428, 42),
+        ("player_pad_main_mode_set", 0x8002E4D0, 12), ("frontend_enter", 0x80086D4C, 224), ("frontend_state0_tick", 0x80087DB0, 18))
+# per function: {target: number of arguments compared (those past the fourth are on the stack)}
+B66A_CALLEES = (
+    {0x8005125C: 1, 0x8004A5A0: 1},
+    {0x8002AF70: 0, 0x8004DBD8: 1, 0x8005125C: 1},
+    {0x80052100: 1, 0x80052000: 3},
+    {0x8002E428: 1},
+    {0x80048864: 4, 0x800488D4: 2, 0x800447AC: 0, 0x80085394: 0, 0x8003AE28: 0, 0x80062494: 3, 0x80086B98: 0, 0x8008A984: 2,
+     0x80084F40: 0, 0x80062718: 2, 0x8003C570: 2, 0x8003C530: 1, 0x80054B1C: 2, 0x80044F84: 7},
+    {0x80053570: 1, 0x80086D4C: 0, 0x80033FF0: 4})
+B66A_FRAME = (24, 32, 32, 24, 48, 24)
+B66A_DATA = (((0x80079278, 0x8007927C), (0x80068AA4, 0x80068AAC)), ((0x80065668, 0x8006566C),), (), (),
+             ((0x80065A0C, 0x80065A0C + 9573), (0x8008E260, 0x8008F80A)), ())
+# what the functions read and write outside their frame
+B66A_WATCH = ((0x80079278, 4), (0x80068AA4, 8), (0x80065668, 4), (0x80076488, 16), (0x80065A0C, 32), (0x80065DB4, 4),
+              (0x8008E260, 0x90), (0x8008E478, 32), (0x8008EA08, 16), (0x8008F470, 4), (0x8008F808, 4)) \
+             + tuple((0x800661E8 + 1080 * i, 4) for i in range(8))
+
+
+class DecompBatch66a(_OriginalVsC, unittest.TestCase):
+    """Batch 66 66a: FramePeriodSet, CdWaitIdle, PadMainModeSet, PlayerPadMainModeSet (EXE), FrontendEnter and FrontendState0Tick
+    (FRONTEND.BIN) against their original instructions, with scripted callees that rewrite what the functions read again. The wait
+    loops are run with 0, 1, 2 and 7 "not ready" answers. Same calls (order, arguments, sp, return address) and memory at every
+    call, same memory at the end (register saves aside) and v0; every instruction runs; the credit of a row is the shortest path
+    seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b66a_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("FRONTEND.BIN"))
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        for k in range(-64, 32, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B66A_WATCH:
+            for k in range(0, n, 4):
+                ram.wr(at + k, 4, r.getrandbits(32))
+        ram.wr(0x8008E260, 1, r.choice((0, 0, 0, 1, 0x80)))
+        if r.random() < 0.4:
+            ram.wr(0x8008E288, 4, 0)
+        ram.wr(0x80065A23, 1, r.choice((0, 0, 1, 0xFF)))
+        for i in range(8):
+            ram.wr(0x800661E8 + 1080 * i, 1, r.choice((0, 0, 1, 0x80, 0xFF)))
+        return ram
+
+    def effect(self, fn, seed, states):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if fn == 0:
+                for at in (0x80079278, 0x80068AA4, 0x80068AA8):
+                    ram.wr(at, 4, r.getrandbits(32))
+            elif fn == 1:                              # the stall check is what changes the task state; the frame waits may too
+                if target == 0x8002AF70:
+                    ram.wr(0x80065668, 4, states.pop(0) if states else 3)
+                    return r.choice((0, 3, r.getrandbits(32)))
+                ram.wr(0x80065668, 4, r.choice((3, 0, r.getrandbits(32))))
+            elif fn == 2:
+                if target == 0x80052100:
+                    # one poll too many: answers that end any loop (the call log then differs)
+                    return states.pop(0) if states else (6, 0, 2, 1)[n & 3]
+            elif fn == 4:
+                for _ in range(r.choice((1, 3, 6))):
+                    at = r.choice((0x80065A0C, 0x80065A14, 0x80065A18, 0x80065A24, 0x8008E264, 0x8008E280, 0x8008E288, 0x8008E2B8,
+                                   0x8008E2DC, 0x8008F470, 0x80065DB4))
+                    # also a zero low half: the pointers and flags are whole words
+                    ram.wr(at, 4, r.choice((r.getrandbits(32), r.getrandbits(32), r.getrandbits(16) << 16)))
+            return r.getrandbits(32)
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, states, original):
+        script = self.effect(fn, seed, list(states))
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B66A_WATCH))
+            return script(m, n, target, a)
+        sc = _B55bScript(B66A_CALLEES[fn], recording)
+        if original:
+            count = []
+            out = run_mips(ram, B66A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=200000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b66a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, states=()):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, states, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, states, False)
+        what = "%s sp=%08X seed=%d" % (B66A[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        saves = {0: range(sp - 8, sp - 4), 1: range(sp - 16, sp - 4), 2: range(sp - 16, sp), 3: range(sp - 8, sp - 4),
+                 4: range(sp - 16, sp), 5: range(sp - 8, sp - 4)}[fn]
+        for x in saves:
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, len(log)
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b66ae?_(\w+)", ov_b66a_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, size = B66A[fn]
+        missed = [hex(a) for a in range(entry, entry + 4 * size, 4) if a not in self.cov]
+        if os.environ.get("B66A_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def test_fn_frame_period_set(self):
+        best = 1 << 30
+        for t in range(80):
+            sp = self.rng.choice(self.SPS)
+            a = [self.rng.choice((0, 1, 2, 0xF, 0x10, 0x11, 0xFFFFFFFF, self.rng.getrandbits(32))) for _ in range(4)]
+            count, n = self.same(0, self.world(sp), a, sp, t)
+            self.assertEqual(n, 2)
+            best = min(best, count)
+        self.check_fn(0, best)
+
+    def test_fn_cd_wait_idle(self):
+        best = 1 << 30
+        for t in range(120):
+            sp = self.rng.choice(self.SPS)
+            tries = self.rng.choice((0, 1, 2, 7))
+            busy = [self.rng.choice((0, 1, 2, 4, 0x103, 0x10003, 0x80000003, self.rng.getrandbits(32) | 8)) for _ in range(tries)]
+            ram = self.world(sp)
+            poll = self.rng.choice((0, 0, 0, 1, 2, 0x100, 0x10000, 0x80000000))
+            first = self.rng.choice((3, 0, 1, 0x103, 0x10003))
+            ram.wr(0x80065668, 4, first)
+            count, n = self.same(1, ram, [poll, 1, 2, 3], sp, t, busy + [3] if not poll else busy)
+            if not poll:
+                self.assertEqual(n, 0 if first == 3 else 3 * (tries + 1))
+            best = min(best, count)
+        self.check_fn(1, best)
+
+    def test_fn_pad_main_mode_set(self):
+        best = 1 << 30
+        r = self.rng
+        for t in range(160):
+            sp = r.choice(self.SPS)
+            port = r.choice((0, 1, 3, 4, 5, 7, 8, 0x13, 0x80000000, 0xFFFFFFFF, r.getrandbits(32)))
+            tries = r.choice((0, 1, 2, 7))
+            high = lambda: r.choice((0, 0x10000, 0xFFFF0000, r.getrandbits(16) << 16))
+            busy = [high() | r.choice((1, 3, 4, 5, 7, 0x102, 0x100, 0x106, 0x8006, r.getrandbits(16) | 8)) for _ in range(tries)]
+            last = r.choice((6, 6, 0, 2))
+            states = busy + [high() | last]
+            count, n = self.same(2, self.world(sp), [port, r.getrandbits(32), 5, 6], sp, t, states)
+            self.assertEqual(n, tries + 1 + (last == 6))
+            best = min(best, count)
+        self.check_fn(2, best)
+
+    def test_fn_player_pad_main_mode_set(self):
+        best = 1 << 30
+        for t in range(60):
+            sp = self.rng.choice(self.SPS)
+            a0 = self.rng.choice((0, 1, 2, 3, 7, 15, 0x1000, 0xFFFFFFFF, 0x80000000 - 0x80076488 + 0x80100001))
+            count, n = self.same(3, self.world(sp), [a0, 1, 2, 3], sp, t)
+            self.assertEqual(n, 1)
+            best = min(best, count)
+        self.check_fn(3, best)
+
+    def test_fn_frontend_enter(self):
+        best, most = 1 << 30, 0
+        for t in range(150):
+            sp = self.rng.choice(self.SPS)
+            ram = self.world(sp)
+            count, n = self.same(4, ram, [self.rng.getrandbits(32) for _ in range(4)], sp, t)
+            best, most = min(best, count), max(most, n)
+        self.assertGreaterEqual(most, 13)
+        # every value of the sound option around the sign of the volume, and the players one by one
+        for t, option in enumerate((0, 1, 9, 10, 20, 39, 40, 41, 0x80, 0xFF)):
+            ram = self.world(0x801F0000)
+            ram.wr(0x80065DB4, 1, option)
+            self.same(4, ram, [0] * 4, seed=t)
+        for i in range(9):
+            ram = self.world(0x801F0000)
+            ram.wr(0x8008E260, 1, 0)
+            ram.wr(0x80065A14, 4, 0xFFFFFFFF)
+            for j in range(8):
+                ram.wr(0x800661E8 + 1080 * j, 1, int(j == i or i == 8))
+            self.same(4, ram, [0] * 4, seed=i)
+        # already set up: the shortest path
+        ram = self.world(0x801F0000)
+        ram.wr(0x8008E260, 1, 1)
+        count, n = self.same(4, ram, [0] * 4)
+        self.assertEqual(n, 5)
+        self.check_fn(4, min(best, count))
+
+    def test_fn_frontend_state0_tick(self):
+        best = 1 << 30
+        r = self.rng
+        seen = set()
+        for t in range(80):
+            sp = r.choice(self.SPS)
+            count, n = self.same(5, self.world(sp), [r.getrandbits(32), 1, 2, 3], sp, t)
+            seen.add(n)
+            best = min(best, count)
+        for t, first in enumerate((0, 1, 0x100, 0xFF, 0x80, 0xFFFFFF00)):
+            ref, got = self.world(0x801F0000), None
+            got = ref.copy()
+            out = []
+            for ram, original in ((ref, True), (got, False)):
+                sc = _B55bScript(B66A_CALLEES[5], lambda m, n, target, a, v=first: v if target == 0x80053570 else 0x1234)
+                if original:
+                    out.append((run_mips(ram, B66A[5][1], [7, 0, 0, 0], calls=sc, trace=self.cov), sc.log))
+                else:
+                    g, k, v0 = ram.guest(), sc.table(ram), ctypes.c_uint32(0)
+                    self.assertEqual(self.core.mmr_b66a_run(ctypes.byref(g), ctypes.byref(k), 5, 0x801F0000,
+                                                            (ctypes.c_uint32 * 4)(7, 0, 0, 0), ctypes.byref(v0)), 1)
+                    out.append((v0.value, sc.log))
+            self.assertEqual(out[1], out[0], "first = %X" % first)
+        self.assertIn(3, seen)                         # FrontendEnter and TransitionStart were reached
+        self.check_fn(5, best)
+
+    def declined(self, fn, a0, sp):
+        ram = self.world(0x801F0000)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [a0, 0, 0, 0], sp, 1, (), False)
+        self.assertEqual((took, log), (0, []), "%s a0=%X sp=%08X" % (B66A[fn][0], a0, sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: %s" % B66A[fn][0])
+
+    def handled(self, fn, a0, sp):
+        ram = self.world(0x801F0000)
+        ram.wr(0x8008E260, 1, 1)
+        states = (3,) if fn == 1 else (6,)
+        self.assertEqual(self.run_one(fn, ram, [a0, 0, 0, 0], sp, 1, states, False)[3], 1,
+                         "%s a0=%X sp=%08X" % (B66A[fn][0], a0, sp))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over what the function uses; a player index that points nowhere or into the frame."""
+        for fn, frame in enumerate(B66A_FRAME):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                self.declined(fn, 0, sp)
+            self.handled(fn, 0, 0x80200000)
+            self.handled(fn, 0, 0x80000000 + frame)
+            for lo, hi in B66A_DATA[fn]:
+                self.declined(fn, 0, lo + 4)
+                self.declined(fn, 0, (hi + frame - 1) & ~3)
+                self.handled(fn, 0, lo)
+                self.handled(fn, 0, (hi + frame + 3) & ~3)
+        port = 0x80076488
+        self.declined(3, 0x90000000 - port, 0x801F0000)
+        self.declined(3, 0x80200000 - port, 0x801F0000)
+        self.handled(3, 0x801FFFFF - port, 0x801F0000)
+        for off in (-24, -1):                                  # the byte inside the 24-byte frame
+            self.declined(3, 0x801F0000 + off - port, 0x801F0000)
+        for off in (-25, 0):
+            self.handled(3, 0x801F0000 + off - port, 0x801F0000)
+        self.assertEqual(self.core.mmr_b66a_run(None, None, len(B66A), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b66a"] = "FRONTEND.BIN"
+# ---- 66A END ----
 # ---- B47B-test end ----
 
 

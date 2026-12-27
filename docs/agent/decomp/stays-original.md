@@ -2,7 +2,7 @@
 
 Why each of these is not rewritten in C. The reason is a judgement: disagree with a line by showing that its path is wrong.
 
-Reasons: W = waits for a frame or holds a main loop (savestates and rewind wait while a C function runs); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
+Reasons: W = waits for a frame, the disc or the memory card, or holds a main loop (since batch 66 a wait is no reason any more: those that return are being written, batch by batch; until then they are in this list); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
 | Function | Module | Reason | Path |
 |---|---|---|---|
 | 0x800909AC MemoirsUpdate | MEMOIRS | W | MenuInput > item callback MemoirsExit > OverlayRequest > VSync |
@@ -122,11 +122,9 @@ Reasons: W = waits for a frame or holds a main loop (savestates and rewind wait 
 | 0x8008E90C TrackselDraw | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x80084C48 FrontendStartMode | FRONTEND | W | CdWaitIdle |
 | 0x8008520C CardBootProbe | FRONTEND | W | MemCardSync(0) |
-| 0x80086D4C FrontendEnter | FRONTEND | W | FramePeriodSet > VSync |
 | 0x80087540 FrontendUpdate | FRONTEND | W | FrontendStartMode > CdWaitIdle |
 | 0x80087D10 FrontendOverlayTick | FRONTEND | W | StateMachineTick (state table: State1Enter waits) |
 | 0x80087D58 FrontendOverlayApply | FRONTEND | W | StateMachineDrawAll (state table word +8: State56Update waits in OverlayAdvance) |
-| 0x80087DB0 FrontendState0Tick | FRONTEND | W | FrontendEnter > FramePeriodSet > VSync |
 | 0x80087DF8 FrontendState0Draw | FRONTEND | W | FrontendDraw > OverlayAdvance |
 | 0x80087E18 FrontendDraw | FRONTEND | W | OverlayAdvance |
 | 0x800881BC FrontendOpenMemoirs | FRONTEND | W | OverlayRequest > VSync |

@@ -467,6 +467,9 @@
  * Declines: an unaligned or non-RAM frame or one over the data used; GteScreenOffsetShift while PGXP is on.
  * Batch 65 65b (mmr_b65b_run): racer_reset, race_view_camera, racer_human_control.
  * Declines: an unaligned or non-RAM frame or racer record; race_view_camera also while PGXP is on.
+ * Batch 66 66a (mmr_b66a_run): frame_period_set, cd_wait_idle, pad_main_mode_set, player_pad_main_mode_set (EXE),
+ * frontend_enter and frontend_state0_tick (FRONTEND.BIN). The wait loops repeat the original callees, which do the waiting.
+ * Declines: an unaligned or non-RAM frame or one over the data used; a player index that points outside RAM or into the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7122,6 +7125,28 @@ static void register_batch65b(void)
     for (i = 0; i < MMR_B65B_COUNT; ++i)
         g_calls_b65b[i] = 0;
 }
+/* batch 66 66a: one adapter; the argument is the MMR_B66A_* function. */
+static uint64_t g_calls_b66a[MMR_B66A_COUNT];
+static const char* const k_b66a_names[MMR_B66A_COUNT] = {"frame_period_set", "cd_wait_idle", "pad_main_mode_set", "player_pad_main_mode_set", "frontend_enter", "frontend_state0_tick"};
+
+static int b66a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b66a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b66a[fn];
+    return 1;
+}
+
+static void register_batch66a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B66A_COUNT; ++i)
+        g_calls_b66a[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7372,6 +7397,7 @@ static void decomp_activate(void)
     register_batch64a();
     register_batch65a();
     register_batch65b();
+    register_batch66a();
 /* B47B-register end */
 }
 
@@ -8226,6 +8252,12 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B65B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b65b_names[i], (unsigned long long)g_calls_b65b[i]);
+    }
+    {                                                 /* batch 66 66a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B66A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b66a_names[i], (unsigned long long)g_calls_b66a[i]);
     }
 /* B47B-counter end */
     
@@ -9821,6 +9853,12 @@ static int ov_b65a_gte_screen_offset_shift(struct CPUState* cpu) { return b65a_r
 static int ov_b65b_racer_reset(struct CPUState* cpu) { return b65b_run(cpu, 0u); }
 static int ov_b65b_race_view_camera(struct CPUState* cpu) { return b65b_run(cpu, 1u); }
 static int ov_b65b_racer_human_control(struct CPUState* cpu) { return b65b_run(cpu, 2u); }
+static int ov_b66a_frame_period_set(struct CPUState* cpu) { return b66a_run(cpu, 0u); }
+static int ov_b66a_cd_wait_idle(struct CPUState* cpu) { return b66a_run(cpu, 1u); }
+static int ov_b66a_pad_main_mode_set(struct CPUState* cpu) { return b66a_run(cpu, 2u); }
+static int ov_b66a_player_pad_main_mode_set(struct CPUState* cpu) { return b66a_run(cpu, 3u); }
+static int ov_b66a_frontend_enter(struct CPUState* cpu) { return b66a_run(cpu, 4u); }
+static int ov_b66a_frontend_state0_tick(struct CPUState* cpu) { return b66a_run(cpu, 5u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10669,6 +10707,8 @@ static const uint32_t g_guard_b64a_obj_kind32_scroll_off[4] = {0x03E00008u, 0xA4
 static const uint32_t g_guard_b65a_menu_sparkle_draw[4] = {0x27BDFFD0u, 0x3C038009u, 0x3C028009u, 0xAFB20020u};
 static const uint32_t g_guard_b65b_race_view_camera[4] = {0x27BDFF78u, 0xAFB00070u, 0x00808021u, 0xAFBF0080u};
 static const uint32_t g_guard_b65b_racer_human_control[4] = {0x27BDFFC0u, 0xAFB10024u, 0x00808821u, 0xAFB60038u};
+static const uint32_t g_guard_b66a_frontend_enter[4] = {0x27BDFFD0u, 0x24040001u, 0x00002821u, 0x00A03021u};
+static const uint32_t g_guard_b66a_frontend_state0_tick[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12351,6 +12391,12 @@ static const MmrOverride k_overrides[] = {
     {0x800357DCu, "b65b_racer_reset", ov_b65b_racer_reset, NULL, 315},
     {0x80096D08u, "b65b_race_view_camera", ov_b65b_race_view_camera, g_guard_b65b_race_view_camera, 50},
     {0x80090F3Cu, "b65b_racer_human_control", ov_b65b_racer_human_control, g_guard_b65b_racer_human_control, 161},
+    {0x800488D4u, "b66ae_frame_period_set", ov_b66a_frame_period_set, NULL, 27},
+    {0x8002C0B4u, "b66ae_cd_wait_idle", ov_b66a_cd_wait_idle, NULL, 16},
+    {0x8002E428u, "b66ae_pad_main_mode_set", ov_b66a_pad_main_mode_set, NULL, 26},
+    {0x8002E4D0u, "b66ae_player_pad_main_mode_set", ov_b66a_player_pad_main_mode_set, NULL, 12},
+    {0x80086D4Cu, "b66a_frontend_enter", ov_b66a_frontend_enter, g_guard_b66a_frontend_enter, 59},
+    {0x80087DB0u, "b66a_frontend_state0_tick", ov_b66a_frontend_state0_tick, g_guard_b66a_frontend_state0_tick, 18},
     /* B47B-row end */
 
 };

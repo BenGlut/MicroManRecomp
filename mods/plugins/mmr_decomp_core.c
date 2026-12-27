@@ -73330,3 +73330,230 @@ int mmr_b65b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
         return 0;
     return table[fn](&c);
 }
+
+/* ---- Batch 66 66a: FramePeriodSet, CdWaitIdle, PadMainModeSet, PlayerPadMainModeSet (EXE), FrontendEnter and FrontendState0Tick
+ * (FRONTEND.BIN). One entry, mmr_b66a_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls. These are the first
+ * functions here whose loops wait (for the frame, the disc, the pad): the waiting stays inside the original callees, the C only
+ * repeats the original's test. The loops have no turn limit, as in the original. All checks before the first store or call.
+ * Register saves are dead and not written. ---- */
+#define B66A_STATE 0x80065A0Cu               /* game state: +0 entry count, +8 / +12 flag words */
+#define B66A_PERIOD_FLAGS 0x80079278u        /* bits 4-7 vblanks per update, bit 12 no extra VSync(0) */
+#define B66A_VSYNC_TARGET 0x80068AA4u        /* VSync(-1) count, then ClockNow at +4 */
+#define B66A_CD_TASK_STATE 0x80065668u       /* 3 = idle */
+#define B66A_PLAYER_PORT 0x80076488u         /* byte per player */
+#define B66A_VSYNC 0x8005125Cu
+#define B66A_CLOCK_NOW 0x8004A5A0u
+#define B66A_DRAW_SYNC 0x8004DBD8u
+#define B66A_CD_STALL_RETRY 0x8002AF70u
+#define B66A_PAD_GET_STATE 0x80052100u       /* libpad PadGetState, no symbol */
+#define B66A_PAD_SET_MAIN_MODE 0x80052000u   /* libpad PadSetMainMode, no symbol */
+#define B66A_PAD_MAIN_MODE_SET 0x8002E428u
+#define B66A_STATE_FIRST_OF_STATE 0x80053570u
+#define B66A_FRONTEND_ENTER 0x80086D4Cu
+#define B66A_TRANSITION_START 0x80033FF0u
+#define B66A_BACKGROUND_SET 0x80048864u
+#define B66A_FRAME_PERIOD_SET 0x800488D4u
+#define B66A_VIBRATION_INIT 0x800447ACu
+#define B66A_FRONTEND_BUILD_SCREENS 0x80085394u
+#define B66A_PAD_MAPS_CLEAR_FRONTEND 0x8003AE28u
+#define B66A_MENU_SET_CURSOR 0x80062494u
+#define B66A_PROFILES_RESET 0x80086B98u
+#define B66A_OPTIONS_BACKUP_SAVE 0x8008A984u
+#define B66A_OPTIONS_TO_WIDGETS 0x80084F40u
+#define B66A_MENU_FIND_ITEM 0x80062718u
+#define B66A_MNG_UNPACK 0x8003C570u
+#define B66A_MENU_BACKDROP_SHEET_COPY 0x8003C530u
+#define B66A_SPU_80054B1C 0x80054B1Cu        /* (0, 24 voice bits), no symbol */
+#define B66A_SOUND_PLAY 0x80044F84u
+/* FRONTEND.BIN data */
+#define B66A_FE_ENTERED 0x8008E260u          /* byte: the set-up below was done */
+#define B66A_FE_UNKNOWN_BYTE 0x8008E262u
+#define B66A_FE_FIRST_SCREEN 0x8008E264u     /* screen shown after the options flag */
+#define B66A_FE_SOUND 0x8008E280u            /* voice handle of the sound started here */
+#define B66A_FE_SCREEN_MAIN 0x8008E288u      /* 0 until the screens are built */
+#define B66A_FE_SCREEN_AGAIN 0x8008E2B8u     /* screen of the second path */
+#define B66A_FE_MNG_RECORD 0x8008E2CCu       /* +16: -> sprite records */
+#define B66A_FE_SOUND_OWNER 0x8008E2E4u
+#define B66A_FE_JOINED 0x8008EA08u           /* 8 halfwords: player is in */
+#define B66A_FE_ORDER 0x8008E478u            /* halfwords: team-coded player ids, -1 = none */
+#define B66A_FE_SCREEN_NOW 0x8008F470u
+#define B66A_FE_ORDER_COUNT 0x8008F808u      /* halfword */
+#define B66A_MNG_QUEUE 0x80068A80u
+
+/* (vblanks, nowait) */
+static int b66a_frame_period_set(B46b* c)
+{
+    uint32_t flags, now;
+    if (!b46b_open(c, 24u) || b27_overlap(B66A_PERIOD_FLAGS, 4u, c->sp, c->frame) || b27_overlap(B66A_VSYNC_TARGET, 8u, c->sp, c->frame))
+        return 0;
+    flags = (b46b_w(c, B66A_PERIOD_FLAGS) & ~0xF0u) | ((c->a[0] & 0xFu) << 4);
+    b46b_sw(c, B66A_PERIOD_FLAGS, (flags & ~0x1000u) | ((c->a[1] & 1u) << 12));
+    b46b_sw(c, B66A_VSYNC_TARGET, b46b_call(c, B66A_VSYNC, 0x8004891Cu, 0xFFFFFFFFu, 0u, 0u, 0u));
+    now = b46b_call(c, B66A_CLOCK_NOW, 0x8004892Cu, 0u, 0u, 0u, 0u);
+    b46b_sw(c, B66A_VSYNC_TARGET + 4u, now);
+    *c->v0 = now;
+    return 1;
+}
+
+/* (poll): poll != 0 runs one stall check; else waits frame by frame until the CD task is idle. Returns the task state. */
+static int b66a_cd_wait_idle(B46b* c)
+{
+    if (!b46b_open(c, 32u) || b27_overlap(B66A_CD_TASK_STATE, 4u, c->sp, c->frame))
+        return 0;
+    if (c->a[0] != 0u) {
+        b46b_call(c, B66A_CD_STALL_RETRY, 0x8002C0D0u, c->a[0], 0u, 0u, 0u);
+    } else if (b46b_w(c, B66A_CD_TASK_STATE) != 3u) {
+        do {
+            b46b_call(c, B66A_DRAW_SYNC, 0x8002C0FCu, 0u, 0u, 0u, 0u);
+            b46b_call(c, B66A_VSYNC, 0x8002C104u, 0u, 0u, 0u, 0u);
+            b46b_call(c, B66A_CD_STALL_RETRY, 0x8002C10Cu, 0u, 0u, 0u, 0u);
+        } while (b46b_w(c, B66A_CD_TASK_STATE) != 3u);
+    }
+    *c->v0 = b46b_w(c, B66A_CD_TASK_STATE);
+    return 1;
+}
+
+/* (port): waits for the pad on the port to be ready (state 6), then asks for the main mode; 0 when the port has no pad (0) or a
+ * plain one (2). Ports 4-7 are the second multitap, libpad numbers 0x10-0x13. */
+static int b66a_pad_main_mode_set(B46b* c)
+{
+    uint32_t port = c->a[0], state;
+    if (!b46b_open(c, 32u))
+        return 0;
+    if (port >= 4u)                                           /* unsigned */
+        port = (port - 4u) | 0x10u;
+    state = b46b_call(c, B66A_PAD_GET_STATE, 0x8002E458u, port, 0u, 0u, 0u) & 0xFFFFu;
+    while (state != 6u) {
+        if (state == 0u || state == 2u) {
+            *c->v0 = 0u;
+            return 1;
+        }
+        state = b46b_call(c, B66A_PAD_GET_STATE, 0x8002E494u, port, 0u, 0u, 0u) & 0xFFFFu;
+    }
+    *c->v0 = b46b_call(c, B66A_PAD_SET_MAIN_MODE, 0x8002E4B4u, port, 2u, 0u, 0u) & 0xFFu;
+    return 1;
+}
+
+/* (player) */
+static int b66a_player_pad_main_mode_set(B46b* c)
+{
+    const uint32_t at = B66A_PLAYER_PORT + c->a[0];
+    if (!b46b_open(c, 24u) || !b46b_arg(c, at, 1u, 1u))
+        return 0;
+    *c->v0 = b46b_call(c, B66A_PAD_MAIN_MODE_SET, 0x8002E4F0u, b46b_bu(c, at), 0u, 0u, 0u) & 0xFFu;
+    return 1;
+}
+
+/* the players already in the game get their place in the order list; -1 is left after the last one */
+static void b66a_rejoin_players(const B46b* c)
+{
+    uint32_t i, joined, count;
+    for (i = 0u; i < 8u; ++i)
+        b46b_sh(c, B66A_FE_JOINED + 2u * i, 0u);
+    b46b_sh(c, B66A_FE_ORDER_COUNT, 0u);
+    for (i = 0u; i < 8u; ++i) {
+        joined = B66A_FE_JOINED + 2u * i;
+        if (b46b_bu(c, B66A_STATE + 2012u + 1080u * i) != 0u && b46b_h(c, joined) == 0u) {
+            count = b46b_h(c, B66A_FE_ORDER_COUNT);
+            b46b_sh(c, joined, 1u);
+            b46b_sh(c, B66A_FE_ORDER + 2u * count, i < 4u ? i : (i - 4u) | 0x10u);
+            b46b_sh(c, B66A_FE_ORDER_COUNT, b46b_hu(c, B66A_FE_ORDER_COUNT) + 1u);
+        } else {
+            b46b_sh(c, B66A_FE_ORDER + 2u * b46b_h(c, B66A_FE_ORDER_COUNT), 0xFFFFu);
+        }
+    }
+}
+
+/* first entry of the front end: screens, first screen shown, game flags, graphics */
+static void b66a_frontend_set_up(const B46b* c)
+{
+    uint32_t index;
+    if (b46b_w(c, B66A_FE_SCREEN_MAIN) == 0u)
+        b46b_call(c, B66A_FRONTEND_BUILD_SCREENS, 0x80086DC0u, 0u, 0u, 0u, 0u);
+    b46b_call(c, B66A_PAD_MAPS_CLEAR_FRONTEND, 0x80086DC8u, 0u, 0u, 0u, 0u);
+    if ((b46b_w(c, B66A_STATE + 8u) & 0x100000u) != 0u) {             /* back from bit 20: the players stay */
+        uint32_t screen;
+        b66a_rejoin_players(c);
+        screen = b46b_w(c, B66A_FE_SCREEN_AGAIN);
+        b46b_sh(c, B66A_FE_ORDER_COUNT, 0u);
+        b46b_sw(c, B66A_FE_SCREEN_NOW, screen);
+        b46b_call(c, B66A_MENU_SET_CURSOR, 0x80086F1Cu, screen, 0u, 0u, 0u);
+        b46b_sw(c, B66A_STATE + 8u, b46b_w(c, B66A_STATE + 8u) & 0xFFEFFFFFu);
+    } else if (b46b_bu(c, B66A_STATE + 23u) != 0u) {
+        b46b_sw(c, B66A_FE_SCREEN_NOW, b46b_w(c, B66A_FE_SCREEN_MAIN));
+    } else {
+        b46b_call(c, B66A_PROFILES_RESET, 0x80086F60u, 0u, 0u, 0u, 0u);
+    }
+    if ((b46b_w(c, B66A_STATE + 12u) & 0x10u) != 0u) {
+        b46b_call(c, B66A_OPTIONS_BACKUP_SAVE, 0x80086F8Cu, 0u, 0u, 0u, 0u);
+        b46b_sw(c, B66A_FE_SCREEN_NOW, b46b_w(c, B66A_FE_FIRST_SCREEN));
+        b46b_sw(c, B66A_STATE + 12u, b46b_w(c, B66A_STATE + 12u) & ~0x10u);
+    }
+    b46b_call(c, B66A_OPTIONS_TO_WIDGETS, 0x80086FB4u, 0u, 0u, 0u, 0u);
+    index = b46b_call(c, B66A_MENU_FIND_ITEM, 0x80086FC4u, b46b_w(c, B66A_FE_SCREEN_MAIN), b46b_bu(c, B66A_STATE + 24u), 0u, 0u);
+    b46b_call(c, B66A_MENU_SET_CURSOR, 0x80086FD4u, b46b_w(c, B66A_FE_SCREEN_MAIN), 0u, index, 0u);
+    b46b_sw(c, B66A_STATE + 8u, b46b_w(c, B66A_STATE + 8u) & 0xFFBFFFFFu);   /* demo */
+    b46b_sw(c, B66A_STATE + 12u, b46b_w(c, B66A_STATE + 12u) & ~8u);
+    b46b_call(c, B66A_MNG_UNPACK, 0x80087010u, B66A_MNG_QUEUE, B66A_FE_MNG_RECORD, 0u, 0u);
+    b46b_call(c, B66A_MENU_BACKDROP_SHEET_COPY, 0x8008701Cu, b46b_w(c, B66A_FE_MNG_RECORD + 16u) + 420u, 0u, 0u, 0u);
+    index = b46b_w(c, B66A_STATE);
+    b46b_sb(c, B66A_FE_ENTERED, 1u);
+    b46b_sw(c, B66A_STATE, index + 1u);
+}
+
+static int b66a_frontend_enter(B46b* c)
+{
+    uint32_t volume, sound;
+    if (!b46b_open(c, 48u) || b27_overlap(B66A_STATE, 2012u + 7u * 1080u + 1u, c->sp, c->frame)
+        || b27_overlap(B66A_FE_ENTERED, B66A_FE_ORDER_COUNT + 2u - B66A_FE_ENTERED, c->sp, c->frame))
+        return 0;
+    b46b_sb(c, B66A_FE_UNKNOWN_BYTE, 0u);
+    b46b_call(c, B66A_BACKGROUND_SET, 0x80086D7Cu, 1u, 0u, 0u, 0u);
+    b46b_call(c, B66A_FRAME_PERIOD_SET, 0x80086D88u, 1u, 1u, 0u, 0u);
+    b46b_call(c, B66A_VIBRATION_INIT, 0x80086D90u, 0u, 0u, 0u, 0u);
+    if (b46b_bu(c, B66A_FE_ENTERED) == 0u)
+        b66a_frontend_set_up(c);
+    b46b_call(c, B66A_SPU_80054B1C, 0x80087044u, 0u, 0x00FFFFFFu, 0u, 0u);
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    /* volume = option byte * 819 * 2 (819 = 13 * 64 - 13), kept to 16 signed bits */
+    volume = b46b_sra((b46b_bu(c, B66A_STATE + 936u) * 819u) << 17, 16u);
+    b46b_sw(c, c->sp + 24u, volume);
+    sound = b46b_call(c, B66A_SOUND_PLAY, 0x8008709Cu, B66A_FE_SOUND_OWNER, B66A_FE_MNG_RECORD, 3u, 0u);
+    b46b_sw(c, B66A_STATE + 12u, b46b_w(c, B66A_STATE + 12u) | 1u);
+    b46b_sw(c, B66A_FE_SOUND, sound);
+    *c->v0 = sound;
+    return 1;
+}
+
+/* (context): front end machine state 0 */
+static int b66a_frontend_state0_tick(B46b* c)
+{
+    uint32_t first;
+    if (!b46b_open(c, 24u))
+        return 0;
+    first = b46b_call(c, B66A_STATE_FIRST_OF_STATE, 0x80087DC0u, c->a[0], 0u, 0u, 0u) & 0xFFu;
+    if (first != 0u) {
+        b46b_call(c, B66A_FRONTEND_ENTER, 0x80087DD4u, 0u, 0u, 0u, 0u);
+        first = b46b_call(c, B66A_TRANSITION_START, 0x80087DE8u, 1u, 1u, 0x800u, 0u);
+    }
+    *c->v0 = first;
+    return 1;
+}
+
+int mmr_b66a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B66A_COUNT])(B46b*) = {
+        b66a_frame_period_set, b66a_cd_wait_idle, b66a_pad_main_mode_set, b66a_player_pad_main_mode_set,
+        b66a_frontend_enter, b66a_frontend_state0_tick};
+    B46b c;
+    if (fn >= MMR_B66A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
