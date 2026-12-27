@@ -62396,6 +62396,136 @@ class DecompBatch63c(_OriginalVsC, unittest.TestCase):
 
 BATCH_OVERLAY["b63c"] = "TOURNSEL.BIN"
 # ---- 63C END ----
+# ---- 64A BEGIN ----
+B64A = (("nop_return", 0x8003AE68),
+        ("particle_type31_start", 0x80041094),
+        ("particle_type31_update", 0x8004109C),
+        ("hit_area_noop", 0x8003328C),
+        ("boot_stub_after_prim_init", 0x8002E980),
+        ("boot_stub_after_vibration", 0x8002E988),
+        ("return_zero_stub", 0x80042194),
+        ("blast_victim_tint_draw", 0x800AD450),
+        ("state34_fx_draw", 0x800ABB8C),
+        ("effect64_end", 0x800AD6B8),
+        ("effect66_start", 0x800AD6C0),
+        ("effect66_update", 0x800AD6C8),
+        ("effect66_end", 0x800AD6D0),
+        ("effect66_draw", 0x800AD6D8),
+        ("obj_kind22_tick", 0x800B89C8),
+        ("obj_create_kind51", 0x800BB538),
+        ("race_obj_type3_slot0", 0x800BB1FC),
+        ("race_obj_type4_slot0", 0x800BB204),
+        ("race_obj_type5_slot0", 0x800BB360),
+        ("race_obj_type5_slot8", 0x800BB368),
+        ("race_obj_type6_slot0", 0x800BB3A4),
+        ("race_obj_type6_slot8", 0x800BB4FC),
+        ("effect_draw_nop0", 0x800AC1F0),
+        ("effect_draw_nop1", 0x800AC02C),
+        ("effect_draw_nop12", 0x800ACB60),
+        ("effect_end_nop10", 0x800AC6F4),
+        ("effect_end_nop14", 0x800ACD50),
+        ("race_scene_stub", 0x8009C264),
+        ("obj_kind1_reset", 0x800BC744),
+        ("obj_kind36_reset", 0x800BC4B8),
+        ("obj_kind51_reset", 0x800BB540),
+        ("obj_kind51_destroy", 0x800BB548),
+        ("obj_kind61_reset", 0x800BC3EC),
+        ("obj_kind62_reset", 0x800BBDC0),
+        ("obj_kind65_reset", 0x800BD514),
+        ("obj_kind67_reset", 0x800BD840),
+        ("obj_kind32_speed_set", 0x800BB8DC),
+        ("obj_kind32_scroll_off", 0x800BB8F0))
+
+
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch64a(_OriginalVsC, unittest.TestCase):
+    """Batch 64 64a: the 38 functions that are empty or store one value, against their two original instructions: v0, every byte
+    of memory, and a decline for an address the original would trap on. The guards: each refuses what every other overlay holds
+    at its address, and refuses every other function of the game put there unless that function starts with the same two instructions."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b64a_run.restype = ctypes.c_int
+
+    def c_call(self, fn, a0, a1, v0):
+        def call(guest):
+            out = ctypes.c_uint32(v0)
+            self.took = self.core.mmr_b64a_run(guest, fn, ctypes.c_uint32(a0), ctypes.c_uint32(a1), ctypes.byref(out))
+            return out.value
+        return call
+
+    def guards(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        rows = {n: (int(a, 16), g, int(c)) for a, n, g, c in re.findall(r'\{0x([0-9A-F]{8})u, "b64a_(\w+)", ov_b64a_\w+, (\w+), (\d+)\}', src)}
+        words = {n: tuple(int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", b))
+                 for n, b in re.findall(r"g_guard_b64a_(\w+)\[4\] = \{([^}]*)\}", src)}
+        return rows, words
+
+    def test_same_as_the_original(self):
+        self.core.mmr_b64a_run.argtypes = None
+        for fn, (name, entry) in enumerate(B64A):
+            self.assertEqual(self.base.rd(entry, 4), 0x03E00008, name)
+            for k in range(40):
+                ram = self.base.copy()
+                a0, a1, v0 = 0x80100000 + 4 * self.rng.randrange(0, 0x8000), self.rnd32(), self.rnd32()
+                for i in range(0, 160, 4):
+                    ram.wr(a0 + i, 4, self.rng.getrandbits(32) | 0x01010101)
+                self.check(ram, entry, (a0, a1), self.c_call(fn, a0, a1, v0), tag="b64a_" + name, v0init=v0)
+                self.assertEqual(self.took, 1, name)
+            self.assertEqual(set(self.icounts["b64a_" + name]), {2}, name)
+            self.assert_all_executed("b64a_" + name, entry)
+
+    def test_declines(self):
+        seen = 0
+        for fn, (name, entry) in enumerate(B64A):
+            op = self.base.rd(entry + 4, 4) >> 26
+            size = {0x28: 1, 0x29: 2, 0x2B: 4}.get(op, 0)
+            bad = [0x00300000, 0x80200000, 0xFFFFFF00] + ([0x80100001] if size > 1 else []) + ([0x80100002] if size == 4 else [])
+            for a0 in bad:
+                ram = self.base.copy()
+                before = bytes(ram.m)
+                v0 = self.c_call(fn, a0, 7, 0x1234)(ram.guest())
+                if size:
+                    seen += 1
+                    self.assertEqual((self.took, v0), (0, 0x1234), "%s %08X" % (name, a0))
+                self.assertEqual(bytes(ram.m) == before, True, name)
+        self.assertEqual(seen, 7 * 3 + 6 + 3)                  # 7 stores, 6 of them wider than a byte, 3 of a word
+        ram = self.base.copy()
+        self.c_call(len(B64A), 0x80100000, 0, 0)(ram.guest())
+        self.assertEqual(self.took, 0)
+
+    def test_guards(self):
+        rows, words = self.guards()
+        self.assertEqual({n: a for n, (a, _, _) in rows.items()}, dict(B64A))
+        starts = []                                            # the first four words of every function start of the EXE and GAME.BIN
+        for b, img in (exe_image(), (0x80084B40, game_bin())):
+            w = struct.unpack("<%dI" % (len(img) // 4), img[:len(img) // 4 * 4])
+            starts += [w[i + 2:i + 6] for i in range(len(w) - 6) if w[i] == 0x03E00008]
+        self.assertGreater(len(starts), 1000)
+        refused = 0
+        for name, (addr, guard, credit) in rows.items():
+            self.assertEqual(credit, 2, name)
+            if addr < 0x80084B40:                              # the main program stays in memory: nothing else can be there
+                self.assertEqual(guard, "NULL", name)
+                continue
+            mine = words[name]
+            self.assertEqual(mine, tuple(self.base.rd(addr + 4 * i, 4) for i in range(4)), name)
+            for other, slot in B30A_SLOTS.items():
+                img, i = overlay_bin(other), addr - slot
+                if other != "GAME.BIN" and 0 <= i <= len(img) - 16:
+                    self.assertNotEqual(struct.unpack_from("<IIII", img, i), mine, "%s in %s" % (name, other))
+            for w in starts:
+                if w == mine:
+                    self.assertEqual(w[:2], (0x03E00008, self.base.rd(addr + 4, 4)), name)      # the same whole function
+                else:
+                    refused += 1
+        self.assertGreater(refused, 31 * 900)
+
+
+# ---- 64A END ----
 # ---- B47B-test end ----
 
 

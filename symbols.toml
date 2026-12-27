@@ -2796,10 +2796,10 @@ pc = 0x800AD450
 name = "BlastVictimTintDraw"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 60 draw: empty"
+note = "effect 60 draw: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800ACD58
@@ -2856,60 +2856,60 @@ pc = 0x800ABB8C
 name = "State34FxDraw"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 61 draw: empty"
+note = "effect 61 draw: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AD6B8
 name = "Effect64End"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 64 end: empty"
+note = "effect 64 end: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AD6C0
 name = "Effect66Start"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 66 start: empty, effect 66 is unused"
+note = "effect 66 start: empty, effect 66 is unused; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AD6C8
 name = "Effect66Update"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 66 update: empty"
+note = "effect 66 update: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AD6D0
 name = "Effect66End"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 66 end: empty"
+note = "effect 66 end: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AD6D8
 name = "Effect66Draw"
 segment = "GAME.BIN"
 subsystem = "items"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "effect 66 draw: empty"
+note = "effect 66 draw: empty; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80026910
@@ -7686,10 +7686,10 @@ pc = 0x800B89C8
 name = "ObjKind22Tick"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 22 tick: empty (jr ra), the push is done by RacerObjectPushes"
+note = "type 22 tick: empty (jr ra), the push is done by RacerObjectPushes; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BD068
@@ -7796,10 +7796,10 @@ pc = 0x800BB538
 name = "ObjCreateKind51"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 51 create: no object is allocated, returns record + 4; the record (u16 0, u16 n) has no reader found"
+note = "type 51 create: no object is allocated, returns record + 4; the record (u16 0, u16 n) has no reader found; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BC750
@@ -11486,10 +11486,10 @@ pc = 0x800BB1FC
 name = "RaceObjType3Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "create: clears the already-stunned mask u16 +104"
+note = "create: clears the already-stunned mask u16 +104; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB20C
@@ -11506,30 +11506,30 @@ pc = 0x800BB204
 name = "RaceObjType4Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty create (jr ra)"
+note = "empty create (jr ra); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB360
 name = "RaceObjType5Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "create: clears the emitter pointer +76 (the emitter is made lazily by Draw)"
+note = "create: clears the emitter pointer +76 (the emitter is made lazily by Draw); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB368
 name = "RaceObjType5Slot8"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty reset"
+note = "empty reset; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BABE4
@@ -11556,20 +11556,20 @@ pc = 0x800BB3A4
 name = "RaceObjType6Slot0"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "create: clears the emitter pointer +76"
+note = "create: clears the emitter pointer +76; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB4FC
 name = "RaceObjType6Slot8"
 segment = "GAME.BIN"
 subsystem = "race-object"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty reset"
+note = "empty reset; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB3AC
@@ -11596,50 +11596,50 @@ pc = 0x800AC1F0
 name = "EffectDrawNop0"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty draw callback (jr ra) of effect 0, table slot 0x800BE6A8"
+note = "empty draw callback (jr ra) of effect 0, table slot 0x800BE6A8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AC02C
 name = "EffectDrawNop1"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty draw callback of effect 1, table slot 0x800BE6AC"
+note = "empty draw callback of effect 1, table slot 0x800BE6AC; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800ACB60
 name = "EffectDrawNop12"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty draw callback of effect 12, table slot 0x800BE6D8"
+note = "empty draw callback of effect 12, table slot 0x800BE6D8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800AC6F4
 name = "EffectEndNop10"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty end callback of effect 10, table slot 0x800BE7E0"
+note = "empty end callback of effect 10, table slot 0x800BE7E0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800ACD50
 name = "EffectEndNop14"
 segment = "GAME.BIN"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "empty end callback of effect 14, table slot 0x800BE7F0"
+note = "empty end callback of effect 14, table slot 0x800BE7F0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800B9E08
@@ -12806,10 +12806,10 @@ pc = 0x8009C264
 name = "RaceSceneStub"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra), called with a0 = 0 by RaceSceneBuild at 0x800A2FE4"
+note = "empty function (jr ra), called with a0 = 0 by RaceSceneBuild at 0x800A2FE4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086240
@@ -12956,70 +12956,70 @@ pc = 0x800BC744
 name = "ObjKind1Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 1 reset: empty (jr ra); table word 0x800BF9F4"
+note = "type 1 reset: empty (jr ra); table word 0x800BF9F4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BC4B8
 name = "ObjKind36Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 36 reset: empty; table word 0x800BFF6C"
+note = "type 36 reset: empty; table word 0x800BFF6C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB540
 name = "ObjKind51Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 51 reset: empty; table word 0x800C01C4 (type 51 allocates no object, so never called)"
+note = "type 51 reset: empty; table word 0x800C01C4 (type 51 allocates no object, so never called); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB548
 name = "ObjKind51Destroy"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 51 destroy: empty; table word 0x800C01D0. It is its own function, not the entry of ObjCreateKind50 (0x800BB550)"
+note = "type 51 destroy: empty; table word 0x800C01D0. It is its own function, not the entry of ObjCreateKind50 (0x800BB550); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BC3EC
 name = "ObjKind61Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 61 reset: clears halfword +80 of the object; table word 0x800C0354"
+note = "type 61 reset: clears halfword +80 of the object; table word 0x800C0354; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BBDC0
 name = "ObjKind62Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 62 reset: empty; table word 0x800C037C"
+note = "type 62 reset: empty; table word 0x800C037C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BD514
 name = "ObjKind65Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 65 reset: clears byte +80 of the object; table word 0x800C03F4"
+note = "type 65 reset: clears byte +80 of the object; table word 0x800C03F4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BD51C
@@ -13036,10 +13036,10 @@ pc = 0x800BD840
 name = "ObjKind67Reset"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "type 67 reset: empty; table word 0x800C0444"
+note = "type 67 reset: empty; table word 0x800C0444; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BD848
@@ -13396,10 +13396,10 @@ pc = 0x8003AE68
 name = "NopReturn"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() jr ra; callback slot that does nothing; caller ResultsUpdate"
+note = "() jr ra; callback slot that does nothing; caller ResultsUpdate; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80046924
@@ -14016,20 +14016,20 @@ pc = 0x80041094
 name = "ParticleType31Start"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 31 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): empty hook (jr ra)"
+note = "update hook of particle type 31 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): empty hook (jr ra); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8004109C
 name = "ParticleType31Update"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "update hook of particle type 31 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): empty hook (jr ra)"
+note = "update hook of particle type 31 (table 0x8006868C, called by ParticleUpdate 0x8003CDD8): empty hook (jr ra); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8003EEA8
@@ -15636,10 +15636,10 @@ pc = 0x8003328C
 name = "HitAreaNoop"
 segment = "EXE"
 subsystem = "effects"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty slot (jr ra) of the hit-area descriptor 0x800681A0 (word 0x800681AC)"
+note = "empty slot (jr ra) of the hit-area descriptor 0x800681A0 (word 0x800681AC); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800461E0
@@ -15856,20 +15856,20 @@ pc = 0x8002E980
 name = "BootStubAfterPrimInit"
 segment = "EXE"
 subsystem = "boot"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra) called by main 0x80047300 right after PrimBufferInit"
+note = "empty function (jr ra) called by main 0x80047300 right after PrimBufferInit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E988
 name = "BootStubAfterVibration"
 segment = "EXE"
 subsystem = "boot"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty function (jr ra) called by main 0x80047338 right after VibrationFrame"
+note = "empty function (jr ra) called by main 0x80047338 right after VibrationFrame; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800240A0
@@ -17606,10 +17606,10 @@ pc = 0x80042194
 name = "ReturnZeroStub"
 segment = "EXE"
 subsystem = "state"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "jr ra with v0 = 0, directly after PadPortPlayerCount; no jal; its address is built (lui 0x8004 / addiu 0x2194) at TrackselPanelConfirm 0x8008CD40-0x8008CD44 and tested against zero, a test that is always true; stub of a removed callback (?)"
+note = "jr ra with v0 = 0, directly after PadPortPlayerCount; no jal; its address is built (lui 0x8004 / addiu 0x2194) at TrackselPanelConfirm 0x8008CD40-0x8008CD44 and tested against zero, a test that is always true; stub of a removed callback (?); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80046638
@@ -17996,10 +17996,10 @@ pc = 0x800BB8DC
 name = "ObjKind32SpeedSet"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(obj, speed): leaf, +116 = speed, the scroll speed read by ObjKind32Tick (0x800BB6A8, adds +116 to the offset +112); called (jal) from DOB module 18, loaded at run time (tools/re/mngcode.py)"
+note = "(obj, speed): leaf, +116 = speed, the scroll speed read by ObjKind32Tick (0x800BB6A8, adds +116 to the offset +112); called (jal) from DOB module 18, loaded at run time (tools/re/mngcode.py); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BB8E4
@@ -18016,10 +18016,10 @@ pc = 0x800BB8F0
 name = "ObjKind32ScrollOff"
 segment = "GAME.BIN"
 subsystem = "objects"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(obj): leaf, halfword +120 = 0 (stops the scrolling of ObjKind32Tick); called (jal) from DOB module 18, loaded at run time (tools/re/mngcode.py)"
+note = "(obj): leaf, halfword +120 = 0 (stops the scrolling of ObjKind32Tick); called (jal) from DOB module 18, loaded at run time (tools/re/mngcode.py); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800BBCAC

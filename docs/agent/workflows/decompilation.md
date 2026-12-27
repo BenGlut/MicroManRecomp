@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1524. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1562. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -399,6 +399,7 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x800C1BA8 .. 0x800C3D60 (RESULTS.BIN) | 4 results screen: panel, commit, team ranking, row slots | C; `DecompBatch63a` |
 | 0x8008783C .. 0x8008CDB8 (TRACKSEL.BIN) | 2 track screen: side circuit, challenge grid | C; `DecompBatch63b` |
 | 0x800854A8 .. 0x80087738 (TOURNSEL.BIN) | 4 tournament screen: sounds, picture, progress screen | C; `DecompBatch63c` |
+| 0x8002E980 .. 0x800BD840 (7 in the EXE, 31 in GAME.BIN) | 38 functions that are empty or store one value | C; `DecompBatch64a` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1148,11 +1149,19 @@ tests in the file. Mutations: 233 tried, 229 caught, 4 change nothing. In the ga
 (panel, commit and row slots of the results, side circuit, challenge grid); the team ranking and the four of the tournament screen
 have not been reached yet.
 
+Batch 64 (38 functions): what was left of the smallest ones. They return at once, or store one value and return. All 38 go through one
+entry, `mmr_b64a_run`. They were written by a script from a table; each guard holds the whole body, so whatever code it accepts does
+the same thing, and a test proves that it refuses a different function at the same address. When a text quotes the count, it says that
+38 of the functions are of this kind. The plugin registers 1562 overrides. Test class `DecompBatch64a`, 1706 tests in the file.
+Mutations: 24 of 24 caught. In the game: 5 of the 38 run on the recorded races and menu routes; the others belong to screens and
+objects not reached yet, or nothing calls them. The functions that stay in their original form are listed with their reasons in
+`docs/agent/decomp/stays-original.md`.
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1524 rows in all. 1448 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1562 rows in all. 1486 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

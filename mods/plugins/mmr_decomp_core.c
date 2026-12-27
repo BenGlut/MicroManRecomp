@@ -72612,3 +72612,77 @@ int mmr_b63c_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     return table[fn](&c);
 }
 
+/* ---- batch 64, group 64a: functions of two instructions, `jr ra` and one action in its delay slot, or none ---- */
+
+/* One store of 1, 2 or 4 bytes. 0 = declined: the original would trap on the address, or it is outside RAM and the scratchpad. */
+static int b64a_store(const MmrGuest* g, uint32_t p, uint32_t size, uint32_t v)
+{
+    if ((p & (size - 1u)) != 0u || !b28c_ram(p & ~3u))
+        return 0;
+    if (size == 4u)
+        g->write_word(p, v);
+    else if (size == 2u)
+        g->write_half(p, (uint16_t)v);
+    else
+        g->write_byte(p, (uint8_t)v);
+    return 1;
+}
+
+/* Runs function fn (MMR_B64A_*) with its first two arguments; *v0 changes only where the original writes it. 0 = declined, nothing written. */
+int mmr_b64a_run(const MmrGuest* g, uint32_t fn, uint32_t a0, uint32_t a1, uint32_t* v0)
+{
+    switch (fn) {
+    case MMR_B64A_RETURN_ZERO_STUB: /* 0x80042194 */
+        *v0 = 0u;
+        return 1;
+    case MMR_B64A_OBJ_CREATE_KIND51: /* 0x800BB538 */
+        *v0 = a0 + 4u;
+        return 1;
+    case MMR_B64A_RACE_OBJ_TYPE3_SLOT0: /* 0x800BB1FC */
+        return b64a_store(g, a0 + 104u, 2u, 0u);
+    case MMR_B64A_RACE_OBJ_TYPE5_SLOT0: /* 0x800BB360 */
+        return b64a_store(g, a0 + 76u, 4u, 0u);
+    case MMR_B64A_RACE_OBJ_TYPE6_SLOT0: /* 0x800BB3A4 */
+        return b64a_store(g, a0 + 76u, 4u, 0u);
+    case MMR_B64A_OBJ_KIND61_RESET: /* 0x800BC3EC */
+        return b64a_store(g, a0 + 80u, 2u, 0u);
+    case MMR_B64A_OBJ_KIND65_RESET: /* 0x800BD514 */
+        return b64a_store(g, a0 + 80u, 1u, 0u);
+    case MMR_B64A_OBJ_KIND32_SPEED_SET: /* 0x800BB8DC */
+        return b64a_store(g, a0 + 116u, 4u, a1);
+    case MMR_B64A_OBJ_KIND32_SCROLL_OFF: /* 0x800BB8F0 */
+        return b64a_store(g, a0 + 120u, 2u, 0u);
+    case MMR_B64A_NOP_RETURN: /* 0x8003AE68, empty */
+    case MMR_B64A_PARTICLE_TYPE31_START: /* 0x80041094, empty */
+    case MMR_B64A_PARTICLE_TYPE31_UPDATE: /* 0x8004109C, empty */
+    case MMR_B64A_HIT_AREA_NOOP: /* 0x8003328C, empty */
+    case MMR_B64A_BOOT_STUB_AFTER_PRIM_INIT: /* 0x8002E980, empty */
+    case MMR_B64A_BOOT_STUB_AFTER_VIBRATION: /* 0x8002E988, empty */
+    case MMR_B64A_BLAST_VICTIM_TINT_DRAW: /* 0x800AD450, empty */
+    case MMR_B64A_STATE34_FX_DRAW: /* 0x800ABB8C, empty */
+    case MMR_B64A_EFFECT64_END: /* 0x800AD6B8, empty */
+    case MMR_B64A_EFFECT66_START: /* 0x800AD6C0, empty */
+    case MMR_B64A_EFFECT66_UPDATE: /* 0x800AD6C8, empty */
+    case MMR_B64A_EFFECT66_END: /* 0x800AD6D0, empty */
+    case MMR_B64A_EFFECT66_DRAW: /* 0x800AD6D8, empty */
+    case MMR_B64A_OBJ_KIND22_TICK: /* 0x800B89C8, empty */
+    case MMR_B64A_RACE_OBJ_TYPE4_SLOT0: /* 0x800BB204, empty */
+    case MMR_B64A_RACE_OBJ_TYPE5_SLOT8: /* 0x800BB368, empty */
+    case MMR_B64A_RACE_OBJ_TYPE6_SLOT8: /* 0x800BB4FC, empty */
+    case MMR_B64A_EFFECT_DRAW_NOP0: /* 0x800AC1F0, empty */
+    case MMR_B64A_EFFECT_DRAW_NOP1: /* 0x800AC02C, empty */
+    case MMR_B64A_EFFECT_DRAW_NOP12: /* 0x800ACB60, empty */
+    case MMR_B64A_EFFECT_END_NOP10: /* 0x800AC6F4, empty */
+    case MMR_B64A_EFFECT_END_NOP14: /* 0x800ACD50, empty */
+    case MMR_B64A_RACE_SCENE_STUB: /* 0x8009C264, empty */
+    case MMR_B64A_OBJ_KIND1_RESET: /* 0x800BC744, empty */
+    case MMR_B64A_OBJ_KIND36_RESET: /* 0x800BC4B8, empty */
+    case MMR_B64A_OBJ_KIND51_RESET: /* 0x800BB540, empty */
+    case MMR_B64A_OBJ_KIND51_DESTROY: /* 0x800BB548, empty */
+    case MMR_B64A_OBJ_KIND62_RESET: /* 0x800BBDC0, empty */
+    case MMR_B64A_OBJ_KIND67_RESET: /* 0x800BD840, empty */
+        return 1;
+    default:
+        return 0;
+    }
+}
