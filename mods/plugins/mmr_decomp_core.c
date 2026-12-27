@@ -76904,4 +76904,1550 @@ int mmr_b70b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     }
 }
 
+/* ---- Batch 71 71a: the race states of GAME.BIN and the results row of the EXE: State56Update, State56Enter, State1Enter,
+ * RacerPlaceOnTrack, RaceSceneBuild, PauseMenuBuild, RaceUpdate, RaceDraw, ResultsRowUpdate, ResultsRowDraw. One entry,
+ * mmr_b71a_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls, and the waits (frame, disc, next overlay)
+ * stay inside the original callees. All checks before the first store or call: the frame (RAM or scratchpad, clear of the
+ * code and data below 0x800E0000) and the pointers each function gets. Register saves are dead and not written. ---- */
+#define B71A_STATE_SLOTS_IN_SYNC 0x80053608u
+#define B71A_TRANSITION_ACTIVE 0x8003419Cu
+#define B71A_MOTION_BLUR_SET 0x8009A9ECu
+#define B71A_OVERLAY_ADVANCE 0x800473B0u
+#define B71A_OVERLAY_READY_47A18 0x80047A18u
+#define B71A_STATE_PENDING 0x80053388u
+#define B71A_STATE_JUST_ENTERED 0x80053540u
+#define B71A_STATE_FIRST_OF_STATE 0x80053570u
+#define B71A_STATE_GET 0x80053360u
+#define B71A_STATE_MACHINE_INIT 0x8005313Cu
+#define B71A_STATE_MACHINE_TICK 0x80052D04u
+#define B71A_STATE_MACHINE_APPLY 0x80052EA8u
+#define B71A_STATE_MACHINE_REQUEST 0x800532A0u
+#define B71A_STATE_MACHINE_DRAW_ALL 0x800536D4u
+#define B71A_RACER_ITEM_END 0x800B497Cu
+#define B71A_RACER_LOOP_SOUND_STOP 0x80039894u
+#define B71A_RACER_LOOP_SOUND_START 0x80039808u
+#define B71A_RACER_LOOP_SOUND_UPDATE 0x800385ACu
+#define B71A_RACER_SPLASH_END 0x80094768u
+#define B71A_RACER_SPLASH_RELEASE 0x80093C34u
+#define B71A_VIBRATION_STOP_ALL 0x80044974u
+#define B71A_ANIM_PLAY 0x80024B78u
+#define B71A_MNG_UNLOAD 0x8003C804u
+#define B71A_MNG_UNPACK 0x8003C570u
+#define B71A_MUNG_LOAD_ASYNC 0x8002BF70u
+#define B71A_CD_WAIT_IDLE 0x8002C0B4u
+#define B71A_EFFECTS_END_OF_OWNER 0x80030E34u
+#define B71A_MUSIC_STOP 0x800A47D4u
+#define B71A_SOUND_STOP_ALL 0x8004630Cu
+#define B71A_TRANSITION_START 0x80033FF0u
+#define B71A_OVERLAY_REQUEST 0x800478A4u
+#define B71A_CLOCK_NOW 0x8004A5A0u
+#define B71A_CLOCK_RESET 0x8004A4CCu
+#define B71A_CLOCK_IS_RUNNING 0x8004A630u
+#define B71A_CLOCK_STOP 0x8004A424u
+#define B71A_CLOCKS_PAUSE_4A19C 0x8004A19Cu
+#define B71A_CLOCKS_4A278 0x8004A278u
+#define B71A_CAMERA_ZONE_SET_CURRENT 0x80023668u
+#define B71A_CAMERA_ZONE_GET 0x80029428u
+#define B71A_CAMERA_PRESET_SET_TARGET_POS 0x8002315Cu
+#define B71A_CAMERA_PRESET_SELECT 0x8002334Cu
+#define B71A_CAMERA_PRESET_GET 0x8002333Cu
+#define B71A_CAMERA_SCREEN_CENTRE_SET 0x80023598u
+#define B71A_CAMERA_SET_ASPECT 0x800234D4u
+#define B71A_MESSAGE_POST 0x80025328u
+#define B71A_TWEEN32_START 0x8003AB98u
+#define B71A_TWEEN32_UPDATE 0x8003A3E4u
+#define B71A_ELIMINATION_COUNTER_RESET 0x800A2D7Cu
+#define B71A_PAD_MAPS_FOR_RACE 0x8003AC74u
+#define B71A_HEAP_54B1C 0x80054B1Cu
+#define B71A_OBJECTS_CALL_RESET 0x80024368u
+#define B71A_OBJECTS_CALL_DRAW 0x80023E88u
+#define B71A_RACE_SCENE_BUILD 0x800A2FB8u
+#define B71A_GHOST_INIT 0x800B7EB0u
+#define B71A_GHOST_DISARM 0x800B7F6Cu
+#define B71A_GHOST_STEP 0x800B78DCu
+#define B71A_GROUND_CELL_PROBE 0x8008DB6Cu
+#define B71A_FLOOR_FIND 0x800278ACu
+#define B71A_RACE_SETTINGS_FEATURE_SCALE 0x80035C8Cu
+#define B71A_RACER_FLAGS_CLEAR 0x80038750u
+#define B71A_WAKE_TRAIL_ATTACH_ONCE 0x800945F0u
+#define B71A_RACER_PALETTES_RESET 0x8003922Cu
+#define B71A_RACER_RESET 0x800357DCu
+#define B71A_RACER_SIZE_SET 0x80039988u
+#define B71A_RACER_PLACE_AT_MARKER 0x800A1C64u
+#define B71A_RACER_MODEL_ORIENT 0x80037920u
+#define B71A_RACER_HIDE_ALL 0x80038E5Cu
+#define B71A_RACER_HIDE_MODEL 0x80038D80u
+#define B71A_RACER_PART_NODE 0x80039260u
+#define B71A_RACER_SHOW_ALL 0x80038DB4u
+#define B71A_RACER_SHOW_MODEL 0x80038D50u
+#define B71A_RACE_VIEW_RACER_SET 0x80038D44u
+#define B71A_RACE_VIEW_CAMERA 0x80096D08u
+#define B71A_RACE_VIEW_DRAW 0x80099A00u
+#define B71A_RACER_AT_RANK 0x80038EE0u
+#define B71A_ATTACK_MODULES_RELOCATE 0x80085790u
+#define B71A_ATTACK_MODULES_FREE 0x80085D0Cu
+#define B71A_OBJECT_MODULES_HOOK 0x80085B38u
+#define B71A_OBJECT_MODULES_FREE 0x80085DF8u
+#define B71A_RACE_SPRITE_SHEET_LOAD 0x8009A93Cu
+#define B71A_RACE_SPRITE_SHEET_UNLOAD 0x8009A97Cu
+#define B71A_CIRCUIT_UNPACK 0x80028C70u
+#define B71A_CIRCUIT_UNLOAD 0x80028EF8u
+#define B71A_RACE_SCENE_STUB 0x8009C264u
+#define B71A_FEATURE_ON 0x8002FB10u
+#define B71A_NODE_POOL_CREATE 0x80026EF8u
+#define B71A_NODE_POOL_FREE 0x80027094u
+#define B71A_FRAME_PERIOD_SET 0x800488D4u
+#define B71A_PROJECTION_SETUP 0x80028790u
+#define B71A_BACKGROUND_SET 0x80048864u
+#define B71A_AI_HINT_POOL_CREATE 0x80033A84u
+#define B71A_AI_HINT_POOL_FREE 0x80033AB0u
+#define B71A_PICKUPS_SPAWN 0x80029AC8u
+#define B71A_OBJECTS_CREATE_FROM_RECORDS 0x800B91F8u
+#define B71A_SOUND_OPTIONS_APPLY 0x80045EE4u
+#define B71A_HUD_FADE_SET 0x8009ADA4u
+#define B71A_RACER_SET_SPEED_FACTORS 0x800395A4u
+#define B71A_SOUND_VOICES_MUTE_EXCEPT 0x800464F8u
+#define B71A_CD_VOLUME_SET 0x8002C148u
+#define B71A_SOUND_PLAY 0x80044F84u
+#define B71A_MENU_SCREEN_CREATE 0x800609A8u
+#define B71A_MENU_SET_STYLE 0x8006248Cu
+#define B71A_MENU_SET_VERTICAL 0x800624F4u
+#define B71A_MENU_SET_SCREEN_CALLBACKS 0x800628C8u
+#define B71A_MENU_SET_WRAP 0x800624D0u
+#define B71A_MENU_ADD_TOGGLE 0x800610ECu
+#define B71A_MENU_ADD_CHOICE 0x80060B40u
+#define B71A_MENU_ADD_LINK 0x80061410u
+#define B71A_MENU_ADD_BACK 0x800612C0u
+#define B71A_MENU_ADD_BUTTON 0x80060F10u
+#define B71A_MENU_ITEM_SETUP 0x80062390u
+#define B71A_MENU_62460 0x80062460u
+#define B71A_MENU_6242C 0x8006242Cu
+#define B71A_MENU_FINISH 0x8006224Cu
+#define B71A_MENU_SET_PARENT 0x800625F0u
+#define B71A_MENU_SET_ITEM_LINK 0x800625F8u
+#define B71A_MENU_SET_INPUT_MASKS 0x80062AE4u
+#define B71A_PLAYER_PAD_MAIN_MODE_SET 0x8002E4D0u
+#define B71A_PAUSE_FLAG_GET 0x8009DE60u
+#define B71A_PAUSE_FLAG_UPDATE 0x8009DE70u
+#define B71A_PAUSE_UPDATE 0x8009D7B0u
+#define B71A_PAUSE_SCREEN_DRAW 0x8009DAE4u
+#define B71A_RACER_PROGRESS_UPDATE 0x800A2044u
+#define B71A_RACE_AVERAGE_PROGRESS 0x800A26CCu
+#define B71A_RACER_UPDATE 0x800982D4u
+#define B71A_TARGET_MARKS_AGE 0x800B7210u
+#define B71A_RACE_ITEM_EVENTS 0x800987ECu
+#define B71A_TARGET_WARNING_SOUNDS 0x800B6530u
+#define B71A_RACERS_COLLIDE_PAIRS 0x8008CA8Cu
+#define B71A_RACE_FRAME_UPDATE 0x80099930u
+#define B71A_SPARK_POOL_UPDATE 0x80038064u
+#define B71A_SOUND_FRAME_UPDATE 0x80046068u
+#define B71A_PAD_BUTTONS_GET 0x8002CF94u
+#define B71A_HUD_TARGET_MARKERS 0x800B6668u
+#define B71A_SPRITE_DRAW_2D 0x80051ED0u
+#define B71A_TEXT_GET 0x80052974u
+#define B71A_DRAW_TEXT 0x80053780u
+#define B71A_RECT_FILL 0x8005146Cu
+#define B71A_TEXT_ROLL_DRAW 0x8008DCD8u
+#define B71A_RACERS_DESTROY 0x80038960u
+#define B71A_RACER_FILES_UNLOAD 0x80038778u
+#define B71A_FREE_4C13C 0x8004C13Cu
+#define B71A_TEXT_UNLOAD_525BC 0x800525BCu
+#define B71A_RESULTS_UPDATE 0x800C1D68u
+#define B71A_RESULTS_DRAW 0x800C1E14u
+#define B71A_RACE_UPDATE 0x800A3E1Cu
+#define B71A_RACE_DRAW 0x800A40E8u
 
+#define B71A_RACERS 0x800682C8u                 /* table of racer pointers */
+#define B71A_STATE 0x80065A0Cu                  /* game settings block: +4 mode word, +8 option word */
+#define B71A_MODE_WORD 0x80065A10u
+#define B71A_OPTION_WORD 0x80065A14u
+#define B71A_END_STATE 0x800BE42Cu              /* overlay row and its event, passed to OverlayRequest */
+#define B71A_END_EVENT 0x800BE430u
+#define B71A_END_STEP 0x800BE448u               /* sub-state of state 56 */
+#define B71A_END_CUE_TIME 0x800C12A8u
+#define B71A_MACHINE 0x800BE434u                /* the race's state machine; its word: slot count in bits 0-11 */
+#define B71A_SCENE_BUILT 0x800BE428u
+#define B71A_SCENE_FREE 0x800BE429u
+
+/* the frame: aligned, in RAM or scratchpad, clear of the game's code and data */
+static int b71a_open(B46b* c, uint32_t frame)
+{
+    return b46b_open(c, frame) && !b27_overlap(0x80010000u, 0xD0000u, c->sp, c->frame);
+}
+
+static uint32_t b71a_c0(const B46b* c, uint32_t t, uint32_t ra) { return b46b_call(c, t, ra, 0u, 0u, 0u, 0u); }
+static uint32_t b71a_c1(const B46b* c, uint32_t t, uint32_t ra, uint32_t a) { return b46b_call(c, t, ra, a, 0u, 0u, 0u); }
+static uint32_t b71a_c2(const B46b* c, uint32_t t, uint32_t ra, uint32_t a, uint32_t b) { return b46b_call(c, t, ra, a, b, 0u, 0u); }
+/* the callee's answer as the original tests it: the low byte */
+static uint32_t b71a_y0(const B46b* c, uint32_t t, uint32_t ra) { return b71a_c0(c, t, ra) & 0xFFu; }
+static uint32_t b71a_y1(const B46b* c, uint32_t t, uint32_t ra, uint32_t a) { return b71a_c1(c, t, ra, a) & 0xFFu; }
+
+static uint32_t b71a_mode(const B46b* c) { return (b46b_w(c, B71A_MODE_WORD) >> 6) & 7u; }
+static uint32_t b71a_slots(const B46b* c, uint32_t machine) { return b46b_w(c, machine) & 0xFFFu; }
+static uint32_t b71a_racer(const B46b* c, uint32_t i) { return b46b_w(c, B71A_RACERS + i * 4u); }
+
+/* State56Update 0x800A45E0: end of race, per frame: once every slot is in state 56, motion blur outside a fade, then wait for
+ * the next overlay; the scene is marked for release (byte 0x800BE429) unless another state is pending. */
+static void b71a_state56_update(B46b* c)
+{
+    uint32_t v;
+    v = b71a_y1(c, B71A_STATE_SLOTS_IN_SYNC, 0x800A45FCu, c->a[0]);
+    if (v != 0u) {
+        v = b71a_y0(c, B71A_TRANSITION_ACTIVE, 0x800A4610u);
+        b71a_c1(c, B71A_MOTION_BLUR_SET, 0x800A461Cu, v < 1u);
+        v = b71a_y0(c, B71A_TRANSITION_ACTIVE, 0x800A4624u);
+        if (v == 0u) {
+            v = b71a_y0(c, B71A_OVERLAY_ADVANCE, 0x800A4638u);
+            if (v != 0u) {
+                if (b71a_y1(c, B71A_OVERLAY_READY_47A18, 0x800A464Cu, 3u) == 0u
+                    && (v = b71a_c2(c, B71A_STATE_PENDING, 0x800A4664u, c->a[0], c->a[1])) != 4u) {
+                    *c->v0 = v;
+                    return;
+                }
+                b46b_sb(c, B71A_SCENE_FREE, 1u);
+                v = 1u;
+            }
+        }
+    }
+    *c->v0 = v;
+}
+
+/* the four steps of the camera cue of state 56 (the word at 0x800BE448) */
+static uint32_t b71a_end_cues(B46b* c)
+{
+    const uint32_t now = b71a_c1(c, B71A_CLOCK_NOW, 0x800A393Cu, 1u);
+    const uint32_t step = b46b_w(c, B71A_END_STEP);
+    uint32_t v, k, sp = c->sp, src, base;
+    if (step == 0u) {
+        v = b71a_y0(c, B71A_TRANSITION_ACTIVE, 0x800A397Cu);
+        if (v != 0u)
+            return v;
+        v = b71a_c2(c, B71A_STATE_GET, 0x800A3994u, 0x80068A70u, 0u);
+        if (v != 5u)
+            return 0x80060000u;
+        src = b46b_w(c, 0x80065570u);
+        for (k = 0u; k < 3u; ++k)
+            b46b_sw(c, sp + 32u + k * 4u, b46b_h(c, src + k * 2u));
+        base = b46b_w(c, 0x80065348u);
+        v = b46b_w(c, 0x8006534Cu);
+        for (k = 0u; k < 3u; ++k)
+            b46b_sw(c, sp + 16u + k * 4u, b46b_w(c, sp + 32u + k * 4u));
+        b71a_c1(c, B71A_CAMERA_ZONE_SET_CURRENT, 0x800A3A00u, base + v * 8u - 8u);
+        b46b_call(c, B71A_CAMERA_PRESET_SET_TARGET_POS, 0x800A3A10u, 9u, 0u, sp + 16u, 0u);
+        b71a_c2(c, B71A_CAMERA_PRESET_SELECT, 0x800A3A1Cu, 9u, 0u);
+        v = b46b_call(c, B71A_TRANSITION_START, 0x800A3A30u, 2u, 1u, 4096u, 0u);
+        b46b_sw(c, B71A_END_STEP, 1u);
+        return v;
+    }
+    if (step == 1u) {
+        v = b71a_y0(c, B71A_TRANSITION_ACTIVE, 0x800A3A40u);
+        if (v != 0u)
+            return v;
+        b71a_c1(c, B71A_MESSAGE_POST, 0x800A3A54u, 0x03E80016u);
+        b46b_sw(c, B71A_END_STEP, 2u);
+        return 2u;
+    }
+    if (step == 2u) {
+        v = b71a_c0(c, B71A_CAMERA_PRESET_GET, 0x800A3A68u);
+        if (v == 7u)
+            return v;
+        b71a_c1(c, B71A_MESSAGE_POST, 0x800A3A7Cu, 0x03E8001Au);
+        b46b_sw(c, B71A_END_CUE_TIME, now + 1000u);
+        b46b_sw(c, B71A_END_STEP, 3u);
+        return 3u;
+    }
+    if (step == 3u) {
+        v = now - b46b_w(c, B71A_END_CUE_TIME);
+        if ((int32_t)v <= 0)
+            return v;
+        v = b71a_c1(c, B71A_MESSAGE_POST, 0x800A3AB0u, 0x03E80016u);
+        b46b_sw(c, B71A_END_STEP, 2u);
+        return v;
+    }
+    return 0x800C0000u;                         /* the original's `break`, a no-op in the recompiled game */
+}
+
+/* State56Enter 0x800A37AC(slot, player): end of race tick: lock the racer; the first slot releases the race's sounds and menus,
+ * fades and asks for the next overlay, then drives the camera cues. */
+static void b71a_state56_enter(B46b* c, uint32_t racer)
+{
+    const uint32_t slot = c->a[0];
+    uint32_t v, w;
+    if (b71a_y1(c, B71A_STATE_JUST_ENTERED, 0x800A37DCu, slot) != 0u) {
+        b71a_c1(c, B71A_RACER_ITEM_END, 0x800A37F0u, racer);
+        b71a_c1(c, B71A_RACER_LOOP_SOUND_STOP, 0x800A37F8u, racer);
+        b71a_c1(c, B71A_RACER_SPLASH_END, 0x800A3800u, racer);
+        b71a_c1(c, B71A_RACER_SPLASH_RELEASE, 0x800A3808u, racer);
+        b71a_c0(c, B71A_VIBRATION_STOP_ALL, 0x800A3810u);
+        w = b46b_w(c, racer + 796u) | 0x01000100u | 0x00800000u;
+        b46b_sw(c, racer + 796u, w);
+        if ((w & 1u) != 0u)
+            b46b_call(c, B71A_ANIM_PLAY, 0x800A3848u, b46b_w(c, racer + 740u), 0u, 0u, 25u);
+    }
+    v = b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x800A3850u, slot);
+    if (v == 0u) {
+        *c->v0 = v;
+        return;
+    }
+    if (b71a_y1(c, B71A_STATE_JUST_ENTERED, 0x800A3864u, slot) == 0u) {
+        *c->v0 = b71a_end_cues(c);
+        return;
+    }
+    b71a_c1(c, B71A_MNG_UNLOAD, 0x800A3878u, 0x800BDE3Cu);
+    w = b46b_w(c, B71A_OPTION_WORD);
+    b46b_sw(c, 0x800BDE60u, 0u);
+    if (((w >> 22) & 1u) != 0u) {
+        b71a_c1(c, B71A_MNG_UNLOAD, 0x800A38A0u, 0x800BDE6Cu);
+        b46b_sw(c, 0x800BDE90u, 0u);
+    }
+    b71a_c1(c, B71A_EFFECTS_END_OF_OWNER, 0x800A38B0u, 0u);
+    b71a_c0(c, B71A_MUSIC_STOP, 0x800A38B8u);
+    b71a_c0(c, B71A_SOUND_STOP_ALL, 0x800A38C0u);
+    if (b46b_w(c, B71A_END_STATE) == 4u) {
+        b46b_call(c, B71A_TRANSITION_START, 0x800A38E8u, 2u, 0u, 4096u, 0u);
+        b46b_sw(c, B71A_END_STEP, 0u);
+    } else {
+        b46b_call(c, B71A_TRANSITION_START, 0x800A3904u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+        b46b_sw(c, B71A_END_STEP, 1u);
+    }
+    w = b46b_w(c, B71A_END_STATE);
+    v = b46b_w(c, B71A_END_EVENT);
+    *c->v0 = b46b_call(c, B71A_OVERLAY_REQUEST, 0x800A392Cu, w, v, 0u, 0u);
+}
+
+/* State1Enter 0x8009B174(slot, player): the start of the race (state 1): load the HUD, show the countdown tween, the racer's
+ * loop sound, and once the disc is idle unpack the models and send the other slots to state 3. */
+static void b71a_state1_enter(B46b* c)
+{
+    const uint32_t slot = c->a[0], player = c->a[1];
+    uint32_t v, w, i;
+    if (b71a_y1(c, B71A_STATE_JUST_ENTERED, 0x8009B198u, slot) != 0u
+        && b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x8009B1ACu, slot) != 0u) {
+        b46b_call(c, B71A_MUNG_LOAD_ASYNC, 0x8009B1D0u, 0x80085580u, 0u, 0x80068A80u, 1u);
+        if (((b46b_w(c, B71A_OPTION_WORD) >> 22) & 1u) != 0u)
+            b46b_call(c, B71A_MUNG_LOAD_ASYNC, 0x8009B204u, 0x80085598u, 0u, 0x800BDE2Cu, 1u);
+        b46b_sw(c, c->sp + 16u, 0u);
+        b46b_sw(c, c->sp + 20u, 0u);
+        b46b_sw(c, c->sp + 24u, 0u);
+        b46b_call(c, B71A_TWEEN32_START, 0x8009B228u, 0x800C11D8u, 255u, 0u, 500u);
+    }
+    if (b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x8009B230u, slot) != 0u) {
+        v = b71a_c1(c, B71A_CLOCK_NOW, 0x8009B244u, 1u);
+        b71a_c2(c, B71A_TWEEN32_UPDATE, 0x8009B254u, 0x800C11D8u, v);
+    }
+    v = 255u - b46b_w(c, 0x800C11E0u);                  /* what is left of the countdown tween */
+    v = (v << 13) - v;
+    if ((int32_t)v < 0)
+        v += 255u;
+    w = b71a_racer(c, player);
+    b71a_c2(c, B71A_RACER_LOOP_SOUND_UPDATE, 0x8009B298u, w, b46b_sra(v << 8, 16u));
+    v = b71a_c1(c, B71A_CD_WAIT_IDLE, 0x8009B2A0u, 1u);
+    if (v != 3u) {
+        *c->v0 = v;
+        return;
+    }
+    v = b46b_w(c, 0x800C11E0u);
+    if (v != 0u) {
+        *c->v0 = v;
+        return;
+    }
+    v = b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x8009B2C4u, slot);
+    if (v == 0u) {
+        *c->v0 = v;
+        return;
+    }
+    b71a_c2(c, B71A_MNG_UNPACK, 0x8009B2E4u, 0x80068A80u, 0x800BDE3Cu);
+    b46b_sw(c, 0x800BDE68u, 0x800BDE54u);
+    v = b46b_w(c, B71A_OPTION_WORD);
+    w = b46b_w(c, 0x800BDE4Cu);
+    b46b_sw(c, 0x800BDE60u, w);
+    if (((v >> 22) & 1u) != 0u) {
+        b71a_c2(c, B71A_MNG_UNPACK, 0x8009B32Cu, 0x800BDE2Cu, 0x800BDE6Cu);
+        b46b_sw(c, 0x800BDE90u, b46b_w(c, 0x800BDE7Cu));
+    }
+    if (b71a_slots(c, slot) != 0u) {
+        i = 0u;
+        do {
+            if (b71a_mode(c) != 3u || ((b46b_w(c, B71A_OPTION_WORD) >> 12) & 0xFu) == i)
+                b46b_call(c, B71A_STATE_MACHINE_REQUEST, 0x8009B390u, slot, i, 0u, 3u);
+            ++i;
+        } while (b46b_lt(i, b71a_slots(c, slot)));
+    }
+    *c->v0 = 0u;
+}
+
+/* RacerPlaceOnTrack 0x800A30E8(slot, player): state 0 tick: the first slot resets the race's clocks and counters and builds the
+ * scene once; every racer is put on its grid marker, reset, shown and sent to state 2 (11 for a hidden time-trial ghost). */
+static void b71a_place_on_track(B46b* c, uint32_t racer)
+{
+    const uint32_t slot = c->a[0], player = c->a[1], at = c->sp + 16u;
+    uint32_t v, w, a1, i, src, grid, node;
+    if (b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x800A3124u, slot) != 0u) {
+        b71a_c1(c, B71A_CLOCKS_4A278, 0x800A3150u, b71a_mode(c) == 3u);
+        b71a_c2(c, B71A_CLOCK_RESET, 0x800A315Cu, 2u, 0u);
+        b46b_sw(c, B71A_STATE + 856u, 0u);
+        b46b_sw(c, B71A_STATE + 852u, 0u);
+        b46b_sb(c, 0x800BE444u, 0u);
+        b71a_c0(c, B71A_ELIMINATION_COUNTER_RESET, 0x800A3170u);
+        b71a_c0(c, B71A_PAD_MAPS_FOR_RACE, 0x800A3178u);
+        b46b_sb(c, B71A_STATE + 25u, 0u);
+        b71a_c1(c, B71A_EFFECTS_END_OF_OWNER, 0x800A3184u, 0u);
+        b71a_c2(c, B71A_HEAP_54B1C, 0x800A3194u, 0u, 0x00FFFFFFu);
+        b71a_c0(c, B71A_OBJECTS_CALL_RESET, 0x800A319Cu);
+        if (b46b_bu(c, B71A_SCENE_BUILT) != 0u) {
+            b71a_c1(c, B71A_MNG_UNLOAD, 0x800A31B8u, 0x800BDE3Cu);
+            v = b46b_w(c, B71A_OPTION_WORD);
+            b46b_sw(c, 0x800BDE60u, 0u);
+            if (((v >> 22) & 1u) != 0u) {
+                b71a_c1(c, B71A_MNG_UNLOAD, 0x800A31DCu, 0x800BDE6Cu);
+                b46b_sw(c, 0x800BDE90u, 0u);
+            }
+        } else {
+            b71a_c0(c, B71A_RACE_SCENE_BUILD, 0x800A31F0u);
+        }
+        if (b71a_mode(c) == 3u) {
+            v = b46b_w(c, 0x80065280u);
+            w = b46b_w(c, 0x8006332Cu);
+            if (w < v)
+                v = w;
+            a1 = b46b_w(c, 0x8006527Cu);
+            b46b_call(c, B71A_GHOST_INIT, 0x800A3248u, b46b_w(c, 0x80063320u), a1, v, 0u);
+            v = b46b_bu(c, 0x80065574u);
+            src = b46b_w(c, 0x80065570u) + v * 20u - 20u;
+            for (i = 0u; i < 3u; ++i)
+                b46b_sw(c, at + i * 4u, b46b_h(c, src + i * 2u));
+            b46b_call(c, B71A_GROUND_CELL_PROBE, 0x800A3298u, at, at, b46b_w(c, racer + 380u), 0u);
+            v = b46b_call(c, B71A_FLOOR_FIND, 0x800A32ACu, at, 0u, 0u, 0u);
+            v = b71a_c1(c, B71A_CAMERA_ZONE_GET, 0x800A32B8u, b46b_bu(c, v + 4u));
+            b71a_c1(c, B71A_CAMERA_ZONE_SET_CURRENT, 0x800A331Cu, v);
+        } else {
+            src = b46b_w(c, 0x80065570u);
+            for (i = 0u; i < 3u; ++i)
+                b46b_sw(c, at + i * 4u, b46b_h(c, src + i * 2u));
+            b46b_call(c, B71A_GROUND_CELL_PROBE, 0x800A32F8u, at, at, b46b_w(c, racer + 380u), 0u);
+            v = b46b_w(c, 0x8006534Cu);
+            w = b46b_w(c, 0x80065348u);
+            b71a_c1(c, B71A_CAMERA_ZONE_SET_CURRENT, 0x800A331Cu, w + v * 8u - 8u);
+        }
+        b71a_c2(c, B71A_CAMERA_PRESET_SELECT, 0x800A3328u, 9u, 0u);
+        b46b_call(c, B71A_CAMERA_PRESET_SET_TARGET_POS, 0x800A3338u, 9u, 0u, at, 0u);
+        b71a_c0(c, B71A_RACE_SETTINGS_FEATURE_SCALE, 0x800A3340u);
+    }
+    b71a_c1(c, B71A_RACER_SPLASH_RELEASE, 0x800A3348u, racer);
+    b71a_c1(c, B71A_RACER_FLAGS_CLEAR, 0x800A3350u, racer);
+    b71a_c1(c, B71A_WAKE_TRAIL_ATTACH_ONCE, 0x800A3358u, racer);
+    if (!b46b_lt(player, (b46b_w(c, B71A_MODE_WORD) >> 13) & 0xFu))     /* not a human: AI bit */
+        b46b_sw(c, racer + 796u, b46b_w(c, racer + 796u) | 1u);
+    v = b46b_w(c, racer + 800u) & 0xBFFFFFFFu;
+    w = (b46b_w(c, 0x800682C4u) & 0x53u) != 0u;
+    b46b_sw(c, racer + 800u, v | (w << 30));
+    b71a_c1(c, B71A_RACER_PALETTES_RESET, 0x800A33C0u, racer);
+    b71a_c1(c, B71A_RACER_RESET, 0x800A33C8u, racer);
+    b71a_c1(c, B71A_RACER_LOOP_SOUND_STOP, 0x800A33D0u, racer);
+    b71a_c2(c, B71A_RACER_LOOP_SOUND_START, 0x800A33DCu, racer, 0u);
+    b71a_c2(c, B71A_RACER_SIZE_SET, 0x800A33F0u, racer, b46b_w(c, 0x800BDDB4u) + 28u);
+    v = b46b_w(c, B71A_MODE_WORD);
+    b46b_sb(c, racer + 602u, 0u);
+    b46b_sb(c, racer + 603u, 0u);
+    b46b_sb(c, racer + 601u, (v >> 21) & 0xFu);
+    b46b_sw(c, racer + 568u, b71a_mode(c) == 3u ? 0x7FFFFFFFu : 0u);
+    if (b71a_mode(c) != 4u)
+        b46b_sw(c, B71A_STATE + 68u + b46b_hu(c, racer + 822u) * 48u, 0x7FFFFFFFu);
+    if (b71a_mode(c) != 3u || !b46b_lt(player, (b46b_w(c, B71A_OPTION_WORD) >> 12) & 0xFu)) {
+        b46b_sw(c, racer + 572u, 0x7FFFFFFFu);
+        b46b_sw(c, racer + 580u, 0x7FFFFFFFu);
+        b46b_sw(c, racer + 584u, 0x7FFFFFFFu);
+        if (((b46b_w(c, B71A_MODE_WORD) >> 13) & 0xFu) >= 2u || ((b46b_w(c, B71A_OPTION_WORD) >> 19) & 1u) != 0u)
+            b46b_sw(c, racer + 576u, 0x7FFFFFFFu);
+        for (i = 0u; i < 3u; ++i)
+            b46b_sw(c, racer + 596u - i * 4u, 0x7FFFFFFFu);
+    }
+    if (b71a_mode(c) == 3u) {
+        v = b46b_bu(c, 0x80065574u);
+        b46b_sw(c, 0x8006556Cu, b46b_w(c, 0x80065570u) + v * 20u - 20u);
+        b71a_c0(c, B71A_GHOST_DISARM, 0x800A3554u);
+        a1 = b46b_w(c, b46b_w(c, 0x8006556Cu) + 12u) & 0x00FFFFFFu;
+        b46b_call(c, B71A_RACER_PLACE_AT_MARKER, 0x800A3574u, b46b_w(c, 0x8006556Cu), a1, racer, 128u);
+    } else {
+        src = B71A_STATE + player * 48u;
+        w = b46b_bu(c, src + 76u);
+        grid = player;
+        if (b71a_mode(c) == 1u)
+            grid = b46b_w(c, src + 44u);
+        v = b46b_w(c, 0x80065570u);
+        b46b_sw(c, 0x8006556Cu, v);
+        b46b_call(c, B71A_RACER_PLACE_AT_MARKER, 0x800A35BCu, v, 0u, racer, w);
+        v = b46b_w(c, B71A_OPTION_WORD);
+        b46b_sb(c, B71A_STATE + 868u + grid, (v >> 26) & 0xFu);
+        v = b46b_w(c, B71A_OPTION_WORD);
+        b46b_sb(c, B71A_STATE + 860u + grid, (v >> 26) & 0xFu);
+    }
+    w = b46b_w(c, b46b_w(c, racer + 740u) + 68u);
+    b46b_call(c, B71A_ANIM_PLAY, 0x800A35F8u, b46b_w(c, racer + 740u), w, 1u, 25u);
+    b71a_c1(c, B71A_RACER_ITEM_END, 0x800A3600u, racer);
+    b71a_c1(c, B71A_RACER_MODEL_ORIENT, 0x800A3608u, racer);
+    w = (b46b_w(c, racer + 796u) & ~0x1400u) | 0x01000100u | 0x00800000u;
+    b46b_sw(c, racer + 796u, w);
+    v = b46b_w(c, racer + 804u) & ~4u;
+    w = b46b_w(c, racer + 796u) & 1u;
+    b46b_sw(c, racer + 804u, v);
+    a1 = w != 0u || (b46b_w(c, 0x80065DA8u) & 0x200u) != 0u;
+    b46b_sw(c, racer + 796u, (b46b_w(c, racer + 796u) & ~0x80u) | (a1 << 7));
+    if (b71a_mode(c) == 3u && ((b46b_w(c, B71A_OPTION_WORD) >> 12) & 0xFu) != player) {
+        b71a_c1(c, B71A_RACER_HIDE_ALL, 0x800A36C8u, racer);
+        b71a_c1(c, B71A_RACER_HIDE_MODEL, 0x800A36D0u, racer);
+        *c->v0 = b46b_call(c, B71A_STATE_MACHINE_REQUEST, 0x800A378Cu, slot, player, 11u, 3u);
+        return;
+    }
+    node = b71a_c2(c, B71A_RACER_PART_NODE, 0x800A36F0u, racer, 1u);
+    b71a_c1(c, B71A_RACER_SHOW_ALL, 0x800A36FCu, racer);
+    b71a_c1(c, B71A_RACER_SHOW_MODEL, 0x800A3704u, racer);
+    if ((b46b_w(c, racer + 796u) & 1u) == 0u
+        || (((b46b_w(c, B71A_OPTION_WORD) >> 22) & 1u) != 0u
+            && b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x800A3738u, slot) != 0u))
+        b71a_c1(c, B71A_RACE_VIEW_RACER_SET, 0x800A374Cu, racer);
+    if (node != 0u) {
+        v = b46b_w(c, node + 8u);
+        if (v != 0u)
+            b46b_sh(c, v + 80u, b46b_hu(c, v + 80u) & 0xFFFDu);
+    }
+    *c->v0 = b46b_call(c, B71A_STATE_MACHINE_REQUEST, 0x800A378Cu, slot, player, 0u, 2u);
+}
+
+/* half of a screen size halfword, rounding toward zero */
+static uint32_t b71a_half_of(const B46b* c, uint32_t a)
+{
+    const uint32_t v = b46b_hu(c, a);
+    return b46b_sra(b46b_sra(v << 16, 16u) + ((v << 16) >> 31), 1u);
+}
+
+/* RaceSceneBuild 0x800A2FB8: loads and creates everything a race needs, once (byte 0x800BE428). */
+static void b71a_scene_build(B46b* c)
+{
+    uint32_t x, y, v;
+    b71a_c0(c, B71A_ATTACK_MODULES_RELOCATE, 0x800A2FCCu);
+    b71a_c0(c, B71A_OBJECT_MODULES_HOOK, 0x800A2FD4u);
+    b71a_c0(c, B71A_RACE_SPRITE_SHEET_LOAD, 0x800A2FDCu);
+    b71a_c0(c, B71A_CIRCUIT_UNPACK, 0x800A2FE4u);
+    b71a_c1(c, B71A_RACE_SCENE_STUB, 0x800A2FECu, 0u);
+    x = b71a_half_of(c, 0x80079258u);
+    y = b71a_half_of(c, 0x8007925Au);
+    b71a_c2(c, B71A_CAMERA_SCREEN_CENTRE_SET, 0x800A3024u, x, y);
+    v = b71a_c1(c, B71A_FEATURE_ON, 0x800A302Cu, 8u);
+    b71a_c2(c, B71A_CAMERA_SET_ASPECT, 0x800A303Cu, b46b_bu(c, B71A_STATE + 942u), v & 0xFFu);
+    b46b_sw(c, 0x80068098u, b46b_w(c, 0x800BDDB4u));
+    b71a_c1(c, B71A_NODE_POOL_CREATE, 0x800A3054u, 32u);
+    b71a_c2(c, B71A_FRAME_PERIOD_SET, 0x800A3060u, 2u, 1u);
+    b71a_c2(c, B71A_PROJECTION_SETUP, 0x800A306Cu, 0x80079258u, 512u);
+    b46b_call(c, B71A_BACKGROUND_SET, 0x800A3080u, 1u, 0u, 0u, 0u);
+    b71a_c0(c, B71A_AI_HINT_POOL_CREATE, 0x800A3088u);
+    b71a_c0(c, B71A_PICKUPS_SPAWN, 0x800A3090u);
+    b71a_c0(c, B71A_OBJECTS_CREATE_FROM_RECORDS, 0x800A3098u);
+    b71a_c1(c, B71A_SOUND_OPTIONS_APPLY, 0x800A30A0u, B71A_STATE + 936u);
+    b71a_c1(c, B71A_HUD_FADE_SET, 0x800A30A8u, 0u);
+    v = b46b_w(c, 0x80065440u);
+    b71a_c1(c, B71A_RACER_SET_SPEED_FACTORS, 0x800A30C0u, b46b_w(c, v + 140u));
+    b46b_sb(c, B71A_SCENE_BUILT, 1u);
+    b46b_sb(c, B71A_SCENE_FREE, 0u);
+    *c->v0 = 0x800C0000u;
+}
+
+#define B71A_PAUSE_COPY 0x800C1208u             /* options as they were when the pause menu opened */
+#define B71A_PAUSE_ROOT 0x800BDE98u
+#define B71A_PAUSE_MENU1 0x800BDE9Cu
+#define B71A_PAUSE_MENU2 0x800BDEA0u
+#define B71A_PAUSE_MENU3 0x800BDEA4u
+#define B71A_PAUSE_MENU4 0x800BDEA8u
+#define B71A_PAUSE_MENU5 0x800BDEACu
+#define B71A_PAUSE_MENU6 0x800BDEB0u
+#define B71A_PAUSE_STYLE 0x800BDEB4u
+
+/* MenuScreenCreate(0, id, 0, 0), the handle stored at `at`, then the common style */
+static void b71a_menu_new(B46b* c, uint32_t id, uint32_t ra, uint32_t at, uint32_t ra_style, uint32_t ra_vertical)
+{
+    const uint32_t m = b46b_call(c, B71A_MENU_SCREEN_CREATE, ra, 0u, id, 0u, 0u);
+    b46b_sw(c, at, m);
+    b71a_c2(c, B71A_MENU_SET_STYLE, ra_style, m, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, ra_vertical, b46b_w(c, at), 1u);
+}
+
+static void b71a_menu_callbacks(B46b* c, uint32_t ra, uint32_t at, uint32_t a1, uint32_t a3, uint32_t stk16)
+{
+    const uint32_t m = b46b_w(c, at);
+    b46b_sw(c, c->sp + 16u, stk16);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B71A_MENU_SET_SCREEN_CALLBACKS, ra, m, a1, 0u, a3);
+}
+
+static void b71a_menu_setup(B46b* c, uint32_t ra, uint32_t at, uint32_t desc, uint32_t a2, uint32_t a3)
+{
+    b46b_call(c, B71A_MENU_ITEM_SETUP, ra, b46b_w(c, at), desc, a2, a3);
+}
+
+static void b71a_menu_link(B46b* c, uint32_t ra, uint32_t at, uint32_t id, uint32_t target)
+{
+    b46b_call(c, B71A_MENU_ADD_LINK, ra, b46b_w(c, at), 0u, id, target);
+}
+
+static void b71a_menu_choice(B46b* c, uint32_t ra, uint32_t id, uint32_t option)
+{
+    const uint32_t m = b46b_w(c, B71A_PAUSE_MENU2), v = b46b_bu(c, option);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_sw(c, c->sp + 16u, v);
+    b46b_call(c, B71A_MENU_ADD_CHOICE, ra, m, 0u, id, 11u);
+}
+
+static void b71a_menu_toggle(B46b* c, uint32_t ra, uint32_t at, uint32_t id, uint32_t value)
+{
+    b46b_call(c, B71A_MENU_ADD_TOGGLE, ra, b46b_w(c, at), 0u, id, value);
+}
+
+/* 80062460 and MenuFinish, the menu's new handle returned */
+static uint32_t b71a_menu_end(B46b* c, uint32_t at, uint32_t ra_a, uint32_t ra_b)
+{
+    b71a_c1(c, B71A_MENU_62460, ra_a, b46b_w(c, at));
+    return b71a_c1(c, B71A_MENU_FINISH, ra_b, b46b_w(c, at));
+}
+
+/* PauseMenuBuild 0x8009CC74: stops the race's effects and builds the pause menu (six sub-screens and the root). */
+static void b71a_pause_menu(B46b* c)
+{
+    const uint32_t copy = B71A_PAUSE_COPY, quit = 0x8009DFB8u, ask = 0x8009C5D8u, root = B71A_PAUSE_ROOT;
+    uint32_t v, w, x, y, z, i, m;
+    x = b46b_b(c, B71A_STATE + 940u);
+    y = b46b_b(c, B71A_STATE + 941u);
+    z = b46b_b(c, B71A_STATE + 942u);
+    b46b_sb(c, copy, x);
+    b46b_sb(c, copy + 1u, y);
+    b46b_sb(c, copy + 2u, z);
+    v = b46b_bu(c, B71A_STATE + 927u);
+    w = b46b_w(c, B71A_STATE + 936u);
+    for (i = 0u; i < 4u; ++i)
+        b46b_sb(c, copy + 3u + i, w >> (8u * i));
+    b46b_sb(c, copy + 7u, v);
+    b71a_c1(c, B71A_MOTION_BLUR_SET, 0x8009CCF0u, 0u);
+    b71a_c1(c, B71A_HUD_FADE_SET, 0x8009CCF8u, 0u);
+    b71a_c0(c, B71A_VIBRATION_STOP_ALL, 0x8009CD00u);
+    b71a_c0(c, B71A_CLOCKS_PAUSE_4A19C, 0x8009CD08u);
+    b71a_c2(c, B71A_SOUND_VOICES_MUTE_EXCEPT, 0x8009CD14u, 0u, 0u);
+    b46b_call(c, B71A_CD_VOLUME_SET, 0x8009CD24u, 0u, 0u, 0u, 0u);
+    w = b46b_w(c, 0x800BDE68u);
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, 16383u);
+    b46b_call(c, B71A_SOUND_PLAY, 0x8009CD54u, w, 0u, 18u, 128u);
+
+    b71a_menu_new(c, 7u, 0x8009CD68u, B71A_PAUSE_MENU1, 0x8009CD80u, 0x8009CD8Cu);
+    b71a_menu_callbacks(c, 0x8009CDB8u, B71A_PAUSE_MENU1, 0x8009E1ECu, 0x8009C84Cu, 0x8009E224u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009CDC4u, b46b_w(c, B71A_PAUSE_MENU1), 1u);
+    b71a_menu_toggle(c, 0x8009CDD8u, B71A_PAUSE_MENU1, 11u, b46b_bu(c, copy + 2u));
+    b71a_menu_setup(c, 0x8009CDF4u, B71A_PAUSE_MENU1, 0x8009DFDCu, 0u, 9u);
+    b71a_menu_link(c, 0x8009CE08u, B71A_PAUSE_MENU1, 212u, 0u);
+    b71a_menu_setup(c, 0x8009CE24u, B71A_PAUSE_MENU1, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU1, 0x8009CE30u, 0x8009CE3Cu);
+    b46b_sw(c, B71A_PAUSE_MENU1, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009CE54u, 0u, 8u, 0u, 0u);
+
+    b46b_sw(c, B71A_PAUSE_MENU2, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009CE64u, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009CE70u, b46b_w(c, B71A_PAUSE_MENU2), 1u);
+    b71a_menu_callbacks(c, 0x8009CE9Cu, B71A_PAUSE_MENU2, 0x8009E2BCu, 0x8009C84Cu, 0x8009E334u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009CEA8u, b46b_w(c, B71A_PAUSE_MENU2), 1u);
+    b71a_menu_choice(c, 0x8009CEC8u, 14u, copy + 3u);
+    b71a_menu_setup(c, 0x8009CEE0u, B71A_PAUSE_MENU2, 0x8009E0E4u, 0u, 10u);
+    b71a_menu_choice(c, 0x8009CF00u, 13u, copy + 4u);
+    b71a_menu_setup(c, 0x8009CF18u, B71A_PAUSE_MENU2, 0x8009E054u, 0u, 11u);
+    b71a_menu_toggle(c, 0x8009CF2Cu, B71A_PAUSE_MENU2, 15u, b46b_bu(c, copy + 5u));
+    b71a_menu_setup(c, 0x8009CF44u, B71A_PAUSE_MENU2, 0x8009E174u, 0u, 12u);
+    b71a_menu_link(c, 0x8009CF58u, B71A_PAUSE_MENU2, 212u, 0u);
+    b71a_menu_setup(c, 0x8009CF6Cu, B71A_PAUSE_MENU2, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU2, 0x8009CF78u, 0x8009CF84u);
+    b46b_sw(c, B71A_PAUSE_MENU2, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009CF9Cu, 0u, 77u, 0u, 0u);
+
+    b46b_sw(c, B71A_PAUSE_MENU3, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009CFACu, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009CFB8u, b46b_w(c, B71A_PAUSE_MENU3), 1u);
+    b71a_menu_callbacks(c, 0x8009CFE4u, B71A_PAUSE_MENU3, 0x8009E3FCu, 0x8009C84Cu, 0x8009E460u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009CFF0u, b46b_w(c, B71A_PAUSE_MENU3), 1u);
+    if (b71a_y1(c, B71A_PLAYER_PAD_MAIN_MODE_SET, 0x8009CFFCu, b46b_bu(c, 0x800BDED4u)) != 0u) {
+        v = b46b_bu(c, 0x800BDED4u);
+        w = b46b_bu(c, copy + 7u);
+        v = b46b_b(c, B71A_STATE + 74u + v * 48u);
+        b71a_menu_toggle(c, 0x8009D040u, B71A_PAUSE_MENU3, 77u, (w >> (v & 31u)) & 1u);
+        b71a_menu_setup(c, 0x8009D054u, B71A_PAUSE_MENU3, 0x8009DFDCu, 0u, 13u);
+    }
+    b71a_menu_link(c, 0x8009D068u, B71A_PAUSE_MENU3, 212u, 0u);
+    b71a_menu_setup(c, 0x8009D07Cu, B71A_PAUSE_MENU3, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU3, 0x8009D088u, 0x8009D094u);
+    b46b_sw(c, B71A_PAUSE_MENU3, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009D0ACu, 0u, 187u, 0u, 0u);
+
+    b46b_sw(c, B71A_PAUSE_MENU4, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009D0BCu, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009D0C8u, b46b_w(c, B71A_PAUSE_MENU4), 1u);
+    b71a_menu_callbacks(c, 0x8009D0E8u, B71A_PAUSE_MENU4, 0u, 0x8009C948u, 0u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009D0F4u, b46b_w(c, B71A_PAUSE_MENU4), 1u);
+    b71a_menu_toggle(c, 0x8009D108u, B71A_PAUSE_MENU4, 33u, 0u);
+    b71a_menu_setup(c, 0x8009D124u, B71A_PAUSE_MENU4, quit, ask, 3u);
+    b46b_call(c, B71A_MENU_ADD_BACK, 0x8009D134u, b46b_w(c, B71A_PAUSE_MENU4), 0u, 34u, 0u);
+    b71a_menu_setup(c, 0x8009D148u, B71A_PAUSE_MENU4, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU4, 0x8009D154u, 0x8009D160u);
+    b46b_sw(c, B71A_PAUSE_MENU4, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009D178u, 0u, 72u, 0u, 0u);
+
+    b46b_sw(c, B71A_PAUSE_MENU5, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009D188u, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009D194u, b46b_w(c, B71A_PAUSE_MENU5), 1u);
+    b71a_menu_callbacks(c, 0x8009D1B0u, B71A_PAUSE_MENU5, 0u, 0x8009C948u, 0u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009D1BCu, b46b_w(c, B71A_PAUSE_MENU5), 1u);
+    b71a_menu_toggle(c, 0x8009D1D0u, B71A_PAUSE_MENU5, 33u, 0u);
+    b71a_menu_setup(c, 0x8009D1E4u, B71A_PAUSE_MENU5, quit, ask, 4u);
+    b46b_call(c, B71A_MENU_ADD_BACK, 0x8009D1F4u, b46b_w(c, B71A_PAUSE_MENU5), 0u, 34u, 0u);
+    b71a_menu_setup(c, 0x8009D208u, B71A_PAUSE_MENU5, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU5, 0x8009D214u, 0x8009D220u);
+    b46b_sw(c, B71A_PAUSE_MENU5, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009D238u, 0u, 75u, 0u, 0u);
+
+    b46b_sw(c, B71A_PAUSE_MENU6, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009D24Cu, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009D258u, b46b_w(c, B71A_PAUSE_MENU6), 1u);
+    b71a_menu_callbacks(c, 0x8009D274u, B71A_PAUSE_MENU6, 0u, 0x8009C948u, 0u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009D280u, b46b_w(c, B71A_PAUSE_MENU6), 1u);
+    b71a_menu_toggle(c, 0x8009D294u, B71A_PAUSE_MENU6, 33u, 0u);
+    b71a_menu_setup(c, 0x8009D2A8u, B71A_PAUSE_MENU6, quit, ask, 5u);
+    b46b_call(c, B71A_MENU_ADD_BACK, 0x8009D2B8u, b46b_w(c, B71A_PAUSE_MENU6), 0u, 34u, 0u);
+    b71a_menu_setup(c, 0x8009D2CCu, B71A_PAUSE_MENU6, quit, 0u, 8u);
+    m = b71a_menu_end(c, B71A_PAUSE_MENU6, 0x8009D2D8u, 0x8009D2E4u);
+    b46b_sw(c, B71A_PAUSE_MENU6, m);
+    v = b46b_call(c, B71A_MENU_SCREEN_CREATE, 0x8009D2FCu, 0u, 78u, 0u, 0u);
+
+    b46b_sw(c, root, v);
+    b71a_c2(c, B71A_MENU_SET_STYLE, 0x8009D310u, v, B71A_PAUSE_STYLE);
+    b71a_c2(c, B71A_MENU_SET_VERTICAL, 0x8009D31Cu, b46b_w(c, root), 1u);
+    b71a_menu_callbacks(c, 0x8009D33Cu, root, 0u, 0x8009C84Cu, 0u);
+    b71a_c2(c, B71A_MENU_SET_WRAP, 0x8009D348u, b46b_w(c, root), 1u);
+    b71a_menu_link(c, 0x8009D35Cu, root, 7u, b46b_w(c, B71A_PAUSE_MENU1));
+    b71a_menu_setup(c, 0x8009D370u, root, quit, 0u, 0u);
+    b71a_menu_link(c, 0x8009D384u, root, 8u, b46b_w(c, B71A_PAUSE_MENU2));
+    b71a_menu_setup(c, 0x8009D398u, root, quit, 0u, 1u);
+    w = b46b_w(c, B71A_PAUSE_MENU3);
+    if (((b46b_w(c, w + 8u) >> 20) & 0x3Fu) >= 2u) {
+        b71a_menu_link(c, 0x8009D3CCu, root, 77u, w);
+        b71a_menu_setup(c, 0x8009D3E0u, root, quit, 0u, 2u);
+    }
+    x = 0u;                                                     /* offer the save-game screen */
+    if (((b46b_w(c, B71A_MODE_WORD) >> 13) & 0xFu) >= 2u) {
+        b71a_menu_link(c, 0x8009D418u, root, 187u, b46b_w(c, B71A_PAUSE_MENU4));
+        b71a_menu_setup(c, 0x8009D42Cu, root, quit, 0u, 3u);
+        x = ((b46b_w(c, B71A_MODE_WORD) >> 13) & 0xFu) >= 2u;
+    }
+    if (x || (b71a_mode(c) == 3u && ((b46b_w(c, B71A_OPTION_WORD) >> 21) & 1u) == 0u)) {
+        b71a_menu_link(c, 0x8009D4A0u, root, 72u, b46b_w(c, B71A_PAUSE_MENU5));
+        b71a_menu_setup(c, 0x8009D4B8u, root, quit, 0u, 4u);
+    }
+    b71a_menu_link(c, 0x8009D4D4u, root, 75u, b46b_w(c, B71A_PAUSE_MENU6));
+    b71a_menu_setup(c, 0x8009D4F0u, root, quit, 0u, 5u);
+    b46b_call(c, B71A_MENU_ADD_BUTTON, 0x8009D500u, b46b_w(c, root), 0u, 76u, 0u);
+    b71a_menu_setup(c, 0x8009D518u, root, quit, ask, 6u);
+    b71a_c1(c, B71A_MENU_6242C, 0x8009D524u, b46b_w(c, root));
+    v = b71a_c1(c, B71A_MENU_FINISH, 0x8009D530u, b46b_w(c, root));
+    w = b46b_w(c, B71A_PAUSE_MENU1);
+    b46b_sw(c, root, v);
+    b71a_c2(c, B71A_MENU_SET_PARENT, 0x8009D540u, w, v);
+    {
+        static const uint32_t ras[5] = {0x8009D550u, 0x8009D560u, 0x8009D574u, 0x8009D588u, 0x8009D598u};
+        for (i = 0u; i < 5u; ++i) {
+            w = b46b_w(c, B71A_PAUSE_MENU2 + i * 4u);
+            b71a_c2(c, B71A_MENU_SET_PARENT, ras[i], w, b46b_w(c, root));
+        }
+    }
+    {
+        static const uint32_t ras[3] = {0x8009D5A8u, 0x8009D5B8u, 0x8009D5C8u};
+        for (i = 0u; i < 3u; ++i) {
+            w = b46b_w(c, B71A_PAUSE_MENU1 + i * 4u);
+            b46b_call(c, B71A_MENU_SET_ITEM_LINK, ras[i], w, 8u, b46b_w(c, root), 0u);
+        }
+    }
+    b46b_sw(c, c->sp + 16u, 16384u);
+    b46b_sw(c, c->sp + 20u, 4096u);
+    b46b_call(c, B71A_MENU_SET_INPUT_MASKS, 0x8009D5ECu, 16u, 64u, 128u, 32u);
+    b46b_sw(c, 0x800BDED0u, 0u);
+    b46b_sb(c, 0x800BDED7u, 1u);
+    b46b_sw(c, 0x800BDEC4u, b46b_w(c, root));
+    *c->v0 = 0x800C0000u;
+}
+
+/* RaceUpdate 0x800A3E1C(slot): the race's frame logic: state machine, racers, items, collisions, then the attract mode's end. */
+static void b71a_race_update(B46b* c)
+{
+    const uint32_t slot = c->a[0];
+    uint32_t v, w, i;
+    if (b71a_c2(c, B71A_STATE_GET, 0x800A3E44u, 0x80068A70u, 0u) == 3u
+        && b71a_y1(c, B71A_STATE_JUST_ENTERED, 0x800A3E58u, slot) != 0u) {
+        w = b46b_w(c, B71A_MODE_WORD);
+        b46b_call(c, B71A_STATE_MACHINE_INIT, 0x800A3E88u, B71A_MACHINE, (w >> 9) & 0xFu, 0u, (w >> 6) & 7u);
+    }
+    if (b71a_y1(c, B71A_PAUSE_FLAG_GET, 0x800A3E90u, 1u) != 0u) {
+        v = b71a_y1(c, B71A_STATE_FIRST_OF_STATE, 0x800A3EA4u, slot);
+        if (v != 0u)
+            v = b71a_c0(c, B71A_PAUSE_UPDATE, 0x800A3EB8u);
+        *c->v0 = v;
+        return;
+    }
+    b71a_c1(c, B71A_STATE_MACHINE_TICK, 0x800A3EC8u, B71A_MACHINE);
+    if (b71a_slots(c, B71A_MACHINE) != 0u) {
+        i = 0u;
+        do {
+            b71a_c1(c, B71A_RACER_PROGRESS_UPDATE, 0x800A3EF4u, b71a_racer(c, i));
+            ++i;
+        } while (b46b_lt(i, b71a_slots(c, B71A_MACHINE)));
+    }
+    b71a_c0(c, B71A_RACE_AVERAGE_PROGRESS, 0x800A3F14u);
+    if (b46b_bu(c, B71A_SCENE_BUILT) != 0u) {
+        if (b71a_mode(c) == 3u) {
+            b71a_c1(c, B71A_RACER_UPDATE, 0x800A3F58u, (b46b_w(c, B71A_OPTION_WORD) >> 12) & 0xFu);
+            v = (b46b_w(c, B71A_OPTION_WORD) >> 10) & 0x3Cu;
+            b71a_c1(c, B71A_GHOST_STEP, 0x800A3F7Cu, b46b_w(c, B71A_RACERS + v));
+        } else {
+            b71a_c0(c, B71A_TARGET_MARKS_AGE, 0x800A3F8Cu);
+            if (b71a_slots(c, B71A_MACHINE) != 0u) {
+                i = 0u;
+                do {
+                    b71a_c1(c, B71A_RACER_UPDATE, 0x800A3FB0u, i);
+                    ++i;
+                } while (b46b_lt(i, b71a_slots(c, B71A_MACHINE)));
+            }
+            if (b71a_slots(c, B71A_MACHINE) != 0u) {
+                i = 0u;
+                do {
+                    b71a_c1(c, B71A_RACE_ITEM_EVENTS, 0x800A3FE8u, i);
+                    ++i;
+                } while (b46b_lt(i, b71a_slots(c, B71A_MACHINE)));
+            }
+            b71a_c0(c, B71A_TARGET_WARNING_SOUNDS, 0x800A4008u);
+        }
+    }
+    b71a_c0(c, B71A_RACERS_COLLIDE_PAIRS, 0x800A4010u);
+    b71a_c0(c, B71A_RACE_FRAME_UPDATE, 0x800A4018u);
+    b71a_c0(c, B71A_SPARK_POOL_UPDATE, 0x800A4020u);
+    b71a_c0(c, B71A_SOUND_FRAME_UPDATE, 0x800A4028u);
+    v = (b46b_w(c, B71A_OPTION_WORD) >> 22) & 1u;                    /* attract mode */
+    if (v != 0u) {
+        v = b71a_y0(c, B71A_TRANSITION_ACTIVE, 0x800A404Cu);
+        if (v != 0u) {
+            v = 0x800C0000u;                              /* the delay slot's lui */
+        } else {
+            v = b71a_c2(c, B71A_STATE_GET, 0x800A4068u, B71A_MACHINE, 0u);
+            if (v != 0u) {
+                v = b71a_c2(c, B71A_STATE_GET, 0x800A4078u, B71A_MACHINE, 0u);
+                if (v != 1u) {
+                    v = 1u;
+                    if (b46b_lt(b71a_c1(c, B71A_CLOCK_NOW, 0x800A408Cu, 2u), 30000u))
+                        v = b71a_c2(c, B71A_PAD_BUTTONS_GET, 0x800A40A0u, 9u, 0u) & 0xFFF9u;
+                    if (v != 0u) {
+                        b46b_call(c, B71A_STATE_MACHINE_REQUEST, 0x800A40C0u, B71A_MACHINE, 0xFFFFFFFFu, 3u, 4u);
+                        b46b_sw(c, B71A_END_STATE, 1u);
+                        b46b_sw(c, B71A_END_EVENT, 1u);
+                        v = 0x800C0000u;
+                    }
+                }
+            }
+        }
+    }
+    *c->v0 = v;
+}
+
+/* RaceDraw 0x800A40E8(slot): the race's frame drawing: pause screen or world, attract-mode overlay, then the end of frame and,
+ * when marked (byte 0x800BE429), the release of the scene. */
+static void b71a_race_draw(B46b* c)
+{
+    const uint32_t slot = c->a[0], sp = c->sp;
+    uint32_t v, w, x, y, i;
+    if (b71a_y1(c, B71A_PAUSE_FLAG_GET, 0x800A410Cu, 0u) != 0u) {
+        if (b71a_y1(c, B71A_STATE_SLOTS_IN_SYNC, 0x800A4120u, slot) != 0u)
+            b71a_c0(c, B71A_PAUSE_SCREEN_DRAW, 0x800A4134u);
+    } else {
+        v = b71a_mode(c);
+        if (v < 2u) {
+            v = b71a_c1(c, B71A_RACER_AT_RANK, 0x800A4194u, 0u);
+            b71a_c1(c, B71A_RACE_VIEW_RACER_SET, 0x800A41A0u, v);
+        } else if (v == 3u) {
+            v = (b46b_w(c, B71A_OPTION_WORD) >> 10) & 0x3Cu;
+            b71a_c1(c, B71A_RACE_VIEW_RACER_SET, 0x800A41A0u, b46b_w(c, B71A_RACERS + v));
+        }
+        b71a_c1(c, B71A_RACE_VIEW_CAMERA, 0x800A41B0u, b46b_w(c, 0x800682ECu));
+        b71a_c1(c, B71A_STATE_MACHINE_DRAW_ALL, 0x800A41BCu, B71A_MACHINE);
+        if (b71a_mode(c) != 3u)
+            b71a_c0(c, B71A_HUD_TARGET_MARKERS, 0x800A41E4u);
+        b71a_c0(c, B71A_RACE_VIEW_DRAW, 0x800A41ECu);
+        if (((b46b_w(c, B71A_OPTION_WORD) >> 22) & 1u) != 0u) {             /* attract mode */
+            w = b46b_w(c, 0x800BDE90u);
+            if (w != 0u) {
+                x = b46b_h(c, w + 8u);
+                y = b46b_h(c, 0x80079258u);
+                b46b_sw(c, sp + 16u, 0u);
+                b46b_call(c, B71A_SPRITE_DRAW_2D, 0x800A4240u, w, y - (x * 4u + 24u), 24u, 0x800BE44Cu);
+                w = b46b_w(c, 0x800BDE90u) + 28u;
+                b46b_sw(c, sp + 16u, 0u);
+                b46b_call(c, B71A_SPRITE_DRAW_2D, 0x800A425Cu, w, 24u, 8u, 0x800BE44Cu);
+            }
+            v = b71a_c1(c, B71A_CLOCK_NOW, 0x800A4264u, 0u);
+            if ((int32_t)v % 1000 < 500) {                                   /* blink the title */
+                v = b71a_c1(c, B71A_TEXT_GET, 0x800A42ACu, 172u);
+                w = b46b_w(c, 0x800C1200u);
+                b46b_sw(c, sp + 16u, 0x80068B28u);
+                x = b46b_hu(c, 0x80079258u);
+                b46b_sw(c, sp + 20u, 18u);
+                y = b46b_h(c, 0x8007925Au);
+                x = b46b_sra(b46b_sra(x << 16, 16u) + ((x << 16) >> 31), 1u);
+                b46b_call(c, B71A_DRAW_TEXT, 0x800A42F8u, x, y - 22u, v, w);
+            }
+            if (((b46b_w(c, B71A_OPTION_WORD) >> 23) & 1u) != 0u) {
+                b46b_sh(c, sp + 38u, 24u);                                   /* the band: x 0, y h - 24, width w, height 24 */
+                b46b_sh(c, sp + 32u, 0u);
+                y = b46b_hu(c, 0x8007925Au);
+                x = b46b_hu(c, 0x80079258u);
+                b46b_sh(c, sp + 34u, y - 24u);
+                b46b_sh(c, sp + 36u, x);
+                for (i = 0u; i < 8u; i += 4u)
+                    b46b_sw(c, sp + 24u + i, b46b_w(c, sp + 32u + i));
+                b46b_call(c, B71A_RECT_FILL, 0x800A4368u, sp + 24u, 0x80068B0Cu, 0u, 0u);
+                v = b46b_bu(c, 0x800BE450u);
+                w = b46b_w(c, 0x800C1200u);
+                b71a_c2(c, B71A_TEXT_ROLL_DRAW, 0x800A4380u, v, w);
+                b46b_sb(c, 0x800BE450u, 0u);
+            }
+        }
+    }
+    if (b71a_y1(c, B71A_STATE_JUST_ENTERED, 0x800A438Cu, slot) == 0u)
+        b71a_c0(c, B71A_OBJECTS_CALL_DRAW, 0x800A43A0u);
+    if (b71a_y1(c, B71A_PAUSE_FLAG_GET, 0x800A43A8u, 0u) == 0u)
+        b71a_c1(c, B71A_STATE_MACHINE_APPLY, 0x800A43BCu, B71A_MACHINE);
+    b71a_c0(c, B71A_PAUSE_FLAG_UPDATE, 0x800A43C4u);
+    b71a_c2(c, B71A_STATE_GET, 0x800A43D4u, B71A_MACHINE, 0u);
+    v = b46b_bu(c, B71A_SCENE_FREE);
+    if (v != 0u) {
+        if (b71a_y1(c, B71A_CLOCK_IS_RUNNING, 0x800A43F0u, 2u) != 0u)
+            b71a_c1(c, B71A_CLOCK_STOP, 0x800A4404u, 2u);
+        b71a_c0(c, B71A_ATTACK_MODULES_FREE, 0x800A440Cu);
+        b71a_c0(c, B71A_OBJECT_MODULES_FREE, 0x800A4414u);
+        b71a_c0(c, B71A_RACE_SPRITE_SHEET_UNLOAD, 0x800A441Cu);
+        b71a_c0(c, B71A_RACERS_DESTROY, 0x800A4424u);
+        b71a_c0(c, B71A_CIRCUIT_UNLOAD, 0x800A442Cu);
+        b71a_c1(c, B71A_FREE_4C13C, 0x800A4438u, b46b_w(c, 0x80065044u));
+        b71a_c1(c, B71A_FREE_4C13C, 0x800A4444u, b46b_w(c, 0x80065048u));
+        b46b_sw(c, 0x80065044u, 0u);
+        b46b_sw(c, 0x80065048u, 0u);
+        b71a_c0(c, B71A_RACER_FILES_UNLOAD, 0x800A4450u);
+        b71a_c0(c, B71A_TEXT_UNLOAD_525BC, 0x800A4458u);
+        b71a_c0(c, B71A_NODE_POOL_FREE, 0x800A4460u);
+        b71a_c0(c, B71A_AI_HINT_POOL_FREE, 0x800A4468u);
+        b46b_sb(c, B71A_SCENE_BUILT, 0u);
+        v = 0x800C0000u;
+    }
+    *c->v0 = v;
+}
+
+/* ResultsRowUpdate 0x800211B4 / ResultsRowDraw 0x800211E8 (a0, a1): the results menu's function, then the race's, so the race
+ * keeps running under the menu. a0 and a1 are kept in the 12-byte frame and read back from it. */
+static void b71a_results_row(B46b* c, uint32_t first, uint32_t ra_first, uint32_t second, uint32_t ra_second)
+{
+    uint32_t x;
+    b46b_sw(c, c->sp, c->a[0]);
+    b46b_sw(c, c->sp + 4u, c->a[1]);
+    b46b_call(c, first, ra_first, c->a[0], c->a[1], c->a[2], c->a[3]);
+    x = b46b_w(c, c->sp);
+    *c->v0 = b46b_call(c, second, ra_second, x, b46b_w(c, c->sp + 4u), 0u, 0u);
+}
+
+int mmr_b71a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static const uint32_t frames[MMR_B71A_COUNT] = {32u, 64u, 56u, 56u, 32u, 72u, 32u, 64u, 12u, 12u};
+    B46b c;
+    uint32_t racer = 0u;
+    if (fn >= (uint32_t)MMR_B71A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.a = a;
+    c.v0 = v0;
+    if (!b71a_open(&c, frames[fn]))
+        return 0;
+    if (fn == MMR_B71A_STATE56_ENTER || fn == MMR_B71A_PLACE_ON_TRACK) {
+        if (!b46b_arg(&c, B71A_RACERS + a[1] * 4u, 4u, 4u))
+            return 0;
+        racer = b71a_racer(&c, a[1]);
+    }
+    switch (fn) {
+    case MMR_B71A_STATE56_UPDATE:
+        b71a_state56_update(&c);
+        break;
+    case MMR_B71A_STATE56_ENTER:
+        if (!b46b_arg(&c, racer + 740u, 60u, 4u))
+            return 0;
+        b71a_state56_enter(&c, racer);
+        break;
+    case MMR_B71A_STATE1_ENTER:
+        if (!b46b_arg(&c, a[0], 4u, 4u) || !b46b_arg(&c, B71A_RACERS + a[1] * 4u, 4u, 4u))
+            return 0;
+        b71a_state1_enter(&c);
+        break;
+    case MMR_B71A_PLACE_ON_TRACK:
+        /* the racer's fields, and the player's record of the settings block */
+        if (!b46b_arg(&c, racer + 380u, 444u, 4u) || !b46b_arg(&c, B71A_STATE + a[1] * 48u + 44u, 36u, 4u))
+            return 0;
+        b71a_place_on_track(&c, racer);
+        break;
+    case MMR_B71A_SCENE_BUILD:
+        b71a_scene_build(&c);
+        break;
+    case MMR_B71A_PAUSE_MENU:
+        b71a_pause_menu(&c);
+        break;
+    case MMR_B71A_RACE_UPDATE:
+        b71a_race_update(&c);
+        break;
+    case MMR_B71A_RACE_DRAW:
+        b71a_race_draw(&c);
+        break;
+    case MMR_B71A_ROW_UPDATE:
+        b71a_results_row(&c, B71A_RESULTS_UPDATE, 0x800211CCu, B71A_RACE_UPDATE, 0x800211D8u);
+        break;
+    default:
+        b71a_results_row(&c, B71A_RESULTS_DRAW, 0x80021200u, B71A_RACE_DRAW, 0x8002120Cu);
+        break;
+    }
+    return 1;
+}
+
+/* ---- Batch 71 71b: the overlay switch, the boot and disc-list functions and the frame flip of the EXE: OverlayRequest,
+ * ScriptRequest, BootStateTick, OverlayAdvance, FrameFlip, CdDirectoryScan, CdPathCacheBuild, CdBoot, EngineBoot. One entry,
+ * mmr_b71b_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls, also the ones of this group and the recursion
+ * of CdDirectoryScan. The frame, disc and card waits stay inside the original callees; the C repeats the original's test. All
+ * checks come before the first store or call: the frame (clear of the globals written), a row or cache the original would
+ * `break` on. Register saves are dead and not written; the stack locals are. main and GameLoop stay original (main loop). ---- */
+
+/* the overlay switch */
+#define B71B_OVERLAY_ROWS 0x800689B8u       /* 10 rows of 16 bytes: slot, path, second path (or 0), event */
+#define B71B_SLOT_BUFFERS 0x8006331Cu       /* words: load address of each overlay slot */
+#define B71B_RESIDENT_SLOTS 0x80068A60u     /* byte: bit n set = slot n needs no load */
+#define B71B_NO_LOAD 0x80068A58u            /* byte: the queued row was already there */
+#define B71B_SENT 0x80068A59u               /* byte: the row's event has been sent */
+#define B71B_PENDING 0x80068A5Au            /* byte: a switch is queued */
+#define B71B_ROW 0x80068A5Cu
+#define B71B_FORCED_EVENT 0x80068A64u       /* 255 = none */
+#define B71B_LOAD_MASK 0x80068A68u          /* mask of the second file */
+#define B71B_LOAD_FRAME_FN 0x80068A6Cu
+#define B71B_TOP_MACHINE 0x80068A70u
+#define B71B_SECOND_FILE_DESC 0x80068A80u
+#define B71B_SCRIPT_FILM 0x80068A98u
+#define B71B_SCRIPT_RETURN_ROW 0x80068A90u
+#define B71B_SCRIPT_RETURN_FADE 0x80068A94u
+#define B71B_SCRIPT_ROW 8u
+
+/* the frame buffers: the FrameSystem block, then two buffers of 8372 bytes */
+#define B71B_FS 0x8007924Cu
+#define B71B_FS_PACKETS (B71B_FS + 0u)
+#define B71B_FS_BUFFER (B71B_FS + 4u)       /* the buffer being built */
+#define B71B_FS_PACKET_END (B71B_FS + 8u)
+#define B71B_FS_FLIPS (B71B_FS + 28u)
+#define B71B_FS_FRAMES (B71B_FS + 32u)
+#define B71B_FS_MS (B71B_FS + 36u)          /* half: ms since the last flip */
+#define B71B_FS_FLAGS (B71B_FS + 44u)       /* bits 4-7 vblanks per flip, bit 8 buffer, bit 11 late, bit 12 no extra wait */
+#define B71B_BUFFERS (B71B_FS + 52u)
+#define B71B_BUFFER_SIZE 8372u
+#define B71B_OT 164u                        /* ordering table of a buffer: 2052 entries, drawn from the last */
+#define B71B_OT_TOP 8368u
+#define B71B_OT_LENGTH 2052u
+#define B71B_NEXT_VSYNC 0x80068AA4u
+#define B71B_LAST_CLOCK 0x80068AA8u
+#define B71B_PACKET_LIMIT 0x80068AFCu
+
+/* the disc list */
+#define B71B_PATH_CACHE 0x8006883Cu         /* pointer: u16 count, levels done, levels wanted, entries */
+#define B71B_ROOT_LENGTH 0x80068840u
+#define B71B_ROOT_PATH 0x80068844u
+#define B71B_BACKSLASH 0x80063FBCu
+#define B71B_ROOT_NAME 0x8006362Cu          /* "/MANIACS" */
+#define B71B_DIR_BUFFER 10340u              /* 100 bytes of path, then 10240 bytes of directory sectors */
+
+/* callees */
+#define B71B_CD_DIRECTORY_SCAN 0x80046B0Cu
+#define B71B_CD_PATH_CACHE_BUILD 0x80046F50u
+#define B71B_CD_PATH_CACHE_ADD 0x80046924u
+#define B71B_CD_BOOT 0x8002BE5Cu
+#define B71B_CD_WAIT_IDLE 0x8002C0B4u
+#define B71B_CD_MODE_SET 0x8002C3BCu
+#define B71B_CD_TASK_FIELD12_SET 0x8002C13Cu
+#define B71B_MUNG_LOAD_ASYNC 0x8002BF70u
+#define B71B_HEAP_ALLOC 0x8004AB74u
+#define B71B_HEAP_REALLOC 0x8004AC74u
+#define B71B_HEAP_FREE 0x8004AE44u
+#define B71B_VSYNC 0x8005125Cu
+#define B71B_DRAW_SYNC 0x8004DBD8u
+#define B71B_CLOCK_NOW 0x8004A5A0u
+#define B71B_CLOCK_START 0x8004A3D4u
+#define B71B_PUT_DISP_ENV 0x8004E268u
+#define B71B_PUT_DRAW_ENV 0x8004E174u
+#define B71B_DRAW_OTAG 0x8004E104u
+#define B71B_CLEAR_OTAG_R 0x8004DFFCu
+#define B71B_STATE_MACHINE_REQUEST 0x800532A0u
+#define B71B_STATE_JUST_ENTERED 0x80053540u
+#define B71B_STATE_ELAPSED 0x80053468u
+#define B71B_OVERLAY_REQUEST 0x800478A4u
+#define B71B_OVERLAY_ADVANCE 0x800473B0u
+
+/* frame, and clear of the words the function writes (one or two blocks) */
+static int b71b_open(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi, uint32_t lo2, uint32_t hi2)
+{
+    return b46b_open(c, frame) && !b27_overlap(lo, hi - lo, c->sp, frame) && !b27_overlap(lo2, hi2 - lo2, c->sp, frame);
+}
+
+static int b71b_open_switch(B46b* c, uint32_t frame)
+{
+    return b71b_open(c, frame, B71B_NO_LOAD, B71B_SCRIPT_FILM + 4u, 0u, 0u);
+}
+
+/* wait for the GPU, shut the three libraries down (no symbols), queue the row's file and its second file if it has one.
+ * ra[7]: the return address of each call; `buffer` was read from the slot table before the first of them. */
+static void b71b_load(const B46b* c, uint32_t row, uint32_t buffer, uint32_t mask, const uint32_t ra[7])
+{
+    uint32_t second;
+
+    b46b_call(c, B71B_VSYNC, ra[0], 0u, 0u, 0u, 0u);
+    b46b_call(c, B71B_DRAW_SYNC, ra[1], 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x800571B0u, ra[2], 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x800571A0u, ra[3], 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x80057190u, ra[4], 0u, 0u, 0u, 0u);
+    b46b_call(c, B71B_MUNG_LOAD_ASYNC, ra[5], b46b_w(c, row + 4u), 0u, buffer, 0u);
+    second = b46b_w(c, row + 8u);
+    /* a second file with mask 0 reaches a `break` in the original (a no-op here): it is not loaded */
+    if (second != 0u && mask != 0u)
+        b46b_call(c, B71B_MUNG_LOAD_ASYNC, ra[6], second, 0u, B71B_SECOND_FILE_DESC, mask);
+}
+
+/* bit of the row's overlay slot in the resident mask; 0 = the file has to be loaded */
+static uint32_t b71b_resident(const B46b* c, uint32_t slot)
+{
+    return (b46b_bu(c, B71B_RESIDENT_SLOTS) >> (slot & 31u)) & 1u;
+}
+
+static void b71b_queue(const B46b* c, uint32_t row)
+{
+    b46b_sw(c, B71B_ROW, row);
+    b46b_sb(c, B71B_PENDING, 1u);
+    *c->v0 = 1u;
+}
+
+/* OverlayRequest 0x800478A4 (row, mask of the second file, frame function while nothing loads) */
+static int b71b_overlay_request(B46b* c)
+{
+    static const uint32_t k_ra[7] = {0x80047918u, 0x80047920u, 0x80047928u, 0x80047930u, 0x80047938u, 0x8004794Cu, 0x80047980u};
+    const uint32_t row = c->a[0], mask = c->a[1];
+    const uint32_t entry = B71B_OVERLAY_ROWS + 16u * row;
+    uint32_t slot;
+
+    if (!b71b_open_switch(c, 40u) || row >= 10u)                          /* row 10 and up: `break` */
+        return 0;
+    slot = b46b_w(c, entry);
+    if (b71b_resident(c, slot) == 0u) {
+        if (!b46b_arg(c, B71B_SLOT_BUFFERS + 4u * slot, 4u, 4u))
+            return 0;
+        b71b_load(c, entry, b46b_w(c, B71B_SLOT_BUFFERS + 4u * slot), mask, k_ra);
+    } else {
+        b46b_sb(c, B71B_NO_LOAD, 1u);
+        b46b_sw(c, B71B_LOAD_FRAME_FN, c->a[2]);
+    }
+    b46b_sw(c, B71B_LOAD_MASK, mask);
+    b71b_queue(c, row);
+    return 1;
+}
+
+/* ScriptRequest 0x80047788 (film, frame function while nothing loads, row and fade to return to): overlay row 8 */
+static int b71b_script_request(B46b* c)
+{
+    static const uint32_t k_ra[7] = {0x80047800u, 0x80047808u, 0x80047810u, 0x80047818u, 0x80047820u, 0x80047834u, 0x80047854u};
+    const uint32_t entry = B71B_OVERLAY_ROWS + 16u * B71B_SCRIPT_ROW;
+    uint32_t slot, resident;
+
+    if (!b71b_open_switch(c, 32u))
+        return 0;
+    slot = b46b_w(c, entry);
+    resident = b71b_resident(c, slot);
+    if (resident == 0u && !b46b_arg(c, B71B_SLOT_BUFFERS + 4u * slot, 4u, 4u))
+        return 0;
+    b46b_sw(c, B71B_SCRIPT_FILM, c->a[0]);
+    b46b_sw(c, B71B_SCRIPT_RETURN_ROW, c->a[2]);
+    b46b_sw(c, B71B_SCRIPT_RETURN_FADE, c->a[3]);
+    if (resident == 0u) {
+        b71b_load(c, entry, b46b_w(c, B71B_SLOT_BUFFERS + 4u * slot), 1u, k_ra);
+    } else {
+        b46b_sb(c, B71B_NO_LOAD, 1u);
+        b46b_sw(c, B71B_LOAD_FRAME_FN, c->a[1]);
+    }
+    b46b_sw(c, B71B_LOAD_MASK, 1u);
+    b71b_queue(c, B71B_SCRIPT_ROW);
+    return 1;
+}
+
+/* BootStateTick 0x80047AC8 (context): the intro on the first tick, then on to it after 5 seconds */
+static int b71b_boot_state_tick(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((b46b_call(c, B71B_STATE_JUST_ENTERED, 0x80047ADCu, c->a[0], 0u, 0u, 0u) & 0xFFu) != 0u) {
+        *c->v0 = b46b_call(c, B71B_OVERLAY_REQUEST, 0x80047AF8u, 0u, 1u, 0u, 1u);
+        return 1;
+    }
+    if (b46b_lt(b46b_call(c, B71B_STATE_ELAPSED, 0x80047B08u, c->a[0], 0u, 0u, 0u), 5000u))
+        *c->v0 = 1u;
+    else
+        *c->v0 = b46b_call(c, B71B_OVERLAY_ADVANCE, 0x80047B1Cu, 0u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* OverlayAdvance 0x800473B0: a forced event goes first; else, once the queued row is there, its event (once). 1 = sent */
+static int b71b_overlay_advance(B46b* c)
+{
+    uint32_t event;
+
+    if (!b71b_open_switch(c, 32u))
+        return 0;
+    event = b46b_w(c, B71B_FORCED_EVENT);
+    *c->v0 = 1u;
+    if (event != 255u) {
+        b46b_call(c, B71B_STATE_MACHINE_REQUEST, 0x800473E4u, B71B_TOP_MACHINE, 0u, event, 3u);
+        b46b_sw(c, B71B_FORCED_EVENT, 255u);
+        return 1;
+    }
+    if (b46b_bu(c, B71B_PENDING) == 0u
+        || (b46b_bu(c, B71B_NO_LOAD) == 0u && b46b_call(c, B71B_CD_WAIT_IDLE, 0x8004741Cu, 1u, 0u, 0u, 0u) != 3u)) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    if (b46b_bu(c, B71B_SENT) == 0u)
+        b46b_call(c, B71B_STATE_MACHINE_REQUEST, 0x80047468u, B71B_TOP_MACHINE, 0u,
+                  b46b_w(c, B71B_OVERLAY_ROWS + 16u * b46b_w(c, B71B_ROW) + 12u), 3u);
+    b46b_sb(c, B71B_SENT, 1u);
+    return 1;
+}
+
+/* put the primitive at `prim` at the head of ordering table entry `top` of the current buffer (libgpu addPrim) */
+static void b71b_add_prim(const B46b* c, uint32_t prim, uint32_t top)
+{
+    uint32_t buffer = b46b_w(c, B71B_FS_BUFFER);
+    uint32_t tag = b46b_w(c, prim);
+
+    b46b_sw(c, prim, (tag & 0xFF000000u) | (b46b_w(c, buffer + top) & 0x00FFFFFFu));
+    buffer = b46b_w(c, B71B_FS_BUFFER);
+    b46b_sw(c, buffer + top, (b46b_w(c, buffer + top) & 0xFF000000u) | (prim & 0x00FFFFFFu));
+}
+
+/* link the runs of empty entries of the ordering table past one another: each empty entry's link goes to the tail of the last
+ * non-empty one above it, so that the GPU walks them once */
+static void b71b_compact(const B46b* c)
+{
+    uint32_t entry = b46b_w(c, B71B_FS_BUFFER) + B71B_OT_TOP;
+    uint32_t tail = entry, left = B71B_OT_LENGTH;
+
+    do {
+        const uint32_t below = entry - 4u;
+        uint32_t link = (b46b_w(c, entry) & 0x00FFFFFFu) | 0x80000000u;
+
+        if (link == below) {
+            b46b_sw(c, tail, (b46b_w(c, tail) & 0xFF000000u) | (below & 0x00FFFFFFu));
+        } else {
+            uint32_t node;
+            do {
+                node = link;
+                link = (b46b_w(c, node) & 0x00FFFFFFu) | 0x80000000u;
+            } while (link != below);
+            tail = node;
+        }
+        entry = below;
+    } while (--left >= 2u);
+}
+
+/* FrameFlip 0x80047F1C: end of a frame. Returns what ClearOTagR returns. */
+static int b71b_frame_flip(B46b* c)
+{
+    uint32_t flags, old, next, buffer, now, clock;
+
+    if (!b71b_open(c, 40u, B71B_FS, B71B_BUFFERS + 2u * B71B_BUFFER_SIZE, B71B_NEXT_VSYNC, B71B_PACKET_LIMIT + 4u))
+        return 0;
+    flags = b46b_w(c, B71B_FS_FLAGS);
+    old = (flags >> 8) & 1u;
+    next = old ^ 1u;
+    flags = (flags & ~0x100u) | (next << 8);
+    b46b_sw(c, B71B_FS_FLAGS, flags);
+    b46b_sw(c, B71B_FS_FLIPS, b46b_w(c, B71B_FS_FLIPS) + 1u);
+    now = b46b_w(c, B71B_FS_FRAMES) + ((flags >> 4) & 0xFu);
+    b46b_sw(c, B71B_FS_FRAMES, now);
+    b46b_call(c, B71B_DRAW_SYNC, 0x80047F90u, 0u, 0u, 0u, 0u);
+
+    buffer = B71B_FS + B71B_BUFFER_SIZE * old;                              /* + 52: the finished buffer */
+    b71b_add_prim(c, buffer + 164u, B71B_OT);
+    b71b_add_prim(c, buffer + 188u, B71B_OT);
+    b71b_add_prim(c, buffer + 176u, B71B_OT_TOP);
+    b71b_add_prim(c, buffer + 200u, B71B_OT_TOP);
+    b71b_compact(c);
+
+    now = b46b_call(c, B71B_VSYNC, 0x8004814Cu, 0xFFFFFFFFu, 0u, 0u, 0u);
+    flags = b46b_w(c, B71B_FS_FLAGS) & ~0x800u;
+    flags |= (uint32_t)b46b_lt(b46b_w(c, B71B_NEXT_VSYNC) - now, 1u) << 11;
+    b46b_sw(c, B71B_FS_FLAGS, flags);
+    do
+        now = b46b_call(c, B71B_VSYNC, 0x80048188u, 0xFFFFFFFFu, 0u, 0u, 0u);
+    while (b46b_lt(0u, b46b_w(c, B71B_NEXT_VSYNC) - now));
+    if ((b46b_w(c, B71B_FS_FLAGS) & 0x1000u) == 0u)
+        b46b_call(c, B71B_VSYNC, 0x800481BCu, 0u, 0u, 0u, 0u);
+
+    clock = b46b_call(c, B71B_CLOCK_NOW, 0x800481C4u, 0u, 0u, 0u, 0u);
+    b46b_sh(c, B71B_FS_MS, clock - b46b_hu(c, B71B_LAST_CLOCK));
+    now = b46b_call(c, B71B_VSYNC, 0x800481DCu, 0xFFFFFFFFu, 0u, 0u, 0u);
+    b46b_sw(c, B71B_NEXT_VSYNC, now + (b46b_bu(c, B71B_FS_FLAGS) >> 4));
+    clock = b46b_call(c, B71B_CLOCK_NOW, 0x800481F8u, 0u, 0u, 0u, 0u);
+    old = b46b_hu(c, B71B_LAST_CLOCK);
+    buffer = b46b_w(c, B71B_FS_BUFFER);
+    now = b46b_hu(c, B71B_FS + 20u);                                        /* screen offset x, y */
+    b46b_sh(c, B71B_FS_MS, clock - old);
+    b46b_sh(c, buffer + 100u, now);
+    buffer = b46b_w(c, B71B_FS_BUFFER);
+    b46b_sh(c, buffer + 102u, b46b_hu(c, B71B_FS + 22u));
+    buffer = b46b_w(c, B71B_FS_BUFFER);
+    b46b_sw(c, B71B_LAST_CLOCK, clock);
+    b46b_call(c, B71B_PUT_DISP_ENV, 0x80048230u, buffer + 92u, 0u, 0u, 0u);
+    b46b_call(c, B71B_PUT_DRAW_ENV, 0x8004823Cu, b46b_w(c, B71B_FS_BUFFER), 0u, 0u, 0u);
+    b46b_call(c, B71B_DRAW_OTAG, 0x80048248u, b46b_w(c, B71B_FS_BUFFER) + B71B_OT_TOP, 0u, 0u, 0u);
+
+    buffer = B71B_BUFFERS + B71B_BUFFER_SIZE * next;
+    b46b_sw(c, B71B_FS_BUFFER, buffer);
+    b46b_sw(c, B71B_FS_PACKETS, buffer + 172u);
+    b46b_sw(c, B71B_FS_PACKET_END, b46b_w(c, buffer + 160u) + b46b_w(c, B71B_FS + 40u));
+    b46b_sw(c, B71B_PACKET_LIMIT, b46b_w(c, buffer + 160u));
+    *c->v0 = b46b_call(c, B71B_CLEAR_OTAG_R, 0x800482A8u, buffer + B71B_OT, B71B_OT_LENGTH, 0u, 0u);
+    return 1;
+}
+
+/* four bytes at any alignment, little end first (ISO 9660 numbers) */
+static uint32_t b71b_u32(const B46b* c, uint32_t a)
+{
+    const uint32_t b1 = b46b_bu(c, a + 1u), b0 = b46b_bu(c, a), b2 = b46b_bu(c, a + 2u), b3 = b46b_bu(c, a + 3u);
+    return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+}
+
+/* 0 = the first `count` characters are the same (no symbol) */
+static uint32_t b71b_prefix(const B46b* c, uint32_t ra, uint32_t text, uint32_t prefix, uint32_t count)
+{
+    return b46b_call(c, 0x80055538u, ra, text, prefix, count, 0u);
+}
+
+/* CdDirectoryScan 0x80046B0C (directory path, its sector, depth flag): every file of the directory goes to CdPathCacheAdd.
+ * Flag 0: under the root only the files of the directories that do not start with the root path are taken (the original's
+ * two tests, kept as they are). The read position is the stack word sp + 24, as in the original. */
+static int b71b_cd_directory_scan(B46b* c)
+{
+    const uint32_t path = c->a[0], recurse = c->a[2] & 0xFFu;
+    uint32_t sp, buffer, record, cursor, window = 100u, length = 0u, result;
+
+    if (!b71b_open(c, 72u, B71B_ROOT_LENGTH, B71B_ROOT_PATH + 4u, 0u, 0u))
+        return 0;
+    sp = c->sp;
+    result = b46b_call(c, 0x8004D0CCu, 0x80046B48u, path, 0u, 0u, 0u);                    /* strlen */
+    if (result != 0u && b46b_w(c, B71B_ROOT_LENGTH) != 0u) {
+        if (b71b_prefix(c, 0x80046B70u, path, b46b_w(c, B71B_ROOT_PATH), result) != 0u) {
+            result = b71b_prefix(c, 0x80046B88u, path, b46b_w(c, B71B_ROOT_PATH), b46b_w(c, B71B_ROOT_LENGTH));
+            if (result != 0u) {
+                *c->v0 = result;                                                          /* outside the root */
+                return 1;
+            }
+        }
+    }
+    buffer = b46b_call(c, B71B_HEAP_ALLOC, 0x80046B98u, B71B_DIR_BUFFER, 0u, 0u, 0u);
+    b46b_sw(c, sp + 16u, c->a[1]);                                                        /* {sector, size} */
+    b46b_sw(c, sp + 20u, 10240u);
+    b46b_call(c, B71B_MUNG_LOAD_ASYNC, 0x80046BC0u, 0u, sp + 16u, buffer + 100u, 0u);
+    if (b46b_call(c, B71B_CD_WAIT_IDLE, 0x80046BC8u, 0u, 0u, 0u, 0u) != 5u) {             /* 5 = the read failed */
+        b46b_sw(c, sp + 24u, buffer + 100u);
+        for (;;) {
+            record = cursor = b46b_w(c, sp + 24u);
+            if (b46b_bu(c, cursor) == 0u)
+                record = 0u;
+            else
+                b46b_sw(c, sp + 24u, record + b46b_bu(c, cursor));
+            if (record == 0u) {                                     /* end of a sector: records do not cross it */
+                if (!b46b_lt(b46b_w(c, sp + 24u) - (buffer + window) + length, 2048u)) {
+                    window += 2048u;
+                    cursor = buffer + window;
+                    b46b_sw(c, sp + 24u, cursor);
+                    if (b46b_bu(c, cursor) != 0u) {
+                        record = cursor;
+                        b46b_sw(c, sp + 24u, cursor + b46b_bu(c, cursor));
+                    }
+                }
+                if (record == 0u)
+                    break;
+            }
+            if (b46b_bu(c, record + 32u) < 2u)                      /* "." and ".." */
+                continue;
+            length = b46b_bu(c, record);
+            b46b_call(c, 0x8004A080u, 0x80046C84u, buffer, path, 0u, 0u);                 /* copy */
+            b46b_call(c, 0x80055548u, 0x80046C98u, buffer, record + 33u, b46b_bu(c, record + 32u) + 1u, 0u);
+            if ((b46b_bu(c, record + 25u) & 2u) != 0u) {                                  /* a directory */
+                if (recurse == 0u
+                    && b71b_prefix(c, 0x80046CC4u, path, b46b_w(c, B71B_ROOT_PATH), b46b_w(c, B71B_ROOT_LENGTH)) == 0u)
+                    continue;
+                b46b_call(c, 0x8005437Cu, 0x80046CD8u, buffer, B71B_BACKSLASH, 0u, 0u);   /* append */
+                b46b_call(c, B71B_CD_DIRECTORY_SCAN, 0x80046D0Cu, buffer, b71b_u32(c, record + 2u), recurse, 0u);
+            } else {
+                uint32_t offset, extent, size;
+                if (b71b_prefix(c, 0x80046D24u, path, b46b_w(c, B71B_ROOT_PATH), b46b_w(c, B71B_ROOT_LENGTH)) != 0u)
+                    continue;
+                offset = b46b_w(c, sp + 24u) - 100u - buffer;
+                extent = b71b_u32(c, record + 2u);
+                size = b71b_u32(c, record + 10u);
+                b46b_call(c, B71B_CD_PATH_CACHE_ADD, 0x80046D8Cu, buffer, offset, extent, size);
+            }
+        }
+    }
+    *c->v0 = b46b_call(c, B71B_HEAP_FREE, 0x80046D9Cu, buffer, 0u, 0u, 0u);
+    return 1;
+}
+
+/* CdPathCacheBuild 0x80046F50 (root path, levels wanted, depth flag): one more level into the cache, returns its count */
+static int b71b_cd_path_cache_build(B46b* c)
+{
+    const uint32_t root = c->a[0], levels = c->a[1], flag = c->a[2] & 0xFFu;
+    uint32_t cache, old_count, buffer, end, length;
+
+    if (!b71b_open(c, 48u, B71B_PATH_CACHE, B71B_ROOT_PATH + 4u, 0u, 0u))
+        return 0;
+    cache = b46b_w(c, B71B_PATH_CACHE);
+    /* the two `break`s: levels that differ from the cache's, or all of them done already */
+    if (cache == 0u) {
+        if (levels - 1u >= 255u)
+            return 0;
+        cache = b46b_call(c, B71B_HEAP_ALLOC, 0x80046F8Cu, 4004u, 0u, 0u, 0u);
+        b46b_sw(c, B71B_PATH_CACHE, cache);
+        b46b_sb(c, cache + 3u, levels);
+        b46b_sb(c, b46b_w(c, B71B_PATH_CACHE) + 2u, 0u);
+        b46b_sh(c, b46b_w(c, B71B_PATH_CACHE), 0u);
+    } else if (!b46b_arg(c, cache, 4u, 2u) || b46b_bu(c, cache + 3u) != levels
+               || !b46b_lt(b46b_bu(c, cache + 2u), levels)) {
+        return 0;
+    }
+    cache = b46b_w(c, B71B_PATH_CACHE);
+    old_count = b46b_hu(c, cache);
+    /* (after the allocation above neither test can fail) */
+    if (b46b_bu(c, cache + 3u) == levels && b46b_lt(b46b_bu(c, cache + 2u), levels)) {
+        buffer = b46b_call(c, B71B_HEAP_ALLOC, 0x80046FECu, B71B_DIR_BUFFER, 0u, 0u, 0u);
+        b46b_call(c, 0x8004A080u, 0x80046FFCu, buffer, root, 0u, 0u);                     /* copy */
+        end = b46b_call(c, 0x8004D0CCu, 0x80047004u, buffer, 0u, 0u, 0u) + buffer;        /* strlen */
+        if (b46b_b(c, end - 1u) != 92u)                                                   /* '\' */
+            b46b_call(c, 0x8005437Cu, 0x80047024u, buffer, B71B_BACKSLASH, 0u, 0u);       /* append */
+        b46b_sw(c, B71B_ROOT_PATH, buffer);
+        length = b46b_call(c, 0x8004D0CCu, 0x80047034u, buffer, 0u, 0u, 0u);
+        b46b_sw(c, B71B_ROOT_LENGTH, length);
+        b46b_sw(c, c->sp + 16u, 16u);                                                     /* sector 16: the volume */
+        b46b_sw(c, c->sp + 20u, 10240u);
+        b46b_call(c, B71B_MUNG_LOAD_ASYNC, 0x80047064u, 0u, c->sp + 16u, buffer + 100u, 0u);
+        if (b46b_call(c, B71B_CD_WAIT_IDLE, 0x8004706Cu, 0u, 0u, 0u, 0u) != 5u)
+            /* the root directory record of the volume descriptor */
+            b46b_call(c, B71B_CD_DIRECTORY_SCAN, 0x800470ACu, B71B_BACKSLASH, b71b_u32(c, buffer + 100u + 158u), flag, 0u);
+        b46b_call(c, B71B_HEAP_FREE, 0x800470B4u, buffer, 0u, 0u, 0u);
+    }
+    cache = b46b_w(c, B71B_PATH_CACHE);
+    if (b46b_lt(old_count, b46b_hu(c, cache)))
+        b46b_sb(c, cache + 2u, b46b_bu(c, cache + 2u) + 1u);
+    cache = b46b_w(c, B71B_PATH_CACHE);
+    if (b46b_bu(c, cache + 2u) == b46b_bu(c, cache + 3u))                                 /* all done: shrink */
+        b46b_sw(c, B71B_PATH_CACHE,
+                b46b_call(c, B71B_HEAP_REALLOC, 0x80047120u, cache, (b46b_hu(c, cache) << 3) | 4u, 0u, 0u));
+    *c->v0 = b46b_hu(c, b46b_w(c, B71B_PATH_CACHE));
+    return 1;
+}
+
+/* CdBoot 0x8002BE5C (libcd argument, -, task field 12): the CD layer, then the list of /MANIACS, retried until it works */
+static int b71b_cd_boot(B46b* c)
+{
+    uint32_t count;
+
+    if (!b71b_open(c, 32u, 0x80065668u, 0x80065674u, 0u, 0u))
+        return 0;
+    b46b_sw(c, 0x80065668u, 3u);                                                          /* CD task state: idle */
+    b46b_sw(c, 0x80065670u, 0u);
+    b46b_call(c, 0x800504F8u, 0x8002BE8Cu, 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x80050FFCu, 0x8002BE94u, c->a[0], 0u, 0u, 0u);
+    b46b_call(c, B71B_CD_MODE_SET, 0x8002BE9Cu, 1u, 0u, 0u, 0u);
+    b46b_call(c, B71B_CD_TASK_FIELD12_SET, 0x8002BEA4u, c->a[2], 0u, 0u, 0u);
+    while ((count = b46b_call(c, B71B_CD_PATH_CACHE_BUILD, 0x8002BEB8u, B71B_ROOT_NAME, 1u, 1u, 0u)) == 0u) {
+        b46b_call(c, 0x80050668u, 0x8002BEC8u, 0u, 0u, 0u, 0u);
+        b46b_call(c, 0x80050E18u, 0x8002BED0u, 0u, 0u, 0u, 0u);
+        b46b_call(c, 0x80050E38u, 0x8002BED8u, 0u, 0u, 0u, 0u);
+    }
+    *c->v0 = count;
+    return 1;
+}
+
+/* half of a signed halfword, rounded towards zero */
+static uint32_t b71b_half_of(const B46b* c, uint32_t a) { return (uint32_t)((int32_t)b46b_h(c, a) / 2); }
+
+/* EngineBoot 0x8004714C: the libraries, the CD, the video and the sound, then CODIES.TIM */
+static int b71b_engine_boot(B46b* c)
+{
+    uint32_t x, y, image, v;
+
+    if (!b71b_open(c, 56u, B71B_FS + 12u, B71B_FS + 16u, 0u, 0u))
+        return 0;
+    b46b_call(c, 0x800529C8u, 0x8004716Cu, 5u, 245u, 0x80010000u, 0u);
+    b46b_call(c, 0x80052948u, 0x80047174u, 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x80055B9Cu, 0x8004717Cu, 1u, 0u, 0u, 0u);                              /* MemCardInit */
+    b46b_call(c, 0x80055BCCu, 0x80047184u, 0u, 0u, 0u, 0u);                              /* MemCardStart */
+    b46b_call(c, 0x8004D9B8u, 0x80047194u, 0x80047294u, 0x80000u, 0u, 0u);               /* the VSync callback: pad scan */
+    b46b_call(c, B71B_CD_BOOT, 0x800471A4u, 0u, 0u, 0xFFFFFFFFu, 0u);
+    b46b_call(c, 0x8001ABD0u, 0x800471ACu, 0u, 0u, 0u, 0u);                              /* GteSetZAverage */
+    b46b_call(c, 0x80048774u, 0x800471B8u, 3u, 1u, 0u, 0u);                              /* DisplayModeSet */
+    b46b_call(c, 0x80048864u, 0x800471CCu, 0u, 0u, 0u, 0u);                              /* BackgroundSet */
+    x = b71b_half_of(c, B71B_FS + 12u);
+    y = b71b_half_of(c, B71B_FS + 14u);
+    b46b_call(c, 0x8001AC00u, 0x8004720Cu, x, y, 512u, 0u);                              /* GteSetProjection */
+    b46b_call(c, 0x80051FBCu, 0x80047214u, 0u, 0u, 0u, 0u);
+    b46b_call(c, 0x8004A0ACu, 0x8004721Cu, 0u, 0u, 0u, 0u);
+    b46b_call(c, B71B_CLOCK_START, 0x80047224u, 1u, 0u, 0u, 0u);
+    b46b_call(c, 0x80044AB4u, 0x8004722Cu, 0u, 0u, 0u, 0u);                              /* SoundInit */
+    b46b_call(c, 0x8004DDECu, 0x80047244u, 0x8006886Cu, 0u, 0u, 0u);
+    image = b46b_call(c, B71B_MUNG_LOAD_ASYNC, 0x8004725Cu, 0x80063FC0u, 0u, 0u, 0u);    /* "/MANIACS/CODIES.TIM;1" */
+    v = b46b_call(c, B71B_CD_WAIT_IDLE, 0x80047268u, 0u, 0u, 0u, 0u);
+    if (image != 0u) {
+        b46b_call(c, 0x80051BFCu, 0x8004727Cu, c->sp + 16u, image, 1u, 0u);
+        v = b46b_call(c, B71B_HEAP_FREE, 0x80047284u, image, 0u, 0u, 0u);
+    }
+    *c->v0 = v;
+    return 1;
+}
+
+int mmr_b71b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B46b c;
+    if (fn >= MMR_B71B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    switch (fn) {
+    case MMR_B71B_OVERLAY_REQUEST: return b71b_overlay_request(&c);
+    case MMR_B71B_SCRIPT_REQUEST: return b71b_script_request(&c);
+    case MMR_B71B_BOOT_STATE_TICK: return b71b_boot_state_tick(&c);
+    case MMR_B71B_OVERLAY_ADVANCE: return b71b_overlay_advance(&c);
+    case MMR_B71B_FRAME_FLIP: return b71b_frame_flip(&c);
+    case MMR_B71B_CD_DIRECTORY_SCAN: return b71b_cd_directory_scan(&c);
+    case MMR_B71B_CD_PATH_CACHE_BUILD: return b71b_cd_path_cache_build(&c);
+    case MMR_B71B_CD_BOOT: return b71b_cd_boot(&c);
+    default: return b71b_engine_boot(&c);
+    }
+}

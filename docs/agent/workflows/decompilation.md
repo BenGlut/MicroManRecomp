@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1641. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1660. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -416,6 +416,9 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x80084F54 .. 0x80085984 (INTRO.BIN) | 8 intro states and the film player | C; `DecompBatch70b` |
 | 0x800C1D68 .. 0x800C3634 (RESULTS.BIN) | 3 screen functions of the results | C; `DecompBatch70a` |
 | 0x8008784C .. 0x80088438 (SCRIPT.BIN) | 5 film states and film opening | C; `DecompBatch70b` |
+| 0x8009B174 .. 0x800A45E0 (GAME.BIN) | 8 states and frame functions of the race, the pause menu | C; `DecompBatch71a` |
+| 0x800211B4 .. 0x800211E8 (EXE) | 2 race rows of the results menu | C; `DecompBatch71a` |
+| 0x8002BE5C .. 0x80047F1C (EXE) | 9 boot, disc list, overlay switch and frame flip | C; `DecompBatch71b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1216,11 +1219,20 @@ classes `DecompBatch70a` and `DecompBatch70b`, 1782 tests in the file. Mutations
 game: the demo race, a 16:9 race and eight menu routes, among them the show reel, an ending film and the memoirs left with EXIT: no
 crash, no call declined; all 20 functions ran.
 
+Batch 71 (19 functions): the frame functions of the race, the boot and the frame flip. GAME.BIN: RacerPlaceOnTrack, State1Enter,
+State56Enter, State56Update, RaceSceneBuild, PauseMenuBuild, RaceUpdate, RaceDraw. EXE: ResultsRowUpdate, ResultsRowDraw,
+OverlayRequest, ScriptRequest, BootStateTick, OverlayAdvance, FrameFlip, CdDirectoryScan, CdPathCacheBuild, CdBoot, EngineBoot. `main`
+and `GameLoop` stay original: they hold the main loop and never return. The plugin registers 1660 overrides. Test classes
+`DecompBatch71a` and `DecompBatch71b`, 1802 tests in the file. Mutations: 149 tried, 147 caught, 2 without effect. In the game: the
+demo race, a 16:9 race and eleven menu routes, among them the pause menu, a restarted race, a tournament for two and the films: no
+crash, no call declined; all 19 functions ran. The pace of the pictures is the same with and without the C (501 flips in 1001 and 1002
+picture periods of a race, none late).
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1641 rows in all. 1565 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1660 rows in all. 1584 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

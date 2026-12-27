@@ -500,6 +500,14 @@
  * state functions, draws and updates of the start-up films and the films between screens. StrTick and ScriptStrTick stay
  * original (they spin on an interrupt word). Declines: an unaligned or non-RAM frame or one over the data used; a
  * rectangle (str_play) or stream state (the two opens) unaligned, outside RAM or in the frame.
+ * Batch 71 71a (mmr_b71a_run, GAME.BIN and two EXE rows): state56_update, state56_enter, state1_enter, place_on_track,
+ * scene_build, pause_menu, race_update, race_draw, row_update, row_draw. The waits stay inside the original callees.
+ * Declines: an unaligned or non-RAM frame or one over 0x80010000-0x800DFFFF; a slot word, racer or player record
+ * that is unaligned, outside RAM or in the frame.
+ * Batch 71 71b (mmr_b71b_run, EXE): the overlay switch (overlay_request, script_request, overlay_advance,
+ * boot_state_tick), the frame flip, the CD boot and disc list, and the engine boot. main and GameLoop stay original (main
+ * loop). Declines: an unaligned or non-RAM frame or one over the words written; an overlay row of 10 and up, a slot
+ * whose load address is outside RAM; a path cache unaligned, outside RAM, in the frame or with other levels.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7366,6 +7374,59 @@ static void register_batch70b(void)
     for (i = 0; i < MMR_B70B_COUNT; ++i)
         g_calls_b70b[i] = 0;
 }
+/* batch 71 71a: one adapter; the argument is the MMR_B71A_* function. */
+static uint64_t g_calls_b71a[MMR_B71A_COUNT];
+static const char* const k_b71a_names[MMR_B71A_COUNT] = {"state56_update", "state56_enter", "state1_enter", "place_on_track", "scene_build", "pause_menu", "race_update", "race_draw", "row_update", "row_draw"};
+
+static int b71a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b71a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b71a[fn];
+    return 1;
+}
+
+static void register_batch71a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B71A_COUNT; ++i)
+        g_calls_b71a[i] = 0;
+}
+/* batch 71 71b: one adapter; the argument is the MMR_B71B_* function. */
+static uint64_t g_calls_b71b[MMR_B71B_COUNT];
+static const char* const k_b71b_names[MMR_B71B_COUNT] = {
+    "overlay_request",
+    "script_request",
+    "boot_state_tick",
+    "overlay_advance",
+    "frame_flip",
+    "cd_directory_scan",
+    "cd_path_cache_build",
+    "cd_boot",
+    "engine_boot"};
+
+static int b71b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b71b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b71b[fn];
+    return 1;
+}
+
+static void register_batch71b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B71B_COUNT; ++i)
+        g_calls_b71b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7625,6 +7686,8 @@ static void decomp_activate(void)
     register_batch69b();
     register_batch70a();
     register_batch70b();
+    register_batch71a();
+    register_batch71b();
 /* B47B-register end */
 }
 
@@ -8533,6 +8596,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B70B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b70b_names[i], (unsigned long long)g_calls_b70b[i]);
+    }
+    {                                                 /* batch 71 71a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B71A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b71a_names[i], (unsigned long long)g_calls_b71a[i]);
+    }
+    {                                                 /* batch 71 71b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B71B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b71b_names[i], (unsigned long long)g_calls_b71b[i]);
     }
 /* B47B-counter end */
     
@@ -10197,6 +10272,25 @@ static int ov_b70b_script_draw(struct CPUState* cpu) { return b70b_run(cpu, 9u);
 static int ov_b70b_script_update(struct CPUState* cpu) { return b70b_run(cpu, 10u); }
 static int ov_b70b_script_state2_tick(struct CPUState* cpu) { return b70b_run(cpu, 11u); }
 static int ov_b70b_script_str_open(struct CPUState* cpu) { return b70b_run(cpu, 12u); }
+static int ov_b71a_state56_update(struct CPUState* cpu) { return b71a_run(cpu, 0u); }
+static int ov_b71a_state56_enter(struct CPUState* cpu) { return b71a_run(cpu, 1u); }
+static int ov_b71a_state1_enter(struct CPUState* cpu) { return b71a_run(cpu, 2u); }
+static int ov_b71a_place_on_track(struct CPUState* cpu) { return b71a_run(cpu, 3u); }
+static int ov_b71a_scene_build(struct CPUState* cpu) { return b71a_run(cpu, 4u); }
+static int ov_b71a_pause_menu(struct CPUState* cpu) { return b71a_run(cpu, 5u); }
+static int ov_b71a_race_update(struct CPUState* cpu) { return b71a_run(cpu, 6u); }
+static int ov_b71a_race_draw(struct CPUState* cpu) { return b71a_run(cpu, 7u); }
+static int ov_b71c_row_update(struct CPUState* cpu) { return b71a_run(cpu, 8u); }
+static int ov_b71c_row_draw(struct CPUState* cpu) { return b71a_run(cpu, 9u); }
+static int ov_b71b_overlay_request(struct CPUState* cpu) { return b71b_run(cpu, 0u); }
+static int ov_b71b_script_request(struct CPUState* cpu) { return b71b_run(cpu, 1u); }
+static int ov_b71b_boot_state_tick(struct CPUState* cpu) { return b71b_run(cpu, 2u); }
+static int ov_b71b_overlay_advance(struct CPUState* cpu) { return b71b_run(cpu, 3u); }
+static int ov_b71b_frame_flip(struct CPUState* cpu) { return b71b_run(cpu, 4u); }
+static int ov_b71b_cd_directory_scan(struct CPUState* cpu) { return b71b_run(cpu, 5u); }
+static int ov_b71b_cd_path_cache_build(struct CPUState* cpu) { return b71b_run(cpu, 6u); }
+static int ov_b71b_cd_boot(struct CPUState* cpu) { return b71b_run(cpu, 7u); }
+static int ov_b71b_engine_boot(struct CPUState* cpu) { return b71b_run(cpu, 8u); }
 static int ov_b69c_charsel_leave(struct CPUState* cpu) { return b69b_run(cpu, 4u); }
 static int ov_b69c_charsel_draw(struct CPUState* cpu) { return b69b_run(cpu, 5u); }
 static int ov_b69c_charsel_update(struct CPUState* cpu) { return b69b_run(cpu, 6u); }
@@ -11118,6 +11212,14 @@ static const uint32_t g_guard_b70d_script_draw[4] = {0x27BDFFE8u, 0xAFB00010u, 0
 static const uint32_t g_guard_b70d_script_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
 static const uint32_t g_guard_b70d_script_state2_tick[4] = {0x27BDFFB0u, 0xAFB5003Cu, 0x0080A821u, 0xAFBE0048u};
 static const uint32_t g_guard_b70d_script_str_open[4] = {0x3C028009u, 0x8C488D18u, 0x27BDFFD8u, 0xAFBF0024u};
+static const uint32_t g_guard_b71a_state56_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b71a_state56_enter[4] = {0x27BDFFC0u, 0xAFB10034u, 0x3C028007u, 0x244282C8u};
+static const uint32_t g_guard_b71a_state1_enter[4] = {0x27BDFFC8u, 0xAFB20028u, 0x00809021u, 0xAFB10024u};
+static const uint32_t g_guard_b71a_place_on_track[4] = {0x27BDFFC8u, 0xAFB40030u, 0xAFB3002Cu, 0x00A09821u};
+static const uint32_t g_guard_b71a_scene_build[4] = {0x27BDFFE0u, 0xAFBF0018u, 0xAFB10014u, 0x0C0215E4u};
+static const uint32_t g_guard_b71a_pause_menu[4] = {0x27BDFFB8u, 0x00002021u, 0x3C03800Cu, 0x3C088006u};
+static const uint32_t g_guard_b71a_race_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0x3C048007u};
+static const uint32_t g_guard_b71a_race_draw[4] = {0x27BDFFC0u, 0xAFB30034u, 0x00809821u, 0x00002021u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12864,6 +12966,25 @@ static const MmrOverride k_overrides[] = {
     {0x800857F8u, "b70b_intro_state3_movie", ov_b70b_intro_state3_movie, g_guard_b70b_intro_state3_movie, 25},
     {0x80085274u, "b70b_str_play", ov_b70b_str_play, g_guard_b70b_str_play, 168},
     {0x80084F54u, "b70b_str_open", ov_b70b_str_open, g_guard_b70b_str_open, 62},
+    {0x800A45E0u, "b71a_state56_update", ov_b71a_state56_update, g_guard_b71a_state56_update, 15},
+    {0x800A37ACu, "b71a_state56_enter", ov_b71a_state56_enter, g_guard_b71a_state56_enter, 26},
+    {0x8009B174u, "b71a_state1_enter", ov_b71a_state1_enter, g_guard_b71a_state1_enter, 44},
+    {0x800A30E8u, "b71a_place_on_track", ov_b71a_place_on_track, g_guard_b71a_place_on_track, 197},
+    {0x800A2FB8u, "b71a_scene_build", ov_b71a_scene_build, g_guard_b71a_scene_build, 76},
+    {0x8009CC74u, "b71a_pause_menu", ov_b71a_pause_menu, g_guard_b71a_pause_menu, 558},
+    {0x800A3E1Cu, "b71a_race_update", ov_b71a_race_update, g_guard_b71a_race_update, 29},
+    {0x800A40E8u, "b71a_race_draw", ov_b71a_race_draw, g_guard_b71a_race_draw, 45},
+    {0x800211B4u, "b71c_row_update", ov_b71c_row_update, NULL, 13},
+    {0x800211E8u, "b71c_row_draw", ov_b71c_row_draw, NULL, 13},
+    {0x800478A4u, "b71b_overlay_request", ov_b71b_overlay_request, NULL, 43},
+    {0x80047788u, "b71b_script_request", ov_b71b_script_request, NULL, 41},
+    {0x80047AC8u, "b71b_boot_state_tick", ov_b71b_boot_state_tick, NULL, 17},
+    {0x800473B0u, "b71b_overlay_advance", ov_b71b_overlay_advance, NULL, 19},
+    {0x80047F1Cu, "b71b_frame_flip", ov_b71b_frame_flip, NULL, 39183},
+    {0x80046B0Cu, "b71b_cd_directory_scan", ov_b71b_cd_directory_scan, NULL, 45},
+    {0x80046F50u, "b71b_cd_path_cache_build", ov_b71b_cd_path_cache_build, NULL, 86},
+    {0x8002BE5Cu, "b71b_cd_boot", ov_b71b_cd_boot, NULL, 30},
+    {0x8004714Cu, "b71b_engine_boot", ov_b71b_engine_boot, NULL, 77},
     {0x80088438u, "b70d_script_state3_return", ov_b70b_script_state3_return, g_guard_b70d_script_state3_return, 16},
     {0x800881F4u, "b70d_script_draw", ov_b70b_script_draw, g_guard_b70d_script_draw, 13},
     {0x800881A8u, "b70d_script_update", ov_b70b_script_update, g_guard_b70d_script_update, 14},

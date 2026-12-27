@@ -2,7 +2,7 @@
 
 Why each of these is not rewritten in C. The reason is a judgement: disagree with a line by showing that its path is wrong.
 
-Reasons: W = waits for a frame, the disc or the memory card, or holds a main loop (since batch 66 a wait is no reason any more: those that return are being written, batch by batch; until then they are in this list); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
+Reasons: W = holds the main loop, or spins on a word that only an interrupt changes (functions that wait for a frame, the disc or the memory card through a call are in C since batch 66); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
 | Function | Module | Reason | Path |
 |---|---|---|---|
 | 0x80085120 StrTick | INTRO | W | spins on ctl+8 until the MDEC output interrupt |
@@ -105,3 +105,5 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x8008800C TrackselPortraitGrey | TRACKSEL | A | one C function per address: the team display of the character screen (CHARSEL) has it, b59a_update_team |
 | 0x80088740 TrackselPadPortLabelDraw | TRACKSEL | A | one C function per address: MenuSparkleDraw of the main menu (FRONTEND) has it, b65a_menu_sparkle_draw |
 | 0x800B3CFC AttackLevelCap3 | GAME | B | one case of the two jump tables of RacerChargeLevelCap (0x80085710, 0x80085728), which is in C; nothing else reaches it |
+| 0x800472DC main | EXE | W | main loop: calls GameLoop, which holds the whole game and never returns |
+| 0x80047490 GameLoop | EXE | W | main loop: one pass per frame, for as long as the game runs; never returns |

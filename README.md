@@ -271,10 +271,10 @@ of the port. It contains no game code or data either: every tool reads your own 
 
 **Decompilation.** The game has 1686 functions of its own. All of them are described and the role of each is written
 down; where a part of it is a guess, its note says so (how this is counted: [`described/README.md`](docs/agent/decomp/described/README.md)).
-**1565 of them (92 %) are rewritten in C**; 38 of
-these are empty or store one value. Each one is compared with the original instructions by a test, and 1362 were also
-seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). 100 functions stay in their original form,
-[each with its reason](docs/agent/decomp/stays-original.md), and 21 are still open.
+**1584 of them (93 %) are rewritten in C**; 38 of
+these are empty or store one value. Each one is compared with the original instructions by a test, and 1381 were also
+seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). 102 functions stay in their original form,
+[each with its reason](docs/agent/decomp/stays-original.md); none is still open.
 
 The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
 default). You see no difference in the game: it is there for people who want to read or change how it works. It takes about
@@ -304,7 +304,7 @@ read in the code, or a guess.
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
 | Visual | Widescreen, experimental | aspect ratio | yes (edges of the picture compared on all 41 circuits, macOS) |
 | Visual | DualPass HD textures (from your disc) | second pass on/off | yes (all 41 circuits counted on macOS; demo races at full speed) |
-| Decompilation | Game functions in C, experimental | | yes (1362 of 1565 functions seen running, races and menus, macOS) |
+| Decompilation | Game functions in C, experimental | | yes (1381 of 1584 functions seen running, races and menus, macOS) |
 
 The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
 `mods/preloaded/packages/`. Most replace one game function through

@@ -335,20 +335,20 @@ pc = 0x800A3E1C
 name = "RaceUpdate"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game)"
+note = "state row 2 first function: per-frame race logic; calls RacerUpdate for each racer (traced in game); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A40E8
 name = "RaceDraw"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state row 2 second function: drawing (calls the Sony GPU library), racer views"
+note = "state row 2 second function: drawing (calls the Sony GPU library), racer views; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800982D4
@@ -3516,20 +3516,20 @@ pc = 0x800A30E8
 name = "RacerPlaceOnTrack"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 0 tick: first racer resets race clock 2 and GO times, builds the scene once (0x800BE428), sets camera preset 9 on a marker; each racer gets AI bit, laps left +0x259, lap start, grid marker via 0x800A1C64, locked controls; sends event 0 (TT ghosts: hidden, event 11)"
+note = "state 0 tick: first racer resets race clock 2 and GO times, builds the scene once (0x800BE428; on a restart it unloads the OSD files 0x800BDE3C / 0x800BDE6C instead), sets camera preset 9 on a marker; each racer gets AI bit, laps left +0x259, lap start, grid marker via 0x800A1C64, locked controls; sends event 0 (TT ghosts: hidden, event 11); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009B174
 name = "State1Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 1 tick: starts loading OSD.MNG (and DEMOLOGO.MNG in demo), 255 to 0 tween of 500 ms, racers fade value from the tween; when load reports 3 and tween is 0 unpacks into 0x800BDE3C (sprites +16, sounds +24) and sends event 0 to all slots"
+note = "state 1 tick: starts loading OSD.MNG (and DEMOLOGO.MNG in demo), 255 to 0 tween of 500 ms, the tween sets the level of the racer's loop sound; when load reports 3 and tween is 0 unpacks into 0x800BDE3C (sprites +16, sounds +24) and sends event 0 to all slots (time trial: only to the player's); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009B3C4
@@ -3816,20 +3816,20 @@ pc = 0x800A37AC
 name = "State56Enter"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 56 end of race tick: locks racers, frees OSD resources, stops music, starts fade, passes end codes 0x800BE42C/30 to E_800478A4, loops scripted camera cues in 0x800BE448 sub-states"
+note = "state 56 end of race tick: locks racers, frees OSD resources, stops music, starts fade, passes end codes 0x800BE42C/30 to E_800478A4, loops scripted camera cues in 0x800BE448 sub-states; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A45E0
 name = "State56Update"
 segment = "GAME.BIN"
 subsystem = "racer-states"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 56 draw pass: when all racers are in 56 and the fade is done sets race-over flag 0x800BE429 = 1"
+note = "state 56 draw pass: when all racers are in 56 and the fade is done sets race-over flag 0x800BE429 = 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800A3AD4
@@ -5266,40 +5266,40 @@ pc = 0x80047AC8
 name = "BootStateTick"
 segment = "EXE"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "top-level state 0: first tick OverlayRequest(0=INTRO,1,0,1), then OverlayAdvance once 5000 ms have passed (0x80047AF0, 0x80047B14)"
+note = "top-level state 0: first tick OverlayRequest(0=INTRO,1,0,1), then OverlayAdvance once 5000 ms have passed (0x80047AF0, 0x80047B14); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800478A4
 name = "OverlayRequest"
 segment = "EXE"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(row, fade, loadFn, kind): queue a switch to overlay-table row (0 INTRO..9 MEMOIRS), sets 0x80068A5C/5A, starts the load (0x800478B8..0x800479B4)"
+note = "(row, mask of the second file, frame function while nothing loads; the 4th argument callers pass is not read): queue a switch to overlay-table row (0 INTRO..9 MEMOIRS), sets 0x80068A5C/5A, starts the load (0x800478B8..0x800479B4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800473B0
 name = "OverlayAdvance"
 segment = "EXE"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "once the overlay load reports 3 sends the row id (+12 of the overlay row) as an event to the top-level machine 0x80068A70, prio 3 (0x8004744C..0x80047468)"
+note = "once the overlay load reports 3 sends the row id (+12 of the overlay row) as an event to the top-level machine 0x80068A70, prio 3 (0x8004744C..0x80047468); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80047788
 name = "ScriptRequest"
 segment = "EXE"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(video, ?, returnRow, returnFade): stores 0x80068A98 / 0x80068A90 / 0x80068A94 and requests overlay row 8 SCRIPT (0x80047790..0x80047898)"
+note = "(video, frame function while nothing loads, returnRow, returnFade): stores 0x80068A98 / 0x80068A90 / 0x80068A94 and requests overlay row 8 SCRIPT (0x80047790..0x80047898); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008552C
@@ -7276,10 +7276,10 @@ pc = 0x80047F1C
 name = "FrameFlip"
 segment = "EXE"
 subsystem = "drawing"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "end of every GameLoop pass: DrawSync(0), link and compact the OT, VSync pacing, PutDispEnv, PutDrawEnv, DrawOTag(ot+8368), swap buffer, ClearOTagR(ot, 2052); FS+0x24 = ms since last flip"
+note = "end of every GameLoop pass: DrawSync(0), link and compact the OT, VSync pacing, PutDispEnv, PutDrawEnv, DrawOTag(ot+8368), swap buffer, ClearOTagR(ot, 2052); FS+0x24 = ms since last flip; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004DBD8
@@ -7956,10 +7956,10 @@ pc = 0x8009CC74
 name = "PauseMenuBuild"
 segment = "GAME.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76); stays in MIPS: PlayerPadMainModeSet (0x8009CFF4) reaches the pad poll of PadMainModeSet"
+note = "builds the in-race pause menu: copies 8 option bytes to 0x800C1208, mutes the CD, builds GRAPHICS(7), SOUND(8), VIBRATION(77), confirm screens 187/72/75 (YES 33, NO 34) and the main screen GAME PAUSED (78) with CONTINUE GAME button (76); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C38F8
@@ -11286,10 +11286,10 @@ pc = 0x800A2FB8
 name = "RaceSceneBuild"
 segment = "GAME.BIN"
 subsystem = "race-load"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "run once on the first tick of state 0 (RacerPlaceOnTrack 0x800A31E8): AttackModulesRelocate, ObjectModulesHook, RaceSpriteSheetLoad, widescreen aspect (+0x3AE), node pool 32, frame period 2, projection 512, AI hint pool, pickups and circuit objects from the records, sound options, HUD fade, RacerSetSpeedFactors"
+note = "run once on the first tick of state 0 (RacerPlaceOnTrack 0x800A31E8): AttackModulesRelocate, ObjectModulesHook, RaceSpriteSheetLoad, widescreen aspect (+0x3AE), node pool 32, frame period 2, projection 512, AI hint pool, pickups and circuit objects from the records, sound options, HUD fade, RacerSetSpeedFactors; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8009A93C
@@ -13416,10 +13416,10 @@ pc = 0x80046B0C
 name = "CdDirectoryScan"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(dir path, dir extent, depth flag) reads an ISO 9660 directory (extent +2, size +10, flags +25 bit 1 = directory, name length +32, name +33 of each record) through MungLoadAsync, builds the full path in the buffer 0x80068844 and adds every file with CdPathCacheAdd, recursing into subdirectories while the depth allows; callers CdPathCacheBuild and itself"
+note = "(dir path, dir extent, depth flag) reads an ISO 9660 directory (extent +2, size +10, flags +25 bit 1 = directory, name length +32, name +33 of each record) through MungLoadAsync, builds the full path in a buffer of its own and adds the files of every directory whose path starts with the root path (pointer 0x80068844, length 0x80068840) with CdPathCacheAdd; flag 1 enters every subdirectory, flag 0 only those whose parent path fails that test; callers CdPathCacheBuild and itself; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80046DCC
@@ -13436,30 +13436,30 @@ pc = 0x80046F50
 name = "CdPathCacheBuild"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(root path, levels, flag) allocates the 4004-byte cache table (0x8006883C, byte +3 = levels wanted, +2 = levels done) on first use, loads the root directory, runs CdDirectoryScan on it and grows the table with HeapRealloc when it is full; returns the entry count; only caller CdBoot with the path /MANIACS and 1 level"
+note = "(root path, levels, flag) allocates the 4004-byte cache table (0x8006883C, byte +3 = levels wanted, +2 = levels done) on first use, reads the volume descriptor (sector 16), runs CdDirectoryScan on its root directory and shrinks the table to its size with HeapRealloc once all levels are done; returns the entry count; only caller CdBoot with the path /MANIACS and 1 level; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002BE5C
 name = "CdBoot"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(a0, ?, a2) boot of the CD layer: task state 0x80065668 = 3 (idle), libcd init calls, CdModeSet(1) (double speed) and the store of a2 (-1) at 0x8006566C, then CdPathCacheBuild(0x8006362C = /MANIACS, 1, 1); on failure retries the libcd reset calls; caller EngineBoot"
+note = "(a0, ?, a2) boot of the CD layer: task state 0x80065668 = 3 (idle), libcd init calls, CdModeSet(1) (double speed) and the store of a2 (-1) at 0x8006566C, then CdPathCacheBuild(0x8006362C = /MANIACS, 1, 1); on failure retries the libcd reset calls; caller EngineBoot; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004714C
 name = "EngineBoot"
 segment = "EXE"
 subsystem = "engine"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() boot called by main: system init calls, MemCardInit / MemCardStart, VSync callback 0x80047294 (pad scan), CdBoot, GTE Z average and projection (width / 2, height / 2, 512), display mode, ClockStart(1), SoundInit, then loads /MANIACS/CODIES.TIM;1 with MungLoadAsync, waits CdWaitIdle, hands the buffer to 0x80051BFC and frees it"
+note = "() boot called by main: system init calls, MemCardInit / MemCardStart, VSync callback 0x80047294 (pad scan), CdBoot, GTE Z average, display mode, background, GTE projection (width / 2, height / 2, 512), ClockStart(1), SoundInit, then loads /MANIACS/CODIES.TIM;1 with MungLoadAsync, waits CdWaitIdle, hands the buffer to 0x80051BFC and frees it; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C3BC
@@ -15836,20 +15836,20 @@ pc = 0x800211B4
 name = "ResultsRowUpdate"
 segment = "EXE"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(a0, a1) update word of the state row 0x80068948 (data word 0x8006894C): ResultsUpdate 0x800C1D68(a0), then RaceUpdate 0x800A3E1C(a0, a1) so the race scene keeps running under the results menu; existing name ResultsInit is wrong (it is not an init)"
+note = "(a0, a1) update word of the state row 0x80068948 (data word 0x8006894C): ResultsUpdate 0x800C1D68(a0), then RaceUpdate 0x800A3E1C(a0, a1) so the race scene keeps running under the results menu; existing name ResultsInit is wrong (it is not an init); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800211E8
 name = "ResultsRowDraw"
 segment = "EXE"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(a0, a1) draw word of the state row 0x80068948 (data word 0x80068950): ResultsDraw 0x800C1E14(a0), then RaceDraw 0x800A40E8(a0, a1); stays in MIPS: RaceDraw reaches StateMachineDrawAll, whose table word of state 56 waits in OverlayAdvance"
+note = "(a0, a1) draw word of the state row 0x80068948 (data word 0x80068950): ResultsDraw 0x800C1E14(a0), then RaceDraw 0x800A40E8(a0, a1); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E980

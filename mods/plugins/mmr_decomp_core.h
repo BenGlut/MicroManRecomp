@@ -1581,4 +1581,20 @@ enum { MMR_B70B_INTRO_STATE4_LEAVE,
        MMR_B70B_SCRIPT_STR_OPEN,
        MMR_B70B_COUNT };
 int mmr_b70b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 71 71a: the race states of GAME.BIN and the results row of the EXE. 1 = done, 0 = declined. */
+enum { MMR_B71A_STATE56_UPDATE, MMR_B71A_STATE56_ENTER, MMR_B71A_STATE1_ENTER, MMR_B71A_PLACE_ON_TRACK, MMR_B71A_SCENE_BUILD, MMR_B71A_PAUSE_MENU, MMR_B71A_RACE_UPDATE, MMR_B71A_RACE_DRAW, MMR_B71A_ROW_UPDATE, MMR_B71A_ROW_DRAW,
+       MMR_B71A_COUNT };
+int mmr_b71a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 71 71b: the overlay switch, boot, disc-list and frame-flip functions of the EXE. 1 = done, 0 = declined. */
+enum { MMR_B71B_OVERLAY_REQUEST,
+       MMR_B71B_SCRIPT_REQUEST,
+       MMR_B71B_BOOT_STATE_TICK,
+       MMR_B71B_OVERLAY_ADVANCE,
+       MMR_B71B_FRAME_FLIP,
+       MMR_B71B_CD_DIRECTORY_SCAN,
+       MMR_B71B_CD_PATH_CACHE_BUILD,
+       MMR_B71B_CD_BOOT,
+       MMR_B71B_ENGINE_BOOT,
+       MMR_B71B_COUNT };
+int mmr_b71b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

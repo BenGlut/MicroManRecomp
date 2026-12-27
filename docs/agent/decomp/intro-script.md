@@ -52,7 +52,7 @@ Switching overlay = two EXE calls (all addresses EXE):
 - State 0 (`0x80047AC8`): on its first tick `OverlayRequest(0, 1, 0, 1)` = load INTRO (`0x80047AF0`); once
   `StateElapsed >= 5000` ms it calls `OverlayAdvance` (`0x80047B00..0x80047B14`): INTRO cannot appear before
   5 s of boot.
-- `ScriptRequest(video, ?, returnRow, returnFade)` `0x80047788`: stores `video` in `0x80068A98`,
+- `ScriptRequest(video, loadFrame, returnRow, returnFade)` `0x80047788`: stores `video` in `0x80068A98`,
   `returnRow` in `0x80068A90`, `returnFade` in `0x80068A94` and requests row 8 (SCRIPT) (`0x80047790..0x80047898`).
 
 ## 2. Boot sequence and INTRO.BIN
@@ -199,7 +199,7 @@ SCRIPT.BIN (overlay row 8, `0x80084B40`, MNG `SCRIPT.MNG` = one sprite rect chun
 
 ### 6.1 Callers and parameters
 
-`ScriptRequest(video X, ?, returnRow, returnFade)` stores X in `0x80068A98`:
+`ScriptRequest(video X, loadFrame, returnRow, returnFade)` stores X in `0x80068A98`:
 
 | Caller | X | Return row | Proof |
 |---|---|---|---|
