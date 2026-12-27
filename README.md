@@ -38,6 +38,10 @@
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | **Online play** | **1 to 8 players** | **16:9** | **High resolution, HD textures** | **Circuit editor** | **Cheats** |
 
+**Languages in the game:** 🇬🇧 English · 🇫🇷 French · 🇩🇪 German · 🇪🇸 Spanish · 🇮🇹 Italian
+
+**The disc you need:** `Micro Maniacs (Europe) (En,Fr,De,Es,It)`, reference SLES-01921. The reference is printed on the disc and on its box.
+
 </div>
 
 <p align="center">
@@ -185,7 +189,7 @@ Without such a card, or with the *Pass 2* option off, the clean-up does the whol
 larger, with harder edges.
 
 - **Disk space**: about 410 MB for the finished pack.
-- **Memory**: the game took up to 1.23 GB, measured on an Apple Silicon Mac over 14 circuits in one session.
+- **Memory**: the game took up to 1.43 GB, measured on an Apple Silicon Mac over 40 circuits in one session.
 - **Renderer**: OpenGL only.
 - **A pack of your own**: put it in `build-release/mods/texture-packs/SLES-01921`, inside the kit's
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
