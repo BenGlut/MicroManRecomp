@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1574. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1590. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -405,6 +405,8 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x800357DC .. 0x80096D08 (GAME.BIN) | 3 racer reset (EXE), race camera, human control of a racer | C; `DecompBatch65b` |
 | 0x80086D4C .. 0x80087DB0 (FRONTEND.BIN) | 2 main menu entry and its first state | C; `DecompBatch66a` |
 | 0x8002C0B4 .. 0x800488D4 (EXE) | 4 frame period, disc wait, pad mode | C; `DecompBatch66a` |
+| 0x8008520C .. 0x8008D044 (FRONTEND.BIN) | 8 memory card: check, load, save, format | C; `DecompBatch67a` |
+| 0x800C1EC0 .. 0x800C27FC (PRERACE.BIN) | 8 screen before the race | C; `DecompBatch67b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1175,11 +1177,18 @@ stays original: the older batches above still name it as their reason. A save st
 function returns. The plugin registers 1574 overrides. Test class `DecompBatch66a`, 1721 tests in the file. Mutations: 61 tried, all
 caught. In the game: all 6 run in races and menus, none declines a call; save states asked for during loading are made and load.
 
+Batch 67 (16 functions that wait): the memory card functions of the main menu (CardSyncResult, CardCheck, SaveLoad, SaveWriteNew,
+SaveWrite, CardFormatSlot, CardSlotPoll, CardBootProbe; FRONTEND.BIN) and the screen before the race (PreraceLoadCharacterSet,
+PreraceInit, PreraceState0, 1, 2 and 6, PreraceUpdate, PreraceDraw; PRERACE.BIN). The waits stay inside MemCardSync, CdWaitIdle and
+OverlayAdvance. `mmr_fall_effect8_end` (batch 6) now also handles a null racer, the only value the game gives it. The plugin registers
+1590 overrides. Test classes `DecompBatch67a` and `DecompBatch67b`, 1739 tests in the file. Mutations: 138 tried, all caught. In the
+game: all 16 run in races, menu routes and the memory card route, none declines a call.
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1574 rows in all. 1498 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1590 rows in all. 1514 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

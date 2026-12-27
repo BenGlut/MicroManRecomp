@@ -1173,13 +1173,13 @@ uint32_t mmr_state42_exit(const MmrGuest* g, uint32_t idx)
 }
 
 /* GAME.BIN 0x800AC810 FallEffect8End(racer, _): the node of the racer's part 1 (RacerPartNode), when it has a
- * node object [node+8], u16 [obj+0x50] &= ~2; then +0x31C loses bit 23. v0 = the new +0x31C. A null racer leaves v0
- * as the caller had it: declined (returns 0, original runs). Returns 1 with *out = v0. */
+ * node object [node+8], u16 [obj+0x50] &= ~2; then +0x31C loses bit 23. v0 = the new +0x31C. A null racer (what the game
+ * passes) stores nothing and leaves v0 as the caller had it: *out is not written. Always returns 1. */
 int mmr_fall_effect8_end(const MmrGuest* g, uint32_t racer, uint32_t* out)
 {
     uint32_t node, obj, w;
     if (racer == 0u)
-        return 0;
+        return 1;
     node = mmr_racer_part_node(g, racer, 1u);
     if (node != 0u) {
         obj = g->read_word(node + 8u);
@@ -73556,4 +73556,724 @@ int mmr_b66a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.a = a;
     c.v0 = v0;
     return table[fn](&c);
+}
+
+/* ---- Batch 67 67a: the memory card functions of the main menu (FRONTEND.BIN): CardSyncResult, CardCheck, SaveLoad, SaveWriteNew,
+ * SaveWrite, CardFormatSlot, CardSlotPoll, CardBootProbe. One entry, mmr_b67a_run(fn), accessors of Batch 46 46b; every callee goes
+ * through MmrCalls, also the ones of this group. The waits for the card stay inside the original MemCardSync, reached through `call`.
+ * All checks before the first store or call: the frame (and that it is clear of the data used), the pointers given. Register saves
+ * are dead and not written. ---- */
+#define B67A_MEM_CARD_SYNC 0x80056C18u
+#define B67A_MEM_CARD_EXIST 0x80055C7Cu
+#define B67A_MEM_CARD_ACCEPT 0x80056000u
+#define B67A_MEM_CARD_CALLBACK 0x80056C04u
+#define B67A_MEM_CARD_OPEN 0x80056310u
+#define B67A_MEM_CARD_CLOSE 0x80056498u
+#define B67A_MEM_CARD_READ_DATA 0x800564DCu
+#define B67A_MEM_CARD_WRITE_DATA 0x80056744u
+#define B67A_MEM_CARD_CREATE_FILE 0x80056D34u
+#define B67A_MEM_CARD_FORMAT 0x80056E30u
+#define B67A_MEM_CARD_GET_DIRENTRY 0x800569A8u
+#define B67A_CARD_SHOW_RESULT 0x8008C3E0u
+#define B67A_CARD_CHECK 0x8008C84Cu
+#define B67A_CARD_EVENT_CALLBACK 0x8008C21Cu
+#define B67A_CARD_SLOT_SET_STATUS 0x8008BD5Cu
+#define B67A_LOAD_GAME_SCAN_ADVANCE 0x8008B0ACu
+#define B67A_CARD_TITLE_CHAR_TO_SJIS 0x8008C2D0u
+#define B67A_MENU_SET_CURSOR 0x80062494u
+#define B67A_PROFILE_APPLY_FEATURES 0x800439A0u
+#define B67A_OPTIONS_TO_WIDGETS 0x80084F40u
+#define B67A_HEAP_ALLOC 0x8004AB74u
+#define B67A_HEAP_FREE 0x8004AE44u           /* no symbol: frees the HeapAlloc block */
+#define B67A_SPRINTF 0x8004C82Cu             /* no symbol */
+#define B67A_STRNCMP 0x80055538u             /* no symbol: (a, b, n) */
+#define B67A_MEMCPY 0x8004A048u              /* no symbol */
+#define B67A_MEMSET 0x8004A068u              /* no symbol */
+#define B67A_STRLEN 0x8004D0CCu              /* no symbol */
+#define B67A_ICON_PALETTE_GET 0x8005B298u           /* no symbol: (file, 0, 0) -> the 32 bytes of the icon palette */
+#define B67A_ICON_IMAGE_GET 0x8005B308u           /* no symbol: (file, 0, 0) -> the 128 bytes of the icon image */
+/* FRONTEND.BIN data */
+#define B67A_CHECKSUM_FORMAT 0x80084BECu
+#define B67A_HEADER_MAGIC 0x80084BF0u
+#define B67A_ICON_FILE 0x80015BF8u           /* word */
+#define B67A_BOOT_STATE 0x8008E284u
+#define B67A_BOOT_SCREEN 0x8008E288u
+#define B67A_PROMPT_EXISTS 0x8008E28Cu       /* overwrite prompt screen */
+#define B67A_PROMPT_UNFORMATTED 0x8008E290u
+#define B67A_BOOT_SLOT 0x8008E2F8u           /* halfword */
+#define B67A_BOOT_FILES 0x8008E2FCu
+#define B67A_POLL_BUSY 0x8008E3A8u           /* halfword */
+#define B67A_SLOT_STATUS 0x8008E3ACu         /* byte per slot */
+#define B67A_POLL_DELAY 0x8008E3F8u          /* halfword */
+#define B67A_TITLE 0x8008E400u
+#define B67A_FILE_NAME 0x8008E460u
+#define B67A_BOOT_FOUND 0x8008E9C8u          /* halfword */
+#define B67A_BOOT_DIR_RESULT 0x8008E9CAu     /* halfword */
+#define B67A_BOOT_CARD_RESULT 0x8008E9CCu
+#define B67A_BOOT_CARD_COMMAND 0x8008E9D0u
+#define B67A_BOOT_DIRENT 0x8008E9D8u
+#define B67A_SCREEN_NOW 0x8008F470u
+#define B67A_PROMPT_SHOWN 0x8008F478u        /* byte */
+#define B67A_POLL_DIRENT 0x8008F4B0u
+#define B67A_POLL_DIR_RESULT 0x8008F4D8u
+#define B67A_POLL_FILES 0x8008F4DCu
+#define B67A_POLL_SLOT 0x8008F5E0u           /* halfword */
+#define B67A_HEADER 0x8008F5F8u              /* 512 bytes: card file header */
+#define B67A_HEADER_PALETTE 0x8008F658u
+#define B67A_HEADER_ICON 0x8008F678u
+#define B67A_SLOT 0x8008F7F8u                /* halfword: the card slot in use */
+#define B67A_SLOT_PORT 0x8008F810u           /* halfword: libcard port of the last Accept */
+#define B67A_PROFILE0 0x80065DBCu
+
+static int b67a_open(B46b* c, uint32_t frame)
+{
+    return b46b_open(c, frame) && !b27_overlap(B67A_BOOT_STATE, B67A_SLOT_PORT + 2u - B67A_BOOT_STATE, c->sp, c->frame)
+           && !b27_overlap(B67A_ICON_FILE, 4u, c->sp, c->frame);
+}
+
+/* slots 4-7 are the second multitap: libcard ports 0x10-0x13 */
+static uint32_t b67a_port(uint32_t slot)
+{
+    return (int32_t)slot < 4 ? slot : (slot - 4u) | 0x10u;
+}
+
+/* MemCardSync(0, &cmd, &result) with the two words at sp + at and sp + at + 4 */
+static uint32_t b67a_sync(const B46b* c, uint32_t ra, uint32_t at)
+{
+    return b46b_call(c, B67A_MEM_CARD_SYNC, ra, 0u, c->sp + at, c->sp + at + 4u, 0u);
+}
+
+/* () v0 = the result of the card command */
+static int b67a_card_sync_result(B46b* c)
+{
+    if (!b67a_open(c, 32u))
+        return 0;
+    b67a_sync(c, 0x8008D030u, 16u);
+    *c->v0 = b46b_w(c, c->sp + 20u);
+    return 1;
+}
+
+/* () checks the card of the slot: an unformatted card opens its prompt, other errors go to CardShowResult */
+static int b67a_card_check(B46b* c)
+{
+    uint32_t result, screen;
+    if (!b67a_open(c, 48u))
+        return 0;
+    b67a_sync(c, 0x8008C868u, 16u);
+    b46b_call(c, B67A_MEM_CARD_EXIST, 0x8008C878u, b46b_h(c, B67A_SLOT), 0u, 0u, 0u);
+    b67a_sync(c, 0x8008C888u, 24u);
+    result = b46b_h(c, c->sp + 28u);
+    if (result != 0u && result != 3u) {
+        *c->v0 = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008C8A8u, result, 0u, 0u, 0u);
+        return 1;
+    }
+    b46b_call(c, B67A_MEM_CARD_ACCEPT, 0x8008C8C0u, b46b_h(c, B67A_SLOT), 0u, 0u, 0u);
+    b46b_sh(c, B67A_SLOT_PORT, b46b_hu(c, B67A_SLOT));
+    b67a_sync(c, 0x8008C8DCu, 32u);
+    if (b46b_h(c, c->sp + 36u) != 4u) {
+        *c->v0 = 4u;
+        return 1;
+    }
+    b46b_call(c, B67A_MENU_SET_CURSOR, 0x8008C8FCu, b46b_w(c, B67A_PROMPT_UNFORMATTED), 0u, 1u, 0u);
+    screen = b46b_w(c, B67A_PROMPT_UNFORMATTED);
+    b46b_sw(c, B67A_SCREEN_NOW, screen);
+    *c->v0 = 0x80090000u;
+    return 1;
+}
+
+/* xor of the first len bytes (len signed), sign-extended from 8 bits */
+static uint32_t b67a_checksum(const B46b* c, uint32_t data, uint32_t len)
+{
+    uint32_t i, sum = 0u;
+    for (i = 0u; (int32_t)i < (int32_t)len; ++i)
+        sum ^= b46b_bu(c, data + i);
+    return (uint32_t)(int32_t)(int8_t)sum;
+}
+
+/* (profile, length) reads the profile from the card file and checks its checksum text */
+static int b67a_save_load(B46b* c)
+{
+    const uint32_t profile = c->a[0], len = c->a[1];
+    uint32_t size = len + 3u, buf, result, i;
+    if (!b67a_open(c, 88u) || !b46b_arg(c, profile + 1068u, 1u, 1u)
+        || (profile == B67A_PROFILE0 && b27_overlap(B67A_PROFILE0 - 20u, 40u, c->sp, c->frame)))
+        return 0;
+    if ((size & 0x7Fu) != 0u)
+        size = (size | 0x7Fu) + 1u;
+    buf = b46b_call(c, B67A_HEAP_ALLOC, 0x8008C6A8u, size, 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_ACCEPT, 0x8008C6B8u, b46b_h(c, B67A_SLOT), 0u, 0u, 0u);
+    b46b_sh(c, B67A_SLOT_PORT, b46b_hu(c, B67A_SLOT));
+    b67a_sync(c, 0x8008C6D4u, 24u);
+    if (b46b_call(c, B67A_MEM_CARD_OPEN, 0x8008C6E8u, b46b_h(c, B67A_SLOT), B67A_FILE_NAME, 1u, 0u) != 0u) {
+        b67a_sync(c, 0x8008C6FCu, 32u);
+        b46b_call(c, B67A_MEM_CARD_CLOSE, 0x8008C704u, 0u, 0u, 0u, 0u);
+        b67a_sync(c, 0x8008C714u, 40u);
+        goto failed;
+    }
+    b46b_call(c, B67A_MEM_CARD_READ_DATA, 0x8008C72Cu, buf, 512u, size, 0u);
+    b67a_sync(c, 0x8008C73Cu, 48u);
+    result = b46b_w(c, c->sp + 52u);
+    b46b_call(c, B67A_MEM_CARD_CLOSE, 0x8008C748u, 0u, 0u, 0u, 0u);
+    b67a_sync(c, 0x8008C758u, 56u);
+    if (result != 0u)
+        goto failed;
+    b46b_call(c, B67A_SPRINTF, 0x8008C79Cu, c->sp + 16u, B67A_CHECKSUM_FORMAT, b67a_checksum(c, buf, len), 0u);
+    if (b46b_call(c, B67A_STRNCMP, 0x8008C7ACu, buf + len, c->sp + 16u, 2u, 0u) != 0u)
+        goto failed;
+    b46b_call(c, B67A_MEMCPY, 0x8008C7D0u, profile, buf, len, 0u);
+    b46b_call(c, B67A_PROFILE_APPLY_FEATURES, 0x8008C7E0u, b46b_h(c, B67A_SLOT), 0u, 0u, 0u);
+    b46b_sb(c, profile + 1068u, 0u);
+    if (profile == B67A_PROFILE0) {                             /* its first 5 words are also kept 20 bytes before */
+        for (i = 0u; i < 5u; ++i)
+            b46b_sw(c, profile - 20u + 4u * i, b46b_w(c, profile + 4u * i));
+        b46b_call(c, B67A_OPTIONS_TO_WIDGETS, 0x8008C824u, 0u, 0u, 0u, 0u);
+    }
+    goto done;
+failed:
+    b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008C7BCu, (uint32_t)-5, 0u, 0u, 0u);
+done:
+    *c->v0 = b46b_call(c, B67A_HEAP_FREE, 0x8008C82Cu, buf, 0u, 0u, 0u);
+    return 1;
+}
+
+/* a word at any address (the original uses lwl / lwr when the source is not aligned) */
+static uint32_t b67a_load(const B46b* c, uint32_t a)
+{
+    if ((a & 3u) == 0u)
+        return b46b_w(c, a);
+    return b46b_bu(c, a) | b46b_bu(c, a + 1u) << 8 | b46b_bu(c, a + 2u) << 16 | b46b_bu(c, a + 3u) << 24;
+}
+
+/* `words` words, loaded and then stored in groups of `group`, as the original does */
+static void b67a_copy(const B46b* c, uint32_t dst, uint32_t src, uint32_t words, uint32_t group)
+{
+    uint32_t i, j, n, w[4];
+    for (i = 0u; i < words; i += n) {
+        n = words - i < group ? words - i : group;
+        for (j = 0u; j < n; ++j)
+            w[j] = b67a_load(c, src + 4u * (i + j));
+        for (j = 0u; j < n; ++j)
+            b46b_sw(c, dst + 4u * (i + j), w[j]);
+    }
+}
+
+/* the return addresses of the six calls that build the card file header */
+typedef struct { uint32_t sprintf_ra, memset_ra, strlen_ra, sjis_ra, palette_ra, icon_ra; } B67aHeaderSites;
+
+/* appends the checksum text to the data, then builds the 512-byte header: magic, Shift-JIS title, icon palette and image */
+static void b67a_build_header(const B46b* c, uint32_t data, uint32_t len, const B67aHeaderSites* at)
+{
+    uint32_t i, out = B67A_HEADER + 4u, file, pixels, magic0, magic1;
+    b46b_call(c, B67A_SPRINTF, at->sprintf_ra, data + len, B67A_CHECKSUM_FORMAT, b67a_checksum(c, data, len), 0u);
+    b46b_call(c, B67A_MEMSET, at->memset_ra, B67A_HEADER, 0u, 512u, 0u);
+    magic0 = b46b_bu(c, B67A_HEADER_MAGIC);
+    magic1 = b46b_bu(c, B67A_HEADER_MAGIC + 1u);
+    b46b_sb(c, B67A_HEADER, magic0);
+    b46b_sb(c, B67A_HEADER + 1u, magic1);
+    b46b_sb(c, B67A_HEADER + 2u, 17u);                          /* one still icon frame */
+    b46b_sb(c, B67A_HEADER + 3u, 1u);                           /* one block */
+    for (i = 0u; (int32_t)(int16_t)i < (int32_t)b46b_call(c, B67A_STRLEN, at->strlen_ra, B67A_TITLE, 0u, 0u, 0u); ++i) {
+        uint32_t code = b46b_call(c, B67A_CARD_TITLE_CHAR_TO_SJIS, at->sjis_ra, b46b_bu(c, B67A_TITLE + i), 0u, 0u, 0u);
+        if ((code & 0xFFFFu) != 0u) {
+            b46b_sb(c, out++, code >> 8);
+            b46b_sb(c, out++, code);
+        }
+    }
+    b46b_sb(c, out, 0u);
+    pixels = b46b_call(c, B67A_ICON_PALETTE_GET, at->palette_ra, b46b_w(c, B67A_ICON_FILE), 0u, 0u, 0u);
+    file = b46b_w(c, B67A_ICON_FILE);                           /* loaded before the palette copy */
+    b67a_copy(c, B67A_HEADER_PALETTE, pixels, 8u, 3u);
+    pixels = b46b_call(c, B67A_ICON_IMAGE_GET, at->icon_ra, file, 0u, 0u, 0u);
+    b67a_copy(c, B67A_HEADER_ICON, pixels, 32u, 4u);
+}
+
+/* the data given to a writer is read before the first call */
+static int b67a_data_ok(const B46b* c, uint32_t data, uint32_t len)
+{
+    return (int32_t)len <= 0 || b46b_arg(c, data, len, 1u);
+}
+
+/* (data, length) creates the 1-block file when it is missing; asks before overwriting an existing one */
+static int b67a_save_write_new(B46b* c)
+{
+    static const B67aHeaderSites at = {0x8008C980u, 0x8008C99Cu, 0x8008C9F8u, 0x8008CA10u, 0x8008CA4Cu, 0x8008CAE4u};
+    const uint32_t data = c->a[0], len = c->a[1];
+    uint32_t blocks, result, screen;
+    if (!b67a_open(c, 64u) || !b67a_data_ok(c, data, len))
+        return 0;
+    b67a_build_header(c, data, len, &at);
+    blocks = len + 3u + 512u;
+    if ((blocks & 0x1FFFu) != 0u)
+        blocks = (blocks | 0x1FFFu) + 1u;
+    blocks = b46b_sra(blocks, 13u);
+    result = b46b_call(c, B67A_MEM_CARD_OPEN, 0x8008CBB4u, b46b_h(c, B67A_SLOT), B67A_FILE_NAME, 2u, 0u);
+    b67a_sync(c, 0x8008CBC8u, 16u);
+    b46b_call(c, B67A_MEM_CARD_CLOSE, 0x8008CBD0u, 0u, 0u, 0u, 0u);
+    b67a_sync(c, 0x8008CBE0u, 24u);
+    if (result == 5u) {                                         /* no file yet */
+        result = b46b_call(c, B67A_MEM_CARD_CREATE_FILE, 0x8008CBFCu, b46b_h(c, B67A_SLOT), B67A_FILE_NAME, blocks, 0u);
+        if (result == 7u) {                                     /* card full */
+            *c->v0 = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008CC14u, result, 0u, 0u, 0u);
+            return 1;
+        }
+    } else if (b46b_bu(c, B67A_PROMPT_SHOWN) == 0u) {
+        b46b_call(c, B67A_MENU_SET_CURSOR, 0x8008CC3Cu, b46b_w(c, B67A_PROMPT_EXISTS), 0u, 1u, 0u);
+        screen = b46b_w(c, B67A_PROMPT_EXISTS);
+        b46b_sw(c, B67A_SCREEN_NOW, screen);
+        *c->v0 = 0x80090000u;
+        return 1;
+    }
+    if (result != 0u && result != 6u) {
+        *c->v0 = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008CC64u, (uint32_t)-6, 0u, 0u, 0u);
+        return 1;
+    }
+    b46b_sb(c, B67A_PROMPT_SHOWN, 0u);
+    *c->v0 = 0x80090000u;
+    return 1;
+}
+
+/* (data, length) writes the header at 0 and the data with its checksum text at 512 */
+static int b67a_save_write(B46b* c)
+{
+    static const B67aHeaderSites at = {0x8008CD10u, 0x8008CD2Cu, 0x8008CD88u, 0x8008CDA0u, 0x8008CDDCu, 0x8008CE74u};
+    const uint32_t data = c->a[0], len = c->a[1];
+    uint32_t size = len + 3u;
+    if (!b67a_open(c, 96u) || !b67a_data_ok(c, data, len))
+        return 0;
+    b46b_call(c, B67A_CARD_CHECK, 0x8008CCD0u, 0u, 0u, 0u, 0u);
+    b67a_build_header(c, data, len, &at);
+    if ((size & 0x7Fu) != 0u)
+        size = (size | 0x7Fu) + 1u;
+    if (b46b_call(c, B67A_MEM_CARD_OPEN, 0x8008CF3Cu, b46b_h(c, B67A_SLOT), B67A_FILE_NAME, 2u, 0u) != 0u) {
+        b67a_sync(c, 0x8008CF50u, 16u);
+        b46b_call(c, B67A_MEM_CARD_CLOSE, 0x8008CF58u, 0u, 0u, 0u, 0u);
+        b67a_sync(c, 0x8008CF68u, 24u);
+        *c->v0 = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008CF70u, (uint32_t)-6, 0u, 0u, 0u);
+        return 1;
+    }
+    b46b_call(c, B67A_MEM_CARD_WRITE_DATA, 0x8008CF8Cu, B67A_HEADER, 0u, 512u, 0u);
+    b67a_sync(c, 0x8008CF9Cu, 32u);                              /* its result is not looked at */
+    b46b_call(c, B67A_MEM_CARD_WRITE_DATA, 0x8008CFACu, data, 512u, size, 0u);
+    b67a_sync(c, 0x8008CFBCu, 40u);
+    if (b46b_w(c, c->sp + 44u) != 0u)
+        b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008CFD4u, (uint32_t)-6, 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_CLOSE, 0x8008CFDCu, 0u, 0u, 0u, 0u);
+    *c->v0 = b67a_sync(c, 0x8008CFECu, 48u);
+    return 1;
+}
+
+/* () formats the card of the slot */
+static int b67a_card_format_slot(B46b* c)
+{
+    uint32_t result;
+    if (!b67a_open(c, 24u))
+        return 0;
+    result = b46b_call(c, B67A_MEM_CARD_FORMAT, 0x8008D05Cu, b46b_h(c, B67A_SLOT), 0u, 0u, 0u) << 16;
+    if (result != 0u)
+        result = b46b_call(c, B67A_CARD_SHOW_RESULT, 0x8008D070u, (uint32_t)-7, 0u, 0u, 0u);
+    *c->v0 = result;
+    return 1;
+}
+
+/* () one step of the poll of the current slot, once per frame while no card command is pending */
+static int b67a_card_slot_poll(B46b* c)
+{
+    uint32_t slot, status, delay, port, result;
+    if (!b67a_open(c, 32u))
+        return 0;
+    b46b_call(c, B67A_MEM_CARD_CALLBACK, 0x8008B1B4u, B67A_CARD_EVENT_CALLBACK, 0u, 0u, 0u);
+    if (b46b_h(c, B67A_POLL_BUSY) != 0u) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    b46b_sh(c, B67A_POLL_BUSY, 1u);
+    slot = b46b_h(c, B67A_POLL_SLOT);
+    status = b46b_bu(c, B67A_SLOT_STATUS + slot);
+    if (status == 2u) {                                         /* accepted: look for the game file */
+        delay = b46b_hu(c, B67A_POLL_DELAY);
+        if (delay != 0u) {
+            b46b_sh(c, B67A_POLL_DELAY, delay - 1u);
+            b46b_sh(c, B67A_POLL_BUSY, 0u);
+            *c->v0 = delay - 1u;
+            return 1;
+        }
+        b46b_sh(c, B67A_POLL_DELAY, status);
+        if (b46b_h(c, B67A_SLOT_PORT) != b67a_port(slot)) {     /* another card was accepted since */
+            b46b_sb(c, B67A_SLOT_STATUS + slot, 1u);
+        } else {
+            port = b67a_port(slot);
+            b46b_sw(c, c->sp + 16u, 0u);
+            b46b_sw(c, c->sp + 20u, 1u);
+            result = b46b_call(c, B67A_MEM_CARD_GET_DIRENTRY, 0x8008B298u, port, B67A_FILE_NAME, B67A_POLL_DIRENT,
+                               B67A_POLL_FILES);
+            b46b_sw(c, B67A_POLL_DIR_RESULT, result);
+            if (result == 0u) {
+                status = b46b_w(c, B67A_POLL_FILES) != 0u ? 3u : 4u;
+                b46b_sb(c, B67A_SLOT_STATUS + b46b_h(c, B67A_POLL_SLOT), status);
+                b46b_call(c, B67A_LOAD_GAME_SCAN_ADVANCE, 0x8008B2ECu, 0u, 0u, 0u, 0u);
+            } else {
+                b46b_call(c, B67A_CARD_SLOT_SET_STATUS, 0x8008B304u, b46b_h(c, B67A_POLL_SLOT), result, 0u, 0u);
+            }
+        }
+        b46b_sh(c, B67A_POLL_BUSY, 0u);
+        *c->v0 = 0x80090000u;
+    } else if (status == 1u) {                                  /* a card is there: accept it; the callback clears busy */
+        b46b_call(c, B67A_MEM_CARD_ACCEPT, 0x8008B338u, b67a_port(slot), 0u, 0u, 0u);
+        slot = b46b_h(c, B67A_POLL_SLOT);
+        port = (int32_t)slot < 4 ? b46b_hu(c, B67A_POLL_SLOT) : (b46b_hu(c, B67A_POLL_SLOT) - 4u) | 0x10u;
+        b46b_sh(c, B67A_SLOT_PORT, port);
+        *c->v0 = port;
+    } else {
+        *c->v0 = b46b_call(c, B67A_MEM_CARD_EXIST, 0x8008B380u, b67a_port(slot), 0u, 0u, 0u);
+    }
+    return 1;
+}
+
+/* () the card probe of the boot: is the game file on the card of slot 0 */
+static int b67a_card_boot_probe(B46b* c)
+{
+    uint32_t result, screen;
+    if (!b67a_open(c, 40u))
+        return 0;
+    b46b_call(c, B67A_MEM_CARD_EXIST, 0x80085240u, b67a_port(b46b_h(c, B67A_BOOT_SLOT)), 0u, 0u, 0u);
+    b46b_call(c, B67A_MEM_CARD_SYNC, 0x80085254u, 0u, B67A_BOOT_CARD_COMMAND, B67A_BOOT_CARD_RESULT, 0u);
+    b46b_sw(c, B67A_BOOT_STATE, 5u);
+    screen = b46b_w(c, B67A_BOOT_SCREEN);
+    b46b_sw(c, B67A_SCREEN_NOW, screen);
+    if (b46b_w(c, B67A_BOOT_CARD_RESULT) == 3u) {               /* new card */
+        b46b_call(c, B67A_MEM_CARD_ACCEPT, 0x800852A4u, b67a_port(b46b_h(c, B67A_BOOT_SLOT)), 0u, 0u, 0u);
+        b46b_call(c, B67A_MEM_CARD_SYNC, 0x800852BCu, 0u, B67A_BOOT_CARD_COMMAND, B67A_BOOT_CARD_RESULT, 0u);
+    }
+    result = b46b_w(c, B67A_BOOT_CARD_RESULT);
+    if (result == 0u || result == 3u) {
+        b46b_sw(c, c->sp + 16u, 0u);
+        b46b_sw(c, c->sp + 20u, 1u);
+        result = b46b_call(c, B67A_MEM_CARD_GET_DIRENTRY, 0x80085320u, b67a_port(b46b_h(c, B67A_BOOT_SLOT)), B67A_FILE_NAME,
+                           B67A_BOOT_DIRENT, B67A_BOOT_FILES);
+        b46b_sh(c, B67A_BOOT_DIR_RESULT, result);
+        if (b46b_h(c, B67A_BOOT_DIR_RESULT) == 0u && b46b_w(c, B67A_BOOT_FILES) != 0u) {
+            b46b_sw(c, B67A_BOOT_STATE, 2u);
+            b46b_sh(c, B67A_BOOT_FOUND, 1u);
+        }
+    }
+    if (b46b_w(c, B67A_BOOT_FILES) == 0u)
+        b46b_sh(c, B67A_BOOT_FOUND, 0u);
+    *c->v0 = b46b_bu(c, B67A_BOOT_FOUND);
+    return 1;
+}
+
+int mmr_b67a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B67A_COUNT])(B46b*) = {
+        b67a_card_sync_result, b67a_card_check, b67a_save_load, b67a_save_write_new, b67a_save_write,
+        b67a_card_format_slot, b67a_card_slot_poll, b67a_card_boot_probe};
+    B46b c;
+    if (fn >= MMR_B67A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 67 67b: the screen between the menus and the race (PRERACE.BIN): the set-up, the handlers of state table rows 0-3 and 7
+ * and the two table callbacks of the EXE. One entry, mmr_b67b_run(fn), accessors of Batch 46 46b; every callee goes through
+ * MmrCalls, so the waits (disc, next overlay) stay inside the original callees. The frame and the fixed words a function touches
+ * are checked before its first store or call. Register saves are dead and not written. ---- */
+#define B67B_STATE_FLAGS 0x80065A10u          /* state +4: bits 0-5 circuit, 6-8 mode, 9-12 racer count */
+#define B67B_STATE_FLAGS2 0x80065A18u         /* state +0xC: bit 1 remap, bits 5-8 vehicle */
+#define B67B_EFFECTS_OPTION 0x80065DB4u       /* state +0x3A8 word, byte: effects volume */
+#define B67B_WIDE_OPTION 0x80065DBAu          /* state +0x3AE: widescreen byte */
+#define B67B_CHARACTER_MASK 0x80065BB0u       /* state +0x1A4 */
+#define B67B_VEHICLE_SELECTOR 0x800682C4u
+#define B67B_RACERS 0x800682C8u               /* pointer per racer */
+#define B67B_SOUND_OWNER_SLOT 0x80068098u
+#define B67B_MODEL_LIST_A 0x80065044u
+#define B67B_MODEL_LIST_B 0x80065048u
+#define B67B_VEHICLES_BUFFER 0x800682B4u
+#define B67B_CHARACTER_BUFFER 0x80078710u     /* 8 records of 16 bytes */
+#define B67B_MNG_QUEUE 0x80068A80u
+#define B67B_CIRCUIT_VIEW 0x80079258u         /* size pointer of ProjectionSetup */
+/* PRERACE.BIN data */
+#define B67B_PATH_PRERACE_MNG 0x800C1B88u
+#define B67B_PATH_VEHICLES_MNG 0x800C1BA4u
+#define B67B_INIT_DONE 0x800C85F0u            /* byte */
+#define B67B_MNG_RECORD 0x800C8698u           /* +16: -> block, +24: sound bank */
+#define B67B_SOUND_BANK 0x800C86B0u
+#define B67B_CONTEXT 0x800C86BCu              /* state-table context */
+#define B67B_AMBIENT 0x800C86CCu              /* rgb bytes */
+#define B67B_LIST_VECTORS 0x800C86D0u         /* +4 words per list, see the calls */
+#define B67B_DRAW_LISTS 0x800C8858u           /* 3 pointers */
+#define B67B_SCENE_FADE 0x800C8878u           /* 4096 = done */
+/* callees */
+#define B67B_PRERACE_INIT 0x800C1EC0u
+#define B67B_MUNG_LOAD_ASYNC 0x8002BF70u
+#define B67B_CD_WAIT_IDLE 0x8002C0B4u
+#define B67B_RACE_SETUP 0x8002F180u
+#define B67B_CIRCUIT_VEHICLE_SELECTOR 0x8002F774u
+#define B67B_CIRCUIT_CHARACTER_SET 0x8002FE54u
+#define B67B_FRAME_PERIOD_SET 0x800488D4u
+#define B67B_BACKGROUND_SET 0x80048864u
+#define B67B_MNG_UNPACK 0x8003C570u
+#define B67B_SOUND_PLAY 0x80044F84u
+#define B67B_PAD_MAPS_FOR_RACE 0x8003AC74u
+#define B67B_GTE_SET_BACK_COLOR 0x8001A338u
+#define B67B_LIST_ALLOC 0x80049908u           /* no symbol */
+#define B67B_LIST_SETUP_A 0x80049AE4u         /* no symbol */
+#define B67B_LIST_SETUP_B 0x80049B78u         /* no symbol */
+#define B67B_MODEL_LIST_GET 0x8004C0E0u       /* no symbol */
+#define B67B_PROJECTION_SETUP 0x80028790u
+#define B67B_CAMERA_INIT 0x80022C2Cu
+#define B67B_FEATURE_ON 0x8002FB10u
+#define B67B_CAMERA_SET_ASPECT 0x800234D4u
+#define B67B_START_JITTER_ROLL 0x8002A5A8u
+#define B67B_PRERACE_STAGE_RESET 0x800C4780u
+#define B67B_TRANSITION_START 0x80033FF0u
+#define B67B_PRERACE_LOAD_WEIGHTS 0x800C1C00u
+#define B67B_PRERACE_SCENE_UPDATE 0x800C8404u
+#define B67B_CHARACTER_MODELS_BUILD 0x80034418u
+#define B67B_RACERS_CREATE 0x80035DD4u
+#define B67B_RACER_LOOP_SOUND_START 0x80039808u
+#define B67B_RACER_SIZE_SET 0x80039988u
+#define B67B_OVERLAY_REQUEST 0x800478A4u
+#define B67B_CIRCUIT_LOAD 0x80028D90u
+#define B67B_STATE_MACHINE_REQUEST 0x800532A0u
+#define B67B_SOUND_VOICE_REAP 0x80045B74u
+#define B67B_ATTACK_MODULES_LOAD 0x8002A69Cu
+#define B67B_OBJECT_MODULES_LOAD 0x8002A79Cu
+#define B67B_STATE_JUST_ENTERED 0x80053540u
+#define B67B_PRERACE_SCENE_HOLD 0x800C64A8u
+#define B67B_PRERACE_AI_DEADLINES 0x800C8384u
+#define B67B_PRERACE_SCENE_FINAL 0x800C7098u
+#define B67B_OVERLAY_ADVANCE 0x800473B0u
+#define B67B_STATE_MACHINE_INIT 0x8005313Cu
+#define B67B_STATE_MACHINE_TICK 0x80052D04u
+#define B67B_STATE_MACHINE_DRAW_ALL 0x800536D4u
+#define B67B_STATE_MACHINE_APPLY 0x80052EA8u
+
+static uint32_t b67b_call0(const B46b* c, uint32_t target, uint32_t ra) { return b46b_call(c, target, ra, 0u, 0u, 0u, 0u); }
+
+/* every fixed range of the list (address, size) is clear of the frame */
+static int b67b_clear(const B46b* c, const uint32_t (*ranges)[2], uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; ++i)
+        if (b27_overlap(ranges[i][0], ranges[i][1], c->sp, c->frame))
+            return 0;
+    return 1;
+}
+
+/* state table row 0, logic: the set-up once, then the circuit character set and (vehicle races) the vehicle file are queued */
+static int b67b_load_character_set(B46b* c)
+{
+    static const uint32_t used[][2] = {{B67B_STATE_FLAGS, 4u}, {B67B_STATE_FLAGS2, 4u}, {B67B_CHARACTER_MASK, 4u}, {B67B_VEHICLE_SELECTOR, 4u}};
+    uint32_t set, selector;
+    if (!b46b_open(c, 24u) || !b67b_clear(c, used, 4u))
+        return 0;
+    b67b_call0(c, B67B_PRERACE_INIT, 0x800C23A4u);
+    set = b46b_call(c, B67B_CIRCUIT_CHARACTER_SET, 0x800C23C4u, b46b_w(c, B67B_STATE_FLAGS) & 63u,
+                    (b46b_w(c, B67B_STATE_FLAGS2) >> 1) & 1u, 0u, 0u);
+    b46b_call(c, B67B_MUNG_LOAD_ASYNC, 0x800C23DCu, set, 0u, B67B_CHARACTER_BUFFER, b46b_w(c, B67B_CHARACTER_MASK));
+    selector = b46b_w(c, B67B_VEHICLE_SELECTOR);
+    *c->v0 = 0x80070000u;                       /* the lui left in v0 */
+    if (selector != 0u)
+        *c->v0 = b46b_call(c, B67B_MUNG_LOAD_ASYNC, 0x800C2404u, B67B_PATH_VEHICLES_MNG, 0u, B67B_VEHICLES_BUFFER, selector);
+    return 1;
+}
+
+/* state +0xC bits 5-8 for the vehicle selector: 1 -> 1, 2 -> 4, 0x10 -> 3, 0x40 -> 2, anything else 0 */
+static uint32_t b67b_vehicle_bits(uint32_t selector)
+{
+    switch (selector) {
+    case 1u: return 0x20u;
+    case 2u: return 0x80u;
+    case 0x10u: return 0x60u;
+    case 0x40u: return 0x40u;
+    default: return 0u;
+    }
+}
+
+/* one-time set-up of the screen: load PRERACE.MNG, race setup, sound, light, drawing lists, camera, stage */
+static int b67b_init(B46b* c)
+{
+    static const uint32_t used[][2] = {{B67B_INIT_DONE, 1u}, {B67B_STATE_FLAGS, 4u}, {B67B_STATE_FLAGS2, 4u}, {B67B_VEHICLE_SELECTOR, 4u},
+                                       {B67B_SOUND_OWNER_SLOT, 4u}, {B67B_EFFECTS_OPTION, 1u}, {B67B_MNG_RECORD + 16u, 4u},
+                                       {B67B_CHARACTER_BUFFER, 128u}, {B67B_DRAW_LISTS, 12u}, {B67B_MODEL_LIST_A, 8u}, {B67B_WIDE_OPTION, 1u}};
+    uint32_t done, mode, selector, volume, i, list, wide;
+    if (!b46b_open(c, 48u) || !b67b_clear(c, used, 11u))
+        return 0;
+    done = b46b_bu(c, B67B_INIT_DONE);
+    if (done != 0u) {
+        *c->v0 = done;
+        return 1;
+    }
+    b46b_call(c, B67B_MUNG_LOAD_ASYNC, 0x800C1EF8u, B67B_PATH_PRERACE_MNG, 0u, B67B_MNG_QUEUE, 1u);
+    b46b_call(c, B67B_CD_WAIT_IDLE, 0x800C1F00u, 0u, 0u, 0u, 0u);
+    mode = (b46b_w(c, B67B_STATE_FLAGS) >> 6) & 7u;
+    if (mode == 4u || mode == 2u)
+        b67b_call0(c, B67B_RACE_SETUP, 0x800C1F30u);
+    selector = b67b_call0(c, B67B_CIRCUIT_VEHICLE_SELECTOR, 0x800C1F38u);
+    b46b_sw(c, B67B_VEHICLE_SELECTOR, selector);
+    b46b_sw(c, B67B_STATE_FLAGS2, (b46b_w(c, B67B_STATE_FLAGS2) & ~0x1E0u) | b67b_vehicle_bits(selector));
+    b46b_call(c, B67B_FRAME_PERIOD_SET, 0x800C2008u, 2u, 1u, 0u, 0u);
+    b46b_call(c, B67B_BACKGROUND_SET, 0x800C201Cu, 1u, 0u, 0u, 0u);
+    b46b_call(c, B67B_MNG_UNPACK, 0x800C2034u, B67B_MNG_QUEUE, B67B_MNG_RECORD, 0u, 0u);
+
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, B67B_SOUND_OWNER_SLOT, b46b_w(c, B67B_MNG_RECORD + 16u) + 56u);
+    /* volume = option x 819 (option 10 = 8190), taken through a signed 16.16 product */
+    volume = b46b_sra((b46b_bu(c, B67B_EFFECTS_OPTION) * 819u) << 17, 16u);
+    b46b_sw(c, c->sp + 24u, volume);
+    b46b_call(c, B67B_SOUND_PLAY, 0x800C2094u, B67B_SOUND_BANK, B67B_MNG_RECORD, 0u, 128u);
+
+    for (i = 0; i < 8u; ++i) {
+        const uint32_t record = B67B_CHARACTER_BUFFER + 16u * i;
+        b46b_sb(c, record, 2u * i);
+        b46b_sb(c, record + 1u, 0u);
+        b46b_sw(c, record + 4u, 0u);
+        b46b_sw(c, record + 8u, 0u);
+        b46b_sb(c, record + 12u, 0u);
+    }
+    b67b_call0(c, B67B_PAD_MAPS_FOR_RACE, 0x800C20D0u);
+    b46b_call(c, B67B_GTE_SET_BACK_COLOR, 0x800C20DCu, B67B_AMBIENT, 0u, 0u, 0u);
+    /* three drawing lists, each stored before the next allocation; then each is set up, read back from memory */
+    list = b67b_call0(c, B67B_LIST_ALLOC, 0x800C20E4u);
+    b46b_sw(c, B67B_DRAW_LISTS, list);
+    list = b67b_call0(c, B67B_LIST_ALLOC, 0x800C20ECu);
+    b46b_sw(c, B67B_DRAW_LISTS + 4u, list);
+    list = b67b_call0(c, B67B_LIST_ALLOC, 0x800C20F4u);
+    b46b_sw(c, B67B_DRAW_LISTS + 8u, list);
+    b46b_call(c, B67B_LIST_SETUP_A, 0x800C2110u, b46b_w(c, B67B_DRAW_LISTS), B67B_LIST_VECTORS, B67B_LIST_VECTORS + 12u, 0u);
+    b46b_call(c, B67B_LIST_SETUP_B, 0x800C212Cu, b46b_w(c, B67B_DRAW_LISTS + 4u), B67B_LIST_VECTORS + 4u, B67B_LIST_VECTORS + 24u, 244u);
+    b46b_call(c, B67B_LIST_SETUP_B, 0x800C2148u, b46b_w(c, B67B_DRAW_LISTS + 8u), B67B_LIST_VECTORS + 8u, B67B_LIST_VECTORS + 36u, 122u);
+    list = b46b_call(c, B67B_MODEL_LIST_GET, 0x800C2154u, 0u, 84u, 0u, 0u);
+    b46b_sw(c, B67B_MODEL_LIST_A, list);
+    list = b46b_call(c, B67B_MODEL_LIST_GET, 0x800C2168u, 0u, 84u, 0u, 0u);
+    b46b_sw(c, B67B_MODEL_LIST_B, list);
+    b46b_call(c, B67B_PROJECTION_SETUP, 0x800C2180u, B67B_CIRCUIT_VIEW, 512u, 0u, 0u);
+    b67b_call0(c, B67B_CAMERA_INIT, 0x800C2188u);
+    wide = b46b_call(c, B67B_FEATURE_ON, 0x800C2190u, 8u, 0u, 0u, 0u);
+    b46b_call(c, B67B_CAMERA_SET_ASPECT, 0x800C21A0u, b46b_bu(c, B67B_WIDE_OPTION), wide & 0xFFu, 0u, 0u);
+    b67b_call0(c, B67B_START_JITTER_ROLL, 0x800C21A8u);
+    b67b_call0(c, B67B_PRERACE_STAGE_RESET, 0x800C21B0u);
+    b46b_call(c, B67B_TRANSITION_START, 0x800C21C4u, 0xFFFFFFFFu, 1u, 4096u, 0u);
+    b67b_call0(c, B67B_PRERACE_LOAD_WEIGHTS, 0x800C21CCu);
+    b46b_sb(c, B67B_INIT_DONE, 1u);
+    *c->v0 = 1u;
+    return 1;
+}
+
+/* state table row 1, logic (ctx, slot): once the load is done builds the models and racers, queues the race overlay and the
+ * circuit, then event 0 */
+static int b67b_state0(B46b* c)
+{
+    static const uint32_t used[][2] = {{B67B_STATE_FLAGS, 4u}, {B67B_RACERS, 60u}, {B67B_MNG_RECORD + 16u, 4u}, {B67B_SCENE_FADE, 4u}};
+    uint32_t built, i;
+    if (!b46b_open(c, 48u) || !b67b_clear(c, used, 4u))
+        return 0;
+    if ((b67b_call0(c, B67B_PRERACE_SCENE_UPDATE, 0x800C2448u) & 0xFFu) != 0u &&
+        b46b_call(c, B67B_CD_WAIT_IDLE, 0x800C245Cu, 1u, 0u, 0u, 0u) == 3u && b46b_w(c, B67B_SCENE_FADE) == 4096u) {
+        built = b67b_call0(c, B67B_CHARACTER_MODELS_BUILD, 0x800C2480u);
+        b46b_call(c, B67B_RACERS_CREATE, 0x800C2488u, built, 0u, 0u, 0u);
+        if (((b46b_w(c, B67B_STATE_FLAGS) >> 9) & 15u) != 0u) {
+            for (i = 0;;) {
+                const uint32_t slot = B67B_RACERS + 4u * i;
+                uint32_t size;
+                b46b_call(c, B67B_RACER_LOOP_SOUND_START, 0x800C24C8u, b46b_w(c, slot), 0x7FFu, 0u, 0u);
+                ++i;
+                size = b46b_w(c, B67B_MNG_RECORD + 16u) + 28u;
+                b46b_call(c, B67B_RACER_SIZE_SET, 0x800C24D8u, b46b_w(c, slot), size, 0u, 0u);
+                if (i >= ((b46b_w(c, B67B_STATE_FLAGS) >> 9) & 15u))
+                    break;
+            }
+        }
+        b46b_call(c, B67B_OVERLAY_REQUEST, 0x800C2508u, 2u, 1u, 0u, 0u);
+        b67b_call0(c, B67B_CIRCUIT_LOAD, 0x800C2510u);
+        b46b_call(c, B67B_STATE_MACHINE_REQUEST, 0x800C2524u, c->a[0], c->a[1], 0u, 2u);
+    }
+    *c->v0 = b67b_call0(c, B67B_SOUND_VOICE_REAP, 0x800C252Cu);
+    return 1;
+}
+
+/* state table row 2, logic (ctx, slot): when loaded queues the code modules; the hold runs every tick */
+static int b67b_state1(B46b* c)
+{
+    uint32_t entered;
+    if (!b46b_open(c, 32u))
+        return 0;
+    if (b46b_call(c, B67B_CD_WAIT_IDLE, 0x800C2590u, 1u, 0u, 0u, 0u) == 3u) {
+        b67b_call0(c, B67B_ATTACK_MODULES_LOAD, 0x800C25A4u);
+        b67b_call0(c, B67B_OBJECT_MODULES_LOAD, 0x800C25ACu);
+        b46b_call(c, B67B_STATE_MACHINE_REQUEST, 0x800C25C0u, c->a[0], c->a[1], 0u, 2u);
+    }
+    entered = b46b_call(c, B67B_STATE_JUST_ENTERED, 0x800C25CCu, B67B_CONTEXT, 0u, 0u, 0u);
+    b46b_call(c, B67B_PRERACE_SCENE_HOLD, 0x800C25D4u, entered & 0xFFu, 0u, 0u, 0u);
+    *c->v0 = b67b_call0(c, B67B_SOUND_VOICE_REAP, 0x800C25DCu);
+    return 1;
+}
+
+/* state table row 3, logic (ctx, slot): waits for the code modules, sets the AI deadlines */
+static int b67b_state2(B46b* c)
+{
+    if (!b46b_open(c, 32u))
+        return 0;
+    if (b46b_call(c, B67B_CD_WAIT_IDLE, 0x800C2630u, 1u, 0u, 0u, 0u) == 3u) {
+        b67b_call0(c, B67B_PRERACE_AI_DEADLINES, 0x800C2644u);
+        b46b_call(c, B67B_STATE_MACHINE_REQUEST, 0x800C2658u, c->a[0], c->a[1], 0u, 2u);
+    }
+    b46b_call(c, B67B_PRERACE_SCENE_HOLD, 0x800C2660u, 0u, 0u, 0u, 0u);
+    *c->v0 = b67b_call0(c, B67B_SOUND_VOICE_REAP, 0x800C2668u);
+    return 1;
+}
+
+/* state table row 7, logic: the last scene, then the hand-over to the race overlay */
+static int b67b_state6(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((b67b_call0(c, B67B_PRERACE_SCENE_FINAL, 0x800C280Cu) & 0xFFu) != 0u)
+        b67b_call0(c, B67B_OVERLAY_ADVANCE, 0x800C2820u);
+    *c->v0 = b67b_call0(c, B67B_SOUND_VOICE_REAP, 0x800C2828u);
+    return 1;
+}
+
+/* update of the screen (EXE state table): the first run sets the screen's own state machine up */
+static int b67b_update(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    if ((b46b_call(c, B67B_STATE_JUST_ENTERED, 0x800C21FCu, c->a[0], 0u, 0u, 0u) & 0xFFu) != 0u)
+        b46b_call(c, B67B_STATE_MACHINE_INIT, 0x800C221Cu, B67B_CONTEXT, 1u, 0u, 0u);
+    *c->v0 = b46b_call(c, B67B_STATE_MACHINE_TICK, 0x800C2228u, B67B_CONTEXT, 0u, 0u, 0u);
+    return 1;
+}
+
+/* draw of the screen (EXE state table) */
+static int b67b_draw(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    b46b_call(c, B67B_STATE_MACHINE_DRAW_ALL, 0x800C2254u, B67B_CONTEXT, 0u, 0u, 0u);
+    *c->v0 = b46b_call(c, B67B_STATE_MACHINE_APPLY, 0x800C225Cu, B67B_CONTEXT, 0u, 0u, 0u);
+    return 1;
+}
+
+int mmr_b67b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const f[MMR_B67B_COUNT])(B46b*) = {b67b_load_character_set, b67b_init, b67b_state0, b67b_state1, b67b_state2,
+                                                   b67b_state6, b67b_update, b67b_draw};
+    B46b c;
+    if (fn >= MMR_B67B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return f[fn](&c);
 }

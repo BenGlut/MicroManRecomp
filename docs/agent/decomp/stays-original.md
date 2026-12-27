@@ -96,14 +96,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x800853F8 TournselPictureStripDone | TOURNSEL | I | callback of the MDEC output interrupt |
 | 0x800C2E44 PreraceVoice1 | PRERACE | A | same address as ResultsTeamRowDraw (RESULTS), which has the row; its C is written and tested |
 | 0x800C2414 PreraceDrawNone | PRERACE | G | two instructions (`jr ra; nop`) |
-| 0x800C21EC PreraceUpdate | PRERACE | W | StateMachineTick (state table: State1Enter waits) |
-| 0x800C2238 PreraceDraw | PRERACE | W | StateMachineDrawAll (state table: State56Update waits in OverlayAdvance) |
-| 0x800C241C PreraceState0 | PRERACE | W | CdWaitIdle |
-| 0x800C2570 PreraceState1 | PRERACE | W | CdWaitIdle |
-| 0x800C2610 PreraceState2 | PRERACE | W | CdWaitIdle |
-| 0x800C27FC PreraceState6 | PRERACE | W | OverlayAdvance |
-| 0x800C2394 PreraceLoadCharacterSet | PRERACE | W | PreraceInit > CdWaitIdle |
-| 0x800C1EC0 PreraceInit | PRERACE | W | CdWaitIdle |
 | 0x80088230 TrackselGameOverDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
 | 0x80086990 TrackselRoundInfoDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
 | 0x80089818 CharselLeave | CHARSEL | W | OverlayRequest > VSync |
@@ -121,7 +113,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x8008E248 TrackselUpdate | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x8008E90C TrackselDraw | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x80084C48 FrontendStartMode | FRONTEND | W | CdWaitIdle |
-| 0x8008520C CardBootProbe | FRONTEND | W | MemCardSync(0) |
 | 0x80087540 FrontendUpdate | FRONTEND | W | FrontendStartMode > CdWaitIdle |
 | 0x80087D10 FrontendOverlayTick | FRONTEND | W | StateMachineTick (state table: State1Enter waits) |
 | 0x80087D58 FrontendOverlayApply | FRONTEND | W | StateMachineDrawAll (state table word +8: State56Update waits in OverlayAdvance) |
@@ -129,7 +120,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x80087E18 FrontendDraw | FRONTEND | W | OverlayAdvance |
 | 0x800881BC FrontendOpenMemoirs | FRONTEND | W | OverlayRequest > VSync |
 | 0x80088200 FrontendPlayShowreel | FRONTEND | W | ScriptRequest > VSync |
-| 0x8008B19C CardSlotPoll | FRONTEND | W | MemCardGetDirentry > MemCardSync(0) |
 | 0x8008B390 CardLoadAllStart | FRONTEND | W | CardSyncResult > MemCardSync(0) |
 | 0x8008B544 CardSaveWorker | FRONTEND | W | CardFormatSlot > MemCardFormat |
 | 0x8008B828 CardLoadWorker | FRONTEND | W | SaveLoad > MemCardSync(0) |
@@ -137,12 +127,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x8008BD34 LoadGameScreenLeave | FRONTEND | W | CardSyncResult > MemCardSync(0) |
 | 0x8008BDF4 CardSavePromptYes | FRONTEND | W | CardSyncResult > MemCardSync(0) |
 | 0x8008BEF0 CardLoadOneStart | FRONTEND | W | CardSyncResult > MemCardSync(0) |
-| 0x8008C668 SaveLoad | FRONTEND | W | MemCardSync(0) |
-| 0x8008C84C CardCheck | FRONTEND | W | MemCardSync(0) |
-| 0x8008C918 SaveWriteNew | FRONTEND | W | MemCardSync(0) |
-| 0x8008CC9C SaveWrite | FRONTEND | W | MemCardSync(0) |
-| 0x8008D018 CardSyncResult | FRONTEND | W | MemCardSync(0) |
-| 0x8008D044 CardFormatSlot | FRONTEND | W | MemCardFormat |
 | 0x8008760C TournselMdecDecodeStep | TOURNSEL | W | spins on its done byte until the MDEC output interrupt (twin of TrackselMdecDecodeStep) |
 | 0x8008C21C CardEventCallback | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) |
 | 0x8008BD5C CardSlotSetStatus | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) > CardEventCallback |

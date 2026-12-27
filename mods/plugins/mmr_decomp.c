@@ -470,6 +470,12 @@
  * Batch 66 66a (mmr_b66a_run): frame_period_set, cd_wait_idle, pad_main_mode_set, player_pad_main_mode_set (EXE),
  * frontend_enter and frontend_state0_tick (FRONTEND.BIN). The wait loops repeat the original callees, which do the waiting.
  * Declines: an unaligned or non-RAM frame or one over the data used; a player index that points outside RAM or into the frame.
+ * Batch 67 67a (mmr_b67a_run): card_sync_result, card_check, save_load, save_write_new, save_write, card_format_slot,
+ * card_slot_poll and card_boot_probe (FRONTEND.BIN). MemCardSync and the other callees run as original code through `call`.
+ * Declines: a frame unaligned, outside RAM or over the data used; a profile or a data buffer outside RAM or in the frame.
+ * Batch 67 67b (mmr_b67b_run): the screen between the menus and the race (PRERACE.BIN): prerace_load_character_set,
+ * prerace_init, prerace_state0/1/2/6, prerace_update, prerace_draw. The disc and overlay waits stay in the original callees.
+ * Declines: an unaligned or non-RAM frame, or one over a fixed word the function uses.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -1066,7 +1072,7 @@ static int b6_fork_choice(struct CPUState* cpu, uint32_t address)
 
 static int b6_fall8_end(struct CPUState* cpu, uint32_t address)
 {
-    uint32_t out;
+    uint32_t out = cpu->gpr[2];                  /* a null racer leaves v0 as it was */
     (void)address;
     if (!mmr_fall_effect8_end(&k_guest, cpu->gpr[4], &out))
         return 0;
@@ -7147,6 +7153,50 @@ static void register_batch66a(void)
     for (i = 0; i < MMR_B66A_COUNT; ++i)
         g_calls_b66a[i] = 0;
 }
+/* batch 67 67a: one adapter; the argument is the MMR_B67A_* function. */
+static uint64_t g_calls_b67a[MMR_B67A_COUNT];
+static const char* const k_b67a_names[MMR_B67A_COUNT] = {"card_sync_result", "card_check", "save_load", "save_write_new", "save_write", "card_format_slot", "card_slot_poll", "card_boot_probe"};
+
+static int b67a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b67a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b67a[fn];
+    return 1;
+}
+
+static void register_batch67a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B67A_COUNT; ++i)
+        g_calls_b67a[i] = 0;
+}
+/* batch 67 67b: one adapter; the argument is the MMR_B67B_* function. */
+static uint64_t g_calls_b67b[MMR_B67B_COUNT];
+static const char* const k_b67b_names[MMR_B67B_COUNT] = {"prerace_load_character_set", "prerace_init", "prerace_state0", "prerace_state1", "prerace_state2", "prerace_state6", "prerace_update", "prerace_draw"};
+
+static int b67b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b67b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b67b[fn];
+    return 1;
+}
+
+static void register_batch67b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B67B_COUNT; ++i)
+        g_calls_b67b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7398,6 +7448,8 @@ static void decomp_activate(void)
     register_batch65a();
     register_batch65b();
     register_batch66a();
+    register_batch67a();
+    register_batch67b();
 /* B47B-register end */
 }
 
@@ -8258,6 +8310,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B66A_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b66a_names[i], (unsigned long long)g_calls_b66a[i]);
+    }
+    {                                                 /* batch 67 67a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B67A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b67a_names[i], (unsigned long long)g_calls_b67a[i]);
+    }
+    {                                                 /* batch 67 67b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B67B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b67b_names[i], (unsigned long long)g_calls_b67b[i]);
     }
 /* B47B-counter end */
     
@@ -9859,6 +9923,22 @@ static int ov_b66a_pad_main_mode_set(struct CPUState* cpu) { return b66a_run(cpu
 static int ov_b66a_player_pad_main_mode_set(struct CPUState* cpu) { return b66a_run(cpu, 3u); }
 static int ov_b66a_frontend_enter(struct CPUState* cpu) { return b66a_run(cpu, 4u); }
 static int ov_b66a_frontend_state0_tick(struct CPUState* cpu) { return b66a_run(cpu, 5u); }
+static int ov_b67a_card_sync_result(struct CPUState* cpu) { return b67a_run(cpu, 0u); }
+static int ov_b67a_card_check(struct CPUState* cpu) { return b67a_run(cpu, 1u); }
+static int ov_b67a_save_load(struct CPUState* cpu) { return b67a_run(cpu, 2u); }
+static int ov_b67a_save_write_new(struct CPUState* cpu) { return b67a_run(cpu, 3u); }
+static int ov_b67a_save_write(struct CPUState* cpu) { return b67a_run(cpu, 4u); }
+static int ov_b67a_card_format_slot(struct CPUState* cpu) { return b67a_run(cpu, 5u); }
+static int ov_b67a_card_slot_poll(struct CPUState* cpu) { return b67a_run(cpu, 6u); }
+static int ov_b67a_card_boot_probe(struct CPUState* cpu) { return b67a_run(cpu, 7u); }
+static int ov_b67b_prerace_load_character_set(struct CPUState* cpu) { return b67b_run(cpu, 0u); }
+static int ov_b67b_prerace_init(struct CPUState* cpu) { return b67b_run(cpu, 1u); }
+static int ov_b67b_prerace_state0(struct CPUState* cpu) { return b67b_run(cpu, 2u); }
+static int ov_b67b_prerace_state1(struct CPUState* cpu) { return b67b_run(cpu, 3u); }
+static int ov_b67b_prerace_state2(struct CPUState* cpu) { return b67b_run(cpu, 4u); }
+static int ov_b67b_prerace_state6(struct CPUState* cpu) { return b67b_run(cpu, 5u); }
+static int ov_b67b_prerace_update(struct CPUState* cpu) { return b67b_run(cpu, 6u); }
+static int ov_b67b_prerace_draw(struct CPUState* cpu) { return b67b_run(cpu, 7u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10709,6 +10789,22 @@ static const uint32_t g_guard_b65b_race_view_camera[4] = {0x27BDFF78u, 0xAFB0007
 static const uint32_t g_guard_b65b_racer_human_control[4] = {0x27BDFFC0u, 0xAFB10024u, 0x00808821u, 0xAFB60038u};
 static const uint32_t g_guard_b66a_frontend_enter[4] = {0x27BDFFD0u, 0x24040001u, 0x00002821u, 0x00A03021u};
 static const uint32_t g_guard_b66a_frontend_state0_tick[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D5Cu, 0x00000000u};
+static const uint32_t g_guard_b67a_card_sync_result[4] = {0x27BDFFE0u, 0x00002021u, 0x27A50010u, 0xAFBF0018u};
+static const uint32_t g_guard_b67a_card_check[4] = {0x27BDFFD0u, 0x00002021u, 0x27A50010u, 0x27A60014u};
+static const uint32_t g_guard_b67a_save_load[4] = {0x27BDFFA8u, 0xAFB40050u, 0x0080A021u, 0xAFB20048u};
+static const uint32_t g_guard_b67a_save_write_new[4] = {0x27BDFFC0u, 0xAFB50034u, 0x00A0A821u, 0x00003021u};
+static const uint32_t g_guard_b67a_save_write[4] = {0x27BDFFA0u, 0xAFB70054u, 0x0080B821u, 0xAFB5004Cu};
+static const uint32_t g_guard_b67a_card_format_slot[4] = {0x3C028009u, 0x8444F7F8u, 0x27BDFFE8u, 0xAFBF0010u};
+static const uint32_t g_guard_b67a_card_slot_poll[4] = {0x27BDFFE0u, 0x3C048009u, 0x2484C21Cu, 0xAFBF001Cu};
+static const uint32_t g_guard_b67a_card_boot_probe[4] = {0x3C028009u, 0x8444E2F8u, 0x27BDFFD8u, 0xAFBF0024u};
+static const uint32_t g_guard_b67b_prerace_load_character_set[4] = {0x27BDFFE8u, 0xAFBF0014u, 0x0C0307B0u, 0xAFB00010u};
+static const uint32_t g_guard_b67b_prerace_init[4] = {0x3C02800Du, 0x904285F0u, 0x27BDFFD0u, 0xAFBF0028u};
+static const uint32_t g_guard_b67b_prerace_state0[4] = {0x27BDFFD0u, 0xAFB40020u, 0x0080A021u, 0xAFB50024u};
+static const uint32_t g_guard_b67b_prerace_state1[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b67b_prerace_state2[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b67b_prerace_state6[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C031C26u, 0x00000000u};
+static const uint32_t g_guard_b67b_prerace_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b67b_prerace_draw[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C10800Du, 0x261086BCu};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -10817,7 +10913,7 @@ static const MmrOverride k_overrides[] = {
     {0x800B2998u, "b6_state24_exit", ov_b6_state24_exit, g_guard_b6_state24_exit, 21},
     {0x800B306Cu, "b6_state40_exit", ov_b6_state40_exit, g_guard_b6_state40_exit, 21},
     {0x800B310Cu, "b6_state42_exit", ov_b6_state42_exit, g_guard_b6_state42_exit, 30},
-    {0x800AC810u, "b6_fall8_end", ov_b6_fall8_end, g_guard_b6_fall8_end, 56},
+    {0x800AC810u, "b6_fall8_end", ov_b6_fall8_end, g_guard_b6_fall8_end, 9},
     {0x800AC6FCu, "b6_fall8_update", ov_b6_fall8_update, g_guard_b6_fall8_update, 61},
     {0x80086828u, "b6_shadow_tint", ov_b6_shadow_tint, g_guard_b6_shadow_tint, 44},
     {0x800A26CCu, "b6_avg_progress", ov_b6_avg_progress, g_guard_b6_avg_progress, 120},
@@ -12397,6 +12493,22 @@ static const MmrOverride k_overrides[] = {
     {0x8002E4D0u, "b66ae_player_pad_main_mode_set", ov_b66a_player_pad_main_mode_set, NULL, 12},
     {0x80086D4Cu, "b66a_frontend_enter", ov_b66a_frontend_enter, g_guard_b66a_frontend_enter, 59},
     {0x80087DB0u, "b66a_frontend_state0_tick", ov_b66a_frontend_state0_tick, g_guard_b66a_frontend_state0_tick, 18},
+    {0x8008D018u, "b67a_card_sync_result", ov_b67a_card_sync_result, g_guard_b67a_card_sync_result, 11},
+    {0x8008C84Cu, "b67a_card_check", ov_b67a_card_check, g_guard_b67a_card_check, 29},
+    {0x8008C668u, "b67a_save_load", ov_b67a_save_load, g_guard_b67a_save_load, 57},
+    {0x8008C918u, "b67a_save_write_new", ov_b67a_save_write_new, g_guard_b67a_save_write_new, 235},
+    {0x8008CC9Cu, "b67a_save_write", ov_b67a_save_write, g_guard_b67a_save_write, 230},
+    {0x8008D044u, "b67a_card_format_slot", ov_b67a_card_format_slot, g_guard_b67a_card_format_slot, 13},
+    {0x8008B19Cu, "b67a_card_slot_poll", ov_b67a_card_slot_poll, g_guard_b67a_card_slot_poll, 15},
+    {0x8008520Cu, "b67a_card_boot_probe", ov_b67a_card_boot_probe, g_guard_b67a_card_boot_probe, 44},
+    {0x800C2394u, "b67b_prerace_load_character_set", ov_b67b_prerace_load_character_set, g_guard_b67b_prerace_load_character_set, 27},
+    {0x800C1EC0u, "b67b_prerace_init", ov_b67b_prerace_init, g_guard_b67b_prerace_init, 12},
+    {0x800C241Cu, "b67b_prerace_state0", ov_b67b_prerace_state0, g_guard_b67b_prerace_state0, 25},
+    {0x800C2570u, "b67b_prerace_state1", ov_b67b_prerace_state1, g_guard_b67b_prerace_state1, 23},
+    {0x800C2610u, "b67b_prerace_state2", ov_b67b_prerace_state2, g_guard_b67b_prerace_state2, 20},
+    {0x800C27FCu, "b67b_prerace_state6", ov_b67b_prerace_state6, g_guard_b67b_prerace_state6, 13},
+    {0x800C21ECu, "b67b_prerace_update", ov_b67b_prerace_update, g_guard_b67b_prerace_update, 14},
+    {0x800C2238u, "b67b_prerace_draw", ov_b67b_prerace_draw, g_guard_b67b_prerace_draw, 13},
     /* B47B-row end */
 
 };

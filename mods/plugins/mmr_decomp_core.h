@@ -1543,4 +1543,10 @@ int mmr_b65b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 66 66a: frame period, disc wait and pad mode (EXE), entry of the front end (FRONTEND.BIN). 1 = done, 0 = declined. */
 enum { MMR_B66A_FRAME_PERIOD_SET, MMR_B66A_CD_WAIT_IDLE, MMR_B66A_PAD_MAIN_MODE_SET, MMR_B66A_PLAYER_PAD_MAIN_MODE_SET, MMR_B66A_FRONTEND_ENTER, MMR_B66A_FRONTEND_STATE0_TICK, MMR_B66A_COUNT };
 int mmr_b66a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 67 67a: the memory card functions of the main menu (FRONTEND.BIN). 1 = done, 0 = declined. */
+enum { MMR_B67A_CARD_SYNC_RESULT, MMR_B67A_CARD_CHECK, MMR_B67A_SAVE_LOAD, MMR_B67A_SAVE_WRITE_NEW, MMR_B67A_SAVE_WRITE, MMR_B67A_CARD_FORMAT_SLOT, MMR_B67A_CARD_SLOT_POLL, MMR_B67A_CARD_BOOT_PROBE, MMR_B67A_COUNT };
+int mmr_b67a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 67 67b: the screen between the menus and the race (PRERACE.BIN). 1 = done, 0 = declined. */
+enum { MMR_B67B_PRERACE_LOAD_CHARACTER_SET, MMR_B67B_PRERACE_INIT, MMR_B67B_PRERACE_STATE0, MMR_B67B_PRERACE_STATE1, MMR_B67B_PRERACE_STATE2, MMR_B67B_PRERACE_STATE6, MMR_B67B_PRERACE_UPDATE, MMR_B67B_PRERACE_DRAW, MMR_B67B_COUNT };
+int mmr_b67b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

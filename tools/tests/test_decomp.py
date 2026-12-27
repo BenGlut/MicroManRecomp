@@ -2107,12 +2107,17 @@ class DecompBatch6(_OriginalVsC, unittest.TestCase):
                     return got2.value
                 self.check(ram2, 0x800AC810, (racer, effect), end, tag="fall_effect8_end")
         self.assertEqual(len(seen), 4)
-        # a null racer: End declines, nothing written
+        # a null racer (what the game passes): nothing stored, v0 as the caller had it; 9 instructions, the credit of the row
         ram = self.world(self.base.copy())
-        got = ram.copy()
-        out = ctypes.c_uint32(0)
-        self.assertEqual(self.c('mmr_fall_effect8_end')(ctypes.byref(got.guest()), 0, 0x80170000, ctypes.byref(out)), 0)
-        self.assertEqual(got.m == ram.m, True)
+        ref, got = ram.copy(), ram.copy()
+        out = ctypes.c_uint32(0xCAFE0008)
+        count = []
+        want = run_mips(ref, 0x800AC810, (0, 0x80170000), v0=0xCAFE0008, counter=count)
+        self.assertEqual(self.c('mmr_fall_effect8_end')(ctypes.byref(got.guest()), 0, ctypes.byref(out)), 1)
+        self.assertEqual((out.value, want, count), (0xCAFE0008, 0xCAFE0008, [9]))
+        for x in range(0x801F0000 - 8, 0x801F0000):                    # s0 and ra saved by the original
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertEqual((got.m == ref.m, ref.m[:0x1E0000] == ram.m[:0x1E0000]), (True, True))
         # a sine value of 6021 (never in the real table): Update declines and puts the phase back
         for _ in range(50):
             ram = self.world(self.base.copy())
@@ -63373,6 +63378,557 @@ class DecompBatch66a(_OriginalVsC, unittest.TestCase):
 
 BATCH_OVERLAY["b66a"] = "FRONTEND.BIN"
 # ---- 66A END ----
+# ---- 67A BEGIN ----
+B67A = (("card_sync_result", 0x8008D018, 11), ("card_check", 0x8008C84C, 51), ("save_load", 0x8008C668, 121),
+        ("save_write_new", 0x8008C918, 225), ("save_write", 0x8008CC9C, 223), ("card_format_slot", 0x8008D044, 15),
+        ("card_slot_poll", 0x8008B19C, 125), ("card_boot_probe", 0x8008520C, 98))
+# {callee: number of arguments compared (those past the fourth are on the stack)}
+B67A_CALLEES = {0x80056C18: 3, 0x80055C7C: 1, 0x80056000: 1, 0x80056C04: 1, 0x80056310: 3, 0x80056498: 0, 0x800564DC: 3,
+                0x80056744: 3, 0x80056D34: 3, 0x80056E30: 1, 0x800569A8: 6, 0x8008C3E0: 1, 0x8008C84C: 0, 0x8008BD5C: 2,
+                0x8008B0AC: 0, 0x8008C2D0: 1, 0x80062494: 3, 0x800439A0: 1, 0x80084F40: 0, 0x8004AB74: 1, 0x8004AE44: 1,
+                0x8004C82C: 3, 0x80055538: 3, 0x8004A048: 3, 0x8004A068: 3, 0x8004D0CC: 1, 0x8005B298: 3, 0x8005B308: 3}
+B67A_FRAME = (32, 48, 88, 64, 96, 24, 32, 40)
+B67A_SAVES = ((8, 4), (8, 0), (24, 0), (32, 0), (40, 4), (8, 4), (8, 0), (16, 0))     # register saves: from sp - x to sp - y
+B67A_GLOBALS = (0x8008E284, 0x8008F812)
+B67A_BUFFER = 0x80150000
+B67A_PICTURE = 0x80160000
+B67A_PROFILE = 0x80140000
+# what the functions and their callees read and write outside the frame
+B67A_WATCH = ((0x8008E284, 0x1598), (0x80015BF8, 4), (0x80065DA8, 48), (0x800661E8, 4), (B67A_PROFILE + 1064, 8),
+              (B67A_BUFFER, 64), (B67A_PICTURE, 160))
+
+
+class B67ARam(B28CScratchRam):
+    """notes the word / half accesses that are not aligned (an address error on the R3000; lwl / lwr read aligned words)
+    and stops the run after READ_LIMIT reads of one memory: a C loop that does not end makes no call the script could refuse,
+    and an exception in a ctypes callback does not leave the C, so the process is ended"""
+
+    READ_LIMIT = 2000000
+
+    def __init__(self):
+        super().__init__()
+        self.bad, self.reads = [], 0
+
+    def copy(self):
+        r = super().copy()                                     # through the parent, which tools/width_audit.py wraps
+        r.__class__, r.bad, r.reads = B67ARam, [], 0
+        return r
+
+    def rd(self, addr, n):
+        self.reads += 1
+        if self.reads > self.READ_LIMIT:
+            os.write(2, b"DecompBatch67a: runaway loop, too many reads\n")
+            os._exit(3)
+        if addr % n:
+            self.bad.append((hex(addr), n))
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        if addr % n:
+            self.bad.append((hex(addr), n))
+        super().wr(addr, n, v)
+
+
+class DecompBatch67a(_OriginalVsC, unittest.TestCase):
+    """Batch 67 67a: the memory card functions of the main menu (FRONTEND.BIN) against their original instructions, with scripted
+    callees that answer the card results and rewrite what the functions read again. Same calls (order, arguments, sp, return
+    address) and memory at every call, same memory at the end (register saves aside) and v0; every instruction runs; the credit of
+    a row is the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b67a_run.restype = ctypes.c_int
+        cls.fbase = B67ARam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("FRONTEND.BIN"))
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    @staticmethod
+    def small(r, *values):
+        return r.choice(values + (r.getrandbits(32),))
+
+    def half(self, r, *values):
+        """a word whose low half is one of `values`, the high half anything"""
+        return (r.getrandbits(16) << 16) | (r.choice(values) & 0xFFFF)
+
+    def disturb(self, ram, r, at):
+        """one of the words the functions read, with a new value of the right kind"""
+        if at in (0x8008F7F8, 0x8008E2F8, 0x8008F5E0):
+            ram.wr(at, 4, self.half(r, 0, 1, 3, 4, 5, 7, 8, -1, r.getrandbits(16) if at != 0x8008F5E0 else 12))
+        elif at == 0x8008F810:
+            slot = ram.rd(0x8008F5E0, 2)
+            slot -= (slot & 0x8000) << 1
+            port = slot if slot < 4 else (slot - 4) | 0x10
+            ram.wr(at, 2, r.choice((port, port, port, slot, port ^ 0x8000, port ^ 1, r.getrandbits(16))) & 0xFFFF)
+        elif at == 0x8008E3A8:
+            ram.wr(at, 4, self.half(r, 0, 0, 0, 0, 1, 0x100, 0x8000))
+        elif at == 0x8008E3F8:
+            ram.wr(at, 4, self.half(r, 0, 0, 1, 2, 0x100, 0x8000, 0xFFFF))
+        elif at == 0x8008E3AC:
+            for k in range(-2, 16):                       # -4 and -3 are the busy halfword
+                ram.wr(at + k, 1, r.choice((0, 1, 2, 2, 2, 3, 4, 0x81, 0x82)))
+        elif at in (0x8008E2FC, 0x8008F4DC, 0x8008E9CC):
+            ram.wr(at, 4, self.small(r, 0, 0, 1, 3, 3, 5, 0x10000, 0x10003))
+        elif at == 0x8008F478:
+            ram.wr(at, 4, (r.getrandbits(24) << 8) | r.choice((0, 0, 1, 0x80)))
+        else:
+            ram.wr(at, 4, r.getrandbits(32))
+
+    REREAD = (0x8008F7F8, 0x8008E2F8, 0x8008F5E0, 0x8008F810, 0x8008E3A8, 0x8008E3F8, 0x8008E3AC, 0x8008E2FC, 0x8008F4DC,
+              0x8008E9CC, 0x8008F478, 0x8008E288, 0x8008E28C, 0x8008E290, 0x80015BF8, 0x8008E400, 0x80084BF0, 0x8008E9C8)
+
+    def world(self, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        for k in range(-96, 32, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B67A_WATCH:
+            for k in range(0, n, 4):
+                ram.wr(at + k, 4, r.getrandbits(32))
+        for at in self.REREAD:
+            self.disturb(ram, r, at)
+        return ram
+
+    def effect(self, seed, forced):
+        """forced: {callee: value or list of values} instead of the random answers"""
+        forced = {t: list(v) if isinstance(v, list) else v for t, v in forced.items()}
+        lengths = {}
+
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            for _ in range(r.choice((0, 1, 2, 5))):
+                self.disturb(ram, r, r.choice(self.REREAD))
+            if target == 0x80056C18:                          # MemCardSync: the command and its result
+                ram.wr(a[1], 4, r.getrandbits(32))
+                ram.wr(a[2], 4, r.choice((0, 0, 1, 2, 3, 3, 4, 4, 5, 0x10000, 0x10003, 0x10004, 0x8000, r.getrandbits(32))))
+            elif target == 0x800569A8:                        # MemCardGetDirentry: the number of files
+                ram.wr(a[3], 4, r.choice((0, 0, 1, 2, 0x10000)))
+            if target in forced:
+                v = forced[target]
+                return (v.pop(0) if v else 0) if isinstance(v, list) else v
+            if target == 0x8004D0CC:                          # strlen of the title; bounded so the loop ends
+                lengths["n"] = lengths.get("n", 0) + 1
+                return 0 if lengths["n"] > 24 else r.choice((0, 1, 2, 5, 9, 9, 0x20, 0xFFFFFFFF))
+            if target == 0x8008C2D0:
+                return r.choice((0, 0x10000, 0xFFFF0000, 0x20, 0x8200, 0x824F, 0x100, r.getrandbits(32)))
+            if target == 0x80056310:
+                return r.choice((0, 0, 1, 5, 5, 0x10000, 0x10005, 0x105, r.getrandbits(32)))
+            if target == 0x80056D34:
+                return r.choice((0, 0, 1, 6, 7, 7, 0x10006, 0x10007, 0x106, r.getrandbits(32)))
+            if target == 0x80056E30:
+                return r.choice((0, 0x10000, 0xFFFF0000, 1, 2, 0x8000, 0x100, r.getrandbits(32)))
+            if target in (0x800569A8, 0x80055538):
+                return r.choice((0, 0, 0, 1, 2, 0x10000, 0x100, 0x8000, r.getrandbits(32)))
+            if target == 0x8004AB74:
+                return B67A_BUFFER
+            if target in (0x8005B298, 0x8005B308):            # the icon: aligned or not, sometimes over the header itself
+                return r.choice((B67A_PICTURE, B67A_PICTURE + 1, B67A_PICTURE + 2, B67A_PICTURE + 3, 0x8008F654, 0x8008F66C,
+                                 0x8008F675))
+            return r.getrandbits(32)
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, forced, original):
+        script = self.effect(seed, forced)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B67A_WATCH))
+            return script(m, n, target, a)
+        sc = _B55bScript({t: n for t, n in B67A_CALLEES.items() if t != B67A[fn][1]}, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B67A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=200000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b67a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, forced=None):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, forced or {}, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, forced or {}, False)
+        what = "%s sp=%08X seed=%d" % (B67A[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        self.assertEqual(got.bad, [], "unaligned access: " + what)
+        lo, hi = B67A_SAVES[fn]
+        for x in range(sp - lo, sp - hi):
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, log
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b67a_(\w+)", ov_b67a_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, size = B67A[fn]
+        missed = [hex(a) for a in range(entry, entry + 4 * size, 4) if a not in self.cov]
+        if os.environ.get("B67A_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def sweep(self, fn, times, args=None):
+        best = 1 << 30
+        for t in range(times):
+            sp = self.rng.choice(self.SPS)
+            ram = self.world(sp)
+            a = args(ram, sp) if args else [self.rng.getrandbits(32) for _ in range(4)]
+            count, _ = self.same(fn, ram, a, sp, t)
+            best = min(best, count)
+        return best
+
+    def test_fn_card_sync_result(self):
+        self.check_fn(0, self.sweep(0, 40))
+
+    def test_fn_card_check(self):
+        self.check_fn(1, self.sweep(1, 200))
+
+    def test_fn_card_format_slot(self):
+        best = self.sweep(5, 80)
+        for i, v in enumerate((0, 0x10000, 1, 0x8000, 0xFFFFFFFF)):
+            self.same(5, self.world(0x801F0000), [0] * 4, seed=i, forced={0x80056E30: v})
+        self.check_fn(5, best)
+
+    def test_fn_save_load(self):
+        r = self.rng
+
+        def args(ram, sp):
+            profile = r.choice((B67A_PROFILE, B67A_PROFILE + 1, 0x80065DBC, 0x80065DBC))
+            length = r.choice((0, 1, 2, 7, 40, 61, 124, 125, 126, 0x7F, 0x80, 1080, 0xFFFFFFFF, 0xFFFFFFF0))
+            return [profile, length, 3, 4]
+        best = self.sweep(2, 150, args)
+        # the whole success path: a card that reads, a checksum text that matches
+        for t, length in enumerate((0, 1, 40, 124, 125, 126, 1080)):
+            for profile in (0x80065DBC, 0x80065DC0, B67A_PROFILE):
+                ram = self.world(0x801F0000)
+                ram.wr(B67A_BUFFER, 1, 0x80)
+                _, log = self.same(2, ram, [profile, length], seed=t, forced={0x80056310: 0, 0x80055538: 0, 0x80056C18: 0})
+        for t in range(40):
+            ram = self.world(0x801F0000)
+            self.same(2, ram, [B67A_PROFILE, t], seed=t, forced={0x80056310: 0, 0x80055538: r.choice((0, 0x100, 0x10000))})
+        self.check_fn(2, best)
+
+    def writer_args(self, ram, sp):
+        r = self.rng
+        data = r.choice((B67A_BUFFER, B67A_BUFFER + 1, 0x8008E400))
+        length = r.choice((0, 1, 2, 7, 40, 61, 124, 125, 126, 0x80, 1080, 0xFFFFFFFF, 0x80000000))
+        return [data, length, 3, 4]
+
+    def test_fn_save_write_new(self):
+        best = self.sweep(3, 250, self.writer_args)
+        for t, (opened, made) in enumerate(((5, 7), (5, 0), (0, 0), (0, 1))):           # the shortest paths
+            for shown in (0, 1):
+                ram = self.world(0x801F0000)
+                best = min(best, self.same(3, ram, [B67A_BUFFER, 0], seed=t, forced={
+                    0x80056310: opened, 0x80056D34: made, 0x8004D0CC: 0, 0x8005B298: B67A_PICTURE, 0x8005B308: B67A_PICTURE})[0])
+        # the number of blocks around a 0x2000 boundary
+        for t, length in enumerate((0x2000 - 515, 0x2000 - 516, 0x2000 - 514, 0x4000 - 515, 0x4000 - 514, 0x1000 - 515, 0x3000 - 515)):
+            _, log = self.same(3, self.world(0x801F0000), [B67A_BUFFER, length], seed=t, forced={0x80056310: 5})
+            self.assertIn(0x80056D34, [c[0] for c in log])
+        for t, (opened, made) in enumerate(((5, 0), (5, 6), (5, 7), (5, 8), (0, 0), (0, 6), (0, 7))):
+            for shown in (0, 1):
+                ram = self.world(0x801F0000)
+                self.same(3, ram, [B67A_BUFFER, 16], seed=t, forced={0x80056310: opened, 0x80056D34: made, 0x8004D0CC: 0})
+        self.check_fn(3, best)
+
+    def test_fn_save_write(self):
+        best = self.sweep(4, 250, self.writer_args)
+        for t, length in enumerate((0, 124, 125, 126, 1080)):
+            for opened in (0, 1):
+                best = min(best, self.same(4, self.world(0x801F0000), [B67A_BUFFER, length], seed=t, forced={
+                    0x80056310: opened, 0x8004D0CC: 0, 0x8005B298: B67A_PICTURE, 0x8005B308: B67A_PICTURE})[0])
+        self.check_fn(4, best)
+
+    def test_fn_card_slot_poll(self):
+        self.check_fn(6, self.sweep(6, 700))
+
+    def test_fn_card_boot_probe(self):
+        self.check_fn(7, self.sweep(7, 500))
+
+    def declined(self, fn, a, sp):
+        ram = self.world(0x801F0000)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, a + [0] * (4 - len(a)), sp, 1, {}, False)
+        self.assertEqual((took, log), (0, []), "%s a=%s sp=%08X" % (B67A[fn][0], [hex(x) for x in a], sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: %s" % B67A[fn][0])
+
+    def handled(self, fn, a, sp):
+        ram = self.world(0x801F0000)
+        forced = {0x8004D0CC: 0}
+        took = self.run_one(fn, ram, a + [0] * (4 - len(a)), sp, 1, forced, False)[3]
+        self.assertEqual(took, 1, "%s a=%s sp=%08X" % (B67A[fn][0], [hex(x) for x in a], sp))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over what the function uses; a profile or data pointer that points nowhere or into the
+        frame."""
+        ok = ([], [], [B67A_PROFILE, 8], [B67A_BUFFER, 8], [B67A_BUFFER, 8], [], [], [])
+        for fn, frame in enumerate(B67A_FRAME):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                self.declined(fn, ok[fn], sp)
+            self.handled(fn, ok[fn], 0x80200000)
+            self.handled(fn, ok[fn], 0x80000000 + frame)
+            for lo, hi in (B67A_GLOBALS, (0x80015BF8, 0x80015BFC)):
+                self.declined(fn, ok[fn], lo + 4)
+                self.declined(fn, ok[fn], (hi + frame - 1) & ~3)
+                self.handled(fn, ok[fn], lo)
+                self.handled(fn, ok[fn], (hi + frame + 3) & ~3)
+        sp = 0x801F0000
+        for fn in (2,):                                        # the byte at profile + 1068
+            self.declined(fn, [0x90000000, 8], sp)
+            self.declined(fn, [0x80200000 - 1068, 8], sp)
+            self.declined(fn, [sp - 1 - 1068, 8], sp)
+            self.declined(fn, [sp - 88 - 1068, 8], sp)
+            self.handled(fn, [0x801FFFFF - 1068, 8], sp)
+            self.handled(fn, [sp - 1068, 8], sp)
+            self.handled(fn, [sp - 89 - 1068, 8], sp)
+            self.declined(fn, [0x80065DBC, 8], 0x80065DA8 + 4)
+            self.declined(fn, [0x80065DBC, 8], (0x80065DA8 + 40 + 87) & ~3)
+            self.handled(fn, [0x80065DBC, 8], 0x80065DA8)
+            self.handled(fn, [B67A_PROFILE, 8], 0x80065DA8 + 4)
+        for fn, frame in ((3, 64), (4, 96)):
+            for data, length in ((0x90000000, 1), (0x801FFFF0, 17), (sp - frame, 1), (sp - 1, 1), (sp - frame - 4, 5)):
+                self.declined(fn, [data, length], sp)
+            for data, length in ((0x801FFFF0, 16), (sp, 1), (sp - frame - 4, 4), (0x90000000, 0), (sp - 4, 0),
+                                 (0x90000000, 0x80000000)):
+                if length in (0, 0x80000000) or data != 0x90000000:
+                    self.handled(fn, [data, length], sp)
+        self.assertEqual(self.core.mmr_b67a_run(None, None, len(B67A), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b67a"] = "FRONTEND.BIN"
+# ---- 67A END ----
+# ---- 67B BEGIN ----
+# name, entry, instructions, stack frame
+B67B = (("prerace_load_character_set", 0x800C2394, 32, 24), ("prerace_init", 0x800C1EC0, 203, 48),
+        ("prerace_state0", 0x800C241C, 77, 48), ("prerace_state1", 0x800C2570, 32, 32), ("prerace_state2", 0x800C2610, 27, 32),
+        ("prerace_state6", 0x800C27FC, 15, 24), ("prerace_update", 0x800C21EC, 19, 24), ("prerace_draw", 0x800C2238, 13, 24))
+# {target: number of arguments compared (those past the fourth are on the stack)}
+B67B_CALLEES = {0x800C1EC0: 0, 0x8002BF70: 4, 0x8002C0B4: 1, 0x8002F180: 0, 0x8002F774: 0, 0x8002FE54: 2, 0x800488D4: 2,
+                0x80048864: 4, 0x8003C570: 2, 0x80044F84: 7, 0x8003AC74: 0, 0x8001A338: 1, 0x80049908: 0, 0x80049AE4: 3,
+                0x80049B78: 4, 0x8004C0E0: 2, 0x80028790: 2, 0x80022C2C: 0, 0x8002FB10: 1, 0x800234D4: 2, 0x8002A5A8: 0,
+                0x800C4780: 0, 0x80033FF0: 4, 0x800C1C00: 0, 0x800C8404: 0, 0x80034418: 0, 0x80035DD4: 1, 0x80039808: 2,
+                0x80039988: 2, 0x800478A4: 4, 0x80028D90: 0, 0x800532A0: 4, 0x80045B74: 0, 0x8002A69C: 0, 0x8002A79C: 0,
+                0x80053540: 1, 0x800C64A8: 1, 0x800C8384: 0, 0x800C7098: 0, 0x800473B0: 0, 0x8005313C: 4, 0x80052D04: 1,
+                0x800536D4: 1, 0x80052EA8: 1}
+# the fixed words a function touches outside its frame (address, size): its frame must be clear of them
+B67B_DATA = (((0x80065A10, 4), (0x80065A18, 4), (0x80065BB0, 4), (0x800682C4, 4)),
+             ((0x800C85F0, 1), (0x80065A10, 4), (0x80065A18, 4), (0x800682C4, 4), (0x80068098, 4), (0x80065DB4, 1),
+              (0x800C86A8, 4), (0x80078710, 128), (0x800C8858, 12), (0x80065044, 8), (0x80065DBA, 1)),
+             ((0x80065A10, 4), (0x800682C8, 60), (0x800C86A8, 4), (0x800C8878, 4)), (), (), (), (), ())
+# compared at every call
+B67B_WATCH = ((0x80065044, 8), (0x80065A10, 4), (0x80065A18, 4), (0x80065BB0, 4), (0x80065DB4, 8), (0x80068098, 4),
+              (0x800682C4, 64), (0x80078710, 128), (0x800C85F0, 4), (0x800C86A8, 4), (0x800C8858, 12), (0x800C8878, 4))
+
+
+class DecompBatch67b(_OriginalVsC, unittest.TestCase):
+    """Batch 67 67b: the screen between the menus and the race (8 functions of PRERACE.BIN) against their original instructions,
+    with scripted callees that rewrite the words the functions read. Same calls (order, arguments, sp, return address) and memory
+    at every call, same memory at the end (register saves aside) and v0; every instruction runs; the credit of a row is the
+    shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b67b_run.restype = ctypes.c_int
+        cls.pbase = B28CScratchRam()
+        cls.pbase.m[:] = cls.base.m
+        cls.pbase.load(0x800C1B60, overlay_bin("PRERACE.BIN"))
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    @staticmethod
+    def word(r, at):
+        """A value for the watched word at `at`, mostly around what the functions test."""
+        any32 = r.getrandbits(32)
+        if at == 0x80065A10:                                        # mode in bits 6-8, racer count in bits 9-12
+            return (any32 & ~0x1FC0) | (r.choice((0, 1, 2, 3, 4, 6, 7)) << 6) | (r.choice((0, 1, 2, 7, 8, 15)) << 9)
+        if at == 0x800682C4:
+            return r.choice((0, 0, 1, 2, 0x10000, any32))
+        if at == 0x800C8878:
+            return r.choice((4096, 4096, 4096, 4095, 4097, 0x11000, any32))
+        return any32
+
+    def world(self, sp):
+        r = self.rng
+        ram = self.pbase.copy()
+        for k in range(-64, 32, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B67B_WATCH:
+            for k in range(0, n, 4):
+                ram.wr(at + k, 4, self.word(r, at + k))
+        ram.wr(0x800C85F0, 1, r.choice((0, 0, 0, 1, 0x80, 0xFF)))
+        return ram
+
+    def effect(self, seed):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            for _ in range(r.choice((1, 3, 6))):
+                at, size = r.choice(B67B_WATCH)
+                at += 4 * r.randrange(size // 4)
+                ram.wr(at, 4, self.word(r, at))
+            if r.random() < 0.3:
+                for at in (0x80065A10, 0x800C8878):
+                    ram.wr(at, 4, self.word(r, at))
+            if target == 0x8002C0B4:
+                return r.choice((3, 3, 3, 3, 0, 1, 2, 0x103, 0x80000003))
+            if target in (0x800C8404, 0x800C7098, 0x80053540):
+                return r.choice((0, 1, 1, 1, 0xFF, 0x80, 0x100, 0xFFFFFF00, r.getrandbits(32)))
+            if target == 0x8002F774:
+                return r.choice((0, 1, 2, 0x10, 0x40, 3, 4, 8, 0x20, 0x80, 0x101, 0x10002, r.getrandbits(32)))
+            return r.getrandbits(32)
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, original):
+        script = self.effect(seed)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B67B_WATCH))
+            return script(m, n, target, a)
+        # (run_mips takes a callee at its entry for a call, so the function's own address is left out)
+        sc = _B55bScript({t: n for t, n in B67B_CALLEES.items() if t != B67B[fn][1]}, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B67B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=100000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b67b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, (ctypes.c_uint32 * 4)(*args), ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, False)
+        what = "%s sp=%08X seed=%d" % (B67B[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        lo, hi = ((8, 0), (16, 4), (32, 4), (16, 4), (16, 4), (8, 4), (8, 4), (8, 0))[fn]          # the register saves
+        for x in range(sp - lo, sp - hi):
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, log
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b67b_(\w+)", ov_b67b_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, size, _ = B67B[fn]
+        missed = [hex(a) for a in range(entry, entry + 4 * size, 4) if a not in self.cov]
+        if os.environ.get("B67B_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def many(self, fn, turns):
+        best, calls = 1 << 30, []
+        for t in range(turns):
+            sp = self.rng.choice(self.SPS)
+            a = [self.rng.getrandbits(32) for _ in range(4)]
+            count, log = self.same(fn, self.world(sp), a, sp, t * 7 + fn)
+            best = min(best, count)
+            calls.append(log)
+        self.check_fn(fn, best)
+        return calls
+
+    def test_fn_prerace_load_character_set(self):
+        logs = self.many(0, 80)
+        self.assertEqual({len(x) for x in logs}, {3, 4})
+
+    def test_fn_prerace_init(self):
+        logs = self.many(1, 300)
+        self.assertEqual({len(x) for x in logs}, {0, 25, 26})
+        # every vehicle selector, and every value of the effects option around the sign of the volume
+        for t, option in enumerate((0, 1, 9, 10, 20, 39, 40, 41, 0x80, 0xFF)):
+            ram = self.world(0x801F0000)
+            ram.wr(0x800C85F0, 1, 0)
+            ram.wr(0x80065DB4, 4, self.rng.getrandbits(32) & ~0xFF | option)
+            self.same(1, ram, [0] * 4, seed=t)
+        for seed in range(80):
+            ram = self.world(0x801F0000)
+            ram.wr(0x800C85F0, 1, 0)
+            self.same(1, ram, [0] * 4, seed=1000 + seed)
+
+    def test_fn_prerace_state0(self):
+        logs = self.many(2, 300)
+        self.assertGreaterEqual(max(len(x) for x in logs), 30)
+        self.assertIn(2, {len(x) for x in logs})
+        self.assertIn(3, {len(x) for x in logs})
+
+    def test_fn_prerace_state1(self):
+        self.assertEqual({len(x) for x in self.many(3, 80)}, {4, 7})
+
+    def test_fn_prerace_state2(self):
+        self.assertEqual({len(x) for x in self.many(4, 80)}, {3, 5})
+
+    def test_fn_prerace_state6(self):
+        self.assertEqual({len(x) for x in self.many(5, 60)}, {2, 3})
+
+    def test_fn_prerace_update(self):
+        self.assertEqual({len(x) for x in self.many(6, 60)}, {2, 3})
+
+    def test_fn_prerace_draw(self):
+        self.assertEqual({len(x) for x in self.many(7, 30)}, {2})
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over a word the function uses."""
+        def check(fn, sp, takes):
+            ram = self.world(0x801F0000)
+            got = ram.copy()
+            _, log, _, took = self.run_one(fn, got, [0] * 4, sp, 1, False)
+            what = "%s sp=%08X" % (B67B[fn][0], sp)
+            self.assertEqual(took, int(takes), what)
+            if not takes:
+                self.assertEqual(log, [], what)
+                self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + what)
+
+        for fn, (_, _, _, frame) in enumerate(B67B):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                check(fn, sp, False)
+            check(fn, 0x80200000, True)
+            check(fn, 0x80000000 + frame, True)
+            for lo, n in B67B_DATA[fn]:
+                for sp in list(range((lo & ~3) - 8, (lo & ~3) + 12, 4)) + list(range(((lo + n) & ~3) - 4, lo + n + frame + 9, 4)):
+                    clear = all(at + m <= sp - frame or at >= sp for at, m in B67B_DATA[fn])
+                    check(fn, sp, clear)
+        self.assertEqual(self.core.mmr_b67b_run(None, None, len(B67B), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b67b"] = "PRERACE.BIN"
+# ---- 67B END ----
 # ---- B47B-test end ----
 
 
