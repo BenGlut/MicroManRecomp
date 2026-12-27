@@ -151,6 +151,9 @@ area = "Eight players"
 state = "One button of each of the eight seats reaches the game, in the installed macOS kit; a race with 6 to 8 players is not tested"
 
 [[known_issues]]
+text = "Just after the HD pack is made, the launcher can refuse to play (\"Mod catalog or saved selections changed\"). Close it and open it again: the pack is ready."
+
+[[known_issues]]
 text = "On macOS and Linux, a Python older than 3.11 stops the setup with \"No module named 'tomli'\"."
 
 [[known_issues]]
