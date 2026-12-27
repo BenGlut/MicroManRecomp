@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1694. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1751. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -423,6 +423,10 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8002AA90 .. 0x8002C560 (EXE) | 13 disc, music and film streaming tasks run from interrupts | C; `DecompBatch72b` |
 | 0x80084D70 .. 0x8008BDC0 (INTRO, SCRIPT, TOURNSEL, TRACKSEL) | 6 film and picture output callbacks | C; `DecompBatch72b` |
 | 0x8008B0AC .. 0x8008C21C (FRONTEND) | 3 memory card callbacks | C; `DecompBatch72b` |
+| 0x800859A8 .. 0x8008618C (INTRO) | 13 film decoder of the opening film | C; `DecompBatch73a` |
+| 0x80087B58 .. 0x80088468 (TOURNSEL) | 15 picture decoder of the tournament screen | C; `DecompBatch73a` |
+| 0x800884B0 .. 0x80088C94 (SCRIPT) | 14 film decoder of the showreel and the endings | C; `DecompBatch73a` |
+| 0x8008F748 .. 0x80090058 (TRACKSEL) | 15 picture decoder of the circuit screen | C; `DecompBatch73a` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1249,11 +1253,22 @@ races and 13 menu routes (saves, the opening film, the showreel, an ending, a to
 StrOutDmaDone, ScriptStrOutDmaDone (the films use the flip variant) and TrackselPortraitGrey. The pace of the race and of a film is
 the same with and without the C, with no sound gap.
 
+Batch 73 (57 functions): the film and picture decoder of Sony's library (libpress), linked into INTRO, TOURNSEL, SCRIPT and TRACKSEL.
+They are 16 different functions: one C body each, with a table of addresses per overlay (`k_b73a_libs[]`). VLC decoders for films and
+for pictures, the builder of the VLC table, MDEC and DMA set-up, waits, callbacks and the time-out. The hardware registers are reached
+through the pointer words the library keeps, with plain guest reads and writes. The decoders and the table builder run for a large
+part of a frame, so they charge their cycles about every 1024 instructions and let pending interrupts in there (`b73a_step`); the test
+checks that the original is at the same address after exactly as many instructions. The plugin registers 1751 functions at 1745
+addresses. Test class `DecompBatch73a`, 1825 tests in the file. Mutations: 94 tried, 92 caught, 2 without effect. In the game: 49 of
+the 57 ran in two races and ten menu routes (the opening film, the showreel, an ending, a tournament, the circuit pictures) with no
+call refused; not called there: the two status and time-out functions of each overlay. A film of 30 s shows the same 747 pictures with
+and without the C, with no sound gap, and the pace of a race is the same.
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1694 rows in all. 1618 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1751 rows in all. 1675 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

@@ -1644,4 +1644,11 @@ enum {
     MMR_B72B_COUNT
 };
 int mmr_b72b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles);
+/* Batch 73 73a: the film and picture decoder (libpress) of INTRO, TOURNSEL, SCRIPT and TRACKSEL. 1 = done, 0 = declined.
+ * `fn`: the row of the function table. `cycles`: the instructions beyond the row's credit, on the path taken. */
+enum { MMR_B73A_COUNT = 57 };
+#define MMR_B73A_CREDIT_VLC_FILM 49u          /* the shortest path of each loop: what its row is credited */
+#define MMR_B73A_CREDIT_VLC_PICTURE 48u
+#define MMR_B73A_CREDIT_TABLE_BUILD 8u        /* only the start: the loops (278515 and more) are charged as they run */
+int mmr_b73a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles);
 #endif

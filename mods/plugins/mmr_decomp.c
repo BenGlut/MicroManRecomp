@@ -516,6 +516,10 @@
  * the CD task, sector and XA handlers, the MDEC output callbacks and the memory card callback. No GTE, no static scratch.
  * Declines: an unaligned or non-RAM frame or one over the words used; a task record, stream pointer, film context or card
  * status byte the original would fault on; a task type or block step that reaches a `break`.
+ * Batch 73 73a (mmr_b73a_run; INTRO, TOURNSEL, SCRIPT, TRACKSEL): the film and picture decoder library (libpress): VLC
+ * decoders, table builder, MDEC and DMA setup and waits. No GTE, no static scratch.
+ * Declines: an unaligned or non-RAM frame, buffer, stream, output or table; a register pointer word that is neither an
+ * aligned register nor an aligned RAM word; a packed table that does not fit its buffer.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7531,6 +7535,90 @@ static void register_batch72b(void)
     for (i = 0; i < MMR_B72B_COUNT; ++i)
         g_calls_b72b[i] = 0;
 }
+/* batch 73 73a: one adapter; the argument is the row of the core's function table. These also run inside interrupt handlers:
+ * the only statics written are g_b10_cpu / g_b39_cpu, the wait hook of batch 72 and this batch's counters. The hardware
+ * registers are reached by k_guest (psx_mod_read_word / write_word: the decode of a guest load or store). */
+static uint64_t g_calls_b73a[MMR_B73A_COUNT];
+static const char* const k_b73a_names[MMR_B73A_COUNT] = {
+    "b73a_dec_dctvlc_size",
+    "b73a_dec_dctvlc",
+    "b73a_dec_dct_reset",
+    "b73a_dec_dctin",
+    "b73a_dec_dctout",
+    "b73a_dec_dctout_callback",
+    "b73a_mdec_reset_mode",
+    "b73a_mdec_in_start",
+    "b73a_mdec_out_start",
+    "b73a_mdec_in_sync",
+    "b73a_mdec_out_sync",
+    "b73a_mdec_status",
+    "b73a_mdec_timeout",
+    "b73b_mdec_vlc_table_build",
+    "b73b_mdec_init",
+    "b73b_mdec_in_dma",
+    "b73b_mdec_out_dma",
+    "b73b_mdec_callback_set",
+    "b73b_mdec_reset",
+    "b73b_mdec_dma_start_in",
+    "b73b_mdec_dma_start_out",
+    "b73b_mdec_in_sync",
+    "b73b_mdec_out_sync",
+    "b73b_mdec_status_read",
+    "b73b_mdec_timeout_reset",
+    "b73b_mdec_vlc_decode",
+    "b73b_mdec_header_read",
+    "b73b_mdec_vlc_size_set",
+    "b73c_script_dec_dctvlc_size",
+    "b73c_script_dec_dctvlc",
+    "b73c_script_dec_dct_reset",
+    "b73c_script_dec_dctin",
+    "b73c_script_dec_dctout",
+    "b73c_script_dec_dctin_callback",
+    "b73c_script_dec_dctout_callback",
+    "b73c_script_mdec_reset_mode",
+    "b73c_script_mdec_in_start",
+    "b73c_script_mdec_out_start",
+    "b73c_script_mdec_in_sync",
+    "b73c_script_mdec_out_sync",
+    "b73c_script_mdec_status",
+    "b73c_script_mdec_timeout",
+    "b73d_mdec_vlc_table_build",
+    "b73d_mdec_init",
+    "b73d_mdec_in_dma",
+    "b73d_mdec_out_dma",
+    "b73d_mdec_callback_set",
+    "b73d_mdec_reset",
+    "b73d_mdec_dma_start_in",
+    "b73d_mdec_dma_start_out",
+    "b73d_mdec_in_sync",
+    "b73d_mdec_out_sync",
+    "b73d_mdec_status_read",
+    "b73d_mdec_timeout_reset",
+    "b73d_mdec_vlc_decode",
+    "b73d_mdec_header_read",
+    "b73d_mdec_vlc_size_set"};
+
+static int b73a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2], cycles = 0u;
+    g_b10_cpu = g_b39_cpu = cpu;
+    mmr_b72a_wait_pass = b72a_wait_pass;
+    if (!mmr_b73a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0, &cycles))
+        return 0;
+    if (cycles != 0u)
+        psx_advance_cycles(cycles);
+    cpu->gpr[2] = v0;
+    ++g_calls_b73a[fn];
+    return 1;
+}
+
+static void register_batch73a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B73A_COUNT; ++i)
+        g_calls_b73a[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7794,6 +7882,7 @@ static void decomp_activate(void)
     register_batch71b();
     register_batch72a();
     register_batch72b();
+    register_batch73a();
 /* B47B-register end */
 }
 
@@ -8726,6 +8815,12 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B72B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b72b_names[i], (unsigned long long)g_calls_b72b[i]);
+    }
+    {                                                 /* batch 73 73a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B73A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b73a_names[i], (unsigned long long)g_calls_b73a[i]);
     }
 /* B47B-counter end */
     
@@ -10443,6 +10538,63 @@ static int ov_b72b_tracksel_picture_strip_done(struct CPUState* cpu) { return b7
 static int ov_b72b_card_event_callback(struct CPUState* cpu) { return b72b_run(cpu, 19u); }
 static int ov_b72b_card_slot_set_status(struct CPUState* cpu) { return b72b_run(cpu, 20u); }
 static int ov_b72b_load_game_scan_advance(struct CPUState* cpu) { return b72b_run(cpu, 21u); }
+static int ov_b73a_b73a_dec_dctvlc_size(struct CPUState* cpu) { return b73a_run(cpu, 0u); }
+static int ov_b73a_b73a_dec_dctvlc(struct CPUState* cpu) { return b73a_run(cpu, 1u); }
+static int ov_b73a_b73a_dec_dct_reset(struct CPUState* cpu) { return b73a_run(cpu, 2u); }
+static int ov_b73a_b73a_dec_dctin(struct CPUState* cpu) { return b73a_run(cpu, 3u); }
+static int ov_b73a_b73a_dec_dctout(struct CPUState* cpu) { return b73a_run(cpu, 4u); }
+static int ov_b73a_b73a_dec_dctout_callback(struct CPUState* cpu) { return b73a_run(cpu, 5u); }
+static int ov_b73a_b73a_mdec_reset_mode(struct CPUState* cpu) { return b73a_run(cpu, 6u); }
+static int ov_b73a_b73a_mdec_in_start(struct CPUState* cpu) { return b73a_run(cpu, 7u); }
+static int ov_b73a_b73a_mdec_out_start(struct CPUState* cpu) { return b73a_run(cpu, 8u); }
+static int ov_b73a_b73a_mdec_in_sync(struct CPUState* cpu) { return b73a_run(cpu, 9u); }
+static int ov_b73a_b73a_mdec_out_sync(struct CPUState* cpu) { return b73a_run(cpu, 10u); }
+static int ov_b73a_b73a_mdec_status(struct CPUState* cpu) { return b73a_run(cpu, 11u); }
+static int ov_b73a_b73a_mdec_timeout(struct CPUState* cpu) { return b73a_run(cpu, 12u); }
+static int ov_b73a_b73b_mdec_vlc_table_build(struct CPUState* cpu) { return b73a_run(cpu, 13u); }
+static int ov_b73a_b73b_mdec_init(struct CPUState* cpu) { return b73a_run(cpu, 14u); }
+static int ov_b73a_b73b_mdec_in_dma(struct CPUState* cpu) { return b73a_run(cpu, 15u); }
+static int ov_b73a_b73b_mdec_out_dma(struct CPUState* cpu) { return b73a_run(cpu, 16u); }
+static int ov_b73a_b73b_mdec_callback_set(struct CPUState* cpu) { return b73a_run(cpu, 17u); }
+static int ov_b73a_b73b_mdec_reset(struct CPUState* cpu) { return b73a_run(cpu, 18u); }
+static int ov_b73a_b73b_mdec_dma_start_in(struct CPUState* cpu) { return b73a_run(cpu, 19u); }
+static int ov_b73a_b73b_mdec_dma_start_out(struct CPUState* cpu) { return b73a_run(cpu, 20u); }
+static int ov_b73a_b73b_mdec_in_sync(struct CPUState* cpu) { return b73a_run(cpu, 21u); }
+static int ov_b73a_b73b_mdec_out_sync(struct CPUState* cpu) { return b73a_run(cpu, 22u); }
+static int ov_b73a_b73b_mdec_status_read(struct CPUState* cpu) { return b73a_run(cpu, 23u); }
+static int ov_b73a_b73b_mdec_timeout_reset(struct CPUState* cpu) { return b73a_run(cpu, 24u); }
+static int ov_b73a_b73b_mdec_vlc_decode(struct CPUState* cpu) { return b73a_run(cpu, 25u); }
+static int ov_b73a_b73b_mdec_header_read(struct CPUState* cpu) { return b73a_run(cpu, 26u); }
+static int ov_b73a_b73b_mdec_vlc_size_set(struct CPUState* cpu) { return b73a_run(cpu, 27u); }
+static int ov_b73a_b73c_script_dec_dctvlc_size(struct CPUState* cpu) { return b73a_run(cpu, 28u); }
+static int ov_b73a_b73c_script_dec_dctvlc(struct CPUState* cpu) { return b73a_run(cpu, 29u); }
+static int ov_b73a_b73c_script_dec_dct_reset(struct CPUState* cpu) { return b73a_run(cpu, 30u); }
+static int ov_b73a_b73c_script_dec_dctin(struct CPUState* cpu) { return b73a_run(cpu, 31u); }
+static int ov_b73a_b73c_script_dec_dctout(struct CPUState* cpu) { return b73a_run(cpu, 32u); }
+static int ov_b73a_b73c_script_dec_dctin_callback(struct CPUState* cpu) { return b73a_run(cpu, 33u); }
+static int ov_b73a_b73c_script_dec_dctout_callback(struct CPUState* cpu) { return b73a_run(cpu, 34u); }
+static int ov_b73a_b73c_script_mdec_reset_mode(struct CPUState* cpu) { return b73a_run(cpu, 35u); }
+static int ov_b73a_b73c_script_mdec_in_start(struct CPUState* cpu) { return b73a_run(cpu, 36u); }
+static int ov_b73a_b73c_script_mdec_out_start(struct CPUState* cpu) { return b73a_run(cpu, 37u); }
+static int ov_b73a_b73c_script_mdec_in_sync(struct CPUState* cpu) { return b73a_run(cpu, 38u); }
+static int ov_b73a_b73c_script_mdec_out_sync(struct CPUState* cpu) { return b73a_run(cpu, 39u); }
+static int ov_b73a_b73c_script_mdec_status(struct CPUState* cpu) { return b73a_run(cpu, 40u); }
+static int ov_b73a_b73c_script_mdec_timeout(struct CPUState* cpu) { return b73a_run(cpu, 41u); }
+static int ov_b73a_b73d_mdec_vlc_table_build(struct CPUState* cpu) { return b73a_run(cpu, 42u); }
+static int ov_b73a_b73d_mdec_init(struct CPUState* cpu) { return b73a_run(cpu, 43u); }
+static int ov_b73a_b73d_mdec_in_dma(struct CPUState* cpu) { return b73a_run(cpu, 44u); }
+static int ov_b73a_b73d_mdec_out_dma(struct CPUState* cpu) { return b73a_run(cpu, 45u); }
+static int ov_b73a_b73d_mdec_callback_set(struct CPUState* cpu) { return b73a_run(cpu, 46u); }
+static int ov_b73a_b73d_mdec_reset(struct CPUState* cpu) { return b73a_run(cpu, 47u); }
+static int ov_b73a_b73d_mdec_dma_start_in(struct CPUState* cpu) { return b73a_run(cpu, 48u); }
+static int ov_b73a_b73d_mdec_dma_start_out(struct CPUState* cpu) { return b73a_run(cpu, 49u); }
+static int ov_b73a_b73d_mdec_in_sync(struct CPUState* cpu) { return b73a_run(cpu, 50u); }
+static int ov_b73a_b73d_mdec_out_sync(struct CPUState* cpu) { return b73a_run(cpu, 51u); }
+static int ov_b73a_b73d_mdec_status_read(struct CPUState* cpu) { return b73a_run(cpu, 52u); }
+static int ov_b73a_b73d_mdec_timeout_reset(struct CPUState* cpu) { return b73a_run(cpu, 53u); }
+static int ov_b73a_b73d_mdec_vlc_decode(struct CPUState* cpu) { return b73a_run(cpu, 54u); }
+static int ov_b73a_b73d_mdec_header_read(struct CPUState* cpu) { return b73a_run(cpu, 55u); }
+static int ov_b73a_b73d_mdec_vlc_size_set(struct CPUState* cpu) { return b73a_run(cpu, 56u); }
 static int ov_b69c_charsel_leave(struct CPUState* cpu) { return b69b_run(cpu, 4u); }
 static int ov_b69c_charsel_draw(struct CPUState* cpu) { return b69b_run(cpu, 5u); }
 static int ov_b69c_charsel_update(struct CPUState* cpu) { return b69b_run(cpu, 6u); }
@@ -11395,6 +11547,63 @@ static const uint32_t g_guard_b72b_tracksel_picture_strip_done[4] = {0x27BDFFE8u
 static const uint32_t g_guard_b72b_card_event_callback[4] = {0x27BDFFE8u, 0x24020001u, 0x10820006u, 0xAFBF0010u};
 static const uint32_t g_guard_b72b_card_slot_set_status[4] = {0x27BDFFE8u, 0x24020001u, 0x14A20006u, 0xAFBF0010u};
 static const uint32_t g_guard_b72b_load_game_scan_advance[4] = {0x3C038009u, 0x9462F5E0u, 0x27BDFFE0u, 0xAFB20018u};
+static const uint32_t g_guard_b73a_b73a_dec_dctvlc_size[4] = {0x3C088009u, 0x250882D0u, 0x2081FFFFu, 0x18200004u};
+static const uint32_t g_guard_b73a_b73a_dec_dctvlc[4] = {0x3C088009u, 0x250882D0u, 0x3C068009u, 0x24C68C50u};
+static const uint32_t g_guard_b73a_b73a_dec_dct_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x16000003u};
+static const uint32_t g_guard_b73a_b73a_dec_dctin[4] = {0x27BDFFE8u, 0x30A20001u, 0x10400006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73a_dec_dctout[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C0217F0u, 0x00000000u};
+static const uint32_t g_guard_b73a_b73a_dec_dctout_callback[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b73a_b73a_mdec_reset_mode[4] = {0x27BDFFE8u, 0x00802821u, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73a_mdec_in_start[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73a_mdec_out_start[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73a_mdec_in_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C638444u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73a_mdec_out_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C638424u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73a_mdec_status[4] = {0x3C028009u, 0x8C428444u, 0x00000000u, 0x8C420000u};
+static const uint32_t g_guard_b73a_b73a_mdec_timeout[4] = {0x27BDFFE8u, 0x00802821u, 0x3C048008u, 0x24844D5Cu};
+static const uint32_t g_guard_b73a_b73b_mdec_vlc_table_build[4] = {0x00001821u, 0x3C078009u, 0x24E78630u, 0x00803021u};
+static const uint32_t g_guard_b73a_b73b_mdec_init[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x16000003u};
+static const uint32_t g_guard_b73a_b73b_mdec_in_dma[4] = {0x27BDFFE8u, 0x30A20001u, 0x10400006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73b_mdec_out_dma[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C021FAFu, 0x00000000u};
+static const uint32_t g_guard_b73a_b73b_mdec_callback_set[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b73a_b73b_mdec_reset[4] = {0x27BDFFE8u, 0x00802821u, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73b_mdec_dma_start_in[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73b_mdec_dma_start_out[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73b_mdec_in_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C639584u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73b_mdec_out_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C639564u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73b_mdec_status_read[4] = {0x3C028009u, 0x8C429584u, 0x00000000u, 0x8C420000u};
+static const uint32_t g_guard_b73a_b73b_mdec_timeout_reset[4] = {0x27BDFFE8u, 0x00802821u, 0x3C048008u, 0x248453E4u};
+static const uint32_t g_guard_b73a_b73b_mdec_vlc_decode[4] = {0x3C088009u, 0x25089590u, 0x20C60800u, 0x3C010001u};
+static const uint32_t g_guard_b73a_b73b_mdec_header_read[4] = {0x94820000u, 0x03E00008u, 0x00000000u, 0x00000000u};
+static const uint32_t g_guard_b73a_b73b_mdec_vlc_size_set[4] = {0x3C088009u, 0x250895C0u, 0x2081FFFFu, 0x18200004u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctvlc_size[4] = {0x3C088009u, 0x25088F08u, 0x2081FFFFu, 0x18200004u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctvlc[4] = {0x3C088009u, 0x25088F08u, 0x3C068009u, 0x24C69888u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dct_reset[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x16000003u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctin[4] = {0x27BDFFE8u, 0x30A20001u, 0x10400006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctout[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C0222B2u, 0x00000000u};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctin_callback[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b73a_b73c_script_dec_dctout_callback[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b73a_b73c_script_mdec_reset_mode[4] = {0x27BDFFE8u, 0x00802821u, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_in_start[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_out_start[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_in_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C63907Cu, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_out_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C63905Cu, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_status[4] = {0x3C028009u, 0x8C42907Cu, 0x00000000u, 0x8C420000u};
+static const uint32_t g_guard_b73a_b73c_script_mdec_timeout[4] = {0x27BDFFE8u, 0x00802821u, 0x3C048008u, 0x24847654u};
+static const uint32_t g_guard_b73a_b73d_mdec_vlc_table_build[4] = {0x00001821u, 0x3C078009u, 0x24E708D0u, 0x00803021u};
+static const uint32_t g_guard_b73a_b73d_mdec_init[4] = {0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0x16000003u};
+static const uint32_t g_guard_b73a_b73d_mdec_in_dma[4] = {0x27BDFFE8u, 0x30A20001u, 0x10400006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73d_mdec_out_dma[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C023EABu, 0x00000000u};
+static const uint32_t g_guard_b73a_b73d_mdec_callback_set[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b73a_b73d_mdec_reset[4] = {0x27BDFFE8u, 0x00802821u, 0x10A00006u, 0xAFBF0010u};
+static const uint32_t g_guard_b73a_b73d_mdec_dma_start_in[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73d_mdec_dma_start_out[4] = {0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u};
+static const uint32_t g_guard_b73a_b73d_mdec_in_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C631824u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73d_mdec_out_sync[4] = {0x27BDFFE0u, 0x3C038009u, 0x8C631804u, 0x3C020010u};
+static const uint32_t g_guard_b73a_b73d_mdec_status_read[4] = {0x3C028009u, 0x8C421824u, 0x00000000u, 0x8C420000u};
+static const uint32_t g_guard_b73a_b73d_mdec_timeout_reset[4] = {0x27BDFFE8u, 0x00802821u, 0x3C048008u, 0x24844CBCu};
+static const uint32_t g_guard_b73a_b73d_mdec_vlc_decode[4] = {0x3C088009u, 0x25081830u, 0x20C60800u, 0x3C010001u};
+static const uint32_t g_guard_b73a_b73d_mdec_header_read[4] = {0x94820000u, 0x03E00008u, 0x00000000u, 0x00000000u};
+static const uint32_t g_guard_b73a_b73d_mdec_vlc_size_set[4] = {0x3C088009u, 0x25081860u, 0x2081FFFFu, 0x18200004u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -13188,6 +13397,63 @@ static const MmrOverride k_overrides[] = {
     {0x8008C21Cu, "b72g_card_event_callback", ov_b72b_card_event_callback, g_guard_b72b_card_event_callback, 14},
     {0x8008BD5Cu, "b72g_card_slot_set_status", ov_b72b_card_slot_set_status, g_guard_b72b_card_slot_set_status, 21},
     {0x8008B0ACu, "b72g_load_game_scan_advance", ov_b72b_load_game_scan_advance, g_guard_b72b_load_game_scan_advance, 125},
+    {0x800859A8u, "b73a_dec_dctvlc_size", ov_b73a_b73a_dec_dctvlc_size, g_guard_b73a_b73a_dec_dctvlc_size, 8},
+    {0x800859D8u, "b73a_dec_dctvlc", ov_b73a_b73a_dec_dctvlc, g_guard_b73a_b73a_dec_dctvlc, 49},
+    {0x80085D28u, "b73a_dec_dct_reset", ov_b73a_b73a_dec_dct_reset, g_guard_b73a_b73a_dec_dct_reset, 11},
+    {0x80085D5Cu, "b73a_dec_dctin", ov_b73a_b73a_dec_dctin, g_guard_b73a_b73a_dec_dctin, 22},
+    {0x80085DD8u, "b73a_dec_dctout", ov_b73a_b73a_dec_dctout, g_guard_b73a_b73a_dec_dctout, 8},
+    {0x80085E1Cu, "b73a_dec_dctout_callback", ov_b73a_b73a_dec_dctout_callback, g_guard_b73a_b73a_dec_dctout_callback, 9},
+    {0x80085E40u, "b73a_mdec_reset_mode", ov_b73a_b73a_mdec_reset_mode, g_guard_b73a_b73a_mdec_reset_mode, 16},
+    {0x80085F30u, "b73a_mdec_in_start", ov_b73a_b73a_mdec_in_start, g_guard_b73a_b73a_mdec_in_start, 36},
+    {0x80085FC0u, "b73a_mdec_out_start", ov_b73a_b73a_mdec_out_start, g_guard_b73a_b73a_mdec_out_start, 35},
+    {0x8008604Cu, "b73a_mdec_in_sync", ov_b73a_b73a_mdec_in_sync, g_guard_b73a_b73a_mdec_in_sync, 15},
+    {0x800860E0u, "b73a_mdec_out_sync", ov_b73a_b73a_mdec_out_sync, g_guard_b73a_b73a_mdec_out_sync, 15},
+    {0x80086174u, "b73a_mdec_status", ov_b73a_b73a_mdec_status, g_guard_b73a_b73a_mdec_status, 6},
+    {0x8008618Cu, "b73a_mdec_timeout", ov_b73a_b73a_mdec_timeout, g_guard_b73a_b73a_mdec_timeout, 31},
+    {0x80087B58u, "b73b_mdec_vlc_table_build", ov_b73a_b73b_mdec_vlc_table_build, g_guard_b73a_b73b_mdec_vlc_table_build, 8},
+    {0x80087C48u, "b73b_mdec_init", ov_b73a_b73b_mdec_init, g_guard_b73a_b73b_mdec_init, 11},
+    {0x80087C7Cu, "b73b_mdec_in_dma", ov_b73a_b73b_mdec_in_dma, g_guard_b73a_b73b_mdec_in_dma, 22},
+    {0x80087CF8u, "b73b_mdec_out_dma", ov_b73a_b73b_mdec_out_dma, g_guard_b73a_b73b_mdec_out_dma, 8},
+    {0x80087D18u, "b73b_mdec_callback_set", ov_b73a_b73b_mdec_callback_set, g_guard_b73a_b73b_mdec_callback_set, 9},
+    {0x80087D3Cu, "b73b_mdec_reset", ov_b73a_b73b_mdec_reset, g_guard_b73a_b73b_mdec_reset, 16},
+    {0x80087E2Cu, "b73b_mdec_dma_start_in", ov_b73a_b73b_mdec_dma_start_in, g_guard_b73a_b73b_mdec_dma_start_in, 36},
+    {0x80087EBCu, "b73b_mdec_dma_start_out", ov_b73a_b73b_mdec_dma_start_out, g_guard_b73a_b73b_mdec_dma_start_out, 35},
+    {0x80087F48u, "b73b_mdec_in_sync", ov_b73a_b73b_mdec_in_sync, g_guard_b73a_b73b_mdec_in_sync, 15},
+    {0x80087FDCu, "b73b_mdec_out_sync", ov_b73a_b73b_mdec_out_sync, g_guard_b73a_b73b_mdec_out_sync, 15},
+    {0x80088070u, "b73b_mdec_status_read", ov_b73a_b73b_mdec_status_read, g_guard_b73a_b73b_mdec_status_read, 6},
+    {0x80088088u, "b73b_mdec_timeout_reset", ov_b73a_b73b_mdec_timeout_reset, g_guard_b73a_b73b_mdec_timeout_reset, 31},
+    {0x80088108u, "b73b_mdec_vlc_decode", ov_b73a_b73b_mdec_vlc_decode, g_guard_b73a_b73b_mdec_vlc_decode, 48},
+    {0x80088458u, "b73b_mdec_header_read", ov_b73a_b73b_mdec_header_read, g_guard_b73a_b73b_mdec_header_read, 3},
+    {0x80088468u, "b73b_mdec_vlc_size_set", ov_b73a_b73b_mdec_vlc_size_set, g_guard_b73a_b73b_mdec_vlc_size_set, 8},
+    {0x800884B0u, "b73c_script_dec_dctvlc_size", ov_b73a_b73c_script_dec_dctvlc_size, g_guard_b73a_b73c_script_dec_dctvlc_size, 8},
+    {0x800884E0u, "b73c_script_dec_dctvlc", ov_b73a_b73c_script_dec_dctvlc, g_guard_b73a_b73c_script_dec_dctvlc, 49},
+    {0x80088830u, "b73c_script_dec_dct_reset", ov_b73a_b73c_script_dec_dct_reset, g_guard_b73a_b73c_script_dec_dct_reset, 11},
+    {0x80088864u, "b73c_script_dec_dctin", ov_b73a_b73c_script_dec_dctin, g_guard_b73a_b73c_script_dec_dctin, 22},
+    {0x800888E0u, "b73c_script_dec_dctout", ov_b73a_b73c_script_dec_dctout, g_guard_b73a_b73c_script_dec_dctout, 8},
+    {0x80088900u, "b73c_script_dec_dctin_callback", ov_b73a_b73c_script_dec_dctin_callback, g_guard_b73a_b73c_script_dec_dctin_callback, 9},
+    {0x80088924u, "b73c_script_dec_dctout_callback", ov_b73a_b73c_script_dec_dctout_callback, g_guard_b73a_b73c_script_dec_dctout_callback, 9},
+    {0x80088948u, "b73c_script_mdec_reset_mode", ov_b73a_b73c_script_mdec_reset_mode, g_guard_b73a_b73c_script_mdec_reset_mode, 16},
+    {0x80088A38u, "b73c_script_mdec_in_start", ov_b73a_b73c_script_mdec_in_start, g_guard_b73a_b73c_script_mdec_in_start, 36},
+    {0x80088AC8u, "b73c_script_mdec_out_start", ov_b73a_b73c_script_mdec_out_start, g_guard_b73a_b73c_script_mdec_out_start, 35},
+    {0x80088B54u, "b73c_script_mdec_in_sync", ov_b73a_b73c_script_mdec_in_sync, g_guard_b73a_b73c_script_mdec_in_sync, 15},
+    {0x80088BE8u, "b73c_script_mdec_out_sync", ov_b73a_b73c_script_mdec_out_sync, g_guard_b73a_b73c_script_mdec_out_sync, 15},
+    {0x80088C7Cu, "b73c_script_mdec_status", ov_b73a_b73c_script_mdec_status, g_guard_b73a_b73c_script_mdec_status, 6},
+    {0x80088C94u, "b73c_script_mdec_timeout", ov_b73a_b73c_script_mdec_timeout, g_guard_b73a_b73c_script_mdec_timeout, 31},
+    {0x8008F748u, "b73d_mdec_vlc_table_build", ov_b73a_b73d_mdec_vlc_table_build, g_guard_b73a_b73d_mdec_vlc_table_build, 8},
+    {0x8008F838u, "b73d_mdec_init", ov_b73a_b73d_mdec_init, g_guard_b73a_b73d_mdec_init, 11},
+    {0x8008F86Cu, "b73d_mdec_in_dma", ov_b73a_b73d_mdec_in_dma, g_guard_b73a_b73d_mdec_in_dma, 22},
+    {0x8008F8E8u, "b73d_mdec_out_dma", ov_b73a_b73d_mdec_out_dma, g_guard_b73a_b73d_mdec_out_dma, 8},
+    {0x8008F908u, "b73d_mdec_callback_set", ov_b73a_b73d_mdec_callback_set, g_guard_b73a_b73d_mdec_callback_set, 9},
+    {0x8008F92Cu, "b73d_mdec_reset", ov_b73a_b73d_mdec_reset, g_guard_b73a_b73d_mdec_reset, 16},
+    {0x8008FA1Cu, "b73d_mdec_dma_start_in", ov_b73a_b73d_mdec_dma_start_in, g_guard_b73a_b73d_mdec_dma_start_in, 36},
+    {0x8008FAACu, "b73d_mdec_dma_start_out", ov_b73a_b73d_mdec_dma_start_out, g_guard_b73a_b73d_mdec_dma_start_out, 35},
+    {0x8008FB38u, "b73d_mdec_in_sync", ov_b73a_b73d_mdec_in_sync, g_guard_b73a_b73d_mdec_in_sync, 15},
+    {0x8008FBCCu, "b73d_mdec_out_sync", ov_b73a_b73d_mdec_out_sync, g_guard_b73a_b73d_mdec_out_sync, 15},
+    {0x8008FC60u, "b73d_mdec_status_read", ov_b73a_b73d_mdec_status_read, g_guard_b73a_b73d_mdec_status_read, 6},
+    {0x8008FC78u, "b73d_mdec_timeout_reset", ov_b73a_b73d_mdec_timeout_reset, g_guard_b73a_b73d_mdec_timeout_reset, 31},
+    {0x8008FCF8u, "b73d_mdec_vlc_decode", ov_b73a_b73d_mdec_vlc_decode, g_guard_b73a_b73d_mdec_vlc_decode, 48},
+    {0x80090048u, "b73d_mdec_header_read", ov_b73a_b73d_mdec_header_read, g_guard_b73a_b73d_mdec_header_read, 3},
+    {0x80090058u, "b73d_mdec_vlc_size_set", ov_b73a_b73d_mdec_vlc_size_set, g_guard_b73a_b73d_mdec_vlc_size_set, 8},
     {0x80088438u, "b70d_script_state3_return", ov_b70b_script_state3_return, g_guard_b70d_script_state3_return, 16},
     {0x800881F4u, "b70d_script_draw", ov_b70b_script_draw, g_guard_b70d_script_draw, 13},
     {0x800881A8u, "b70d_script_update", ov_b70b_script_update, g_guard_b70d_script_update, 14},

@@ -68595,6 +68595,708 @@ class DecompBatch72b(_OriginalVsC, unittest.TestCase):
 
 
 # ---- 72B END ----
+# ---- 73A BEGIN ----
+class B73aOrder:
+    """the addresses run by the interpreter, in order"""
+
+    def __init__(self):
+        self.pcs = []
+
+    def add(self, pc):
+        self.pcs.append(pc)
+
+
+# Sony's film and picture decoder: 16 functions in four overlays. (shape, overlay) per row, in the order of k_b73a_fns.
+B73A_OVERLAYS = ("INTRO.BIN", "TOURNSEL.BIN", "SCRIPT.BIN", "TRACKSEL.BIN")
+BATCH_OVERLAY["b73a"] = "INTRO.BIN"
+BATCH_OVERLAY["b73b"] = "TOURNSEL.BIN"
+BATCH_OVERLAY["b73c"] = "SCRIPT.BIN"
+BATCH_OVERLAY["b73d"] = "TRACKSEL.BIN"
+(B73A_SIZE, B73A_FILM, B73A_RESET, B73A_IN, B73A_OUT, B73A_OUT_CB, B73A_MODE, B73A_IN_START, B73A_OUT_START, B73A_IN_SYNC,
+ B73A_OUT_SYNC, B73A_STATUS, B73A_TIMEOUT, B73A_BUILD, B73A_PICTURE, B73A_HEADER, B73A_IN_CB) = range(17)
+B73A_FRAMES = {B73A_RESET: 24, B73A_IN: 24, B73A_OUT: 24, B73A_OUT_CB: 24, B73A_IN_CB: 24, B73A_MODE: 24, B73A_IN_START: 32,
+               B73A_OUT_START: 32, B73A_IN_SYNC: 32, B73A_OUT_SYNC: 32, B73A_TIMEOUT: 24}
+# the credit of each shape: the instructions of its shortest path (table builder: its start, the loops are charged as they run)
+B73A_CREDITS = {B73A_SIZE: 8, B73A_FILM: 49, B73A_RESET: 11, B73A_IN: 22, B73A_OUT: 8, B73A_OUT_CB: 9, B73A_IN_CB: 9,
+                B73A_MODE: 16, B73A_IN_START: 36, B73A_OUT_START: 35, B73A_IN_SYNC: 15, B73A_OUT_SYNC: 15, B73A_STATUS: 6,
+                B73A_TIMEOUT: 31, B73A_BUILD: 8, B73A_PICTURE: 48, B73A_HEADER: 3}
+B73A_SIZES = {B73A_SIZE: 12, B73A_FILM: 212, B73A_RESET: 13, B73A_IN: 31, B73A_OUT: 8, B73A_OUT_CB: 9, B73A_IN_CB: 9,
+              B73A_MODE: 60, B73A_IN_START: 36, B73A_OUT_START: 35, B73A_IN_SYNC: 37, B73A_OUT_SYNC: 37, B73A_STATUS: 6,
+              B73A_TIMEOUT: 31, B73A_BUILD: 57, B73A_PICTURE: 211, B73A_HEADER: 3}
+_B73A_ROWS = {
+    0: ((0x800859A8, B73A_SIZE), (0x800859D8, B73A_FILM), (0x80085D28, B73A_RESET), (0x80085D5C, B73A_IN), (0x80085DD8, B73A_OUT),
+        (0x80085E1C, B73A_OUT_CB), (0x80085E40, B73A_MODE), (0x80085F30, B73A_IN_START), (0x80085FC0, B73A_OUT_START),
+        (0x8008604C, B73A_IN_SYNC), (0x800860E0, B73A_OUT_SYNC), (0x80086174, B73A_STATUS), (0x8008618C, B73A_TIMEOUT)),
+    1: ((0x80087B58, B73A_BUILD), (0x80087C48, B73A_RESET), (0x80087C7C, B73A_IN), (0x80087CF8, B73A_OUT), (0x80087D18, B73A_OUT_CB),
+        (0x80087D3C, B73A_MODE), (0x80087E2C, B73A_IN_START), (0x80087EBC, B73A_OUT_START), (0x80087F48, B73A_IN_SYNC),
+        (0x80087FDC, B73A_OUT_SYNC), (0x80088070, B73A_STATUS), (0x80088088, B73A_TIMEOUT), (0x80088108, B73A_PICTURE),
+        (0x80088458, B73A_HEADER), (0x80088468, B73A_SIZE)),
+    2: ((0x800884B0, B73A_SIZE), (0x800884E0, B73A_FILM), (0x80088830, B73A_RESET), (0x80088864, B73A_IN), (0x800888E0, B73A_OUT),
+        (0x80088900, B73A_IN_CB), (0x80088924, B73A_OUT_CB), (0x80088948, B73A_MODE), (0x80088A38, B73A_IN_START),
+        (0x80088AC8, B73A_OUT_START), (0x80088B54, B73A_IN_SYNC), (0x80088BE8, B73A_OUT_SYNC), (0x80088C7C, B73A_STATUS),
+        (0x80088C94, B73A_TIMEOUT)),
+    3: ((0x8008F748, B73A_BUILD), (0x8008F838, B73A_RESET), (0x8008F86C, B73A_IN), (0x8008F8E8, B73A_OUT), (0x8008F908, B73A_OUT_CB),
+        (0x8008F92C, B73A_MODE), (0x8008FA1C, B73A_IN_START), (0x8008FAAC, B73A_OUT_START), (0x8008FB38, B73A_IN_SYNC),
+        (0x8008FBCC, B73A_OUT_SYNC), (0x8008FC60, B73A_STATUS), (0x8008FC78, B73A_TIMEOUT), (0x8008FCF8, B73A_PICTURE),
+        (0x80090048, B73A_HEADER), (0x80090058, B73A_SIZE))}
+B73A = tuple((entry, shape, lib) for lib in range(4) for entry, shape in _B73A_ROWS[lib])
+# per overlay: vlc size word, limit word, state, the pointer words (status, command, dpcr, in madr / bcr / chcr, out madr / bcr / chcr),
+# (reset mode, in start, out start, in sync, out sync, timeout), and the film tables or the packed table
+B73A_LIBS = (
+    dict(size=0x800882D0, limit=0x800882D0, state=0x800882D4, end=0x800882F8, tables=0x80088450, status=0x80088444, command=0x80088440,
+         dpcr=0x80088448, in_madr=0x80088410, in_bcr=0x80088414, in_chcr=0x80088418, out_madr=0x8008841C, out_bcr=0x80088420,
+         out_chcr=0x80088424, calls=(0x80085E40, 0x80085F30, 0x80085FC0, 0x8008604C, 0x800860E0, 0x8008618C)),
+    dict(size=0x800895C0, limit=0x80089590, state=0x80089594, end=0x800895B8, packed=0x80088630, status=0x80089584,
+         command=0x80089580, dpcr=0x80089588, in_madr=0x80089550, in_bcr=0x80089554, in_chcr=0x80089558, out_madr=0x8008955C,
+         out_bcr=0x80089560, out_chcr=0x80089564, calls=(0x80087D3C, 0x80087E2C, 0x80087EBC, 0x80087F48, 0x80087FDC, 0x80088088)),
+    dict(size=0x80088F08, limit=0x80088F08, state=0x80088F0C, end=0x80088F30, tables=0x80089088, status=0x8008907C, command=0x80089078,
+         dpcr=0x80089080, in_madr=0x80089048, in_bcr=0x8008904C, in_chcr=0x80089050, out_madr=0x80089054, out_bcr=0x80089058,
+         out_chcr=0x8008905C, calls=(0x80088948, 0x80088A38, 0x80088AC8, 0x80088B54, 0x80088BE8, 0x80088C94)),
+    dict(size=0x80091860, limit=0x80091830, state=0x80091834, end=0x80091858, packed=0x800908D0, status=0x80091824,
+         command=0x80091820, dpcr=0x80091828, in_madr=0x800917F0, in_bcr=0x800917F4, in_chcr=0x800917F8, out_madr=0x800917FC,
+         out_bcr=0x80091800, out_chcr=0x80091804, calls=(0x8008F92C, 0x8008FA1C, 0x8008FAAC, 0x8008FB38, 0x8008FBCC, 0x8008FC78)))
+B73A_PORTS = ("status", "command", "dpcr", "in_madr", "in_bcr", "in_chcr", "out_madr", "out_bcr", "out_chcr")
+B73A_STREAM, B73A_OUTPUT, B73A_TABLES, B73A_BUFFER, B73A_FAKE = 0x80100000, 0x80140000, 0x80180000, 0x801A0000, 0x801B0000
+
+
+class B73aRam(B28CScratchRam):
+    """RAM, scratchpad and a small file of hardware registers 0x1F801000..0x1F801FFF: every access is logged, a register with a
+    busy count answers that many reads with its busy bit set; `poke` = {read number: (address, value)} rewrites a RAM word."""
+
+    def __init__(self):
+        super().__init__()
+        self.regs, self.busy, self.log, self.reads, self.poke = {}, {}, [], 0, {}
+
+    def copy(self):
+        r = B28CScratchRam.copy(self)                     # through the base, which tools that watch reads hook
+        r.__class__ = B73aRam
+        r.log, r.reads = [], 0
+        r.regs, r.busy, r.poke = dict(self.regs), dict(self.busy), dict(self.poke)
+        return r
+
+    def rd(self, addr, n):
+        if 0x1F801000 <= addr < 0x1F802000:
+            self.reads += 1
+            v = self.regs.get(addr, (addr * 2654435761 + self.reads * 97) & 0xFFFFFFFF)
+            if addr in self.busy:
+                mask, left = self.busy[addr]
+                v = v | mask if left > 0 else v & ~mask & 0xFFFFFFFF
+                self.busy[addr] = (mask, left - 1)
+            self.log.append(("r", addr, n, v))
+            if self.reads in self.poke:
+                super().wr(self.poke[self.reads][0], 4, self.poke[self.reads][1])
+            return v
+        return super().rd(addr, n)
+
+    def wr(self, addr, n, v):
+        if 0x1F801000 <= addr < 0x1F802000:
+            self.log.append(("w", addr, n, v & 0xFFFFFFFF))
+            self.regs[addr] = v & 0xFFFFFFFF
+            return
+        super().wr(addr, n, v)
+
+
+class DecompBatch73a(_OriginalVsC, unittest.TestCase):
+    """Batch 73 73a: the 57 copies of Sony's film and picture decoder against their original instructions. Same calls (order,
+    arguments, sp, return address) with the same pointer words and register accesses before each, same register accesses in the
+    same order, same v0 and memory (dead register saves aside), and the row's credit plus the reported cycles plus the sync
+    passes = the original's instruction count. A declined call touches nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x1F800300]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b73a_run.restype = ctypes.c_int
+        cls.mips = staticmethod(_b40b_interpreter())
+        cls.PASS = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
+        cls.slot = ctypes.c_void_p.in_dll(cls.core, "mmr_b72a_wait_pass")
+        cls.starts = []
+        for name in B73A_OVERLAYS:
+            ram = B73aRam()
+            ram.m[:] = cls.base.m
+            ram.load(0x80084B40, overlay_bin(name))
+            cls.starts.append(ram)
+        cls.built = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+        self.passes = []
+        self.ram_now = None
+        self.hook = self.PASS(lambda cycles, resume, sp: self.passes.append((cycles, resume, sp, len(self.ram_now.log))))
+        self.slot.value = ctypes.cast(self.hook, ctypes.c_void_p).value
+
+    def tearDown(self):
+        self.slot.value = None
+
+    def rows(self, *shapes):
+        return [(i, entry, shape, lib) for i, (entry, shape, lib) in enumerate(B73A) if shape in shapes]
+
+    # ---- the world ----
+    def world(self, fn, sp):
+        r = self.rng
+        entry, shape, lib = B73A[fn]
+        lay = B73A_LIBS[lib]
+        ram = self.starts[lib].copy()
+        for k in range(-64, 64, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for name in ("size", "limit"):
+            ram.wr(lay[name], 4, r.choice((0, 1, 2, 0x00FFFFFF, r.getrandbits(32))))
+        for k, name in enumerate(B73A_PORTS):                   # mostly the library's own registers, sometimes elsewhere
+            pick = r.randrange(8)
+            if pick == 0:
+                ram.wr(lay[name], 4, B73A_FAKE + 16 * k)
+                ram.wr(B73A_FAKE + 16 * k, 4, r.getrandbits(32))
+            elif pick == 1:
+                ram.wr(lay[name], 4, 0x1F801000 + 4 * r.randrange(1024))
+        for k in range(0, 64, 4):
+            ram.wr(B73A_BUFFER + k, 4, r.getrandbits(32))
+        if shape in (B73A_IN_SYNC, B73A_OUT_SYNC):              # not busy unless a test says so
+            port, at, mask = (("status", 0x1F801824, 0x20000000) if shape == B73A_IN_SYNC else
+                              ("out_chcr", 0x1F801098, 0x01000000))
+            ram.wr(lay[port], 4, at)
+            ram.busy[at] = (mask, 0)
+        return ram
+
+    def args(self, fn):
+        r = self.rng
+        shape = B73A[fn][1]
+        a = [r.choice((0, 1, 2, 3, 32, 0x100, 0x101, 0xFFFFFFFF, r.getrandbits(32))) for _ in range(4)]
+        if shape == B73A_SIZE:
+            a[0] = r.choice((0, 1, 2, 3, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, r.getrandbits(32)))
+        elif shape in (B73A_IN, B73A_IN_START, B73A_OUT_START):
+            a[0] = B73A_BUFFER + 4 * r.randrange(8)
+            if shape != B73A_IN:
+                a[1] = r.choice((0, 31, 32, 33, 64, 0x1FFFE0, 0xFFFF0020, r.getrandbits(32)))
+        elif shape == B73A_HEADER:
+            a[0] = B73A_BUFFER + 2 * r.randrange(16)
+        return a
+
+    # ---- the callees ----
+    def script(self, fn, seed, seen, ram_of):
+        entry, shape, lib = B73A[fn]
+        lay = B73A_LIBS[lib]
+        reset_mode, in_start, out_start, in_sync, out_sync, timeout = lay["calls"]
+        targets = {0x80055558: 0, 0x800555B8: 2, 0x8004D9A0: 2, reset_mode: 1, in_start: 2, out_start: 2, in_sync: 0, out_sync: 0,
+                   timeout: 1}
+        targets.pop(entry, None)
+
+        def answer(ram, n, target, args):
+            q = random.Random(seed * 1009 + n)
+            seen.append((len(ram.log), tuple(ram.rd(lay[p], 4) for p in B73A_PORTS), ram.rd(B73A_BUFFER, 4)))
+            for _ in range(q.choice((0, 1, 2, 4))):
+                k = q.randrange(len(B73A_PORTS))
+                ram.wr(lay[B73A_PORTS[k]], 4, q.choice((0x1F801000 + 4 * q.randrange(1024), B73A_FAKE + 16 * k)))
+            if q.randrange(2):
+                ram.wr(B73A_BUFFER + 4 * q.randrange(8), 4, q.getrandbits(32))
+            return q.choice((0, 1, 0x100, 0xFF, 0xFFFFFFFF, q.getrandbits(32)))
+        return CalleeScript(targets, answer)
+
+    # ---- the comparison ----
+    def same(self, fn, ram, args, sp=0x801F0000, seed=1, trace=None, limit=60000):
+        entry, shape, lib = B73A[fn]
+        what = "%X args=%s sp=%X seed=%d" % (entry, ["%X" % x for x in args], sp, seed)
+        a, b = ram.copy(), ram.copy()
+        seen1, seen2, count = [], [], []
+        s1 = self.script(fn, seed, seen1, a)
+        order = B73aOrder()
+        v1 = self.mips(a, entry, args, limit=limit, sp=sp, calls=s1, trace=order, counter=count, v0=0xABCD)
+        if trace is not None:
+            trace.update(order.pcs)
+        s2 = self.script(fn, seed, seen2, b)
+        out, extra = ctypes.c_uint32(0xABCD), ctypes.c_uint32(7)
+        ca = (ctypes.c_uint32 * 4)(*args)
+        g, table = b.guest(), s2.table(b)
+        self.passes, self.ram_now = [], b
+        ok = self.core.mmr_b73a_run(ctypes.byref(g), ctypes.byref(table), fn, sp, ca, ctypes.byref(out), ctypes.byref(extra))
+        self.assertEqual(ok, 1, what)
+        self.assertEqual(s2.log, s1.log, what)
+        self.assertEqual(seen2, seen1, what)
+        self.assertEqual(b.log, a.log, what)
+        self.assertEqual(out.value, v1 & 0xFFFFFFFF, what)
+        frame = B73A_FRAMES.get(shape, 0)
+        for k in range(0, frame, 4):
+            if not (shape in (B73A_IN_SYNC, B73A_OUT_SYNC) and k == 16):     # the sync counter stays
+                a.wr(sp - frame + k, 4, 0)
+                b.wr(sp - frame + k, 4, 0)
+        if a.m != b.m or a.sp_mem != b.sp_mem:
+            diff = [hex(0x80000000 + i) for i in range(len(a.m)) if a.m[i] != b.m[i]][:8]
+            self.fail("%s: memory differs at %s" % (what, diff))
+        done = B73A_CREDITS[shape]
+        for cycles, resume, pass_sp, _ in self.passes:
+            self.assertEqual(pass_sp, sp - frame, what)
+            done += cycles
+            if shape in (B73A_IN_SYNC, B73A_OUT_SYNC):
+                self.assertEqual((cycles, resume), (16, entry + 0x30), what)
+            else:                       # a long loop: interrupts come in where the original is after exactly as many instructions
+                self.assertTrue(1024 <= cycles < 2600, what)
+                self.assertEqual(order.pcs[done], resume, what)
+        self.assertEqual(done + extra.value, count[0], what + " instructions")
+        if shape in (B73A_FILM, B73A_PICTURE, B73A_BUILD):
+            self.assertLess(extra.value, 2600 if shape == B73A_BUILD else 1200 + 6 * 0x20000, what)
+        return count[0], out.value, s1.log
+
+    def declined(self, fn, ram, args, sp=0x801F0000):
+        b = ram.copy()
+        out, extra = ctypes.c_uint32(0xABCD), ctypes.c_uint32(7)
+        script = self.script(fn, 1, [], b)
+        script.effect = lambda *x: self.fail("call on a declined path")
+        g, table = b.guest(), script.table(b)
+        self.passes, self.ram_now = [], b
+        ok = self.core.mmr_b73a_run(ctypes.byref(g), ctypes.byref(table), fn, sp, (ctypes.c_uint32 * 4)(*args), ctypes.byref(out),
+                                    ctypes.byref(extra))
+        what = "%X args=%s sp=%X" % (B73A[fn][0], ["%X" % x for x in args], sp)
+        self.assertEqual((ok, out.value, extra.value), (0, 0xABCD, 0), what)
+        self.assertTrue(b.m == ram.m and b.sp_mem == ram.sp_mem and not [x for x in b.log if x[0] == "w"] and not self.passes, what)
+
+    def ran(self, seen, *shapes):
+        for fn, entry, shape, lib in self.rows(*shapes):
+            missed = [hex(p) for p in range(entry, entry + 4 * B73A_SIZES[shape], 4) if p not in seen]
+            if missed:
+                self.fail("%X: instructions not run %s" % (entry, missed))
+
+    # ---- the tests ----
+    def test_small_functions(self):
+        r = self.rng
+        seen, best = set(), {}
+        shapes = (B73A_SIZE, B73A_RESET, B73A_IN, B73A_OUT, B73A_OUT_CB, B73A_IN_CB, B73A_MODE, B73A_IN_START, B73A_OUT_START,
+                  B73A_STATUS, B73A_TIMEOUT, B73A_HEADER)
+        for fn, entry, shape, lib in self.rows(*shapes):
+            for i in range(40):
+                sp = r.choice(self.SPS)
+                ram, args = self.world(fn, sp), self.args(fn)
+                if shape in (B73A_RESET, B73A_MODE) and i < 12:
+                    args[0] = (0, 1, 2, 0x100, 0x101, 0xFFFFFFFF)[i % 6]
+                if shape == B73A_IN and i < 8:
+                    args[1] = (0, 1, 2, 3)[i % 4]
+                if shape == B73A_SIZE and i < 8:
+                    args[0] = (0, 1, 2, 3, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF)[i]
+                if shape == B73A_HEADER:                        # fill the words around the halfword
+                    ram.wr(args[0] & ~3, 4, r.getrandbits(32))
+                n = self.same(fn, ram, args, sp=sp, seed=r.getrandbits(30), trace=seen)[0]
+                best[shape] = min(best.get(shape, 1 << 30), n)
+        self.ran(seen, *shapes)
+        self.assertEqual(best, {s: B73A_CREDITS[s] for s in shapes})
+
+    def test_sync(self):
+        r = self.rng
+        seen, best = set(), {}
+        for fn, entry, shape, lib in self.rows(B73A_IN_SYNC, B73A_OUT_SYNC):
+            lay = B73A_LIBS[lib]
+            out = shape == B73A_OUT_SYNC
+            port, mask = (lay["out_chcr"], 0x01000000) if out else (lay["status"], 0x20000000)
+            for i in range(14):
+                sp = r.choice(self.SPS)
+                ram, args = self.world(fn, sp), self.args(fn)
+                at = 0x1F801824 if not out else 0x1F801098
+                ram.wr(port, 4, at)
+                busy = (0, 1, 2, 3, 7)[i % 5]
+                ram.busy[at] = (mask, busy if i < 10 else 1000)
+                ram.regs[at] = r.getrandbits(32)
+                if i >= 10:                                     # the counter is rewritten at a read: it runs out later
+                    ram.poke = {i - 9: (sp - 32 + 16, i - 10)}
+                n, v, log = self.same(fn, ram, args, sp=sp, seed=r.getrandbits(30), trace=seen)
+                self.assertEqual((v, len(log)), (0xFFFFFFFF, 1) if i >= 10 else (0, 0))
+                if i < 10:
+                    self.assertEqual(len(self.passes), max(busy - 1, 0))
+                best[shape] = min(best.get(shape, 1 << 30), n)
+        self.ran(seen, B73A_IN_SYNC, B73A_OUT_SYNC)
+        self.assertEqual(best, {B73A_IN_SYNC: 15, B73A_OUT_SYNC: 15})
+
+    def test_sync_bits_and_full_time_out(self):
+        """only the busy bit is looked at; and one wait that runs the whole counter down, on the C alone"""
+        for fn, entry, shape, lib in self.rows(B73A_IN_SYNC, B73A_OUT_SYNC):
+            lay = B73A_LIBS[lib]
+            out = shape == B73A_OUT_SYNC
+            port, mask = (lay["out_chcr"], 0x01000000) if out else (lay["status"], 0x20000000)
+            for value in (mask, ~mask & 0xFFFFFFFF, mask >> 1, mask << 1):
+                ram = self.world(fn, 0x801F0000)
+                ram.wr(port, 4, B73A_FAKE)
+                ram.wr(B73A_FAKE, 4, value)
+                if value == mask:
+                    ram.wr(port, 4, 0x1F801090)
+                    ram.busy[0x1F801090] = (mask, 2)
+                self.same(fn, ram, [0] * 4)
+        fn = self.rows(B73A_IN_SYNC)[0][0]
+        ram = self.world(fn, 0x801F0000)
+        ram.wr(B73A_LIBS[0]["status"], 4, B73A_FAKE)
+        ram.wr(B73A_FAKE, 4, 0x20000000)
+        left = [0]
+        count = self.PASS(lambda *x: left.__setitem__(0, left[0] + 1))
+        self.slot.value = ctypes.cast(count, ctypes.c_void_p).value
+        words = {B73A_LIBS[0]["status"]: B73A_FAKE, B73A_FAKE: 0x20000000}
+        g = ram.guest()
+        g.read_word = READ_W(lambda a: words[a] if a in words else ram.rd(a, 4))
+        script = CalleeScript({0x8008618C: 1}, lambda *x: 0)
+        out, extra = ctypes.c_uint32(0), ctypes.c_uint32(0)
+        table = script.table(ram)
+        self.assertEqual(self.core.mmr_b73a_run(ctypes.byref(g), ctypes.byref(table), fn, 0x801F0000, (ctypes.c_uint32 * 4)(),
+                                                ctypes.byref(out), ctypes.byref(extra)), 1)
+        self.assertEqual((out.value, left[0], extra.value, len(script.log)), (0xFFFFFFFF, 0x100000, 14, 1))
+        self.assertEqual(script.log[0], (0x8008618C, 0x800860A8, 0x801EFFE0, [0x80084D3C]))
+        self.assertEqual(ram.rd(0x801EFFF0, 4), 0xFFFFFFFF)
+
+    # ---- the decoders ----
+    def codes(self, ram, tables):
+        """(code, length) of the end of block and of the escape in a first-level table"""
+        out = {}
+        for i in range(0, 8192):
+            e = ram.rd(tables + 0x800 + 8 * i, 4)
+            value, length = e >> 16, e & 0xFF
+            if value in (0xFE00, 0x7C1F) and 0 < length <= 13 and value not in out:
+                out[value] = (i >> (13 - length), length)
+        return out
+
+    def real_codes(self, ram, tables):
+        """every code of the two AC tables that does not end a block or escape: (bits, length)"""
+        out = []
+        ends = (0xFE00, 0x7C1F)
+        for i in range(8192):
+            e, extra = ram.rd(tables + 0x800 + 8 * i, 4), ram.rd(tables + 0x800 + 8 * i + 4, 4)
+            length = e & 0xFF
+            if e and 0 < length <= 13 and e >> 16 not in ends and extra & 0xFFFF not in ends and extra >> 16 not in ends:
+                out.append((i >> (13 - length), length))
+        for k in range(512):
+            e = ram.rd(tables + 0x10800 + 4 * k, 4)
+            length = e & 0xFF
+            if 0 < length <= 9 and e >> 16 not in ends and not ram.rd(tables + 0x800 + 8 * (k >> 4), 4):
+                out.append((k >> (9 - length), 8 + length))
+        return sorted(set(out))
+
+    def stream(self, ram, tables, real, version, blocks):
+        """a bitstream after the header: DC coefficients, then codes (from the disc's tables when `real`, else random bits),
+        escapes, a block end; after the last block the end mark"""
+        r = self.rng
+        bits = []
+
+        def put(v, n):
+            bits.extend((v >> (n - 1 - k)) & 1 for k in range(n))
+        if real:
+            known = self.codes(ram, tables)
+            codes = self.real_codes(ram, tables)
+        block = 0
+        for _ in range(blocks):
+            if version < 3:
+                put(r.choice((0, 1, 0x1FE, 0x200, 0x3FF, r.randrange(0x1FF))), 10)
+            elif real:
+                at = tables + (0x400 if block % 6 < 2 else 0)
+                while True:
+                    j = r.randrange(256)
+                    length, size = ram.rd(at + 4 * j, 2), ram.rd(at + 4 * j + 2, 2)
+                    if 0 < length <= 8 and size <= 8 and (j >> 6) != 3:
+                        break
+                put(j >> (8 - length), length)
+                put(r.getrandbits(size) if size else 0, size)
+                block += 1
+            else:
+                put(r.getrandbits(20), 20)
+            for _ in range(r.choice((0, 1, 2, 6, 20, 60))):
+                pick = r.randrange(10)
+                if not real:
+                    put(r.getrandbits(17), r.choice((2, 3, 5, 9, 17)))
+                elif pick == 0:
+                    put(*known[0x7C1F])
+                    put(r.getrandbits(16), 16)
+                else:
+                    put(*r.choice(codes))
+            if real:
+                put(*known[0xFE00])
+        put(0x1FF if version < 3 else 0x3FF, 10)
+        while len(bits) % 16:
+            bits.append(0)
+        return [sum(b << (15 - k) for k, b in enumerate(bits[i:i + 16])) for i in range(0, len(bits), 16)]
+
+    def put_stream(self, ram, tables, real, version, blocks, words):
+        r = self.rng
+        ram.wr(B73A_STREAM, 4, r.getrandbits(16) << 16 | words)
+        ram.wr(B73A_STREAM + 4, 4, version << 16 | r.choice((0, 1, 8, 63, r.getrandbits(16))))
+        for k, h in enumerate(self.stream(ram, tables, real, version, blocks)):
+            ram.wr(B73A_STREAM + 8 + 2 * k, 2, h)
+        end = B73A_STREAM + 8 + 2 * k + 2
+        for k, h in enumerate(self.fill(version) * 400):        # a tail that always ends: a block end, an end mark, over and over
+            ram.wr(end + 2 * k, 2, h)
+
+    def fill(self, version):
+        bits = "10" + ("0111111111" if version < 3 else "1111111111")
+        return [int((bits * 16)[i:i + 16], 2) for i in range(0, 12 * 16, 16)]
+
+    def fill_ends_blocks(self, ram, tables, version):
+        """random tables: every window of the tail is an end of block, so the tail ends the picture"""
+        bits = ("10" + ("0111111111" if version < 3 else "1111111111")) * 3
+        for k in range(12):
+            ram.wr(tables + 0x800 + 8 * int(bits[k:k + 13], 2), 4, 0xFE000000 | ((2 - k) % 12 or 12))        # ... that lands on the next end mark
+
+    def random_tables(self, ram, tables, rate):
+        """tables with every kind of symbol in every place, `rate`: the share of ends of blocks and escapes"""
+        r = self.rng
+
+        def symbol():
+            pick = r.random()
+            if pick < rate:
+                return 0xFE00
+            if pick < 2 * rate:
+                return 0x7C1F
+            return r.choice((0, 1, 0x7C1E, 0xFDFF, r.getrandbits(16)))
+        for i in range(8192):
+            e = symbol() << 16 | r.randrange(1, 18)
+            ram.wr(tables + 0x800 + 8 * i, 4, 0 if r.randrange(16) == 0 else e)
+            second = r.choice((0, symbol(), symbol()))
+            ram.wr(tables + 0x800 + 8 * i + 4, 4, second | (symbol() << 16 if second and r.randrange(2) else 0))
+        for i in range(512):
+            ram.wr(tables + 0x10800 + 4 * i, 4, symbol() << 16 | r.randrange(1, 17))
+        for i in range(512):
+            ram.wr(tables + 4 * i, 4, r.randrange(1, 10) | r.choice((0, 1, 2, 3, 5, 8)) << 16)
+
+    def disc_tables(self, fn):
+        """the tables of one overlay: the film's own, or the ones the original builder makes from the packed table"""
+        lib = B73A[fn][2]
+        if lib not in self.built:
+            lay = B73A_LIBS[lib]
+            if "tables" in lay:
+                self.built[lib] = (lay["tables"], None)
+            else:
+                ram = self.starts[lib].copy()
+                self.mips(ram, self.rows(B73A_BUILD)[lib // 2][1], [B73A_TABLES], limit=1000000)
+                self.built[lib] = (B73A_TABLES, bytes(ram.m[B73A_TABLES & 0x1FFFFF:(B73A_TABLES & 0x1FFFFF) + 0x11000]))
+        return self.built[lib]
+
+    def decode_world(self, fn, real):
+        r = self.rng
+        lay = B73A_LIBS[B73A[fn][2]]
+        ram = self.world(fn, 0x801F0000)
+        if B73A[fn][1] == B73A_FILM:
+            tables = lay["tables"]
+        else:
+            tables = B73A_TABLES
+        if real:
+            data = self.disc_tables(fn)[1]
+            if data:
+                ram.load(tables, data)
+        else:
+            self.random_tables(ram, tables, r.choice((0.05, 0.2)))
+        for k in range(0, 36, 4):
+            ram.wr(lay["state"] + k, 4, r.getrandbits(32))
+        ram.wr(lay["end"], 4, r.getrandbits(32))
+        return ram, tables
+
+    def decode(self, fn, ram, first_args, seen, seed):
+        """a whole picture: the first call, then resumed calls while the limit stops it; returns the calls made"""
+        lay = B73A_LIBS[B73A[fn][2]]
+        args, calls, counts = list(first_args), 0, []
+        while True:
+            a = ram.copy()
+            n, v, _ = self.same(fn, ram, args, seed=seed, trace=seen, limit=2000000)
+            counts.append(n)
+            calls += 1
+            if v == 0:
+                return calls, counts
+            self.assertLess(calls, 200)
+            self.mips(ram, B73A[fn][0], args, limit=2000000)
+            args = [0, self.rng.getrandbits(32), args[2], 0]
+
+    def test_decoders(self):
+        r = self.rng
+        seen, resumed = set(), 0
+        for fn, entry, shape, lib in self.rows(B73A_FILM, B73A_PICTURE):
+            lay = B73A_LIBS[lib]
+            for i in range(10):
+                real = i < 3
+                ram, tables = self.decode_world(fn, real)
+                if real:
+                    self.assertEqual(sorted(self.codes(ram, tables)), [0x7C1F, 0xFE00])
+                version = (0, 2, 3, 3, 4, 2, 3, 0, 3, 2)[i]
+                words = r.choice((0, 1, 40, 200, 700))
+                self.put_stream(ram, tables, real, version, r.choice((3, 12, 40)) if i else 14, words)
+                ram.wr(lay["limit"], 4, (0x00FFFFFF, 40, 0x00FFFFFF, 8, 0, 100, 16, 0x00FFFFFF, 1, 33)[i])
+                if not real:                                    # random tables end a block only by chance
+                    self.fill_ends_blocks(ram, tables, version)
+                    ram.wr(B73A_STREAM + 4 + 2, 2, version)
+                try:
+                    calls = self.decode(fn, ram, [B73A_STREAM, B73A_OUTPUT, tables, 0], seen, r.getrandbits(30))[0]
+                except AssertionError as e:
+                    raise AssertionError("%X picture %d version %d words %d: %s" % (entry, i, version, words, e))
+                resumed += calls - 1
+        self.assertGreater(resumed, 40)
+        for fn, entry, shape, lib in self.rows(B73A_FILM, B73A_PICTURE):
+            missed = [hex(p) for p in range(entry, entry + 4 * B73A_SIZES[shape], 4) if p not in seen]
+            if missed:
+                self.fail("%X: instructions not run %s" % (entry, missed))
+
+    def test_decoder_shortest_and_limit(self):
+        for fn, entry, shape, lib in self.rows(B73A_FILM, B73A_PICTURE):
+            lay = B73A_LIBS[lib]
+            tables = lay.get("tables", B73A_TABLES)
+            # an end mark right after the header: the shortest path of all
+            ram, _ = self.decode_world(fn, False)
+            for at, v in ((B73A_STREAM, 0), (B73A_STREAM + 4, 0), (B73A_STREAM + 8, 0x0000FFC0)):
+                ram.wr(at, 4, v)
+            ram.wr(B73A_STREAM + 8, 2, 0x7FC0)
+            n, v, _ = self.same(fn, ram, [B73A_STREAM, B73A_OUTPUT, tables, 0])
+            self.assertEqual((n, v), (B73A_CREDITS[shape], 0))
+            # the limit reached exactly, and one halfword short of it
+            for limit in (2, 3, 4):
+                ram, _ = self.decode_world(fn, False)
+                ram.wr(B73A_STREAM, 4, 4)
+                ram.wr(B73A_STREAM + 4, 4, 0x00020005)
+                for k in range(0, 256, 4):
+                    ram.wr(B73A_STREAM + 8 + k, 4, self.rng.getrandbits(32))
+                for k in range(8192):
+                    ram.wr(tables + 0x800 + 8 * k, 4, 0xFE000002)
+                ram.wr(B73A_STREAM + 40, 4, 0x1FF1FF1F)
+                ram.wr(B73A_STREAM + 44, 4, 0xFFFFFFFF)
+                ram.wr(lay["limit"], 4, limit)
+                for k in range(48, 512, 4):
+                    ram.wr(B73A_STREAM + k, 4, 0x7FDFF7FD)
+                self.decode(fn, ram, [B73A_STREAM, B73A_OUTPUT, tables, 0], None, 1)
+        # a long output, and every bit of the header's length
+        fn = self.rows(B73A_FILM)[0][0]
+        ram, _ = self.decode_world(fn, True)
+        self.put_stream(ram, B73A_LIBS[0]["tables"], True, 2, 2, 0x4001)
+        self.same(fn, ram, [B73A_STREAM, B73A_OUTPUT, 0, 0], limit=2000000)
+
+    # ---- the table builder ----
+    def packed(self, ram, at, short):
+        """a random packed table that fills `short` bytes less than the buffer"""
+        r = self.rng
+        data, made = [], 0
+        while made < 0x11000 - short:
+            left = 0x11000 - short - made
+            distance = 0
+            pick = r.randrange(4)
+            if pick and made:
+                distance = min(r.choice((1, 2, 8, 255, 256, 3839, r.randrange(1, 3000))), made)
+                code = distance + 0xF0FF
+                data += [code >> 8, code & 0xFF]
+            else:
+                data.append(240)
+            for _ in range(r.choice((1, 2, 30))):
+                count = min(r.choice((1, 2, 200, 240)), 0x11000 - short - made)
+                if not count:
+                    break
+                data.append(count - 1)
+                if not distance:
+                    data += [r.getrandbits(8) for _ in range(count)]
+                made += count
+        data += [255, 255]
+        for k, v in enumerate(data):
+            ram.wr(at + k, 1, v)
+        return len(data)
+
+    def test_table_builder(self):
+        r = self.rng
+        seen = set()
+        for fn, entry, shape, lib in self.rows(B73A_BUILD):
+            lay = B73A_LIBS[lib]
+            for i in range(3):
+                ram = self.world(fn, 0x801F0000)
+                for k in range(0, 0x11000, 4):
+                    ram.wr(B73A_TABLES + k, 4, r.getrandbits(32) if i else 0xA5A5A5A5)
+                if i == 1:
+                    self.packed(ram, lay["packed"], 0)
+                elif i == 2:
+                    self.packed(ram, lay["packed"], 1 + r.randrange(2000))
+                self.same(fn, ram, [B73A_TABLES + (2 if i == 2 else 0), 0, 0, 0], trace=seen, limit=1000000)
+            ram = self.world(fn, 0x801F0000)                    # the end token first: nothing expanded, the shortest path
+            ram.wr(lay["packed"], 4, 0x1234FFFF)
+            for k in range(0, 0x11000, 4):
+                ram.wr(B73A_TABLES + k, 4, r.getrandbits(32))
+            self.assertEqual(self.same(fn, ram, [B73A_TABLES, 0, 0, 0], limit=1000000)[0], 278523)
+            self.assertGreater(len(self.passes), 200)
+        self.ran(seen, B73A_BUILD)
+
+    def test_table_builder_declines(self):
+        for fn, entry, shape, lib in self.rows(B73A_BUILD)[:1]:
+            lay = B73A_LIBS[lib]
+            ram = self.world(fn, 0x801F0000)
+            at = lay["packed"]
+            for out in (B73A_TABLES + 1, 0x90000000, 0x80200000 - 0x11000 + 2, 0x801FFFFE, at - 0x100, at - 0x11000 + 2):
+                self.declined(fn, ram, [out, 0, 0, 0])
+            for data in ((0xF0, 0, 7, 0xF1, 3, 0, 0xFF, 0xFF),   # a copy from before the buffer (distance 4, one byte made)
+                         (0xF1, 2, 0),):
+                w = ram.copy()
+                w.load(at, bytes(data))
+                self.declined(fn, w, [B73A_TABLES, 0, 0, 0])
+            for extra in (0, 1):                                 # 1 byte, then copies of it: exactly full, and one too many
+                w = ram.copy()
+                data = [0, 9, 0xF1, 0x00]
+                made = 1
+                while made < 0x11000 + extra:
+                    n = min(240, 0x11000 + extra - made)
+                    data.append(n - 1)
+                    made += n
+                data += [255, 255]
+                w.load(at, bytes(data))
+                if extra:
+                    self.declined(fn, w, [B73A_TABLES, 0, 0, 0])
+                else:
+                    self.same(fn, w, [B73A_TABLES, 0, 0, 0], limit=1000000)
+
+    # ---- the declines ----
+    def test_declines(self):
+        for fn, (entry, shape, lib) in enumerate(B73A):
+            lay = B73A_LIBS[lib]
+            sp = 0x801F0000
+            ram, args = self.world(fn, sp), self.args(fn)
+            frame = B73A_FRAMES.get(shape, 0)
+            if shape in (B73A_RESET, B73A_MODE):
+                args[0] = 0
+            if frame:
+                for bad in (sp + 2, sp + 1, 0x80200000 + frame, 0x80000000 + frame - 4, 0x1F800400 + frame, 0x1F800000 + frame - 4):
+                    self.declined(fn, ram, args, bad)
+                self.same(fn, ram, args, sp=0x1F800000 + frame)
+            ports = {B73A_MODE: ("status", "in_chcr", "out_chcr"), B73A_TIMEOUT: ("status", "in_chcr", "out_chcr"),
+                     B73A_IN_START: ("dpcr", "in_madr", "in_bcr", "command", "in_chcr"),
+                     B73A_OUT_START: ("dpcr", "out_chcr", "out_madr", "out_bcr"), B73A_IN_SYNC: ("status",),
+                     B73A_OUT_SYNC: ("out_chcr",), B73A_STATUS: ("status",)}.get(shape, ())
+            for p in ports:
+                for bad in (0x1F801002, 0x1F802000, 0x1F800FFC, 0x1F000000, 0x80100002, 0x90000000, sp - 4, sp - frame):
+                    if not frame and bad >= sp - 4:
+                        continue
+                    w = ram.copy()
+                    w.wr(lay[p], 4, bad)
+                    self.declined(fn, w, args, sp)
+                for good in (0x1F801000, 0x1F801FFC, sp - frame - 4, sp):
+                    w = ram.copy()
+                    w.wr(lay[p], 4, good)
+                    w.busy = {}
+                    w.wr(good, 4, 0) if good >= 0x80000000 else w.regs.__setitem__(good, 0)
+                    w.log = []
+                    self.same(fn, w, args, sp=sp)
+            if shape in (B73A_IN, B73A_IN_START):
+                for bad in (B73A_BUFFER + 2, B73A_BUFFER + 1, 0x90000000, 0x80200000, sp - 4, sp - frame):
+                    self.declined(fn, ram, [bad, 1, 0, 0], sp)
+            if shape == B73A_HEADER:
+                for bad in (B73A_BUFFER + 1, 0x90000000, 0x80200000):
+                    self.declined(fn, ram, [bad, 0, 0, 0], sp)
+            if shape in (B73A_FILM, B73A_PICTURE):
+                tables = lay.get("tables", B73A_TABLES)
+                ram.wr(B73A_STREAM, 4, 4)
+                ram.wr(lay["state"], 4, B73A_STREAM)
+                ram.wr(lay["state"] + 4, 4, B73A_OUTPUT)
+                for stream, output in ((B73A_STREAM + 2, B73A_OUTPUT), (0x90000000, B73A_OUTPUT), (0x80200000 - 8, B73A_OUTPUT),
+                                       (B73A_STREAM, B73A_OUTPUT + 2), (B73A_STREAM, 0x90000000), (B73A_STREAM, 0x80200000 - 16)):
+                    self.declined(fn, ram, [stream, output, tables, 0])
+                w = ram.copy()                                   # an output of 0x40000 bytes past the end of RAM
+                w.wr(B73A_STREAM, 4, 0xFFFF)
+                self.declined(fn, w, [B73A_STREAM, 0x801C0004, tables, 0])
+                for at, bad in ((0, B73A_STREAM + 1), (0, 0x90000000), (4, B73A_OUTPUT + 1), (4, 0x80200000)):
+                    w = ram.copy()
+                    w.wr(lay["state"] + at, 4, bad)
+                    self.declined(fn, w, [0, 0, tables, 0])
+                if shape == B73A_PICTURE:
+                    for bad in (B73A_TABLES + 2, 0x90000000, 0x80200000 - 0x11000 + 4, 0x801FFFFC):
+                        self.declined(fn, ram, [B73A_STREAM, B73A_OUTPUT, bad, 0])
+
+    def test_rows(self):
+        text = open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")).read()
+        for fn, (entry, shape, lib) in enumerate(B73A):
+            m = re.search(r'\{0x%08Xu, "b73%s_\w+", ov_b73a_\w+, g_guard_b73a_\w+, (\d+)\}' % (entry, "abcd"[lib]), text)
+            self.assertTrue(m, "%X: no row" % entry)
+            self.assertEqual(int(m.group(1)), B73A_CREDITS[shape], "%X" % entry)
+
+
+# ---- 73A END ----
 # ---- B47B-test end ----
 
 

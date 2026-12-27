@@ -8646,60 +8646,60 @@ pc = 0x8008F92C
 name = "MdecReset"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MDEC_rest: mode 0 full reset, mode 1 soft reset, else prints MDEC_rest:bad option(%d) (0x80084C80); MDEC registers 0x1F801820 / 24, DMA 0 / 1"
+note = "MDEC_rest: mode 0 full reset, mode 1 soft reset, else prints MDEC_rest:bad option(%d) (0x80084C80); MDEC registers 0x1F801820 / 24, DMA 0 / 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FA1C
 name = "MdecDmaStartIn"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "waits MDEC_in_sync, writes DMA0 MADR / BCR / CHCR (0x1F801080..88) and the MDEC command"
+note = "waits MDEC_in_sync, writes DMA0 MADR / BCR / CHCR (0x1F801080..88) and the MDEC command; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FAAC
 name = "MdecDmaStartOut"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "waits MDEC_out_sync, programs DMA1 (0x1F801090..98)"
+note = "waits MDEC_out_sync, programs DMA1 (0x1F801090..98); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FB38
 name = "MdecInSync"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "polls the MDEC status for a bit with a 0x100000 counter, on timeout prints MDEC_in_sync timeout and resets"
+note = "polls the MDEC status for a bit with a 0x100000 counter, on timeout prints MDEC_in_sync timeout and resets; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FBCC
 name = "MdecOutSync"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same for MDEC_out_sync"
+note = "polls bit 24 of the DMA 1 control register instead, prints MDEC_out_sync timeout; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FC78
 name = "MdecTimeoutReset"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "prints %s timeout: and resets MDEC command / DMA registers"
+note = "prints %s timeout: and resets MDEC command / DMA registers; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800870A0
@@ -8816,60 +8816,60 @@ pc = 0x80087D3C
 name = "MdecReset"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MDEC_rest: full / soft reset or MDEC_rest:bad option(%d) (0x800853A8)"
+note = "MDEC_rest: full / soft reset or MDEC_rest:bad option(%d) (0x800853A8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087E2C
 name = "MdecDmaStartIn"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MDEC_in_sync wait, DMA0 and MDEC command"
+note = "MDEC_in_sync wait, DMA0 and MDEC command; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087EBC
 name = "MdecDmaStartOut"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MDEC_out_sync wait, DMA1"
+note = "MDEC_out_sync wait, DMA1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087F48
 name = "MdecInSync"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "polls the MDEC status, prints MDEC_in_sync timeout (0x800853C4) on timeout"
+note = "polls the MDEC status, prints MDEC_in_sync timeout (0x800853C4) on timeout; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087FDC
 name = "MdecOutSync"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same for MDEC_out_sync (0x800853D4)"
+note = "polls bit 24 of the DMA 1 control register instead, prints MDEC_out_sync timeout (0x800853D4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088088
 name = "MdecTimeoutReset"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "prints %s timeout: (0x800853E4) and resets MDEC / DMA registers"
+note = "prints %s timeout: (0x800853E4) and resets MDEC / DMA registers; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800870CC
@@ -10046,50 +10046,50 @@ pc = 0x800859A8
 name = "DecDCTvlcSize"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress: sets the VLC output limit word (size * 2, or 0x00FFFFFF when size <= 1) and returns the old value (0x800859A8..0x800859D4)"
+note = "libpress: sets the VLC output limit word (size * 2, or 0x00FFFFFF when size <= 1) and returns the old value (0x800859A8..0x800859D4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800859D8
 name = "DecDCTvlc"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress resumable MPEG VLC decoder: lookup tables at 0x80088C50 and 0x80098C50, end-of-block 0xFE00, escape 0x7C1F; returns 0 when finished, 1 with the state saved at 0x80085CF4 (a branch target in this function) to resume (0x800859D8..0x80085CF0)"
+note = "libpress resumable MPEG VLC decoder: lookup tables at 0x80088C50 and 0x80098C50, end-of-block 0xFE00, escape 0x7C1F; returns 0 when finished, 1 with nine words of state saved at 0x800882D4 (by the code at 0x80085CF4) to resume (0x800859D8..0x80085CF0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085D28
 name = "DecDCTReset"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress: mode 0 first calls the kernel table entry 0x80055558, then MdecResetMode(mode)"
+note = "libpress: mode 0 first calls the kernel table entry 0x80055558, then MdecResetMode(mode); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085D5C
 name = "DecDCTin"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress (buf, mode): sets bit 27 / bit 25 of the command word by mode bits 0 / 1 and starts MdecInStart(buf, size from the low halfword)"
+note = "libpress (buf, mode): bit 27 of the command word is set when mode bit 0 is clear, bit 25 when mode bit 1 is set; starts MdecInStart(buf, size from the low halfword); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085DD8
 name = "DecDCTout"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress (buf, size): thin wrapper of MdecOutStart"
+note = "libpress (buf, size): thin wrapper of MdecOutStart; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085DF8
@@ -10106,80 +10106,80 @@ pc = 0x80085E1C
 name = "DecDCToutCallback"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress: DMACallback(1, func) (DMA channel 1 = MDEC out); StrPlay installs the two StrOutDmaDone callbacks with it"
+note = "libpress: DMACallback(1, func) (DMA channel 1 = MDEC out); StrPlay installs the two StrOutDmaDone callbacks with it; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085E40
 name = "MdecResetMode"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress MDEC_rest(mode): 0 = full reset (MDEC control 0x1F801820 / 0x1F801824, DMA 0 and 1 cleared, two 32-word quant tables loaded through MdecInStart), 1 = partial, else prints the MDEC_rest bad option string"
+note = "libpress MDEC_rest(mode): 0 = full reset (MDEC control 0x1F801820 / 0x1F801824, DMA 0 and 1 cleared, two 32-word quant tables loaded through MdecInStart), 1 = partial, else prints the MDEC_rest bad option string; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085F30
 name = "MdecInStart"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(buf, size): waits MdecInSync, sets DPCR bits, MADR = buf + 4, BCR = (size >> 5) << 16 | 0x20, first word to the MDEC command port, CHCR 0x01000201 (DMA 0 registers 0x1F801080..0x1F801088)"
+note = "(buf, size): waits MdecInSync, sets DPCR bits, MADR = buf + 4, BCR = (size >> 5) << 16 | 0x20, first word to the MDEC command port, CHCR 0x01000201 (DMA 0 registers 0x1F801080..0x1F801088); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085FC0
 name = "MdecOutStart"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(buf, size): waits MdecOutSync then arms DMA 1 (registers 0x1F801090..0x1F801098, CHCR 0x01000200)"
+note = "(buf, size): waits MdecOutSync then arms DMA 1 (registers 0x1F801090..0x1F801098, CHCR 0x01000200); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008604C
 name = "MdecInSync"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "waits for bit 29 of the MDEC status (0x1F801824) to clear, 0x100000 tries, then MdecTimeout(MDEC_in_sync string)"
+note = "waits for bit 29 of the MDEC status (0x1F801824) to clear, 0x100000 tries, then MdecTimeout(MDEC_in_sync string); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800860E0
 name = "MdecOutSync"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "waits for the DMA 1 busy bit (0x1F801098), 0x100000 tries, then MdecTimeout(MDEC_out_sync string)"
+note = "waits for the DMA 1 busy bit (0x1F801098), 0x100000 tries, then MdecTimeout(MDEC_out_sync string); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086174
 name = "MdecStatus"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "returns the MDEC status register (word read through the pointer 0x80088444 = 0x1F801824); no caller in the overlay"
+note = "returns the MDEC status register (word read through the pointer 0x80088444 = 0x1F801824); no caller in the overlay; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008618C
 name = "MdecTimeout"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "prints the percent-s timeout line (0x8004D9A0) for the sync that failed, then dumps registers"
+note = "prints the percent-s timeout line (0x8004D9A0) for the sync that failed, then stops the MDEC and both DMA channels; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087668
@@ -10256,140 +10256,140 @@ pc = 0x800884B0
 name = "ScriptDecDCTvlcSize"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTvlcSize (INTRO 0x800859A8)"
+note = "identical to DecDCTvlcSize (INTRO 0x800859A8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800884E0
 name = "ScriptDecDCTvlc"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTvlc (INTRO 0x800859D8, 199 instructions compared one by one)"
+note = "identical to DecDCTvlc (INTRO 0x800859D8, 199 instructions compared one by one); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088830
 name = "ScriptDecDCTReset"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTReset (INTRO 0x80085D28)"
+note = "identical to DecDCTReset (INTRO 0x80085D28); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088864
 name = "ScriptDecDCTin"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTin (INTRO 0x80085D5C)"
+note = "identical to DecDCTin (INTRO 0x80085D5C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800888E0
 name = "ScriptDecDCTout"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTout (INTRO 0x80085DD8)"
+note = "identical to DecDCTout (INTRO 0x80085DD8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088900
 name = "ScriptDecDCTinCallback"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCTinCallback (INTRO 0x80085DF8)"
+note = "identical to DecDCTinCallback (INTRO 0x80085DF8); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088924
 name = "ScriptDecDCToutCallback"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to DecDCToutCallback (INTRO 0x80085E1C)"
+note = "identical to DecDCToutCallback (INTRO 0x80085E1C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088948
 name = "ScriptMdecResetMode"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to MdecResetMode (INTRO 0x80085E40)"
+note = "identical to MdecResetMode (INTRO 0x80085E40); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088A38
 name = "ScriptMdecInStart"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to MdecInStart (INTRO 0x80085F30)"
+note = "identical to MdecInStart (INTRO 0x80085F30); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088AC8
 name = "ScriptMdecOutStart"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to MdecOutStart (INTRO 0x80085FC0)"
+note = "identical to MdecOutStart (INTRO 0x80085FC0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088B54
 name = "ScriptMdecInSync"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to MdecInSync (INTRO 0x8008604C)"
+note = "identical to MdecInSync (INTRO 0x8008604C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088BE8
 name = "ScriptMdecOutSync"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to MdecOutSync (INTRO 0x800860E0)"
+note = "identical to MdecOutSync (INTRO 0x800860E0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088C7C
 name = "ScriptMdecStatus"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to MdecStatus (INTRO 0x80086174)"
+note = "identical to MdecStatus (INTRO 0x80086174); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088C94
 name = "ScriptMdecTimeout"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical to MdecTimeout (INTRO 0x8008618C)"
+note = "identical to MdecTimeout (INTRO 0x8008618C); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008F030
@@ -16326,90 +16326,90 @@ pc = 0x8008F748
 name = "MdecVlcTableBuild"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the VLC lookup table in the buffer a0 (0x8800 halfwords): run-length expansion of the packed table at 0x800908D0 (4 loops, bytes of 240 and more are escapes), then a running xor pass over the halfwords from index 4 to 0x87FF; first call of TrackselMdecDecodeStep. Renamed from MdecVlcDecode (it decodes nothing); same code as TOURNSEL 0x80087B58"
+note = "builds the VLC lookup table in the buffer a0 (0x8800 halfwords): run-length expansion of the packed table at 0x800908D0 (4 loops, bytes of 240 and more are escapes), then a running xor pass over the halfwords from index 4 to 0x87FF; first call of TrackselMdecDecodeStep. Renamed from MdecVlcDecode (it decodes nothing); same code as TOURNSEL 0x80087B58; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008F838
 name = "MdecInit"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTReset: mode 0 first calls the kernel entry 0x80055558, then MdecReset(mode); 13 instructions identical to INTRO DecDCTReset 0x80085D28"
+note = "libpress DecDCTReset: mode 0 first calls the kernel entry 0x80055558, then MdecReset(mode); 13 instructions identical to INTRO DecDCTReset 0x80085D28; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008F86C
 name = "MdecInDma"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTin (buf, mode): bit 27 / bit 25 of the command word from mode bits 0 / 1, then MdecDmaStartIn; 31 instructions, identical to INTRO DecDCTin 0x80085D5C apart from the relocated pointer"
+note = "libpress DecDCTin (buf, mode): bit 27 of the command word is set when mode bit 0 is clear, bit 25 when mode bit 1 is set, then MdecDmaStartIn; 31 instructions, identical to INTRO DecDCTin 0x80085D5C apart from the relocated pointer; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008F8E8
 name = "MdecOutDma"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTout (buf, size): wrapper of MdecDmaStartOut; identical to INTRO DecDCTout 0x80085DD8"
+note = "libpress DecDCTout (buf, size): wrapper of MdecDmaStartOut; identical to INTRO DecDCTout 0x80085DD8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008F908
 name = "MdecCallbackSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCToutCallback (func): DMACallback(1, func) through the kernel table 0x800555B8 (DMA channel 1 = MDEC out); identical to INTRO DecDCToutCallback 0x80085E1C; installed with TrackselPictureStripDone"
+note = "libpress DecDCToutCallback (func): DMACallback(1, func) through the kernel table 0x800555B8 (DMA channel 1 = MDEC out); identical to INTRO DecDCToutCallback 0x80085E1C; installed with TrackselPictureStripDone; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FC60
 name = "MdecStatusRead"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "returns the MDEC status register through the pointer 0x80091824 (= 0x1F801824); same 6 instructions as INTRO MdecStatus 0x80086174; no caller"
+note = "returns the MDEC status register through the pointer 0x80091824 (= 0x1F801824); same 6 instructions as INTRO MdecStatus 0x80086174; no caller; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8008FCF8
 name = "MdecVlcDecode"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(bitstream or 0 = resume, out buffer, table) resumable table-driven MPEG VLC decoder (198 instructions): a0 = 0 reloads the saved registers from 0x80091834 (MdecRegsSave, the out-of-space exit at 0x8008FED0), reads the 12-byte picture header (quant, version halfwords), returns -1 on error; output feeds MdecInDma. Renamed from MdecTableBuild (it builds nothing, 0x8008F748 builds the table); same code as TOURNSEL 0x80088108"
+note = "(bitstream or 0 = resume, out buffer, table) resumable table-driven MPEG VLC decoder (211 instructions): a0 = 0 reloads the saved registers from 0x80091834 (MdecRegsSave, the out-of-space exit at 0x8008FED0), reads the 12-byte picture header (quant, version halfwords), returns 0 when finished, 1 when it stopped at the limit; output feeds MdecInDma. Renamed from MdecTableBuild (it builds nothing, 0x8008F748 builds the table); same code as TOURNSEL 0x80088108; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090048
 name = "MdecHeaderRead"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "returns the halfword at a0; TrackselPictureDecode reads the first halfword of the picture and allocates 4 times it for the VLC output buffer (decoded size in words (?))"
+note = "returns the halfword at a0; TrackselPictureDecode reads the first halfword of the picture and allocates 4 times it for the VLC output buffer (decoded size in words (?)); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090058
 name = "MdecVlcSizeSet"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTvlcSize (size): returns the old limit word 0x80091860; stores size * 2, or 0x00FFFFFF when size <= 1 (tail at 0x80090078, not a function); 7 of 8 instructions identical to INTRO 0x800859A8 (the note stores a0 - 1 was wrong)"
+note = "libpress DecDCTvlcSize (size): writes a word the picture decoder does not read (its limit is at 0x80091830); returns the old limit word 0x80091860; stores size * 2, or 0x00FFFFFF when size <= 1 (tail at 0x80090078, not a function); 7 of 8 instructions identical to INTRO 0x800859A8 (the note stores a0 - 1 was wrong); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800853F8
@@ -16536,90 +16536,90 @@ pc = 0x80087B58
 name = "MdecVlcTableBuild"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the VLC lookup table into the buffer a0: run-length expansion of the packed table at 0x80088630 then a running xor over halfwords 4 to 0x87FF; same code as TRACKSEL 0x8008F748 (libpress DecDCTvlcBuild-style)"
+note = "builds the VLC lookup table into the buffer a0: run-length expansion of the packed table at 0x80088630 then a running xor over halfwords 4 to 0x87FF; same code as TRACKSEL 0x8008F748 (libpress DecDCTvlcBuild-style); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087C48
 name = "MdecInit"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTReset: same 13 instructions as INTRO 0x80085D28"
+note = "libpress DecDCTReset: same 13 instructions as INTRO 0x80085D28; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087C7C
 name = "MdecInDma"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTin (buf, mode): same 31 instructions as INTRO 0x80085D5C"
+note = "libpress DecDCTin (buf, mode): same 31 instructions as INTRO 0x80085D5C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087CF8
 name = "MdecOutDma"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTout: wrapper of MdecDmaStartOut, as INTRO 0x80085DD8"
+note = "libpress DecDCTout: wrapper of MdecDmaStartOut, as INTRO 0x80085DD8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087D18
 name = "MdecCallbackSet"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCToutCallback: DMACallback(1, func) through 0x800555B8, as INTRO 0x80085E1C"
+note = "libpress DecDCToutCallback: DMACallback(1, func) through 0x800555B8, as INTRO 0x80085E1C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088070
 name = "MdecStatusRead"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "returns the MDEC status register through the pointer 0x80089584 (= 0x1F801824); same code as INTRO MdecStatus; no caller"
+note = "returns the MDEC status register through the pointer 0x80089584 (= 0x1F801824); same code as INTRO MdecStatus; no caller; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088108
 name = "MdecVlcDecode"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "resumable table-driven MPEG VLC decoder (198 instructions, 98 percent identical to TRACKSEL 0x8008FCF8); out-of-space exit at 0x800882E0 saves state in MdecRegsSave (0x80088420). Renamed from MdecTableBuild"
+note = "resumable table-driven MPEG VLC decoder (211 instructions, 98 percent identical to TRACKSEL 0x8008FCF8); out-of-space exit at 0x800882E0 saves nine words of state at 0x80089594 (by the code at 0x80088420). Renamed from MdecTableBuild; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088458
 name = "MdecHeaderRead"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "returns the halfword at a0; TournselPictureDecode (call at 0x80085518) uses it as the size of the VLC output buffer (times 4)"
+note = "returns the halfword at a0; TournselPictureDecode (call at 0x80085518) uses it as the size of the VLC output buffer (times 4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088468
 name = "MdecVlcSizeSet"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress DecDCTvlcSize: returns the old limit word, stores size * 2 or 0x00FFFFFF for size <= 1 (tail 0x80088488, not a function)"
+note = "libpress DecDCTvlcSize: writes 0x800895C0, a word the picture decoder does not read (its limit is at 0x80089590); returns the old limit word, stores size * 2 or 0x00FFFFFF for size <= 1 (tail 0x80088488, not a function); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8001A11C

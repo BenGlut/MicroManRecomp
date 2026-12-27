@@ -1,6 +1,6 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1486 functions run in C and were seen running in the game (level `live`); the 208 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1535 functions run in C and were seen running in the game (level `live`); the 216 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 
@@ -20,9 +20,9 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 
 `RacerEmptyHookB` 0x80093C80, `RacerHeadingJumpSet` 0x8009414C, `RacerYawSpinStep` 0x800948C4, `HudScoreIcons` 0x80098878, `HudScorePanel` 0x80098A90, `HudScoreRow` 0x80098BC4, `SlideBannerUpdate` 0x8009A758, `HudPanelRect` 0x8009AE54, `HudPanelColour` 0x8009AEBC, `State2PlayerPanel` 0x8009B5AC, `PauseVibrationEnter` 0x8009E3FC, `PauseVibrationLeave` 0x8009E460, `TeamsLastTeamResolve` 0x800A0F60, `BestLapCompare` 0x800A2EE8, `RacerInAttackOrRespawnState` 0x800A2F20, `MusicPlayMusic2Ch1` 0x800A48E8, `MusicPlayMusic2Ch0` 0x800A49A4, `State34FxStart` 0x800A57C0, `State34FxUpdate` 0x800ABA98, `State34FxEnd` 0x800ABB0C, `State34FxDraw` 0x800ABB8C, `FallEffect8End` 0x800AC810, `EffectEndNop14` 0x800ACD50, `Effect66Start` 0x800AD6C0, `Effect66Update` 0x800AD6C8, `Effect66End` 0x800AD6D0, `Effect66Draw` 0x800AD6D8, `State12Enter` 0x800B1260, `State53Enter` 0x800B1338, `State21Enter` 0x800B1410, `State25Enter` 0x800B1590, `State28Enter` 0x800B171C, `State32Enter` 0x800B1924, `State33Enter` 0x800B1A14, `State34Enter` 0x800B1B28, `State35Enter` 0x800B1BA4, `State31Enter` 0x800B1C10, `State37Enter` 0x800B1D94, `State12Exit` 0x800B2444, `State21Exit` 0x800B25E4, `State25Exit` 0x800B26E4, `State32Exit` 0x800B288C, `State28Exit` 0x800B29EC, `State33Exit` 0x800B2B2C, `State34Exit` 0x800B2C70, `State35Exit` 0x800B2CCC, `State31Exit` 0x800B2D10, `State37Exit` 0x800B2EA4, `EffectOldestFindRoach1` 0x800B3868, `EffectOldestFindWaldo` 0x800B38E8, `EffectOldestFindBeatbox` 0x800B3968, `EffectOldestFindToxin` 0x800B39EC, `EffectOldestFindRoach2` 0x800B3A6C, `EffectOldestFindVortex` 0x800B3AEC, `HudVsTeams` 0x800B82C8, `RaceObjType5Draw` 0x800BABE4, `RaceObjType1Slot8` 0x800BAF68, `RaceObjType4Slot0` 0x800BB204, `RaceObjType4Draw` 0x800BB20C, `RaceObjType5Slot0` 0x800BB360, `RaceObjType5Slot8` 0x800BB368, `RaceObjType5Destroy` 0x800BB370, `RaceObjType6Slot0` 0x800BB3A4, `RaceObjType6Draw` 0x800BB3AC, `RaceObjType6Slot8` 0x800BB4FC, `RaceObjType6Destroy` 0x800BB504, `ObjKind51Reset` 0x800BB540, `ObjKind51Destroy` 0x800BB548, `RacerMotionClear` 0x800BBCAC, `ObjCreateKind4` 0x800BC4C0, `ObjKind4Tick` 0x800BC58C, `ObjKind44SlotDraw` 0x800BCDA4
 
-## INTRO.BIN (1)
+## INTRO.BIN (3)
 
-`StrOutDmaDone` 0x80084D70
+`StrOutDmaDone` 0x80084D70, `MdecStatus` 0x80086174, `MdecTimeout` 0x8008618C
 
 ## MEMOIRS.BIN (1)
 
@@ -36,14 +36,14 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 
 `ResultsWinsTeamDraw` 0x800C22FC, `ResultsTeamRankMedalDraw` 0x800C26A8, `ResultsTeamRowDraw` 0x800C2E44, `ResultsRankTeams` 0x800C3794, `ResultsMenuSoundValue` 0x800C4A78, `ResultsMenuSoundBack` 0x800C4B50, `ResultsLivesIconZoom` 0x800C4BC8
 
-## SCRIPT.BIN (1)
+## SCRIPT.BIN (3)
 
-`ScriptStrOutDmaDone` 0x80087668
+`ScriptStrOutDmaDone` 0x80087668, `ScriptMdecStatus` 0x80088C7C, `ScriptMdecTimeout` 0x80088C94
 
-## TOURNSEL.BIN (3)
+## TOURNSEL.BIN (5)
 
-`TournselStyleSound1` 0x80087738, `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
+`TournselStyleSound1` 0x80087738, `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810, `MdecStatusRead` 0x80088070, `MdecTimeoutReset` 0x80088088
 
-## TRACKSEL.BIN (12)
+## TRACKSEL.BIN (14)
 
-`TrackselPortraitGrey` 0x8008800C, `TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselUnlockAnnounceDraw` 0x8008EE00, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8
+`TrackselPortraitGrey` 0x8008800C, `TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselUnlockAnnounceDraw` 0x8008EE00, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8, `MdecStatusRead` 0x8008FC60, `MdecTimeoutReset` 0x8008FC78

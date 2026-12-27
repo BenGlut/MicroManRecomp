@@ -79821,3 +79821,712 @@ int mmr_b72b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     default: return 0;
     }
 }
+
+
+/* ---- Batch 73 73a: Sony's film and picture decoder (libpress), 57 functions that are 16 different ones: the same code is linked
+ * into INTRO, TOURNSEL, SCRIPT and TRACKSEL, each at its own addresses with its own global words. One entry, mmr_b73a_run(fn),
+ * fn = the row in k_b73a_fns; a table per overlay holds the addresses. Every callee goes through MmrCalls (accessors of
+ * Batch 46 46b); the hardware registers are reached through the pointer words the library keeps, with plain guest reads and
+ * writes. The loops pay for themselves: the row's credit is the shortest path and `cycles` returns the instructions beyond it,
+ * counted on the path taken. The sync loops hand each pass to mmr_b72a_wait_pass as Batch 72 72a does; so do the long
+ * loops, about every 1024 instructions (b73a_step). These functions also run
+ * inside an interrupt (the output callbacks), so nothing here uses static scratch or the GTE, and every check that can decline
+ * comes before the first store or call. Register saves are dead and not written. ---- */
+
+typedef struct {
+    uint32_t vlc_size;                 /* the word the size function sets */
+    uint32_t vlc_limit;                /* the word the decoder reads its limit from (the same word in the film overlays) */
+    uint32_t vlc_state;                /* nine words saved when the decoder stops at the limit; then the out end word */
+    uint32_t vlc_end;                  /* where the padding of the output ends */
+    uint32_t vlc_table;                /* film decoder only: the start of its built-in VLC tables */
+    /* pointer words: each holds the address of a hardware register */
+    uint32_t mdec_command, mdec_status;            /* MDEC command / data port; control and status port */
+    uint32_t dpcr, in_madr, in_bcr, in_chcr;       /* DMA channel 0 (into the MDEC) */
+    uint32_t out_madr, out_bcr, out_chcr;          /* DMA channel 1 (out of the MDEC) */
+    uint32_t quant0, quant1;                       /* the two 32-word quantisation tables sent by a full reset */
+    uint32_t bad_mode_text, in_sync_text, out_sync_text, timeout_text;
+    uint32_t reset_mode, in_start, out_start, in_sync, out_sync, timeout;   /* this overlay's own copies */
+    uint32_t packed_table;             /* the packed VLC table of the table builder (picture overlays) */
+} B73aLib;
+
+static const B73aLib k_b73a_libs[4] = {
+    {0x800882D0u, 0x800882D0u, 0x800882D4u, 0x800882F8u, 0x80088450u,                           /* INTRO */
+     0x80088440u, 0x80088444u, 0x80088448u, 0x80088410u, 0x80088414u, 0x80088418u, 0x8008841Cu, 0x80088420u, 0x80088424u,
+     0x80088300u, 0x80088384u, 0x80084D20u, 0x80084D3Cu, 0x80084D4Cu, 0x80084D5Cu,
+     0x80085E40u, 0x80085F30u, 0x80085FC0u, 0x8008604Cu, 0x800860E0u, 0x8008618Cu, 0u},
+    {0x800895C0u, 0x80089590u, 0x80089594u, 0x800895B8u, 0u,                                    /* TOURNSEL */
+     0x80089580u, 0x80089584u, 0x80089588u, 0x80089550u, 0x80089554u, 0x80089558u, 0x8008955Cu, 0x80089560u, 0x80089564u,
+     0x80089440u, 0x800894C4u, 0x800853A8u, 0x800853C4u, 0x800853D4u, 0x800853E4u,
+     0x80087D3Cu, 0x80087E2Cu, 0x80087EBCu, 0x80087F48u, 0x80087FDCu, 0x80088088u, 0x80088630u},
+    {0x80088F08u, 0x80088F08u, 0x80088F0Cu, 0x80088F30u, 0x80089088u,                           /* SCRIPT */
+     0x80089078u, 0x8008907Cu, 0x80089080u, 0x80089048u, 0x8008904Cu, 0x80089050u, 0x80089054u, 0x80089058u, 0x8008905Cu,
+     0x80088F38u, 0x80088FBCu, 0x80087618u, 0x80087634u, 0x80087644u, 0x80087654u,
+     0x80088948u, 0x80088A38u, 0x80088AC8u, 0x80088B54u, 0x80088BE8u, 0x80088C94u, 0u},
+    {0x80091860u, 0x80091830u, 0x80091834u, 0x80091858u, 0u,                                    /* TRACKSEL */
+     0x80091820u, 0x80091824u, 0x80091828u, 0x800917F0u, 0x800917F4u, 0x800917F8u, 0x800917FCu, 0x80091800u, 0x80091804u,
+     0x800916E0u, 0x80091764u, 0x80084C80u, 0x80084C9Cu, 0x80084CACu, 0x80084CBCu,
+     0x8008F92Cu, 0x8008FA1Cu, 0x8008FAACu, 0x8008FB38u, 0x8008FBCCu, 0x8008FC78u, 0x800908D0u},
+};
+
+#define B73A_RESET_KERNEL_ENTRY 0x80055558u   /* kernel table entry a mode 0 reset calls first */
+#define B73A_DMA_CALLBACK 0x800555B8u         /* DMACallback(channel, function) */
+#define B73A_PRINTF 0x8004D9A0u               /* (format, ...) */
+
+#define B73A_MDEC_BUSY 0x20000000u            /* status bit 29 */
+#define B73A_DMA_BUSY 0x01000000u             /* CHCR bit 24 */
+#define B73A_SYNC_TRIES 0x100000u
+#define B73A_SYNC_PASS 16u                    /* instructions of one pass of the sync loop */
+#define B73A_SYNC_RESUME 0x30u                /* the loop's address, from the function's entry */
+
+#define B73A_TABLE_BYTES 0x11000u             /* a built VLC table */
+
+#define B73A_STEP_CYCLES 1024u                /* the long loops let interrupts in about this often */
+#define B73A_FILM_RESUME 0x1E4u               /* loop addresses from the function's entry: the next code of the film decoder, */
+#define B73A_PICTURE_RESUME 0x1E0u            /* of the picture decoder, */
+#define B73A_BUILD_RESUME 0x20u               /* the next packed code of the table builder, */
+#define B73A_XOR_RESUME 0xBCu                 /* and its second loop */
+
+enum {                                        /* the sixteen functions */
+    B73A_VLC_SIZE, B73A_VLC_FILM, B73A_RESET, B73A_IN, B73A_OUT, B73A_OUT_CALLBACK, B73A_RESET_MODE, B73A_IN_START,
+    B73A_OUT_START, B73A_IN_SYNC, B73A_OUT_SYNC, B73A_STATUS, B73A_TIMEOUT, B73A_TABLE_BUILD, B73A_VLC_PICTURE, B73A_HEADER_READ,
+    B73A_IN_CALLBACK
+};
+
+typedef struct {
+    uint32_t entry;
+    uint8_t shape, lib;                       /* lib: 0 INTRO, 1 TOURNSEL, 2 SCRIPT, 3 TRACKSEL */
+} B73aFn;
+
+static const B73aFn k_b73a_fns[MMR_B73A_COUNT] = {
+    {0x800859A8u, B73A_VLC_SIZE, 0}, {0x800859D8u, B73A_VLC_FILM, 0}, {0x80085D28u, B73A_RESET, 0}, {0x80085D5Cu, B73A_IN, 0},
+    {0x80085DD8u, B73A_OUT, 0}, {0x80085E1Cu, B73A_OUT_CALLBACK, 0}, {0x80085E40u, B73A_RESET_MODE, 0},
+    {0x80085F30u, B73A_IN_START, 0}, {0x80085FC0u, B73A_OUT_START, 0}, {0x8008604Cu, B73A_IN_SYNC, 0},
+    {0x800860E0u, B73A_OUT_SYNC, 0}, {0x80086174u, B73A_STATUS, 0}, {0x8008618Cu, B73A_TIMEOUT, 0},
+    {0x80087B58u, B73A_TABLE_BUILD, 1}, {0x80087C48u, B73A_RESET, 1}, {0x80087C7Cu, B73A_IN, 1}, {0x80087CF8u, B73A_OUT, 1},
+    {0x80087D18u, B73A_OUT_CALLBACK, 1}, {0x80087D3Cu, B73A_RESET_MODE, 1}, {0x80087E2Cu, B73A_IN_START, 1},
+    {0x80087EBCu, B73A_OUT_START, 1}, {0x80087F48u, B73A_IN_SYNC, 1}, {0x80087FDCu, B73A_OUT_SYNC, 1},
+    {0x80088070u, B73A_STATUS, 1}, {0x80088088u, B73A_TIMEOUT, 1}, {0x80088108u, B73A_VLC_PICTURE, 1},
+    {0x80088458u, B73A_HEADER_READ, 1}, {0x80088468u, B73A_VLC_SIZE, 1},
+    {0x800884B0u, B73A_VLC_SIZE, 2}, {0x800884E0u, B73A_VLC_FILM, 2}, {0x80088830u, B73A_RESET, 2}, {0x80088864u, B73A_IN, 2},
+    {0x800888E0u, B73A_OUT, 2}, {0x80088900u, B73A_IN_CALLBACK, 2}, {0x80088924u, B73A_OUT_CALLBACK, 2},
+    {0x80088948u, B73A_RESET_MODE, 2}, {0x80088A38u, B73A_IN_START, 2}, {0x80088AC8u, B73A_OUT_START, 2},
+    {0x80088B54u, B73A_IN_SYNC, 2}, {0x80088BE8u, B73A_OUT_SYNC, 2}, {0x80088C7Cu, B73A_STATUS, 2},
+    {0x80088C94u, B73A_TIMEOUT, 2},
+    {0x8008F748u, B73A_TABLE_BUILD, 3}, {0x8008F838u, B73A_RESET, 3}, {0x8008F86Cu, B73A_IN, 3}, {0x8008F8E8u, B73A_OUT, 3},
+    {0x8008F908u, B73A_OUT_CALLBACK, 3}, {0x8008F92Cu, B73A_RESET_MODE, 3}, {0x8008FA1Cu, B73A_IN_START, 3},
+    {0x8008FAACu, B73A_OUT_START, 3}, {0x8008FB38u, B73A_IN_SYNC, 3}, {0x8008FBCCu, B73A_OUT_SYNC, 3},
+    {0x8008FC60u, B73A_STATUS, 3}, {0x8008FC78u, B73A_TIMEOUT, 3}, {0x8008FCF8u, B73A_VLC_PICTURE, 3},
+    {0x80090048u, B73A_HEADER_READ, 3}, {0x80090058u, B73A_VLC_SIZE, 3},
+};
+
+/* the whole of a built table: more than b46b_mem takes at once */
+static int b73a_table_range(uint32_t a, uint32_t align)
+{
+    return b46b_mem(a, 0x10000u, align) && b46b_mem(a + 0x10000u, B73A_TABLE_BYTES - 0x10000u, align);
+}
+
+/* the output of a picture: up to 0x40004 bytes */
+static int b73a_range(uint32_t a, uint32_t size, uint32_t align)
+{
+    while (size > 0x10000u) {
+        if (!b46b_mem(a, 0x10000u, align))
+            return 0;
+        a += 0x10000u;
+        size -= 0x10000u;
+    }
+    return b46b_mem(a, size, align);
+}
+
+/* a register address the function may follow: an aligned hardware register, or an aligned RAM word clear of the frame */
+static int b73a_port(const B46b* c, uint32_t pointer_word)
+{
+    const uint32_t p = b46b_w(c, pointer_word);
+    if (p - 0x1F801000u < 0x1000u)
+        return (p & 3u) == 0u;
+    return b46b_arg(c, p, 4u, 4u);
+}
+
+static uint32_t b73a_call(const B46b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1)
+{
+    return b46b_call(c, target, ra, a0, a1, c->a[2], c->a[3]);
+}
+
+/* read / write the register whose address the pointer word holds */
+static uint32_t b73a_in(const B46b* c, uint32_t pointer_word) { return b46b_w(c, b46b_w(c, pointer_word)); }
+static void b73a_out(const B46b* c, uint32_t pointer_word, uint32_t v) { b46b_sw(c, b46b_w(c, pointer_word), v); }
+
+/* The decoders and the table builder run for a large part of a frame, and the original can be interrupted anywhere in them (disc
+ * sectors and decoded strips arrive while a film picture is unpacked). So the loops charge what they have used so far now and
+ * then, and let pending interrupts in. `n` = instructions so far, `paid` = those already charged; the row's credit stays out. */
+static void b73a_step(const B46b* c, uint32_t n, uint32_t* paid, uint32_t credit, uint32_t resume)
+{
+    const uint32_t due = n - *paid;
+    if (mmr_b72a_wait_pass && due >= credit + B73A_STEP_CYCLES) {
+        mmr_b72a_wait_pass(due - credit, resume, c->sp);
+        *paid += due - credit;
+    }
+}
+
+/* DecDCTvlcSize(size): limit = size * 2 words of output per call, or no limit when size <= 1; v0 = the old value */
+static int b73a_vlc_size(B46b* c, const B73aLib* l, uint32_t* cycles)
+{
+    const uint32_t size = c->a[0];
+    const uint32_t old = b46b_w(c, l->vlc_size);
+    if ((int32_t)(size - 1u) > 0) {
+        b46b_sw(c, l->vlc_size, size << 1);
+    } else {
+        b46b_sw(c, l->vlc_size, 0x00FFFFFFu);
+        *cycles = 1u;
+    }
+    *c->v0 = old;
+    return 1;
+}
+
+/* The VLC decoder: a0 = bitstream (0 = go on where the limit stopped the last call), a1 = output, a2 = the built table (picture
+ * form only). Output: the header word, then one halfword per coefficient; 0xFE00 ends a block and pads the end. v0 = 0 done,
+ * 1 stopped at the limit with the state saved. The bit window is 32 bits, `used` counts the bits of it that are refilled from
+ * the next halfword. `n` counts the original's instructions. */
+static int b73a_vlc(B46b* c, const B73aLib* l, uint32_t entry_pc, int picture, uint32_t* cycles)
+{
+    const uint32_t credit = picture ? MMR_B73A_CREDIT_VLC_PICTURE : MMR_B73A_CREDIT_VLC_FILM;
+    const uint32_t resume = entry_pc + (picture ? B73A_PICTURE_RESUME : B73A_FILM_RESUME);
+    const uint32_t tables = picture ? c->a[2] : l->vlc_table;
+    const uint32_t dc = tables + 0x800u;                 /* the DC tables end here: two of 256 entries */
+    const uint32_t first = tables + 0x800u;              /* 8192 entries of two words */
+    const uint32_t second = tables + 0x10800u;           /* 512 entries of one word, for codes of 8 leading zeros */
+    uint32_t src, out, bits, used, quant, block, pred_cr, pred_cb, pred_y, stop, value, entry, extra, level, end;
+    uint32_t n = picture ? 7u : 8u, paid = 0u;
+
+    if (!b73a_table_range(tables, 4u))
+        return 0;
+    if (c->a[0] == 0u) {
+        if (!b46b_mem(l->vlc_state, 36u, 4u))
+            return 0;
+        src = b46b_w(c, l->vlc_state);
+        out = b46b_w(c, l->vlc_state + 4u);
+        if (!b46b_mem(src, 2u, 2u) || !b46b_mem(out, 2u, 2u))
+            return 0;
+        bits = b46b_w(c, l->vlc_state + 8u);
+        used = b46b_w(c, l->vlc_state + 12u);
+        quant = b46b_w(c, l->vlc_state + 16u);
+        block = b46b_w(c, l->vlc_state + 20u);
+        pred_cr = b46b_w(c, l->vlc_state + 24u);
+        pred_cb = b46b_w(c, l->vlc_state + 28u);
+        pred_y = b46b_w(c, l->vlc_state + 32u);
+        stop = out + (b46b_w(c, l->vlc_limit) << 1);
+        n += 14u;
+    } else {
+        uint32_t header, version, words;
+        src = c->a[0];
+        out = c->a[1];
+        if (!b46b_mem(src, 12u, 4u) || (out & 3u) != 0u)
+            return 0;
+        header = b46b_w(c, src);
+        words = header & 0xFFFFu;
+        if (!b73a_range(out, 4u + (words << 2), 4u))
+            return 0;
+        stop = out + (b46b_w(c, l->vlc_limit) << 1);
+        block = pred_cr = pred_cb = pred_y = 0u;
+        quant = b46b_hu(c, src + 4u) << 10;
+        version = b46b_hu(c, src + 6u);
+        bits = b46b_hu(c, src + 8u) << 16;
+        bits |= b46b_hu(c, src + 10u);
+        n += 27u;
+        if (version >= 3u) {
+            block = 1u;                                  /* 1 Cr, 2 Cb, 3..6 the four Y blocks */
+            n += 1u;
+        }
+        src += 12u;
+        used = 0u;
+        b46b_sw(c, out, header);
+        b46b_sw(c, l->vlc_end, (words << 2) + 4u + out);
+        out += 2u;
+        goto block_start;
+    }
+
+next_code:
+    b73a_step(c, n, &paid, credit, resume);
+    value = bits >> 19;
+    entry = b46b_w(c, first + (value << 3));
+    n += 7u;
+    if (entry == 0u) {                                   /* 8 leading zeros: skip them, look up the second table */
+        bits <<= 8;
+        used += 8u;
+        n += 5u;
+        if (used & 16u) {
+            used &= 15u;
+            bits |= b46b_hu(c, src) << used;
+            src += 2u;
+            n += 4u;
+        }
+        used &= 15u;
+        entry = b46b_w(c, second + ((bits >> 23) << 2));
+        extra = 0u;
+        n += 7u;
+    } else {
+        extra = b46b_w(c, first + (value << 3) + 4u);    /* up to two more symbols from the same bits */
+        n += 1u;
+    }
+    bits <<= entry & 31u;
+    used += entry & 0xFFu;
+    n += 5u;
+    if (used & 16u) {
+        used &= 15u;
+        bits |= b46b_hu(c, src) << used;
+        src += 2u;
+        n += 4u;
+    }
+    used &= 15u;
+    value = entry >> 16;
+    n += 4u;
+    if (value == 0x7C1Fu)
+        goto escape;
+    b46b_sh(c, out, value);
+    n += 2u;
+    if (value == 0xFE00u)
+        goto block_start;
+    out += 2u;
+    n += 2u;
+    if (extra == 0u)
+        goto next_code;
+    value = extra & 0xFFFFu;
+    n += 4u;
+    if (value == 0x7C1Fu)
+        goto escape;
+    b46b_sh(c, out, value);
+    n += 2u;
+    if (value == 0xFE00u)
+        goto block_start;
+    value = extra >> 16;
+    out += 2u;
+    n += 3u;
+    if (value == 0u)
+        goto next_code;
+    n += 3u;
+    if (value == 0x7C1Fu)
+        goto escape;
+    b46b_sh(c, out, value);
+    n += 2u;
+    if (value == 0xFE00u)
+        goto block_start;
+    out += 2u;
+    n += 2u;
+    goto next_code;
+
+escape:                                                  /* the next 16 bits are the coefficient as it is */
+    b46b_sh(c, out, bits >> 16);
+    out += 2u;
+    bits <<= 16;
+    bits |= b46b_hu(c, src) << (used & 31u);
+    src += 2u;
+    n += 9u;
+    goto next_code;
+
+block_start:                                             /* the DC coefficient of the next block, or the end mark */
+    n += 2u;
+    value = bits >> 22;
+    if (block != 0u) {                                   /* version 3: Huffman-coded difference */
+        uint32_t table, at, length, size;
+        out += 2u;
+        n += 3u;
+        if (value == 0x3FFu)
+            goto finish;
+        table = dc - 0x400u;
+        n += 3u;
+        if ((int32_t)(block - 3u) >= 0) {
+            table -= 0x400u;
+            n += 1u;
+        }
+        at = table + ((bits >> 24) << 2);
+        length = b46b_hu(c, at);
+        size = b46b_hu(c, at + 2u);
+        level = 0u;
+        bits <<= length & 31u;
+        n += 8u;
+        if (size != 0u) {
+            const uint32_t shift = 32u - size;
+            level = bits >> (shift & 31u);
+            n += 5u;
+            if ((int32_t)bits >= 0) {                    /* a leading 0: a negative difference */
+                level -= 0xFFFFFFFFu >> (shift & 31u);
+                n += 3u;
+            }
+            bits <<= size & 31u;
+            used += size;
+            n += 1u;
+        }
+        used += length;
+        n += 4u;
+        if (used & 16u) {
+            used &= 15u;
+            bits |= b46b_hu(c, src) << used;
+            src += 2u;
+            n += 4u;
+        }
+        used &= 15u;
+        n += 3u;
+        if ((int32_t)(block - 2u) > 0) {
+            pred_y += level;
+            level = pred_y;
+            n += 1u;
+        } else if (block == 2u) {
+            pred_cb += level;
+            level = pred_cb;
+            n += 4u;
+        } else {
+            pred_cr += level;
+            level = pred_cr;
+            n += 5u;
+        }
+        level = ((level << 2) & 0x3FFu) | quant;
+        block += 1u;
+        n += 7u;
+        b46b_sh(c, out, level);
+        if (block == 7u) {
+            block = 1u;
+            n += 2u;
+        }
+    } else {                                             /* version 2: ten raw bits */
+        out += 2u;
+        n += 3u;
+        if (value == 0x1FFu)
+            goto finish;
+        bits <<= 10;
+        used += 10u;
+        n += 5u;
+        if (used & 16u) {
+            used &= 15u;
+            bits |= b46b_hu(c, src) << used;
+            src += 2u;
+            n += 4u;
+        }
+        used &= 15u;
+        b46b_sh(c, out, quant | value);
+        n += 2u;
+    }
+    n += 3u;                                             /* the limit is looked at once a block */
+    if ((int32_t)(out - stop) >= 0) {
+        out += 2u;
+        b46b_sw(c, l->vlc_state, src);
+        b46b_sw(c, l->vlc_state + 4u, out);
+        b46b_sw(c, l->vlc_state + 8u, bits);
+        b46b_sw(c, l->vlc_state + 12u, used);
+        b46b_sw(c, l->vlc_state + 16u, quant);
+        b46b_sw(c, l->vlc_state + 20u, block);
+        b46b_sw(c, l->vlc_state + 24u, pred_cr);
+        b46b_sw(c, l->vlc_state + 28u, pred_cb);
+        b46b_sw(c, l->vlc_state + 32u, pred_y);
+        n += 13u;
+        *c->v0 = 1u;
+        goto done;
+    }
+    out += 2u;
+    goto next_code;
+
+finish:
+    end = b46b_w(c, l->vlc_end);
+    n += 4u;
+    for (;;) {
+        n += 3u;
+        if ((int32_t)(out - end) >= 0)
+            break;
+        b46b_sh(c, out, 0xFE00u);
+        out += 2u;
+        n += 3u;
+    }
+    n += 2u;
+    *c->v0 = 0u;
+done:
+    *cycles = n - paid - credit;
+    return 1;
+}
+
+/* DecDCTReset(mode) */
+static int b73a_reset(B46b* c, const B73aLib* l, uint32_t entry, uint32_t* cycles)
+{
+    const uint32_t mode = c->a[0];
+    if (!b46b_open(c, 24u))
+        return 0;
+    if (mode == 0u) {
+        b73a_call(c, B73A_RESET_KERNEL_ENTRY, entry + 0x1Cu, mode, c->a[1]);
+        *cycles = 2u;
+    }
+    *c->v0 = b73a_call(c, l->reset_mode, entry + 0x24u, mode, c->a[1]);
+    return 1;
+}
+
+/* DecDCTin(buffer, mode): sets the output depth bits of the command word at the start of the buffer, then sends it. Mode bit 0
+ * clear sets bit 27 (set clears it); mode bit 1 sets bit 25. */
+static int b73a_dct_in(B46b* c, const B73aLib* l, uint32_t entry, uint32_t* cycles)
+{
+    const uint32_t buffer = c->a[0], mode = c->a[1];
+    uint32_t v;
+    if (!b46b_open(c, 24u) || !b46b_arg(c, buffer, 4u, 4u))
+        return 0;
+    v = b46b_w(c, buffer);
+    v = (mode & 1u) ? v & 0xF7FFFFFFu : v | 0x08000000u;
+    b46b_sw(c, buffer, v);
+    v = b46b_w(c, buffer);
+    v = (mode & 2u) ? v | 0x02000000u : v & 0xFDFFFFFFu;
+    b46b_sw(c, buffer, v);
+    *cycles = ((mode & 1u) ? 2u : 0u) + ((mode & 2u) ? 0u : 1u);
+    *c->v0 = b73a_call(c, l->in_start, entry + 0x6Cu, buffer, b46b_hu(c, buffer));
+    return 1;
+}
+
+/* DecDCTout(buffer, words), DecDCTinCallback(f), DecDCToutCallback(f): one call each */
+static int b73a_wrap(B46b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b73a_call(c, target, ra, a0, a1);
+    return 1;
+}
+
+/* MDEC and both DMA channels stopped; the status port is left in its default setting */
+static void b73a_stop(const B46b* c, const B73aLib* l)
+{
+    b73a_out(c, l->mdec_status, 0x80000000u);
+    b73a_out(c, l->in_chcr, 0u);
+    b73a_out(c, l->out_chcr, 0u);
+}
+
+/* the last three accesses of a stop: the output channel is read back, then DMA requests are enabled */
+static void b73a_enable(const B46b* c, const B73aLib* l)
+{
+    const uint32_t chcr = b46b_w(c, l->out_chcr), status = b46b_w(c, l->mdec_status);
+    (void)b46b_w(c, chcr);
+    b46b_sw(c, status, 0x60000000u);
+}
+
+/* MDEC_rest(mode): 0 = full reset with the two quantisation tables sent again, 1 = stop only */
+static int b73a_reset_mode(B46b* c, const B73aLib* l, uint32_t entry, uint32_t* cycles)
+{
+    const uint32_t mode = c->a[0];
+    if (!b46b_open(c, 24u))
+        return 0;
+    if (mode > 1u) {
+        *c->v0 = b73a_call(c, B73A_PRINTF, entry + 0xE0u, l->bad_mode_text, mode);
+        return 1;
+    }
+    if (!b73a_port(c, l->mdec_status) || !b73a_port(c, l->in_chcr) || !b73a_port(c, l->out_chcr))
+        return 0;
+    b73a_stop(c, l);
+    if (mode == 0u) {
+        b73a_out(c, l->mdec_status, 0x60000000u);
+        b73a_call(c, l->in_start, entry + 0x6Cu, l->quant0, 32u);
+        *c->v0 = b73a_call(c, l->in_start, entry + 0x7Cu, l->quant1, 32u);
+        *cycles = 16u;
+    } else {
+        b73a_enable(c, l);
+        *c->v0 = 0x60000000u;
+        *cycles = 15u;
+    }
+    return 1;
+}
+
+/* the block count of a DMA transfer of `words` words in blocks of 32 */
+static uint32_t b73a_blocks(uint32_t words) { return ((words >> 5) << 16) | 0x20u; }
+
+/* MdecInStart(buffer, words): the command word goes to the port by hand, the rest by DMA channel 0 */
+static int b73a_in_start(B46b* c, const B73aLib* l, uint32_t entry)
+{
+    const uint32_t buffer = c->a[0], words = c->a[1];
+    uint32_t dpcr;
+    if (!b46b_open(c, 32u) || !b46b_arg(c, buffer, 4u, 4u) || !b73a_port(c, l->dpcr) || !b73a_port(c, l->in_madr) ||
+        !b73a_port(c, l->in_bcr) || !b73a_port(c, l->mdec_command) || !b73a_port(c, l->in_chcr))
+        return 0;
+    b73a_call(c, l->in_sync, entry + 0x1Cu, buffer, words);
+    dpcr = b46b_w(c, l->dpcr);
+    b46b_sw(c, dpcr, b46b_w(c, dpcr) | 0x88u);
+    b73a_out(c, l->in_madr, buffer + 4u);
+    b73a_out(c, l->in_bcr, b73a_blocks(words));
+    {
+        const uint32_t port = b46b_w(c, l->mdec_command);
+        b46b_sw(c, port, b46b_w(c, buffer));
+    }
+    *c->v0 = b46b_w(c, l->in_chcr);
+    b46b_sw(c, *c->v0, 0x01000201u);
+    return 1;
+}
+
+/* MdecOutStart(buffer, words): DMA channel 1 */
+static int b73a_out_start(B46b* c, const B73aLib* l, uint32_t entry)
+{
+    const uint32_t buffer = c->a[0], words = c->a[1];
+    uint32_t dpcr;
+    if (!b46b_open(c, 32u) || !b73a_port(c, l->dpcr) || !b73a_port(c, l->out_chcr) || !b73a_port(c, l->out_madr) ||
+        !b73a_port(c, l->out_bcr))
+        return 0;
+    b73a_call(c, l->out_sync, entry + 0x1Cu, buffer, words);
+    dpcr = b46b_w(c, l->dpcr);
+    b46b_sw(c, dpcr, b46b_w(c, dpcr) | 0x88u);
+    b73a_out(c, l->out_chcr, 0u);
+    b73a_out(c, l->out_madr, buffer);
+    b73a_out(c, l->out_bcr, b73a_blocks(words));
+    *c->v0 = b46b_w(c, l->out_chcr);
+    b46b_sw(c, *c->v0, 0x01000200u);
+    return 1;
+}
+
+/* MdecInSync / MdecOutSync: polls the register for its busy bit, counting down in the frame; 0 = free, -1 = timed out */
+static int b73a_sync(B46b* c, const B73aLib* l, uint32_t entry, uint32_t port, uint32_t busy, uint32_t text, uint32_t* cycles)
+{
+    uint32_t tries;
+    if (!mmr_b72a_wait_pass || !b46b_open(c, 32u) || !b73a_port(c, port))
+        return 0;
+    b46b_sw(c, c->sp + 16u, B73A_SYNC_TRIES);
+    *c->v0 = 0u;
+    if (!(b73a_in(c, port) & busy))
+        return 1;
+    for (;;) {
+        tries = b46b_w(c, c->sp + 16u) - 1u;
+        b46b_sw(c, c->sp + 16u, tries);
+        if (b46b_w(c, c->sp + 16u) == 0xFFFFFFFFu) {
+            *cycles = 14u;
+            b73a_call(c, l->timeout, entry + 0x5Cu, text, c->a[1]);
+            *c->v0 = 0xFFFFFFFFu;
+            return 1;
+        }
+        if (!(b73a_in(c, port) & busy))
+            break;
+        mmr_b72a_wait_pass(B73A_SYNC_PASS, entry + B73A_SYNC_RESUME, c->sp);
+    }
+    *cycles = 1u + B73A_SYNC_PASS;
+    return 1;
+}
+
+/* MdecTimeout(text): prints which sync gave up and stops everything */
+static int b73a_timeout(B46b* c, const B73aLib* l, uint32_t entry)
+{
+    const uint32_t text = c->a[0];
+    if (!b46b_open(c, 24u) || !b73a_port(c, l->mdec_status) || !b73a_port(c, l->in_chcr) || !b73a_port(c, l->out_chcr))
+        return 0;
+    b73a_call(c, B73A_PRINTF, entry + 0x1Cu, l->timeout_text, text);
+    b73a_stop(c, l);
+    b73a_enable(c, l);
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* Builds the VLC tables at a0 from the packed table: runs of literal bytes and copies from `distance` back (bytes of 240 and
+ * more set the distance; distance 0 = literals), then every halfword from the fifth on is xored with the one four before. */
+static int b73a_table_build(B46b* c, const B73aLib* l, uint32_t entry, uint32_t* cycles)
+{
+    const uint32_t out = c->a[0];
+    uint32_t src = l->packed_table, at = 0u, distance = 0u, n, i, paid = 0u;
+
+    if (!b73a_table_range(out, 2u))
+        return 0;
+    for (;;) {                                           /* reads only: the packed table must fill the buffer and no more */
+        uint32_t code, count;
+        if (!b46b_mem(src, 1u, 1u) || src - out < B73A_TABLE_BYTES)
+            return 0;
+        code = b46b_bu(c, src++);
+        if (code < 240u) {
+            count = code + 1u;
+            if (count > B73A_TABLE_BYTES - at || distance > at)
+                return 0;
+            if (distance == 0u) {
+                if (!b46b_mem(src, count, 1u) || b27_overlap(src, count, out, B73A_TABLE_BYTES))
+                    return 0;
+                src += count;
+            }
+            at += count;
+        } else if (code == 240u) {
+            distance = 0u;
+        } else {
+            if (!b46b_mem(src, 1u, 1u) || src - out < B73A_TABLE_BYTES)
+                return 0;
+            distance = ((code << 8) | b46b_bu(c, src++)) - 0xF0FFu;
+        }
+        if (distance == 3840u)
+            break;
+    }
+
+    src = l->packed_table;
+    at = out;
+    distance = 0u;
+    n = 8u;
+    for (;;) {
+        uint32_t code;
+        b73a_step(c, n, &paid, MMR_B73A_CREDIT_TABLE_BUILD, entry + B73A_BUILD_RESUME);
+        code = b46b_bu(c, src++);
+        n += 6u;
+        if (code < 240u) {
+            n += 6u;
+            do {
+                b46b_sb(c, at, distance == 0u ? b46b_bu(c, src++) : b46b_bu(c, at - distance));
+                at++;
+                n += 6u;
+            } while (code-- != 0u);
+        } else {
+            n += 2u;
+            if (code == 240u) {
+                distance = 0u;
+            } else {
+                distance = ((code << 8) | b46b_bu(c, src++)) - 0xF0FFu;
+                n += 5u;
+            }
+        }
+        n += 2u;
+        if (distance == 3840u)
+            break;
+    }
+    n += 2u;
+    for (i = 4u; i <= 0x87FFu; i++) {
+        const uint32_t p = out + (i << 1);
+        uint32_t v;
+        b73a_step(c, n, &paid, MMR_B73A_CREDIT_TABLE_BUILD, entry + B73A_XOR_RESUME);
+        v = b46b_hu(c, p);
+        b46b_sh(c, p, v ^ b46b_hu(c, p - 8u));
+        n += 8u;
+    }
+    n += 2u;
+    *c->v0 = 1u;
+    *cycles = n - paid - MMR_B73A_CREDIT_TABLE_BUILD;
+    return 1;
+}
+
+int mmr_b73a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles)
+{
+    B46b c = {g, k, sp, 0u, a, v0};
+    const B73aFn* f;
+    const B73aLib* l;
+    uint32_t e;
+
+    *cycles = 0u;
+    if (fn >= MMR_B73A_COUNT)
+        return 0;
+    f = &k_b73a_fns[fn];
+    l = &k_b73a_libs[f->lib];
+    e = f->entry;
+    switch (f->shape) {
+    case B73A_VLC_SIZE: return b73a_vlc_size(&c, l, cycles);
+    case B73A_VLC_FILM: return b73a_vlc(&c, l, e, 0, cycles);
+    case B73A_VLC_PICTURE: return b73a_vlc(&c, l, e, 1, cycles);
+    case B73A_RESET: return b73a_reset(&c, l, e, cycles);
+    case B73A_IN: return b73a_dct_in(&c, l, e, cycles);
+    case B73A_OUT: return b73a_wrap(&c, l->out_start, e + 0x10u, a[0], a[1]);
+    case B73A_IN_CALLBACK: return b73a_wrap(&c, B73A_DMA_CALLBACK, e + 0x14u, 0u, a[0]);
+    case B73A_OUT_CALLBACK: return b73a_wrap(&c, B73A_DMA_CALLBACK, e + 0x14u, 1u, a[0]);
+    case B73A_RESET_MODE: return b73a_reset_mode(&c, l, e, cycles);
+    case B73A_IN_START: return b73a_in_start(&c, l, e);
+    case B73A_OUT_START: return b73a_out_start(&c, l, e);
+    case B73A_IN_SYNC: return b73a_sync(&c, l, e, l->mdec_status, B73A_MDEC_BUSY, l->in_sync_text, cycles);
+    case B73A_OUT_SYNC: return b73a_sync(&c, l, e, l->out_chcr, B73A_DMA_BUSY, l->out_sync_text, cycles);
+    case B73A_STATUS:
+        if (!b73a_port(&c, l->mdec_status))
+            return 0;
+        *v0 = b73a_in(&c, l->mdec_status);
+        return 1;
+    case B73A_TIMEOUT: return b73a_timeout(&c, l, e);
+    case B73A_TABLE_BUILD: return b73a_table_build(&c, l, e, cycles);
+    case B73A_HEADER_READ:
+        if (!b46b_mem(a[0], 2u, 2u))
+            return 0;
+        *v0 = b46b_hu(&c, a[0]);
+        return 1;
+    default: return 0;
+    }
+}
