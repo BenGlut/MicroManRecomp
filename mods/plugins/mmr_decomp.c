@@ -463,6 +463,10 @@
  * Declines: an unaligned or non-RAM frame; picture_decode also a bad rect.
  * Batch 64 64a: the 38 functions of two instructions, `jr ra` with nothing or one action in the delay slot (7 EXE, 31 GAME.BIN), written by a script. The four guard
  *   words hold the whole function, so any code a guard accepts does the same thing.
+ * Batch 65 65a: MenuSparkleDraw (FRONTEND.BIN), CdStreamStop and GteScreenOffsetShift (EXE, entered by nothing: only tested).
+ * Declines: an unaligned or non-RAM frame or one over the data used; GteScreenOffsetShift while PGXP is on.
+ * Batch 65 65b (mmr_b65b_run): racer_reset, race_view_camera, racer_human_control.
+ * Declines: an unaligned or non-RAM frame or racer record; race_view_camera also while PGXP is on.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7064,6 +7068,60 @@ static void register_batch64a(void)
     for (i = 0; i < MMR_B64A_COUNT; ++i)
         g_calls_b64a[i] = 0;
 }
+/* batch 65 65a: one adapter; the argument is the MMR_B65A_* function. */
+static uint64_t g_calls_b65a[MMR_B65A_COUNT];
+static const char* const k_b65a_names[MMR_B65A_COUNT] = {"menu_sparkle_draw", "cd_stream_stop", "gte_screen_offset_shift"};
+
+static int b65a_run(struct CPUState* cpu, uint32_t fn)
+{
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (fn == MMR_B65A_GTE_SCREEN_OFFSET_SHIFT) {
+        static const uint8_t k_regs[6] = {4, 5, 8, 9, 10, 11};      /* a0, a1, t0..t3 */
+        uint32_t regs[6];
+        int i;
+        if (!mmr_gte_screen_offset_shift(&k_guest, cpu->gpr[4], cpu->gpr[5], cpu->gte_ctrl[24], cpu->gte_ctrl[25], regs))
+            return 0;
+        for (i = 0; i < 6; ++i)
+            cpu->gpr[k_regs[i]] = regs[i];
+    } else {
+        const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+        uint32_t v0 = cpu->gpr[2];
+        if (!mmr_b65a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+            return 0;
+        cpu->gpr[2] = v0;
+    }
+    ++g_calls_b65a[fn];
+    return 1;
+}
+
+static void register_batch65a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B65A_COUNT; ++i)
+        g_calls_b65a[i] = 0;
+}
+/* batch 65 65b: one adapter; the argument is the MMR_B65B_* function. */
+static uint64_t g_calls_b65b[MMR_B65B_COUNT];
+static const char* const k_b65b_names[MMR_B65B_COUNT] = {"racer_reset", "race_view_camera", "racer_human_control"};
+
+static int b65b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b65b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b65b[fn];
+    return 1;
+}
+
+static void register_batch65b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B65B_COUNT; ++i)
+        g_calls_b65b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7312,6 +7370,8 @@ static void decomp_activate(void)
     register_batch63b();
     register_batch63c();
     register_batch64a();
+    register_batch65a();
+    register_batch65b();
 /* B47B-register end */
 }
 
@@ -8154,6 +8214,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B64A_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b64a_names[i], (unsigned long long)g_calls_b64a[i]);
+    }
+    {                                                 /* batch 65 65a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B65A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b65a_names[i], (unsigned long long)g_calls_b65a[i]);
+    }
+    {                                                 /* batch 65 65b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B65B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b65b_names[i], (unsigned long long)g_calls_b65b[i]);
     }
 /* B47B-counter end */
     
@@ -9743,6 +9815,12 @@ static int ov_b64a_obj_kind65_reset(struct CPUState* cpu) { return b64a_run(cpu,
 static int ov_b64a_obj_kind67_reset(struct CPUState* cpu) { return b64a_run(cpu, MMR_B64A_OBJ_KIND67_RESET); }
 static int ov_b64a_obj_kind32_speed_set(struct CPUState* cpu) { return b64a_run(cpu, MMR_B64A_OBJ_KIND32_SPEED_SET); }
 static int ov_b64a_obj_kind32_scroll_off(struct CPUState* cpu) { return b64a_run(cpu, MMR_B64A_OBJ_KIND32_SCROLL_OFF); }
+static int ov_b65a_menu_sparkle_draw(struct CPUState* cpu) { return b65a_run(cpu, 0u); }
+static int ov_b65a_cd_stream_stop(struct CPUState* cpu) { return b65a_run(cpu, 1u); }
+static int ov_b65a_gte_screen_offset_shift(struct CPUState* cpu) { return b65a_run(cpu, 2u); }
+static int ov_b65b_racer_reset(struct CPUState* cpu) { return b65b_run(cpu, 0u); }
+static int ov_b65b_race_view_camera(struct CPUState* cpu) { return b65b_run(cpu, 1u); }
+static int ov_b65b_racer_human_control(struct CPUState* cpu) { return b65b_run(cpu, 2u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10588,6 +10666,9 @@ static const uint32_t g_guard_b64a_obj_kind65_reset[4] = {0x03E00008u, 0xA080005
 static const uint32_t g_guard_b64a_obj_kind67_reset[4] = {0x03E00008u, 0x00000000u, 0x27BDFFE8u, 0xAFB00010u};
 static const uint32_t g_guard_b64a_obj_kind32_speed_set[4] = {0x03E00008u, 0xAC850074u, 0x24020001u, 0x03E00008u};
 static const uint32_t g_guard_b64a_obj_kind32_scroll_off[4] = {0x03E00008u, 0xA4800078u, 0x27BDFFD0u, 0x8FA20040u};
+static const uint32_t g_guard_b65a_menu_sparkle_draw[4] = {0x27BDFFD0u, 0x3C038009u, 0x3C028009u, 0xAFB20020u};
+static const uint32_t g_guard_b65b_race_view_camera[4] = {0x27BDFF78u, 0xAFB00070u, 0x00808021u, 0xAFBF0080u};
+static const uint32_t g_guard_b65b_racer_human_control[4] = {0x27BDFFC0u, 0xAFB10024u, 0x00808821u, 0xAFB60038u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12264,6 +12345,12 @@ static const MmrOverride k_overrides[] = {
     {0x800BD840u, "b64a_obj_kind67_reset", ov_b64a_obj_kind67_reset, g_guard_b64a_obj_kind67_reset, 2},
     {0x800BB8DCu, "b64a_obj_kind32_speed_set", ov_b64a_obj_kind32_speed_set, g_guard_b64a_obj_kind32_speed_set, 2},
     {0x800BB8F0u, "b64a_obj_kind32_scroll_off", ov_b64a_obj_kind32_scroll_off, g_guard_b64a_obj_kind32_scroll_off, 2},
+    {0x80088740u, "b65a_menu_sparkle_draw", ov_b65a_menu_sparkle_draw, g_guard_b65a_menu_sparkle_draw, 4884},
+    {0x8002BDACu, "b65ae_cd_stream_stop", ov_b65a_cd_stream_stop, NULL, 36},
+    {0x8001AC2Cu, "b65ae_gte_screen_offset_shift", ov_b65a_gte_screen_offset_shift, NULL, 16},
+    {0x800357DCu, "b65b_racer_reset", ov_b65b_racer_reset, NULL, 315},
+    {0x80096D08u, "b65b_race_view_camera", ov_b65b_race_view_camera, g_guard_b65b_race_view_camera, 50},
+    {0x80090F3Cu, "b65b_racer_human_control", ov_b65b_racer_human_control, g_guard_b65b_racer_human_control, 161},
     /* B47B-row end */
 
 };

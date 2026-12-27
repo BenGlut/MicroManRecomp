@@ -1532,4 +1532,12 @@ enum {
     MMR_B64A_COUNT
 };
 int mmr_b64a_run(const MmrGuest* g, uint32_t fn, uint32_t a0, uint32_t a1, uint32_t* v0);
+/* Batch 65 65a: MenuSparkleDraw (FRONTEND.BIN) and CdStreamStop (EXE) call out; 1 = done, 0 = declined. GteScreenOffsetShift (EXE)
+ * gets the control words 24 / 25 and gives back a0, a1, t0..t3. */
+enum { MMR_B65A_MENU_SPARKLE_DRAW, MMR_B65A_CD_STREAM_STOP, MMR_B65A_GTE_SCREEN_OFFSET_SHIFT, MMR_B65A_COUNT };
+int mmr_b65a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+int mmr_gte_screen_offset_shift(const MmrGuest* g, uint32_t x, uint32_t y, uint32_t ofx, uint32_t ofy, uint32_t regs[6]);
+/* Batch 65 65b: per-racer reset, view camera and human racer control. 1 = done, 0 = declined. */
+enum { MMR_B65B_RACER_RESET, MMR_B65B_RACE_VIEW_CAMERA, MMR_B65B_RACER_HUMAN_CONTROL, MMR_B65B_COUNT };
+int mmr_b65b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

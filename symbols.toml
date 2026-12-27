@@ -425,10 +425,10 @@ pc = 0x80090F3C
 name = "RacerHumanControl"
 segment = "GAME.BIN"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, player) human branch: PadAction 2,3,4,9,10,11 + analog 0x8002E720, then the same steps as RacerAiControl"
+note = "(racer, player) human branch: PadAction 2,3,4,9,10,11 + PadPortType 0x8002E720 (0 digital, 1 analog, 2 other); the calls and their order differ from RacerAiControl; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FC5C
@@ -751,10 +751,10 @@ pc = 0x80096D08
 name = "RaceViewCamera"
 segment = "GAME.BIN"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers (camera.md)"
+note = "per view: view centre, preset 5 aims at the racer, 4 chase target at 200, 6 frames the human racers, or follows the one racer when the mode (bits 6-8) is not 0 and is 3 or fewer than 2 humans play (camera.md); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80099A00
@@ -5186,10 +5186,10 @@ pc = 0x800357DC
 name = "RacerReset"
 segment = "EXE"
 subsystem = "physics"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-racer reset at race start, called by RacersCreate and RacerPlaceOnTrack; sets racer +0x17C locomotion from game state +0xC bits 5-8 (vehicle circuit) and copies the race settings"
+note = "per-racer reset at race start, called by RacersCreate and RacerPlaceOnTrack; sets racer +0x17C locomotion from game state +0xC bits 5-8 (vehicle circuit) and copies the race settings; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80034B88
@@ -9026,10 +9026,10 @@ pc = 0x80088740
 name = "MenuSparkleDraw"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "steps and draws the 256 particles (life -4 per frame, position += velocity) with a sprite; called each frame by the screen frame draws"
+note = "steps and draws the 256 particles (life -4 per frame, not below 0; vertical speed -1, then position += velocity; grey level = life, dead ones are skipped) with a sprite; called each frame by the screen frame draws; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088868
@@ -13506,10 +13506,10 @@ pc = 0x8002BDAC
 name = "CdStreamStop"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() ends a stream: libcd stop calls, then Setmode 128 (command 14, double speed) with retry, stamps ClockNow at 0x80065694, task type 0x80065670 = 0 and state 0x80065668 = 3 (idle); callers IntroStrStop2 / 3, ScriptStrStop"
+note = "() ends a stream: libcd stop calls, then Setmode 128 (command 14, double speed) with retry, stamps ClockNow at 0x80065694, task type 0x80065670 = 0 and state 0x80065668 = 3 (idle); callers IntroStrStop2 / 3, ScriptStrStop; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002BEF4
@@ -17276,10 +17276,10 @@ pc = 0x8001AC2C
 name = "GteScreenOffsetShift"
 segment = "EXE"
 subsystem = "math"
-level = "described"
+level = "c"
 emit = false
 status = "guessed"
-note = "unreferenced: OFX -= (a0 - kept x) << 16 and OFY -= (a1 - kept y) << 16 with the kept halves at 0x8001ABCC / 0x8001ABCE written by GteSetScreenOffset; the intent (a relative screen shift) is a guess; stays in MIPS: reads GTE control registers (cfc2), no hook for it, and nothing calls it"
+note = "unreferenced: OFX -= (a0 - kept x) << 16 and OFY -= (a1 - kept y) << 16 with the kept halves at 0x8001ABCC / 0x8001ABCE written by GteSetScreenOffset; the intent (a relative screen shift) is a guess; nothing calls it; the C gets OFX and OFY from its adapter; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x8001B1B0
