@@ -4526,20 +4526,20 @@ pc = 0x800C1D68
 name = "ResultsUpdate"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-frame update of the results menu (loads RESULTS.MNG on the first frame); EXE row 0x80068948 then runs RaceUpdate"
+note = "per-frame update of the results menu (loads RESULTS.MNG on the first frame; new and held buttons of every joined player go to MenuInput, which gives the next screen); EXE row 0x80068948 then runs RaceUpdate; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C1E14
 name = "ResultsDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draws the results widgets; when the menu is finished confirms the overlay switch and commits"
+note = "draws the results widgets; when the menu is finished confirms the overlay switch and commits; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C3FF8
@@ -4566,10 +4566,10 @@ pc = 0x800C3634
 name = "ResultsLeave"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race"
+note = "choice to next overlay: PRERACE for a pending bonus round, TRACKSEL or TOURNSEL, FRONTEND, or restart the race; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008E9EC
@@ -5306,20 +5306,20 @@ pc = 0x8008552C
 name = "IntroUpdate"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "frame update: StateMachineInit(0x8008627C, 1 slot) on the first tick, then StateMachineTick; 5 states 0-4 (0x80085534..0x80085564)"
+note = "frame update: StateMachineInit(0x8008627C, 1 slot) on the first tick, then StateMachineTick; 5 states 0-4 (0x80085534..0x80085564); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085578
 name = "IntroDraw"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "StateMachineDrawAll + StateMachineApply on the INTRO machine 0x8008627C (0x8008558C..0x80085598)"
+note = "StateMachineDrawAll + StateMachineApply on the INTRO machine 0x8008627C (0x8008558C..0x80085598); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085640
@@ -5346,10 +5346,10 @@ pc = 0x800856A8
 name = "IntroState2CodemastersLogo"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 2: StrPlay CODELOGO.STR rect 0,0,320,256 last frame 215; ends at movie end or any of Start/L1/R1/Cross (mask 0x4C08) -> state 3"
+note = "state 2: StrPlay CODELOGO.STR rect 0,0,320,256 last frame 215; ends at movie end or any of Start/L1/R1/Cross (mask 0x4C08) -> state 3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085754
@@ -5366,10 +5366,10 @@ pc = 0x800857F8
 name = "IntroState3IntroMovie"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 3: StrPlay INTRO.STR rect 0,48,320,160 last frame 2262; same skip mask 0x4C08 -> state 4"
+note = "state 3: StrPlay INTRO.STR rect 0,48,320,160 last frame 2262; same skip mask 0x4C08 -> state 4; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800858A4
@@ -5386,30 +5386,30 @@ pc = 0x80085948
 name = "IntroState4Leave"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 4 tick: first tick OverlayRequest(1 FRONTEND, 1, 0, 1)"
+note = "state 4 tick: first tick OverlayRequest(1 FRONTEND, 1, 0, 1); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085984
 name = "IntroState4Draw"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 4 draw: calls OverlayAdvance every frame (commits the switch to FRONTEND)"
+note = "state 4 draw: calls OverlayAdvance every frame (commits the switch to FRONTEND); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085274
 name = "StrPlay"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(path, rect*, lastFrame): allocates 3 buffers sized from the rect, sets the MDEC/stream state, calls StrOpen; returns 1 if the STR file opened"
+note = "(path, rect*, lastFrame): allocates 3 buffers (two sized from the rect, the sector ring is 0x20000 bytes), sets the MDEC/stream state, calls StrOpen; returns 1 if the STR file opened; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085120
@@ -5426,20 +5426,20 @@ pc = 0x800881A8
 name = "ScriptUpdate"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "frame update: StateMachineInit(0x80088D74, 1 slot) then StateMachineTick; states 0-3"
+note = "frame update: StateMachineInit(0x80088D74, 1 slot) then StateMachineTick; states 0-3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800881F4
 name = "ScriptDraw"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "StateMachineDrawAll + StateMachineApply on the SCRIPT machine"
+note = "StateMachineDrawAll + StateMachineApply on the SCRIPT machine; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800882BC
@@ -5486,10 +5486,10 @@ pc = 0x80087E44
 name = "ScriptState2Tick"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 2: first tick plays the STR of table 0x80088EA0[X] (0 SHOWREEL rect 0,8,320,240; 1-12 characters rect 0,48,320,144) with its last frame; ends at movie end or mask 0x4C08 -> state 3"
+note = "state 2: first tick plays the STR of table 0x80088EA0[X] (0 SHOWREEL rect 0,8,320,240; 1-12 characters rect 0,48,320,144) with its last frame; ends at movie end or mask 0x4C08 -> state 3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088394
@@ -5506,10 +5506,10 @@ pc = 0x80088438
 name = "ScriptState3Return"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "state 3: first tick OverlayRequest(0x80068A90, 0x80068A94, 0, 1) = back to the caller; then OverlayAdvance and frees SCRIPT.MNG"
+note = "state 3: first tick OverlayRequest(0x80068A90, 0x80068A94, 0, 1) = back to the caller; then, once no fade runs, OverlayAdvance, and when that answers yes frees SCRIPT.MNG; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087A18
@@ -9996,10 +9996,10 @@ pc = 0x80084F54
 name = "StrOpen"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "builds the stream state (slice count = halfword +56 / 16 into +8 and +10, width x 3 / 2 when depth is 3, +16 = w * h / 2), sets the frame range, opens the file (E_8002C408) and primes the first frame (StrVlcAll); body at 0x80084F5C, entry is the hoisted load at 0x80084F54"
+note = "builds the stream state (slice count = halfword +56 / 16 into +8 and +10, slice width +4 = 16, or 24 when the depth word +44 is 3, +16 = slice width * h / 2), sets the frame range, opens the file (E_8002C408) and primes the first frame (StrVlcAll); body at 0x80084F5C, entry is the hoisted load at 0x80084F54; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800855AC
@@ -10206,10 +10206,10 @@ pc = 0x8008784C
 name = "ScriptStrOpen"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same stream-state set-up as INTRO StrOpen; body at 0x80087854 (113 instructions, frame 40 instead of 80), entry is the hoisted load at 0x8008784C"
+note = "same stream-state set-up as INTRO StrOpen; body at 0x80087854 (113 instructions, frame 40), entry is the hoisted load at 0x8008784C; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088228
@@ -10406,10 +10406,10 @@ pc = 0x8008F160
 name = "MemoirsSelect"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "screen callback, entry at the hoisted load 0x8008F160: outside a fade, pad bit 0x2000 on a character entry whose ending is unlocked (0x800433D0) = ScriptRequest(entry, return row 9); bit 0x1000 = sound 8, fade, OverlayRequest(1) back to FRONTEND (0x8008F18C..0x8008F2E0)"
+note = "screen callback, entry at the hoisted load 0x8008F160: outside a fade, pad bit 0x2000 on a character entry whose ending is unlocked (0x800433D0) = ScriptRequest(entry, return row 9); bit 0x1000 = sound 8, fade, OverlayRequest(1) back to FRONTEND (0x8008F18C..0x8008F2E0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008FAB0
@@ -10436,20 +10436,20 @@ pc = 0x800909AC
 name = "MemoirsUpdate"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "overlay update entry (game-structure row 9): first tick calls MemoirsSetup, then feeds pad 0 pressed and held bits to MenuInput(screen) unless a fade runs (0x800909E8..0x80090A28)"
+note = "overlay update entry (game-structure row 9): first tick calls MemoirsSetup, then feeds the pressed and held bits of all pads (PadButtonsGet port 9) to MenuInput(screen, the caller's a1) unless a fade runs (0x800909E8..0x80090A28); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090A44
 name = "MemoirsFrame"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "overlay draw entry (game-structure row 9): MenuDraw; when no fade and OverlayAdvance returns 1 destroys the screen, calls SoundStopAll (0x8004630C) and MngUnload (0x80090A58..0x80090AA0)"
+note = "overlay draw entry (game-structure row 9): MenuDraw; when no fade and OverlayAdvance returns 1 destroys the screen, calls SoundStopAll (0x8004630C) and MngUnload (0x80090A58..0x80090AA0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80090AF4
@@ -10466,10 +10466,10 @@ pc = 0x80090B6C
 name = "MemoirsExit"
 segment = "MEMOIRS.BIN"
 subsystem = "memoirs"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "confirm callback of item id 2: sound 8, OverlayRequest(1 = FRONTEND), fade out (0x80090BCC..0x80090BF4)"
+note = "confirm callback of item id 2: sound 8, OverlayRequest(1 = FRONTEND), fade out (0x80090BCC..0x80090BF4); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80093C88

@@ -5,23 +5,10 @@ Why each of these is not rewritten in C. The reason is a judgement: disagree wit
 Reasons: W = waits for a frame, the disc or the memory card, or holds a main loop (since batch 66 a wait is no reason any more: those that return are being written, batch by batch; until then they are in this list); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
 | Function | Module | Reason | Path |
 |---|---|---|---|
-| 0x800909AC MemoirsUpdate | MEMOIRS | W | MenuInput > item callback MemoirsExit > OverlayRequest > VSync |
-| 0x8008F160 MemoirsSelect | MEMOIRS | W | OverlayRequest > VSync |
-| 0x80090B6C MemoirsExit | MEMOIRS | W | OverlayRequest > VSync |
-| 0x80090A44 MemoirsFrame | MEMOIRS | W | OverlayAdvance |
 | 0x80085120 StrTick | INTRO | W | spins on ctl+8 until the MDEC output interrupt |
 | 0x80087A18 ScriptStrTick | SCRIPT | W | spins on ctl+8 until the MDEC output interrupt |
-| 0x80084F54 StrOpen | INTRO | W | polls StGetNext 0x80062E68 until the CD interrupt delivers a frame |
-| 0x8008784C ScriptStrOpen | SCRIPT | W | polls StGetNext 0x80062E68 until the CD interrupt delivers a frame |
-| 0x80085274 StrPlay | INTRO | W | StrPlay > StrOpen |
 | 0x80084D70 StrOutDmaDone | INTRO | I | callback of the MDEC output interrupt |
 | 0x80084E20 StrOutDmaDoneFlip | INTRO | I | callback of the MDEC output interrupt |
-| 0x8008552C IntroUpdate | INTRO | W | state machine > IntroState2 / 3 > StrPlay |
-| 0x80085578 IntroDraw | INTRO | W | state machine > IntroState4Draw > OverlayAdvance |
-| 0x800856A8 IntroState2CodemastersLogo | INTRO | W | StrPlay |
-| 0x800857F8 IntroState3IntroMovie | INTRO | W | StrPlay |
-| 0x80085948 IntroState4Leave | INTRO | W | OverlayRequest > VSync |
-| 0x80085984 IntroState4Draw | INTRO | W | OverlayAdvance |
 | 0x800859A8 DecDCTvlcSize | INTRO | S | libpress (film and picture decoder) |
 | 0x800859D8 DecDCTvlc | INTRO | S | libpress (film and picture decoder) |
 | 0x80085D28 DecDCTReset | INTRO | S | libpress (film and picture decoder) |
@@ -44,16 +31,12 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x80087D18 MdecCallbackSet | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087D3C MdecReset | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087E2C MdecDmaStartIn | TOURNSEL | S | libpress (film and picture decoder) |
-| 0x80087E44 ScriptState2Tick | SCRIPT | W | film player |
 | 0x80087EBC MdecDmaStartOut | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087F48 MdecInSync | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087FDC MdecOutSync | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80088070 MdecStatusRead | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80088088 MdecTimeoutReset | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80088108 MdecVlcDecode | TOURNSEL | S | libpress (film and picture decoder) |
-| 0x800881A8 ScriptUpdate | SCRIPT | W | state machine > ScriptState2Tick > film player |
-| 0x800881F4 ScriptDraw | SCRIPT | W | state machine > OverlayAdvance |
-| 0x80088438 ScriptState3Return | SCRIPT | W | OverlayRequest > VSync, OverlayAdvance |
 | 0x80088458 MdecHeaderRead | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80088468 MdecVlcSizeSet | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x800884B0 ScriptDecDCTvlcSize | SCRIPT | S | libpress (film and picture decoder) |
@@ -85,9 +68,6 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x8008FCF8 MdecVlcDecode | TRACKSEL | S | libpress (film and picture decoder) |
 | 0x80090048 MdecHeaderRead | TRACKSEL | S | libpress (film and picture decoder) |
 | 0x80090058 MdecVlcSizeSet | TRACKSEL | S | libpress (film and picture decoder) |
-| 0x800C1D68 ResultsUpdate | RESULTS | W | MenuInput > item callback ResultsLeave > OverlayRequest > VSync |
-| 0x800C3634 ResultsLeave | RESULTS | W | OverlayRequest > VSync |
-| 0x800C1E14 ResultsDraw | RESULTS | W | OverlayAdvance |
 | 0x800C4BBC ResultsMenuNoop | RESULTS | G | two instructions (`jr ra; nop`): no guard can tell it from other screens |
 | 0x800853F8 TournselPictureStripDone | TOURNSEL | I | callback of the MDEC output interrupt |
 | 0x800C2E44 PreraceVoice1 | PRERACE | A | same address as ResultsTeamRowDraw (RESULTS), which has the row; its C is written and tested |
@@ -123,5 +103,5 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x800891BC MenuPromptFrameDrawBody | FRONTEND | B | second half of MenuPromptFrameDraw, which is in C; nothing calls it by itself |
 | 0x80085DF8 DecDCTinCallback | INTRO | A | one C function per address: ObjectModulesFree of the race (GAME) has it, b45b_object_modules_free |
 | 0x8008800C TrackselPortraitGrey | TRACKSEL | A | one C function per address: the team display of the character screen (CHARSEL) has it, b59a_update_team |
-| 0x80088740 TrackselPadPortLabelDraw | TRACKSEL | A | one C function per address: kept for MenuSparkleDraw of the main menu (FRONTEND), to be written |
+| 0x80088740 TrackselPadPortLabelDraw | TRACKSEL | A | one C function per address: MenuSparkleDraw of the main menu (FRONTEND) has it, b65a_menu_sparkle_draw |
 | 0x800B3CFC AttackLevelCap3 | GAME | B | one case of the two jump tables of RacerChargeLevelCap (0x80085710, 0x80085728), which is in C; nothing else reaches it |

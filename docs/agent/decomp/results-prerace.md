@@ -173,8 +173,8 @@ engine of `intro-script.md` section 7 (every call checked in the EXE names):
 | **B** (the real menu, current screen 0x800C5298) | 0x800C52B0 | `MenuScreenCreate(0, 1023)` 0x800C47B4 (no title) | text **149 CONTINUE** (id 0), text **80** (id 1, only when `OnePlayerRules()` is false **and** the low nibble of state +8 is 15, i.e. a free multiplayer match: 0x800C4828-0x800C4874; label not read, its confirm = restart the race scene (?)), then `MenuAddLink` text **150 QUIT** -> screen A (0x800C4888-0x800C48A8, no callback); cursor on item 0 |
 
 `MenuSetParent(A, B)` 0x800C48F4 makes NO / Triangle return from A to B. Input masks are the FRONTEND ones: up 0x10, down 0x40, left 0x80, right 0x20,
-confirm 0x4000, cancel 0x1000 (`MenuSetInputMasks(16, 64, 128, 32, 16384, 4096)` 0x800C4764-0x800C4784). `ResultsUpdate` feeds **pad 0 only**
-(`E_8002E7E0(1)` and `(0)` -> `MenuInput`, 0x800C1DC4-0x800C1DF8); `ResultsDraw` -> `MenuDraw(current)` (0x800C1E14-0x800C1E24).
+confirm 0x4000, cancel 0x1000 (`MenuSetInputMasks(16, 64, 128, 32, 16384, 4096)` 0x800C4764-0x800C4784). `ResultsUpdate` feeds the
+buttons of **every joined player** (`PlayersButtonsAny` `0x8002E7E0`, 1 = new, 0 = held -> `MenuInput`, 0x800C1DC4-0x800C1DF8); `ResultsDraw` -> `MenuDraw(current)` (0x800C1E14-0x800C1E24).
 Both screens get the same callbacks (`MenuSetScreenCallbacks`, EXE 0x800628C8 stores a2 -> +0x38, a3 -> +0x3C): +0x38 = `0x800C4BBC`
 (an empty `jr ra`) and **+0x3C = ResultsTableDraw 0x800C3244, called at the start of MenuDraw: the table is the draw hook of the menu**
 (0x800C46DC, 0x800C46E8, 0x800C46F8 and the same for B). Every item has the draw callback `0x800C3054` (`MenuItemSetup`

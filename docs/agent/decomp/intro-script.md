@@ -96,7 +96,8 @@ three buffers that `StrPlay` allocated (`HeapAlloc` `0x8004AB74` at `0x80085300.
   back buffer, polls `0x80062E68`, and sets state 2 when the decoded frame number (`[ret+8]`) is not below the
   limit +14 (`0x800851CC..0x800851E8`). So `lastFrame` is a frame **limit**: every table entry is a little below the
   real frame count of the file (section 4).
-- The same code, byte for byte, is in SCRIPT.BIN (`0x80087E44`, `0x8008784C`, `0x80087A18`).
+- SCRIPT.BIN has the same `StrOpen` (`0x8008784C`) and `StrTick` (`0x80087A18`). It has no `StrPlay`: `ScriptState2Tick` (`0x80087E44`)
+  holds that set-up itself, builds its own rectangle and also calls `FramePeriodSet`.
 - Unreferenced data in INTRO.BIN: the text block `0x80084B7C..0x80084D1A` (DONGLE VALIDATION / PLEASE INSERT
   DONGLE ... / PRESS RELEASE DEMO, 5 messages) has no reader in the overlay (scanned the whole code for the
   address range): leftover of a copy-protection / release-demo check.

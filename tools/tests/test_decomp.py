@@ -65714,6 +65714,663 @@ class DecompBatch69b(_OriginalVsC, unittest.TestCase):
 BATCH_OVERLAY["b69b"] = "TOURNSEL.BIN"
 BATCH_OVERLAY["b69c"] = "CHARSEL.BIN"
 # ---- 69B END ----
+# ---- 70A BEGIN ----
+B70A = (("memoirs_exit", 0x80090B6C, 40), ("memoirs_select", 0x8008F160, 102), ("memoirs_frame", 0x80090A44, 29),
+        ("memoirs_update", 0x800909AC, 38), ("results_leave", 0x800C3634, 88), ("results_draw", 0x800C1E14, 22),
+        ("results_update", 0x800C1D68, 43))
+B70A_FRAME = (40, 48, 24, 32, 48, 24, 32)
+B70A_SAVES = ((8, 4), (16, 4), (8, 0), (16, 0), (16, 0), (8, 4), (16, 0))          # sp - first .. sp - last
+# {target: number of arguments compared (those past the fourth are on the stack)}
+B70A_CALLEES = {0x80044F84: 7, 0x800478A4: 4, 0x80033FF0: 4, 0x8003419C: 0, 0x800473B0: 0, 0x8002CF94: 2, 0x800433D0: 1,
+                0x80047788: 4, 0x800629FC: 2, 0x8006170C: 4, 0x8006232C: 1, 0x8004630C: 0, 0x8003C804: 1, 0x8003C570: 2,
+                0x80053540: 1, 0x80090770: 0, 0x8002BCFC: 0, 0x80043948: 0, 0x800C1BA8: 0, 0x800479DC: 1, 0x8003AE68: 0,
+                0x800C4678: 0, 0x8002E7E0: 1}
+B70A_ITEM = 0x80160000
+B70A_SCREENS = (0x80150000, 0x80150400, 0x80150800)
+B70A_POKED = (0x80090C10, 0x80090C16, 0x80090FD8, 0x800C5298, 0x80065A14, 0x80065A1E, 0x80065A20, 0x80065DB5)
+B70A_WATCH = ((0x80090C10, 8), (0x80090FD8, 4), (0x800C5298, 4), (0x80065A14, 16), (0x80065DB4, 4), (B70A_ITEM, 8))
+# the fixed data each function uses: what a frame must stay clear of
+B70A_DATA = (((0x80065DB5, 0x80065DB6),), ((0x80065DB5, 0x80065DB6), (0x80090C10, 0x80090C17)), ((0x80090FD8, 0x80090FDC),),
+             ((0x80090FD8, 0x80090FDC),), ((0x80065A14, 0x80065A22), (0x80065DB5, 0x80065DB6)), ((0x800C5298, 0x800C529C),),
+             ((0x800C5298, 0x800C529C),))
+
+
+def b70a_poke(ram, r, at):
+    """a fresh value of the right kind for one of the things the functions read; the bytes around it are random too"""
+    if at == 0x80090C10:
+        ram.wr(at, 4, r.getrandbits(32))
+        ram.wr(at, 2, r.choice((0, 1, 2, 7, 0x100, 0x7FFF, 0x8000, 0x8001, 0xFFFF)))
+    elif at == 0x80090C16:
+        ram.wr(at - 2, 4, r.getrandbits(32))
+        ram.wr(at, 1, r.choice((0, 0, 0, 1, 2, 0x80, 0xFF)))
+    elif at in (0x80090FD8, 0x800C5298):
+        ram.wr(at, 4, r.choice(B70A_SCREENS))
+    elif at == 0x80065A14:
+        ram.wr(at, 4, (r.getrandbits(32) & ~0xF) | r.choice((15, 15, 14, 7, 0, r.getrandbits(4))))
+    elif at == 0x80065A1E:
+        ram.wr(at, 2, r.getrandbits(16))
+    elif at == 0x80065A20:
+        ram.wr(at, 2, r.choice((3, 3, 3, 2, 4, 0x103, 0xFF03, 0xFFFF)))
+    else:
+        ram.wr(at - 1, 4, r.getrandbits(32))
+
+
+class DecompBatch70a(_OriginalVsC, unittest.TestCase):
+    """Batch 70 70a: leaving, choosing and the frame of the memoirs screen (MEMOIRS.BIN) and of the results menu (RESULTS.BIN)
+    against their original instructions, with scripted callees that rewrite what the functions read again. Same calls (order,
+    arguments, sp, return address) and memory at every call, same memory at the end (register saves aside) and v0; every
+    instruction runs; the credit of a row is the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b70a_run.restype = ctypes.c_int
+        cls.worlds = []
+        for base, name in ((0x80084B40, "MEMOIRS.BIN"), (0x800C1B60, "RESULTS.BIN")):
+            ram = B28CScratchRam()
+            ram.m[:] = cls.base.m
+            ram.load(base, overlay_bin(name))
+            cls.worlds.append(ram)
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.worlds[fn >= 4].copy()
+        for k in range(-64, 32, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at in B70A_POKED:
+            if at in (0x800C5298,) if fn < 4 else at in (0x80090C10, 0x80090C16, 0x80090FD8):
+                continue                                        # the other overlay's data is this one's code
+            b70a_poke(ram, r, at)
+        for k in range(0, 8, 4):
+            ram.wr(B70A_ITEM + k, 4, r.getrandbits(32))
+        ram.wr(B70A_ITEM + 4, 1, r.choice((0, 0, 1, 1, 2, 3, 0x80, 0xFF)))
+        return ram
+
+    def effect(self, fn, seed, forced):
+        poked = tuple(a for a in B70A_POKED if not (a == 0x800C5298 if fn < 4 else a in (0x80090C10, 0x80090C16, 0x80090FD8)))
+
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            for _ in range(r.choice((0, 1, 2, 5))):
+                at = r.choice(poked)
+                if at not in forced.get("keep", ()):
+                    b70a_poke(ram, r, at)
+            if r.random() < 0.3:
+                ram.wr(B70A_ITEM + 4, 1, r.getrandbits(8))
+            if target in forced:
+                v = forced[target]
+                return v(n) if callable(v) else v
+            if target == 0x8002CF94:
+                return r.choice((0, 0x1000, 0x2000, 0x3000, 0x4000, 0x12000, 0x11000, 0xFFFF, 0xFFFFCFFF, r.getrandbits(32)))
+            if target in (0x8003419C, 0x800473B0, 0x80053540, 0x80043948):
+                return r.choice((0, 0, 1, 1, 0x100, 0xFF, 0x10000, 0x1FF, 0xFFFFFF00, r.getrandbits(32)))
+            if target == 0x800433D0:
+                return r.choice((1, 1, 0, 2, 0x101, 0x100, 0xFF, 0xFFFFFF01, r.getrandbits(32)))
+            if target == 0x8006170C:
+                return r.choice((0, 0, 0x100, 0x10000) + B70A_SCREENS)
+            return r.choice((0, 1, 0x100, 0xFF, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, forced, original):
+        script = self.effect(fn, seed, forced)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B70A_WATCH))
+            return script(m, n, target, a)
+        sc = _B55bScript(B70A_CALLEES, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B70A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=20000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b70a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, forced={}):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, forced, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, forced, False)
+        what = "%s sp=%08X seed=%d" % (B70A[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        first, last = B70A_SAVES[fn]
+        for x in range(sp - first, sp - last):
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, len(log)
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b70[ac]_(\w+)", ov_b70[ac]_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, size = B70A[fn]
+        missed = [hex(a) for a in range(entry, entry + 4 * size, 4) if a not in self.cov]
+        if os.environ.get("B70A_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def fuzz(self, fn, rounds, forced={}):
+        best = 1 << 30
+        for t in range(rounds):
+            sp = self.rng.choice(self.SPS)
+            a = [self.rng.getrandbits(32), B70A_ITEM if fn == 4 else self.rng.getrandbits(32),
+                 self.rng.getrandbits(32), self.rng.getrandbits(32)]
+            count, _ = self.same(fn, self.world(fn, sp), a, sp, t, forced)
+            best = min(best, count)
+        return best
+
+    def test_fn_memoirs_exit(self):
+        best = self.fuzz(0, 40)
+        for t, option in enumerate((0, 1, 2, 3, 9, 10, 19, 20, 40, 0x7F, 0x80, 0xFF)):     # the 16-bit cut of the volume
+            ram = self.world(0, 0x801F0000)
+            ram.wr(0x80065DB5, 1, option)
+            self.same(0, ram, [0] * 4, seed=t)
+        self.check_fn(0, best)
+
+    def test_fn_memoirs_select(self):
+        best = self.fuzz(1, 500)
+        r = self.rng
+        keep = (0x80090C10, 0x80090C16)
+        t = 0
+        for fade in (0, 1, 0x7F, 0x80, 0xFF):
+            for pads in (0, 0x1000, 0x2000, 0x3000, 0x12000, 0x11000, 0xFFFFCFFF):
+                for entry in (0, 1, 2, 0x7FFF, 0x8000, 0xFFFF):
+                    for unlocked in (0, 1, 0x101):
+                        if fade and (pads or entry != 1):
+                            continue
+                        ram = self.world(1, 0x801F0000)
+                        ram.wr(0x80090C16, 1, fade)
+                        ram.wr(0x80090C10, 2, entry)
+                        t += 1
+                        count, _ = self.same(1, ram, [0] * 4, seed=t,
+                                             forced={0x8002CF94: pads, 0x800433D0: unlocked, "keep": keep if t & 1 else ()})
+                        best = min(best, count)
+        for option in (0, 3, 40, 0x80, 0xFF):
+            for pads in (0x1000, 0x2000):
+                ram = self.world(1, 0x801F0000)
+                ram.wr(0x80090C16, 1, 0)
+                ram.wr(0x80090C10, 2, r.choice((1, 5)))
+                ram.wr(0x80065DB5, 1, option)
+                self.same(1, ram, [0] * 4, seed=option, forced={0x8002CF94: pads, 0x800433D0: 1, "keep": (0x80065DB5,)})
+        self.check_fn(1, best)
+
+    def test_fn_memoirs_frame(self):
+        best = self.fuzz(2, 100)
+        for t, (active, advance) in enumerate(((0, 0), (0, 1), (0, 0x100), (1, 1), (0x100, 1), (0, 0xFF), (0xFF, 0))):
+            count, _ = self.same(2, self.world(2, 0x801F0000), [0, 7, 0, 0], seed=t,
+                                 forced={0x8003419C: active, 0x800473B0: advance})
+            best = min(best, count)
+        self.check_fn(2, best)
+
+    def test_fn_memoirs_update(self):
+        best = self.fuzz(3, 100)
+        for t, (entered, active) in enumerate(((0, 0), (1, 0), (0x100, 0), (0, 1), (0, 0x100), (1, 0xFF))):
+            count, _ = self.same(3, self.world(3, 0x801F0000), [0x80001234, 3, 0, 0], seed=t,
+                                 forced={0x80053540: entered, 0x8003419C: active, 0x8002CF94: lambda n: 0xABCD0000 + 0x1111 * (n + 1)})
+            best = min(best, count)
+        self.check_fn(3, best)
+
+    def test_fn_results_leave(self):
+        best = self.fuzz(4, 500)
+        t = 0
+        for ident in (0, 1, 2, 3, 0x80, 0xFF):
+            for one in (0, 1, 0x100):
+                for kind in (2, 3, 4, 0x103):
+                    for low in (15, 14, 7, 0):
+                        ram = self.world(4, 0x801F0000)
+                        ram.wr(B70A_ITEM + 4, 1, ident)
+                        ram.wr(0x80065A20, 2, kind)
+                        ram.wr(0x80065A14, 4, 0xABCD0000 | low)
+                        t += 1
+                        count, _ = self.same(4, ram, [0, B70A_ITEM, 0, 0], seed=t,
+                                             forced={0x80043948: one, "keep": (0x80065A14, 0x80065A20)})
+                        best = min(best, count)
+        for option in (0, 1, 19, 20, 39, 40, 41, 0x80, 0xFF):               # the sign of the volume
+            ram = self.world(4, 0x801F0000)
+            ram.wr(0x80065DB5, 1, option)
+            self.same(4, ram, [0, B70A_ITEM, 0, 0], seed=option, forced={"keep": (0x80065DB5,)})
+        self.check_fn(4, best)
+
+    def test_fn_results_draw(self):
+        best = self.fuzz(5, 80)
+        for t, (active, advance) in enumerate(((0, 0), (0, 1), (0, 0x100), (1, 1), (0x100, 1), (0, 0xFF), (0xFF, 0))):
+            count, _ = self.same(5, self.world(5, 0x801F0000), [0, 7, 0, 0], seed=t,
+                                 forced={0x8003419C: active, 0x800473B0: advance})
+            best = min(best, count)
+        self.check_fn(5, best)
+
+    def test_fn_results_update(self):
+        best = self.fuzz(6, 150)
+        t = 0
+        for entered in (0, 1, 0x100):
+            for active in (0, 1, 0x100, 0xFF):
+                for nxt in (0, 0x100, 0x10000, B70A_SCREENS[1]):
+                    t += 1
+                    count, _ = self.same(6, self.world(6, 0x801F0000), [0x80001234, 3, 0, 0], seed=t,
+                                         forced={0x80053540: entered, 0x8003419C: active, 0x8006170C: nxt,
+                                                 0x8002E7E0: lambda n: 0xABCD0000 + 0x1111 * n})
+                    best = min(best, count)
+        self.check_fn(6, best)
+
+    def declined(self, fn, a1, sp):
+        ram = self.world(fn, 0x801F0000)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [0, a1, 0, 0], sp, 1, {}, False)
+        self.assertEqual((took, log), (0, []), "%s a1=%X sp=%08X" % (B70A[fn][0], a1, sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: %s" % B70A[fn][0])
+
+    def handled(self, fn, a1, sp):
+        ram = self.world(fn, 0x801F0000)
+        self.assertEqual(self.run_one(fn, ram, [0, a1, 0, 0], sp, 1, {}, False)[3], 1,
+                         "%s a1=%X sp=%08X" % (B70A[fn][0], a1, sp))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over the data the function uses; a menu item outside RAM or in the frame."""
+        for fn, frame in enumerate(B70A_FRAME):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 4, 0x80200004):
+                self.declined(fn, B70A_ITEM, sp)
+            self.handled(fn, B70A_ITEM, 0x80200000)
+            self.handled(fn, B70A_ITEM, 0x80000000 + frame)
+            for lo, hi in B70A_DATA[fn]:
+                self.declined(fn, B70A_ITEM, (lo + 4) & ~3)                 # the frame just reaches the first byte
+                self.declined(fn, B70A_ITEM, (hi + frame - 1) & ~3)         # ... and the last one
+                self.handled(fn, B70A_ITEM, lo & ~3)
+                self.handled(fn, B70A_ITEM, (hi + frame + 3) & ~3)
+        for a1 in (0x90000000, 0x80200000 - 4, 0x801F0000 - 4 - 48, 0x801F0000 - 5):
+            self.declined(4, a1, 0x801F0000)
+        for a1 in (0x801FFFFF - 4, 0x801F0000 - 5 - 48, 0x801F0000 - 4):
+            self.handled(4, a1, 0x801F0000)
+        self.assertEqual(self.core.mmr_b70a_run(None, None, len(B70A), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b70a"] = "MEMOIRS.BIN"
+BATCH_OVERLAY["b70c"] = "RESULTS.BIN"
+# ---- 70A END ----
+# ---- 70B BEGIN ----
+# (name, entry, first address after the body, frame, register saves as (from, to) below sp)
+B70B = (("intro_state4_leave", 0x80085948, 0x80085984, 24, (8, 4)), ("intro_state4_draw", 0x80085984, 0x800859A4, 24, (8, 4)),
+        ("intro_draw", 0x80085578, 0x800855AC, 24, (8, 0)), ("intro_update", 0x8008552C, 0x80085578, 24, (8, 4)),
+        ("intro_state2_logo", 0x800856A8, 0x80085754, 32, (16, 4)), ("intro_state3_movie", 0x800857F8, 0x800858A4, 32, (16, 4)),
+        ("str_play", 0x80085274, 0x8008552C, 80, (40, 0)), ("str_open", 0x80084F54, 0x80085120, 40, (16, 0)),
+        ("script_state3_return", 0x80088438, 0x800884B0, 24, (8, 4)), ("script_draw", 0x800881F4, 0x80088228, 24, (8, 0)),
+        ("script_update", 0x800881A8, 0x800881F4, 24, (8, 4)), ("script_state2_tick", 0x80087E44, 0x800881A8, 80, (40, 0)),
+        ("script_str_open", 0x8008784C, 0x80087A18, 40, (16, 0)))
+B70B_SCRIPT = (8, 9, 10, 11, 12)                                        # rows of SCRIPT.BIN, the rest INTRO.BIN
+# {target: number of arguments compared (those past the fourth are on the stack)}
+B70B_CALLEES = {0x80053540: 0, 0x800478A4: 4, 0x800473B0: 0, 0x800536D4: 1, 0x80052EA8: 1, 0x8005313C: 4, 0x80052D04: 1,
+                0x800488D4: 2, 0x80085274: 3, 0x80085120: 0, 0x80087A18: 0, 0x8002CF94: 2, 0x800532A0: 4, 0x8004AB74: 1,
+                0x80085D28: 1, 0x80088830: 1, 0x800859A8: 1, 0x800884B0: 1, 0x800855AC: 2, 0x80088228: 2, 0x800855B4: 1,
+                0x80088230: 1, 0x80085DF8: 1, 0x80088900: 1, 0x80085E1C: 1, 0x80088924: 1, 0x80060508: 2, 0x80060538: 5,
+                0x80048774: 2, 0x80084F54: 4, 0x8008784C: 4, 0x80085604: 2, 0x80088280: 2, 0x8002C408: 2, 0x80062E68: 2,
+                0x800855C4: 2, 0x80088240: 2, 0x80062F28: 1, 0x8003419C: 0, 0x8003C804: 1}
+# per overlay: stream pointer, control pointer, the stream state, the mode words, the buffers
+B70B_FILMS = ((0x80086210, 0x80086214, 0x80099460, 0x800994A0, 0x80099450),
+              (0x80088D18, 0x80088D1C, 0x8009A0C8, 0x8009A108, 0x8009A0B8))
+B70B_STREAMS = (0x80150000, 0x80150100)                                 # other stream states the pointer may move to
+B70B_RINGS = (0x80150200, 0x80150240)
+B70B_HEADERS = (0x80150300, 0x80150340)
+B70B_RECT = 0x80150400
+B70B_GLOBALS = (0x80079278, 0x80068A90, 0x80068A94, 0x80068A98)
+B70B_HALF = (0, 1, 8, 15, 16, 24, 31, 32, 160, 256, 320, 0x7FFF, 0x8000, 0x8001, 0xFFF0, 0xFFFF)
+B70B_WATCH = tuple((a, n) for f in B70B_FILMS for a, n in ((f[0], 8), (f[2], 64), (f[3], 16), (f[4], 16))) + tuple(
+    (a, 64) for a in B70B_STREAMS) + tuple((a, 16) for a in B70B_RINGS + B70B_HEADERS) + tuple((a, 4) for a in B70B_GLOBALS)
+
+
+def b70b_half(r):
+    return r.choice(B70B_HALF + (r.getrandbits(16), r.getrandbits(16)))
+
+
+def b70b_poke(ram, r, film, sp):
+    """sp: the function's own stack pointer when its frame holds the rectangles, else None"""
+    stream_ptr, ctl_ptr, stream, ring, buffers = film
+    what = r.randrange(10)
+    s = r.choice((stream,) + B70B_STREAMS)
+    if what == 0:
+        ram.wr(stream_ptr, 4, s)
+    elif what == 1:
+        ram.wr(ctl_ptr, 4, r.choice((ring,) + B70B_RINGS))
+    elif what == 2:
+        ram.wr(s + 44, 4, r.choice((2, 3, 3, 4, 0x10003, r.getrandbits(32))))
+    elif what == 3:
+        ram.wr(s + r.choice((0, 4, 6, 40, 56, 58)), 2, b70b_half(r))
+    elif what == 4:
+        ram.wr(s + 4 * r.randrange(8, 14), 4, r.getrandbits(32))
+    elif what == 5:
+        ram.wr(buffers + 4 * r.randrange(3), 4, r.getrandbits(32))
+    elif what == 6:
+        ram.wr(r.choice((ring,) + B70B_RINGS) + r.choice((0, 4, 8, 12, 14)), 2, b70b_half(r))
+    elif what == 7 and sp is not None:
+        ram.wr(sp + 24 + 2 * r.randrange(6), 2, b70b_half(r))
+    elif what == 8:
+        ram.wr(0x80079278, 4, r.getrandbits(32))
+    else:
+        ram.wr(r.choice(B70B_GLOBALS[1:]), 4, r.choice((0, 1, 2, 12, r.getrandbits(32))))
+
+
+class DecompBatch70b(_OriginalVsC, unittest.TestCase):
+    """Batch 70 70b: the film player and the state functions of the start-up films (INTRO.BIN) and the films between screens
+    (SCRIPT.BIN) against their original instructions, with scripted callees that rewrite what the functions read again. Same
+    calls (order, arguments, sp, return address) and memory at every call, same v0 and memory at the end (register saves
+    aside); every instruction runs; the credit of a row is the shortest path seen. A declined call writes and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b70b_run.restype = ctypes.c_int
+        cls.fbase = []
+        for name in ("INTRO.BIN", "SCRIPT.BIN"):
+            ram = B28CScratchRam()
+            ram.m[:] = cls.base.m
+            ram.load(0x80084B40, overlay_bin(name))
+            cls.fbase.append(ram)
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, fn, sp):
+        r = self.rng
+        script = fn in B70B_SCRIPT
+        film = B70B_FILMS[script]
+        ram = self.fbase[script].copy()
+        for k in range(-128, 64, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B70B_WATCH:
+            if at not in (0x80086210, 0x80088D18) and not (script and at < 0x80095000 and at >= 0x80086000) \
+                    and not (not script and at in (0x80088D18,)):
+                for k in range(0, n, 4):
+                    ram.wr(at + k, 4, r.getrandbits(32))
+        ram.wr(film[0], 4, r.choice((film[2], film[2]) + B70B_STREAMS))
+        ram.wr(film[1], 4, r.choice((film[3],) + B70B_RINGS))
+        for s in (film[2],) + B70B_STREAMS:
+            ram.wr(s + 44, 4, r.choice((2, 3, 3, 4, 0x10003, r.getrandbits(32))))
+            for k in (4, 6, 56, 58):
+                ram.wr(s + k, 2, b70b_half(r))
+        ram.wr(0x80068A98, 4, r.choice((0, 0, 1, 2, 12)))
+        for k in range(4):
+            ram.wr(B70B_RECT + 2 * k, 2, b70b_half(r))
+        return ram
+
+    def effect(self, fn, seed, forced, sp):
+        film = B70B_FILMS[fn in B70B_SCRIPT]
+        frame_sp = sp - 80 if B70B[fn][3] == 80 else None
+        polls = [forced.get("polls", None)]
+
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if n >= 400:
+                raise AssertionError("runaway calls")
+            for _ in range(r.choice((0, 1, 2, 6))):
+                if not forced.get("quiet"):
+                    b70b_poke(ram, r, film, frame_sp)
+            if target == 0x80062E68:                        # "a picture is there": 0, with the two words it writes
+                if polls[0] is None:
+                    polls[0] = r.choice((0, 0, 1, 2, 7))
+                if polls[0]:
+                    polls[0] -= 1
+                    return r.choice((1, 0x100, 0xFFFFFFFF, 0x80000000))
+                header = r.choice(B70B_HEADERS)
+                limit = ram.rd(ram.rd(film[1], 4) + 14, 2)
+                number = r.choice((limit - 1, limit, limit + 1, 0, 0x10000, 0x80000000, 0xFFFFFFFF, r.getrandbits(16)))
+                ram.wr(header + 8, 4, forced.get("number", number) & 0xFFFFFFFF)
+                ram.wr(a[1], 4, header)
+                ram.wr(a[0], 4, forced.get("sectors", r.choice((0, 0x80160000, 1, 0x10000, r.getrandbits(32)))))
+                return 0
+            if target in forced:
+                v = forced[target]
+                return v(n) if callable(v) else v
+            if target == 0x8002CF94:
+                return r.choice((0, 8, 0x400, 0x800, 0x4000, 0x4C08, 0xB3F7, 0xFFFFB3F7, 0x10000, 1, r.getrandbits(32)))
+            if target == 0x8002C408:
+                return r.choice((0, 0, 1, 0x100, 0x10000, r.getrandbits(32)))
+            return r.choice((0, 0, 1, 0x100, 0xFF, 0x1FF, 0xFFFFFF00, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, forced, original):
+        script = self.effect(fn, seed, forced, sp)
+        seen = []
+        frame = B70B[fn][3]
+
+        def recording(m, n, target, a):
+            watched = [bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B70B_WATCH]
+            watched.append(bytes(m.rd(sp - frame + 16 + k, 1) for k in range(20)) if frame == 80 else b"")
+            seen.append(tuple(watched))
+            return script(m, n, target, a)
+        argc = forced.get("argc", {})
+        sc = _B55bScript({a: argc.get(a, n) for a, n in B70B_CALLEES.items() if a != B70B[fn][1]}, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B70B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=20000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b70b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, forced={}):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, forced, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, forced, False)
+        what = "%s sp=%08X seed=%d" % (B70B[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        first, last = B70B[fn][4]
+        for x in range(sp - first, sp - last):
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, log
+
+    def args_of(self, fn):
+        r = self.rng
+        if fn == 6:
+            return [r.getrandbits(32), B70B_RECT, r.getrandbits(32), r.getrandbits(32)]
+        return [r.getrandbits(32) for _ in range(4)]
+
+    def fuzz(self, fn, rounds, forced={}):
+        best = 1 << 30
+        for t in range(rounds):
+            sp = self.rng.choice(self.SPS)
+            count, _ = self.same(fn, self.world(fn, sp), self.args_of(fn), sp, t, forced)
+            best = min(best, count)
+        return best
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b70[bd]_(\w+)", ov_b70b_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, end = B70B[fn][:3]
+        missed = [hex(a) for a in range(entry, end, 4) if a not in self.cov]
+        # the guards of the compiler's division by 16 (never zero, never -1) and the padding behind a return
+        missed = [a for a in missed if self.fbase[fn in B70B_SCRIPT].rd(int(a, 16), 4) not in (0x0007000D, 0x0006000D, 0)
+                  and not self.dead_division(fn, int(a, 16))]
+        if fn in (7, 12):                                       # the give-up after 0x800000 polls: test_str_open_gives_up
+            missed = [a for a in missed if int(a, 16) - entry not in (0x134, 0x138)]
+        if os.environ.get("B70B_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def dead_division(self, fn, a):
+        ram = self.fbase[fn in B70B_SCRIPT]
+        return any(ram.rd(a - 4 * k, 4) == 0x2401FFFF for k in range(4)) and any(
+            ram.rd(a + 4 * k, 4) == 0x0006000D for k in range(5))
+
+    def test_small_states(self):
+        for fn in (0, 1, 2, 3, 8, 9, 10):
+            self.check_fn(fn, self.fuzz(fn, 80))
+        for t, entered in enumerate((1, 0x100, 0xFF, 0, 0x101)):
+            for fn in (0, 3, 8, 10):
+                self.same(fn, self.world(fn, 0x801F0000), self.args_of(fn), seed=t, forced={0x80053540: entered})
+        for t, (active, advance) in enumerate(((0, 0), (0, 1), (0, 0x100), (1, 1), (0x100, 1), (0, 0xFF), (0xFF, 0))):
+            self.same(8, self.world(8, 0x801F0000), self.args_of(8), seed=t,
+                      forced={0x8003419C: active, 0x800473B0: advance})
+        for t in range(8):                  # IntroState4Draw hands its own a0 .. a3 on to OverlayAdvance
+            self.same(1, self.world(1, 0x801F0000), self.args_of(1), seed=t, forced={"argc": {0x800473B0: 4}})
+
+    def test_film_states(self):
+        for fn in (4, 5, 11):
+            best = 1 << 30
+            tick = B70B_CALLEES and (0x80087A18 if fn == 11 else 0x80085120)
+            for entered in (1, 0x100, 0, 0xFF):
+                for t, answer in enumerate((0, 1, 0x100, 0xFF)):
+                    for pad in (0, 8, 0x400, 0x800, 0x4000, 0xB3F7, 0x10000):
+                        forced = {0x80053540: entered, tick: answer, 0x8002CF94: pad, 0x80085274: answer,
+                                  0x8008784C: answer}
+                        sp = self.rng.choice(self.SPS)
+                        count, _ = self.same(fn, self.world(fn, sp), self.args_of(fn), sp, t + pad, forced)
+                        best = min(best, count)
+            best = min(best, self.fuzz(fn, 120))
+            self.check_fn(fn, best)
+
+    def test_str_play(self):
+        r = self.rng
+        best = self.fuzz(6, 200)
+        sizes = (0, 1, 15, 16, 160, 256, 320, 0x7FFF, 0x8000, 0xFFFF)
+        for t in range(100):
+            ram = self.world(6, 0x801F0000)
+            ram.wr(B70B_RECT + 4, 2, sizes[t % 10])
+            ram.wr(B70B_RECT + 6, 2, sizes[t // 10])
+            self.same(6, ram, self.args_of(6), seed=t, forced={"quiet": t & 1})
+        for t, depth in enumerate((0, 2, 3, 4, 0x10003, 0xFFFFFFFF)):
+            ram = self.world(6, 0x801F0000)
+            for s in (0x80099460,) + B70B_STREAMS:
+                ram.wr(s + 44, 4, depth)
+            self.same(6, ram, self.args_of(6), seed=t, forced={"quiet": 1})
+        self.check_fn(6, best)
+
+    def test_str_open(self):
+        for fn in (7, 12):
+            film = B70B_FILMS[fn in B70B_SCRIPT]
+            best = self.fuzz(fn, 250)
+            for t, polls in enumerate((0, 1, 2, 7) * 6):
+                best = min(best, self.same(fn, self.world(fn, 0x801F0000), self.args_of(fn), seed=t,
+                                           forced={"polls": polls, 0x8002C408: 1})[0])
+            for t in range(24):                                     # the last frame: below, at, above, unsigned
+                ram = self.world(fn, 0x801F0000)
+                limit = (0, 1, 215, 0x8000, 0xFFFF, 100)[t % 6]
+                number = (limit - 1, limit, limit + 1, 0x80000000)[t // 6]
+                ram.wr(film[1], 4, film[3])
+                ram.wr(film[3] + 14, 2, limit)
+                self.same(fn, ram, self.args_of(fn), seed=t,
+                          forced={"quiet": 1, 0x8002C408: 0x100, "number": number, "sectors": 0x80160000})
+            for t, bit in enumerate((0, 0x40, 0x80, 0x100, 0x200, 0xFFFFFEFF, 0xFFFFFFFF)):
+                ram = self.world(fn, 0x801F0000)
+                ram.wr(0x80079278, 4, bit)
+                self.same(fn, ram, self.args_of(fn), seed=t, forced={"quiet": 1, 0x8002C408: 1})
+            for t, depth in enumerate((2, 3, 4, 0x10003)):
+                ram = self.world(fn, 0x801F0000)
+                for s in (film[2],) + B70B_STREAMS:
+                    ram.wr(s + 44, 4, depth)
+                self.same(fn, ram, self.args_of(fn), seed=t, forced={"quiet": 1, 0x8002C408: 1})
+            self.check_fn(fn, best)
+
+    def test_str_open_gives_up(self):
+        """0x800000 polls without a picture: the open returns 1 and touches nothing else (C only: too long to interpret)."""
+        ram = self.world(7, 0x801F0000)
+        ram.wr(0x80086210, 4, 0x80099460)
+        ram.wr(0x80086214, 4, 0x800994A0)
+        polls, other = [0], []
+
+        def call(target, ra, sp, a0, a1, a2, a3):
+            if target == 0x80062E68:
+                polls[0] += 1
+                if polls[0] > 0x800010:
+                    ram.wr(a0, 4, 0)
+                    ram.wr(a1, 4, B70B_HEADERS[0])
+                    return 0
+                return 1
+            other.append(target)
+            return 1
+        k, g = Calls(MMR_CALL(call)), ram.guest()
+        a4, out = (ctypes.c_uint32 * 4)(1, 2, 3, 4), ctypes.c_uint32(0)
+        self.assertEqual(self.core.mmr_b70b_run(ctypes.byref(g), ctypes.byref(k), 7, 0x801F0000, a4, ctypes.byref(out)), 1)
+        self.assertEqual((polls[0], out.value, other), (0x800000, 1, [0x80085604, 0x8002C408]))
+        self.assertEqual(ram.rd(0x800994A4, 4), 1)
+
+    def declined(self, fn, sp, rect=B70B_RECT, stream=None):
+        ram = self.world(fn, 0x801F0000)
+        if stream is not None:
+            ram.wr(B70B_FILMS[fn in B70B_SCRIPT][0], 4, stream)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [0, rect, 0, 0], sp, 1, {}, False)
+        what = "%s sp=%08X rect=%08X stream=%s" % (B70B[fn][0], sp, rect, stream)
+        self.assertEqual((took, log), (0, []), what)
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: " + what)
+
+    def handled(self, fn, sp, rect=B70B_RECT, stream=None):
+        ram = self.world(fn, 0x801F0000)
+        if stream is not None:
+            ram.wr(B70B_FILMS[fn in B70B_SCRIPT][0], 4, stream)
+        self.assertEqual(self.run_one(fn, ram, [0, rect, 0, 0], sp, 1, {"quiet": 1, "polls": 0}, False)[3], 1,
+                         "%s sp=%08X rect=%08X stream=%s" % (B70B[fn][0], sp, rect, stream))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over the data used; a rectangle or a stream state unaligned, outside RAM or in
+        the frame."""
+        film = {6: ((0x80099450, 0x800994AC), (0x80086210, 0x80086218)),
+                7: ((0x80099450, 0x800994AC), (0x80086210, 0x80086218), (0x80079278, 0x8007927C)),
+                11: ((0x8009A0B8, 0x8009A114), (0x80088D18, 0x80088D20), (0x80068A98, 0x80068A9C), (0x80088EA0, 0x80088F08)),
+                12: ((0x8009A0B8, 0x8009A114), (0x80088D18, 0x80088D20), (0x80079278, 0x8007927C))}
+        for fn in range(len(B70B)):
+            frame = B70B[fn][3]
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                self.declined(fn, sp)
+            self.handled(fn, 0x80200000)
+            self.handled(fn, 0x80000000 + frame)
+            for lo, hi in film.get(fn, ()):
+                self.declined(fn, (lo + 4) & ~3)
+                self.declined(fn, (hi + frame - 1) & ~3)
+                self.handled(fn, lo & ~3)
+                self.handled(fn, (hi + frame + 3) & ~3)
+        sp = 0x801F0000
+        for rect in (B70B_RECT + 1, 0x90000000, 0x80200000 - 6, sp - 80, sp - 2, sp - 86):
+            self.declined(6, sp, rect=rect)
+        for rect in (B70B_RECT + 2, 0x80200000 - 8, sp, sp - 88):
+            self.handled(6, sp, rect=rect)
+        for fn in (7, 12):
+            for stream in (0x80150002, 0x80150001, 0x90000000, 0x80200000 - 56, sp - 40, sp - 4, sp - 96):
+                self.declined(fn, sp, stream=stream)
+            for stream in (0x80200000 - 60, sp, sp - 100):
+                self.handled(fn, sp, stream=stream)
+        self.assertEqual(self.core.mmr_b70b_run(None, None, len(B70B), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b70b"] = "INTRO.BIN"
+BATCH_OVERLAY["b70d"] = "SCRIPT.BIN"
+# ---- 70B END ----
 # ---- B47B-test end ----
 
 

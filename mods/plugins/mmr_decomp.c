@@ -493,6 +493,13 @@
  * charsel_update and charsel_init. The waits stay inside the original callees.
  * Declines: an unaligned or non-RAM frame or one over the data used; charsel_init with kept choices and a pad byte
  * other than -1 and 0-7.
+ * Batch 70 70a (mmr_b70a_run, MEMOIRS.BIN and RESULTS.BIN): memoirs_exit, memoirs_select, memoirs_frame, memoirs_update,
+ * results_leave, results_draw, results_update. The waits stay inside the original callees.
+ * Declines: an unaligned or non-RAM frame or one over the data used; a results menu item outside RAM or in the frame.
+ * Batch 70 70b (mmr_b70b_run, INTRO.BIN and SCRIPT.BIN): the film player (str_play, str_open, script_str_open) and the
+ * state functions, draws and updates of the start-up films and the films between screens. StrTick and ScriptStrTick stay
+ * original (they spin on an interrupt word). Declines: an unaligned or non-RAM frame or one over the data used; a
+ * rectangle (str_play) or stream state (the two opens) unaligned, outside RAM or in the frame.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7302,6 +7309,63 @@ static void register_batch69b(void)
     for (i = 0; i < MMR_B69B_COUNT; ++i)
         g_calls_b69b[i] = 0;
 }
+/* batch 70 70a: one adapter; the argument is the MMR_B70A_* function. */
+static uint64_t g_calls_b70a[MMR_B70A_COUNT];
+static const char* const k_b70a_names[MMR_B70A_COUNT] = {"memoirs_exit", "memoirs_select", "memoirs_frame", "memoirs_update", "results_leave", "results_draw", "results_update"};
+
+static int b70a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b70a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b70a[fn];
+    return 1;
+}
+
+static void register_batch70a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B70A_COUNT; ++i)
+        g_calls_b70a[i] = 0;
+}
+/* batch 70 70b: one adapter; the argument is the MMR_B70B_* function. */
+static uint64_t g_calls_b70b[MMR_B70B_COUNT];
+static const char* const k_b70b_names[MMR_B70B_COUNT] = {
+    "intro_state4_leave",
+    "intro_state4_draw",
+    "intro_draw",
+    "intro_update",
+    "intro_state2_logo",
+    "intro_state3_movie",
+    "str_play",
+    "str_open",
+    "script_state3_return",
+    "script_draw",
+    "script_update",
+    "script_state2_tick",
+    "script_str_open"};
+
+static int b70b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b70b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b70b[fn];
+    return 1;
+}
+
+static void register_batch70b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B70B_COUNT; ++i)
+        g_calls_b70b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7559,6 +7623,8 @@ static void decomp_activate(void)
     register_batch68b();
     register_batch69a();
     register_batch69b();
+    register_batch70a();
+    register_batch70b();
 /* B47B-register end */
 }
 
@@ -8455,6 +8521,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B69B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b69b_names[i], (unsigned long long)g_calls_b69b[i]);
+    }
+    {                                                 /* batch 70 70a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B70A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b70a_names[i], (unsigned long long)g_calls_b70a[i]);
+    }
+    {                                                 /* batch 70 70b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B70B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b70b_names[i], (unsigned long long)g_calls_b70b[i]);
     }
 /* B47B-counter end */
     
@@ -10099,6 +10177,26 @@ static int ov_b69b_tournsel_exit(struct CPUState* cpu) { return b69b_run(cpu, 0u
 static int ov_b69b_tournsel_continue(struct CPUState* cpu) { return b69b_run(cpu, 1u); }
 static int ov_b69b_tournsel_init(struct CPUState* cpu) { return b69b_run(cpu, 2u); }
 static int ov_b69b_tournsel_update(struct CPUState* cpu) { return b69b_run(cpu, 3u); }
+static int ov_b70a_memoirs_exit(struct CPUState* cpu) { return b70a_run(cpu, 0u); }
+static int ov_b70a_memoirs_select(struct CPUState* cpu) { return b70a_run(cpu, 1u); }
+static int ov_b70a_memoirs_frame(struct CPUState* cpu) { return b70a_run(cpu, 2u); }
+static int ov_b70a_memoirs_update(struct CPUState* cpu) { return b70a_run(cpu, 3u); }
+static int ov_b70c_results_leave(struct CPUState* cpu) { return b70a_run(cpu, 4u); }
+static int ov_b70c_results_draw(struct CPUState* cpu) { return b70a_run(cpu, 5u); }
+static int ov_b70c_results_update(struct CPUState* cpu) { return b70a_run(cpu, 6u); }
+static int ov_b70b_intro_state4_leave(struct CPUState* cpu) { return b70b_run(cpu, 0u); }
+static int ov_b70b_intro_state4_draw(struct CPUState* cpu) { return b70b_run(cpu, 1u); }
+static int ov_b70b_intro_draw(struct CPUState* cpu) { return b70b_run(cpu, 2u); }
+static int ov_b70b_intro_update(struct CPUState* cpu) { return b70b_run(cpu, 3u); }
+static int ov_b70b_intro_state2_logo(struct CPUState* cpu) { return b70b_run(cpu, 4u); }
+static int ov_b70b_intro_state3_movie(struct CPUState* cpu) { return b70b_run(cpu, 5u); }
+static int ov_b70b_str_play(struct CPUState* cpu) { return b70b_run(cpu, 6u); }
+static int ov_b70b_str_open(struct CPUState* cpu) { return b70b_run(cpu, 7u); }
+static int ov_b70b_script_state3_return(struct CPUState* cpu) { return b70b_run(cpu, 8u); }
+static int ov_b70b_script_draw(struct CPUState* cpu) { return b70b_run(cpu, 9u); }
+static int ov_b70b_script_update(struct CPUState* cpu) { return b70b_run(cpu, 10u); }
+static int ov_b70b_script_state2_tick(struct CPUState* cpu) { return b70b_run(cpu, 11u); }
+static int ov_b70b_script_str_open(struct CPUState* cpu) { return b70b_run(cpu, 12u); }
 static int ov_b69c_charsel_leave(struct CPUState* cpu) { return b69b_run(cpu, 4u); }
 static int ov_b69c_charsel_draw(struct CPUState* cpu) { return b69b_run(cpu, 5u); }
 static int ov_b69c_charsel_update(struct CPUState* cpu) { return b69b_run(cpu, 6u); }
@@ -11000,6 +11098,26 @@ static const uint32_t g_guard_b69c_charsel_leave[4] = {0x27BDFFD0u, 0xAFB00020u,
 static const uint32_t g_guard_b69c_charsel_draw[4] = {0x27BDFFE0u, 0xAFBF0018u, 0xAFB10014u, 0x0C00EDF8u};
 static const uint32_t g_guard_b69c_charsel_update[4] = {0x27BDFFC0u, 0xAFBF0038u, 0xAFB50034u, 0xAFB40030u};
 static const uint32_t g_guard_b69c_charsel_init[4] = {0x27BDFFC0u, 0x24040001u, 0x00002821u, 0x00A03021u};
+static const uint32_t g_guard_b70a_memoirs_exit[4] = {0x27BDFFD8u, 0x3C046666u, 0x3C028006u, 0x90425DB5u};
+static const uint32_t g_guard_b70a_memoirs_select[4] = {0x3C028009u, 0x80420C16u, 0x27BDFFD0u, 0xAFBF0028u};
+static const uint32_t g_guard_b70a_memoirs_frame[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108009u, 0x8E040FD8u};
+static const uint32_t g_guard_b70a_memoirs_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB20018u};
+static const uint32_t g_guard_b70c_results_leave[4] = {0x27BDFFD0u, 0xAFB00020u, 0x00A08021u, 0x3C04800Cu};
+static const uint32_t g_guard_b70c_results_draw[4] = {0x3C02800Cu, 0x8C445298u, 0x27BDFFE8u, 0xAFBF0010u};
+static const uint32_t g_guard_b70c_results_update[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00A09021u, 0xAFBF001Cu};
+static const uint32_t g_guard_b70b_intro_state4_leave[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b70b_intro_state4_draw[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C011CECu, 0x00000000u};
+static const uint32_t g_guard_b70b_intro_draw[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108008u, 0x2610627Cu};
+static const uint32_t g_guard_b70b_intro_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b70b_intro_state2_logo[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b70b_intro_state3_movie[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFB10014u};
+static const uint32_t g_guard_b70b_str_play[4] = {0x27BDFFB0u, 0xAFBF004Cu, 0xAFBE0048u, 0xAFB70044u};
+static const uint32_t g_guard_b70b_str_open[4] = {0x3C028008u, 0x8C486210u, 0x27BDFFD8u, 0xAFBF0024u};
+static const uint32_t g_guard_b70d_script_state3_return[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b70d_script_draw[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108009u, 0x26108D74u};
+static const uint32_t g_guard_b70d_script_update[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x0C014D50u, 0x00000000u};
+static const uint32_t g_guard_b70d_script_state2_tick[4] = {0x27BDFFB0u, 0xAFB5003Cu, 0x0080A821u, 0xAFBE0048u};
+static const uint32_t g_guard_b70d_script_str_open[4] = {0x3C028009u, 0x8C488D18u, 0x27BDFFD8u, 0xAFBF0024u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12731,6 +12849,26 @@ static const MmrOverride k_overrides[] = {
     {0x80087A30u, "b69b_tournsel_continue", ov_b69b_tournsel_continue, g_guard_b69b_tournsel_continue, 52},
     {0x800870A0u, "b69b_tournsel_init", ov_b69b_tournsel_init, g_guard_b69b_tournsel_init, 168},
     {0x8008737Cu, "b69b_tournsel_update", ov_b69b_tournsel_update, g_guard_b69b_tournsel_update, 32},
+    {0x80090B6Cu, "b70a_memoirs_exit", ov_b70a_memoirs_exit, g_guard_b70a_memoirs_exit, 40},
+    {0x8008F160u, "b70a_memoirs_select", ov_b70a_memoirs_select, g_guard_b70a_memoirs_select, 12},
+    {0x80090A44u, "b70a_memoirs_frame", ov_b70a_memoirs_frame, g_guard_b70a_memoirs_frame, 16},
+    {0x800909ACu, "b70a_memoirs_update", ov_b70a_memoirs_update, g_guard_b70a_memoirs_update, 31},
+    {0x800C3634u, "b70c_results_leave", ov_b70c_results_leave, g_guard_b70c_results_leave, 58},
+    {0x800C1E14u, "b70c_results_draw", ov_b70c_results_draw, g_guard_b70c_results_draw, 15},
+    {0x800C1D68u, "b70c_results_update", ov_b70c_results_update, g_guard_b70c_results_update, 21},
+    {0x80085948u, "b70b_intro_state4_leave", ov_b70b_intro_state4_leave, g_guard_b70b_intro_state4_leave, 11},
+    {0x80085984u, "b70b_intro_state4_draw", ov_b70b_intro_state4_draw, g_guard_b70b_intro_state4_draw, 8},
+    {0x80085578u, "b70b_intro_draw", ov_b70b_intro_draw, g_guard_b70b_intro_draw, 13},
+    {0x8008552Cu, "b70b_intro_update", ov_b70b_intro_update, g_guard_b70b_intro_update, 14},
+    {0x800856A8u, "b70b_intro_state2_logo", ov_b70b_intro_state2_logo, g_guard_b70b_intro_state2_logo, 25},
+    {0x800857F8u, "b70b_intro_state3_movie", ov_b70b_intro_state3_movie, g_guard_b70b_intro_state3_movie, 25},
+    {0x80085274u, "b70b_str_play", ov_b70b_str_play, g_guard_b70b_str_play, 168},
+    {0x80084F54u, "b70b_str_open", ov_b70b_str_open, g_guard_b70b_str_open, 62},
+    {0x80088438u, "b70d_script_state3_return", ov_b70b_script_state3_return, g_guard_b70d_script_state3_return, 16},
+    {0x800881F4u, "b70d_script_draw", ov_b70b_script_draw, g_guard_b70d_script_draw, 13},
+    {0x800881A8u, "b70d_script_update", ov_b70b_script_update, g_guard_b70d_script_update, 14},
+    {0x80087E44u, "b70d_script_state2_tick", ov_b70b_script_state2_tick, g_guard_b70d_script_state2_tick, 39},
+    {0x8008784Cu, "b70d_script_str_open", ov_b70b_script_str_open, g_guard_b70d_script_str_open, 62},
     {0x80089818u, "b69c_charsel_leave", ov_b69c_charsel_leave, g_guard_b69c_charsel_leave, 50},
     {0x800896C4u, "b69c_charsel_draw", ov_b69c_charsel_draw, g_guard_b69c_charsel_draw, 111},
     {0x8008906Cu, "b69c_charsel_update", ov_b69c_charsel_update, g_guard_b69c_charsel_update, 34},

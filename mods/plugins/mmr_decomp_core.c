@@ -76314,3 +76314,594 @@ int mmr_b69b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.v0 = v0;
     return table[fn](&c);
 }
+
+/* ---- Batch 70 70a: leaving, choosing and the frame of the memoirs screen (MEMOIRS.BIN) and of the results menu (RESULTS.BIN):
+ * MemoirsExit, MemoirsSelect, MemoirsFrame, MemoirsUpdate, ResultsLeave, ResultsDraw, ResultsUpdate. One entry, mmr_b70a_run(fn),
+ * accessors of Batch 46 46b, data addresses of Batches 54 54b and 55 55a; every callee goes through MmrCalls. The waits (frame,
+ * disc, next overlay) stay inside the original callees. MemoirsSelect and ResultsDraw start with two instructions ahead of their
+ * frame set-up; they are written here with their body. All checks before the first store or call: the frame (clear of the data
+ * used) and the menu item ResultsLeave gets. Register saves are dead and not written. ---- */
+#define B70A_SOUND_PLAY 0x80044F84u
+#define B70A_OVERLAY_REQUEST 0x800478A4u
+#define B70A_TRANSITION_START 0x80033FF0u
+#define B70A_TRANSITION_ACTIVE 0x8003419Cu
+#define B70A_OVERLAY_ADVANCE 0x800473B0u
+#define B70A_PAD_BUTTONS_GET 0x8002CF94u
+#define B70A_CHARACTER_ENDING_UNLOCKED 0x800433D0u
+#define B70A_SCRIPT_REQUEST 0x80047788u
+#define B70A_MENU_DRAW 0x800629FCu
+#define B70A_MENU_INPUT 0x8006170Cu
+#define B70A_MENU_DESTROY 0x8006232Cu
+#define B70A_SOUND_STOP_ALL 0x8004630Cu
+#define B70A_MNG_UNLOAD 0x8003C804u
+#define B70A_MNG_UNPACK 0x8003C570u
+#define B70A_STATE_JUST_ENTERED 0x80053540u
+#define B70A_MEMOIRS_SETUP 0x80090770u
+#define B70A_XA_STOP 0x8002BCFCu
+#define B70A_ONE_PLAYER_RULES 0x80043948u
+#define B70A_RESULTS_COMMIT 0x800C1BA8u
+#define B70A_OVERLAY_EVENT_FORCE 0x800479DCu
+#define B70A_NOP_RETURN 0x8003AE68u
+#define B70A_RESULTS_MENU_BUILD 0x800C4678u
+#define B70A_PLAYERS_BUTTONS_ANY 0x8002E7E0u
+#define B70A_EFFECTS_VOLUME (B55A_STATE + 0x3A9u)  /* option byte */
+
+/* the frame must be usable and clear of the fixed data [lo, hi) the function reads or writes */
+static int b70a_open(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi)
+{
+    return b46b_open(c, frame) && !b27_overlap(lo, hi - lo, c->sp, c->frame);
+}
+
+static uint32_t b70a_call(const B46b* c, uint32_t target, uint32_t ra) { return b46b_call(c, target, ra, 0u, 0u, 0u, 0u); }
+
+/* the low byte of a callee's answer */
+static uint32_t b70a_yes(const B46b* c, uint32_t target, uint32_t ra) { return b70a_call(c, target, ra) & 0xFFu; }
+
+static uint32_t b70a_option(const B46b* c) { return b46b_bu(c, B70A_EFFECTS_VOLUME); }
+
+/* SoundPlay(bank, owner, index, priority, flags -1, hint 4, volume) at the effects option */
+static void b70a_sound(const B46b* c, uint32_t ra, uint32_t bank, uint32_t owner, uint32_t index, uint32_t priority, uint32_t volume)
+{
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, volume);
+    b46b_call(c, B70A_SOUND_PLAY, ra, bank, owner, index, priority);
+}
+
+/* the memoirs screen: option * 16383 / 10, cut to 16 bits */
+static void b70a_memoirs_sound(const B46b* c, uint32_t ra, uint32_t index)
+{
+    const uint32_t volume = (uint32_t)(int32_t)(int16_t)(b70a_option(c) * 16383u / 10u);
+    b70a_sound(c, ra, B54B_SOUNDS, 0u, index, 128u, volume);
+}
+
+/* MemoirsExit 0x80090B6C: confirm callback of the exit item: sound, back to the FRONTEND, fade out. */
+static int b70a_memoirs_exit(B46b* c)
+{
+    if (!b70a_open(c, 40u, B70A_EFFECTS_VOLUME, B70A_EFFECTS_VOLUME + 1u))
+        return 0;
+    b70a_memoirs_sound(c, 0x80090BD4u, 8u);
+    b46b_call(c, B70A_OVERLAY_REQUEST, 0x80090BE8u, 1u, 1u, 0u, 1u);
+    *c->v0 = b46b_call(c, B70A_TRANSITION_START, 0x80090BFCu, 2u, 0u, 4096u, 0u);
+    return 1;
+}
+
+/* MemoirsSelect 0x8008F160: outside a fade, a new press of 0x2000 on a character page with its ending unlocked plays that film
+ * (ScriptRequest, return to overlay row 9); otherwise 0x1000 leaves for the FRONTEND. */
+static int b70a_memoirs_select(B46b* c)
+{
+    uint32_t fade, pads;
+    if (!b70a_open(c, 48u, B70A_EFFECTS_VOLUME, B70A_EFFECTS_VOLUME + 1u)
+        || b27_overlap(B54B_ENTRY, B54B_FADE_STATE + 1u - B54B_ENTRY, c->sp, c->frame))
+        return 0;
+    fade = b46b_b(c, B54B_FADE_STATE);
+    if (fade != 0u) {
+        *c->v0 = fade;
+        return 1;
+    }
+    pads = b46b_call(c, B70A_PAD_BUTTONS_GET, 0x8008F188u, 9u, 0xFFFFu, 0u, 0u);
+    if ((pads & 0x2000u) != 0u && b46b_lt(0u, b46b_h(c, B54B_ENTRY))) {
+        const uint32_t character = (uint32_t)(int32_t)(int16_t)(b46b_hu(c, B54B_ENTRY) - 1u);
+        if ((b46b_call(c, B70A_CHARACTER_ENDING_UNLOCKED, 0x8008F1B4u, character, 0u, 0u, 0u) & 0xFFu) == 1u) {
+            b70a_memoirs_sound(c, 0x8008F224u, 6u);
+            b46b_call(c, B70A_TRANSITION_START, 0x8008F238u, 2u, 0u, 4096u, 0u);
+            *c->v0 = b46b_call(c, B70A_SCRIPT_REQUEST, 0x8008F24Cu, b46b_h(c, B54B_ENTRY), 0u, 9u, 1u);
+            return 1;
+        }
+    }
+    if ((pads & 0x1000u) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    b70a_memoirs_sound(c, 0x8008F2BCu, 8u);
+    b46b_call(c, B70A_TRANSITION_START, 0x8008F2D0u, 2u, 0u, 4096u, 0u);
+    *c->v0 = b46b_call(c, B70A_OVERLAY_REQUEST, 0x8008F2E4u, 1u, 1u, 0u, 1u);
+    return 1;
+}
+
+/* MemoirsFrame 0x80090A44: draws the screen; once no fade runs and the next overlay is there, frees the screen, the sounds and
+ * MEMOIRS.MNG. MenuDraw's player is the caller's a1. */
+static int b70a_memoirs_frame(B46b* c)
+{
+    uint32_t r;
+    if (!b70a_open(c, 24u, B54B_MENU, B54B_MENU + 4u))
+        return 0;
+    b46b_call(c, B70A_MENU_DRAW, 0x80090A60u, b46b_w(c, B54B_MENU), c->a[1], 0u, 0u);
+    r = b70a_yes(c, B70A_TRANSITION_ACTIVE, 0x80090A68u);
+    if (r == 0u) {
+        r = b70a_yes(c, B70A_OVERLAY_ADVANCE, 0x80090A7Cu);
+        if (r != 0u) {
+            r = b46b_call(c, B70A_MENU_DESTROY, 0x80090A94u, b46b_w(c, B54B_MENU), 0u, 0u, 0u);
+            b46b_sw(c, B54B_MENU, r);                       /* in the delay slot of the next call */
+            b70a_call(c, B70A_SOUND_STOP_ALL, 0x80090A9Cu);
+            r = b46b_call(c, B70A_MNG_UNLOAD, 0x80090AA8u, B54B_MNG, 0u, 0u, 0u);
+        }
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* MemoirsUpdate 0x800909AC: sets the screen up on the first tick, then gives the buttons of all pads to the menu outside a fade.
+ * a0 = the state context, a1 = the player handed to MenuInput. */
+static int b70a_memoirs_update(B46b* c)
+{
+    uint32_t pressed, held;
+    if (!b70a_open(c, 32u, B54B_MENU, B54B_MENU + 4u))
+        return 0;
+    pressed = b46b_call(c, B70A_PAD_BUTTONS_GET, 0x800909D4u, 9u, 0xFFFFu, 0u, 0u) & 0xFFFFu;
+    held = b46b_call(c, B70A_PAD_BUTTONS_GET, 0x800909E4u, 9u, 0u, 0u, 0u) & 0xFFFFu;
+    if ((b46b_call(c, B70A_STATE_JUST_ENTERED, 0x800909F0u, c->a[0], 0u, 0u, 0u) & 0xFFu) != 0u)
+        b70a_call(c, B70A_MEMOIRS_SETUP, 0x80090A04u);
+    if (b70a_yes(c, B70A_TRANSITION_ACTIVE, 0x80090A0Cu) != 0u) {
+        *c->v0 = 0x80090000u;                               /* the delay slot's lui */
+        return 1;
+    }
+    *c->v0 = b46b_call(c, B70A_MENU_INPUT, 0x80090A2Cu, b46b_w(c, B54B_MENU), c->a[1], pressed, held);
+    return 1;
+}
+
+/* ResultsLeave 0x800C3634: confirm callback of the results menu; a1 = the item, its id (+4) is the choice: 0 continue (the bonus
+ * round through overlay row 3, else row 6 or 7), 1 commit and restart the race, other values the FRONTEND (row 1). */
+static int b70a_results_leave(B46b* c)
+{
+    const uint32_t item = c->a[1];
+    uint32_t id, row;
+    if (!b70a_open(c, 48u, B55A_STATE + 8u, B55A_STATE + 22u) || !b46b_arg(c, item + 4u, 1u, 1u)
+        || b27_overlap(B70A_EFFECTS_VOLUME, 1u, c->sp, c->frame))
+        return 0;
+    b70a_sound(c, 0x800C36A8u, B55A_SOUNDS, B55A_SOUNDS - 24u, 1u, 0u,
+               b46b_sra((b70a_option(c) * 819u) << 17, 16u));       /* about option * 1638, 16 bits signed */
+    id = b46b_bu(c, item + 4u);
+    b70a_call(c, B70A_XA_STOP, 0x800C36B4u);
+    b46b_sh(c, B55A_STATE + 18u, 2u);                       /* in the delay slot of the next call */
+    if (b70a_yes(c, B70A_ONE_PLAYER_RULES, 0x800C36C0u) != 0u && b46b_h(c, B55A_STATE + 20u) == 3u && id == 0u) {
+        b46b_call(c, B70A_TRANSITION_START, 0x800C36F4u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+        row = 3u;
+    } else {
+        row = (b46b_w(c, B55A_STATE + 8u) & 0xFu) == 15u ? 6u : 7u;
+        if (id == 1u) {
+            b70a_call(c, B70A_RESULTS_COMMIT, 0x800C3728u);
+            *c->v0 = b46b_call(c, B70A_OVERLAY_EVENT_FORCE, 0x800C3730u, 0u, 0u, 0u, 0u);
+            return 1;
+        }
+        if (id == 0u) {
+            b46b_call(c, B70A_TRANSITION_START, 0x800C3750u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+        } else {
+            b46b_call(c, B70A_TRANSITION_START, 0x800C3768u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+            row = 1u;
+        }
+    }
+    *c->v0 = b46b_call(c, B70A_OVERLAY_REQUEST, 0x800C377Cu, row, 1u, 0u, 1u);
+    return 1;
+}
+
+/* ResultsDraw 0x800C1E14: draws the current results screen (player = the caller's a1); once no fade runs and the next overlay is
+ * there, commits the results. */
+static int b70a_results_draw(B46b* c)
+{
+    uint32_t r;
+    if (!b70a_open(c, 24u, B55A_MENU_CURRENT, B55A_MENU_CURRENT + 4u))
+        return 0;
+    b46b_call(c, B70A_MENU_DRAW, 0x800C1E2Cu, b46b_w(c, B55A_MENU_CURRENT), c->a[1], 0u, 0u);
+    r = b70a_yes(c, B70A_TRANSITION_ACTIVE, 0x800C1E34u);
+    if (r == 0u) {
+        r = b70a_yes(c, B70A_OVERLAY_ADVANCE, 0x800C1E48u);
+        if (r != 0u)
+            r = b70a_call(c, B70A_RESULTS_COMMIT, 0x800C1E5Cu);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* ResultsUpdate 0x800C1D68: on the first tick unpacks RESULTS.MNG and builds the menus; outside a fade, gives the new and held
+ * buttons of the joined players to the current screen and keeps the screen MenuInput returns. a0 = context, a1 = player. */
+static int b70a_results_update(B46b* c)
+{
+    uint32_t pressed, held, next;
+    if (!b70a_open(c, 32u, B55A_MENU_CURRENT, B55A_MENU_CURRENT + 4u))
+        return 0;
+    if ((b46b_call(c, B70A_STATE_JUST_ENTERED, 0x800C1D84u, c->a[0], 0u, 0u, 0u) & 0xFFu) != 0u) {
+        b46b_call(c, B70A_MNG_UNPACK, 0x800C1DA0u, B66A_MNG_QUEUE, B55A_MNG, 0u, 0u);
+        b70a_call(c, B70A_NOP_RETURN, 0x800C1DA8u);
+        b70a_call(c, B70A_RESULTS_MENU_BUILD, 0x800C1DB0u);
+    }
+    next = b70a_yes(c, B70A_TRANSITION_ACTIVE, 0x800C1DB8u);
+    if (next == 0u) {
+        pressed = b46b_call(c, B70A_PLAYERS_BUTTONS_ANY, 0x800C1DCCu, 1u, 0u, 0u, 0u);
+        held = b46b_call(c, B70A_PLAYERS_BUTTONS_ANY, 0x800C1DD8u, 0u, 0u, 0u, 0u);
+        next = b46b_call(c, B70A_MENU_INPUT, 0x800C1DF0u, b46b_w(c, B55A_MENU_CURRENT), c->a[1], pressed, held);
+        if (next != 0u)
+            b46b_sw(c, B55A_MENU_CURRENT, next);
+    }
+    *c->v0 = next;
+    return 1;
+}
+
+int mmr_b70a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B70A_COUNT])(B46b*) = {
+        b70a_memoirs_exit, b70a_memoirs_select, b70a_memoirs_frame, b70a_memoirs_update,
+        b70a_results_leave, b70a_results_draw, b70a_results_update};
+    B46b c;
+    if (fn >= (uint32_t)MMR_B70A_COUNT)
+        return 0;
+    c.g = g; c.k = k; c.sp = sp; c.frame = 0u; c.a = a; c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 70 70b: the film player and the state functions of the start-up films (INTRO.BIN) and the films between screens
+ * (SCRIPT.BIN): IntroState4Leave, IntroState4Draw, IntroDraw, IntroUpdate, IntroState2CodemastersLogo, IntroState3IntroMovie,
+ * StrPlay, StrOpen, ScriptState3Return, ScriptDraw, ScriptUpdate, ScriptState2Tick, ScriptStrOpen. One entry,
+ * mmr_b70b_run(fn), accessors of Batch 46 46b; the addresses of each overlay's decoder state are those of Batch 54 54a. Every
+ * callee goes through MmrCalls, also the ones of this group. The waits for the disc and the picture decoder stay inside the
+ * original callees (StrTick and ScriptStrTick among them: they spin on a word an interrupt changes). StrOpen and ScriptStrOpen
+ * start with the load of the stream pointer ahead of their frame set-up; it is written here with the body. All checks before
+ * the first store or call: the frame (clear of the data used), the rectangle StrPlay gets and the stream state the open
+ * functions start from. Register saves are dead and not written. ---- */
+#define B70B_STREAM_TRIES 0x800000u          /* polls of the first picture before the open gives up */
+#define B70B_PAD_SKIP 0x4C08u                /* Start, L1, R1, Cross: skip the film */
+#define B70B_DOUBLE_SPEED 0x80079278u        /* word: bit 8 picks the second of the two draw positions */
+#define B70B_INTRO_MACHINE 0x8008627Cu
+#define B70B_SCRIPT_MACHINE 0x80088D74u
+#define B70B_SCRIPT_RETURN_ROW 0x80068A90u
+#define B70B_SCRIPT_RETURN_FADE 0x80068A94u
+#define B70B_SCRIPT_FILMS 0x80088EA0u        /* 8 bytes per film: path pointer, last frame */
+/* callees */
+#define B70B_STR_PLAY 0x80085274u
+#define B70B_CALL_80060508 0x80060508u       /* no symbol: (buffer, 64) */
+#define B70B_CALL_80060538 0x80060538u       /* no symbol: (mode, 0, -1, 0, 0) */
+#define B70B_CALL_80062E68 0x80062E68u       /* no symbol: (&sectors, &header), 0 = a picture is there */
+#define B70B_CALL_80062F28 0x80062F28u       /* no symbol: (sectors), releases them */
+#define B70B_CD_QUEUE_RAW_FILE 0x8002C408u
+#define B70B_HEAP_ALLOC 0x8004AB74u
+
+typedef struct {
+    const B54aModule* m;       /* stream pointer, control pointer, buffers and decoder functions (Batch 54 54a) */
+    uint32_t stream;           /* the stream state itself */
+    uint32_t ring;             /* words: decoder mode, flip request, current slice */
+    uint32_t vlc_size, set_depth, set_current;
+    uint32_t done_callback, done_flip_callback;
+    uint32_t set_frame_range, vlc_all, tick;
+    uint32_t setup;            /* address of the first HeapAlloc call of the set-up code */
+    uint32_t open;             /* entry of the open function */
+} B70bFilm;
+
+static const B70bFilm k_b70b_intro = {&k_b54a_intro, 0x80099460u, 0x800994A0u, 0x800859A8u, 0x800855ACu, 0x800855B4u,
+                                      0x80084D70u, 0x80084E20u, 0x80085604u, 0x800855C4u, 0x80085120u, 0x80085300u, 0x80084F54u};
+static const B70bFilm k_b70b_script = {&k_b54a_script, 0x8009A0C8u, 0x8009A108u, 0x800884B0u, 0x80088228u, 0x80088230u,
+                                       0x80087668u, 0x80087718u, 0x80088280u, 0x80088240u, 0x80087A18u, 0x80087F00u, 0x8008784Cu};
+
+static int b70b_clear(const B46b* c, uint32_t lo, uint32_t hi) { return !b27_overlap(lo, hi - lo, c->sp, c->frame); }
+
+/* frame and the film's own data (buffers, stream state, the two pointers) */
+static int b70b_open_film(B46b* c, const B70bFilm* f, uint32_t frame)
+{
+    return b46b_open(c, frame) && b70b_clear(c, f->m->buffers, f->ring + 12u) && b70b_clear(c, f->m->stream_ptr, f->m->ctl_ptr + 4u);
+}
+
+/* request event 0 with the given priority on the state machine (context, slot) the state function got */
+static uint32_t b70b_request(const B46b* c, uint32_t ra, uint32_t priority)
+{
+    return b46b_call(c, B54A_STATE_MACHINE_REQUEST, ra, c->a[0], c->a[1], 0u, priority);
+}
+
+static uint32_t b70b_entered(const B46b* c, uint32_t ra)
+{
+    return b46b_call(c, B54A_STATE_JUST_ENTERED, ra, c->a[0], c->a[1], c->a[2], c->a[3]) & 0xFFu;
+}
+
+/* The film set-up shared by StrPlay and ScriptState2Tick. The frame holds two rectangles (x, y, w, h) at sp + 24 (the two
+ * draw positions, 256 lines apart) with the second one's x, y at sp + 28 / 30 and w, h at sp + 32 / 34. */
+static void b70b_stream(const B46b* c, const B70bFilm* f, uint32_t pixels)
+{
+    const uint32_t s = f->stream, sp = c->sp, at = f->setup;
+    uint32_t p, x, y, h, depth, size, i;
+
+    p = b46b_call(c, B70B_HEAP_ALLOC, at + 0x8u, pixels << 3, 0u, 0u, 0u);
+    h = b46b_h(c, sp + 34u);
+    b46b_sw(c, f->m->buffers, p);                                        /* the two run-length buffers */
+    p = b46b_call(c, B70B_HEAP_ALLOC, at + 0x24u, h * 96u, 0u, 0u, 0u);
+    b46b_sw(c, f->m->buffers + 8u, p);                                   /* the two picture slices */
+    p = b46b_call(c, B70B_HEAP_ALLOC, at + 0x34u, 0x20000u, 0u, 0u, 0u);
+    b46b_sw(c, f->m->buffers + 4u, p);                                   /* the sector ring */
+    b46b_call(c, f->m->dct_reset, at + 0x44u, 0u, 0u, 0u, 0u);
+    b46b_sw(c, s + 12u, 0u);
+    b46b_call(c, f->vlc_size, at + 0x5Cu, 0u, 0u, 0u, 0u);
+    b46b_call(c, f->set_depth, at + 0x68u, s, 3u, 0u, 0u);
+    b46b_call(c, f->set_current, at + 0x70u, s, 0u, 0u, 0u);
+    b46b_call(c, f->m->dct_in_callback, at + 0x78u, 0u, 0u, 0u, 0u);
+    b46b_call(c, f->m->dct_out_callback, at + 0x84u, f->done_callback, 0u, 0u, 0u);
+    b46b_sw(c, f->m->ctl_ptr, f->ring);
+    p = b46b_w(c, f->m->stream_ptr);
+    x = b46b_w(c, f->m->buffers + 4u);
+    depth = b46b_w(c, p + 44u);
+    b46b_sw(c, f->ring + 4u, 0u);
+    b46b_sw(c, f->ring + 8u, 0u);
+    b46b_sw(c, f->ring, depth - 2u);                                     /* 16-bit (0) or 24-bit (1) pictures */
+    b46b_call(c, B70B_CALL_80060508, at + 0xB8u, x, 64u, 0u, 0u);
+    b46b_sw(c, sp + 16u, 0u);
+    b46b_call(c, B70B_CALL_80060538, at + 0xD0u, b46b_w(c, f->ring), 0u, 0xFFFFFFFFu, 0u);
+    b46b_call(c, f->m->dct_out_callback, at + 0xDCu, f->done_flip_callback, 0u, 0u, 0u);
+
+    size = b46b_hu(c, sp + 32u) >> 4;                                    /* slices of 16 pixels */
+    for (i = 0; i < 3u; ++i)
+        b46b_sw(c, s + 48u + 4u * i, b46b_w(c, sp + 24u + 4u * i));
+    x = b46b_hu(c, sp + 24u);
+    y = b46b_hu(c, sp + 26u);
+    h = b46b_hu(c, sp + 34u);
+    b46b_sh(c, s + 4u, 16u);
+    b46b_sh(c, s, x);
+    b46b_sh(c, s + 8u, size);
+    b46b_sh(c, s + 10u, size);
+    depth = b46b_w(c, s + 44u);
+    b46b_sh(c, s + 2u, y);
+    b46b_sh(c, s + 6u, h);
+    if (depth == 3u)
+        b46b_sh(c, s + 4u, 24u);
+    size = b46b_h(c, s + 4u) * (uint32_t)(int32_t)(int16_t)h;            /* one slice */
+    x = b46b_w(c, f->m->buffers + 8u);
+    y = b46b_w(c, f->m->buffers);
+    b46b_sw(c, s + 40u, 0u);
+    b46b_sw(c, s + 28u, 0u);
+    b46b_sw(c, s + 20u, x);
+    b46b_sw(c, s + 32u, y);
+    b46b_sw(c, s + 36u, y + (pixels << 2));
+    b46b_sw(c, s + 16u, b46b_sra(size, 1u));
+    b46b_sw(c, s + 24u, x + (size << 1));                              /* the second slice */
+    b46b_call(c, B54A_DISPLAY_MODE_SET, at + 0x1E4u, 1u, 3u, 0u, 0u);
+}
+
+/* words of the pictures: w * h * 24 / 32 */
+static uint32_t b70b_pixels(uint32_t w, uint32_t h)
+{
+    return ((uint32_t)((int32_t)(int16_t)w * (int32_t)(int16_t)h) * 24u) >> 5;
+}
+
+/* StrPlay(path, rect, last frame): set the film up and open it; 1 = opened */
+static int b70b_str_play(B46b* c)
+{
+    const B70bFilm* f = &k_b70b_intro;
+    const uint32_t rect = c->a[1];
+    uint32_t x, y, w, h;
+    if (!b70b_open_film(c, f, 80u) || !b46b_arg(c, rect, 8u, 2u))
+        return 0;
+    x = b46b_hu(c, rect);
+    b46b_sh(c, c->sp + 24u, x);
+    y = b46b_hu(c, rect + 2u);
+    b46b_sh(c, c->sp + 28u, x);
+    b46b_sh(c, c->sp + 26u, y);
+    b46b_sh(c, c->sp + 30u, y + 256u);
+    w = b46b_hu(c, rect + 4u);
+    b46b_sh(c, c->sp + 32u, w);
+    h = b46b_hu(c, rect + 6u);
+    b46b_sh(c, c->sp + 34u, h);
+    b70b_stream(c, f, b70b_pixels(w, h));
+    *c->v0 = b46b_call(c, f->open, 0x800854F8u, c->a[0], 0u, 1u, c->a[2]) & 0xFFu;
+    return 1;
+}
+
+/* StrOpen / ScriptStrOpen(path, mode, first frame, last frame): fill in the stream state, queue the file and wait for the
+ * first picture; 1 = the file was queued */
+static int b70b_str_open(B46b* c, const B70bFilm* f)
+{
+    const uint32_t at = f->open;
+    uint32_t s, ring, first, header, pos, x, y, slices, h, i, tries;
+    s = b46b_w(c, f->m->stream_ptr);
+    if (!b70b_open_film(c, f, 40u) || !b70b_clear(c, B70B_DOUBLE_SPEED, B70B_DOUBLE_SPEED + 4u) || !b46b_arg(c, s, 60u, 4u))
+        return 0;
+    slices = b46b_hu(c, s + 56u) >> 4;
+    pos = s + 48u + ((b46b_w(c, B70B_DOUBLE_SPEED) >> 6) & 4u);
+    h = b46b_hu(c, s + 58u);
+    x = b46b_hu(c, pos);
+    y = b46b_hu(c, pos + 2u);
+    b46b_sh(c, s + 4u, 16u);
+    b46b_sh(c, s + 8u, slices);
+    b46b_sh(c, s + 10u, slices);
+    i = b46b_w(c, s + 44u);
+    b46b_sh(c, s + 6u, h);
+    b46b_sh(c, s, x);
+    b46b_sh(c, s + 2u, y);
+    if (i == 3u)                                                         /* 24-bit pictures: slices of 24 halfwords */
+        b46b_sh(c, s + 4u, b46b_sra(b46b_h(c, s + 4u) * 3u, 1u));
+    i = b46b_h(c, s + 4u) * b46b_h(c, s + 6u);
+    b46b_sw(c, s + 16u, b46b_sra(i, 1u));
+    b46b_call(c, f->set_frame_range, at + 0xF0u, c->a[2], c->a[3], 0u, 0u);
+    if (b46b_call(c, B70B_CD_QUEUE_RAW_FILE, at + 0xFCu, c->a[0], c->a[1], 0u, 0u) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    *c->v0 = 1u;
+    ring = b46b_w(c, f->m->ctl_ptr);
+    b46b_sw(c, ring + 4u, 1u);
+    for (tries = B70B_STREAM_TRIES;;) {
+        if (b46b_call(c, B70B_CALL_80062E68, at + 0x124u, c->sp + 16u, c->sp + 20u, 0u, 0u) == 0u)
+            break;
+        if (--tries == 0u)
+            return 1;
+    }
+    ring = b46b_w(c, f->m->ctl_ptr);
+    header = b46b_w(c, c->sp + 20u);
+    if (b46b_w(c, header + 8u) >= b46b_hu(c, ring + 14u))                /* past the last frame: film over */
+        b46b_sw(c, ring + 4u, 2u);
+    first = b46b_w(c, c->sp + 16u);
+    if (first == 0u)
+        return 1;
+    s = b46b_w(c, f->m->stream_ptr);
+    b46b_sw(c, s + 40u, b46b_w(c, s + 40u) ^ 1u);                        /* the other run-length buffer */
+    i = b46b_w(c, s + 40u);
+    b46b_call(c, f->vlc_all, at + 0x1A8u, first, b46b_w(c, s + (i << 2) + 32u), 0u, 0u);
+    b46b_call(c, B70B_CALL_80062F28, at + 0x1B0u, first, 0u, 0u, 0u);
+    return 1;
+}
+
+/* state Tick of a film: first tick StrPlay, then StrTick until the film ends or is skipped */
+static int b70b_film_state(B46b* c, uint32_t entry, uint32_t path, uint32_t rect, uint32_t frames)
+{
+    uint32_t r;
+    if (!b46b_open(c, 32u))
+        return 0;
+    if (b70b_entered(c, entry + 0x1Cu) != 0u) {
+        b46b_call(c, B69B_FRAME_PERIOD_SET, entry + 0x30u, 1u, 0u, 0u, 0u);
+        r = b46b_call(c, B70B_STR_PLAY, entry + 0x48u, path, rect, frames, 0u) & 0xFFu;
+        if (r != 0u) {
+            *c->v0 = r;
+            return 1;
+        }
+    } else if ((b46b_call(c, k_b70b_intro.tick, entry + 0x64u, 0u, 0u, 0u, 0u) & 0xFFu) != 0u
+               && (b46b_call(c, B68B_PAD_BUTTONS_GET, entry + 0x78u, 9u, 0u, 0u, 0u) & B70B_PAD_SKIP) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    *c->v0 = b70b_request(c, entry + 0x98u, 3u);
+    return 1;
+}
+
+/* ScriptState2Tick: the same for the film the screen was asked for (0 = the show reel, else a character's) */
+static int b70b_script_film(B46b* c)
+{
+    const B70bFilm* f = &k_b70b_script;
+    uint32_t r, x, y, w, h, film;
+    if (!b70b_open_film(c, f, 80u) || !b70b_clear(c, B54A_VIDEO_INDEX, B54A_VIDEO_INDEX + 4u)
+        || !b70b_clear(c, B70B_SCRIPT_FILMS, B70B_SCRIPT_FILMS + 13u * 8u))
+        return 0;
+    if (b70b_entered(c, 0x80087E7Cu) == 0u) {
+        if ((b46b_call(c, f->tick, 0x80088140u, 0u, 0u, 0u, 0u) & 0xFFu) != 0u
+            && (b46b_call(c, B68B_PAD_BUTTONS_GET, 0x80088154u, 9u, 0u, 0u, 0u) & B70B_PAD_SKIP) == 0u) {
+            *c->v0 = 0u;
+            return 1;
+        }
+        *c->v0 = b70b_request(c, 0x80088178u, 3u);
+        return 1;
+    }
+    film = b46b_w(c, B54A_VIDEO_INDEX);
+    b46b_sh(c, c->sp + 26u, film == 0u ? 8u : 48u);
+    b46b_sh(c, c->sp + 32u, 320u);
+    b46b_sh(c, c->sp + 24u, 0u);
+    b46b_sh(c, c->sp + 34u, film == 0u ? 240u : 144u);
+    w = b46b_h(c, c->sp + 32u);
+    h = b46b_h(c, c->sp + 34u);
+    x = b46b_hu(c, c->sp + 24u);
+    y = b46b_hu(c, c->sp + 26u);
+    b46b_sh(c, c->sp + 28u, x);
+    b46b_sh(c, c->sp + 30u, y + 256u);
+    b70b_stream(c, f, b70b_pixels(w, h));
+    b46b_call(c, B69B_FRAME_PERIOD_SET, 0x800880F0u, 1u, 0u, 0u, 0u);
+    film = B70B_SCRIPT_FILMS + (b46b_w(c, B54A_VIDEO_INDEX) << 3);
+    x = b46b_w(c, film);
+    r = b46b_call(c, f->open, 0x8008811Cu, x, 0u, 1u, b46b_w(c, film + 4u)) & 0xFFu;
+    *c->v0 = r != 0u ? r : b70b_request(c, 0x80088178u, 4u);
+    return 1;
+}
+
+/* IntroState4Leave: the first tick asks for FRONTEND with a fade */
+static int b70b_intro_state4(B46b* c)
+{
+    uint32_t r;
+    if (!b46b_open(c, 24u))
+        return 0;
+    r = b70b_entered(c, 0x80085958u);
+    if (r != 0u)
+        r = b46b_call(c, B68B_OVERLAY_REQUEST, 0x80085974u, 1u, 1u, 0u, 1u);
+    *c->v0 = r;
+    return 1;
+}
+
+/* IntroState4Draw: advance the overlay change */
+static int b70b_intro_state4_draw(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b46b_call(c, B68B_OVERLAY_ADVANCE, 0x80085994u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* IntroDraw / ScriptDraw */
+static int b70b_machine_draw(B46b* c, uint32_t machine, uint32_t entry)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    b46b_call(c, B68B_STATE_MACHINE_DRAW_ALL, entry + 0x1Cu, machine, c->a[1], c->a[2], c->a[3]);
+    *c->v0 = b46b_call(c, B68B_STATE_MACHINE_APPLY, entry + 0x24u, machine, 0u, 0u, 0u);
+    return 1;
+}
+
+/* IntroUpdate / ScriptUpdate: set the one-slot machine up on the first tick, then tick it */
+static int b70b_machine_update(B46b* c, uint32_t machine, uint32_t entry)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    if (b70b_entered(c, entry + 0x10u) != 0u)
+        b46b_call(c, B68B_STATE_MACHINE_INIT, entry + 0x30u, machine, 1u, 0u, 0u);
+    *c->v0 = b46b_call(c, B68B_STATE_MACHINE_TICK, entry + 0x3Cu, machine, 0u, 0u, 0u);
+    return 1;
+}
+
+/* ScriptState3Return: the first tick asks for the screen to return to; then advance, and free the script's pack */
+static int b70b_script_return(B46b* c)
+{
+    uint32_t r;
+    if (!b46b_open(c, 24u))
+        return 0;
+    if (b70b_entered(c, 0x80088448u) != 0u) {
+        r = b46b_w(c, B70B_SCRIPT_RETURN_ROW);
+        b46b_call(c, B68B_OVERLAY_REQUEST, 0x8008846Cu, r, b46b_w(c, B70B_SCRIPT_RETURN_FADE), 0u, 1u);
+    }
+    r = b46b_call(c, B54A_TRANSITION_ACTIVE, 0x80088474u, 0u, 0u, 0u, 0u) & 0xFFu;
+    if (r == 0u) {
+        r = b46b_call(c, B68B_OVERLAY_ADVANCE, 0x80088488u, 0u, 0u, 0u, 0u) & 0xFFu;
+        if (r != 0u)
+            r = b46b_call(c, B69B_MNG_UNLOAD, 0x800884A0u, B54A_SCRIPT_MNG_RECORD, 0u, 0u, 0u);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+int mmr_b70b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    B46b c;
+    if (fn >= MMR_B70B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    switch (fn) {
+    case MMR_B70B_INTRO_STATE4_LEAVE: return b70b_intro_state4(&c);
+    case MMR_B70B_INTRO_STATE4_DRAW: return b70b_intro_state4_draw(&c);
+    case MMR_B70B_INTRO_DRAW: return b70b_machine_draw(&c, B70B_INTRO_MACHINE, 0x80085578u);
+    case MMR_B70B_INTRO_UPDATE: return b70b_machine_update(&c, B70B_INTRO_MACHINE, 0x8008552Cu);
+    case MMR_B70B_INTRO_STATE2_LOGO: return b70b_film_state(&c, 0x800856A8u, 0x80084B48u, 0x8008628Cu, 215u);
+    case MMR_B70B_INTRO_STATE3_MOVIE: return b70b_film_state(&c, 0x800857F8u, 0x80084B60u, 0x80086294u, 2262u);
+    case MMR_B70B_STR_PLAY: return b70b_str_play(&c);
+    case MMR_B70B_STR_OPEN: return b70b_str_open(&c, &k_b70b_intro);
+    case MMR_B70B_SCRIPT_STATE3_RETURN: return b70b_script_return(&c);
+    case MMR_B70B_SCRIPT_DRAW: return b70b_machine_draw(&c, B70B_SCRIPT_MACHINE, 0x800881F4u);
+    case MMR_B70B_SCRIPT_UPDATE: return b70b_machine_update(&c, B70B_SCRIPT_MACHINE, 0x800881A8u);
+    case MMR_B70B_SCRIPT_STATE2_TICK: return b70b_script_film(&c);
+    default: return b70b_str_open(&c, &k_b70b_script);
+    }
+}
+
+

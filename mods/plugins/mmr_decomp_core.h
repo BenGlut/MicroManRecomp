@@ -1561,4 +1561,24 @@ int mmr_b69a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 69 69b: leave, start and frame functions of TOURNSEL.BIN and CHARSEL.BIN. 1 = done, 0 = declined. */
 enum { MMR_B69B_TOURNSEL_EXIT, MMR_B69B_TOURNSEL_CONTINUE, MMR_B69B_TOURNSEL_INIT, MMR_B69B_TOURNSEL_UPDATE, MMR_B69B_CHARSEL_LEAVE, MMR_B69B_CHARSEL_DRAW, MMR_B69B_CHARSEL_UPDATE, MMR_B69B_CHARSEL_INIT, MMR_B69B_COUNT };
 int mmr_b69b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 70 70a: leave, select and frame of the memoirs screen and of the results menu. 1 = done, 0 = declined. */
+enum { MMR_B70A_MEMOIRS_EXIT, MMR_B70A_MEMOIRS_SELECT, MMR_B70A_MEMOIRS_FRAME, MMR_B70A_MEMOIRS_UPDATE, MMR_B70A_RESULTS_LEAVE, MMR_B70A_RESULTS_DRAW, MMR_B70A_RESULTS_UPDATE,
+       MMR_B70A_COUNT };
+int mmr_b70a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 70 70b: the film player and the film states of INTRO.BIN and SCRIPT.BIN. 1 = done, 0 = declined. */
+enum { MMR_B70B_INTRO_STATE4_LEAVE,
+       MMR_B70B_INTRO_STATE4_DRAW,
+       MMR_B70B_INTRO_DRAW,
+       MMR_B70B_INTRO_UPDATE,
+       MMR_B70B_INTRO_STATE2_LOGO,
+       MMR_B70B_INTRO_STATE3_MOVIE,
+       MMR_B70B_STR_PLAY,
+       MMR_B70B_STR_OPEN,
+       MMR_B70B_SCRIPT_STATE3_RETURN,
+       MMR_B70B_SCRIPT_DRAW,
+       MMR_B70B_SCRIPT_UPDATE,
+       MMR_B70B_SCRIPT_STATE2_TICK,
+       MMR_B70B_SCRIPT_STR_OPEN,
+       MMR_B70B_COUNT };
+int mmr_b70b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif
