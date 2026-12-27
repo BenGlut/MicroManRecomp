@@ -265,15 +265,21 @@ PlayStation. No option changes this yet.
 
 ## Reforged branch: decompilation and mods
 
-The `reforged-sandbox` branch documents how the game works and adds gameplay mods on top
+This part of the project documents how the game works and adds gameplay mods on top
 of the port. It contains no game code or data either: every tool reads your own disc.
 
-**Decompilation.** 1871 function starts across the executable and its overlays, of which
-1686 are real functions (the rest are body halves, fragments and data, listed in
-`tools/re/nonfunc.toml`): all 1686 are described and 1683 (99.8%) are understood (two
-counters, explained in `docs/agent/decomp/described/README.md`). 1492 of them are rewritten in C
-(38 of them are empty or store one value), plus 76 functions of the library part that this count leaves out; 1326 of these 1568 were seen running in game
-instead of the original (`mods/plugins/mmr_decomp_core.c`). The names live in
+**Decompilation.** The game has 1686 functions of its own. All of them are described and 1684 are understood; the role of the
+other two is a guess (two counters, explained in [`described/README.md`](docs/agent/decomp/described/README.md)).
+**1492 of them (88 %) are rewritten in C**; 38 of
+these are empty or store one value. Each one is compared with the original instructions by a test, and 1254 were also
+seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). 169 functions stay in their original form,
+[each with its reason](docs/agent/decomp/stays-original.md), and 25 are still open.
+
+The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
+default). You see no difference in the game: it is there for people who want to read or change how it works. It takes 1.3 to
+1.9 ms more processor time for each picture on an Apple Silicon Mac, of the 20 ms there are.
+
+The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
 physics and locomotion, AI, collisions, camera, HUD, power-ups, menus, memory card,
 drawing, models, animation, sound, circuit objects, save data). Start with
@@ -297,7 +303,7 @@ read in the code, or a guess.
 | Cheats | Infinite Lives (Player 1), Unlock All Secret Options | lives | not recorded |
 | Visual | Widescreen, experimental | aspect ratio | yes (edges of the picture compared on all 41 circuits, macOS) |
 | Visual | DualPass HD textures (from your disc) | second pass on/off | yes (all 41 circuits counted on macOS; demo races at full speed) |
-| Decompilation | Game functions in C, experimental | | yes (58 functions seen running in a one-minute demo race on the official framework) |
+| Decompilation | Game functions in C, experimental | | yes (1254 of 1492 functions seen running, races and menus, macOS) |
 
 The game-specific mods are trusted static plugins in `mods/plugins/` with their packages in
 `mods/preloaded/packages/`. Most replace one game function through

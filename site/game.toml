@@ -116,6 +116,15 @@ tested = ""
 experimental = false
 offline_only = false
 
+[[mods]]
+id = "mmr.decomp"
+name = "Game functions in C"
+text = "Runs the 1492 game functions that are rewritten in C instead of the original code. No visible change; for modders. Not tested online"
+since = "0.2.0"
+tested = "macOS"
+experimental = true
+offline_only = false
+
 [[status]]
 area = "HD textures"
 state = "At least 99.76 % of the textured pieces on each of the 41 circuits, counted on macOS. On Windows and Linux only the tool was checked, on made-up files"
