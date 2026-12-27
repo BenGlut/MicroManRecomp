@@ -1,7 +1,82 @@
 {
- "version": "0.5.1",
- "where": "macOS, OpenGL, pack made by the tool of this version from the disc (pass 1: the second pass changes the look of a picture, not which ones are found)",
+ "version": "0.6.0",
+ "where": "macOS, OpenGL. The scenes whose name starts with \"0.6.0,\" were counted with version 0.6.0, installed from its kit: 14 circuits in one session, 400 frames each, from 3 seconds after the start of the race, with a finished pack (both passes); they count the pieces drawn in HD. All the other scenes were counted with version 0.5.1 and not again, with a pack of pass 1 (the second pass changes the look of a picture, not which ones are found); they count the pieces for which an HD picture was found. The pack tool is the same file in both versions.",
+ "counted_with": {
+  "0.6.0": [
+   "0.6.0, circuit 00 SOAP DODGERS",
+   "0.6.0, circuit 03 STRAIGHT N MARROW",
+   "0.6.0, circuit 06 HANDYMAN HURDLES",
+   "0.6.0, circuit 09 ALL OVER THE SHOP",
+   "0.6.0, circuit 12 RETRO BOOST",
+   "0.6.0, circuit 15 DOMESTIC BLISTERS",
+   "0.6.0, circuit 18 GREASY GARAGE",
+   "0.6.0, circuit 21 PRISM RIOT",
+   "0.6.0, circuit 24 PLANKS A LOT",
+   "0.6.0, circuit 27 SPAGHETTI JUNCTION",
+   "0.6.0, circuit 30 CONSTRUCTION DERBY",
+   "0.6.0, circuit 33 BANZAI BRIDGE",
+   "0.6.0, circuit 36 A-MAZE-ING RACE",
+   "0.6.0, circuit 39 BLUE BONUS TRACK"
+  ],
+  "0.5.1": "the other 167 scenes"
+ },
  "scenes": {
+  "0.6.0, circuit 00 SOAP DODGERS": [
+   136956,
+   136990
+  ],
+  "0.6.0, circuit 03 STRAIGHT N MARROW": [
+   178191,
+   178203
+  ],
+  "0.6.0, circuit 06 HANDYMAN HURDLES": [
+   113342,
+   113342
+  ],
+  "0.6.0, circuit 09 ALL OVER THE SHOP": [
+   166380,
+   166398
+  ],
+  "0.6.0, circuit 12 RETRO BOOST": [
+   87865,
+   87884
+  ],
+  "0.6.0, circuit 15 DOMESTIC BLISTERS": [
+   132799,
+   132826
+  ],
+  "0.6.0, circuit 18 GREASY GARAGE": [
+   117816,
+   117832
+  ],
+  "0.6.0, circuit 21 PRISM RIOT": [
+   143980,
+   143988
+  ],
+  "0.6.0, circuit 24 PLANKS A LOT": [
+   146869,
+   146880
+  ],
+  "0.6.0, circuit 27 SPAGHETTI JUNCTION": [
+   141411,
+   141420
+  ],
+  "0.6.0, circuit 30 CONSTRUCTION DERBY": [
+   138965,
+   138974
+  ],
+  "0.6.0, circuit 33 BANZAI BRIDGE": [
+   97720,
+   97722
+  ],
+  "0.6.0, circuit 36 A-MAZE-ING RACE": [
+   116598,
+   116598
+  ],
+  "0.6.0, circuit 39 BLUE BONUS TRACK": [
+   120727,
+   120731
+  ],
   "bonus1, FRONTEND:LANGUAGE": [
    18080,
    18080
