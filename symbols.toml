@@ -4186,10 +4186,10 @@ pc = 0x8008783C
 name = "GridSideCircuitDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "cells 33-36 at the row ends: drawn if CircuitOpen(n), flag bit 0 set when OnePlayerRules is false and cleared when true (0x80087914..0x80087968)"
+note = "cells 33-36 at the row ends: drawn if CircuitOpen(n), flag bit 0 set when OnePlayerRules is false and cleared when true (0x80087914..0x80087968); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80087BB8
@@ -4256,10 +4256,10 @@ pc = 0x8008CDB8
 name = "ChallengeGridBuild"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37"
+note = "rebuilds flag halfwords state+0x2F0: multi-player = circuits won by any profile; one player = row rule; FeatureOn(1) at 0x8008D260 ORs 5 into all 37; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800430E0
@@ -8796,10 +8796,10 @@ pc = 0x80086CC8
 name = "TournselProgressDrawEntry"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "2-instruction prologue (loads the tournament-over flag 0x800884B9) of TournselDraw; it is the +0x3C screen callback registered for the progress screen, not a no-op"
+note = "draws the whole progress screen (winner view when the tournament-over flag 0x800884B9 is set, else the rows of the players, title, circuit picture, button bar); it is the +0x3C screen callback registered for the progress screen, not a no-op; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087954
@@ -9636,10 +9636,10 @@ pc = 0x800C1BA8
 name = "ResultsCommit"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "jump table on the mode: TEAMS player levels, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte"
+note = "jump table on the mode: TEAMS: each player gets the rank byte of the team (0x800C52C8) at +0x4B, a rank 0 player writes (player + 1) << 8 at state +0x2F0 + 2 x circuit, TT best time of the circuit at state +0x1A8, bonus round mode restore and lives byte; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008D044
@@ -9676,10 +9676,10 @@ pc = 0x800C2A10
 name = "ResultsPanelDraw"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "sizes the panel rect 0x800C5398 by racer count (57,33,398,187 down to 57,71,398,114; bonus 96,30,320,190), sets menu y 0x800C53F0=y+h-31, draws the frame sprite 13"
+note = "sizes the panel rect 0x800C5398 by racer count (57,33,398,187 down to 57,71,398,114; bonus 96,30,320,190), takes the slide halfword 0x800C52CC off its x, sets menu y 0x800C53F0=y+h-31, draws the frame sprite 13; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008E90C
@@ -16426,10 +16426,10 @@ pc = 0x800854A8
 name = "TournselPictureDecode"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "same flow as TrackselPictureDecode: MdecInit, strip callback, three allocations, TournselMdecDecodeStep on a private stack (0x80062C94, call at 0x80085544), frees; caller TournselDraw, picture of the current circuit decoded when the circuit changes"
+note = "same flow as TrackselPictureDecode: MdecInit, strip callback, three allocations, TournselMdecDecodeStep on a private stack (0x80062C94, call at 0x8008558C), frees; caller TournselProgressDrawEntry (0x80086EB4), picture of the current circuit decoded when the circuit changes; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80085728
@@ -16496,20 +16496,20 @@ pc = 0x800876CC
 name = "TournselStyleSound0"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 0 of the table 0x8008849C (MenuSetStyle at 0x8008710C and 0x800871CC): cursor-move sound, SoundPlay id 2 at the effects volume of state +0x3A9"
+note = "menu style word 0 of the table 0x8008849C (MenuSetStyle at 0x8008710C and 0x800871CC): cursor-move sound, SoundPlay id 2 at the effects volume of state +0x3A9; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087738
 name = "TournselStyleSound1"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "menu style word 1: value / confirm sound, SoundPlay id 2"
+note = "menu style word 1: value / confirm sound, the same code as TournselStyleSound0; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800877A4
@@ -17136,20 +17136,20 @@ pc = 0x800C3794
 name = "ResultsRankTeams"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "VS TEAMS ranking (jal at 0x800C41A4, mode 1 of ResultsDecide): marks the teams in play (bytes 0x800C52C4, count 0x800C52C2), walks the win target state+8 bits 25-29 down to 0 and gives each team whose point byte state+0x364+team equals it the next rank (record +0x4B), adds a win (+0x4D) to the winning team, copies the row slots from layout 0x800C530C (3-4 teams) or 0x800C531C (2 teams); the old name ResultsRankPlayers said players, it ranks teams"
+note = "VS TEAMS ranking (jal at 0x800C41A4, mode 1 of ResultsDecide): marks the teams in play (bytes 0x800C52C4, count 0x800C52C2), walks the win target state+8 bits 25-29 down to 0 and gives each team whose point byte state+0x364+team equals it the next rank (record +0x4B), adds a win (+0x4D) to every player of the winning team and sets byte 0x800C52B8 + team, copies the row slots from layout 0x800C530C (3 teams or more) or 0x800C531C (fewer); the old name ResultsRankPlayers said players, it ranks teams; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x800C3D60
 name = "ResultsRowSlotsFill"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(n) fills the row slot table 0x800C53C0 (x, y halfwords) for rank slots 0..n-1 through the rank order table 0x800C53A8 from the layout chosen by n: 7+ 0x800C5324, 5-6 0x800C5344, 3-4 0x800C535C, 2 0x800C536C, 1 0x800C5374; calls at 0x800C41C8 and 0x800C41E8 from ResultsDecide; 0x800C3DF0 0x800C3E74 0x800C3EF8 0x800C3F7C are its branch targets"
+note = "(n) fills the row slot table 0x800C53C0 (x, y halfwords) for rank slots 0..n-1 through the rank order table 0x800C53A8 from the layout chosen by n: 7+ 0x800C5324, 5-6 0x800C5344, 3-4 0x800C535C, 2 0x800C536C, 1 0x800C5374; calls at 0x800C41C8 and 0x800C41E8 from ResultsDecide; 0x800C3DF0 0x800C3E74 0x800C3EF8 0x800C3F7C are its branch targets; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C1EC0

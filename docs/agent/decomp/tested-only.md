@@ -1,6 +1,6 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1311 functions run in C and were seen running in the game (level `live`); the 203 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1316 functions run in C and were seen running in the game (level `live`); the 208 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 
@@ -28,13 +28,13 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 
 `PreraceControllerPrompt` 0x800C2BC8, `PreraceVoice3` 0x800C2FA4, `PreraceMsgFrame` 0x800C826C, `PreraceMsgLine` 0x800C847C, `PreraceMsgFirstLine` 0x800C8514
 
-## RESULTS.BIN (6)
+## RESULTS.BIN (7)
 
-`ResultsWinsTeamDraw` 0x800C22FC, `ResultsTeamRankMedalDraw` 0x800C26A8, `ResultsTeamRowDraw` 0x800C2E44, `ResultsMenuSoundValue` 0x800C4A78, `ResultsMenuSoundBack` 0x800C4B50, `ResultsLivesIconZoom` 0x800C4BC8
+`ResultsWinsTeamDraw` 0x800C22FC, `ResultsTeamRankMedalDraw` 0x800C26A8, `ResultsTeamRowDraw` 0x800C2E44, `ResultsRankTeams` 0x800C3794, `ResultsMenuSoundValue` 0x800C4A78, `ResultsMenuSoundBack` 0x800C4B50, `ResultsLivesIconZoom` 0x800C4BC8
 
-## TOURNSEL.BIN (2)
+## TOURNSEL.BIN (6)
 
-`TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
+`TournselPictureDecode` 0x800854A8, `TournselProgressDrawEntry` 0x80086CC8, `TournselStyleSound0` 0x800876CC, `TournselStyleSound1` 0x80087738, `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
 
 ## TRACKSEL.BIN (14)
 

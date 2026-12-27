@@ -1480,4 +1480,13 @@ int mmr_b62a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 62 62b: the large screen functions of TRACKSEL.BIN. 1 = done, 0 = declined. */
 enum { MMR_B62B_BUILD_SCREENS, MMR_B62B_UNLOCK_ANNOUNCE_DRAW, MMR_B62B_CIRCUIT_OUTLINE_DRAW, MMR_B62B_COUNT };
 int mmr_b62b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 63 63a: the rest of the results screen. 1 = done, 0 = declined. */
+enum { MMR_B63A_PANEL_DRAW, MMR_B63A_COMMIT, MMR_B63A_RANK_TEAMS, MMR_B63A_ROW_SLOTS_FILL, MMR_B63A_COUNT };
+int mmr_b63a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 63 63b: the last functions of the track screen (TRACKSEL.BIN). 1 = done, 0 = declined. */
+enum { MMR_B63B_GRID_SIDE_CIRCUIT_DRAW, MMR_B63B_CHALLENGE_GRID_BUILD, MMR_B63B_COUNT };
+int mmr_b63b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 63 63c: the last functions of the tournament screen. 1 = done, 0 = declined. */
+enum { MMR_B63C_STYLE_SOUND0, MMR_B63C_STYLE_SOUND1, MMR_B63C_PICTURE_DECODE, MMR_B63C_PROGRESS_DRAW, MMR_B63C_COUNT };
+int mmr_b63c_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

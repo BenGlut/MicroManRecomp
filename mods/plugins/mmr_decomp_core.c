@@ -72020,3 +72020,595 @@ int mmr_b62b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
         return 0;
     return table[fn](&c);
 }
+
+/* ---- Batch 63 63a: RESULTS.BIN, the rest of the results screen: the panel behind it, the commit of the game's outcome, the VS
+ * TEAMS ranking and the row positions. One entry, mmr_b63a_run(function), struct and accessors of Batch 46 46b (B46b): every
+ * callee goes through MmrCalls. A function declines on an unaligned or non-RAM frame (the two leaf functions have none) and on a
+ * team number whose byte is outside RAM. Register saves are not written. No function writes a GTE register or a GPU packet
+ * itself. ---- */
+#define B63A_STATE 0x80065A0Cu                    /* records of 48 per player: +44 team, +75 rank, +77 wins */
+#define B63A_EXTRA_LIFE_VALUE 0x80065448u         /* word compared with the byte state +25 after a bonus round */
+/* RESULTS.BIN data */
+#define B63A_MUNG_RECORD 0x800C5274u
+#define B63A_SHEET_PTR 0x800C5284u
+#define B63A_UNLOADED 0x800C529Cu                 /* byte: the MUNG is already unloaded */
+#define B63A_TEAM_WINNERS 0x800C52B8u             /* byte per team */
+#define B63A_TEAM_COUNT 0x800C52C2u               /* halfword */
+#define B63A_TEAM_PLAYS 0x800C52C4u               /* byte per team */
+#define B63A_RANKS 0x800C52C8u                    /* byte per team */
+#define B63A_SLIDE_X 0x800C52CCu                  /* halfword taken off the panel's x */
+#define B63A_LAYOUT_TEAMS_MANY 0x800C530Cu        /* row positions: x, y halfwords */
+#define B63A_LAYOUT_TEAMS_TWO 0x800C531Cu
+#define B63A_LAYOUT_7 0x800C5324u
+#define B63A_LAYOUT_5 0x800C5344u
+#define B63A_LAYOUT_3 0x800C535Cu
+#define B63A_LAYOUT_2 0x800C536Cu
+#define B63A_LAYOUT_1 0x800C5374u
+#define B63A_PANEL_RECT 0x800C5398u
+#define B63A_ORDER 0x800C53A8u                    /* halfword per rank slot */
+#define B63A_ROW_SLOTS 0x800C53C0u
+#define B63A_MENU_Y 0x800C53F0u
+
+#define B63A_CIRCUIT_CURRENT 0x8002FCA0u
+#define B63A_PANEL_FRAME_DRAW 0x8002CAB4u
+#define B63A_MNG_UNLOAD 0x8003C804u
+#define B63A_BONUS_ROUND_CHECK 0x800C4930u
+
+static uint32_t b63a_record(uint32_t player) { return B63A_STATE + 48u * player; }
+static uint32_t b63a_players(const B46b* c) { return (b46b_w(c, B63A_STATE + 4u) >> 13) & 15u; }
+static void b63a_rect(const B46b* c, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    b46b_sh(c, B63A_PANEL_RECT, x);
+    b46b_sh(c, B63A_PANEL_RECT + 2u, y);
+    b46b_sh(c, B63A_PANEL_RECT + 4u, w);
+    b46b_sh(c, B63A_PANEL_RECT + 6u, h);
+}
+/* every player's team number must select a byte of `table` that is in RAM and outside the state block */
+static int b63a_teams_ok(const B46b* c, uint32_t table)
+{
+    uint32_t i, n = b63a_players(c);
+    for (i = 0u; i < n; ++i) {
+        uint32_t at = table + b46b_w(c, b63a_record(i) + 44u);
+        if (!b46b_mem(at, 1u, 1u) || (at - B63A_STATE) < 0x400u)
+            return 0;
+    }
+    return 1;
+}
+
+/* 0x800C2A10: the panel rectangle by racer count (bonus round: fixed), slid left, the menu below it, then the frame */
+static int b63a_panel_draw(B46b* c)
+{
+    uint32_t racers, x, y, h, sheet;
+    if (!b46b_open(c, 24u) || !b46b_arg(c, B63A_SHEET_PTR, B63A_MENU_Y + 2u - B63A_SHEET_PTR, 4u)
+        || !b46b_arg(c, B63A_STATE, 8u, 4u))
+        return 0;
+    racers = (b46b_w(c, B63A_STATE + 4u) >> 9) & 15u;
+    if (racers >= 7u)
+        b63a_rect(c, 57u, 33u, 398u, 187u);
+    else if (racers >= 5u)
+        b63a_rect(c, 57u, 47u, 398u, 155u);
+    else if (racers >= 3u)
+        b63a_rect(c, 57u, 62u, 398u, 123u);
+    else
+        b63a_rect(c, 57u, 71u, 398u, 114u);
+    if (((b46b_w(c, B63A_STATE + 4u) >> 6) & 7u) == 4u)
+        b63a_rect(c, 96u, 30u, 320u, 190u);
+    y = b46b_hu(c, B63A_PANEL_RECT + 2u);
+    h = b46b_hu(c, B63A_PANEL_RECT + 6u);
+    x = b46b_hu(c, B63A_PANEL_RECT) - b46b_hu(c, B63A_SLIDE_X);
+    b46b_sh(c, B63A_PANEL_RECT, x);
+    sheet = b46b_w(c, B63A_SHEET_PTR);
+    b46b_sh(c, B63A_MENU_Y, y + h - 31u);
+    *c->v0 = b46b_call(c, B63A_PANEL_FRAME_DRAW, 0x800C2B60u, B63A_PANEL_RECT, sheet + 364u, 0u, 0u);
+    return 1;
+}
+
+/* 0x800C1BA8: keeps what the game just played decided (by mode), bonus round check, unloads the screen's MUNG once */
+static int b63a_commit(B46b* c)
+{
+    uint32_t mode, unloaded;
+    if (!b46b_open(c, 24u) || !b46b_arg(c, B63A_STATE, 0x400u, 4u) || !b46b_arg(c, B63A_UNLOADED, 1u, 1u))
+        return 0;
+    mode = (b46b_w(c, B63A_STATE + 4u) >> 6) & 7u;
+    if (mode == 1u) {                                        /* VS TEAMS: each player takes the team's rank */
+        uint32_t i = 0u;
+        if (!b63a_teams_ok(c, B63A_RANKS))
+            return 0;
+        if (b63a_players(c) != 0u) {
+            do {
+                uint32_t rec = b63a_record(i);
+                uint32_t rank = b46b_bu(c, B63A_RANKS + b46b_w(c, rec + 44u));
+                b46b_sb(c, rec + 75u, rank);
+                if (rank == 0u)                              /* winner of this circuit: (player + 1) << 8 */
+                    b46b_sh(c, B63A_STATE + 752u + 2u * (b46b_w(c, B63A_STATE + 4u) & 63u), (i + 1u) << 8);
+                ++i;
+            } while (i < b63a_players(c));
+        }
+    } else if (mode == 3u) {                                 /* time trial: a new best time of the circuit */
+        uint32_t circuit = b46b_call(c, B63A_CIRCUIT_CURRENT, 0x800C1CA8u, 0u, 0u, 0u, 0u);
+        if (b46b_lt(b46b_w(c, B63A_STATE + 28u), b46b_w(c, B63A_STATE + 424u + 8u * circuit))) {
+            circuit = b46b_call(c, B63A_CIRCUIT_CURRENT, 0x800C1CD0u, 0u, 0u, 0u, 0u);
+            b46b_sw(c, B63A_STATE + 424u + 8u * circuit, b46b_w(c, B63A_STATE + 28u));
+        }
+    } else if (mode == 4u) {                                 /* bonus round: the mode comes back, maybe a life */
+        uint32_t flags = (b46b_w(c, B63A_STATE + 4u) & ~0x1C0u) | ((b46b_w(c, B63A_STATE + 12u) >> 15) & 0x1C0u);
+        uint32_t got = b46b_bu(c, B63A_STATE + 25u);
+        uint32_t wanted = b46b_w(c, B63A_EXTRA_LIFE_VALUE);
+        b46b_sw(c, B63A_STATE + 4u, flags);
+        if (got == wanted)
+            b46b_sb(c, B63A_STATE + 22u, b46b_bu(c, B63A_STATE + 22u) + 1u);
+    }
+    b46b_call(c, B63A_BONUS_ROUND_CHECK, 0x800C1D34u, 0u, 0u, 0u, 0u);
+    unloaded = b46b_bu(c, B63A_UNLOADED);
+    if (unloaded == 0u) {
+        b46b_call(c, B63A_MNG_UNLOAD, 0x800C1D50u, B63A_MUNG_RECORD, 0u, 0u, 0u);
+        unloaded = 1u;
+        b46b_sb(c, B63A_UNLOADED, unloaded);
+    }
+    *c->v0 = unloaded;
+    return 1;
+}
+
+/* 0x800C3794: ranks the teams by their points, from the win target down */
+static int b63a_rank_teams(B46b* c)
+{
+    uint32_t i, team, rank = 0u, layout;
+    int32_t points;
+    if (!b63a_teams_ok(c, B63A_TEAM_PLAYS))
+        return 0;
+    if (b63a_players(c) != 0u) {                             /* which teams are in play, and how many */
+        i = 0u;
+        do {
+            uint32_t plays = B63A_TEAM_PLAYS + b46b_w(c, b63a_record(i) + 44u);
+            if (b46b_bu(c, plays) == 0u) {
+                b46b_sb(c, plays, 1u);
+                b46b_sh(c, B63A_TEAM_COUNT, b46b_hu(c, B63A_TEAM_COUNT) + 1u);
+            }
+            ++i;
+        } while (i < b63a_players(c));
+    }
+    for (points = (int32_t)((b46b_w(c, B63A_STATE + 8u) >> 25) & 31u); points >= 0; --points) {
+        for (team = 0u; team < 4u; ++team) {
+            if (b46b_bu(c, B63A_STATE + 868u + team) != (uint32_t)points || b46b_bu(c, B63A_TEAM_PLAYS + team) == 0u)
+                continue;
+            b46b_sb(c, b63a_record(team) + 75u, rank);       /* the record of the player with the team's number */
+            b46b_sh(c, B63A_ORDER + 2u * team, rank);
+            b46b_sb(c, B63A_RANKS + team, rank);
+            if (rank == 0u) {
+                b46b_sb(c, B63A_TEAM_WINNERS + team, 1u);
+                if (b63a_players(c) != 0u) {
+                    i = 0u;
+                    do {
+                        uint32_t rec = b63a_record(i);
+                        if (b46b_w(c, rec + 44u) == team) {  /* a win for each member of the winning team */
+                            uint32_t wins = b46b_bu(c, rec + 77u);
+                            b46b_sb(c, rec + 75u, rank);
+                            b46b_sb(c, rec + 77u, wins + 1u);
+                        }
+                        ++i;
+                    } while (i < b63a_players(c));
+                }
+            }
+            ++rank;
+        }
+    }
+    layout = (int32_t)b46b_h(c, B63A_TEAM_COUNT) < 3 ? B63A_LAYOUT_TEAMS_TWO : B63A_LAYOUT_TEAMS_MANY;
+    for (team = 0u; team < 4u; ++team)
+        if (b46b_bu(c, B63A_TEAM_PLAYS + team) != 0u)
+            b46b_sw(c, B63A_ROW_SLOTS + 4u * team, b46b_w(c, layout + 4u * b46b_h(c, B63A_ORDER + 2u * team)));
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* 0x800C3D60 (n): the row position of rank slots 0 .. n-1, from the layout for n rows */
+static int b63a_row_slots_fill(B46b* c)
+{
+    int32_t n = (int16_t)c->a[0], i = 0;
+    uint32_t layout = n >= 7 ? B63A_LAYOUT_7 : n >= 5 ? B63A_LAYOUT_5 : n >= 3 ? B63A_LAYOUT_3
+                    : n == 2 ? B63A_LAYOUT_2 : B63A_LAYOUT_1;
+    if (n <= 0) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    do {
+        uint32_t from = layout + 4u * b46b_h(c, B63A_ORDER + 2u * (uint32_t)i);
+        b46b_sw(c, B63A_ROW_SLOTS + 4u * (uint32_t)i, b46b_w(c, from));
+        *c->v0 = from;
+        ++i;
+    } while (i < n);
+    return 1;
+}
+
+int mmr_b63a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B63A_COUNT])(B46b*) = {b63a_panel_draw, b63a_commit, b63a_rank_teams, b63a_row_slots_fill};
+    B46b c;
+    if (fn >= MMR_B63A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 63 63b: TRACKSEL.BIN, the last free functions of the track screen: the side-circuit item draw and the rebuild of the
+ * challenge grid's circuit flags. One entry, mmr_b63b_run (function), struct and accessors of Batch 46 46b (B46b): every callee
+ * goes through MmrCalls. The frame (and the menu item) are checked before the first store or call; a decline returns 0. The
+ * grid cell body 0x80088578 is not here: batch 60 60a wrote it with its entry 0x80088568. ---- */
+#define B63B_CIRCUIT_OPEN 0x800430E0u
+#define B63B_ONE_PLAYER_RULES 0x80043948u
+#define B63B_TRACKSEL_DRAW_CELL 0x8008708Cu
+#define B63B_PROGRESS_ANY_CHARACTER 0x80042B0Cu
+#define B63B_FEATURE_ON 0x8002FB10u
+
+#define B63B_STATE 0x80065A0Cu                    /* +4 mode (bits 6-8), +74 profile */
+#define B63B_FLAGS (B63B_STATE + 752u)            /* one halfword per circuit: 1 open, 2 won, 4; [32] = the bonus circuit */
+#define B63B_GRID_ROW 0x800907D0u
+#define B63B_SCREENS 0x800907E0u                  /* grid columns 0-3, side screens 4-5 */
+#define B63B_CIRCUITS 37u
+#define B63B_BONUS 32u
+
+/* circuit flag `index`; negative indices reach the bytes before the table, as the original does */
+static uint32_t b63b_flag(const B46b* c, uint32_t index) { return b46b_hu(c, B63B_FLAGS + 2u * index); }
+static void b63b_set_flag(const B46b* c, uint32_t index, uint32_t v) { b46b_sh(c, B63B_FLAGS + 2u * index, v); }
+static void b63b_or_flag(const B46b* c, uint32_t index, uint32_t bits) { b63b_set_flag(c, index, b63b_flag(c, index) | bits); }
+
+/* item draw of the two side screens: the circuit and x come from the screen (a0) and the item's id (a1 + 4) */
+static int b63b_grid_side_circuit_draw(B46b* c)
+{
+    const uint32_t screen = c->a[0], item = c->a[1];
+    uint32_t row, circuit = 0xFFFFFFFFu, x = 0u, y = 0u, side = 0u, id;
+    if (!b46b_open(c, 64u) || !b46b_arg(c, item + 4u, 1u, 1u) || !b46b_arg(c, item + 12u, 1u, 1u))
+        return 0;
+    row = b46b_w(c, B63B_GRID_ROW);
+    b46b_sw(c, B63B_GRID_ROW, row + 1u);
+    if (screen == b46b_w(c, B63B_SCREENS + 16u)) {
+        id = b46b_bu(c, item + 4u);
+        circuit = id == 1u ? 36u : id == 5u ? 34u : 0xFFFFFFFFu;
+        x = 458u;
+        side = 1u;
+    } else if (screen == b46b_w(c, B63B_SCREENS + 20u)) {
+        id = b46b_bu(c, item + 4u);
+        circuit = id == 3u ? 35u : id == 7u ? 33u : 0xFFFFFFFFu;
+        x = 348u;
+        side = 1u;
+    }
+    if (side)
+        y = row * 15u + 56u;
+    *c->v0 = 0xFFFFFFFFu;
+    if (circuit != 0xFFFFFFFFu) {
+        *c->v0 = b46b_call(c, B63B_CIRCUIT_OPEN, 0x8008791Cu, circuit, 0u, 0u, 0u) & 0xFFu;
+        if (*c->v0 != 0u) {
+            if ((b46b_call(c, B63B_ONE_PLAYER_RULES, 0x80087930u, 0u, 0u, 0u, 0u) & 0xFFu) == 0u)
+                b63b_or_flag(c, circuit, 1u);
+            else
+                b63b_set_flag(c, circuit, b63b_flag(c, circuit) & 0xFFFEu);
+            b46b_sw(c, c->sp + 20u, b52a_s16(y));
+            b46b_sw(c, c->sp + 16u, x);
+            b46b_sw(c, c->sp + 24u, 1u);
+            *c->v0 = b46b_call(c, B63B_TRACKSEL_DRAW_CELL, 0x8008799Cu, screen, item, c->a[3] & 0xFFu, circuit);
+            return 1;
+        }
+    }
+    b46b_sb(c, item + 12u, 0u);                   /* the item is locked */
+    return 1;
+}
+
+/* one player rows of 4 circuits: ProgressAnyCharacter(circuit, the profile, the mode) opens the won circuit's next row */
+static void b63b_grid_one_player(const B46b* c, uint32_t circuit)
+{
+    const uint32_t mode = (b46b_w(c, B63B_STATE + 4u) >> 6) & 7u;
+    uint32_t flag, next, i;
+    if (b46b_call(c, B63B_PROGRESS_ANY_CHARACTER, 0x8008CEB0u, circuit, b46b_b(c, B63B_STATE + 74u), mode, 0u) == 0u)
+        return;
+    flag = b63b_flag(c, circuit) | 2u;
+    next = (circuit + 4u) & 0xFFFCu;
+    b63b_set_flag(c, circuit, flag);
+    if (next < B63B_BONUS && (flag & 4u))
+        for (i = 0u; i < 4u; ++i)
+            b63b_or_flag(c, next + i, 1u);
+}
+
+/* several players: won by any profile in mode 0, 2 or 3 opens and marks the circuit */
+static void b63b_grid_any_profile(const B46b* c, uint32_t circuit, uint32_t profile)
+{
+    if (b46b_call(c, B63B_PROGRESS_ANY_CHARACTER, 0x8008CF58u, circuit, profile, 0u, 0u) == 0u
+        && b46b_call(c, B63B_PROGRESS_ANY_CHARACTER, 0x8008CF6Cu, circuit, profile, 2u, 0u) == 0u
+        && b46b_call(c, B63B_PROGRESS_ANY_CHARACTER, 0x8008CF80u, circuit, profile, 3u, 0u) == 0u)
+        return;
+    b63b_or_flag(c, circuit, 3u);
+}
+
+/* one player: the row rules that follow the progress scan */
+static void b63b_grid_row_rules(const B46b* c)
+{
+    const uint32_t mode = (b46b_w(c, B63B_STATE + 4u) >> 6) & 7u;
+    uint32_t i, row;
+    int32_t at, highest = -1;
+    if (b46b_call(c, B63B_PROGRESS_ANY_CHARACTER, 0x8008CFF0u, B63B_BONUS, b46b_b(c, B63B_STATE + 74u), mode, 0u) != 0u) {
+        for (i = 0u; i < 4u; ++i)                 /* the bonus circuit is won: first row open, bonus closed */
+            b63b_or_flag(c, i, 1u);
+        b63b_set_flag(c, B63B_BONUS, b63b_flag(c, B63B_BONUS) & 0xFFFEu);
+    }
+    /* from the last circuit down: keep the row of the highest open one, close the circuits below that row (from 4 up) */
+    for (at = 31; at >= 0; --at) {
+        if (highest == -1) {
+            if (b63b_flag(c, (uint32_t)at) & 1u) {
+                highest = at;
+                while (at & 3)
+                    --at;
+            }
+        } else if (highest >= 4) {
+            b63b_set_flag(c, (uint32_t)at, b63b_flag(c, (uint32_t)at) & 0xFFFEu);
+        }
+    }
+    /* rows from that one up: all four won opens the next row (rows 0 to 3); -1 gives row -4, the bytes before the table */
+    for (row = (uint32_t)highest & ~3u; b46b_lt(row, B63B_BONUS); row += 4u) {
+        for (i = 0u; i < 4u && (b63b_flag(c, row + i) & 2u); ++i)
+            ;
+        if (i == 4u && b46b_lt(row, 13u))
+            for (i = 4u; i < 8u; ++i)
+                b63b_or_flag(c, row + i, 1u);
+    }
+    /* first row open and the second not: the bonus circuit opens unless its bit 2 is set */
+    if ((b63b_flag(c, 0u) & 1u) && !(b63b_flag(c, 4u) & 1u) && !(b63b_flag(c, B63B_BONUS) & 4u))
+        b63b_or_flag(c, B63B_BONUS, 1u);
+}
+
+/* rebuilds the 37 flag halfwords from the progress records and unlocks the items of the two side screens */
+static int b63b_challenge_grid_build(B46b* c)
+{
+    uint32_t i, profile;
+    if (!b46b_open(c, 48u))
+        return 0;
+    for (i = 0u; i < B63B_CIRCUITS; ++i)
+        b63b_set_flag(c, i, b63b_flag(c, i) & 0xFF0Cu);
+    b63b_or_flag(c, B63B_BONUS, 1u);
+    if ((b46b_call(c, B63B_ONE_PLAYER_RULES, 0x8008CE2Cu, 0u, 0u, 0u, 0u) & 0xFFu) == 0u)
+        for (i = 0u; i < 16u; ++i)
+            b63b_or_flag(c, i, 1u);
+    for (profile = 0u; profile < 8u; ++profile)
+        for (i = 0u; i < B63B_CIRCUITS; ++i) {
+            /* asked again for every circuit */
+            if ((b46b_call(c, B63B_ONE_PLAYER_RULES, 0x8008CE84u, 0u, 0u, 0u, 0u) & 0xFFu) == 0u)
+                b63b_grid_any_profile(c, i, profile);
+            else if (profile == 0u)
+                b63b_grid_one_player(c, i);
+        }
+    if ((b46b_call(c, B63B_ONE_PLAYER_RULES, 0x8008CFC8u, 0u, 0u, 0u, 0u) & 0xFFu) != 0u)
+        b63b_grid_row_rules(c);
+    for (i = 0u; i < 8u; ++i) {                   /* both screen pointers are read again for every item */
+        b46b_sb(c, b46b_w(c, B63B_SCREENS + 16u) + i * 32u + 92u, 1u);
+        b46b_sb(c, b46b_w(c, B63B_SCREENS + 20u) + i * 32u + 92u, 1u);
+    }
+    if ((b46b_call(c, B63B_FEATURE_ON, 0x8008D268u, 1u, 0u, 0u, 0u) & 0xFFu) != 0u)
+        for (i = 0u; i < B63B_CIRCUITS; ++i)
+            b63b_or_flag(c, i, 5u);
+    *c->v0 = 0u;
+    return 1;
+}
+
+int mmr_b63b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B63B_COUNT])(B46b*) = {b63b_grid_side_circuit_draw, b63b_challenge_grid_build};
+    B46b c = {g, k, sp, 0u, a, v0};
+    if (fn >= MMR_B63B_COUNT)
+        return 0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 63 63c: TOURNSEL.BIN, the last functions of the tournament screen: two menu sounds, the MDEC decode of the circuit
+ * picture and the draw of the progress screen (+0x3C screen callback; the winner view replaces it when the tournament is over).
+ * One entry, mmr_b63c_run(function), struct and accessors of Batch 46 46b (B46b); the sounds use b55b_sound of Batch 55 55b
+ * (same code as the style sounds of that batch, sound id 2). Every callee goes through MmrCalls. Declines: an unaligned or
+ * non-RAM frame; TournselPictureDecode also an unaligned, non-RAM or frame-overlapping rect. Register saves are not written. ---- */
+#define B63C_MDEC_STATE 0x8009A5F0u               /* +0 VLC buffer, +4 strip, +8 rect, +16 x, +18 y, +20 strip width, +22 height */
+#define B63C_PICTURE_BUFFER_SIZE 0x186A0u
+#define B63C_STRIP_DONE_BYTE 0x80088498u
+#define B63C_TOURNSEL_PICTURE_STRIP_DONE 0x800853F8u
+#define B63C_TOURNSEL_MDEC_DECODE_STEP 0x8008760Cu
+#define B63C_MDEC_INIT 0x80087C48u
+#define B63C_MDEC_CALLBACK_SET 0x80087D18u
+#define B63C_MDEC_HEADER_READ 0x80088458u
+#define B63C_HEAP_ALLOC 0x8004AB74u
+#define B63C_HEAP_FREE 0x8004AE44u
+#define B63C_STACK_CALL 0x80062C94u               /* no symbol: (function, stack, a0, a1) */
+#define B63C_FN_8004DEE4 0x8004DEE4u              /* no symbol: (rect, buffer) */
+#define B63C_TOURNSEL_WINNER_DRAW 0x800864A0u
+#define B63C_TOURNSEL_PLAYER_ROWS_DRAW 0x80086A98u
+#define B63C_TOURNSEL_TITLE_BANNER_DRAW 0x80085DA4u
+#define B63C_TOURNSEL_PICTURE_DECODE 0x800854A8u
+#define B63C_TOURNSEL_BUTTON_BAR_DRAW 0x80085BF4u
+#define B63C_TEXT_GET 0x80052974u
+#define B63C_RECT_FRAME_DRAW 0x8002CCDCu
+#define B63C_RECT_FILL 0x8005146Cu
+#define B63C_CIRCUIT_INDEX_REMAP 0x8002FC28u
+#define B63C_CIRCUIT_DISPLAY_NAME 0x8002FD28u
+#define B63C_SPRITE_DRAW_2D 0x80051ED0u
+#define B63C_SPRINTF 0x8004C82Cu
+#define B63C_DRAW_TEXT 0x80053780u
+#define B63C_FN_800541C8 0x800541C8u              /* no symbol: takes a rect, or 0 */
+#define B63C_STATE 0x80065A0Cu                    /* +4: race number bits 6-8, players bits 13-16; records of 48 per player */
+#define B63C_TOURNAMENT_OVER 0x800884B9u
+#define B63C_WINNER_FLAG 0x800884BAu
+#define B63C_SLIDE 0x800884BCu                    /* halfword: horizontal slide of the screen */
+#define B63C_PICTURE_LIST 0x800884C0u
+#define B63C_SHEET 0x800884DCu                    /* sprites of 28 bytes; digits at sheet + 3052 + 28 * character */
+#define B63C_PICTURE_CIRCUIT 0x80088504u          /* halfword: circuit of the decoded picture */
+#define B63C_WHITE 0x80068B04u                    /* sprite colour words */
+#define B63C_FILL_COLOUR 0x80068B0Cu
+#define B63C_TEXT_COLOUR 0x80068B28u
+#define B63C_TEXT_BUFFER 0x8007D3E8u
+#define B63C_DIGITS_FORMAT 0x80084B4Cu
+#define B63C_ROUND_FORMAT 0x8008539Cu
+#define B63C_FONTS 0x8009A610u                    /* two font pointers: +0 circuit name, +4 round line */
+#define B63C_WINDOW 0x8007924Cu                   /* halfwords +12 width, +14 height */
+
+static int b63c_style_sound0(B46b* c)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    *c->v0 = b55b_sound(c, 0x80087728u, 2u);
+    return 1;
+}
+
+static int b63c_style_sound1(B46b* c)
+{
+    if (!b46b_open(c, 40u))
+        return 0;
+    *c->v0 = b55b_sound(c, 0x80087794u, 2u);
+    return 1;
+}
+
+/* (copy buffer or 0, picture, rect): MDEC decode of one still picture on a private stack */
+static int b63c_picture_decode(B46b* c)
+{
+    const uint32_t copy = c->a[0], picture = c->a[1], rect = c->a[2];
+    uint32_t work, words, buffer, strip, k, v[2], x, y;
+    if (!b46b_open(c, 48u) || !b46b_arg(c, rect, 8u, 2u))
+        return 0;
+    b46b_call(c, B63C_MDEC_INIT, 0x800854DCu, 0u, 0u, 0u, 0u);
+    b46b_call(c, B63C_MDEC_CALLBACK_SET, 0x800854E8u, B63C_TOURNSEL_PICTURE_STRIP_DONE, 0u, 0u, 0u);
+    b46b_sh(c, B63C_MDEC_STATE + 16u, 0u);
+    b46b_sh(c, B63C_MDEC_STATE + 18u, 0u);
+    b46b_sh(c, B63C_MDEC_STATE + 20u, 16u);
+    b46b_sh(c, B63C_MDEC_STATE + 22u, b46b_hu(c, rect + 6u));
+    work = b46b_call(c, B63C_HEAP_ALLOC, 0x80085514u, B63C_PICTURE_BUFFER_SIZE, 0u, 0u, 0u);
+    words = b46b_call(c, B63C_MDEC_HEADER_READ, 0x80085520u, picture, 0u, 0u, 0u);
+    buffer = b46b_call(c, B63C_HEAP_ALLOC, 0x80085528u, words << 2, 0u, 0u, 0u);
+    b46b_sw(c, B63C_MDEC_STATE, buffer);
+    strip = b46b_call(c, B63C_HEAP_ALLOC, 0x80085538u, b46b_h(c, rect + 6u) << 5, 0u, 0u, 0u);
+    b46b_sw(c, B63C_MDEC_STATE + 4u, strip);
+    for (k = 0u; k < 2u; ++k)                          /* lwl / lwr: the rect is only 2-aligned */
+        v[k] = b46b_hu(c, rect + 4u * k) | b46b_hu(c, rect + 4u * k + 2u) << 16;
+    b46b_sw(c, B63C_MDEC_STATE + 8u, v[0]);
+    b46b_sw(c, B63C_MDEC_STATE + 12u, v[1]);
+    x = b46b_hu(c, B63C_MDEC_STATE + 8u);
+    y = b46b_hu(c, B63C_MDEC_STATE + 10u);
+    b46b_sb(c, B63C_STRIP_DONE_BYTE, 0u);
+    b46b_sh(c, B63C_MDEC_STATE + 18u, y);
+    b46b_sh(c, B63C_MDEC_STATE + 16u, x);
+    b46b_call(c, B63C_STACK_CALL, 0x80085594u, B63C_TOURNSEL_MDEC_DECODE_STEP, work + B63C_PICTURE_BUFFER_SIZE, picture, v[0]);
+    b46b_call(c, B63C_MDEC_CALLBACK_SET, 0x800855A0u, 0u, 0u, 0u, 0u);
+    if (copy != 0u)
+        b46b_call(c, B63C_FN_8004DEE4, 0x800855B0u, B63C_MDEC_STATE + 8u, copy, 0u, 0u);
+    b46b_call(c, B63C_HEAP_FREE, 0x800855B8u, work, 0u, 0u, 0u);
+    b46b_call(c, B63C_HEAP_FREE, 0x800855C4u, b46b_w(c, B63C_MDEC_STATE + 4u), 0u, 0u, 0u);
+    b46b_call(c, B63C_HEAP_FREE, 0x800855D0u, b46b_w(c, B63C_MDEC_STATE), 0u, 0u, 0u);
+    *c->v0 = copy;
+    return 1;
+}
+
+/* the picture of the next circuit: decoded again only when the circuit changes, then its sprite in a filled frame */
+static void b63c_circuit_picture(B46b* c)
+{
+    const uint32_t rect = c->sp + 24u, inner = c->sp + 32u;
+    uint32_t x, y, state, sheet, circuit, cached, list, sprite;
+    b46b_sh(c, rect + 2u, 41u);
+    b46b_sh(c, rect + 4u, 368u);
+    b46b_sh(c, rect + 6u, 65u);
+    b46b_sh(c, rect, 79u - b46b_hu(c, B63C_SLIDE));
+    b46b_call(c, B63C_RECT_FRAME_DRAW, 0x80086E24u, rect, 1u, 0u, 0u);
+    x = b46b_h(c, rect) + 2u;
+    y = b46b_h(c, rect + 2u) + 1u;
+    b46b_sh(c, inner, x);
+    b46b_sh(c, inner + 2u, y);
+    state = b46b_w(c, B63C_STATE + 4u);
+    sheet = b46b_w(c, B63C_SHEET);
+    b46b_sh(c, inner + 4u, 128u);
+    b46b_sh(c, inner + 6u, 64u);
+    cached = b46b_h(c, B63C_PICTURE_CIRCUIT);
+    circuit = state & 0x3Fu;
+    sprite = sheet + 3752u;
+    if (circuit != cached) {
+        uint32_t index, i = 0u;
+        list = b46b_w(c, B63C_PICTURE_LIST);
+        index = b46b_call(c, B63C_CIRCUIT_INDEX_REMAP, 0x80086E84u, circuit, 1u, 0u, 0u);
+        if (index != 0u)
+            do {
+                list += b46b_w(c, list) + 4u;
+                ++i;
+            } while (i < index);
+        b46b_call(c, B63C_TOURNSEL_PICTURE_DECODE, 0x80086EBCu, 0u, list + 4u, sprite + 4u, 0u);
+    }
+    b46b_sh(c, B63C_PICTURE_CIRCUIT, circuit);
+    b46b_sw(c, c->sp + 16u, 2049u);
+    b46b_call(c, B63C_SPRITE_DRAW_2D, 0x80086EE4u, sprite, x, y, B63C_WHITE);
+    b46b_call(c, B63C_RECT_FILL, 0x80086EF8u, inner, B63C_FILL_COLOUR, 2049u, 0u);
+}
+
+/* `number` (the race number) as a row of digit sprites, then the line made from the word +8 of the state and the circuit name */
+static void b63c_circuit_lines(B46b* c, uint32_t number)
+{
+    const uint32_t rect = c->sp + 24u;
+    uint32_t text = B63C_TEXT_BUFFER, advance = 0u, rounds, font, x, name;
+    b46b_call(c, B63C_SPRINTF, 0x80086F14u, B63C_TEXT_BUFFER, B63C_DIGITS_FORMAT, number, 0u);
+    if (b46b_b(c, B63C_TEXT_BUFFER) != 0u) {
+        do {
+            const uint32_t ch = b46b_b(c, text);
+            ++text;
+            b46b_sw(c, c->sp + 16u, 0u);
+            b46b_call(c, B63C_SPRITE_DRAW_2D, 0x80086F6Cu, b46b_w(c, B63C_SHEET) + ch * 28u + 3052u,
+                      advance - (b46b_h(c, B63C_SLIDE) - 217u), 60u, B63C_TEXT_COLOUR);
+            advance += 21u;
+        } while (b46b_b(c, text) != 0u);
+    }
+    advance -= 21u;
+    b46b_call(c, B63C_FN_800541C8, 0x80086F88u, rect, 0u, 0u, 0u);
+    rounds = b46b_w(c, B63C_STATE + 8u);
+    b46b_call(c, B63C_SPRINTF, 0x80086FB8u, B63C_TEXT_BUFFER, B63C_ROUND_FORMAT, rounds & 0xFu, (rounds >> 4) & 0xFu);
+    font = b46b_w(c, B63C_FONTS + 4u);
+    x = b46b_h(c, B63C_SLIDE);
+    b46b_sw(c, c->sp + 16u, B63C_TEXT_COLOUR);
+    b46b_sw(c, c->sp + 20u, 17u);
+    b46b_call(c, B63C_DRAW_TEXT, 0x80086FF4u, advance - (x - 259u), 66u, B63C_TEXT_BUFFER, font);
+    name = b46b_call(c, B63C_CIRCUIT_DISPLAY_NAME, 0x80087004u, b46b_w(c, B63C_STATE + 4u) & 0x3Fu, 1u, 0u, 0u);
+    font = b46b_w(c, B63C_FONTS);
+    x = b46b_h(c, B63C_SLIDE);
+    b46b_sw(c, c->sp + 16u, B63C_TEXT_COLOUR);
+    b46b_sw(c, c->sp + 20u, 17u);
+    b46b_call(c, B63C_DRAW_TEXT, 0x80087028u, 217u - x, 79u, name, font);
+    b46b_call(c, B63C_FN_800541C8, 0x80087030u, 0u, 0u, 0u, 0u);
+}
+
+static int b63c_progress_draw(B46b* c)
+{
+    uint32_t i, number = 1u, width, x, y;
+    if (!b46b_open(c, 72u))
+        return 0;
+    if (b46b_bu(c, B63C_TOURNAMENT_OVER) != 0u) {
+        *c->v0 = b46b_call(c, B63C_TOURNSEL_WINNER_DRAW, 0x80086D08u, 0u, 0u, 0u, 0u);
+        return 1;
+    }
+    for (i = 0u; i < 8u; ++i)                          /* 1 + the wins of every player with a profile */
+        if (b46b_b(c, B63C_STATE + 48u * i + 74u) != 0xFFFFFFFFu)
+            number += b46b_bu(c, B63C_STATE + 48u * i + 77u);
+    if (((b46b_w(c, B63C_STATE + 4u) >> 6) & 7u) != 1u)        /* no rows in race 1 */
+        for (i = 0u; i < 8u; ++i)
+            b46b_call(c, B63C_TOURNSEL_PLAYER_ROWS_DRAW, 0x80086D94u, i, b46b_sra(number << 16, 16u), 0u, 0u);
+    x = b46b_call(c, B63C_TEXT_GET, 0x80086DACu, 58u, 0u, 0u, 0u);
+    b46b_call(c, B63C_TOURNSEL_TITLE_BANNER_DRAW, 0x80086DB8u, x, 16u, 0u, 0u);
+    if (((b46b_w(c, B63C_STATE + 4u) >> 13) & 0xFu) < 7u && b46b_bu(c, B63C_WINNER_FLAG) == 0u) {
+        b63c_circuit_picture(c);
+        b63c_circuit_lines(c, number);
+    }
+    width = b46b_h(c, B63C_WINDOW + 12u);
+    y = b46b_sra((b46b_hu(c, B63C_WINDOW + 14u) - 24u) << 16, 16u);
+    x = b46b_sra((b46b_div(width, 2) - b46b_hu(c, B63C_SLIDE)) << 16, 16u);
+    *c->v0 = b46b_call(c, B63C_TOURNSEL_BUTTON_BAR_DRAW, 0x80087078u, x, y, 0u, 0u);
+    return 1;
+}
+
+int mmr_b63c_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B63C_COUNT])(B46b*) = {
+        b63c_style_sound0, b63c_style_sound1, b63c_picture_decode, b63c_progress_draw};
+    B46b c = {g, k, sp, 0u, a, v0};
+    if (fn >= MMR_B63C_COUNT)
+        return 0;
+    return table[fn](&c);
+}
+
