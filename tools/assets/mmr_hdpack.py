@@ -27,7 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mmr_textures as textures
 PAD = 8          # border repeated around a picture for the AI stage, cut off afterwards
 MODEL = 'realesr-animevideov3'
-VERSION = 1      # raise it when the pictures change: the launcher then makes the pack again (kToolVersion in mmr_hd_textures.cpp)
+VERSION = 2      # raise it when the tool makes more or other pictures: the launcher then runs it again (kToolVersion in mmr_hd_textures.cpp)
+PICTURES = 1     # the oldest version whose pictures are still right: such a pack is completed. Raise it to VERSION to make every picture again
 IMAGES = 'mmr-texture-replacements'
 AREAS = 'areas.txt'
 AI_URL = 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/'
@@ -351,6 +352,14 @@ def write_ini(folder, passes, failed=False):
     with open(os.path.join(folder, 'Hashes.ini'), 'w') as f:
         f.write('; Micro Maniacs DualPass HD textures, made by mmr_hdpack.py from your own disc\n; version=%d passes=%d%s\n' % (VERSION, passes, ' ai=failed' if failed else ''))
 
+def take_over(out, new):
+    """put the pictures of the pack in out into the new one, without a copy where the disk allows it"""
+    old = os.path.join(out, IMAGES)
+    for n in os.listdir(old):
+        if not re.fullmatch(r'[0-9a-f]{8}-([0-9a-f]{8}|index)\.png', n): continue
+        try: os.link(os.path.join(old, n), os.path.join(new, n))
+        except OSError: shutil.copy2(os.path.join(old, n), os.path.join(new, n))
+
 def build(a, say, tmp, pool):
     """make the pictures in tmp/new; returns (number of passes, why pass 2 is missing or not complete, or None, worth another try)"""
     new = os.path.join(tmp, 'new'); os.makedirs(new); exe = why = None; again = False
@@ -359,25 +368,31 @@ def build(a, say, tmp, pool):
             exe = find_ai(a.ai) if a.ai != 'download' else get_ai(a.ai_cache or os.path.join(a.out, 'tools'), say)
             if not exe: sys.exit('no realesrgan-ncnn-vulkan with models/%s-x2.bin in %s' % (MODEL, a.ai))
         except NoAI as e: why = str(e); again = isinstance(e, NoDownload)
-    if why and a.keep_if_no_ai and is_ours(a.out): return 0, why, again      # a pass 1 pack is already there
+    version, keep = info(a.out)                                              # keep: the passes of a pack to complete, 0 to make every picture
+    if not PICTURES <= version < VERSION or not os.path.isdir(os.path.join(a.out, IMAGES)) or (keep == 2 and not a.ai): keep = 0
+    if why and a.keep_if_no_ai and is_ours(a.out) and not keep: return 0, why, again      # a pass 1 pack is already there
     end = .35 if exe else 1; say(.1, 'Reading the disc', True)
-    try: jobs, scenes = textures.collect(textures.Disc(a.source), lambda name: say(.1, 'Reading the disc: ' + name))
+    try: jobs, scenes, pictures, left = textures.collect(textures.Disc(a.source), lambda name: say(.1, 'Reading the disc: ' + name))
     except textures.DiscError as e: sys.exit(str(e))
     n = len(jobs)
     if not n: sys.exit('no texture found: is it Micro Maniacs (Europe)?')
-    textures.write_areas(os.path.join(tmp, AREAS), scenes)
-    say.pool(pool.imap_unordered(make_plain, [(j, new) for j in jobs]), n, .1, end, 'Pass 1: clean-up')
-    if not exe: return 1, why, again
+    textures.write_areas(os.path.join(tmp, AREAS), scenes, pictures)
+    if not a.launcher and left: print('Parts of the files without a texture, not read: ' + ', '.join('%s type %d: %d' % (*k, c) for k, c in sorted(left.items())))
+    if keep: take_over(a.out, new)
+    have = set(os.listdir(new)); plain = [j for j in jobs if '%08x-%s.png' % (j['crc'], 'index' if j['pals'] else '00000000') not in have]
+    if have: say(.1, 'Completing the pack: %d of %d textures are new' % (len(plain), n), True)
+    say.pool(pool.imap_unordered(make_plain, [(j, new) for j in plain]), len(plain), .1, end, 'Pass 1: clean-up')
+    if not exe or (keep == 2 and not plain): return max(keep, 1), why, again
     src, dst, hd = (os.path.join(tmp, d) for d in ('src', 'dst', 'hd'))
     for d in (src, dst, hd): os.makedirs(d)
-    pairs = [(j, q) for j in jobs for q in (j['pals'] or [None])]
+    pairs = [(j, q) for j in (plain if keep == 2 else jobs) for q in (j['pals'] or [None])]
     n = sum(say.pool(pool.imap_unordered(ai_before, [(j, q, src) for j, q in pairs]), len(pairs), end, .45, 'Preparing pass 2'))
     done = lambda: len(os.listdir(dst)); say(.45, 'Pass 2: AI', True)
     code, err = say.run([exe, '-i', os.path.abspath(src), '-o', os.path.abspath(dst), '-n', MODEL, '-s', '2', '-f', 'png'],
                         lambda: say(.45 + .4 * done() / n, 'Pass 2: AI: %d of %d' % (done(), n)), cwd=os.path.dirname(exe))
-    if code or done() != n: return 1, 'Real-ESRGAN failed (%d of %d pictures); it needs a graphics card with Vulkan or Metal. %s' % (done(), n, err.strip()), False
+    if code or done() != n: return max(keep, 1), 'Real-ESRGAN failed (%d of %d pictures); it needs a graphics card with Vulkan or Metal. %s' % (done(), n, err.strip()), False
     r = say.pool(pool.imap_unordered(ai_after, [(j, q, src, dst, hd) for j, q in pairs]), len(pairs), .85, .99, 'Finishing'); bad = r.count(-1)
-    if bad * 20 > n: return 1, 'this graphics card returned damaged pictures (%d of %d)' % (bad, n), False
+    if bad * 20 > n: return max(keep, 1), 'this graphics card returned damaged pictures (%d of %d)' % (bad, n), False
     for f in os.listdir(hd): os.replace(os.path.join(hd, f), os.path.join(new, f))
     return 2, '%d of %d pictures came back damaged from the graphics card and keep pass 1' % (bad, n) if bad else None, False
 

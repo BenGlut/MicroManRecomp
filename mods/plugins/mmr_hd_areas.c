@@ -15,6 +15,10 @@
  *   scene <name> <moves>     one block of textures the game loads together; moves = 1 for the
  *                            racers, whose block is placed 64 halfwords further for each racer
  *   <x> <y> <w> <h> <crc>    halfwords, rows, CRC-32 in hexadecimal
+ *   picture <x> <y> <w> <h> <crc>
+ *                            an area that comes and goes without a scene: the circuit pictures of
+ *                            the track screen, which the game decompresses into strips of 16
+ *                            pixels, and a shadow of the menus that stays for the races
  *
  * TCP: {"cmd":"mod_cmd","name":"mmr_hd_areas"} reports what was sent. */
 
@@ -26,6 +30,7 @@
 #include "cpu_state.h"
 #include "gpu_hd_textures.h"
 #include "gpu_render.h"
+#include "mdec.h"
 #include "mod_plugins.h"
 
 #define TILE_UPLOAD 0x8003C794u
@@ -44,12 +49,14 @@ typedef struct { const Scene* scene; int dx; uint32_t hit; } Found;
 
 static Area* s_area;
 static Scene* s_scene;
-static uint32_t s_areas, s_scenes;
+static Area* s_picture;
+static uint32_t s_areas, s_scenes, s_pictures;
 static uint16_t* s_vram;
 static uint32_t s_table[256];
 static char s_folder[1024];          /* the pack made from the disc; empty: the pack in use */
 static int s_loaded;                 /* 1 ready, -1 no usable file */
-static int s_wait, s_second;
+static int s_wait, s_second, s_still; /* s_still: vertical blanks until a decompressed picture is complete */
+static uint32_t s_decodes, s_stills;
 static uint32_t s_sent, s_looks, s_tiles;
 static char s_last[512];
 
@@ -72,19 +79,30 @@ static int read_file(const char* root)
     snprintf(path, sizeof path, "%s/areas.txt", root);
     FILE* f = fopen(path, "r");
     if (!f) return 0;
-    uint32_t areas = 0, scenes = 0;
-    while (fgets(line, sizeof line, f)) { if (!strncmp(line, "scene ", 6)) ++scenes; else ++areas; }
+    uint32_t areas = 0, scenes = 0, pictures = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "scene ", 6)) ++scenes;
+        else if (!strncmp(line, "picture ", 8)) ++pictures;
+        else ++areas;
+    }
+    free(s_area); free(s_scene); free(s_picture); free(s_vram);
+    s_areas = s_scenes = s_pictures = 0;
     rewind(f);
     s_area = (Area*)calloc(areas + 1u, sizeof *s_area);
     s_scene = (Scene*)calloc(scenes + 1u, sizeof *s_scene);
     s_vram = (uint16_t*)malloc((size_t)VRAM_W * VRAM_H * 2u);
-    int ok = s_area && s_scene && s_vram;
+    s_picture = (Area*)calloc(pictures + 1u, sizeof *s_picture);
+    int ok = s_area && s_scene && s_vram && s_picture;
     while (ok && fgets(line, sizeof line, f)) {
         unsigned x, y, w, h, crc;
         if (!strncmp(line, "scene ", 6)) {
             Scene* s = &s_scene[s_scenes];
             if (sscanf(line + 6, "%23s %d", s->name, &s->moves) != 2) { ok = 0; break; }
             s->first = s_areas; ++s_scenes;
+        } else if (sscanf(line, "picture %u %u %u %u %x", &x, &y, &w, &h, &crc) == 5) {
+            if (!w || !h || x + w > VRAM_W || y + h > VRAM_H) { ok = 0; break; }
+            const Area a = { (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, crc };
+            s_picture[s_pictures++] = a;
         } else if (sscanf(line, "%u %u %u %u %x", &x, &y, &w, &h, &crc) == 5) {
             if (!s_scenes || !w || !h || x + w > VRAM_W || y + h > VRAM_H) { ok = 0; break; }
             const Area a = { (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, crc };
@@ -92,7 +110,7 @@ static int read_file(const char* root)
         }
     }
     fclose(f);
-    if (!ok || !s_areas) { s_areas = s_scenes = 0; return 0; }
+    if (!ok || !s_areas) { s_areas = s_scenes = s_pictures = 0; return 0; }
     for (uint32_t i = 0; i < 256u; ++i) {
         uint32_t c = i;
         for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
@@ -156,6 +174,25 @@ static void send_areas(void)
     }
 }
 
+/* The pictures that are complete in video memory. The list holds each place many times: read and count it once. */
+static void send_pictures(void)
+{
+    static uint16_t words[VRAM_W * VRAM_H];
+    const Area* at = NULL;
+    uint32_t crc = 0;
+    for (uint32_t i = 0; i < s_pictures; ++i) {
+        const Area* a = &s_picture[i];
+        if (!at || a->x != at->x || a->y != at->y || a->w != at->w || a->h != at->h) {
+            at = a;
+            gr_vram_transfer_out(a->x, a->y, a->w, a->h, words);
+            for (int r = 0; r < a->h; ++r)
+                memcpy(s_vram + (a->y + r) * VRAM_W + a->x, words + r * a->w, a->w * 2u);
+            crc = crc_rect(a->x, a->y, a->w, a->h);
+        }
+        if (a->crc == crc) { gr_vram_transfer_in(a->x, a->y, a->w, a->h, words); ++s_stills; }
+    }
+}
+
 static void tiles_changed(void)
 {
     ++s_tiles; s_wait = QUIET; s_second = AGAIN;
@@ -169,9 +206,14 @@ static void tile_upload(struct CPUState* cpu, uint32_t address)
 
 static void areas_vblank(void)
 {
-    if (s_loaded < 0 || (!s_wait && !s_second)) return;
-    if (s_wait) { if (--s_wait) return; }
-    else if (--s_second) return;
+    int tiles = 0, still = 0;
+    const uint32_t decodes = mdec_get_decode_count();
+    if (decodes != s_decodes) { s_decodes = decodes; s_still = QUIET; }
+    if (s_loaded < 0) return;
+    if (s_wait) tiles = !--s_wait;
+    else if (s_second) tiles = !--s_second;
+    if (s_still) still = !--s_still;
+    if (!tiles && !still) return;
     if (!gpu_hd_textures_active()) return;
     if (!s_loaded) {
         GpuHdTextureDiag diag;
@@ -181,14 +223,15 @@ static void areas_vblank(void)
         s_loaded = root && root[0] && read_file(root) ? 1 : -1;
         if (s_loaded < 0) return;
     }
-    send_areas();
+    if (tiles) send_areas();
+    send_pictures();
 }
 
 static int areas_stats(const char* args, char* reply, int cap)
 {
     (void)args;
-    snprintf(reply, (size_t)cap, "state=%d scenes=%u areas=%u tiles=%u looks=%u sent=%u%s",
-             s_loaded, s_scenes, s_areas, s_tiles, s_looks, s_sent, s_last);
+    snprintf(reply, (size_t)cap, "state=%d scenes=%u areas=%u tiles=%u looks=%u sent=%u pictures=%u pictures_sent=%u%s",
+             s_loaded, s_scenes, s_areas, s_tiles, s_looks, s_sent, s_pictures, s_stills, s_last);
     return 0;
 }
 
