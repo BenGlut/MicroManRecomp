@@ -9,7 +9,7 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
   ([list](docs/agent/decomp/tested-only.md)). The 169 functions that stay original are listed with their reasons
   ([list](docs/agent/decomp/stays-original.md)).
 - **The race clock is right with *Game functions in C*.** In 0.5.0 and 0.5.1 it ran about 7 % slow with that option. Measured in
-  the menu and on seven circuits, it is now within 1 % of the original code. The option takes 1.3 to 1.9 ms more
+  the menu and on seven circuits, it is now within 1 % of the original code. The option takes about 1.3 ms more
   processor time for each picture, of the 20 ms there are; it stays experimental and off by default.
 - Newer engine, shared with our other games. **Playable Replays is now off by default**, so the game no longer records your
   races unless you turn it on (**Mods** page). Files already in `saves/replays` may be deleted.

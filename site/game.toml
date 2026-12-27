@@ -43,6 +43,7 @@ command = "python3 tools/assets/mmr_hdpack.py \"path/to/your disc.cue\" --out bu
 ai_pass = true
 time = "6 to 8 minutes"
 size = "about 410 MB"
+memory = "up to 1.8 GB, measured on an Apple Silicon Mac over 14 circuits in one session"
 needs = ["OpenGL", "a graphics card with Vulkan or Metal for the second pass"]
 
 [[adds]]
@@ -156,4 +157,4 @@ text = "On macOS and Linux, a Python older than 3.11 stops the setup with \"No m
 text = "Player 1 starts on the keyboard. Choose your controller in the launcher's PLAYER 1 tab."
 
 [[known_issues]]
-text = "Save states of an earlier version do not load in a new one. Save on the memory card before you update."
+text = "Save states made before 0.5.0 do not load. Save on the memory card before you update."
