@@ -508,6 +508,14 @@
  * boot_state_tick), the frame flip, the CD boot and disc list, and the engine boot. main and GameLoop stay original (main
  * loop). Declines: an unaligned or non-RAM frame or one over the words written; an overlay row of 10 and up, a slot
  * whose load address is outside RAM; a path cache unaligned, outside RAM, in the frame or with other levels.
+ * Batch 72 72a (mmr_b72a_run): two empty draw handlers (guarded by their two words), the MDEC waits of TRACKSEL, TOURNSEL,
+ * INTRO and SCRIPT, and five functions of TRACKSEL / INTRO that share their address with a row of another screen: with
+ * PreraceVoice1 (mmr_b56a_run) they are in k_shared_second, one adapter per address picks the resident function.
+ * Declines: the frame, globals under the frame, bad sprite / stream pointers, a palette of more than 16 rows.
+ * Batch 72 72b (mmr_b72b_run; EXE, INTRO, SCRIPT, TOURNSEL, TRACKSEL, FRONTEND): functions that run inside an interrupt:
+ * the CD task, sector and XA handlers, the MDEC output callbacks and the memory card callback. No GTE, no static scratch.
+ * Declines: an unaligned or non-RAM frame or one over the words used; a task record, stream pointer, film context or card
+ * status byte the original would fault on; a task type or block step that reaches a `break`.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -522,6 +530,9 @@
 #include "mod_plugins.h"
 #include "pgxp.h"
 #include "mmr_decomp_core.h"
+#include "psx_cycles.h"
+
+extern uint32_t psx_peek_word_untraced(uint32_t addr);
 
 /* Batch 10: the C of a function that calls Sqrt leaves LZCS / LZCR (GTE data registers 30 / 31) as the original's `mtc2 a0,$30`
  * does. The adapter of such a function records the CPU for the hook (single threaded: one call at a time). Batch 11: the same
@@ -7427,6 +7438,99 @@ static void register_batch71b(void)
     for (i = 0; i < MMR_B71B_COUNT; ++i)
         g_calls_b71b[i] = 0;
 }
+/* batch 72 72a: one adapter; the argument is the MMR_B72A_* function. */
+static uint64_t g_calls_b72a[MMR_B72A_COUNT];
+static const char* const k_b72a_names[MMR_B72A_COUNT] = {
+    "results_menu_noop",
+    "prerace_draw_none",
+    "tracksel_mdec_decode_step",
+    "tournsel_mdec_decode_step",
+    "str_tick",
+    "script_str_tick",
+    "tracksel_game_over_draw",
+    "tracksel_round_info_draw",
+    "dct_in_callback",
+    "tracksel_portrait_grey",
+    "tracksel_pad_port_label_draw"};
+
+/* One pass of a wait loop: its cycles, then pending interrupts with the loop's address as the interrupted pc and the
+ * original's frame as sp. The delivery saves and restores the guest registers around the handler. */
+static void b72a_wait_pass(uint32_t cycles, uint32_t resume, uint32_t sp)
+{
+    struct CPUState* cpu = g_b39_cpu;
+    const uint32_t saved_sp = cpu->gpr[29];
+    cpu->gpr[29] = sp;
+    psx_advance_cycles(cycles);
+    mmr_take_interrupts(cpu, resume);
+    cpu->gpr[29] = saved_sp;
+}
+
+static int b72a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    mmr_b72a_wait_pass = b72a_wait_pass;
+    if (!mmr_b72a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b72a[fn];
+    return 1;
+}
+
+static void register_batch72a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B72A_COUNT; ++i)
+        g_calls_b72a[i] = 0;
+}
+/* batch 72 72b: one adapter; the argument is the MMR_B72B_* function. These run inside interrupt handlers: the only statics
+ * written are g_b10_cpu / g_b39_cpu (one CPUState, the same value from every adapter) and this batch's counters. */
+static uint64_t g_calls_b72b[MMR_B72B_COUNT];
+static const char* const k_b72b_names[MMR_B72B_COUNT] = {
+    "cd_volume_set",
+    "xa_stop",
+    "mung_task_start",
+    "mung_stream_begin",
+    "mung_cd_complete",
+    "mung_block_sequencer",
+    "mung_sector_handler3",
+    "cd_command_start",
+    "xa_start",
+    "xa_sector_handler",
+    "cd_position_check",
+    "cd_file_sector_handler",
+    "cd_task4_start",
+    "str_out_dma_done",
+    "str_out_dma_done_flip",
+    "script_str_out_dma_done",
+    "script_str_out_dma_done_flip",
+    "tournsel_picture_strip_done",
+    "tracksel_picture_strip_done",
+    "card_event_callback",
+    "card_slot_set_status",
+    "load_game_scan_advance"};
+
+static int b72b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2], cycles = 0u;
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b72b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0, &cycles))
+        return 0;
+    if (cycles != 0u)
+        psx_advance_cycles(cycles);
+    cpu->gpr[2] = v0;
+    ++g_calls_b72b[fn];
+    return 1;
+}
+
+static void register_batch72b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B72B_COUNT; ++i)
+        g_calls_b72b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7688,6 +7792,8 @@ static void decomp_activate(void)
     register_batch70b();
     register_batch71a();
     register_batch71b();
+    register_batch72a();
+    register_batch72b();
 /* B47B-register end */
 }
 
@@ -8608,6 +8714,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B71B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b71b_names[i], (unsigned long long)g_calls_b71b[i]);
+    }
+    {                                                 /* batch 72 72a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B72A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b72a_names[i], (unsigned long long)g_calls_b72a[i]);
+    }
+    {                                                 /* batch 72 72b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B72B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b72b_names[i], (unsigned long long)g_calls_b72b[i]);
     }
 /* B47B-counter end */
     
@@ -10291,6 +10409,40 @@ static int ov_b71b_cd_directory_scan(struct CPUState* cpu) { return b71b_run(cpu
 static int ov_b71b_cd_path_cache_build(struct CPUState* cpu) { return b71b_run(cpu, 6u); }
 static int ov_b71b_cd_boot(struct CPUState* cpu) { return b71b_run(cpu, 7u); }
 static int ov_b71b_engine_boot(struct CPUState* cpu) { return b71b_run(cpu, 8u); }
+static int ov_b72a_results_menu_noop(struct CPUState* cpu) { return b72a_run(cpu, 0u); }
+static int ov_b72a_prerace_draw_none(struct CPUState* cpu) { return b72a_run(cpu, 1u); }
+static int ov_b72a_tracksel_mdec_decode_step(struct CPUState* cpu) { return b72a_run(cpu, 2u); }
+static int ov_b72a_tournsel_mdec_decode_step(struct CPUState* cpu) { return b72a_run(cpu, 3u); }
+static int ov_b72a_str_tick(struct CPUState* cpu) { return b72a_run(cpu, 4u); }
+static int ov_b72a_script_str_tick(struct CPUState* cpu) { return b72a_run(cpu, 5u); }
+static int ov_b72a_tracksel_game_over_draw(struct CPUState* cpu) { return b72a_run(cpu, 6u); }
+static int ov_b72a_tracksel_round_info_draw(struct CPUState* cpu) { return b72a_run(cpu, 7u); }
+static int ov_b72a_dct_in_callback(struct CPUState* cpu) { return b72a_run(cpu, 8u); }
+static int ov_b72a_tracksel_portrait_grey(struct CPUState* cpu) { return b72a_run(cpu, 9u); }
+static int ov_b72a_tracksel_pad_port_label_draw(struct CPUState* cpu) { return b72a_run(cpu, 10u); }
+static int ov_b72a_prerace_voice1(struct CPUState* cpu) { return b56a_run(cpu, MMR_B56A_VOICE1); }
+static int ov_b72b_cd_volume_set(struct CPUState* cpu) { return b72b_run(cpu, 0u); }
+static int ov_b72b_xa_stop(struct CPUState* cpu) { return b72b_run(cpu, 1u); }
+static int ov_b72b_mung_task_start(struct CPUState* cpu) { return b72b_run(cpu, 2u); }
+static int ov_b72b_mung_stream_begin(struct CPUState* cpu) { return b72b_run(cpu, 3u); }
+static int ov_b72b_mung_cd_complete(struct CPUState* cpu) { return b72b_run(cpu, 4u); }
+static int ov_b72b_mung_block_sequencer(struct CPUState* cpu) { return b72b_run(cpu, 5u); }
+static int ov_b72b_mung_sector_handler3(struct CPUState* cpu) { return b72b_run(cpu, 6u); }
+static int ov_b72b_cd_command_start(struct CPUState* cpu) { return b72b_run(cpu, 7u); }
+static int ov_b72b_xa_start(struct CPUState* cpu) { return b72b_run(cpu, 8u); }
+static int ov_b72b_xa_sector_handler(struct CPUState* cpu) { return b72b_run(cpu, 9u); }
+static int ov_b72b_cd_position_check(struct CPUState* cpu) { return b72b_run(cpu, 10u); }
+static int ov_b72b_cd_file_sector_handler(struct CPUState* cpu) { return b72b_run(cpu, 11u); }
+static int ov_b72b_cd_task4_start(struct CPUState* cpu) { return b72b_run(cpu, 12u); }
+static int ov_b72b_str_out_dma_done(struct CPUState* cpu) { return b72b_run(cpu, 13u); }
+static int ov_b72b_str_out_dma_done_flip(struct CPUState* cpu) { return b72b_run(cpu, 14u); }
+static int ov_b72b_script_str_out_dma_done(struct CPUState* cpu) { return b72b_run(cpu, 15u); }
+static int ov_b72b_script_str_out_dma_done_flip(struct CPUState* cpu) { return b72b_run(cpu, 16u); }
+static int ov_b72b_tournsel_picture_strip_done(struct CPUState* cpu) { return b72b_run(cpu, 17u); }
+static int ov_b72b_tracksel_picture_strip_done(struct CPUState* cpu) { return b72b_run(cpu, 18u); }
+static int ov_b72b_card_event_callback(struct CPUState* cpu) { return b72b_run(cpu, 19u); }
+static int ov_b72b_card_slot_set_status(struct CPUState* cpu) { return b72b_run(cpu, 20u); }
+static int ov_b72b_load_game_scan_advance(struct CPUState* cpu) { return b72b_run(cpu, 21u); }
 static int ov_b69c_charsel_leave(struct CPUState* cpu) { return b69b_run(cpu, 4u); }
 static int ov_b69c_charsel_draw(struct CPUState* cpu) { return b69b_run(cpu, 5u); }
 static int ov_b69c_charsel_update(struct CPUState* cpu) { return b69b_run(cpu, 6u); }
@@ -10389,7 +10541,9 @@ static const uint32_t g_guard_b18c_race_framing_screen_bounds[4] = {0x27BDFFC8u,
 static const uint32_t g_guard_poly_trigger[4] = {0x9482001Eu, 0x03E00008u, 0x3042003Fu, 0x9482001Eu};
 static const uint32_t g_guard_poly_material[4] = {0x9482001Eu, 0x00000000u, 0x00021182u, 0x03E00008u};
 
-typedef struct { uint32_t addr; const char* label; PSXModFunctionOverrideFn fn; const uint32_t* guard; int32_t credit; } MmrOverride;
+/* words: guard words compared, 0 = 4 (almost every row leaves it out) */
+typedef struct { uint32_t addr; const char* label; PSXModFunctionOverrideFn fn; const uint32_t* guard; int32_t credit; int words; } MmrOverride;
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 
 static const uint32_t g_guard_b19b_dust_effect_draw[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0xAFBF0020u, 0xAFB00018u};
 static const uint32_t g_guard_b20b_racer_ai_speed_zone[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0xAFBF001Cu};
@@ -11220,6 +11374,27 @@ static const uint32_t g_guard_b71a_scene_build[4] = {0x27BDFFE0u, 0xAFBF0018u, 0
 static const uint32_t g_guard_b71a_pause_menu[4] = {0x27BDFFB8u, 0x00002021u, 0x3C03800Cu, 0x3C088006u};
 static const uint32_t g_guard_b71a_race_update[4] = {0x27BDFFE0u, 0xAFB00010u, 0x00808021u, 0x3C048007u};
 static const uint32_t g_guard_b71a_race_draw[4] = {0x27BDFFC0u, 0xAFB30034u, 0x00809821u, 0x00002021u};
+static const uint32_t g_guard_b72a_results_menu_noop[4] = {0x03E00008u, 0x00000000u, 0x00000000u, 0x27BDFFB0u};
+static const uint32_t g_guard_b72a_prerace_draw_none[4] = {0x03E00008u, 0x00000000u, 0x27BDFFD0u, 0xAFB40020u};
+static const uint32_t g_guard_b72a_tracksel_mdec_decode_step[4] = {0x3C0C0001u, 0x358C1020u, 0x03ACE823u, 0x019D6821u};
+static const uint32_t g_guard_b72a_tournsel_mdec_decode_step[4] = {0x3C0C0001u, 0x358C1020u, 0x03ACE823u, 0x019D6821u};
+static const uint32_t g_guard_b72a_str_tick[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0x3C118008u, 0x8E226214u};
+static const uint32_t g_guard_b72a_script_str_tick[4] = {0x27BDFFD8u, 0xAFB1001Cu, 0x3C118009u, 0x8E228D1Cu};
+static const uint32_t g_guard_b72a_prerace_voice1[4] = {0x27BDFFC0u, 0xAFB40030u, 0x0080A021u, 0xAFB3002Cu};
+static const uint32_t g_guard_b72a_tracksel_game_over_draw[4] = {0x27BDFFC8u, 0xAFB00018u, 0x3C108009u, 0x920206ACu};
+static const uint32_t g_guard_b72a_tracksel_round_info_draw[4] = {0x27BDFFB8u, 0x27A40018u, 0x3C028009u, 0x244200C0u};
+static const uint32_t g_guard_b72a_dct_in_callback[4] = {0x27BDFFE8u, 0xAFBF0010u, 0x00802821u, 0x0C01556Eu};
+static const uint32_t g_guard_b72a_tracksel_portrait_grey[4] = {0x27BDFDD0u, 0xAFB10224u, 0x00808821u, 0xAFBF022Cu};
+static const uint32_t g_guard_b72a_tracksel_pad_port_label_draw[4] = {0x27BDFFC0u, 0xAFB10024u, 0x00808821u, 0x3C028009u};
+static const uint32_t g_guard_b72b_str_out_dma_done[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108008u, 0x8E046210u};
+static const uint32_t g_guard_b72b_str_out_dma_done_flip[4] = {0x3C028008u, 0x8C426214u, 0x27BDFFE8u, 0xAFBF0014u};
+static const uint32_t g_guard_b72b_script_str_out_dma_done[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108009u, 0x8E048D18u};
+static const uint32_t g_guard_b72b_script_str_out_dma_done_flip[4] = {0x3C028009u, 0x8C428D1Cu, 0x27BDFFE8u, 0xAFBF0014u};
+static const uint32_t g_guard_b72b_tournsel_picture_strip_done[4] = {0x27BDFFE8u, 0x00002021u, 0xAFBF0014u, 0x0C0136F6u};
+static const uint32_t g_guard_b72b_tracksel_picture_strip_done[4] = {0x27BDFFE8u, 0x00002021u, 0xAFBF0014u, 0x0C0136F6u};
+static const uint32_t g_guard_b72b_card_event_callback[4] = {0x27BDFFE8u, 0x24020001u, 0x10820006u, 0xAFBF0010u};
+static const uint32_t g_guard_b72b_card_slot_set_status[4] = {0x27BDFFE8u, 0x24020001u, 0x14A20006u, 0xAFBF0010u};
+static const uint32_t g_guard_b72b_load_game_scan_advance[4] = {0x3C038009u, 0x9462F5E0u, 0x27BDFFE0u, 0xAFB20018u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12985,6 +13160,34 @@ static const MmrOverride k_overrides[] = {
     {0x80046F50u, "b71b_cd_path_cache_build", ov_b71b_cd_path_cache_build, NULL, 86},
     {0x8002BE5Cu, "b71b_cd_boot", ov_b71b_cd_boot, NULL, 30},
     {0x8004714Cu, "b71b_engine_boot", ov_b71b_engine_boot, NULL, 77},
+    {0x800C4BBCu, "b72a_results_menu_noop", ov_b72a_results_menu_noop, g_guard_b72a_results_menu_noop, 2, 2},   /* two words say it all */
+    {0x800C2414u, "b72a_prerace_draw_none", ov_b72a_prerace_draw_none, g_guard_b72a_prerace_draw_none, 2, 2},   /* two words say it all */
+    {0x8008EB00u, "b72a_tracksel_mdec_decode_step", ov_b72a_tracksel_mdec_decode_step, g_guard_b72a_tracksel_mdec_decode_step, 30},
+    {0x8008760Cu, "b72a_tournsel_mdec_decode_step", ov_b72a_tournsel_mdec_decode_step, g_guard_b72a_tournsel_mdec_decode_step, 30},
+    {0x80085120u, "b72a_str_tick", ov_b72a_str_tick, g_guard_b72a_str_tick, 17},
+    {0x80087A18u, "b72a_script_str_tick", ov_b72a_script_str_tick, g_guard_b72a_script_str_tick, 17},
+    {0x8002C148u, "b72b_cd_volume_set", ov_b72b_cd_volume_set, NULL, 19},
+    {0x8002BCFCu, "b72b_xa_stop", ov_b72b_xa_stop, NULL, 36},
+    {0x8002AE68u, "b72b_mung_task_start", ov_b72b_mung_task_start, NULL, 18},
+    {0x8002ABB0u, "b72b_mung_stream_begin", ov_b72b_mung_stream_begin, NULL, 57},
+    {0x8002BB78u, "b72b_mung_cd_complete", ov_b72b_mung_cd_complete, NULL, 23},
+    {0x8002B120u, "b72b_mung_block_sequencer", ov_b72b_mung_block_sequencer, NULL, 41},
+    {0x8002B7B0u, "b72b_mung_sector_handler3", ov_b72b_mung_sector_handler3, NULL, 27},
+    {0x8002AA90u, "b72b_cd_command_start", ov_b72b_cd_command_start, NULL, 52},
+    {0x8002ACC8u, "b72b_xa_start", ov_b72b_xa_start, NULL, 50},
+    {0x8002C560u, "b72b_xa_sector_handler", ov_b72b_xa_sector_handler, NULL, 22},
+    {0x8002B038u, "b72b_cd_position_check", ov_b72b_cd_position_check, NULL, 16},
+    {0x8002B4E4u, "b72b_cd_file_sector_handler", ov_b72b_cd_file_sector_handler, NULL, 22},
+    {0x8002ADB0u, "b72b_cd_task4_start", ov_b72b_cd_task4_start, NULL, 36},
+    {0x80084D70u, "b72c_str_out_dma_done", ov_b72b_str_out_dma_done, g_guard_b72b_str_out_dma_done, 29},
+    {0x80084E20u, "b72c_str_out_dma_done_flip", ov_b72b_str_out_dma_done_flip, g_guard_b72b_str_out_dma_done_flip, 51},
+    {0x80087668u, "b72d_script_str_out_dma_done", ov_b72b_script_str_out_dma_done, g_guard_b72b_script_str_out_dma_done, 29},
+    {0x80087718u, "b72d_script_str_out_dma_done_flip", ov_b72b_script_str_out_dma_done_flip, g_guard_b72b_script_str_out_dma_done_flip, 51},
+    {0x800853F8u, "b72e_tournsel_picture_strip_done", ov_b72b_tournsel_picture_strip_done, g_guard_b72b_tournsel_picture_strip_done, 32},
+    {0x8008BDC0u, "b72f_tracksel_picture_strip_done", ov_b72b_tracksel_picture_strip_done, g_guard_b72b_tracksel_picture_strip_done, 32},
+    {0x8008C21Cu, "b72g_card_event_callback", ov_b72b_card_event_callback, g_guard_b72b_card_event_callback, 14},
+    {0x8008BD5Cu, "b72g_card_slot_set_status", ov_b72b_card_slot_set_status, g_guard_b72b_card_slot_set_status, 21},
+    {0x8008B0ACu, "b72g_load_game_scan_advance", ov_b72b_load_game_scan_advance, g_guard_b72b_load_game_scan_advance, 125},
     {0x80088438u, "b70d_script_state3_return", ov_b70b_script_state3_return, g_guard_b70d_script_state3_return, 16},
     {0x800881F4u, "b70d_script_draw", ov_b70b_script_draw, g_guard_b70d_script_draw, 13},
     {0x800881A8u, "b70d_script_update", ov_b70b_script_update, g_guard_b70d_script_update, 14},
@@ -12997,6 +13200,68 @@ static const MmrOverride k_overrides[] = {
     /* B47B-row end */
 
 };
+
+/* One address, two screens: the engine holds one row per address. The row in k_overrides stays; the function of the other
+ * screen is here, in the same shape. Such an address is registered without a guard and with FO_CREDIT_SELF: the adapter
+ * compares the words itself (untraced, as the engine's guard does), runs the resident function and charges its credit. */
+static const MmrOverride k_shared_second[] = {
+    {0x800C2E44u, "b72a_prerace_voice1", ov_b72a_prerace_voice1, g_guard_b72a_prerace_voice1, 33},
+    {0x80088230u, "b72a_tracksel_game_over_draw", ov_b72a_tracksel_game_over_draw, g_guard_b72a_tracksel_game_over_draw, 153},
+    {0x80086990u, "b72a_tracksel_round_info_draw", ov_b72a_tracksel_round_info_draw, g_guard_b72a_tracksel_round_info_draw, 49},
+    {0x80085DF8u, "b72a_dct_in_callback", ov_b72a_dct_in_callback, g_guard_b72a_dct_in_callback, 9},
+    {0x8008800Cu, "b72a_tracksel_portrait_grey", ov_b72a_tracksel_portrait_grey, g_guard_b72a_tracksel_portrait_grey, 46},
+    {0x80088740u, "b72a_tracksel_pad_port_label_draw", ov_b72a_tracksel_pad_port_label_draw, g_guard_b72a_tracksel_pad_port_label_draw, 47},
+};
+#define B72A_SHARED (sizeof k_shared_second / sizeof k_shared_second[0])
+static const MmrOverride* s_shared_first[B72A_SHARED];
+static uint64_t s_shared_calls[B72A_SHARED][2];                /* the engine counts by address; these tell the two functions apart */
+
+static int b72a_resident(const MmrOverride* o)
+{
+    uint32_t w;
+    for (w = 0; w < 4u; ++w)
+        if (psx_peek_word_untraced(o->addr + 4u * w) != o->guard[w])
+            return 0;
+    return 1;
+}
+
+static int b72a_shared(struct CPUState* cpu, unsigned i)
+{
+    const MmrOverride* o = &k_shared_second[i];
+    int first = 0;
+    if (!b72a_resident(o)) {
+        o = s_shared_first[i];
+        if (!b72a_resident(o))
+            return 0;
+        first = 1;
+    }
+    if (!o->fn(cpu))
+        return 0;
+    ++s_shared_calls[i][first];
+    psx_advance_cycles((uint32_t)o->credit);
+    return 1;
+}
+
+/* TCP: {"cmd":"mod_cmd","name":"mmr_decomp_shared"}: how often each function of a shared address ran */
+static int decomp_shared(const char* args, char* reply, int cap)
+{
+    size_t used = 0, i;
+    (void)args;
+    for (i = 0; i < B72A_SHARED && used < (size_t)cap; ++i)
+        used += (size_t)snprintf(reply + used, (size_t)cap - used, "%s=%llu %s=%llu ", k_shared_second[i].label,
+                                 (unsigned long long)s_shared_calls[i][0], s_shared_first[i] ? s_shared_first[i]->label : "none",
+                                 (unsigned long long)s_shared_calls[i][1]);
+    return 1;
+}
+
+static int b72a_shared0(struct CPUState* cpu) { return b72a_shared(cpu, 0u); }
+static int b72a_shared1(struct CPUState* cpu) { return b72a_shared(cpu, 1u); }
+static int b72a_shared2(struct CPUState* cpu) { return b72a_shared(cpu, 2u); }
+static int b72a_shared3(struct CPUState* cpu) { return b72a_shared(cpu, 3u); }
+static int b72a_shared4(struct CPUState* cpu) { return b72a_shared(cpu, 4u); }
+static int b72a_shared5(struct CPUState* cpu) { return b72a_shared(cpu, 5u); }
+static const PSXModFunctionOverrideFn k_shared_adapters[B72A_SHARED] = {
+    b72a_shared0, b72a_shared1, b72a_shared2, b72a_shared3, b72a_shared4, b72a_shared5};
 
 /* The runtime arms a package's overrides all or nothing: one row past the table's capacity
  * stops the package (and the game) at activation. The pinned framework holds 4096
@@ -13015,8 +13280,16 @@ static void register_overrides(void)
     }
     for (size_t i = 0; i < n; i++) {
         const MmrOverride* o = &k_overrides[i];
+        size_t j = 0;
         snprintf(id, sizeof id, "mmr.decomp.floor:%s", o->label);
-        psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? 4 : 0, o->credit);
+        while (j < B72A_SHARED && k_shared_second[j].addr != o->addr)
+            ++j;
+        if (j < B72A_SHARED) {
+            s_shared_first[j] = o;
+            psx_mod_register_function_override(id, o->addr, k_shared_adapters[j], NULL, 0, FO_CREDIT_SELF);
+        } else {
+            psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? (o->words ? o->words : 4) : 0, o->credit);
+        }
     }
 }
 
@@ -13025,4 +13298,5 @@ PSX_MOD_CONSTRUCTOR(mmr_decomp_register)
     psx_mod_register_activation_plugin("mmr.decomp.floor", decomp_activate);
     register_overrides();
     psx_mod_register_command("mmr_decomp_stats", decomp_stats);
+    psx_mod_register_command("mmr_decomp_shared", decomp_shared);
 }

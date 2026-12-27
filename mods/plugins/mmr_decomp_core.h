@@ -1597,4 +1597,51 @@ enum { MMR_B71B_OVERLAY_REQUEST,
        MMR_B71B_ENGINE_BOOT,
        MMR_B71B_COUNT };
 int mmr_b71b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 72 72a: shared addresses, empty handlers and the MDEC spins. 1 = done, 0 = declined. */
+enum { MMR_B72A_RESULTS_MENU_NOOP,
+       MMR_B72A_PRERACE_DRAW_NONE,
+       MMR_B72A_TRACKSEL_MDEC_DECODE_STEP,
+       MMR_B72A_TOURNSEL_MDEC_DECODE_STEP,
+       MMR_B72A_STR_TICK,
+       MMR_B72A_SCRIPT_STR_TICK,
+       MMR_B72A_TRACKSEL_GAME_OVER_DRAW,
+       MMR_B72A_TRACKSEL_ROUND_INFO_DRAW,
+       MMR_B72A_DCT_IN_CALLBACK,
+       MMR_B72A_TRACKSEL_PORTRAIT_GREY,
+       MMR_B72A_TRACKSEL_PAD_PORT_LABEL_DRAW,
+       MMR_B72A_COUNT };
+/* one pass of a wait loop of the original: charges its cycles, lets interrupts in with `resume` as the interrupted pc. NULL = the
+ * functions that wait decline */
+typedef void (*MmrB72aWaitPass)(uint32_t cycles, uint32_t resume, uint32_t sp);
+extern MmrB72aWaitPass mmr_b72a_wait_pass;
+extern uint32_t mmr_b72a_str_tries;
+int mmr_b72a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 72 72b: functions that run inside an interrupt (CD tasks, MDEC output callbacks, memory card). 1 = done, 0 = declined.
+ * `cycles`: the cost of a copy loop to charge on top of the row's credit. */
+enum {
+    MMR_B72B_CD_VOLUME_SET,
+    MMR_B72B_XA_STOP,
+    MMR_B72B_MUNG_TASK_START,
+    MMR_B72B_MUNG_STREAM_BEGIN,
+    MMR_B72B_MUNG_CD_COMPLETE,
+    MMR_B72B_MUNG_BLOCK_SEQUENCER,
+    MMR_B72B_MUNG_SECTOR_HANDLER3,
+    MMR_B72B_CD_COMMAND_START,
+    MMR_B72B_XA_START,
+    MMR_B72B_XA_SECTOR_HANDLER,
+    MMR_B72B_CD_POSITION_CHECK,
+    MMR_B72B_CD_FILE_SECTOR_HANDLER,
+    MMR_B72B_CD_TASK4_START,
+    MMR_B72B_STR_OUT_DONE,
+    MMR_B72B_STR_OUT_FLIP,
+    MMR_B72B_SCRIPT_STR_OUT_DONE,
+    MMR_B72B_SCRIPT_STR_OUT_FLIP,
+    MMR_B72B_TOURNSEL_STRIP_DONE,
+    MMR_B72B_TRACKSEL_STRIP_DONE,
+    MMR_B72B_CARD_EVENT,
+    MMR_B72B_CARD_SET_STATUS,
+    MMR_B72B_CARD_SCAN_ADVANCE,
+    MMR_B72B_COUNT
+};
+int mmr_b72b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles);
 #endif

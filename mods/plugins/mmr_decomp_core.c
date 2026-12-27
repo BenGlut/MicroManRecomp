@@ -78451,3 +78451,1373 @@ int mmr_b71b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     default: return b71b_engine_boot(&c);
     }
 }
+
+/* ---- Batch 72 72a: functions that share their address with another screen's function, two empty draw handlers, and four
+ * functions that spin until the MDEC output interrupt (TRACKSEL, TOURNSEL, INTRO, SCRIPT). One entry, mmr_b72a_run(function),
+ * struct and accessors of Batch 46 46b (B46b): every callee goes through MmrCalls. Everything that can decline is checked before
+ * the first store or call: the frame, the globals against the frame, the pointers given or read before. A spin repeats the
+ * original's test and, while it is not met, hands one pass of the original's loop to mmr_b72a_wait_pass (cycles of the pass, the
+ * address the original resumes at, the frame), which charges them and lets the interrupt that ends the wait arrive. ---- */
+#define B72A_DMA_CALLBACK 0x800555B8u
+#define B72A_TEXT_GET 0x80052974u
+#define B72A_DRAW_TEXT 0x80053780u
+#define B72A_SPRITE_DRAW_2D 0x80051ED0u
+#define B72A_RECT_FILL 0x8005146Cu
+#define B72A_ONE_PLAYER_RULES 0x80043948u
+#define B72A_FEATURE_ON 0x8002FB10u
+#define B72A_CLOCK_NOW 0x8004A5A0u
+#define B72A_CIRCUIT_CURRENT 0x8002FCA0u
+#define B72A_FORMAT_TIME 0x8004681Cu
+#define B72A_PAD_PORT_LABEL 0x800416E0u
+#define B72A_TRACKSEL_PORTRAIT_GREY 0x8008800Cu
+#define B72A_TRACKSEL_CONFIRM_ICONS_DRAW 0x80085918u
+#define B72A_CALL_800541C8 0x800541C8u       /* no symbol: (rectangle or 0), the clip rectangle */
+#define B72A_CALL_800540D0 0x800540D0u       /* no symbol: (text, font), its width */
+#define B72A_CALL_8004C82C 0x8004C82Cu       /* no symbol: (buffer, format, number) */
+#define B72A_CALL_8004A080 0x8004A080u       /* no symbol: (destination, source), string copy */
+#define B72A_CALL_8005437C 0x8005437Cu       /* no symbol: (destination, source), string append */
+#define B72A_CALL_8004D0CC 0x8004D0CCu       /* no symbol: (text), its length */
+#define B72A_CALL_80050210 0x80050210u       /* no symbol: (rectangle, buffer), VRAM to memory */
+#define B72A_CALL_80050124 0x80050124u       /* no symbol: (rectangle, buffer), memory to VRAM */
+#define B72A_CALL_80062E68 0x80062E68u       /* no symbol: (&sectors, &header), 0 = a picture is there */
+#define B72A_CALL_80062F28 0x80062F28u       /* no symbol: (sectors), returns them to the ring */
+#define B72A_SPIN_CYCLES 4u                  /* one pass of a flag loop: load, nop, branch, delay slot */
+#define B72A_RETRY_CYCLES 6u                 /* the instructions of one more try of the picture read */
+
+MmrB72aWaitPass mmr_b72a_wait_pass;
+uint32_t mmr_b72a_str_tries = 0x800000u;     /* tries of the picture read (lui 0x80 in the original); the tests lower it */
+
+/* {address, size}: the globals a function reads or writes, none of them under its frame */
+static int b72a_clear(const B46b* c, const uint32_t (*ranges)[2], int n)
+{
+    int i;
+    for (i = 0; i < n; ++i)
+        if (!b46b_arg(c, ranges[i][0], ranges[i][1], 1u))
+            return 0;
+    return 1;
+}
+
+/* ResultsMenuNoop 0x800C4BBC, PreraceDrawNone 0x800C2414: an empty return, v0 untouched */
+static int b72a_noop(B46b* c)
+{
+    (void)c;
+    return 1;
+}
+
+/* DecDCTinCallback 0x80085DF8 (func): DMACallback(0, func), MDEC input */
+static int b72a_dct_in_callback(B46b* c)
+{
+    if (!b46b_open(c, 24u))
+        return 0;
+    *c->v0 = b46b_call(c, B72A_DMA_CALLBACK, 0x80085E0Cu, 0u, c->a[0], c->a[2], c->a[3]);
+    return 1;
+}
+
+/* half of the signed screen width (the FrameSystem's +12) */
+static uint32_t b72a_half_width(const B46b* c) { return (uint32_t)((int32_t)b46b_h(c, 0x80079258u) / 2); }
+
+/* TrackselGameOverDraw 0x80088230: the character portrait greyed once, GAME OVER twice, two sprites, the icons and OK */
+static int b72a_game_over_draw(B46b* c)
+{
+    static const uint32_t globals[7][2] = {{0x800906ACu, 1u}, {0x800907FCu, 20u}, {0x80090878u, 4u}, {0x80065A30u, 4u},
+                                           {0x80079258u, 2u}, {0x800A30CAu, 2u}, {0x800A30D0u, 12u}};
+    const uint32_t sprites = 0x80090878u, character = 0x80065A30u, slide = 0x800A30CAu, white = 0x80068B28u;
+    uint32_t text, x, sprite, width;
+    if (!b46b_open(c, 56u) || !b72a_clear(c, globals, 7))
+        return 0;
+    if (b46b_bu(c, 0x800906ACu) == 0u && b46b_w(c, 0x800907FCu) == b46b_w(c, 0x8009080Cu)) {
+        sprite = b46b_w(c, sprites) + 28u * b46b_w(c, character) + 6412u;
+        b46b_call(c, B72A_TRACKSEL_PORTRAIT_GREY, 0x800882A0u, sprite, 0u, 0u, 0u);
+        b46b_sb(c, 0x800906ACu, 1u);
+    }
+    text = b46b_call(c, B72A_TEXT_GET, 0x800882B0u, 213u, 0u, 0u, 0u);
+    b46b_sw(c, c->sp + 16u, white);
+    b46b_sw(c, c->sp + 20u, 34u);
+    x = b72a_half_width(c) - b46b_h(c, slide);
+    b46b_call(c, B72A_DRAW_TEXT, 0x8008830Cu, x, 170u, text, b46b_w(c, 0x800A30D8u));
+    text = b46b_call(c, B72A_TEXT_GET, 0x80088314u, 213u, 0u, 0u, 0u);
+    b46b_sw(c, c->sp + 16u, 0x80068B2Cu);
+    b46b_sw(c, c->sp + 20u, 34u);
+    x = b72a_half_width(c) - b46b_h(c, slide) + 2u;
+    b46b_call(c, B72A_DRAW_TEXT, 0x80088358u, x, 171u, text, b46b_w(c, 0x800A30D8u));
+    b46b_sw(c, c->sp + 16u, 0u);
+    sprite = b46b_w(c, sprites) + 28u * b46b_w(c, character) + 7448u;
+    x = b72a_half_width(c) + b46b_h(c, slide) - 64u;
+    b46b_call(c, B72A_SPRITE_DRAW_2D, 0x800883C0u, sprite, x, 135u, 0x80068B04u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    sprite = b46b_w(c, sprites) + 28u * b46b_w(c, character) + 6412u;
+    x = b72a_half_width(c) + b46b_h(c, slide) - 80u;
+    b46b_call(c, B72A_SPRITE_DRAW_2D, 0x80088410u, sprite, x, 35u, 0x80068B04u);
+    text = b46b_call(c, B72A_TEXT_GET, 0x80088418u, 212u, 0u, 0u, 0u);
+    width = b46b_call(c, B72A_CALL_800540D0, 0x80088424u, text, b46b_w(c, 0x800A30D0u), 0u, 0u);
+    x = b72a_half_width(c) - b46b_hu(c, slide) - (uint32_t)((int32_t)width / 2) - 10u;
+    x = (uint32_t)(int32_t)(int16_t)x;
+    b46b_call(c, B72A_TRACKSEL_CONFIRM_ICONS_DRAW, 0x8008846Cu, x, 214u, white, 0u);
+    text = b46b_call(c, B72A_TEXT_GET, 0x80088474u, 212u, 0u, 0u, 0u);
+    b46b_sw(c, c->sp + 16u, white);
+    b46b_sw(c, c->sp + 20u, 18u);
+    x = b72a_half_width(c) - b46b_h(c, slide) + 10u;
+    *c->v0 = b46b_call(c, B72A_DRAW_TEXT, 0x800884B4u, x, 217u, text, b46b_w(c, 0x800A30D0u));
+    return 1;
+}
+
+/* one line of the round panel, centred on 156 minus the slide */
+static void b72a_round_line(const B46b* c, uint32_t ra, uint32_t y, uint32_t text, uint32_t colour)
+{
+    b46b_sw(c, c->sp + 16u, colour);
+    b46b_sw(c, c->sp + 20u, 18u);
+    b46b_call(c, B72A_DRAW_TEXT, ra, 156u - b46b_h(c, 0x800A30A6u), y, text, b46b_w(c, 0x800A30D0u));
+}
+
+/* TrackselRoundInfoDraw 0x80086990: the CHALLENGE line of the panel (one-player rules) or the record of a time trial */
+static int b72a_round_info_draw(B46b* c)
+{
+    static const uint32_t globals[6][2] = {{0x800900C8u, 8u}, {0x8009008Cu, 2u}, {0x80065A10u, 4u}, {0x800A30A6u, 2u},
+                                           {0x800A30D0u, 4u}, {0x80084B6Cu, 4u}};
+    const uint32_t state = 0x80065A10u, buffer = 0x8007D3E8u, white = 0x80068B28u;
+    uint32_t x, w, text, item, s, ms, circuit, len;
+    if (!b46b_open(c, 72u) || !b72a_clear(c, globals, 6))
+        return 0;
+    x = b46b_w(c, 0x800900C8u);                                  /* the clip rectangle, 16 pixels narrower on each side */
+    w = b46b_w(c, 0x800900CCu);
+    b46b_sw(c, c->sp + 24u, x);
+    b46b_sw(c, c->sp + 28u, w);
+    b46b_sh(c, c->sp + 24u, x + 16u);
+    b46b_sh(c, c->sp + 28u, w - 32u);
+    b46b_call(c, B72A_CALL_800541C8, 0x800869F8u, c->sp + 24u, 0u, 0u, 0u);
+    if ((b46b_call(c, B72A_ONE_PLAYER_RULES, 0x80086A00u, 0u, 0u, 0u, 0u) & 0xFFu) != 0u &&
+        (b46b_call(c, B72A_FEATURE_ON, 0x80086A14u, 1u, 0u, 0u, 0u) & 0xFFu) == 0u) {
+        item = b46b_h(c, 0x8009008Cu);
+        if (item == 9u) {
+            text = b46b_call(c, B72A_TEXT_GET, 0x80086A44u, 227u, 0u, 0u, 0u);
+            b72a_round_line(c, 0x80086C50u, 175u, text, white);
+        } else if (item != 0xFFFFFFFFu) {
+            text = b46b_call(c, B72A_TEXT_GET, 0x80086A58u, 226u, 0u, 0u, 0u);
+            s = b46b_w(c, state);
+            b46b_call(c, B72A_CALL_8004C82C, 0x80086A8Cu, buffer, text, ((s & 0x3Fu) >> 2) + 1u, 0u);
+            b72a_round_line(c, 0x80086AC8u, 175u, buffer, white);
+            s = b46b_w(c, state);
+            if (((s & 0x3Fu) >> 2) + 1u == 8u && ((s >> 6) & 7u) == 2u) {       /* the final race blinks */
+                b46b_sw(c, c->sp + 32u, b46b_w(c, 0x80084B6Cu));
+                ms = b46b_call(c, B72A_CLOCK_NOW, 0x80086B24u, 0u, 0u, 0u, 0u);
+                if ((int32_t)ms % 1000 < 500) {
+                    b46b_sb(c, c->sp + 32u, 255u);
+                    b46b_sb(c, c->sp + 33u, 255u);
+                    b46b_sb(c, c->sp + 34u, 255u);
+                }
+                text = b46b_call(c, B72A_TEXT_GET, 0x80086B7Cu, 241u, 0u, 0u, 0u);
+                b72a_round_line(c, 0x80086C50u, 195u, text, c->sp + 32u);
+            }
+        }
+    } else {
+        s = b46b_w(c, state);
+        if (((s >> 6) & 7u) == 3u && (s & 0x3Fu) < 37u) {
+            text = b46b_call(c, B72A_TEXT_GET, 0x80086BCCu, 126u, 0u, 0u, 0u);
+            b46b_call(c, B72A_CALL_8004A080, 0x80086BE0u, buffer, text, 0u, 0u);
+            b46b_call(c, B72A_CALL_8005437C, 0x80086BF0u, buffer, 0x80084B70u, 0u, 0u);
+            circuit = b46b_call(c, B72A_CIRCUIT_CURRENT, 0x80086BF8u, 0u, 0u, 0u, 0u);
+            len = b46b_call(c, B72A_CALL_8004D0CC, 0x80086C08u, buffer, 0u, 0u, 0u);
+            b46b_call(c, B72A_FORMAT_TIME, 0x80086C14u, b46b_w(c, 0x80065A0Cu + 8u * circuit + 424u), len + buffer, 0u, 0u);
+            b72a_round_line(c, 0x80086C50u, 175u, buffer, white);
+        }
+    }
+    *c->v0 = b46b_call(c, B72A_CALL_800541C8, 0x80086C58u, 0u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* the palette of a sprite, one 16-colour row at a time, to or from the frame; returns the number of rows last read */
+static uint32_t b72a_rows(const B46b* c, uint32_t sprite, uint32_t target, uint32_t ra)
+{
+    const uint32_t rect = c->sp + 16u;
+    uint32_t n = (b46b_hu(c, sprite + 16u) & 0x3FFFu) >> 4, i = 0u;
+    if (n != 0u)
+        do {
+            b46b_call(c, target, ra, rect, c->sp + 24u + 32u * (uint32_t)(int32_t)(int16_t)i, 0u, 0u);
+            ++i;
+            b46b_sh(c, rect, b46b_hu(c, rect) + 16u);
+            n = (b46b_hu(c, sprite + 16u) & 0x3FFFu) >> 4;
+        } while ((int32_t)(int16_t)i < (int32_t)n);
+    return n;
+}
+
+/* TrackselPortraitGrey 0x8008800C (sprite): reads the palette of the sprite, makes it grey, writes it back. The frame holds 16
+ * rows; more would run over the saved registers: decline */
+static int b72a_portrait_grey(B46b* c)
+{
+    const uint32_t sprite = c->a[0];
+    uint32_t t, at, lo, hi, r, g, b, grey;
+    if (!b46b_open(c, 560u) || !b46b_arg(c, sprite + 16u, 6u, 2u) || (b46b_hu(c, sprite + 16u) & 0x3FFFu) >> 4 > 16u)
+        return 0;
+    b46b_sh(c, c->sp + 16u, (b46b_hu(c, sprite + 20u) & 0x3Fu) << 4);
+    b46b_sh(c, c->sp + 20u, 16u);
+    b46b_sh(c, c->sp + 22u, 1u);
+    b46b_sh(c, c->sp + 18u, b46b_hu(c, sprite + 20u) >> 6);
+    b72a_rows(c, sprite, B72A_CALL_80050210, 0x80088084u);
+    /* t is a byte offset: every colour whose first byte lies below the count of the sprite */
+    for (t = 0u; t < (b46b_hu(c, sprite + 16u) & 0x3FFFu); t += 2u) {
+        at = c->sp + 24u + t;
+        lo = b46b_bu(c, at);
+        hi = b46b_bu(c, at + 1u);
+        r = lo & 31u;
+        g = ((hi << 3) | (lo >> 5)) & 31u;
+        b = (hi >> 2) & 31u;
+        grey = (r + g + b) / 3u;
+        if (grey == 0u && (r | g | b) != 0u)
+            grey = 1u;                                        /* a dark colour does not become the transparent black */
+        b46b_sb(c, at, ((grey & 7u) << 5) | grey);
+        b46b_sb(c, at + 1u, (grey >> 3) | (grey << 2));
+    }
+    b46b_sh(c, c->sp + 16u, (b46b_hu(c, sprite + 20u) & 0x3Fu) << 4);
+    *c->v0 = b72a_rows(c, sprite, B72A_CALL_80050124, 0x800881E4u);
+    return 1;
+}
+
+/* the sprite of one character of a pad port label (jump table 0x80084B88), as an offset in the sprite table; 0 = not drawn */
+static uint32_t b72a_label_sprite(uint32_t ch)
+{
+    switch (ch) {
+    case '1': return 5796u;
+    case '2': return 5824u;
+    case 'A': return 5852u;
+    case 'B': return 5880u;
+    case 'C': return 5908u;
+    case 'D': return 5936u;
+    case 'L': return 5964u;
+    case 'R': return 5992u;
+    case '-': return 6020u;
+    default: return 0u;
+    }
+}
+
+/* TrackselPadPortLabelDraw 0x80088740 (x, y, centre): the pad port label of the panel player with its sprite font, a bar over it */
+static int b72a_pad_port_label_draw(B46b* c)
+{
+    static const uint32_t globals[2][2] = {{0x800907D4u, 2u}, {0x80090878u, 4u}};
+    const uint32_t x = c->a[0], y = c->a[1], centre = c->a[2], white = 0x80068B28u;
+    uint32_t text, pen, len, ch, offset, sprite, rect;
+    if (!b46b_open(c, 64u) || !b72a_clear(c, globals, 2) || (b46b_w(c, 0x80090878u) & 1u) != 0u)
+        return 0;
+    rect = c->sp + 24u;
+    text = b46b_call(c, B72A_PAD_PORT_LABEL, 0x8008877Cu, b46b_h(c, 0x800907D4u), 0u, 0u, 0u);
+    pen = x;
+    if ((centre & 0xFFu) != 0u)
+        pen = x - (b46b_call(c, B72A_CALL_8004D0CC, 0x80088794u, text, 0u, 0u, 0u) << 3);
+    b46b_sh(c, rect, pen - 2u);
+    b46b_sh(c, rect + 2u, y);
+    len = b46b_call(c, B72A_CALL_8004D0CC, 0x800887B0u, text, 0u, 0u, 0u);
+    b46b_sh(c, rect + 4u, (len << 3) + 3u);
+    b46b_sh(c, rect + 6u, 7u);
+    for (; (ch = b46b_bu(c, text)) != 0u; ++text) {
+        offset = b72a_label_sprite(ch);
+        sprite = offset != 0u ? b46b_w(c, 0x80090878u) + offset : 0u;
+        if (sprite == 0u)
+            continue;
+        b46b_sw(c, c->sp + 16u, 1u);
+        b46b_call(c, B72A_SPRITE_DRAW_2D, 0x800888A8u, sprite, (uint32_t)(int32_t)(int16_t)pen,
+                  (uint32_t)(int32_t)(int16_t)y, white);
+        pen += b46b_hu(c, sprite + 8u) << 2;
+    }
+    *c->v0 = b46b_call(c, B72A_RECT_FILL, 0x800888E0u, rect, 0x80068B0Cu, 1u, 0u);
+    return 1;
+}
+
+/* MdecDecodeStep (bitstream): VLC table in the 0x11020-byte frame, decode, MDEC in and out DMA, then wait for the done byte.
+ * m: the decoder's globals, the done byte, then the five callees */
+static int b72a_mdec_step(B46b* c, uint32_t entry, const uint32_t m[7])
+{
+    uint32_t table, v;
+    int32_t size;
+    if (!mmr_b72a_wait_pass || !b46b_open(c, 0x11020u) || !b46b_arg(c, m[0], 24u, 4u) || !b46b_arg(c, m[1], 1u, 1u))
+        return 0;
+    table = c->sp + 16u;
+    b46b_call(c, m[2], entry + 0x28u, table, 0u, 0u, 0u);        /* MdecVlcTableBuild */
+    b46b_call(c, m[3], entry + 0x30u, 0u, 0u, 0u, 0u);           /* MdecVlcSizeSet */
+    v = b46b_call(c, m[4], entry + 0x44u, c->a[0], b46b_w(c, m[0]), table, 0u);      /* MdecVlcDecode */
+    *c->v0 = v;
+    if (v == 0xFFFFFFFFu)
+        return 1;                                                /* a break, which does nothing in the recompiled game */
+    b46b_call(c, m[5], entry + 0x68u, b46b_w(c, m[0]), 0u, 0u, 0u);                  /* MdecInDma */
+    size = (int32_t)b46b_h(c, m[0] + 20u) * (int32_t)b46b_h(c, m[0] + 22u);
+    b46b_call(c, m[6], entry + 0x90u, b46b_w(c, m[0] + 4u), (uint32_t)(size / 2), 0u, 0u);   /* MdecOutDma */
+    while ((v = b46b_bu(c, m[1])) == 0u)
+        mmr_b72a_wait_pass(B72A_SPIN_CYCLES, entry + 0x94u, c->sp);
+    *c->v0 = v;
+    return 1;
+}
+
+static int b72a_tracksel_mdec(B46b* c)
+{
+    static const uint32_t m[7] = {0x800A3080u, 0x800907A8u, 0x8008F748u, 0x80090058u, 0x8008FCF8u, 0x8008F86Cu, 0x8008F8E8u};
+    return b72a_mdec_step(c, 0x8008EB00u, m);
+}
+
+static int b72a_tournsel_mdec(B46b* c)
+{
+    static const uint32_t m[7] = {0x8009A5F0u, 0x80088498u, 0x80087B58u, 0x80088468u, 0x80088108u, 0x80087C7Cu, 0x80087CF8u};
+    return b72a_mdec_step(c, 0x8008760Cu, m);
+}
+
+/* StrTick: one film frame. m: the words with the stream control and the decoder pointers, then DecDCTin, DecDCTout, StrVlcAll.
+ * Returns 0 when the stream state was already 2, else 1; reaching the last frame only stores that state */
+static int b72a_str_tick(B46b* c, uint32_t entry, const uint32_t m[5])
+{
+    uint32_t ctl, cd, slot, picture, tries, header;
+    if (!mmr_b72a_wait_pass || !b46b_open(c, 40u) || !b46b_arg(c, m[0], 4u, 4u) || !b46b_arg(c, m[1], 4u, 4u))
+        return 0;
+    ctl = b46b_w(c, m[0]);
+    if (!b46b_arg(c, ctl, 16u, 4u))
+        return 0;
+    if (b46b_w(c, ctl + 4u) == 2u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    cd = b46b_w(c, m[1]);
+    if (!b46b_arg(c, cd, 48u, 4u))
+        return 0;
+    slot = cd + 32u + 4u * b46b_w(c, cd + 40u);
+    if (!b46b_arg(c, slot, 4u, 4u))
+        return 0;
+    b46b_call(c, m[2], entry + 0x54u, b46b_w(c, slot), b46b_w(c, cd + 44u), 0u, 0u);
+    ctl = b46b_w(c, m[0]);
+    cd = b46b_w(c, m[1]);
+    b46b_sw(c, ctl + 8u, 1u);                                    /* cleared by the MDEC output interrupt */
+    b46b_call(c, m[3], entry + 0x80u, b46b_w(c, cd + 20u + 4u * b46b_w(c, cd + 28u)), b46b_w(c, cd + 16u), 0u, 0u);
+    for (tries = mmr_b72a_str_tries, picture = 0u;;) {
+        if (b46b_call(c, B72A_CALL_80062E68, entry + 0x8Cu, c->sp + 16u, c->sp + 20u, 0u, 0u) == 0u) {
+            ctl = b46b_w(c, m[0]);
+            header = b46b_w(c, c->sp + 20u);
+            if (!(b46b_w(c, header + 8u) < b46b_hu(c, ctl + 14u)))
+                b46b_sw(c, ctl + 4u, 2u);
+            picture = b46b_w(c, c->sp + 16u);
+            break;
+        }
+        if (--tries == 0u)
+            break;
+        mmr_b72a_wait_pass(B72A_RETRY_CYCLES, entry + 0x8Cu, c->sp);
+    }
+    if (picture != 0u) {
+        cd = b46b_w(c, m[1]);
+        b46b_sw(c, cd + 40u, b46b_w(c, cd + 40u) ^ 1u);
+        b46b_call(c, m[4], entry + 0x110u, picture, b46b_w(c, cd + 32u + 4u * b46b_w(c, cd + 40u)), 0u, 0u);
+        b46b_call(c, B72A_CALL_80062F28, entry + 0x118u, picture, 0u, 0u, 0u);
+    }
+    ctl = b46b_w(c, m[0]);
+    while (b46b_w(c, ctl + 8u) == 1u)
+        mmr_b72a_wait_pass(B72A_SPIN_CYCLES, entry + 0x124u, c->sp);
+    *c->v0 = 1u;
+    return 1;
+}
+
+static int b72a_intro_str_tick(B46b* c)
+{
+    static const uint32_t m[5] = {0x80086214u, 0x80086210u, 0x80085D5Cu, 0x80085DD8u, 0x800855C4u};
+    return b72a_str_tick(c, 0x80085120u, m);
+}
+
+static int b72a_script_str_tick(B46b* c)
+{
+    static const uint32_t m[5] = {0x80088D1Cu, 0x80088D18u, 0x80088864u, 0x800888E0u, 0x80088240u};
+    return b72a_str_tick(c, 0x80087A18u, m);
+}
+
+int mmr_b72a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B72A_COUNT])(B46b*) = {
+        b72a_noop, b72a_noop, b72a_tracksel_mdec, b72a_tournsel_mdec, b72a_intro_str_tick, b72a_script_str_tick,
+        b72a_game_over_draw, b72a_round_info_draw, b72a_dct_in_callback, b72a_portrait_grey, b72a_pad_port_label_draw};
+    B46b c;
+    if (fn >= MMR_B72A_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 72 72b: functions that run inside an interrupt: the CD task and XA group of the EXE, the MDEC output callbacks of the
+ * film players (INTRO, SCRIPT) and picture decoders (TOURNSEL, TRACKSEL), and the memory card callback of the FRONTEND. One
+ * entry, mmr_b72b_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls. An interrupt can arrive in the middle of
+ * another C function of the plugin, so nothing here uses static scratch or the GTE: all checks come before the first store or
+ * call, and a declined call leaves no trace. The CD retry loops and the waits stay as the original writes them. Register saves
+ * are dead and not written. ---- */
+
+/* the CD task block and the words around it */
+#define B72B_TASK 0x80065660u            /* sectors read; +4 sectors of the file */
+#define B72B_TASK_STATE 0x80065668u
+#define B72B_TASK_TYPE 0x80065670u
+#define B72B_TASK_BUFFER_START 0x80065674u
+#define B72B_TASK_BUFFER 0x80065678u     /* where the next sector goes */
+#define B72B_TASK_HEADED 0x8006567Cu     /* the file started with a header: copy to B72B_COPY_DEST */
+#define B72B_TASK_POSITION 0x80065680u
+#define B72B_TASK_SECTOR 0x80065684u
+#define B72B_TASK_SIZE 0x80065688u
+#define B72B_XA_MODE 0x8006568Cu
+#define B72B_XA_FILTER 0x80065690u       /* file, channel, two unused bytes */
+#define B72B_TASK_STAMP 0x80065694u
+#define B72B_TASK_DONE 0x80065698u       /* +4: bytes read */
+#define B72B_PROGRESS_HOOK 0x800656A0u   /* called once per sector when not 0 */
+#define B72B_VOLUME 0x800656A4u          /* two halves: left, right */
+#define B72B_HEADER_WORDS 0x800656A8u    /* two words of the file header */
+#define B72B_QUEUE 0x800656B4u           /* +6 tasks finished, +8 sectors of the load, +10 sectors read */
+#define B72B_DESCRIPTOR 0x800656C0u      /* the queued task's record */
+#define B72B_MODE 0x800656C8u
+#define B72B_COMMAND 0x800656CCu
+#define B72B_TASK_END 0x800656D0u
+#define B72B_ROOT_STRING 0x8006360Cu
+
+/* the type 3 (MUNG stream) load */
+#define B72B_COPY_DEST 0x800762B0u       /* +4: the same address */
+#define B72B_HEADER_BUFFER 0x800762BCu   /* 2048 bytes */
+#define B72B_SECTOR_BUFFER 0x800762C0u   /* 3072 bytes */
+#define B72B_OUT_DESC 0x800762C4u        /* 16 bytes per loaded block */
+#define B72B_STEP 0x800762D0u            /* -1 next block, 0 vram, 1 sound, 2 data */
+#define B72B_BLOCK 0x800762D4u
+#define B72B_HEADER 0x800762D8u
+#define B72B_ENTRIES 0x800762DCu         /* 12 bytes per block: the three sizes */
+#define B72B_TILES 0x800762E0u           /* two bytes (x, y) per vram sector */
+#define B72B_STEP_START 0x800762E4u
+#define B72B_STEP_END 0x800762E8u        /* sector counts */
+#define B72B_MASK 0x800762ECu
+#define B72B_TILE_X 0x800762F0u
+#define B72B_TILE_Y 0x800762F4u
+#define B72B_CD_RESULT 0x800762F8u
+#define B72B_LOAD_END 0x80076308u
+
+/* callees */
+#define B72B_CD_VOLUME_SET 0x8002C148u
+#define B72B_CD_COMMAND_START 0x8002AA90u
+#define B72B_XA_START 0x8002ACC8u
+#define B72B_XA_STOP 0x8002BCFCu
+#define B72B_CD_TASK4_START 0x8002ADB0u
+#define B72B_MUNG_STREAM_BEGIN 0x8002ABB0u
+#define B72B_MUNG_TASK_START 0x8002AE68u
+#define B72B_MUNG_CD_COMPLETE 0x8002BB78u
+#define B72B_MUNG_BLOCK_SEQUENCER 0x8002B120u
+#define B72B_CD_POSITION_CHECK 0x8002B038u
+#define B72B_XA_SECTOR_HANDLER 0x8002C560u
+#define B72B_FILE_SECTOR_HANDLER 0x8002B4E4u
+#define B72B_SECTOR_HANDLER3 0x8002B7B0u
+#define B72B_CLOCK_NOW 0x8004A5A0u
+#define B72B_HEAP_ALLOC 0x8004AB74u
+#define B72B_HEAP_REALLOC 0x8004AC74u
+#define B72B_HEAP_FREE 0x8004AE44u
+#define B72B_CD_FLUSH 0x80050668u
+#define B72B_CD_SET_READY 0x80050E18u
+#define B72B_CD_DATA_SYNC 0x80050E38u
+#define B72B_CD_CONTROL 0x80050778u
+#define B72B_CD_CONTROL_B 0x800509E8u
+#define B72B_CD_CONTROL_F 0x800508B4u
+#define B72B_CD_GET_SECTOR 0x800504D8u
+#define B72B_CD_INT_TO_POS 0x800510ACu
+#define B72B_CD_MIX 0x8005123Cu
+#define B72B_LOAD_IMAGE 0x8004DE84u
+#define B72B_DRAW_SYNC 0x8004DBD8u
+
+/* memory card (FRONTEND) */
+#define B72B_CARD_STATUS 0x8008E3ACu
+#define B72B_CARD_PENDING 0x8008E3A8u
+#define B72B_CARD_SLOT 0x8008F5E0u
+#define B72B_CARD_SCAN_DONE 0x8008F5E6u
+#define B72B_CARD_MENU 0x8008E2A0u
+#define B72B_CARD_SET_STATUS 0x8008BD5Cu
+#define B72B_CARD_SCAN_ADVANCE 0x8008B0ACu
+#define B72B_MENU_FIND_ITEM 0x80062718u
+
+/* words of the CD group the frame must stay clear of */
+static int b72b_open_cd(B46b* c, uint32_t frame)
+{
+    return b46b_open(c, frame) && !b27_overlap(B72B_TASK, B72B_TASK_END - B72B_TASK, c->sp, frame) &&
+           !b27_overlap(B72B_COPY_DEST, B72B_LOAD_END - B72B_COPY_DEST, c->sp, frame);
+}
+
+static int b72b_open_at(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi)
+{
+    return b46b_open(c, frame) && !b27_overlap(lo, hi - lo, c->sp, frame);
+}
+
+static uint32_t b72b_call(const B46b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    return b46b_call(c, target, ra, a0, a1, a2, 0u);
+}
+
+/* CdFlush, CdReadyCallback(0), CdDataSync(0): what every failed command is followed by; ra = the first of the three returns */
+static void b72b_cd_reset(const B46b* c, uint32_t ra)
+{
+    b72b_call(c, B72B_CD_FLUSH, ra, 0u, 0u, 0u);
+    b72b_call(c, B72B_CD_SET_READY, ra + 8u, 0u, 0u, 0u);
+    b72b_call(c, B72B_CD_DATA_SYNC, ra + 16u, 0u, 0u, 0u);
+}
+
+/* a CD command, reset and sent again until the library takes it */
+static void b72b_cd_command(const B46b* c, uint32_t target, uint32_t ra, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    while (b72b_call(c, target, ra, a0, a1, a2) == 0u)
+        b72b_cd_reset(c, ra + 16u);
+}
+
+static void b72b_stamp(const B46b* c, uint32_t ra)
+{
+    const uint32_t now = b72b_call(c, B72B_CLOCK_NOW, ra, 0u, 0u, 0u);
+    b46b_sw(c, B72B_TASK_STAMP, now);
+}
+
+/* CdVolumeSet 0x8002C148 (left, right, mono) */
+static int b72b_volume_set(B46b* c)
+{
+    uint32_t left = c->a[0], right = c->a[1];
+
+    if (!b72b_open_cd(c, 24u))
+        return 0;
+    if ((c->a[2] & 0xFFu) != 0u) {
+        left = b46b_div((uint32_t)(int32_t)(int16_t)left, 2) + b46b_div((uint32_t)(int32_t)(int16_t)right, 2);
+        right = left;
+    }
+    b46b_sh(c, B72B_VOLUME, left);
+    b46b_sh(c, B72B_VOLUME + 2u, right);
+    left = b46b_h(c, B72B_VOLUME);
+    *c->v0 = b72b_call(c, B72B_CD_MIX, 0x8002C1C4u, left, b46b_h(c, B72B_VOLUME + 2u), 0u);
+    return 1;
+}
+
+/* XaStop 0x8002BCFC */
+static int b72b_xa_stop(B46b* c)
+{
+    if (!b72b_open_cd(c, 32u))
+        return 0;
+    b72b_call(c, 0x80050738u, 0x8002BD14u, 0u, 0u, 0u);
+    b72b_call(c, B72B_CD_MIX, 0x8002BD20u, 0u, 0u, 0u);
+    b72b_call(c, B72B_CD_SET_READY, 0x8002BD28u, 0u, 0u, 0u);
+    b46b_sb(c, B72B_MODE, 128u);
+    b72b_cd_command(c, B72B_CD_CONTROL, 0x8002BD50u, 14u, B72B_MODE, B72B_CD_RESULT);        /* Setmode */
+    b72b_stamp(c, 0x8002BD80u);
+    b46b_sw(c, B72B_TASK_TYPE, 0u);
+    b46b_sw(c, B72B_TASK_STATE, 3u);
+    *c->v0 = 3u;
+    return 1;
+}
+
+/* MungTaskStart 0x8002AE68: starts the queued task by its type (word 3 of the record) */
+static int b72b_task_start(B46b* c)
+{
+    uint32_t desc, type, x, y;
+
+    if (!b72b_open_cd(c, 24u))
+        return 0;
+    desc = b46b_w(c, B72B_DESCRIPTOR);
+    /* a type outside 1..6 reaches a `break`; a record over the task block would change under the stores below */
+    if (desc != 0u && (!b46b_arg(c, desc, 24u, 4u) || b27_overlap(desc, 24u, B72B_TASK, B72B_TASK_END - B72B_TASK) ||
+                       b46b_w(c, desc + 12u) - 1u >= 6u))
+        return 0;
+    b46b_sh(c, B72B_QUEUE + 8u, 0u);
+    b46b_sh(c, B72B_QUEUE + 10u, 0u);
+    if (desc == 0u) {
+        b46b_sw(c, B72B_TASK_STATE, 3u);
+        *c->v0 = B72B_TASK;
+        return 1;
+    }
+    b46b_sw(c, B72B_TASK_STATE, 4u);
+    x = b46b_w(c, desc + 4u);
+    y = b46b_w(c, desc + 8u);
+    b46b_sw(c, B72B_TASK_SECTOR, x);
+    b46b_sw(c, B72B_TASK_SIZE, y);
+    type = b46b_w(c, desc + 12u);
+    if (type <= 3u) {                                          /* a load: MungStreamBegin frees the record itself */
+        x = b46b_w(c, desc + 16u);
+        *c->v0 = b72b_call(c, B72B_MUNG_STREAM_BEGIN, 0x8002AEFCu, type, x, b46b_w(c, desc + 20u));
+        return 1;
+    }
+    if (type == 4u)
+        b72b_call(c, B72B_CD_TASK4_START, 0x8002AF0Cu, 0u, 0u, 0u);
+    else
+        b72b_call(c, B72B_XA_START, 0x8002AF20u, type, desc + 16u, 0u);
+    desc = b46b_w(c, B72B_DESCRIPTOR);
+    b72b_call(c, 0x8004C324u, 0x8002AF34u, B72B_DESCRIPTOR, desc, 0u);
+    *c->v0 = b72b_call(c, B72B_HEAP_FREE, 0x8002AF3Cu, desc, 0u, 0u);
+    return 1;
+}
+
+/* MungStreamBegin 0x8002ABB0 (type, descriptors or buffer, mask): types 1 to 3 */
+static int b72b_stream_begin(B46b* c)
+{
+    const uint32_t type = c->a[0], dest = c->a[1], mask = c->a[2];
+    uint32_t desc, size, first;
+
+    if (!b72b_open_cd(c, 48u))
+        return 0;
+    desc = b46b_w(c, B72B_DESCRIPTOR);
+    b72b_call(c, 0x8004C324u, 0x8002ABE8u, B72B_DESCRIPTOR, desc, 0u);
+    b72b_call(c, B72B_HEAP_FREE, 0x8002ABF0u, desc, 0u, 0u);
+    b46b_sw(c, B72B_TASK_TYPE, type);
+    b46b_sw(c, B72B_TASK_STATE, 0u);
+    b46b_sw(c, B72B_TASK, 0u);
+    b46b_sw(c, B72B_TASK_HEADED, 0u);
+    b46b_sw(c, B72B_TASK_DONE, 0u);
+    size = b46b_w(c, B72B_TASK_SIZE);
+    b46b_sw(c, B72B_TASK_DONE + 4u, 0u);
+    b46b_sw(c, B72B_TASK + 4u, (size + 2047u) >> 11);
+    if (mask != 0u) {
+        first = b72b_call(c, B72B_HEAP_ALLOC, 0x8002AC34u, 2048u, 0u, 0u);
+        b46b_sw(c, B72B_HEADER_BUFFER, first);
+        first = b72b_call(c, B72B_HEAP_ALLOC, 0x8002AC44u, 3072u, 0u, 0u);
+        b46b_sw(c, B72B_SECTOR_BUFFER, first);
+        b46b_sw(c, B72B_OUT_DESC, dest);
+        b46b_sw(c, B72B_MASK, mask);
+    } else {
+        size = b46b_hu(c, B72B_TASK + 4u);
+        b46b_sw(c, B72B_TASK_BUFFER_START, dest);
+        b46b_sw(c, B72B_TASK_BUFFER, dest);
+        b46b_sh(c, B72B_QUEUE + 8u, size);
+    }
+    b72b_call(c, B72B_CD_INT_TO_POS, 0x8002AC88u, b46b_w(c, B72B_TASK_SECTOR), c->sp + 16u, 0u);
+    b46b_sw(c, B72B_TASK_POSITION, b46b_w(c, B72B_TASK_SECTOR));
+    b46b_call(c, B72B_CD_COMMAND_START, 0x8002ACA8u, 128u, c->sp + 16u, 27u, B72B_MUNG_CD_COMPLETE);   /* ReadS */
+    *c->v0 = b46b_w(c, B72B_TASK + 4u);
+    return 1;
+}
+
+/* MungCdCompleteCallback 0x8002BB78 (event): 2 = the command completed */
+static int b72b_cd_complete(B46b* c)
+{
+    uint32_t type, handler, command;
+
+    if (!b72b_open_cd(c, 40u))
+        return 0;
+    b72b_call(c, B72B_CD_FLUSH, 0x8002BB9Cu, 0u, 0u, 0u);
+    if ((c->a[0] & 0xFFu) != 2u) {
+        *c->v0 = b72b_call(c, B72B_CD_POSITION_CHECK, 0x8002BCE0u, b46b_w(c, B72B_TASK_POSITION), 1u, 0u);
+        return 1;
+    }
+    b46b_sw(c, B72B_TASK_STATE, 1u);
+    type = b46b_w(c, B72B_TASK_TYPE);
+    handler = type == 3u ? B72B_SECTOR_HANDLER3 : type == 5u || type == 6u ? B72B_XA_SECTOR_HANDLER : B72B_FILE_SECTOR_HANDLER;
+    command = b46b_bu(c, B72B_COMMAND);
+    for (;;) {
+        uint32_t done;
+        if (command == 9u || command == 16u)
+            done = b72b_call(c, B72B_CD_CONTROL_B, 0x8002BC74u, command, 0u, B72B_CD_RESULT);
+        else if (command == 1u || command == 2u)
+            done = b72b_call(c, B72B_CD_CONTROL_F, 0x8002BC5Cu, command, 0u, 0u);
+        else
+            done = b72b_call(c, B72B_CD_CONTROL, 0x8002BC8Cu, command, 0u, B72B_CD_RESULT);
+        if (done != 0u)
+            break;
+        b72b_cd_reset(c, 0x8002BC9Cu);
+    }
+    b72b_stamp(c, 0x8002BCBCu);
+    *c->v0 = b72b_call(c, B72B_CD_SET_READY, 0x8002BCCCu, handler, 0u, 0u);
+    return 1;
+}
+
+#define B72B_SECTORS(bytes) (((bytes) + 2047u) >> 11)
+
+/* MungBlockSequencer 0x8002B120: the next step of a type 3 load, the next selected block when the step was the last; v0 = 1 when
+ * no block is left */
+static int b72b_sequencer(B46b* c)
+{
+    uint32_t step, entries, index, mask, n = 0u;
+
+    if (!b72b_open_cd(c, 48u))
+        return 0;
+    step = b46b_w(c, B72B_STEP);
+    if (step + 1u > 3u)                                            /* any other step is a `break` */
+        return 0;
+    entries = b46b_w(c, B72B_ENTRIES);
+    if (step == 0xFFFFFFFFu) {                                     /* entries the skip loop passes */
+        index = b46b_w(c, B72B_BLOCK);
+        mask = b46b_w(c, B72B_MASK);
+        if (b46b_lt(index, 32u) && (mask >> (index & 31u)) != 0u)
+            while ((mask & (1u << ((index + n) & 31u))) == 0u)
+                ++n;
+    }
+    if (!b46b_arg(c, entries, 12u * n + 12u, 4u) || !b46b_arg(c, b46b_w(c, B72B_OUT_DESC), 16u, 4u) ||
+        !b46b_arg(c, b46b_w(c, B72B_TILES), 2u, 1u))
+        return 0;
+    b46b_sw(c, B72B_STEP_START, b46b_w(c, B72B_STEP_END));
+    for (;;) {
+        step = b46b_w(c, B72B_STEP);
+        for (;;) {
+            if (step == 0u) {
+                b46b_sw(c, B72B_STEP, 1u);
+            } else if (step == 1u) {
+                b46b_sw(c, B72B_STEP, 2u);
+            } else if (step == 2u) {                               /* data done: close the block's record */
+                const uint32_t size = b46b_w(c, b46b_w(c, B72B_ENTRIES) + 8u);
+                uint32_t x, out;
+                if (size == 0u) {
+                    b72b_call(c, B72B_HEAP_FREE, 0x8002B2FCu, b46b_w(c, b46b_w(c, B72B_OUT_DESC) + 8u), 0u, 0u);
+                    b46b_sw(c, b46b_w(c, B72B_OUT_DESC) + 8u, 0u);
+                } else {
+                    x = b72b_call(c, B72B_HEAP_REALLOC, 0x8002B31Cu, b46b_w(c, b46b_w(c, B72B_OUT_DESC) + 8u), size, 0u);
+                    b46b_sw(c, b46b_w(c, B72B_OUT_DESC) + 8u, x);
+                }
+                x = b46b_w(c, B72B_ENTRIES);
+                out = b46b_w(c, B72B_OUT_DESC);
+                b46b_sw(c, B72B_STEP, 0xFFFFFFFFu);
+                b46b_sw(c, B72B_ENTRIES, x + 12u);
+                x = b46b_w(c, B72B_BLOCK);
+                b46b_sw(c, B72B_OUT_DESC, out + 16u);
+                b46b_sw(c, B72B_BLOCK, x + 1u);
+            } else if (step == 0xFFFFFFFFu) {                      /* the next selected block */
+                uint32_t out, desc, sectors;
+                index = b46b_w(c, B72B_BLOCK);
+                if (!b46b_lt(index, 32u) || (mask = b46b_w(c, B72B_MASK), (mask >> (index & 31u)) == 0u)) {
+                    *c->v0 = 1u;
+                    return 1;
+                }
+                if ((mask & (1u << (index & 31u))) == 0u) {
+                    do {
+                        const uint32_t e = b46b_w(c, B72B_ENTRIES);
+                        uint32_t tiles = b46b_w(c, B72B_TILES);
+                        index = b46b_w(c, B72B_BLOCK) + 1u;
+                        tiles += B72B_SECTORS(b46b_w(c, e)) << 1;
+                        b46b_sw(c, B72B_TILES, tiles);
+                        sectors = B72B_SECTORS(b46b_w(c, e));
+                        sectors += B72B_SECTORS(b46b_w(c, e + 4u));
+                        sectors += B72B_SECTORS(b46b_w(c, e + 8u));
+                        b46b_sw(c, B72B_BLOCK, index);
+                        b46b_sw(c, B72B_ENTRIES, e + 12u);
+                        b46b_sw(c, B72B_STEP_START, b46b_w(c, B72B_STEP_START) + sectors);
+                    } while ((mask & (1u << (index & 31u))) == 0u);
+                }
+                out = b46b_w(c, B72B_OUT_DESC);
+                b46b_sb(c, out + 2u, b46b_bu(c, B72B_BLOCK));
+                desc = b46b_w(c, B72B_HEADER);
+                out = b46b_w(c, B72B_OUT_DESC);
+                b46b_sb(c, out + 3u, b46b_bu(c, desc + 6u));
+                sectors = b46b_w(c, b46b_w(c, B72B_ENTRIES) + 8u);
+                out = b46b_w(c, B72B_OUT_DESC);
+                sectors = B72B_SECTORS(sectors);
+                if (sectors != 0u)
+                    b46b_sw(c, out + 8u, b72b_call(c, B72B_HEAP_ALLOC, 0x8002B2ACu, sectors << 11, 0u, 0u));
+                else
+                    b46b_sw(c, out + 8u, 0u);
+                b46b_sw(c, B72B_STEP, 0u);
+            }
+            /* any other step is a `break`, a no-op in the recompiled build */
+            step = b46b_w(c, B72B_STEP);
+            if (step != 0xFFFFFFFFu)
+                break;
+        }
+        if (b46b_w(c, b46b_w(c, B72B_ENTRIES) + (step << 2)) != 0u)
+            break;                                                 /* a step with something to read */
+    }
+    step = b46b_w(c, B72B_STEP);
+    entries = b46b_w(c, B72B_ENTRIES);
+    index = b46b_w(c, entries + (step << 2));
+    b46b_sw(c, B72B_STEP_END, b46b_w(c, B72B_STEP_START) + B72B_SECTORS(index));
+    *c->v0 = 0u;
+    if (step == 0u) {                                              /* vram: the first tile */
+        uint32_t tiles = b46b_w(c, B72B_TILES);
+        b46b_sw(c, B72B_TILE_X, b46b_bu(c, tiles));
+        index = b46b_bu(c, tiles + 1u);
+        b46b_sw(c, B72B_TILES, tiles + 2u);
+        b46b_sw(c, B72B_TILE_Y, index);
+    } else if (step == 1u) {                                       /* sound */
+        const uint32_t address = b72b_call(c, 0x80050B38u, 0x8002B428u, B72B_SECTORS(b46b_w(c, entries + 4u)) << 11, 0u, 0u);
+        b46b_sw(c, b46b_w(c, B72B_OUT_DESC) + 4u, address);
+        if (address != 0xFFFFFFFFu) {
+            b72b_call(c, 0x80050448u, 0x8002B44Cu, 0u, 0u, 0u);                                   /* SpuSetTransferMode */
+            b72b_call(c, 0x80050478u, 0x8002B460u, b46b_w(c, b46b_w(c, B72B_OUT_DESC) + 4u), 0u, 0u);
+        }
+    } else if (step == 2u) {                                       /* data: into the record's buffer (two `break` tests) */
+        const uint32_t out = b46b_w(c, B72B_OUT_DESC);
+        const uint32_t buffer = b46b_w(c, out + 8u);
+        b46b_sw(c, B72B_TASK_BUFFER_START, buffer);
+        b46b_sw(c, B72B_TASK_BUFFER, buffer);
+    }
+    return 1;
+}
+
+/* MungSectorHandler3 0x8002B7B0 (event): one sector of a type 3 load */
+static int b72b_sector3(B46b* c)
+{
+    const uint32_t event = c->a[0] & 0xFFu;
+    uint32_t position, count, finished = 0u;
+
+    if (!b72b_open_cd(c, 40u))
+        return 0;
+    position = b46b_w(c, B72B_TASK_POSITION);
+    position += b46b_w(c, B72B_TASK);
+    if (event != 1u) {
+        *c->v0 = b72b_call(c, B72B_CD_POSITION_CHECK, 0x8002BB58u, position, 1u, 0u);
+        return 1;
+    }
+    if ((b72b_call(c, B72B_CD_POSITION_CHECK, 0x8002B7FCu, position, 0u, 0u) & 0xFFu) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    count = b46b_w(c, B72B_TASK);
+    if (count == 0u) {                                             /* the MUNG header */
+        uint32_t header, records, total = 0u, mask, entry;
+        b72b_call(c, B72B_CD_GET_SECTOR, 0x8002B828u, b46b_w(c, B72B_HEADER_BUFFER), 512u, 0u);
+        if (b46b_bu(c, b46b_w(c, B72B_OUT_DESC) + 12u) != 0u)
+            b72b_call(c, 0x8002E978u, 0x8002B850u, b46b_w(c, B72B_HEADER_BUFFER), 0u, 0u);       /* SectorHookStub */
+        header = b46b_w(c, B72B_HEADER_BUFFER);
+        b46b_sw(c, B72B_HEADER, header);
+        records = header + 12u * b46b_hu(c, header + 6u) + 8u;
+        if (b46b_hu(c, header + 4u) == 1024u) {                    /* anything else is a `break` */
+            mask = b46b_w(c, B72B_MASK);
+            entry = header + 8u;
+            b46b_sw(c, B72B_ENTRIES, entry);
+            b46b_sw(c, B72B_TILES, records);
+            b46b_sw(c, B72B_STEP_END, event);
+            b46b_sw(c, B72B_BLOCK, 0u);
+            b46b_sw(c, B72B_STEP, 0xFFFFFFFFu);
+            for (; mask != 0u; mask >>= 1, entry += 12u)
+                if ((mask & 1u) != 0u) {
+                    total += B72B_SECTORS(b46b_w(c, entry));
+                    total += B72B_SECTORS(b46b_w(c, entry + 4u));
+                    total += B72B_SECTORS(b46b_w(c, entry + 8u));
+                }
+            b46b_sh(c, B72B_QUEUE + 8u, total);
+            b46b_sh(c, B72B_QUEUE + 10u, 0u);
+            b72b_call(c, B72B_MUNG_BLOCK_SEQUENCER, 0x8002B91Cu, 0u, 0u, 0u);
+            b46b_sw(c, B72B_TASK, b46b_w(c, B72B_TASK) + 1u);
+        }
+    } else if (count < b46b_w(c, B72B_STEP_START)) {               /* before the block: skip */
+        b46b_sw(c, B72B_TASK, b46b_w(c, B72B_TASK) + 1u);
+    } else {
+        const uint32_t read = b46b_hu(c, B72B_QUEUE + 10u);
+        const uint32_t step = b46b_w(c, B72B_STEP);
+        int step_over = 0;
+        b46b_sh(c, B72B_QUEUE + 10u, read + 1u);
+        if (step == 0u) {                                          /* one vram tile */
+            uint32_t buffer, x, y, tile;
+            b72b_call(c, B72B_CD_GET_SECTOR, 0x8002B9B4u, b46b_w(c, B72B_SECTOR_BUFFER), 512u, 0u);
+            buffer = b46b_w(c, B72B_SECTOR_BUFFER);
+            b46b_sw(c, B72B_TASK, b46b_w(c, B72B_TASK) + 1u);
+            x = b46b_w(c, B72B_TILE_X);
+            tile = b46b_w(c, B72B_OUT_DESC);
+            y = b46b_w(c, B72B_TILE_Y);
+            x += b46b_b(c, tile);
+            y += b46b_b(c, tile + 1u);
+            b72b_call(c, 0x8003C794u, 0x8002B9F0u, buffer, x, y);                                 /* VramTileUpload */
+            if (b46b_w(c, B72B_TASK) < b46b_w(c, B72B_STEP_END)) {
+                tile = b46b_w(c, B72B_TILES);
+                b46b_sw(c, B72B_TILE_X, b46b_bu(c, tile));
+                y = b46b_bu(c, tile + 1u);
+                b46b_sw(c, B72B_TILES, tile + 2u);
+                b46b_sw(c, B72B_TILE_Y, y);
+            } else {
+                step_over = 1;
+            }
+        } else if (step == 1u) {                                   /* sound */
+            b72b_call(c, B72B_CD_GET_SECTOR, 0x8002BA40u, b46b_w(c, B72B_SECTOR_BUFFER), 512u, 0u);
+            count = b46b_w(c, B72B_TASK);
+            position = b46b_w(c, B72B_SECTOR_BUFFER);
+            b46b_sw(c, B72B_TASK, count + 1u);
+            b72b_call(c, 0x8005101Cu, 0x8002BA5Cu, position, 2048u, 0u);                          /* SpuWrite */
+            step_over = b46b_w(c, B72B_TASK) >= b46b_w(c, B72B_STEP_END);
+        } else if (step == 2u) {                                   /* data */
+            uint32_t buffer, limit;
+            b72b_call(c, B72B_CD_GET_SECTOR, 0x8002BA88u, b46b_w(c, B72B_TASK_BUFFER), 512u, 0u);
+            b46b_sw(c, B72B_TASK, b46b_w(c, B72B_TASK) + 1u);
+            buffer = b46b_w(c, B72B_TASK_BUFFER);
+            count = b46b_w(c, B72B_TASK);
+            limit = b46b_w(c, B72B_STEP_END);
+            b46b_sw(c, B72B_TASK_BUFFER, buffer + 2048u);
+            step_over = count >= limit;
+        }
+        /* any other step is a `break` */
+        if (step_over)
+            finished = b72b_call(c, B72B_MUNG_BLOCK_SEQUENCER, 0x8002BABCu, 0u, 0u, 0u) & 0xFFu;
+    }
+    if (finished == 0u) {
+        b46b_sw(c, B72B_TASK_STATE, 2u);
+        *c->v0 = B72B_TASK;
+        return 1;
+    }
+    b72b_call(c, B72B_CD_SET_READY, 0x8002BAF0u, 0u, 0u, 0u);
+    b72b_call(c, B72B_HEAP_FREE, 0x8002BB00u, b46b_w(c, B72B_SECTOR_BUFFER), 0u, 0u);
+    b72b_call(c, B72B_HEAP_FREE, 0x8002BB10u, b46b_w(c, B72B_HEADER_BUFFER), 0u, 0u);
+    count = b46b_hu(c, B72B_QUEUE + 6u);
+    b46b_sw(c, B72B_TASK_TYPE, 0u);
+    b46b_sh(c, B72B_QUEUE + 6u, count + 1u);
+    *c->v0 = b72b_call(c, B72B_MUNG_TASK_START, 0x8002BB30u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* CdCommandStart 0x8002AA90 (mode, location, command, callback): Setmode, Setloc, the command */
+static int b72b_command_start(B46b* c)
+{
+    const uint32_t mode = c->a[0], location = c->a[1], command = c->a[2], callback = c->a[3];
+    uint32_t v;
+
+    if (!b72b_open_cd(c, 40u))
+        return 0;
+    b46b_sb(c, B72B_COMMAND, command);
+    b46b_sb(c, B72B_MODE, mode);
+    b46b_sw(c, B72B_TASK_STATE, 0u);
+    b72b_cd_command(c, B72B_CD_CONTROL, 0x8002AAE8u, 14u, B72B_MODE, B72B_CD_RESULT);        /* Setmode */
+    b72b_stamp(c, 0x8002AB18u);
+    b72b_cd_command(c, B72B_CD_CONTROL_F, 0x8002AB2Cu, 2u, location, 0u);                    /* Setloc */
+    b72b_stamp(c, 0x8002AB5Cu);
+    v = b72b_call(c, 0x80050648u, 0x8002AB70u, 1u, 0u, 0u);                                  /* CdSync, no wait */
+    if (v == 2u)
+        *c->v0 = b72b_call(c, callback, 0x8002AB84u, 2u, 0u, 0u);
+    else
+        *c->v0 = b72b_call(c, B72B_CD_FLUSH, 0x8002AB94u, callback, 0u, 0u);
+    return 1;
+}
+
+/* XaStart 0x8002ACC8 (task type, filter bytes) */
+static int b72b_xa_start(B46b* c)
+{
+    const uint32_t type = c->a[0], filter = c->a[1];
+    uint32_t left, i, b[4], sector;
+
+    if (!b72b_open_cd(c, 40u) || !b46b_arg(c, filter, 4u, 1u))
+        return 0;
+    b72b_call(c, 0x80050738u, 0x8002ACECu, 1u, 0u, 0u);
+    left = b46b_h(c, B72B_VOLUME);
+    b72b_call(c, B72B_CD_VOLUME_SET, 0x8002AD04u, left, b46b_h(c, B72B_VOLUME + 2u), 0u);
+    b72b_cd_command(c, B72B_CD_CONTROL, 0x8002AD1Cu, 13u, filter, B72B_CD_RESULT);           /* Setfilter */
+    left = b72b_call(c, B72B_CLOCK_NOW, 0x8002AD4Cu, 0u, 0u, 0u);
+    sector = b46b_w(c, B72B_TASK_SECTOR);
+    b46b_sw(c, B72B_TASK_STAMP, left);
+    b72b_call(c, B72B_CD_INT_TO_POS, 0x8002AD64u, sector, c->sp + 16u, 0u);
+    for (i = 0u; i < 4u; ++i)                                      /* lwl / lwr: all four are read before any is written */
+        b[i] = b46b_bu(c, filter + i);
+    for (i = 0u; i < 4u; ++i)
+        b46b_sb(c, B72B_XA_FILTER + i, b[i]);
+    left = b46b_bu(c, B72B_XA_MODE);
+    b46b_sw(c, B72B_TASK_TYPE, type);
+    b46b_call(c, B72B_CD_COMMAND_START, 0x8002AD94u, left, c->sp + 16u, 27u, B72B_MUNG_CD_COMPLETE);
+    *c->v0 = 1u;
+    return 1;
+}
+
+/* XaSectorHandler 0x8002C560 (event): the end sector of the playing channel, or an error, stops the stream; a loop (type 6) is
+ * started again, anything else gives way to the next task */
+static int b72b_xa_sector(B46b* c)
+{
+    uint32_t type;
+
+    if (!b72b_open_cd(c, 48u))
+        return 0;
+    if ((c->a[0] & 0xFFu) == 1u) {
+        uint32_t channel, magic;
+        b72b_call(c, B72B_CD_GET_SECTOR, 0x8002C588u, c->sp + 16u, 4u, 0u);
+        channel = (b46b_hu(c, c->sp + 30u) & 0x7C00u) >> 10;
+        magic = b46b_hu(c, c->sp + 28u);
+        if (magic != 352u) {
+            *c->v0 = 0x80060000u;
+            return 1;
+        }
+        if (channel != b46b_bu(c, B72B_XA_FILTER + 1u)) {
+            *c->v0 = b46b_bu(c, B72B_XA_FILTER + 1u);
+            return 1;
+        }
+        type = b46b_w(c, B72B_TASK_TYPE);
+        b72b_call(c, B72B_XA_STOP, 0x8002C5C4u, 0u, 0u, 0u);
+    } else {
+        type = b46b_w(c, B72B_TASK_TYPE);
+        b72b_call(c, B72B_XA_STOP, 0x8002C5E0u, 0u, 0u, 0u);
+        b72b_cd_reset(c, 0x8002C5E8u);
+    }
+    if (type == 6u) {
+        const uint32_t v = b72b_call(c, B72B_XA_START, 0x8002C60Cu, 6u, B72B_XA_FILTER, 0u) & 0xFFu;
+        if (v != 0u) {
+            *c->v0 = v;
+            return 1;
+        }
+    }
+    *c->v0 = b72b_call(c, B72B_MUNG_TASK_START, 0x8002C620u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* CdPositionCheck 0x8002B038 (sector, flag): 1 when the drive is at the sector; else the read starts again there */
+static int b72b_position_check(B46b* c)
+{
+    const uint32_t sector = c->a[0];
+    uint32_t at = 0xFFFFFFFFu, mode;
+
+    if (!b72b_open_cd(c, 40u))
+        return 0;
+    if ((c->a[1] & 0xFFu) == 0u) {
+        b72b_cd_command(c, B72B_CD_CONTROL_B, 0x8002B070u, 16u, 0u, B72B_CD_RESULT);        /* GetlocL */
+        b72b_stamp(c, 0x8002B0A0u);
+        at = b72b_call(c, 0x800511BCu, 0x8002B0B4u, B72B_CD_RESULT, 0u, 0u);                  /* CdPosToInt */
+    }
+    if (at == sector) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    b72b_cd_reset(c, 0x8002B0C4u);
+    b72b_call(c, B72B_CD_INT_TO_POS, 0x8002B0E0u, sector, c->sp + 16u, 0u);
+    mode = b46b_bu(c, B72B_MODE);
+    b46b_call(c, B72B_CD_COMMAND_START, 0x8002B100u, mode, c->sp + 16u, b46b_bu(c, B72B_COMMAND), B72B_MUNG_CD_COMPLETE);
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* CdFileSectorHandler 0x8002B4E4 (event): one sector of a type 1, 2 or 4 load. `cycles` receives the cost of the copy loop of
+ * a headed first sector (128 passes of 20 instructions), which the row's fixed credit cannot hold. */
+static int b72b_file_sector(B46b* c, uint32_t* cycles)
+{
+    const uint32_t event = c->a[0] & 0xFFu;
+    uint32_t position, buffer, i, x, hook;
+
+    if (!b72b_open_cd(c, 40u))
+        return 0;
+    x = b46b_w(c, B72B_TASK_POSITION);
+    position = x + b46b_w(c, B72B_TASK);
+    if (event != 1u) {
+        *c->v0 = b72b_call(c, B72B_CD_POSITION_CHECK, 0x8002B798u, position, 1u, 0u);
+        return 1;
+    }
+    if ((b72b_call(c, B72B_CD_POSITION_CHECK, 0x8002B524u, position, 0u, 0u) & 0xFFu) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    x = b46b_w(c, B72B_TASK + 4u) - 1u;
+    if (!b46b_lt(b46b_w(c, B72B_TASK), x))                         /* the last sector */
+        b72b_call(c, B72B_CD_SET_READY, 0x8002B550u, 0u, 0u, 0u);
+    hook = b46b_w(c, B72B_PROGRESS_HOOK);
+    if (hook != 0u)
+        b72b_call(c, hook, 0x8002B56Cu, 0u, 0u, 0u);
+    if (b46b_w(c, B72B_TASK) == 0u) {
+        b72b_call(c, B72B_CD_GET_SECTOR, 0x8002B588u, b46b_w(c, B72B_TASK_BUFFER), 512u, 0u);
+        buffer = b46b_w(c, B72B_TASK_BUFFER);
+        for (i = 0u; i < 4u; ++i)                                  /* the four letters after the first word */
+            b46b_sb(c, c->sp + 16u + i, b46b_bu(c, buffer + 4u + i));
+        b46b_sb(c, c->sp + 20u, 0u);
+        if (b72b_call(c, 0x80050E08u, 0x8002B5C8u, c->sp + 16u, B72B_ROOT_STRING, 0u) == 0u) {    /* a headed file */
+            uint32_t first, size, grown, dest, src;
+            int32_t left = 512;
+            b46b_sw(c, B72B_TASK_HEADED, event);
+            buffer = b46b_w(c, B72B_TASK_BUFFER);
+            size = b46b_w(c, buffer + 8u);
+            first = b46b_w(c, buffer);
+            b46b_sw(c, B72B_HEADER_WORDS, first);
+            b46b_sw(c, B72B_HEADER_WORDS + 4u, size);
+            grown = b72b_call(c, B72B_HEAP_REALLOC, 0x8002B5F8u, buffer, size + 4u, 0u);
+            size = b46b_w(c, B72B_HEADER_WORDS + 4u);
+            first = b46b_w(c, B72B_HEADER_WORDS);
+            b46b_sw(c, B72B_TASK_BUFFER, grown);
+            dest = grown + ((size - first + 3u) & ~3u);
+            b46b_sw(c, B72B_COPY_DEST, dest);
+            b46b_sw(c, B72B_COPY_DEST + 4u, dest);
+            b72b_call(c, 0x8002FF0Cu, 0x8002B62Cu, size, 0u, 0u);                                  /* FileLoadStateInit */
+            src = b46b_w(c, B72B_TASK_BUFFER);
+            dest = b46b_w(c, B72B_COPY_DEST);
+            do {
+                for (i = 0u; i < 4u; ++i, src += 4u, dest += 4u)
+                    b46b_sw(c, dest, b46b_w(c, src));
+                left -= 4;
+                *cycles += 20u;
+            } while ((int16_t)left > 0);
+        }
+    } else {
+        if (b46b_w(c, B72B_TASK_HEADED) != 0u) {
+            buffer = b46b_w(c, B72B_COPY_DEST) + 2048u;
+            b46b_sw(c, B72B_COPY_DEST, buffer);
+        } else {
+            buffer = b46b_w(c, B72B_TASK_BUFFER) + 2048u;
+            b46b_sw(c, B72B_TASK_BUFFER, buffer);
+        }
+        b72b_call(c, B72B_CD_GET_SECTOR, 0x8002B6CCu, buffer, 512u, 0u);
+    }
+    b46b_sw(c, B72B_TASK_STATE, 2u);
+    b46b_sw(c, B72B_TASK_DONE, 0u);
+    x = b46b_hu(c, B72B_QUEUE + 10u);
+    position = b46b_w(c, B72B_TASK);
+    b46b_sh(c, B72B_QUEUE + 10u, x + 1u);
+    b46b_sw(c, B72B_TASK, position + 1u);
+    x = (b46b_w(c, B72B_TASK) + 1u) << 11;
+    position = b46b_w(c, B72B_TASK);
+    hook = b46b_w(c, B72B_TASK + 4u);
+    b46b_sw(c, B72B_TASK_DONE + 4u, x);
+    if (b46b_lt(position, hook)) {
+        *c->v0 = x;
+        return 1;
+    }
+    if (b46b_w(c, B72B_TASK_TYPE) == 2u) {                         /* a moved block is a `break` */
+        x = b46b_w(c, B72B_TASK_BUFFER_START);
+        b72b_call(c, B72B_HEAP_REALLOC, 0x8002B748u, x, b46b_w(c, B72B_TASK_SIZE), 0u);
+    }
+    b46b_sw(c, B72B_TASK_DONE, 1u);
+    x = b46b_hu(c, B72B_QUEUE + 6u);
+    b46b_sw(c, B72B_PROGRESS_HOOK, 0u);
+    b46b_sh(c, B72B_QUEUE + 6u, x + 1u);
+    *c->v0 = b72b_call(c, B72B_MUNG_TASK_START, 0x8002B788u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* CdTask4Start 0x8002ADB0: the raw stream of a film */
+static int b72b_task4_start(B46b* c)
+{
+    uint32_t left;
+
+    if (!b72b_open_cd(c, 32u))
+        return 0;
+    b72b_call(c, 0x80050738u, 0x8002ADC4u, 1u, 0u, 0u);
+    left = b46b_h(c, B72B_VOLUME);
+    b72b_call(c, B72B_CD_VOLUME_SET, 0x8002ADE0u, left, b46b_h(c, B72B_VOLUME + 2u), 0u);
+    b72b_call(c, B72B_CD_INT_TO_POS, 0x8002ADF0u, b46b_w(c, B72B_TASK_SECTOR), c->sp + 16u, 0u);
+    b72b_cd_command(c, B72B_CD_CONTROL_F, 0x8002ADFCu, 2u, c->sp + 16u, 0u);                 /* Setloc */
+    b72b_stamp(c, 0x8002AE2Cu);
+    if (b72b_call(c, 0x80050688u, 0x8002AE40u, 448u, 0u, 0u) == 0u) {                         /* CdRead2 */
+        *c->v0 = 0u;
+        return 1;
+    }
+    b46b_sw(c, B72B_TASK_STATE, 2u);
+    *c->v0 = 1u;
+    return 1;
+}
+
+/* ---- the film players' MDEC output callbacks: INTRO and SCRIPT hold the same two functions */
+typedef struct {
+    uint32_t done, flip;                   /* entries */
+    uint32_t context, display;             /* pointers to the decoder context and the display record */
+    uint32_t dec_out, dec_callback;
+} B72bFilm;
+
+static const B72bFilm k_b72b_intro = {0x80084D70u, 0x80084E20u, 0x80086210u, 0x80086214u, 0x80085DD8u, 0x80085E1Cu};
+static const B72bFilm k_b72b_script = {0x80087668u, 0x80087718u, 0x80088D18u, 0x80088D1Cu, 0x800888E0u, 0x80088924u};
+
+#define B72B_FRAME_HOOK_PENDING 0x80084AA8u
+#define B72B_FRAME_FLAGS 0x80079278u
+
+/* context: +0 x, +2 y, +4 slice width, +8 width, +10 slices left, +12 status, +16 slice size, +20 two buffers, +28 which one,
+ * +48 and +52 the two target rectangles (x, y) */
+static void b72b_next_slice(const B46b* c, const B72bFilm* f, uint32_t p, uint32_t ra)
+{
+    const uint32_t index = b46b_w(c, p + 28u), size = b46b_w(c, p + 16u);
+    uint32_t x;
+    b72b_call(c, f->dec_out, ra, b46b_w(c, p + 20u + (index << 2)), size, 0u);
+    p = b46b_w(c, f->context);
+    x = b46b_hu(c, p);
+    x += b46b_hu(c, p + 4u);
+    b46b_sh(c, p, x);
+    *c->v0 = x;
+}
+
+static uint32_t b72b_count_slice(const B46b* c, uint32_t p)
+{
+    b46b_sh(c, p + 10u, b46b_hu(c, p + 10u) - 1u);
+    return b46b_hu(c, p + 10u);
+}
+
+static int b72b_film_done(B46b* c, const B72bFilm* f)
+{
+    uint32_t p, index;
+
+    if (!b72b_open_at(c, 24u, f->context, f->display + 4u))
+        return 0;
+    p = b46b_w(c, f->context);
+    if (!b46b_arg(c, p, 32u, 4u))
+        return 0;
+    index = b46b_w(c, p + 28u);
+    if (!b46b_arg(c, p + 20u + (index << 2), 4u, 4u))
+        return 0;
+    b72b_call(c, B72B_LOAD_IMAGE, f->done + 0x30u, p, b46b_w(c, p + 20u + (index << 2)), 0u);
+    p = b46b_w(c, f->context);
+    if (b72b_count_slice(c, p) != 0u) {
+        b72b_next_slice(c, f, p, f->done + 0x74u);
+    } else {
+        b46b_sw(c, p + 12u, 2u);
+        *c->v0 = b72b_call(c, f->dec_callback, f->done + 0xA0u, 0u, 0u, 0u);
+    }
+    return 1;
+}
+
+static int b72b_film_flip(B46b* c, const B72bFilm* f)
+{
+    uint32_t p, q, index;
+
+    if (!b72b_open_at(c, 24u, f->context, f->display + 4u))
+        return 0;
+    p = b46b_w(c, f->context);
+    q = b46b_w(c, f->display);
+    if (!b46b_arg(c, q, 12u, 4u) || !b46b_arg(c, p, 56u, 4u))
+        return 0;
+    index = b46b_w(c, p + 28u);
+    if (!b46b_arg(c, p + 20u + (index << 2), 4u, 4u) || !b46b_arg(c, p + 20u + ((index ^ 1u) << 2), 4u, 4u))
+        return 0;
+    if (b46b_w(c, q) == 1u && b46b_w(c, B72B_FRAME_HOOK_PENDING) != 0u) {
+        b72b_call(c, 0x8005A328u, f->flip + 0x40u, 0u, 0u, 0u);
+        b46b_sw(c, B72B_FRAME_HOOK_PENDING, 0u);
+    }
+    p = b46b_w(c, f->context);
+    index = b46b_w(c, p + 28u);
+    b72b_call(c, B72B_LOAD_IMAGE, f->flip + 0x6Cu, p, b46b_w(c, p + 20u + (index << 2)), 0u);
+    p = b46b_w(c, f->context);
+    b46b_sw(c, p + 28u, b46b_w(c, p + 28u) ^ 1u);
+    if (b72b_count_slice(c, p) != 0u) {
+        b72b_next_slice(c, f, p, f->flip + 0xC0u);
+    } else {                                                       /* the picture is complete: aim at the other rectangle */
+        const uint32_t flags = b46b_w(c, B72B_FRAME_FLAGS);
+        uint32_t target, v;
+        q = b46b_w(c, f->display);
+        b46b_sw(c, p + 12u, 2u);
+        target = p + 48u + ((flags >> 6) & 4u);
+        b46b_sw(c, q + 8u, 2u);
+        b46b_sh(c, p, b46b_hu(c, target));
+        index = b46b_hu(c, p + 8u);
+        v = b46b_hu(c, target + 2u);
+        b46b_sh(c, p + 10u, index);
+        b46b_sh(c, p + 2u, v);
+        *c->v0 = v;
+    }
+    return 1;
+}
+
+/* ---- the picture decoders of TOURNSEL and TRACKSEL: one 16-column strip per interrupt */
+typedef struct {
+    uint32_t entry, state, done, out_dma;  /* state: +4 buffer, +8 x, +10 y, +12 width, +16 rectangle (x, y, w, h) */
+} B72bStrip;
+
+static const B72bStrip k_b72b_tournsel = {0x800853F8u, 0x8009A5F0u, 0x80088498u, 0x80087CF8u};
+static const B72bStrip k_b72b_tracksel = {0x8008BDC0u, 0x800A3080u, 0x800907A8u, 0x8008F8E8u};
+
+static int b72b_strip_done(B46b* c, const B72bStrip* s)
+{
+    const uint32_t st = s->state;
+    uint32_t x, x0, width, start;
+
+    if (!b72b_open_at(c, 24u, st, st + 24u))
+        return 0;
+    b72b_call(c, B72B_DRAW_SYNC, s->entry + 0x14u, 0u, 0u, 0u);
+    b72b_call(c, B72B_LOAD_IMAGE, s->entry + 0x2Cu, st + 16u, b46b_w(c, st + 4u), 0u);
+    x = b46b_hu(c, st + 16u);
+    x0 = b46b_h(c, st + 8u);
+    width = b46b_h(c, st + 12u);
+    start = b46b_hu(c, st + 8u);
+    x += 16u;
+    b46b_sh(c, st + 16u, x);
+    if (b46b_lt((uint32_t)(int32_t)(int16_t)x, x0 + width)) {
+        const uint32_t w = b46b_h(c, st + 20u), pixels = w * b46b_h(c, st + 22u);
+        *c->v0 = b72b_call(c, s->out_dma, s->entry + 0x84u, b46b_w(c, st + 4u), b46b_div(pixels, 2), 0u);
+    } else {                                                       /* picture done: rewind */
+        const uint32_t y = b46b_hu(c, st + 10u);
+        b46b_sb(c, s->done, 1u);
+        b46b_sh(c, st + 16u, start);
+        b46b_sh(c, st + 18u, y);
+        *c->v0 = 0x80090000u;
+    }
+    return 1;
+}
+
+/* ---- memory card (FRONTEND) */
+
+/* CardEventCallback 0x8008C21C (command: 1 Exist, 2 Accept; result) */
+static int b72b_card_event(B46b* c)
+{
+    const uint32_t command = c->a[0], result = c->a[1];
+
+    if (!b72b_open_at(c, 24u, B72B_CARD_MENU, B72B_CARD_SCAN_DONE + 1u))
+        return 0;
+    if (command == 1u || command == 2u) {
+        const uint32_t slot = b46b_h(c, B72B_CARD_SLOT), status = B72B_CARD_STATUS + slot;
+        int store;
+        if (!b46b_arg(c, status, 1u, 1u))
+            return 0;
+        if (command == 1u) {
+            if (result == 3u) {
+                b46b_sb(c, status, 1u);
+                store = 1;
+            } else if (b46b_bu(c, status) == 0u && result == 0u) {
+                b46b_sb(c, status, 2u);
+                store = 1;
+            } else {
+                store = 0;
+            }
+        } else {
+            store = result == 3u || result == 0u;
+            if (store)
+                b46b_sb(c, status, 2u);
+        }
+        if (!store)
+            b72b_call(c, B72B_CARD_SET_STATUS, 0x8008C2B8u, b46b_h(c, B72B_CARD_SLOT), result, 0u);
+    }
+    b46b_sh(c, B72B_CARD_PENDING, 0u);
+    *c->v0 = 0x80090000u;
+    return 1;
+}
+
+/* CardSlotSetStatus 0x8008BD5C (slot, result); v0 = 1 while the slot still waits for its card */
+static int b72b_card_set_status(B46b* c)
+{
+    const uint32_t result = c->a[1], status = B72B_CARD_STATUS + c->a[0];
+
+    if (!b72b_open_at(c, 24u, B72B_CARD_MENU, B72B_CARD_SCAN_DONE + 1u) || !b46b_arg(c, status, 1u, 1u))
+        return 0;
+    if (result == 1u)
+        b46b_sb(c, status, 0u);
+    else if (result == 4u)
+        b46b_sb(c, status, 5u);
+    else if (result == 2u)
+        b46b_sb(c, status, 6u);
+    if (b46b_bu(c, status) - 1u < 2u) {
+        *c->v0 = 1u;
+        return 1;
+    }
+    *c->v0 = b72b_call(c, B72B_CARD_SCAN_ADVANCE, 0x8008BDE4u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* LoadGameScanAdvance 0x8008B0AC: the next of the 8 slots; after the last, the "no memory cards" item follows whether any
+ * slot holds a file (status 3) */
+static int b72b_scan_advance(B46b* c)
+{
+    uint32_t slot, i, found = 0u, item;
+
+    if (!b72b_open_at(c, 32u, B72B_CARD_MENU, B72B_CARD_SCAN_DONE + 1u))
+        return 0;
+    slot = b46b_hu(c, B72B_CARD_SLOT) + 1u;
+    b46b_sh(c, B72B_CARD_SLOT, slot);
+    if ((int16_t)slot >= 8) {
+        item = b46b_w(c, B72B_CARD_MENU);
+        b46b_sh(c, B72B_CARD_SLOT, 0u);
+        b46b_sb(c, B72B_CARD_SCAN_DONE, 1u);
+        item = b72b_call(c, B72B_MENU_FIND_ITEM, 0x8008B104u, item, 52u, 0u) << 5;
+        b46b_sb(c, b46b_w(c, B72B_CARD_MENU) + item + 92u, 1u);
+    }
+    for (i = 0u; i < 8u; ++i)
+        if (b46b_bu(c, B72B_CARD_STATUS + i) == 3u)
+            ++found;
+    if (found != 0u) {
+        *c->v0 = found << 16;
+        return 1;
+    }
+    item = b72b_call(c, B72B_MENU_FIND_ITEM, 0x8008B174u, b46b_w(c, B72B_CARD_MENU), 52u, 0u) << 5;
+    b46b_sb(c, b46b_w(c, B72B_CARD_MENU) + item + 92u, 0u);
+    *c->v0 = item;
+    return 1;
+}
+
+int mmr_b72b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles)
+{
+    B46b c = {g, k, sp, 0u, a, v0};
+
+    *cycles = 0u;
+    switch (fn) {
+    case MMR_B72B_CD_VOLUME_SET: return b72b_volume_set(&c);
+    case MMR_B72B_XA_STOP: return b72b_xa_stop(&c);
+    case MMR_B72B_MUNG_TASK_START: return b72b_task_start(&c);
+    case MMR_B72B_MUNG_STREAM_BEGIN: return b72b_stream_begin(&c);
+    case MMR_B72B_MUNG_CD_COMPLETE: return b72b_cd_complete(&c);
+    case MMR_B72B_MUNG_BLOCK_SEQUENCER: return b72b_sequencer(&c);
+    case MMR_B72B_MUNG_SECTOR_HANDLER3: return b72b_sector3(&c);
+    case MMR_B72B_CD_COMMAND_START: return b72b_command_start(&c);
+    case MMR_B72B_XA_START: return b72b_xa_start(&c);
+    case MMR_B72B_XA_SECTOR_HANDLER: return b72b_xa_sector(&c);
+    case MMR_B72B_CD_POSITION_CHECK: return b72b_position_check(&c);
+    case MMR_B72B_CD_FILE_SECTOR_HANDLER: return b72b_file_sector(&c, cycles);
+    case MMR_B72B_CD_TASK4_START: return b72b_task4_start(&c);
+    case MMR_B72B_STR_OUT_DONE: return b72b_film_done(&c, &k_b72b_intro);
+    case MMR_B72B_STR_OUT_FLIP: return b72b_film_flip(&c, &k_b72b_intro);
+    case MMR_B72B_SCRIPT_STR_OUT_DONE: return b72b_film_done(&c, &k_b72b_script);
+    case MMR_B72B_SCRIPT_STR_OUT_FLIP: return b72b_film_flip(&c, &k_b72b_script);
+    case MMR_B72B_TOURNSEL_STRIP_DONE: return b72b_strip_done(&c, &k_b72b_tournsel);
+    case MMR_B72B_TRACKSEL_STRIP_DONE: return b72b_strip_done(&c, &k_b72b_tracksel);
+    case MMR_B72B_CARD_EVENT: return b72b_card_event(&c);
+    case MMR_B72B_CARD_SET_STATUS: return b72b_card_set_status(&c);
+    case MMR_B72B_CARD_SCAN_ADVANCE: return b72b_scan_advance(&c);
+    default: return 0;
+    }
+}

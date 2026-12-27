@@ -2,13 +2,9 @@
 
 Why each of these is not rewritten in C. The reason is a judgement: disagree with a line by showing that its path is wrong.
 
-Reasons: W = holds the main loop, or spins on a word that only an interrupt changes (functions that wait for a frame, the disc or the memory card through a call are in C since batch 66); I = runs from an interrupt; S = Sony's own library linked into the overlay; G = too short for a guard that names its screen; A = the framework holds one C function per address, and another screen's function has it; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address).
+Reasons: W = holds the main loop of the game and never returns; S = Sony's own library linked into the overlay; M = another option package of the project replaces it; B = second half of a function that is in C already (the row is on the entry address). Since batch 72 it is no reason any more that a function runs from an interrupt, waits for one, shares its address with another screen's function or is empty.
 | Function | Module | Reason | Path |
 |---|---|---|---|
-| 0x80085120 StrTick | INTRO | W | spins on ctl+8 until the MDEC output interrupt |
-| 0x80087A18 ScriptStrTick | SCRIPT | W | spins on ctl+8 until the MDEC output interrupt |
-| 0x80084D70 StrOutDmaDone | INTRO | I | callback of the MDEC output interrupt |
-| 0x80084E20 StrOutDmaDoneFlip | INTRO | I | callback of the MDEC output interrupt |
 | 0x800859A8 DecDCTvlcSize | INTRO | S | libpress (film and picture decoder) |
 | 0x800859D8 DecDCTvlc | INTRO | S | libpress (film and picture decoder) |
 | 0x80085D28 DecDCTReset | INTRO | S | libpress (film and picture decoder) |
@@ -22,8 +18,6 @@ Reasons: W = holds the main loop, or spins on a word that only an interrupt chan
 | 0x800860E0 MdecOutSync | INTRO | S | libpress (film and picture decoder) |
 | 0x80086174 MdecStatus | INTRO | S | libpress (film and picture decoder) |
 | 0x8008618C MdecTimeout | INTRO | S | libpress (film and picture decoder) |
-| 0x80087668 ScriptStrOutDmaDone | SCRIPT | I | callback of the MDEC output interrupt |
-| 0x80087718 ScriptStrOutDmaDoneFlip | SCRIPT | I | callback of the MDEC output interrupt |
 | 0x80087B58 MdecVlcTableBuild | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087C48 MdecInit | TOURNSEL | S | libpress (film and picture decoder) |
 | 0x80087C7C MdecInDma | TOURNSEL | S | libpress (film and picture decoder) |
@@ -68,31 +62,6 @@ Reasons: W = holds the main loop, or spins on a word that only an interrupt chan
 | 0x8008FCF8 MdecVlcDecode | TRACKSEL | S | libpress (film and picture decoder) |
 | 0x80090048 MdecHeaderRead | TRACKSEL | S | libpress (film and picture decoder) |
 | 0x80090058 MdecVlcSizeSet | TRACKSEL | S | libpress (film and picture decoder) |
-| 0x800C4BBC ResultsMenuNoop | RESULTS | G | two instructions (`jr ra; nop`): no guard can tell it from other screens |
-| 0x800853F8 TournselPictureStripDone | TOURNSEL | I | callback of the MDEC output interrupt |
-| 0x800C2E44 PreraceVoice1 | PRERACE | A | same address as ResultsTeamRowDraw (RESULTS), which has the row; its C is written and tested |
-| 0x800C2414 PreraceDrawNone | PRERACE | G | two instructions (`jr ra; nop`) |
-| 0x80088230 TrackselGameOverDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
-| 0x80086990 TrackselRoundInfoDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
-| 0x8008EB00 TrackselMdecDecodeStep | TRACKSEL | W | spins on 0x800907A8 until the MDEC output interrupt (its callers may be C: the short wait stays inside this original function, no frame wait) |
-| 0x8008BDC0 TrackselPictureStripDone | TRACKSEL | I | callback of the MDEC output interrupt |
-| 0x8008760C TournselMdecDecodeStep | TOURNSEL | W | spins on its done byte until the MDEC output interrupt (twin of TrackselMdecDecodeStep) |
-| 0x8008C21C CardEventCallback | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) |
-| 0x8008BD5C CardSlotSetStatus | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) > CardEventCallback |
-| 0x8008B0AC LoadGameScanAdvance | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) > CardEventCallback > CardSlotSetStatus |
-| 0x8002C148 CdVolumeSet | EXE | I | runs inside the CD interrupt, called by XaStart (0x8002ACFC) < MungTaskStart (0x8002AF18) < MungSectorHandler3 (0x8002BB28) |
-| 0x8002BCFC XaStop | EXE | I | runs inside the CD interrupt, called by XaSectorHandler (0x8002C5BC) |
-| 0x8002AE68 MungTaskStart | EXE | I | runs inside the CD interrupt, called by MungSectorHandler3 (0x8002BB28) |
-| 0x8002ABB0 MungStreamBegin | EXE | I | runs inside the CD interrupt, called by MungTaskStart (0x8002AEF4) < MungSectorHandler3 (0x8002BB28) |
-| 0x8002BB78 MungCdCompleteCallback | EXE | I | command-complete callback of libcd: CdCommandStart gets its address in a3 (XaStart 0x8002AD88, CdPositionCheck 0x8002B0FC) |
-| 0x8002B120 MungBlockSequencer | EXE | I | runs inside the CD interrupt, called by MungSectorHandler3 (0x8002B914) |
-| 0x8002B7B0 MungSectorHandler3 | EXE | I | sector callback of the CD, installed by MungCdCompleteCallback for a type 3 load (0x8002BBD4) |
-| 0x8002AA90 CdCommandStart | EXE | I | runs inside the CD interrupt, called by CdPositionCheck (0x8002B0F8) < MungCdCompleteCallback (0x8002BCD8) |
-| 0x8002ACC8 XaStart | EXE | I | runs inside the CD interrupt, called by MungTaskStart (0x8002AF18) < MungSectorHandler3 (0x8002BB28) |
-| 0x8002C560 XaSectorHandler | EXE | I | sector callback of the CD, installed by MungCdCompleteCallback for music streams (0x8002BBFC) |
-| 0x8002B038 CdPositionCheck | EXE | I | runs inside the CD interrupt, called by MungCdCompleteCallback (0x8002BCD8) |
-| 0x8002B4E4 CdFileSectorHandler | EXE | I | sector callback of the CD, installed by MungCdCompleteCallback for the other loads (0x8002BC04) |
-| 0x8002ADB0 CdTask4Start | EXE | I | runs inside the CD interrupt, called by MungTaskStart (0x8002AF04) < MungSectorHandler3 (0x8002BB28) |
 | 0x80038F3C RacerApplyTuning | EXE | M | the option mmr.race (mmr_race.c) puts its own function here to change the speed of the computer racers |
 | 0x80019CC0 FixMul | EXE | M | the option mmr.tuning (mmr_tuning.c) puts its own function here to change the gravity (first argument 6021) |
 | 0x80042C24 PlayerCharacterOpen | EXE | M | the option mmr.unlocks (mmr_unlocks.c) puts its own function here: characters open for the computer players |
@@ -101,9 +70,6 @@ Reasons: W = holds the main loop, or spins on a word that only an interrupt chan
 | 0x8002334C CameraPresetSelect | EXE | M | the option mmr.camera (mmr_camera.c) puts its own function here: chase camera for one player |
 | 0x80088578 TrackselGridCellDraw | TRACKSEL | B | second half of 0x80088568, which is in C as b60a_grid_cell; nothing calls it by itself |
 | 0x800891BC MenuPromptFrameDrawBody | FRONTEND | B | second half of MenuPromptFrameDraw, which is in C; nothing calls it by itself |
-| 0x80085DF8 DecDCTinCallback | INTRO | A | one C function per address: ObjectModulesFree of the race (GAME) has it, b45b_object_modules_free |
-| 0x8008800C TrackselPortraitGrey | TRACKSEL | A | one C function per address: the team display of the character screen (CHARSEL) has it, b59a_update_team |
-| 0x80088740 TrackselPadPortLabelDraw | TRACKSEL | A | one C function per address: MenuSparkleDraw of the main menu (FRONTEND) has it, b65a_menu_sparkle_draw |
 | 0x800B3CFC AttackLevelCap3 | GAME | B | one case of the two jump tables of RacerChargeLevelCap (0x80085710, 0x80085728), which is in C; nothing else reaches it |
 | 0x800472DC main | EXE | W | main loop: calls GameLoop, which holds the whole game and never returns |
 | 0x80047490 GameLoop | EXE | W | main loop: one pass per frame, for as long as the game runs; never returns |

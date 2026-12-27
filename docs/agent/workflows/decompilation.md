@@ -28,7 +28,7 @@ GAME.BIN overrides carry the first four words of the original as a residency gua
 states a cycle `credit` (charged per handled call): today the original's straight-line length
 up to its `jr ra`, a lower bound; hot functions should get a measured cost (sample the cycle
 delta across the call with the override declined, LLE as the oracle, see `func_override.h`).
-The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1660. Versions 0.2.0 to 0.4.0
+The framework's override table holds 4096 rows (`FO_MAX_OVERRIDES`); `mmr.decomp` registers 1694. Versions 0.2.0 to 0.4.0
 were built on a framework with 128 rows, so they ran only the first 128 functions; the older batch notes below still
 say so. The runtime arms a package's overrides all or nothing (one refused row stops the game at activation), so
 `register_overrides` registers at most `FO_MAX_OVERRIDES` rows of the framework it is built against. Check what is armed: `{"cmd":"func_override"}` on the
@@ -419,6 +419,10 @@ change memory. Compare the logs, v0 and memory. `DecompBatch39` is the example.
 | 0x8009B174 .. 0x800A45E0 (GAME.BIN) | 8 states and frame functions of the race, the pause menu | C; `DecompBatch71a` |
 | 0x800211B4 .. 0x800211E8 (EXE) | 2 race rows of the results menu | C; `DecompBatch71a` |
 | 0x8002BE5C .. 0x80047F1C (EXE) | 9 boot, disc list, overlay switch and frame flip | C; `DecompBatch71b` |
+| 0x80085120 .. 0x800C4BBC (PRERACE, RESULTS, TRACKSEL, TOURNSEL, INTRO, SCRIPT) | 12 empty functions, addresses shared by two screens, decoder steps that wait for an interrupt | C; `DecompBatch72a` |
+| 0x8002AA90 .. 0x8002C560 (EXE) | 13 disc, music and film streaming tasks run from interrupts | C; `DecompBatch72b` |
+| 0x80084D70 .. 0x8008BDC0 (INTRO, SCRIPT, TOURNSEL, TRACKSEL) | 6 film and picture output callbacks | C; `DecompBatch72b` |
+| 0x8008B0AC .. 0x8008C21C (FRONTEND) | 3 memory card callbacks | C; `DecompBatch72b` |
 
 Batch 2 (12 functions above, counters in the same `mmr_decomp_stats` reply): the addresses are
 to be added to `mod_function_entry_funcs` by the person who builds the test copy. `FixDiv` and `VecDiv`
@@ -1228,11 +1232,28 @@ demo race, a 16:9 race and eleven menu routes, among them the pause menu, a rest
 crash, no call declined; all 19 functions ran. The pace of the pictures is the same with and without the C (501 flips in 1001 and 1002
 picture periods of a race, none late).
 
+Batch 72 (34 functions): the functions left out until now because they run from an interrupt, wait for one, share their address with
+another screen's function, or are empty: ResultsMenuNoop, PreraceDrawNone, PreraceVoice1, TrackselGameOverDraw, TrackselRoundInfoDraw,
+DecDCTinCallback, TrackselPortraitGrey, TrackselPadPortLabelDraw, TrackselMdecDecodeStep, TournselMdecDecodeStep, StrTick,
+ScriptStrTick, StrOutDmaDone, StrOutDmaDoneFlip, ScriptStrOutDmaDone, ScriptStrOutDmaDoneFlip, TournselPictureStripDone,
+TrackselPictureStripDone, CardEventCallback, CardSlotSetStatus, LoadGameScanAdvance, CdVolumeSet, XaStop, MungTaskStart,
+MungStreamBegin, MungCdCompleteCallback, MungBlockSequencer, MungSectorHandler3, CdCommandStart, XaStart, XaSectorHandler,
+CdPositionCheck, CdFileSectorHandler, CdTask4Start. The engine allows all of it. An address holds one registration, so the six shared
+ones are registered without a guard: the adapter compares the four words itself, runs the C of the function that is there and charges
+its own cycles (`k_shared_second[]`; the TCP command `mmr_decomp_shared` counts the two functions apart). A row can compare fewer than
+four words (`words`), for the functions of two instructions. A loop on a word that only an interrupt changes hands each pass to
+`mmr_b72a_wait_pass`: it charges the cycles of the pass and lets pending interrupts in. The table test now checks the guard of every
+row, also those of batches 40, 47 and 48. The plugin registers 1694 functions at 1688 addresses. Test classes `DecompBatch72a` and
+`DecompBatch72b`, 1816 tests in the file. Mutations: 156 tried, 154 caught, 2 without effect. In the game: 31 of the 34 ran in two
+races and 13 menu routes (saves, the opening film, the showreel, an ending, a tournament) with no call refused; not reached:
+StrOutDmaDone, ScriptStrOutDmaDone (the films use the flip variant) and TrackselPortraitGrey. The pace of the race and of a film is
+the same with and without the C, with no sound gap.
+
 Longer routes (2026-12-26): demo races on all 41 circuits, with and without the AI's charged attacks and own weapons, and menu routes
 for VS to the winner screen, an ending film, a time trial record from the pause menu, the bonus track, the team screen and the camera
 flight. They reached 350 functions that had only been tested against the original code; 184 are left
 (`docs/agent/decomp/tested-only.md`).
 
-What the numbers mean: 1660 rows in all. 1584 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
+What the numbers mean: 1694 rows in all. 1618 of them are among the 1686 functions counted by `tools/re/funcs.py`; the other 76 lie in
 the library part of the executable (from 0x80049000: clock, state machine, menu, text, memory card, sound memory) that this count
 leaves out. Until batch 54 the texts gave the whole number of rows as a share of the 1686, which was too high by these 76.

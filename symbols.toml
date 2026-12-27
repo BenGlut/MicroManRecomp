@@ -5086,10 +5086,10 @@ pc = 0x8002C148
 name = "CdVolumeSet"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(left, right, mono) CD audio volume via 0x8005123C; mono = both sides (l+r)/2; keeps the pair in 0x80065AA4 / 0x80065AA6"
+note = "(left, right, mono) CD audio volume via 0x8005123C; mono = both sides (l+r)/2; keeps the pair in 0x80065AA4 / 0x80065AA6; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C1D4
@@ -5116,10 +5116,10 @@ pc = 0x8002BCFC
 name = "XaStop"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "stops XA: CD volume 0, Setmode restore, task state idle (3)"
+note = "stops XA: CD volume 0, Setmode restore, task state idle (3); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C2D8
@@ -5416,10 +5416,10 @@ pc = 0x80085120
 name = "StrTick"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-tick: decodes/uploads the next frame; returns 0 when the stream state is 2 or the frame number reaches the last-frame limit (0x800851CC..0x800851E8), else 1"
+note = "per-tick: decodes/uploads the next frame; returns 0 when the stream state is 2 on entry, else 1; the last frame (limit at ctl +14) stores state 2; waits for the MDEC output interrupt to clear ctl +8; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800881A8
@@ -5516,10 +5516,10 @@ pc = 0x80087A18
 name = "ScriptStrTick"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same code as INTRO StrTick"
+note = "same code as INTRO StrTick; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800609A8
@@ -6426,20 +6426,20 @@ pc = 0x8008BD5C
 name = "CardSlotSetStatus"
 segment = "FRONTEND.BIN"
 subsystem = "save"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot; advances only if the status after the write is not 1 or 2; stays original: reached from the frame interrupt through CardEventCallback"
+note = "(slot, result) result 1 -> status 0, 4 -> 5 unformatted, 2 -> 6 invalid, then advances to the next slot; advances only if the status after the write is not 1 or 2; reached from the frame interrupt through CardEventCallback; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C21C
 name = "CardEventCallback"
 segment = "FRONTEND.BIN"
 subsystem = "save"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus; always clears halfword 0x8008E3A8; command 1: result 3 -> 1, result 0 with status 0 -> 2, else CardSlotSetStatus; command 2: result 0 or 2 -> 2, else CardSlotSetStatus; called by the frame interrupt handler 0x80056EF8 (jalr 0x80056F64), so it stays original"
+note = "completion callback (command 1 Exist or 2 Accept, result) sets the slot status to 1 or 2 or calls CardSlotSetStatus; always clears halfword 0x8008E3A8; command 1: result 3 -> 1, result 0 with status 0 -> 2, else CardSlotSetStatus; command 2: result 0 or 3 -> 2, else CardSlotSetStatus; called by the frame interrupt handler 0x80056EF8 (jalr 0x80056F64); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008C84C
@@ -8176,10 +8176,10 @@ pc = 0x800C4BBC
 name = "ResultsMenuNoop"
 segment = "RESULTS.BIN"
 subsystem = "results"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "empty jr ra registered as the after-input screen callback (+0x38) of both menus"
+note = "empty jr ra registered as the after-input screen callback (+0x38) of both menus; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C4BC8
@@ -8206,50 +8206,50 @@ pc = 0x8002AE68
 name = "MungTaskStart"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "starts the queued CD task by type (jump table 0x80063614): types 1-3 -> 0x8002ABB0, 4 -> 0x8002ADB0, 5-6 -> 0x8002ACC8 (XA); also runs from the CD interrupt through the sector handlers"
+note = "starts the queued CD task by type (jump table 0x80063614): types 1-3 -> 0x8002ABB0, 4 -> 0x8002ADB0, 5-6 -> 0x8002ACC8 (XA); also runs from the CD interrupt through the sector handlers; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002ABB0
 name = "MungStreamBegin"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(type, descriptors, mask) types 1-3 set-up: with a mask allocates the 2048 and 3072 byte scratch buffers 0x800762BC / 0x800762C0, stores the descriptor pointer 0x800762C4 and the mask 0x800762EC, issues CD ReadS (command 27, double speed) with callback 0x8002BB78"
+note = "(type, descriptors, mask) types 1-3 set-up: with a mask allocates the 2048 and 3072 byte scratch buffers 0x800762BC / 0x800762C0, stores the descriptor pointer 0x800762C4 and the mask 0x800762EC, issues CD ReadS (command 27, double speed) with callback 0x8002BB78; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002BB78
 name = "MungCdCompleteCallback"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "CD command-complete callback: on event 2 sets the task state 1 and installs the sector handler of the task type (3 -> 0x8002B7B0, 1/2/4 -> 0x8002B4E4, 5/6 -> 0x8002C5E0 XA) with 0x80050E18"
+note = "CD command-complete callback: on event 2 sets the task state 1 and installs the sector handler of the task type (3 -> 0x8002B7B0, 1/2/4 -> 0x8002B4E4, 5/6 -> 0x8002C560 XA) with 0x80050E18; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002B120
 name = "MungBlockSequencer"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "advances the type 3 stream to the next block (state 0x800762D0: 0 vram, 1 sound, 2 data) and next masked entry; at the sound block calls SpuMalloc, stores the result in descriptor +4 (0x8002B434), SpuSetTransferMode(0) and SpuSetTransferStartAddr; returns 1 when all selected entries are done"
+note = "advances the type 3 stream to the next block (state 0x800762D0: 0 vram, 1 sound, 2 data) and next masked entry; at the sound block calls SpuMalloc, stores the result in descriptor +4 (0x8002B434), SpuSetTransferMode(0) and SpuSetTransferStartAddr; returns 1 when all selected entries are done; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002B7B0
 name = "MungSectorHandler3"
 segment = "EXE"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-sector CD handler of type 3 loads: skips sectors before the block start, vram step -> LoadImage tiles, sound step -> CdGetSector into 0x800762C0 then SpuWrite(buffer, 2048) (0x8002BA54), data step -> sector into the data buffer"
+note = "per-sector CD handler of type 3 loads: skips sectors before the block start, vram step -> LoadImage tiles, sound step -> CdGetSector into 0x800762C0 then SpuWrite(buffer, 2048) (0x8002BA54), data step -> sector into the data buffer; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8005101C
@@ -8396,10 +8396,10 @@ pc = 0x800C2E44
 name = "PreraceVoice1"
 segment = "PRERACE.BIN"
 subsystem = "sound"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift (rand % 4 - 1, or rand % 4 + 7 when feature 10 is on), not replayed while the stored voice still plays; stores handle and kind in record +188 / +190; C written and tested in mods/plugins/mmr_decomp_core.c, not registered: its address belongs to ResultsTeamRowDraw"
+note = "(racer, record) lineup: a racer becomes ready -> SoundPlay(racer bank +0x370, index 1, priority 2) with a random pitch shift (rand % 4 - 1, or rand % 4 + 7 when feature 10 is on), not replayed while the stored voice still plays; stores handle and kind in record +188 / +190; C written and tested in mods/plugins/mmr_decomp_core.c, not registered: its address belongs to ResultsTeamRowDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2FA4
@@ -8626,10 +8626,10 @@ pc = 0x80088230
 name = "TrackselGameOverDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "GAME OVER screen: greys the character portrait once (TrackselPortraitGrey), GAME OVER (213) twice at y 170 / 171, portrait sprites 135 / 35 + character, OK (212) button"
+note = "GAME OVER screen: greys the character portrait once (TrackselPortraitGrey, only while 0x800907FC equals 0x8009080C), GAME OVER (213) twice at y 170 / 171, two sprites of the character (records at +7448 and +6412, 28 bytes each) at y 135 and 35, OK (212) button; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008EE00
@@ -9366,10 +9366,10 @@ pc = 0x8008B0AC
 name = "LoadGameScanAdvance"
 segment = "FRONTEND.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "entry; body 0x8008B0B4; also called from 0x8008B2E4; stays original: reached from the frame interrupt"
+note = "entry; body 0x8008B0B4; also called from 0x8008B2E4; reached from the frame interrupt; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008B9C0
@@ -9976,20 +9976,20 @@ pc = 0x80084D70
 name = "StrOutDmaDone"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "MDEC output DMA completion callback #1 (installed by StrPlay 0x80085380): uploads the slice (0x8004DE84), slices left -1 (+10); more: DecDCTout of the next buffer and x += w; last: status +12 = 2 and DecDCToutCallback(0)"
+note = "MDEC output DMA completion callback #1 (installed by StrPlay 0x80085380): uploads the slice (0x8004DE84), slices left -1 (+10); more: DecDCTout of the next buffer and x += w; last: status +12 = 2 and DecDCToutCallback(0); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80084E20
 name = "StrOutDmaDoneFlip"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "MDEC output DMA completion callback #2 (installed 0x800853D8): same as #1 plus the double-buffer flip (+28 ^= 1); real entry is the hoisted load at 0x80084E20; at the end picks the next rect +48 or +52 by a display-parity bit"
+note = "MDEC output DMA completion callback #2 (installed 0x800853D8): same as #1 plus the double-buffer flip (+28 ^= 1); real entry is the hoisted load at 0x80084E20; at the end picks the next rect +48 or +52 by a display-parity bit; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80084F54
@@ -10096,10 +10096,10 @@ pc = 0x80085DF8
 name = "DecDCTinCallback"
 segment = "INTRO.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "libpress: DMACallback(0, func) through the kernel table 0x800555B8 (DMA channel 0 = MDEC in)"
+note = "libpress: DMACallback(0, func) through the kernel table 0x800555B8 (DMA channel 0 = MDEC in); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80085E1C
@@ -10186,20 +10186,20 @@ pc = 0x80087668
 name = "ScriptStrOutDmaDone"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "identical code to StrOutDmaDone (INTRO 0x80084D70, 44 instructions compared one by one)"
+note = "identical code to StrOutDmaDone (INTRO 0x80084D70, 44 instructions compared one by one); C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80087718
 name = "ScriptStrOutDmaDoneFlip"
 segment = "SCRIPT.BIN"
 subsystem = "intro"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "identical to StrOutDmaDoneFlip (INTRO 0x80084E28); real entry is the hoisted load at 0x80087718"
+note = "identical to StrOutDmaDoneFlip (INTRO 0x80084E28); real entry is the hoisted load at 0x80087718; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008784C
@@ -10666,10 +10666,10 @@ pc = 0x800C2414
 name = "PreraceDrawNone"
 segment = "PRERACE.BIN"
 subsystem = "prerace"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "draw handler of table row 0: an empty return"
+note = "draw handler of table row 0: an empty return; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800C2550
@@ -12156,10 +12156,10 @@ pc = 0x8002AA90
 name = "CdCommandStart"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(mode, loc, cmd, callback) saves mode / command in 0x800656C8 / 0x800656CC, issues Setmode (14) with retry, then Setloc and the read command (27 = ReadS) and installs the sector callback; stamps ClockNow in 0x80065694; callers MungStreamBegin, XA start, CdStallRetry, CdPositionCheck"
+note = "(mode, loc, cmd, callback) saves mode / command in 0x800656C8 / 0x800656CC, issues Setmode (14) with retry, then Setloc and the read command (27 = ReadS) and installs the sector callback; stamps ClockNow in 0x80065694; callers MungStreamBegin, XA start, CdStallRetry, CdPositionCheck; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002AF70
@@ -13476,30 +13476,30 @@ pc = 0x8002ACC8
 name = "XaStart"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(task type, filter*) starts an XA read: libcd command 1, CdVolumeSet from 0x800656A4 / 6, Setfilter (command 13) with the file / channel bytes at a1, Setloc at the task sector (0x80065684) and ReadS (27) through CdCommandStart with mode 0x8006568C; stores the type at 0x80065670; callers MungTaskStart, XaSectorHandler"
+note = "(task type, filter*) starts an XA read: libcd command 1, CdVolumeSet from 0x800656A4 / 6, Setfilter (command 13) with the file / channel bytes at a1, Setloc at the task sector (0x80065684) and ReadS (27) through CdCommandStart with mode 0x8006568C; stores the type at 0x80065670; callers MungTaskStart, XaSectorHandler; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002C560
 name = "XaSectorHandler"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(event) CD data handler of the XA tasks: on a data event reads the 4-word sector header (CdGetSector), and on the end-of-file sector for the wanted channel stops the stream (XaStop); a task of type 6 (loop) is restarted with XaStart, others start the next task with MungTaskStart"
+note = "(event) CD data handler of the XA tasks: on a data event reads the 4-word sector header (CdGetSector), and on the end-of-file sector for the wanted channel stops the stream (XaStop); a task of type 6 (loop) is restarted with XaStart, others start the next task with MungTaskStart; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002B038
 name = "CdPositionCheck"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(sector, flag) flag 0: reads the drive position with GetlocL (command 16, CdPosToInt) and returns 1 when it equals the sector; on a mismatch (and always with flag 1 unless the sector is -1) converts the sector with CdIntToPos, restarts the read through CdCommandStart with the saved mode / command 0x800656C8 / C and callback MungCdCompleteCallback and returns 0; callers CdFileSectorHandler and MungSectorHandler3"
+note = "(sector, flag) flag 0: reads the drive position with GetlocL (command 16, CdPosToInt) and returns 1 when it equals the sector; on a mismatch (and always with flag 1 unless the sector is -1) converts the sector with CdIntToPos, restarts the read through CdCommandStart with the saved mode / command 0x800656C8 / C and callback MungCdCompleteCallback and returns 0; callers CdFileSectorHandler and MungSectorHandler3; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002BDAC
@@ -13536,10 +13536,10 @@ pc = 0x8002B4E4
 name = "CdFileSectorHandler"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(event) sector handler of the load task types 1, 2 and 4: checks the position with CdPositionCheck, per sector CdGetSector of 512 words into the buffer 0x80065678 (first sector: header words, HeapRealloc of the buffer to the file size, 0x8002B5F0), counts sectors in 0x80065660 and the progress halfwords 0x800656BE / 0x800656BA, and at the end marks the task done (0x80065698 = 1), reallocates a type 2 buffer and starts the next task with MungTaskStart"
+note = "(event) sector handler of the load task types 1, 2 and 4: checks the position with CdPositionCheck, per sector CdGetSector of 512 words into the buffer 0x80065678 (first sector: header words, HeapRealloc of the buffer to the file size, 0x8002B5F0), counts sectors in 0x80065660 and the progress halfwords 0x800656BE / 0x800656BA, and at the end marks the task done (0x80065698 = 1), reallocates a type 2 buffer and starts the next task with MungTaskStart; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8003D604
@@ -15996,10 +15996,10 @@ pc = 0x80086990
 name = "TrackselRoundInfoDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "CHALLENGE panel line under a clip rectangle (0x800541C8): one-player rules without FeatureOn(1): item id 9 (MICE N EASY, the id stored at 0x8009008C by TrackselDrawCell) = text 227 PREPARE FOR TRAINING ROUND; else text 226 with the row number (circuit / 4 + 1); row 8 in mode 2 = text 241 FINAL RACE! COME 1ST TO WIN! blinking (500 ms of 1000 white); mode 3 below circuit 37 = text 126 RECORD plus FormatTime of state +0x1A8 + 8 * CircuitCurrent; drawn at y 175 or 195, x 156 minus slide record 1"
+note = "CHALLENGE panel line under a clip rectangle (0x800541C8): one-player rules without FeatureOn(1): item id 9 (MICE N EASY, the id stored at 0x8009008C by TrackselDrawCell) = text 227 PREPARE FOR TRAINING ROUND; item id -1 draws no line; else text 226 with the row number (circuit / 4 + 1); row 8 in mode 2 = text 241 FINAL RACE! COME 1ST TO WIN! blinking (500 ms of 1000 white); mode 3 below circuit 37 = text 126 RECORD plus FormatTime of state +0x1A8 + 8 * CircuitCurrent; drawn at y 175 or 195, x 156 minus slide record 1; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80086C7C
@@ -16036,10 +16036,10 @@ pc = 0x8008800C
 name = "TrackselPortraitGrey"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "c"
 emit = false
 status = "confirmed"
-note = "(sprite*) reads the 16-colour CLUT of the sprite (x = (clut and 0x3F) * 16, y = clut >> 6, 16 x 1) with 0x80050210, replaces every colour by the mean of its r, g, b (division by 3 through the 0x55555556 magic) and writes it back with 0x80050124: desaturates a character portrait; only caller TrackselGameOverDraw"
+note = "(sprite*) reads the palette of the sprite ((halfword +16 and 0x3FFF) >> 4 rows of 16 colours, from x = (clut and 0x3F) * 16, y = clut >> 6) with 0x80050210, replaces the colours at byte offsets below that halfword by the mean of its r, g, b (division by 3 through the 0x55555556 magic) and writes it back with 0x80050124; a dark colour that is not black becomes 1, bit 15 is cleared: desaturates a character portrait; only caller TrackselGameOverDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), not reached by the races and menu routes yet"
 
 [[func]]
 pc = 0x80088648
@@ -16066,10 +16066,10 @@ pc = 0x80088740
 name = "TrackselPadPortLabelDraw"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(x, y, centre) draws the pad port label of the panel player (PadPortLabel 0x800416E0, strings like 1-A) letter by letter with a sprite font (jump table 0x80084B88 over characters 45..82, sprites 207-215 style), x advance = sprite width, optionally centred, then a 7-pixel RectFill bar. Renamed from TrackselPlayerNameDraw: batch 58 took PadPortLabel for the profile name; it is the controller port text. Callers TrackselPanelBoxesDraw, TrackselChallengeResultDraw"
+note = "(x, y, centre) draws the pad port label of the panel player (PadPortLabel 0x800416E0, strings like 1-A) letter by letter with a sprite font (jump table 0x80084B88 over characters 45..82, sprites 207-215 style), x advance = sprite width, optionally centred, then a 7-pixel RectFill bar. Renamed from TrackselPlayerNameDraw: batch 58 took PadPortLabel for the profile name; it is the controller port text. Callers TrackselPanelBoxesDraw, TrackselChallengeResultDraw; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80088904
@@ -16186,10 +16186,10 @@ pc = 0x8008BDC0
 name = "TrackselPictureStripDone"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "DMA-out callback installed by MdecCallbackSet in TrackselPictureDecode (0x8008BEAC): DrawSync(0), LoadImage of the 16-column strip (0x8004DE84, rect 0x800A3090, buffer 0x800A3084), x += 16; while x is inside the picture width re-arms MdecOutDma for the next strip, else sets the done byte 0x800907A8 and rewinds x, y"
+note = "DMA-out callback installed by MdecCallbackSet in TrackselPictureDecode (0x8008BEAC): DrawSync(0), LoadImage of the 16-column strip (0x8004DE84, rect 0x800A3090, buffer 0x800A3084), x += 16; while x is inside the picture width re-arms MdecOutDma for the next strip, else sets the done byte 0x800907A8 and rewinds x, y; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008BE70
@@ -16256,10 +16256,10 @@ pc = 0x8008EB00
 name = "TrackselMdecDecodeStep"
 segment = "TRACKSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(bitstream) runs on a 0x11020-byte frame: MdecVlcTableBuild(buffer sp + 16), MdecVlcSizeSet(0), MdecVlcDecode(bitstream, [0x800A3080] = VLC output buffer, table) (-1 = error: break), MdecInDma([0x800A3080], 0), MdecOutDma(strip buffer, width * height / 2), then spins on the done byte 0x800907A8 set by TrackselPictureStripDone; called through 0x80062C94 from TrackselPictureDecode"
+note = "(bitstream) runs on a 0x11020-byte frame: MdecVlcTableBuild(buffer sp + 16), MdecVlcSizeSet(0), MdecVlcDecode(bitstream, [0x800A3080] = VLC output buffer, table) (-1 = error: break), MdecInDma([0x800A3080], 0), MdecOutDma(strip buffer, width * height / 2), then spins on the done byte 0x800907A8 set by TrackselPictureStripDone; called through 0x80062C94 from TrackselPictureDecode; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8008EBC0
@@ -16416,10 +16416,10 @@ pc = 0x800853F8
 name = "TournselPictureStripDone"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "DMA-out callback of the strip decoder (installed at 0x800854E4): same code as TrackselPictureStripDone (94 percent identical after relocation): DrawSync, LoadImage of the 16-column strip, x += 16, next strip or done byte"
+note = "DMA-out callback of the strip decoder (installed at 0x800854E4): same code as TrackselPictureStripDone (94 percent identical after relocation): DrawSync, LoadImage of the 16-column strip, x += 16, next strip or done byte; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800854A8
@@ -16476,10 +16476,10 @@ pc = 0x8008760C
 name = "TournselMdecDecodeStep"
 segment = "TOURNSEL.BIN"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "same as TrackselMdecDecodeStep: VLC table build, DecDCTvlcSize(0), VLC decode, DMA in, DMA out, wait for the done byte; run on a private stack by TournselPictureDecode"
+note = "same as TrackselMdecDecodeStep: VLC table build, DecDCTvlcSize(0), VLC decode, DMA in, DMA out, wait for the done byte; run on a private stack by TournselPictureDecode; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800875E4
@@ -16796,10 +16796,10 @@ pc = 0x8002ADB0
 name = "CdTask4Start"
 segment = "EXE"
 subsystem = "loading"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "() start of CD task type 4 (raw / STR stream queued by CdQueueRawFile for the INTRO and SCRIPT movies): 0x80050738(1), CdVolumeSet from 0x800656A4 / 6, CdIntToPos of the task sector 0x80065684, Setloc with retry, ClockNow stamp +52, then 0x80050688(0x1C0) = Setmode 0xC0 (double speed + XA-ADPCM) and ReadS; task state +8 = 2; returns 1 or 0; reached from MungTaskStart jump table"
+note = "() start of CD task type 4 (raw / STR stream queued by CdQueueRawFile for the INTRO and SCRIPT movies): 0x80050738(1), CdVolumeSet from 0x800656A4 / 6, CdIntToPos of the task sector 0x80065684, Setloc with retry, ClockNow stamp +52, then 0x80050688(0x1C0) = Setmode 0xC0 (double speed + XA-ADPCM) and ReadS; task state +8 = 2; returns 1 or 0; reached from MungTaskStart jump table; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-27 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x800305C0
