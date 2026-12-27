@@ -483,6 +483,16 @@
  * frontend_state0_draw, frontend_draw, frontend_overlay_tick, frontend_overlay_apply, frontend_start_mode and
  * frontend_update. The waits stay inside the original callees.
  * Declines: an unaligned or non-RAM frame or one over the data used; a menu item outside RAM or in the frame.
+ * Batch 69 69a (mmr_b69a_run, TRACKSEL.BIN): tracksel_exit, tracksel_confirm_circuit, tracksel_panel_confirm,
+ * tracksel_unlock_announce, tracksel_grid_input_cb, tracksel_init, tracksel_update and tracksel_draw (entry 0x8008E90C,
+ * with its body). The waits stay inside the original callees.
+ * Declines: an unaligned or non-RAM frame or one over the data used; an item or pad outside RAM or in the frame; an
+ * unlock table with no end.
+ * Batch 69 69b (mmr_b69b_run, TOURNSEL.BIN and CHARSEL.BIN): leave, start and frame functions of the tournament and
+ * character screens: tournsel_exit, tournsel_continue, tournsel_init, tournsel_update, charsel_leave, charsel_draw,
+ * charsel_update and charsel_init. The waits stay inside the original callees.
+ * Declines: an unaligned or non-RAM frame or one over the data used; charsel_init with kept choices and a pad byte
+ * other than -1 and 0-7.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7248,6 +7258,50 @@ static void register_batch68b(void)
     for (i = 0; i < MMR_B68B_COUNT; ++i)
         g_calls_b68b[i] = 0;
 }
+/* batch 69 69a: one adapter; the argument is the MMR_B69A_* function. */
+static uint64_t g_calls_b69a[MMR_B69A_COUNT];
+static const char* const k_b69a_names[MMR_B69A_COUNT] = {"tracksel_exit", "tracksel_confirm_circuit", "tracksel_panel_confirm", "tracksel_unlock_announce", "tracksel_grid_input_cb", "tracksel_init", "tracksel_update", "tracksel_draw"};
+
+static int b69a_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b69a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b69a[fn];
+    return 1;
+}
+
+static void register_batch69a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B69A_COUNT; ++i)
+        g_calls_b69a[i] = 0;
+}
+/* batch 69 69b: one adapter; the argument is the MMR_B69B_* function. */
+static uint64_t g_calls_b69b[MMR_B69B_COUNT];
+static const char* const k_b69b_names[MMR_B69B_COUNT] = {"tournsel_exit", "tournsel_continue", "tournsel_init", "tournsel_update", "charsel_leave", "charsel_draw", "charsel_update", "charsel_init"};
+
+static int b69b_run(struct CPUState* cpu, uint32_t fn)
+{
+    const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
+    uint32_t v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b69b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
+        return 0;
+    cpu->gpr[2] = v0;
+    ++g_calls_b69b[fn];
+    return 1;
+}
+
+static void register_batch69b(void)
+{
+    int i;
+    for (i = 0; i < MMR_B69B_COUNT; ++i)
+        g_calls_b69b[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7503,6 +7557,8 @@ static void decomp_activate(void)
     register_batch67b();
     register_batch68a();
     register_batch68b();
+    register_batch69a();
+    register_batch69b();
 /* B47B-register end */
 }
 
@@ -8387,6 +8443,18 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B68B_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b68b_names[i], (unsigned long long)g_calls_b68b[i]);
+    }
+    {                                                 /* batch 69 69a counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B69A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b69a_names[i], (unsigned long long)g_calls_b69a[i]);
+    }
+    {                                                 /* batch 69 69b counters, same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B69B_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b69b_names[i], (unsigned long long)g_calls_b69b[i]);
     }
 /* B47B-counter end */
     
@@ -10019,6 +10087,22 @@ static int ov_b68b_frontend_overlay_tick(struct CPUState* cpu) { return b68b_run
 static int ov_b68b_frontend_overlay_apply(struct CPUState* cpu) { return b68b_run(cpu, 5u); }
 static int ov_b68b_frontend_start_mode(struct CPUState* cpu) { return b68b_run(cpu, 6u); }
 static int ov_b68b_frontend_update(struct CPUState* cpu) { return b68b_run(cpu, 7u); }
+static int ov_b69a_tracksel_exit(struct CPUState* cpu) { return b69a_run(cpu, 0u); }
+static int ov_b69a_tracksel_confirm_circuit(struct CPUState* cpu) { return b69a_run(cpu, 1u); }
+static int ov_b69a_tracksel_panel_confirm(struct CPUState* cpu) { return b69a_run(cpu, 2u); }
+static int ov_b69a_tracksel_unlock_announce(struct CPUState* cpu) { return b69a_run(cpu, 3u); }
+static int ov_b69a_tracksel_grid_input_cb(struct CPUState* cpu) { return b69a_run(cpu, 4u); }
+static int ov_b69a_tracksel_init(struct CPUState* cpu) { return b69a_run(cpu, 5u); }
+static int ov_b69a_tracksel_update(struct CPUState* cpu) { return b69a_run(cpu, 6u); }
+static int ov_b69a_tracksel_draw(struct CPUState* cpu) { return b69a_run(cpu, 7u); }
+static int ov_b69b_tournsel_exit(struct CPUState* cpu) { return b69b_run(cpu, 0u); }
+static int ov_b69b_tournsel_continue(struct CPUState* cpu) { return b69b_run(cpu, 1u); }
+static int ov_b69b_tournsel_init(struct CPUState* cpu) { return b69b_run(cpu, 2u); }
+static int ov_b69b_tournsel_update(struct CPUState* cpu) { return b69b_run(cpu, 3u); }
+static int ov_b69c_charsel_leave(struct CPUState* cpu) { return b69b_run(cpu, 4u); }
+static int ov_b69c_charsel_draw(struct CPUState* cpu) { return b69b_run(cpu, 5u); }
+static int ov_b69c_charsel_update(struct CPUState* cpu) { return b69b_run(cpu, 6u); }
+static int ov_b69c_charsel_init(struct CPUState* cpu) { return b69b_run(cpu, 7u); }
 /* B47B-ov end */
 
 static const uint32_t g_guard_b4_cell_speed_hint[4] = {0x8C8502E0u, 0x00000000u, 0x10A00008u, 0x00001821u};
@@ -10900,6 +10984,22 @@ static const uint32_t g_guard_b68b_frontend_overlay_tick[4] = {0x3C028009u, 0x90
 static const uint32_t g_guard_b68b_frontend_overlay_apply[4] = {0x27BDFFE8u, 0xAFB00010u, 0x3C108009u, 0x2610E250u};
 static const uint32_t g_guard_b68b_frontend_start_mode[4] = {0x27BDFFC8u, 0xAFB3002Cu, 0x00A09821u, 0x3C048009u};
 static const uint32_t g_guard_b68b_frontend_update[4] = {0x27BDFFC0u, 0xAFB20028u, 0x3C128009u, 0x3C038009u};
+static const uint32_t g_guard_b69a_tracksel_exit[4] = {0x27BDFFD0u, 0xAFB00020u, 0x00808021u, 0x3C08001Fu};
+static const uint32_t g_guard_b69a_tracksel_confirm_circuit[4] = {0x27BDFFE0u, 0xAFB20018u, 0x00A09021u, 0x3C028006u};
+static const uint32_t g_guard_b69a_tracksel_panel_confirm[4] = {0x27BDFFC0u, 0xAFB50034u, 0x00A0A821u, 0xAFB10024u};
+static const uint32_t g_guard_b69a_tracksel_unlock_announce[4] = {0x27BDFFE8u, 0x3C028006u, 0x3C058009u, 0x8C435D58u};
+static const uint32_t g_guard_b69a_tracksel_grid_input_cb[4] = {0x27BDFFD8u, 0x24040001u, 0xAFBF0020u, 0xAFB3001Cu};
+static const uint32_t g_guard_b69a_tracksel_init[4] = {0x27BDFFD0u, 0x00002021u, 0x3C028006u, 0xAFB00020u};
+static const uint32_t g_guard_b69a_tracksel_update[4] = {0x27BDFFC0u, 0xAFB00020u, 0x00808021u, 0xAFB50034u};
+static const uint32_t g_guard_b69a_tracksel_draw[4] = {0x3C038009u, 0x946207D6u, 0x27BDFFD8u, 0xAFB20018u};
+static const uint32_t g_guard_b69b_tournsel_exit[4] = {0x27BDFFE8u, 0x3C028006u, 0x24435A0Cu, 0xAFBF0010u};
+static const uint32_t g_guard_b69b_tournsel_continue[4] = {0x27BDFFD0u, 0xAFB20028u, 0x00809021u, 0xAFB00020u};
+static const uint32_t g_guard_b69b_tournsel_init[4] = {0x27BDFFD8u, 0x3C048007u, 0x24848A80u, 0xAFB00018u};
+static const uint32_t g_guard_b69b_tournsel_update[4] = {0x27BDFFD8u, 0xAFB00010u, 0x00808021u, 0xAFB20018u};
+static const uint32_t g_guard_b69c_charsel_leave[4] = {0x27BDFFD0u, 0xAFB00020u, 0x00A08021u, 0x3C048009u};
+static const uint32_t g_guard_b69c_charsel_draw[4] = {0x27BDFFE0u, 0xAFBF0018u, 0xAFB10014u, 0x0C00EDF8u};
+static const uint32_t g_guard_b69c_charsel_update[4] = {0x27BDFFC0u, 0xAFBF0038u, 0xAFB50034u, 0xAFB40030u};
+static const uint32_t g_guard_b69c_charsel_init[4] = {0x27BDFFC0u, 0x24040001u, 0x00002821u, 0x00A03021u};
 static const uint32_t k_b48c_g_wake_update[4] = {0x27BDFF68u, 0xAFB40080u, 0x0080A021u, 0x24040001u};
 static const uint32_t k_b48c_g_powerup0[4] = {0x27BDFFA8u, 0xAFB10044u, 0x00A08821u, 0xAFBF0054u};
 static const uint32_t k_b48c_g_float_draw[4] = {0x27BDFF70u, 0xAFB30074u, 0x00809821u, 0x27A40038u};
@@ -12619,6 +12719,22 @@ static const MmrOverride k_overrides[] = {
     {0x80087D58u, "b68b_frontend_overlay_apply", ov_b68b_frontend_overlay_apply, g_guard_b68b_frontend_overlay_apply, 20},
     {0x80084C48u, "b68b_frontend_start_mode", ov_b68b_frontend_start_mode, g_guard_b68b_frontend_start_mode, 670},
     {0x80087540u, "b68b_frontend_update", ov_b68b_frontend_update, g_guard_b68b_frontend_update, 38},
+    {0x8008C538u, "b69a_tracksel_exit", ov_b69a_tracksel_exit, g_guard_b69a_tracksel_exit, 65},
+    {0x8008C8D0u, "b69a_tracksel_confirm_circuit", ov_b69a_tracksel_confirm_circuit, g_guard_b69a_tracksel_confirm_circuit, 32},
+    {0x8008C9F8u, "b69a_tracksel_panel_confirm", ov_b69a_tracksel_panel_confirm, g_guard_b69a_tracksel_panel_confirm, 55},
+    {0x8008D2C0u, "b69a_tracksel_unlock_announce", ov_b69a_tracksel_unlock_announce, g_guard_b69a_tracksel_unlock_announce, 35},
+    {0x8008D74Cu, "b69a_tracksel_grid_input_cb", ov_b69a_tracksel_grid_input_cb, g_guard_b69a_tracksel_grid_input_cb, 26},
+    {0x8008E028u, "b69a_tracksel_init", ov_b69a_tracksel_init, g_guard_b69a_tracksel_init, 143},
+    {0x8008E248u, "b69a_tracksel_update", ov_b69a_tracksel_update, g_guard_b69a_tracksel_update, 28},
+    {0x8008E90Cu, "b69a_tracksel_draw", ov_b69a_tracksel_draw, g_guard_b69a_tracksel_draw, 146},
+    {0x800855F8u, "b69b_tournsel_exit", ov_b69b_tournsel_exit, g_guard_b69b_tournsel_exit, 25},
+    {0x80087A30u, "b69b_tournsel_continue", ov_b69b_tournsel_continue, g_guard_b69b_tournsel_continue, 52},
+    {0x800870A0u, "b69b_tournsel_init", ov_b69b_tournsel_init, g_guard_b69b_tournsel_init, 168},
+    {0x8008737Cu, "b69b_tournsel_update", ov_b69b_tournsel_update, g_guard_b69b_tournsel_update, 32},
+    {0x80089818u, "b69c_charsel_leave", ov_b69c_charsel_leave, g_guard_b69c_charsel_leave, 50},
+    {0x800896C4u, "b69c_charsel_draw", ov_b69c_charsel_draw, g_guard_b69c_charsel_draw, 111},
+    {0x8008906Cu, "b69c_charsel_update", ov_b69c_charsel_update, g_guard_b69c_charsel_update, 34},
+    {0x8008868Cu, "b69c_charsel_init", ov_b69c_charsel_init, g_guard_b69c_charsel_init, 877},
     /* B47B-row end */
 
 };

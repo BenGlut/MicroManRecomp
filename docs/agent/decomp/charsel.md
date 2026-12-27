@@ -103,7 +103,7 @@ Fields CHARSEL reads or writes (`save-data.md` has +0x24, +0x4A, +0x4B):
   same character **and** the same team, `0x80041A44..0x80041AC4`; always true in other modes).
   Then: sound 7; mode 3 (TIME-TRIAL) with fewer than 8 humans and nobody already in state 4 ->
   state 4 (`0x80087CA4..0x80087D60`), otherwise **state 2** (`0x80087DA8`).
-- **Cancel:** pressed bit 0x1000 (`Triangle` (?), `0x80087ECC`) -> state 3 (QUIT / CONTINUE menu,
+- **Cancel:** pressed bit 0x1000 (Triangle, seen in the game, `0x80087ECC`) -> state 3 (QUIT / CONTINUE menu,
   `0x80087F88`). Text 149 CONTINUE / 150 QUIT. The callback `0x8008A958`: QUIT (cursor 0) ->
   `0x80089E60` -> `E_800414D8` ("PlayerBack": state 2 -> 1, 1 -> 0, otherwise the record is removed
   and slots above are shifted down, `0x800414F8..0x800416DC`); CONTINUE -> state 1 on scene B,

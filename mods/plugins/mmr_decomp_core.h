@@ -1555,4 +1555,10 @@ int mmr_b68a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
 /* Batch 68 68b: the frame of the main menu (FRONTEND.BIN). 1 = done, 0 = declined. */
 enum { MMR_B68B_FRONTEND_OPEN_MEMOIRS, MMR_B68B_FRONTEND_PLAY_SHOWREEL, MMR_B68B_FRONTEND_STATE0_DRAW, MMR_B68B_FRONTEND_DRAW, MMR_B68B_FRONTEND_OVERLAY_TICK, MMR_B68B_FRONTEND_OVERLAY_APPLY, MMR_B68B_FRONTEND_START_MODE, MMR_B68B_FRONTEND_UPDATE, MMR_B68B_COUNT };
 int mmr_b68b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 69 69a: the leave, confirm and frame functions of the circuit screen (TRACKSEL.BIN). 1 = done, 0 = declined. */
+enum { MMR_B69A_TRACKSEL_EXIT, MMR_B69A_TRACKSEL_CONFIRM_CIRCUIT, MMR_B69A_TRACKSEL_PANEL_CONFIRM, MMR_B69A_TRACKSEL_UNLOCK_ANNOUNCE, MMR_B69A_TRACKSEL_GRID_INPUT_CB, MMR_B69A_TRACKSEL_INIT, MMR_B69A_TRACKSEL_UPDATE, MMR_B69A_TRACKSEL_DRAW, MMR_B69A_COUNT };
+int mmr_b69a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
+/* Batch 69 69b: leave, start and frame functions of TOURNSEL.BIN and CHARSEL.BIN. 1 = done, 0 = declined. */
+enum { MMR_B69B_TOURNSEL_EXIT, MMR_B69B_TOURNSEL_CONTINUE, MMR_B69B_TOURNSEL_INIT, MMR_B69B_TOURNSEL_UPDATE, MMR_B69B_CHARSEL_LEAVE, MMR_B69B_CHARSEL_DRAW, MMR_B69B_CHARSEL_UPDATE, MMR_B69B_CHARSEL_INIT, MMR_B69B_COUNT };
+int mmr_b69b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0);
 #endif

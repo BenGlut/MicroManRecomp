@@ -89,29 +89,13 @@ Reasons: W = waits for a frame, the disc or the memory card, or holds a main loo
 | 0x800C3634 ResultsLeave | RESULTS | W | OverlayRequest > VSync |
 | 0x800C1E14 ResultsDraw | RESULTS | W | OverlayAdvance |
 | 0x800C4BBC ResultsMenuNoop | RESULTS | G | two instructions (`jr ra; nop`): no guard can tell it from other screens |
-| 0x800855F8 TournselExit | TOURNSEL | W | OverlayRequest > VSync |
-| 0x80087A30 TournselContinue | TOURNSEL | W | TournselExit > OverlayRequest > VSync |
-| 0x800870A0 TournselInit | TOURNSEL | W | FramePeriodSet > VSync |
-| 0x8008737C TournselUpdate | TOURNSEL | W | OverlayAdvance |
 | 0x800853F8 TournselPictureStripDone | TOURNSEL | I | callback of the MDEC output interrupt |
 | 0x800C2E44 PreraceVoice1 | PRERACE | A | same address as ResultsTeamRowDraw (RESULTS), which has the row; its C is written and tested |
 | 0x800C2414 PreraceDrawNone | PRERACE | G | two instructions (`jr ra; nop`) |
 | 0x80088230 TrackselGameOverDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
 | 0x80086990 TrackselRoundInfoDraw | TRACKSEL | A | same address as a function of another overlay that has the row |
-| 0x80089818 CharselLeave | CHARSEL | W | OverlayRequest > VSync |
-| 0x8008906C CharselUpdate | CHARSEL | W | OverlayRequest > VSync |
-| 0x800896C4 CharselDraw | CHARSEL | W | OverlayAdvance |
-| 0x8008868C CharselInit | CHARSEL | W | FramePeriodSet > VSync |
 | 0x8008EB00 TrackselMdecDecodeStep | TRACKSEL | W | spins on 0x800907A8 until the MDEC output interrupt (its callers may be C: the short wait stays inside this original function, no frame wait) |
 | 0x8008BDC0 TrackselPictureStripDone | TRACKSEL | I | callback of the MDEC output interrupt |
-| 0x8008C538 TrackselExit | TRACKSEL | W | OverlayRequest > VSync |
-| 0x8008C8D0 TrackselConfirmCircuit | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008C9F8 TrackselPanelConfirm | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008D2C0 TrackselUnlockAnnounce | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008D74C TrackselGridInputCb | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008E028 TrackselInit | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008E248 TrackselUpdate | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
-| 0x8008E90C TrackselDraw | TRACKSEL | W | frame wait on its path (w60/waits.sh) |
 | 0x8008760C TournselMdecDecodeStep | TOURNSEL | W | spins on its done byte until the MDEC output interrupt (twin of TrackselMdecDecodeStep) |
 | 0x8008C21C CardEventCallback | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) |
 | 0x8008BD5C CardSlotSetStatus | FRONTEND | I | MemCardStart 0x80055C24 hooks 0x80056EF8 into the frame interrupt; it calls the pointer 0x8007F7D4 (jalr 0x80056F64) > CardEventCallback |

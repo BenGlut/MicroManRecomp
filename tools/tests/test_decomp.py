@@ -64614,6 +64614,1106 @@ class DecompBatch68b(_OriginalVsC, unittest.TestCase):
 
 BATCH_OVERLAY["b68b"] = "FRONTEND.BIN"
 # ---- 68B END ----
+# ---- 69A BEGIN ----
+B69A = (("tracksel_exit", 0x8008C538, 0), ("tracksel_confirm_circuit", 0x8008C8D0, 0), ("tracksel_panel_confirm", 0x8008C9F8, 0),
+        ("tracksel_unlock_announce", 0x8008D2C0, 0), ("tracksel_grid_input_cb", 0x8008D74C, 0), ("tracksel_init", 0x8008E028, 0),
+        ("tracksel_update", 0x8008E248, 0), ("tracksel_draw", 0x8008E90C, 0))
+B69A_END = (0x8008C780, 0x8008C9F8, 0x8008CDB8, 0x8008D4F8, 0x8008D8F4, 0x8008E248, 0x8008E90C, 0x8008EB00)
+B69A_FRAME = (48, 32, 64, 24, 40, 48, 64, 40)
+B69A_SAVES = ((16, 4), (16, 0), (32, 4), (8, 4), (24, 4), (16, 4), (32, 4), (24, 4))     # sp - first .. sp - last
+# {target: number of arguments compared (those past the fourth are on the stack)}
+B69A_CALLEES = {0x80044F84: 7, 0x80033FF0: 4, 0x800478A4: 4, 0x8002FCA0: 0, 0x8002F180: 0, 0x80043948: 0, 0x80041FF4: 1,
+                0x8008C538: 2, 0x8008C780: 1, 0x8008B228: 1, 0x80062718: 2, 0x8002DC14: 0, 0x8008C25C: 1, 0x800414D8: 1,
+                0x8008C300: 0, 0x80062494: 3, 0x8002E7E0: 1, 0x80042130: 1, 0x8002CF94: 2, 0x8004120C: 2, 0x80045774: 3,
+                0x8002C1D4: 4, 0x80047788: 4, 0x8004A5A0: 1, 0x80042758: 3, 0x8003AE48: 0, 0x800432F0: 0, 0x8003C570: 2,
+                0x8003C530: 1, 0x800488D4: 2, 0x8008D8F4: 0, 0x8008CDB8: 0, 0x80053570: 1, 0x80053540: 1, 0x8008E028: 0,
+                0x8008C1A0: 0, 0x8002E0A4: 2, 0x8006170C: 4, 0x8006157C: 2, 0x80042520: 3, 0x8008D2C0: 0, 0x8002BCFC: 0,
+                0x8002E720: 1, 0x80041AE8: 0, 0x8003B7E0: 4, 0x8008BFC0: 0, 0x800861DC: 0, 0x80085600: 0, 0x80052974: 1,
+                0x80085490: 2, 0x800629FC: 2, 0x800884DC: 0, 0x80088230: 0, 0x8008EE00: 1, 0x8003419C: 0, 0x800473B0: 0,
+                0x8008C478: 0}
+B69A_SCREENS = tuple(0x80150000 + 0x400 * i for i in range(6))
+B69A_STATE = 0x80065A0C
+# the screen variables of the overlay: grid column screens, tournament, current, continue, post-race, unlock, game over
+B69A_SCREEN_VARS = tuple(0x800907E0 + 4 * i for i in range(12))
+B69A_STATE_WORDS = tuple(B69A_STATE + x for x in (4, 8, 12, 16, 20, 36, 72, 844))
+B69A_WATCH = ((B69A_STATE, 0x3B0), (0x800907C8, 0x50), (0x80090810, 0xB8), (0x800A3098, 0x4C), (0x8006FDB8, 4))
+
+
+def b69a_poke(ram, r, at):
+    """a fresh value of the right kind for one of the words these functions read"""
+    word = lambda: r.getrandbits(32)
+    if at in B69A_SCREEN_VARS:
+        ram.wr(at, 4, r.choice(B69A_SCREENS))
+    elif at == B69A_STATE + 4:
+        humans = r.choice((0, 1, 1, 2, 2, 3, 4, 15))
+        ram.wr(at, 4, (word() & ~0x1FFC0) | (humans << 13) | (r.randrange(16) << 9) | (r.choice((0, 1, 1, 2, 3, 5)) << 6))
+    elif at == B69A_STATE + 8:
+        v = word()
+        ram.wr(at, 4, (v & ~0x20000F) | r.choice((0, 15, 1)) | (r.getrandbits(1) << 21))
+    elif at == B69A_STATE + 16:
+        ram.wr(at, 4, (word() & 0x0000FFFF) | (r.choice((0, 1, 2, 3, 0xFFFF)) << 16))
+    elif at == B69A_STATE + 20:
+        ram.wr(at, 4, (word() & 0xFF00FFFF) | (r.choice((0, 0, 1, 2, 0x80)) << 16))
+    elif at == B69A_STATE + 36:
+        ram.wr(at, 4, r.choice((0, 8, 0xFFFFFFFF, word())))
+    elif at == B69A_STATE + 72:
+        ram.wr(at, 4, word())
+    elif at == B69A_STATE + 844:
+        ram.wr(at, 4, r.choice((0, 1 << r.randrange(14), (1 << r.randrange(14)) | (1 << r.randrange(14)), word())))
+    elif at == 0x800907C8:
+        ram.wr(at, 4, r.choice((0, 1, 8, 256, 0x1234, word())))
+    elif at == 0x800907CC:
+        ram.wr(at, 4, r.choice((0, 3, 0xFFFFFFFF, word())))
+    elif at == 0x800907D4:
+        ram.wr(at, 4, (word() & 0xFFFF0000) | r.choice((0, 0, 1, 2)))
+        ram.wr(at + 2, 2, r.choice((0, 1, 0x7FFF, 0xFFFF, word() & 0xFFFF)))
+    elif at == 0x800907D8:
+        ram.wr(at, 4, (word() & 0xFFFFFF00) | r.choice((0, 0, 1, 0x80)))
+    elif 0x80090810 <= at < 0x80090880 and not 0x80090858 <= at < 0x80090868 and at != 0x80090878:
+        ram.wr(at, 4, int.from_bytes(bytes(r.choice((0, 1, 36, 40, 0x80, 0xFF)) for _ in range(4)), "little"))
+    elif 0x80090858 <= at < 0x80090868:
+        for k in (0, 2):
+            ram.wr(at + k, 2, r.choice((0, 7, 8, 9, 9, 9, 0x109, 0x8009)))
+    elif at == 0x800A3098:
+        ram.wr(at, 4, (word() & 0xFFFF0000) | r.choice((0, 1, 2, 3, 0xFFFD, word() & 0xFFFF)))
+    else:
+        ram.wr(at, 4, word())
+
+
+B69A_POKED = (B69A_STATE_WORDS + B69A_SCREEN_VARS + (0x800907C8, 0x800907CC, 0x800907D0, 0x800907D4, 0x800907D8, 0x800907DC,
+              0x80090878, 0x800908C4, 0x800A3098, 0x800A30E0, 0x8006FDB8) + tuple(0x80090810 + 4 * i for i in range(30)
+              if 0x80090810 + 4 * i != 0x80090878))
+
+
+class DecompBatch69a(_OriginalVsC, unittest.TestCase):
+    """Batch 69 69a: the leave, confirm and frame functions of the circuit screen (TRACKSEL.BIN) against their original
+    instructions with scripted callees that rewrite what the functions read again. Same calls (order, arguments, sp, return
+    address) and memory at every call, same memory at the end (register saves aside) and v0; every instruction runs; the
+    credit of a row is the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b69a_run.restype = ctypes.c_int
+        cls.fbase = B28CScratchRam()
+        cls.fbase.m[:] = cls.base.m
+        cls.fbase.load(0x80084B40, overlay_bin("TRACKSEL.BIN"))
+        cls.cov = set()
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, sp):
+        r = self.rng
+        ram = self.fbase.copy()
+        for k in range(-80, 32, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for at, n in B69A_WATCH:
+            for k in range(0, n, 4):
+                if not 0x8009088C <= at + k < 0x800908C4:       # the table of unlock bits keeps its image
+                    ram.wr(at + k, 4, r.getrandbits(32))
+        for p in range(-2, 10):                                 # the pads: panel state and port
+            ram.wr(B69A_STATE + 48 * p + 72, 4, r.getrandbits(32))
+            ram.wr(B69A_STATE + 48 * p + 81, 1, r.choice((0, 0, 1, 2, 2, 0x80, 0xFF)))
+        for s in B69A_SCREENS:
+            for k in range(0, 0x200, 4):
+                ram.wr(s + k, 4, r.getrandbits(32))
+        for at in B69A_POKED + (0x80090858, 0x8009085C, 0x80090860, 0x80090864):
+            b69a_poke(ram, r, at)
+        ram.wr(0x80079258, 4, r.getrandbits(32))
+        return ram
+
+    def effect(self, seed, forced):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1013 + n)
+            if n >= 600:
+                raise AssertionError("runaway calls")
+            for _ in range(r.choice((0, 1, 2, 5))):
+                at = r.choice(B69A_POKED + (0x80090858, 0x8009085C))
+                if at not in forced.get("keep", ()):
+                    b69a_poke(ram, r, at)
+            if "hook" in forced:
+                forced["hook"](ram, n, target)
+            if target in forced:
+                v = forced[target]
+                return v(n) if callable(v) else v
+            if target == 0x8008B228:
+                return 8                                        # the empty function leaves v0 as the caller set it
+            if target == 0x8002FCA0:
+                return r.choice((0, 1, 5, 31, 32, 40))
+            if target == 0x80062718:
+                return r.choice((0, 1, 2, 5, 0xFFFFFFFF))
+            if target == 0x8004120C:
+                return r.choice((0, 1, 2, 8, 0x10000, 0xFFFF0001, 0xFFFF, r.randrange(9)))
+            if target == 0x8006170C:
+                return r.choice((0, 0) + B69A_SCREENS)
+            if target == 0x8002E720:
+                return r.choice((0, 1, 2, 2, 2, 0x10002, 7))
+            if target == 0x80042130:
+                return r.choice((0, 0, 1, 0x10000, 0xFFFF0000, 2, r.getrandbits(32)))
+            if target in (0x8002E7E0, 0x8002E0A4, 0x8002CF94):
+                return r.choice((0, 8, 0x1000, 0x4000, 0x5000, 0xFFFFEFFF, 0xFFFFBFFF, 0xFFFFFFF7, r.getrandbits(32)))
+            return r.choice((0, 0, 1, 0x100, 0xFF, 0x1FF, 0xFFFFFF00, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, forced, original):
+        script = self.effect(seed, forced)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B69A_WATCH))
+            return script(m, n, target, a)
+        sc = _B55bScript({a: n for a, n in B69A_CALLEES.items() if a != B69A[fn][1]}, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B69A[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov, limit=200000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b69a_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, forced={}):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, forced, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, forced, False)
+        what = "%s sp=%08X seed=%d" % (B69A[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        first, last = B69A_SAVES[fn]
+        for x in range(sp - first, sp - last):
+            got.wr(x, 1, ref.rd(x, 1))
+        self.assertTrue(got.m == ref.m and got.sp_mem == ref.sp_mem, "memory differs: " + what)
+        return count, len(log)
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b69a_(\w+)", ov_b69a_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry = B69A[fn][0], B69A[fn][1]
+        missed = [hex(a) for a in range(entry, B69A_END[fn], 4) if a not in self.cov]
+        if os.environ.get("B69A_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def fuzz(self, fn, rounds, args, forced=lambda t: {}, prepare=lambda ram, t: None):
+        best = 1 << 30
+        for t in range(rounds):
+            sp = self.rng.choice(self.SPS)
+            a = args(t)
+            ram = self.world(sp)
+            prepare(ram, t)
+            count, _ = self.same(fn, ram, a, sp, t, forced(t))
+            best = min(best, count)
+        return best
+
+    def test_fn_exit(self):
+        r = self.rng
+        codes = (0, 1, 2, 3, 4, 0x10000, 0x10002, 0x10003, 0xFFFF, 0xFFFF0003, 0x8000, 0x8003)
+
+        def prepare(ram, t):
+            if t % 2:
+                ram.wr(B69A_STATE + 8, 4, r.getrandbits(32) & ~15)
+            record = r.choice((0, 1, 5, 31, 32, 40))
+            ram.wr(B69A_STATE + 424 + 8 * record, 4, r.choice((0, 0, r.getrandbits(32))))
+
+        def forced(t):
+            if t % 3:
+                return {}
+            record = r.choice((0, 1, 5))
+            return {0x8002FCA0: record}
+        best = self.fuzz(0, 300, lambda t: [codes[t % len(codes)], r.getrandbits(32), r.getrandbits(32), r.getrandbits(32)],
+                         forced, prepare)
+        for t, option in enumerate((0, 1, 10, 20, 39, 40, 41, 0x80, 0xFF)):     # the sign of the volume
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 937, 1, option)
+            self.same(0, ram, [2, 0, 0, 0], seed=t, forced={"keep": (B69A_STATE + 936,)})
+        for code, value in ((3, 0), (1, 0), (3, 0x1234), (1, 0x80000000)):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 8, 4, 0)
+            ram.wr(B69A_STATE + 424 + 8 * 5, 4, value)
+            count, _ = self.same(0, ram, [code, 7, 0, 0], seed=code, forced={0x8002FCA0: 5, "keep": (B69A_STATE + 8,)})
+            best = min(best, count)
+        for t, low in enumerate((8, 7, 1)):                     # any bit of the low nibble keeps the bytes +77
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 8, 4, low)
+            for p in range(8):
+                ram.wr(B69A_STATE + 48 * p + 77, 1, 0x5A)
+            self.same(0, ram, [3, 0, 0, 0], seed=t, forced={"keep": (B69A_STATE + 8,)})
+        self.check_fn(0, best)
+
+    def item(self, ram, ident):
+        a = 0x80160000 + self.rng.randrange(64)
+        ram.wr(a + 4, 1, ident)
+        return a
+
+    def test_fn_confirm_circuit(self):
+        r = self.rng
+        best = 1 << 30
+        for t in range(300):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            circuit = r.choice((0, 39, 40, 41, 42, 63))
+            row = r.randrange(8)
+            ram.wr(B69A_STATE + 4, 4, (r.getrandbits(32) & ~(0x3F | 7 << 25)) | circuit | row << 25)
+            a1 = self.item(ram, r.choice((10, 0, 9, 11, 0x8A, 0xFF)))
+            if t % 3 == 0:                                      # a full row of 14, no terminator
+                for i in range(14):
+                    ram.wr(0x80090810 + 14 * row + i, 1, r.randrange(255))
+            elif t % 3 == 1:
+                ram.wr(0x80090810 + 14 * row + r.randrange(14), 1, 0xFF)
+            keep = (B69A_STATE + 4,) if t % 4 else ()
+            count, _ = self.same(1, ram, [r.getrandbits(32), a1, r.getrandbits(32), r.getrandbits(32)], sp, t,
+                                 {"keep": keep})
+            best = min(best, count)
+        for t, levels in enumerate((0, 0x100, 1, 0xFF)):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 4, 4, 5)
+            count, _ = self.same(1, ram, [0, self.item(ram, 0), 0, 0], seed=t,
+                                 forced={0x80043948: levels, "keep": (B69A_STATE + 4,)})
+            best = min(best, count)
+        self.check_fn(1, best)
+
+    def test_fn_panel_confirm(self):
+        r = self.rng
+        best = 1 << 30
+        for t in range(1200):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            player = r.choice((0, 1, 2, 3, 0, 1, 7, 0xFFFFFFFF, 0x10001))
+            if player == 0x10001:
+                player = 1
+            a1 = self.item(ram, r.choice((7, 8, 9, 9, 9, 0x88, 0)))
+            pad = (B69A_STATE + 48 * player) & 0xFFFFFFFF
+            if t % 4:
+                ram.wr(pad + 81, 1, r.choice((0, 1, 3, 0x82)))
+            humans = r.choice((0, 1, 1, 2, 2, 3, 4, 8))
+            ram.wr(B69A_STATE + 4, 4, (r.getrandbits(32) & ~0x1FFFF) | humans << 13 | r.randrange(16) << 9
+                   | r.randrange(64))
+            keep = ()
+            if t % 2:                                          # everyone has chosen
+                for i in range(8):
+                    ram.wr(0x80090858 + 2 * i, 2, r.choice((7, 9, 9, 9, 0x109)) if i < humans else r.choice((0, 9)))
+                keep = (0x80090858, 0x8009085C, B69A_STATE + 4) if t % 6 != 5 else ()
+                if t % 6 == 1:
+                    ram.wr(0x800907D8, 1, 0)
+                    keep += (0x800907D8,)
+            forced = {"keep": keep}
+            if t % 5 == 0:
+                forced["keep"] = keep + (B69A_STATE + 8,)
+                ram.wr(B69A_STATE + 8, 4, r.getrandbits(32) | 15)
+            count, _ = self.same(2, ram, [r.getrandbits(32), a1, player, r.getrandbits(32)], sp, t, forced)
+            best = min(best, count)
+        for t, option in enumerate((0, 40, 41, 0xFF)):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 937, 1, option)
+            ram.wr(B69A_STATE + 81, 1, 2)
+            count, _ = self.same(2, ram, [0, self.item(ram, 7), 0, 0], seed=t, forced={"keep": (B69A_STATE + 936,)})
+            best = min(best, count)
+        self.check_fn(2, best)
+
+    def test_fn_unlock_announce(self):
+        r = self.rng
+        best = 1 << 30
+        bits = [0, 3, 0x2000, 0x10000, 0xFFFF, 0x80000000] + [1 << i for i in range(14)]
+        for t in range(240):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            flags = bits[t % len(bits)] if t < 120 else r.getrandbits(r.choice((4, 8, 13, 32)))
+            ram.wr(B69A_STATE + 844, 4, flags)
+            count, _ = self.same(3, ram, [r.getrandbits(32) for _ in range(4)], sp, t)
+            best = min(best, count)
+        # every value of the decision tree, from a table of our own
+        values = (0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513,
+                  1023, 1024, 1025, 2047, 2048, 2049, 4095, 4096, 4097, 0x10001, 0x80000001, 0xFFFFFFFF, 0xFFFF)
+        for t, v in enumerate(values):
+            ram = self.world(0x801F0000)
+            ram.wr(0x8009088C, 4, v)
+            ram.wr(0x80090890, 4, 0xFFFF)
+            ram.wr(B69A_STATE + 844, 4, 0xFFFFFFFF)
+            count, _ = self.same(3, ram, [0] * 4, seed=t)
+            best = min(best, count)
+        for t, end in enumerate((1, 5, 40, 255)):               # a long table, the end by terminator
+            ram = self.world(0x801F0000)
+            for i in range(end):
+                ram.wr(0x8009088C + 4 * i, 4, 2)
+            ram.wr(0x8009088C + 4 * end, 4, 0xFFFF)
+            ram.wr(B69A_STATE + 844, 4, 0x10000)
+            self.same(3, ram, [0] * 4, seed=t)
+        self.check_fn(3, best)
+
+    def test_fn_grid_input(self):
+        r = self.rng
+        best = 1 << 30
+        for t in range(400):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            forced = {}
+            keep = ()
+            if t % 2:
+                forced[0x8002E7E0] = r.choice((0x1000, 0x1FFF, 0xEFFF, 0x10000))
+                ram.wr(0x800A3098, 2, r.choice((0, 1, 4, 2, 3, 0xFFFD)))
+                ram.wr(0x800907FC, 4, r.choice(B69A_SCREENS[:2]))
+                ram.wr(0x80090800, 4, B69A_SCREENS[0])
+                keep = (0x800907FC, 0x80090800, 0x800A3098) if t % 6 != 1 else ()
+            if t % 3 == 0:
+                ram.wr(B69A_STATE + 4, 4, r.getrandbits(32) & ~(7 << 6) | 2 << 6)
+                keep += (B69A_STATE + 4,)
+                forced.update({0x80042130: r.choice((0, 0x10000)), 0x8002CF94: r.choice((8, 0xFFFF))})
+            forced["keep"] = keep
+            count, _ = self.same(4, ram, [r.getrandbits(32) for _ in range(4)], sp, t, forced)
+            best = min(best, count)
+        for t, mode in enumerate((1, 0, 3, 5)):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 4, 4, mode << 6)
+            count, _ = self.same(4, ram, [0] * 4, seed=t,
+                                 forced={0x8002E7E0: 0, 0x80042130: 1, "keep": (B69A_STATE + 4,)})
+            best = min(best, count)
+        self.check_fn(4, best)
+
+    def test_fn_init(self):
+        r = self.rng
+        best = 1 << 30
+        for t in range(400):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            keep = ()
+            if t % 2:
+                ram.wr(B69A_STATE + 8, 4, r.getrandbits(32) | 15)
+                keep = (B69A_STATE + 8,)
+                if t % 4 == 1:
+                    ram.wr(B69A_STATE + 4, 4, r.getrandbits(32) & ~(7 << 6) | r.choice((0, 3, 3, 7)) << 6)
+                    keep += (B69A_STATE + 4,)
+            forced = {"keep": keep}
+            if t % 3 == 0:
+                forced["keep"] = keep + (0x800A3098,)
+            count, _ = self.same(5, ram, [r.getrandbits(32) for _ in range(4)], sp, t, forced)
+            best = min(best, count)
+        for t, (snap, failed, lives) in enumerate(((2, 1, 0), (2, 1, 1), (2, 1, 0x80), (2, 0x100, 3), (0, 0, 0), (2, 0, 2),
+                                                   (1, 1, 1))):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 18, 2, snap)
+            ram.wr(B69A_STATE + 22, 1, lives)
+            ram.wr(B69A_STATE + 8, 4, 0)
+            count, _ = self.same(5, ram, [0] * 4, seed=t, forced={
+                0x800432F0: failed, "keep": (B69A_STATE + 8, B69A_STATE + 16, B69A_STATE + 20, 0x800A3098)})
+            best = min(best, count)
+        for t, option in enumerate((0, 1, 40, 41, 0x80, 0xFF)):
+            ram = self.world(0x801F0000)
+            ram.wr(B69A_STATE + 936, 1, option)
+            self.same(5, ram, [0] * 4, seed=t, forced={"keep": (B69A_STATE + 936,)})
+        self.check_fn(5, best)
+
+    def current(self, ram, kind):
+        """make the current screen be of one kind; the five screen variables differ"""
+        at = {"panel": 0x80090800, "post": 0x80090804, "unlock": 0x80090808, "over": 0x8009080C}
+        for i, var in enumerate((0x80090800, 0x80090804, 0x80090808, 0x8009080C)):
+            ram.wr(var, 4, B69A_SCREENS[i])
+        ram.wr(0x800907FC, 4, B69A_SCREENS[4] if kind == "grid" else ram.rd(at[kind], 4))
+
+    def test_fn_update(self):
+        r = self.rng
+        kinds = ("panel", "post", "unlock", "over", "grid")
+        frozen = (0x80090800, 0x80090804, 0x80090808, 0x8009080C, 0x800907FC)
+        best = 1 << 30
+        for t in range(1500):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            kind = kinds[t % 5]
+            self.current(ram, kind)
+            forced = {0x8008C1A0: r.choice((1, 1, 1, 0xFF, 0x100, 0)) if t % 9 == 0 else 1,
+                      "keep": frozen if t % 4 else ()}
+            if kind == "panel":
+                for i in range(16):
+                    ram.wr(0x80090858 + 2 * i, 2, r.choice((0, 0, 0, 7, 0x100)))
+                for p in range(16):
+                    ram.wr(B69A_STATE + 48 * p + 81, 1, r.choice((0, 1, 1, 2)))
+            elif kind in ("post", "unlock", "over"):
+                if t % 3:
+                    forced[0x8002E7E0] = r.choice((0x4000, 0x4001, 0x14000, 0xBFFF))
+                if kind == "post" and t % 2:
+                    ram.wr(B69A_STATE + 22, 1, 0)
+                    forced["keep"] = forced["keep"] + (B69A_STATE + 20,)
+                    forced[0x80043948] = r.choice((0, 1, 0x100, 0xFF))
+                if kind == "unlock" and t % 2:
+                    bit = 1 << r.randrange(12)
+                    ram.wr(0x800907C8, 4, bit)
+                    ram.wr(B69A_STATE + 844, 4, bit if t % 4 == 1 else bit | 0x8000)
+                    forced["keep"] = forced["keep"] + (0x800907C8, B69A_STATE + 844)
+            if t % 6 == 2:
+                humans = r.choice((1, 2))
+                ram.wr(B69A_STATE + 4, 4, (r.getrandbits(32) & ~0x1FFFF) | humans << 13 | 1 << 9 | r.choice((1, 2)) << 6)
+                forced["keep"] = forced["keep"] + (B69A_STATE + 4,)
+                forced[0x8002E720] = 2
+            if t % 13 == 0:
+                forced.update({0x80053570: 1, 0x80053540: r.choice((0, 1, 0x100))})
+            count, _ = self.same(6, ram, [r.getrandbits(32) for _ in range(4)], sp, t, forced)
+            best = min(best, count)
+        for t in range(6):                                      # the panel player is re-read as a signed halfword
+            ram = self.world(0x801F0000)
+            self.current(ram, "panel")
+            ram.wr(B69A_STATE + 4, 4, 1 << 13)
+            for i in range(-1, 2):
+                ram.wr(0x80090858 + 2 * i, 2, 0 if i >= 0 else 7)
+            ram.wr(B69A_STATE - 48 + 81, 1, t & 1)
+            ram.wr(B69A_STATE + 81, 1, 1 if t < 4 else 0)
+            done = []
+
+            def negative(ram, n, target, done=done):
+                if target == 0x8002E0A4 and not done:
+                    done.append(1)
+                    ram.wr(0x800907D4, 2, 0xFFFF)
+            self.same(6, ram, [0] * 4, seed=t, forced={"hook": lambda ram, n, target, d=done: negative(ram, n, target)
+                                                       if n else d.clear() or negative(ram, n, target),
+                                                       0x8008C1A0: 1, 0x8002E0A4: 0x1000,
+                                                       "keep": frozen + (B69A_STATE + 4, 0x800907D4)})
+        for t in range(3):                                      # a negative panel player at the top of the loop
+            ram = self.world(0x801F0000)
+            self.current(ram, "panel")
+            ram.wr(B69A_STATE + 4, 4, 1 << 13)
+            for i in range(-1, 2):
+                ram.wr(0x80090858 + 2 * i, 2, 0)
+            ram.wr(B69A_STATE - 48 + 81, 1, 1)
+            ram.wr(B69A_STATE + 81, 1, 1)
+            done = []
+
+            def wrap(ram, n, target, d=done):
+                if not n:
+                    d.clear()
+                if target == 0x8006170C and not d:
+                    d.append(1)
+                    ram.wr(0x800907D4, 2, 0xFFFE)
+            self.same(6, ram, [0] * 4, seed=t, forced={"hook": wrap, 0x8008C1A0: 1, 0x8006170C: 0,
+                                                       "keep": frozen + (B69A_STATE + 4, 0x800907D4, 0x80090854,
+                                                                         0x80090858)})
+        for t, settled in enumerate((0, 0x100, 0)):
+            count, _ = self.same(6, self.world(0x801F0000), [0x80123450, 0, 0, 0], seed=t,
+                                 forced={0x80053570: 0, 0x8008C1A0: settled})
+            best = min(best, count)
+        for t, option in enumerate((0, 40, 41, 0x80, 0xFF)):
+            for kind, at in (("post", 937), ("unlock", 937), ("unlock", 936), ("over", 937)):
+                ram = self.world(0x801F0000)
+                self.current(ram, kind)
+                ram.wr(B69A_STATE + at, 1, option)
+                ram.wr(B69A_STATE + 844, 4, 0)
+                self.same(6, ram, [0] * 4, seed=t, forced={0x8002E7E0: 0x4000, 0x8008C1A0: 1, "keep": frozen + (
+                    B69A_STATE + 936, B69A_STATE + 844)})
+        for t, (v, teams) in enumerate(((1, 0), (1, 0x100), (1, 1), (1, 0xFF), (2, 0), (0, 0))):
+            ram = self.world(0x801F0000)
+            self.current(ram, "grid")
+            ram.wr(B69A_STATE + 4, 4, v << 6)
+            self.same(6, ram, [0] * 4, seed=t, forced={0x8008C1A0: 1, 0x80041AE8: teams, "keep": frozen + (B69A_STATE + 4,)})
+        self.check_fn(6, best)
+
+    def test_fn_draw(self):
+        r = self.rng
+        kinds = ("panel", "post", "unlock", "over", "grid")
+        best = 1 << 30
+        for t in range(400):
+            sp = r.choice(self.SPS)
+            ram = self.world(sp)
+            self.current(ram, kinds[t % 5])
+            forced = {"keep": (0x800907FC, 0x80090800, 0x80090804, 0x80090808) if t % 3 else ()}
+            count, _ = self.same(7, ram, [r.getrandbits(32) for _ in range(4)], sp, t, forced)
+            best = min(best, count)
+        for t, (active, advance, humans) in enumerate(((1, 0, 0), (0x100, 0, 0), (0, 0, 0), (0, 0x100, 0), (0, 1, 1), (0xFF, 1, 0))):
+            ram = self.world(0x801F0000)
+            self.current(ram, "grid")
+            ram.wr(B69A_STATE + 4, 4, humans << 13)
+            count, _ = self.same(7, ram, [0] * 4, seed=t, forced={0x8003419C: active, 0x800473B0: advance, "keep": (
+                B69A_STATE + 4, 0x800907FC, 0x80090800, 0x80090804, 0x80090808)})
+            best = min(best, count)
+        self.check_fn(7, best)
+
+    def declined(self, fn, a, sp, setup=lambda ram: None):
+        ram = self.world(0x801F0000)
+        setup(ram)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, a, sp, 1, {}, False)
+        self.assertEqual((took, log), (0, []), "%s a=%X sp=%08X" % (B69A[fn][0], a[1], sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: %s" % B69A[fn][0])
+
+    def handled(self, fn, a, sp):
+        ram = self.world(0x801F0000)
+        self.assertEqual(self.run_one(fn, ram, a, sp, 1, {0x8008C1A0: 0}, False)[3], 1,
+                         "%s a=%X sp=%08X" % (B69A[fn][0], a[1], sp))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over what the function uses; an item or a pad outside RAM or in the frame."""
+        state = (B69A_STATE, B69A_STATE + 940)
+        data = ((state, (0x800907FC, 0x80090800)),
+                (state, (0x80090810, 0x80090880)),
+                (state, (0x800907D8, 0x80090868)),
+                (state, (0x800907C8, 0x80090810), (0x8009088C, 0x80090C94)),
+                (state, (0x800907FC, 0x80090868), (0x800A3098, 0x800A309A)),
+                (state, (0x800907DC, 0x80090890), (0x800A3098, 0x800A30E4)),
+                (state, (0x800907C8, 0x80090890), (0x800A3098, 0x800A30E4), (0x8006FDB8, 0x8006FDB9)),
+                (state, (0x800907C8, 0x800908C8)))
+        a = [0, 0x80160000, 0, 0]
+        for fn, frame in enumerate(B69A_FRAME):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                self.declined(fn, a, sp)
+            self.handled(fn, a, 0x80200000)
+            self.handled(fn, a, 0x80000000 + frame)
+            for lo, hi in data[fn]:
+                self.declined(fn, a, (lo + 4) & ~3)
+                self.declined(fn, a, (hi + frame - 1) & ~3)
+            # the outer edges of all the ranges together (ranges lie close to each other)
+            lo, hi = data[fn][0]
+            self.handled(fn, a, lo & ~3)
+            self.handled(fn, a, (max(h for _, h in data[fn]) + frame + 3) & ~3)
+            if fn in (3, 5, 6):
+                self.handled(fn, a, (hi + frame + 3) & ~3)
+        for fn in (1, 2):
+            frame = B69A_FRAME[fn]
+            for a1 in (0x90000000, 0x80200000 - 4, 0x801F0000 - 4 - frame, 0x801F0000 - 5):
+                self.declined(fn, [0, a1, 0, 0], 0x801F0000)
+            for a1 in (0x801FFFFF - 4, 0x801F0000 - 5 - frame, 0x801F0000 - 4):
+                self.handled(fn, [0, a1, 0, 0], 0x801F0000)
+        for player in (0x01000000, 0x02000000):                 # a pad outside RAM
+            self.declined(2, [0, 0x80160000, player, 0], 0x801F0000)
+        # the panel choice halfword and the pad in the frame
+        pad = B69A_STATE + 48 * 3
+        self.declined(2, [0, 0x80160000, 3, 0], (pad + 36 + 64) & ~3)
+        choice = 0x80090858 + 2 * 40                          # past the fixed range
+        self.declined(2, [0, 0x80160000, 40, 0], (choice + 4) & ~3)
+
+        # a pad past the fixed state range: in the frame, or outside RAM while its choice halfword is inside
+        self.declined(2, [0, 0x80160000, 40, 0], (B69A_STATE + 48 * 40 + 36 + 64) & ~3)
+        self.declined(2, [0, 0x80160000, 0x10000, 0], 0x801F0000)
+
+        def endless(ram):
+            for i in range(300):
+                ram.wr(0x8009088C + 4 * i, 4, 2)
+            ram.wr(B69A_STATE + 844, 4, 0x10000)
+        self.declined(3, a, 0x801F0000, endless)
+        self.assertEqual(self.core.mmr_b69a_run(None, None, len(B69A), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b69a"] = "TRACKSEL.BIN"
+# ---- 69A END ----
+# ---- 69B BEGIN ----
+B69B = (("tournsel_exit", 0x800855F8, 76), ("tournsel_continue", 0x80087A30, 74), ("tournsel_init", 0x800870A0, 183),
+        ("tournsel_update", 0x8008737C, 125), ("charsel_leave", 0x80089818, 66), ("charsel_draw", 0x800896C4, 85),
+        ("charsel_update", 0x8008906C, 406), ("charsel_init", 0x8008868C, 632))
+B69B_FRAME = (24, 48, 40, 40, 48, 32, 64, 64)
+# offsets in the frame of the register saves (the C writes none)
+B69B_SAVES = ((16,), (32, 36, 40, 44), (24, 28, 32, 36), (16, 20, 24, 28, 32), (32, 36, 40), (16, 20, 24),
+              (32, 36, 40, 44, 48, 52, 56), (40, 44, 48, 52, 56, 60))
+# {target: number of arguments compared (those past the fourth are on the stack)}
+B69B_CALLEES = {0x80044F84: 7, 0x800478A4: 4, 0x80033FF0: 4, 0x8003419C: 0, 0x800341AC: 0, 0x800473B0: 0, 0x8002F180: 0,
+                0x80043858: 0, 0x8003C570: 2, 0x8003C804: 1, 0x8003C530: 1, 0x800488D4: 2, 0x800609A8: 4, 0x8006248C: 2,
+                0x800624F4: 2, 0x800628C8: 6, 0x800624D0: 2, 0x80062514: 5, 0x80060B40: 6, 0x80060D28: 6, 0x800610EC: 4,
+                0x80062390: 4, 0x8006224C: 1, 0x800625F0: 2, 0x80062AE4: 6, 0x80062494: 3, 0x8006232C: 1, 0x800629FC: 2,
+                0x8006170C: 4, 0x8006157C: 2, 0x80054B1C: 2, 0x8004A068: 3, 0x80053570: 1, 0x80053540: 1, 0x8002E0A4: 2,
+                0x8002E720: 1, 0x8004120C: 2, 0x80041AE8: 0, 0x8003AE48: 0, 0x80041C14: 0, 0x80048864: 4, 0x8004A09C: 0,
+                0x8004A5A0: 1, 0x80052974: 1, 0x80053780: 6, 0x8003B7E0: 4, 0x800855F8: 2, 0x800870A0: 0, 0x8008868C: 0,
+                0x80085408: 1, 0x80086344: 0, 0x80086774: 1, 0x80088220: 1, 0x80089A50: 0, 0x80089E60: 1}
+B69B_STATE = 0x80065A0C
+B69B_SCREENS = tuple(0x80150000 + 0x800 * i for i in range(8))
+B69B_TS_VARS = (0x800884AC, 0x800884B0, 0x800884B4)
+B69B_CS_VARS = (0x8008B358, 0x8008B35C, 0x8008B360, 0x8008B364, 0x8008B394, 0x8008B398, 0x8008B39C)
+B69B_HALF = (0, 1, 2, 3, 7, 8, 44, 99, 100, 461, 462, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0xFFFE)
+B69B_WINS = (0, 1, 2, 3, 5, 9, 15, 16, 0x81)
+B69B_PADS = (0xFF, 0xFF, 0, 1, 2, 3, 4, 5, 6, 7)
+B69B_WORDS = (B69B_STATE + 4, B69B_STATE + 8, B69B_STATE + 12, B69B_STATE + 16, B69B_STATE + 20, B69B_STATE + 936)
+B69B_TS_POKED = B69B_TS_VARS + B69B_WORDS + (0x800884B8, 0x800884BC, 0x800884DC, 0x80079258, 0x8006FDB8)
+B69B_CS_POKED = B69B_CS_VARS + B69B_WORDS + (0x8008B368, 0x8008B3A4, 0x8008B3B8, 0x8008B5B0, 0x8008C298, 0x8008C2B0,
+                                             0x8008C398, 0x8008C3A0 + 4, 0x8008C3A0 + 8, 0x8008C840, 0x8008C848, 0x80079258)
+B69B_PLAYER_OFF = (36, 44, 56, 60, 74, 77, 78, 79)
+# what the functions read and write outside their frame
+B69B_WATCH = (tuple((a, 4) for a in sorted(set(B69B_TS_POKED + B69B_CS_POKED)))
+              + tuple((B69B_STATE + 48 * i + 36, 44) for i in range(8)) + ((B69B_STATE + 820, 24),)
+              + tuple((0x8008C3A0 + 148 * i, 148) for i in range(-2, 8)) + tuple((s, 0x500) for s in B69B_SCREENS))
+
+
+def b69b_poke(ram, r, at):
+    """a fresh value of the right kind for one of the words the two screens read"""
+    word = lambda: r.getrandbits(32)
+    half = lambda: r.choice(B69B_HALF)
+    if at in B69B_TS_VARS or at in B69B_CS_VARS:
+        ram.wr(at, 4, r.choice(B69B_SCREENS[:4]))
+    elif at == B69B_STATE + 4:
+        ram.wr(at, 4, (word() & 0x0FFE003F) | r.choice((0, 1, 2, 3, 15)) << 28 | r.choice((0, 1, 2, 7, 8, 15)) << 13
+               | r.choice((0, 1, 2, 3, 5, 7)) << 6)
+    elif at == B69B_STATE + 8:
+        ram.wr(at, 4, (word() & 0xFFFFFF00) | r.choice((0, 1, 2, 3, 4, 15)) << 4 | r.choice((0, 0, 1, 2, 3, 4, 14, 15)))
+    elif at == B69B_STATE + 16:
+        ram.wr(at, 4, word() & 0xFFFF | r.choice((0, 1, 2, 3, 0xFFFF, 0xFFFD)) << 16)
+    elif at == B69B_STATE + 936:
+        ram.wr(at, 4, word())
+    elif at == 0x800884B8:
+        for k in range(4):
+            ram.wr(at + k, 1, r.choice((0, 0, 0, 1, 0x80)))
+    elif at in (0x800884BC, 0x8008B368, 0x80079258):
+        ram.wr(at, 2, r.choice((0, 0, half(), half())))
+        ram.wr(at + 2, 2, half())
+    elif at in (0x800884DC, 0x8008B3B8):
+        ram.wr(at, 4, word())
+    elif at == 0x8008B3A4:
+        ram.wr(at, 2, r.choice((0xFFFF, 0xFFFF, 0, 1, 3, 7, 0x8000)))
+        ram.wr(at + 2, 2, half())
+    elif at == 0x8008B5B0:
+        ram.wr(at, 2, r.choice((0, 1, 2, 3, 0xFFFD, 0x200)))
+    elif at == 0x8008C398:
+        ram.wr(at, 2, r.choice((0, 1, 2, 8, 0x10, 0xFFFF)))
+        ram.wr(at + 2, 2, half())
+    elif at == 0x8008C848:
+        ram.wr(at, 2, r.choice((0, 1, 2, 8, 0x10, 0xFFFF)))
+        ram.wr(at + 2, 2, half())
+    elif at == 0x8008C2B0:
+        ram.wr(at, 4, r.choice((999, 1000, 1001, 0, 0x80000000, 0x7FFFFFFF, word())))
+    else:
+        ram.wr(at, 4, word())
+
+
+def b69b_player(ram, r, i):
+    """one of the fields of a player record"""
+    at = B69B_STATE + 48 * i
+    off = r.choice(B69B_PLAYER_OFF)
+    if off == 36:
+        ram.wr(at + off, 4, r.randrange(48))
+    elif off in (44, 56, 60):
+        ram.wr(at + off, 4, r.getrandbits(32))
+    elif off == 74:
+        ram.wr(at + off, 1, r.choice(B69B_PADS))
+    elif off == 77:
+        ram.wr(at + off, 1, r.choice(B69B_WINS))
+    else:
+        ram.wr(at + off, 1, r.choice((0, 0, 1, 2, 0x80)))
+
+
+def b69b_panel(ram, r, i):
+    at = 0x8008C3A0 + 148 * i
+    ram.wr(at + 8, 2, r.choice((0, 5, 0x8000)))
+    ram.wr(at + 16, 2, r.choice((0, 5, 5, 0x8000)))
+
+
+class DecompBatch69b(_OriginalVsC, unittest.TestCase):
+    """Batch 69 69b: leave, start and frame functions of the tournament screen (TOURNSEL.BIN) and of the character screen
+    (CHARSEL.BIN) against their original instructions, with scripted callees that rewrite what the functions read again. Same
+    calls (order, arguments, sp, return address) and memory at every call, same memory at the end (register saves aside) and v0;
+    every instruction runs; the credit of a row is the shortest path seen. A declined call writes nothing and calls nothing."""
+
+    SPS = [0x801F0000] * 4 + [0x801E8008, 0x80100400, 0x1F8002C0]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b69b_run.restype = ctypes.c_int
+        cls.bases = []
+        for name in ("TOURNSEL.BIN", "CHARSEL.BIN"):
+            b = B28CScratchRam()
+            b.m[:] = cls.base.m
+            b.load(0x80084B40, overlay_bin(name))
+            cls.bases.append(b)
+        cls.cov = [set(), set()]
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.bases[fn >= 4].copy()
+        for k in range(-200, 220, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        for k in range(32, 40, 4):                             # the buffer of the pads: mostly empty
+            ram.wr(sp - 64 + k, 4, r.choice((0, 0, 0x00010000, 0x00000100)))
+        for at, n in B69B_WATCH:
+            for k in range(0, n, 4):
+                ram.wr(at + k, 4, r.getrandbits(32))
+        for s in B69B_SCREENS:
+            ram.wr(s + 44, 4, r.getrandbits(32))
+        for i in range(8):
+            for off in B69B_PLAYER_OFF:
+                at = B69B_STATE + 48 * i
+                if off == 36:
+                    ram.wr(at + off, 4, r.randrange(48))
+                elif off == 74:
+                    ram.wr(at + off, 1, r.choice(B69B_PADS))
+                elif off == 77:
+                    ram.wr(at + off, 1, r.choice(B69B_WINS))
+                elif off in (78, 79):
+                    ram.wr(at + off, 1, r.choice((0, 0, 1, 2, 0x80)))
+            b69b_panel(ram, r, i)
+        for k in range(820, 844):
+            ram.wr(B69B_STATE + k, 1, r.choice((0, 1, 5, 36, 0x41, 0x80, 0xFF, 0xFF)))
+        for at in (B69B_CS_POKED if fn >= 4 else B69B_TS_POKED):
+            b69b_poke(ram, r, at)
+        return ram
+
+    def effect(self, fn, seed, forced):
+        def answer(ram, n, target, a):
+            r = random.Random(seed * 1009 + n)
+            if n >= 700:
+                raise AssertionError("runaway calls")
+            keep = forced.get("keep", ())
+            for _ in range(r.choice((0, 1, 3, 6))):
+                at = r.choice(B69B_CS_POKED if fn >= 4 else B69B_TS_POKED)
+                if at not in keep:
+                    b69b_poke(ram, r, at)
+            for _ in range(r.choice((0, 0, 1, 3))):
+                if "players" not in keep:
+                    b69b_player(ram, r, r.randrange(8))
+                    b69b_panel(ram, r, r.randrange(8))
+            if fn >= 4 and "counter" not in keep:              # the loop counter only moves on, or goes back once
+                now = ram.rd(0x8008B5B2, 2)
+                if r.random() < 0.08 and now < 8:
+                    ram.wr(0x8008B5B2, 2, now + 1)
+                elif r.random() < 0.01 and n < 40:
+                    ram.wr(0x8008B5B2, 2, 0xFFFE)
+            if target == 0x8006170C and "ready" in forced:     # the callbacks of the menu count the ready players
+                ram.wr(0x8008C848, 2, forced["ready"])
+            if target == 0x8004A068 and "pads" in forced:      # clears the array; the pads are only there in a test
+                for k in range(8):
+                    ram.wr(a[0] + k, 1, 0)
+                    ram.wr(B69B_STATE + 48 * k + 74, 1, forced["pads"][k])
+                    ram.wr(B69B_STATE + 48 * k + 79, 1, r.choice((0, 0, 1)))
+                ram.wr(B69B_STATE + 4, 4, forced["mode"] << 6)
+            if target in forced:
+                v = forced[target]
+                return v(n) if callable(v) else v
+            if target in (0x8003419C, 0x800473B0, 0x80041AE8, 0x80053570, 0x80053540):
+                return r.choice((0, 0, 1, 0x100, 0xFF, 0x10000, 0x1FF, 0xFFFFFF00))
+            if target == 0x800341AC:
+                return r.choice((0, 0, 1, 0x100, 0x10000, 0xFFFFFFFF))
+            if target in (0x800609A8, 0x8006224C):
+                return r.choice(B69B_SCREENS)
+            if target == 0x8006170C:
+                return r.choice((0, 0) + B69B_SCREENS[:4])
+            if target == 0x8002E0A4:
+                return r.choice((0, 0, 0x1000, 0x4000, 0x1001, 0x11000, 0xFFFF0000, 0xFFFFEFFF, r.getrandbits(32)))
+            if target == 0x8002E720:
+                return r.choice((0, 1, 2, 2, 3, 0x102, 0x10002))
+            if target == 0x8004A5A0:
+                return r.choice((1000, 1001, 999, 1099, 1100, 1199, 1200, 0, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, r.getrandbits(32)))
+            return r.choice((0, 1, 0x100, 0xFF, 0xFFFFFFFF, r.getrandbits(32)))
+        return answer
+
+    def run_one(self, fn, ram, args, sp, seed, forced, original):
+        script = self.effect(fn, seed, forced)
+        seen = []
+
+        def recording(m, n, target, a):
+            seen.append(tuple(bytes(m.m[at & 0x1FFFFF:(at & 0x1FFFFF) + size]) for at, size in B69B_WATCH))
+            return script(m, n, target, a)
+        sc = _B55bScript({a: n for a, n in B69B_CALLEES.items() if a != B69B[fn][1]}, recording)
+        if original:
+            count = []
+            out = run_mips(ram, B69B[fn][1], args, sp=sp, v0=0xCAFE0001, calls=sc, counter=count, trace=self.cov[fn >= 4],
+                           limit=200000)
+            return out, sc.log, seen, count[0]
+        k, g = sc.table(ram), ram.guest()
+        a4 = (ctypes.c_uint32 * 4)(*args)
+        out = ctypes.c_uint32(0xCAFE0001)
+        took = self.core.mmr_b69b_run(ctypes.byref(g), ctypes.byref(k), fn, sp, a4, ctypes.byref(out))
+        return out.value, sc.log, seen, took
+
+    def same(self, fn, ram, a, sp=0x801F0000, seed=1, forced={}):
+        ref, got = ram.copy(), ram.copy()
+        args = [x & 0xFFFFFFFF for x in a]
+        want, log, seen, count = self.run_one(fn, ref, args, sp, seed, forced, True)
+        have, clog, cseen, took = self.run_one(fn, got, args, sp, seed, forced, False)
+        what = "%s sp=%08X seed=%d" % (B69B[fn][0], sp, seed)
+        self.assertEqual(took, 1, "declined: " + what)
+        for x, y in zip(clog, log):
+            self.assertEqual(x, y, "call: %s: C %s != %s" % (what, x, y))
+        self.assertEqual(len(clog), len(log), "calls: " + what)
+        self.assertTrue(cseen == seen, "memory at a call: " + what)
+        self.assertEqual(have, want, "v0: %s: %x != %x" % (what, have, want))
+        for off in B69B_SAVES[fn]:
+            got.wr(sp - B69B_FRAME[fn] + off, 4, ref.rd(sp - B69B_FRAME[fn] + off, 4))
+        if got.m != ref.m or got.sp_mem != ref.sp_mem:
+            diff = [hex(0x80000000 + i) for i in range(len(got.m)) if got.m[i] != ref.m[i]][:6]
+            self.fail("memory differs: %s %s" % (what, diff))
+        return count, log
+
+    def rows(self):
+        import re
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as f:
+            return dict((n, int(c)) for n, c in re.findall(r'"b69[bc]_(\w+)", ov_b69[bc]_\w+, \w+, (\d+)\},', f.read()))
+
+    def check_fn(self, fn, best):
+        name, entry, size = B69B[fn]
+        missed = [hex(a) for a in range(entry, entry + 4 * size, 4) if a not in self.cov[fn >= 4]]
+        if os.environ.get("B69B_CREDITS"):
+            print("missed", name, missed)
+            print("credit", name, best)
+            return
+        self.assertEqual(missed, [], "not run: " + name)
+        self.assertEqual(self.rows()[name], best, "the credit of the row")
+
+    def fuzz(self, fn, rounds, forced=lambda t: {}, prepare=None, sps=None):
+        best = 1 << 30
+        r = self.rng
+        for t in range(rounds):
+            sp = r.choice(sps or self.SPS)
+            ram = self.world(fn, sp)
+            a = [r.choice(B69B_SCREENS), r.choice((0, 1, 0x100, 0x101, 0xFF, 0xFFFFFF00, r.getrandbits(32))),
+                 r.getrandbits(32), r.getrandbits(32)]
+            f = dict(forced(t))
+            if prepare:
+                prepare(ram, t, f, sp)
+            count, _ = self.same(fn, ram, a, sp, t, f)
+            best = min(best, count)
+        return best
+
+    def test_fn_tournsel_exit_continue(self):
+        r = self.rng
+
+        def prepare(ram, t, forced, sp):
+            flags = ram.rd(B69B_STATE + 4, 4)
+            for i in range(8):
+                if r.random() < 0.3:
+                    ram.wr(B69B_STATE + 48 * i + 77, 1, flags >> 28)
+            if t % 2:
+                ram.wr(0x800884B9, 1, 0)
+                forced["keep"] = (0x800884B8, "players")
+            if t % 5 == 0:                                      # nobody has the wins
+                for i in range(16):
+                    ram.wr(B69B_STATE + 48 * i + 77, 1, (flags >> 28) + 16)
+                ram.wr(0x800884B9, 1, 0)
+        for fn in (0, 1):
+            best = self.fuzz(fn, 250, prepare=prepare)
+            for n in (0, 1, 8, 15):                             # the winner is the last record counted, or just past it
+                for target in (0, 1, 15):
+                    for at in (n - 1, n):
+                        if at < 0:
+                            continue
+                        ram = self.world(fn, 0x801F0000)
+                        ram.wr(B69B_STATE + 4, 4, target << 28 | n << 13)
+                        ram.wr(0x800884B9, 1, 0)
+                        for i in range(16):
+                            ram.wr(B69B_STATE + 48 * i + 77, 1, target if i == at else target + 1)
+                        for a1 in (0, 1):
+                            count, _ = self.same(fn, ram, [B69B_SCREENS[0], a1, 0, 0], forced={"keep": (0x800884B8,)})
+                            best = min(best, count)
+            for v in (0x101, 0x1FF, 0x100):                     # the quit byte, with a winner already
+                for won in (0, 1, 0x80):
+                    ram = self.world(fn, 0x801F0000)
+                    ram.wr(0x800884B9, 1, won)
+                    best = min(best, self.same(fn, ram, [0, v, 0, 0])[0])
+            self.check_fn(fn, best)
+
+    def test_fn_tournsel_init(self):
+        r = self.rng
+        best = self.fuzz(2, 200)
+        for t, (flag18, w8) in enumerate((f, w) for f in (0, 1, 2, 3)
+                                         for w in (0x10, 0x11, 0x12, 0x21, 0x22, 0x23, 0xF0, 0xFF, 0x0F, 0x00, 0xF1, 0x44, 0x98)):
+            ram = self.world(2, 0x801F0000)
+            ram.wr(B69B_STATE + 18, 2, flag18)
+            ram.wr(B69B_STATE + 8, 4, (r.getrandbits(32) & ~0xFF) | w8)
+            keep = (B69B_STATE + 8, B69B_STATE + 16)
+            count, _ = self.same(2, ram, [0] * 4, seed=t, forced={"keep": keep if t % 2 else ()})
+            best = min(best, count)
+        self.check_fn(2, best)
+
+    def test_fn_tournsel_update(self):
+        r = self.rng
+        best = self.fuzz(3, 200)
+
+        def forced(t):
+            f = {0x8003419C: 0 if t % 6 else 0x101, 0x800473B0: 0 if t % 4 else 0x100}
+            f["keep"] = (0x800884BC,) if t % 3 else ()
+            return f
+
+        def prepare(ram, t, f, sp):
+            ram.wr(0x800884BC, 2, 0 if t % 9 else 1)
+            if t % 2:
+                ram.wr(0x800884BA, 1, 0)
+                f["keep"] = f["keep"] + (0x800884B8,)
+            if t % 3 == 0:
+                ram.wr(0x800884B9, 1, 0)
+            if t % 7 == 0:
+                for i in range(8):
+                    ram.wr(B69B_STATE + 48 * i + 74, 1, 0xFF)
+        best = min(best, self.fuzz(3, 300, forced, prepare))
+        # the slide at its ends, both ways
+        for t, (pos, limit, result) in enumerate((p, q, v) for p in (0, 1, 99, 100, 101, 0x7FFF, 0x8000, 0xFFFF)
+                                                 for q in (0, 100, 0x8000, 0xFFFF) for v in (0, 1, 0x100)):
+            ram = self.world(3, 0x801F0000)
+            ram.wr(0x800884BC, 2, pos)
+            ram.wr(0x80079258, 2, limit)
+            count, _ = self.same(3, ram, [0] * 4, seed=t, forced={0x8003419C: 1, 0x800341AC: result,
+                                                                "keep": (0x800884BC, 0x80079258)})
+            best = min(best, count)
+        self.check_fn(3, best)
+
+    def test_fn_charsel_leave_draw(self):
+        best = self.fuzz(4, 80)
+        self.check_fn(4, best)
+
+        def forced(t):
+            return {"keep": ("counter",)} if t % 4 == 0 else {}
+
+        def prepare(ram, t, f, sp):
+            if t % 2:
+                ram.wr(0x8008B398, 4, ram.rd(0x8008B39C, 4))
+                f["keep"] = f.get("keep", ()) + (0x8008B398, 0x8008B39C)
+            if t % 3 == 0:
+                f[0x8003419C] = r.choice((0, 0x100))
+                f[0x800473B0] = r.choice((1, 1, 0x100))
+        r = self.rng
+        best = self.fuzz(5, 250, forced, prepare)
+        self.check_fn(5, best)
+
+    def cs_frame(self, ram, t, f, sp):
+        """one frame of the character screen with every player able to reach each branch"""
+        r = self.rng
+        f[0x8003419C] = 0 if t % 9 else 0x101
+        keep = ["counter"] if t % 2 else []
+        kind = t % 6
+        if kind in (0, 1):                                      # the players that can quit
+            for i in range(8):
+                ram.wr(B69B_STATE + 48 * i + 74, 1, i if r.random() < 0.8 else 0xFF)
+                ram.wr(B69B_STATE + 48 * i + 78, 1, r.choice((0, 0, 1)))
+                ram.wr(0x8008C3A0 + 148 * i + 8, 2, 5)
+                ram.wr(0x8008C3A0 + 148 * i + 16, 2, r.choice((5, 5, 5, 6)))
+            ram.wr(0x8008B368, 2, 0 if t % 11 else 1)
+            ram.wr(0x8008B3A4, 2, r.choice((0xFFFF, 0, 1, 2, 7)))
+            keep += [0x8008B368, "players"]
+        if t % 4 < 2:
+            ram.wr(0x8008B398, 4, ram.rd(0x8008B39C, 4))
+        elif t % 4 == 2:
+            ram.wr(0x8008B398, 4, ram.rd(0x8008B394, 4) ^ 0x40)
+        if kind in (2, 3, 4, 5):                                # everybody ready
+            humans = r.choice((0, 0, 1, 2, 8, 0x13))
+            ram.wr(0x8008C398, 2, humans)
+            f[0x80041AE8] = r.choice((0, 0, 1, 0x100))
+            keep += [0x8008C398]
+            ram.wr(0x8008C848, 2, humans)
+            if kind == 5:
+                keep += [0x8008B398, 0x8008B39C]
+            # READY is zeroed by the screen and counted up by the grid callbacks: here the callee sets it
+            now = r.choice((999, 1000, 1001, 1099, 1100, 0x80000000))
+            ram.wr(0x8008C2B0, 4, r.choice((999, 1000, 1001, 2000, 0x80000000)))
+            f[0x8004A5A0] = now
+            keep += [0x8008C2B0]
+        f["keep"] = tuple(keep)
+
+    def test_fn_charsel_update(self):
+        best = self.fuzz(6, 100)
+
+        def prepare(ram, t, f, sp):
+            self.cs_frame(ram, t, f, sp)
+            if t % 6 >= 2:
+                humans = ram.rd(0x8008C398, 2)
+                f["ready"] = humans if self.rng.random() < 0.85 else humans ^ 1
+        best = min(best, self.fuzz(6, 500, prepare=prepare))
+        # ready: the menu callbacks raise READY to the number of humans
+        for t in range(400):
+            ram = self.world(6, 0x801F0000)
+            f = {}
+            self.cs_frame(ram, 2 + 6 * (t // 4) + t % 4, f, 0x801F0000)
+            f[0x8003419C] = 0
+            humans = ram.rd(0x8008C398, 2) if t % 7 else self.rng.choice((0, 1, 2))
+            ram.wr(0x8008C398, 2, humans)
+            f["keep"] = f["keep"] + (0x8008C848,)
+            f["ready"] = humans
+            if t % 3 == 0:
+                clock = self.rng.choice((1000, 1001, 1099, 1100, 1199, 1200, 0, 0xFFFFFF9D))
+                f[0x8004A5A0] = clock
+                ram.wr(0x8008C2B0, 4, (clock - self.rng.choice((0, 1, 0xFFFFFFFF))) & 0xFFFFFFFF)
+            count, _ = self.same(6, ram, [B69B_SCREENS[0], 0, 0, 0], seed=t, forced=f)
+            best = min(best, count)
+        for t, (pos, limit, result) in enumerate((p, q, v) for p in (0, 99, 100, 0x8000, 0xFFFF)
+                                                 for q in (0, 100, 0x8000) for v in (0, 1)):
+            ram = self.world(6, 0x801F0000)
+            ram.wr(0x8008B368, 2, pos)
+            ram.wr(0x80079258, 2, limit)
+            count, _ = self.same(6, ram, [0] * 4, seed=t, forced={0x80053540: 0, 0x8003419C: 1, 0x800341AC: result,
+                                                                "keep": (0x8008B368, 0x80079258)})
+            best = min(best, count)
+        self.check_fn(6, best)
+
+    def test_fn_charsel_init(self):
+        r = self.rng
+
+        def prepare(ram, t, f, sp):
+            keep = []
+            if t % 3 == 0:                                      # a fresh screen
+                ram.wr(B69B_STATE + 18, 2, r.choice((2, 3, 0xFFFF)))
+                keep += [B69B_STATE + 16]
+            elif t % 3 == 1:
+                ram.wr(B69B_STATE + 18, 2, r.choice((0, 1, 0xFFFD)))
+                keep += [B69B_STATE + 16, 0x8008B5B0]
+                # choices kept: 0x8004A068 clears the array of the pads
+                for k in range(32, 40):
+                    ram.wr(sp - 64 + k, 1, r.choice((0, 0, 0, 1)))
+            if t % 5 == 0:
+                keep += ["players"]
+            f["keep"] = tuple(keep)
+        best = self.fuzz(7, 250, prepare=prepare)
+        # pads shared between players, set by the clearing callee
+        for t in range(120):
+            sp = r.choice(self.SPS)
+            ram = self.world(7, sp)
+            ram.wr(B69B_STATE + 18, 2, 0)
+            pads = [r.choice((0xFF, 0, 1, 2, 3, 7)) for _ in range(8)]
+            count, _ = self.same(7, ram, [0] * 4, sp, t, {"keep": (B69B_STATE + 16, 0x8008B5B0), "pads": pads,
+                                                         "mode": r.choice((0, 1, 2, 3))})
+            best = min(best, count)
+        self.check_fn(7, best)
+
+    def declined(self, fn, sp):
+        ram = self.world(fn, 0x801F0000)
+        got = ram.copy()
+        _, log, _, took = self.run_one(fn, got, [0, 0, 0, 0], sp, 1, {}, False)
+        self.assertEqual((took, log), (0, []), "%s sp=%08X" % (B69B[fn][0], sp))
+        self.assertTrue(got.m == ram.m and got.sp_mem == ram.sp_mem, "a declined call wrote: %s" % B69B[fn][0])
+
+    def handled(self, fn, sp):
+        ram = self.world(fn, 0x801F0000)
+        self.assertEqual(self.run_one(fn, ram, [0, 0, 0, 0], sp, 1, {}, False)[3], 1,
+                         "%s sp=%08X" % (B69B[fn][0], sp))
+
+    def test_declines(self):
+        """A frame unaligned, outside RAM or over what the function uses."""
+        common = ((B69B_STATE, B69B_STATE + 940), (0x80079258, 0x8007925A))
+        ts, cs = (0x800884AC, 0x800884E0), (0x8008B358, 0x8008C84A)
+        for fn, frame in enumerate(B69B_FRAME):
+            for sp in (0x801F0001, 0x801F0002, 0x90000000, 0x80000000 + frame - 8, 0x80200004):
+                self.declined(fn, sp)
+            self.handled(fn, 0x80200000)
+            self.handled(fn, 0x80000000 + frame)
+            data = common + ((cs,) if fn >= 4 else (ts,)) + (((0x8006FDB8, 0x8006FDB9),) if fn == 3 else ())
+            for lo, hi in data:
+                self.declined(fn, (lo + 4) & ~3)
+                self.declined(fn, (hi + frame - 1) & ~3)
+                self.handled(fn, lo & ~3)
+                self.handled(fn, (hi + frame + 3) & ~3)
+        for i, pad, flag in ((i, p, f) for i in (0, 7) for p in (8, 0x10, 0x13, 0x7F, 0x80, 0xFE) for f in (0, 1, 2)):
+            ram = self.world(7, 0x801F0000)
+            ram.wr(B69B_STATE + 18, 2, flag)
+            ram.wr(B69B_STATE + 48 * i + 74, 1, pad)
+            got = ram.copy()
+            _, log, _, took = self.run_one(7, got, [0] * 4, 0x801F0000, 1, {}, False)
+            if flag & 2:                                        # the records are reset: the pads do not matter
+                self.assertEqual(took, 1)
+            else:
+                self.assertEqual((took, log), (0, []))
+                self.assertTrue(got.m == ram.m, "a declined call wrote")
+        self.assertEqual(self.core.mmr_b69b_run(None, None, len(B69B), 0, None, None), 0)
+
+
+BATCH_OVERLAY["b69b"] = "TOURNSEL.BIN"
+BATCH_OVERLAY["b69c"] = "CHARSEL.BIN"
+# ---- 69B END ----
 # ---- B47B-test end ----
 
 

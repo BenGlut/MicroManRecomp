@@ -74994,3 +74994,1323 @@ int mmr_b68b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     c.v0 = v0;
     return table[fn](&c);
 }
+
+/* ---- Batch 69 69a: the leave, confirm and frame functions of the circuit screen (TRACKSEL.BIN): TrackselExit,
+ * TrackselConfirmCircuit, TrackselPanelConfirm, TrackselUnlockAnnounce, TrackselGridInputCb, TrackselInit, TrackselUpdate,
+ * TrackselDraw. One entry, mmr_b69a_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls, also the ones of this
+ * group. The waits stay inside the original callees. TrackselDraw starts with two instructions ahead of its frame set-up; they are
+ * written here with the body. All checks before the first store or call: the frame (clear of the data used) and what the
+ * arguments point at. Register saves are dead and not written. ---- */
+#define B69A_STATE 0x80065A0Cu               /* game state: +4 mode bits 6-8, humans 13-16; 48-byte pads */
+#define B69A_STATE_END (B69A_STATE + 940u)
+#define B69A_LOAD_FN 0x8003B7E0u             /* third argument of OverlayRequest */
+#define B69A_MENU_SELECT 0x8006FDB8u         /* byte passed on after MenuInput */
+/* TRACKSEL.BIN data */
+#define B69A_GRID_COLUMN 0x800907C8u         /* first word: the unlock bit being announced */
+#define B69A_COLUMN_INDEX 0x800907CCu
+#define B69A_GRID_ROW 0x800907D0u
+#define B69A_PANEL_PLAYER 0x800907D4u        /* halfword */
+#define B69A_SPIN_WANTED 0x800907D6u         /* halfword */
+#define B69A_ITEM7_SHOWN 0x800907D8u         /* byte: one human left */
+#define B69A_HINT_TIME 0x800907DCu
+#define B69A_SCREENS 0x800907E0u             /* 6 grid / column screens */
+#define B69A_TOURNAMENT_SCREEN 0x800907F8u
+#define B69A_CURRENT_SCREEN 0x800907FCu
+#define B69A_CONTINUE_SCREEN 0x80090800u
+#define B69A_POSTRACE_SCREEN 0x80090804u
+#define B69A_UNLOCK_SCREEN 0x80090808u
+#define B69A_GAMEOVER_SCREEN 0x8009080Cu
+#define B69A_TOURNAMENT_ROWS 0x80090810u     /* 14 bytes per tournament, -1 ends */
+#define B69A_PANEL_CHOICE 0x80090858u        /* halfword per player: the button id chosen */
+#define B69A_MNG_RECORD 0x80090868u
+#define B69A_SHEET 0x80090878u
+#define B69A_SOUND_A0 0x80090880u
+#define B69A_UNLOCK_BITS 0x8009088Cu         /* words, 0xFFFF ends */
+#define B69A_UNLOCK_BITS_MAX 256u
+#define B69A_PANEL_BEHIND 0x800908C4u        /* screen drawn under the panel */
+#define B69A_PANEL_BEHIND_END (B69A_PANEL_BEHIND + 4u)
+#define B69A_ENTRY_FLAGS 0x800A3098u         /* halfword; bit 1 = after a race */
+#define B69A_SLIDES 0x800A30A0u              /* 8 records of 6 bytes */
+#define B69A_MUSIC_VOICE 0x800A30E0u
+#define B69A_MUSIC_PATH 0x80084C54u
+#define B69A_MNG_CHUNKS 0x80068A80u
+/* callees, named as in symbols.toml */
+#define B69A_SOUND_PLAY 0x80044F84u
+#define B69A_TRANSITION_START 0x80033FF0u
+#define B69A_OVERLAY_REQUEST 0x800478A4u
+#define B69A_CIRCUIT_CURRENT 0x8002FCA0u
+#define B69A_RACE_SETUP 0x8002F180u
+#define B69A_ONE_PLAYER_RULES 0x80043948u
+#define B69A_PLAYER_LEVELS_SET 0x80041FF4u
+#define B69A_TRACKSEL_EXIT 0x8008C538u
+#define B69A_TRACKSEL_CURSOR_TO_CIRCUIT 0x8008C780u
+#define B69A_TRACKSEL_NOOP 0x8008B228u
+#define B69A_MENU_FIND_ITEM 0x80062718u
+#define B69A_PADS_UPDATE 0x8002DC14u
+#define B69A_TRACKSEL_SELECT_PANEL_PLAYER 0x8008C25Cu
+#define B69A_PLAYER_BACK 0x800414D8u
+#define B69A_TRACKSEL_INIT_PANELS 0x8008C300u
+#define B69A_MENU_SET_CURSOR 0x80062494u
+#define B69A_PLAYERS_BUTTONS_ANY 0x8002E7E0u
+#define B69A_PAD_PORT_PLAYER_COUNT 0x80042130u
+#define B69A_PAD_BUTTONS_GET 0x8002CF94u
+#define B69A_PLAYER_JOIN 0x8004120Cu
+#define B69A_SOUND_VOICE_SET_VOLUME_BOTH 0x80045774u
+#define B69A_XA_PLAY 0x8002C1D4u
+#define B69A_SCRIPT_REQUEST 0x80047788u
+#define B69A_CLOCK_NOW 0x8004A5A0u
+#define B69A_PROGRESS_CLEAR 0x80042758u
+#define B69A_PAD_MAPS_CLEAR_SELECT 0x8003AE48u
+#define B69A_PLAYER_FAILED_OBJECTIVE 0x800432F0u
+#define B69A_MNG_UNPACK 0x8003C570u
+#define B69A_MENU_BACKDROP_SHEET_COPY 0x8003C530u
+#define B69A_FRAME_PERIOD_SET 0x800488D4u
+#define B69A_TRACKSEL_BUILD_SCREENS 0x8008D8F4u
+#define B69A_CHALLENGE_GRID_BUILD 0x8008CDB8u
+#define B69A_STATE_FIRST_OF_STATE 0x80053570u
+#define B69A_STATE_JUST_ENTERED 0x80053540u
+#define B69A_TRACKSEL_INIT 0x8008E028u
+#define B69A_TRACKSEL_PANELS_SETTLED 0x8008C1A0u
+#define B69A_PLAYER_BUTTONS_MAPPED 0x8002E0A4u
+#define B69A_MENU_INPUT 0x8006170Cu
+#define B69A_CALL_8006157C 0x8006157Cu       /* no symbol */
+#define B69A_PROGRESS_SET 0x80042520u
+#define B69A_TRACKSEL_UNLOCK_ANNOUNCE 0x8008D2C0u
+#define B69A_XA_STOP 0x8002BCFCu
+#define B69A_PAD_PORT_TYPE 0x8002E720u
+#define B69A_TEAMS_VALID 0x80041AE8u
+#define B69A_MENU_BACKDROP_DRAW 0x8003B7E0u
+#define B69A_TRACKSEL_PANEL_SLIDE 0x8008BFC0u
+#define B69A_TRACKSEL_SCREEN_LINKS 0x800861DCu
+#define B69A_TRACKSEL_PANEL_FRAME_DRAW 0x80085600u
+#define B69A_TEXT_GET 0x80052974u
+#define B69A_TRACKSEL_TITLE_BANNER_DRAW 0x80085490u
+#define B69A_MENU_DRAW 0x800629FCu
+#define B69A_TRACKSEL_PANELS_DRAW 0x800884DCu
+#define B69A_TRACKSEL_GAME_OVER_DRAW 0x80088230u
+#define B69A_TRACKSEL_UNLOCK_ANNOUNCE_DRAW 0x8008EE00u
+#define B69A_TRANSITION_ACTIVE 0x8003419Cu
+#define B69A_OVERLAY_ADVANCE 0x800473B0u
+#define B69A_TRACKSEL_DESTROY_SCREENS 0x8008C478u
+
+/* a data range must be clear of the frame */
+static int b69a_clear(const B46b* c, uint32_t lo, uint32_t hi) { return !b27_overlap(lo, hi - lo, c->sp, c->frame); }
+
+static int b69a_open(B46b* c, uint32_t frame)
+{
+    return b46b_open(c, frame) && b69a_clear(c, B69A_STATE, B69A_STATE_END);
+}
+
+static uint32_t b69a_call0(const B46b* c, uint32_t target, uint32_t ra) { return b46b_call(c, target, ra, 0u, 0u, 0u, 0u); }
+
+/* a menu sound: index, priority 0 (Exit uses 4), flags 4, volume (option byte * 819) scaled down */
+static uint32_t b69a_volume(const B46b* c, uint32_t option) { return b46b_sra((b46b_bu(c, B69A_STATE + option) * 819u) << 17, 16u); }
+
+static uint32_t b69a_sound(const B46b* c, uint32_t ra, uint32_t index, uint32_t option)
+{
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, b69a_volume(c, option));
+    return b46b_call(c, B69A_SOUND_PLAY, ra, B69A_SOUND_A0, B69A_MNG_RECORD, index, 0u);
+}
+
+static uint32_t b69a_humans(const B46b* c) { return (b46b_w(c, B69A_STATE + 4u) >> 13) & 15u; }
+
+/* one human less: the humans (bits 13-16) and racers (bits 9-12) nibbles go down by one */
+static uint32_t b69a_remove_human(const B46b* c)
+{
+    const uint32_t w = b46b_w(c, B69A_STATE + 4u);
+    uint32_t v1 = (w & 0xFFFE1FFFu) | ((((w >> 13) - 1u) & 15u) << 13);
+    const uint32_t out = (v1 & 0xFFFFE1FFu) | ((((v1 >> 9) & 15u) - 1u) & 15u) << 9;
+    b46b_sw(c, B69A_STATE + 4u, out);
+    return (out >> 13) & 15u;
+}
+
+/* code 0 FRONTEND, 2 CHARSEL, 3 TOURNSEL with a race set-up, anything else PRERACE with one; a1 = the new entry flags */
+static int b69a_exit(B46b* c)
+{
+    const int32_t code = (int16_t)c->a[0];
+    uint32_t i, record, row;
+    if (!b69a_open(c, 48u) || !b69a_clear(c, B69A_CURRENT_SCREEN, B69A_CURRENT_SCREEN + 4u))
+        return 0;
+    b46b_sh(c, B69A_STATE + 18u, c->a[1]);
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 0x1FFE00u);
+    b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 1u);
+    b46b_sw(c, B69A_STATE + 8u, b46b_w(c, B69A_STATE + 8u) & 0xBFFFFFFFu);
+    b46b_sw(c, c->sp + 24u, b69a_volume(c, 937u));
+    b46b_call(c, B69A_SOUND_PLAY, 0x8008C5D8u, B69A_SOUND_A0, B69A_MNG_RECORD, 4u, 0u);
+    b46b_sw(c, B69A_CURRENT_SCREEN, 0u);
+    if (code == 0) {
+        b46b_sw(c, B69A_STATE + 4u, b46b_w(c, B69A_STATE + 4u) & ~63u);
+        b46b_call(c, B69A_TRANSITION_START, 0x8008C610u, 1u, 0u, 4096u, 0u);
+        row = 1u;
+    } else if (code == 2) {
+        b46b_call(c, B69A_TRANSITION_START, 0x8008C638u, 1u, 0u, 4096u, 0u);
+        row = 5u;
+    } else {
+        if (code == 3 && (b46b_w(c, B69A_STATE + 8u) & 15u) == 0u)
+            for (i = 0u; i < 8u; ++i)
+                b46b_sb(c, B69A_STATE + 48u * i + 77u, 0u);
+        record = b69a_call0(c, B69A_CIRCUIT_CURRENT, code == 3 ? 0x8008C6A4u : 0x8008C704u);
+        if (b46b_w(c, B69A_STATE + 424u + (record << 3)) != 0u) {      /* a stored value for this circuit */
+            record = b69a_call0(c, B69A_CIRCUIT_CURRENT, code == 3 ? 0x8008C6C4u : 0x8008C724u);
+            b46b_sw(c, B69A_STATE + 28u, b46b_w(c, B69A_STATE + 424u + (record << 3)));
+        }
+        b69a_call0(c, B69A_RACE_SETUP, code == 3 ? 0x8008C6E0u : 0x8008C740u);
+        if (code == 3) {
+            b46b_call(c, B69A_TRANSITION_START, 0x8008C6F4u, 1u, 0u, 4096u, 0u);
+            row = 7u;
+        } else {
+            b46b_call(c, B69A_TRANSITION_START, 0x8008C754u, 0xFFFFFFFFu, 0u, 4096u, 0u);
+            row = 3u;
+        }
+    }
+    *c->v0 = b46b_call(c, B69A_OVERLAY_REQUEST, 0x8008C76Cu, row, 1u, B69A_LOAD_FN, 1u);
+    return 1;
+}
+
+/* (screen, item): a circuit was chosen; 41 and above are the tournaments */
+static int b69a_confirm_circuit(B46b* c)
+{
+    const uint32_t item = c->a[1];
+    uint32_t i, circuit, v;
+    if (!b69a_open(c, 32u) || !b69a_clear(c, B69A_TOURNAMENT_ROWS, B69A_TOURNAMENT_ROWS + 8u * 14u)
+        || !b46b_arg(c, item + 4u, 1u, 1u))
+        return 0;
+    b46b_sw(c, B69A_STATE + 8u, b46b_w(c, B69A_STATE + 8u) | 15u);
+    if (b69a_call0(c, B69A_ONE_PLAYER_RULES, 0x8008C904u) & 0xFFu)
+        b69a_call0(c, B69A_PLAYER_LEVELS_SET, 0x8008C918u);
+    circuit = b46b_w(c, B69A_STATE + 4u) & 63u;
+    if (circuit < 41u) {
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008C9E0u, 1u, 0u, 0u, 0u);
+    } else if (b46b_bu(c, item + 4u) == 10u) {
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_CURSOR_TO_CIRCUIT, 0x8008C950u, circuit, 0u, 0u, 0u);
+    } else {
+        for (i = 0u; i < 14u; ++i) {          /* copy the circuit list of the tournament */
+            v = b46b_bu(c, B69A_TOURNAMENT_ROWS + ((b46b_w(c, B69A_STATE + 4u) >> 25) & 7u) * 14u + i);
+            if (v == 0xFFu)
+                break;
+            b46b_sb(c, B69A_STATE + 826u + i, v);
+        }
+        b46b_sw(c, B69A_STATE + 8u, (b46b_w(c, B69A_STATE + 8u) & 0xFFFFFF00u) | ((i & 15u) << 4));
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008C9E0u, 3u, 0u, 0u, 0u);
+    }
+    return 1;
+}
+
+/* (screen, item, player): item ids 7 CONTINUE, 8 CHANGE CHARACTER, 9 QUIT */
+static int b69a_panel_confirm(B46b* c)
+{
+    const uint32_t item = c->a[1], player = c->a[2];
+    const uint32_t pad = B69A_STATE + 48u * player, choice = B69A_PANEL_CHOICE + 2u * player;
+    const int32_t index = (int16_t)player;
+    uint32_t i, n, count, screen, found;
+    if (!b69a_open(c, 64u) || !b69a_clear(c, B69A_ITEM7_SHOWN, B69A_PANEL_CHOICE + 16u) || !b46b_arg(c, item + 4u, 1u, 1u)
+        || !b46b_arg(c, pad + 36u, 46u, 4u) || !b46b_arg(c, choice, 2u, 2u))
+        return 0;
+    b69a_sound(c, 0x8008CA7Cu, 5u, 937u);
+    if (b46b_bu(c, pad + 81u) == 2u) {        /* the CHANGE CHARACTER widget handles Cross itself */
+        b46b_call(c, B69A_TRACKSEL_NOOP, 0x8008CAA8u, (uint32_t)index, 0u, 0u, 0u);
+        *c->v0 = 8u;                          /* v0 is left from before the empty callee */
+        return 1;
+    }
+    if (b46b_bu(c, item + 4u) == 8u) {
+        screen = b46b_w(c, B69A_CONTINUE_SCREEN);
+        b46b_sw(c, pad + 40u, b46b_w(c, pad + 36u));
+        found = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008CAD8u, screen, 8u, 0u, 0u);
+        b46b_sb(c, b46b_w(c, B69A_CONTINUE_SCREEN) + player + (found << 5) + 94u, 1u);
+        b46b_sb(c, pad + 81u, 2u);
+        *c->v0 = b69a_call0(c, B69A_PADS_UPDATE, 0x8008CAF8u);
+        return 1;
+    }
+    b46b_sh(c, choice, b46b_bu(c, item + 4u));
+    b46b_call(c, B69A_TRACKSEL_SELECT_PANEL_PLAYER, 0x8008CB1Cu, (uint32_t)index, 0u, 0u, 0u);
+    count = 0u;
+    n = b69a_humans(c);
+    for (i = 0u; i < n; ++i)
+        if (b46b_h(c, B69A_PANEL_CHOICE + 2u * i) != 0u)
+            ++count;
+    n = b69a_humans(c);
+    if (count < n) {                          /* someone has still to choose */
+        *c->v0 = n;
+        return 1;
+    }
+    for (i = n; i-- != 0u; ) {
+        if (b46b_h(c, B69A_PANEL_CHOICE + 2u * i) != 9u)
+            continue;
+        b46b_sw(c, B69A_STATE + 48u * i + 56u, 0u);
+        b46b_call(c, B69A_PLAYER_BACK, 0x8008CBCCu, (uint32_t)(int32_t)(int16_t)i, 0u, 0u, 0u);
+        b46b_sb(c, B69A_ITEM7_SHOWN, b69a_remove_human(c) == 1u ? 1u : 0u);
+    }
+    if (b46b_bu(c, B69A_ITEM7_SHOWN) != 0u) {
+        b69a_call0(c, B69A_TRACKSEL_INIT_PANELS, 0x8008CC64u);
+        for (i = 0u; i < 8u; ++i) {
+            found = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008CC7Cu, b46b_w(c, B69A_CONTINUE_SCREEN), 9u, 0u, 0u);
+            b46b_call(c, B69A_MENU_SET_CURSOR, 0x8008CC8Cu, b46b_w(c, B69A_CONTINUE_SCREEN), i, found, 0u);
+            b46b_sh(c, B69A_PANEL_CHOICE + 2u * i, 0u);
+        }
+        *c->v0 = 0u;
+        return 1;
+    }
+    if (b69a_humans(c) != 0u) {
+        i = 0u;
+        do {                                  /* hide CONTINUE and CHANGE CHARACTER */
+            found = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008CCDCu, b46b_w(c, B69A_CONTINUE_SCREEN), 7u, 0u, 0u);
+            b46b_sb(c, b46b_w(c, B69A_CONTINUE_SCREEN) + (found << 5) + 92u, 255u);
+            found = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008CCF8u, b46b_w(c, B69A_CONTINUE_SCREEN), 8u, 0u, 0u);
+            b46b_sb(c, b46b_w(c, B69A_CONTINUE_SCREEN) + (found << 5) + 92u, 255u);
+            ++i;
+        } while (i < b69a_humans(c));
+    }
+    n = b46b_w(c, B69A_STATE + 4u);
+    if (((n >> 13) & 15u) == 0u) {
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008CD84u, 0u, 0u, 0u, 0u);
+        return 1;
+    }
+    b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 1u);
+    if ((b46b_w(c, B69A_STATE + 8u) & 15u) == 15u)
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_CURSOR_TO_CIRCUIT, 0x8008CD94u, n & 63u, 0u, 0u, 0u);
+    else
+        *c->v0 = b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008CD84u, 3u, 0u, 0u, 0u);
+    return 1;
+}
+
+/* the music of the announcement: stop the loop's voice level, then start channel `channel` */
+static void b69a_voice_volume(const B46b* c, uint32_t ra, uint32_t level)
+{
+    b46b_call(c, B69A_SOUND_VOICE_SET_VOLUME_BOTH, ra, 0u, b46b_w(c, B69A_MUSIC_VOICE), level, 0u);
+}
+
+/* announce the first unlock bit of state +844 that is set; the XA music depends on what was unlocked */
+static int b69a_unlock_announce(B46b* c)
+{
+    uint32_t flags, i, bit, kind;
+    if (!b69a_open(c, 24u) || !b69a_clear(c, B69A_GRID_COLUMN, B69A_GAMEOVER_SCREEN + 4u)
+        || !b69a_clear(c, B69A_UNLOCK_BITS, B69A_UNLOCK_BITS + 4u * (B69A_UNLOCK_BITS_MAX + 2u)))
+        return 0;
+    flags = b46b_w(c, B69A_STATE + 844u);
+    i = 0u;
+    if ((flags & b46b_w(c, B69A_UNLOCK_BITS)) == 0u) {
+        while (b46b_w(c, B69A_UNLOCK_BITS + 4u * i) != 0xFFFFu) {
+            ++i;
+            if (i >= B69A_UNLOCK_BITS_MAX)
+                return 0;                     /* no end in the table */
+            if ((flags & b46b_w(c, B69A_UNLOCK_BITS + 4u * i)) != 0u)
+                break;
+        }
+    }
+    bit = b46b_w(c, B69A_UNLOCK_BITS + 4u * i);
+    b46b_sw(c, B69A_GRID_COLUMN, bit);
+    switch (bit) {
+    case 1u: case 2u: case 4u: case 8u:
+        kind = 2u;                            /* a character */
+        break;
+    case 16u: case 32u: case 64u: case 128u:
+        kind = 3u;                            /* a circuit */
+        break;
+    case 256u:
+        kind = 1u;                            /* a video */
+        break;
+    case 512u: case 1024u: case 2048u: case 4096u:
+        kind = 4u;                            /* no XA */
+        break;
+    default:
+        kind = 0u;
+        break;
+    }
+    if (kind == 2u || kind == 3u) {
+        b69a_voice_volume(c, kind == 2u ? 0x8008D438u : 0x8008D46Cu, 0u);
+        b46b_call(c, B69A_XA_PLAY, kind == 2u ? 0x8008D450u : 0x8008D484u, B69A_MUSIC_PATH, 0u, kind, 1u);
+    }
+    if (kind == 4u)
+        b69a_voice_volume(c, 0x8008D4A0u, 0u);
+    if (kind >= 2u)
+        b46b_sw(c, B69A_CURRENT_SCREEN, b46b_w(c, B69A_UNLOCK_SCREEN));
+    else if (kind == 1u)
+        b46b_call(c, B69A_SCRIPT_REQUEST, 0x8008D4D4u, b46b_w(c, B69A_STATE + 36u) + 1u, B69A_LOAD_FN, 1u, 1u);
+    else
+        b46b_sw(c, B69A_STATE + 844u, 0u);
+    *c->v0 = b69a_call0(c, B69A_PLAYER_LEVELS_SET, 0x8008D4E8u);
+    return 1;
+}
+
+/* per frame callback of the grid, side and tournament screens: Triangle opens the panel, or Start on a free pad joins */
+static int b69a_grid_input(B46b* c)
+{
+    uint32_t i, port, r;
+    int32_t j;
+    if (!b69a_open(c, 40u) || !b69a_clear(c, B69A_CURRENT_SCREEN, B69A_PANEL_CHOICE + 16u)
+        || !b69a_clear(c, B69A_ENTRY_FLAGS, B69A_ENTRY_FLAGS + 2u))
+        return 0;
+    if ((b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008D76Cu, 1u, 0u, 0u, 0u) & 0x1000u) != 0u
+        && (b46b_hu(c, B69A_ENTRY_FLAGS) & 2u) == 0u && b46b_w(c, B69A_CURRENT_SCREEN) != b46b_w(c, B69A_CONTINUE_SCREEN)) {
+        b69a_call0(c, B69A_TRACKSEL_INIT_PANELS, 0x8008D7B0u);
+        if (b69a_humans(c) != 0u) {
+            i = 0u;
+            do {
+                const uint32_t screen = b46b_w(c, B69A_CONTINUE_SCREEN);
+                b46b_sh(c, B69A_PANEL_CHOICE + (i << 1), 0u);
+                b46b_call(c, B69A_MENU_SET_CURSOR, 0x8008D7FCu, screen, i, 0u, 0u);
+                ++i;
+            } while (i < b69a_humans(c));
+        }
+    }
+    r = (b46b_w(c, B69A_STATE + 4u) >> 6) & 7u;
+    if (r == 1u) {                            /* VS TEAMS */
+        *c->v0 = 1u;
+        return 1;
+    }
+    for (port = 0u; port < 8u; ++port) {
+        if ((b46b_call(c, B69A_PAD_PORT_PLAYER_COUNT, 0x8008D858u, port, 0u, 0u, 0u) & 0xFFFFu) != 0u)
+            continue;
+        if ((b46b_call(c, B69A_PAD_BUTTONS_GET, 0x8008D870u, port, 0xFFFFu, 0u, 0u) & 8u) == 0u)
+            continue;
+        j = (int16_t)b46b_call(c, B69A_PLAYER_JOIN, 0x8008D888u, port, 0u, 0u, 0u);
+        if (j == 0)
+            continue;
+        b46b_sb(c, B69A_STATE + 48u * (uint32_t)(j - 1) + 79u, 1u);
+        b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008D8BCu, 2u, 0u, 0u, 0u);
+    }
+    *c->v0 = 8u << 16;
+    return 1;
+}
+
+/* first run of the screen: lives, music, screens, the cursor or the panel, and the slide records off screen */
+static int b69a_init(B46b* c)
+{
+    uint32_t i, state8, state4, voice;
+    if (!b69a_open(c, 48u) || !b69a_clear(c, B69A_HINT_TIME, B69A_UNLOCK_BITS + 4u)
+        || !b69a_clear(c, B69A_ENTRY_FLAGS, B69A_MUSIC_VOICE + 4u))
+        return 0;
+    b46b_sh(c, B69A_ENTRY_FLAGS, b46b_hu(c, B69A_STATE + 18u));
+    b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 1u);
+    b46b_sw(c, B69A_HINT_TIME, b46b_call(c, B69A_CLOCK_NOW, 0x8008E060u, 0u, 0u, 0u, 0u));
+    b46b_call(c, B69A_PROGRESS_CLEAR, 0x8008E08Cu, (b46b_w(c, B69A_STATE + 12u) >> 9) & 63u, b46b_b(c, B69A_STATE + 74u), 0u, 0u);
+    b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 2u);
+    b69a_call0(c, B69A_PAD_MAPS_CLEAR_SELECT, 0x8008E0A0u);
+    if (b46b_hu(c, B69A_ENTRY_FLAGS) & 2u) {
+        if ((b69a_call0(c, B69A_PLAYER_FAILED_OBJECTIVE, 0x8008E0BCu) & 0xFFu) != 0u && b46b_bu(c, B69A_STATE + 22u) != 0u)
+            b46b_sb(c, B69A_STATE + 22u, b46b_bu(c, B69A_STATE + 22u) - 1u);
+    } else {
+        b46b_sw(c, B69A_STATE + 4u, (b46b_w(c, B69A_STATE + 4u) & ~63u) | 32u);
+    }
+    b46b_call(c, B69A_MNG_UNPACK, 0x8008E10Cu, B69A_MNG_CHUNKS, B69A_MNG_RECORD, 0u, 0u);
+    b46b_call(c, B69A_MENU_BACKDROP_SHEET_COPY, 0x8008E118u, b46b_w(c, B69A_SHEET) + 4032u, 0u, 0u, 0u);
+    b46b_call(c, B69A_FRAME_PERIOD_SET, 0x8008E124u, 1u, 1u, 0u, 0u);
+    voice = b69a_sound(c, 0x8008E178u, 2u, 936u);
+    b46b_sw(c, B69A_MUSIC_VOICE, voice);
+    b69a_call0(c, B69A_TRACKSEL_BUILD_SCREENS, 0x8008E184u);
+    b69a_call0(c, B69A_CHALLENGE_GRID_BUILD, 0x8008E18Cu);
+    state8 = b46b_w(c, B69A_STATE + 8u);
+    if ((state8 & 15u) != 15u) {
+        b69a_call0(c, B69A_TRACKSEL_INIT_PANELS, 0x8008E1A8u);
+    } else {
+        const uint32_t after_race = b46b_hu(c, B69A_ENTRY_FLAGS) & 2u;
+        state4 = b46b_w(c, B69A_STATE + 4u);
+        if (after_race != 0u && (((state4 >> 6) & 7u) != 3u || ((state8 >> 21) & 1u) != 0u))
+            b46b_sw(c, B69A_CURRENT_SCREEN, b46b_w(c, B69A_POSTRACE_SCREEN));
+        else
+            b46b_call(c, B69A_TRACKSEL_CURSOR_TO_CIRCUIT, 0x8008E208u, state4 & 63u, 0u, 0u, 0u);
+    }
+    for (i = 0u; i < 8u; ++i) {
+        b46b_sh(c, B69A_SLIDES + 6u * i, 462u);
+        b46b_sh(c, B69A_SLIDES + 6u * i + 2u, 44u);
+    }
+    *c->v0 = 0u;
+    return 1;
+}
+
+/* per frame: enter once, then one branch per current screen; a screen returned by MenuInput becomes current */
+static int b69a_update(B46b* c)
+{
+    const uint32_t ctx = c->a[0];
+    uint32_t current, saved, pressed, held, next = 0u, i, n, slot, r;
+    if (!b69a_open(c, 64u) || !b69a_clear(c, B69A_GRID_COLUMN, B69A_UNLOCK_BITS + 4u)
+        || !b69a_clear(c, B69A_ENTRY_FLAGS, B69A_MUSIC_VOICE + 4u) || !b69a_clear(c, B69A_MENU_SELECT, B69A_MENU_SELECT + 1u))
+        return 0;
+    if ((b46b_call(c, B69A_STATE_FIRST_OF_STATE, 0x8008E274u, ctx, 0u, 0u, 0u) & 0xFFu) != 0u
+        && (b46b_call(c, B69A_STATE_JUST_ENTERED, 0x8008E288u, ctx, 0u, 0u, 0u) & 0xFFu) != 0u) {
+        b69a_call0(c, B69A_TRACKSEL_INIT, 0x8008E29Cu);
+        b46b_call(c, B69A_TRANSITION_START, 0x8008E2B0u, 1u, 1u, 2048u, 0u);
+    }
+    if ((b69a_call0(c, B69A_TRACKSEL_PANELS_SETTLED, 0x8008E2B8u) & 0xFFu) == 0u) {
+        *c->v0 = 0u;
+        return 1;
+    }
+    current = b46b_w(c, B69A_CURRENT_SCREEN);
+    if (current == b46b_w(c, B69A_CONTINUE_SCREEN)) {          /* the panel: each player who has not chosen moves its own cursor */
+        saved = b46b_hu(c, B69A_PANEL_PLAYER);
+        n = b69a_humans(c);
+        b46b_sh(c, B69A_PANEL_PLAYER, 0u);
+        if (n != 0u) {
+            do {
+                slot = b46b_h(c, B69A_PANEL_PLAYER);
+                if (b46b_h(c, B69A_PANEL_CHOICE + (slot << 1)) == 0u && b46b_bu(c, B69A_STATE + 48u * slot + 81u) != 0u) {
+                    pressed = b46b_call(c, B69A_PLAYER_BUTTONS_MAPPED, 0x8008E354u, slot, 1u, 0u, 0u);
+                    held = b46b_call(c, B69A_PLAYER_BUTTONS_MAPPED, 0x8008E364u, b46b_h(c, B69A_PANEL_PLAYER), 0u, 0u, 0u);
+                    next = b46b_call(c, B69A_MENU_INPUT, 0x8008E37Cu, b46b_w(c, B69A_CURRENT_SCREEN),
+                                     b46b_h(c, B69A_PANEL_PLAYER), pressed, held);
+                } else if ((b46b_call(c, B69A_PLAYER_BUTTONS_MAPPED, 0x8008E38Cu, slot, 1u, 0u, 0u) & 0x1000u) != 0u) {
+                    slot = b46b_h(c, B69A_PANEL_PLAYER);
+                    if (b46b_bu(c, B69A_STATE + 48u * slot + 81u) != 0u)
+                        b46b_sh(c, B69A_PANEL_CHOICE + (slot << 1), 0u);      /* Triangle takes the choice back */
+                }
+                i = b46b_hu(c, B69A_PANEL_PLAYER) + 1u;
+                b46b_sh(c, B69A_PANEL_PLAYER, i);
+            } while (b46b_lt((uint32_t)(int32_t)(int16_t)i, b69a_humans(c)));
+        }
+        b46b_sh(c, B69A_PANEL_PLAYER, saved);
+    } else if (current == b46b_w(c, B69A_POSTRACE_SCREEN)) {
+        if (b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008E414u, 1u, 0u, 0u, 0u) & 0x4000u) {
+            b69a_sound(c, 0x8008E474u, 5u, 937u);
+            b46b_call(c, B69A_PROGRESS_SET, 0x8008E498u, (b46b_w(c, B69A_STATE + 12u) >> 9) & 63u,
+                      b46b_b(c, B69A_STATE + 74u), 0u, 0u);
+            b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 0x7E00u);
+            b69a_call0(c, B69A_CHALLENGE_GRID_BUILD, 0x8008E4ACu);
+            b46b_call(c, B69A_TRACKSEL_CURSOR_TO_CIRCUIT, 0x8008E4B8u, b46b_w(c, B69A_STATE + 4u) & 63u, 0u, 0u, 0u);
+            b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 1u);
+            b69a_call0(c, B69A_TRACKSEL_UNLOCK_ANNOUNCE, 0x8008E4CCu);
+            if (b46b_bu(c, B69A_STATE + 22u) == 0u             /* no life left: GAME OVER */
+                && (b69a_call0(c, B69A_ONE_PLAYER_RULES, 0x8008E4E4u) & 0xFFu) != 0u) {
+                const uint32_t voice = b46b_w(c, B69A_MUSIC_VOICE);
+                b46b_sw(c, B69A_CURRENT_SCREEN, b46b_w(c, B69A_GAMEOVER_SCREEN));
+                b46b_call(c, B69A_SOUND_VOICE_SET_VOLUME_BOTH, 0x8008E50Cu, 0u, voice, 0u, 0u);
+                b46b_call(c, B69A_XA_PLAY, 0x8008E524u, B69A_MUSIC_PATH, 0u, 1u, 0u);
+            }
+        }
+    } else if (current == b46b_w(c, B69A_UNLOCK_SCREEN)) {
+        if (b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008E544u, 1u, 0u, 0u, 0u) & 0x4000u) {
+            b69a_sound(c, 0x8008E5A4u, 5u, 937u);
+            b69a_call0(c, B69A_XA_STOP, 0x8008E5ACu);
+            r = b46b_w(c, B69A_STATE + 844u) & ~b46b_w(c, B69A_GRID_COLUMN);
+            b46b_sw(c, B69A_STATE + 844u, r);
+            if (r != 0u) {                                     /* more unlocks to announce */
+                for (i = 0u; i < 8u; ++i) {
+                    b46b_sh(c, B69A_SLIDES + 6u * i, 462u);
+                    b46b_sh(c, B69A_SLIDES + 6u * i + 2u, 44u);
+                }
+                b69a_call0(c, B69A_TRACKSEL_UNLOCK_ANNOUNCE, 0x8008E61Cu);
+            } else {
+                const uint32_t level = b69a_volume(c, 936u);
+                b69a_voice_volume(c, 0x8008E658u, level);
+                b46b_call(c, B69A_TRACKSEL_CURSOR_TO_CIRCUIT, 0x8008E664u, b46b_w(c, B69A_STATE + 4u) & 63u, 0u, 0u, 0u);
+            }
+            b46b_sw(c, B69A_STATE + 12u, b46b_w(c, B69A_STATE + 12u) | 1u);
+        }
+    } else if (current == b46b_w(c, B69A_GAMEOVER_SCREEN)) {
+        if (b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008E698u, 1u, 0u, 0u, 0u) & 0x4000u) {
+            b69a_sound(c, 0x8008E6F4u, 5u, 937u);
+            b69a_call0(c, B69A_XA_STOP, 0x8008E6FCu);
+            b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008E708u, 0u, 0u, 0u, 0u);
+        }
+    } else {                                                   /* grid, side and tournament screens */
+        b46b_sh(c, B69A_ENTRY_FLAGS, 0u);
+        pressed = b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008E71Cu, 1u, 0u, 0u, 0u);
+        held = b46b_call(c, B69A_PLAYERS_BUTTONS_ANY, 0x8008E728u, 0u, 0u, 0u, 0u);
+        next = b46b_call(c, B69A_MENU_INPUT, 0x8008E73Cu, b46b_w(c, B69A_CURRENT_SCREEN), 0u, pressed, held);
+    }
+    if (next != 0u) {
+        const uint32_t select = b46b_bu(c, B69A_MENU_SELECT);
+        b46b_sw(c, B69A_CURRENT_SCREEN, next);
+        b46b_call(c, B69A_CALL_8006157C, 0x8008E75Cu, next, select, 0u, 0u);
+    }
+    if (b69a_humans(c) != 0u) {                                /* drop the pads that PadPortType reports as removed */
+        i = 0u;
+        do {
+            slot = (uint32_t)(int32_t)(int16_t)i;
+            if (b46b_call(c, B69A_PAD_PORT_TYPE, 0x8008E7A8u, b46b_b(c, B69A_STATE + 48u * slot + 74u), 0u, 0u, 0u) == 2u) {
+                b46b_sw(c, B69A_STATE + 48u * slot + 56u, 0u);
+                b46b_call(c, B69A_PLAYER_BACK, 0x8008E7C0u, slot, 0u, 0u, 0u);
+                n = b69a_remove_human(c);
+                if (n == 1u) {
+                    b69a_call0(c, B69A_TRACKSEL_INIT_PANELS, 0x8008E828u);
+                    b46b_sb(c, B69A_ITEM7_SHOWN, n);
+                    r = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008E83Cu, b46b_w(c, B69A_CONTINUE_SCREEN), 7u, 0u, 0u);
+                    b46b_sb(c, b46b_w(c, B69A_CONTINUE_SCREEN) + (r << 5) + 92u, 0u);
+                    r = b46b_call(c, B69A_MENU_FIND_ITEM, 0x8008E858u, b46b_w(c, B69A_CONTINUE_SCREEN), 9u, 0u, 0u);
+                    b46b_call(c, B69A_MENU_SET_CURSOR, 0x8008E868u, b46b_w(c, B69A_CONTINUE_SCREEN), 0u, r, 0u);
+                    b46b_sh(c, B69A_PANEL_CHOICE, 0u);
+                } else if (n == 0u) {
+                    b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008E888u, 0u, 0u, 0u, 0u);
+                }
+            }
+            ++i;
+        } while (b46b_lt((uint32_t)(int32_t)(int16_t)i, b69a_humans(c)));
+    }
+    r = (b46b_w(c, B69A_STATE + 4u) >> 6) & 7u;
+    if (r == 1u) {                                             /* VS TEAMS with teams that no longer fit */
+        r = b69a_call0(c, B69A_TEAMS_VALID, 0x8008E8D4u) & 0xFFu;
+        if (r == 0u)
+            r = b46b_call(c, B69A_TRACKSEL_EXIT, 0x8008E8E8u, 0u, 0u, 0u, 0u);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* screen draw: backdrop, title, the seven menu screens, the panel screen per human, overlays and the leave of the overlay */
+static int b69a_draw(B46b* c)
+{
+    uint32_t i, frames, mode, text, current, behind, saved, r;
+    if (!b69a_open(c, 40u) || !b69a_clear(c, B69A_GRID_COLUMN, B69A_PANEL_BEHIND_END))
+        return 0;
+    frames = b46b_hu(c, B69A_SPIN_WANTED);
+    b46b_sh(c, B69A_SPIN_WANTED, frames + 1u);
+    b46b_call(c, B69A_MENU_BACKDROP_DRAW, 0x8008E93Cu, c->a[0], c->a[1], c->a[2], c->a[3]);
+    b69a_call0(c, B69A_TRACKSEL_PANEL_SLIDE, 0x8008E944u);
+    b69a_call0(c, B69A_TRACKSEL_SCREEN_LINKS, 0x8008E94Cu);
+    b69a_call0(c, B69A_TRACKSEL_PANEL_FRAME_DRAW, 0x8008E954u);
+    mode = (b46b_w(c, B69A_STATE + 4u) >> 6) & 7u;
+    text = b46b_call(c, B69A_TEXT_GET, 0x8008E970u, mode + 2u, 0u, 0u, 0u);
+    b46b_call(c, B69A_TRACKSEL_TITLE_BANNER_DRAW, 0x8008E97Cu, text, 4u, 0u, 0u);
+    b46b_call(c, B69A_MENU_DRAW, 0x8008E98Cu, b46b_w(c, B69A_TOURNAMENT_SCREEN), 0u, 0u, 0u);
+    b46b_sw(c, B69A_COLUMN_INDEX, 0xFFFFFFFFu);
+    for (i = 0u; i < 6u; ++i) {
+        const uint32_t screen = b46b_w(c, B69A_SCREENS + 4u * i);
+        const uint32_t column = b46b_w(c, B69A_COLUMN_INDEX);
+        b46b_sw(c, B69A_GRID_ROW, 0u);
+        b46b_sw(c, B69A_COLUMN_INDEX, column + 1u);
+        b46b_call(c, B69A_MENU_DRAW, 0x8008E9C8u, screen, 0u, 0u, 0u);
+    }
+    b69a_call0(c, B69A_TRACKSEL_PANELS_DRAW, 0x8008E9DCu);
+    current = b46b_w(c, B69A_CURRENT_SCREEN);
+    behind = b46b_w(c, B69A_POSTRACE_SCREEN);
+    saved = b46b_hu(c, B69A_PANEL_PLAYER);
+    if (current == behind || current == b46b_w(c, B69A_CONTINUE_SCREEN))
+        b46b_sw(c, B69A_PANEL_BEHIND, current);
+    r = b69a_humans(c);
+    b46b_sh(c, B69A_PANEL_PLAYER, 0u);
+    if (r != 0u) {
+        do {
+            b46b_call(c, B69A_MENU_DRAW, 0x8008EA50u, b46b_w(c, B69A_PANEL_BEHIND), b46b_h(c, B69A_PANEL_PLAYER), 0u, 0u);
+            i = b46b_hu(c, B69A_PANEL_PLAYER) + 1u;
+            b46b_sh(c, B69A_PANEL_PLAYER, i);
+        } while (b46b_lt((uint32_t)(int32_t)(int16_t)i, b69a_humans(c)));
+    }
+    b69a_call0(c, B69A_TRACKSEL_GAME_OVER_DRAW, 0x8008EA84u);
+    if (b46b_w(c, B69A_CURRENT_SCREEN) == b46b_w(c, B69A_UNLOCK_SCREEN))
+        b46b_call(c, B69A_TRACKSEL_UNLOCK_ANNOUNCE_DRAW, 0x8008EAB0u, b46b_h(c, B69A_GRID_COLUMN), 0u, 0u, 0u);
+    b46b_sh(c, B69A_PANEL_PLAYER, saved);
+    r = b69a_call0(c, B69A_TRANSITION_ACTIVE, 0x8008EABCu) & 0xFFu;
+    if (r == 0u) {
+        r = b69a_call0(c, B69A_OVERLAY_ADVANCE, 0x8008EAD0u) & 0xFFu;
+        if (r != 0u)
+            r = b69a_call0(c, B69A_TRACKSEL_DESTROY_SCREENS, 0x8008EAE4u);
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+int mmr_b69a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[])(B46b*) = {b69a_exit, b69a_confirm_circuit, b69a_panel_confirm, b69a_unlock_announce,
+                                          b69a_grid_input, b69a_init, b69a_update, b69a_draw};
+    B46b c;
+    if (fn >= sizeof table / sizeof table[0])
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}
+
+/* ---- Batch 69 69b: leave, start and frame functions of the tournament screen (TOURNSEL.BIN) and of the character screen
+ * (CHARSEL.BIN): TournselExit, TournselContinue, TournselInit, TournselUpdate, CharselLeave, CharselInit, CharselDraw,
+ * CharselUpdate. One entry, mmr_b69b_run(fn), accessors of Batch 46 46b; every callee goes through MmrCalls, also the ones of this
+ * group. The waits (frame, disc) stay inside the original callees. All checks before the first store or call: the frame, usable
+ * and clear of the data used. Screen pointers read after a call are read plainly. Register saves are not written. ---- */
+#define B69B_STATE 0x80065A0Cu               /* game state: +4 bit fields, +12 flags, +18 halfword, 48-byte players */
+#define B69B_SCROLL_LIMIT 0x80079258u        /* halfword: where the sliding panel stops */
+#define B69B_MENU_SELECT 0x8006FDB8u         /* byte passed on after MenuInput */
+#define B69B_BACKDROP_DRAW 0x8003B7E0u       /* MenuBackdropDraw; also the load callback of OverlayRequest */
+/* TOURNSEL.BIN data */
+#define B69B_TS_PROGRESS 0x800884ACu         /* screen: TOURNAMENTS progress */
+#define B69B_TS_WINS 0x800884B0u             /* screen: SELECT NUMBER OF WINS */
+#define B69B_TS_SCREEN 0x800884B4u           /* the screen now */
+#define B69B_TS_ADVANCED 0x800884B8u         /* byte: the next overlay was taken */
+#define B69B_TS_WINNER 0x800884B9u           /* byte: a player reached the wins to get */
+#define B69B_TS_BYTE_BA 0x800884BAu          /* byte: non zero: Triangle does not leave */
+#define B69B_TS_SLIDE 0x800884BCu            /* halfwords: panel position and speed */
+#define B69B_TS_MNG 0x800884CCu              /* MNG record; its address + 24 is the sound bank */
+/* CHARSEL.BIN data and BSS */
+#define B69B_CS_PAUSE 0x8008B358u            /* four pop-up screens */
+#define B69B_CS_SLIDE 0x8008B368u            /* halfwords: panel position and speed */
+#define B69B_CS_GRID 0x8008B394u             /* screen: the character grid */
+#define B69B_CS_ACTIVE 0x8008B398u           /* screen driven now */
+#define B69B_CS_TEAMS 0x8008B39Cu            /* screen: the team screen */
+#define B69B_CS_QUIT_PLAYER 0x8008B3A4u      /* halfword */
+#define B69B_CS_MNG 0x8008B3A8u              /* MNG record, also the sound owner */
+#define B69B_CS_BANK 0x8008B3C0u             /* MNG record + 24 */
+#define B69B_CS_FRESH 0x8008B5B0u            /* halfword: state +18 at entry (bit 1: records reset; clear: choices kept) */
+#define B69B_CS_PLAYER 0x8008B5B2u           /* halfword: player loop counter */
+#define B69B_CS_HELD 0x8008C298u             /* halfword: held buttons for MenuInput */
+#define B69B_CS_DEADLINE 0x8008C2B0u         /* ClockNow value: the screen is left */
+#define B69B_CS_HUMANS 0x8008C398u           /* halfword */
+#define B69B_CS_PANELS 0x8008C3A0u           /* 148-byte records, one per player */
+#define B69B_CS_HINT_FONT 0x8008C840u
+#define B69B_CS_READY 0x8008C848u            /* halfword */
+/* callees */
+#define B69B_SOUND_PLAY 0x80044F84u
+#define B69B_OVERLAY_REQUEST 0x800478A4u
+#define B69B_TRANSITION_START 0x80033FF0u
+#define B69B_TRANSITION_ACTIVE 0x8003419Cu
+#define B69B_TRANSITION_RESULT 0x800341ACu
+#define B69B_OVERLAY_ADVANCE 0x800473B0u
+#define B69B_RACE_SETUP 0x8002F180u
+#define B69B_SESSION_RECORDS_FROM_PROFILES 0x80043858u
+#define B69B_MNG_UNPACK 0x8003C570u
+#define B69B_MNG_UNLOAD 0x8003C804u
+#define B69B_MENU_BACKDROP_SHEET_COPY 0x8003C530u
+#define B69B_FRAME_PERIOD_SET 0x800488D4u
+#define B69B_MENU_SCREEN_CREATE 0x800609A8u
+#define B69B_MENU_SET_STYLE 0x8006248Cu
+#define B69B_MENU_SET_VERTICAL 0x800624F4u
+#define B69B_MENU_SET_SCREEN_CALLBACKS 0x800628C8u
+#define B69B_MENU_SET_WRAP 0x800624D0u
+#define B69B_MENU_SET_INPUT_FLAGS 0x80062514u
+#define B69B_MENU_ADD_CHOICE 0x80060B40u
+#define B69B_MENU_ADD_CHOICE_KIND5 0x80060D28u
+#define B69B_MENU_ADD_TOGGLE 0x800610ECu
+#define B69B_MENU_ITEM_SETUP 0x80062390u
+#define B69B_MENU_FINISH 0x8006224Cu
+#define B69B_MENU_SET_PARENT 0x800625F0u
+#define B69B_MENU_SET_INPUT_MASKS 0x80062AE4u
+#define B69B_MENU_SET_CURSOR 0x80062494u
+#define B69B_MENU_DESTROY 0x8006232Cu
+#define B69B_MENU_DRAW 0x800629FCu
+#define B69B_MENU_INPUT 0x8006170Cu
+#define B69B_CALL_8006157C 0x8006157Cu       /* no symbol */
+#define B69B_CALL_80054B1C 0x80054B1Cu       /* no symbol */
+#define B69B_CALL_8004A068 0x8004A068u       /* no symbol: (buffer, 0, 8) */
+#define B69B_STATE_FIRST_OF_STATE 0x80053570u
+#define B69B_STATE_JUST_ENTERED 0x80053540u
+#define B69B_PLAYER_BUTTONS_MAPPED 0x8002E0A4u
+#define B69B_PAD_PORT_TYPE 0x8002E720u
+#define B69B_PLAYER_JOIN 0x8004120Cu
+#define B69B_TEAMS_VALID 0x80041AE8u
+#define B69B_PAD_MAPS_CLEAR_SELECT 0x8003AE48u
+#define B69B_CHARACTER_LEVELS_BUILD 0x80041C14u
+#define B69B_BACKGROUND_SET 0x80048864u
+#define B69B_BIOS_RAND 0x8004A09Cu
+#define B69B_CLOCK_NOW 0x8004A5A0u
+#define B69B_TEXT_GET 0x80052974u
+#define B69B_DRAW_TEXT 0x80053780u
+#define B69B_TOURNSEL_EXIT 0x800855F8u
+#define B69B_TOURNSEL_INIT 0x800870A0u
+#define B69B_CHARSEL_INIT 0x8008868Cu
+#define B69B_CHARSEL_PANEL_WOBBLE 0x80085408u
+#define B69B_CHARSEL_DRAW_FRAME 0x80086344u
+#define B69B_CHARSEL_DRAW_GRID 0x80086774u
+#define B69B_CHARSEL_DRAW_TEAM_SCREEN 0x80088220u
+#define B69B_CHARSEL_COUNT_HUMANS 0x80089A50u
+#define B69B_CHARSEL_STEP_BACK 0x80089E60u
+
+static int b69b_open(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi)
+{
+    return b46b_open(c, frame) && !b27_overlap(lo, hi - lo, c->sp, c->frame);
+}
+
+/* the frame clear of the state and the scroll limit, and of the data of the overlay in use */
+static int b69b_open_screen(B46b* c, uint32_t frame, uint32_t lo, uint32_t hi)
+{
+    return b69b_open(c, frame, B69B_STATE, B69B_STATE + 940u) && !b27_overlap(lo, hi - lo, c->sp, c->frame)
+           && !b27_overlap(B69B_SCROLL_LIMIT, 2u, c->sp, c->frame);
+}
+static int b69b_open_ts(B46b* c, uint32_t frame) { return b69b_open_screen(c, frame, B69B_TS_PROGRESS, B69B_TS_MNG + 20u); }
+static int b69b_open_cs(B46b* c, uint32_t frame) { return b69b_open_screen(c, frame, B69B_CS_PAUSE, B69B_CS_READY + 2u); }
+
+static uint32_t b69b_call0(const B46b* c, uint32_t t, uint32_t ra) { return b46b_call(c, t, ra, 0u, 0u, 0u, 0u); }
+static uint32_t b69b_call1(const B46b* c, uint32_t t, uint32_t ra, uint32_t a) { return b46b_call(c, t, ra, a, 0u, 0u, 0u); }
+static uint32_t b69b_call2(const B46b* c, uint32_t t, uint32_t ra, uint32_t a, uint32_t b) { return b46b_call(c, t, ra, a, b, 0u, 0u); }
+/* a byte result */
+static uint32_t b69b_test(const B46b* c, uint32_t t, uint32_t ra) { return b69b_call0(c, t, ra) & 0xFFu; }
+
+/* a menu sound at a volume option of the state (byte +936 or +937), with flags 4 */
+static uint32_t b69b_sound(const B46b* c, uint32_t ra, uint32_t bank, uint32_t owner, uint32_t index, uint32_t option)
+{
+    b46b_sw(c, c->sp + 16u, 0xFFFFFFFFu);
+    b46b_sw(c, c->sp + 20u, 4u);
+    b46b_sw(c, c->sp + 24u, b46b_sra((b46b_bu(c, B69B_STATE + option) * 819u) << 17, 16u));
+    return b46b_call(c, B69B_SOUND_PLAY, ra, bank, owner, index, 0u);
+}
+
+static uint32_t b69b_request(const B46b* c, uint32_t ra, uint32_t row)
+{
+    return b46b_call(c, B69B_OVERLAY_REQUEST, ra, row, 1u, B69B_BACKDROP_DRAW, 1u);
+}
+
+static uint32_t b69b_transition(const B46b* c, uint32_t ra, uint32_t kind, uint32_t result)
+{
+    return b46b_call(c, B69B_TRANSITION_START, ra, kind, result, 4096u, 0u);
+}
+
+/* the end of both screen updates: the panel slides in while no transition asks otherwise, out when one does */
+static uint32_t b69b_slide(const B46b* c, uint32_t ra, uint32_t at)
+{
+    uint32_t result = b69b_call0(c, B69B_TRANSITION_RESULT, ra), pos, speed, limit;
+    if (result == 0u) {
+        limit = b46b_h(c, B69B_SCROLL_LIMIT);
+        pos = b46b_hu(c, at);
+        if (!b46b_lt(b46b_h(c, at), limit))
+            return limit;
+        speed = b46b_hu(c, at + 2u) + 2u;
+        b46b_sh(c, at + 2u, speed);
+        pos += speed;
+    } else {
+        pos = b46b_hu(c, at);
+        if (b46b_h(c, at) == 0u)
+            return 0u;
+        speed = b46b_hu(c, at + 2u) - 2u;
+        b46b_sh(c, at + 2u, speed);
+        pos -= speed;
+    }
+    b46b_sh(c, at, pos);
+    return pos;
+}
+
+/* (screen, quit). A tournament already won: back to FRONTEND, or (quit) only the winner flag is dropped. Else: quit goes to
+ * TRACKSEL, no quit sets up the next race and goes to PRERACE. */
+static int b69b_tournsel_exit(B46b* c)
+{
+    uint32_t flags, i, n, target, quit;
+    if (!b69b_open_ts(c, 24u))
+        return 0;
+    flags = b46b_w(c, B69B_STATE + 4u);
+    b46b_sw(c, B69B_STATE + 12u, b46b_w(c, B69B_STATE + 12u) | 1u);
+    n = (flags >> 13) & 0xFu;
+    target = flags >> 28;
+    for (i = 0u; i < n; ++i)
+        if (b46b_bu(c, B69B_STATE + 48u * i + 77u) == target)
+            b46b_sb(c, B69B_TS_WINNER, 1u);
+    quit = c->a[1] & 0xFFu;
+    if (b46b_bu(c, B69B_TS_WINNER) != 0u) {
+        if (quit != 0u) {
+            b46b_sb(c, B69B_TS_WINNER, 0u);
+            *c->v0 = quit;
+            return 1;
+        }
+        b69b_request(c, 0x800856B0u, 1u);
+        *c->v0 = b69b_transition(c, 0x80085718u, 1u, 0u);
+    } else if (quit != 0u) {
+        b69b_request(c, 0x800856DCu, 6u);
+        *c->v0 = b69b_transition(c, 0x80085718u, 1u, 0u);
+    } else {
+        b69b_call0(c, B69B_RACE_SETUP, 0x800856ECu);
+        b69b_request(c, 0x80085704u, 3u);
+        *c->v0 = b69b_transition(c, 0x80085718u, 0xFFFFFFFFu, 0u);
+    }
+    return 1;
+}
+
+/* confirm on the progress screen: a winner (and no flag yet) starts the winner view, anything else leaves */
+static int b69b_tournsel_continue(B46b* c)
+{
+    uint32_t flags, i, n, winner = 0xFFFFFFFFu;
+    if (!b69b_open_ts(c, 48u))
+        return 0;
+    flags = b46b_w(c, B69B_STATE + 4u);
+    n = (flags >> 13) & 0xFu;
+    for (i = 0u; i < n; ++i)
+        if (b46b_bu(c, B69B_STATE + 48u * i + 77u) == flags >> 28)
+            winner = i;
+    b69b_sound(c, 0x80087AF0u, B69B_TS_MNG + 24u, B69B_TS_MNG, 0u, 937u);
+    if (b46b_bu(c, B69B_TS_WINNER) != 0u || winner == 0xFFFFFFFFu) {
+        *c->v0 = b69b_call2(c, B69B_TOURNSEL_EXIT, 0x80087B1Cu, c->a[0], 0u);
+        return 1;
+    }
+    b46b_sh(c, B69B_TS_SLIDE, 462u);
+    b46b_sh(c, B69B_TS_SLIDE + 2u, 44u);
+    b46b_sb(c, B69B_TS_WINNER, 1u);
+    *c->v0 = 1u;
+    return 1;
+}
+
+/* builds the progress screen and the wins screen, picks one, counts the race and writes its circuit */
+static int b69b_tournsel_init(B46b* c)
+{
+    uint32_t screen, built, w, race;
+    if (!b69b_open_ts(c, 40u))
+        return 0;
+    b69b_call2(c, B69B_MNG_UNPACK, 0x800870CCu, 0x80068A80u, B69B_TS_MNG);
+    b69b_call1(c, B69B_MENU_BACKDROP_SHEET_COPY, 0x800870D8u, b46b_w(c, B69B_TS_MNG + 16u) + 3416u);
+    b69b_call2(c, B69B_FRAME_PERIOD_SET, 0x800870E4u, 1u, 1u);
+
+    screen = b46b_call(c, B69B_MENU_SCREEN_CREATE, 0x800870F8u, 0u, 43u, 0u, 0u);
+    b46b_sw(c, B69B_TS_PROGRESS, screen);
+    b69b_call2(c, B69B_MENU_SET_STYLE, 0x80087114u, screen, 0x8008849Cu);
+    b69b_call2(c, B69B_MENU_SET_VERTICAL, 0x80087120u, b46b_w(c, B69B_TS_PROGRESS), 1u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_SET_SCREEN_CALLBACKS, 0x80087140u, b46b_w(c, B69B_TS_PROGRESS), 0u, 0u, 0x80086CC8u);
+    b69b_call2(c, B69B_MENU_SET_WRAP, 0x8008714Cu, b46b_w(c, B69B_TS_PROGRESS), 1u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_call(c, B69B_MENU_SET_INPUT_FLAGS, 0x80087164u, b46b_w(c, B69B_TS_PROGRESS), 0u, 0u, 1u);
+    b46b_sw(c, c->sp + 16u, 1u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_ADD_CHOICE, 0x80087184u, b46b_w(c, B69B_TS_PROGRESS), 0u, 0u, 7u);
+    b46b_call(c, B69B_MENU_ITEM_SETUP, 0x8008719Cu, b46b_w(c, B69B_TS_PROGRESS), 0u, 0x80087A30u, 0u);
+    screen = b69b_call1(c, B69B_MENU_FINISH, 0x800871A8u, b46b_w(c, B69B_TS_PROGRESS));
+    b46b_sw(c, B69B_TS_PROGRESS, screen);
+
+    screen = b46b_call(c, B69B_MENU_SCREEN_CREATE, 0x800871C0u, 0u, 55u, 0u, 0u);
+    b46b_sw(c, B69B_TS_WINS, screen);
+    b69b_call2(c, B69B_MENU_SET_STYLE, 0x800871D4u, screen, 0x8008849Cu);
+    b69b_call2(c, B69B_MENU_SET_VERTICAL, 0x800871E0u, b46b_w(c, B69B_TS_WINS), 1u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_SET_SCREEN_CALLBACKS, 0x80087200u, b46b_w(c, B69B_TS_WINS), 0u, 0u, 0x80087954u);
+    b69b_call2(c, B69B_MENU_SET_WRAP, 0x8008720Cu, b46b_w(c, B69B_TS_WINS), 1u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_call(c, B69B_MENU_SET_INPUT_FLAGS, 0x80087224u, b46b_w(c, B69B_TS_WINS), 1u, 1u, 1u);
+    b46b_sw(c, c->sp + 16u, 1u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_ADD_CHOICE, 0x80087240u, b46b_w(c, B69B_TS_WINS), 0u, 0u, 7u);
+    b46b_call(c, B69B_MENU_ITEM_SETUP, 0x8008725Cu, b46b_w(c, B69B_TS_WINS), 0x80086138u, 0x8008787Cu, 0u);
+    built = b69b_call1(c, B69B_MENU_FINISH, 0x80087268u, b46b_w(c, B69B_TS_WINS));
+    w = b46b_hu(c, B69B_STATE + 18u);
+    b46b_sw(c, B69B_TS_WINS, built);
+
+    /* the wins screen only before the first race of a tournament that does not go on */
+    if ((w & 2u) != 0u || (b46b_w(c, B69B_STATE + 8u) & 0xFu) != 0u)
+        b46b_sw(c, B69B_TS_SCREEN, b46b_w(c, B69B_TS_PROGRESS));
+    else
+        b46b_sw(c, B69B_TS_SCREEN, built);
+    if ((b46b_hu(c, B69B_STATE + 18u) & 2u) != 0u) {           /* next race */
+        w = b46b_w(c, B69B_STATE + 8u);
+        b46b_sw(c, B69B_STATE + 8u, (w & ~0xFu) | ((w + 1u) & 0xFu));
+    }
+    /* the race counter wraps to 1 past the list length (bits 4-7) and on an empty slot of the list */
+    w = b46b_w(c, B69B_STATE + 8u);
+    race = w & 0xFu;
+    if (((w >> 4) & 0xFu) < race || b46b_b(c, B69B_STATE + 825u + race) == 0xFFFFFFFFu)
+        b46b_sw(c, B69B_STATE + 8u, (w & ~0xFu) | 1u);
+    w = b46b_w(c, B69B_STATE + 4u) & ~0x3Fu;
+    race = b46b_w(c, B69B_STATE + 8u) & 0xFu;
+    w |= b46b_b(c, B69B_STATE + 825u + race) & 0x3Fu;
+    race = b46b_w(c, B69B_STATE + 12u) | 1u;
+    b46b_sw(c, B69B_STATE + 12u, race);
+    b46b_sw(c, B69B_STATE + 4u, w);
+    *c->v0 = race;
+    return 1;
+}
+
+/* per frame: builds the screens once, Triangle of a pad leaves, the menu runs, the panel slides */
+static int b69b_tournsel_update(B46b* c)
+{
+    uint32_t i, pressed = 0u, held, next;
+    if (!b69b_open_ts(c, 40u) || b27_overlap(B69B_MENU_SELECT, 1u, c->sp, c->frame))
+        return 0;
+    if (b69b_call1(c, B69B_STATE_FIRST_OF_STATE, 0x800873A0u, c->a[0]) & 0xFFu)
+        if (b69b_call1(c, B69B_STATE_JUST_ENTERED, 0x800873B4u, c->a[0]) & 0xFFu) {
+            b69b_call0(c, B69B_TOURNSEL_INIT, 0x800873C8u);
+            b69b_transition(c, 0x800873DCu, 1u, 1u);
+        }
+    if (b69b_test(c, B69B_TRANSITION_ACTIVE, 0x800873E4u) == 0u) {
+        if (b69b_test(c, B69B_OVERLAY_ADVANCE, 0x800873F8u) != 0u) {
+            b46b_sb(c, B69B_TS_ADVANCED, 1u);
+        } else if (b46b_h(c, B69B_TS_SLIDE) == 0u) {
+            for (i = 0u; i < 8u; ++i) {
+                if (b46b_b(c, B69B_STATE + 48u * i + 74u) == 0xFFFFFFFFu)
+                    continue;
+                pressed |= b69b_call2(c, B69B_PLAYER_BUTTONS_MAPPED, 0x8008744Cu, i, 1u);
+                if ((pressed & 0x1000u) != 0u && b46b_bu(c, B69B_TS_BYTE_BA) == 0u) {   /* Triangle */
+                    if (b46b_bu(c, B69B_TS_WINNER) == 0u)
+                        b69b_call2(c, B69B_TOURNSEL_EXIT, 0x80087490u, b46b_w(c, B69B_TS_SCREEN), 1u);
+                    i = 8u;                                     /* the loop counter ends on 9 here */
+                }
+            }
+            held = b69b_call2(c, B69B_PLAYER_BUTTONS_MAPPED, 0x800874B8u, i, 0u);
+            next = b46b_call(c, B69B_MENU_INPUT, 0x800874D0u, b46b_w(c, B69B_TS_SCREEN), 0u, pressed, held);
+            if (next != 0u) {
+                const uint32_t select = b46b_bu(c, B69B_MENU_SELECT);
+                b46b_sw(c, B69B_TS_SCREEN, next);
+                b69b_call2(c, B69B_CALL_8006157C, 0x800874E8u, next, select);
+            }
+        }
+    }
+    *c->v0 = b69b_slide(c, 0x800874F0u, B69B_TS_SLIDE);
+    return 1;
+}
+
+/* (screen, quit): leave hook of the grid screen: FRONTEND when quit, else the next race is set up and TRACKSEL */
+static int b69b_charsel_leave(B46b* c)
+{
+    uint32_t quit;
+    if (!b69b_open_cs(c, 48u))
+        return 0;
+    quit = c->a[1] & 0xFFu;
+    b69b_sound(c, 0x80089884u, B69B_CS_BANK, B69B_CS_MNG, 4u, 937u);
+    b46b_sw(c, B69B_STATE + 12u, b46b_w(c, B69B_STATE + 12u) | 1u);
+    if (quit != 0u) {
+        b69b_request(c, 0x800898B0u, 1u);
+        *c->v0 = b69b_transition(c, 0x800898C4u, 1u, 0u);
+    } else {
+        b46b_sh(c, B69B_STATE + 18u, 0u);
+        b69b_request(c, 0x800898E8u, 6u);
+        b69b_transition(c, 0x800898FCu, 1u, 0u);
+        b69b_call0(c, B69B_RACE_SETUP, 0x80089904u);
+        *c->v0 = b69b_call0(c, B69B_SESSION_RECORDS_FROM_PROFILES, 0x8008990Cu);
+    }
+    return 1;
+}
+
+/* draw hook of the state: backdrop, grid or team screen, the active screen once per player, frame; frees all on leave */
+static int b69b_charsel_draw(B46b* c)
+{
+    uint32_t screen, r;
+    if (!b69b_open_cs(c, 32u))
+        return 0;
+    b46b_call(c, B69B_BACKDROP_DRAW, 0x800896D8u, c->a[0], c->a[1], c->a[2], c->a[3]);
+    b69b_call0(c, B69B_CHARSEL_COUNT_HUMANS, 0x800896E0u);
+    screen = b46b_w(c, B69B_CS_ACTIVE);
+    if (screen == b46b_w(c, B69B_CS_TEAMS))
+        b69b_call1(c, B69B_CHARSEL_DRAW_TEAM_SCREEN, 0x80089704u, screen);
+    else
+        b69b_call1(c, B69B_CHARSEL_DRAW_GRID, 0x80089718u, b46b_w(c, B69B_CS_GRID));
+    b46b_sh(c, B69B_CS_PLAYER, 0u);
+    do {
+        b69b_call2(c, B69B_MENU_DRAW, 0x80089738u, b46b_w(c, B69B_CS_ACTIVE), b46b_h(c, B69B_CS_PLAYER));
+        r = b46b_hu(c, B69B_CS_PLAYER) + 1u;
+        b46b_sh(c, B69B_CS_PLAYER, r);
+    } while ((int16_t)r < 8);
+    b69b_call0(c, B69B_CHARSEL_DRAW_FRAME, 0x80089764u);
+    r = b69b_test(c, B69B_TRANSITION_ACTIVE, 0x8008976Cu);
+    if (r == 0u) {
+        r = b69b_test(c, B69B_OVERLAY_ADVANCE, 0x80089780u);
+        if (r != 0u) {
+            /* each screen destroyed returns the value its slot keeps, stored once the next pointer is read */
+            static const uint32_t slot[6] = {B69B_CS_GRID, B69B_CS_PAUSE, B69B_CS_PAUSE + 4u, B69B_CS_PAUSE + 8u,
+                                             B69B_CS_PAUSE + 12u, B69B_CS_TEAMS};
+            static const uint32_t ra[6] = {0x80089798u, 0x800897A4u, 0x800897B4u, 0x800897C4u, 0x800897D4u, 0x800897E4u};
+            uint32_t i, next, freed = 0u;
+            for (i = 0u; i < 6u; ++i) {
+                next = b46b_w(c, slot[i]);
+                if (i != 0u)
+                    b46b_sw(c, slot[i - 1u], freed);
+                freed = b69b_call1(c, B69B_MENU_DESTROY, ra[i], next);
+            }
+            b46b_sw(c, B69B_CS_TEAMS, freed);
+            b69b_call2(c, B69B_CALL_80054B1C, 0x800897F8u, 0u, 0x00FFFFFFu);
+            r = b69b_call1(c, B69B_MNG_UNLOAD, 0x80089804u, B69B_CS_MNG);
+        }
+    }
+    *c->v0 = r;
+    return 1;
+}
+
+/* one player's turn. A joined player whose byte +78 is not 1, once both panels stand still, gets its pad buttons (none while
+ * another player is on the QUIT prompt), or is stepped back when its port holds no usable pad; anyone else gets no buttons. */
+static void b69b_charsel_player(const B46b* c)
+{
+    uint32_t player, rec, panel, pad, quit_player, held, screen;
+    b69b_call0(c, B69B_BIOS_RAND, 0x80089140u);
+    b69b_call1(c, B69B_CHARSEL_PANEL_WOBBLE, 0x8008914Cu, b46b_h(c, B69B_CS_PLAYER));
+    player = b46b_h(c, B69B_CS_PLAYER);
+    rec = B69B_STATE + 48u * player;
+    pad = b46b_b(c, rec + 74u);
+    panel = B69B_CS_PANELS + 148u * player;
+    if (pad != 0xFFFFFFFFu && b46b_bu(c, rec + 78u) != 1u && b46b_h(c, B69B_CS_SLIDE) == 0u
+        && b46b_h(c, panel + 16u) == b46b_h(c, panel + 8u)) {
+        if (b69b_call1(c, B69B_PAD_PORT_TYPE, 0x800891C8u, pad) == 2u) {
+            b69b_call1(c, B69B_CHARSEL_STEP_BACK, 0x800891E0u, b46b_h(c, B69B_CS_PLAYER));
+            return;
+        }
+        quit_player = b46b_h(c, B69B_CS_QUIT_PLAYER);
+        if (quit_player == 0xFFFFFFFFu || quit_player == b46b_h(c, B69B_CS_PLAYER)) {
+            held = b69b_call2(c, B69B_PLAYER_BUTTONS_MAPPED, 0x80089214u, b46b_h(c, B69B_CS_PLAYER), 1u);
+            b46b_sh(c, B69B_CS_HELD, held);
+        } else {
+            b46b_sh(c, B69B_CS_HELD, 0u);
+        }
+        if (b46b_w(c, B69B_CS_ACTIVE) == b46b_w(c, B69B_CS_TEAMS)) {
+            held = b69b_call2(c, B69B_PLAYER_BUTTONS_MAPPED, 0x80089244u, b46b_h(c, B69B_CS_PLAYER), 0u);
+            screen = b46b_w(c, B69B_CS_TEAMS);
+        } else {
+            held = b69b_call2(c, B69B_PLAYER_BUTTONS_MAPPED, 0x80089264u, b46b_h(c, B69B_CS_PLAYER), 0u);
+            screen = b46b_w(c, B69B_CS_GRID);
+        }
+        b46b_call(c, B69B_MENU_INPUT, 0x800892BCu, screen, b46b_h(c, B69B_CS_PLAYER), b46b_h(c, B69B_CS_HELD), held);
+        return;
+    }
+    screen = b46b_w(c, B69B_CS_ACTIVE);
+    held = b46b_w(c, B69B_CS_TEAMS);
+    b46b_sh(c, B69B_CS_HELD, 0u);
+    if (screen != held)
+        screen = b46b_w(c, B69B_CS_GRID);
+    b46b_call(c, B69B_MENU_INPUT, 0x800892BCu, screen, b46b_h(c, B69B_CS_PLAYER), 0u, 0u);
+}
+
+/* past the deadline: leave to FRONTEND; before it, the hint line blinks (colour changes every 100 of 200 ms) */
+static void b69b_charsel_wait(const B46b* c, uint32_t ra_clock, uint32_t ra_blink, uint32_t ra_text)
+{
+    uint32_t t, text, font, x, y;
+    if (b46b_lt(0u, b69b_call1(c, B69B_CLOCK_NOW, ra_clock, 0u) - b46b_w(c, B69B_CS_DEADLINE))) {
+        b69b_sound(c, 0x80089520u, B69B_CS_BANK, B69B_CS_MNG, 4u, 937u);
+        b46b_sw(c, B69B_STATE + 12u, b46b_w(c, B69B_STATE + 12u) | 1u);
+        b69b_request(c, 0x80089544u, 1u);
+        b69b_transition(c, 0x80089558u, 1u, 0u);
+        return;
+    }
+    t = b69b_call1(c, B69B_CLOCK_NOW, ra_blink, 0u);
+    t -= (uint32_t)((int32_t)t / 200) * 200u;
+    if (b46b_lt(t, 100u)) {
+        text = b69b_call1(c, B69B_TEXT_GET, ra_text, 101u);
+        font = b46b_w(c, B69B_CS_HINT_FONT);
+        b46b_sw(c, c->sp + 16u, 0x80068B28u);
+    } else {
+        text = b69b_call1(c, B69B_TEXT_GET, 0x800895D0u, 101u);
+        font = b46b_w(c, B69B_CS_HINT_FONT);
+        b46b_sw(c, c->sp + 16u, 0x80068B2Cu);
+    }
+    b46b_sw(c, c->sp + 20u, 18u);
+    x = b46b_h(c, B69B_SCROLL_LIMIT);
+    y = b46b_h(c, B69B_SCROLL_LIMIT + 2u);
+    b46b_call(c, B69B_DRAW_TEXT, 0x8008962Cu, b46b_div(x, 2), b46b_div(y, 2), text, font);
+}
+
+/* everybody ready: the number of humans into state +4 bits 13-16, then the race (none: the same wait as below) */
+static void b69b_charsel_ready(const B46b* c)
+{
+    const uint32_t humans = b46b_h(c, B69B_CS_HUMANS);
+    uint32_t flags;
+    if (humans != b46b_h(c, B69B_CS_READY))
+        return;
+    if (b46b_w(c, B69B_CS_ACTIVE) != b46b_w(c, B69B_CS_TEAMS)) {
+        b46b_sw(c, B69B_STATE + 4u, (b46b_w(c, B69B_STATE + 4u) & 0xFFFE1FFFu) | ((humans & 0xFu) << 13));
+        if (humans != 0u) {
+            b69b_sound(c, 0x80089388u, B69B_CS_BANK, B69B_CS_MNG, 4u, 937u);
+            flags = b46b_w(c, B69B_STATE + 12u);
+            b46b_sh(c, B69B_STATE + 18u, 0u);
+            b46b_sw(c, B69B_STATE + 12u, flags | 1u);
+            b69b_request(c, 0x800893B0u, 6u);
+            b69b_transition(c, 0x800893C4u, 1u, 0u);
+            b69b_call0(c, B69B_RACE_SETUP, 0x800893CCu);
+            b69b_call0(c, B69B_SESSION_RECORDS_FROM_PROFILES, 0x800893D4u);
+        } else {
+            b69b_charsel_wait(c, 0x800893E4u, 0x8008941Cu, 0x80089464u);
+        }
+    } else if (b69b_test(c, B69B_TEAMS_VALID, 0x80089484u) != 0u) {
+        b46b_sw(c, B69B_CS_ACTIVE, b46b_w(c, B69B_CS_GRID));
+    } else if (b46b_h(c, B69B_CS_HUMANS) == 0u) {
+        b69b_charsel_wait(c, 0x800894B4u, 0x80089568u, 0x800895B0u);
+    }
+}
+
+/* per frame: builds the screens on entry, one turn of the menu per player, then the start of the race */
+static int b69b_charsel_update(B46b* c)
+{
+    uint32_t n;
+    if (!b69b_open_cs(c, 64u))
+        return 0;
+    if (b69b_call1(c, B69B_STATE_JUST_ENTERED, 0x80089090u, c->a[0]) & 0xFFu) {
+        b69b_call0(c, B69B_CHARSEL_INIT, 0x800890A4u);
+        b46b_call(c, B69B_TRANSITION_START, 0x800890B8u, 0xFFFFFFFFu, 1u, 0u, 0u);
+    }
+    if (b69b_test(c, B69B_TRANSITION_ACTIVE, 0x800890C0u) == 0u) {
+        const uint32_t mode = (b46b_w(c, B69B_STATE + 4u) >> 6) & 7u;
+        b46b_sh(c, B69B_CS_READY, 0u);
+        if (mode == 1u && b69b_test(c, B69B_TEAMS_VALID, 0x800890F4u) == 0u)
+            b46b_sw(c, B69B_CS_ACTIVE, b46b_w(c, B69B_CS_TEAMS));
+        b46b_sh(c, B69B_CS_PLAYER, 0u);
+        do {
+            b69b_charsel_player(c);
+            n = b46b_hu(c, B69B_CS_PLAYER) + 1u;
+            b46b_sh(c, B69B_CS_PLAYER, n);
+        } while ((int16_t)n < 8);
+        b69b_charsel_ready(c);
+        b69b_call0(c, B69B_CHARSEL_COUNT_HUMANS, 0x80089634u);
+    }
+    *c->v0 = b69b_slide(c, 0x8008963Cu, B69B_CS_SLIDE);
+    return 1;
+}
+
+/* the four pop-up screens of the grid screen */
+static void b69b_charsel_popups(const B46b* c)
+{
+    static const struct { uint32_t title, text[2], draw, ra[9]; } popup[4] = {
+        {32u, {33u, 34u}, 0x8008A958u,
+         {0x80088C70u, 0x80088C90u, 0x80088C9Cu, 0x80088CACu, 0x80088CC0u, 0x80088CD8u, 0x80088CECu, 0x80088D00u, 0x80088D0Cu}},
+        {60u, {194u, 195u}, 0x8008B1C0u,
+         {0x80088D24u, 0x80088D48u, 0x80088D54u, 0x80088D64u, 0x80088D78u, 0x80088D8Cu, 0x80088DA0u, 0x80088DB4u, 0x80088DC0u}},
+        {102u, {33u, 34u}, 0x8008ABCCu,
+         {0x80088DD8u, 0x80088DFCu, 0x80088E08u, 0x80088E18u, 0x80088E2Cu, 0x80088E40u, 0x80088E54u, 0x80088E68u, 0x80088E74u}},
+        {151u, {33u, 34u}, 0x8008AEA4u,
+         {0x80088E8Cu, 0x80088EB0u, 0x80088EBCu, 0x80088ECCu, 0x80088EE0u, 0x80088EF4u, 0x80088F08u, 0x80088F1Cu, 0x80088F28u}}};
+    uint32_t p, k, slot, screen;
+    for (p = 0u; p < 4u; ++p) {
+        slot = B69B_CS_PAUSE + 4u * p;
+        screen = b46b_call(c, B69B_MENU_SCREEN_CREATE, popup[p].ra[0], 0u, popup[p].title, 0u, 0u);
+        b46b_sw(c, slot, screen);
+        b46b_sw(c, c->sp + 16u, 0u);
+        b46b_sw(c, c->sp + 20u, 0u);
+        b46b_call(c, B69B_MENU_SET_SCREEN_CALLBACKS, popup[p].ra[1], screen, 0u, 0u, 0u);
+        b69b_call2(c, B69B_MENU_SET_WRAP, popup[p].ra[2], b46b_w(c, slot), 0u);
+        b69b_call2(c, B69B_MENU_SET_PARENT, popup[p].ra[3], b46b_w(c, slot), b46b_w(c, B69B_CS_GRID));
+        for (k = 0u; k < 2u; ++k) {
+            b46b_call(c, B69B_MENU_ADD_TOGGLE, popup[p].ra[4u + 2u * k], b46b_w(c, slot), 0u, popup[p].text[k], 0u);
+            b46b_call(c, B69B_MENU_ITEM_SETUP, popup[p].ra[5u + 2u * k], b46b_w(c, slot), popup[p].draw, 0u, k);
+        }
+        screen = b69b_call1(c, B69B_MENU_FINISH, popup[p].ra[8], b46b_w(c, slot));
+        b46b_sw(c, slot, screen);
+    }
+}
+
+/* builds the records, the grid screen, the team screen and the pop-ups, loads the data and starts the music */
+static int b69b_charsel_init(B46b* c)
+{
+    uint32_t i, k, v, st, panel, fresh, screen, mode, w0, w1;
+    if (!b69b_open_cs(c, 64u))
+        return 0;
+    /* With the choices kept, each pad byte indexes an 8-byte array of the frame. A pad of the second multitap (0x10-0x13)
+     * reaches the register saves of the original, which the C does not have: those run the original. */
+    if ((b46b_hu(c, B69B_STATE + 18u) & 2u) == 0u)
+        for (i = 0u; i < 8u; ++i) {
+            v = b46b_b(c, B69B_STATE + 48u * i + 74u);
+            if (v != 0xFFFFFFFFu && v >= 8u)
+                return 0;
+        }
+    b46b_call(c, B69B_BACKGROUND_SET, 0x800886BCu, 1u, 0u, 0u, 0u);
+    v = b46b_w(c, B69B_STATE + 12u);
+    b46b_sh(c, B69B_CS_FRESH, b46b_hu(c, B69B_STATE + 18u));
+    b46b_sw(c, B69B_STATE + 12u, v | 1u);
+    b69b_call0(c, B69B_PAD_MAPS_CLEAR_SELECT, 0x800886E4u);
+    b69b_call0(c, B69B_CHARACTER_LEVELS_BUILD, 0x800886ECu);
+    for (i = 0u; i < 8u; ++i) {
+        panel = B69B_CS_PANELS + 148u * i;
+        st = B69B_STATE + 48u * i;
+        b46b_sw(c, panel + 24u, 0u);
+        b46b_sh(c, panel + 140u, i << 9);
+        b46b_sh(c, panel + 142u, i << 9);
+        b46b_sb(c, panel + 144u, 1u);
+        fresh = b46b_hu(c, B69B_CS_FRESH) & 2u;
+        b46b_sw(c, st + 56u, 0u);
+        if (fresh != 0u) {
+            b46b_sb(c, st + 74u, 0xFFu);
+            b46b_sw(c, st + 44u, i & 1u);
+            b46b_sb(c, st + 78u, 0u);
+            b46b_sw(c, st + 60u, 0u);
+        }
+    }
+    if (b46b_hu(c, B69B_CS_FRESH) & 2u) {
+        /* a fresh screen: the pads that held Cross on the main menu join */
+        for (i = 0u; i < 8u; ++i)
+            if (b46b_bu(c, B69B_STATE + 48u * i + 79u) != 0u)
+                b69b_call2(c, B69B_PLAYER_JOIN, 0x800887D0u, i, 0u);
+        b69b_call0(c, B69B_CHARSEL_COUNT_HUMANS, 0x800887F4u);
+        b46b_sh(c, B69B_CS_PANELS + 4u, 160u);
+        b46b_sh(c, B69B_CS_PANELS + 6u, 104u);
+        v = b46b_hu(c, B69B_SCROLL_LIMIT);
+        w0 = b46b_hu(c, B69B_CS_PANELS + 10u);
+        b46b_sb(c, B69B_STATE + 22u, 3u);
+        b46b_sh(c, B69B_CS_PANELS, v);
+        b46b_sh(c, B69B_CS_PANELS + 2u, w0);
+        w0 = b46b_w(c, B69B_CS_PANELS);
+        w1 = b46b_w(c, B69B_CS_PANELS + 4u);
+        b46b_sw(c, B69B_CS_PANELS + 16u, w0);
+        b46b_sw(c, B69B_CS_PANELS + 20u, w1);
+    } else {
+        /* choices kept; the pads seen are marked in an 8-byte array of the frame (sp + 32) */
+        b46b_call(c, B69B_CALL_8004A068, 0x80088868u, c->sp + 32u, 0u, 8u, 0u);
+        for (i = 0u; i < 8u; ++i) {
+            st = B69B_STATE + 48u * i;
+            if (b46b_bu(c, st + 79u) != 0u) {
+                b46b_sw(c, st + 56u, 0u);
+                b46b_sb(c, st + 78u, 0u);
+            } else if (b46b_b(c, st + 74u) != 0xFFFFFFFFu) {
+                mode = (b46b_w(c, B69B_STATE + 4u) >> 6) & 7u;
+                b46b_sw(c, st + 56u, mode == 1u ? 1u : 2u);
+                mode = (b46b_w(c, B69B_STATE + 4u) >> 6) & 7u;
+                b46b_sb(c, st + 78u, mode == 3u ? 1u : 0u);
+            }
+        }
+        /* the last player of each pad does not share it */
+        for (i = 8u; i-- > 0u;) {
+            uint32_t pad;
+            st = B69B_STATE + 48u * i;
+            pad = b46b_b(c, st + 74u);
+            if (pad == 0xFFFFFFFFu || b46b_bu(c, c->sp + 32u + pad) != 0u)
+                continue;
+            b46b_sb(c, st + 78u, 0u);
+            b46b_sb(c, c->sp + 32u + pad, 1u);
+        }
+    }
+
+    screen = b46b_call(c, B69B_MENU_SCREEN_CREATE, 0x800889D0u, 0u, 1023u, 0u, 0u);
+    b46b_sw(c, B69B_CS_GRID, screen);
+    b69b_call2(c, B69B_MENU_SET_VERTICAL, 0x800889E4u, screen, 0u);
+    b46b_sw(c, c->sp + 16u, 0x80089818u);                      /* CharselLeave */
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_SET_SCREEN_CALLBACKS, 0x80088A14u, b46b_w(c, B69B_CS_GRID), 0u, 0x80087B08u, 0u);
+    b69b_call2(c, B69B_MENU_SET_WRAP, 0x80088A20u, b46b_w(c, B69B_CS_GRID), 0u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_call(c, B69B_MENU_SET_INPUT_FLAGS, 0x80088A38u, b46b_w(c, B69B_CS_GRID), 1u, 1u, 1u);
+    for (k = 0u; k < 3u; ++k) {
+        b46b_sw(c, c->sp + 16u, 0u);
+        b46b_sw(c, c->sp + 20u, 0u);
+        b46b_call(c, B69B_MENU_ADD_CHOICE_KIND5, 0x80088A54u, b46b_w(c, B69B_CS_GRID), 0u, 1023u, 4u);
+        b46b_call(c, B69B_MENU_ITEM_SETUP, 0x80088A68u, b46b_w(c, B69B_CS_GRID), 0x800874DCu, 0u, k);
+    }
+    if ((b46b_hu(c, B69B_CS_FRESH) & 2u) == 0u)
+        for (i = 0u; i < 8u; ++i) {
+            st = B69B_STATE + 48u * i;
+            if (b46b_b(c, st + 74u) == 0xFFFFFFFFu)
+                continue;
+            b46b_call(c, B69B_MENU_SET_CURSOR, 0x80088AE4u, b46b_w(c, B69B_CS_GRID), i, b46b_w(c, st + 36u) >> 2, 0u);
+            v = b46b_w(c, st + 36u);
+            b46b_sb(c, b46b_w(c, B69B_CS_GRID) + ((v >> 2) << 5) + i + 94u, v & 3u);
+        }
+    screen = b69b_call1(c, B69B_MENU_FINISH, 0x80088B30u, b46b_w(c, B69B_CS_GRID));
+    b46b_sw(c, B69B_CS_GRID, screen);
+
+    screen = b46b_call(c, B69B_MENU_SCREEN_CREATE, 0x80088B48u, 0u, 1023u, 0u, 0u);
+    b46b_sw(c, B69B_CS_TEAMS, screen);
+    b69b_call2(c, B69B_MENU_SET_VERTICAL, 0x80088B58u, screen, 1u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_SET_SCREEN_CALLBACKS, 0x80088B78u, b46b_w(c, B69B_CS_TEAMS), 0u, 0x8008800Cu, 0u);
+    b69b_call2(c, B69B_MENU_SET_WRAP, 0x80088B84u, b46b_w(c, B69B_CS_TEAMS), 0u);
+    b46b_sw(c, c->sp + 16u, 0u);
+    b46b_call(c, B69B_MENU_SET_INPUT_FLAGS, 0x80088B9Cu, b46b_w(c, B69B_CS_TEAMS), 1u, 1u, 1u);
+    for (k = 0u; k < 4u; ++k) {
+        static const uint32_t ra[4][2] = {{0x80088BB0u, 0x80088BD4u}, {0x80088BE8u, 0x80088BFCu},
+                                          {0x80088C10u, 0x80088C24u}, {0x80088C38u, 0x80088C4Cu}};
+        b46b_call(c, B69B_MENU_ADD_TOGGLE, ra[k][0], b46b_w(c, B69B_CS_TEAMS), 0u, 1023u, 0u);
+        b46b_call(c, B69B_MENU_ITEM_SETUP, ra[k][1], b46b_w(c, B69B_CS_TEAMS), 0x800883DCu, 0x80089920u, k);
+    }
+    screen = b69b_call1(c, B69B_MENU_FINISH, 0x80088C58u, b46b_w(c, B69B_CS_TEAMS));
+    b46b_sw(c, B69B_CS_TEAMS, screen);
+
+    b69b_charsel_popups(c);
+    b46b_sw(c, c->sp + 16u, 0x4000u);
+    b46b_sw(c, c->sp + 20u, 0u);
+    b46b_call(c, B69B_MENU_SET_INPUT_MASKS, 0x80088F4Cu, 16u, 64u, 128u, 32u);
+    mode = (b46b_w(c, B69B_STATE + 4u) >> 6) & 7u;
+    b46b_sw(c, B69B_CS_ACTIVE, b46b_w(c, mode == 1u ? B69B_CS_TEAMS : B69B_CS_GRID));
+    b69b_call2(c, B69B_MNG_UNPACK, 0x80088F98u, 0x80068A80u, B69B_CS_MNG);
+    b69b_call1(c, B69B_MENU_BACKDROP_SHEET_COPY, 0x80088FA4u, b46b_w(c, B69B_CS_MNG + 16u) + 5656u);
+    b69b_call2(c, B69B_FRAME_PERIOD_SET, 0x80088FB0u, 1u, 1u);
+    b69b_sound(c, 0x80089008u, B69B_CS_BANK, B69B_CS_MNG, 2u, 936u);
+    *c->v0 = b69b_sound(c, 0x8008904Cu, B69B_CS_BANK, B69B_CS_MNG, 4u, 937u);
+    return 1;
+}
+
+int mmr_b69b_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0)
+{
+    static int (*const table[MMR_B69B_COUNT])(B46b*) = {
+        b69b_tournsel_exit, b69b_tournsel_continue, b69b_tournsel_init, b69b_tournsel_update,
+        b69b_charsel_leave, b69b_charsel_draw, b69b_charsel_update, b69b_charsel_init};
+    B46b c;
+    if (fn >= MMR_B69B_COUNT)
+        return 0;
+    c.g = g;
+    c.k = k;
+    c.sp = sp;
+    c.frame = 0u;
+    c.a = a;
+    c.v0 = v0;
+    return table[fn](&c);
+}

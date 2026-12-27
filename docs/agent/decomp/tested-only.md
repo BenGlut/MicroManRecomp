@@ -1,12 +1,12 @@
 # C functions tested only against the original code
 
-Written by `not_run.py` from the levels of `symbols.toml`: 1393 functions run in C and were seen running in the game (level `live`); the 212 below
+Written by `not_run.py` from the levels of `symbols.toml`: 1416 functions run in C and were seen running in the game (level `live`); the 205 below
 are in C and compared with the original instructions by `tools/tests/test_decomp.py`, but no recorded race or menu route has reached them yet.
 A player can reach most of them (other modes, endings, rare screens). Say both numbers wherever the C is described.
 
-## CHARSEL.BIN (5)
+## CHARSEL.BIN (4)
 
-`CharselTeamToId` 0x80084DB4, `CharselUpdateTeamPlayer` 0x8008800C, `CharselStepBack` 0x80089E60, `CharselQuitMenuCallback` 0x8008A958, `CharselSplitPrompt` 0x8008AEA4
+`CharselTeamToId` 0x80084DB4, `CharselUpdateTeamPlayer` 0x8008800C, `CharselLeave` 0x80089818, `CharselSplitPrompt` 0x8008AEA4
 
 ## EXE (91)
 
@@ -32,10 +32,10 @@ A player can reach most of them (other modes, endings, rare screens). Say both n
 
 `ResultsWinsTeamDraw` 0x800C22FC, `ResultsTeamRankMedalDraw` 0x800C26A8, `ResultsTeamRowDraw` 0x800C2E44, `ResultsRankTeams` 0x800C3794, `ResultsMenuSoundValue` 0x800C4A78, `ResultsMenuSoundBack` 0x800C4B50, `ResultsLivesIconZoom` 0x800C4BC8
 
-## TOURNSEL.BIN (6)
+## TOURNSEL.BIN (3)
 
-`TournselPictureDecode` 0x800854A8, `TournselProgressDrawEntry` 0x80086CC8, `TournselStyleSound0` 0x800876CC, `TournselStyleSound1` 0x80087738, `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
+`TournselStyleSound1` 0x80087738, `TournselStyleSound2` 0x800877A4, `TournselStyleSound3` 0x80087810
 
-## TRACKSEL.BIN (14)
+## TRACKSEL.BIN (11)
 
-`TrackselTournamentListDraw` 0x800879CC, `TrackselTournamentEntryDrawEntry` 0x80087E94, `TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselOpenTournamentScreen` 0x8008ED70, `TrackselUnlockAnnounceDraw` 0x8008EE00, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8
+`TrackselCharacterAllowed` 0x80088CF0, `TrackselChangeCharacter` 0x80088E84, `TrackselTimeDigitsDraw` 0x8008972C, `TrackselWinsDigitsDraw` 0x80089DB8, `TrackselResultFrameDraw` 0x80089F80, `TrackselNoop` 0x8008B228, `TrackselStyleSound1` 0x8008EC2C, `TrackselStyleSound3` 0x8008ED04, `TrackselUnlockAnnounceDraw` 0x8008EE00, `TrackselPrizeHeaderDraw` 0x8008F55C, `TrackselUnlockPictureLoad` 0x8008F6A8

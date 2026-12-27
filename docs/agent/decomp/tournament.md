@@ -167,7 +167,7 @@ addresses `0x80087268..0x80087374` quoted in section 2 point 4 lie inside it (it
 
 ### 58.2 Per-frame flow (`TournselUpdate` `0x8008737C`, `TournselDraw` `0x80086CD0`, `TournselDrawEntry` `0x80087570`)
 
-- Update: first tick `TournselInit` + fade in (`0x800873C0..0x800873D4`); when the fade is over and the panel offset `0x800884BC` is 0, any human whose pad shows Start
+- Update: first tick `TournselInit` + fade in (`0x800873C0..0x800873D4`); when the fade is over and the panel offset `0x800884BC` is 0, any human whose pad shows Triangle
   (`E_8002E0A4 & 0x1000`, `0x80087444..0x80087454`) calls `TournselExit` only while both flags `0x800884BA` (set by the pips draw when a player has the wins needed) and `0x800884B9` (tournament over, set by `TournselContinue`) are 0 (`0x8008745C..0x80087488`); otherwise `MenuInput` on the current screen
   (`0x800874B0..0x800874E0`). The panel slides in by 2 px per frame to `x = 0` and out by 2 while the fade runs (`0x800874E8..0x80087550`).
 - Draw entry `0x80087570`: `MenuBackdropDraw`, `MenuDraw(current screen)`; when `0x800884B8` (set by `OverlayAdvance`, `0x800873F0..0x80087408`) is set it destroys both screens and frees the MNG (`0x8003C804`).
@@ -219,7 +219,7 @@ Same method as `tracksel.md` Batch 72 (registrations, text ids, sprite numbers =
 2. **Values of the wins rows**: the SELECT NUMBER OF WINS item is `MenuAddChoice(screen, 0, 0, count 7, default 1, 0)` (`0x80087230..0x80087238`, count in a3 = 7, default on the stack = 1). The value runs **0..6**, so
    N = value + 2 = **2 to 8 wins**, default value 1 = **3 wins**. `TournselWinsRow` (`0x80086138`) stores `value + 2` into state +4 bits 28-31 and draws FIRST TO %d WINS (56).
 3. **`0x800884B8`**: exactly one writer, `0x8008740C` (the `OverlayAdvance` path of `TournselUpdate`), and one reader, `0x80087598` (draw entry: destroy both screens, free the MNG). Nothing else sets it. For the neighbours:
-   `0x800884B9` (tournament over) is set by `TournselContinue` (`0x80087B3C`) and cleared at `0x800856BC`; `0x800884BA` (a player has the wins needed) is set by `TournselWinsPipsDraw` (`0x80086A6C`) and read by the Start test
+   `0x800884B9` (tournament over) is set by `TournselContinue` (`0x80087B3C`) and cleared at `0x800856BC`; `0x800884BA` (a player has the wins needed) is set by `TournselWinsPipsDraw` (`0x80086A6C`) and read by the Triangle test
    (`0x8008745C`), by `TournselPlayerRowsDraw` (row y shift) and by the button bar (`0x80085C5C`).
 4. **`0x80087B58` / `0x80088108`**: `0x80087B58` builds the 0x8800-halfword VLC lookup table into the buffer a0 from the packed table `0x80088630` (run-length expansion, then a running xor over halfwords 4 to 0x87FF) and
    `0x80088108` is the resumable table-driven VLC decoder (98 percent identical to TRACKSEL `0x8008FCF8`; its out-of-space exit `0x80088420` is a body half). `TournselMdecDecodeStep` calls them in the order table build, DecDCTvlcSize(0)
