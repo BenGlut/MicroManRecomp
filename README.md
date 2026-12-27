@@ -174,9 +174,6 @@ Turn on **DualPass HD textures (from your disc)** in the launcher's **Mods** pag
 the pack on your computer, from your own disc, with a progress bar and a Cancel button. This is done
 once and takes a few minutes: 6 and a half on an Apple M1 Mac. Then click **PLAY**.
 
-If **Play** answers "Mod catalog or saved selections changed after loading", close the launcher and open it again: the pack
-is ready, and **Play** then works. This happens once, just after the pack is made.
-
 Each picture of the pack is 4 times larger than on the disc, made in two passes:
 
 1. A clean-up rounds the outlines (2 times larger).

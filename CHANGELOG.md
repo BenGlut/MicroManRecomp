@@ -2,6 +2,11 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.6.1 (2026-12-27)
+
+- **Play works right after the HD textures are made.** In 0.6.0 the launcher refused the first *Play* after making the pack
+  ("Mod catalog or saved selections changed after loading") until it was closed and opened again.
+
 ## 0.6.0 (2026-12-27)
 
 - For makers: **1492 of the game's 1686 functions are now rewritten in C** (88 %; 0.5.1 had 1234). 38 of them are empty or

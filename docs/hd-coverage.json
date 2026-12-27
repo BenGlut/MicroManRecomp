@@ -1,6 +1,6 @@
 {
- "version": "0.6.0",
- "where": "macOS, OpenGL. The scenes whose name starts with \"0.6.0,\" were counted with version 0.6.0, installed from its kit: 14 circuits in one session, 400 frames each, from 3 seconds after the start of the race, with a finished pack (both passes); they count the pieces drawn in HD. All the other scenes were counted with version 0.5.1 and not again, with a pack of pass 1 (the second pass changes the look of a picture, not which ones are found); they count the pieces for which an HD picture was found. The pack tool is the same file in both versions.",
+ "version": "0.6.1",
+ "where": "macOS, OpenGL. The scenes whose name starts with \"0.6.0,\" were counted with version 0.6.0, installed from its kit: 14 circuits in one session, 400 frames each, from 3 seconds after the start of the race, with a finished pack (both passes); they count the pieces drawn in HD. All the other scenes were counted with version 0.5.1 and not again, with a pack of pass 1 (the second pass changes the look of a picture, not which ones are found); they count the pieces for which an HD picture was found. The pack tool is the same file in 0.5.1, 0.6.0 and 0.6.1. Nothing was counted again with 0.6.1, which only changes how the launcher checks the Mods folder.",
  "counted_with": {
   "0.6.0": [
    "0.6.0, circuit 00 SOAP DODGERS",
