@@ -38,6 +38,8 @@
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | **Online play** | **1 to 8 players** | **16:9** | **High resolution, HD textures** | **Circuit editor** | **Cheats** |
 
+**Languages in the game:** 🇬🇧 English · 🇫🇷 French · 🇩🇪 German · 🇪🇸 Spanish · 🇮🇹 Italian
+
 </div>
 
 <p align="center">
