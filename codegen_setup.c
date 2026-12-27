@@ -84,6 +84,19 @@ static int first_word(const char* path, char* out) {   /* out holds 32 bytes */
     return ok;
 }
 
+/* Ninja compares file dates. The files of a zip keep the date of the kit, so a game installed after the new kit was made has objects newer
+ * than the new sources: nothing is compiled, the build says success and the old engine goes on under the new version's name. Without its
+ * two state files Ninja compiles everything again. No object, no save and no program is deleted: the old game still starts. */
+static void compile_all_again(const char* build_dir) {
+    static const char* const names[] = { ".ninja_log", ".ninja_deps" };
+    char path[1400];
+    size_t i;
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s", build_dir, names[i]);
+        remove(path);
+    }
+}
+
 static void force_setup_if_outdated(const PsxrecompCodegenHostConfig* cfg) {
     char root[1100], build[1200], path[1400], want[32], have[32];
     struct stat exe, stamp;
@@ -105,6 +118,11 @@ static void force_setup_if_outdated(const PsxrecompCodegenHostConfig* cfg) {
     if (!first_word(path, have)) have[0] = '\0';
     if (strcmp(have, want) == 0 && (stat(path, &stamp) != 0 || difftime(stamp.st_mtime, exe.st_mtime) < 300.0))
         return;
+    if (strcmp(have, want) != 0) {                     /* not when an update stopped half way: that build goes on where it was */
+        compile_all_again(build);
+        snprintf(path, sizeof(path), "%s/psxrecomp/recompiler/build", root);
+        compile_all_again(path);
+    }
     if (have[0] && strcmp(have, want) != 0)
         snprintf(s_update_note, sizeof(s_update_note),
                  "This folder holds version %s. Click Generate & rebuild to update to %s; your saves and mods stay.", have, want);
