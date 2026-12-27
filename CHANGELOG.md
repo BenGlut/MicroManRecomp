@@ -6,6 +6,8 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
 
 - **Play works right after the HD textures are made.** In 0.6.0 the launcher refused the first *Play* after making the pack
   ("Mod catalog or saved selections changed after loading") until it was closed and opened again.
+- **The game is built without the engine's recorders for developers.** Every version made from a kit had them on: they read the
+  picture back from the graphics chip at each step and filled the memory little by little while the game ran.
 
 ## 0.6.0 (2026-12-27)
 

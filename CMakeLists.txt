@@ -30,6 +30,14 @@ set(PSX_LAUNCHER_MOD_COMMIT_WORKER_SAFE ON CACHE BOOL
     "Run mod preparation on the launcher's worker, with progress" FORCE)
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
+# A program for players leaves out the engine's diagnostic recorders: they read the
+# video memory back at each field and fill up to 600 MB of memory little by little.
+# Set after runtime.cmake, whose release mode wants every BIOS translated already,
+# which a setup kit cannot have. For development: -DPSX_BUILD_MODE=quick.
+if(NOT PSX_BUILD_MODE AND NOT PSX_DEBUG_TOOLS)
+    set(PSX_BUILD_MODE release)
+endif()
+
 # This project's own mod catalog. The FRAMEWORK stages it -- together with its
 # builtin psx.* packages -- into <exe-dir>/mods/bundled, and refuses to
 # configure if a catalog exists here but is not declared. Shared Internal
@@ -49,6 +57,7 @@ psxrecomp_add_game_runtime(psx-runtime
     ENABLE_NETPLAY_IF_PRESENT
     NETPLAY_LOBBY_URL "ws://netplay.retcomm.net:8765"
     ENABLE_SETUP_WIZARD
+    TCP_DEBUG_RELEASE   # opens no port by itself: only PSX_DEBUG_SERVER=1 or the TCP Debug Server mod, for the tests of a kit
     WINDOW_TITLE "Micro Maniacs  Recompiled"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
     MAX_PLAYERS ${MM_MAX_PLAYERS}
