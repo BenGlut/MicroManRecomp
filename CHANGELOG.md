@@ -2,6 +2,11 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.9.0 (2026-12-28)
+
+- Newer engine, shared with our other games: less processor work for the HD textures (flat shapes are filled a row at a time, and pictures
+  sent to the video memory no longer make the HD texture code ask for memory), and the CD drive names the right track when it is stopped.
+
 ## 0.8.0 (2026-12-28)
 
 - **The first screen is in HD.** The logo screen is no texture: the game sends it straight to the screen. The HD tool now adds it to the pack

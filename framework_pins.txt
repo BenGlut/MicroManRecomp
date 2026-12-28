@@ -1,4 +1,4 @@
-psxrecomp=d3cbfc24 (d3cbfc2464a5908f8a1383a3bce760ed077a6522) BenGlut/psxrecomp kit-common-next = RetroPortingToolKit/psxrecomp 5756c2ed + our shared commits, the same for every game: setup host for self-compile kits, one place for memory cards, multitap pads, HD packs, static overlays, a boot program kept in a disc directory.
+psxrecomp=042dc5e4 (042dc5e4eaa918e0e1b68f58d42f62c2582676fb) BenGlut/psxrecomp kit-common-next = RetroPortingToolKit/psxrecomp 5756c2ed + our shared commits, the same for every game: setup host for self-compile kits, one place for memory cards, multitap pads, HD packs, static overlays, a boot program kept in a disc directory.
 recomp-ui=c40e9d5 (c40e9d59d172b690ccc05fec3c3f59acc91ba279) BenGlut/recomp-ui micro-machines-v3-kit = upstream 298a4c5 + 1 commit
 recomp-net=c28e239 (c28e2391e2f2cb639c08b2ff24bb030248b8cd4f)
 retcomm-rbengine=28a2a47 (28a2a472986a7d692d0378a22e756b0936413507)
