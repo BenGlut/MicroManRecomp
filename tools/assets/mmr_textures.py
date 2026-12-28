@@ -202,7 +202,7 @@ def collect(disc, tick=lambda name: None):
         b = disc.load(first)
         if len(b) == 20 + 512 * 256 * 2 and struct.unpack_from('<II', b) == (0x10, 2):
             crc = zlib.crc32(b[20:])
-            jobs.setdefault(crc, dict(crc=crc, mode=2, w=512, h=256, px=struct.unpack('<%dH' % (512 * 256), b[20:]), n=collections.Counter()))
+            jobs.setdefault(crc, dict(crc=crc, mode=2, w=512, h=256, px=struct.unpack('<%dH' % (512 * 256), b[20:]), n=collections.Counter(), no_ai=True))
     for j in jobs.values(): j['pals'] = [p for p, _ in j.pop('n').most_common()]
     return sorted(jobs.values(), key=lambda j: -len(j['px'])), scenes, list(pictures), left
 

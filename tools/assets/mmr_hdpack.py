@@ -382,10 +382,11 @@ def build(a, say, tmp, pool):
     have = set(os.listdir(new)); plain = [j for j in jobs if '%08x-%s.png' % (j['crc'], 'index' if j['pals'] else '00000000') not in have]
     if have: say(.1, 'Completing the pack: %d of %d textures are new' % (len(plain), n), True)
     say.pool(pool.imap_unordered(make_plain, [(j, new) for j in plain]), len(plain), .1, end, 'Pass 1: clean-up')
-    if not exe or (keep == 2 and not plain): return max(keep, 1), why, again
+    for_ai = [j for j in (plain if keep == 2 else jobs) if not j.get('no_ai')]      # no_ai: the model breaks the small print of the first screen
+    if not exe or not for_ai: return max(keep, 1), why, again
     src, dst, hd = (os.path.join(tmp, d) for d in ('src', 'dst', 'hd'))
     for d in (src, dst, hd): os.makedirs(d)
-    pairs = [(j, q) for j in (plain if keep == 2 else jobs) for q in (j['pals'] or [None])]
+    pairs = [(j, q) for j in for_ai for q in (j['pals'] or [None])]
     n = sum(say.pool(pool.imap_unordered(ai_before, [(j, q, src) for j, q in pairs]), len(pairs), end, .45, 'Preparing pass 2'))
     done = lambda: len(os.listdir(dst)); say(.45, 'Pass 2: AI', True)
     code, err = say.run([exe, '-i', os.path.abspath(src), '-o', os.path.abspath(dst), '-n', MODEL, '-s', '2', '-f', 'png'],
