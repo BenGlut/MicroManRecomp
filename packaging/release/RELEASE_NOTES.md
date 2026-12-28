@@ -5,21 +5,19 @@ the game is built from it on your computer. See the [README](https://github.com/
 
 ### Micro Maniacs Recompiled 0.7.0: the version of the finished decompilation
 
-**1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running.** The others were compared with the original
-instructions by tests only; 38 are empty or store one value. 0.6.1 had 1,492.
+**1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running.** The others were checked by tests only.
 
-Five functions stay in their original form: `main` and `GameLoop`, which hold the whole game and never return, and `TrackselGridCellDraw`,
+Five functions stay original: `main` and `GameLoop`, which never return, and `TrackselGridCellDraw`,
 `MenuPromptFrameDrawBody` and `AttackLevelCap3`, which are second halves of functions that are in C already
 ([reasons](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/docs/agent/decomp/stays-original.md)).
 
-This is for people who want to read or change the game. The C runs when you turn on **Game functions in C** (**Mods** page, experimental, off by
-default); the game plays the same with it.
+The C runs only when you turn on **Game functions in C** (**Mods** page, experimental, off by default).
 
-For every player:
+Also new:
 
 - **HD textures and 16:9 with *Game functions in C* on.** Since 0.5.0, turning it on removed the HD textures and part of the 16:9 picture.
 - **Whole messages.** Some long messages, such as the question before saving on the memory card, were cut inside a word and lost a letter.
-- **Simpler updates.** Unzip this version over your old folder: the setup says which version is there and builds the new one.
+- **Simpler updates.** The setup says which version is in your folder and builds the new one.
 
 See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/CHANGELOG.md).
 
@@ -31,7 +29,8 @@ See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxr
 
 ### What was tested
 
-On Apple Silicon Macs: races, menus, memory card and films with the C on; the same speed with the C off and on; the four options with
-the C off and on.
+On an Apple Silicon Mac, with this kit: the update of an installed 0.6.1 (same program as a new setup; saves, settings and HD textures
+unchanged; a 0.6.1 save state loads), and 5 minutes of races with the C, HD and 16:9 on (49.7 pictures a second, no sound gap). Before the last repair: races, menus,
+memory card, films and the four options with the C on.
 
 Not tested: the game itself on Windows and Linux (only setup or build), a race with 6 to 8 players, online play.
