@@ -2,6 +2,13 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.8.0 (2026-12-28)
+
+- **The first screen is in HD.** The logo screen is no texture: the game sends it straight to the screen. The HD tool now adds it to the pack
+  and the engine shows it in place of the original. A pack made with 0.7.0 is completed: only this picture is made.
+- Newer engine, shared with our other games: PAL interlaced video fields have their exact length (312.5 lines), less work for HD textures
+  while the game writes to video memory, and a new CMake generator no longer deletes saves.
+
 ## 0.7.0 (2026-12-28)
 
 - **The decompilation is finished: 1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running** (0.6.1 had 1,492).

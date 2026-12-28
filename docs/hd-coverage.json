@@ -1,6 +1,6 @@
 {
- "version": "0.7.0",
- "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.6.0 installed from its kit, one session, 400 frames each from 3 seconds after the start of the race, finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0.",
+ "version": "0.8.0",
+ "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.6.0 installed from its kit, one session, 400 frames each from 3 seconds after the start of the race, finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0; 0.8.0 adds one picture, the first screen, and makes the others as before.",
  "counter": "applied_draws",
  "scenes": {
   "0.6.0, circuit 00 SOAP DODGERS": [
@@ -732,17 +732,16 @@
  },
  "files": {
   "looked_at": 128,
-  "with_pictures": 58,
-  "read_by_the_tool": 58
+  "with_pictures": 59,
+  "read_by_the_tool": 59
  },
  "passes": {
-  "both": 10025,
+  "both": 10026,
   "first_only": 6942,
-  "original": 2,
-  "why": "6,941 are the pictures that hold palette numbers, not colours: the AI works on colours, and the game uses them only for a palette that the disc does not give the texture. One picture of a single colour has nothing to add. The two originals are the first screen and the memory card icon (left_out)."
+  "original": 1,
+  "why": "6,941 are the pictures that hold palette numbers, not colours: the AI works on colours, and the game uses them only for a palette that the disc does not give the texture. One picture of a single colour has nothing to add. The one original is the memory card icon (left_out)."
  },
  "left_out": [
-  "CODIES.TIM, the first screen: the game copies it to the display, nothing draws it as a texture",
   "the memory card icon in the program: only the card menu of the console shows it",
   "the race behind the results and the pause menu: a copy of the screen, made by the game each time",
   "pieces that are wholly see-through: nothing to enlarge",

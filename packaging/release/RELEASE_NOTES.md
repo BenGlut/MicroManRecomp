@@ -3,34 +3,22 @@ Self-compile kits for **Linux x64**, **Windows x64** and **macOS (Apple Silicon)
 The kits contain no game code and no disc data. Choose your own Micro Maniacs PAL disc (SLES-01921, CUE/BIN with 2 tracks):
 the game is built from it on your computer. See the [README](https://github.com/BenGlut/MicroManRecomp#play-in-four-steps).
 
-### Micro Maniacs Recompiled 0.7.0: the version of the finished decompilation
+### Micro Maniacs Recompiled 0.8.0: the first screen in HD
 
-**1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running.** The others were checked by tests only.
-
-Five functions stay original: `main` and `GameLoop`, which never return, and `TrackselGridCellDraw`,
-`MenuPromptFrameDrawBody` and `AttackLevelCap3`, which are second halves of functions that are in C already
-([reasons](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/docs/agent/decomp/stays-original.md)).
-
-The C runs only when you turn on **Game functions in C** (**Mods** page, experimental, off by default).
-
-Also new:
-
-- **HD textures and 16:9 with *Game functions in C* on.** Since 0.5.0, turning it on removed the HD textures and part of the 16:9 picture.
-- **Whole messages.** Some long messages, such as the question before saving on the memory card, were cut inside a word and lost a letter.
-- **Simpler updates.** The setup says which version is in your folder and builds the new one.
+- **The first screen is in HD** with *DualPass HD textures* on: the logo screen at the start, which the game sends straight to the screen.
+- Newer engine, shared with our other games: PAL interlaced video fields have their exact length, less work for HD textures, and changing
+  the CMake generator no longer deletes saves.
 
 See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/CHANGELOG.md).
+
+Still in the original form with HD on: the race behind the results and the pause menu (a copy of the screen) and the memory card icon,
+which only the memory card manager shows.
 
 ### Updating
 
 - Over an older folder: unzip, open the game, click **Generate & rebuild**. The whole game is compiled again, which takes some minutes. Memory
-  cards, settings, mods and HD textures stay.
-- A save state made with 0.6.1 loads. Save states made before 0.5.0 do not: save on the memory card before you update.
+  cards, settings and mods stay. An HD pack made before is completed: only the new picture is made.
 
 ### What was tested
 
-On an Apple Silicon Mac, with this kit: the update of an installed 0.6.1 (same program as a new setup; saves, settings and HD textures
-unchanged; a 0.6.1 save state loads), and 5 minutes of races with the C, HD and 16:9 on (49.7 pictures a second, no sound gap). Before the last repair: races, menus,
-memory card, films and the four options with the C on.
-
-Not tested: the game itself on Windows and Linux (only setup or build), a race with 6 to 8 players, online play.
+TO CHECK

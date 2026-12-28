@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mmr_textures as textures
 PAD = 8          # border repeated around a picture for the AI stage, cut off afterwards
 MODEL = 'realesr-animevideov3'
-VERSION = 2      # raise it when the tool makes more or other pictures: the launcher then runs it again (kToolVersion in mmr_hd_textures.cpp)
+VERSION = 3      # raise it when the tool makes more or other pictures: the launcher then runs it again (kToolVersion in mmr_hd_textures.cpp)
 PICTURES = 1     # the oldest version whose pictures are still right: such a pack is completed. Raise it to VERSION to make every picture again
 IMAGES = 'mmr-texture-replacements'
 AREAS = 'areas.txt'

@@ -197,6 +197,12 @@ def collect(disc, tick=lambda name: None):
                 if u.mode > 1 or j['mode'] != u.mode: continue
                 cx, cy = (u.clut & 63) * 16, u.clut >> 6; p = words(vram, cx, cy, min(16 if u.mode == 0 else 256, 1024 - cx), 1)
                 if len(p) >= 32: j['n'][struct.unpack('<%dH' % (len(p) // 2), p)] += (u.u1 - u.u0 + 1) * (u.v1 - u.v0 + 1)
+    first = next((n for n in disc.files if n.endswith('/CODIES.TIM')), None)    # the first screen is no texture: the game sends it straight to
+    if first:                                                                   # the display in one upload, and the engine replaces it there
+        b = disc.load(first)
+        if len(b) == 20 + 512 * 256 * 2 and struct.unpack_from('<II', b) == (0x10, 2):
+            crc = zlib.crc32(b[20:])
+            jobs.setdefault(crc, dict(crc=crc, mode=2, w=512, h=256, px=struct.unpack('<%dH' % (512 * 256), b[20:]), n=collections.Counter()))
     for j in jobs.values(): j['pals'] = [p for p, _ in j.pop('n').most_common()]
     return sorted(jobs.values(), key=lambda j: -len(j['px'])), scenes, list(pictures), left
 
