@@ -114,13 +114,13 @@ only once.
 |---|---|
 | **macOS** | Open **Terminal** and run the line below. It opens an Apple installer: click *Install*. That is all: the setup downloads CMake, Ninja and Python for you. |
 | **Windows** | Nothing: on the first start, the setup downloads a portable toolchain (CMake, Clang, Python) for you. |
-| **Linux** | A compiler, CMake, Ninja, Python 3.11 or newer, and the development files of zlib, OpenGL, X11, Wayland and the sound system. The command for Ubuntu 24.04 is below. |
+| **Linux** | A compiler, CMake, Ninja, Python 3.11 or newer and some libraries: the Ubuntu 24.04 command below installs them. On another system, install the same packages under the names they have there. With only Python 3 installed, the setup offers to download the portable toolchain instead. |
 
 ```bash
 xcode-select --install
 ```
 
-**Ubuntu 24.04** (tried on a fresh one with the kit of another of our games, Micro Machines V3: the setup window opens and its first step passes; the whole build is not proven yet):
+**Ubuntu 24.04** (tried on a fresh one with the kit of Micro Machines V3: installed, built and started):
 
 ```bash
 sudo apt install build-essential cmake ninja-build pkg-config python3 zlib1g-dev \

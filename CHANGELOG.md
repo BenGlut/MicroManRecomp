@@ -11,6 +11,8 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
 - New among them: the main menu and its screens, the memory card, the films, the pause menu and the results. *Game functions in C* stays
   experimental and off by default. It takes about 1.2 ms more processor time for each picture (measured with 0.6.1). The options for gravity, race, unlocked
   characters and camera work with it on or off.
+- **HD textures and 16:9 work with *Game functions in C* on.** Since 0.5.0, turning it on removed the HD textures, and the widescreen picture
+  lost the parts of the circuit at its sides: the C did not call those two mods.
 - **The messages of the game are whole again.** Some long messages, such as the question before saving on the memory card, were cut inside a
   word and lost a letter ("DATA TO ME / ORY CARD"). The free BIOS that comes with the game counted the length of words wrongly.
 - **Updating is simpler.** Unzip a new version over the old folder: the setup says which version is there and builds the new one. Before, the

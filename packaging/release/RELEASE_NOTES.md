@@ -13,10 +13,11 @@ Five functions stay in their original form: `main` and `GameLoop`, which hold th
 ([reasons](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/docs/agent/decomp/stays-original.md)).
 
 This is for people who want to read or change the game. The C runs when you turn on **Game functions in C** (**Mods** page, experimental, off by
-default); the game looks and plays the same with it.
+default); the game plays the same with it.
 
 For every player:
 
+- **HD textures and 16:9 with *Game functions in C* on.** Since 0.5.0, turning it on removed the HD textures and part of the 16:9 picture.
 - **Whole messages.** Some long messages, such as the question before saving on the memory card, were cut inside a word and lost a letter.
 - **Simpler updates.** Unzip this version over your old folder: the setup says which version is there and builds the new one.
 
