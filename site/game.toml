@@ -127,6 +127,10 @@ experimental = true
 offline_only = false
 
 [[status]]
+area = "Decompilation"
+state = "Finished: 1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running. Five stay original: main and GameLoop, which never return, and three second halves of functions that are in C already"
+
+[[status]]
 area = "HD textures"
 state = "At least 99.76 % of the textured pieces on each of the 41 circuits, counted on macOS. On Windows and Linux only the tool was checked, on made-up files"
 

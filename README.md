@@ -38,6 +38,8 @@
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | **Online play** | **1 to 8 players** | **16:9** | **High resolution, HD textures** | **Circuit editor** | **Cheats** |
 
+**The decompilation is finished:** 1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running ([more](#reforged-branch-decompilation-and-mods)).
+
 **Languages in the game:** 🇬🇧 English · 🇫🇷 French · 🇩🇪 German · 🇪🇸 Spanish · 🇮🇹 Italian
 
 **The disc you need:** `Micro Maniacs (Europe) (En,Fr,De,Es,It)`, reference SLES-01921. The reference is printed on the disc and on its box.
@@ -279,8 +281,10 @@ of the port. It contains no game code or data either: every tool reads your own 
 down; where a part of it is a guess, its note says so (how this is counted: [`described/README.md`](docs/agent/decomp/described/README.md)).
 **1681 of them (99 %) are rewritten in C**; 38 of
 these are empty or store one value. Each one is compared with the original instructions by a test, and 1467 were also
-seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). Five functions stay in their original form,
-[each with its reason](docs/agent/decomp/stays-original.md); none is still open.
+seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). 5 functions stay in their original form,
+[each with its reason](docs/agent/decomp/stays-original.md): `main` and `GameLoop`, which hold the whole game and never return, and
+`TrackselGridCellDraw`, `MenuPromptFrameDrawBody` and `AttackLevelCap3`, second halves of functions that are in C already. The decompilation
+is finished.
 
 The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
 default). You see no difference in the game: it is there for people who want to read or change how it works. It takes about

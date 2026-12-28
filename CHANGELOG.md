@@ -4,17 +4,17 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
 
 ## 0.7.0 (2026-12-28)
 
-- **The messages of the game are whole again.** Some long messages, such as the question before saving on the memory card, were cut inside a
-  word and lost a letter ("DATA TO ME / ORY CARD"). The free BIOS that comes with the game counted the length of words wrongly.
-- **Updating is simpler.** Unzip a new version over the old folder: the setup says which version is there and builds the new one. Before, the
-  old game started and nothing said so. Saves, settings, mods and HD textures stay.
-- For makers: **1681 of the game's 1686 functions are now rewritten in C** (99 %; 0.6.1 had 1492). 38 of them are empty or
-  store one value. 1467 were seen running in the game, the others were only compared with the original instructions
-  ([list](docs/agent/decomp/tested-only.md)). The five that stay original are the main program, its main loop and three second halves of
-  functions that are in C already ([reasons](docs/agent/decomp/stays-original.md)).
+- **The decompilation is finished: 1,681 of the 1,686 functions of the game are written in C, 1,467 of them seen running** (0.6.1 had 1,492).
+  The others were only compared with the original instructions ([list](docs/agent/decomp/tested-only.md)); 38 are empty or store one value.
+  Five stay original: `main` and `GameLoop`, which hold the whole game and never return, and three second halves of functions that are in C
+  already, `TrackselGridCellDraw`, `MenuPromptFrameDrawBody` and `AttackLevelCap3` ([reasons](docs/agent/decomp/stays-original.md)).
 - New among them: the main menu and its screens, the memory card, the films, the pause menu and the results. *Game functions in C* stays
   experimental and off by default. It takes about 1.2 ms more processor time for each picture (measured with 0.6.1). The options for gravity, race, unlocked
   characters and camera work with it on or off.
+- **The messages of the game are whole again.** Some long messages, such as the question before saving on the memory card, were cut inside a
+  word and lost a letter ("DATA TO ME / ORY CARD"). The free BIOS that comes with the game counted the length of words wrongly.
+- **Updating is simpler.** Unzip a new version over the old folder: the setup says which version is there and builds the new one. Before, the
+  old game started and nothing said so. The whole game is compiled again; saves, settings, mods and HD textures stay.
 - Newer engine, shared with our other games: the setup downloads its tools also with a Python that has no certificates (python.org on macOS),
   the game still starts after its folder was moved, and a short gap in the sound the first time a part of the game is played on a Mac is repaired.
 - README: the packages that the setup needs on Ubuntu.
