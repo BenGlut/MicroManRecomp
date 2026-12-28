@@ -21,4 +21,8 @@ which only the memory card manager shows.
 
 ### What was tested
 
-TO CHECK
+On an Apple Silicon Mac, with the macOS kit: the update of an installed 0.7.0 (same program as a new setup; saves, settings and HD
+textures unchanged; a 0.7.0 save state loads), the HD pack completed at Play and the first screen shown from it, and 5 minutes of races
+with the C, HD and 16:9 on (49.7 to 49.8 pictures a second, no sound gap).
+
+Not tested: the game itself on Windows and Linux (only setup or build), a race with 6 to 8 players, online play.
