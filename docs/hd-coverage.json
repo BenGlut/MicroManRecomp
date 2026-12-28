@@ -1,6 +1,6 @@
 {
- "version": "0.9.0",
- "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.6.0 installed from its kit, one session, 400 frames each from 3 seconds after the start of the race, finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0; 0.8.0 adds one picture, the first screen, and makes the others as before. 0.9.0 changes only the engine (042dc5e4): same tool, same pictures; its 30.9-minute run on the circuits drew 99.98 to 100 % in HD.",
+ "version": "0.10.0",
+ "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.6.0 installed from its kit, one session, 400 frames each from 3 seconds after the start of the race, finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0; 0.8.0 adds one picture, the first screen, and makes the others as before. 0.9.0 changes only the engine (042dc5e4): same tool, same pictures; its 30.9-minute run on the circuits drew 99.98 to 100 % in HD. 0.10.0 changes only the engine: the blur behind the results, a copy of the screen, is now drawn at the internal resolution.",
  "counter": "applied_draws",
  "scenes": {
   "0.6.0, circuit 00 SOAP DODGERS": [
@@ -743,7 +743,7 @@
  },
  "left_out": [
   "the memory card icon in the program: no screen of the game draws it, only the card screen of a console and, in this port, the memory card manager of the launcher, which is shared with other games and shows the icon as it is stored",
-  "the race behind the results and the pause menu: a copy of the screen, made by the game each time",
+  "the blur behind the results: the game draws the last picture back over the new one, so no pack holds it; since 0.10.0 it is copied at the internal resolution (the count shows it as 8 draws without HD for each picture)",
   "pieces that are wholly see-through: nothing to enlarge",
   "the first frames after a file is loaded: the pack is applied a few frames later",
   "222 polygons of APIARY JAPERY: they name a place in video memory that their file does not fill"

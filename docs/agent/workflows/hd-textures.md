@@ -62,6 +62,8 @@ parts below it found only chance hits, in packed pixels, dates and coordinates. 
 - Very faint patterns, such as the stitches of the barbecue tablecloth, are partly lost in pass 2.
 - An area drawn with two palettes gets one picture for each; each is made for the whole area.
 - 222 polygons of FLYONBEE keep their original texture.
-- Not textures, so never in a pack: the first screen `CODIES.TIM` (the game copies it to the display, nothing draws it) and the memory card
-  icon in the program at 0x80015BFC (only the console's own card menu shows it).
-- The race behind the results is a copy of the screen, made by the game each time.
+- Not textures: the first screen `CODIES.TIM` (the game copies it to the display, nothing draws it; the pack holds a picture of it that the
+  engine shows in its place since 0.8.0) and the memory card icon in the program at 0x80015BFC (only the console's own card menu shows it).
+- The blur behind the results is not in the pack: each picture, the game draws the last one back over the new one (a grid of 15-bit
+  sprites, `MotionBlurDraw` 0x80099614). `[video] screen_reads_hires` in `game.toml` makes the engine copy it at the internal resolution.
+  The draw counter shows these sprites as draws without HD (8 for each picture).

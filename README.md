@@ -206,9 +206,7 @@ larger, with harder edges.
   folder, and turn on *HD Texture Packs*. It is never changed, and it comes first.
 - **How much is HD**: at least 99.76 % of the textured pieces on each of the 41 circuits, counted in the running
   game on macOS for 18 seconds each ([all figures](docs/hd-coverage.json)).
-- **Known limits**: the race behind the results stays original: it is
-  a copy of the screen, made by the game each time. Very faint patterns, such as the stitches on the barbecue
-  tablecloth, are partly lost.
+- **Known limits**: very faint patterns, such as the stitches on the barbecue tablecloth, are partly lost.
 - **Tested** on macOS. On Windows and Linux only the tool was checked, on made-up files.
 
 This project includes no texture. The pack made from your disc is for your own use: do not share it.
