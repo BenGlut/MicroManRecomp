@@ -1651,4 +1651,16 @@ enum { MMR_B73A_COUNT = 57 };
 #define MMR_B73A_CREDIT_VLC_PICTURE 48u
 #define MMR_B73A_CREDIT_TABLE_BUILD 8u        /* only the start: the loops (278515 and more) are charged as they run */
 int mmr_b73a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles);
+/* Batch 74 74a: functions an option package also replaces (the adapters ask the option first). mmr_b74a_run: 1 = done,
+ * 0 = declined; `cycles`: the instructions beyond the row's credit, on the path taken. */
+enum {
+    MMR_B74A_APPLY_TUNING,
+    MMR_B74A_PLAYER_CHARACTER_OPEN,
+    MMR_B74A_CHARACTER_OPEN,
+    MMR_B74A_CIRCUIT_OPEN,
+    MMR_B74A_CAMERA_PRESET_SELECT,
+    MMR_B74A_COUNT
+};
+uint32_t mmr_b74a_fix_mul(uint32_t a, uint32_t b);
+int mmr_b74a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles);
 #endif

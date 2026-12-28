@@ -80530,3 +80530,209 @@ int mmr_b73a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp,
     default: return 0;
     }
 }
+
+/* ---- Batch 74 74a: functions whose address an option package also replaces (FixMul: mmr.tuning; RacerApplyTuning:
+ * mmr.race; the three "is it open" tests: mmr.unlocks; CameraPresetSelect: mmr.camera). The adapters in mmr_decomp.c ask
+ * the option first; only the game's own behaviour is here. `cycles`: the instructions beyond the row's credit, on the
+ * path taken (the callees charge their own). ---- */
+
+/* EXE 0x80019CC0 FixMul: bits 12..43 of the signed 64-bit product */
+uint32_t mmr_b74a_fix_mul(uint32_t a, uint32_t b)
+{
+    return (uint32_t)((uint64_t)((int64_t)(int32_t)a * (int32_t)b) >> 12);
+}
+
+#define B74A_FEATURE_ON              0x8002FB10u
+#define B74A_PROGRESS_ANY_CHARACTER  0x80042B0Cu
+#define B74A_RACE_SETTINGS           0x80065440u  /* pointer to the race settings record */
+#define B74A_PLAYER_FACTORS          0x80065D78u  /* s32 per racer slot, 4096 = 1.0 */
+#define B74A_MODE_WORD               0x80065A10u  /* bits 6..8: the game mode */
+#define B74A_PLAYERS                 0x80065A0Cu  /* 48-byte records; byte +74 = the player's profile */
+#define B74A_CAMERA                  0x8006FFACu  /* current preset; +5 cut flag; +28 * k blend time of slot k - 1 */
+
+/* EXE 0x80038F3C RacerApplyTuning(racer, factor): the racer's motion values from the race settings, times `factor`, then
+ * times the slot's own factor. */
+static int b74a_apply_tuning(B46b* c)
+{
+    const uint32_t racer = c->a[0], factor = c->a[1];
+    uint32_t record, slot_factor, v;
+    if (!b46b_open(c, 32u) || !b46b_arg(c, B74A_RACE_SETTINGS, 4u, 4u) || !b46b_arg(c, racer + 276u, 56u, 4u) ||
+        !b46b_arg(c, racer + 822u, 2u, 2u))
+        return 0;
+    record = b46b_w(c, B74A_RACE_SETTINGS);
+    if (!b46b_arg(c, record + 4u, 24u, 4u) || !b46b_arg(c, B74A_PLAYER_FACTORS + 4u * b46b_hu(c, racer + 822u), 4u, 4u))
+        return 0;
+    /* the record pointer is read again before every product */
+    v = b46b_fixmul(c, 0x80038F68u, b46b_w(c, record + 4u), factor);
+    b46b_sw(c, racer + 284u, v);                                              /* speed */
+    v = b46b_fixmul(c, 0x80038F7Cu, b46b_w(c, b46b_w(c, B74A_RACE_SETTINGS) + 16u), factor);
+    b46b_sw(c, racer + 304u, v);
+    v = b46b_fixmul(c, 0x80038F90u, b46b_w(c, b46b_w(c, B74A_RACE_SETTINGS) + 16u), factor);
+    b46b_sh(c, racer + 316u, v);
+    v = b46b_fixmul(c, 0x80038FA4u, b46b_w(c, b46b_w(c, B74A_RACE_SETTINGS) + 20u), factor);
+    b46b_sw(c, racer + 300u, v);
+    v = b46b_fixmul(c, 0x80038FB8u, b46b_w(c, b46b_w(c, B74A_RACE_SETTINGS) + 24u), factor << 1);
+    b46b_sw(c, racer + 328u, v);
+    slot_factor = b46b_w(c, B74A_PLAYER_FACTORS + 4u * b46b_hu(c, racer + 822u));
+    v = b46b_fixmul(c, 0x80038FE0u, b46b_w(c, racer + 284u), slot_factor);
+    {
+        const uint32_t next = b46b_w(c, racer + 300u);
+        b46b_sw(c, racer + 284u, v);
+        b46b_sw(c, racer + 276u, v);
+        v = b46b_fixmul(c, 0x80038FF4u, next, slot_factor);
+    }
+    {
+        const uint32_t next = b46b_w(c, racer + 328u);
+        b46b_sw(c, racer + 300u, v);
+        v = b46b_fixmul(c, 0x80039004u, next, slot_factor);
+    }
+    {
+        const uint32_t next = b46b_w(c, racer + 304u);
+        b46b_sw(c, racer + 328u, v);
+        v = b46b_fixmul(c, 0x80039014u, next, slot_factor);
+    }
+    {
+        const uint32_t next = b46b_h(c, racer + 316u);
+        b46b_sw(c, racer + 304u, v);
+        v = b46b_fixmul(c, 0x80039024u, next, slot_factor);
+    }
+    b46b_sh(c, racer + 316u, v);
+    *c->v0 = v;
+    return 1;
+}
+
+/* EXE 0x8002334C CameraPresetSelect(preset, blend) */
+static void b74a_preset_select(const B46b* c)
+{
+    const uint32_t preset = c->a[0], blend = c->a[1];
+    uint32_t k;
+    b46b_sw(c, B74A_CAMERA, preset);
+    b46b_sb(c, B74A_CAMERA + 5u, blend == 0u);
+    for (k = 1u; k <= 8u; ++k)
+        b46b_sw(c, B74A_CAMERA + 28u * k, blend);
+    *c->v0 = B74A_CAMERA;
+}
+
+/* EXE 0x80042C24 PlayerCharacterOpen(player, character): 1 when everything is open or the character is one of the first
+ * eight; else the four circuits of the character's group, all won in the player's own profile in the current mode. */
+static int b74a_player_character_open(B46b* c, uint32_t* cycles)
+{
+    const uint32_t player = (uint32_t)(int32_t)(int16_t)c->a[0];
+    const int32_t character = (int16_t)c->a[1];
+    const uint32_t record = B74A_PLAYERS + 48u * player;
+    uint32_t n, won = 1u;
+    if (!b46b_open(c, 40u) || !b46b_arg(c, record + 74u, 1u, 1u) || !b46b_arg(c, B74A_MODE_WORD, 4u, 4u))
+        return 0;
+    *c->v0 = 1u;
+    if (b46b_call(c, B74A_FEATURE_ON, 0x80042C54u, 0u, 0u, 0u, 0u) & 0xFFu) {
+        *cycles = 0u;                                                          /* 25 instructions */
+        return 1;
+    }
+    if (character < 8) {
+        *cycles = 29u - 25u;
+        return 1;
+    }
+    for (n = 0; n < 4u && won; ++n) {
+        const uint32_t mode = (b46b_w(c, B74A_MODE_WORD) >> 6) & 7u;
+        const uint32_t profile = b46b_b(c, record + 74u);
+        const uint32_t circuit = (uint32_t)(int32_t)(int16_t)((uint32_t)(character - 8) * 8u + 4u + n);
+        won = b46b_call(c, B74A_PROGRESS_ANY_CHARACTER, 0x80042CB4u + 0x28u * n, circuit, profile, mode, 0u) & 1u;
+    }
+    *c->v0 = won;
+    *cycles = 36u + 10u * (n - 1u) + (n < 4u ? 12u : 11u) - 25u;
+    return 1;
+}
+
+/* The four circuits first .. first + 3 of one profile and mode, stopping at the first one not won. `step`: the distance
+ * between the call sites. Adds the chain's instructions (the calls' setup included, from the first call's return). */
+static int b74a_four_won(const B46b* c, uint32_t ra, uint32_t step, uint32_t first, uint32_t profile, uint32_t mode,
+                         uint32_t* count, uint32_t* calls)
+{
+    uint32_t n, won = 1u;
+    for (n = 0; n < 4u && won; ++n)
+        won = b46b_call(c, B74A_PROGRESS_ANY_CHARACTER, ra + step * n, (uint32_t)(int32_t)(int16_t)(first + n), profile,
+                        mode, 0u) & 1u;
+    *count += 3u * n + (step / 4u - 3u) * (n - 1u);
+    *calls = n;
+    return (int)won;
+}
+
+typedef struct {
+    uint32_t ra[3], step[3];     /* the first call site of each mode's chain and the distance to the next one */
+    uint32_t head, link;         /* instructions from the loop's top to the first call, and between two chains */
+} B74aOpen;
+
+/* Any of the 8 profiles, any of the modes 0, 2 and 3: all four circuits won. Every chain runs, open or not. */
+static uint32_t b74a_any_profile(const B46b* c, const B74aOpen* o, uint32_t first, uint32_t* count)
+{
+    static const uint32_t modes[3] = {0u, 2u, 3u};
+    uint32_t profile, i, calls, open = 0u;
+    for (profile = 0; profile < 8u; ++profile) {
+        *count += o->head;
+        for (i = 0; i < 3u; ++i) {
+            const int won = b74a_four_won(c, o->ra[i], o->step[i], first, profile, modes[i], count, &calls);
+            if (won)
+                open = 1u;
+            if (i < 2u)
+                *count += (calls < 4u ? 1u : won ? 2u : 0u) + o->link;
+            else
+                *count += (won ? 1u : 0u) + 6u;                             /* 6: the profile counter and branch */
+        }
+    }
+    return open;
+}
+
+/* EXE 0x80042D5C CharacterOpen(character) */
+static int b74a_character_open(B46b* c, uint32_t* cycles)
+{
+    static const B74aOpen o = {{0x80042DDCu, 0x80042E68u, 0x80042EF4u}, {0x20u, 0x20u, 0x24u}, 11u, 6u};
+    const int32_t character = (int16_t)c->a[0];
+    uint32_t count = 21u + 11u;                                             /* before the loop and after it */
+    if (!b46b_open(c, 48u))
+        return 0;
+    *c->v0 = 1u;
+    if (b46b_call(c, B74A_FEATURE_ON, 0x80042D8Cu, 0u, 0u, 0u, 0u) & 0xFFu) {
+        *cycles = 0u;                                                          /* 26 instructions */
+        return 1;
+    }
+    if (character < 8) {
+        *cycles = 31u - 26u;
+        return 1;
+    }
+    *c->v0 = b74a_any_profile(c, &o, (uint32_t)(character * 8 - 60), &count);
+    *cycles = count - 26u;
+    return 1;
+}
+
+/* EXE 0x800430E0 CircuitOpen(circuit): the bonus circuits 33 and up */
+static int b74a_circuit_open(B46b* c, uint32_t* cycles)
+{
+    static const B74aOpen o = {{0x80043168u, 0x800431D8u, 0x80043248u}, {0x18u, 0x18u, 0x1Cu}, 5u, 5u};
+    const int32_t circuit = (int16_t)c->a[0];
+    uint32_t count = 27u + 11u;
+    if (!b46b_open(c, 48u))
+        return 0;
+    *c->v0 = 1u;
+    if (b46b_call(c, B74A_FEATURE_ON, 0x8004311Cu, 1u, 0u, 0u, 0u) & 0xFFu) {
+        *cycles = 0u;                                                          /* 30 instructions */
+        return 1;
+    }
+    *c->v0 = b74a_any_profile(c, &o, (uint32_t)((circuit - 33) * 8), &count);
+    *cycles = count - 30u;
+    return 1;
+}
+
+int mmr_b74a_run(const MmrGuest* g, const MmrCalls* k, uint32_t fn, uint32_t sp, const uint32_t a[4], uint32_t* v0, uint32_t* cycles)
+{
+    B46b c = {g, k, sp, 0u, a, v0};
+    *cycles = 0u;
+    switch (fn) {
+    case MMR_B74A_APPLY_TUNING: return b74a_apply_tuning(&c);
+    case MMR_B74A_PLAYER_CHARACTER_OPEN: return b74a_player_character_open(&c, cycles);
+    case MMR_B74A_CHARACTER_OPEN: return b74a_character_open(&c, cycles);
+    case MMR_B74A_CIRCUIT_OPEN: return b74a_circuit_open(&c, cycles);
+    case MMR_B74A_CAMERA_PRESET_SELECT: b74a_preset_select(&c); return 1;
+    default: return 0;
+    }
+}
+

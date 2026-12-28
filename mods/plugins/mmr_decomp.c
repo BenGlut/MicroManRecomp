@@ -194,7 +194,7 @@
  *   0x80044824 Record16Clear; GAME.BIN 0x800BAE48 RaceObjType1Slot0.
  * Batch 28 28a (EXE: PlayerLevelSingle, called by jal from PlayerLevelsSet which returns at once (v0 / v1 written, nothing else); ProfileFeatureEarned, eight jal sites that read v0 & 0xFF only; CheatCodeDetector,
  *   one jal site (a0 = 0) that reads nothing; they decline an unaligned sp, an odd cheat code halfword, a frame touching a cell they read or write, and the pad tables for the detector):
- *   EXE 0x80041E58 PlayerLevelSingle, 0x800434F0 ProfileFeatureEarned, 0x8002C634 CheatCodeDetector. (PlayerCharacterOpen 0x80042C24 is left to the package mmr.unlocks, which replaces it.)
+ *   EXE 0x80041E58 PlayerLevelSingle, 0x800434F0 ProfileFeatureEarned, 0x8002C634 CheatCodeDetector. (PlayerCharacterOpen 0x80042C24: batch 74.)
  * Batch 28 28b (EXE: ModelInstanceCopy, one jal site in GhostLapDone that reads nothing of it; VibrationInit, two jal sites that read nothing; PadPortLabelByPort, thirteen jal sites that read v0 only;
  *   CodeJumpsRelocate, two jal sites in ObjectModulesHook that read nothing (v0 = 0); GAME.BIN: HudNop, one jal site in RaceViewDraw; they decline an unaligned sp / instance / node / word, a frame
  *   touching a cell they read or write, the original's `break`, a jump table target the original does not have and an overflowing add / addi):
@@ -302,7 +302,7 @@
  *   or inside the dead saves, a FixMul first argument of 6021 (gravity mod), a trapping add, a loop of more than 1000 steps and every decline of the callees decline with every store undone (the original runs).
  * Batch 38 38a (three EXE functions, no guard; callers checked: jal, j, table words, lui pairs, and the registers read after each call): RacerMoveRel 0x80038A54 (one jal in GAME.BIN, ObjKind1Tick; RacerSetPosition C), PadMapsForMenu 0x8003AD3C
  *   (one jal in GAME.BIN, PauseMenuClose, which reads no register of it), and TransitionDraw 0x80033DF4 (jal from TransitionStart, which hands v0 on, and from the per-frame pass, which
- *   reads none). Each adapter sets v0 only. NodeLightMaskGet and MusicVolumeSet are not replaced (a callee has no C version), nor PlayerCharacterOpen 0x80042C24 (left to mmr.unlocks, see batch 28).
+ *   reads none). Each adapter sets v0 only. NodeLightMaskGet and MusicVolumeSet are not replaced (a callee has no C version) here; PlayerCharacterOpen 0x80042C24 came with batch 74.
  * Batch 38 38b (GAME.BIN): 0x800B8840 CameraPathObjectPlace (jal 0x800B8610 / 0x800B86A4; v0 alone is read, through the outer function), 0x800BCC10 ObjKind44Reset (jal 0x800BCB4C, v0 overwritten; jal 0x800BCB94 and the
  *   type table word 0x800C00AC), 0x800BCD1C ObjKind44Draw (table word 0x800C00B4, ObjectsCallDraw reloads its registers). Each adapter sets v0 only. Dropped: 0x800B3CFC AttackLevelCap3 (a jump-table case of
  *   RacerChargeLevelCap, C already), TrackselTitleBannerDraw, ResultsUpdate, ResultsDraw (callees with no C).
@@ -520,6 +520,11 @@
  * decoders, table builder, MDEC and DMA setup and waits. No GTE, no static scratch.
  * Declines: an unaligned or non-RAM frame, buffer, stream, output or table; a register pointer word that is neither an
  * aligned register nor an aligned RAM word; a packed table that does not fit its buffer.
+ * Batch 74 74a (mmr_b74a_run; EXE): FixMul, RacerApplyTuning, PlayerCharacterOpen, CharacterOpen, CircuitOpen and
+ * CameraPresetSelect. The packages mmr.tuning, mmr.race, mmr.unlocks and mmr.camera replace these addresses inside the
+ * recompiled body, which an override runs before: each adapter asks psx_mod_try_function_replacement first. FixMul's
+ * callers read none of t0, t1, hi, lo, so only v0 is set. Declines: an unaligned or non-RAM frame, racer, settings
+ * record or player byte, or one over the frame; FixMul and CameraPresetSelect never decline.
  * Both run every frame for every racer. The C code only reads guest memory and returns
  * the same value in v0, so the game computes exactly what it computed before.
  * TCP: {"cmd":"mod_cmd","name":"mmr_decomp_stats"} reports how often each ran. */
@@ -7619,6 +7624,81 @@ static void register_batch73a(void)
     for (i = 0; i < MMR_B73A_COUNT; ++i)
         g_calls_b73a[i] = 0;
 }
+/* ---- batch 74 74a: the option packages replace these addresses inside the recompiled body, and an override runs before
+ * the body: each adapter asks the option first. 1 from the option = it did the whole function (the recompiled entry
+ * returns there without charging a cycle, so nothing is charged; pc = 0 as after any handled override, the dispatcher
+ * sets the return address itself). 0 = no option, or one that only changed an argument: the registers are read after.
+ * The rows are registered with FO_CREDIT_SELF (b74a_option_address), so the credit is charged here. */
+#define B74A_FIX_MUL_ADDRESS 0x80019CC0u
+#define B74A_FIX_MUL_CREDIT  7u
+
+static int b74a_option(struct CPUState* cpu, uint32_t address)
+{
+    if (!psx_mod_try_function_replacement(cpu, address))
+        return 0;
+    cpu->pc = 0u;
+    return 1;
+}
+
+/* thousands of calls a frame: nothing but the product */
+static int ov_b74a_fix_mul(struct CPUState* cpu)
+{
+    if (b74a_option(cpu, B74A_FIX_MUL_ADDRESS))
+        return 1;
+    cpu->gpr[2] = mmr_b74a_fix_mul(cpu->gpr[4], cpu->gpr[5]);
+    psx_advance_cycles(B74A_FIX_MUL_CREDIT);
+    return 1;
+}
+
+static const struct { uint32_t address, credit; const char* name; } k_b74a[MMR_B74A_COUNT] = {
+    {0x80038F3Cu, 65u, "b74ae_racer_apply_tuning"},
+    {0x80042C24u, 25u, "b74ae_player_character_open"},
+    {0x80042D5Cu, 26u, "b74ae_character_open"},
+    {0x800430E0u, 30u, "b74ae_circuit_open"},
+    {0x8002334Cu, 14u, "b74ae_camera_preset_select"},
+};
+static uint64_t g_calls_b74a[MMR_B74A_COUNT];
+
+static int b74a_option_address(uint32_t address)
+{
+    uint32_t i;
+    for (i = 0; i < MMR_B74A_COUNT; ++i)
+        if (k_b74a[i].address == address)
+            return 1;
+    return address == B74A_FIX_MUL_ADDRESS;
+}
+
+static int b74a_run(struct CPUState* cpu, uint32_t fn)
+{
+    uint32_t a[4], v0, cycles = 0u;
+    if (b74a_option(cpu, k_b74a[fn].address))
+        return 1;
+    a[0] = cpu->gpr[4];
+    a[1] = cpu->gpr[5];
+    a[2] = cpu->gpr[6];
+    a[3] = cpu->gpr[7];
+    v0 = cpu->gpr[2];
+    g_b10_cpu = g_b39_cpu = cpu;
+    if (!mmr_b74a_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0, &cycles))
+        return 0;                       /* the original body asks the option again: it answers the same */
+    psx_advance_cycles(k_b74a[fn].credit + cycles);
+    cpu->gpr[2] = v0;
+    ++g_calls_b74a[fn];
+    return 1;
+}
+
+static int ov_b74a_racer_apply_tuning(struct CPUState* cpu) { return b74a_run(cpu, MMR_B74A_APPLY_TUNING); }
+static int ov_b74a_player_character_open(struct CPUState* cpu) { return b74a_run(cpu, MMR_B74A_PLAYER_CHARACTER_OPEN); }
+static int ov_b74a_character_open(struct CPUState* cpu) { return b74a_run(cpu, MMR_B74A_CHARACTER_OPEN); }
+static int ov_b74a_circuit_open(struct CPUState* cpu) { return b74a_run(cpu, MMR_B74A_CIRCUIT_OPEN); }
+static int ov_b74a_camera_preset_select(struct CPUState* cpu) { return b74a_run(cpu, MMR_B74A_CAMERA_PRESET_SELECT); }
+
+static void register_batch74a(void)
+{
+    int i;
+    for (i = 0; i < MMR_B74A_COUNT; ++i)
+        g_calls_b74a[i] = 0;
+}
 /* B47B-adapter end */
 
 
@@ -7883,6 +7963,7 @@ static void decomp_activate(void)
     register_batch72a();
     register_batch72b();
     register_batch73a();
+    register_batch74a();
 /* B47B-register end */
 }
 
@@ -8821,6 +8902,12 @@ static int decomp_stats(const char* args, char* reply, int cap)
         int i;
         for (i = 0; i < MMR_B73A_COUNT && used < (size_t)cap; ++i)
             used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b73a_names[i], (unsigned long long)g_calls_b73a[i]);
+    }
+    {                                                 /* batch 74 74a counters (FixMul has none), same reply */
+        size_t used = strlen(reply);
+        int i;
+        for (i = 0; i < MMR_B74A_COUNT && used < (size_t)cap; ++i)
+            used += (size_t)snprintf(reply + used, (size_t)cap - used, " %s=%llu", k_b74a[i].name, (unsigned long long)g_calls_b74a[i]);
     }
 /* B47B-counter end */
     
@@ -13454,6 +13541,12 @@ static const MmrOverride k_overrides[] = {
     {0x8008FCF8u, "b73d_mdec_vlc_decode", ov_b73a_b73d_mdec_vlc_decode, g_guard_b73a_b73d_mdec_vlc_decode, 48},
     {0x80090048u, "b73d_mdec_header_read", ov_b73a_b73d_mdec_header_read, g_guard_b73a_b73d_mdec_header_read, 3},
     {0x80090058u, "b73d_mdec_vlc_size_set", ov_b73a_b73d_mdec_vlc_size_set, g_guard_b73a_b73d_mdec_vlc_size_set, 8},
+    {0x80019CC0u, "b74ae_fix_mul", ov_b74a_fix_mul, NULL, 7},
+    {0x80038F3Cu, "b74ae_racer_apply_tuning", ov_b74a_racer_apply_tuning, NULL, 65},
+    {0x80042C24u, "b74ae_player_character_open", ov_b74a_player_character_open, NULL, 25},
+    {0x80042D5Cu, "b74ae_character_open", ov_b74a_character_open, NULL, 26},
+    {0x800430E0u, "b74ae_circuit_open", ov_b74a_circuit_open, NULL, 30},
+    {0x8002334Cu, "b74ae_camera_preset_select", ov_b74a_camera_preset_select, NULL, 14},
     {0x80088438u, "b70d_script_state3_return", ov_b70b_script_state3_return, g_guard_b70d_script_state3_return, 16},
     {0x800881F4u, "b70d_script_draw", ov_b70b_script_draw, g_guard_b70d_script_draw, 13},
     {0x800881A8u, "b70d_script_update", ov_b70b_script_update, g_guard_b70d_script_update, 14},
@@ -13553,6 +13646,8 @@ static void register_overrides(void)
         if (j < B72A_SHARED) {
             s_shared_first[j] = o;
             psx_mod_register_function_override(id, o->addr, k_shared_adapters[j], NULL, 0, FO_CREDIT_SELF);
+        } else if (b74a_option_address(o->addr)) {                  /* batch 74: the adapter charges the credit itself */
+            psx_mod_register_function_override(id, o->addr, o->fn, NULL, 0, FO_CREDIT_SELF);
         } else {
             psx_mod_register_function_override(id, o->addr, o->fn, o->guard, o->guard ? (o->words ? o->words : 4) : 0, o->credit);
         }

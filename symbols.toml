@@ -475,10 +475,10 @@ pc = 0x80038F3C
 name = "RacerApplyTuning"
 segment = "EXE"
 subsystem = "race"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "(racer, factor) motion parameters from the race settings [0x80065440]: +4 speed, +16 accel/turn, +20, +24, times factor and EXE 0x80065D78[slot]"
+note = "(racer, factor) motion parameters from the race settings [0x80065440]: +4 speed (stored at +276 and +284), +16 accel/turn, +20, +24 (this one times 2 * factor), times factor and EXE 0x80065D78[slot]; an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8002E500
@@ -505,10 +505,10 @@ pc = 0x80019CC0
 name = "FixMul"
 segment = "EXE"
 subsystem = "math"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "a*b >> 12 (64-bit product)"
+note = "a*b >> 12 (64-bit product); an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80019CDC
@@ -3076,20 +3076,20 @@ pc = 0x80042C24
 name = "PlayerCharacterOpen"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "per-player CharacterOpen: FeatureOn(0) or c < 8 (slti at 0x80042C64) else the player's own profile in the current mode"
+note = "per-player CharacterOpen: FeatureOn(0) or c < 8 (slti at 0x80042C64) else the player's own profile in the current mode; an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80042D5C
 name = "CharacterOpen"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "the lock test: FeatureOn(0) (0x80042D84) or c < 8 (slti at 0x80042DA0, word 0x28420008) or 4 circuits 8*(c-8)+4..+7 won in mode 0, 2 or 3 by any profile"
+note = "the lock test: FeatureOn(0) (0x80042D84) or c < 8 (slti at 0x80042DA0, word 0x28420008) or 4 circuits 8*(c-8)+4..+7 won in mode 0, 2 or 3 by any profile; an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x8004120C
@@ -4266,10 +4266,10 @@ pc = 0x800430E0
 name = "CircuitOpen"
 segment = "EXE"
 subsystem = "menu"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "bonus circuits 33-36: true when FeatureOn(1) (branch 0x80043120) or any profile won the 4 circuits 8*(n-33)..+3 in mode 0, 2 or 3"
+note = "bonus circuits 33-36: true when FeatureOn(1) (branch 0x80043120) or any profile won the 4 circuits 8*(n-33)..+3 in mode 0, 2 or 3; an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80084C48
@@ -5926,10 +5926,10 @@ pc = 0x8002334C
 name = "CameraPresetSelect"
 segment = "EXE"
 subsystem = "camera"
-level = "understood"
+level = "live"
 emit = false
 status = "confirmed"
-note = "sets 0x8006FFAC = preset, cut flag 0x8006FFB1 = (blend == 0) and the pending duration of all 8 slots = blend; no caller selects presets 0 1 2 3 4 10"
+note = "sets 0x8006FFAC = preset, cut flag 0x8006FFB1 = (blend == 0) and the pending duration of all 8 slots = blend; no caller selects presets 0 1 2 3 4 10; an option package replaces this address too, so the C asks the option first; C in mods/plugins/mmr_decomp_core.c, its callees run through MmrCalls (offline test against the original instructions with scripted callees, test_decomp.py), runs in game since 2026-12-28 (races and menu routes, package mmr.decomp)"
 
 [[func]]
 pc = 0x80022410

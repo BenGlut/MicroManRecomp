@@ -22275,7 +22275,7 @@ class DecompBatch28a(_OriginalVsC, unittest.TestCase):
         """PlayerCharacterOpen 0x80042C24 has no row: the package mmr.unlocks replaces it (mod_function_entry_funcs of game.toml, mmr_unlocks.c), and a function override would run before that replacement."""
         with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
             src = fh.read()
-        self.assertNotIn("0x80042C24u", src)
+        self.assertIn("if (b74a_option(cpu, k_b74a[fn].address))", src)          # batch 74: the row asks the option first
         with open(os.path.join(REPO, "mods", "plugins", "mmr_unlocks.c")) as fh:
             self.assertIn("MMR_PLAYER_CHARACTER_OPEN 0x80042C24u", fh.read())
 
@@ -69297,6 +69297,491 @@ class DecompBatch73a(_OriginalVsC, unittest.TestCase):
 
 
 # ---- 73A END ----
+# ---- 74A BEGIN ----
+# (name, entry, frame, credit)
+B74A = (("racer_apply_tuning", 0x80038F3C, 32, 65), ("player_character_open", 0x80042C24, 40, 25),
+        ("character_open", 0x80042D5C, 48, 26), ("circuit_open", 0x800430E0, 48, 30), ("camera_preset_select", 0x8002334C, 0, 14))
+B74A_TUNE, B74A_PLAYER, B74A_CHARACTER, B74A_CIRCUIT, B74A_CAMERA = range(5)
+B74A_FIXMUL, B74A_FEATURE, B74A_PROGRESS = 0x80019CC0, 0x8002FB10, 0x80042B0C
+B74A_CALLEES = {B74A_FIXMUL: 2, B74A_FEATURE: 1, B74A_PROGRESS: 3}
+B74A_SETTINGS, B74A_RECORDS, B74A_RACER = 0x80065440, (0x80120000, 0x80120100), 0x80121000
+B74A_STATE, B74A_FACTORS, B74A_AI_OFFSETS, B74A_CAMERA_STATE = 0x80065A0C, 0x80065D78, 0x80078760, 0x8006FFAC
+B74A_STUB = r"""
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cpu_state.h"
+#include "mod_plugins.h"
+#include "mmr_decomp_core.h"
+
+uint8_t ram[0x200000];
+uint32_t cycles, calls, call_log[64][3], feature, progress, half_ai;
+static struct { const char* id; void (*fn)(void); } plug[16];
+static int nplug;
+static char opt_id[8][16], opt_value[8][16];
+static int nopt;
+#define OFF(a) ((a) & 0x1FFFFFu)
+uint32_t psx_mod_read_word(uint32_t a) { uint32_t v; memcpy(&v, ram + OFF(a), 4); return v; }
+uint16_t psx_mod_read_half(uint32_t a) { uint16_t v; memcpy(&v, ram + OFF(a), 2); return v; }
+uint8_t psx_mod_read_byte(uint32_t a) { return ram[OFF(a)]; }
+void psx_mod_write_word(uint32_t a, uint32_t v) { memcpy(ram + OFF(a), &v, 4); }
+void psx_mod_write_half(uint32_t a, uint16_t v) { memcpy(ram + OFF(a), &v, 2); }
+void psx_mod_write_byte(uint32_t a, uint8_t v) { ram[OFF(a)] = v; }
+#define psx_advance_cycles stub_advance_cycles
+static void psx_advance_cycles(uint32_t n) { cycles += n; }
+int psx_mod_register_activation_plugin(const char* id, PSXModActivationCallback fn) { plug[nplug].id = id; plug[nplug].fn = fn; ++nplug; return 1; }
+int psx_mod_register_vblank_plugin(const char* id, PSXModVBlankCallback fn) { (void)id; (void)fn; return 1; }
+int psx_mod_register_command(const char* name, PSXModCommandFn fn) { (void)name; (void)fn; return 1; }
+int psx_mod_current_option_value(const char* id, char* out, uint32_t cap)
+{
+    int i;
+    for (i = 0; i < nopt; ++i)
+        if (!strcmp(opt_id[i], id)) { snprintf(out, cap, "%s", opt_value[i]); return 1; }
+    return 0;
+}
+int psx_mod_game_started(void) { return 1; }
+void option(const char* id, const char* value) { strcpy(opt_id[nopt], id); strcpy(opt_value[nopt], value); ++nopt; }
+void reset(void) { psx_mod_clear_function_replacements(); nopt = 0; cycles = calls = 0; feature = 0; progress = 1; }
+int activate(const char* id)
+{
+    int i, n = 0;
+    for (i = 0; i < nplug; ++i)
+        if (!strcmp(plug[i].id, id)) { plug[i].fn(); ++n; }
+    return n;
+}
+
+static struct CPUState* g_b10_cpu;
+static struct CPUState* g_b39_cpu;
+static const MmrGuest k_guest = {psx_mod_read_word, psx_mod_read_half, psx_mod_read_byte, psx_mod_write_word, psx_mod_write_half,
+                                 psx_mod_write_byte};
+static int ov_b74a_fix_mul(struct CPUState* cpu);
+static uint32_t stub_call(uint32_t target, uint32_t ra, uint32_t sp, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    (void)ra; (void)sp; (void)a2; (void)a3;
+    if (calls < 64) { call_log[calls][0] = target; call_log[calls][1] = a0; call_log[calls][2] = a1; }
+    ++calls;
+    if (target == 0x80019CC0u) {                            /* FixMul goes through its own override, as in the game */
+        CPUState c;
+        memset(&c, 0, sizeof c);
+        c.gpr[4] = a0; c.gpr[5] = a1; c.gpr[31] = ra;
+        ov_b74a_fix_mul(&c);
+        return c.gpr[2];
+    }
+    return target == 0x8002FB10u ? feature : progress;
+}
+static const MmrCalls k_calls = {stub_call};
+%(adapter)s
+static int (*const k_rows[6])(struct CPUState*) = {ov_b74a_fix_mul, ov_b74a_racer_apply_tuning, ov_b74a_player_character_open,
+    ov_b74a_character_open, ov_b74a_circuit_open, ov_b74a_camera_preset_select};
+int go(int row, uint32_t* gpr, uint32_t* pc)
+{
+    static CPUState cpu;
+    int r;
+    memset(&cpu, 0, sizeof cpu);
+    memcpy(cpu.gpr, gpr, sizeof cpu.gpr);
+    cpu.pc = *pc;
+    r = k_rows[row](&cpu);
+    memcpy(gpr, cpu.gpr, sizeof cpu.gpr);
+    *pc = cpu.pc;
+    return r;
+}
+/* what the recompiled entry does when the override declined */
+int body_asks(uint32_t address, uint32_t* gpr)
+{
+    CPUState cpu;
+    int r;
+    memset(&cpu, 0, sizeof cpu);
+    memcpy(cpu.gpr, gpr, sizeof cpu.gpr);
+    r = psx_mod_try_function_replacement(&cpu, address);
+    memcpy(gpr, cpu.gpr, sizeof cpu.gpr);
+    return r;
+}
+int option_address(uint32_t a) { return b74a_option_address(a); }
+uint32_t counted(int fn) { return (uint32_t)g_calls_b74a[fn]; }
+"""
+# adapter mutants: (old, new) in the adapter block of mmr_decomp.c; the scenarios of the adapter test must catch every one
+B74A_ADAPTER_MUTANTS = (
+    ("    if (!psx_mod_try_function_replacement(cpu, address))\n        return 0;\n    cpu->pc = 0u;", "    if (1)\n        return 0;\n    (void)address;"),
+    ("    cpu->pc = 0u;\n", ""),
+    ("    if (!psx_mod_try_function_replacement(cpu, address))\n        return 0;", "    if (!psx_mod_try_function_replacement(cpu, address))\n        return 1;"),
+    ("    if (b74a_option(cpu, B74A_FIX_MUL_ADDRESS))\n        return 1;\n", ""),
+    ("    cpu->gpr[2] = mmr_b74a_fix_mul(cpu->gpr[4], cpu->gpr[5]);", "    cpu->gpr[2] = mmr_b74a_fix_mul(cpu->gpr[4], cpu->gpr[4]);"),
+    ("psx_advance_cycles(B74A_FIX_MUL_CREDIT);", "psx_advance_cycles(B74A_FIX_MUL_CREDIT - 1u);"),
+    ("    if (b74a_option(cpu, k_b74a[fn].address))\n        return 1;\n    a[0] = cpu->gpr[4];\n    a[1] = cpu->gpr[5];",
+     "    a[0] = cpu->gpr[4];\n    a[1] = cpu->gpr[5];\n    if (b74a_option(cpu, k_b74a[fn].address))\n        return 1;"),
+    ("a[1] = cpu->gpr[5];", "a[1] = cpu->gpr[6];"),
+    ("cpu->gpr[29], a, &v0, &cycles))", "cpu->gpr[30], a, &v0, &cycles))"),
+    ("        return 0;                       /* the original body", "        return 1;                       /* the original body"),
+    ("psx_advance_cycles(k_b74a[fn].credit + cycles);", "psx_advance_cycles(k_b74a[fn].credit);"),
+    ("psx_advance_cycles(k_b74a[fn].credit + cycles);", "psx_advance_cycles(cycles);"),
+    ("    cpu->gpr[2] = v0;\n", ""),
+    ('{0x80042C24u, 25u,', '{0x80042C24u, 26u,'),
+    ("    return address == B74A_FIX_MUL_ADDRESS;", "    return 0;"),
+)
+
+
+@unittest.skipUnless(CC, "no C compiler")
+@unittest.skipUnless(test_disc.TRACK1 and os.path.exists(test_disc.TRACK1), "no disc")
+class DecompBatch74a(_OriginalVsC, unittest.TestCase):
+    """Batch 74 74a: the functions an option package also replaces. The C against the original instructions (same calls, v0,
+    memory; the row's credit plus the reported cycles = the original's instruction count), then the adapters with the real
+    replacement table and the four options' own callbacks."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.core.mmr_b74a_run.restype = ctypes.c_int
+        cls.core.mmr_b74a_fix_mul.restype = ctypes.c_uint32
+        cls.world0 = B28CScratchRam()
+        cls.world0.m[:] = cls.base.m
+        cls.seen = {}
+
+    def setUp(self):
+        import zlib
+        self.rng = random.Random(zlib.crc32(self._testMethodName.encode()))
+
+    # ---- the world ----
+    def word(self):
+        r = self.rng
+        return r.choice((0, 1, 4096, 6021, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, r.getrandbits(32), r.getrandbits(16)))
+
+    def world(self, fn, sp):
+        r = self.rng
+        ram = self.world0.copy()
+        for k in range(-64, 16, 4):
+            ram.wr(sp + k, 4, r.getrandbits(32))
+        ram.wr(B74A_SETTINGS, 4, B74A_RECORDS[0])
+        for rec in B74A_RECORDS:
+            for k in range(0, 32, 4):
+                ram.wr(rec + k, 4, self.word())
+        for k in range(0, 0x340, 4):
+            ram.wr(B74A_RACER + k, 4, r.getrandbits(32))
+        ram.wr(B74A_RACER + 822, 2, r.choice((0, 1, 7, 8, 0x100, 0x7FFF, 0x8000, 0xFFFF)))
+        for slot in (0, 1, 7, 8, 0x100, 0x7FFF, 0x8000, 0xFFFF):
+            ram.wr(B74A_FACTORS + 4 * slot, 4, self.word())
+        ram.wr(B74A_STATE + 4, 4, r.getrandbits(32))
+        for p in range(-2, 8):
+            ram.wr(B74A_STATE + 48 * p + 72, 4, r.getrandbits(32))
+        for k in range(0, 260, 4):
+            ram.wr(B74A_CAMERA_STATE + k, 4, r.getrandbits(32))
+        return ram
+
+    def args(self, fn):
+        r = self.rng
+        junk = lambda: r.getrandbits(16) << 16
+        if fn == B74A_TUNE:
+            return [B74A_RACER, self.word(), r.getrandbits(32), r.getrandbits(32)]
+        if fn == B74A_PLAYER:
+            return [junk() | r.choice((0, 1, 2, 3, 0xFFFF, 0xFFFE, 7)), junk() | r.choice((0, 7, 8, 9, 11, 12, 0x7FFF, 0x8000, 0xFFFF)), 0, 0]
+        if fn == B74A_CHARACTER:
+            return [junk() | r.choice((0, 7, 8, 9, 11, 12, 0x7FFF, 0x8000, 0xFFFF, 0x1000)), 0, 0, 0]
+        if fn == B74A_CIRCUIT:
+            return [junk() | r.choice((0, 1, 32, 33, 34, 36, 37, 0x7FFF, 0x8000, 0xFFFF)), 0, 0, 0]
+        return [self.word(), r.choice((0, 1, 2, 0x100, 0xFFFFFFFF, r.getrandbits(32))), 0, 0]
+
+    def script(self, fn, seed, seen, ram, answers=None):
+        """The callees: FixMul answers a random product and changes the fields the caller reads again; FeatureOn and
+        ProgressAnyCharacter answer values whose low bit or byte matters, and change the mode word and the player bytes."""
+        r = random.Random(seed)
+        watch = ((B74A_RACER + 276, 56),) if fn == B74A_TUNE else ((B74A_STATE, 8),)
+
+        def effect(mem, n, target, args):
+            seen.append(tuple(mem.rd(a + k, 4) for a, size in watch for k in range(0, size, 4)))
+            if answers is not None:
+                return answers(n, target, args)
+            if target == B74A_FEATURE:
+                return r.choice((0, 0, 0, 0x100, 0xFFFFFF00, 0, 1, 0xFF, 0xFFFFFFFF, 0x80))
+            if target == B74A_PROGRESS:
+                mem.wr(B74A_STATE + 4, 4, r.getrandbits(32))
+                for p in (-2, -1, 0, 1, 2, 3, 7):
+                    mem.wr(B74A_STATE + 48 * p + 74, 1, r.getrandbits(8))
+                return r.choice((1, 1, 1, 3, 0xFFFFFFFF, 0x101, 1, 1, 0, 2, 0xFFFFFFFE))
+            if r.random() < 0.5:
+                mem.wr(B74A_SETTINGS, 4, r.choice(B74A_RECORDS))
+            for k in (276, 284, 300, 304, 316, 328):
+                if r.random() < 0.4:
+                    mem.wr(B74A_RACER + k, 4, r.getrandbits(32))
+            if r.random() < 0.2:
+                mem.wr(B74A_RACER + 822, 2, r.choice((0, 1, 7, 8)))
+            return r.getrandbits(32)
+        return CalleeScript(B74A_CALLEES, effect)
+
+    def same(self, fn, ram, args, sp=0x801F0000, seed=1, answers=None):
+        name, entry, frame, credit = B74A[fn]
+        what = "%s args=%s sp=%X seed=%d" % (name, ["%X" % x for x in args], sp, seed)
+        a, b = ram.copy(), ram.copy()
+        seen1, seen2, count = [], [], []
+        s1 = self.script(fn, seed, seen1, a, answers)
+        v1 = run_mips(a, entry, args, sp=sp, calls=s1, counter=count, trace=self.seen.setdefault(fn, set()), v0=0xABCD)
+        s2 = self.script(fn, seed, seen2, b, answers)
+        out, extra = ctypes.c_uint32(0xABCD), ctypes.c_uint32(7)
+        g, table = b.guest(), s2.table(b)
+        ok = self.core.mmr_b74a_run(ctypes.byref(g), ctypes.byref(table), fn, sp, (ctypes.c_uint32 * 4)(*args),
+                                    ctypes.byref(out), ctypes.byref(extra))
+        self.assertEqual(ok, 1, what)
+        self.assertEqual(s2.log, s1.log, what)
+        self.assertEqual(seen2, seen1, what)
+        self.assertEqual(out.value, v1 & 0xFFFFFFFF, what)
+        for k in range(0, frame, 4):                                  # the original's register saves
+            a.wr(sp - frame + k, 4, 0)
+            b.wr(sp - frame + k, 4, 0)
+        if a.m != b.m or a.sp_mem != b.sp_mem:
+            self.fail("%s: memory differs at %s" % (what, [hex(0x80000000 + i) for i in range(len(a.m)) if a.m[i] != b.m[i]][:8]))
+        self.assertEqual(credit + extra.value, count[0], what)
+        return s1.log, out.value
+
+    def declined(self, fn, ram, args, sp=0x801F0000):
+        b = ram.copy()
+        script = CalleeScript(B74A_CALLEES, lambda *x: self.fail("call on a declined path"))
+        g, table = b.guest(), script.table(b)
+        out, extra = ctypes.c_uint32(0xABCD), ctypes.c_uint32(7)
+        ok = self.core.mmr_b74a_run(ctypes.byref(g), ctypes.byref(table), fn, sp, (ctypes.c_uint32 * 4)(*args),
+                                    ctypes.byref(out), ctypes.byref(extra))
+        self.assertEqual((ok, out.value, extra.value, script.log), (0, 0xABCD, 0, []), "%d %s sp=%X" % (fn, ["%X" % x for x in args], sp))
+        self.assertTrue(b.m == ram.m and b.sp_mem == ram.sp_mem)
+
+    # ---- the C against the original ----
+    def test_fix_mul(self):
+        edges = (0, 1, 2, 4095, 4096, 4097, 6021, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFF000, 0x12345678)
+        pairs = [(a, b) for a in edges for b in edges] + [(self.word(), self.rng.getrandbits(32)) for _ in range(2000)]
+        for a, b in pairs:
+            count = []
+            want = run_mips(self.world0, 0x80019CC0, [a, b], counter=count)
+            self.assertEqual((self.core.mmr_b74a_fix_mul(a, b), count[0]), (want, 7), "%X %X" % (a, b))
+
+    def test_random(self):
+        for fn in range(len(B74A)):
+            for n in range(300):
+                sp = self.rng.choice((0x801F0000, 0x801E8008, 0x1F800300))
+                self.same(fn, self.world(fn, sp), self.args(fn), sp=sp, seed=n)
+
+    def test_every_chain_end(self):
+        """Each chain of four stops at each place, and a chain all won opens whatever the others do."""
+        for fn, args in ((B74A_CHARACTER, [11, 0, 0, 0]), (B74A_CIRCUIT, [34, 0, 0, 0]), (B74A_PLAYER, [1, 11, 0, 0])):
+            ram = self.world(fn, 0x801F0000)
+            self.same(fn, ram, args, answers=lambda n, t, a: 0)
+            self.same(fn, ram, args, answers=lambda n, t, a: 0 if t == B74A_FEATURE else 1)
+            for stop in range(1, 6):
+                log, _ = self.same(fn, ram, args, answers=lambda n, t, a: 0 if t == B74A_FEATURE else int(n % 5 != stop % 5))
+                self.assertGreater(len(log), 1)
+            total = 97 if fn != B74A_PLAYER else 5
+            picks = range(1, total) if fn == B74A_PLAYER else (4, 5, 8, 9, 12, 13, 14, 95, 96)
+            for last in picks:                                       # only the calls up to `last` answer "won"
+                self.same(fn, ram, args, answers=lambda n, t, a: 0 if t == B74A_FEATURE else int(n <= last))
+            if fn != B74A_PLAYER:
+                for only in range(4):                               # one chain alone won: open stays open
+                    mode = (0, 2, 3, 3)[only]
+                    profile = (0, 4, 7, 0)[only]
+                    _, v0 = self.same(fn, ram, args, answers=lambda n, t, a: 0 if t == B74A_FEATURE else int(a[1:] == [profile, mode]))
+                    self.assertEqual(v0, 1)
+
+    def test_every_instruction(self):
+        for fn in range(len(B74A)):
+            for n in range(60):
+                self.same(fn, self.world(fn, 0x801F0000), self.args(fn), seed=n)
+        self.test_every_chain_end()
+        for fn, (name, entry, frame, credit) in enumerate(B74A):
+            self.assertEqual(sorted("%X" % a for a in reachable(self.base, entry) - self.seen[fn]), [], name)
+
+    def test_declines(self):
+        for fn, (name, entry, frame, credit) in enumerate(B74A):
+            if not frame:
+                continue
+            args = [B74A_RACER, 4096, 0, 0] if fn == B74A_TUNE else [0, 3, 0, 0]
+            ram = self.world(fn, 0x801F0000)
+            for sp in (0x801F0002, 0x801F0001, 0x80200000 + 4, 0x80200000 + frame, 0x80000000 + frame - 4,
+                       0x1F800400 + 4, 0x1F800000 + frame - 4, 0x90000000):
+                self.declined(fn, ram, args, sp)
+            for sp in (0x80200000, 0x1F800400, 0x1F800000 + frame):
+                self.same(fn, self.world(fn, sp), args, sp=sp)
+
+    def test_declines_apply_tuning(self):
+        fn, sp = B74A_TUNE, 0x801F0000
+        ram = self.world(fn, sp)
+        ram.wr(B74A_RACER + 822, 2, 1)
+        for racer in (B74A_RACER + 1, B74A_RACER + 2, 0x90000000, 0x80200000 - 276, 0x80200000 - 824 + 4,
+                      sp - 32 - 328, sp - 32 - 276 - 52, sp - 4 - 276, sp - 822, sp - 32 - 822):
+            self.declined(fn, ram, [racer, 4096, 0, 0], sp)
+        for record in (B74A_RECORDS[0] + 2, 0x90000000, 0x80200000 - 24, sp - 32 - 24, sp - 4 - 4):
+            w = ram.copy()
+            w.wr(B74A_SETTINGS, 4, record)
+            self.declined(fn, w, [B74A_RACER, 4096, 0, 0], sp)
+        for record in (0x80200000 - 28, sp - 32 - 28, sp - 4):
+            w = ram.copy()
+            w.wr(B74A_SETTINGS, 4, record)
+            self.same(fn, w, [B74A_RACER, 4096, 0, 0], sp=sp, answers=lambda n, t, a: (a[0] + n) & 0xFFFFFFFF)
+        for low in (B74A_SETTINGS + 4, B74A_SETTINGS + 32, B74A_FACTORS + 4 + 4, B74A_FACTORS + 4 + 32):
+            self.declined(fn, ram, [B74A_RACER, 4096, 0, 0], low)    # the pointer word, the slot's factor in the frame
+
+    def test_declines_player(self):
+        fn = B74A_PLAYER
+        ram = self.world(fn, 0x801F0000)
+        for player in (0x8000, 0xD000):                              # a record below the RAM
+            self.declined(fn, ram, [player, 3, 0, 0])
+        for player, sp in ((1, 0x801F0000), (0x7FFF, 0x801F0000)):
+            self.same(fn, ram, [player, 3, 0, 0], sp=sp)
+        byte = B74A_STATE + 48 + 74
+        for sp in (byte + 2, byte + 38, B74A_STATE + 8, B74A_STATE + 40):   # the player byte, the mode word in the frame
+            sp &= ~3
+            self.declined(fn, ram, [1, 3, 0, 0], sp)
+        for sp in ((byte & ~3), (byte & ~3) + 44):
+            self.same(fn, ram, [1, 3, 0, 0], sp=sp, answers=lambda n, t, a: int(t != B74A_FEATURE))
+
+    def test_unknown_function(self):
+        out, extra = ctypes.c_uint32(), ctypes.c_uint32()
+        self.assertEqual(self.core.mmr_b74a_run(None, None, len(B74A), 0, None, ctypes.byref(out), ctypes.byref(extra)), 0)
+
+    # ---- the adapters, the replacement table of the engine and the options' own callbacks ----
+    def adapter_block(self):
+        with open(os.path.join(REPO, "mods", "plugins", "mmr_decomp.c")) as fh:
+            src = fh.read()
+        return src, src[src.index("/* ---- batch 74 74a:"):src.index("}\n", src.index("static void register_batch74a(void)")) + 2]
+
+    def harness(self, adapter, tag):
+        runtime = os.path.join(REPO, "psxrecomp", "runtime")
+        plugins = os.path.join(REPO, "mods", "plugins")
+        c_path, lib = os.path.join(self.tmp, "h%s.c" % tag), os.path.join(self.tmp, "h%s.so" % tag)
+        with open(c_path, "w") as fh:
+            fh.write(B74A_STUB.replace("%(adapter)s", adapter))
+        subprocess.check_call([CC, "-std=gnu11", "-w", "-shared", "-fPIC", "-I" + os.path.join(runtime, "include"), "-I" + plugins,
+                               "-o", lib, c_path, os.path.join(runtime, "src", "mod_function_replacements.c")]
+                              + [os.path.join(plugins, "mmr_%s.c" % n) for n in ("unlocks", "tuning", "race", "camera")]
+                              + [os.path.join(self.tmp, "core.so")])
+        return ctypes.CDLL(lib)
+
+    def scenarios(self, lib):
+        u32 = ctypes.c_uint32
+        ram = (ctypes.c_uint8 * 0x200000).in_dll(lib, "ram")
+        cycles, calls = u32.in_dll(lib, "cycles"), u32.in_dll(lib, "calls")
+        feature, progress = u32.in_dll(lib, "feature"), u32.in_dll(lib, "progress")
+        log = (u32 * 3 * 64).in_dll(lib, "call_log")
+        lib.counted.restype = u32
+
+        def poke(a, n, v):
+            for k in range(n):
+                ram[(a & 0x1FFFFF) + k] = (v >> (8 * k)) & 255
+
+        def peek(a, n):
+            return sum(ram[(a & 0x1FFFFF) + k] << (8 * k) for k in range(n))
+
+        def go(row, a0=0, a1=0, ra=0x80010000, sp=0x801F0000, v0=0x5555):
+            gpr = (u32 * 32)()
+            gpr[2], gpr[4], gpr[5], gpr[6], gpr[29], gpr[30], gpr[31] = v0, a0, a1, 0x777, sp, 0x801E0001, ra
+            pc = u32(0)
+            cycles.value = calls.value = 0
+            return lib.go(row, gpr, ctypes.byref(pc)), gpr, pc.value
+
+        def world():
+            lib.reset()
+            ctypes.memset(ram, 0, 0x200000)
+            poke(B74A_SETTINGS, 4, B74A_RECORDS[0])
+            for k, v in ((4, 8192), (16, 12288), (20, 16384), (24, 20480)):
+                poke(B74A_RECORDS[0] + k, 4, v)
+            poke(B74A_FACTORS + 4, 4, 4096)
+            poke(B74A_RACER + 822, 2, 1)
+            poke(B74A_STATE + 4, 4, 1 << 13)                        # one human
+            poke(B74A_AI_OFFSETS, 4, 96)
+
+        def ran(row, credit, want, **kw):
+            took, gpr, pc = go(row, **kw)
+            self.assertEqual((took, gpr[2], cycles.value, pc), (1, want, credit, 0), "row %d %s" % (row, kw))
+
+        # no option: the C
+        world()
+        self.assertEqual([lib.option_address(a) for a in (0x80019CC0, 0x80038F3C, 0x80042C24, 0x80042D5C, 0x800430E0, 0x8002334C,
+                                                          0x80019CDC, 0x80042B0C)], [1] * 6 + [0] * 2)
+        ran(0, 7, 0x3000, a0=0x2000, a1=0x1800)
+        ran(0, 7, 6021, a0=6021, a1=4096)
+        ran(1, 65 + 10 * 7, 12288, a0=B74A_RACER, a1=4096)          # ten products; v0 is the last one
+        self.assertEqual((peek(B74A_RACER + 276, 4), peek(B74A_RACER + 304, 4)), (8192, 12288))
+        feature.value = 1
+        ran(2, 25, 1, a0=0, a1=20)
+        ran(3, 26, 1, a0=20)
+        ran(4, 30, 1, a0=34)
+        feature.value = 0
+        ran(2, 29, 1, a0=0, a1=3)
+        ran(3, 31, 1, a0=3)
+        for row, fn, args in ((2, 1, (0, 20)), (3, 2, (20, 0)), (4, 3, (34, 0))):
+            a, out, extra = self.world0.copy(), ctypes.c_uint32(), ctypes.c_uint32()
+            g, table = a.guest(), CalleeScript(B74A_CALLEES, lambda m, n, t, x: int(t != B74A_FEATURE)).table(a)
+            self.core.mmr_b74a_run(ctypes.byref(g), ctypes.byref(table), fn, 0x801F0000, (ctypes.c_uint32 * 4)(*args, 0, 0),
+                                   ctypes.byref(out), ctypes.byref(extra))
+            self.assertGreater(extra.value, 0)
+            ran(row, B74A[fn][3] + extra.value, out.value, a0=args[0], a1=args[1])
+        ran(5, 14, B74A_CAMERA_STATE, a0=9, a1=0, ra=0x8009BB80)
+        self.assertEqual((peek(B74A_CAMERA_STATE, 4), peek(B74A_CAMERA_STATE + 5, 1)), (9, 1))
+        self.assertEqual([lib.counted(i) for i in range(5)], [1, 3, 3, 2, 1])
+        # a decline: nothing charged, nothing counted
+        for row, a0 in ((1, B74A_RACER), (2, 0), (3, 0), (4, 0)):
+            took, gpr, pc = go(row, a0=a0, a1=4096, sp=0x801F0002)
+            self.assertEqual((took, gpr[2], cycles.value, calls.value), (0, 0x5555, 0, 0), row)
+
+        # mmr.unlocks does the whole function: nothing charged, its v0 kept, no call
+        world()
+        self.assertEqual(lib.activate(b"mmr.unlocks.characters") + lib.activate(b"mmr.unlocks.circuits"), 2)
+        for row, a0 in ((2, 0), (3, 20), (4, 34)):
+            took, gpr, pc = go(row, a0=a0, a1=20)
+            self.assertEqual((took, gpr[2], cycles.value, calls.value, pc), (1, 1, 0, 0, 0), row)
+
+        # mmr.tuning: only the gravity product is the option's
+        world()
+        lib.option(b"percent", b"200")
+        lib.activate(b"mmr.tuning.gravity")
+        ran(0, 0, 12042, a0=6021, a1=4096)
+        ran(0, 7, 6020, a0=6020, a1=4096)
+        poke(B74A_RECORDS[0] + 4, 4, 6021)                          # and through the calls of another function
+        took, gpr, pc = go(1, a0=B74A_RACER, a1=4096)
+        self.assertEqual((took, peek(B74A_RACER + 276, 4), cycles.value), (1, 12042, 65 + 9 * 7))      # the gravity product is the option's: not charged
+
+        # mmr.camera: redirects, or lets the game's own function run
+        world()
+        lib.activate(b"mmr.camera.chase")
+        took, gpr, pc = go(5, a0=9, a1=300, ra=0x8009BB80)
+        self.assertEqual((took, gpr[2], cycles.value, pc, peek(B74A_CAMERA_STATE, 4), peek(B74A_CAMERA_STATE + 28 * 8, 4)),
+                         (1, 0x5555, 0, 0, 4, 300))
+        ran(5, 14, B74A_CAMERA_STATE, a0=7, a1=300, ra=0x8009BB80)
+        self.assertEqual(peek(B74A_CAMERA_STATE, 4), 7)
+
+        # mmr.race without the rubber band: the option changes a1 only, the C runs with the new one
+        world()
+        lib.option(b"catch_up", b"false")
+        lib.activate(b"mmr.race.tuning")
+        took, gpr, pc = go(1, a0=B74A_RACER, a1=4915, ra=0x8008E9D4)
+        self.assertEqual((took, gpr[5], cycles.value, log[0][2]), (1, 4000, 65 + 10 * 7, 4000))
+        self.assertEqual(peek(B74A_RACER + 276, 4), 8000)
+        took, gpr, pc = go(1, a0=B74A_RACER, a1=4915)              # another caller: left alone
+        self.assertEqual((took, gpr[5], log[0][2]), (1, 4915, 4915))
+        # the C declines after the option answered 0: the body asks again and gets the same argument
+        took, gpr, pc = go(1, a0=B74A_RACER, a1=4915, ra=0x8008E9D4, sp=0x801F0002)
+        self.assertEqual((took, gpr[5], cycles.value, calls.value), (0, 4000, 0, 0))
+        self.assertEqual(lib.body_asks(0x80038F3C, gpr), 0)
+        self.assertEqual((gpr[4], gpr[5]), (B74A_RACER, 4000))
+        lib.reset()
+
+    def test_adapters(self):
+        src, block = self.adapter_block()
+        self.scenarios(self.harness(block, "0"))
+        loop = src[src.index("static void register_overrides(void)"):]
+        self.assertIn("} else if (b74a_option_address(o->addr)) {", loop)
+        self.assertIn("o->fn, NULL, 0, FO_CREDIT_SELF);", loop[loop.index("b74a_option_address(o->addr)"):][:300])
+        rows = dict((int(a, 16), int(c)) for a, c in re.findall(r'\{0x([0-9A-F]{8})u, "b74ae_\w+", ov_b74a_\w+, NULL, (\d+)\}', src))
+        self.assertEqual(rows, dict([(0x80019CC0, 7)] + [(e, c) for _, e, _, c in B74A]))
+
+    def test_adapter_mutants(self):
+        _, block = self.adapter_block()
+        survivors = []
+        for i, (old, new) in enumerate(B74A_ADAPTER_MUTANTS):
+            self.assertEqual(block.count(old), 1, old)
+            lib = self.harness(block.replace(old, new), str(i + 1))
+            try:
+                self.scenarios(lib)
+                survivors.append(i)
+            except AssertionError:
+                pass
+        self.assertEqual(survivors, [])
+
+
+# ---- 74A END ----
 # ---- B47B-test end ----
 
 
@@ -69339,7 +69824,9 @@ class OverrideTable(unittest.TestCase):
         words = {(a, guards[g]) for a, _, g, _ in first if g != "NULL"}
         self.assertFalse([l for a, l, g, _ in second if (a, guards[g]) in words])
         rows = first + second
-        self.assertFalse(set(addrs) & {0x80042D5C, 0x80042C24, 0x800430E0, 0x80019CC0, 0x8002334C, 0x80038F3C})
+        # the options' addresses: only batch 74's rows, whose adapters ask the option first
+        self.assertEqual({l for a, l, _, _ in rows if int(a, 16) in (0x80042D5C, 0x80042C24, 0x800430E0, 0x80019CC0, 0x8002334C, 0x80038F3C)
+                          and not l.startswith("b74ae_")}, set())
         gb = game_bin()
         for addr, label, guard, credit in rows:
             addr = int(addr, 16)
