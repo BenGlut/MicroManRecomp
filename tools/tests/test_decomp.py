@@ -69850,6 +69850,35 @@ class OverrideTable(unittest.TestCase):
                 self.assertEqual(guard, "NULL", label)
 
 
+class ModHooksKept(unittest.TestCase):
+    """The C does not run the hooks another mod puts at a function's entry or on one of its instructions: every override of such a
+    function must give the call back to the original while the hook is active (HD textures and the 16:9 picture were lost otherwise)."""
+
+    def read(self, *path):
+        with open(os.path.join(REPO, *path)) as fh:
+            return fh.read()
+
+    def test_every_hooked_function_declines(self):
+        folder = os.path.join(REPO, "mods", "plugins")
+        hooked = set()
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".c") or name.startswith("mmr_decomp"):
+                continue
+            text = self.read("mods", "plugins", name)
+            values = dict((k, int(v, 16)) for k, v in re.findall(r"\b([A-Z][A-Z0-9_]+)(?:\s*=)?\s+(0x8[0-9A-F]{7})u", text))
+            for sym in re.findall(r"psx_mod_register_(?:function_entry|instruction)_plugin\(\s*[^,]+,\s*(\w+)", text):
+                hooked.add(values[sym])
+        self.assertTrue({0x8003C794, 0x80024560, 0x80048240} <= hooked, sorted(map(hex, hooked)))
+        starts = sorted({int(v, 16) for v in re.findall(r"^pc = (0x8[0-9A-F]{7})", self.read("symbols.toml"), re.M)})
+        plugin = self.read("mods", "plugins", "mmr_decomp.c")
+        overrides = {int(v, 16) for v in re.findall(r'\{0x(8[0-9A-F]{7})u, "b', plugin)}
+        for address in sorted(hooked):
+            start = max(v for v in starts if v <= address)
+            if start in overrides:
+                self.assertRegex(plugin, r"psx_mod_(?:function_entry|instruction_range)_has_hook\(0x%08Xu" % start,
+                                 "%08X is hooked inside %08X, which the C replaces" % (address, start))
+
+
 class DecompGteCpuPointer(unittest.TestCase):
     """The GTE writes of the plugin go through g_b10_cpu and do nothing while it is NULL. An adapter that reaches the GTE without
     setting it loses its writes when it is the first C function to run: GteSetZAverage at boot left ZSF3 at 341 instead of 1365, so

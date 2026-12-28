@@ -5029,9 +5029,14 @@ enum { B32A_SHEETS_DRAW, B32A_CIRCUIT_DRAW_VISIBLE, B32A_COUNT };
 static uint64_t g_calls_b32a[B32A_COUNT];
 static const char* const k_b32a_names[B32A_COUNT] = {"sheets_draw", "circuit_draw_visible"};
 
+/* Another mod watches the game's own code at some places (mmr_hd_areas.c: the entry of the tile upload; mmr_widescreen.c: one instruction
+ * of SheetsDraw, one of FrameFlip). The C does not run those hooks: while one is active the original runs, or the HD textures and the
+ * 16:9 picture are lost. */
 static int b32a_sheets_draw(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
+    if (psx_mod_instruction_range_has_hook(0x800243BCu, 0x800245F4u))
+        return 0;
     g_b10_cpu = cpu;                                  /* its GTE hooks need the CPU, whatever ran before */
     if (!mmr_sheets_draw(&k_guest, cpu->gpr[29], cpu->gte_ctrl[24], cpu->gte_ctrl[25], gte_read_ctrl(cpu, 26)))
         return 0;
@@ -6082,6 +6087,8 @@ static int b44b_run(struct CPUState* cpu, uint32_t fn)
 {
     const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
     uint32_t v0 = cpu->gpr[2];
+    if (fn == MMR_B44B_VRAM_TILE_UPLOAD && psx_mod_function_entry_has_hook(0x8003C794u))
+        return 0;
     g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b44b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
         return 0;
@@ -7433,6 +7440,8 @@ static int b71b_run(struct CPUState* cpu, uint32_t fn)
 {
     const uint32_t a[4] = {cpu->gpr[4], cpu->gpr[5], cpu->gpr[6], cpu->gpr[7]};
     uint32_t v0 = cpu->gpr[2];
+    if (fn == MMR_B71B_FRAME_FLIP && psx_mod_instruction_range_has_hook(0x80047F1Cu, 0x800482C4u))
+        return 0;
     g_b10_cpu = g_b39_cpu = cpu;
     if (!mmr_b71b_run(&k_guest, &k_calls, fn, cpu->gpr[29], a, &v0))
         return 0;
