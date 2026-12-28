@@ -1,25 +1,7 @@
 {
  "version": "0.7.0",
- "where": "macOS, OpenGL. The scenes whose name starts with \"0.6.0,\" were counted with version 0.6.0, installed from its kit: 14 circuits in one session, 400 frames each, from 3 seconds after the start of the race, with a finished pack (both passes); they count the pieces drawn in HD. All the other scenes were counted with version 0.5.1 and not again, with a pack of pass 1 (the second pass changes the look of a picture, not which ones are found); they count the pieces for which an HD picture was found. The pack tool is the same file in 0.5.1, 0.6.0 and 0.6.1. Nothing was counted again with 0.6.1, which only changes how the launcher checks the Mods folder.",
- "counted_with": {
-  "0.6.0": [
-   "0.6.0, circuit 00 SOAP DODGERS",
-   "0.6.0, circuit 03 STRAIGHT N MARROW",
-   "0.6.0, circuit 06 HANDYMAN HURDLES",
-   "0.6.0, circuit 09 ALL OVER THE SHOP",
-   "0.6.0, circuit 12 RETRO BOOST",
-   "0.6.0, circuit 15 DOMESTIC BLISTERS",
-   "0.6.0, circuit 18 GREASY GARAGE",
-   "0.6.0, circuit 21 PRISM RIOT",
-   "0.6.0, circuit 24 PLANKS A LOT",
-   "0.6.0, circuit 27 SPAGHETTI JUNCTION",
-   "0.6.0, circuit 30 CONSTRUCTION DERBY",
-   "0.6.0, circuit 33 BANZAI BRIDGE",
-   "0.6.0, circuit 36 A-MAZE-ING RACE",
-   "0.6.0, circuit 39 BLUE BONUS TRACK"
-  ],
-  "0.5.1": "the other 167 scenes"
- },
+ "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.6.0 installed from its kit, one session, 400 frames each from 3 seconds after the start of the race, finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0.",
+ "counter": "applied_draws",
  "scenes": {
   "0.6.0, circuit 00 SOAP DODGERS": [
    136956,
@@ -76,7 +58,9 @@
   "0.6.0, circuit 39 BLUE BONUS TRACK": [
    120727,
    120731
-  ],
+  ]
+ },
+ "scenes_found_only": {
   "bonus1, FRONTEND:LANGUAGE": [
    18080,
    18080
@@ -750,6 +734,12 @@
   "looked_at": 128,
   "with_pictures": 58,
   "read_by_the_tool": 58
+ },
+ "passes": {
+  "both": 10025,
+  "first_only": 6942,
+  "original": 2,
+  "why": "6,941 are the pictures that hold palette numbers, not colours: the AI works on colours, and the game uses them only for a palette that the disc does not give the texture. One picture of a single colour has nothing to add. The two originals are the first screen and the memory card icon (left_out)."
  },
  "left_out": [
   "CODIES.TIM, the first screen: the game copies it to the display, nothing draws it as a texture",
