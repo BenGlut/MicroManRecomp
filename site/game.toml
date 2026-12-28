@@ -151,9 +151,6 @@ area = "Eight players"
 state = "One button of each of the eight seats reaches the game, in the installed macOS kit; a race with 6 to 8 players is not tested"
 
 [[known_issues]]
-text = "On macOS and Linux, a Python older than 3.11 stops the setup with \"No module named 'tomli'\"."
-
-[[known_issues]]
 text = "Player 1 starts on the keyboard. Choose your controller in the launcher's PLAYER 1 tab."
 
 [[known_issues]]

@@ -161,9 +161,9 @@ sudo apt install build-essential cmake ninja-build pkg-config python3 zlib1g-dev
 - **Your saves** (`card1.mcd`, `card2.mcd`) are inside the kit's folder: in `saves`, or in
   `build-release/saves` if the setup window was opened before the install or a setting was
   changed there.
-- **A new version**: unzip it into a new folder, run the setup again with your disc, start the game
-  once and quit. Then copy your two old card files over the new ones, in the folder where the new
-  version made them. Keep the old folder until you have seen your saves in the new version.
+- **A new version**: unzip it over the old folder and open the game. The setup says which version is there: click
+  **Generate & rebuild** and it builds the new one. Your saves, settings, mods and HD textures stay. If you prefer a new folder, run the setup there
+  with your disc, start the game once, quit, and copy your two old card files over the new ones.
 
 ## Controls
 
@@ -217,15 +217,8 @@ This project includes no texture. The pack made from your disc is for your own u
 <summary><b>"Native build tools are missing"</b></summary>
 
 Step 3 is not done yet, or a tool is not found. On macOS run `xcode-select --install`, then
-check the tools again from the setup. On Linux check that `cmake`, `ninja`, `python3` and a
+check the tools again from the setup. On Linux check that `cmake`, `ninja`, `python3` (3.11 or newer) and a
 C/C++ compiler work in a terminal, or let the setup download its portable toolchain.
-</details>
-
-<details>
-<summary><b>macOS: "No module named 'tomli'" (or 'tomllib')</b></summary>
-
-The setup found an older Python on your Mac; the game needs Python 3.11 or newer. In Terminal, run
-`brew install python`, open a new Terminal window, and start `Micro_Maniacs__Recompiled` from it.
 </details>
 
 <details>
@@ -274,8 +267,8 @@ where it stops, and the last lines shown by the setup (on macOS, in the Terminal
 
 ### Speed and pictures per second
 
-The game runs at full speed (50 Hz, PAL). A race draws 25 new pictures a second, as on the
-PlayStation. No option changes this yet.
+The European game runs at 50 steps a second. On an Apple M1 Mac with HD textures, the seven circuits measured
+with version 0.6.1 ran at 49.4 to 49.8. A race draws 25 new pictures a second, as on the PlayStation. No option changes this yet.
 
 ## Reforged branch: decompilation and mods
 
@@ -286,12 +279,13 @@ of the port. It contains no game code or data either: every tool reads your own 
 down; where a part of it is a guess, its note says so (how this is counted: [`described/README.md`](docs/agent/decomp/described/README.md)).
 **1681 of them (99 %) are rewritten in C**; 38 of
 these are empty or store one value. Each one is compared with the original instructions by a test, and 1467 were also
-seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). 5 functions stay in their original form,
+seen running in the game; the others are in [this list](docs/agent/decomp/tested-only.md). Five functions stay in their original form,
 [each with its reason](docs/agent/decomp/stays-original.md); none is still open.
 
 The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
 default). You see no difference in the game: it is there for people who want to read or change how it works. It takes about
-1.2 ms more processor time for each picture on an Apple Silicon Mac, of the 20 ms there are.
+1.2 ms more processor time for each picture on an Apple Silicon Mac (measured with 0.6.1), of the 20 ms there are. The options that change the gravity, the race,
+the unlocked characters or the camera work with it on or off.
 
 The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer
