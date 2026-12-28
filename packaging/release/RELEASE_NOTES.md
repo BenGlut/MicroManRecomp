@@ -25,4 +25,8 @@ On an Apple Silicon Mac, with the macOS kit: the update of an installed 0.7.0 (s
 textures unchanged; a 0.7.0 save state loads), the HD pack completed at Play and the first screen shown from it, and 5 minutes of races
 with the C, HD and 16:9 on (49.7 to 49.8 pictures a second, no sound gap).
 
+A 30-minute run by script on a Mac mini (M6) ended without a crash but had 4 short gaps in the sound, and one race fell to 48.1 steps a
+second, while the machine was also doing other work. Two circuits, that one included, were then raced again on the same Mac with nothing
+else running: 7 minutes, 49.7 to 49.8 steps a second, no gap. The cause of the 4 gaps is not proven.
+
 Not tested: the game itself on Windows and Linux (only setup or build), a race with 6 to 8 players, online play.
