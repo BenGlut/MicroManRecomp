@@ -49,6 +49,12 @@ parts below it found only chance hits, in packed pixels, dates and coordinates. 
 | `.GT` | 2, 13, 15, 22 | records of 84 bytes with lights and colours (2), the file's name and date (13), small number records (15, 22; meaning open) |
 | `.MNG` | 0, 1 | fonts (the table of glyphs, the pixels are sprites) and texts, outlines of the circuits |
 
+## Small print keeps pass 1
+Real-ESRGAN bends the strokes of letters that are a few texels high: *nd* and *st* of the results lost their shape. `small_print` in the
+tool names these areas (paletted, cut out, every colour grey, at most 10 x 32 texels): 35 areas, 36 palette pictures. They get no
+`T-PPPPPPPP.png`, so the game shows the `T-index.png` of pass 1. Coloured digits (the white and blue ones of the race) came out well
+and keep pass 2.
+
 ## Rules
 - Add pictures: raise `VERSION` in the tool **and** `kToolVersion` in the plugin. The launcher then runs the tool once more, which keeps
   the pictures of the pack and makes the missing ones. Change how the pictures look: raise `PICTURES` too, and all are made again.

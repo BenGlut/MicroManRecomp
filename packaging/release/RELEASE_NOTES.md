@@ -8,7 +8,9 @@ the game is built from it on your computer. See the [README](https://github.com/
 - The blur behind the race results is now as sharp as the race: the game draws the last picture back over the new one, and this copy
   is made at the internal resolution. Before, the trails were in the console's own pixels. The *MOTION BLUR* cheat uses the same copy.
 - Correction: the pause menu shows the race in HD. The 0.9.0 notes said it was an original copy of the screen.
-- Nothing else changes: same game code, same HD pictures, same menus.
+- Small print is cleaner with *DualPass HD textures* on: *st*, *nd*, *BEST*, *WINS* and the other small grey letters and figures no
+  longer go through the AI pass, which bent their strokes (36 pictures). The launcher updates your pack at the first start.
+- Nothing else changes: same game code, same menus.
 
 See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/CHANGELOG.md).
 

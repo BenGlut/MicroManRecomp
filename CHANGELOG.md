@@ -6,6 +6,8 @@ What changed for players in each version of Micro Maniacs Recompiled, newest fir
 
 - The trails of the blur behind the race results are drawn at the internal resolution, not in the console's own pixels. The game makes
   this blur by copying the screen back over the next picture. The *MOTION BLUR* cheat uses the same copy.
+- HD small print is cleaner: *st*, *nd*, *BEST*, *WINS* and the other small grey letters, figures and signs keep the first pass, because
+  the AI pass bent their strokes. 36 pictures. The launcher updates an existing pack at the first start.
 - Newer engine: 0.9.0's with this one change (`screen_reads_hires`).
 - Correction: the pause menu shows the race in HD. The notes of the earlier versions said it was an original copy of the screen.
 

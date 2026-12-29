@@ -17,6 +17,7 @@ Pass 2 (--ai):   pass 1 at x2, then the x2 model of Real-ESRGAN on that clean pi
 Files read by psxrecomp: Hashes.ini + mmr-texture-replacements/TTTTTTTT-*.png, T = CRC-32 of the image data of a texture area.
   T-index.png   red = palette index: one picture follows every palette (player colours, fades). Pass 1 only.
   T-PPPPPPPP.png  colours, for one palette (P = CRC-32 of the palette, 00000000 for a 16 bit picture). It wins over T-index.
+Small grey print has no T-PPPPPPPP.png: pass 2 breaks it, so the game shows its T-index.png (see small_print).
 areas.txt lists the texture areas for mods/plugins/mmr_hd_areas.c.
 
 The picture functions, the download and the launcher protocol come from mmv3_hdpack.py of MicroMachinesV3Recomp (same licence);
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mmr_textures as textures
 PAD = 8          # border repeated around a picture for the AI stage, cut off afterwards
 MODEL = 'realesr-animevideov3'
-VERSION = 3      # raise it when the tool makes more or other pictures: the launcher then runs it again (kToolVersion in mmr_hd_textures.cpp)
+VERSION = 4      # raise it when the tool makes more or other pictures: the launcher then runs it again (kToolVersion in mmr_hd_textures.cpp)
 PICTURES = 1     # the oldest version whose pictures are still right: such a pack is completed. Raise it to VERSION to make every picture again
 IMAGES = 'mmr-texture-replacements'
 AREAS = 'areas.txt'
@@ -134,6 +135,14 @@ def make_plain(a):
     write_png(os.path.join(out, '%08x-%s.png' % (job['crc'], '00000000' if pal is None else 'index')), w * 4, h * 4, b''.join([tab[v] for v in px]))
 
 def pal_crc(p): return zlib.crc32(struct.pack('<%dH' % len(p), *p)) if p else 0
+
+def small_print(job):
+    """grey letters, figures and signs at most 10 texels high (st, nd, BEST, WINS, the small digits): the model bends their strokes, so they
+    keep pass 1. Such a picture is paletted, cut out, and every colour of every palette is a grey with white among them."""
+    if not job['pals'] or job['h'] > 10 or job['w'] > 32: return False
+    used = set(job['px']); cols = [p[v] for p in job['pals'] for v in used if p[v]]
+    rgb = [(c & 31, c >> 5 & 31, c >> 10 & 31) for c in cols]
+    return bool(rgb) and all(max(c) - min(c) <= 3 for c in rgb) and max(c[0] for c in rgb) >= 22 and any(not p[v] for p in job['pals'] for v in used)
 
 def backdrop(col, w, h):
     """The artists smoothed many drawings on a plain background and then cut that background out: the texels of the edge are mixtures of
@@ -379,10 +388,15 @@ def build(a, say, tmp, pool):
     textures.write_areas(os.path.join(tmp, AREAS), scenes, pictures)
     if not a.launcher and left: print('Parts of the files without a texture, not read: ' + ', '.join('%s type %d: %d' % (*k, c) for k, c in sorted(left.items())))
     if keep: take_over(a.out, new)
+    for j in jobs:                                                           # a version before 4 gave these a pass 2 picture
+        if small_print(j):
+            for q in j['pals']:
+                old = os.path.join(new, '%08x-%08x.png' % (j['crc'], pal_crc(q)))
+                if os.path.exists(old): os.remove(old)
     have = set(os.listdir(new)); plain = [j for j in jobs if '%08x-%s.png' % (j['crc'], 'index' if j['pals'] else '00000000') not in have]
     if have: say(.1, 'Completing the pack: %d of %d textures are new' % (len(plain), n), True)
     say.pool(pool.imap_unordered(make_plain, [(j, new) for j in plain]), len(plain), .1, end, 'Pass 1: clean-up')
-    for_ai = [j for j in (plain if keep == 2 else jobs) if not j.get('no_ai')]      # no_ai: the model breaks the small print of the first screen
+    for_ai = [j for j in (plain if keep == 2 else jobs) if not j.get('no_ai') and not small_print(j)]      # no_ai: the first screen; the model breaks small print
     if not exe or not for_ai: return max(keep, 1), why, again
     src, dst, hd = (os.path.join(tmp, d) for d in ('src', 'dst', 'hd'))
     for d in (src, dst, hd): os.makedirs(d)

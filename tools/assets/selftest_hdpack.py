@@ -41,6 +41,11 @@ assert tool.fill(disc(0x3DEF), 24, 24)[0] == 0x8000, 'the black background is no
 assert tool.fill(disc(0x7FFF), 24, 24)[0] in (0, 0x7FFF), 'a plain edge must keep the nearest colour'
 
 # A made-up MUNG file: one tile of 32 x 32 halfwords, with a sprite of 64 x 48 texels at 4 bits and its palette on row 63 of the page.
+# Small grey print keeps pass 1; a picture that is coloured, tall or without a see-through colour gets pass 2.
+word = lambda h=8, pal=(0, 0x7FFF, 0x294A), px=(0, 1, 2): {'w': 16, 'h': h, 'px': list(px), 'pals': [list(pal)]}
+assert tool.small_print(word()), 'grey letters are not seen'
+assert not tool.small_print(word(pal=(0, 0x7FFF, 0x001F))), 'a coloured picture is taken for print'
+assert not tool.small_print(word(h=24)) and not tool.small_print(word(px=(1, 2))) and not tool.small_print(word(pal=(0, 0x294A, 0x1084)))
 def mung_file(k):
     tile = bytearray((x * 7 + y * 3 + k * 5 + (x * y * k >> 4)) & 255 for y in range(32) for x in range(64)); other = bytearray(tile[::-1])
     other[31 * 64:31 * 64 + 32] = struct.pack('<16H', 0, *((n * 2114 + k) & 0x7FFF or 1 for n in range(1, 16)))
