@@ -286,9 +286,16 @@ seen running in the game; the others are in [this list](docs/agent/decomp/tested
 is finished.
 
 The C runs instead of the original code when you turn on *Game functions in C* (**Mods** page, experimental, off by
-default). You see no difference in the game: it is there for people who want to read or change how it works. It takes about
-1.2 ms more processor time for each picture on an Apple Silicon Mac (measured with 0.6.1), of the 20 ms there are. The options that change the gravity, the race,
-the unlocked characters or the camera work with it on or off.
+default). You see no difference in the game: it is there for people who want to read or change how it works. It takes 1.3 to
+1.9 ms more processor time for each frame on an Apple Silicon Mac (measured with 0.6.1 and its interrupt repair), of the 20 ms there are. The options that
+change the gravity, the race, the unlocked characters or the camera work with it on or off.
+
+**What you gain from it.**
+
+- **As a player:** nothing you can see today. The picture, the sound and the speed of the game are the same with the option off or on.
+- **As a modder:** a rule of the game is readable C with names (`mods/plugins/mmr_decomp_core.c`, `symbols.toml`) instead of MIPS
+  instructions. You change it by editing that C and [building from source](#building-from-source); your version runs while
+  *Game functions in C* is on. The test of each function (`tools/tests/`) runs it beside the original on the same inputs.
 
 The names live in
 `symbols.toml`; the write-ups per system live in `docs/agent/decomp/` (race states, racer

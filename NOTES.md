@@ -3,9 +3,14 @@
 ## Start here
 This file is a long log (150 KB): read this part, then search for the word you need instead of reading it whole.
 
-**State (2026-12-26).** Release 0.5.1 is public. Since 0.5.0 the framework is `kit-common`, the same for all our games.
-1,310 functions of the game are described in C, 814 of them run in the game.
-**In work:** the rest of the C functions, then 50 new pictures a second.
+**State (2026-12-29).** Release 0.10.0 is public. The framework is `kit-common`, the same for all our games.
+The decompilation is finished: 1,681 of the 1,686 functions are written in C, 1,467 of them seen running; five stay original.
+
+**What the C functions give.** A player sees nothing: *Game functions in C* (off by default) does what the original does and
+costs some processor time. A modder reads a rule of the game as C with names instead of MIPS, changes it in
+`mods/plugins/mmr_decomp_core.c` and builds again; each function has a test that runs it beside the original.
+
+**In work:** the move to `kit-common-next-4`, then the HD recount; 50 new pictures a second is still open.
 
 **Traps**
 - The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.
