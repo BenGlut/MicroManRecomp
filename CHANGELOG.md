@@ -2,6 +2,12 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
+## 0.11.0 (not published yet)
+
+- Newer engine, shared with our other games, with two corrections for the HD textures: a picture sent to the video memory no longer stays
+  on screen after the game has drawn over it (correction by rages4calm), and the see-through parts of an HD picture no longer weigh on
+  its edges when the texture filter is on.
+
 ## 0.10.0 (2026-12-29)
 
 - The trails of the blur behind the race results are drawn at the internal resolution, not in the console's own pixels. The game makes

@@ -503,6 +503,7 @@ continues that work. Thank you, Taktloss, for the original port.
 
 The framework is [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) and the launcher
 interface [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui), both by RetroPortingToolKit.
+[rages4calm](https://github.com/rages4calm) corrected, in our copy of the engine, HD pictures that stayed on screen over a later draw.
 
 ## License
 
