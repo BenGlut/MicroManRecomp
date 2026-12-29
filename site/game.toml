@@ -33,7 +33,7 @@ measured_on = "Apple M1 Mac"
 
 [systems]
 macos = "played"
-windows = "built"
+windows = "played"
 linux = "built"
 
 [hd]
@@ -145,6 +145,10 @@ state = "All 41 circuits looked at on macOS, two pictures each: no hole at the s
 [[status]]
 area = "Memory card: save and load"
 state = "Works"
+
+[[status]]
+area = "Windows"
+state = "Built in 9 minutes on a Windows 11 PC (Core i5-6500, Intel HD Graphics 530); by a script: the menus and the first 12 seconds of a race at normal speed. The memory card, HD textures and the sound were not tested there"
 
 [[status]]
 area = "Netplay"

@@ -70,6 +70,7 @@
 | <img src="docs/readme/i-region.svg" width="24" height="24" alt=""> | Disc | Europe (PAL), SLES-01921 |
 | <img src="docs/readme/i-players.svg" width="24" height="24" alt=""> | Players | 1–8 (two multitaps, online netplay) |
 | <img src="docs/readme/i-systems.svg" width="24" height="24" alt=""> | Release kits | Windows x64, Linux x64, macOS (Apple Silicon) |
+| <img src="docs/readme/i-systems.svg" width="24" height="24" alt=""> | Tested on Windows | Version 0.9.0 on a Windows 11 PC (Core i5-6500, Intel HD Graphics 530), by a script: built in 9 minutes, the menus, and the first 12 seconds of a race at normal speed. The memory card, HD textures and the sound were not tested there |
 
 ## Contents
 
