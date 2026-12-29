@@ -65,6 +65,9 @@ offer_frame_interpolation = false
 # The blur behind the results copies the screen back with sprites: keep the internal
 # resolution in that copy (no effect at 1x).
 screen_reads_hires = true
+# The console's dithering is 4 dots wide at 4x and covers the HD textures with a checker pattern. The renderer keeps smooth gradients
+# without it. The player can turn it back on in the settings.
+dithering = "off"
 
 # Only read while the mmr.widescreen mod selects a wider aspect; 4:3 is stock.
 [widescreen]

@@ -10,6 +10,8 @@ the game is built from it on your computer. See the [README](https://github.com/
 - Correction: the pause menu shows the race in HD. The 0.9.0 notes said it was an original copy of the screen.
 - Small print is cleaner with *DualPass HD textures* on: *st*, *nd*, *BEST*, *WINS* and the other small grey letters and figures no
   longer go through the AI pass, which bent their strokes (36 pictures). The launcher updates your pack at the first start.
+- The picture is cleaner: the console's dithering is now off by default. Enlarged, it covered everything with a checker pattern that
+  hid the grain of the HD textures. To get the console's look back, turn *Dithering* on in the settings.
 - Nothing else changes: same game code, same menus.
 
 See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/CHANGELOG.md).
