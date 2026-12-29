@@ -2,7 +2,7 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
-## 0.11.0 (not published yet)
+## 0.11.0 (2026-12-29)
 
 - Newer engine, shared with our other games, with two corrections for the HD textures: a picture sent to the video memory no longer stays
   on screen after the game has drawn over it (correction by rages4calm), and the see-through parts of an HD picture no longer weigh on
