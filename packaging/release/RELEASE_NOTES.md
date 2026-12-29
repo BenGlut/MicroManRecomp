@@ -25,4 +25,24 @@ Still in the original form with *DualPass HD textures* on: the memory card icon,
 
 ### What was tested
 
-Not yet: the results of the tests on the final kits are added here before the release.
+On one Mac (Apple Silicon), with the final macOS kit:
+
+- A public 0.9.0 with its HD pack, updated by unzipping 0.10.0 over it and clicking **Generate & rebuild**: built again in 78 s.
+  Memory cards, settings, mods and the HD pack: 16980 files, the same before and after the update.
+- A save state made with 0.9.0 in the main menu loads and the game goes on. Right after loading it, pictures can show without HD
+  textures until the game loads them again.
+- The HD pack is updated at Play (16968 to 16932 pictures), then a race.
+- Five minutes of races on four circuits with HD textures: 49.7 to 49.8 game pictures a second (the disc is PAL), no sound gap,
+  1012 MB of memory at most. Dithering is off in the running game.
+
+On earlier builds of 0.10.0, which differ by the dithering default and, for the oldest, by the small print:
+
+- The sharp trails were seen on a 0.9.0 build carrying the same engine change.
+- One race after an update, on a Mac busy with other builds, ran at 48.4 pictures a second with 3 sound gaps. The same check on a
+  free Mac has none.
+- A new setup from the disc with the first 0.10.0 macOS kit: built in 211 s, a race at 49.7 pictures a second, no sound gap.
+
+Windows and Linux: the kits are built by GitHub, and the Windows kit passes its start-up test. The game itself was **not** played on
+Windows or Linux. Not tested either: the *MOTION BLUR* cheat, the blur in 16:9 and in multiplayer.
+
+The macOS kit was built on our own Mac.

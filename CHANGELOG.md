@@ -2,7 +2,7 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
-## 0.10.0 (2026-12-28)
+## 0.10.0 (2026-12-29)
 
 - The trails of the blur behind the race results are drawn at the internal resolution, not in the console's own pixels. The game makes
   this blur by copying the screen back over the next picture. The *MOTION BLUR* cheat uses the same copy.
