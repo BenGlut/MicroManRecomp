@@ -42,7 +42,7 @@ On earlier builds of 0.10.0, which differ by the dithering default and, for the 
   free Mac has none.
 - A new setup from the disc with the first 0.10.0 macOS kit: built in 211 s, a race at 49.7 pictures a second, no sound gap.
 
-Windows and Linux: the kits are built by GitHub, and the Windows kit passes its start-up test. The game itself was **not** played on
-Windows or Linux. Not tested either: the *MOTION BLUR* cheat, the blur in 16:9 and in multiplayer.
+Windows and Linux: the kits are built by GitHub, and the Windows kit passes its start-up test. The 0.10.0 game itself was **not**
+played on Windows or Linux (0.9.0 was started on a Windows 11 PC: see the README). Not tested either: the *MOTION BLUR* cheat, the blur in 16:9 and in multiplayer.
 
 The macOS kit was built on our own Mac.
