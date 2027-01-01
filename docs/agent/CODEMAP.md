@@ -4,6 +4,7 @@
 
 | Path | Role |
 |---|---|
+| `docs/validation/2027-01-02-linux-start.md` | Exact public Linux kit identity, startup evidence and limits |
 | `tools/mung.py` | MUNG container: parse/build (byte-identical), unpack/repack, VRAM preview, sounds |
 | `tools/mm_model.py` | Characters (chunk 2) and circuits (chunk 0 and tables): readers, OBJ/PNG export, `track_problems` checker. Module docstring = format reference |
 | `tools/reforged/make_mod.py` | Edits a disc file and writes a disc-overlay mod package. Edits: `vram-swap-rb`, `clut-swap-rb`, `model-scale`, `block-move`, `camera-zones`, `box-add`, `mung-identity` |
