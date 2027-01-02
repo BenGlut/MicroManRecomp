@@ -113,6 +113,9 @@ Version 0.11.0. psxrecomp 1acccd5cf4; recomp-ui c40e9d59d1
 - `reverse-engineering.md`: Finding things in the game code
 - `testing.md`: Testing
 
+## docs/validation
+- `2027-01-02-linux-start.md`: Linux startup validation — 2 January 2027
+
 ## mods/plugins
 - `mmr_camera.c`: Micro Maniacs (PAL, SLES-01921): a chase camera behind the racer for one-player races, as a trusted static plugin (package ...
 - `mmr_cheats.c`: Micro Maniacs (PAL, SLES-01921) cheats as trusted static plugins.

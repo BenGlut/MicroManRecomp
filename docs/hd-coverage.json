@@ -1,63 +1,63 @@
 {
  "version": "0.11.0",
- "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.11.0 installed from its macOS kit as by a new player, one session, 250 frames (5 s) each from 3 seconds after the start of the race (the 0.6.0 counts replaced here covered a longer window), finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0; 0.8.0 adds one picture, the first screen, and makes the others as before. 0.9.0 changes only the engine (042dc5e4): same tool, same pictures; its 30.9-minute run on the circuits drew 99.98 to 100 % in HD. 0.10.0 changes only the engine: the blur behind the results, a copy of the screen, is now drawn at the internal resolution. It also changes the pack (tool version 4): 36 pictures of small grey print keep pass 1, so the pack holds 16,932 pictures; the draws counted in HD stay the same. 0.11.0 changes only the engine (c0a9650db: a picture sent to video memory no longer stays on screen after the game draws over it, and see-through parts of an HD picture no longer weigh on edges with a texture filter): same tool, same 16,932 pictures; its count drew 99.98 to 100 % in HD with no sound gap and no fault.",
+ "where": "macOS, OpenGL. \"scenes\" counts the pieces drawn in HD ([drawn in HD, textured pieces]): 14 circuits with version 0.11.0 installed from its macOS kit as by a new player, one session, 250 frames (5 s) each from 3 seconds after the start of the race (the 0.6.0 counts replaced here covered a longer window), finished pack (both passes). \"scenes_found_only\" holds older counts of version 0.5.1 with a pack of pass 1: the pieces for which an HD picture was found, which is not the same measure. The pack tool is the same file in 0.5.1, 0.6.0, 0.6.1 and 0.7.0; 0.8.0 adds one picture, the first screen, and makes the others as before. 0.9.0 changes only the engine (042dc5e4): same tool, same pictures; its 30.9-minute run on the circuits drew 99.98 to 100 % in HD. 0.10.0 changes only the engine: the blur behind the results, a copy of the screen, is now drawn at the internal resolution. It also changes the pack (tool version 4): 36 pictures of small grey print keep pass 1, so the pack holds 16,932 pictures; the draws counted in HD stay the same. 0.11.0 changes only the engine (1acccd5: a picture sent to video memory no longer stays on screen after the game draws over it, and see-through parts of an HD picture no longer weigh on edges with a texture filter): same tool, same 16,932 pictures; its count drew 99.98 to 100 % in HD with no sound gap and no fault.",
  "counter": "applied_draws",
  "scenes": {
   "0.11.0, circuit 00 SOAP DODGERS": [
-   81246,
-   81255
+   90412,
+   90425
   ],
   "0.11.0, circuit 03 STRAIGHT N MARROW": [
-   104746,
-   104762
+   106520,
+   106526
   ],
   "0.11.0, circuit 06 HANDYMAN HURDLES": [
-   73918,
-   73918
+   69159,
+   69159
   ],
   "0.11.0, circuit 09 ALL OVER THE SHOP": [
-   103751,
-   103763
+   117240,
+   117249
   ],
   "0.11.0, circuit 12 RETRO BOOST": [
-   64379,
-   64389
+   57952,
+   57962
   ],
   "0.11.0, circuit 15 DOMESTIC BLISTERS": [
-   89975,
-   89988
+   91448,
+   91461
   ],
   "0.11.0, circuit 18 GREASY GARAGE": [
-   68219,
-   68234
+   79603,
+   79616
   ],
   "0.11.0, circuit 21 PRISM RIOT": [
-   88598,
-   88607
+   90284,
+   90294
   ],
   "0.11.0, circuit 24 PLANKS A LOT": [
-   97053,
-   97063
+   97032,
+   97036
   ],
   "0.11.0, circuit 27 SPAGHETTI JUNCTION": [
-   93851,
-   93863
+   80870,
+   80880
   ],
   "0.11.0, circuit 30 CONSTRUCTION DERBY": [
-   102441,
-   102450
+   87247,
+   87259
   ],
   "0.11.0, circuit 33 BANZAI BRIDGE": [
-   58809,
-   58809
+   73728,
+   73728
   ],
   "0.11.0, circuit 36 A-MAZE-ING RACE": [
-   74243,
-   74243
+   58406,
+   58406
   ],
   "0.11.0, circuit 39 BLUE BONUS TRACK": [
-   85668,
-   85671
+   86720,
+   86723
   ]
  },
  "scenes_found_only": {
