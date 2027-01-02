@@ -41,7 +41,9 @@ On one Mac (Apple Silicon), with the final macOS kit:
 On an earlier build of 0.11.0, before its last change of engine: one race on circuit 10 compared picture for picture with 0.10.0
 (450 still pictures): no difference beyond the edges, and no blinking found against the original.
 
-Windows and Linux: the kits are built by GitHub. The 0.11.0 game was **not** played on Windows or Linux (0.9.0 was started on a
+Linux: the final kit was set up on a fresh Ubuntu 24.04 x64 (a container with a software picture): the game was built and ran
+through its opening sequence. Speed, sound, HD, saves and settings were not tried there.
+
+Windows: the kit is built by GitHub and passes its start-up test; 0.11.0 was **not** played on Windows (0.9.0 was started on a
 Windows 11 PC: see the README). Not tested either: the *MOTION BLUR* cheat, the blur in 16:9 and in multiplayer.
 
-The macOS kit was built on our own Mac.
