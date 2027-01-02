@@ -30,11 +30,16 @@ textures* on. 0.10.0 has it too.
 
 On one Mac (Apple Silicon), with the final macOS kit:
 
-- A new setup from the disc: built in 114 s, HD pack made in 168 s (16932 pictures).
-- A race of 250 frames on each of 14 circuits with HD textures: 99.98 to 100 % of the draws are HD, 49.6 to 49.8 game pictures a
-  second (the disc is PAL), no sound gap, 1128 MB of memory at most.
-- One race on circuit 10 compared picture for picture with 0.10.0 (450 still pictures): no difference beyond the edges, and no
-  blinking found against the original.
+- The public 0.10.0 with its HD pack, updated by unzipping 0.11.0 over it and clicking **Generate & rebuild**: program and compiler
+  are the same as in a new setup of the same zip. Memory cards, settings, mods and the HD pack are the same before and after.
+- A quick save made with 0.10.0 loads, and the game goes on.
+- Five and a half minutes with races on four circuits after the update: 49.7 game pictures a second (the disc is PAL), no sound gap,
+  1004 MB of memory at most.
+- A race of 250 frames on each of 14 circuits with HD textures: 99.98 to 100 % of the draws are HD, 49.5 to 49.9 game pictures a
+  second, no sound gap, 1139 MB of memory at most.
+
+On an earlier build of 0.11.0, before its last change of engine: one race on circuit 10 compared picture for picture with 0.10.0
+(450 still pictures): no difference beyond the edges, and no blinking found against the original.
 
 Windows and Linux: the kits are built by GitHub. The 0.11.0 game was **not** played on Windows or Linux (0.9.0 was started on a
 Windows 11 PC: see the README). Not tested either: the *MOTION BLUR* cheat, the blur in 16:9 and in multiplayer.
