@@ -97,6 +97,8 @@
 | Apple Silicon (M1 or newer), macOS 13+ | Windows 10 (1803 or later) / 11, 64-bit | x64 (also for Wine / Proton) |
 | `…-macos-arm64.zip` | `…-windows-x64.zip` | `…-linux-x64.zip` |
 
+The public 0.10.0 Linux kit was [compiled and started on Ubuntu 24.04.5 x64](docs/validation/2027-01-02-linux-start.md) with the European disc. The laboratory intro was visually checked. This proves compilation and startup only; interactive play, frame rate, sound, HD, saves and settings were not tested on Linux.
+
 All three are on the **[latest release page](https://github.com/BenGlut/MicroManRecomp/releases/latest)**
 (about 55 MB). Unzip it into a folder of its own, for example `Micro Maniacs` in your home folder.
 
