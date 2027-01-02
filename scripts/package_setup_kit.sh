@@ -86,3 +86,6 @@ os.replace(z + '.tmp', z)
 print('removed from %s: %s' % (z, ', '.join(i.filename for i in names)))
 PYEOF
 done
+
+# No memory card and no save state in a kit: the framework's own tests carry some. Test sources stay, the runtime SDK needs them.
+for Z in dist/*.zip; do "${PY}" tools/strip_setup_test_data.py "${Z}"; done

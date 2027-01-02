@@ -8,6 +8,10 @@ the game is built from it on your computer. See the [README](https://github.com/
 - A picture the game sends to the video memory no longer stays on screen after the game has drawn over it (correction by
   rages4calm).
 - With the texture filter on, the see-through parts of an HD picture no longer weigh on its edges.
+- A sound that sets its loop point while it plays keeps it.
+- The Windows setup says at once when it cannot build in a folder, and takes longer folder names. A failed download during the
+  Linux setup no longer leaves the game slow.
+- The kits no longer carry the memory cards that the engine's own tests use.
 - Nothing else changes: same game code, same menus, same HD pack (a 0.10.0 pack is kept as it is).
 
 See the [changelog](https://github.com/BenGlut/MicroManRecomp/blob/official-psxrecomp/CHANGELOG.md).

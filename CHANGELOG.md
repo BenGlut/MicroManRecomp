@@ -2,11 +2,15 @@
 
 What changed for players in each version of Micro Maniacs Recompiled, newest first.
 
-## 0.11.0 (2026-12-29)
+## 0.11.0 (2027-01-02)
 
 - Newer engine, shared with our other games, with two corrections for the HD textures: a picture sent to the video memory no longer stays
   on screen after the game has drawn over it (correction by rages4calm), and the see-through parts of an HD picture no longer weigh on
   its edges when the texture filter is on.
+- The same engine brings: a sound that sets its loop point while it plays keeps it; a picture list the game sends in a loop is not
+  drawn again and again; the Windows setup says at once when it cannot build in a folder, and takes longer folder names; a failed
+  download during the Linux setup no longer leaves the game slow.
+- The setup kits no longer carry the memory cards that the engine's own tests use.
 
 ## 0.10.0 (2026-12-29)
 

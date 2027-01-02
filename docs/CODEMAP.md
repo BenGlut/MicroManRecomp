@@ -2,7 +2,7 @@
 
 Written by a script before each commit (format 2); do not edit. A better line here = a better first sentence in the file.
 
-Version 0.11.0. psxrecomp c0a9650db6; recomp-ui c40e9d59d1
+Version 0.11.0. psxrecomp 1acccd5cf4; recomp-ui c40e9d59d1
 
 ## Editions of the disc: one program each
 | serial | disc | DISC | configuration | load | entry | code size | known functions | generated in | md5 of track 1 |
@@ -180,6 +180,7 @@ Version 0.11.0. psxrecomp c0a9650db6; recomp-ui c40e9d59d1
 - `README.md`: Tools
 - `mm_model.py` [file --out --name --track --frame --no-preview --count --yaw]
 - `mung.py` [files --json file --out --rate --no-wav --force folder -v]: MUNG containers: the .MNG, .GC, .GT and .TT files of this game. info entries and block sizes of one or more files unpack split a file into its blocks ...
+- `strip_setup_test_data.py`: Remove memory-card and save-state data from player setup kits.
 - `sync_symbols.py` [--check --symbols --header --game]: Sync game-root symbols.toml → psx_symbols.h (PSX_FN_* macros).
 
 ## tools/assets

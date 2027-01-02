@@ -10,7 +10,7 @@ The decompilation is finished: 1,681 of the 1,686 functions are written in C, 1,
 costs some processor time. A modder reads a rule of the game as C with names instead of MIPS, changes it in
 `mods/plugins/mmr_decomp_core.c` and builds again; each function has a test that runs it beside the original.
 
-**In work:** the move to `kit-common-next-4`, then the HD recount; 50 new pictures a second is still open.
+**In work:** 0.11.0 on `kit-common-next-8` (1acccd5); 50 new pictures a second is still open.
 
 **Traps**
 - The framework pin and `framework_pins.txt` move together; never commit the submodule pointer by accident.
